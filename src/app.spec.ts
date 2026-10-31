@@ -2,7 +2,7 @@ import { createApplication } from './app';
 
 describe('the application', () => {
   it('starts, answers under its prefix, and stops', async () => {
-    const app = await createApplication();
+    const app = await createApplication({ databasePath: ':memory:' });
     await app.start(0);
     const response = await fetch(`${app.address}/${app.apiPrefix}/nothing-here`);
     expect(response.status).toBe(404);

@@ -1,5 +1,11 @@
 import cors from '@fastify/cors';
-import Fastify, { FastifyInstance } from 'fastify';
+import Fastify, { FastifyError, FastifyInstance } from 'fastify';
+import { accountRoutes } from './accounts';
+import { bookingRoutes } from './bookings';
+import { openDatabase } from './db';
+import { Refused } from './http';
+import { listingRoutes } from './listings';
+import { startNotifier } from './notifier';
 
 /** The running application: what the server entry point and the tests start and stop. */
 export interface Application {
@@ -11,19 +17,52 @@ export interface Application {
   stop(): Promise<void>;
 }
 
+const seconds = (value: string | undefined, fallback: number) => {
+  const parsed = Number(value);
+  return value && Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+};
+
 /**
- * Builds the application. Every route is served under `/<apiPrefix>` (`/v1` by default). The
- * application has no routes yet: the features add them.
+ * Builds the application. Every route is served under `/<apiPrefix>` (`/v1` by default). What it knows
+ * is kept in the SQLite file `databasePath` names; every command answers at once.
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
   port = Number(process.env.PORT || 10000),
-}: { apiPrefix?: string; port?: number } = {}): Promise<Application> {
+  databasePath = process.env.DATABASE_PATH || 'openstay.sqlite',
+  notifyUrl = process.env.NOTIFY_URL || undefined,
+  quoteTtlSeconds = seconds(process.env.QUOTE_TTL_SECONDS, 1800),
+  requestTtlSeconds = seconds(process.env.BOOKING_REQUEST_TTL_SECONDS, 86400),
+}: {
+  apiPrefix?: string;
+  port?: number;
+  databasePath?: string;
+  notifyUrl?: string;
+  quoteTtlSeconds?: number;
+  requestTtlSeconds?: number;
+} = {}): Promise<Application> {
+  const db = openDatabase(databasePath);
+  let notifier: ReturnType<typeof startNotifier> | undefined;
+
   const server = Fastify();
   await server.register(cors);
+  server.setErrorHandler((error: FastifyError, _request, reply) => {
+    if (error instanceof Refused) return reply.code(error.status).send({ error: error.code });
+    const status = error.statusCode ?? 500;
+    if (status >= 400 && status < 500) return reply.code(status).send({ error: error.code ?? error.message });
+    server.log.error(error);
+    return reply.code(500).send({ error: 'internal' });
+  });
   await server.register(
-    async () => {
-      // Routes go here.
+    async app => {
+      accountRoutes(app, db);
+      listingRoutes(app, db);
+      bookingRoutes(app, db, {
+        quoteTtlSeconds,
+        requestTtlSeconds,
+        notify: notifyUrl !== undefined,
+        onNotice: () => notifier?.wake(),
+      });
     },
     { prefix: `/${apiPrefix}` },
   );
@@ -37,9 +76,12 @@ export async function createApplication({
     },
     async start(listenOn = port) {
       address = await server.listen({ port: listenOn, host: '127.0.0.1' });
+      if (notifyUrl) notifier = startNotifier(db, notifyUrl);
     },
     async stop() {
+      await notifier?.stop();
       await server.close();
+      db.close();
     },
   };
 }
