@@ -184,6 +184,21 @@ function toQuote(row: QuoteRow): Quote {
   };
 }
 
+/**
+ * A quote in a traveller's list: its stay and total, and whether it is still valid, which is so while its `validUntil`
+ * has not passed, booked or not.
+ */
+export interface QuoteSummary {
+  id: string;
+  listingId: string;
+  checkIn: string;
+  checkOut: string;
+  guests: number;
+  total: number;
+  validUntil: string;
+  valid: boolean;
+}
+
 /** The quotes the application has given. Each is kept whole, so a later change to its listing does not reach it. */
 export class Quotes {
   constructor(
@@ -247,6 +262,27 @@ export class Quotes {
         new Date(createdAt).toISOString(),
       );
     return id;
+  }
+
+  /**
+   * The quotes the account was given, the most recently given first. Each says whether it is still valid: it is, while its
+   * `validUntil` has not passed, whether or not a booking was made on it. Only the traveller who asked sees them.
+   */
+  listMine(actor: Account): QuoteSummary[] {
+    const at = Date.now();
+    const rows = this.database
+      .prepare('SELECT * FROM quotes WHERE viewer_id = ? ORDER BY created_at DESC, rowid DESC')
+      .all(actor.id) as unknown as QuoteRow[];
+    return rows.map(row => ({
+      id: row.id,
+      listingId: row.listing_id,
+      checkIn: row.check_in,
+      checkOut: row.check_out,
+      guests: row.guests,
+      total: row.total,
+      validUntil: row.valid_until,
+      valid: Date.parse(row.valid_until) > at,
+    }));
   }
 
   /** The quote as it was given. Only the traveller who asked for it may read it: anyone else is `404`. */

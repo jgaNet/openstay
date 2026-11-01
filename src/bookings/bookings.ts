@@ -15,6 +15,7 @@ import { secondsFromEnvironment } from '../seconds';
 import { Cancellation, CancelledBy, Refund, refundableOf } from './cancellation';
 import { releaseExpiredRequests } from './expiry';
 import { BookingEvent, readBookingHistory, recordBookingEvent } from './history';
+import { BookingConditions, keepBookingConditions, readBookingConditions } from './conditions';
 import { Notices } from '../notices/notices';
 
 const MAX_IDEMPOTENCY_KEY_LENGTH = 255;
@@ -238,6 +239,18 @@ export class Bookings {
         id,
         requested ? { status: 'requested', by: actor.id, at: created } : { status: 'confirmed', by: null, at: created },
       );
+      // The booking's own conditions, the first version: brought by its traveller, as the quote gave them.
+      keepBookingConditions(this.database, id, {
+        since: created,
+        by: actor.id,
+        checkIn: quote.checkIn,
+        checkOut: quote.checkOut,
+        guests: quote.guests,
+        lines: quote.lines,
+        total: quote.total,
+        cancellationPolicy: quote.cancellationPolicy,
+        houseRules: quote.houseRules,
+      });
       // The host's notice is written with the booking, so the two are kept or lost together.
       this.notices.record(id, listing.hostId, requested ? 'booking-requested' : 'booking-confirmed', created);
       return id;
@@ -387,8 +400,31 @@ export class Bookings {
         .run(checkIn, checkOut, stay.nights, JSON.stringify(lines), total, id);
       endHoldsUsedBy(this.database, actor.id, listing.id, checkIn, checkOut);
       recordBookingEvent(this.database, id, { status: 'changed', by: actor.id, at: at.toISOString() });
+      // The new dates are a version of the conditions, brought by the traveller who changed them. The rest stays as it was.
+      keepBookingConditions(this.database, id, {
+        since: at.toISOString(),
+        by: actor.id,
+        checkIn,
+        checkOut,
+        guests: row.guests,
+        lines,
+        total,
+        cancellationPolicy: row.cancellation_policy,
+        houseRules: houseRulesOf(row.house_rules_json),
+      });
       return toBooking(this.visibleRow(actor, id)!, at.toISOString(), actor);
     });
+  }
+
+  /**
+   * The versions of a booking's conditions, oldest first: its own first, then one for each change of its dates. The
+   * traveller, the host, and anyone else who may read the booking see them all; anyone else is `404`.
+   */
+  conditions(actor: Account, id: string): BookingConditions[] {
+    if (this.visibleRow(actor, id) === undefined) {
+      throw new HttpError(404, 'no such booking');
+    }
+    return readBookingConditions(this.database, id);
   }
 
   /** The traveller's own bookings, the most recently made first. */

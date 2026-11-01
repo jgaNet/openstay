@@ -349,6 +349,50 @@ export const MIGRATIONS: readonly string[] = [
      PRIMARY KEY (organisation_id, account_id)
    );
    CREATE INDEX organisation_members_by_account ON organisation_members (account_id);`,
+  `-- The conditions a booking was under, kept as versions, oldest first. A version is numbered from 1 (\`version\`), and says
+   -- when it began (\`since\`), who brought it (\`by_account_id\`) and what it was: the dates, guests, lines, total, cancellation
+   -- policy and house rules. The first version is the booking's own, brought by its traveller when it was made; each change
+   -- of dates adds one, brought by its traveller. A version never changes: the triggers refuse an update or a delete.
+   -- A file made before this migration gets the first version from the quote each booking was made on, which kept exactly
+   -- what the booking was given. A booking changed before it has one more version: its dates, lines and total as they were
+   -- after its last change, dated by that change. The dates of any earlier change were not kept, so they are not recovered.
+   CREATE TABLE booking_conditions (
+     booking_id          TEXT NOT NULL REFERENCES bookings (id),
+     version             INTEGER NOT NULL CHECK (version >= 1),
+     since               TEXT NOT NULL,
+     by_account_id       TEXT NOT NULL REFERENCES accounts (id),
+     check_in            TEXT NOT NULL,
+     check_out           TEXT NOT NULL,
+     guests              INTEGER NOT NULL,
+     lines_json          TEXT NOT NULL CHECK (json_valid(lines_json)),
+     total               INTEGER NOT NULL,
+     cancellation_policy TEXT NOT NULL,
+     house_rules_json    TEXT NOT NULL CHECK (json_valid(house_rules_json)),
+     PRIMARY KEY (booking_id, version)
+   );
+   CREATE TRIGGER booking_conditions_no_update BEFORE UPDATE ON booking_conditions
+   BEGIN
+     SELECT RAISE(ABORT, 'a version of a booking conditions never changes');
+   END;
+   CREATE TRIGGER booking_conditions_no_delete BEFORE DELETE ON booking_conditions
+   BEGIN
+     SELECT RAISE(ABORT, 'a version of a booking conditions is never deleted');
+   END;
+   INSERT INTO booking_conditions
+     (booking_id, version, since, by_account_id, check_in, check_out, guests, lines_json, total, cancellation_policy,
+      house_rules_json)
+     SELECT b.id, 1, b.created_at, b.traveller_id, q.check_in, q.check_out, q.guests, q.lines_json, q.total,
+            q.cancellation_policy, q.house_rules_json
+       FROM bookings AS b
+       JOIN quotes AS q ON q.id = b.quote_id;
+   INSERT INTO booking_conditions
+     (booking_id, version, since, by_account_id, check_in, check_out, guests, lines_json, total, cancellation_policy,
+      house_rules_json)
+     SELECT b.id, 2, h.at, h.by_account_id, b.check_in, b.check_out, b.guests, b.lines_json, b.total,
+            b.cancellation_policy, b.house_rules_json
+       FROM bookings AS b
+       JOIN booking_history AS h ON h.booking_id = b.id AND h.status = 'changed'
+      WHERE h.seq = (SELECT MAX(seq) FROM booking_history WHERE booking_id = b.id AND status = 'changed');`,
 ];
 
 /**

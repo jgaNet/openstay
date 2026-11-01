@@ -10,6 +10,12 @@ export function registerQuoteRoutes(server: FastifyInstance, accounts: Accounts,
     return reply.code(201).send({ id });
   });
 
+  // Registered before `/quotes/:id`, so `mine` is never taken for an id.
+  server.get('/quotes/mine', async (request, reply) => {
+    const actor = signedInAccount(accounts, request.headers.authorization, 'sign in to see your quotes');
+    return reply.code(200).send(quotes.listMine(actor));
+  });
+
   server.get('/quotes/:id', async (request, reply) => {
     const { id } = request.params as { id: string };
     const actor = signedInAccount(accounts, request.headers.authorization, 'sign in to read a quote');

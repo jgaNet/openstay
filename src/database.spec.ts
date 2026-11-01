@@ -276,4 +276,106 @@ describe('the database', () => {
     expect(JSON.parse(listing.rules)).toEqual(undeclared);
     expect(listing.amenities).toBe('[]');
   });
+
+  it('gives each booking of a file made before booking conditions its first version from its quote, and a booking changed before it one more', () => {
+    const path = join(folder, 'before-conditions.db');
+    // The schema as it stood before booking conditions: the first 22 migrations, then two bookings, one of them changed.
+    const before = new DatabaseSync(path);
+    for (const migration of MIGRATIONS.slice(0, 22)) {
+      before.exec(migration);
+    }
+    before.exec(`
+      PRAGMA user_version = 22;
+      INSERT INTO accounts VALUES ('host', 'host@example.com', 'x', '["host"]', '2026-01-01T00:00:00.000Z');
+      INSERT INTO accounts VALUES ('guest', 'guest@example.com', 'x', '["traveller"]', '2026-01-01T00:00:00.000Z');
+      INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy,
+                            status, created_at, published_at)
+        VALUES ('loft', 'host', 'Loft', 'Lisbon', 2, 9000, 0, 'flexible', 'published',
+                '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z');
+      INSERT INTO quotes (id, listing_id, viewer_id, check_in, check_out, guests, nights, lines_json, total,
+                          cancellation_policy, valid_until, created_at, house_rules_json)
+        VALUES ('quote', 'loft', 'guest', '2027-01-10', '2027-01-12', 2, 2,
+                '[{"label":"Nights","for":"host","amount":18000}]', 18000, 'flexible',
+                '2027-01-01T00:30:00.000Z', '2027-01-01T00:00:00.000Z',
+                '{"pets":true,"smoking":false,"events":false,"checkInFrom":"16:30","checkOutBefore":"10:00"}');
+      INSERT INTO bookings (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, nights,
+                            lines_json, total, cancellation_policy, status, created_at)
+        VALUES ('instant', 'quote', 'loft', 'guest', 'host', '2027-01-10', '2027-01-12', 2, 2,
+                '[{"label":"Nights","for":"host","amount":18000}]', 18000, 'flexible', 'confirmed',
+                '2027-01-01T00:00:02.000Z');
+      INSERT INTO bookings (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, nights,
+                            lines_json, total, cancellation_policy, status, created_at, house_rules_json)
+        VALUES ('moved', 'quote', 'loft', 'guest', 'host', '2027-01-20', '2027-01-22', 2, 2,
+                '[{"label":"Nights","for":"host","amount":24000}]', 24000, 'flexible', 'confirmed',
+                '2027-01-01T00:00:03.000Z',
+                '{"pets":true,"smoking":false,"events":false,"checkInFrom":"16:30","checkOutBefore":"10:00"}');
+      INSERT INTO booking_history (booking_id, status, by_account_id, at)
+        VALUES ('moved', 'confirmed', NULL, '2027-01-01T00:00:03.000Z');
+      INSERT INTO booking_history (booking_id, status, by_account_id, at)
+        VALUES ('moved', 'changed', 'guest', '2027-01-05T10:00:00.000Z');
+    `);
+    before.close();
+
+    const read = () => {
+      const database = openDatabase(path);
+      try {
+        return database
+          .prepare(
+            `SELECT booking_id, version, since, by_account_id, check_in, check_out, guests, lines_json, total,
+                    cancellation_policy, house_rules_json
+               FROM booking_conditions ORDER BY booking_id, version`,
+          )
+          .all();
+      } finally {
+        database.close();
+      }
+    };
+    const conditions = read();
+    const again = read();
+
+    const quoted = '[{"label":"Nights","for":"host","amount":18000}]';
+    const rules = '{"pets":true,"smoking":false,"events":false,"checkInFrom":"16:30","checkOutBefore":"10:00"}';
+    expect(conditions).toEqual([
+      {
+        booking_id: 'instant',
+        version: 1,
+        since: '2027-01-01T00:00:02.000Z',
+        by_account_id: 'guest',
+        check_in: '2027-01-10',
+        check_out: '2027-01-12',
+        guests: 2,
+        lines_json: quoted,
+        total: 18000,
+        cancellation_policy: 'flexible',
+        house_rules_json: rules,
+      },
+      {
+        booking_id: 'moved',
+        version: 1,
+        since: '2027-01-01T00:00:03.000Z',
+        by_account_id: 'guest',
+        check_in: '2027-01-10',
+        check_out: '2027-01-12',
+        guests: 2,
+        lines_json: quoted,
+        total: 18000,
+        cancellation_policy: 'flexible',
+        house_rules_json: rules,
+      },
+      {
+        booking_id: 'moved',
+        version: 2,
+        since: '2027-01-05T10:00:00.000Z',
+        by_account_id: 'guest',
+        check_in: '2027-01-20',
+        check_out: '2027-01-22',
+        guests: 2,
+        lines_json: '[{"label":"Nights","for":"host","amount":24000}]',
+        total: 24000,
+        cancellation_policy: 'flexible',
+        house_rules_json: rules,
+      },
+    ]);
+    expect(again).toEqual(conditions);
+  });
 });
