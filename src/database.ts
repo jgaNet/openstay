@@ -249,6 +249,15 @@ export const MIGRATIONS: readonly string[] = [
    ALTER TABLE bookings ADD COLUMN house_rules_json TEXT NOT NULL
      DEFAULT '{"pets":false,"smoking":false,"events":false,"checkInFrom":"15:00","checkOutBefore":"11:00"}'
      CHECK (json_valid(house_rules_json));`,
+  `-- A traveller saves a listing to their favourites: an account has each listing at most once. \`saved_at\` says when it
+   -- was saved, and the favourites are listed the most recently saved first.
+   CREATE TABLE favourites (
+     account_id TEXT NOT NULL REFERENCES accounts (id),
+     listing_id TEXT NOT NULL REFERENCES listings (id),
+     saved_at   TEXT NOT NULL,
+     PRIMARY KEY (account_id, listing_id)
+   );
+   CREATE INDEX favourites_by_account ON favourites (account_id, saved_at);`,
 ];
 
 /**

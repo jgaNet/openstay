@@ -6,6 +6,8 @@ import { Bookings, bookingRequestTtlFromEnvironment } from './bookings/bookings'
 import { registerBookingRoutes } from './bookings/routes';
 import { openDatabase } from './database';
 import { useErrorHandler } from './http';
+import { Favourites } from './favourites/favourites';
+import { registerFavouriteRoutes } from './favourites/routes';
 import { Listings } from './listings/listings';
 import { registerListingRoutes } from './listings/routes';
 import { Notices, notifyUrlFromEnvironment } from './notices/notices';
@@ -51,6 +53,7 @@ export async function createApplication({
   const quotes = new Quotes(database, listings, quoteTtlSeconds);
   const notices = new Notices(database, notifyService);
   const bookings = new Bookings(database, listings, quotes, notices, bookingRequestTtlSeconds);
+  const favourites = new Favourites(database, listings);
 
   const server = Fastify();
   await server.register(cors);
@@ -61,6 +64,7 @@ export async function createApplication({
       registerListingRoutes(instance, accounts, listings);
       registerQuoteRoutes(instance, accounts, quotes);
       registerBookingRoutes(instance, accounts, bookings);
+      registerFavouriteRoutes(instance, accounts, favourites);
     },
     { prefix: `/${apiPrefix}` },
   );
