@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Account } from '../accounts/accounts';
 import { dayOf, todayAsDay } from '../dates';
-import { nightsOf } from '../listings/calendar';
+import { nightsOf, parseCalendarRange } from '../listings/calendar';
 import { requireObject, requireString } from '../fields';
 import { HttpError } from '../http';
 import { CancellationPolicy, Listings } from '../listings/listings';
@@ -407,6 +407,29 @@ export class Bookings {
     const rows = this.database
       .prepare(`${BOOKING_ROWS} WHERE b.listing_id = ? ORDER BY b.created_at DESC, b.rowid DESC`)
       .all(listingId) as unknown as BookingRow[];
+    return rows.map(row => toBooking(row, now(), actor));
+  }
+
+  /**
+   * The bookings of every listing the signed-in host hosts whose stay shares a night with the range the query names
+   * (`from` up to the night before `to`, as a calendar reads it). Only requested and confirmed bookings are listed,
+   * ordered by check-in, then listing, then booking. An account that is not a host is `403`; a range that is not one
+   * is `400`, as a calendar's is.
+   */
+  listForHost(actor: Account, query: Record<string, unknown>): Booking[] {
+    if (!actor.roles.includes('host')) {
+      throw new HttpError(403, 'only a host has bookings to see');
+    }
+    const range = parseCalendarRange(query);
+    // A waiting request whose time has passed is expired first, so only the requests still waiting are listed.
+    releaseExpiredRequests(this.database, new Date());
+    const rows = this.database
+      .prepare(
+        `${BOOKING_ROWS}
+          WHERE b.host_id = ? AND b.status IN ('requested', 'confirmed') AND b.check_in < ? AND b.check_out > ?
+          ORDER BY b.check_in, b.listing_id, b.id`,
+      )
+      .all(actor.id, range.to, range.from) as unknown as BookingRow[];
     return rows.map(row => toBooking(row, now(), actor));
   }
 
