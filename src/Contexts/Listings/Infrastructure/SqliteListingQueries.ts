@@ -1,6 +1,7 @@
 import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
 
 import { IListingQueries } from '@Contexts/Listings/Domain/Listing/Ports/IListingQueries';
+import { AMENITIES, AmenityName } from '@Contexts/Listings/Domain/Listing/Amenities';
 import { ListingView } from '@Contexts/Listings/Domain/Listing/ListingReadModels';
 import { CancellationPolicy } from '@Contexts/Listings/Domain/Listing/ListingDescription';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
@@ -19,6 +20,12 @@ type Row = {
   max_nights: number;
   tourist_tax: number;
   booking_mode: string;
+  amenities_json: string;
+  pets: number;
+  smoking: number;
+  events: number;
+  check_in_from: string;
+  check_out_before: string;
 };
 
 /** The listings' read models, read from the table the aggregates are saved to. Created by SqliteListings. */
@@ -67,5 +74,18 @@ function toView(row: Row): ListingView {
     maxNights: row.max_nights,
     touristTax: row.tourist_tax,
     bookingMode: row.booking_mode,
+    amenities: amenitiesInListOrder(JSON.parse(row.amenities_json) as string[]),
+    houseRules: {
+      pets: row.pets === 1,
+      smoking: row.smoking === 1,
+      events: row.events === 1,
+      checkInFrom: row.check_in_from,
+      checkOutBefore: row.check_out_before,
+    },
   };
+}
+
+/** The amenities are kept in the order the host gave them, and read in the order of the fixed list. */
+function amenitiesInListOrder(names: string[]): string[] {
+  return [...names].sort((a, b) => AMENITIES.indexOf(a as AmenityName) - AMENITIES.indexOf(b as AmenityName));
 }

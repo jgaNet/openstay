@@ -3,6 +3,8 @@ import { FastifyReply, FastifyRequest } from 'fastify';
 import { Module } from '@Architecture/Application';
 
 import { ArchiveListingCommandEvent } from '@Contexts/Listings/Application/Commands/ArchiveListing/ArchiveListingCommandEvent';
+import { DeclareAmenitiesCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareAmenities/DeclareAmenitiesCommandEvent';
+import { DeclareHouseRulesCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareHouseRules/DeclareHouseRulesCommandEvent';
 import { DescribeListingCommandEvent } from '@Contexts/Listings/Application/Commands/DescribeListing/DescribeListingCommandEvent';
 import { DeclareTouristTaxCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareTouristTax/DeclareTouristTaxCommandEvent';
 import { DraftListingCommandEvent } from '@Contexts/Listings/Application/Commands/DraftListing/DraftListingCommandEvent';
@@ -59,6 +61,37 @@ export class FastifyListingController {
 
     const operation = req.executionContext.eventBus.publish(
       SetStayLimitsCommandEvent.set({ listingId: req.params.id, ...req.body }),
+      req.executionContext,
+    );
+    return reply.code(202).send({ operationId: operation.id });
+  }
+
+  /** Accepted at once: the amenities are checked by the domain when the operation runs; a name it does not hold is its error. */
+  async declareAmenities(
+    req: FastifyRequest<{ Params: { id: string }; Body: { amenities: string[] } }>,
+    reply: FastifyReply,
+  ) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const operation = req.executionContext.eventBus.publish(
+      DeclareAmenitiesCommandEvent.set({ listingId: req.params.id, amenities: req.body.amenities }),
+      req.executionContext,
+    );
+    return reply.code(202).send({ operationId: operation.id });
+  }
+
+  /** Accepted at once: the times and the flags are checked by the domain when the operation runs; a value it does not hold is its error. */
+  async declareHouseRules(
+    req: FastifyRequest<{
+      Params: { id: string };
+      Body: { pets: boolean; smoking: boolean; events: boolean; checkInFrom: string; checkOutBefore: string };
+    }>,
+    reply: FastifyReply,
+  ) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const operation = req.executionContext.eventBus.publish(
+      DeclareHouseRulesCommandEvent.set({ listingId: req.params.id, ...req.body }),
       req.executionContext,
     );
     return reply.code(202).send({ operationId: operation.id });

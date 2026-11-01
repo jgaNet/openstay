@@ -166,3 +166,36 @@ describe('A quote', () => {
     expect(anonymous.status).toBe(401);
   });
 });
+
+describe('The house rules of a quote and of a booking', () => {
+  it('are the listing’s as the quote showed them, and a booking keeps the ones its quote showed', async () => {
+    const host = await account('host-rules-quote@example.com', ['host']);
+    const traveller = await account('traveller-rules-quote@example.com', ['traveller']);
+    const id = await listing(host);
+
+    const rules = { pets: true, smoking: false, events: false, checkInFrom: '14:00', checkOutBefore: '10:30' };
+    expect((await command('PUT', `/listings/${id}/house-rules`, rules, host)).status).toBe('SUCCESS');
+
+    const quoteId = (await ask(traveller, id)).result!.id;
+    expect((await read(quoteId, traveller)).body).toMatchObject({ houseRules: rules });
+
+    // The host changes the rules afterwards: the quote, and the booking made from it, keep them as accepted.
+    const changed = { ...rules, pets: false, checkInFrom: '16:00' };
+    expect((await command('PUT', `/listings/${id}/house-rules`, changed, host)).status).toBe('SUCCESS');
+    expect(((await (await request('GET', `/listings/${id}`)).json()) as { houseRules: unknown }).houseRules).toEqual(
+      changed,
+    );
+    expect((await read(quoteId, traveller)).body).toMatchObject({ houseRules: rules });
+
+    const booked = await command('POST', '/bookings', { quoteId }, traveller);
+    expect(booked.status).toBe('SUCCESS');
+    const booking = (await (await request('GET', `/bookings/${booked.result!.id}`, undefined, traveller)).json()) as {
+      houseRules: unknown;
+    };
+    expect(booking.houseRules).toEqual(rules);
+
+    // A quote given after the change shows the changed rules.
+    const fresh = (await ask(traveller, id, '2027-04-02', '2027-04-05')).result!.id;
+    expect((await read(fresh, traveller)).body).toMatchObject({ houseRules: changed });
+  });
+});

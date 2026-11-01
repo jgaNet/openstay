@@ -19,4 +19,16 @@ export interface ListingView {
   touristTax: number;
   /** How the listing is booked: `instant` until its host sets `request`. */
   bookingMode: string;
+  /** The amenities the listing offers, in the order of the fixed list of amenities; none until declared. */
+  amenities: string[];
+  houseRules: HouseRulesView;
+}
+
+/** The house rules as a screen reads them: what is allowed, and the times of arrival and departure, as HH:MM. */
+export interface HouseRulesView {
+  pets: boolean;
+  smoking: boolean;
+  events: boolean;
+  checkInFrom: string;
+  checkOutBefore: string;
 }

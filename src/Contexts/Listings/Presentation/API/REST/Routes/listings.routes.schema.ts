@@ -43,6 +43,26 @@ export const SetBookingModeBodySchema = {
   properties: { mode: { type: 'string' } },
 } as const;
 
+/** The shape only: each amenity is a name from the list, which is the domain's to refuse. */
+export const DeclareAmenitiesBodySchema = {
+  type: 'object',
+  required: ['amenities'],
+  properties: { amenities: { type: 'array', items: { type: 'string' } } },
+} as const;
+
+/** The shape only: the flags are yes or no, and the times are HH:MM, which is the domain's to refuse. */
+export const DeclareHouseRulesBodySchema = {
+  type: 'object',
+  required: ['pets', 'smoking', 'events', 'checkInFrom', 'checkOutBefore'],
+  properties: {
+    pets: { type: 'boolean' },
+    smoking: { type: 'boolean' },
+    events: { type: 'boolean' },
+    checkInFrom: { type: 'string' },
+    checkOutBefore: { type: 'string' },
+  },
+} as const;
+
 const RefusedSchema = {
   type: 'object',
   properties: { message: { type: 'string' } },
@@ -52,6 +72,19 @@ const AcceptedSchema = {
   type: 'object',
   required: ['operationId'],
   properties: { operationId: { type: 'string' } },
+} as const;
+
+/** The house rules a listing shows: what is allowed, and the times of arrival and departure. */
+export const HouseRulesSchema = {
+  type: 'object',
+  required: ['pets', 'smoking', 'events', 'checkInFrom', 'checkOutBefore'],
+  properties: {
+    pets: { type: 'boolean' },
+    smoking: { type: 'boolean' },
+    events: { type: 'boolean' },
+    checkInFrom: { type: 'string' },
+    checkOutBefore: { type: 'string' },
+  },
 } as const;
 
 const ListingProperties = {
@@ -68,6 +101,8 @@ const ListingProperties = {
   maxNights: { type: 'number' },
   touristTax: { type: 'number' },
   bookingMode: { type: 'string' },
+  amenities: { type: 'array', items: { type: 'string' } },
+  houseRules: HouseRulesSchema,
 } as const;
 
 const ListingSchema = {

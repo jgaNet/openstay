@@ -8,6 +8,18 @@ export interface QuoteLine {
   amount: number;
 }
 
+/**
+ * The house rules of a listing as a quote or a booking keeps them: whether pets, smoking and events are allowed, and the
+ * times guests may arrive from and must leave before, as HH:MM. Copied as they were when the quote was given.
+ */
+export interface HouseRules {
+  pets: boolean;
+  smoking: boolean;
+  events: boolean;
+  checkInFrom: string;
+  checkOutBefore: string;
+}
+
 /** A quote as a screen reads it: the lines it was given with, frozen when it was given. */
 export interface QuoteView {
   id: string;
@@ -21,6 +33,8 @@ export interface QuoteView {
   lines: QuoteLine[];
   total: number;
   cancellationPolicy: string;
+  /** The house rules the listing showed when the quote was given. */
+  houseRules: HouseRules;
   /** When the quote stops being valid, as an ISO instant. */
   validUntil: string;
 }

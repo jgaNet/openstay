@@ -44,6 +44,7 @@ export class FastifyQuoteController {
       lines: quote.lines,
       total: quote.total,
       cancellationPolicy: quote.cancellationPolicy,
+      houseRules: quote.houseRules,
       validUntil: quote.validUntil,
     };
   }

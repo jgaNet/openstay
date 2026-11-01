@@ -2,7 +2,7 @@ import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDataba
 
 import { DAY_MS, parseDay } from '@Contexts/Booking/Domain/Night';
 import { IQuoteQueries } from '@Contexts/Booking/Domain/Quote/Ports/IQuoteQueries';
-import { QuoteLine, QuoteView, totalOf } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
+import { HouseRules, QuoteLine, QuoteView, totalOf } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
 
 import { QuoteRow } from './SqliteQuotes';
 
@@ -28,6 +28,7 @@ export class SqliteQuoteQueries implements IQuoteQueries {
       lines,
       total: totalOf(lines),
       cancellationPolicy: row.cancellation_policy,
+      houseRules: JSON.parse(row.house_rules_json) as HouseRules,
       validUntil: row.valid_until,
     };
   }

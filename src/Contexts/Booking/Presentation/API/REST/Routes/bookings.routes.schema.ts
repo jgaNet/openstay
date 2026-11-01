@@ -42,6 +42,19 @@ export const DecideBookingRequestResSchema = {
   401: RefusedSchema,
 } as const;
 
+/** The house rules a booking kept from its quote: what is allowed, and the times of arrival and departure, as HH:MM. */
+const HouseRulesSchema = {
+  type: 'object',
+  required: ['pets', 'smoking', 'events', 'checkInFrom', 'checkOutBefore'],
+  properties: {
+    pets: { type: 'boolean' },
+    smoking: { type: 'boolean' },
+    events: { type: 'boolean' },
+    checkInFrom: { type: 'string' },
+    checkOutBefore: { type: 'string' },
+  },
+} as const;
+
 const LineSchema = {
   type: 'object',
   required: ['label', 'for', 'amount'],
@@ -72,6 +85,7 @@ const BookingSchema = {
     'lines',
     'total',
     'cancellationPolicy',
+    'houseRules',
     'status',
   ],
   properties: {
@@ -85,6 +99,7 @@ const BookingSchema = {
     lines: { type: 'array', items: LineSchema },
     total: { type: 'number' },
     cancellationPolicy: { type: 'string' },
+    houseRules: HouseRulesSchema,
     status: { type: 'string', enum: ['requested', 'confirmed', 'declined', 'expired', 'cancelled'] },
     expiresAt: { type: 'string', description: 'Only a request waiting for its host has one' },
     cancellation: {

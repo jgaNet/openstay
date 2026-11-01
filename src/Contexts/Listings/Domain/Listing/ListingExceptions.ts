@@ -153,3 +153,58 @@ export class StayLimitsInverted extends Exception {
     });
   }
 }
+
+/** The amenities of a listing are a list of names, which is the domain's to refuse when it is not one. */
+export class InvalidAmenities extends Exception {
+  constructor(amenities: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidAmenities',
+      message: 'The amenities are a list of names from the list of amenities',
+      context: { amenities },
+    });
+  }
+}
+
+/** An amenity outside the fixed list of amenities a listing may offer. */
+export class UnknownAmenity extends Exception {
+  constructor(amenity: unknown) {
+    super({
+      service: 'Listings',
+      type: 'UnknownAmenity',
+      message: 'The amenity is not one a listing may offer',
+      context: { amenity },
+    });
+  }
+}
+
+/** The same amenity named twice in the list a host declares. */
+export class RepeatedAmenity extends Exception {
+  constructor(amenity: unknown) {
+    super({ service: 'Listings', type: 'RepeatedAmenity', message: 'An amenity is named once', context: { amenity } });
+  }
+}
+
+/** A house rule that says whether pets, smoking or events are allowed is yes or no. */
+export class InvalidHouseRule extends Exception {
+  constructor(rule: string, value: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidHouseRule',
+      message: 'Pets, smoking and events are each allowed or not, a yes or a no',
+      context: { rule, value },
+    });
+  }
+}
+
+/** A time of arrival or departure is HH:MM, from 00:00 to 23:59. */
+export class InvalidTime extends Exception {
+  constructor(field: string, value: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidTime',
+      message: 'A time is HH:MM, from 00:00 to 23:59',
+      context: { field, value },
+    });
+  }
+}

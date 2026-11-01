@@ -23,3 +23,9 @@ export class TouristTaxDeclaredEvent extends DomainEvent<{ listingId: string }> 
 
 /** A host set how the listing is booked: instantly, or on request. A request already made stays a request. */
 export class BookingModeSetEvent extends DomainEvent<{ listingId: string; mode: string }> {}
+
+/** A host declared the amenities of a listing: the whole set, which replaces the one before. */
+export class AmenitiesDeclaredEvent extends DomainEvent<{ listingId: string }> {}
+
+/** A host declared the house rules of a listing: pets, smoking and events, and the times of arrival and departure. */
+export class HouseRulesDeclaredEvent extends DomainEvent<{ listingId: string }> {}

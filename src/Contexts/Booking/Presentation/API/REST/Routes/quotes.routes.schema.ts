@@ -30,6 +30,19 @@ export const QuoteStayResSchema = {
   401: RefusedSchema,
 } as const;
 
+/** The house rules a quote shows: what is allowed, and the times of arrival and departure, as HH:MM. */
+const HouseRulesSchema = {
+  type: 'object',
+  required: ['pets', 'smoking', 'events', 'checkInFrom', 'checkOutBefore'],
+  properties: {
+    pets: { type: 'boolean' },
+    smoking: { type: 'boolean' },
+    events: { type: 'boolean' },
+    checkInFrom: { type: 'string' },
+    checkOutBefore: { type: 'string' },
+  },
+} as const;
+
 const LineSchema = {
   type: 'object',
   required: ['label', 'for', 'amount'],
@@ -53,6 +66,7 @@ export const GetQuoteResSchema = {
       'lines',
       'total',
       'cancellationPolicy',
+      'houseRules',
       'validUntil',
     ],
     properties: {
@@ -65,6 +79,7 @@ export const GetQuoteResSchema = {
       lines: { type: 'array', items: LineSchema },
       total: { type: 'number' },
       cancellationPolicy: { type: 'string' },
+      houseRules: HouseRulesSchema,
       validUntil: { type: 'string' },
     },
   },

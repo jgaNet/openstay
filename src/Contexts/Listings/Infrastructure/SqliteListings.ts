@@ -22,6 +22,12 @@ export const LISTINGS_SCHEMA = `
     max_nights INTEGER NOT NULL DEFAULT 365,
     tourist_tax INTEGER NOT NULL DEFAULT 0,
     booking_mode TEXT NOT NULL DEFAULT 'instant',
+    amenities_json TEXT NOT NULL DEFAULT '[]',
+    pets INTEGER NOT NULL DEFAULT 0,
+    smoking INTEGER NOT NULL DEFAULT 0,
+    events INTEGER NOT NULL DEFAULT 0,
+    check_in_from TEXT NOT NULL DEFAULT '15:00',
+    check_out_before TEXT NOT NULL DEFAULT '11:00',
     version INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, seq);
@@ -39,6 +45,16 @@ const TOURIST_TAX_COLUMN = `ALTER TABLE listings ADD COLUMN tourist_tax INTEGER 
 /** The booking mode came last: a database made before it gets `instant`, the mode every listing has until its host sets one. */
 const BOOKING_MODE_COLUMN = `ALTER TABLE listings ADD COLUMN booking_mode TEXT NOT NULL DEFAULT 'instant';`;
 
+/** The amenities and the house rules came last: a database made before them gets none, and the unset rules: 15:00 and 11:00. */
+const AMENITIES_AND_HOUSE_RULES_COLUMNS = `
+  ALTER TABLE listings ADD COLUMN amenities_json TEXT NOT NULL DEFAULT '[]';
+  ALTER TABLE listings ADD COLUMN pets INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE listings ADD COLUMN smoking INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE listings ADD COLUMN events INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE listings ADD COLUMN check_in_from TEXT NOT NULL DEFAULT '15:00';
+  ALTER TABLE listings ADD COLUMN check_out_before TEXT NOT NULL DEFAULT '11:00';
+`;
+
 type Row = {
   id: string;
   host_id: string;
@@ -54,6 +70,12 @@ type Row = {
   max_nights: number;
   tourist_tax: number;
   booking_mode: string;
+  amenities_json: string;
+  pets: number;
+  smoking: number;
+  events: number;
+  check_in_from: string;
+  check_out_before: string;
   version: number;
 };
 
@@ -70,6 +92,7 @@ export class SqliteListings implements IListingRepository {
     if (!columns.includes('min_nights')) connection.exec(STAY_LIMITS_COLUMNS);
     if (!columns.includes('tourist_tax')) connection.exec(TOURIST_TAX_COLUMN);
     if (!columns.includes('booking_mode')) connection.exec(BOOKING_MODE_COLUMN);
+    if (!columns.includes('amenities_json')) connection.exec(AMENITIES_AND_HOUSE_RULES_COLUMNS);
   }
 
   async findById(id: string): Promise<Listing | null> {
@@ -84,7 +107,7 @@ export class SqliteListings implements IListingRepository {
     if (listing.version === 0) {
       connection
         .prepare(
-          'INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, first_published_at, min_nights, max_nights, tourist_tax, booking_mode, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          'INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, first_published_at, min_nights, max_nights, tourist_tax, booking_mode, amenities_json, pets, smoking, events, check_in_from, check_out_before, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         )
         .run(
           s.id,
@@ -101,6 +124,8 @@ export class SqliteListings implements IListingRepository {
           s.maxNights,
           s.touristTax,
           s.bookingMode,
+          JSON.stringify(s.amenities),
+          ...houseRulesColumns(s.houseRules),
           1,
         );
       return Result.ok();
@@ -108,7 +133,7 @@ export class SqliteListings implements IListingRepository {
 
     const { changes } = connection
       .prepare(
-        'UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ?, status = ?, first_published_at = ?, min_nights = ?, max_nights = ?, tourist_tax = ?, booking_mode = ?, version = ? WHERE id = ? AND version = ?',
+        'UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ?, status = ?, first_published_at = ?, min_nights = ?, max_nights = ?, tourist_tax = ?, booking_mode = ?, amenities_json = ?, pets = ?, smoking = ?, events = ?, check_in_from = ?, check_out_before = ?, version = ? WHERE id = ? AND version = ?',
       )
       .run(
         s.title,
@@ -123,6 +148,8 @@ export class SqliteListings implements IListingRepository {
         s.maxNights,
         s.touristTax,
         s.bookingMode,
+        JSON.stringify(s.amenities),
+        ...houseRulesColumns(s.houseRules),
         listing.version + 1,
         s.id,
         listing.version,
@@ -153,6 +180,19 @@ function toSnapshot(row: Row): ListingSnapshot {
     maxNights: row.max_nights,
     touristTax: row.tourist_tax,
     bookingMode: row.booking_mode,
+    amenities: JSON.parse(row.amenities_json) as string[],
+    houseRules: {
+      pets: row.pets === 1,
+      smoking: row.smoking === 1,
+      events: row.events === 1,
+      checkInFrom: row.check_in_from,
+      checkOutBefore: row.check_out_before,
+    },
     version: row.version,
   };
+}
+
+/** The house rules as the five columns that keep them, flags as 0 or 1. */
+function houseRulesColumns(rules: ListingSnapshot['houseRules']): [number, number, number, string, string] {
+  return [rules.pets ? 1 : 0, rules.smoking ? 1 : 0, rules.events ? 1 : 0, rules.checkInFrom, rules.checkOutBefore];
 }

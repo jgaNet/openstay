@@ -28,6 +28,7 @@ const listing: QuotedListing = {
   minNights: 1,
   maxNights: 30,
   touristTax: 0,
+  houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
 };
 const onRequest: BookedListing = { ...listing, bookingMode: 'request' };
 const traveller = new Id('traveller-1');

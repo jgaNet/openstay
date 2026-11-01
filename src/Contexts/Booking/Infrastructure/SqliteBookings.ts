@@ -4,7 +4,9 @@ import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDataba
 import { Booking, BookingChange, BookingSnapshot } from '@Contexts/Booking/Domain/Booking/Booking';
 import { BookingStatus } from '@Contexts/Booking/Domain/Booking/BookingReadModels';
 import { IBookingRepository } from '@Contexts/Booking/Domain/Booking/Ports/IBookingRepository';
-import { QuoteLine } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
+import { HouseRules, QuoteLine } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
+
+import { UNSET_HOUSE_RULES_JSON } from './SqliteQuotes';
 
 /**
  * One row a booking, its lines kept as the quote showed them. The traveller's key is unique for the traveller, so that
@@ -20,6 +22,7 @@ export const BOOKINGS_SCHEMA = `
     check_out TEXT NOT NULL,
     guests INTEGER NOT NULL,
     cancellation_policy TEXT NOT NULL,
+    house_rules_json TEXT NOT NULL DEFAULT ${UNSET_HOUSE_RULES_JSON},
     lines_json TEXT NOT NULL,
     idempotency_key TEXT,
     made_at TEXT NOT NULL,
@@ -37,6 +40,9 @@ const STATUS_COLUMNS = `
   ALTER TABLE bookings ADD COLUMN status TEXT NOT NULL DEFAULT 'confirmed';
   ALTER TABLE bookings ADD COLUMN expires_at TEXT;
 `;
+
+/** The house rules came after the first bookings: a booking made before them keeps the unset rules, as its quote showed them. */
+const HOUSE_RULES_COLUMN = `ALTER TABLE bookings ADD COLUMN house_rules_json TEXT NOT NULL DEFAULT ${UNSET_HOUSE_RULES_JSON};`;
 
 /** The cancellation came last: a booking made before it has none, and is not cancelled. */
 const CANCELLATION_COLUMNS = `
@@ -96,6 +102,7 @@ export type BookingRow = {
   check_out: string;
   guests: number;
   cancellation_policy: string;
+  house_rules_json: string;
   lines_json: string;
   idempotency_key: string | null;
   made_at: string;
@@ -118,6 +125,7 @@ export class SqliteBookings implements IBookingRepository {
     connection.exec(BOOKINGS_SCHEMA);
     const columns = (connection.prepare('PRAGMA table_info(bookings)').all() as { name: string }[]).map(c => c.name);
     if (!columns.includes('status')) connection.exec(STATUS_COLUMNS);
+    if (!columns.includes('house_rules_json')) connection.exec(HOUSE_RULES_COLUMN);
     if (!columns.includes('cancelled_by')) connection.exec(CANCELLATION_COLUMNS);
     connection.exec(WAITING_INDEX);
     const hadHistory = connection
@@ -162,7 +170,7 @@ export class SqliteBookings implements IBookingRepository {
       try {
         connection
           .prepare(
-            'INSERT INTO bookings (id, listing_id, traveller_id, host_id, check_in, check_out, guests, cancellation_policy, lines_json, idempotency_key, made_at, status, expires_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
+            'INSERT INTO bookings (id, listing_id, traveller_id, host_id, check_in, check_out, guests, cancellation_policy, house_rules_json, lines_json, idempotency_key, made_at, status, expires_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
           )
           .run(
             s.id,
@@ -173,6 +181,7 @@ export class SqliteBookings implements IBookingRepository {
             s.checkOut,
             s.guests,
             s.cancellationPolicy,
+            JSON.stringify(s.houseRules),
             JSON.stringify(s.lines),
             s.idempotencyKey,
             s.madeAt,
@@ -228,6 +237,7 @@ function toSnapshot(row: BookingRow): BookingSnapshot {
     checkOut: row.check_out,
     guests: row.guests,
     cancellationPolicy: row.cancellation_policy,
+    houseRules: JSON.parse(row.house_rules_json) as HouseRules,
     lines: JSON.parse(row.lines_json) as QuoteLine[],
     idempotencyKey: row.idempotency_key,
     madeAt: row.made_at,

@@ -12,7 +12,7 @@ import {
   StayShorterThanListingTakes,
   TooManyGuests,
 } from './QuoteExceptions';
-import { QuoteLine } from './QuoteReadModels';
+import { HouseRules, QuoteLine } from './QuoteReadModels';
 import { QuoteStay } from './QuoteStay';
 
 /** The terms of a listing a quote freezes: plain values Booking reads through its port, and nothing else of the listing. */
@@ -28,6 +28,8 @@ export interface QuotedListing {
   maxNights: number;
   /** The tourist tax per guest and per night, in cents. */
   touristTax: number;
+  /** The house rules as the listing states them today; the quote keeps the copy it is given with. */
+  houseRules: HouseRules;
 }
 
 export interface QuoteSnapshot {
@@ -38,6 +40,7 @@ export interface QuoteSnapshot {
   checkOut: string;
   guests: number;
   cancellationPolicy: string;
+  houseRules: HouseRules;
   lines: QuoteLine[];
   validUntil: string;
   /** As stored: validated by `fromSnapshot`, never trusted. */
@@ -54,6 +57,7 @@ export class Quote extends AggregateRoot {
   readonly #travellerId: Id;
   readonly #stay: QuoteStay;
   readonly #cancellationPolicy: string;
+  readonly #houseRules: HouseRules;
   readonly #lines: QuoteLine[];
   readonly #validUntil: Date;
 
@@ -63,6 +67,7 @@ export class Quote extends AggregateRoot {
     travellerId: Id,
     stay: QuoteStay,
     cancellationPolicy: string,
+    houseRules: HouseRules,
     lines: QuoteLine[],
     validUntil: Date,
     version: number,
@@ -72,6 +77,7 @@ export class Quote extends AggregateRoot {
     this.#travellerId = travellerId;
     this.#stay = stay;
     this.#cancellationPolicy = cancellationPolicy;
+    this.#houseRules = houseRules;
     this.#lines = lines;
     this.#validUntil = validUntil;
   }
@@ -119,6 +125,7 @@ export class Quote extends AggregateRoot {
       traveller,
       stay,
       listing.cancellationPolicy,
+      { ...listing.houseRules },
       lines,
       new Date(at.getTime() + ttlSeconds * 1000),
       0,
@@ -140,6 +147,7 @@ export class Quote extends AggregateRoot {
       new Id(snapshot.travellerId),
       stay.data,
       snapshot.cancellationPolicy,
+      { ...snapshot.houseRules },
       snapshot.lines.map(line => ({ ...line })),
       new Date(snapshot.validUntil),
       snapshot.version,
@@ -166,6 +174,11 @@ export class Quote extends AggregateRoot {
     return this.#cancellationPolicy;
   }
 
+  /** The house rules the listing showed when the quote was given: a copy, frozen with the quote. */
+  get houseRules(): HouseRules {
+    return { ...this.#houseRules };
+  }
+
   get validUntil(): Date {
     return this.#validUntil;
   }
@@ -179,6 +192,7 @@ export class Quote extends AggregateRoot {
       checkOut: this.#stay.checkOut,
       guests: this.#stay.guests,
       cancellationPolicy: this.#cancellationPolicy,
+      houseRules: this.houseRules,
       lines: this.lines,
       validUntil: this.#validUntil.toISOString(),
       version: this.version,

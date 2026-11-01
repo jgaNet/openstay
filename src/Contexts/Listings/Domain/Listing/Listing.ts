@@ -7,9 +7,13 @@ import {
   ListingCannotBeSuspended,
   NotYourListing,
 } from './ListingExceptions';
+import { Amenities } from './Amenities';
 import { BookingMode } from './BookingMode';
+import { HouseRules } from './HouseRules';
 import {
+  AmenitiesDeclaredEvent,
   BookingModeSetEvent,
+  HouseRulesDeclaredEvent,
   ListingArchivedEvent,
   ListingDescribedEvent,
   ListingDraftedEvent,
@@ -41,6 +45,16 @@ export interface ListingSnapshot {
   touristTax: number;
   /** How the listing is booked, `instant` or `request`; `instant` until the host sets it. */
   bookingMode: string;
+  /** The amenities the host declared, in the order given; none until the host declares them. */
+  amenities: string[];
+  /** The house rules the host declared: pets, smoking, events, and the times of arrival and departure. */
+  houseRules: {
+    pets: boolean;
+    smoking: boolean;
+    events: boolean;
+    checkInFrom: string;
+    checkOutBefore: string;
+  };
   /** As stored: validated by `fromSnapshot`, never trusted. */
   version: number;
 }
@@ -58,6 +72,8 @@ export class Listing extends AggregateRoot {
   #stayLimits: StayLimits;
   #touristTax: TouristTax;
   #bookingMode: BookingMode;
+  #amenities: Amenities;
+  #houseRules: HouseRules;
 
   private constructor(
     id: Id,
@@ -68,6 +84,8 @@ export class Listing extends AggregateRoot {
     stayLimits: StayLimits,
     touristTax: TouristTax,
     bookingMode: BookingMode,
+    amenities: Amenities,
+    houseRules: HouseRules,
     version: number,
   ) {
     super(id, version);
@@ -78,6 +96,8 @@ export class Listing extends AggregateRoot {
     this.#stayLimits = stayLimits;
     this.#touristTax = touristTax;
     this.#bookingMode = bookingMode;
+    this.#amenities = amenities;
+    this.#houseRules = houseRules;
   }
 
   /** A new listing is a draft. It records that a host drafted it. */
@@ -91,6 +111,8 @@ export class Listing extends AggregateRoot {
       StayLimits.unset(),
       TouristTax.unset(),
       BookingMode.unset(),
+      Amenities.unset(),
+      HouseRules.unset(),
       0,
     );
     listing.record(ListingDraftedEvent.set({ listingId: listing._id.value, hostId: hostId.value }));
@@ -120,6 +142,12 @@ export class Listing extends AggregateRoot {
     const bookingMode = BookingMode.create(snapshot.bookingMode);
     if (bookingMode.isFailure()) throw new Error(`Listing ${snapshot.id} holds an unknown booking mode`);
 
+    const amenities = Amenities.create(snapshot.amenities);
+    if (amenities.isFailure()) throw new Error(`Listing ${snapshot.id} holds invalid amenities`);
+
+    const houseRules = HouseRules.create(snapshot.houseRules);
+    if (houseRules.isFailure()) throw new Error(`Listing ${snapshot.id} holds invalid house rules`);
+
     return new Listing(
       new Id(snapshot.id),
       new Id(snapshot.hostId),
@@ -129,6 +157,8 @@ export class Listing extends AggregateRoot {
       stayLimits.data,
       touristTax.data,
       bookingMode.data,
+      amenities.data,
+      houseRules.data,
       snapshot.version,
     );
   }
@@ -159,6 +189,14 @@ export class Listing extends AggregateRoot {
 
   get bookingMode(): BookingMode {
     return this.#bookingMode;
+  }
+
+  get amenities(): Amenities {
+    return this.#amenities;
+  }
+
+  get houseRules(): HouseRules {
+    return this.#houseRules;
   }
 
   /** The host replaces the description, at any time until the listing is archived. */
@@ -205,6 +243,31 @@ export class Listing extends AggregateRoot {
 
     this.#bookingMode = mode;
     this.record(BookingModeSetEvent.set({ listingId: this._id.value, mode: mode.name }));
+    return Result.ok();
+  }
+
+  /** The host declares the amenities of the listing, replacing the set before, at any time until the listing is archived. */
+  declareAmenities(by: Id, amenities: Amenities): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+
+    this.#amenities = amenities;
+    this.record(AmenitiesDeclaredEvent.set({ listingId: this._id.value }));
+    return Result.ok();
+  }
+
+  /**
+   * The host declares the house rules of the listing, at any time until the listing is archived. A quote given before
+   * keeps the rules it showed, and so does a booking made from it.
+   */
+  declareHouseRules(by: Id, houseRules: HouseRules): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+
+    this.#houseRules = houseRules;
+    this.record(HouseRulesDeclaredEvent.set({ listingId: this._id.value }));
     return Result.ok();
   }
 
@@ -261,6 +324,8 @@ export class Listing extends AggregateRoot {
       maxNights: this.#stayLimits.value.maxNights,
       touristTax: this.#touristTax.value.perGuestPerNight,
       bookingMode: this.#bookingMode.name,
+      amenities: this.#amenities.names,
+      houseRules: { ...this.#houseRules.value },
       version: this.version,
     };
   }

@@ -5,6 +5,8 @@ import { Module } from '@Architecture/Application';
 import { FastifyListingController } from '@Contexts/Listings/Presentation/API/REST/Controllers/FastifyListingController';
 import {
   ActionResSchema,
+  DeclareAmenitiesBodySchema,
+  DeclareHouseRulesBodySchema,
   DeclareTouristTaxBodySchema,
   DescribeListingBodySchema,
   SetBookingModeBodySchema,
@@ -38,6 +40,18 @@ export const listingRoutes = function (
     '/:id/stay-limits',
     { schema: { tags: ['listings'], body: SetStayLimitsBodySchema, response: ActionResSchema } },
     controller.setStayLimits.bind(controller),
+  );
+
+  fastify.put(
+    '/:id/amenities',
+    { schema: { tags: ['listings'], body: DeclareAmenitiesBodySchema, response: ActionResSchema } },
+    controller.declareAmenities.bind(controller),
+  );
+
+  fastify.put(
+    '/:id/house-rules',
+    { schema: { tags: ['listings'], body: DeclareHouseRulesBodySchema, response: ActionResSchema } },
+    controller.declareHouseRules.bind(controller),
   );
 
   fastify.put(

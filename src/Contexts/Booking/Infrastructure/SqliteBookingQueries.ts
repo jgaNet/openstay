@@ -8,7 +8,7 @@ import {
 } from '@Contexts/Booking/Domain/Booking/BookingReadModels';
 import { IBookingQueries } from '@Contexts/Booking/Domain/Booking/Ports/IBookingQueries';
 import { BookingStatus } from '@Contexts/Booking/Domain/Booking/BookingReadModels';
-import { QuoteLine, totalOf } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
+import { HouseRules, QuoteLine, totalOf } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
 
 import { BookingRow } from './SqliteBookings';
 
@@ -77,6 +77,7 @@ function toView(row: BookingRow, at: Date = new Date()): BookingView {
     lines,
     total: totalOf(lines),
     cancellationPolicy: row.cancellation_policy,
+    houseRules: JSON.parse(row.house_rules_json) as HouseRules,
     status,
     ...(status === 'requested' && row.expires_at ? { expiresAt: row.expires_at } : {}),
     ...(status === 'cancelled' && row.cancelled_by && row.cancelled_at && row.refundable !== null

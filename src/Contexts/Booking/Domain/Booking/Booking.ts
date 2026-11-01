@@ -1,7 +1,7 @@
 import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 
 import { Quote } from '@Contexts/Booking/Domain/Quote/Quote';
-import { QuoteLine, totalOf } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
+import { HouseRules, QuoteLine, totalOf } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
 
 import {
   BookingCancelledEvent,
@@ -62,6 +62,8 @@ export interface BookingSnapshot {
   checkOut: string;
   guests: number;
   cancellationPolicy: string;
+  /** The house rules the quote showed, kept as they were accepted. */
+  houseRules: HouseRules;
   lines: QuoteLine[];
   /** The traveller's key for this booking, or null when they sent none. */
   idempotencyKey: string | null;
@@ -138,6 +140,7 @@ export class Booking extends AggregateRoot {
         checkOut: quote.stay.checkOut,
         guests: quote.stay.guests,
         cancellationPolicy: quote.cancellationPolicy,
+        houseRules: quote.houseRules,
         lines: quote.lines,
         idempotencyKey: idempotencyKey ? idempotencyKey.value : null,
         madeAt: at.toISOString(),

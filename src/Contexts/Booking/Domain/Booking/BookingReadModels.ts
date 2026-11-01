@@ -1,4 +1,4 @@
-import { QuoteLine } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
+import { HouseRules, QuoteLine } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
 
 /**
  * Where a booking is. `requested` is a request waiting for its host; `confirmed` is a stay that is kept; `declined` is a
@@ -32,6 +32,8 @@ export interface BookingView {
   lines: QuoteLine[];
   total: number;
   cancellationPolicy: string;
+  /** The house rules the quote showed, as they were accepted. */
+  houseRules: HouseRules;
   status: BookingStatus;
   /** Only a request waiting for its host has one: the moment it expires if nobody decides. */
   expiresAt?: string;

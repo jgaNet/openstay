@@ -1,3 +1,5 @@
+import { HouseRules } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
+
 /** A listing as Booking reads it: what a traveller reads of it, and what Booking decides with. Booking's own words, not Listings' aggregate. */
 export interface ListingTerms {
   id: string;
@@ -16,6 +18,8 @@ export interface ListingTerms {
   touristTax: number;
   /** `instant`, or `request` when a booking waits for the host to accept or decline it. */
   bookingMode: string;
+  /** The house rules the listing states: a quote freezes them as they are when it is given. */
+  houseRules: HouseRules;
 }
 
 /**

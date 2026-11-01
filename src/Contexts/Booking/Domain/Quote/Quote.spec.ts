@@ -17,6 +17,7 @@ const listing: QuotedListing = {
   minNights: 1,
   maxNights: 30,
   touristTax: 500,
+  houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
 };
 
 const stay = (checkIn = '2027-03-02', checkOut = '2027-03-05', guests = 2): QuoteStay =>

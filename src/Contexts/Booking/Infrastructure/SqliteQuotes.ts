@@ -3,9 +3,12 @@ import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDataba
 
 import { IQuoteRepository } from '@Contexts/Booking/Domain/Quote/Ports/IQuoteRepository';
 import { Quote, QuoteSnapshot } from '@Contexts/Booking/Domain/Quote/Quote';
-import { QuoteLine } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
+import { HouseRules, QuoteLine } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
 
-/** One row a quote. Its lines are kept as they were given, so a later change of the listing cannot reach them. */
+/** The house rules a quote made before they were kept get: the unset rules, as a listing shows them until its host declares them. */
+export const UNSET_HOUSE_RULES_JSON = `'{"pets":false,"smoking":false,"events":false,"checkInFrom":"15:00","checkOutBefore":"11:00"}'`;
+
+/** One row a quote. Its lines and its house rules are kept as they were given, so a later change of the listing cannot reach them. */
 export const QUOTES_SCHEMA = `
   CREATE TABLE IF NOT EXISTS quotes (
     id TEXT NOT NULL PRIMARY KEY,
@@ -15,11 +18,15 @@ export const QUOTES_SCHEMA = `
     check_out TEXT NOT NULL,
     guests INTEGER NOT NULL,
     cancellation_policy TEXT NOT NULL,
+    house_rules_json TEXT NOT NULL DEFAULT ${UNSET_HOUSE_RULES_JSON},
     lines_json TEXT NOT NULL,
     valid_until TEXT NOT NULL,
     version INTEGER NOT NULL
   );
 `;
+
+/** The house rules came after the first quotes: a quote made before them gets the unset rules. */
+const HOUSE_RULES_COLUMN = `ALTER TABLE quotes ADD COLUMN house_rules_json TEXT NOT NULL DEFAULT ${UNSET_HOUSE_RULES_JSON};`;
 
 export type QuoteRow = {
   id: string;
@@ -29,6 +36,7 @@ export type QuoteRow = {
   check_out: string;
   guests: number;
   cancellation_policy: string;
+  house_rules_json: string;
   lines_json: string;
   valid_until: string;
   version: number;
@@ -40,7 +48,10 @@ export type QuoteRow = {
  */
 export class SqliteQuotes implements IQuoteRepository {
   constructor(private readonly database: SqliteDatabase) {
-    database.connection.exec(QUOTES_SCHEMA);
+    const { connection } = database;
+    connection.exec(QUOTES_SCHEMA);
+    const columns = (connection.prepare('PRAGMA table_info(quotes)').all() as { name: string }[]).map(c => c.name);
+    if (!columns.includes('house_rules_json')) connection.exec(HOUSE_RULES_COLUMN);
   }
 
   async findById(id: string): Promise<Quote | null> {
@@ -58,7 +69,7 @@ export class SqliteQuotes implements IQuoteRepository {
 
     this.database.connection
       .prepare(
-        'INSERT INTO quotes (id, listing_id, traveller_id, check_in, check_out, guests, cancellation_policy, lines_json, valid_until, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO quotes (id, listing_id, traveller_id, check_in, check_out, guests, cancellation_policy, house_rules_json, lines_json, valid_until, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       )
       .run(
         s.id,
@@ -68,6 +79,7 @@ export class SqliteQuotes implements IQuoteRepository {
         s.checkOut,
         s.guests,
         s.cancellationPolicy,
+        JSON.stringify(s.houseRules),
         JSON.stringify(s.lines),
         s.validUntil,
         1,
@@ -85,6 +97,7 @@ function toSnapshot(row: QuoteRow): QuoteSnapshot {
     checkOut: row.check_out,
     guests: row.guests,
     cancellationPolicy: row.cancellation_policy,
+    houseRules: JSON.parse(row.house_rules_json) as HouseRules,
     lines: JSON.parse(row.lines_json) as QuoteLine[],
     validUntil: row.valid_until,
     version: row.version,

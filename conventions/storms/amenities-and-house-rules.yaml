@@ -3,7 +3,7 @@ schemaVersion: 1
 feature: amenities-and-house-rules
 intent: A host says what a place offers, from a fixed list, and its house rules; a quote shows the rules and a booking keeps
   them as they were accepted.
-done: false
+done: true
 hotSpots:
 - question: Where do amenities and house rules live?
   decision: 'In Listings, as terms of the listing (AmenitiesDeclared, HouseRulesDeclared): a value object keeps the list in

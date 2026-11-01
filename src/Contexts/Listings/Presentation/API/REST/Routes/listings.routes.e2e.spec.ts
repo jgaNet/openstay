@@ -168,3 +168,64 @@ describe('a listing through its life', () => {
     expect((await request('GET', '/listings/mine')).status).toBe(401);
   });
 });
+
+const viewOf = async (id: string, token: string) =>
+  (await (await request('GET', `/listings/${id}`, undefined, token)).json()) as Record<string, unknown>;
+
+describe('PUT /v1/listings/{id}/amenities and /house-rules', () => {
+  it('a host declares the amenities, which replace the set before and read in the order of the list', async () => {
+    const host = await accountWith('host.amenities@example.com', ['host']);
+    const id = ((await command('POST', '/listings', flat, host)).result as { id: string }).id;
+
+    expect(await viewOf(id, host)).toMatchObject({ amenities: [] });
+
+    expect(
+      (await command('PUT', `/listings/${id}/amenities`, { amenities: ['pool', 'wifi', 'air-conditioning'] }, host))
+        .status,
+    ).toBe('SUCCESS');
+    expect(await viewOf(id, host)).toMatchObject({ amenities: ['wifi', 'air-conditioning', 'pool'] });
+
+    expect((await command('PUT', `/listings/${id}/amenities`, { amenities: ['kitchen'] }, host)).status).toBe(
+      'SUCCESS',
+    );
+    expect(await viewOf(id, host)).toMatchObject({ amenities: ['kitchen'] });
+  });
+
+  it('refuses an amenity outside the list, one named twice, and a body that is not a list of names', async () => {
+    const host = await accountWith('host.amenities.refuse@example.com', ['host']);
+    const id = ((await command('POST', '/listings', flat, host)).result as { id: string }).id;
+
+    expect((await command('PUT', `/listings/${id}/amenities`, { amenities: ['jacuzzi'] }, host)).status).toBe('ERROR');
+    expect((await command('PUT', `/listings/${id}/amenities`, { amenities: ['wifi', 'wifi'] }, host)).status).toBe(
+      'ERROR',
+    );
+    expect((await request('PUT', `/listings/${id}/amenities`, { amenities: 'wifi' }, host)).status).toBe(400);
+    expect(await viewOf(id, host)).toMatchObject({ amenities: [] });
+  });
+
+  it('a host declares the house rules; a time that is not HH:MM is refused, and nobody else may declare them', async () => {
+    const host = await accountWith('host.rules@example.com', ['host']);
+    const other = await accountWith('other.host.rules@example.com', ['host']);
+    const id = ((await command('POST', '/listings', flat, host)).result as { id: string }).id;
+    const rules = { pets: true, smoking: false, events: false, checkInFrom: '14:00', checkOutBefore: '10:30' };
+
+    expect(await viewOf(id, host)).toMatchObject({
+      houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
+    });
+
+    expect((await command('PUT', `/listings/${id}/house-rules`, rules, host)).status).toBe('SUCCESS');
+    expect(await viewOf(id, host)).toMatchObject({ houseRules: rules });
+
+    expect((await command('PUT', `/listings/${id}/house-rules`, { ...rules, checkInFrom: '25:00' }, host)).status).toBe(
+      'ERROR',
+    );
+    expect(
+      (await command('PUT', `/listings/${id}/house-rules`, { ...rules, checkOutBefore: 'noon' }, host)).status,
+    ).toBe('ERROR');
+    expect((await command('PUT', `/listings/${id}/house-rules`, rules, other)).status).toBe('ERROR');
+    expect(await viewOf(id, host)).toMatchObject({ houseRules: rules });
+
+    await command('POST', `/listings/${id}/archive`, undefined, host);
+    expect((await command('PUT', `/listings/${id}/house-rules`, { ...rules, pets: false }, host)).status).toBe('ERROR');
+  });
+});
