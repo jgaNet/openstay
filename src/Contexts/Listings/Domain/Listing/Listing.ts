@@ -14,9 +14,11 @@ import {
   ListingPublishedEvent,
   ListingSuspendedEvent,
   StayLimitsSetEvent,
+  TouristTaxDeclaredEvent,
 } from './ListingEvents';
 import { ListingStatus } from './ListingStatus';
 import { StayLimits } from './StayLimits';
+import { TouristTax } from './TouristTax';
 
 export interface ListingSnapshot {
   id: string;
@@ -33,6 +35,8 @@ export interface ListingSnapshot {
   /** The shortest and the longest stay, in nights; 1 and 365 until the host sets them. */
   minNights: number;
   maxNights: number;
+  /** The tourist tax per guest and per night, in cents; 0 until the host declares it. */
+  touristTax: number;
   /** As stored: validated by `fromSnapshot`, never trusted. */
   version: number;
 }
@@ -48,6 +52,7 @@ export class Listing extends AggregateRoot {
   #status: ListingStatus;
   #firstPublishedAt: Date | null;
   #stayLimits: StayLimits;
+  #touristTax: TouristTax;
 
   private constructor(
     id: Id,
@@ -56,6 +61,7 @@ export class Listing extends AggregateRoot {
     status: ListingStatus,
     firstPublishedAt: Date | null,
     stayLimits: StayLimits,
+    touristTax: TouristTax,
     version: number,
   ) {
     super(id, version);
@@ -64,11 +70,21 @@ export class Listing extends AggregateRoot {
     this.#status = status;
     this.#firstPublishedAt = firstPublishedAt;
     this.#stayLimits = stayLimits;
+    this.#touristTax = touristTax;
   }
 
   /** A new listing is a draft. It records that a host drafted it. */
   static create({ hostId, description }: { hostId: Id; description: ListingDescription }): Listing {
-    const listing = new Listing(Id.generate(), hostId, description, ListingStatus.DRAFT, null, StayLimits.unset(), 0);
+    const listing = new Listing(
+      Id.generate(),
+      hostId,
+      description,
+      ListingStatus.DRAFT,
+      null,
+      StayLimits.unset(),
+      TouristTax.unset(),
+      0,
+    );
     listing.record(ListingDraftedEvent.set({ listingId: listing._id.value, hostId: hostId.value }));
     return listing;
   }
@@ -90,6 +106,9 @@ export class Listing extends AggregateRoot {
     const stayLimits = StayLimits.create({ minNights: snapshot.minNights, maxNights: snapshot.maxNights });
     if (stayLimits.isFailure()) throw new Error(`Listing ${snapshot.id} holds invalid stay limits`);
 
+    const touristTax = TouristTax.create(snapshot.touristTax);
+    if (touristTax.isFailure()) throw new Error(`Listing ${snapshot.id} holds an invalid tourist tax`);
+
     return new Listing(
       new Id(snapshot.id),
       new Id(snapshot.hostId),
@@ -97,6 +116,7 @@ export class Listing extends AggregateRoot {
       status,
       snapshot.firstPublishedAt ? new Date(snapshot.firstPublishedAt) : null,
       stayLimits.data,
+      touristTax.data,
       snapshot.version,
     );
   }
@@ -121,6 +141,10 @@ export class Listing extends AggregateRoot {
     return this.#stayLimits;
   }
 
+  get touristTax(): TouristTax {
+    return this.#touristTax;
+  }
+
   /** The host replaces the description, at any time until the listing is archived. */
   describe(by: Id, description: ListingDescription): IResult<undefined> {
     const owned = this.ownedBy(by);
@@ -140,6 +164,17 @@ export class Listing extends AggregateRoot {
 
     this.#stayLimits = stayLimits;
     this.record(StayLimitsSetEvent.set({ listingId: this._id.value }));
+    return Result.ok();
+  }
+
+  /** The host declares the city's tourist tax, at any time until the listing is archived. A quote given before keeps its own. */
+  declareTouristTax(by: Id, touristTax: TouristTax): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+
+    this.#touristTax = touristTax;
+    this.record(TouristTaxDeclaredEvent.set({ listingId: this._id.value }));
     return Result.ok();
   }
 
@@ -194,6 +229,7 @@ export class Listing extends AggregateRoot {
       firstPublishedAt: this.#firstPublishedAt?.toISOString() ?? null,
       minNights: this.#stayLimits.value.minNights,
       maxNights: this.#stayLimits.value.maxNights,
+      touristTax: this.#touristTax.value.perGuestPerNight,
       version: this.version,
     };
   }

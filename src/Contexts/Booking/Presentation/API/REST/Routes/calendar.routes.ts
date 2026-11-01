@@ -10,7 +10,7 @@ import {
   NightRangeBodySchema,
 } from '@Contexts/Booking/Presentation/API/REST/Routes/calendar.routes.schema';
 
-/** Mounted under /listings: a listing's calendar and the nights its host blocks and frees. */
+/** Mounted at the root: a listing's calendar and the nights its host blocks and frees, each route writes its full path. */
 export const calendarRoutes = function (
   fastify: FastifyInstance,
   { bookingModule }: { bookingModule: Module },
@@ -19,19 +19,19 @@ export const calendarRoutes = function (
   const controller = new FastifyCalendarController({ module: bookingModule });
 
   fastify.post(
-    '/:id/block',
+    '/listings/:id/block',
     { schema: { tags: ['listings'], body: NightRangeBodySchema, response: ActionResSchema } },
     controller.block.bind(controller),
   );
 
   fastify.post(
-    '/:id/unblock',
+    '/listings/:id/unblock',
     { schema: { tags: ['listings'], body: NightRangeBodySchema, response: ActionResSchema } },
     controller.unblock.bind(controller),
   );
 
   fastify.get(
-    '/:id/calendar',
+    '/listings/:id/calendar',
     { schema: { tags: ['listings'], querystring: CalendarQuerySchema, response: GetCalendarResSchema } },
     controller.get.bind(controller),
   );

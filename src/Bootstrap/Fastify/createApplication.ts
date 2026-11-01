@@ -16,6 +16,8 @@ import { listingRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes/l
 import { ListingsTerms } from '@Contexts/Booking/Infrastructure/ListingsTerms';
 import { searchRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/search.routes';
 import { calendarRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/calendar.routes';
+import { quoteRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/quotes.routes';
+import { AccountsTravellers } from '@Contexts/Booking/Infrastructure/AccountsTravellers';
 
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 
@@ -27,7 +29,8 @@ import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
  * The Tracker is what a command's `202 { operationId }` is followed at, Accounts is who may sign in and be
  * read, and Listings is the places hosts let, which asks Accounts whether an account is a host (ADR 3).
  * Booking searches the listings, asking Listings for their terms through a port it owns (ADR 4), and keeps the
- * calendar of each listing, which its host blocks and frees (ADR 5).
+ * calendar of each listing, which its host blocks and frees (ADR 5). It asks Accounts whether the caller is a traveller,
+ * through the port it owns (ADR 6), and gives quotes that expire after `QUOTE_TTL_SECONDS` (1800 when not set).
  * A new context is wired here as those are: its module after the others, its routes under its own prefix.
  */
 export async function createApplication({
@@ -38,18 +41,25 @@ export async function createApplication({
     .split(',')
     .filter(Boolean),
   databasePath = ':memory:',
+  quoteTtlSeconds = Number(process.env.QUOTE_TTL_SECONDS || 1800),
 }: {
   logger?: Logger;
   apiPrefix?: string;
   port?: number;
   webOrigins?: string[];
   databasePath?: string;
+  quoteTtlSeconds?: number;
 } = {}): Promise<FastifyApplication> {
   const database = new SqliteDatabase(databasePath);
   const tracker = trackerWiring(database);
   const accounts = accountsWiring(database);
   const listings = listingsWiring(database, new AccountsHosts(accounts.accountQueries));
-  const booking = bookingWiring(database, new ListingsTerms(listings.listingQueries));
+  const booking = bookingWiring(
+    database,
+    new ListingsTerms(listings.listingQueries),
+    new AccountsTravellers(accounts.accountQueries),
+    quoteTtlSeconds,
+  );
 
   const app = new FastifyApplication({
     logger,
@@ -68,8 +78,9 @@ export async function createApplication({
     .registerRoutes('/operations', operationRoutes, { operationsModule: tracker.module })
     .registerRoutes('/accounts', accountRoutes, { accountsModule: accounts.module })
     .registerRoutes('/listings', listingRoutes, { listingsModule: listings.module })
-    .registerRoutes('/listings', searchRoutes, { bookingModule: booking })
-    .registerRoutes('/listings', calendarRoutes, { bookingModule: booking });
+    .registerRoutes('/', searchRoutes, { bookingModule: booking })
+    .registerRoutes('/', calendarRoutes, { bookingModule: booking })
+    .registerRoutes('/', quoteRoutes, { bookingModule: booking });
 
   // The file is closed when the server stops, so that a new application can open it again.
   app.fastify.addHook('onClose', async () => database.close());

@@ -1,0 +1,74 @@
+/**
+ * The body is checked for its shape only: a field missing or of the wrong type is a 400. Whether the stay can be
+ * quoted (a day that is real, a stay of at least one night, a listing that takes it) is the domain's to refuse, as the
+ * operation's error.
+ */
+export const QuoteBodySchema = {
+  type: 'object',
+  required: ['listingId', 'checkIn', 'checkOut', 'guests'],
+  properties: {
+    listingId: { type: 'string' },
+    checkIn: { type: 'string' },
+    checkOut: { type: 'string' },
+    guests: { type: 'number' },
+  },
+} as const;
+
+const RefusedSchema = {
+  type: 'object',
+  properties: { message: { type: 'string' } },
+} as const;
+
+const AcceptedSchema = {
+  type: 'object',
+  required: ['operationId'],
+  properties: { operationId: { type: 'string' } },
+} as const;
+
+export const QuoteStayResSchema = {
+  202: { ...AcceptedSchema, description: 'Accepted: the quote id is the operation result' },
+  401: RefusedSchema,
+} as const;
+
+const LineSchema = {
+  type: 'object',
+  required: ['label', 'for', 'amount'],
+  properties: {
+    label: { type: 'string' },
+    for: { type: 'string', enum: ['host', 'external', 'platform'] },
+    amount: { type: 'number' },
+  },
+} as const;
+
+export const GetQuoteResSchema = {
+  200: {
+    type: 'object',
+    required: [
+      'id',
+      'listingId',
+      'checkIn',
+      'checkOut',
+      'guests',
+      'nights',
+      'lines',
+      'total',
+      'cancellationPolicy',
+      'validUntil',
+    ],
+    properties: {
+      id: { type: 'string' },
+      listingId: { type: 'string' },
+      checkIn: { type: 'string' },
+      checkOut: { type: 'string' },
+      guests: { type: 'number' },
+      nights: { type: 'number' },
+      lines: { type: 'array', items: LineSchema },
+      total: { type: 'number' },
+      cancellationPolicy: { type: 'string' },
+      validUntil: { type: 'string' },
+    },
+  },
+  401: RefusedSchema,
+  403: RefusedSchema,
+  404: { ...RefusedSchema, description: 'No quote the caller asked for has that id' },
+} as const;

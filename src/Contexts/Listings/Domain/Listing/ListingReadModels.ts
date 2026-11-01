@@ -15,4 +15,6 @@ export interface ListingView {
   /** The shortest and the longest stay the listing takes, in nights. */
   minNights: number;
   maxNights: number;
+  /** The city's tourist tax per guest and per night, in cents; 0 until the host declares it. */
+  touristTax: number;
 }

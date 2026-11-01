@@ -1,0 +1,168 @@
+import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { createApplication } from '@Bootstrap/Fastify/createApplication';
+
+/**
+ * A quote over HTTP: the host declares the city's tax; a traveller asks for a quote and reads it, named line by line;
+ * the quote does not change when the host changes the terms afterwards; and each refusal is the operation's error.
+ */
+let app: FastifyApplication;
+let api: string;
+beforeAll(async () => {
+  app = await createApplication();
+  await app.start(0);
+  api = `${app.address}/${app.apiPrefix}`;
+});
+afterAll(() => app.stop());
+
+const request = (method: string, path: string, body?: unknown, token?: string) =>
+  fetch(`${api}${path}`, {
+    method,
+    headers: {
+      ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+
+async function settled(operationId: string, token?: string): Promise<{ status: string; result?: { id: string } }> {
+  for (let attempt = 0; attempt < 200; attempt++) {
+    const record = (await (
+      await fetch(`${api}/operations/${operationId}`, {
+        headers: token ? { authorization: `Bearer ${token}` } : {},
+      })
+    ).json()) as { status: string; result?: { id: string } };
+    if (record.status !== 'PENDING' && record.status !== 'SENT') return record;
+    await new Promise(resolve => setTimeout(resolve, 5));
+  }
+  throw new Error('The operation never ended');
+}
+
+async function command(method: string, path: string, body: unknown, token: string) {
+  const accepted = await request(method, path, body, token);
+  expect(accepted.status).toBe(202);
+  return settled(((await accepted.json()) as { operationId: string }).operationId, token);
+}
+
+async function account(email: string, roles: string[]): Promise<string> {
+  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles });
+  await settled(((await accepted.json()) as { operationId: string }).operationId);
+  const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
+  return ((await login.json()) as { token: string }).token;
+}
+
+const listingBody = {
+  title: 'A place',
+  city: 'Lisbon',
+  capacity: 2,
+  nightlyPrice: 10000,
+  cleaningFee: 2000,
+  cancellationPolicy: 'flexible',
+};
+
+/** Drafts a listing and, unless told otherwise, publishes it. Returns its id. */
+async function listing(token: string, publish = true): Promise<string> {
+  const drafted = await command('POST', '/listings', listingBody, token);
+  const id = drafted.result!.id;
+  if (publish) await command('POST', `/listings/${id}/publish`, undefined, token);
+  return id;
+}
+
+const ask = (token: string, listingId: string, checkIn = '2027-03-02', checkOut = '2027-03-05', guests = 2) =>
+  command('POST', '/quotes', { listingId, checkIn, checkOut, guests }, token);
+
+const read = async (id: string, token: string) => {
+  const response = await request('GET', `/quotes/${id}`, undefined, token);
+  return { status: response.status, body: (await response.json()) as Record<string, unknown> };
+};
+
+describe('A quote', () => {
+  it('names every euro, and keeps the quote as it was given when the host changes the terms afterwards', async () => {
+    const host = await account('host-quote-1@example.com', ['host']);
+    const traveller = await account('traveller-quote-1@example.com', ['traveller']);
+    const id = await listing(host);
+
+    expect((await command('PUT', `/listings/${id}/tourist-tax`, { perGuestPerNight: 500 }, host)).status).toBe(
+      'SUCCESS',
+    );
+    expect(((await (await request('GET', `/listings/${id}`)).json()) as { touristTax: number }).touristTax).toBe(500);
+
+    const given = await ask(traveller, id);
+    expect(given.status).toBe('SUCCESS');
+    const quoteId = given.result!.id;
+
+    const { status, body } = await read(quoteId, traveller);
+    expect(status).toBe(200);
+    expect(body).toMatchObject({
+      id: quoteId,
+      listingId: id,
+      checkIn: '2027-03-02',
+      checkOut: '2027-03-05',
+      guests: 2,
+      nights: 3,
+      total: 35000,
+      cancellationPolicy: 'flexible',
+      lines: [
+        { label: 'Nights', for: 'host', amount: 30000 },
+        { label: 'Cleaning fee', for: 'host', amount: 2000 },
+        { label: 'Tourist tax', for: 'external', amount: 3000 },
+        { label: 'Platform share', for: 'platform', amount: 0 },
+      ],
+    });
+    expect(body).not.toHaveProperty('travellerId');
+    const untilMs = Date.parse(body.validUntil as string) - Date.now();
+    expect(untilMs).toBeGreaterThan(1_700_000);
+    expect(untilMs).toBeLessThanOrEqual(1_800_000);
+
+    // The host changes the price, the fee and the tax; the quote already given stays as it was.
+    expect((await command('PUT', `/listings/${id}/tourist-tax`, { perGuestPerNight: 900 }, host)).status).toBe(
+      'SUCCESS',
+    );
+    expect(
+      (await command('PUT', `/listings/${id}`, { ...listingBody, nightlyPrice: 20000, cleaningFee: 0 }, host)).status,
+    ).toBe('SUCCESS');
+    expect((await read(quoteId, traveller)).body).toEqual(body);
+  });
+
+  it('is read only by the traveller who asked for it', async () => {
+    const host = await account('host-quote-2@example.com', ['host']);
+    const traveller = await account('traveller-quote-2@example.com', ['traveller']);
+    const someoneElse = await account('someone-quote-2@example.com', ['traveller']);
+    const id = await listing(host);
+    const quoteId = (await ask(traveller, id)).result!.id;
+
+    expect((await read(quoteId, someoneElse)).status).toBe(404);
+    expect((await read('no-such-quote', traveller)).status).toBe(404);
+    expect((await request('GET', `/quotes/${quoteId}`)).status).toBe(401);
+  });
+
+  it('is refused as the operation error when the listing, the caller, the guests, the dates or the nights do not take it', async () => {
+    const host = await account('host-quote-3@example.com', ['host']);
+    const traveller = await account('traveller-quote-3@example.com', ['traveller']);
+    const id = await listing(host);
+    const draft = await listing(host, false);
+
+    expect((await ask(host, id)).status).toBe('ERROR');
+    expect((await ask(traveller, draft)).status).toBe('ERROR');
+    expect((await ask(traveller, id, '2027-03-02', '2027-03-05', 3)).status).toBe('ERROR');
+    expect((await ask(traveller, id, '2020-01-02', '2020-01-05')).status).toBe('ERROR');
+    expect((await ask(traveller, id, '2027-03-02', '2027-03-02')).status).toBe('ERROR');
+
+    await command('POST', `/listings/${id}/block`, { from: '2027-03-03', to: '2027-03-04' }, host);
+    expect((await ask(traveller, id)).status).toBe('ERROR');
+    expect((await ask(traveller, id, '2027-03-06', '2027-03-08')).status).toBe('SUCCESS');
+  });
+
+  it('is refused to a caller who is only a host, and to nobody signed in', async () => {
+    const host = await account('host-quote-4@example.com', ['host']);
+    const id = await listing(host);
+
+    expect((await ask(host, id)).status).toBe('ERROR');
+    const anonymous = await request('POST', '/quotes', {
+      listingId: id,
+      checkIn: '2027-03-02',
+      checkOut: '2027-03-05',
+      guests: 2,
+    });
+    expect(anonymous.status).toBe(401);
+  });
+});

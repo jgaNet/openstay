@@ -1,0 +1,82 @@
+import { Exception } from '@Architecture/Domain';
+
+/** Only an account that is a traveller may ask for a quote. */
+export class NotATraveller extends Exception {
+  constructor() {
+    super({ service: 'Booking', type: 'NotATraveller', message: 'Only a traveller may ask for a quote' });
+  }
+}
+
+/** A quote is given for a published listing only. */
+export class ListingNotPublished extends Exception {
+  constructor(status: string) {
+    super({
+      service: 'Booking',
+      type: 'ListingNotPublished',
+      message: 'A quote is given for a published listing only',
+      context: { status },
+    });
+  }
+}
+
+/** A host does not quote a stay at their own listing. */
+export class HostCannotQuoteOwnListing extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'HostCannotQuoteOwnListing',
+      message: 'A host does not quote their own listing',
+    });
+  }
+}
+
+export class TooManyGuests extends Exception {
+  constructor(guests: number, capacity: number) {
+    super({
+      service: 'Booking',
+      type: 'TooManyGuests',
+      message: 'The listing does not take that many guests',
+      context: { guests, capacity },
+    });
+  }
+}
+
+export class CheckInInThePast extends Exception {
+  constructor(checkIn: string) {
+    super({
+      service: 'Booking',
+      type: 'CheckInInThePast',
+      message: 'The check-in is today or later',
+      context: { checkIn },
+    });
+  }
+}
+
+export class StayShorterThanListingTakes extends Exception {
+  constructor(nights: number, minNights: number) {
+    super({
+      service: 'Booking',
+      type: 'StayShorterThanListingTakes',
+      message: 'The listing takes stays of at least its shortest number of nights',
+      context: { nights, minNights },
+    });
+  }
+}
+
+export class StayLongerThanListingTakes extends Exception {
+  constructor(nights: number, maxNights: number) {
+    super({
+      service: 'Booking',
+      type: 'StayLongerThanListingTakes',
+      message: 'The listing takes stays of at most its longest number of nights',
+      context: { nights, maxNights },
+    });
+  }
+}
+
+/** A night of the stay is blocked by its host, or taken: no quote is given for it. */
+export class NightNotBookable extends Exception {
+  constructor() {
+    super({ service: 'Booking', type: 'NightNotBookable', message: 'A night of the stay cannot be booked' });
+  }
+}

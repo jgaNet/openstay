@@ -29,6 +29,13 @@ export const SetStayLimitsBodySchema = {
   properties: { minNights: { type: 'number' }, maxNights: { type: 'number' } },
 } as const;
 
+/** The shape only: the amount is a whole number of cents, 0 or more, which is the domain's to refuse. */
+export const DeclareTouristTaxBodySchema = {
+  type: 'object',
+  required: ['perGuestPerNight'],
+  properties: { perGuestPerNight: { type: 'number' } },
+} as const;
+
 const RefusedSchema = {
   type: 'object',
   properties: { message: { type: 'string' } },
@@ -52,6 +59,7 @@ const ListingProperties = {
   status: { type: 'string', enum: ['draft', 'published', 'suspended', 'archived'] },
   minNights: { type: 'number' },
   maxNights: { type: 'number' },
+  touristTax: { type: 'number' },
 } as const;
 
 const ListingSchema = {

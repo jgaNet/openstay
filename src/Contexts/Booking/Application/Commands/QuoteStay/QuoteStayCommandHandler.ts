@@ -1,0 +1,61 @@
+import { CommandHandler, ExecutionContext } from '@Architecture/Application';
+import { IResult, NotFoundException, Result } from '@Architecture/Domain';
+import { requireSignedIn } from '@SharedKernel/Application/Guards';
+
+import { IListingCalendarRepository } from '@Contexts/Booking/Domain/Calendar/Ports/IListingCalendarRepository';
+import { NotATraveller } from '@Contexts/Booking/Domain/Quote/QuoteExceptions';
+import { IQuoteRepository } from '@Contexts/Booking/Domain/Quote/Ports/IQuoteRepository';
+import { Quote } from '@Contexts/Booking/Domain/Quote/Quote';
+import { QuoteStay } from '@Contexts/Booking/Domain/Quote/QuoteStay';
+import { ITravellers } from '@Contexts/Booking/Application/Ports/ITravellers';
+import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+
+import { QuoteStayCommandEvent } from './QuoteStayCommandEvent';
+
+/**
+ * Gives a traveller a quote for a stay at a listing. The caller must be a traveller (Accounts' answer, through a port);
+ * the listing's terms and its calendar are read, and the quote decides the rest. The quote is saved once, and its
+ * answer is its id, which the caller follows to the quote.
+ */
+export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEvent> {
+  constructor(
+    private readonly listings: IListingTerms,
+    private readonly travellers: ITravellers,
+    private readonly calendars: IListingCalendarRepository,
+    private readonly quotes: IQuoteRepository,
+    private readonly ttlSeconds: number,
+  ) {
+    super();
+  }
+
+  async execute({ payload }: QuoteStayCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
+    const by = requireSignedIn(context, 'Booking');
+    if (by.isFailure()) return by;
+
+    const stay = QuoteStay.create(payload);
+    if (stay.isFailure()) return stay;
+
+    if (!(await this.travellers.isTraveller(by.data.value))) return Result.fail(new NotATraveller());
+
+    const listing = await this.listings.findById(payload.listingId);
+    if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
+
+    const calendar = await this.calendars.findByListing(payload.listingId);
+    const nightsFree = calendar ? calendar.givesEveryNight(stay.data.nightList) : true;
+
+    const quote = Quote.create({
+      listing,
+      traveller: by.data,
+      stay: stay.data,
+      nightsFree,
+      ttlSeconds: this.ttlSeconds,
+    });
+    if (quote.isFailure()) return quote;
+
+    const saved = await this.quotes.save(quote.data);
+    if (saved.isFailure()) return saved;
+
+    this.publishDomainEvents(quote.data, context);
+    return Result.ok({ id: quote.data._id.value });
+  }
+}

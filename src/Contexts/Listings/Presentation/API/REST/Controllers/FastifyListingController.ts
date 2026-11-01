@@ -4,6 +4,7 @@ import { Module } from '@Architecture/Application';
 
 import { ArchiveListingCommandEvent } from '@Contexts/Listings/Application/Commands/ArchiveListing/ArchiveListingCommandEvent';
 import { DescribeListingCommandEvent } from '@Contexts/Listings/Application/Commands/DescribeListing/DescribeListingCommandEvent';
+import { DeclareTouristTaxCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareTouristTax/DeclareTouristTaxCommandEvent';
 import { DraftListingCommandEvent } from '@Contexts/Listings/Application/Commands/DraftListing/DraftListingCommandEvent';
 import { PublishListingCommandEvent } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandEvent';
 import { SetStayLimitsCommandEvent } from '@Contexts/Listings/Application/Commands/SetStayLimits/SetStayLimitsCommandEvent';
@@ -57,6 +58,20 @@ export class FastifyListingController {
 
     const operation = req.executionContext.eventBus.publish(
       SetStayLimitsCommandEvent.set({ listingId: req.params.id, ...req.body }),
+      req.executionContext,
+    );
+    return reply.code(202).send({ operationId: operation.id });
+  }
+
+  /** Accepted at once: the tax is checked by the domain when the operation runs, and a caller who is not the host is its error. */
+  async declareTouristTax(
+    req: FastifyRequest<{ Params: { id: string }; Body: { perGuestPerNight: number } }>,
+    reply: FastifyReply,
+  ) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const operation = req.executionContext.eventBus.publish(
+      DeclareTouristTaxCommandEvent.set({ listingId: req.params.id, ...req.body }),
       req.executionContext,
     );
     return reply.code(202).send({ operationId: operation.id });

@@ -5,6 +5,8 @@ import { ArchiveListingCommandEvent } from '@Contexts/Listings/Application/Comma
 import { ArchiveListingCommandHandler } from '@Contexts/Listings/Application/Commands/ArchiveListing/ArchiveListingCommandHandler';
 import { DescribeListingCommandEvent } from '@Contexts/Listings/Application/Commands/DescribeListing/DescribeListingCommandEvent';
 import { DescribeListingCommandHandler } from '@Contexts/Listings/Application/Commands/DescribeListing/DescribeListingCommandHandler';
+import { DeclareTouristTaxCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareTouristTax/DeclareTouristTaxCommandEvent';
+import { DeclareTouristTaxCommandHandler } from '@Contexts/Listings/Application/Commands/DeclareTouristTax/DeclareTouristTaxCommandHandler';
 import { DraftListingCommandEvent } from '@Contexts/Listings/Application/Commands/DraftListing/DraftListingCommandEvent';
 import { DraftListingCommandHandler } from '@Contexts/Listings/Application/Commands/DraftListing/DraftListingCommandHandler';
 import { PublishListingCommandEvent } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandEvent';
@@ -40,6 +42,7 @@ export function listingsWiring(
       { event: PublishListingCommandEvent, handlers: [new PublishListingCommandHandler(listings)] },
       { event: SuspendListingCommandEvent, handlers: [new SuspendListingCommandHandler(listings)] },
       { event: SetStayLimitsCommandEvent, handlers: [new SetStayLimitsCommandHandler(listings)] },
+      { event: DeclareTouristTaxCommandEvent, handlers: [new DeclareTouristTaxCommandHandler(listings)] },
       { event: ArchiveListingCommandEvent, handlers: [new ArchiveListingCommandHandler(listings)] },
     ],
     queries: [new GetListingQueryHandler(listingQueries), new GetMyListingsQueryHandler(listingQueries)],

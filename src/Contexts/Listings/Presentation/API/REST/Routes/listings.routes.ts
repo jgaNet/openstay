@@ -5,6 +5,7 @@ import { Module } from '@Architecture/Application';
 import { FastifyListingController } from '@Contexts/Listings/Presentation/API/REST/Controllers/FastifyListingController';
 import {
   ActionResSchema,
+  DeclareTouristTaxBodySchema,
   DescribeListingBodySchema,
   SetStayLimitsBodySchema,
   DraftListingBodySchema,
@@ -36,6 +37,12 @@ export const listingRoutes = function (
     '/:id/stay-limits',
     { schema: { tags: ['listings'], body: SetStayLimitsBodySchema, response: ActionResSchema } },
     controller.setStayLimits.bind(controller),
+  );
+
+  fastify.put(
+    '/:id/tourist-tax',
+    { schema: { tags: ['listings'], body: DeclareTouristTaxBodySchema, response: ActionResSchema } },
+    controller.declareTouristTax.bind(controller),
   );
 
   fastify.post(

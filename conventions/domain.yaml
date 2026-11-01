@@ -114,10 +114,11 @@ relationships:
     downstream: Booking
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port
-    planned: true
     why: >-
-      Booking needs to know who is a traveller, and to show each party the other one's email once a stay is
-      confirmed; both facts are Accounts'. Booking asks through ports it owns (Travellers, ContactDetails).
+      Booking needs to know who is a traveller, so that only a traveller is given a quote; that fact is Accounts', and
+      Booking asks for it through a port it owns (Travellers), answered from Accounts' read model (ADR 6). Showing each
+      party the other one's email once a stay is confirmed is Accounts' fact too, and comes with the booking through a
+      port of its own (ContactDetails).
   - upstream: Listings
     downstream: Booking
     patterns: [customer-supplier, anti-corruption-layer]

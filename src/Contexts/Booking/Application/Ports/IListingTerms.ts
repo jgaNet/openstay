@@ -12,6 +12,8 @@ export interface ListingTerms {
   /** The shortest and the longest stay the listing takes, in nights. */
   minNights: number;
   maxNights: number;
+  /** The city's tourist tax per guest and per night, in cents; 0 until the host declares it. */
+  touristTax: number;
 }
 
 /**
@@ -22,7 +24,8 @@ export interface ListingTerms {
  * published, then by id. The order is kept by the answer, not by the caller: the search never sorts what the port
  * returns, and the contract test of the adapter holds it to this order.
  *
- * `findById` answers the listing with that id in whatever state it is, or null when there is none.
+ * `findById` answers the listing with that id in whatever state it is, or null when there is none. A quote reads the
+ * listing's terms through it, and freezes them: the terms are plain values the quote keeps, not a reference (ADR 6).
  */
 export interface IListingTerms {
   findPublishedInCity(city: string, guests: number): Promise<ListingTerms[]>;

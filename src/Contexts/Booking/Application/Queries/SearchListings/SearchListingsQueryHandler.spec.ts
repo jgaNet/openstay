@@ -20,6 +20,7 @@ function listing(id: string, overrides: Partial<ListingTerms> = {}): ListingTerm
     status: 'published',
     minNights: 1,
     maxNights: 365,
+    touristTax: 0,
     ...overrides,
   };
 }

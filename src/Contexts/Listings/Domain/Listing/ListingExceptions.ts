@@ -118,6 +118,18 @@ export class InvalidStayLimit extends Exception {
   }
 }
 
+/** The tourist tax is a whole number of cents per guest and per night, 0 or more. */
+export class InvalidTouristTax extends Exception {
+  constructor(perGuestPerNight: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidTouristTax',
+      message: 'The tourist tax is a whole number of cents per guest and per night, 0 or more',
+      context: { perGuestPerNight },
+    });
+  }
+}
+
 /** The shortest stay is not above the longest. */
 export class StayLimitsInverted extends Exception {
   constructor(minNights: unknown, maxNights: unknown) {

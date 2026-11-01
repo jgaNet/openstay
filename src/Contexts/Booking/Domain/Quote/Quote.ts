@@ -1,0 +1,187 @@
+import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
+
+import { nightOf } from '@Contexts/Booking/Domain/Night';
+
+import { StayQuotedEvent } from './QuoteEvents';
+import {
+  CheckInInThePast,
+  HostCannotQuoteOwnListing,
+  ListingNotPublished,
+  NightNotBookable,
+  StayLongerThanListingTakes,
+  StayShorterThanListingTakes,
+  TooManyGuests,
+} from './QuoteExceptions';
+import { QuoteLine } from './QuoteReadModels';
+import { QuoteStay } from './QuoteStay';
+
+/** The terms of a listing a quote freezes: plain values Booking reads through its port, and nothing else of the listing. */
+export interface QuotedListing {
+  id: string;
+  hostId: string;
+  status: string;
+  capacity: number;
+  nightlyPrice: number;
+  cleaningFee: number;
+  cancellationPolicy: string;
+  minNights: number;
+  maxNights: number;
+  /** The tourist tax per guest and per night, in cents. */
+  touristTax: number;
+}
+
+export interface QuoteSnapshot {
+  id: string;
+  listingId: string;
+  travellerId: string;
+  checkIn: string;
+  checkOut: string;
+  guests: number;
+  cancellationPolicy: string;
+  lines: QuoteLine[];
+  validUntil: string;
+  /** As stored: validated by `fromSnapshot`, never trusted. */
+  version: number;
+}
+
+/**
+ * What a stay would cost, given to one traveller and never changed afterwards. Its lines name every euro: the nights
+ * and the cleaning fee for the host, the tourist tax for the city, and the platform's share, which is zero. It is not
+ * a booking: a quote never booked is a quote, not a stay that did not happen. A quote is valid until `validUntil`.
+ */
+export class Quote extends AggregateRoot {
+  readonly #listingId: string;
+  readonly #travellerId: Id;
+  readonly #stay: QuoteStay;
+  readonly #cancellationPolicy: string;
+  readonly #lines: QuoteLine[];
+  readonly #validUntil: Date;
+
+  private constructor(
+    id: Id,
+    listingId: string,
+    travellerId: Id,
+    stay: QuoteStay,
+    cancellationPolicy: string,
+    lines: QuoteLine[],
+    validUntil: Date,
+    version: number,
+  ) {
+    super(id, version);
+    this.#listingId = listingId;
+    this.#travellerId = travellerId;
+    this.#stay = stay;
+    this.#cancellationPolicy = cancellationPolicy;
+    this.#lines = lines;
+    this.#validUntil = validUntil;
+  }
+
+  /**
+   * Gives a quote for a stay, if the listing takes it: published, not the caller's own, the guests and the nights it
+   * takes, a check-in that is today or later, and every night free (`nightsFree`, read from the listing's calendar).
+   * `at` is the moment the quote is given; the quote is valid for `ttlSeconds` from it. It records that it was given.
+   */
+  static create({
+    listing,
+    traveller,
+    stay,
+    nightsFree,
+    ttlSeconds,
+    at = new Date(),
+  }: {
+    listing: QuotedListing;
+    traveller: Id;
+    stay: QuoteStay;
+    nightsFree: boolean;
+    ttlSeconds: number;
+    at?: Date;
+  }): IResult<Quote> {
+    if (listing.status !== 'published') return Result.fail(new ListingNotPublished(listing.status));
+    if (listing.hostId === traveller.value) return Result.fail(new HostCannotQuoteOwnListing());
+    if (stay.guests > listing.capacity) return Result.fail(new TooManyGuests(stay.guests, listing.capacity));
+    if (stay.checkIn < nightOf(at)) return Result.fail(new CheckInInThePast(stay.checkIn));
+
+    const { nights } = stay;
+    if (nights < listing.minNights) return Result.fail(new StayShorterThanListingTakes(nights, listing.minNights));
+    if (nights > listing.maxNights) return Result.fail(new StayLongerThanListingTakes(nights, listing.maxNights));
+    if (!nightsFree) return Result.fail(new NightNotBookable());
+
+    const lines: QuoteLine[] = [
+      { label: 'Nights', for: 'host', amount: nights * listing.nightlyPrice },
+      { label: 'Cleaning fee', for: 'host', amount: listing.cleaningFee },
+      { label: 'Tourist tax', for: 'external', amount: stay.guests * nights * listing.touristTax },
+      { label: 'Platform share', for: 'platform', amount: 0 },
+    ];
+
+    const quote = new Quote(
+      Id.generate(),
+      listing.id,
+      traveller,
+      stay,
+      listing.cancellationPolicy,
+      lines,
+      new Date(at.getTime() + ttlSeconds * 1000),
+      0,
+    );
+    quote.record(
+      StayQuotedEvent.set({ quoteId: quote._id.value, listingId: listing.id, travellerId: traveller.value }),
+    );
+    return Result.ok(quote);
+  }
+
+  /** Rebuilds a quote from storage. It records nothing: a stored quote is not a new fact. */
+  static fromSnapshot(snapshot: QuoteSnapshot): Quote {
+    const stay = QuoteStay.create({ checkIn: snapshot.checkIn, checkOut: snapshot.checkOut, guests: snapshot.guests });
+    if (stay.isFailure()) throw new Error(`Quote ${snapshot.id} holds an invalid stay`);
+
+    return new Quote(
+      new Id(snapshot.id),
+      snapshot.listingId,
+      new Id(snapshot.travellerId),
+      stay.data,
+      snapshot.cancellationPolicy,
+      snapshot.lines.map(line => ({ ...line })),
+      new Date(snapshot.validUntil),
+      snapshot.version,
+    );
+  }
+
+  get listingId(): string {
+    return this.#listingId;
+  }
+
+  get travellerId(): Id {
+    return this.#travellerId;
+  }
+
+  get stay(): QuoteStay {
+    return this.#stay;
+  }
+
+  get lines(): QuoteLine[] {
+    return this.#lines.map(line => ({ ...line }));
+  }
+
+  get cancellationPolicy(): string {
+    return this.#cancellationPolicy;
+  }
+
+  get validUntil(): Date {
+    return this.#validUntil;
+  }
+
+  toSnapshot(): QuoteSnapshot {
+    return {
+      id: this._id.value,
+      listingId: this.#listingId,
+      travellerId: this.#travellerId.value,
+      checkIn: this.#stay.checkIn,
+      checkOut: this.#stay.checkOut,
+      guests: this.#stay.guests,
+      cancellationPolicy: this.#cancellationPolicy,
+      lines: this.lines,
+      validUntil: this.#validUntil.toISOString(),
+      version: this.version,
+    };
+  }
+}
