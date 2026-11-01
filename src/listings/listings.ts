@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Account } from '../accounts/accounts';
+import { accessToListing } from '../organisations/access';
 import { inWriteTransaction } from '../database';
 import { dayOf, todayAsDay } from '../dates';
 import { queryValue, requireNumber, requireObject, requireString } from '../fields';
@@ -313,6 +314,9 @@ function now(): string {
   return new Date().toISOString();
 }
 
+/** Who may make a change: `host` only, or the host and the managers of its organisation. */
+type ChangeBy = 'host' | 'manager';
+
 /** The listings the application holds, and the rules for who sees and changes each one. */
 export class Listings {
   constructor(private readonly database: DatabaseSync) {}
@@ -345,8 +349,9 @@ export class Listings {
   }
 
   /**
-   * The listing as `viewer` may see it, or `undefined` when it does not exist to them. Anyone sees a
-   * published listing; a listing in any other state is seen by its host only.
+   * The listing as `viewer` may see it as a traveller, or `undefined` when it does not exist to them. Anyone sees a
+   * published listing; a listing in any other state is seen by its host only. Travellers, members included, book
+   * through this, so a member gains nothing over a traveller here.
    */
   findVisible(id: string, viewer: Account | undefined): Listing | undefined {
     const listing = this.find(id);
@@ -359,7 +364,19 @@ export class Listings {
     return undefined;
   }
 
-  /** Replaces every field of the description. Only its host may, and not once it is archived. */
+  /**
+   * The listing as `viewer` may read it: as `findVisible` shows it, and also in any state to the members of its
+   * organisation, managers and viewers alike. Anyone else gets what `findVisible` gives.
+   */
+  findReadable(id: string, viewer: Account | undefined): Listing | undefined {
+    const listing = this.findVisible(id, viewer);
+    if (listing !== undefined || viewer === undefined) {
+      return listing;
+    }
+    return accessToListing(this.database, id, viewer.id) === undefined ? undefined : this.find(id);
+  }
+
+  /** Replaces every field of the description. Only its host or a manager may, and not once it is archived. */
   replace(actor: Account, id: string, body: unknown): Listing {
     const listing = this.forChange(id, actor);
     const description = parseDescription(body);
@@ -400,26 +417,27 @@ export class Listings {
   }
 
   /**
-   * Blocks the nights of a range, so nobody can book them. Only its host may, and not once it is archived.
+   * Blocks the nights of a range, so nobody can book them. Only its host or a manager may, and not once it is archived.
    * A night already blocked stays blocked. Answers the listing.
    */
   blockNights(actor: Account, id: string, body: unknown): Listing {
-    return this.blockAcross(actor, [id], body)[0];
+    return this.blockAcross(actor, [id], body, 'manager')[0];
   }
 
   /**
    * Blocks the nights of one range in every listing `listingIds` names (see `parseListingIds`): all of them, or none.
-   * Each listing is checked as `blockNights` checks it, and one that cannot take the change refuses the whole.
+   * Each listing is checked as `blockNights` checks it, but only its host may change it here, not a manager, and one
+   * that cannot take the change refuses the whole.
    * Answers the listings, in the order named.
    */
   blockNightsAcross(actor: Account, body: unknown): Listing[] {
-    return this.blockAcross(actor, parseListingIds(body), body);
+    return this.blockAcross(actor, parseListingIds(body), body, 'host');
   }
 
   /** Blocks a range in each listing given, as one write: a refusal for any of them changes none. */
-  private blockAcross(actor: Account, ids: string[], body: unknown): Listing[] {
+  private blockAcross(actor: Account, ids: string[], body: unknown, by: ChangeBy): Listing[] {
     return inWriteTransaction(this.database, () => {
-      const listings = ids.map(id => this.forChange(id, actor));
+      const listings = ids.map(id => this.forChange(id, actor, by));
       const range = parseNightRange(body);
       for (const listing of listings) {
         this.refuseIfArchived(listing, 'change its calendar');
@@ -451,7 +469,7 @@ export class Listings {
   }
 
   /**
-   * Frees the nights of a range, so they can be booked again. Only its host may, and not once it is archived.
+   * Frees the nights of a range, so they can be booked again. Only its host or a manager may, and not once it is archived.
    * A night not blocked changes nothing. Answers the listing.
    */
   unblockNights(actor: Account, id: string, body: unknown): Listing {
@@ -466,25 +484,26 @@ export class Listings {
 
   /**
    * Sets a season: each night of a range costs the price given, replacing any price an earlier season set for it.
-   * Only its host may, and not once it is archived. Nights already booked keep the price they were given. Answers the listing.
+   * Only its host or a manager may, and not once it is archived. Nights already booked keep the price they were given. Answers the listing.
    */
   setSeason(actor: Account, id: string, body: unknown): Listing {
-    return this.seasonAcross(actor, [id], body)[0];
+    return this.seasonAcross(actor, [id], body, 'manager')[0];
   }
 
   /**
    * Sets the same season in every listing `listingIds` names (see `parseListingIds`): all of them, or none. Each listing
-   * is checked as `setSeason` checks it, and one that cannot take the change refuses the whole. Answers the listings,
+   * is checked as `setSeason` checks it, but only its host may change it here, not a manager, and one that cannot take
+   * the change refuses the whole. Answers the listings,
    * in the order named.
    */
   setSeasonsAcross(actor: Account, body: unknown): Listing[] {
-    return this.seasonAcross(actor, parseListingIds(body), body);
+    return this.seasonAcross(actor, parseListingIds(body), body, 'host');
   }
 
   /** Sets a season in each listing given, as one write: a refusal for any of them changes none. */
-  private seasonAcross(actor: Account, ids: string[], body: unknown): Listing[] {
+  private seasonAcross(actor: Account, ids: string[], body: unknown, by: ChangeBy): Listing[] {
     return inWriteTransaction(this.database, () => {
-      const listings = ids.map(id => this.forChange(id, actor));
+      const listings = ids.map(id => this.forChange(id, actor, by));
       const season = parseSeason(body);
       for (const listing of listings) {
         this.refuseIfArchived(listing, 'change its seasonal prices');
@@ -507,7 +526,7 @@ export class Listings {
   }
 
   /**
-   * Clears the nights of a range: each goes back to the listing's nightly price. Only its host may, and not once it is
+   * Clears the nights of a range: each goes back to the listing's nightly price. Only its host or a manager may, and not once it is
    * archived. A night with no season changes nothing. Answers the listing.
    */
   clearSeasons(actor: Account, id: string, body: unknown): Listing {
@@ -520,7 +539,7 @@ export class Listings {
     return this.find(id)!;
   }
 
-  /** Sets the shortest and the longest stay the listing takes. Only its host may, and not once it is archived. */
+  /** Sets the shortest and the longest stay the listing takes. Only its host or a manager may, and not once it is archived. */
   setStayLimits(actor: Account, id: string, body: unknown): Listing {
     const listing = this.forChange(id, actor);
     const limits = parseStayLimits(body);
@@ -532,7 +551,7 @@ export class Listings {
   }
 
   /**
-   * Sets how the listing is booked. Only its host may, and not once it is archived. A request already made stays
+   * Sets how the listing is booked. Only its host or a manager may, and not once it is archived. A request already made stays
    * a request whatever the mode becomes. Answers the listing.
    */
   setBookingMode(actor: Account, id: string, body: unknown): Listing {
@@ -568,7 +587,7 @@ export class Listings {
   }
 
   /**
-   * Places the listing: its latitude and longitude, in degrees, replace any earlier place. Only its host may, and not
+   * Places the listing: its latitude and longitude, in degrees, replace any earlier place. Only its host or a manager may, and not
    * once it is archived. Answers the listing.
    */
   setLocation(actor: Account, id: string, body: unknown): Listing {
@@ -581,7 +600,7 @@ export class Listings {
     return this.find(id)!;
   }
 
-  /** Sets the tourist tax per guest and per night. Only its host may, and not once it is archived. */
+  /** Sets the tourist tax per guest and per night. Only its host or a manager may, and not once it is archived. */
   setTouristTax(actor: Account, id: string, body: unknown): Listing {
     const listing = this.forChange(id, actor);
     const perGuestPerNight = parseTouristTax(body);
@@ -591,7 +610,7 @@ export class Listings {
   }
 
   /**
-   * Sets the weekly and the monthly discount together: both replaced, so a 0 switches one off. Only its host may, and
+   * Sets the weekly and the monthly discount together: both replaced, so a 0 switches one off. Only its host or a manager may, and
    * not once it is archived. A quote given before keeps the discount it was given. Answers the listing.
    */
   setDiscounts(actor: Account, id: string, body: unknown): Listing {
@@ -605,7 +624,7 @@ export class Listings {
   }
 
   /**
-   * Sets how much notice a stay needs and how far ahead it may start. Only its host may, and not once it is archived.
+   * Sets how much notice a stay needs and how far ahead it may start. Only its host or a manager may, and not once it is archived.
    * A stay already quoted or booked keeps what it was given. Answers the listing.
    */
   setBookingWindow(actor: Account, id: string, body: unknown): Listing {
@@ -619,7 +638,7 @@ export class Listings {
   }
 
   /**
-   * Sets the days of the week a stay may start on and end on. Only its host may, and not once it is archived.
+   * Sets the days of the week a stay may start on and end on. Only its host or a manager may, and not once it is archived.
    * A stay already quoted or booked keeps what it was given. Answers the listing.
    */
   setArrivalDays(actor: Account, id: string, body: unknown): Listing {
@@ -700,7 +719,7 @@ export class Listings {
    * Anyone who can see the listing reads it; a listing they cannot see is `404`.
    */
   calendar(id: string, viewer: Account | undefined, query: Record<string, unknown>): CalendarNight[] {
-    if (this.findVisible(id, viewer) === undefined) {
+    if (this.findReadable(id, viewer) === undefined) {
       throw new HttpError(404, 'no such listing');
     }
     const range = parseCalendarRange(query);
@@ -742,7 +761,7 @@ export class Listings {
    * it; a listing they cannot see is `404`.
    */
   prices(id: string, viewer: Account | undefined, query: Record<string, unknown>): PriceNight[] {
-    const listing = this.findVisible(id, viewer);
+    const listing = this.findReadable(id, viewer);
     if (listing === undefined) {
       throw new HttpError(404, 'no such listing');
     }
@@ -818,14 +837,25 @@ export class Listings {
     return rows.filter(row => wanted === undefined || cityKey(row.city) === wanted).map(toListing);
   }
 
-  /** The host's own listings, whatever their state, the most recently created first. */
+  /**
+   * The listings the account hosts, and those of the organisations it is a member of, whatever their state, the most
+   * recently created first. An account that hosts none and is a member of none is `403`.
+   */
   listMine(actor: Account): Listing[] {
-    if (!actor.roles.includes('host')) {
+    const memberships = this.database
+      .prepare('SELECT COUNT(*) AS count FROM organisation_members WHERE account_id = ?')
+      .get(actor.id) as { count: number };
+    if (!actor.roles.includes('host') && memberships.count === 0) {
       throw new HttpError(403, 'only a host has listings');
     }
     const rows = this.database
-      .prepare('SELECT * FROM listings WHERE host_id = ? ORDER BY created_at DESC, rowid DESC')
-      .all(actor.id) as unknown as ListingRow[];
+      .prepare(
+        `SELECT * FROM listings
+          WHERE host_id = ?
+             OR organisation_id IN (SELECT organisation_id FROM organisation_members WHERE account_id = ?)
+          ORDER BY created_at DESC, rowid DESC`,
+      )
+      .all(actor.id, actor.id) as unknown as ListingRow[];
     return rows.map(toListing);
   }
 
@@ -842,18 +872,20 @@ export class Listings {
   }
 
   /**
-   * The listing a change is made to. A listing the caller cannot see is `404`, as if it did not exist;
-   * one they can see but are not the host of is `403`.
+   * The listing a change is made to. A listing the caller cannot see is `404`, as if it did not exist. One they can see
+   * is changed by its host, and by a manager of its organisation unless `by` is `host` (the bulk routes under
+   * `/hosts/me`, which are the host's alone). Anyone else, a viewer included, is `403`.
    */
-  private forChange(id: string, actor: Account): Listing {
-    const listing = this.findVisible(id, actor);
+  private forChange(id: string, actor: Account, by: ChangeBy = 'manager'): Listing {
+    const listing = this.findReadable(id, actor);
     if (listing === undefined) {
       throw new HttpError(404, 'no such listing');
     }
-    if (listing.hostId !== actor.id) {
-      throw new HttpError(403, 'only its host can change a listing');
+    const access = accessToListing(this.database, id, actor.id);
+    if (access === 'host' || (access === 'manager' && by === 'manager')) {
+      return listing;
     }
-    return listing;
+    throw new HttpError(403, 'only its host can change a listing');
   }
 
   /** An archived listing changes no more: `409`, saying what the caller tried to change. */

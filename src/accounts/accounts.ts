@@ -29,7 +29,7 @@ interface Credentials {
 }
 
 /** Emails are stored and compared in lower case, so their case never matters. */
-function normalizeEmail(email: string): string {
+export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 

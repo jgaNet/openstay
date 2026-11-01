@@ -115,7 +115,13 @@ describe('organisations', () => {
 
       expect(await read(created.body.id, hostToken)).toEqual({
         status: 200,
-        body: { id: created.body.id, name: 'Harbour Stays Ltd', ownerId: expect.any(String), listingIds: [] },
+        body: {
+          id: created.body.id,
+          name: 'Harbour Stays Ltd',
+          ownerId: expect.any(String),
+          listingIds: [],
+          members: [],
+        },
       });
     });
 
@@ -356,7 +362,13 @@ describe('organisations', () => {
       const list = await mine(hostToken);
       expect(list.status).toBe(200);
       expect(list.body.map((o: { id: string }) => o.id)).toEqual([second, first]);
-      expect(list.body[0]).toEqual({ id: second, name: 'Second', ownerId: expect.any(String), listingIds: [] });
+      expect(list.body[0]).toEqual({
+        id: second,
+        name: 'Second',
+        ownerId: expect.any(String),
+        listingIds: [],
+        members: [],
+      });
     });
 
     it('is empty for a host who has created none', async () => {

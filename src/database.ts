@@ -339,6 +339,16 @@ export const MIGRATIONS: readonly string[] = [
    CREATE INDEX organisations_by_owner ON organisations (owner_id, created_at);
    ALTER TABLE listings ADD COLUMN organisation_id TEXT REFERENCES organisations (id);
    CREATE INDEX listings_by_organisation ON listings (organisation_id);`,
+  `-- An organisation's owner adds accounts as members: a \`manager\` acts on the organisation's listings as their host may, and a
+   -- \`viewer\` only reads them. An account is a member of an organisation at most once, in one role. No member before this.
+   CREATE TABLE organisation_members (
+     organisation_id TEXT NOT NULL REFERENCES organisations (id),
+     account_id      TEXT NOT NULL REFERENCES accounts (id),
+     role            TEXT NOT NULL CHECK (role IN ('manager', 'viewer')),
+     added_at        TEXT NOT NULL,
+     PRIMARY KEY (organisation_id, account_id)
+   );
+   CREATE INDEX organisation_members_by_account ON organisation_members (account_id);`,
 ];
 
 /**

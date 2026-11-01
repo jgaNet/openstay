@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Account } from '../accounts/accounts';
 import { inWriteTransaction } from '../database';
+import { accessToListing } from '../organisations/access';
 import { dayOf, todayAsDay } from '../dates';
 import { nightsOf, parseCalendarRange } from '../listings/calendar';
 import { requireObject, requireString } from '../fields';
@@ -271,7 +272,7 @@ export class Bookings {
   }
 
   /**
-   * The host accepts a waiting request: the booking is `confirmed`, and keeps its nights. Only the host of the listing
+   * The host accepts a waiting request: the booking is `confirmed`, and keeps its nights. Only the host or a manager of the listing
    * may, and only while the request waits. Anyone who can see the booking but is not its host is `403`; a booking that is
    * not waiting, or whose request has expired, is `409`. Answers the booking.
    */
@@ -299,6 +300,11 @@ export class Bookings {
       const row = this.visibleRow(actor, id);
       if (row === undefined) {
         throw new HttpError(404, 'no such booking');
+      }
+      // Its traveller, or those who act as its host: the host and the managers of its organisation. A viewer may not.
+      const access = accessToListing(this.database, row.listing_id, actor.id);
+      if (row.traveller_id !== actor.id && access !== 'host' && access !== 'manager') {
+        throw new HttpError(403, 'only its traveller or its host can cancel a booking');
       }
       if (row.status !== 'confirmed') {
         throw new HttpError(
@@ -398,11 +404,11 @@ export class Bookings {
    * one it can see but is not the host of is `403`.
    */
   listForListing(actor: Account, listingId: string): Booking[] {
-    const listing = this.listings.findVisible(listingId, actor);
+    const listing = this.listings.findReadable(listingId, actor);
     if (listing === undefined) {
       throw new HttpError(404, 'no such listing');
     }
-    if (listing.hostId !== actor.id) {
+    if (accessToListing(this.database, listingId, actor.id) === undefined) {
       throw new HttpError(403, 'only its host can see its bookings');
     }
     const rows = this.database
@@ -434,11 +440,20 @@ export class Bookings {
     return rows.map(row => toBooking(row, now(), actor));
   }
 
-  /** The booking a signed-in account may see: its traveller's or its host's. Anything else is not visible. */
+  /**
+   * The booking a signed-in account may see: its traveller's, its host's, or that of a member of the listing's
+   * organisation (managers and viewers alike). Anything else is not visible.
+   */
   private visibleRow(actor: Account, id: string): BookingRow | undefined {
     return this.database
-      .prepare(`${BOOKING_ROWS} WHERE b.id = ? AND (b.traveller_id = ? OR b.host_id = ?)`)
-      .get(id, actor.id, actor.id) as unknown as BookingRow | undefined;
+      .prepare(
+        `${BOOKING_ROWS}
+          WHERE b.id = ? AND (b.traveller_id = ? OR b.host_id = ? OR EXISTS (
+            SELECT 1 FROM listings AS l
+              JOIN organisation_members AS m ON m.organisation_id = l.organisation_id
+             WHERE l.id = b.listing_id AND m.account_id = ?))`,
+      )
+      .get(id, actor.id, actor.id, actor.id) as unknown as BookingRow | undefined;
   }
 
   /** Accepts or declines a waiting request, in one transaction that first frees the requests that have lapsed. */
@@ -450,7 +465,8 @@ export class Bookings {
       if (row === undefined) {
         throw new HttpError(404, 'no such booking');
       }
-      if (row.host_id !== actor.id) {
+      const access = accessToListing(this.database, row.listing_id, actor.id);
+      if (access !== 'host' && access !== 'manager') {
         throw new HttpError(403, 'only its host can decide a booking');
       }
       if (row.status !== 'requested') {

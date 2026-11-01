@@ -27,7 +27,7 @@ export function registerListingRoutes(server: FastifyInstance, accounts: Account
   server.get('/listings/:id', async (request, reply) => {
     const { id } = request.params as { id: string };
     const viewer = currentAccount(accounts, request.headers.authorization);
-    const listing = listings.findVisible(id, viewer);
+    const listing = listings.findReadable(id, viewer);
     if (listing === undefined) {
       throw new HttpError(404, 'no such listing');
     }
