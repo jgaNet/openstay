@@ -29,6 +29,9 @@ const UNDECLARED_HOUSE_RULES = {
   checkOutBefore: '11:00',
 };
 
+/** The discounts of a listing no host has set them for. */
+const UNDECLARED_DISCOUNTS = { weeklyPercent: 0, monthlyPercent: 0 };
+
 describe('listings', () => {
   let folder: string;
   let databasePath: string;
@@ -126,6 +129,7 @@ describe('listings', () => {
           amenities: [],
           houseRules: UNDECLARED_HOUSE_RULES,
           location: null,
+          discounts: UNDECLARED_DISCOUNTS,
         },
       });
     });
@@ -250,6 +254,7 @@ describe('listings', () => {
         amenities: [],
         houseRules: UNDECLARED_HOUSE_RULES,
         location: null,
+        discounts: UNDECLARED_DISCOUNTS,
       });
       expect((await read(id, token)).body).toMatchObject(replaced);
     });
@@ -484,6 +489,7 @@ describe('listings', () => {
         amenities: [],
         houseRules: UNDECLARED_HOUSE_RULES,
         location: null,
+        discounts: UNDECLARED_DISCOUNTS,
       });
     });
 
@@ -539,6 +545,7 @@ describe('listings', () => {
           amenities: [],
           houseRules: UNDECLARED_HOUSE_RULES,
           location: null,
+          discounts: UNDECLARED_DISCOUNTS,
         },
       ]);
       expect(Object.keys(reply.body[0]).sort()).toEqual(
@@ -559,6 +566,7 @@ describe('listings', () => {
           'title',
           'touristTax',
           'location',
+          'discounts',
         ].sort(),
       );
     });

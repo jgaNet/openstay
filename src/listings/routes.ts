@@ -80,6 +80,11 @@ export function registerListingRoutes(server: FastifyInstance, accounts: Account
     return reply.code(200).send(listings.setTouristTax(signIn(request.headers.authorization), id, request.body));
   });
 
+  server.put('/listings/:id/discounts', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    return reply.code(200).send(listings.setDiscounts(signIn(request.headers.authorization), id, request.body));
+  });
+
   server.put('/listings/:id/amenities', async (request, reply) => {
     const { id } = request.params as { id: string };
     return reply.code(200).send(listings.setAmenities(signIn(request.headers.authorization), id, request.body));

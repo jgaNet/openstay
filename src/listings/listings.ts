@@ -9,6 +9,7 @@ import { CalendarNight, NightRange, nightsOf, parseCalendarRange, parseNightRang
 import { AMENITIES, Amenity, parseAmenities } from './amenities';
 import { parseSeason, PriceNight } from './seasonal-prices';
 import { HouseRules, houseRulesOf, parseHouseRules } from './house-rules';
+import { Discounts, parseDiscounts } from './discounts';
 import { Area, Location, parseArea, parseLocation } from './location';
 
 export const CANCELLATION_POLICIES = ['flexible', 'moderate', 'strict'] as const;
@@ -49,6 +50,8 @@ export interface Listing {
   houseRules: HouseRules;
   /** Where the listing is, in degrees. `null` until the host places it. */
   location: Location | null;
+  /** The weekly and the monthly discount for a longer stay, each a percentage from 0 to 50. Both 0 until set. */
+  discounts: Discounts;
 }
 
 /**
@@ -148,6 +151,8 @@ interface ListingRow {
   house_rules_json: string;
   latitude: number | null;
   longitude: number | null;
+  weekly_percent: number;
+  monthly_percent: number;
 }
 
 function toListing(row: ListingRow): Listing {
@@ -169,6 +174,7 @@ function toListing(row: ListingRow): Listing {
     houseRules: houseRulesOf(row.house_rules_json),
     location:
       row.latitude === null || row.longitude === null ? null : { latitude: row.latitude, longitude: row.longitude },
+    discounts: { weeklyPercent: row.weekly_percent, monthlyPercent: row.monthly_percent },
   };
 }
 
@@ -518,6 +524,20 @@ export class Listings {
     const perGuestPerNight = parseTouristTax(body);
     this.refuseIfArchived(listing, 'change its tourist tax');
     this.database.prepare('UPDATE listings SET tourist_tax = ? WHERE id = ?').run(perGuestPerNight, id);
+    return this.find(id)!;
+  }
+
+  /**
+   * Sets the weekly and the monthly discount together: both replaced, so a 0 switches one off. Only its host may, and
+   * not once it is archived. A quote given before keeps the discount it was given. Answers the listing.
+   */
+  setDiscounts(actor: Account, id: string, body: unknown): Listing {
+    const listing = this.forChange(id, actor);
+    const discounts = parseDiscounts(body);
+    this.refuseIfArchived(listing, 'change its discounts');
+    this.database
+      .prepare('UPDATE listings SET weekly_percent = ?, monthly_percent = ? WHERE id = ?')
+      .run(discounts.weeklyPercent, discounts.monthlyPercent, id);
     return this.find(id)!;
   }
 

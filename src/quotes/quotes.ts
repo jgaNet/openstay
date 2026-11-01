@@ -6,6 +6,7 @@ import { requireNumber, requireObject, requireString } from '../fields';
 import { HttpError } from '../http';
 import { CancellationPolicy, Listings } from '../listings/listings';
 import { HouseRules, houseRulesOf } from '../listings/house-rules';
+import { discountOf } from '../listings/discounts';
 import { secondsFromEnvironment } from '../seconds';
 
 export const DEFAULT_QUOTE_TTL_SECONDS = 1800;
@@ -127,6 +128,7 @@ export class Quotes {
 
   /**
    * Gives a quote to a signed-in account for a listing, a stay and a number of guests, and returns its id.
+   * A stay that gets a discount (see `discountOf`) has it as a line of its own.
    * A listing the account cannot see is `404`, as it is everywhere else; a host asking about their own listing
    * is `403`. Then: a stay the listing does not take, or guests it does not take, is `422`; a stay with a
    * night blocked is `409`.
@@ -154,8 +156,11 @@ export class Quotes {
     const nightsAmount = this.listings
       .nightlyPricesOf(listing, { from: request.checkIn, to: request.checkOut, nights: request.nights })
       .reduce((sum, night) => sum + night.nightlyPrice, 0);
+    // A stay that gets a discount has it as a line of its own, after the nights, and only the nights are discounted.
+    const discount = discountOf(listing.discounts, request.nights, nightsAmount);
     const lines: QuoteLine[] = [
       { label: 'Nights', for: 'host', amount: nightsAmount },
+      ...(discount === undefined ? [] : [{ label: discount.label, for: 'host' as const, amount: discount.amount }]),
       { label: 'Cleaning fee', for: 'host', amount: listing.cleaningFee },
       { label: 'Tourist tax', for: 'external', amount: request.guests * request.nights * listing.touristTax },
       { label: 'Platform share', for: 'platform', amount: 0 },

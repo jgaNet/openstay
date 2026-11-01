@@ -271,6 +271,10 @@ export const MIGRATIONS: readonly string[] = [
      nightly_price INTEGER NOT NULL CHECK (nightly_price >= 100),
      PRIMARY KEY (listing_id, night)
    );`,
+  `-- A host gives a weekly and a monthly discount for longer stays, each a whole percentage from 0 to 50. Both are 0 until
+   -- the host sets them, which is what every listing had before this migration: no discount.
+   ALTER TABLE listings ADD COLUMN weekly_percent INTEGER NOT NULL DEFAULT 0 CHECK (weekly_percent BETWEEN 0 AND 50);
+   ALTER TABLE listings ADD COLUMN monthly_percent INTEGER NOT NULL DEFAULT 0 CHECK (monthly_percent BETWEEN 0 AND 50);`,
 ];
 
 /**
