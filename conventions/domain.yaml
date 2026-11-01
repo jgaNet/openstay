@@ -70,6 +70,12 @@ contexts:
         meaning: one person, known by an email, with a password and one or two roles.
       - term: Role
         meaning: traveller or host; what an account may do.
+      - term: Organisation
+        meaning: a company a host lets places as; its owner is the host who created it.
+      - term: Member
+        meaning: an account its owner brought into an organisation, with a permission.
+      - term: Permission
+        meaning: "manager or viewer, what a member may do on the organisation's listings; not a role, which is traveller or host."
   - id: Listings
     purpose: >-
       The places hosts let: what each one is, what it costs, its terms, and whether it can be found and booked.
@@ -82,6 +88,20 @@ contexts:
         meaning: the state in which travellers can find and book a listing.
       - term: BookingMode
         meaning: how a listing is booked, instant (confirmed at once) or request (the host accepts or declines); instant until its host says otherwise.
+      - term: Amenities
+        meaning: what a place offers, from a fixed list, in its order.
+      - term: House rules
+        meaning: pets, smoking, events, and the times of arrival and departure, as the host declares them.
+      - term: Season
+        meaning: a range of nights priced differently from the listing's nightly price; a later one replaces an earlier one on the nights they share.
+      - term: Discount
+        meaning: a weekly or monthly percentage off the nights of a long stay.
+      - term: Booking window
+        meaning: the fewest days of notice a stay needs, and how far ahead it may start.
+      - term: Arrival days
+        meaning: the weekdays on which a stay may start, and those on which it may end.
+      - term: Location
+        meaning: where a place is, as a latitude and a longitude.
   - id: Booking
     purpose: >-
       Turning nights into stays: the calendar of each listing, quotes, bookings and requests, their cancellation,
@@ -99,6 +119,10 @@ contexts:
         meaning: the nights a request takes while it waits, free again once it runs out, when it is declined or when it expires.
       - term: Refundable
         meaning: what a cancellation owes back; never the same thing as refunded.
+      - term: Hold
+        meaning: nights a traveller keeps from everyone else for a little while, until released, used or past its time.
+      - term: Conditions
+        meaning: what a booking was accepted under, in versions; the first when it is made, one more with each change of its dates.
   - id: Notifications
     purpose: >-
       Telling people what concerns them through an outside service that may refuse or fall silent, until it

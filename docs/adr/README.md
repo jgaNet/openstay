@@ -18,6 +18,7 @@ why, what it costs, and when to revisit it.
 | [11](0011-a-relay-marks-a-fact-published-once-its-reactions-have-finished.md) | The outbox relay keeps an entry pending until its subscribers have finished with it, so a crash during a reaction loses no fact |
 | [12](0012-a-booking-owes-its-host-one-notice-sent-until-accepted.md) | A booking owes its host one notice, from the facts Booking publishes; the notice is offered to an outside service until it accepts it, under one id, and nothing is sent without a service |
 | [13](0013-the-relay-acknowledges-once-reactions-committed.md) | The outbox relay acknowledges an entry once its reactions have committed |
+| [14](0014-the-j3-session-no-new-context.md) | The second series of features needs no new context |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link
