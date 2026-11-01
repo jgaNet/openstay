@@ -15,6 +15,7 @@ why, what it costs, and when to revisit it.
 | [8](0008-cancelling-a-booking.md) | Cancelling a booking: where the refund is worked out, and how it stays owed |
 | [9](0009-the-booking-history-and-contact-details.md) | The booking history and contact details: where they live, and who sees whose email |
 | [11](0011-the-relay-acknowledges-once-reactions-committed.md) | The outbox relay acknowledges an entry once its reactions have committed |
+| [12](0012-the-j3-session-no-new-context.md) | The second series of features needs no new context |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link
