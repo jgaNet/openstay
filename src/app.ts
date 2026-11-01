@@ -2,6 +2,8 @@ import cors from '@fastify/cors';
 import Fastify, { FastifyInstance } from 'fastify';
 import { AccountStore } from './accounts/account-store';
 import { registerAccountRoutes } from './accounts/accounts.routes';
+import { BookingStore } from './bookings/booking-store';
+import { registerBookingRoutes } from './bookings/bookings.routes';
 import { openDatabase } from './database';
 import { ListingStore } from './listings/listing-store';
 import { registerListingRoutes } from './listings/listings.routes';
@@ -41,6 +43,7 @@ export async function createApplication({
   const accounts = new AccountStore(db);
   const listings = new ListingStore(db);
   const quotes = new QuoteStore(db);
+  const bookings = new BookingStore(db);
 
   const server = Fastify();
   server.addHook('onClose', async () => {
@@ -52,6 +55,7 @@ export async function createApplication({
       registerAccountRoutes(api, accounts);
       registerListingRoutes(api, listings, accounts);
       registerQuoteRoutes(api, quotes, listings, accounts, quoteTtlSeconds);
+      registerBookingRoutes(api, bookings, quotes, listings, accounts);
     },
     { prefix: `/${apiPrefix}` },
   );

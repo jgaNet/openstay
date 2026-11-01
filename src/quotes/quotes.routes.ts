@@ -67,7 +67,7 @@ export function registerQuoteRoutes(
         error: `the listing takes stays of ${listing.minNights} to ${listing.maxNights} nights`,
       });
     }
-    if (listings.blockedNights(listing.id, range.from, range.to).size > 0) {
+    if (listings.unavailableNights(listing.id, range.from, range.to).size > 0) {
       return fail(reply, NOT_BOOKABLE);
     }
 

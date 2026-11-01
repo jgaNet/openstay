@@ -3,14 +3,47 @@ import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 /**
+ * Runs `work` in one write transaction. The write lock is taken before `work` reads anything, so no other connection, in
+ * this process or another one on the same file, can change what `work` checked before it writes. All its writes are
+ * kept, or none if it throws.
+ */
+export function transaction<T>(db: DatabaseSync, work: () => T): T {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const result = work();
+    db.exec('COMMIT');
+    return result;
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
+/**
+ * Whether `error` says a unique column or key already holds the value. Checked by shape: errors from the SQLite module
+ * come from another realm.
+ */
+export function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'message' in error &&
+    typeof error.message === 'string' &&
+    error.message.includes('UNIQUE constraint failed')
+  );
+}
+
+/**
  * Opens the SQLite database at `path` (`:memory:` for a throwaway one) and makes sure its tables exist. Every write is
- * committed before the request that made it is answered, so a server stopped abruptly loses nothing acknowledged.
+ * committed before the request that made it is answered, so a server stopped abruptly loses nothing acknowledged. A
+ * connection waits up to five seconds for another one's write to end, so several servers may share the file.
  */
 export function openDatabase(path: string): DatabaseSync {
   if (path !== ':memory:') {
     mkdirSync(dirname(path), { recursive: true });
   }
   const db = new DatabaseSync(path);
+  db.exec('PRAGMA busy_timeout = 5000;');
   db.exec('PRAGMA foreign_keys = ON;');
   if (path !== ':memory:') {
     db.exec('PRAGMA journal_mode = WAL;');
@@ -64,6 +97,33 @@ export function openDatabase(path: string): DatabaseSync {
       cancellation_policy TEXT NOT NULL,
       created_at TEXT NOT NULL,
       valid_until TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS bookings (
+      id TEXT PRIMARY KEY,
+      quote_id TEXT NOT NULL UNIQUE REFERENCES quotes(id),
+      listing_id TEXT NOT NULL REFERENCES listings(id),
+      traveller_id TEXT NOT NULL REFERENCES accounts(id),
+      host_id TEXT NOT NULL REFERENCES accounts(id),
+      check_in TEXT NOT NULL,
+      check_out TEXT NOT NULL,
+      guests INTEGER NOT NULL,
+      lines TEXT NOT NULL,
+      total INTEGER NOT NULL,
+      cancellation_policy TEXT NOT NULL,
+      status TEXT NOT NULL,
+      idempotency_key TEXT,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS bookings_by_traveller ON bookings (traveller_id, created_at);
+    CREATE INDEX IF NOT EXISTS bookings_by_listing ON bookings (listing_id, created_at);
+    CREATE UNIQUE INDEX IF NOT EXISTS bookings_by_idempotency_key
+      ON bookings (traveller_id, idempotency_key) WHERE idempotency_key IS NOT NULL;
+    -- A night is booked once per listing: the primary key is what keeps two bookings from taking the same night.
+    CREATE TABLE IF NOT EXISTS booked_nights (
+      listing_id TEXT NOT NULL REFERENCES listings(id),
+      night TEXT NOT NULL,
+      booking_id TEXT NOT NULL REFERENCES bookings(id),
+      PRIMARY KEY (listing_id, night)
     );
   `);
   // A database made before a listing column existed gets the column. A listing made before `published_at` keeps a

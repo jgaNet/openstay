@@ -16,13 +16,14 @@ const NOT_FOUND: Problem = { status: 404, error: 'there is no such listing' };
 const NOT_THE_HOST: Problem = { status: 403, error: 'only the host of the listing can do this' };
 const ARCHIVED: Problem = { status: 409, error: 'an archived listing cannot be changed' };
 const BODY_IS_NOT_OBJECT: Problem = { status: 400, error: 'the body must be a JSON object' };
+const NIGHT_BOOKED: Problem = { status: 409, error: 'a booked night cannot be blocked' };
 
 function fail(reply: FastifyReply, problem: Problem) {
   return reply.code(problem.status).send({ error: problem.error });
 }
 
 /** The listing as its host sees it. A listing that is someone else's and not published does not exist for them. */
-function ownedListing(listings: ListingStore, id: string, account: Account): Listing | Problem {
+export function ownedListing(listings: ListingStore, id: string, account: Account): Listing | Problem {
   const listing = listings.find(id);
   if (!listing) {
     return NOT_FOUND;
@@ -121,7 +122,7 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
     return reply.code(200).send(listing);
   });
 
-  // Anyone who can see the listing reads its calendar: a night is available unless it is blocked.
+  // Anyone who can see the listing reads its calendar: a night is available unless it is blocked or booked.
   api.get<{ Params: { id: string }; Querystring: Record<string, unknown> }>(
     '/listings/:id/calendar',
     async (request, reply) => {
@@ -137,8 +138,8 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
       if (isProblem(range)) {
         return fail(reply, range);
       }
-      const blocked = listings.blockedNights(listing.id, range.from, range.to);
-      return reply.code(200).send(calendarOf(range, blocked));
+      const unavailable = listings.unavailableNights(listing.id, range.from, range.to);
+      return reply.code(200).send(calendarOf(range, unavailable));
     },
   );
 
@@ -182,7 +183,7 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
   }
 
   // Blocking and freeing take the same range: from `from`, up to the night before `to`. Freeing a night not blocked
-  // changes nothing, and both answer 204 with no body.
+  // changes nothing, and both answer 204 with no body. A booked night cannot be blocked: then no night is, and 409.
   api.post<{ Params: { id: string } }>('/listings/:id/block', async (request, reply) => {
     const found = changeableListing(listings, accounts, request.params.id, request.headers.authorization);
     if (isProblem(found)) {
@@ -195,7 +196,9 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
     if (isProblem(range)) {
       return fail(reply, range);
     }
-    listings.blockNights(found.id, range.nights);
+    if (!listings.blockNights(found.id, range.nights)) {
+      return fail(reply, NIGHT_BOOKED);
+    }
     return reply.code(204).send();
   });
 

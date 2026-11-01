@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
+import { isUniqueViolation } from '../database';
 
 export const ROLES = ['traveller', 'host'] as const;
 export type Role = (typeof ROLES)[number];
@@ -27,17 +28,6 @@ export class EmailTakenError extends Error {
 
 function toAccount(row: AccountRow): Account {
   return { id: row.id, email: row.email, roles: JSON.parse(row.roles) as Role[], passwordHash: row.password_hash };
-}
-
-/** Whether `error` says a unique column already holds the value. Checked by shape: errors from the SQLite module come from another realm. */
-function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'message' in error &&
-    typeof error.message === 'string' &&
-    error.message.includes('UNIQUE constraint failed')
-  );
 }
 
 function hashToken(token: string): string {
