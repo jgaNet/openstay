@@ -262,6 +262,15 @@ export const MIGRATIONS: readonly string[] = [
    -- the host places the listing, and the application sets them together. A listing with no location is found by no area.
    ALTER TABLE listings ADD COLUMN latitude REAL CHECK (latitude BETWEEN -90 AND 90);
    ALTER TABLE listings ADD COLUMN longitude REAL CHECK (longitude BETWEEN -180 AND 180);`,
+  `-- A host may price a night apart from the listing's nightly price: \`nightly_price\` is that night's price in cents, at
+   -- least 100. A night is in this table while a season prices it; a night not in it costs the listing's nightly price.
+   -- Bookings and quotes keep the prices they were given, so a change here does not reach them.
+   CREATE TABLE seasonal_prices (
+     listing_id    TEXT NOT NULL REFERENCES listings (id),
+     night         TEXT NOT NULL,
+     nightly_price INTEGER NOT NULL CHECK (nightly_price >= 100),
+     PRIMARY KEY (listing_id, night)
+   );`,
 ];
 
 /**

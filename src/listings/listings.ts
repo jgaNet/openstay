@@ -7,6 +7,7 @@ import { releaseExpiredRequests } from '../bookings/expiry';
 import { HttpError } from '../http';
 import { CalendarNight, NightRange, nightsOf, parseCalendarRange, parseNightRange, parseStayLimits } from './calendar';
 import { AMENITIES, Amenity, parseAmenities } from './amenities';
+import { parseSeason, PriceNight } from './seasonal-prices';
 import { HouseRules, houseRulesOf, parseHouseRules } from './house-rules';
 import { Area, Location, parseArea, parseLocation } from './location';
 
@@ -413,6 +414,43 @@ export class Listings {
     return this.find(id)!;
   }
 
+  /**
+   * Sets a season: each night of a range costs the price given, replacing any price an earlier season set for it.
+   * Only its host may, and not once it is archived. Nights already booked keep the price they were given. Answers the listing.
+   */
+  setSeason(actor: Account, id: string, body: unknown): Listing {
+    const listing = this.forChange(id, actor);
+    const season = parseSeason(body);
+    this.refuseIfArchived(listing, 'change its seasonal prices');
+    // One statement, so a season is set whole or not at all.
+    this.database
+      .prepare(
+        `WITH RECURSIVE nights (night) AS (
+           SELECT ?
+           UNION ALL
+           SELECT date(night, '+1 day') FROM nights WHERE night < date(?, '-1 day')
+         )
+         INSERT OR REPLACE INTO seasonal_prices (night, listing_id, nightly_price)
+           SELECT night, ?, ? FROM nights`,
+      )
+      .run(season.from, season.to, id, season.nightlyPrice);
+    return this.find(id)!;
+  }
+
+  /**
+   * Clears the nights of a range: each goes back to the listing's nightly price. Only its host may, and not once it is
+   * archived. A night with no season changes nothing. Answers the listing.
+   */
+  clearSeasons(actor: Account, id: string, body: unknown): Listing {
+    const listing = this.forChange(id, actor);
+    const range = parseNightRange(body);
+    this.refuseIfArchived(listing, 'change its seasonal prices');
+    this.database
+      .prepare('DELETE FROM seasonal_prices WHERE listing_id = ? AND night >= ? AND night < ?')
+      .run(id, range.from, range.to);
+    return this.find(id)!;
+  }
+
   /** Sets the shortest and the longest stay the listing takes. Only its host may, and not once it is archived. */
   setStayLimits(actor: Account, id: string, body: unknown): Listing {
     const listing = this.forChange(id, actor);
@@ -532,6 +570,33 @@ export class Listings {
       ).map(row => row.night),
     );
     return nightsOf(range).map(date => ({ date, available: !unavailable.has(date) }));
+  }
+
+  /**
+   * The price of each night of a range, in date order: the season's price where a season prices the night, else the
+   * listing's nightly price. A stay is priced by these, night by night.
+   */
+  nightlyPricesOf(listing: Listing, range: NightRange): PriceNight[] {
+    const seasons = new Map(
+      (
+        this.database
+          .prepare('SELECT night, nightly_price FROM seasonal_prices WHERE listing_id = ? AND night >= ? AND night < ?')
+          .all(listing.id, range.from, range.to) as { night: string; nightly_price: number }[]
+      ).map(row => [row.night, row.nightly_price]),
+    );
+    return nightsOf(range).map(date => ({ date, nightlyPrice: seasons.get(date) ?? listing.nightlyPrice }));
+  }
+
+  /**
+   * The price of each night of a range the listing is read for, in date order. Anyone who can see the listing reads
+   * it; a listing they cannot see is `404`.
+   */
+  prices(id: string, viewer: Account | undefined, query: Record<string, unknown>): PriceNight[] {
+    const listing = this.findVisible(id, viewer);
+    if (listing === undefined) {
+      throw new HttpError(404, 'no such listing');
+    }
+    return this.nightlyPricesOf(listing, parseCalendarRange(query));
   }
 
   /**

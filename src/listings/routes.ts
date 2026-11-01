@@ -95,6 +95,23 @@ export function registerListingRoutes(server: FastifyInstance, accounts: Account
     return reply.code(200).send(listings.setHouseRules(signIn(request.headers.authorization), id, request.body));
   });
 
+  server.post('/listings/:id/seasonal-prices', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    return reply.code(200).send(listings.setSeason(signIn(request.headers.authorization), id, request.body));
+  });
+
+  server.post('/listings/:id/seasonal-prices/clear', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    return reply.code(200).send(listings.clearSeasons(signIn(request.headers.authorization), id, request.body));
+  });
+
+  // Whoever may see the listing reads its prices, so a bad token is refused but no token is not.
+  server.get('/listings/:id/prices', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const viewer = currentAccount(accounts, request.headers.authorization);
+    return reply.code(200).send(listings.prices(id, viewer, request.query as Record<string, unknown>));
+  });
+
   // Whoever may see the listing reads its calendar, so a bad token is refused but no token is not.
   server.get('/listings/:id/calendar', async (request, reply) => {
     const { id } = request.params as { id: string };

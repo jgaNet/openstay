@@ -150,8 +150,12 @@ export class Quotes {
       throw new HttpError(409, 'one of the nights cannot be booked');
     }
 
+    // Each night costs its own price: a season's where one prices it, the listing's nightly price elsewhere.
+    const nightsAmount = this.listings
+      .nightlyPricesOf(listing, { from: request.checkIn, to: request.checkOut, nights: request.nights })
+      .reduce((sum, night) => sum + night.nightlyPrice, 0);
     const lines: QuoteLine[] = [
-      { label: 'Nights', for: 'host', amount: request.nights * listing.nightlyPrice },
+      { label: 'Nights', for: 'host', amount: nightsAmount },
       { label: 'Cleaning fee', for: 'host', amount: listing.cleaningFee },
       { label: 'Tourist tax', for: 'external', amount: request.guests * request.nights * listing.touristTax },
       { label: 'Platform share', for: 'platform', amount: 0 },
