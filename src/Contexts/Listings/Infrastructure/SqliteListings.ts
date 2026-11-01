@@ -18,9 +18,17 @@ export const LISTINGS_SCHEMA = `
     cancellation_policy TEXT NOT NULL,
     status TEXT NOT NULL,
     first_published_at TEXT,
+    min_nights INTEGER NOT NULL DEFAULT 1,
+    max_nights INTEGER NOT NULL DEFAULT 365,
     version INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, seq);
+`;
+
+/** The stay limits came after the first listings: a database made before them gets the unset limits, 1 and 365. */
+const STAY_LIMITS_COLUMNS = `
+  ALTER TABLE listings ADD COLUMN min_nights INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE listings ADD COLUMN max_nights INTEGER NOT NULL DEFAULT 365;
 `;
 
 type Row = {
@@ -34,6 +42,8 @@ type Row = {
   cancellation_policy: string;
   status: string;
   first_published_at: string | null;
+  min_nights: number;
+  max_nights: number;
   version: number;
 };
 
@@ -44,7 +54,10 @@ type Row = {
  */
 export class SqliteListings implements IListingRepository {
   constructor(private readonly database: SqliteDatabase) {
-    database.connection.exec(LISTINGS_SCHEMA);
+    const { connection } = database;
+    connection.exec(LISTINGS_SCHEMA);
+    const columns = (connection.prepare('PRAGMA table_info(listings)').all() as { name: string }[]).map(c => c.name);
+    if (!columns.includes('min_nights')) connection.exec(STAY_LIMITS_COLUMNS);
   }
 
   async findById(id: string): Promise<Listing | null> {
@@ -59,7 +72,7 @@ export class SqliteListings implements IListingRepository {
     if (listing.version === 0) {
       connection
         .prepare(
-          'INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, first_published_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          'INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, first_published_at, min_nights, max_nights, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         )
         .run(
           s.id,
@@ -72,6 +85,8 @@ export class SqliteListings implements IListingRepository {
           s.cancellationPolicy,
           s.status,
           s.firstPublishedAt,
+          s.minNights,
+          s.maxNights,
           1,
         );
       return Result.ok();
@@ -79,7 +94,7 @@ export class SqliteListings implements IListingRepository {
 
     const { changes } = connection
       .prepare(
-        'UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ?, status = ?, first_published_at = ?, version = ? WHERE id = ? AND version = ?',
+        'UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ?, status = ?, first_published_at = ?, min_nights = ?, max_nights = ?, version = ? WHERE id = ? AND version = ?',
       )
       .run(
         s.title,
@@ -90,6 +105,8 @@ export class SqliteListings implements IListingRepository {
         s.cancellationPolicy,
         s.status,
         s.firstPublishedAt,
+        s.minNights,
+        s.maxNights,
         listing.version + 1,
         s.id,
         listing.version,
@@ -116,6 +133,8 @@ function toSnapshot(row: Row): ListingSnapshot {
     cancellationPolicy: row.cancellation_policy,
     status: row.status,
     firstPublishedAt: row.first_published_at,
+    minNights: row.min_nights,
+    maxNights: row.max_nights,
     version: row.version,
   };
 }

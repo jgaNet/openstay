@@ -1,4 +1,4 @@
-/** A listing as a search shows it: what a traveller reads of it. Booking's own words, not Listings' aggregate. */
+/** A listing as Booking reads it: what a traveller reads of it, and what Booking decides with. Booking's own words, not Listings' aggregate. */
 export interface ListingTerms {
   id: string;
   hostId: string;
@@ -9,16 +9,22 @@ export interface ListingTerms {
   cleaningFee: number;
   cancellationPolicy: string;
   status: string;
+  /** The shortest and the longest stay the listing takes, in nights. */
+  minNights: number;
+  maxNights: number;
 }
 
 /**
- * The listings Booking searches, asked of Listings through this port, which Booking owns (ADR 4).
+ * The listings Booking reads, asked of Listings through this port, which Booking owns (ADR 4, ADR 5).
  *
- * Contract: the published listings of the city, whatever its case, that take that many guests, in the stated
- * order, the same for everyone — the lowest nightly price first, then the listing first published, then by id.
- * The order is kept by the answer, not by the caller: the search never sorts what the port returns, and the
- * contract test of the adapter holds it to this order.
+ * Contracts: `findPublishedInCity` answers the published listings of the city, whatever its case, that take that
+ * many guests, in the stated order, the same for everyone — the lowest nightly price first, then the listing first
+ * published, then by id. The order is kept by the answer, not by the caller: the search never sorts what the port
+ * returns, and the contract test of the adapter holds it to this order.
+ *
+ * `findById` answers the listing with that id in whatever state it is, or null when there is none.
  */
 export interface IListingTerms {
   findPublishedInCity(city: string, guests: number): Promise<ListingTerms[]>;
+  findById(listingId: string): Promise<ListingTerms | null>;
 }

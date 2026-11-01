@@ -13,8 +13,10 @@ import {
   ListingDraftedEvent,
   ListingPublishedEvent,
   ListingSuspendedEvent,
+  StayLimitsSetEvent,
 } from './ListingEvents';
 import { ListingStatus } from './ListingStatus';
+import { StayLimits } from './StayLimits';
 
 export interface ListingSnapshot {
   id: string;
@@ -28,6 +30,9 @@ export interface ListingSnapshot {
   status: string;
   /** The moment the listing was first published; a second publication keeps it. */
   firstPublishedAt: string | null;
+  /** The shortest and the longest stay, in nights; 1 and 365 until the host sets them. */
+  minNights: number;
+  maxNights: number;
   /** As stored: validated by `fromSnapshot`, never trusted. */
   version: number;
 }
@@ -42,6 +47,7 @@ export class Listing extends AggregateRoot {
   #description: ListingDescription;
   #status: ListingStatus;
   #firstPublishedAt: Date | null;
+  #stayLimits: StayLimits;
 
   private constructor(
     id: Id,
@@ -49,6 +55,7 @@ export class Listing extends AggregateRoot {
     description: ListingDescription,
     status: ListingStatus,
     firstPublishedAt: Date | null,
+    stayLimits: StayLimits,
     version: number,
   ) {
     super(id, version);
@@ -56,11 +63,12 @@ export class Listing extends AggregateRoot {
     this.#description = description;
     this.#status = status;
     this.#firstPublishedAt = firstPublishedAt;
+    this.#stayLimits = stayLimits;
   }
 
   /** A new listing is a draft. It records that a host drafted it. */
   static create({ hostId, description }: { hostId: Id; description: ListingDescription }): Listing {
-    const listing = new Listing(Id.generate(), hostId, description, ListingStatus.DRAFT, null, 0);
+    const listing = new Listing(Id.generate(), hostId, description, ListingStatus.DRAFT, null, StayLimits.unset(), 0);
     listing.record(ListingDraftedEvent.set({ listingId: listing._id.value, hostId: hostId.value }));
     return listing;
   }
@@ -79,12 +87,16 @@ export class Listing extends AggregateRoot {
     const status = Object.values(ListingStatus).find(each => each === snapshot.status);
     if (!status) throw new Error(`Listing ${snapshot.id} holds an unknown status`);
 
+    const stayLimits = StayLimits.create({ minNights: snapshot.minNights, maxNights: snapshot.maxNights });
+    if (stayLimits.isFailure()) throw new Error(`Listing ${snapshot.id} holds invalid stay limits`);
+
     return new Listing(
       new Id(snapshot.id),
       new Id(snapshot.hostId),
       description.data,
       status,
       snapshot.firstPublishedAt ? new Date(snapshot.firstPublishedAt) : null,
+      stayLimits.data,
       snapshot.version,
     );
   }
@@ -105,6 +117,10 @@ export class Listing extends AggregateRoot {
     return this.#firstPublishedAt;
   }
 
+  get stayLimits(): StayLimits {
+    return this.#stayLimits;
+  }
+
   /** The host replaces the description, at any time until the listing is archived. */
   describe(by: Id, description: ListingDescription): IResult<undefined> {
     const owned = this.ownedBy(by);
@@ -113,6 +129,17 @@ export class Listing extends AggregateRoot {
 
     this.#description = description;
     this.record(ListingDescribedEvent.set({ listingId: this._id.value }));
+    return Result.ok();
+  }
+
+  /** The host sets the shortest and the longest stay, at any time until the listing is archived. */
+  setStayLimits(by: Id, stayLimits: StayLimits): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+
+    this.#stayLimits = stayLimits;
+    this.record(StayLimitsSetEvent.set({ listingId: this._id.value }));
     return Result.ok();
   }
 
@@ -165,6 +192,8 @@ export class Listing extends AggregateRoot {
       cancellationPolicy,
       status: this.#status,
       firstPublishedAt: this.#firstPublishedAt?.toISOString() ?? null,
+      minNights: this.#stayLimits.value.minNights,
+      maxNights: this.#stayLimits.value.maxNights,
       version: this.version,
     };
   }

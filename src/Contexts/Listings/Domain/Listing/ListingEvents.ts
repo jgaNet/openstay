@@ -14,3 +14,6 @@ export class ListingSuspendedEvent extends DomainEvent<{ listingId: string }> {}
 
 /** A listing is gone for good: it changes no more. */
 export class ListingArchivedEvent extends DomainEvent<{ listingId: string }> {}
+
+/** A host changed how short or how long a stay the listing takes. */
+export class StayLimitsSetEvent extends DomainEvent<{ listingId: string }> {}

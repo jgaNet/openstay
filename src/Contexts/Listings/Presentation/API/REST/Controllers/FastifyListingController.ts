@@ -6,6 +6,7 @@ import { ArchiveListingCommandEvent } from '@Contexts/Listings/Application/Comma
 import { DescribeListingCommandEvent } from '@Contexts/Listings/Application/Commands/DescribeListing/DescribeListingCommandEvent';
 import { DraftListingCommandEvent } from '@Contexts/Listings/Application/Commands/DraftListing/DraftListingCommandEvent';
 import { PublishListingCommandEvent } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandEvent';
+import { SetStayLimitsCommandEvent } from '@Contexts/Listings/Application/Commands/SetStayLimits/SetStayLimitsCommandEvent';
 import { SuspendListingCommandEvent } from '@Contexts/Listings/Application/Commands/SuspendListing/SuspendListingCommandEvent';
 import { GetListingQueryHandler } from '@Contexts/Listings/Application/Queries/GetListing/GetListingQueryHandler';
 import { GetMyListingsQueryHandler } from '@Contexts/Listings/Application/Queries/GetMyListings/GetMyListingsQueryHandler';
@@ -42,6 +43,20 @@ export class FastifyListingController {
 
     const operation = req.executionContext.eventBus.publish(
       DescribeListingCommandEvent.set({ ...req.body, listingId: req.params.id }),
+      req.executionContext,
+    );
+    return reply.code(202).send({ operationId: operation.id });
+  }
+
+  /** Accepted at once: the shortest and the longest stay, in nights, are checked by the domain when the operation runs. */
+  async setStayLimits(
+    req: FastifyRequest<{ Params: { id: string }; Body: { minNights: number; maxNights: number } }>,
+    reply: FastifyReply,
+  ) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const operation = req.executionContext.eventBus.publish(
+      SetStayLimitsCommandEvent.set({ listingId: req.params.id, ...req.body }),
       req.executionContext,
     );
     return reply.code(202).send({ operationId: operation.id });

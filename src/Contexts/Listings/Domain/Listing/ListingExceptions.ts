@@ -105,3 +105,27 @@ export class ListingCannotBeSuspended extends Exception {
     });
   }
 }
+
+/** A stay limit is a whole number of nights, from 1 to 365. */
+export class InvalidStayLimit extends Exception {
+  constructor(which: 'minNights' | 'maxNights', value: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidStayLimit',
+      message: `The ${which} is a whole number of nights, from 1 to 365`,
+      context: { [which]: value },
+    });
+  }
+}
+
+/** The shortest stay is not above the longest. */
+export class StayLimitsInverted extends Exception {
+  constructor(minNights: unknown, maxNights: unknown) {
+    super({
+      service: 'Listings',
+      type: 'StayLimitsInverted',
+      message: 'The shortest stay is not longer than the longest',
+      context: { minNights, maxNights },
+    });
+  }
+}

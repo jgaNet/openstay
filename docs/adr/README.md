@@ -9,6 +9,7 @@ why, what it costs, and when to revisit it.
 | [2](0002-state-in-sqlite-and-tokens.md) | What the application knows is kept in SQLite, and a person proves who they are with a token |
 | [3](0003-listings-asks-accounts-whether-a-host.md) | Listings asks Accounts whether an account is a host, through a port it owns, answered from Accounts' read model |
 | [4](0004-booking-searches-listings-through-a-port.md) | Search is Booking's: it asks Listings for the published listings of a city through a port it owns, and keeps those its calendars allow |
+| [5](0005-booking-keeps-the-calendar-and-listings-the-stay-limits.md) | Booking keeps each listing's calendar of blocked nights; the stay limits are a term of the listing that Booking reads through its port |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

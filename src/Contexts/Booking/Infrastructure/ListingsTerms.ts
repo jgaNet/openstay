@@ -1,4 +1,5 @@
 import { ListingTerms, IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import { ListingView } from '@Contexts/Listings/Domain/Listing/ListingReadModels';
 import { IListingQueries } from '@Contexts/Listings/Domain/Listing/Ports/IListingQueries';
 
 /**
@@ -10,16 +11,27 @@ export class ListingsTerms implements IListingTerms {
 
   async findPublishedInCity(city: string, guests: number): Promise<ListingTerms[]> {
     const listings = await this.listings.findPublishedInCity(city, guests);
-    return listings.map(listing => ({
-      id: listing.id,
-      hostId: listing.hostId,
-      title: listing.title,
-      city: listing.city,
-      capacity: listing.capacity,
-      nightlyPrice: listing.nightlyPrice,
-      cleaningFee: listing.cleaningFee,
-      cancellationPolicy: listing.cancellationPolicy,
-      status: listing.status,
-    }));
+    return listings.map(toTerms);
   }
+
+  async findById(listingId: string): Promise<ListingTerms | null> {
+    const listing = await this.listings.findView(listingId);
+    return listing ? toTerms(listing) : null;
+  }
+}
+
+function toTerms(listing: ListingView): ListingTerms {
+  return {
+    id: listing.id,
+    hostId: listing.hostId,
+    title: listing.title,
+    city: listing.city,
+    capacity: listing.capacity,
+    nightlyPrice: listing.nightlyPrice,
+    cleaningFee: listing.cleaningFee,
+    cancellationPolicy: listing.cancellationPolicy,
+    status: listing.status,
+    minNights: listing.minNights,
+    maxNights: listing.maxNights,
+  };
 }

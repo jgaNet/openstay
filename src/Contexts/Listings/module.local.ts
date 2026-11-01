@@ -9,6 +9,8 @@ import { DraftListingCommandEvent } from '@Contexts/Listings/Application/Command
 import { DraftListingCommandHandler } from '@Contexts/Listings/Application/Commands/DraftListing/DraftListingCommandHandler';
 import { PublishListingCommandEvent } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandEvent';
 import { PublishListingCommandHandler } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandHandler';
+import { SetStayLimitsCommandEvent } from '@Contexts/Listings/Application/Commands/SetStayLimits/SetStayLimitsCommandEvent';
+import { SetStayLimitsCommandHandler } from '@Contexts/Listings/Application/Commands/SetStayLimits/SetStayLimitsCommandHandler';
 import { SuspendListingCommandEvent } from '@Contexts/Listings/Application/Commands/SuspendListing/SuspendListingCommandEvent';
 import { SuspendListingCommandHandler } from '@Contexts/Listings/Application/Commands/SuspendListing/SuspendListingCommandHandler';
 import { IHosts } from '@Contexts/Listings/Application/Ports/IHosts';
@@ -37,6 +39,7 @@ export function listingsWiring(
       { event: DescribeListingCommandEvent, handlers: [new DescribeListingCommandHandler(listings)] },
       { event: PublishListingCommandEvent, handlers: [new PublishListingCommandHandler(listings)] },
       { event: SuspendListingCommandEvent, handlers: [new SuspendListingCommandHandler(listings)] },
+      { event: SetStayLimitsCommandEvent, handlers: [new SetStayLimitsCommandHandler(listings)] },
       { event: ArchiveListingCommandEvent, handlers: [new ArchiveListingCommandHandler(listings)] },
     ],
     queries: [new GetListingQueryHandler(listingQueries), new GetMyListingsQueryHandler(listingQueries)],

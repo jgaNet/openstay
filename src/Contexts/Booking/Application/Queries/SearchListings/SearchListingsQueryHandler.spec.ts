@@ -18,6 +18,8 @@ function listing(id: string, overrides: Partial<ListingTerms> = {}): ListingTerm
     cleaningFee: 0,
     cancellationPolicy: 'flexible',
     status: 'published',
+    minNights: 1,
+    maxNights: 365,
     ...overrides,
   };
 }
@@ -29,6 +31,9 @@ class FakeListingTerms implements IListingTerms {
   async findPublishedInCity(city: string, guests: number): Promise<ListingTerms[]> {
     this.asked.push({ city, guests });
     return this.answer;
+  }
+  async findById(id: string): Promise<ListingTerms | null> {
+    return this.answer.find(listing => listing.id === id) ?? null;
   }
 }
 

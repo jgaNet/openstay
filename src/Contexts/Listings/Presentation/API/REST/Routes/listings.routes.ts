@@ -6,6 +6,7 @@ import { FastifyListingController } from '@Contexts/Listings/Presentation/API/RE
 import {
   ActionResSchema,
   DescribeListingBodySchema,
+  SetStayLimitsBodySchema,
   DraftListingBodySchema,
   DraftListingResSchema,
   GetListingResSchema,
@@ -29,6 +30,12 @@ export const listingRoutes = function (
     '/:id',
     { schema: { tags: ['listings'], body: DescribeListingBodySchema, response: ActionResSchema } },
     controller.describe.bind(controller),
+  );
+
+  fastify.put(
+    '/:id/stay-limits',
+    { schema: { tags: ['listings'], body: SetStayLimitsBodySchema, response: ActionResSchema } },
+    controller.setStayLimits.bind(controller),
   );
 
   fastify.post(

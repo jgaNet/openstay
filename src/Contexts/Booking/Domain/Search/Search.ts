@@ -1,6 +1,7 @@
 import { IResult, Result, ValueObject } from '@Architecture/Domain';
 
 import { DatesNotPaired, InvalidDate, InvalidGuests, NoNight, SearchNeedsCity } from './SearchExceptions';
+import { DAY_MS, parseDay } from '@Contexts/Booking/Domain/Night';
 
 /** A stay: its check-in, its check-out (both UTC midnights) and its nights, from the first to the night before the last. */
 export interface Stay {
@@ -15,8 +16,6 @@ export interface SearchDetails {
   stay: Stay | null;
   guests: number;
 }
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * A search that makes sense, validated as a whole. The city is trimmed and matched by the search whatever its
@@ -60,11 +59,4 @@ function parseStay(checkIn: unknown, checkOut: unknown): IResult<Stay | null> {
   const nights = (to.getTime() - from.getTime()) / DAY_MS;
   if (nights < 1) return Result.fail(new NoNight(checkIn, checkOut));
   return Result.ok({ checkIn: from, checkOut: to, nights });
-}
-
-/** A day written YYYY-MM-DD, as a UTC midnight; anything else, or a day the calendar does not have, is null. */
-function parseDay(raw: unknown): Date | null {
-  if (typeof raw !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
-  const day = new Date(`${raw}T00:00:00Z`);
-  return Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== raw ? null : day;
 }

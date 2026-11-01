@@ -22,6 +22,13 @@ export const DraftListingBodySchema = {
 
 export const DescribeListingBodySchema = DraftListingBodySchema;
 
+/** The shape only: the values (1 to 365, the shortest not above the longest) are the domain's to refuse. */
+export const SetStayLimitsBodySchema = {
+  type: 'object',
+  required: ['minNights', 'maxNights'],
+  properties: { minNights: { type: 'number' }, maxNights: { type: 'number' } },
+} as const;
+
 const RefusedSchema = {
   type: 'object',
   properties: { message: { type: 'string' } },
@@ -43,6 +50,8 @@ const ListingProperties = {
   cleaningFee: { type: 'number' },
   cancellationPolicy: { type: 'string', enum: ['flexible', 'moderate', 'strict'] },
   status: { type: 'string', enum: ['draft', 'published', 'suspended', 'archived'] },
+  minNights: { type: 'number' },
+  maxNights: { type: 'number' },
 } as const;
 
 const ListingSchema = {

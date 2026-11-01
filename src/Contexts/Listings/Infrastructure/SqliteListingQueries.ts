@@ -15,6 +15,8 @@ type Row = {
   cleaning_fee: number;
   cancellation_policy: string;
   status: string;
+  min_nights: number;
+  max_nights: number;
 };
 
 /** The listings' read models, read from the table the aggregates are saved to. Created by SqliteListings. */
@@ -59,5 +61,7 @@ function toView(row: Row): ListingView {
     cleaningFee: row.cleaning_fee,
     cancellationPolicy: row.cancellation_policy as CancellationPolicy,
     status: row.status as ListingStatus,
+    minNights: row.min_nights,
+    maxNights: row.max_nights,
   };
 }

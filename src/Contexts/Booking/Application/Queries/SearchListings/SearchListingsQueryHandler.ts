@@ -9,8 +9,8 @@ import { Search } from '@Contexts/Booking/Domain/Search/Search';
 export type SearchListingsQuery = { city?: unknown; checkIn?: unknown; checkOut?: unknown; guests?: unknown };
 
 /**
- * The published listings of a city that take the guests and can give every night of the stay, in the order
- * the port states. A search that makes no sense is a refusal. It keeps the port's order: it never sorts.
+ * The published listings of a city that take the guests, take a stay of this many nights, and can give every night
+ * of the stay, in the order the port states. A search that makes no sense is a refusal. It keeps the port's order: it never sorts.
  */
 export class SearchListingsQueryHandler extends QueryHandler<
   IListingTerms,
@@ -34,6 +34,7 @@ export class SearchListingsQueryHandler extends QueryHandler<
 
     const free: ListingTerms[] = [];
     for (const listing of listings) {
+      if (stay.nights < listing.minNights || stay.nights > listing.maxNights) continue;
       if (await this.calendars.canGiveEveryNight(listing.id, stay)) free.push(listing);
     }
     return Result.ok(free);

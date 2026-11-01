@@ -12,4 +12,7 @@ export interface ListingView {
   cleaningFee: number;
   cancellationPolicy: CancellationPolicy;
   status: ListingStatus;
+  /** The shortest and the longest stay the listing takes, in nights. */
+  minNights: number;
+  maxNights: number;
 }
