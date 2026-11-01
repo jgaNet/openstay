@@ -1,0 +1,52 @@
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+
+/**
+ * Each migration brings the schema one version further; `PRAGMA user_version` records how far a
+ * file has been brought. A new feature that needs a table appends a migration here.
+ */
+const MIGRATIONS: readonly string[] = [
+  `CREATE TABLE accounts (
+     id            TEXT PRIMARY KEY,
+     email         TEXT NOT NULL UNIQUE,
+     password_hash TEXT NOT NULL,
+     roles         TEXT NOT NULL,
+     created_at    TEXT NOT NULL
+   );
+   CREATE TABLE sessions (
+     token_hash TEXT PRIMARY KEY,
+     account_id TEXT NOT NULL REFERENCES accounts (id),
+     created_at TEXT NOT NULL
+   );`,
+];
+
+/**
+ * Opens (creating it and its folder if needed) the SQLite file at `path`, and brings its schema up
+ * to date. Writes are committed as they happen, so a server stopped abruptly keeps what it answered.
+ */
+export function openDatabase(path: string): DatabaseSync {
+  if (path !== ':memory:') {
+    mkdirSync(dirname(path), { recursive: true });
+  }
+  const database = new DatabaseSync(path);
+  database.exec('PRAGMA journal_mode = WAL;');
+  database.exec('PRAGMA foreign_keys = ON;');
+
+  const { user_version: version } = database.prepare('PRAGMA user_version').get() as { user_version: number };
+  MIGRATIONS.forEach((migration, index) => {
+    if (index < version) {
+      return;
+    }
+    database.exec('BEGIN;');
+    try {
+      database.exec(migration);
+      database.exec(`PRAGMA user_version = ${index + 1};`);
+      database.exec('COMMIT;');
+    } catch (error) {
+      database.exec('ROLLBACK;');
+      throw error;
+    }
+  });
+  return database;
+}
