@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Account } from '../accounts/accounts';
+import { inWriteTransaction } from '../database';
 import { dayOf, todayAsDay } from '../dates';
 import { queryValue, requireNumber, requireObject, requireString } from '../fields';
 import { releaseExpiredRequests } from '../bookings/expiry';
@@ -14,6 +15,7 @@ import { Discounts, parseDiscounts } from './discounts';
 import { Area, Location, parseArea, parseLocation } from './location';
 import { BookingWindow, parseBookingWindow } from './booking-window';
 import { ArrivalDays, arrivalDaysOf, parseArrivalDays, weekdayOf } from './arrival-days';
+import { parseListingIds } from './bulk';
 
 export const CANCELLATION_POLICIES = ['flexible', 'moderate', 'strict'] as const;
 export type CancellationPolicy = (typeof CANCELLATION_POLICIES)[number];
@@ -398,29 +400,50 @@ export class Listings {
    * A night already blocked stays blocked. Answers the listing.
    */
   blockNights(actor: Account, id: string, body: unknown): Listing {
-    const listing = this.forChange(id, actor);
-    const range = parseNightRange(body);
-    this.refuseIfArchived(listing, 'change its calendar');
-    // A range with a booked night is refused whole: a booked night cannot be blocked.
-    if (this.hasBookedNight(id, range.from, range.to)) {
-      throw new HttpError(409, 'cannot block: one of the nights is booked');
-    }
-    // Nor can a night a traveller holds: the holder has it for now, so it is refused whole too.
-    if (this.hasHeldNight(id, range.from, range.to)) {
-      throw new HttpError(409, 'cannot block: one of the nights is held');
-    }
-    // One statement, so a range is blocked whole or not at all.
-    this.database
-      .prepare(
+    return this.blockAcross(actor, [id], body)[0];
+  }
+
+  /**
+   * Blocks the nights of one range in every listing `listingIds` names (see `parseListingIds`): all of them, or none.
+   * Each listing is checked as `blockNights` checks it, and one that cannot take the change refuses the whole.
+   * Answers the listings, in the order named.
+   */
+  blockNightsAcross(actor: Account, body: unknown): Listing[] {
+    return this.blockAcross(actor, parseListingIds(body), body);
+  }
+
+  /** Blocks a range in each listing given, as one write: a refusal for any of them changes none. */
+  private blockAcross(actor: Account, ids: string[], body: unknown): Listing[] {
+    return inWriteTransaction(this.database, () => {
+      const listings = ids.map(id => this.forChange(id, actor));
+      const range = parseNightRange(body);
+      for (const listing of listings) {
+        this.refuseIfArchived(listing, 'change its calendar');
+      }
+      for (const id of ids) {
+        // A range with a booked night is refused whole: a booked night cannot be blocked.
+        if (this.hasBookedNight(id, range.from, range.to)) {
+          throw new HttpError(409, 'cannot block: one of the nights is booked');
+        }
+        // Nor can a night a traveller holds: the holder has it for now, so it is refused whole too.
+        if (this.hasHeldNight(id, range.from, range.to)) {
+          throw new HttpError(409, 'cannot block: one of the nights is held');
+        }
+      }
+      // One statement per listing, so a range is blocked whole or not at all.
+      const block = this.database.prepare(
         `WITH RECURSIVE nights (night) AS (
            SELECT ?
            UNION ALL
            SELECT date(night, '+1 day') FROM nights WHERE night < date(?, '-1 day')
          )
          INSERT OR IGNORE INTO blocked_nights (listing_id, night) SELECT ?, night FROM nights`,
-      )
-      .run(range.from, range.to, id);
-    return this.find(id)!;
+      );
+      for (const id of ids) {
+        block.run(range.from, range.to, id);
+      }
+      return ids.map(id => this.find(id)!);
+    });
   }
 
   /**
@@ -442,12 +465,28 @@ export class Listings {
    * Only its host may, and not once it is archived. Nights already booked keep the price they were given. Answers the listing.
    */
   setSeason(actor: Account, id: string, body: unknown): Listing {
-    const listing = this.forChange(id, actor);
-    const season = parseSeason(body);
-    this.refuseIfArchived(listing, 'change its seasonal prices');
-    // One statement, so a season is set whole or not at all.
-    this.database
-      .prepare(
+    return this.seasonAcross(actor, [id], body)[0];
+  }
+
+  /**
+   * Sets the same season in every listing `listingIds` names (see `parseListingIds`): all of them, or none. Each listing
+   * is checked as `setSeason` checks it, and one that cannot take the change refuses the whole. Answers the listings,
+   * in the order named.
+   */
+  setSeasonsAcross(actor: Account, body: unknown): Listing[] {
+    return this.seasonAcross(actor, parseListingIds(body), body);
+  }
+
+  /** Sets a season in each listing given, as one write: a refusal for any of them changes none. */
+  private seasonAcross(actor: Account, ids: string[], body: unknown): Listing[] {
+    return inWriteTransaction(this.database, () => {
+      const listings = ids.map(id => this.forChange(id, actor));
+      const season = parseSeason(body);
+      for (const listing of listings) {
+        this.refuseIfArchived(listing, 'change its seasonal prices');
+      }
+      // One statement per listing, so a season is set whole or not at all.
+      const set = this.database.prepare(
         `WITH RECURSIVE nights (night) AS (
            SELECT ?
            UNION ALL
@@ -455,9 +494,12 @@ export class Listings {
          )
          INSERT OR REPLACE INTO seasonal_prices (night, listing_id, nightly_price)
            SELECT night, ?, ? FROM nights`,
-      )
-      .run(season.from, season.to, id, season.nightlyPrice);
-    return this.find(id)!;
+      );
+      for (const id of ids) {
+        set.run(season.from, season.to, id, season.nightlyPrice);
+      }
+      return ids.map(id => this.find(id)!);
+    });
   }
 
   /**

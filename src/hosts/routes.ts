@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { Accounts } from '../accounts/accounts';
 import { signedInAccount } from '../accounts/authentication';
 import { Bookings } from '../bookings/bookings';
+import { Listings } from '../listings/listings';
 import { Dashboard } from './dashboard';
 
 export function registerHostRoutes(
@@ -9,9 +10,22 @@ export function registerHostRoutes(
   accounts: Accounts,
   bookings: Bookings,
   dashboard: Dashboard,
+  listings: Listings,
 ): void {
   const signIn = (authorization: string | undefined) =>
     signedInAccount(accounts, authorization, 'sign in to see your dashboard');
+
+  // Blocks the nights of a range in several listings at once: all of them, or none. See `Listings.blockNightsAcross`.
+  server.post('/hosts/me/block', async (request, reply) => {
+    const actor = signIn(request.headers.authorization);
+    return reply.code(200).send(listings.blockNightsAcross(actor, request.body));
+  });
+
+  // Sets a season on a range of nights in several listings at once: all of them, or none.
+  server.post('/hosts/me/seasonal-prices', async (request, reply) => {
+    const actor = signIn(request.headers.authorization);
+    return reply.code(200).send(listings.setSeasonsAcross(actor, request.body));
+  });
 
   server.get('/hosts/me/bookings', async (request, reply) => {
     const actor = signIn(request.headers.authorization);

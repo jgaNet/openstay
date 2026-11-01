@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Account } from '../accounts/accounts';
+import { inWriteTransaction } from '../database';
 import { todayAsDay } from '../dates';
 import { HttpError } from '../http';
 import { nightsOf } from '../listings/calendar';
@@ -186,14 +187,6 @@ export class Holds {
 
   /** Runs `work` as one transaction that holds the write lock from its start. Any refusal rolls it back. */
   private inTransaction<T>(work: () => T): T {
-    this.database.exec('BEGIN IMMEDIATE;');
-    try {
-      const result = work();
-      this.database.exec('COMMIT;');
-      return result;
-    } catch (error) {
-      this.database.exec('ROLLBACK;');
-      throw error;
-    }
+    return inWriteTransaction(this.database, work);
   }
 }

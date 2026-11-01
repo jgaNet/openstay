@@ -75,7 +75,7 @@ export async function createApplication({
       registerBookingRoutes(instance, accounts, bookings);
       registerFavouriteRoutes(instance, accounts, favourites);
       registerHoldRoutes(instance, accounts, holds);
-      registerHostRoutes(instance, accounts, bookings, dashboard);
+      registerHostRoutes(instance, accounts, bookings, dashboard, listings);
     },
     { prefix: `/${apiPrefix}` },
   );

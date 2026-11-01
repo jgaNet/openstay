@@ -330,6 +330,22 @@ export const MIGRATIONS: readonly string[] = [
 ];
 
 /**
+ * Runs `work` as one transaction that takes the database's write lock from its start, so no other writer, in this
+ * process or another one on the same file, runs between its checks and its writes. Any refusal rolls it back.
+ */
+export function inWriteTransaction<T>(database: DatabaseSync, work: () => T): T {
+  database.exec('BEGIN IMMEDIATE;');
+  try {
+    const result = work();
+    database.exec('COMMIT;');
+    return result;
+  } catch (error) {
+    database.exec('ROLLBACK;');
+    throw error;
+  }
+}
+
+/**
  * Opens (creating it and its folder if needed) the SQLite file at `path`, and brings its schema up
  * to date. Writes are committed as they happen, so a server stopped abruptly keeps what it answered.
  */
