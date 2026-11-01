@@ -2,7 +2,7 @@ import { Id } from '@Architecture/Domain';
 
 import { Quote, QuotedListing } from './Quote';
 import { QuoteStay } from './QuoteStay';
-import { NoticeTooShort, StartsTooFarAhead } from './QuoteExceptions';
+import { CheckInDayNotAllowed, CheckOutDayNotAllowed, NoticeTooShort, StartsTooFarAhead } from './QuoteExceptions';
 import { nightsFrom } from '@Contexts/Booking/Domain/Night';
 
 const at = new Date('2027-03-01T10:00:00Z');
@@ -24,6 +24,10 @@ const listing: QuotedListing = {
   houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
   discounts: { weeklyPercent: 0, monthlyPercent: 0 },
   bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
+  arrivalDays: {
+    checkInDays: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'],
+    checkOutDays: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'],
+  },
   nightlyPrices,
 };
 
@@ -200,5 +204,19 @@ describe('Quote under the booking window of its listing', () => {
     expect(tooFar.error).toBeInstanceOf(StartsTooFarAhead);
 
     expect(give({ bookingWindow: { minNoticeDays: 1, maxAdvanceDays: 1 } }).isFailure()).toBe(false);
+  });
+});
+
+describe('Quote on the arrival days of its listing', () => {
+  const saturdays = { checkInDays: ['saturday'], checkOutDays: ['saturday'] };
+
+  it('gives a stay that starts and ends on the listing days, and refuses a check-in or a check-out on any other', () => {
+    expect(give({ arrivalDays: saturdays }, { stay: stay('2027-03-06', '2027-03-13') }).isFailure()).toBe(false);
+
+    const lateIn = give({ arrivalDays: saturdays }, { stay: stay('2027-03-08', '2027-03-13') });
+    expect(lateIn.error).toBeInstanceOf(CheckInDayNotAllowed);
+
+    const earlyOut = give({ arrivalDays: saturdays }, { stay: stay('2027-03-06', '2027-03-08') });
+    expect(earlyOut.error).toBeInstanceOf(CheckOutDayNotAllowed);
   });
 });

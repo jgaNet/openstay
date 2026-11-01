@@ -477,3 +477,62 @@ describe('PUT /v1/listings/{id}/booking-window, and the booking window GET /v1/l
     expect(read.bookingWindow).toEqual({ minNoticeDays: 0, maxAdvanceDays: 365 });
   });
 });
+
+describe('PUT /v1/listings/{id}/arrival-days, and the arrival days GET /v1/listings/{id} reads', () => {
+  const every = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+
+  it('takes every day until a host sets them; the host sets the days a stay starts on and ends on, read back in the order of the week', async () => {
+    const host = await accountWith('host.arrival@example.com', ['host']);
+    const id = ((await command('POST', '/listings', flat, host)).result as { id: string }).id;
+    await command('POST', `/listings/${id}/publish`, undefined, host);
+
+    const before = (await (await request('GET', `/listings/${id}`)).json()) as { arrivalDays: unknown };
+    expect(before.arrivalDays).toEqual({ checkInDays: every, checkOutDays: every });
+
+    expect(
+      (
+        await command(
+          'PUT',
+          `/listings/${id}/arrival-days`,
+          { checkInDays: ['sunday', 'saturday'], checkOutDays: ['saturday'] },
+          host,
+        )
+      ).status,
+    ).toBe('SUCCESS');
+
+    const after = (await (await request('GET', `/listings/${id}`)).json()) as { arrivalDays: unknown };
+    expect(after.arrivalDays).toEqual({ checkInDays: ['saturday', 'sunday'], checkOutDays: ['saturday'] });
+  });
+
+  it('refuses an empty list, a day that is not one of the seven, and a stranger as the operation error, and a body without both lists with 400', async () => {
+    const host = await accountWith('host.arrival.values@example.com', ['host']);
+    const stranger = await accountWith('stranger.arrival@example.com', ['host']);
+    const id = ((await command('POST', '/listings', flat, host)).result as { id: string }).id;
+    await command('POST', `/listings/${id}/publish`, undefined, host);
+
+    for (const body of [
+      { checkInDays: [], checkOutDays: ['saturday'] },
+      { checkInDays: ['saturday'], checkOutDays: [] },
+      { checkInDays: ['funday'], checkOutDays: ['saturday'] },
+      { checkInDays: ['saturday'], checkOutDays: ['Saturday'] },
+    ]) {
+      expect((await command('PUT', `/listings/${id}/arrival-days`, body, host)).status).toBe('ERROR');
+    }
+    expect(
+      (
+        await command(
+          'PUT',
+          `/listings/${id}/arrival-days`,
+          { checkInDays: ['monday'], checkOutDays: ['monday'] },
+          stranger,
+        )
+      ).status,
+    ).toBe('ERROR');
+    expect((await request('PUT', `/listings/${id}/arrival-days`, { checkInDays: ['saturday'] }, host)).status).toBe(
+      400,
+    );
+
+    const read = (await (await request('GET', `/listings/${id}`)).json()) as { arrivalDays: unknown };
+    expect(read.arrivalDays).toEqual({ checkInDays: every, checkOutDays: every });
+  });
+});

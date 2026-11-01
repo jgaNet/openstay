@@ -1,5 +1,6 @@
 import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 
+import { ArrivalDays } from './ArrivalDays';
 import { ListingDescription } from './ListingDescription';
 import {
   ListingIsArchived,
@@ -22,6 +23,7 @@ import {
   ListingDraftedEvent,
   ListingLocatedEvent,
   ListingPublishedEvent,
+  ArrivalDaysSetEvent,
   BookingWindowSetEvent,
   DiscountsSetEvent,
   ListingSuspendedEvent,
@@ -73,6 +75,8 @@ export interface ListingSnapshot {
   discounts: { weeklyPercent: number; monthlyPercent: number };
   /** The fewest days of notice a stay needs and how many days ahead it may start; 0 and 365 until the host sets them. */
   bookingWindow: { minNoticeDays: number; maxAdvanceDays: number };
+  /** The weekdays a stay may start on and may end on; every day until the host sets them. */
+  arrivalDays: { checkInDays: string[]; checkOutDays: string[] };
   /** As stored: validated by `fromSnapshot`, never trusted. */
   version: number;
 }
@@ -96,6 +100,7 @@ export class Listing extends AggregateRoot {
   #seasonalPrices: SeasonalPrices;
   #discounts: Discounts;
   #bookingWindow: BookingWindow;
+  #arrivalDays: ArrivalDays;
 
   private constructor(
     id: Id,
@@ -112,11 +117,13 @@ export class Listing extends AggregateRoot {
     seasonalPrices: SeasonalPrices,
     discounts: Discounts,
     bookingWindow: BookingWindow,
+    arrivalDays: ArrivalDays,
     version: number,
   ) {
     super(id, version);
     this.#discounts = discounts;
     this.#bookingWindow = bookingWindow;
+    this.#arrivalDays = arrivalDays;
     this.#hostId = hostId;
     this.#description = description;
     this.#status = status;
@@ -147,6 +154,7 @@ export class Listing extends AggregateRoot {
       SeasonalPrices.unset(),
       Discounts.unset(),
       BookingWindow.unset(),
+      ArrivalDays.unset(),
       0,
     );
     listing.record(ListingDraftedEvent.set({ listingId: listing._id.value, hostId: hostId.value }));
@@ -193,6 +201,9 @@ export class Listing extends AggregateRoot {
     const bookingWindow = BookingWindow.create(snapshot.bookingWindow);
     if (bookingWindow.isFailure()) throw new Error(`Listing ${snapshot.id} holds an invalid booking window`);
 
+    const arrivalDays = ArrivalDays.create(snapshot.arrivalDays);
+    if (arrivalDays.isFailure()) throw new Error(`Listing ${snapshot.id} holds invalid arrival days`);
+
     return new Listing(
       new Id(snapshot.id),
       new Id(snapshot.hostId),
@@ -208,6 +219,7 @@ export class Listing extends AggregateRoot {
       seasonalPrices,
       discounts.data,
       bookingWindow.data,
+      arrivalDays.data,
       snapshot.version,
     );
   }
@@ -262,6 +274,10 @@ export class Listing extends AggregateRoot {
 
   get bookingWindow(): BookingWindow {
     return this.#bookingWindow;
+  }
+
+  get arrivalDays(): ArrivalDays {
+    return this.#arrivalDays;
   }
 
   /** The host places the listing on the map, or moves it, at any time until the listing is archived. */
@@ -389,6 +405,20 @@ export class Listing extends AggregateRoot {
     return Result.ok();
   }
 
+  /**
+   * The host sets the days a stay may start on and may end on, at any time until the listing is archived. A quote given
+   * before keeps the days it was given under.
+   */
+  setArrivalDays(by: Id, days: ArrivalDays): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+
+    this.#arrivalDays = days;
+    this.record(ArrivalDaysSetEvent.set({ listingId: this._id.value }));
+    return Result.ok();
+  }
+
   /** The host clears a range of nights, at any time until the listing is archived: those nights go back to the nightly price. */
   clearSeasonalPrices(by: Id, range: NightRange): IResult<undefined> {
     const owned = this.ownedBy(by);
@@ -464,6 +494,10 @@ export class Listing extends AggregateRoot {
       bookingWindow: {
         minNoticeDays: this.#bookingWindow.value.minNoticeDays,
         maxAdvanceDays: this.#bookingWindow.value.maxAdvanceDays,
+      },
+      arrivalDays: {
+        checkInDays: this.#arrivalDays.checkInDays,
+        checkOutDays: this.#arrivalDays.checkOutDays,
       },
       version: this.version,
     };

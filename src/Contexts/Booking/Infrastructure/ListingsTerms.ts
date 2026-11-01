@@ -54,6 +54,10 @@ function toTerms(listing: ListingView, nightlyPrices: NightPrice[]): ListingTerm
       minNoticeDays: listing.bookingWindow.minNoticeDays,
       maxAdvanceDays: listing.bookingWindow.maxAdvanceDays,
     },
+    arrivalDays: {
+      checkInDays: [...listing.arrivalDays.checkInDays],
+      checkOutDays: [...listing.arrivalDays.checkOutDays],
+    },
     nightlyPrices: nightlyPrices.map(each => ({ date: each.date, nightlyPrice: each.nightlyPrice })),
   };
 }

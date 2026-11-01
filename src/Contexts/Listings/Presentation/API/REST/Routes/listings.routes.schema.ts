@@ -147,6 +147,26 @@ const BookingWindowSchema = {
   properties: { minNoticeDays: { type: 'number' }, maxAdvanceDays: { type: 'number' } },
 } as const;
 
+/** The shape only: both are lists of days, which is the domain's to refuse when a day is not one of the week or a list is empty. */
+export const SetArrivalDaysBodySchema = {
+  type: 'object',
+  required: ['checkInDays', 'checkOutDays'],
+  properties: {
+    checkInDays: { type: 'array', items: { type: 'string' } },
+    checkOutDays: { type: 'array', items: { type: 'string' } },
+  },
+} as const;
+
+/** The days a listing shows: the weekdays a stay may start on and may end on, each in the order of the week; every day until its host sets them. */
+const ArrivalDaysSchema = {
+  type: 'object',
+  required: ['checkInDays', 'checkOutDays'],
+  properties: {
+    checkInDays: { type: 'array', items: { type: 'string' } },
+    checkOutDays: { type: 'array', items: { type: 'string' } },
+  },
+} as const;
+
 /** The weekly and the monthly discounts a listing shows, each a whole percentage: 0 until its host sets them. */
 const DiscountsSchema = {
   type: 'object',
@@ -173,6 +193,7 @@ const ListingProperties = {
   location: LocationSchema,
   discounts: DiscountsSchema,
   bookingWindow: BookingWindowSchema,
+  arrivalDays: ArrivalDaysSchema,
 } as const;
 
 const ListingSchema = {

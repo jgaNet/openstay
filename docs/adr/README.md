@@ -25,6 +25,7 @@ why, what it costs, and when to revisit it.
 | [18](0018-a-season-prices-each-night-and-a-quote-reads-the-nights-through-the-terms-port.md) | A season prices each night, and a quote reads the price of each night through the terms port |
 | [19](0019-a-host-declares-the-discounts-and-a-quote-computes-the-one-that-applies.md) | A host declares the weekly and monthly discounts, and a quote computes the one that applies |
 | [20](0020-a-host-declares-the-booking-window-and-a-quote-and-a-search-refuse-the-stays-outside-it.md) | A host declares the booking window, and a quote and a search refuse the stays outside it |
+| [21](0021-a-host-declares-the-arrival-days-and-a-quote-and-a-search-refuse-the-stays-on-other-days.md) | A host declares the arrival days, and a quote and a search refuse the stays that start or end on other days |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

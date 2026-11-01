@@ -238,3 +238,39 @@ describe('GET /listings under the booking window of a host', () => {
     expect(await found(dayAhead(5), dayAhead(7))).toContain(id);
   });
 });
+
+describe('GET /listings under the arrival days of a host', () => {
+  it('does not find a listing for dates that start or end on a day its host does not take, and finds it for dates that do', async () => {
+    const hostToken = await host('search-arrival-host@example.com');
+    const id = await listing(hostToken, { city: 'Faro' });
+    expect(
+      (
+        await command(
+          'PUT',
+          `/listings/${id}/arrival-days`,
+          { checkInDays: ['saturday'], checkOutDays: ['saturday'] },
+          hostToken,
+        )
+      ).status,
+    ).toBe('SUCCESS');
+
+    const found = async (checkIn: string, checkOut: string) =>
+      ((await (await search(`?city=Faro&checkIn=${checkIn}&checkOut=${checkOut}`)).json()) as { id: string }[]).map(
+        each => each.id,
+      );
+    const saturday = nextWeekday(6, 10);
+    const sunday = nextWeekday(0, 10);
+    const addDays = (day: string, days: number) =>
+      new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+    expect(await found(sunday, addDays(sunday, 6))).not.toContain(id);
+    expect(await found(saturday, addDays(saturday, 8))).not.toContain(id);
+    expect(await found(saturday, addDays(saturday, 7))).toContain(id);
+  });
+});
+
+/** The first day from `days` ahead that falls on the weekday (0 is sunday, 6 saturday) in UTC, written YYYY-MM-DD. */
+function nextWeekday(weekday: number, days: number): string {
+  let day = new Date(Date.now() + days * 86_400_000);
+  while (day.getUTCDay() !== weekday) day = new Date(day.getTime() + 86_400_000);
+  return day.toISOString().slice(0, 10);
+}

@@ -313,3 +313,37 @@ describe('A quote under the booking window of a host', () => {
     expect((await read(before.result!.id, traveller)).status).toBe(200);
   });
 });
+
+/** The first day from `days` ahead that falls on the weekday (0 is sunday, 6 saturday) in UTC, written YYYY-MM-DD. */
+const onWeekday = (weekday: number, days: number) => {
+  let day = new Date(Date.now() + days * 86_400_000);
+  while (day.getUTCDay() !== weekday) day = new Date(day.getTime() + 86_400_000);
+  return day.toISOString().slice(0, 10);
+};
+const plusDays = (day: string, days: number) =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+describe('A quote under the arrival days of a host', () => {
+  it('refuses a check-in or a check-out on a day the host does not take, and gives a stay that starts and ends on the days it takes', async () => {
+    const host = await account('host-quote-arrival@example.com', ['host']);
+    const traveller = await account('traveller-quote-arrival@example.com', ['traveller']);
+    const id = await listing(host);
+
+    expect(
+      (
+        await command(
+          'PUT',
+          `/listings/${id}/arrival-days`,
+          { checkInDays: ['saturday'], checkOutDays: ['saturday'] },
+          host,
+        )
+      ).status,
+    ).toBe('SUCCESS');
+
+    const saturday = onWeekday(6, 10);
+    const sunday = onWeekday(0, 10);
+    expect((await ask(traveller, id, saturday, plusDays(saturday, 7))).status).toBe('SUCCESS');
+    expect((await ask(traveller, id, sunday, plusDays(sunday, 6))).status).toBe('ERROR'); // a check-in on a sunday
+    expect((await ask(traveller, id, saturday, plusDays(saturday, 8))).status).toBe('ERROR'); // a check-out on a sunday
+  });
+});

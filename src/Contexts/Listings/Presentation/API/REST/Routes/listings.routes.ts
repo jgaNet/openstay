@@ -16,6 +16,7 @@ import {
   ClearSeasonalPricesBodySchema,
   SetDiscountsBodySchema,
   SetBookingWindowBodySchema,
+  SetArrivalDaysBodySchema,
   GetNightlyPricesQuerySchema,
   GetNightlyPricesResSchema,
   DraftListingBodySchema,
@@ -71,6 +72,12 @@ export const listingRoutes = function (
     '/listings/:id/booking-window',
     { schema: { tags: ['listings'], body: SetBookingWindowBodySchema, response: ActionResSchema } },
     controller.setBookingWindow.bind(controller),
+  );
+
+  fastify.put(
+    '/listings/:id/arrival-days',
+    { schema: { tags: ['listings'], body: SetArrivalDaysBodySchema, response: ActionResSchema } },
+    controller.setArrivalDays.bind(controller),
   );
 
   fastify.put(

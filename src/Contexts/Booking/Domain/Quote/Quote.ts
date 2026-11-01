@@ -14,6 +14,7 @@ import {
 } from './QuoteExceptions';
 import { HouseRules, QuoteLine } from './QuoteReadModels';
 import { QuoteStay } from './QuoteStay';
+import { ArrivalDaysTerms, staysOnArrivalDays } from './ArrivalDays';
 import { BookingWindowTerms, stayWithinWindow } from './BookingWindow';
 import { stayDiscountLine, StayDiscounts } from './StayDiscount';
 
@@ -44,6 +45,8 @@ export interface QuotedListing {
   discounts: StayDiscounts;
   /** The window the listing takes a stay in, as the listing states it today: a quote refuses a stay outside it. */
   bookingWindow: BookingWindowTerms;
+  /** The weekdays the listing takes a stay to start on and to end on, as it states them today: a quote refuses the rest. */
+  arrivalDays: ArrivalDaysTerms;
 }
 
 export interface QuoteSnapshot {
@@ -122,6 +125,8 @@ export class Quote extends AggregateRoot {
     if (stay.checkIn < nightOf(at)) return Result.fail(new CheckInInThePast(stay.checkIn));
     const inWindow = stayWithinWindow(listing.bookingWindow, stay.checkIn, at);
     if (inWindow.isFailure()) return Result.fail(inWindow.error);
+    const onArrivalDays = staysOnArrivalDays(listing.arrivalDays, stay.checkIn, stay.checkOut);
+    if (onArrivalDays.isFailure()) return Result.fail(onArrivalDays.error);
 
     const { nights } = stay;
     if (nights < listing.minNights) return Result.fail(new StayShorterThanListingTakes(nights, listing.minNights));

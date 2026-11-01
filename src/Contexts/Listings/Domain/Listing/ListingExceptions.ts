@@ -304,3 +304,27 @@ export class NoticeLongerThanAdvance extends Exception {
     });
   }
 }
+
+/** The days a stay may start on, or end on, are a non-empty list of weekdays. */
+export class InvalidArrivalDays extends Exception {
+  constructor(value: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidArrivalDays',
+      message: 'The days a stay may start on, or end on, are a list of at least one weekday',
+      context: { days: value },
+    });
+  }
+}
+
+/** A day of the week is one of the seven, from monday to sunday. */
+export class UnknownWeekday extends Exception {
+  constructor(value: unknown) {
+    super({
+      service: 'Listings',
+      type: 'UnknownWeekday',
+      message: 'A day of the week is one of monday to sunday',
+      context: { weekday: value },
+    });
+  }
+}

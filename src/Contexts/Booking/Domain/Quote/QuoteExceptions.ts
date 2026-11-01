@@ -104,3 +104,27 @@ export class StartsTooFarAhead extends Exception {
     });
   }
 }
+
+/** A stay starts on a day its listing does not take a stay to start on: `date` is the check-in, `weekday` its day of the week. */
+export class CheckInDayNotAllowed extends Exception {
+  constructor(date: string, weekday: string) {
+    super({
+      service: 'Booking',
+      type: 'CheckInDayNotAllowed',
+      message: 'The listing does not take a stay to start on this day of the week',
+      context: { checkIn: date, weekday },
+    });
+  }
+}
+
+/** A stay ends on a day its listing does not take a stay to end on: `date` is the check-out, `weekday` its day of the week. */
+export class CheckOutDayNotAllowed extends Exception {
+  constructor(date: string, weekday: string) {
+    super({
+      service: 'Booking',
+      type: 'CheckOutDayNotAllowed',
+      message: 'The listing does not take a stay to end on this day of the week',
+      context: { checkOut: date, weekday },
+    });
+  }
+}

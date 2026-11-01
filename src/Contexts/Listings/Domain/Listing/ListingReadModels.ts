@@ -28,6 +28,8 @@ export interface ListingView {
   discounts: { weeklyPercent: number; monthlyPercent: number };
   /** The fewest days of notice a stay needs and how many days ahead it may start; 0 and 365 until its host sets them. */
   bookingWindow: { minNoticeDays: number; maxAdvanceDays: number };
+  /** The weekdays a stay may start on and may end on, each in the order of the week; every day until its host sets them. */
+  arrivalDays: { checkInDays: string[]; checkOutDays: string[] };
 }
 
 /** The house rules as a screen reads them: what is allowed, and the times of arrival and departure, as HH:MM. */
