@@ -64,6 +64,32 @@ const migrations: string[] = [
      valid_until TEXT NOT NULL,
      created_at TEXT NOT NULL
    );`,
+  `CREATE TABLE bookings (
+     seq INTEGER PRIMARY KEY AUTOINCREMENT,
+     id TEXT NOT NULL UNIQUE,
+     quote_id TEXT NOT NULL REFERENCES quotes(id),
+     traveller_id TEXT NOT NULL REFERENCES accounts(id),
+     listing_id TEXT NOT NULL REFERENCES listings(id),
+     host_id TEXT NOT NULL REFERENCES accounts(id),
+     check_in TEXT NOT NULL,
+     check_out TEXT NOT NULL,
+     guests INTEGER NOT NULL,
+     lines TEXT NOT NULL,
+     total INTEGER NOT NULL,
+     cancellation_policy TEXT NOT NULL,
+     status TEXT NOT NULL,
+     idempotency_key TEXT,
+     created_at TEXT NOT NULL
+   );
+   CREATE UNIQUE INDEX bookings_by_idempotency_key ON bookings (traveller_id, idempotency_key);
+   CREATE INDEX bookings_by_traveller ON bookings (traveller_id, seq);
+   CREATE INDEX bookings_by_listing ON bookings (listing_id, seq);
+   CREATE TABLE booked_nights (
+     listing_id TEXT NOT NULL REFERENCES listings(id),
+     night TEXT NOT NULL,
+     booking_id TEXT NOT NULL REFERENCES bookings(id),
+     PRIMARY KEY (listing_id, night)
+   ) WITHOUT ROWID;`,
 ];
 
 /**
@@ -73,16 +99,22 @@ const migrations: string[] = [
 export function openDatabase(path: string): Database {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
-  db.exec(
-    'PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;',
-  );
+  // Wait for other connections, such as other servers starting on the same file, before anything else.
+  db.exec('PRAGMA busy_timeout = 5000;');
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON;');
   db.function('city_key', { deterministic: true }, (city: unknown) => cityKey(String(city)));
-  const { user_version: version } = db.prepare('PRAGMA user_version').get() as { user_version: number };
-  for (let i = version; i < migrations.length; i++) {
-    db.exec('BEGIN');
+  // Each migration is applied under the write lock, after reading the version again, so servers
+  // starting together on a fresh file apply each one once.
+  for (;;) {
+    db.exec('BEGIN IMMEDIATE');
     try {
-      db.exec(migrations[i]);
-      db.exec(`PRAGMA user_version = ${i + 1}`);
+      const { user_version: version } = db.prepare('PRAGMA user_version').get() as { user_version: number };
+      if (version >= migrations.length) {
+        db.exec('COMMIT');
+        break;
+      }
+      db.exec(migrations[version]);
+      db.exec(`PRAGMA user_version = ${version + 1}`);
       db.exec('COMMIT');
     } catch (error) {
       db.exec('ROLLBACK');

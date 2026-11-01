@@ -1,31 +1,4 @@
-import { spawn } from 'node:child_process';
-import { createServer } from 'node:net';
-import { temporaryDatabase } from './testing';
-
-const root = process.cwd();
-
-function freePort(): Promise<number> {
-  return new Promise(resolve => {
-    const server = createServer().listen(0, '127.0.0.1', () => {
-      const { port } = server.address() as { port: number };
-      server.close(() => resolve(port));
-    });
-  });
-}
-
-/** Starts the real server entry point, as `yarn start` does, and waits until it listens. */
-async function startServer(databasePath: string, port: number) {
-  const child = spawn(process.execPath, ['--import', 'tsx', 'src/server.ts'], {
-    cwd: root,
-    env: { ...process.env, PORT: String(port), DATABASE_PATH: databasePath },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  await new Promise<void>((resolve, reject) => {
-    child.stdout.on('data', (chunk: Buffer) => chunk.toString().includes('listening') && resolve());
-    child.on('exit', code => reject(new Error(`server exited with ${code}`)));
-  });
-  return child;
-}
+import { freePort, startServer, temporaryDatabase } from './testing';
 
 describe('persistence', () => {
   it('finds every account and token again after an abrupt stop and a restart on the same file', async () => {

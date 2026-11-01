@@ -1,6 +1,7 @@
 import cors from '@fastify/cors';
 import Fastify, { FastifyInstance } from 'fastify';
 import { accountRoutes } from './accounts/routes';
+import { bookingRoutes } from './bookings/routes';
 import { Database, openDatabase } from './database';
 import { replyWithError } from './http';
 import { listingRoutes } from './listings/routes';
@@ -40,6 +41,7 @@ export async function createApplication({
       await api.register(accountRoutes(database));
       await api.register(listingRoutes(database));
       await api.register(quoteRoutes(database, { ttlSeconds: quoteTtlSeconds }));
+      await api.register(bookingRoutes(database));
     },
     { prefix: `/${apiPrefix}` },
   );
