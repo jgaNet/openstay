@@ -3,7 +3,7 @@ import { FastifyInstance, FastifyRequest } from 'fastify';
 import { daysBetween, isDate, iso, today } from './dates';
 import { all, Database, one, Row, run, transaction } from './db';
 import { bodyOf, Caller, forbidden, integer, notAllowed, notFound, signedIn, string } from './http';
-import { findListing, takenNights } from './listings';
+import { DEFAULT_HOUSE_RULES, findListing, HouseRules, houseRulesOf, takenNights } from './listings';
 
 export interface Line {
   label: string;
@@ -41,6 +41,10 @@ export function refundable(lines: Line[], policy: string, by: 'host' | 'travelle
 const statusOf = (row: Row, now = Date.now()) =>
   row.status === 'requested' && Number(row.expires_at) <= now ? 'expired' : String(row.status);
 
+/** The house rules a quote or a booking was given under; one given before request 11 had the defaults. */
+const rulesOf = (row: Row): HouseRules =>
+  row.house_rules ? (JSON.parse(String(row.house_rules)) as HouseRules) : DEFAULT_HOUSE_RULES;
+
 const BOOKING = `SELECT b.*, t.email AS traveller_email, h.email AS host_email FROM bookings b
   JOIN accounts t ON t.id = b.traveller_id JOIN accounts h ON h.id = b.host_id`;
 
@@ -58,6 +62,7 @@ function present(row: Row, viewer: Caller) {
     total: row.total,
     cancellationPolicy: row.cancellation_policy,
     status,
+    houseRules: rulesOf(row),
     createdAt: iso(Number(row.created_at)),
     ...(status === 'requested' && { expiresAt: iso(Number(row.expires_at)) }),
     ...(status === 'cancelled' && {
@@ -83,6 +88,7 @@ function presentQuote(row: Row) {
     total: row.total,
     cancellationPolicy: row.cancellation_policy,
     validUntil: iso(Number(row.valid_until)),
+    houseRules: rulesOf(row),
   };
 }
 
@@ -145,7 +151,7 @@ export function bookingRoutes(app: FastifyInstance, db: Database, settings: Sett
       run(
         db,
         `INSERT INTO quotes (id, traveller_id, listing_id, check_in, check_out, guests, nights, lines, total,
-           cancellation_policy, valid_until, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           cancellation_policy, valid_until, created_at, house_rules) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         id,
         caller.id,
         listingId,
@@ -158,6 +164,7 @@ export function bookingRoutes(app: FastifyInstance, db: Database, settings: Sett
         String(listing.cancellation_policy),
         now + settings.quoteTtlSeconds * 1000,
         now,
+        JSON.stringify(houseRulesOf(listing)),
       ),
     );
     return reply.code(201).send({ id });
@@ -199,8 +206,8 @@ export function bookingRoutes(app: FastifyInstance, db: Database, settings: Sett
       run(
         db,
         `INSERT INTO bookings (id, listing_id, traveller_id, host_id, quote_id, check_in, check_out, guests, lines, total,
-           cancellation_policy, status, expires_at, idempotency_key, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           cancellation_policy, status, expires_at, idempotency_key, created_at, house_rules)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         id,
         String(listing.id),
         caller.id,
@@ -216,6 +223,7 @@ export function bookingRoutes(app: FastifyInstance, db: Database, settings: Sett
         requested ? now + settings.requestTtlSeconds * 1000 : null,
         key,
         now,
+        (quote.house_rules as string | null) ?? null,
       );
       record(db, id, requested ? 'requested' : 'confirmed', requested ? caller.id : null, now);
       if (settings.notify)

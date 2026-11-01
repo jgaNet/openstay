@@ -5,7 +5,9 @@ import { all, Database, one, Row, run, transaction } from './db';
 import {
   Body,
   bodyOf,
+  boolean,
   Caller,
+  decimal,
   forbidden,
   integer,
   maybeSignedIn,
@@ -14,11 +16,45 @@ import {
   Refused,
   signedIn,
   string,
+  strings,
 } from './http';
 
 export const POLICIES = ['flexible', 'moderate', 'strict'];
 const MODES = ['instant', 'request'];
 const MAX_RANGE = 365;
+/** The amenities a listing may have (request 11), in the order they are shown. */
+export const AMENITIES = ['wifi', 'kitchen', 'parking', 'washer', 'air-conditioning', 'heating', 'pool', 'workspace'];
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Amenities are kept as a bit each, in the order of the list. */
+const amenityBits = (names: string[]) => names.reduce((bits, name) => bits | (1 << AMENITIES.indexOf(name)), 0);
+const amenitiesOf = (bits: number) => AMENITIES.filter((_, index) => (bits & (1 << index)) !== 0);
+
+export interface HouseRules {
+  pets: boolean;
+  smoking: boolean;
+  events: boolean;
+  checkInFrom: string;
+  checkOutBefore: string;
+}
+
+/** The house rules a listing states now. */
+export const houseRulesOf = (row: Row): HouseRules => ({
+  pets: Boolean(row.pets),
+  smoking: Boolean(row.smoking),
+  events: Boolean(row.events),
+  checkInFrom: String(row.check_in_from),
+  checkOutBefore: String(row.check_out_before),
+});
+
+/** The rules every listing had before its host could declare them (request 11). */
+export const DEFAULT_HOUSE_RULES: HouseRules = {
+  pets: false,
+  smoking: false,
+  events: false,
+  checkInFrom: '15:00',
+  checkOutBefore: '11:00',
+};
 
 /** A booking that holds its nights: confirmed, or a request still waiting at `now`. */
 export const HOLDS = `(status = 'confirmed' OR (status = 'requested' AND expires_at > ?))`;
@@ -38,6 +74,12 @@ export function present(row: Row) {
     maxNights: row.max_nights,
     touristTax: row.tourist_tax,
     bookingMode: row.booking_mode,
+    amenities: amenitiesOf(Number(row.amenities)),
+    houseRules: houseRulesOf(row),
+    location:
+      row.latitude === null || row.latitude === undefined
+        ? null
+        : { latitude: Number(row.latitude), longitude: Number(row.longitude) },
   };
 }
 
@@ -116,6 +158,23 @@ function range(body: Body) {
 /** Parses a search's or a calendar's query; a query that makes no sense is a 400. */
 function query(request: FastifyRequest) {
   return request.query as Record<string, string | undefined>;
+}
+
+const COORDINATE = /^-?\d+(\.\d+)?$/;
+
+/**
+ * The area of a search on a map (request 14): a box given by its four sides, all of them or none.
+ * A box upside down, or a coordinate out of range, makes no sense.
+ */
+function areaOf(rest: Record<string, string | undefined>) {
+  const sides = [rest.south, rest.west, rest.north, rest.east];
+  if (sides.every(side => side === undefined)) return undefined;
+  if (sides.some(side => side === undefined || !COORDINATE.test(side))) throw new Refused(400, 'invalid-area');
+  const [south, west, north, east] = sides.map(Number);
+  if ([south, north].some(latitude => latitude < -90 || latitude > 90)) throw new Refused(400, 'invalid-area');
+  if ([west, east].some(longitude => longitude < -180 || longitude > 180)) throw new Refused(400, 'invalid-area');
+  if (south > north || west > east) throw new Refused(400, 'invalid-area');
+  return { south, west, north, east };
 }
 
 export function listingRoutes(app: FastifyInstance, db: Database) {
@@ -274,6 +333,95 @@ export function listingRoutes(app: FastifyInstance, db: Database) {
     return reply.code(204).send();
   });
 
+  app.put('/listings/:id/amenities', async (request, reply) => {
+    const amenities = strings(bodyOf(request), 'amenities');
+    if (amenities.some(name => !AMENITIES.includes(name))) throw notAllowed('unknown-amenity');
+    if (new Set(amenities).size !== amenities.length) throw notAllowed('amenity-named-twice');
+    change(request, listing => {
+      changeable(listing);
+      run(db, 'UPDATE listings SET amenities = ? WHERE id = ?', amenityBits(amenities), String(listing.id));
+    });
+    return reply.code(204).send();
+  });
+
+  app.put('/listings/:id/house-rules', async (request, reply) => {
+    const body = bodyOf(request);
+    const pets = boolean(body, 'pets');
+    const smoking = boolean(body, 'smoking');
+    const events = boolean(body, 'events');
+    const checkInFrom = string(body, 'checkInFrom');
+    const checkOutBefore = string(body, 'checkOutBefore');
+    if (!TIME.test(checkInFrom) || !TIME.test(checkOutBefore)) throw notAllowed('invalid-time');
+    change(request, listing => {
+      changeable(listing);
+      run(
+        db,
+        'UPDATE listings SET pets = ?, smoking = ?, events = ?, check_in_from = ?, check_out_before = ? WHERE id = ?',
+        Number(pets),
+        Number(smoking),
+        Number(events),
+        checkInFrom,
+        checkOutBefore,
+        String(listing.id),
+      );
+    });
+    return reply.code(204).send();
+  });
+
+  app.put('/listings/:id/location', async (request, reply) => {
+    const body = bodyOf(request);
+    const latitude = decimal(body, 'latitude');
+    const longitude = decimal(body, 'longitude');
+    if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) throw notAllowed('invalid-location');
+    change(request, listing => {
+      changeable(listing);
+      run(db, 'UPDATE listings SET latitude = ?, longitude = ? WHERE id = ?', latitude, longitude, String(listing.id));
+    });
+    return reply.code(204).send();
+  });
+
+  app.post('/listings/:id/favourite', async (request, reply) => {
+    const caller = signedIn(db, request);
+    const { id } = request.params as { id: string };
+    transaction(db, () => {
+      // Only a published listing is saved: a draft, or one that does not exist, cannot be.
+      const listing = findListing(db, id);
+      if (!listing || !visibleTo(listing, caller)) throw notFound();
+      if (listing.status !== 'published') throw notAllowed('listing-not-published');
+      run(
+        db,
+        'INSERT OR IGNORE INTO favourites (account_id, listing_id, saved_at) VALUES (?, ?, ?)',
+        caller.id,
+        id,
+        Date.now(),
+      );
+    });
+    return reply.code(204).send();
+  });
+
+  app.post('/listings/:id/unfavourite', async (request, reply) => {
+    const caller = signedIn(db, request);
+    const { id } = request.params as { id: string };
+    transaction(db, () => run(db, 'DELETE FROM favourites WHERE account_id = ? AND listing_id = ?', caller.id, id));
+    return reply.code(204).send();
+  });
+
+  app.get('/favourites', async request => {
+    const caller = signedIn(db, request);
+    return all(
+      db,
+      `SELECT l.id, l.title, l.city, l.nightly_price, l.status FROM favourites f JOIN listings l ON l.id = f.listing_id
+       WHERE f.account_id = ? ORDER BY f.saved_at DESC, f.rowid DESC`,
+      caller.id,
+    ).map(row => ({
+      id: row.id,
+      title: row.title,
+      city: row.city,
+      nightlyPrice: row.nightly_price,
+      status: row.status,
+    }));
+  });
+
   app.get('/listings/mine', async request => {
     const caller = signedIn(db, request);
     return all(db, 'SELECT * FROM listings WHERE host_id = ? ORDER BY created_at DESC, rowid DESC', caller.id).map(
@@ -297,8 +445,10 @@ export function listingRoutes(app: FastifyInstance, db: Database) {
   });
 
   app.get('/listings', async request => {
-    const { city, checkIn, checkOut, guests } = query(request);
-    if (typeof city !== 'string' || city.trim() === '') throw new Refused(400, 'city-required');
+    const { city, checkIn, checkOut, guests, maxPrice, amenities, pets, ...rest } = query(request);
+    const area = areaOf(rest);
+    const named = typeof city === 'string' && city.trim() !== '';
+    if (!named && !area) throw new Refused(400, 'city-or-area-required');
     let count = 1;
     if (guests !== undefined) {
       if (!/^-?\d+$/.test(guests) || Number(guests) < 1) throw new Refused(400, 'invalid-guests');
@@ -306,19 +456,41 @@ export function listingRoutes(app: FastifyInstance, db: Database) {
     }
     const dated = checkIn !== undefined || checkOut !== undefined;
     if (dated && (!isDate(checkIn) || !isDate(checkOut) || checkOut <= checkIn)) throw new Refused(400, 'invalid-stay');
-    const params: (string | number)[] = [city.trim().toLowerCase(), count];
-    let stay = '';
+    if (maxPrice !== undefined && !/^\d+$/.test(maxPrice)) throw new Refused(400, 'invalid-max-price');
+    const wanted = amenities === undefined || amenities === '' ? [] : amenities.split(',').map(name => name.trim());
+    if (wanted.some(name => !AMENITIES.includes(name))) throw new Refused(400, 'unknown-amenity');
+    if (pets !== undefined && pets !== 'true' && pets !== 'false') throw new Refused(400, 'invalid-pets');
+
+    const where = [`l.status = 'published'`, 'l.capacity >= ?'];
+    const params: (string | number)[] = [count];
+    if (named) {
+      where.push('l.city_key = ?');
+      params.push(city.trim().toLowerCase());
+    }
+    if (area) {
+      where.push('l.latitude IS NOT NULL AND l.latitude BETWEEN ? AND ? AND l.longitude BETWEEN ? AND ?');
+      params.push(area.south, area.north, area.west, area.east);
+    }
+    if (maxPrice !== undefined) {
+      where.push('l.nightly_price <= ?');
+      params.push(Number(maxPrice));
+    }
+    if (wanted.length > 0) {
+      where.push('(l.amenities & ?) = ?');
+      params.push(amenityBits(wanted), amenityBits(wanted));
+    }
+    if (pets === 'true') where.push('l.pets = 1');
     if (dated) {
       const length = daysBetween(checkIn!, checkOut!);
-      stay = `AND l.min_nights <= ? AND l.max_nights >= ?
+      where.push(`l.min_nights <= ? AND l.max_nights >= ?
         AND NOT EXISTS (SELECT 1 FROM blocked_nights b WHERE b.listing_id = l.id AND b.night >= ? AND b.night < ?)
         AND NOT EXISTS (SELECT 1 FROM bookings k WHERE k.listing_id = l.id AND k.check_in < ? AND k.check_out > ?
-          AND (k.status = 'confirmed' OR (k.status = 'requested' AND k.expires_at > ?)))`;
+          AND (k.status = 'confirmed' OR (k.status = 'requested' AND k.expires_at > ?)))`);
       params.push(length, length, checkIn!, checkOut!, checkOut!, checkIn!, Date.now());
     }
     return all(
       db,
-      `SELECT l.* FROM listings l WHERE l.city_key = ? AND l.status = 'published' AND l.capacity >= ? ${stay}
+      `SELECT l.* FROM listings l WHERE ${where.join(' AND ')}
        ORDER BY l.nightly_price ASC, l.first_published_at ASC, l.id ASC`,
       ...params,
     ).map(present);

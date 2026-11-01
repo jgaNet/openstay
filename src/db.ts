@@ -97,7 +97,40 @@ CREATE TABLE IF NOT EXISTS notices (
   accepted_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS notices_due ON notices (accepted_at, next_attempt_at);
+CREATE TABLE IF NOT EXISTS favourites (
+  account_id TEXT NOT NULL,
+  listing_id TEXT NOT NULL,
+  saved_at INTEGER NOT NULL,
+  PRIMARY KEY (account_id, listing_id)
+);
 `;
+
+/**
+ * Columns added by later requests, with the value every row had before (so a file written by an
+ * earlier version reads as it did then): added when a file lacks them.
+ */
+const columns: [table: string, column: string, definition: string][] = [
+  // request 11: amenities (a bit per amenity) and house rules
+  ['listings', 'amenities', 'INTEGER NOT NULL DEFAULT 0'],
+  ['listings', 'pets', 'INTEGER NOT NULL DEFAULT 0'],
+  ['listings', 'smoking', 'INTEGER NOT NULL DEFAULT 0'],
+  ['listings', 'events', 'INTEGER NOT NULL DEFAULT 0'],
+  ['listings', 'check_in_from', "TEXT NOT NULL DEFAULT '15:00'"],
+  ['listings', 'check_out_before', "TEXT NOT NULL DEFAULT '11:00'"],
+  ['quotes', 'house_rules', 'TEXT'],
+  ['bookings', 'house_rules', 'TEXT'],
+  // request 14: a location
+  ['listings', 'latitude', 'REAL'],
+  ['listings', 'longitude', 'REAL'],
+];
+
+function migrate(db: Database) {
+  for (const [table, column, definition] of columns) {
+    const existing = db.prepare(`PRAGMA table_info(${table})`).all() as Row[];
+    if (!existing.some(each => each.name === column))
+      db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  }
+}
 
 /** Opens the SQLite file: WAL, a busy timeout so that several servers share it, and the schema. */
 export function openDatabase(path: string): Database {
@@ -106,7 +139,10 @@ export function openDatabase(path: string): Database {
   db.exec('PRAGMA journal_mode = WAL');
   db.exec('PRAGMA synchronous = FULL');
   db.exec('PRAGMA foreign_keys = ON');
-  transaction(db, () => db.exec(schema));
+  transaction(db, () => {
+    db.exec(schema);
+    migrate(db);
+  });
   return db;
 }
 

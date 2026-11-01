@@ -39,6 +39,19 @@ export function integer(body: Body, field: string): number {
   return value;
 }
 
+export function boolean(body: Body, field: string): boolean {
+  const value = body[field];
+  if (typeof value !== 'boolean') throw badShape(field);
+  return value;
+}
+
+/** A number, whole or not. */
+export function decimal(body: Body, field: string): number {
+  const value = body[field];
+  if (typeof value !== 'number' || !Number.isFinite(value)) throw badShape(field);
+  return value;
+}
+
 export function strings(body: Body, field: string): string[] {
   const value = body[field];
   if (!Array.isArray(value) || value.some(each => typeof each !== 'string')) throw badShape(field);
