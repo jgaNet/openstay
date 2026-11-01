@@ -245,4 +245,132 @@ describe('searching listings', () => {
       expect((await send('GET', '/listings?city=Lisbon&city=Porto')).status).toBe(400);
     });
   });
+
+  describe('the filters', () => {
+    /** The host declares the amenities of a listing. */
+    const setAmenities = (id: string, amenities: string[]) =>
+      send('PUT', `/listings/${id}/amenities`, { amenities }, host.token);
+
+    /** The host declares the house rules of a listing, with the check-in and check-out times as they are by default. */
+    const setPets = (id: string, pets: boolean) =>
+      send(
+        'PUT',
+        `/listings/${id}/house-rules`,
+        { pets, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
+        host.token,
+      );
+
+    describe('the highest nightly price', () => {
+      it('keeps the listings whose nightly price is at most the price asked, the equal one included', async () => {
+        const cheap = await listing({ nightlyPrice: 9000 });
+        const same = await listing({ nightlyPrice: 12000 });
+        await listing({ nightlyPrice: 12001 });
+        expect(await found('?city=Lisbon&maxPrice=12000')).toEqual([cheap, same]);
+      });
+
+      it('finds nothing when no listing is that cheap, and accepts 0', async () => {
+        await listing({ nightlyPrice: 9000 });
+        expect(await found('?city=Lisbon&maxPrice=8999')).toEqual([]);
+        expect(await found('?city=Lisbon&maxPrice=0')).toEqual([]);
+      });
+
+      it('keeps the order of the search', async () => {
+        const dear = await listing({ nightlyPrice: 11000 });
+        const cheap = await listing({ nightlyPrice: 9000 });
+        await listing({ nightlyPrice: 15000 });
+        expect(await found('?city=Lisbon&maxPrice=11000')).toEqual([cheap, dear]);
+      });
+
+      it('is refused with 400 when it is below 0, or not a whole number of cents', async () => {
+        for (const maxPrice of ['-1', '-100', '12.5', '1e4', 'cheap', '']) {
+          expect((await send('GET', `/listings?city=Lisbon&maxPrice=${maxPrice}`)).status).toBe(400);
+        }
+      });
+    });
+
+    describe('the amenities', () => {
+      it('keeps only the listings that have every amenity asked', async () => {
+        const both = await listing({});
+        const wifiOnly = await listing({});
+        const none = await listing({});
+        await setAmenities(both, ['wifi', 'pool', 'kitchen']);
+        await setAmenities(wifiOnly, ['wifi']);
+        await setAmenities(none, []);
+        expect(await found('?city=Lisbon&amenities=wifi')).toEqual([both, wifiOnly]);
+        expect(await found('?city=Lisbon&amenities=wifi,pool')).toEqual([both]);
+        expect(await found('?city=Lisbon&amenities=wifi,pool,parking')).toEqual([]);
+      });
+
+      it('reads the names as a comma-separated list, whatever the spaces around them and whatever order', async () => {
+        const id = await listing({});
+        await setAmenities(id, ['pool', 'wifi']);
+        expect(await found('?city=Lisbon&amenities=pool,wifi')).toEqual([id]);
+        expect(await found('?city=Lisbon&amenities=wifi,%20pool')).toEqual([id]);
+        expect(await found('?city=Lisbon&amenities=wifi,wifi')).toEqual([id]);
+      });
+
+      it('keeps the order of the search', async () => {
+        const dear = await listing({ nightlyPrice: 15000 });
+        const cheap = await listing({ nightlyPrice: 9000 });
+        await setAmenities(dear, ['wifi']);
+        await setAmenities(cheap, ['wifi']);
+        expect(await found('?city=Lisbon&amenities=wifi')).toEqual([cheap, dear]);
+      });
+
+      it('is refused with 400 when a name is not an amenity, or one of the names is empty', async () => {
+        for (const amenities of ['jacuzzi', 'wifi,jacuzzi', 'wifi,', ',wifi', '', 'Wifi']) {
+          expect((await send('GET', `/listings?city=Lisbon&amenities=${amenities}`)).status).toBe(400);
+        }
+      });
+    });
+
+    describe('pets', () => {
+      it('keeps only the listings that allow pets when pets is true', async () => {
+        const allowed = await listing({});
+        await listing({});
+        await setPets(allowed, true);
+        expect(await found('?city=Lisbon&pets=true')).toEqual([allowed]);
+      });
+
+      it('filters nothing when pets is false or absent', async () => {
+        const allowed = await listing({});
+        const refused = await listing({});
+        await setPets(allowed, true);
+        expect(await found('?city=Lisbon&pets=false')).toEqual([allowed, refused]);
+        expect(await found('?city=Lisbon')).toEqual([allowed, refused]);
+      });
+
+      it('is refused with 400 when pets is anything but true or false', async () => {
+        for (const pets of ['yes', '1', 'TRUE', '']) {
+          expect((await send('GET', `/listings?city=Lisbon&pets=${pets}`)).status).toBe(400);
+        }
+      });
+    });
+
+    it('leaves out a listing that fails any one filter, and keeps one that passes them all', async () => {
+      const passes = await listing({ nightlyPrice: 9000, capacity: 2 });
+      await setAmenities(passes, ['wifi', 'parking']);
+      await setPets(passes, true);
+      const dear = await listing({ nightlyPrice: 20000 });
+      await setAmenities(dear, ['wifi', 'parking']);
+      await setPets(dear, true);
+      const noPets = await listing({ nightlyPrice: 9000 });
+      await setAmenities(noPets, ['wifi', 'parking']);
+      const noAmenity = await listing({ nightlyPrice: 9000 });
+      await setAmenities(noAmenity, ['wifi']);
+      await setPets(noAmenity, true);
+
+      expect(
+        await found(
+          '?city=Lisbon&guests=2&maxPrice=10000&amenities=wifi,parking&pets=true&checkIn=2026-07-01&checkOut=2026-07-03',
+        ),
+      ).toEqual([passes]);
+    });
+
+    it('is refused with 400 when a filter is given more than once', async () => {
+      expect((await send('GET', '/listings?city=Lisbon&maxPrice=1&maxPrice=2')).status).toBe(400);
+      expect((await send('GET', '/listings?city=Lisbon&amenities=wifi&amenities=pool')).status).toBe(400);
+      expect((await send('GET', '/listings?city=Lisbon&pets=true&pets=true')).status).toBe(400);
+    });
+  });
 });

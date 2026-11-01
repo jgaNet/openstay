@@ -13,7 +13,7 @@ export const AMENITIES = [
 ] as const;
 export type Amenity = (typeof AMENITIES)[number];
 
-function isAmenity(value: string): value is Amenity {
+export function isAmenity(value: string): value is Amenity {
   return (AMENITIES as readonly string[]).includes(value);
 }
 

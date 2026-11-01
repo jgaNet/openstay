@@ -1,3 +1,4 @@
+import { Amenity, isAmenity } from './amenities';
 import { DAY_MS, parseDate } from './dates';
 import type { Problem } from './listing-description';
 
@@ -8,11 +9,18 @@ export interface StaySearch {
   readonly nights: number;
 }
 
-/** What a search asks for: a city, a number of guests, and a stay when the search gives one. */
+/**
+ * What a search asks for: a city, a number of guests, and a stay when the search gives one. The filters only leave
+ * listings out: `maxPrice` is the highest nightly price in cents, `amenities` are the ones every listing must have, and
+ * `pets` keeps only the listings that allow pets.
+ */
 export interface ListingSearch {
   readonly city: string;
   readonly guests: number;
   readonly stay?: StaySearch;
+  readonly maxPrice?: number;
+  readonly amenities: readonly Amenity[];
+  readonly pets: boolean;
 }
 
 /** A query parameter given at most once: a string, or not given at all. */
@@ -22,15 +30,25 @@ function isGiven(value: unknown): value is string | undefined {
 
 /**
  * Reads a search from the query string. A search that makes no sense is a 400: no city, a stay with only one of its
- * dates, a check-out that is not after the check-in, a malformed date, or fewer than one guest. A stay is then used to
- * leave out the listings whose nights are blocked or whose stay limits the stay breaks.
+ * dates, a check-out that is not after the check-in, a malformed date, fewer than one guest, a highest price that is
+ * not a whole number of cents from 0 up, an amenity that is not one of `AMENITIES` (or an empty one in the list), or
+ * `pets` other than `true` or `false`. A stay is then used to leave out the listings whose nights are blocked or whose
+ * stay limits the stay breaks.
  */
 export function describeSearch(query: Record<string, unknown>): ListingSearch | Problem {
   const bad = (error: string): Problem => ({ status: 400, error });
-  const { city, checkIn, checkOut, guests } = query;
+  const { city, checkIn, checkOut, guests, maxPrice, amenities, pets } = query;
 
-  if (!isGiven(city) || !isGiven(checkIn) || !isGiven(checkOut) || !isGiven(guests)) {
-    return bad('city, checkIn, checkOut and guests may each be given once');
+  if (
+    !isGiven(city) ||
+    !isGiven(checkIn) ||
+    !isGiven(checkOut) ||
+    !isGiven(guests) ||
+    !isGiven(maxPrice) ||
+    !isGiven(amenities) ||
+    !isGiven(pets)
+  ) {
+    return bad('city, checkIn, checkOut, guests, maxPrice, amenities and pets may each be given once');
   }
   if (typeof city !== 'string' || city.trim() === '') {
     return bad('a search needs a city');
@@ -61,5 +79,40 @@ export function describeSearch(query: Record<string, unknown>): ListingSearch | 
       return bad('guests must be at least 1');
     }
   }
-  return stay === undefined ? { city: city.trim(), guests: count } : { city: city.trim(), guests: count, stay };
+  let maxNightlyPrice: number | undefined;
+  if (maxPrice !== undefined) {
+    if (!/^\d+$/.test(maxPrice)) {
+      return bad('maxPrice must be a whole number of cents, 0 or more');
+    }
+    maxNightlyPrice = Number(maxPrice);
+  }
+
+  let wanted: Amenity[] = [];
+  if (amenities !== undefined) {
+    const names = amenities.split(',').map(name => name.trim());
+    if (names.some(name => name === '')) {
+      return bad('amenities must be a comma-separated list of names, none of them empty');
+    }
+    if (!names.every(isAmenity)) {
+      return bad('amenities must be names from the list of amenities a listing may offer');
+    }
+    wanted = (names as Amenity[]).filter((name, index) => names.indexOf(name) === index);
+  }
+
+  let allowsPets = false;
+  if (pets !== undefined) {
+    if (pets !== 'true' && pets !== 'false') {
+      return bad('pets must be true or false');
+    }
+    allowsPets = pets === 'true';
+  }
+
+  return {
+    city: city.trim(),
+    guests: count,
+    ...(stay === undefined ? {} : { stay }),
+    ...(maxNightlyPrice === undefined ? {} : { maxPrice: maxNightlyPrice }),
+    amenities: wanted,
+    pets: allowsPets,
+  };
 }

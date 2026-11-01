@@ -6,7 +6,7 @@ import type { StayLimits } from './calendar';
 import { Amenity, AMENITIES } from './amenities';
 import { HouseRules } from './house-rules';
 import { BookingMode, CancellationPolicy, Listing, ListingDescription, ListingStatus } from './listing';
-import type { StaySearch } from './listing-search';
+import type { ListingSearch } from './listing-search';
 
 interface ListingRow {
   id: string;
@@ -171,10 +171,12 @@ export class ListingStore {
    * The published listings in `city` (whatever its case) with room for `guests`, in the order a search gives them:
    * the lowest nightly price first, then the one published first, then by id. With a `stay`, a listing is left out
    * when one of the stay's nights is blocked or booked, or when the stay is shorter or longer than the listing's stay
-   * limits. A night of a request that has expired is free.
+   * limits. A night of a request that has expired is free. The filters leave out more: a listing whose nightly price is
+   * above `maxPrice`, one that lacks any of the `amenities`, and, when `pets` is asked, one that does not allow pets.
    */
-  searchPublished(city: string, guests: number, stay?: StaySearch): Listing[] {
+  searchPublished(search: ListingSearch): Listing[] {
     expireRequests(this.db);
+    const { city, guests, stay, maxPrice, amenities, pets } = search;
     const conditions = ["status = 'published'", 'capacity >= ?', 'fold_case(city) = fold_case(?)'];
     const values: (string | number)[] = [guests, city];
     if (stay !== undefined) {
@@ -187,6 +189,17 @@ export class ListingStore {
            WHERE booked_nights.listing_id = listings.id AND booked_nights.night >= ? AND booked_nights.night < ?)`,
       );
       values.push(stay.nights, stay.nights, stay.checkIn, stay.checkOut, stay.checkIn, stay.checkOut);
+    }
+    if (maxPrice !== undefined) {
+      conditions.push('nightly_price <= ?');
+      values.push(maxPrice);
+    }
+    for (const amenity of amenities) {
+      conditions.push('EXISTS (SELECT 1 FROM json_each(listings.amenities) WHERE json_each.value = ?)');
+      values.push(amenity);
+    }
+    if (pets) {
+      conditions.push("json_extract(listings.house_rules, '$.pets') = 1");
     }
     const rows = this.db
       .prepare(

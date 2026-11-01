@@ -88,7 +88,7 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
     if (isProblem(search)) {
       return fail(reply, search);
     }
-    return reply.code(200).send(listings.searchPublished(search.city, search.guests, search.stay));
+    return reply.code(200).send(listings.searchPublished(search));
   });
 
   api.post('/listings', async (request, reply) => {
