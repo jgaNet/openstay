@@ -5,7 +5,8 @@ why, what it costs, and when to revisit it.
 
 | # | Decision |
 |---|---|
+| [1](0001-four-contexts-for-the-pilot.md) | Four contexts for the pilot, and how they relate |
 
-None yet. The decisions behind the building blocks themselves are recorded in the reference:
+The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link
 it from this table and from wherever the rule is stated.

@@ -3,6 +3,10 @@ import { ConsoleLogger } from '@Architecture/Infrastructure/Logging/ConsoleLogge
 import { InMemoryOutbox } from '@Architecture/Infrastructure/Outbox/InMemoryOutbox';
 
 import { localTrackerModule, trackedEventBus } from '@Contexts/Tracker/module.local';
+import { localAccountsModule } from '@Contexts/Accounts/module.local';
+import { localListingsModule } from '@Contexts/Listings/module.local';
+import { localBookingModule } from '@Contexts/Booking/module.local';
+import { localNotificationsModule } from '@Contexts/Notifications/module.local';
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
 
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
@@ -29,6 +33,10 @@ export async function createApplication({
   const app = new FastifyApplication({ logger, apiPrefix, port, webOrigins })
     .setEventBus(trackedEventBus)
     .registerModule(localTrackerModule)
+    .registerModule(localAccountsModule)
+    .registerModule(localListingsModule)
+    .registerModule(localBookingModule)
+    .registerModule(localNotificationsModule)
     .registerRoutes('/tracker/operations', operationRoutes, { operationsModule: localTrackerModule });
 
   await app.startModules();

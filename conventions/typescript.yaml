@@ -18,6 +18,10 @@ name: TypeScript
 root: .
 contexts:
   - Tracker
+  - Accounts
+  - Listings
+  - Booking
+  - Notifications
 contexts_tree:
   alias: '@Contexts'
   path: src/Contexts

@@ -9,9 +9,39 @@
 schemaVersion: 1
 name: openstay
 purpose: >-
-  What openstay is for, in the words of the people who use it. Rewrite this sentence before the first context
-  of your own.
+  A place where hosts let rooms and homes to travellers and take no commission: every euro a traveller pays is
+  named before they commit, no night is ever booked twice, and what was accepted is kept as it was accepted.
 subdomains:
+  - id: stays
+    name: Stays
+    kind: core
+    why: >-
+      Turning a free night into a confirmed stay, at the price and under the conditions shown, never twice for the
+      same night: this is what OpenStay is for, and what nobody else does its way.
+    contexts:
+      - Booking
+  - id: offer
+    name: The offer
+    kind: supporting
+    why: >-
+      Describing a place and its life (draft, published, suspended, archived) supports booking, and has no rule
+      of its own worth competing on.
+    contexts:
+      - Listings
+  - id: people
+    name: People
+    kind: generic
+    why: >-
+      Signing up, signing in and saying who is a traveller or a host is what any marketplace needs.
+    contexts:
+      - Accounts
+  - id: telling
+    name: Telling people
+    kind: generic
+    why: >-
+      Telling someone something through an outside service that may fail is plumbing any application needs.
+    contexts:
+      - Notifications
   - id: operations
     name: Operations
     kind: generic
@@ -32,4 +62,77 @@ contexts:
         meaning: how an operation ended — SUCCESS with its result, or ERROR with the refusal.
       - term: Trace
         meaning: the id that ties an operation to the request that asked for it and to the operations it caused.
-relationships: []
+  - id: Accounts
+    purpose: >-
+      Who someone is: an account, the roles it has (traveller, host or both), and how it proves itself.
+    language:
+      - term: Account
+        meaning: one person, known by an email, with a password and one or two roles.
+      - term: Role
+        meaning: traveller or host; what an account may do.
+  - id: Listings
+    purpose: >-
+      The places hosts let: what each one is, what it costs, its terms, and whether it can be found and booked.
+    language:
+      - term: Listing
+        meaning: one place a host lets, with its title, city, capacity, prices, policy and state.
+      - term: Terms
+        meaning: what a stay at a listing would cost and under which conditions, as the listing says today.
+      - term: Published
+        meaning: the state in which travellers can find and book a listing.
+  - id: Booking
+    purpose: >-
+      Turning nights into stays: the calendar of each listing, quotes, bookings and requests, their cancellation,
+      and never the same night twice.
+    language:
+      - term: Calendar
+        meaning: the nights of one listing, each free, blocked by its host, held by a request or taken by a booking.
+      - term: Quote
+        meaning: what a stay would cost, line by line, frozen when it is given and valid for a while.
+      - term: Booking
+        meaning: a stay a traveller asked for, requested or confirmed, keeping the lines and policy of its quote.
+      - term: Refundable
+        meaning: what a cancellation owes back; never the same thing as refunded.
+  - id: Notifications
+    purpose: >-
+      Telling people what concerns them through an outside service that may refuse or fall silent, until it
+      accepts, once.
+    language:
+      - term: Notice
+        meaning: one message owed to one person, with a body fixed when it is made.
+      - term: Delivery
+        meaning: the attempts to have a notice accepted by the outside service.
+relationships:
+  - upstream: Accounts
+    downstream: Listings
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    planned: true
+    why: >-
+      Only a host creates and changes a listing, and only Accounts knows who is a host. Listings asks in its own
+      words, through a port it owns (Hosts).
+  - upstream: Accounts
+    downstream: Booking
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    planned: true
+    why: >-
+      Booking needs to know who is a traveller, and to show each party the other one's email once a stay is
+      confirmed; both facts are Accounts'. Booking asks through ports it owns (Travellers, ContactDetails).
+  - upstream: Listings
+    downstream: Booking
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    planned: true
+    why: >-
+      A quote freezes a listing's terms as they are when it is given, and search starts from the published
+      listings of a city. Booking asks for both through a port it owns (ListingTerms), and keeps what it read.
+  - upstream: Booking
+    downstream: Notifications
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    planned: true
+    why: >-
+      A host must hear of each new booking and request at once, through a service that may fail. Booking says
+      what happened in its public words; Notifications owes the notice and delivers it, which keeps an unreliable
+      outside system out of the core's transactions.
