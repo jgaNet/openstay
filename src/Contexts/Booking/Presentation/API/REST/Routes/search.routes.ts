@@ -11,7 +11,8 @@ const RefusedSchema = {
 
 /**
  * The shapes only: a query string is text, so every field is a string here; which values make a search that makes
- * sense (a city, a stay of at least one night, a number of guests of 1 or more) is the domain's to refuse, answered 400.
+ * sense (a city, a stay of at least one night, a number of guests of 1 or more, a highest price of 0 or more, amenities
+ * from the list, pets true or false) is the domain's to refuse, answered 400.
  */
 const SearchQuerySchema = {
   type: 'object',
@@ -20,6 +21,9 @@ const SearchQuerySchema = {
     checkIn: { type: 'string' },
     checkOut: { type: 'string' },
     guests: { type: 'string' },
+    maxPrice: { type: 'string' },
+    amenities: { type: 'string' },
+    pets: { type: 'string' },
   },
 } as const;
 

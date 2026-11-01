@@ -6,15 +6,27 @@ import {
   DatesNotPaired,
   InvalidDate,
   InvalidGuests,
+  InvalidMaxPrice,
+  InvalidPets,
   NoNight,
 } from '@Contexts/Booking/Domain/Search/SearchExceptions';
 
-/** A search as it arrived: the city, the dates of a stay if given, and the guests if given. */
+/**
+ * A search as it arrived: the city, the dates of a stay if given, the guests if given, and the filters. The transport
+ * reads the query string as text: the guests and the highest price as numbers, the amenities split on commas, and
+ * `pets` as it was written; which of them make a search that makes sense is the domain's to decide.
+ */
 export interface SearchFields {
   city?: string;
   checkIn?: string;
   checkOut?: string;
   guests?: number;
+  /** The highest nightly price in cents, when given. */
+  maxPrice?: number;
+  /** The amenities every listing must offer; none when not given. */
+  amenities?: string[];
+  /** `true`, `false`, or absent (which is `false`), as written. */
+  pets?: string;
 }
 
 /** The nights asked for: from the check-in up to the night before the check-out. */
@@ -28,6 +40,12 @@ export interface StaySearchDetails {
   city: string;
   guests: number;
   stay?: StayAsked;
+  /** The highest nightly price in cents, when the search gives one. */
+  maxPrice?: number;
+  /** The amenities every listing must offer, each named once; empty when the search names none. */
+  amenities: string[];
+  /** Whether a listing must allow pets; false when the search does not ask for it. */
+  pets: boolean;
 }
 
 /**
@@ -44,11 +62,25 @@ export class StaySearch extends ValueObject<StaySearchDetails> {
     const guests = raw.guests ?? StaySearch.DEFAULT_GUESTS;
     if (!Number.isInteger(guests) || guests < 1) return Result.fail(new InvalidGuests());
 
+    const { maxPrice } = raw;
+    if (maxPrice !== undefined && (!Number.isInteger(maxPrice) || maxPrice < 0)) {
+      return Result.fail(new InvalidMaxPrice());
+    }
+
+    const pets = StaySearch.petsOf(raw.pets);
+    if (pets === undefined) return Result.fail(new InvalidPets());
+
+    const filters = {
+      amenities: [...new Set(raw.amenities ?? [])],
+      pets,
+      ...(maxPrice === undefined ? {} : { maxPrice }),
+    };
+
     const { checkIn, checkOut } = raw;
     if ((checkIn === undefined) !== (checkOut === undefined)) return Result.fail(new DatesNotPaired());
 
     if (checkIn === undefined || checkOut === undefined) {
-      return Result.ok(new StaySearch({ city, guests }));
+      return Result.ok(new StaySearch({ city, guests, ...filters }));
     }
 
     const inDay = dayOf(checkIn);
@@ -58,7 +90,14 @@ export class StaySearch extends ValueObject<StaySearchDetails> {
     const nights = (outDay - inDay) / DAY_MS;
     if (nights < 1) return Result.fail(new NoNight());
 
-    return Result.ok(new StaySearch({ city, guests, stay: { checkIn, checkOut, nights } }));
+    return Result.ok(new StaySearch({ city, guests, stay: { checkIn, checkOut, nights }, ...filters }));
+  }
+
+  /** `pets` as written: absent or `false` asks for nothing, `true` asks for the listings that allow pets. */
+  private static petsOf(written: string | undefined): boolean | undefined {
+    if (written === undefined || written === '' || written === 'false') return false;
+    if (written === 'true') return true;
+    return undefined;
   }
 
   private constructor(details: StaySearchDetails) {

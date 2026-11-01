@@ -1,6 +1,10 @@
-import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import { IResult, Result } from '@Architecture/Domain';
+
+import { IListingTerms, PublishedSearch } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { FoundListing } from '@Contexts/Booking/Application/ReadModel/FoundListing';
 import { ListingTerms } from '@Contexts/Booking/Application/ReadModel/ListingTerms';
+import { UnknownAmenity } from '@Contexts/Booking/Domain/Search/SearchExceptions';
+import { Amenities } from '@Contexts/Listings/Domain/Listing/Amenities';
 import { IPublishedListings } from '@Contexts/Listings/Domain/Ports/IPublishedListings';
 import { ITermsOfListings } from '@Contexts/Listings/Domain/Ports/ITermsOfListings';
 
@@ -14,21 +18,30 @@ export class ListingsAsTerms implements IListingTerms {
     private termsOf: ITermsOfListings,
   ) {}
 
-  async findPublished({ city, guests }: { city: string; guests: number }): Promise<FoundListing[]> {
-    const rows = await this.listings.findPublishedInCity(city, guests);
-    return rows.map(row => ({
-      id: row.id,
-      hostId: row.hostId,
-      title: row.title,
-      city: row.city,
-      capacity: row.capacity,
-      nightlyPrice: row.nightlyPrice,
-      cleaningFee: row.cleaningFee,
-      cancellationPolicy: row.cancellationPolicy,
-      status: row.status,
-      minNights: row.minNights,
-      maxNights: row.maxNights,
-    }));
+  async findPublished({ city, guests, maxPrice, amenities, pets }: PublishedSearch): Promise<IResult<FoundListing[]>> {
+    // The list of amenities is Listings' own: a name it does not know is refused here, once, in Listings' words.
+    if (Amenities.create({ amenities: [...amenities] }).isFailure()) return Result.fail(new UnknownAmenity());
+
+    const rows = await this.listings.findPublishedInCity(city, guests, {
+      maxNightlyPrice: maxPrice,
+      amenities,
+      pets,
+    });
+    return Result.ok(
+      rows.map(row => ({
+        id: row.id,
+        hostId: row.hostId,
+        title: row.title,
+        city: row.city,
+        capacity: row.capacity,
+        nightlyPrice: row.nightlyPrice,
+        cleaningFee: row.cleaningFee,
+        cancellationPolicy: row.cancellationPolicy,
+        status: row.status,
+        minNights: row.minNights,
+        maxNights: row.maxNights,
+      })),
+    );
   }
 
   async findListing(id: string): Promise<ListingTerms | null> {

@@ -3,10 +3,13 @@ import { jest } from '@jest/globals';
 import { EventBus, ExecutionContext } from '@Architecture/Application';
 import { Role } from '@SharedKernel/Domain';
 
+import { Result } from '@Architecture/Domain';
+
 import { ICalendars } from '@Contexts/Booking/Application/Ports/ICalendars';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { FoundListing } from '@Contexts/Booking/Application/ReadModel/FoundListing';
 import { SearchListingsQueryHandler } from '@Contexts/Booking/Application/Queries/SearchListings/SearchListingsQueryHandler';
+import { UnknownAmenity } from '@Contexts/Booking/Domain/Search/SearchExceptions';
 
 const eventBus = { connect: jest.fn(), publish: jest.fn(), subscribe: jest.fn() } as unknown as EventBus;
 const context = new ExecutionContext({ traceId: 'trace', eventBus, auth: { subjectId: '', role: Role.GUEST } });
@@ -26,8 +29,8 @@ const listing = (id: string): FoundListing => ({
 });
 
 /** A terms port that answers in the order it is given: the handler must keep it, not sort it. */
-function terms(listings: FoundListing[]) {
-  const findPublished = jest.fn<IListingTerms['findPublished']>(async () => listings);
+function terms(listings: FoundListing[], answer?: Awaited<ReturnType<IListingTerms['findPublished']>>) {
+  const findPublished = jest.fn<IListingTerms['findPublished']>(async () => answer ?? Result.ok(listings));
   return { findPublished } as IListingTerms & { findPublished: jest.Mock<IListingTerms['findPublished']> };
 }
 
@@ -42,7 +45,7 @@ describe('SearchListings', () => {
     const handler = new SearchListingsQueryHandler(port, calendars());
 
     await handler.execute({ city: '  lisBON ' }, context);
-    expect(port.findPublished).toHaveBeenLastCalledWith({ city: 'lisBON', guests: 1 });
+    expect(port.findPublished).toHaveBeenLastCalledWith({ city: 'lisBON', guests: 1, amenities: [], pets: false });
   });
 
   it('keeps the order the port answers, and drops the listings whose calendar cannot give the nights', async () => {
@@ -54,7 +57,46 @@ describe('SearchListings', () => {
       context,
     );
     expect(result.data?.map(found => found.id)).toEqual(['cheap', 'dear']);
-    expect(port.findPublished).toHaveBeenCalledWith({ city: 'Lisbon', guests: 2 });
+    expect(port.findPublished).toHaveBeenCalledWith({ city: 'Lisbon', guests: 2, amenities: [], pets: false });
+  });
+
+  it('asks the port for the filters a search names, and keeps the order it answers', async () => {
+    const port = terms([listing('cheap'), listing('dear')]);
+    const handler = new SearchListingsQueryHandler(port, calendars());
+
+    const result = await handler.execute(
+      { city: 'Lisbon', maxPrice: 15000, amenities: ['wifi', 'pool', 'wifi'], pets: 'true' },
+      context,
+    );
+    expect(port.findPublished).toHaveBeenCalledWith({
+      city: 'Lisbon',
+      guests: 1,
+      maxPrice: 15000,
+      amenities: ['wifi', 'pool'],
+      pets: true,
+    });
+    expect(result.data?.map(found => found.id)).toEqual(['cheap', 'dear']);
+  });
+
+  it('answers the refusal of the port, which names an amenity it does not know', async () => {
+    const port = terms([], Result.fail(new UnknownAmenity()));
+    const handler = new SearchListingsQueryHandler(port, calendars());
+
+    const result = await handler.execute({ city: 'Lisbon', amenities: ['jacuzzi'] }, context);
+    expect(result.isFailure()).toBe(true);
+  });
+
+  it.each([
+    ['a highest price below 0', { city: 'Lisbon', maxPrice: -1 }],
+    ['a highest price that is not a whole number of cents', { city: 'Lisbon', maxPrice: 12.5 }],
+    ['pets that is not true or false', { city: 'Lisbon', pets: 'yes' }],
+  ])('refuses %s without asking the port', async (_, fields) => {
+    const port = terms([listing('a')]);
+    const handler = new SearchListingsQueryHandler(port, calendars());
+
+    const result = await handler.execute(fields, context);
+    expect(result.isFailure()).toBe(true);
+    expect(port.findPublished).not.toHaveBeenCalled();
   });
 
   it('does not ask the calendars when no dates are given', async () => {

@@ -155,3 +155,87 @@ describe('search', () => {
     expect((await search(query)).status).toBe(400);
   });
 });
+
+describe('search filters', () => {
+  const RULES = { smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' };
+  let modest: string;
+  let rich: string;
+  let dear: string;
+
+  beforeAll(async () => {
+    const host = await hostToken('filters.host@example.org');
+    // Each listing is in Faro, so these searches see nothing of the listings the other searches made.
+    modest = await listing(host, { title: 'Modest', city: 'Faro', nightlyPrice: 5000 });
+    expect((await command('PUT', `/listings/${modest}/amenities`, { amenities: ['wifi'] }, host)).status).toBe(
+      'SUCCESS',
+    );
+    expect((await command('PUT', `/listings/${modest}/house-rules`, { ...RULES, pets: false }, host)).status).toBe(
+      'SUCCESS',
+    );
+
+    rich = await listing(host, { title: 'Rich', city: 'Faro', nightlyPrice: 9000 });
+    expect((await command('PUT', `/listings/${rich}/amenities`, { amenities: ['pool', 'wifi'] }, host)).status).toBe(
+      'SUCCESS',
+    );
+    expect((await command('PUT', `/listings/${rich}/house-rules`, { ...RULES, pets: true }, host)).status).toBe(
+      'SUCCESS',
+    );
+
+    dear = await listing(host, { title: 'Dear', city: 'Faro', nightlyPrice: 20000 });
+    expect(
+      (await command('PUT', `/listings/${dear}/amenities`, { amenities: ['wifi', 'pool', 'kitchen'] }, host)).status,
+    ).toBe('SUCCESS');
+    expect((await command('PUT', `/listings/${dear}/house-rules`, { ...RULES, pets: true }, host)).status).toBe(
+      'SUCCESS',
+    );
+  });
+
+  const ids = async (query: string) => {
+    const response = await search(`city=Faro&${query}`);
+    expect(response.status).toBe(200);
+    return ((await response.json()) as { id: string }[]).map(item => item.id);
+  };
+
+  it('finds the listings whose nightly price is at most the highest price, in cents', async () => {
+    expect(await ids('maxPrice=10000')).toEqual([modest, rich]);
+    expect(await ids('maxPrice=4999')).toEqual([]);
+    expect(await ids('maxPrice=0')).toEqual([]);
+  });
+
+  it('takes no maximum when the highest price is empty or not given', async () => {
+    expect(await ids('maxPrice=')).toEqual([modest, rich, dear]);
+    expect(await ids('')).toEqual([modest, rich, dear]);
+  });
+
+  it('finds only the listings that have every amenity named, in the order of the search without filters', async () => {
+    expect(await ids('amenities=wifi')).toEqual([modest, rich, dear]);
+    expect(await ids('amenities=wifi,pool')).toEqual([rich, dear]);
+    expect(await ids('amenities=pool,wifi')).toEqual([rich, dear]);
+    expect(await ids('amenities=wifi,pool,kitchen')).toEqual([dear]);
+  });
+
+  it('takes no amenity when the list is empty or not given', async () => {
+    expect(await ids('amenities=')).toEqual([modest, rich, dear]);
+  });
+
+  it('finds the listings that allow pets only when pets is true', async () => {
+    expect(await ids('pets=true')).toEqual([rich, dear]);
+    expect(await ids('pets=false')).toEqual([modest, rich, dear]);
+    expect(await ids('')).toEqual([modest, rich, dear]);
+  });
+
+  it('applies the filters together', async () => {
+    expect(await ids('maxPrice=10000&amenities=wifi&pets=true')).toEqual([rich]);
+    expect(await ids('maxPrice=15000&amenities=pool&pets=false')).toEqual([rich]);
+  });
+
+  it.each([
+    ['a highest price below 0', 'maxPrice=-1'],
+    ['a highest price that is not a number', 'maxPrice=cheap'],
+    ['a highest price that is not whole cents', 'maxPrice=12.5'],
+    ['an amenity outside the list', 'amenities=wifi,jacuzzi'],
+    ['pets that is not true or false', 'pets=yes'],
+  ])('answers 400 to %s', async (_, filter) => {
+    expect((await search(`city=Faro&${filter}`)).status).toBe(400);
+  });
+});

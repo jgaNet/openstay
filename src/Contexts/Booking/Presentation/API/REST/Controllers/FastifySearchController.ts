@@ -5,6 +5,17 @@ import { Module } from '@Architecture/Application';
 import { SearchListingsQueryHandler } from '@Contexts/Booking/Application/Queries/SearchListings/SearchListingsQueryHandler';
 import { SearchFields } from '@Contexts/Booking/Domain/Search/StaySearch';
 
+/** The query string of a search, as text. */
+export interface SearchQuery {
+  city?: string;
+  checkIn?: string;
+  checkOut?: string;
+  guests?: string;
+  maxPrice?: string;
+  amenities?: string;
+  pets?: string;
+}
+
 /** The search's HTTP face: a query, answered at once; a search that makes no sense is answered 400. */
 export class FastifySearchController {
   #module: Module;
@@ -13,17 +24,21 @@ export class FastifySearchController {
     this.#module = module;
   }
 
-  async search(
-    req: FastifyRequest<{ Querystring: Record<keyof SearchFields, string | undefined> }>,
-    reply: FastifyReply,
-  ) {
-    const { city, checkIn, checkOut, guests } = req.query;
-    // A query string is text: the number of guests is read as a number here, and whether it makes sense is the domain's.
+  async search(req: FastifyRequest<{ Querystring: SearchQuery }>, reply: FastifyReply) {
+    const { city, checkIn, checkOut, guests, maxPrice, amenities, pets } = req.query;
+    // A query string is text: the numbers are read as numbers here, the amenities are split on commas, and whether the
+    // filters make sense is the domain's. An empty highest price is no maximum; an empty list names no amenity.
     const fields: SearchFields = {
       city,
       checkIn,
       checkOut,
       guests: guests === undefined ? undefined : Number(guests),
+      maxPrice: maxPrice === undefined || maxPrice === '' ? undefined : Number(maxPrice),
+      amenities: amenities
+        ?.split(',')
+        .map(name => name.trim())
+        .filter(name => name.length > 0),
+      pets,
     };
     const result = await this.#module.getQuery(SearchListingsQueryHandler).handle(fields, req.executionContext);
 

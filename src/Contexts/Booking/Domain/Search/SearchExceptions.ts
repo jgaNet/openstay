@@ -37,3 +37,29 @@ export class InvalidGuests extends Exception {
     super({ service: 'Booking', type: 'InvalidGuests', message: 'A number of guests is a whole number, 1 or more' });
   }
 }
+
+export class InvalidMaxPrice extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'InvalidMaxPrice',
+      message: 'A highest nightly price is a whole number of cents, 0 or more',
+    });
+  }
+}
+
+export class InvalidPets extends Exception {
+  constructor() {
+    super({ service: 'Booking', type: 'InvalidPets', message: 'Pets is true or false' });
+  }
+}
+
+export class UnknownAmenity extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'UnknownAmenity',
+      message: 'A search names only the amenities a listing can offer',
+    });
+  }
+}

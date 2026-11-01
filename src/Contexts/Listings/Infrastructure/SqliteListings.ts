@@ -10,7 +10,11 @@ import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 import { BookingMode } from '@Contexts/Listings/Domain/Listing/BookingMode';
 import { inListOrder } from '@Contexts/Listings/Domain/Listing/Amenities';
 import { HouseRules, HouseRulesFields } from '@Contexts/Listings/Domain/Listing/HouseRules';
-import { IPublishedListings, PublishedListing } from '@Contexts/Listings/Domain/Ports/IPublishedListings';
+import {
+  IPublishedListings,
+  PublishedFilter,
+  PublishedListing,
+} from '@Contexts/Listings/Domain/Ports/IPublishedListings';
 import { ITermsOfListings, TermsOfListing } from '@Contexts/Listings/Domain/Ports/ITermsOfListings';
 
 type ListingRow = {
@@ -191,16 +195,23 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
     };
   }
 
-  async findPublishedInCity(city: string, guests: number): Promise<PublishedListing[]> {
+  async findPublishedInCity(city: string, guests: number, filter: PublishedFilter): Promise<PublishedListing[]> {
     const rows = this.database.connection
       .prepare(
-        `SELECT ${COLUMNS} FROM listings WHERE status = ? AND capacity >= ?
+        `SELECT ${COLUMNS} FROM listings WHERE status = ? AND capacity >= ? AND (? IS NULL OR nightly_price <= ?)
          ORDER BY nightly_price ASC, first_published_at ASC, id ASC`,
       )
-      .all(ListingStatus.PUBLISHED, guests) as ListingRow[];
+      .all(
+        ListingStatus.PUBLISHED,
+        guests,
+        filter.maxNightlyPrice ?? null,
+        filter.maxNightlyPrice ?? null,
+      ) as ListingRow[];
     const wanted = city.toLowerCase();
     return rows
       .filter(row => row.city.toLowerCase() === wanted)
+      .filter(row => offersAll(JSON.parse(row.amenities) as string[], filter.amenities))
+      .filter(row => !filter.pets || (JSON.parse(row.house_rules) as HouseRulesFields).pets)
       .map(row => ({ ...toReadModel(row), firstPublishedAt: row.first_published_at as string }));
   }
 
@@ -254,4 +265,9 @@ function toReadModel(row: ListingRow): ListingReadModel {
     status: row.status as ListingStatus,
     bookingMode: row.booking_mode as BookingMode,
   };
+}
+
+/** Whether a listing's amenities include every one the search asked for. */
+function offersAll(offered: string[], wanted: string[]): boolean {
+  return wanted.every(amenity => offered.includes(amenity));
 }

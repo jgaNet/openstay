@@ -154,6 +154,8 @@ relationships:
       a city, and a host's calendar needs the host and the stay limits of a listing. Booking asks for each through
       a port it owns (ListingTerms), and keeps what it read. Carried by the code since ADR 4, for search, since ADR 5,
       for the calendar and the stay limits, and since ADR 6, for the terms a quote freezes, its tourist tax among them.
+      A search's filters (the highest price, the amenities, pets) are asked through the same port, which refuses an
+      amenity outside Listings' list (ADR 16).
   - upstream: Booking
     downstream: Notifications
     patterns: [published-language, anti-corruption-layer]
