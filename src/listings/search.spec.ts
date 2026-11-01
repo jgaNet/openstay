@@ -131,6 +131,10 @@ describe('who may search, and what they find', () => {
         houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
         location: null,
         bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
+        arrivalDays: {
+          checkInDays: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'],
+          checkOutDays: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'],
+        },
         status: 'published',
       },
     ]);

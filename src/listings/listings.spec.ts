@@ -22,6 +22,9 @@ const DEFAULT_DISCOUNTS = { discounts: { weeklyPercent: 0, monthlyPercent: 0 } }
 const DEFAULT_MODE = { bookingMode: 'instant' };
 /** The booking window a listing has until its host sets one: no notice, and up to a year ahead. */
 const DEFAULT_WINDOW = { bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 } };
+/** The days a listing takes stays on until its host sets them: every day, for a check-in and for a check-out. */
+const EVERY_DAY = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+const DEFAULT_ARRIVAL = { arrivalDays: { checkInDays: EVERY_DAY, checkOutDays: EVERY_DAY } };
 /** What a listing reads until its host declares it: no amenities, the default house rules, and no location. */
 const DEFAULT_RULES = {
   amenities: [],
@@ -147,6 +150,7 @@ describe('creating a listing', () => {
       ...DEFAULT_MODE,
       ...DEFAULT_RULES,
       ...DEFAULT_WINDOW,
+      ...DEFAULT_ARRIVAL,
       status: 'draft',
     });
   });
@@ -274,6 +278,7 @@ describe('changing a listing', () => {
         ...DEFAULT_MODE,
         ...DEFAULT_RULES,
         ...DEFAULT_WINDOW,
+        ...DEFAULT_ARRIVAL,
         status,
       });
     },
@@ -534,6 +539,7 @@ describe('what the application keeps', () => {
       ...DEFAULT_MODE,
       ...DEFAULT_RULES,
       ...DEFAULT_WINDOW,
+      ...DEFAULT_ARRIVAL,
       status: 'suspended',
     });
   });

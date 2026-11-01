@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { Accounts } from '../accounts/accounts';
 import { optionalAccount, requireAccount, requireRole } from '../accounts/routes';
 import { answerErrors } from '../errors';
+import { ArrivalDaysInput } from './arrival-days';
 import { BookingWindow } from './booking-window';
 import { NightRange, StayLimits } from './calendar';
 import { HouseRules } from './house-rules';
@@ -24,6 +25,15 @@ const bookingWindowSchema = {
   type: 'object',
   required: ['minNoticeDays', 'maxAdvanceDays'],
   properties: { minNoticeDays: { type: 'integer' }, maxAdvanceDays: { type: 'integer' } },
+} as const;
+
+const arrivalDaysSchema = {
+  type: 'object',
+  required: ['checkInDays', 'checkOutDays'],
+  properties: {
+    checkInDays: { type: 'array', items: { type: 'string' } },
+    checkOutDays: { type: 'array', items: { type: 'string' } },
+  },
 } as const;
 
 const bookingModeSchema = {
@@ -188,6 +198,18 @@ export async function listingRoutes(
       return reply
         .code(200)
         .send(listings.setBookingWindow(request.params.id, request.account!.id, { minNoticeDays, maxAdvanceDays }));
+    },
+  );
+
+  // The days of the week a stay may start on and end on: a host declares both lists at once; every day until then.
+  app.put<{ Params: { id: string }; Body: ArrivalDaysInput }>(
+    '/listings/:id/arrival-days',
+    { schema: { body: arrivalDaysSchema }, preValidation: signedIn },
+    async (request, reply) => {
+      const { checkInDays, checkOutDays } = request.body;
+      return reply
+        .code(200)
+        .send(listings.setArrivalDays(request.params.id, request.account!.id, { checkInDays, checkOutDays }));
     },
   );
 

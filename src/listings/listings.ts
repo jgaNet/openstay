@@ -5,6 +5,7 @@ import { daysFromToday, dayOf, nightsBetween } from '../dates';
 import { Refusal } from '../errors';
 import { inTransaction } from '../transactions';
 import { Amenity, checkAmenities } from './amenities';
+import { ArrivalDays, ArrivalDaysInput, checkArrivalDays, Day, dayNameOf } from './arrival-days';
 import { BookingWindow, checkBookingWindow } from './booking-window';
 import { CalendarDay, checkRange, checkStayLimits, NightRange, nightsOf, StayLimits } from './calendar';
 import { checkHouseRules, HouseRules } from './house-rules';
@@ -67,6 +68,8 @@ export interface Listing extends Description, StayLimits {
   location: Location | null;
   /** How much notice a stay needs and how far ahead it may start; the defaults until the host sets them. */
   bookingWindow: BookingWindow;
+  /** The days of the week a stay may start on and end on; every day until the host sets them. */
+  arrivalDays: ArrivalDays;
 }
 
 const MAX_TITLE_LENGTH = 100;
@@ -132,6 +135,8 @@ interface Row {
   longitude: number | null;
   min_notice_days: number;
   max_advance_days: number;
+  check_in_days: string;
+  check_out_days: string;
 }
 
 function toListing(row: Row): Listing {
@@ -155,6 +160,10 @@ function toListing(row: Row): Listing {
     location:
       row.latitude === null || row.longitude === null ? null : { latitude: row.latitude, longitude: row.longitude },
     bookingWindow: { minNoticeDays: row.min_notice_days, maxAdvanceDays: row.max_advance_days },
+    arrivalDays: {
+      checkInDays: JSON.parse(row.check_in_days) as Day[],
+      checkOutDays: JSON.parse(row.check_out_days) as Day[],
+    },
   };
 }
 
@@ -273,6 +282,19 @@ export class Listings {
       .prepare('UPDATE listings SET min_notice_days = ?, max_advance_days = ? WHERE id = ?')
       .run(bookingWindow.minNoticeDays, bookingWindow.maxAdvanceDays, id);
     return { ...listing, bookingWindow };
+  }
+
+  /**
+   * Sets the days of the week a stay of a listing its host owns may start on and end on. Each list is non-empty and names
+   * days from `DAYS`, none twice. Refused (422) otherwise, and nothing is changed then.
+   */
+  setArrivalDays(id: string, hostId: string, input: ArrivalDaysInput): Listing {
+    const listing = this.changeable(id, hostId);
+    const arrivalDays = checkArrivalDays(input);
+    this.database
+      .prepare('UPDATE listings SET check_in_days = ?, check_out_days = ? WHERE id = ?')
+      .run(JSON.stringify(arrivalDays.checkInDays), JSON.stringify(arrivalDays.checkOutDays), id);
+    return { ...listing, arrivalDays };
   }
 
   /** Sets the tourist tax per guest and per night, in cents, on a listing its host owns. 0 means no tax. */
@@ -443,9 +465,9 @@ export class Listings {
    * The filters of the search only remove listings from these, so the order of what remains does not change.
    */
   search(search: Search): Listing[] {
-    // A search with a stay leaves out a listing whose stay limits the stay breaks, that blocks one of its nights, or
-    // whose booking window the stay starts outside of. A search without dates has no stay, so it leaves out none for
-    // these reasons.
+    // A search with a stay leaves out a listing whose stay limits the stay breaks, that blocks one of its nights, whose
+    // booking window the stay starts outside of, or whose arrival days do not take the stay's check-in or check-out day.
+    // A search without dates has no stay, so it leaves out none for these reasons.
     const stay =
       search.checkIn === undefined || search.checkOut === undefined
         ? undefined
@@ -454,6 +476,8 @@ export class Listings {
             to: search.checkOut,
             nights: nightsBetween(search.checkIn, search.checkOut),
             days: daysFromToday(dayOf(search.checkIn) ?? NaN),
+            checkInDay: dayNameOf(dayOf(search.checkIn) ?? NaN),
+            checkOutDay: dayNameOf(dayOf(search.checkOut) ?? NaN),
           };
     // The filters: a listing above the highest price is left out; a listing must have every amenity named; and
     // pets, when asked for, must be allowed. A filter that is not given leaves out none.
@@ -475,6 +499,8 @@ export class Listings {
                                   WHERE unavailable_nights.listing_id = listings.id
                                     AND unavailable_nights.night >= ? AND unavailable_nights.night < ?)))
             AND (? IS NULL OR (min_notice_days <= ? AND max_advance_days >= ?))
+            AND (? IS NULL OR (EXISTS (SELECT 1 FROM json_each(listings.check_in_days) WHERE json_each.value = ?)
+                               AND EXISTS (SELECT 1 FROM json_each(listings.check_out_days) WHERE json_each.value = ?)))
             AND (? IS NULL OR nightly_price <= ?)
             AND (? = 0 OR json_extract(listings.house_rules, '$.pets') = 1)
             ${amenityClauses}
@@ -497,6 +523,9 @@ export class Listings {
         stay?.days ?? null,
         stay?.days ?? null,
         stay?.days ?? null,
+        stay?.checkInDay ?? null,
+        stay?.checkInDay ?? null,
+        stay?.checkOutDay ?? null,
         maxPrice,
         maxPrice,
         search.pets ? 1 : 0,

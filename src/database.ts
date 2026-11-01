@@ -1,9 +1,12 @@
 import { DatabaseSync } from 'node:sqlite';
+import { DEFAULT_ARRIVAL_DAYS } from './listings/arrival-days';
 import { DEFAULT_HOUSE_RULES } from './listings/house-rules';
 import { cityKey } from './listings/listings';
 
 /** The house rules as a column holds them until a host declares some: the defaults, as JSON (which has no quote marks). */
 const DEFAULT_HOUSE_RULES_JSON = JSON.stringify(DEFAULT_HOUSE_RULES);
+/** A list of days as a column holds it until a host declares one: every day, as JSON. */
+const ALL_DAYS_JSON = JSON.stringify(DEFAULT_ARRIVAL_DAYS.checkInDays);
 
 /** Adds a column a database written before it was introduced does not have yet. */
 function addColumnIfMissing(database: DatabaseSync, table: string, column: string, definition: string) {
@@ -151,6 +154,9 @@ export function openDatabase(path: string): DatabaseSync {
   // How much notice a stay needs and how far ahead it may start, in days from today: 0 and 365 until the host sets them.
   addColumnIfMissing(database, 'listings', 'min_notice_days', 'INTEGER NOT NULL DEFAULT 0');
   addColumnIfMissing(database, 'listings', 'max_advance_days', 'INTEGER NOT NULL DEFAULT 365');
+  // The days of the week a stay may start on and end on, as JSON lists: every day until the host sets them.
+  addColumnIfMissing(database, 'listings', 'check_in_days', `TEXT NOT NULL DEFAULT '${ALL_DAYS_JSON}'`);
+  addColumnIfMissing(database, 'listings', 'check_out_days', `TEXT NOT NULL DEFAULT '${ALL_DAYS_JSON}'`);
   // Where a listing is, in degrees: both NULL until its host places it. A search by area reads them.
   addColumnIfMissing(database, 'listings', 'latitude', 'REAL');
   addColumnIfMissing(database, 'listings', 'longitude', 'REAL');
