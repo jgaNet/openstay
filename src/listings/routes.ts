@@ -80,6 +80,16 @@ export function registerListingRoutes(server: FastifyInstance, accounts: Account
     return reply.code(200).send(listings.setTouristTax(signIn(request.headers.authorization), id, request.body));
   });
 
+  server.put('/listings/:id/amenities', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    return reply.code(200).send(listings.setAmenities(signIn(request.headers.authorization), id, request.body));
+  });
+
+  server.put('/listings/:id/house-rules', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    return reply.code(200).send(listings.setHouseRules(signIn(request.headers.authorization), id, request.body));
+  });
+
   // Whoever may see the listing reads its calendar, so a bad token is refused but no token is not.
   server.get('/listings/:id/calendar', async (request, reply) => {
     const { id } = request.params as { id: string };

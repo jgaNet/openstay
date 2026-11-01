@@ -6,6 +6,7 @@ import { nightsOf } from '../listings/calendar';
 import { requireObject, requireString } from '../fields';
 import { HttpError } from '../http';
 import { CancellationPolicy, Listings } from '../listings/listings';
+import { HouseRules, houseRulesOf } from '../listings/house-rules';
 import { QuoteLine, Quotes } from '../quotes/quotes';
 import { secondsFromEnvironment } from '../seconds';
 import { Cancellation, CancelledBy, Refund, refundableOf } from './cancellation';
@@ -47,6 +48,8 @@ export interface Booking {
   lines: QuoteLine[];
   total: number;
   cancellationPolicy: CancellationPolicy;
+  /** The house rules and arrival and departure times its quote showed. They never change. */
+  houseRules: HouseRules;
   status: BookingStatus;
   /** When a waiting request lapses. Only a request its host has not decided has it. */
   expiresAt?: string;
@@ -90,6 +93,7 @@ interface BookingRow {
   lines_json: string;
   total: number;
   cancellation_policy: CancellationPolicy;
+  house_rules_json: string;
   status: BookingStatus;
   expires_at: string | null;
   cancelled_by: CancelledBy | null;
@@ -126,6 +130,7 @@ function toBooking(row: BookingRow, at: string, viewer: Account): Booking {
     lines: JSON.parse(row.lines_json) as QuoteLine[],
     total: row.total,
     cancellationPolicy: row.cancellation_policy,
+    houseRules: houseRulesOf(row.house_rules_json),
     status,
     ...(status === 'requested' ? { expiresAt: row.expires_at! } : {}),
     ...(cancelled
@@ -198,8 +203,8 @@ export class Bookings {
         .prepare(
           `INSERT INTO bookings
              (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, nights, lines_json,
-              total, cancellation_policy, status, expires_at, idempotency_key, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              total, cancellation_policy, house_rules_json, status, expires_at, idempotency_key, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           id,
@@ -214,6 +219,7 @@ export class Bookings {
           JSON.stringify(quote.lines),
           quote.total,
           quote.cancellationPolicy,
+          JSON.stringify(quote.houseRules),
           requested ? 'requested' : 'confirmed',
           expiresAt,
           idempotencyKey ?? null,

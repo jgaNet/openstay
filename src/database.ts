@@ -234,6 +234,21 @@ export const MIGRATIONS: readonly string[] = [
      accepted_at TEXT
    );
    CREATE INDEX notices_unaccepted ON notices (created_at) WHERE accepted_at IS NULL;`,
+  `-- A listing's amenities, as a JSON list in the order the product lists them (\`amenities_json\`). Empty until declared.
+   -- \`house_rules_json\` holds what the listing allows and its check-in and check-out times, as { pets, smoking, events,
+   -- checkInFrom, checkOutBefore }. A quote and a booking keep the rules they were given, in the same form.
+   -- No listing had house rules declared before this migration, so the defaults are what every earlier quote and
+   -- booking gave: nothing allowed, arrival from 15:00 and departure before 11:00.
+   ALTER TABLE listings ADD COLUMN amenities_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(amenities_json));
+   ALTER TABLE listings ADD COLUMN house_rules_json TEXT NOT NULL
+     DEFAULT '{"pets":false,"smoking":false,"events":false,"checkInFrom":"15:00","checkOutBefore":"11:00"}'
+     CHECK (json_valid(house_rules_json));
+   ALTER TABLE quotes ADD COLUMN house_rules_json TEXT NOT NULL
+     DEFAULT '{"pets":false,"smoking":false,"events":false,"checkInFrom":"15:00","checkOutBefore":"11:00"}'
+     CHECK (json_valid(house_rules_json));
+   ALTER TABLE bookings ADD COLUMN house_rules_json TEXT NOT NULL
+     DEFAULT '{"pets":false,"smoking":false,"events":false,"checkInFrom":"15:00","checkOutBefore":"11:00"}'
+     CHECK (json_valid(house_rules_json));`,
 ];
 
 /**

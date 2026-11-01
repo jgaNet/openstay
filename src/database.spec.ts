@@ -223,4 +223,57 @@ describe('the database', () => {
     ]);
     expect(again).toEqual(history);
   });
+  it('gives the quotes and bookings of a file made before house rules the rules that were then in force', () => {
+    const path = join(folder, 'before-house-rules.db');
+    // The schema as it stood before house rules: every migration up to the notices.
+    const before = new DatabaseSync(path);
+    for (const migration of MIGRATIONS.slice(0, 11)) {
+      before.exec(migration);
+    }
+    before.exec(`
+      PRAGMA user_version = 11;
+      INSERT INTO accounts VALUES ('host', 'host@example.com', 'x', '["host"]', '2026-01-01T00:00:00.000Z');
+      INSERT INTO accounts VALUES ('guest', 'guest@example.com', 'x', '["traveller"]', '2026-01-01T00:00:00.000Z');
+      INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy,
+                            status, created_at, published_at)
+        VALUES ('loft', 'host', 'Loft', 'Lisbon', 2, 9000, 0, 'flexible', 'published',
+                '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z');
+      INSERT INTO quotes (id, listing_id, viewer_id, check_in, check_out, guests, nights, lines_json, total,
+                          cancellation_policy, valid_until, created_at)
+        VALUES ('quote', 'loft', 'guest', '2027-01-10', '2027-01-12', 2, 2, '[]', 18000, 'flexible',
+                '2027-01-01T00:30:00.000Z', '2027-01-01T00:00:00.000Z');
+      INSERT INTO bookings (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, nights,
+                            lines_json, total, cancellation_policy, status, idempotency_key, created_at)
+        VALUES ('trip', 'quote', 'loft', 'guest', 'host', '2027-01-10', '2027-01-12', 2, 2, '[]', 18000, 'flexible',
+                'confirmed', 'key-1', '2027-01-01T00:00:00.000Z');
+    `);
+    before.close();
+
+    const database = openDatabase(path);
+    const undeclared = {
+      pets: false,
+      smoking: false,
+      events: false,
+      checkInFrom: '15:00',
+      checkOutBefore: '11:00',
+    };
+    const quote = database.prepare("SELECT house_rules_json AS rules FROM quotes WHERE id = 'quote'").get() as {
+      rules: string;
+    };
+    const booking = database.prepare("SELECT house_rules_json AS rules FROM bookings WHERE id = 'trip'").get() as {
+      rules: string;
+    };
+    const listing = database
+      .prepare("SELECT amenities_json AS amenities, house_rules_json AS rules FROM listings WHERE id = 'loft'")
+      .get() as {
+      amenities: string;
+      rules: string;
+    };
+    database.close();
+
+    expect(JSON.parse(quote.rules)).toEqual(undeclared);
+    expect(JSON.parse(booking.rules)).toEqual(undeclared);
+    expect(JSON.parse(listing.rules)).toEqual(undeclared);
+    expect(listing.amenities).toBe('[]');
+  });
 });

@@ -20,6 +20,15 @@ const DESCRIPTION = {
   cancellationPolicy: 'moderate',
 };
 
+/** The house rules of a listing nobody has declared them for. */
+const UNDECLARED_HOUSE_RULES = {
+  pets: false,
+  smoking: false,
+  events: false,
+  checkInFrom: '15:00',
+  checkOutBefore: '11:00',
+};
+
 const DAY_MS = 86_400_000;
 
 /** The date `days` days from today, as `YYYY-MM-DD`, in UTC: the day the server counts from. */
@@ -147,6 +156,7 @@ describe('quotes', () => {
         ],
         total: 40300,
         cancellationPolicy: 'moderate',
+        houseRules: UNDECLARED_HOUSE_RULES,
         validUntil: expect.any(String),
       });
     });

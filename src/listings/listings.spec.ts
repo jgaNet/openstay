@@ -20,6 +20,15 @@ const DESCRIPTION = {
   cancellationPolicy: 'moderate',
 };
 
+/** The house rules of a listing nobody has declared them for. */
+const UNDECLARED_HOUSE_RULES = {
+  pets: false,
+  smoking: false,
+  events: false,
+  checkInFrom: '15:00',
+  checkOutBefore: '11:00',
+};
+
 describe('listings', () => {
   let folder: string;
   let databasePath: string;
@@ -114,6 +123,8 @@ describe('listings', () => {
           maxNights: 365,
           touristTax: 0,
           bookingMode: 'instant',
+          amenities: [],
+          houseRules: UNDECLARED_HOUSE_RULES,
         },
       });
     });
@@ -235,6 +246,8 @@ describe('listings', () => {
         maxNights: 365,
         touristTax: 0,
         bookingMode: 'instant',
+        amenities: [],
+        houseRules: UNDECLARED_HOUSE_RULES,
       });
       expect((await read(id, token)).body).toMatchObject(replaced);
     });
@@ -466,6 +479,8 @@ describe('listings', () => {
         maxNights: 365,
         touristTax: 0,
         bookingMode: 'instant',
+        amenities: [],
+        houseRules: UNDECLARED_HOUSE_RULES,
       });
     });
 
@@ -518,6 +533,8 @@ describe('listings', () => {
           maxNights: 365,
           touristTax: 0,
           bookingMode: 'instant',
+          amenities: [],
+          houseRules: UNDECLARED_HOUSE_RULES,
         },
       ]);
       expect(Object.keys(reply.body[0]).sort()).toEqual(
@@ -528,7 +545,9 @@ describe('listings', () => {
           'city',
           'cleaningFee',
           'hostId',
+          'houseRules',
           'id',
+          'amenities',
           'maxNights',
           'minNights',
           'nightlyPrice',

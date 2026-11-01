@@ -5,6 +5,7 @@ import { dayOf, todayAsDay } from '../dates';
 import { requireNumber, requireObject, requireString } from '../fields';
 import { HttpError } from '../http';
 import { CancellationPolicy, Listings } from '../listings/listings';
+import { HouseRules, houseRulesOf } from '../listings/house-rules';
 import { secondsFromEnvironment } from '../seconds';
 
 export const DEFAULT_QUOTE_TTL_SECONDS = 1800;
@@ -38,6 +39,8 @@ export interface Quote {
   lines: QuoteLine[];
   total: number;
   cancellationPolicy: CancellationPolicy;
+  /** The house rules and arrival and departure times the listing had when the quote was given. */
+  houseRules: HouseRules;
   validUntil: string;
 }
 
@@ -94,6 +97,7 @@ interface QuoteRow {
   lines_json: string;
   total: number;
   cancellation_policy: CancellationPolicy;
+  house_rules_json: string;
   valid_until: string;
 }
 
@@ -108,6 +112,7 @@ function toQuote(row: QuoteRow): Quote {
     lines: JSON.parse(row.lines_json) as QuoteLine[],
     total: row.total,
     cancellationPolicy: row.cancellation_policy,
+    houseRules: houseRulesOf(row.house_rules_json),
     validUntil: row.valid_until,
   };
 }
@@ -160,8 +165,8 @@ export class Quotes {
       .prepare(
         `INSERT INTO quotes
            (id, listing_id, viewer_id, check_in, check_out, guests, nights, lines_json, total,
-            cancellation_policy, valid_until, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            cancellation_policy, house_rules_json, valid_until, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -174,6 +179,7 @@ export class Quotes {
         JSON.stringify(lines),
         total,
         listing.cancellationPolicy,
+        JSON.stringify(listing.houseRules),
         validUntil,
         new Date(createdAt).toISOString(),
       );

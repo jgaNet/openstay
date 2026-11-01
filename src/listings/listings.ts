@@ -6,6 +6,8 @@ import { queryValue, requireNumber, requireObject, requireString } from '../fiel
 import { releaseExpiredRequests } from '../bookings/expiry';
 import { HttpError } from '../http';
 import { CalendarNight, NightRange, nightsOf, parseCalendarRange, parseNightRange, parseStayLimits } from './calendar';
+import { Amenity, parseAmenities } from './amenities';
+import { HouseRules, houseRulesOf, parseHouseRules } from './house-rules';
 
 export const CANCELLATION_POLICIES = ['flexible', 'moderate', 'strict'] as const;
 export type CancellationPolicy = (typeof CANCELLATION_POLICIES)[number];
@@ -39,6 +41,10 @@ export interface Listing {
   touristTax: number;
   /** How a stay is booked: at once, or on the host's answer. `instant` until the host says otherwise. */
   bookingMode: BookingMode;
+  /** What the listing offers, in the order of `AMENITIES`. None until the host declares them. */
+  amenities: Amenity[];
+  /** What the listing allows and its check-in and check-out times. Undeclared until the host declares them. */
+  houseRules: HouseRules;
 }
 
 /**
@@ -134,6 +140,8 @@ interface ListingRow {
   max_nights: number;
   tourist_tax: number;
   booking_mode: BookingMode;
+  amenities_json: string;
+  house_rules_json: string;
 }
 
 function toListing(row: ListingRow): Listing {
@@ -151,6 +159,8 @@ function toListing(row: ListingRow): Listing {
     maxNights: row.max_nights,
     touristTax: row.tourist_tax,
     bookingMode: row.booking_mode,
+    amenities: JSON.parse(row.amenities_json) as Amenity[],
+    houseRules: houseRulesOf(row.house_rules_json),
   };
 }
 
@@ -362,6 +372,30 @@ export class Listings {
     const mode = parseBookingMode(body);
     this.refuseIfArchived(listing, 'change its booking mode');
     this.database.prepare('UPDATE listings SET booking_mode = ? WHERE id = ?').run(mode, id);
+    return this.find(id)!;
+  }
+
+  /**
+   * Replaces the amenities the listing offers with the ones given: the whole set, so an empty list clears it. Only its
+   * host may, and not once it is archived. Answers the listing.
+   */
+  setAmenities(actor: Account, id: string, body: unknown): Listing {
+    const listing = this.forChange(id, actor);
+    const amenities = parseAmenities(body);
+    this.refuseIfArchived(listing, 'change its amenities');
+    this.database.prepare('UPDATE listings SET amenities_json = ? WHERE id = ?').run(JSON.stringify(amenities), id);
+    return this.find(id)!;
+  }
+
+  /**
+   * Replaces the house rules of the listing: pets, smoking and events, and the times guests arrive and leave. Only its
+   * host may, and not once it is archived. Answers the listing.
+   */
+  setHouseRules(actor: Account, id: string, body: unknown): Listing {
+    const listing = this.forChange(id, actor);
+    const rules = parseHouseRules(body);
+    this.refuseIfArchived(listing, 'change its house rules');
+    this.database.prepare('UPDATE listings SET house_rules_json = ? WHERE id = ?').run(JSON.stringify(rules), id);
     return this.find(id)!;
   }
 

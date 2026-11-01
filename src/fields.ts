@@ -29,6 +29,18 @@ export function queryValue(query: Record<string, unknown>, name: string): string
   throw new HttpError(400, `${name} must be given once`);
 }
 
+/** A field that must be present and a boolean. Missing or mistyped is `400`. */
+export function requireBoolean(fields: Record<string, unknown>, field: string): boolean {
+  const value = fields[field];
+  if (value === undefined) {
+    throw new HttpError(400, `${field} is required`);
+  }
+  if (typeof value !== 'boolean') {
+    throw new HttpError(400, `${field} must be true or false`);
+  }
+  return value;
+}
+
 /** A field that must be present and a number. Missing or mistyped is `400`. */
 export function requireNumber(fields: Record<string, unknown>, field: string): number {
   const value = fields[field];
