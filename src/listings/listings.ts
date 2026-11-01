@@ -44,12 +44,20 @@ export interface Description {
 /** A description as sent by a host, before its policy is checked against the known ones. */
 export type DescriptionInput = Omit<Description, 'cancellationPolicy'> & { cancellationPolicy: string };
 
+/** The discounts a host gives for longer stays, each a whole percentage from 0 to 50; 0 means none. */
+export interface Discounts {
+  weeklyPercent: number;
+  monthlyPercent: number;
+}
+
 export interface Listing extends Description, StayLimits {
   id: string;
   hostId: string;
   status: ListingStatus;
   /** The city's tourist tax per guest and per night, in cents. */
   touristTax: number;
+  /** The discounts for a stay of a week or more, and for a stay of 28 nights or more; both 0 until declared. */
+  discounts: Discounts;
   bookingMode: BookingMode;
   /** The amenities the host declared, in the order of `AMENITIES`; none until declared. */
   amenities: Amenity[];
@@ -64,6 +72,8 @@ const MAX_CAPACITY = 16;
 const MIN_NIGHTLY_PRICE = 100;
 const MIN_CLEANING_FEE = 0;
 const MIN_TOURIST_TAX = 0;
+const MIN_DISCOUNT_PERCENT = 0;
+const MAX_DISCOUNT_PERCENT = 50;
 
 /** Checks a description. Returns it with the title and city trimmed. */
 export function checkDescription(input: DescriptionInput): Description {
@@ -110,6 +120,8 @@ interface Row {
   min_nights: number;
   max_nights: number;
   tourist_tax: number;
+  weekly_discount: number;
+  monthly_discount: number;
   booking_mode: BookingMode;
   amenities: string;
   house_rules: string;
@@ -131,6 +143,7 @@ function toListing(row: Row): Listing {
     minNights: row.min_nights,
     maxNights: row.max_nights,
     touristTax: row.tourist_tax,
+    discounts: { weeklyPercent: row.weekly_discount, monthlyPercent: row.monthly_discount },
     bookingMode: row.booking_mode,
     amenities: JSON.parse(row.amenities) as Amenity[],
     houseRules: JSON.parse(row.house_rules) as HouseRules,
@@ -251,6 +264,27 @@ export class Listings {
     }
     this.database.prepare('UPDATE listings SET tourist_tax = ? WHERE id = ?').run(perGuestPerNight, id);
     return { ...listing, touristTax: perGuestPerNight };
+  }
+
+  /**
+   * Sets the weekly and the monthly discount of a listing its host owns, each a whole percentage from 0 to 50. Refused
+   * (422) when either is outside that range; nothing is changed then.
+   */
+  setDiscounts(id: string, hostId: string, input: Discounts): Listing {
+    const listing = this.changeable(id, hostId);
+    const { weeklyPercent, monthlyPercent } = input;
+    for (const percent of [weeklyPercent, monthlyPercent]) {
+      if (!Number.isSafeInteger(percent) || percent < MIN_DISCOUNT_PERCENT || percent > MAX_DISCOUNT_PERCENT) {
+        throw new Refusal(
+          422,
+          `a discount is a whole percentage from ${MIN_DISCOUNT_PERCENT} to ${MAX_DISCOUNT_PERCENT}`,
+        );
+      }
+    }
+    this.database
+      .prepare('UPDATE listings SET weekly_discount = ?, monthly_discount = ? WHERE id = ?')
+      .run(weeklyPercent, monthlyPercent, id);
+    return { ...listing, discounts: { weeklyPercent, monthlyPercent } };
   }
 
   /** Whether one of the nights of a range is blocked or booked on the listing. The range must be checked already. */

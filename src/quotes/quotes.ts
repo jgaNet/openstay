@@ -69,10 +69,36 @@ interface Row {
   valid_until: string;
 }
 
+/** The shortest stay that gets the weekly discount, in nights. */
+export const WEEKLY_DISCOUNT_NIGHTS = 7;
+/** The shortest stay that gets the monthly discount instead of the weekly one, in nights. */
+export const MONTHLY_DISCOUNT_NIGHTS = 28;
+
 /**
- * The lines of a quote for a stay: the nights at their own prices (`nightPrices`, one per night, in cents), the cleaning
- * fee, the tourist tax (guests times nights times the tax), and the platform's share, which is zero. The total is the
- * sum of the lines.
+ * The discount line of a stay, or none. A stay of 28 nights or more gets the monthly discount, one of 7 or more the
+ * weekly one, and a shorter stay none. The discount applies to the nights only: it is their sum times the percentage,
+ * rounded down to the cent, and made negative. A discount of 0 per cent is no discount, so no line.
+ */
+function discountLine(listing: Listing, nights: number, nightsTotal: number): QuoteLine | undefined {
+  const monthly = nights >= MONTHLY_DISCOUNT_NIGHTS;
+  if (!monthly && nights < WEEKLY_DISCOUNT_NIGHTS) {
+    return undefined;
+  }
+  const percent = monthly ? listing.discounts.monthlyPercent : listing.discounts.weeklyPercent;
+  if (percent === 0) {
+    return undefined;
+  }
+  return {
+    label: monthly ? 'Monthly discount' : 'Weekly discount',
+    for: 'host',
+    amount: -Math.floor((nightsTotal * percent) / 100),
+  };
+}
+
+/**
+ * The lines of a quote for a stay: the nights at their own prices (`nightPrices`, one per night, in cents), the discount
+ * for a longer stay when one applies, the cleaning fee, the tourist tax (guests times nights times the tax), and the
+ * platform's share, which is zero. The total is the sum of the lines.
  */
 export function priceLines(
   listing: Listing,
@@ -80,8 +106,11 @@ export function priceLines(
   nightPrices: number[],
 ): { lines: QuoteLine[]; total: number } {
   const nights = nightPrices.length;
+  const nightsTotal = nightPrices.reduce((sum, price) => sum + price, 0);
+  const discount = discountLine(listing, nights, nightsTotal);
   const lines: QuoteLine[] = [
-    { label: 'Nights', for: 'host', amount: nightPrices.reduce((sum, price) => sum + price, 0) },
+    { label: 'Nights', for: 'host', amount: nightsTotal },
+    ...(discount ? [discount] : []),
     { label: 'Cleaning fee', for: 'host', amount: listing.cleaningFee },
     { label: 'Tourist tax', for: 'external', amount: guests * nights * listing.touristTax },
     { label: 'Platform share', for: 'platform', amount: 0 },

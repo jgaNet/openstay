@@ -131,6 +131,9 @@ export function openDatabase(path: string): DatabaseSync {
   addColumnIfMissing(database, 'listings', 'max_nights', 'INTEGER NOT NULL DEFAULT 365');
   // The city's tourist tax per guest and per night, in cents: 0 until the host declares one.
   addColumnIfMissing(database, 'listings', 'tourist_tax', 'INTEGER NOT NULL DEFAULT 0');
+  // The discounts for a longer stay, as whole percentages: a weekly one and a monthly one, both 0 until the host sets them.
+  addColumnIfMissing(database, 'listings', 'weekly_discount', 'INTEGER NOT NULL DEFAULT 0');
+  addColumnIfMissing(database, 'listings', 'monthly_discount', 'INTEGER NOT NULL DEFAULT 0');
   // A request waits for its host until its expiry time, and a booking's mode is kept on the listing.
   addColumnIfMissing(database, 'bookings', 'expires_at', 'TEXT');
   addColumnIfMissing(database, 'listings', 'booking_mode', "TEXT NOT NULL DEFAULT 'instant'");

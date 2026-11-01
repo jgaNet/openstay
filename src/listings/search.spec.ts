@@ -125,6 +125,7 @@ describe('who may search, and what they find', () => {
         minNights: 1,
         maxNights: 365,
         touristTax: 0,
+        discounts: { weeklyPercent: 0, monthlyPercent: 0 },
         bookingMode: 'instant',
         amenities: [],
         houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },

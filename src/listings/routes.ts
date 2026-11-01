@@ -4,7 +4,7 @@ import { optionalAccount, requireAccount, requireRole } from '../accounts/routes
 import { answerErrors } from '../errors';
 import { NightRange, StayLimits } from './calendar';
 import { HouseRules } from './house-rules';
-import { DescriptionInput, Listings, SeasonalPriceInput } from './listings';
+import { Discounts, DescriptionInput, Listings, SeasonalPriceInput } from './listings';
 import { parseSearch, SearchQuery } from './search';
 
 const rangeSchema = {
@@ -29,6 +29,12 @@ const touristTaxSchema = {
   type: 'object',
   required: ['perGuestPerNight'],
   properties: { perGuestPerNight: { type: 'integer' } },
+} as const;
+
+const discountsSchema = {
+  type: 'object',
+  required: ['weeklyPercent', 'monthlyPercent'],
+  properties: { weeklyPercent: { type: 'integer' }, monthlyPercent: { type: 'integer' } },
 } as const;
 
 const seasonalPriceSchema = {
@@ -183,6 +189,18 @@ export async function listingRoutes(
       return reply
         .code(200)
         .send(listings.setTouristTax(request.params.id, request.account!.id, request.body.perGuestPerNight));
+    },
+  );
+
+  // The discounts for a longer stay: a host declares both percentages at once; they are 0 until then.
+  app.put<{ Params: { id: string }; Body: Discounts }>(
+    '/listings/:id/discounts',
+    { schema: { body: discountsSchema }, preValidation: signedIn },
+    async (request, reply) => {
+      const { weeklyPercent, monthlyPercent } = request.body;
+      return reply
+        .code(200)
+        .send(listings.setDiscounts(request.params.id, request.account!.id, { weeklyPercent, monthlyPercent }));
     },
   );
 
