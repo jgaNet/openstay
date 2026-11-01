@@ -10,10 +10,14 @@ import {
   NightsUnblockedEvent,
 } from '@Contexts/Booking/Domain/ListingCalendar/Events/CalendarEvents';
 
-/** Who took a night, and until when: a confirmed booking's night has no end; a request's night is held until `heldUntil`. */
+/**
+ * Who took a night, and until when: a confirmed booking's night has no end; a request's night is held until `heldUntil`.
+ * A night a hold holds names the traveller who holds it in `holderId`, so that their own booking may take it.
+ */
 interface Taking {
   bookingId: string;
   heldUntil?: Date;
+  holderId?: string;
 }
 
 /**
@@ -46,9 +50,9 @@ export class ListingCalendar extends AggregateRoot {
     this.#listingId = listingId;
     this.#blocked = new Set(blocked);
     this.#taken = new Map(
-      taken.map(({ night, bookingId, heldUntil }) => [
+      taken.map(({ night, bookingId, heldUntil, holderId }) => [
         night,
-        { bookingId, heldUntil: heldUntil ? new Date(heldUntil) : undefined },
+        { bookingId, heldUntil: heldUntil ? new Date(heldUntil) : undefined, holderId },
       ]),
     );
   }
@@ -78,10 +82,11 @@ export class ListingCalendar extends AggregateRoot {
       listingId: this.#listingId,
       blockedNights: [...this.#blocked].sort(),
       takenNights: [...this.#taken]
-        .map(([night, { bookingId, heldUntil }]) => ({
+        .map(([night, { bookingId, heldUntil, holderId }]) => ({
           night,
           bookingId,
           heldUntil: heldUntil?.toISOString(),
+          holderId,
         }))
         .sort((a, b) => a.night.localeCompare(b.night)),
       version: this.version,
@@ -120,16 +125,44 @@ export class ListingCalendar extends AggregateRoot {
    * the whole stay, named by its first such night. A night whose request hold has ended by `at` is free, and is taken.
    * `heldUntil` is given for a request, so that its nights are free again at its expiry without anyone releasing them.
    */
-  takeNights(bookingId: string, stay: NightRange, at: Date = new Date(), heldUntil?: Date): IResult {
+  takeNights(bookingId: string, stay: NightRange, at: Date = new Date(), heldUntil?: Date, by?: string): IResult {
+    const free = this.checkFree(stay, at, by);
+    if (free.isFailure()) return free;
+
+    stay.nights.forEach(night => this.#taken.set(night, { bookingId, heldUntil }));
+    this.record(NightsTakenEvent.set({ listingId: this.#listingId, bookingId, nights: [...stay.nights] }));
+    return Result.ok();
+  }
+
+  /**
+   * A traveller's hold takes the nights of its stay until `expiresAt`, for the traveller who holds them. A night the host
+   * blocked, or one a booking or another hold holds at `at`, refuses the whole stay, named by its first such night; the
+   * traveller's own holds refuse it too, so one traveller's holds never overlap. The nights are taken under the hold's id,
+   * and NightsTaken names them (docs/adr/0021-holds-and-the-nights-they-hold.md).
+   */
+  holdNights(holdId: string, travellerId: string, stay: NightRange, expiresAt: Date, at: Date = new Date()): IResult {
+    const free = this.checkFree(stay, at, undefined);
+    if (free.isFailure()) return free;
+
+    stay.nights.forEach(night =>
+      this.#taken.set(night, { bookingId: holdId, heldUntil: expiresAt, holderId: travellerId }),
+    );
+    this.record(NightsTakenEvent.set({ listingId: this.#listingId, bookingId: holdId, nights: [...stay.nights] }));
+    return Result.ok();
+  }
+
+  /**
+   * The checks every taking of a stay's nights passes: none of them blocked by the host, and none held at `at` for anyone
+   * but `by`. `by` is the traveller booking the stay: a night held by a hold of that traveller does not refuse it, and
+   * is taken from the hold, which the caller ends. A refusal names the first such night.
+   */
+  private checkFree(stay: NightRange, at: Date, by: string | undefined): IResult {
     const blocked = stay.nights.find(night => this.#blocked.has(night));
     if (blocked !== undefined) return Result.fail(new NightBlocked({ night: blocked }));
 
-    const taken = stay.nights.find(night => this.holds(night, at));
+    const taken = stay.nights.find(night => this.holds(night, at, by));
     if (taken !== undefined) return Result.fail(new NightTaken({ night: taken }));
 
-    const nights = [...stay.nights];
-    nights.forEach(night => this.#taken.set(night, { bookingId, heldUntil }));
-    this.record(NightsTakenEvent.set({ listingId: this.#listingId, bookingId, nights }));
     return Result.ok();
   }
 
@@ -194,10 +227,14 @@ export class ListingCalendar extends AggregateRoot {
     return this.#listingId;
   }
 
-  /** Whether a night is held by a booking at `at`: taken, and not by a request whose hold has ended. */
-  private holds(night: string, at: Date): boolean {
+  /**
+   * Whether a night is held at `at` for anyone but `by`: taken, not by a request or a hold whose time has ended, and not
+   * by a hold of the traveller `by`.
+   */
+  private holds(night: string, at: Date, by?: string): boolean {
     const taking = this.#taken.get(night);
     if (!taking) return false;
+    if (by !== undefined && taking.holderId === by) return false;
     return taking.heldUntil === undefined || at.getTime() < taking.heldUntil.getTime();
   }
 }

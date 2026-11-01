@@ -24,6 +24,7 @@ why, what it costs, and when to revisit it.
 | [18](0018-the-booking-window.md) | The booking window: the listing states how soon and how far ahead a stay may start, and the quote and the search read today |
 | [19](0019-the-arrival-days.md) | The arrival days: the listing states the weekdays a stay may start on and end on, and the quote and the search read them |
 | [20](0020-changing-a-booking-dates.md) | Changing a booking's dates: one write moves the nights, a quote's rules price the new stay, and the host is not told again |
+| [21](0021-holds-and-the-nights-they-hold.md) | Holds and the nights they hold: a hold is an aggregate of Booking, its nights are the calendar's, and a traveller's own hold is theirs to book |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

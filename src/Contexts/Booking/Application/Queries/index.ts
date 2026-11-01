@@ -8,5 +8,6 @@ export type { GetBookingQuery } from '@Contexts/Booking/Application/Queries/GetB
 export { GetBookingHistoryQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingHistory/GetBookingHistoryQueryHandler';
 export type { GetBookingHistoryQuery } from '@Contexts/Booking/Application/Queries/GetBookingHistory/GetBookingHistoryQueryHandler';
 export { GetMyBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyBookings/GetMyBookingsQueryHandler';
+export { GetMyHoldsQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyHolds/GetMyHoldsQueryHandler';
 export { GetListingBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetListingBookings/GetListingBookingsQueryHandler';
 export type { GetListingBookingsQuery } from '@Contexts/Booking/Application/Queries/GetListingBookings/GetListingBookingsQueryHandler';

@@ -10,17 +10,26 @@ import type { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteD
 export class SqliteListingCalendarQueries implements IListingCalendarQueries {
   constructor(private readonly db: SqliteDatabase) {}
 
-  async blockedNights(listingId: string, from: string, to: string, at: Date = new Date()): Promise<string[]> {
+  async blockedNights(
+    listingId: string,
+    from: string,
+    to: string,
+    at: Date = new Date(),
+    by?: string,
+  ): Promise<string[]> {
     const now = at.toISOString();
+    // A traveller's own holds are not unavailable to them: they are the nights the traveller quotes and books.
+    const own = by === undefined ? '' : ' AND (holder_id IS NULL OR holder_id != ?)';
+    const params = by === undefined ? [] : [by];
     const rows = this.db.reader
       .prepare(
         `SELECT night FROM blocked_nights WHERE listing_id = ? AND night >= ? AND night < ?
          UNION
          SELECT night FROM taken_nights WHERE listing_id = ? AND night >= ? AND night < ?
-           AND (held_until IS NULL OR held_until > ?)
+           AND (held_until IS NULL OR held_until > ?)${own}
          ORDER BY night`,
       )
-      .all(listingId, from, to, listingId, from, to, now) as Array<{ night: string }>;
+      .all(listingId, from, to, listingId, from, to, now, ...params) as Array<{ night: string }>;
     return rows.map(row => row.night);
   }
 

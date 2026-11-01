@@ -4,8 +4,11 @@
  * about, the present unless it is given.
  */
 export interface IListingCalendarQueries {
-  /** The nights of this listing blocked or taken by a booking, from `from` up to the night before `to`, in date order. */
-  blockedNights(listingId: string, from: string, to: string, at?: Date): Promise<string[]>;
+  /**
+   * The nights of this listing blocked or taken by a booking or a hold, from `from` up to the night before `to`, in date
+   * order. Given `by`, the holds that traveller holds are not among them: they are theirs to quote and book.
+   */
+  blockedNights(listingId: string, from: string, to: string, at?: Date, by?: string): Promise<string[]>;
 
   /** Those of these listings that have at least one night blocked or taken from `from` up to the night before `to`. */
   listingsWithBlockedNights(listingIds: string[], from: string, to: string, at?: Date): Promise<string[]>;

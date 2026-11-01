@@ -52,7 +52,14 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
     );
     if (!nightlyPrices) return Result.fail(new NotFoundException('Booking', 'Listing not found', { id: listingId }));
 
-    const blockedNights = await this.calendars.blockedNights(listingId, stay.data.from, stay.data.to);
+    // The traveller's own holds are not unavailable to them: a quote for nights they hold is theirs to give.
+    const blockedNights = await this.calendars.blockedNights(
+      listingId,
+      stay.data.from,
+      stay.data.to,
+      new Date(),
+      travellerId,
+    );
     const quote = Quote.create({
       listingId,
       travellerId,

@@ -18,6 +18,7 @@ export const calendarSchema = `
     night TEXT NOT NULL,
     booking_id TEXT NOT NULL,
     held_until TEXT,
+    holder_id TEXT,
     PRIMARY KEY (listing_id, night)
   );
 `;

@@ -8,6 +8,7 @@ import { ITravellers } from '@Contexts/Booking/Application/Ports/ITravellers';
 import { BookStayCommandEvent } from '@Contexts/Booking/Application/Commands/BookStay/BookStayCommandEvent';
 import { Booking } from '@Contexts/Booking/Domain/Booking/Booking';
 import { IBookingRepository } from '@Contexts/Booking/Domain/Booking/Ports/IBookingRepository';
+import { IHoldRepository } from '@Contexts/Booking/Domain/Hold/Ports/IHoldRepository';
 import { ListingNotPublished } from '@Contexts/Booking/Domain/Booking/BookingExceptions';
 import { ListingCalendar } from '@Contexts/Booking/Domain/ListingCalendar/ListingCalendar';
 import { NightRange } from '@Contexts/Booking/Domain/ListingCalendar/NightRange';
@@ -37,6 +38,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     private readonly calendars: IListingCalendarRepository,
     private readonly bookings: IBookingRepository,
     private readonly requestTtlSeconds: number,
+    private readonly holds: IHoldRepository,
   ) {
     super();
   }
@@ -89,8 +91,18 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
 
     const calendar =
       (await this.calendars.findByListing(quote.listingId)) ?? ListingCalendar.create({ listingId: quote.listingId });
-    const taken = calendar.takeNights(booking.data.id.value, stay.data, at, booking.data.expiresAt);
+    // The traveller's own holds do not refuse their stay: the stay takes their nights from them (docs/adr/0021).
+    const taken = calendar.takeNights(booking.data.id.value, stay.data, at, booking.data.expiresAt, travellerId);
     if (taken.isFailure()) return taken;
+
+    // A hold of the traveller that shares a night with the stay is used up: its nights the stay does not keep are freed.
+    const used = await this.holds.runningSharing(travellerId, quote.listingId, stay.data, at);
+    for (const hold of used) {
+      const ended = hold.use(booking.data.id.value, at);
+      if (ended.isFailure()) return ended;
+      const freed = calendar.releaseNights(hold.id.value);
+      if (freed.isFailure()) return freed;
+    }
 
     const savedCalendar = await this.calendars.save(calendar);
     if (savedCalendar.isFailure()) return savedCalendar;
@@ -98,8 +110,14 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     const savedBooking = await this.bookings.save(booking.data);
     if (savedBooking.isFailure()) return savedBooking;
 
+    for (const hold of used) {
+      const savedHold = await this.holds.save(hold);
+      if (savedHold.isFailure()) return savedHold;
+    }
+
     this.publishDomainEvents(calendar, context);
     this.publishDomainEvents(booking.data, context);
+    for (const hold of used) this.publishDomainEvents(hold, context);
     return Result.ok({ id: booking.data.id.value });
   }
 }

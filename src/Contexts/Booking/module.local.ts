@@ -15,6 +15,10 @@ import {
   BookStayCommandHandler,
   DeclineBookingRequestCommandEvent,
   DeclineBookingRequestCommandHandler,
+  HoldNightsCommandEvent,
+  HoldNightsCommandHandler,
+  ReleaseHoldCommandEvent,
+  ReleaseHoldCommandHandler,
   QuoteStayCommandEvent,
   QuoteStayCommandHandler,
   UnblockNightsCommandEvent,
@@ -28,6 +32,7 @@ import {
   GetCalendarQueryHandler,
   GetListingBookingsQueryHandler,
   GetMyBookingsQueryHandler,
+  GetMyHoldsQueryHandler,
   GetQuoteQueryHandler,
   SearchListingsQueryHandler,
 } from '@Contexts/Booking/Application/Queries';
@@ -43,6 +48,10 @@ import { quoteTtlSeconds } from '@Bootstrap/Fastify/quoteTtl';
 import { bookingRequestTtlSeconds } from '@Bootstrap/Fastify/bookingRequestTtl';
 import { SqliteListingCalendarQueries } from '@Contexts/Booking/Infrastructure/Sqlite/SqliteListingCalendarQueries';
 import { SqliteListingCalendarRepository } from '@Contexts/Booking/Infrastructure/Sqlite/SqliteListingCalendarRepository';
+import { SqliteHoldRepository } from '@Contexts/Booking/Infrastructure/Sqlite/SqliteHoldRepository';
+import { SqliteHoldQueries } from '@Contexts/Booking/Infrastructure/Sqlite/SqliteHoldQueries';
+import { HoldLimit } from '@Contexts/Booking/Domain/Hold/HoldLimit';
+import { holdTtlSeconds } from '@Bootstrap/Fastify/holdTtl';
 import { BookingConfirmedEvent, BookingRequestedEvent } from '@Contexts/Booking/Domain/Booking/Events/BookingEvents';
 import { listingTermsQueries, publishedListingQueries } from '@Contexts/Listings/module.local';
 
@@ -66,6 +75,14 @@ const quoteQueries = new SqliteQuoteQueries(applicationDatabase);
 /** Bookings are written once, in the application's database, in the same transaction as the nights they take. */
 const bookings = new SqliteBookingRepository(applicationDatabase);
 const bookingQueries = new SqliteBookingQueries(applicationDatabase);
+
+/**
+ * Holds are written once, in the application's database, with the nights they take in the calendars. A traveller holds at
+ * most three stays at a time, a rule the domain service counts (docs/adr/0021-holds-and-the-nights-they-hold.md).
+ */
+const holds = new SqliteHoldRepository(applicationDatabase);
+const holdQueries = new SqliteHoldQueries(applicationDatabase);
+const holdLimit = new HoldLimit(holds);
 
 /**
  * The sweep that records the expiry of requests nobody decided. It is not a command: the composition root runs it on a
@@ -97,6 +114,7 @@ export const localBookingModule = new Module({
           calendars,
           bookings,
           bookingRequestTtlSeconds(),
+          holds,
         ),
       ],
     },
@@ -116,6 +134,24 @@ export const localBookingModule = new Module({
       event: ChangeBookingDatesCommandEvent,
       handlers: [new ChangeBookingDatesCommandHandler(listingTerms, bookings, calendars)],
     },
+    {
+      event: HoldNightsCommandEvent,
+      handlers: [
+        new HoldNightsCommandHandler(
+          listingTerms,
+          travellers,
+          calendarQueries,
+          calendars,
+          holds,
+          holdLimit,
+          holdTtlSeconds(),
+        ),
+      ],
+    },
+    {
+      event: ReleaseHoldCommandEvent,
+      handlers: [new ReleaseHoldCommandHandler(holds, calendars)],
+    },
   ],
   domainEvents: [
     { event: BookingConfirmedEvent, handlers: [new BookingConfirmedHandler()] },
@@ -129,5 +165,6 @@ export const localBookingModule = new Module({
     new GetBookingHistoryQueryHandler(bookingQueries),
     new GetMyBookingsQueryHandler(bookingQueries),
     new GetListingBookingsQueryHandler(listingTerms, bookingQueries),
+    new GetMyHoldsQueryHandler(holdQueries),
   ],
 });

@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: holds
 intent: A traveller holds nights while deciding; nobody else can take them until the hold is released, used or past its time.
-done: false
+done: true
 hotSpots:
 - question: What is a hold?
   decision: Its own aggregate, Hold, whose nights are taken in the ListingCalendar like a request's, with an expiry. Booking

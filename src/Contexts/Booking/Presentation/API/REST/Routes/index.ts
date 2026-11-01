@@ -6,3 +6,5 @@ export * from './quote.routes';
 export * from './quote.routes.schema';
 export * from './booking.routes';
 export * from './booking.routes.schema';
+export * from './holds.routes';
+export * from './holds.routes.schema';

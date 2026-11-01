@@ -7,6 +7,7 @@ import { favouritesSchema } from '@Contexts/Listings/Infrastructure/Sqlite/favou
 import { calendarSchema } from '@Contexts/Booking/Infrastructure/Sqlite/calendarSchema';
 import { quoteSchema } from '@Contexts/Booking/Infrastructure/Sqlite/quoteSchema';
 import { bookingSchema } from '@Contexts/Booking/Infrastructure/Sqlite/bookingSchema';
+import { holdSchema } from '@Contexts/Booking/Infrastructure/Sqlite/holdSchema';
 import { deliverySchema } from '@Contexts/Notifications/Infrastructure/Sqlite/deliverySchema';
 
 /**
@@ -16,7 +17,16 @@ import { deliverySchema } from '@Contexts/Notifications/Infrastructure/Sqlite/de
  */
 export const applicationDatabase = new SqliteDatabase(
   () => process.env.DATABASE_PATH || 'data/openstay.sqlite',
-  [accountsSchema, listingsSchema, favouritesSchema, calendarSchema, quoteSchema, bookingSchema, deliverySchema],
+  [
+    accountsSchema,
+    listingsSchema,
+    favouritesSchema,
+    calendarSchema,
+    quoteSchema,
+    bookingSchema,
+    holdSchema,
+    deliverySchema,
+  ],
 );
 
 /** A unit of work for one request, over the application's database. */

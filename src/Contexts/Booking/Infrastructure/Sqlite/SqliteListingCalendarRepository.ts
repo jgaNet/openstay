@@ -24,8 +24,13 @@ export class SqliteListingCalendarRepository implements IListingCalendarReposito
       .prepare('SELECT night FROM blocked_nights WHERE listing_id = ? ORDER BY night')
       .all(listingId) as Array<{ night: string }>;
     const taken = this.db.writer
-      .prepare('SELECT night, booking_id, held_until FROM taken_nights WHERE listing_id = ? ORDER BY night')
-      .all(listingId) as Array<{ night: string; booking_id: string; held_until: string | null }>;
+      .prepare('SELECT night, booking_id, held_until, holder_id FROM taken_nights WHERE listing_id = ? ORDER BY night')
+      .all(listingId) as Array<{
+      night: string;
+      booking_id: string;
+      held_until: string | null;
+      holder_id: string | null;
+    }>;
     return ListingCalendar.fromSnapshot({
       id: row.id,
       listingId,
@@ -34,6 +39,7 @@ export class SqliteListingCalendarRepository implements IListingCalendarReposito
         night: row.night,
         bookingId: row.booking_id,
         heldUntil: row.held_until ?? undefined,
+        holderId: row.holder_id ?? undefined,
       })),
       version: Number(row.version),
     });
@@ -60,10 +66,10 @@ export class SqliteListingCalendarRepository implements IListingCalendarReposito
 
       this.db.writer.prepare('DELETE FROM taken_nights WHERE listing_id = ?').run(listingId);
       const insertTaken = this.db.writer.prepare(
-        'INSERT INTO taken_nights (listing_id, night, booking_id, held_until) VALUES (?, ?, ?, ?)',
+        'INSERT INTO taken_nights (listing_id, night, booking_id, held_until, holder_id) VALUES (?, ?, ?, ?, ?)',
       );
       for (const taken of snapshot.takenNights) {
-        insertTaken.run(listingId, taken.night, taken.bookingId, taken.heldUntil ?? null);
+        insertTaken.run(listingId, taken.night, taken.bookingId, taken.heldUntil ?? null, taken.holderId ?? null);
       }
       return Result.ok();
     } catch (error) {
