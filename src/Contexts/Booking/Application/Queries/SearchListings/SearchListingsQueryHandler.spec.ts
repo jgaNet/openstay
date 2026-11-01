@@ -14,6 +14,10 @@ import { UnknownAmenity } from '@Contexts/Booking/Domain/Search/SearchExceptions
 const eventBus = { connect: jest.fn(), publish: jest.fn(), subscribe: jest.fn() } as unknown as EventBus;
 const context = new ExecutionContext({ traceId: 'trace', eventBus, auth: { subjectId: '', role: Role.GUEST } });
 
+// The stays below start in July 2026: the clock is set to June 2026, so each one is ahead of today (ADR 21).
+beforeAll(() => jest.useFakeTimers({ now: new Date('2026-06-20T10:00:00.000Z') }));
+afterAll(() => jest.useRealTimers());
+
 const listing = (id: string): FoundListing => ({
   id,
   hostId: 'host',
@@ -26,6 +30,7 @@ const listing = (id: string): FoundListing => ({
   status: 'published',
   minNights: 1,
   maxNights: 365,
+  bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
 });
 
 /** A terms port that answers in the order it is given: the handler must keep it, not sort it. */
@@ -58,6 +63,19 @@ describe('SearchListings', () => {
     );
     expect(result.data?.map(found => found.id)).toEqual(['cheap', 'dear']);
     expect(port.findPublished).toHaveBeenCalledWith({ city: 'Lisbon', guests: 2, amenities: [], pets: false });
+  });
+
+  it('does not find a listing whose booking window does not take the check-in, and finds it when it does', async () => {
+    const tight = { ...listing('tight'), bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 10 } };
+    const wide = { ...listing('wide'), bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 30 } };
+    const handler = new SearchListingsQueryHandler(terms([tight, wide]), calendars());
+
+    // Today is 20 June 2026 (the clock of this spec): a check-in on 1 July is 11 days ahead.
+    const result = await handler.execute(
+      { city: 'Lisbon', checkIn: '2026-07-01', checkOut: '2026-07-03', guests: 2 },
+      context,
+    );
+    expect(result.data?.map(found => found.id)).toEqual(['wide']);
   });
 
   it('asks the port for the filters a search names, and keeps the order it answers', async () => {

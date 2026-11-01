@@ -9,6 +9,7 @@ import { DeclareAmenitiesCommandEvent } from '@Contexts/Listings/Application/Com
 import { DeclareHouseRulesCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareHouseRules/DeclareHouseRulesCommandEvent';
 import { DeclareTouristTaxCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareTouristTax/DeclareTouristTaxCommandEvent';
 import { SetDiscountsCommandEvent } from '@Contexts/Listings/Application/Commands/SetDiscounts/SetDiscountsCommandEvent';
+import { SetBookingWindowCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingWindow/SetBookingWindowCommandEvent';
 import { DescribeListingCommandEvent } from '@Contexts/Listings/Application/Commands/DescribeListing/DescribeListingCommandEvent';
 import { DraftListingCommandEvent } from '@Contexts/Listings/Application/Commands/DraftListing/DraftListingCommandEvent';
 import { LocateListingCommandEvent } from '@Contexts/Listings/Application/Commands/LocateListing/LocateListingCommandEvent';
@@ -117,6 +118,18 @@ export class FastifyListingController {
     return this.accept(
       reply,
       SetDiscountsCommandEvent.set({ listingId: req.params.id, weeklyPercent, monthlyPercent }),
+      req,
+    );
+  }
+
+  async setBookingWindow(
+    req: FastifyRequest<IdParams & { Body: { minNoticeDays: number; maxAdvanceDays: number } }>,
+    reply: FastifyReply,
+  ) {
+    const { minNoticeDays, maxAdvanceDays } = req.body;
+    return this.accept(
+      reply,
+      SetBookingWindowCommandEvent.set({ listingId: req.params.id, minNoticeDays, maxAdvanceDays }),
       req,
     );
   }

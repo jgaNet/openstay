@@ -9,6 +9,7 @@ import { Location, LocationFields } from '@Contexts/Listings/Domain/Listing/Loca
 import { NightSpan } from '@Contexts/Listings/Domain/Listing/NightSpan';
 import { SeasonalPrices, SeasonFields } from '@Contexts/Listings/Domain/Listing/SeasonalPrices';
 import { Discounts, DiscountsFields } from '@Contexts/Listings/Domain/Listing/Discounts';
+import { BookingWindow, BookingWindowFields } from '@Contexts/Listings/Domain/Listing/BookingWindow';
 import {
   InvalidBookingMode,
   ListingAlreadyPublished,
@@ -21,6 +22,7 @@ import { BookingMode, isBookingMode } from '@Contexts/Listings/Domain/Listing/Bo
 import {
   AmenitiesDeclaredEvent,
   BookingModeSetEvent,
+  BookingWindowSetEvent,
   DiscountsSetEvent,
   HouseRulesDeclaredEvent,
   ListingArchivedEvent,
@@ -54,6 +56,8 @@ export interface ListingSnapshot {
   seasonalPrices: SeasonFields[];
   /** The weekly and the monthly discount, in whole percentages: both 0 until the host sets them (ADR 20). */
   discounts: DiscountsFields;
+  /** How soon and how far ahead a stay may start, in days: 0 and 365 until the host sets them (ADR 21). */
+  bookingWindow: BookingWindowFields;
   version: number;
 }
 
@@ -72,6 +76,7 @@ interface ListingState {
   location: Location | null;
   seasonalPrices: SeasonalPrices;
   discounts: Discounts;
+  bookingWindow: BookingWindow;
   version: number;
 }
 
@@ -97,6 +102,7 @@ export class Listing extends AggregateRoot {
   #location: Location | null;
   #seasonalPrices: SeasonalPrices;
   #discounts: Discounts;
+  #bookingWindow: BookingWindow;
 
   private constructor(state: ListingState) {
     super(state.id, state.version);
@@ -113,6 +119,7 @@ export class Listing extends AggregateRoot {
     this.#location = state.location;
     this.#seasonalPrices = state.seasonalPrices;
     this.#discounts = state.discounts;
+    this.#bookingWindow = state.bookingWindow;
   }
 
   /** A host drafts a place: a draft, recorded as drafted. The time is a parameter, so the same input gives the same listing. */
@@ -140,6 +147,7 @@ export class Listing extends AggregateRoot {
       location: null,
       seasonalPrices: SeasonalPrices.none(),
       discounts: Discounts.defaults(),
+      bookingWindow: BookingWindow.defaults(),
       version: 0,
     });
     listing.record(ListingDraftedEvent.set({ listingId: listing._id.value, hostId }));
@@ -179,6 +187,9 @@ export class Listing extends AggregateRoot {
     const discounts = Discounts.create(snapshot.discounts);
     if (discounts.isFailure()) throw new Error(`Corrupted discounts of listing ${snapshot.id}`);
 
+    const bookingWindow = BookingWindow.create(snapshot.bookingWindow);
+    if (bookingWindow.isFailure()) throw new Error(`Corrupted booking window of listing ${snapshot.id}`);
+
     return new Listing({
       id: new Id(snapshot.id),
       hostId: snapshot.hostId,
@@ -194,6 +205,7 @@ export class Listing extends AggregateRoot {
       location,
       seasonalPrices: seasonalPrices.data,
       discounts: discounts.data,
+      bookingWindow: bookingWindow.data,
       version: snapshot.version,
     });
   }
@@ -247,6 +259,26 @@ export class Listing extends AggregateRoot {
   /** The weekly and the monthly discount of the listing, in whole percentages: both 0 until the host sets them (ADR 20). */
   get discounts(): DiscountsFields {
     return this.#discounts.details;
+  }
+
+  /** The notice a stay needs and how far ahead it may start, in days (ADR 21). */
+  get bookingWindow(): BookingWindowFields {
+    return this.#bookingWindow.details;
+  }
+
+  /**
+   * Sets how soon and how far ahead a stay may start, at any time until the listing is archived. A quote given before keeps
+   * the window it was given with (ADR 21).
+   */
+  setBookingWindow({ actorId, window }: { actorId: string; window: BookingWindow }): IResult<unknown> {
+    const owned = this.ownedBy(actorId);
+    if (owned.isFailure()) return owned;
+
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingArchived());
+
+    this.#bookingWindow = window;
+    this.record(BookingWindowSetEvent.set({ ...this.fact(), ...window.details }));
+    return Result.ok();
   }
 
   /**
@@ -445,6 +477,7 @@ export class Listing extends AggregateRoot {
       location: this.#location ? { ...this.#location.details } : null,
       seasonalPrices: this.#seasonalPrices.details,
       discounts: { ...this.#discounts.details },
+      bookingWindow: { ...this.#bookingWindow.details },
       version: this.version,
     };
   }

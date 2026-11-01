@@ -1,13 +1,16 @@
 import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 
 import { NightRange } from '@Contexts/Booking/Domain/Calendar/NightRange';
+import { BookingWindowTerms, noticeDays } from '@Contexts/Booking/Domain/Quote/BookingWindow';
 import { StayQuotedEvent } from '@Contexts/Booking/Domain/Quote/Events/QuoteEvents';
 import {
   CheckInInPast,
   HostOfListing,
+  AdvanceTooLong,
   InvalidGuests,
   ListingNotPublished,
   NightsNotBookable,
+  NoticeTooShort,
   NotATraveller,
   StayTooLong,
   StayTooShort,
@@ -100,6 +103,8 @@ export interface QuotedTerms {
   houseRules: HouseRules;
   /** The weekly and the monthly discount of the listing: a quote takes off the nights of a longer stay (ADR 20). */
   discounts: StayDiscounts;
+  /** How soon and how far ahead a stay may start: a quote refuses a stay outside it (ADR 21). */
+  bookingWindow: BookingWindowTerms;
 }
 
 /** The request for a quote, as the handler has gathered its facts: the caller, the listing, the stay and what Accounts and the calendar said. */
@@ -196,6 +201,10 @@ export class Quote extends AggregateRoot {
 
     const { from, to } = range.details;
     if (from < at.slice(0, 10)) return Result.fail(new CheckInInPast());
+    // The days from today to the check-in are counted in UTC, and the window is the listing's own (ADR 21).
+    const notice = noticeDays(from, at);
+    if (notice < listing.bookingWindow.minNoticeDays) return Result.fail(new NoticeTooShort());
+    if (notice > listing.bookingWindow.maxAdvanceDays) return Result.fail(new AdvanceTooLong());
 
     const nights = range.nights().length;
     if (nights < listing.minNights) return Result.fail(new StayTooShort());

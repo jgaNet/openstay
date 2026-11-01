@@ -93,3 +93,11 @@ export interface DiscountsSetPayload extends ListingFactPayload {
 }
 
 export class DiscountsSetEvent extends DomainEvent<DiscountsSetPayload> {}
+
+/** A host set the booking window of a listing: the notice a stay needs and how far ahead it may start, in days. A quote given before keeps its own (ADR 21). */
+export interface BookingWindowSetPayload extends ListingFactPayload {
+  minNoticeDays: number;
+  maxAdvanceDays: number;
+}
+
+export class BookingWindowSetEvent extends DomainEvent<BookingWindowSetPayload> {}

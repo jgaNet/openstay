@@ -25,6 +25,7 @@ why, what it costs, and when to revisit it.
 | [18](0018-a-listing-is-placed-on-the-map-and-a-search-finds-an-area.md) | A listing is placed on the map by its host, and a search finds the listings inside an area through ListingTerms; a search names a city, an area or both |
 | [19](0019-seasonal-prices-live-on-the-listing-and-a-quote-sums-each-night.md) | Seasonal prices are part of a listing's terms, replaced night by night; ListingTerms answers each night's price and a quote sums them |
 | [20](0020-discounts-are-terms-of-the-listing-and-a-quote-takes-the-longer-stay.md) | Discounts are terms of the listing, weekly and monthly, read through ListingTerms; a quote takes the discount of the stay's length off its nights, as one line for the host |
+| [21](0021-the-booking-window-is-a-term-of-the-listing-and-a-quote-refuses-a-stay-outside-it.md) | The booking window is a term of the listing, read through ListingTerms; a quote and a search refuse a stay with too little or too much notice, judged at the time the quote is given |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

@@ -55,6 +55,16 @@ export const TouristTaxBodySchema = {
   },
 } as const;
 
+/** The booking window as the host gives it, in days: the shape only; the range and the order of the two are the domain's to refuse, behind the 202 (API-BODY-SHAPE, ADR 21). */
+export const BookingWindowBodySchema = {
+  type: 'object',
+  required: ['minNoticeDays', 'maxAdvanceDays'],
+  properties: {
+    minNoticeDays: { type: 'number' },
+    maxAdvanceDays: { type: 'number' },
+  },
+} as const;
+
 /** The discounts as the host gives them, in whole percentages: the shape only; the range is the domain's to refuse, behind the 202 (API-BODY-SHAPE, ADR 20). */
 export const DiscountsBodySchema = {
   type: 'object',
@@ -147,6 +157,7 @@ const ListingItemSchema = {
     'amenities',
     'houseRules',
     'discounts',
+    'bookingWindow',
     'status',
   ],
   properties: {
@@ -155,6 +166,11 @@ const ListingItemSchema = {
       type: 'object',
       required: ['weeklyPercent', 'monthlyPercent'],
       properties: { weeklyPercent: { type: 'number' }, monthlyPercent: { type: 'number' } },
+    },
+    bookingWindow: {
+      type: 'object',
+      required: ['minNoticeDays', 'maxAdvanceDays'],
+      properties: { minNoticeDays: { type: 'number' }, maxAdvanceDays: { type: 'number' } },
     },
     houseRules: HouseRulesSchema,
     id: { type: 'string' },

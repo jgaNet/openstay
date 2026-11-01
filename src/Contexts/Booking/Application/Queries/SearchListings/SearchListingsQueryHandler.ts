@@ -5,6 +5,7 @@ import { FoundListing } from '@Contexts/Booking/Application/ReadModel/FoundListi
 import { ICalendars } from '@Contexts/Booking/Application/Ports/ICalendars';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { SearchFields, StaySearch } from '@Contexts/Booking/Domain/Search/StaySearch';
+import { allowsCheckIn } from '@Contexts/Booking/Domain/Quote/BookingWindow';
 
 /**
  * Published listings of a city, or inside an area, or both (ADR 18), that take the guests, pass the filters a search names
@@ -33,6 +34,8 @@ export class SearchListingsQueryHandler extends QueryHandler<IListingTerms, Sear
     const kept: FoundListing[] = [];
     for (const listing of listings) {
       if (stay.nights < listing.minNights || stay.nights > listing.maxNights) continue;
+      // A stay the listing's window refuses is not found at all: the same rule the quote applies (ADR 21).
+      if (!allowsCheckIn(listing.bookingWindow, stay.checkIn, at)) continue;
       if (await this.calendars.canGiveNights(listing.id, stay.checkIn, stay.checkOut, at)) kept.push(listing);
     }
     return Result.ok(kept);

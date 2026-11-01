@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { freezeClockAt, releaseClock } from '@Bootstrap/Fastify/frozenClock';
 
 /**
  * A request nobody decides expires (ADR 8). The validity of a request is a fact of the deployment
@@ -13,6 +14,9 @@ let app: FastifyApplication;
 let api: string;
 let sweep: typeof import('@Contexts/Booking/module.local').expireBookingRequests;
 const databasePath = join(mkdtempSync(join(tmpdir(), 'openstay-request-expiry-')), 'openstay.sqlite');
+
+beforeAll(() => freezeClockAt('2098-12-15T10:00:00.000Z'));
+afterAll(() => releaseClock());
 
 beforeAll(async () => {
   process.env.DATABASE_PATH = databasePath;

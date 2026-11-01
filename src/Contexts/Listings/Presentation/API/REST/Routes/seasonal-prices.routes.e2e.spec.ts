@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { freezeClockAt, releaseClock } from '@Bootstrap/Fastify/frozenClock';
 
 /**
  * Seasonal prices over HTTP: a host prices ranges of nights apart from the listing's nightly price, anyone who sees the
@@ -11,6 +12,9 @@ import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 let app: FastifyApplication;
 let api: string;
 const databasePath = join(mkdtempSync(join(tmpdir(), 'openstay-seasons-')), 'openstay.sqlite');
+
+beforeAll(() => freezeClockAt('2098-12-15T10:00:00.000Z'));
+afterAll(() => releaseClock());
 
 beforeAll(async () => {
   process.env.DATABASE_PATH = databasePath;

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { freezeClockAt, releaseClock } from '@Bootstrap/Fastify/frozenClock';
 
 /**
  * A discount over HTTP: a stay of 7 nights or more takes the weekly discount off its nights, one of 28 nights the monthly
@@ -11,6 +12,9 @@ import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 let app: FastifyApplication;
 let api: string;
 const databasePath = join(mkdtempSync(join(tmpdir(), 'openstay-stay-discounts-')), 'openstay.sqlite');
+
+beforeAll(() => freezeClockAt('2098-12-15T10:00:00.000Z'));
+afterAll(() => releaseClock());
 
 beforeAll(async () => {
   process.env.DATABASE_PATH = databasePath;

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { freezeClockAt, releaseClock } from '@Bootstrap/Fastify/frozenClock';
 
 /**
  * A new booking tells its host (ADR 11), over HTTP as the outside service hears it: a confirmed booking and a request each owe
@@ -19,6 +20,9 @@ let service: Server;
 const received: Received[] = [];
 /** The statuses the service answers to its next notices, in order; 202 once the list is empty. */
 let answers: number[] = [];
+
+beforeAll(() => freezeClockAt('2098-12-15T10:00:00.000Z'));
+afterAll(() => releaseClock());
 
 beforeAll(async () => {
   service = createServer((request, response) => {

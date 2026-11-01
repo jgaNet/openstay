@@ -38,6 +38,8 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
     if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
     if (range.isFailure()) return range;
 
+    // The time is asked once, and given to every rule that depends on it (DOMAIN-NON-DETERMINISM).
+    const at = new Date().toISOString();
     const quote = Quote.create({
       request: {
         travellerId,
@@ -45,14 +47,10 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
         listing,
         range: range.data,
         guests: payload.guests,
-        nightsFree: await this.calendars.canGiveNights(
-          listing.id,
-          payload.checkIn,
-          payload.checkOut,
-          new Date().toISOString(),
-        ),
+        nightsFree: await this.calendars.canGiveNights(listing.id, payload.checkIn, payload.checkOut, at),
       },
       ttlSeconds: this.ttlSeconds,
+      at,
     });
     if (quote.isFailure()) return quote;
 

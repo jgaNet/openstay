@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { freezeClockAt, releaseClock } from '@Bootstrap/Fastify/frozenClock';
 
 /**
  * A booking over HTTP, as a traveller and a host speak it: a signed-in traveller books from a quote of theirs and reads the
@@ -12,6 +13,9 @@ import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 let app: FastifyApplication;
 let api: string;
 const databasePath = join(mkdtempSync(join(tmpdir(), 'openstay-booking-')), 'openstay.sqlite');
+
+beforeAll(() => freezeClockAt('2098-12-15T10:00:00.000Z'));
+afterAll(() => releaseClock());
 
 beforeAll(async () => {
   process.env.DATABASE_PATH = databasePath;

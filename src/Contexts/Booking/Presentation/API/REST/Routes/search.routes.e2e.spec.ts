@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { freezeClockAt, releaseClock } from '@Bootstrap/Fastify/frozenClock';
 
 /**
  * The search over HTTP, as a traveller speaks it: hosts list and publish listings through their own routes, and a
@@ -11,6 +12,10 @@ import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 let app: FastifyApplication;
 let api: string;
 const databasePath = join(mkdtempSync(join(tmpdir(), 'openstay-search-')), 'openstay.sqlite');
+
+// The stays below start in July 2026: the clock is set to June 2026, so each one is ahead of today (ADR 21).
+beforeAll(() => freezeClockAt('2026-06-20T10:00:00.000Z'));
+afterAll(() => releaseClock());
 
 beforeAll(async () => {
   process.env.DATABASE_PATH = databasePath;

@@ -1,4 +1,5 @@
 import { HouseRules, NightPrice, StayDiscounts } from '@Contexts/Booking/Domain/Quote/Quote';
+import { BookingWindowTerms } from '@Contexts/Booking/Domain/Quote/BookingWindow';
 
 /** The status a listing has when travellers can find and book it (Listings' ListingStatus.PUBLISHED). */
 export const PUBLISHED_STATUS = 'published';
@@ -29,4 +30,6 @@ export interface ListingTerms {
   bookingMode: string;
   /** The weekly and the monthly discount, in whole percentages, which a quote takes off a longer stay (ADR 20). */
   discounts: StayDiscounts;
+  /** How soon and how far ahead a stay may start, in days: 0 and 365 until the host sets them (ADR 21). */
+  bookingWindow: BookingWindowTerms;
 }

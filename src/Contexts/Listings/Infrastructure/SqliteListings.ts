@@ -12,6 +12,7 @@ import { inListOrder } from '@Contexts/Listings/Domain/Listing/Amenities';
 import { SeasonalPrices, SeasonFields } from '@Contexts/Listings/Domain/Listing/SeasonalPrices';
 import { HouseRules, HouseRulesFields } from '@Contexts/Listings/Domain/Listing/HouseRules';
 import { Discounts, DiscountsFields } from '@Contexts/Listings/Domain/Listing/Discounts';
+import { BookingWindow, BookingWindowFields } from '@Contexts/Listings/Domain/Listing/BookingWindow';
 import {
   IPublishedListings,
   PublishedArea,
@@ -43,16 +44,20 @@ type ListingRow = {
   longitude: number | null;
   seasonal_prices: string;
   discounts: string;
+  booking_window: string;
 };
 
 const COLUMNS =
-  'id, host_id, created_at, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, min_nights, max_nights, tourist_tax, status, first_published_at, version, booking_mode, amenities, house_rules, latitude, longitude, seasonal_prices, discounts';
+  'id, host_id, created_at, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, min_nights, max_nights, tourist_tax, status, first_published_at, version, booking_mode, amenities, house_rules, latitude, longitude, seasonal_prices, discounts, booking_window';
 
 /** The house rules a listing has until its host declares them, as the table stores them. */
 const DEFAULT_HOUSE_RULES = JSON.stringify(HouseRules.defaults().details);
 
 /** The discounts a listing has until its host sets them: none, as the table stores them (ADR 20). */
 const DEFAULT_DISCOUNTS = JSON.stringify(Discounts.defaults().details);
+
+/** The booking window a listing has until its host sets it: no notice, a year ahead (ADR 21). */
+const DEFAULT_BOOKING_WINDOW = JSON.stringify(BookingWindow.defaults().details);
 
 /**
  * The listings in the application's database: the write side and the read side of one table. A save over a
@@ -84,7 +89,8 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
         latitude REAL,
         longitude REAL,
         seasonal_prices TEXT NOT NULL DEFAULT '[]',
-        discounts TEXT NOT NULL DEFAULT '${DEFAULT_DISCOUNTS}'
+        discounts TEXT NOT NULL DEFAULT '${DEFAULT_DISCOUNTS}',
+        booking_window TEXT NOT NULL DEFAULT '${DEFAULT_BOOKING_WINDOW}'
       );
       CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, created_at);
     `);
@@ -123,6 +129,12 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
     if (!columns.includes('discounts')) {
       connection.exec(`ALTER TABLE listings ADD COLUMN discounts TEXT NOT NULL DEFAULT '${DEFAULT_DISCOUNTS}';`);
     }
+    // A database made before the booking window has none: a stay may start with no notice and up to a year ahead (ADR 21).
+    if (!columns.includes('booking_window')) {
+      connection.exec(
+        `ALTER TABLE listings ADD COLUMN booking_window TEXT NOT NULL DEFAULT '${DEFAULT_BOOKING_WINDOW}';`,
+      );
+    }
   }
 
   async load(id: string): Promise<Listing | null> {
@@ -139,7 +151,7 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
     if (snapshot.version === 0) {
       connection
         .prepare(
-          `INSERT INTO listings (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO listings (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           snapshot.id,
@@ -164,6 +176,7 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
           snapshot.location?.longitude ?? null,
           JSON.stringify(snapshot.seasonalPrices),
           JSON.stringify(snapshot.discounts),
+          JSON.stringify(snapshot.bookingWindow),
         );
       return Result.ok();
     }
@@ -173,7 +186,8 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
         `UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?,
            cancellation_policy = ?, min_nights = ?, max_nights = ?, tourist_tax = ?, status = ?,
            first_published_at = ?, version = ?, booking_mode = ?, amenities = ?, house_rules = ?,
-           latitude = ?, longitude = ?, seasonal_prices = ?, discounts = ?
+           latitude = ?, longitude = ?, seasonal_prices = ?, discounts = ?,
+           booking_window = ?
          WHERE id = ? AND version = ?`,
       )
       .run(
@@ -196,6 +210,7 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
         snapshot.location?.longitude ?? null,
         JSON.stringify(snapshot.seasonalPrices),
         JSON.stringify(snapshot.discounts),
+        JSON.stringify(snapshot.bookingWindow),
         snapshot.id,
         snapshot.version,
       );
@@ -239,6 +254,7 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
       bookingMode: row.booking_mode as BookingMode,
       houseRules: JSON.parse(row.house_rules) as HouseRulesFields,
       discounts: JSON.parse(row.discounts) as DiscountsFields,
+      bookingWindow: JSON.parse(row.booking_window) as BookingWindowFields,
     };
   }
 
@@ -298,6 +314,7 @@ function toSnapshot(row: ListingRow): ListingSnapshot {
     location: toLocation(row),
     seasonalPrices: JSON.parse(row.seasonal_prices) as SeasonFields[],
     discounts: JSON.parse(row.discounts) as DiscountsFields,
+    bookingWindow: JSON.parse(row.booking_window) as BookingWindowFields,
     version: row.version,
   };
 }
@@ -318,6 +335,7 @@ function toReadModel(row: ListingRow): ListingReadModel {
     amenities: inListOrder(JSON.parse(row.amenities) as string[]),
     houseRules: JSON.parse(row.house_rules) as HouseRulesFields,
     discounts: JSON.parse(row.discounts) as DiscountsFields,
+    bookingWindow: JSON.parse(row.booking_window) as BookingWindowFields,
     status: row.status as ListingStatus,
     bookingMode: row.booking_mode as BookingMode,
     location: toLocation(row),

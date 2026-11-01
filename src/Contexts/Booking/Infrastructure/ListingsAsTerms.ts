@@ -48,6 +48,7 @@ export class ListingsAsTerms implements IListingTerms {
         status: row.status,
         minNights: row.minNights,
         maxNights: row.maxNights,
+        bookingWindow: { ...row.bookingWindow },
       })),
     );
   }
@@ -70,6 +71,7 @@ export class ListingsAsTerms implements IListingTerms {
       houseRules: { ...row.houseRules },
       bookingMode: row.bookingMode,
       discounts: { ...row.discounts },
+      bookingWindow: { ...row.bookingWindow },
     };
   }
 }

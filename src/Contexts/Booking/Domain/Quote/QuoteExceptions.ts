@@ -57,3 +57,23 @@ export class NightsNotBookable extends Exception {
     super({ service: 'Booking', type: 'NightsNotBookable', message: 'One of the nights cannot be booked' });
   }
 }
+
+export class NoticeTooShort extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'NoticeTooShort',
+      message: 'The stay starts with less notice than the listing takes',
+    });
+  }
+}
+
+export class AdvanceTooLong extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'AdvanceTooLong',
+      message: 'The stay starts further ahead than the listing takes',
+    });
+  }
+}

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { freezeClockAt, releaseClock } from '@Bootstrap/Fastify/frozenClock';
 
 /**
  * The history of a request nobody decides (ADR 8, ADR 10). The request's time is one second here, so the test waits for it. Before
@@ -13,6 +14,9 @@ let app: FastifyApplication;
 let api: string;
 let sweep: typeof import('@Contexts/Booking/module.local').expireBookingRequests;
 const databasePath = join(mkdtempSync(join(tmpdir(), 'openstay-history-expiry-')), 'openstay.sqlite');
+
+beforeAll(() => freezeClockAt('2098-12-15T10:00:00.000Z'));
+afterAll(() => releaseClock());
 
 beforeAll(async () => {
   process.env.DATABASE_PATH = databasePath;

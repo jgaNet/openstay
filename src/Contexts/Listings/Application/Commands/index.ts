@@ -26,3 +26,5 @@ export * from '@Contexts/Listings/Application/Commands/ClearSeasonalPrices/Clear
 export * from '@Contexts/Listings/Application/Commands/ClearSeasonalPrices/ClearSeasonalPricesCommandHandler';
 export * from '@Contexts/Listings/Application/Commands/SetDiscounts/SetDiscountsCommandEvent';
 export * from '@Contexts/Listings/Application/Commands/SetDiscounts/SetDiscountsCommandHandler';
+export * from '@Contexts/Listings/Application/Commands/SetBookingWindow/SetBookingWindowCommandEvent';
+export * from '@Contexts/Listings/Application/Commands/SetBookingWindow/SetBookingWindowCommandHandler';

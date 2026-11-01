@@ -6,6 +6,7 @@ import { FastifyListingController } from '@Contexts/Listings/Presentation/API/RE
 import {
   AcceptedResSchema,
   DiscountsBodySchema,
+  BookingWindowBodySchema,
   ListingBodySchema,
   BookingModeBodySchema,
   LocationBodySchema,
@@ -162,6 +163,19 @@ export const listingRoutes = function (
       },
     },
     controller.setBookingMode.bind(controller),
+  );
+
+  fastify.put(
+    '/listings/:id/booking-window',
+    {
+      schema: {
+        tags: ['listings'],
+        params: ListingParamsSchema,
+        body: BookingWindowBodySchema,
+        response: AcceptedResSchema,
+      },
+    },
+    controller.setBookingWindow.bind(controller),
   );
 
   fastify.put(

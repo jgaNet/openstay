@@ -244,3 +244,33 @@ export class InvalidDiscount extends Exception {
     });
   }
 }
+
+export class InvalidNoticeDays extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'InvalidNoticeDays',
+      message: 'The notice a stay needs is a whole number of days from 0 to 30',
+    });
+  }
+}
+
+export class InvalidAdvanceDays extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'InvalidAdvanceDays',
+      message: 'The days ahead a stay may start are a whole number from 1 to 730',
+    });
+  }
+}
+
+export class NoticeAboveAdvance extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'NoticeAboveAdvance',
+      message: 'The notice a stay needs is longer than the days ahead it may start',
+    });
+  }
+}

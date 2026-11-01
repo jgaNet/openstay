@@ -1,8 +1,8 @@
 import { NightRange } from '@Contexts/Booking/Domain/Calendar/NightRange';
 import { DEFAULT_HOUSE_RULES, Quote, QuotedTerms, QuoteLine, QuoteRequest } from '@Contexts/Booking/Domain/Quote/Quote';
 
-/** A date a number of nights after 1 March 2099: the check-in is in the future, whatever the day the tests run. */
-const checkOutAfter = (nights: number) => new Date(Date.UTC(2099, 2, 1 + nights)).toISOString().slice(0, 10);
+/** A date a number of nights after 15 November 2026, the day the fixed moment of these tests is 14 days before. */
+const checkOutAfter = (nights: number) => new Date(Date.UTC(2026, 10, 15 + nights)).toISOString().slice(0, 10);
 const AT = '2026-11-01T10:00:00.000Z';
 
 function listing(changes: Partial<QuotedTerms> = {}): QuotedTerms {
@@ -19,12 +19,13 @@ function listing(changes: Partial<QuotedTerms> = {}): QuotedTerms {
     maxNights: 365,
     houseRules: { ...DEFAULT_HOUSE_RULES },
     discounts: { weeklyPercent: 10, monthlyPercent: 20 },
+    bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
     ...changes,
   };
 }
 
 function quoteOf(nights: number, terms: QuotedTerms): QuoteLine[] {
-  const range = NightRange.create({ from: '2099-03-01', to: checkOutAfter(nights) });
+  const range = NightRange.create({ from: '2026-11-15', to: checkOutAfter(nights) });
   if (range.isFailure()) throw new Error('the fixture is valid');
   const request: QuoteRequest = {
     travellerId: 'traveller-1',
@@ -79,5 +80,38 @@ describe('Quote discounts', () => {
   it('take no line when the discount that applies is 0 percent', () => {
     expect(discountOf(quoteOf(7, listing({ discounts: { weeklyPercent: 0, monthlyPercent: 20 } })))).toBeUndefined();
     expect(discountOf(quoteOf(28, listing({ discounts: { weeklyPercent: 10, monthlyPercent: 0 } })))).toBeUndefined();
+  });
+});
+
+describe('Quote booking window', () => {
+  // The check-in is 14 days after the moment of the fixture (AT), so the notice of these stays is 14 days.
+  const refusalOf = (terms: QuotedTerms) => {
+    const range = NightRange.create({ from: '2026-11-15', to: checkOutAfter(2) });
+    if (range.isFailure()) throw new Error('the fixture is valid');
+    const quote = Quote.create({
+      request: {
+        travellerId: 'traveller-1',
+        isTraveller: true,
+        listing: terms,
+        range: range.data,
+        guests: 2,
+        nightsFree: true,
+      },
+      ttlSeconds: 1800,
+      at: AT,
+    });
+    return quote.isFailure() ? quote.error.type : 'ok';
+  };
+
+  it('is given for a stay with the notice and the advance the window takes', () => {
+    expect(refusalOf(listing({ bookingWindow: { minNoticeDays: 14, maxAdvanceDays: 14 } }))).toBe('ok');
+  });
+
+  it('is refused for a stay with less notice than the listing takes', () => {
+    expect(refusalOf(listing({ bookingWindow: { minNoticeDays: 15, maxAdvanceDays: 365 } }))).toBe('NoticeTooShort');
+  });
+
+  it('is refused for a stay that starts further ahead than the listing takes', () => {
+    expect(refusalOf(listing({ bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 13 } }))).toBe('AdvanceTooLong');
   });
 });
