@@ -1,0 +1,483 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Application, createApplication } from '../app';
+
+interface Reply {
+  status: number;
+  // The bodies are read loosely here: each test checks the shape it asserts on.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  body: any;
+}
+
+const DESCRIPTION = {
+  title: 'Harbour loft',
+  city: 'Lisbon',
+  capacity: 4,
+  nightlyPrice: 12000,
+  cleaningFee: 2500,
+  cancellationPolicy: 'moderate',
+};
+
+describe('listings', () => {
+  let folder: string;
+  let databasePath: string;
+  let app: Application | undefined;
+
+  beforeEach(() => {
+    folder = mkdtempSync(join(tmpdir(), 'openstay-listings-'));
+    databasePath = join(folder, 'openstay.db');
+  });
+
+  afterEach(async () => {
+    await app?.stop();
+    app = undefined;
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  async function start(): Promise<Application> {
+    app = await createApplication({ databasePath });
+    await app.start(0);
+    return app;
+  }
+
+  async function request(
+    method: string,
+    path: string,
+    { body, token, authorization }: { body?: unknown; token?: string; authorization?: string } = {},
+  ): Promise<Reply> {
+    const headers: Record<string, string> = {};
+    if (body !== undefined) {
+      headers['content-type'] = 'application/json';
+    }
+    if (token !== undefined) {
+      headers.authorization = `Bearer ${token}`;
+    }
+    if (authorization !== undefined) {
+      headers.authorization = authorization;
+    }
+    const response = await fetch(`${app!.address}/${app!.apiPrefix}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const text = await response.text();
+    return { status: response.status, body: text === '' ? undefined : JSON.parse(text) };
+  }
+
+  /** Signs up an account with these roles and returns a token for it. */
+  async function accountWith(email: string, roles: string[]): Promise<string> {
+    const signedUp = await request('POST', '/accounts', {
+      body: { email, password: 'correct horse', roles },
+    });
+    expect(signedUp.status).toBe(201);
+    const signedIn = await request('POST', '/accounts/login', { body: { email, password: 'correct horse' } });
+    return signedIn.body.token as string;
+  }
+
+  // Each call signs up a new account, so a test may ask for as many as it needs.
+  let accountCount = 0;
+  const host = () => accountWith(`host${++accountCount}@example.com`, ['host']);
+  const traveller = () => accountWith(`trav${++accountCount}@example.com`, ['traveller']);
+
+  const create = (token: string, overrides: Record<string, unknown> = {}) =>
+    request('POST', '/listings', { token, body: { ...DESCRIPTION, ...overrides } });
+
+  /** Creates a listing for `token` and returns its id. */
+  async function createdId(token: string, overrides: Record<string, unknown> = {}): Promise<string> {
+    const reply = await create(token, overrides);
+    expect(reply.status).toBe(201);
+    return reply.body.id as string;
+  }
+
+  const read = (id: string, token?: string) => request('GET', `/listings/${id}`, { token });
+  const statusOf = async (id: string, token: string) => (await read(id, token)).body.status;
+
+  describe('creating a listing', () => {
+    it('creates a draft for a host and answers its id', async () => {
+      await start();
+      const token = await host();
+      const created = await create(token);
+      expect(created.status).toBe(201);
+      expect(Object.keys(created.body)).toEqual(['id']);
+
+      const listing = await read(created.body.id, token);
+      expect(listing).toEqual({
+        status: 200,
+        body: { id: created.body.id, hostId: expect.any(String), ...DESCRIPTION, status: 'draft' },
+      });
+    });
+
+    it('gives the listing its host as hostId', async () => {
+      await start();
+      const token = await host();
+      const id = await createdId(token);
+      const me = await request('GET', '/accounts/me', { token });
+      expect((await read(id, token)).body.hostId).toBe(me.body.id);
+    });
+
+    it('refuses a traveller, who is not a host, with 403', async () => {
+      await start();
+      expect((await create(await traveller())).status).toBe(403);
+    });
+
+    it('accepts an account that is both a traveller and a host', async () => {
+      await start();
+      const token = await accountWith('both@example.com', ['traveller', 'host']);
+      expect((await create(token)).status).toBe(201);
+    });
+
+    it('refuses no sign-in with 401', async () => {
+      await start();
+      expect((await request('POST', '/listings', { body: DESCRIPTION })).status).toBe(401);
+    });
+
+    it('refuses a token that proves nothing with 401', async () => {
+      await start();
+      expect((await create('not-a-real-token')).status).toBe(401);
+      expect((await request('POST', '/listings', { authorization: 'Basic abc', body: DESCRIPTION })).status).toBe(401);
+    });
+
+    it('keeps the title and city without their surrounding spaces', async () => {
+      await start();
+      const token = await host();
+      const id = await createdId(token, { title: '  Harbour loft  ', city: ' Lisbon ' });
+      expect((await read(id, token)).body).toMatchObject({ title: 'Harbour loft', city: 'Lisbon' });
+    });
+
+    it('accepts a title of exactly 100 characters, and a capacity of 1 or 16', async () => {
+      await start();
+      const token = await host();
+      expect((await create(token, { title: 'x'.repeat(100) })).status).toBe(201);
+      expect((await create(token, { capacity: 1 })).status).toBe(201);
+      expect((await create(token, { capacity: 16 })).status).toBe(201);
+    });
+
+    it('accepts a nightly price of exactly 100 cents, and a cleaning fee of 0', async () => {
+      await start();
+      const token = await host();
+      expect((await create(token, { nightlyPrice: 100, cleaningFee: 0 })).status).toBe(201);
+    });
+
+    it.each([
+      ['an empty title', { title: '' }],
+      ['a title of only spaces', { title: '   ' }],
+      ['a title of 101 characters', { title: 'x'.repeat(101) }],
+      ['a blank city', { city: '   ' }],
+      ['a capacity of 0', { capacity: 0 }],
+      ['a capacity of 17', { capacity: 17 }],
+      ['a capacity that is not whole', { capacity: 2.5 }],
+      ['a nightly price of 99 cents', { nightlyPrice: 99 }],
+      ['a nightly price that is not whole cents', { nightlyPrice: 100.5 }],
+      ['a negative cleaning fee', { cleaningFee: -1 }],
+      ['a cleaning fee that is not whole cents', { cleaningFee: 0.5 }],
+      ['a cancellation policy that does not exist', { cancellationPolicy: 'lenient' }],
+    ])('refuses %s with 422', async (_case, overrides) => {
+      await start();
+      expect((await create(await host(), overrides)).status).toBe(422);
+    });
+
+    it.each([
+      ['a missing title', { title: undefined }],
+      ['a missing city', { city: undefined }],
+      ['a missing capacity', { capacity: undefined }],
+      ['a missing nightly price', { nightlyPrice: undefined }],
+      ['a missing cleaning fee', { cleaningFee: undefined }],
+      ['a missing cancellation policy', { cancellationPolicy: undefined }],
+      ['a title that is not a string', { title: 42 }],
+      ['a capacity that is not a number', { capacity: '4' }],
+      ['a nightly price that is not a number', { nightlyPrice: '12000' }],
+      ['a cancellation policy that is not a string', { cancellationPolicy: 1 }],
+    ])('refuses %s with 400', async (_case, overrides) => {
+      await start();
+      expect((await create(await host(), overrides)).status).toBe(400);
+    });
+
+    it('refuses a body that is not an object with 400', async () => {
+      await start();
+      const token = await host();
+      expect((await request('POST', '/listings', { token, body: ['Harbour loft'] })).status).toBe(400);
+      expect((await request('POST', '/listings', { token })).status).toBe(400);
+    });
+  });
+
+  describe('changing a listing', () => {
+    it('replaces every field of the description, and keeps its status', async () => {
+      await start();
+      const token = await host();
+      const id = await createdId(token);
+      const replaced = {
+        title: 'Old town flat',
+        city: 'Porto',
+        capacity: 2,
+        nightlyPrice: 9000,
+        cleaningFee: 0,
+        cancellationPolicy: 'strict',
+      };
+      const reply = await request('PUT', `/listings/${id}`, { token, body: replaced });
+      expect(reply.status).toBe(200);
+      expect(reply.body).toEqual({ id, hostId: expect.any(String), ...replaced, status: 'draft' });
+      expect((await read(id, token)).body).toMatchObject(replaced);
+    });
+
+    it('can replace the description of a published and of a suspended listing', async () => {
+      await start();
+      const token = await host();
+      const id = await createdId(token);
+      await request('POST', `/listings/${id}/publish`, { token });
+      expect((await request('PUT', `/listings/${id}`, { token, body: { ...DESCRIPTION, city: 'Porto' } })).status).toBe(
+        200,
+      );
+      await request('POST', `/listings/${id}/suspend`, { token });
+      expect((await request('PUT', `/listings/${id}`, { token, body: { ...DESCRIPTION, city: 'Faro' } })).status).toBe(
+        200,
+      );
+      expect((await read(id, token)).body).toMatchObject({ city: 'Faro', status: 'suspended' });
+    });
+
+    it('refuses a replacement that breaks a rule, and leaves the listing as it was', async () => {
+      await start();
+      const token = await host();
+      const id = await createdId(token);
+      const reply = await request('PUT', `/listings/${id}`, { token, body: { ...DESCRIPTION, capacity: 17 } });
+      expect(reply.status).toBe(422);
+      expect((await read(id, token)).body).toMatchObject({ capacity: 4 });
+    });
+
+    it('refuses a replacement of an archived listing with 409', async () => {
+      await start();
+      const token = await host();
+      const id = await createdId(token);
+      await request('POST', `/listings/${id}/archive`, { token });
+      const reply = await request('PUT', `/listings/${id}`, { token, body: { ...DESCRIPTION, city: 'Porto' } });
+      expect(reply.status).toBe(409);
+      expect((await read(id, token)).body).toMatchObject({ city: 'Lisbon' });
+    });
+
+    it('refuses a change by a signed-out caller with 401', async () => {
+      await start();
+      const id = await createdId(await host());
+      expect((await request('PUT', `/listings/${id}`, { body: DESCRIPTION })).status).toBe(401);
+    });
+
+    it('refuses a change of a published listing by another host with 403, and changes nothing', async () => {
+      await start();
+      const token = await host();
+      const id = await createdId(token);
+      await request('POST', `/listings/${id}/publish`, { token });
+      const other = await host();
+      const reply = await request('PUT', `/listings/${id}`, { token: other, body: { ...DESCRIPTION, city: 'Porto' } });
+      expect(reply.status).toBe(403);
+      expect((await read(id)).body).toMatchObject({ city: 'Lisbon' });
+    });
+
+    it('answers 404 to a change of a draft by someone other than its host', async () => {
+      await start();
+      const id = await createdId(await host());
+      const other = await accountWith('other@example.com', ['host']);
+      expect((await request('PUT', `/listings/${id}`, { token: other, body: DESCRIPTION })).status).toBe(404);
+    });
+
+    it('answers 404 to a change of a listing that does not exist', async () => {
+      await start();
+      const token = await host();
+      expect((await request('PUT', '/listings/no-such-listing', { token, body: DESCRIPTION })).status).toBe(404);
+    });
+  });
+
+  describe('the life of a listing', () => {
+    it('publishes a draft, and publishes a suspended listing again', async () => {
+      await start();
+      const token = await host();
+      const id = await createdId(token);
+      expect((await request('POST', `/listings/${id}/publish`, { token })).body).toMatchObject({ status: 'published' });
+      await request('POST', `/listings/${id}/suspend`, { token });
+      expect((await request('POST', `/listings/${id}/publish`, { token })).body).toMatchObject({ status: 'published' });
+    });
+
+    it('suspends a published listing', async () => {
+      await start();
+      const token = await host();
+      const id = await createdId(token);
+      await request('POST', `/listings/${id}/publish`, { token });
+      const reply = await request('POST', `/listings/${id}/suspend`, { token });
+      expect(reply.status).toBe(200);
+      expect(reply.body).toMatchObject({ id, status: 'suspended' });
+    });
+
+    it('archives a listing from draft, published and suspended', async () => {
+      await start();
+      const token = await host();
+      const fromDraft = await createdId(token);
+      const fromPublished = await createdId(token);
+      const fromSuspended = await createdId(token);
+      await request('POST', `/listings/${fromPublished}/publish`, { token });
+      await request('POST', `/listings/${fromSuspended}/publish`, { token });
+      await request('POST', `/listings/${fromSuspended}/suspend`, { token });
+
+      for (const id of [fromDraft, fromPublished, fromSuspended]) {
+        const reply = await request('POST', `/listings/${id}/archive`, { token });
+        expect(reply.status).toBe(200);
+        expect(reply.body).toMatchObject({ status: 'archived' });
+      }
+    });
+
+    it.each([
+      ['publish an archived listing', 'publish', 'archived'],
+      ['publish a published listing', 'publish', 'published'],
+      ['suspend a draft', 'suspend', 'draft'],
+      ['suspend a suspended listing', 'suspend', 'suspended'],
+      ['suspend an archived listing', 'suspend', 'archived'],
+      ['archive an archived listing', 'archive', 'archived'],
+    ])('refuses to %s with 409', async (_case, action, from) => {
+      await start();
+      const token = await host();
+      const id = await createdId(token);
+      if (from !== 'draft') {
+        await request('POST', `/listings/${id}/publish`, { token });
+      }
+      if (from === 'suspended' || from === 'archived') {
+        await request('POST', `/listings/${id}/suspend`, { token });
+      }
+      if (from === 'archived') {
+        await request('POST', `/listings/${id}/archive`, { token });
+      }
+      const before = await statusOf(id, token);
+      expect(before).toBe(from);
+      expect((await request('POST', `/listings/${id}/${action}`, { token })).status).toBe(409);
+      expect(await statusOf(id, token)).toBe(from);
+    });
+
+    it('refuses a state change by a signed-out caller with 401', async () => {
+      await start();
+      const id = await createdId(await host());
+      expect((await request('POST', `/listings/${id}/publish`)).status).toBe(401);
+    });
+
+    it('refuses a state change by another host to a published listing with 403', async () => {
+      await start();
+      const token = await host();
+      const id = await createdId(token);
+      await request('POST', `/listings/${id}/publish`, { token });
+      const other = await host();
+      expect((await request('POST', `/listings/${id}/suspend`, { token: other })).status).toBe(403);
+      expect((await request('POST', `/listings/${id}/archive`, { token: other })).status).toBe(403);
+      expect((await read(id)).body.status).toBe('published');
+    });
+
+    it('answers 404 to a state change by someone other than the host of a draft', async () => {
+      await start();
+      const id = await createdId(await host());
+      const other = await accountWith('other@example.com', ['host']);
+      expect((await request('POST', `/listings/${id}/publish`, { token: other })).status).toBe(404);
+      expect((await request('POST', `/listings/no-such-listing/publish`, { token: other })).status).toBe(404);
+    });
+  });
+
+  describe('who sees a listing', () => {
+    it('shows a published listing to anyone, signed in or not', async () => {
+      await start();
+      const token = await host();
+      const id = await createdId(token);
+      await request('POST', `/listings/${id}/publish`, { token });
+
+      expect((await read(id)).status).toBe(200);
+      expect((await read(id, await traveller())).status).toBe(200);
+      expect((await read(id, await accountWith('other@example.com', ['host']))).status).toBe(200);
+    });
+
+    it.each([
+      ['a draft', []],
+      ['a suspended listing', ['publish', 'suspend']],
+      ['an archived listing', ['archive']],
+    ])('hides %s from anyone but its host, who still sees it', async (_case, steps) => {
+      await start();
+      const token = await host();
+      const id = await createdId(token);
+      for (const step of steps) {
+        await request('POST', `/listings/${id}/${step}`, { token });
+      }
+
+      expect((await read(id)).status).toBe(404);
+      expect((await read(id, await traveller())).status).toBe(404);
+      expect((await read(id, await accountWith('other@example.com', ['host']))).status).toBe(404);
+      expect((await read(id, token)).status).toBe(200);
+    });
+
+    it('answers 404 for a listing that does not exist', async () => {
+      await start();
+      expect((await read('no-such-listing')).status).toBe(404);
+    });
+
+    it('refuses a token that proves nothing, even for a published listing, with 401', async () => {
+      await start();
+      const token = await host();
+      const id = await createdId(token);
+      await request('POST', `/listings/${id}/publish`, { token });
+      expect((await read(id, 'not-a-real-token')).status).toBe(401);
+    });
+  });
+
+  describe('the listings of a host', () => {
+    it('lists the host’s own listings in every state, the most recently created first', async () => {
+      await start();
+      const token = await host();
+      const first = await createdId(token, { title: 'First' });
+      const second = await createdId(token, { title: 'Second' });
+      const third = await createdId(token, { title: 'Third' });
+      await request('POST', `/listings/${second}/publish`, { token });
+      await request('POST', `/listings/${third}/publish`, { token });
+      await request('POST', `/listings/${third}/archive`, { token });
+
+      const mine = await request('GET', '/listings/mine', { token });
+      expect(mine.status).toBe(200);
+      expect(mine.body.map((listing: { id: string }) => listing.id)).toEqual([third, second, first]);
+      expect(mine.body.map((listing: { status: string }) => listing.status)).toEqual([
+        'archived',
+        'published',
+        'draft',
+      ]);
+      expect(mine.body[0]).toEqual({
+        id: third,
+        hostId: expect.any(String),
+        ...DESCRIPTION,
+        title: 'Third',
+        status: 'archived',
+      });
+    });
+
+    it('does not list the listings of another host', async () => {
+      await start();
+      await createdId(await host());
+      const other = await accountWith('other@example.com', ['host']);
+      expect((await request('GET', '/listings/mine', { token: other })).body).toEqual([]);
+    });
+
+    it('refuses a traveller, who has no listings, with 403', async () => {
+      await start();
+      expect((await request('GET', '/listings/mine', { token: await traveller() })).status).toBe(403);
+    });
+
+    it('refuses a signed-out caller with 401', async () => {
+      await start();
+      expect((await request('GET', '/listings/mine')).status).toBe(401);
+    });
+  });
+
+  describe('keeping what it is given', () => {
+    it('keeps listings and their states after a restart on the same file', async () => {
+      await start();
+      const token = await host();
+      const draft = await createdId(token, { title: 'Still a draft' });
+      const published = await createdId(token, { title: 'Live' });
+      await request('POST', `/listings/${published}/publish`, { token });
+      await app!.stop();
+      app = undefined;
+
+      await start();
+      expect((await read(draft, token)).body).toMatchObject({ title: 'Still a draft', status: 'draft' });
+      expect((await read(published)).body).toMatchObject({ title: 'Live', status: 'published' });
+      expect((await request('GET', '/listings/mine', { token })).body).toHaveLength(2);
+    });
+  });
+});

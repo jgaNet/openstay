@@ -1,0 +1,51 @@
+import type { FastifyInstance } from 'fastify';
+import { Accounts } from '../accounts/accounts';
+import { currentAccount, signedInAccount } from '../accounts/authentication';
+import { HttpError } from '../http';
+import { Listings } from './listings';
+
+export function registerListingRoutes(server: FastifyInstance, accounts: Accounts, listings: Listings): void {
+  const signIn = (authorization: string | undefined) =>
+    signedInAccount(accounts, authorization, 'sign in to manage listings');
+
+  server.post('/listings', async (request, reply) => {
+    const id = listings.create(signIn(request.headers.authorization), request.body);
+    return reply.code(201).send({ id });
+  });
+
+  // Registered before `/listings/:id`, so `mine` is never taken for an id.
+  server.get('/listings/mine', async (request, reply) => {
+    return reply.code(200).send(listings.listMine(signIn(request.headers.authorization)));
+  });
+
+  server.get('/listings/:id', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const viewer = currentAccount(accounts, request.headers.authorization);
+    const listing = listings.findVisible(id, viewer);
+    if (listing === undefined) {
+      throw new HttpError(404, 'no such listing');
+    }
+    return reply.code(200).send(listing);
+  });
+
+  server.put('/listings/:id', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const listing = listings.replace(signIn(request.headers.authorization), id, request.body);
+    return reply.code(200).send(listing);
+  });
+
+  server.post('/listings/:id/publish', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    return reply.code(200).send(listings.publish(signIn(request.headers.authorization), id));
+  });
+
+  server.post('/listings/:id/suspend', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    return reply.code(200).send(listings.suspend(signIn(request.headers.authorization), id));
+  });
+
+  server.post('/listings/:id/archive', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    return reply.code(200).send(listings.archive(signIn(request.headers.authorization), id));
+  });
+}

@@ -4,6 +4,8 @@ import { Accounts } from './accounts/accounts';
 import { registerAccountRoutes } from './accounts/routes';
 import { openDatabase } from './database';
 import { useErrorHandler } from './http';
+import { Listings } from './listings/listings';
+import { registerListingRoutes } from './listings/routes';
 
 /** The running application: what the server entry point and the tests start and stop. */
 export interface Application {
@@ -26,6 +28,7 @@ export async function createApplication({
 }: { apiPrefix?: string; port?: number; databasePath?: string } = {}): Promise<Application> {
   const database = openDatabase(databasePath);
   const accounts = new Accounts(database);
+  const listings = new Listings(database);
 
   const server = Fastify();
   await server.register(cors);
@@ -33,6 +36,7 @@ export async function createApplication({
     async instance => {
       useErrorHandler(instance);
       registerAccountRoutes(instance, accounts);
+      registerListingRoutes(instance, accounts, listings);
     },
     { prefix: `/${apiPrefix}` },
   );

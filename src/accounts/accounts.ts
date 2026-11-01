@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { HttpError } from '../http';
+import { requireObject, requireString } from '../fields';
 import { hashPassword, verifyPassword } from './password';
 
 export const ROLES = ['traveller', 'host'] as const;
@@ -30,24 +31,6 @@ interface Credentials {
 /** Emails are stored and compared in lower case, so their case never matters. */
 function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
-}
-
-function requireString(body: Record<string, unknown>, field: string): string {
-  const value = body[field];
-  if (value === undefined) {
-    throw new HttpError(400, `${field} is required`);
-  }
-  if (typeof value !== 'string') {
-    throw new HttpError(400, `${field} must be a string`);
-  }
-  return value;
-}
-
-function requireObject(body: unknown): Record<string, unknown> {
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-    throw new HttpError(400, 'the body must be a JSON object');
-  }
-  return body as Record<string, unknown>;
 }
 
 /** Checks a request that creates an account. Missing or mistyped fields are `400`; a value not allowed is `422`. */

@@ -1,11 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { HttpError } from '../http';
 import { Accounts, parseCredentials } from './accounts';
-
-/** The token in an `Authorization: Bearer <token>` header, if there is one. */
-function bearerToken(header: string | undefined): string | undefined {
-  return /^Bearer\s+(\S+)$/i.exec(header ?? '')?.[1];
-}
+import { signedInAccount } from './authentication';
 
 export function registerAccountRoutes(server: FastifyInstance, accounts: Accounts): void {
   server.post('/accounts', async (request, reply) => {
@@ -24,11 +20,7 @@ export function registerAccountRoutes(server: FastifyInstance, accounts: Account
   });
 
   server.get('/accounts/me', async (request, reply) => {
-    const token = bearerToken(request.headers.authorization);
-    const account = token === undefined ? undefined : accounts.findByToken(token);
-    if (account === undefined) {
-      throw new HttpError(401, 'sign in to read your account');
-    }
+    const account = signedInAccount(accounts, request.headers.authorization, 'sign in to read your account');
     return reply.code(200).send(account);
   });
 }
