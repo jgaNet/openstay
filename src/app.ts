@@ -3,6 +3,7 @@ import Fastify, { FastifyInstance } from 'fastify';
 import { accountRoutes } from './accounts/routes';
 import { Database, openDatabase } from './database';
 import { replyWithError } from './http';
+import { listingRoutes } from './listings/routes';
 
 /** The running application: what the server entry point and the tests start and stop. */
 export interface Application {
@@ -31,6 +32,7 @@ export async function createApplication({
   await server.register(
     async api => {
       await api.register(accountRoutes(database));
+      await api.register(listingRoutes(database));
     },
     { prefix: `/${apiPrefix}` },
   );

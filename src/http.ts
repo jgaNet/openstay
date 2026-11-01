@@ -12,6 +12,7 @@ export class HttpError extends Error {
 
 export const badRequest = (message: string) => new HttpError(400, message);
 export const unauthorized = (message = 'not signed in') => new HttpError(401, message);
+export const forbidden = (message: string) => new HttpError(403, message);
 export const notFound = (message = 'not found') => new HttpError(404, message);
 export const conflict = (message: string) => new HttpError(409, message);
 export const unprocessable = (message: string) => new HttpError(422, message);
@@ -30,6 +31,14 @@ export function stringField(body: Record<string, unknown>, name: string): string
   const value = body[name];
   if (value === undefined || value === null) throw badRequest(`${name} is required`);
   if (typeof value !== 'string') throw badRequest(`${name} must be a string`);
+  return value;
+}
+
+/** A required number field, or a 400. */
+export function numberField(body: Record<string, unknown>, name: string): number {
+  const value = body[name];
+  if (value === undefined || value === null) throw badRequest(`${name} is required`);
+  if (typeof value !== 'number') throw badRequest(`${name} must be a number`);
   return value;
 }
 
