@@ -14,6 +14,8 @@ import { answerAtOnce } from '@Architecture/Presentation/answerAtOnce';
 import {
   BlockNightsCommandEvent,
   BlockNightsCommandHandler,
+  BlockNightsInListingsCommandEvent,
+  BlockNightsInListingsCommandHandler,
   UnblockNightsCommandEvent,
   UnblockNightsCommandHandler,
 } from '@Contexts/Booking/Application/Commands';
@@ -24,6 +26,11 @@ import { NotTheHost } from '@Contexts/Booking/Domain/ListingCalendar/CalendarExc
 export interface NightsBody {
   from: string;
   to: string;
+}
+
+/** The nights a host blocks in several of their listings at once: the listings, then the nights as above. */
+export interface BulkNightsBody extends NightsBody {
+  listingIds: string[];
 }
 
 /**
@@ -42,6 +49,20 @@ export class CalendarController {
     const result = await answerAtOnce(
       this.#module.getCommand(BlockNightsCommandHandler),
       BlockNightsCommandEvent.set({ listingId: req.params.id, from: req.body.from, to: req.body.to }),
+      req.executionContext,
+    );
+    return this.answerNoContent(reply, result);
+  }
+
+  /** A host blocks the same nights in several of their listings, all or nothing: any refusal changes none of them. */
+  async blockListings(req: FastifyRequest<{ Body: BulkNightsBody }>, reply: FastifyReply) {
+    const result = await answerAtOnce(
+      this.#module.getCommand(BlockNightsInListingsCommandHandler),
+      BlockNightsInListingsCommandEvent.set({
+        listingIds: req.body.listingIds,
+        from: req.body.from,
+        to: req.body.to,
+      }),
       req.executionContext,
     );
     return this.answerNoContent(reply, result);

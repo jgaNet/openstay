@@ -18,6 +18,7 @@ import {
   BookingWindowBodySchema,
   ArrivalDaysBodySchema,
   SeasonalPriceBodySchema,
+  BulkSeasonalPriceBodySchema,
   ClearSeasonalPricesBodySchema,
   NightlyPricesQuerySchema,
   NightlyPriceResSchema,
@@ -71,6 +72,12 @@ export const listingRoutes = function (
     '/listings/:id/seasonal-prices/clear',
     { schema: { tags: ['listings'], body: ClearSeasonalPricesBodySchema } },
     listingController.clearSeasonalPrices.bind(listingController),
+  );
+
+  fastify.post(
+    '/hosts/me/seasonal-prices',
+    { schema: { tags: ['listings'], body: BulkSeasonalPriceBodySchema } },
+    listingController.setSeasonalPrices.bind(listingController),
   );
 
   fastify.get(

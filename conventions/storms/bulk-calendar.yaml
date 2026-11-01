@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: bulk-calendar
 intent: A host blocks, or prices, the same nights in several listings in one request, all or nothing.
-done: false
+done: true
 hotSpots:
 - question: All or nothing across listings?
   decision: 'One transaction over several aggregates: the handler loads every calendar (every listing, for seasons), asks

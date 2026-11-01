@@ -92,3 +92,14 @@ export class NightIsBooked extends Exception {
     });
   }
 }
+
+/** A change of several listings names at least one of them. */
+export class NoListingNamed extends Exception {
+  constructor() {
+    super({
+      service: SERVICE,
+      type: 'NoListingNamed',
+      message: 'A change of several listings names at least one listing',
+    });
+  }
+}

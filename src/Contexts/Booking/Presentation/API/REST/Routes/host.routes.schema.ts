@@ -9,6 +9,17 @@ export const HostRangeQuerySchema = {
   },
 };
 
+// The listings and the nights a host blocks at once: by type and required fields only, as the calendar's are.
+export const BulkNightsBodySchema = {
+  type: 'object',
+  required: ['listingIds', 'from', 'to'],
+  properties: {
+    listingIds: { type: 'array', items: { type: 'string' } },
+    from: { type: 'string' },
+    to: { type: 'string' },
+  },
+};
+
 export const HostOccupancyResSchema = {
   type: 'array',
   items: {

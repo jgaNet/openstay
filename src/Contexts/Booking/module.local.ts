@@ -11,6 +11,8 @@ import {
   ChangeBookingDatesCommandEvent,
   ChangeBookingDatesCommandHandler,
   BlockNightsCommandHandler,
+  BlockNightsInListingsCommandEvent,
+  BlockNightsInListingsCommandHandler,
   BookStayCommandEvent,
   BookStayCommandHandler,
   DeclineBookingRequestCommandEvent,
@@ -105,6 +107,10 @@ export const localBookingModule = new Module({
   name: 'Booking',
   commands: [
     { event: BlockNightsCommandEvent, handlers: [new BlockNightsCommandHandler(listingTerms, calendars)] },
+    {
+      event: BlockNightsInListingsCommandEvent,
+      handlers: [new BlockNightsInListingsCommandHandler(listingTerms, calendars)],
+    },
     { event: UnblockNightsCommandEvent, handlers: [new UnblockNightsCommandHandler(listingTerms, calendars)] },
     {
       event: QuoteStayCommandEvent,

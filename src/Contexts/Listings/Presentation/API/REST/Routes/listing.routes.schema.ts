@@ -170,6 +170,18 @@ export const SeasonalPriceBodySchema = {
   properties: { from: { type: 'string' }, to: { type: 'string' }, nightlyPrice: { type: 'number' } },
 };
 
+// The listings a host sets one seasonal price in, at once: by type and required fields only, as SeasonalPriceBodySchema is.
+export const BulkSeasonalPriceBodySchema = {
+  type: 'object',
+  required: ['listingIds', 'from', 'to', 'nightlyPrice'],
+  properties: {
+    listingIds: { type: 'array', items: { type: 'string' } },
+    from: { type: 'string' },
+    to: { type: 'string' },
+    nightlyPrice: { type: 'number' },
+  },
+};
+
 export const ClearSeasonalPricesBodySchema = {
   type: 'object',
   required: ['from', 'to'],

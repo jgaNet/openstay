@@ -53,6 +53,8 @@ import {
   SetStayLimitsCommandHandler,
   SetSeasonalPriceCommandEvent,
   SetSeasonalPriceCommandHandler,
+  SetSeasonalPriceInListingsCommandEvent,
+  SetSeasonalPriceInListingsCommandHandler,
   ClearSeasonalPricesCommandEvent,
   ClearSeasonalPricesCommandHandler,
   LocateListingCommandEvent,
@@ -126,6 +128,26 @@ export class ListingController {
       this.#module.getCommand(SetSeasonalPriceCommandHandler),
       SetSeasonalPriceCommandEvent.set({
         id: req.params.id,
+        from: req.body.from,
+        to: req.body.to,
+        nightlyPrice: req.body.nightlyPrice,
+      }),
+      req.executionContext,
+    );
+    return this.answerNoContent(reply, result);
+  }
+
+  /** A host sets one seasonal price in several of their listings, all or nothing: any refusal changes none of them. */
+  async setSeasonalPrices(
+    req: FastifyRequest<{
+      Body: { listingIds: string[]; from: string; to: string; nightlyPrice: number };
+    }>,
+    reply: FastifyReply,
+  ) {
+    const result = await answerAtOnce(
+      this.#module.getCommand(SetSeasonalPriceInListingsCommandHandler),
+      SetSeasonalPriceInListingsCommandEvent.set({
+        listingIds: req.body.listingIds,
         from: req.body.from,
         to: req.body.to,
         nightlyPrice: req.body.nightlyPrice,

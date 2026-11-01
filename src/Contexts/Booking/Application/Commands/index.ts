@@ -18,3 +18,5 @@ export { HoldNightsCommandEvent } from '@Contexts/Booking/Application/Commands/H
 export { HoldNightsCommandHandler } from '@Contexts/Booking/Application/Commands/HoldNights/HoldNightsCommandHandler';
 export { ReleaseHoldCommandEvent } from '@Contexts/Booking/Application/Commands/ReleaseHold/ReleaseHoldCommandEvent';
 export { ReleaseHoldCommandHandler } from '@Contexts/Booking/Application/Commands/ReleaseHold/ReleaseHoldCommandHandler';
+export { BlockNightsInListingsCommandEvent } from '@Contexts/Booking/Application/Commands/BlockNightsInListings/BlockNightsInListingsCommandEvent';
+export { BlockNightsInListingsCommandHandler } from '@Contexts/Booking/Application/Commands/BlockNightsInListings/BlockNightsInListingsCommandHandler';
