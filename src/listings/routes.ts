@@ -18,6 +18,12 @@ const stayLimitsSchema = {
   properties: { minNights: { type: 'integer' }, maxNights: { type: 'integer' } },
 } as const;
 
+const touristTaxSchema = {
+  type: 'object',
+  required: ['perGuestPerNight'],
+  properties: { perGuestPerNight: { type: 'integer' } },
+} as const;
+
 const descriptionSchema = {
   type: 'object',
   required: ['title', 'city', 'capacity', 'nightlyPrice', 'cleaningFee', 'cancellationPolicy'],
@@ -119,6 +125,17 @@ export async function listingRoutes(
       return reply
         .code(200)
         .send(listings.setStayLimits(request.params.id, request.account!.id, { minNights, maxNights }));
+    },
+  );
+
+  // The tourist tax per guest and per night, in cents: a host declares it, and it is 0 until then.
+  app.put<{ Params: { id: string }; Body: { perGuestPerNight: number } }>(
+    '/listings/:id/tourist-tax',
+    { schema: { body: touristTaxSchema }, preValidation: signedIn },
+    async (request, reply) => {
+      return reply
+        .code(200)
+        .send(listings.setTouristTax(request.params.id, request.account!.id, request.body.perGuestPerNight));
     },
   );
 

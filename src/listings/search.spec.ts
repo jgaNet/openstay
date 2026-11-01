@@ -118,7 +118,7 @@ describe('who may search, and what they find', () => {
 
     const response = await search(app, { city: 'Lisbon' });
     expect(await response.json()).toEqual([
-      { id, hostId: owner.id, ...DESCRIPTION, minNights: 1, maxNights: 365, status: 'published' },
+      { id, hostId: owner.id, ...DESCRIPTION, minNights: 1, maxNights: 365, touristTax: 0, status: 'published' },
     ]);
   });
 

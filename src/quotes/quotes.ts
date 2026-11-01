@@ -1,0 +1,175 @@
+import { randomUUID } from 'node:crypto';
+import type { DatabaseSync } from 'node:sqlite';
+import { DAY_MS, dayOf, nightsBetween } from '../dates';
+import { Refusal } from '../errors';
+import { checkRange } from '../listings/calendar';
+import { CancellationPolicy, Listing, Listings } from '../listings/listings';
+
+/** Who a line of a quote is for: the host, an external body such as the city, or the platform. */
+export const LINE_RECIPIENTS = ['host', 'external', 'platform'] as const;
+export type LineRecipient = (typeof LINE_RECIPIENTS)[number];
+
+/** One named amount of a quote, in cents. */
+export interface QuoteLine {
+  label: string;
+  for: LineRecipient;
+  amount: number;
+}
+
+/** What a traveller asks a quote for. */
+export interface QuoteInput {
+  listingId: string;
+  checkIn: string;
+  checkOut: string;
+  guests: number;
+}
+
+/** A quote as its traveller reads it. The lines and the total are as they were when it was made. */
+export interface Quote {
+  id: string;
+  listingId: string;
+  checkIn: string;
+  checkOut: string;
+  guests: number;
+  nights: number;
+  lines: QuoteLine[];
+  total: number;
+  cancellationPolicy: CancellationPolicy;
+  validUntil: string;
+}
+
+/** The seconds a quote stays valid until the application says otherwise. */
+export const DEFAULT_QUOTE_TTL_SECONDS = 1800;
+
+/** Checks how long a quote is valid: a whole number of seconds, at least 1. Returns it. */
+export function checkQuoteTtl(seconds: number): number {
+  if (!Number.isSafeInteger(seconds) || seconds < 1) {
+    throw new Error('QUOTE_TTL_SECONDS is a whole number of seconds, at least 1');
+  }
+  return seconds;
+}
+
+interface Row {
+  id: string;
+  traveller_id: string;
+  listing_id: string;
+  check_in: string;
+  check_out: string;
+  guests: number;
+  nights: number;
+  lines: string;
+  total: number;
+  cancellation_policy: CancellationPolicy;
+  valid_until: string;
+}
+
+/**
+ * The lines of a quote for a stay: the nights at the nightly price, the cleaning fee, the tourist tax (guests times
+ * nights times the tax), and the platform's share, which is zero. The total is the sum of the lines.
+ */
+export function priceLines(listing: Listing, guests: number, nights: number): { lines: QuoteLine[]; total: number } {
+  const lines: QuoteLine[] = [
+    { label: 'Nights', for: 'host', amount: nights * listing.nightlyPrice },
+    { label: 'Cleaning fee', for: 'host', amount: listing.cleaningFee },
+    { label: 'Tourist tax', for: 'external', amount: guests * nights * listing.touristTax },
+    { label: 'Platform share', for: 'platform', amount: 0 },
+  ];
+  const total = lines.reduce((sum, line) => sum + line.amount, 0);
+  return { lines, total };
+}
+
+/**
+ * The quotes the application gives, in the database it was given. A quote is a snapshot: once made, it is
+ * read back exactly as it was, whatever the host changes afterwards. Only the traveller who asked reads it.
+ */
+export class Quotes {
+  constructor(
+    private readonly database: DatabaseSync,
+    private readonly listings: Listings,
+    private readonly ttlSeconds: number = DEFAULT_QUOTE_TTL_SECONDS,
+  ) {}
+
+  /**
+   * Makes a quote for a traveller and answers its id. Refused when the listing is not published, the traveller
+   * hosts it, the guests are more than it takes, the check-in is before today, one of the nights is blocked, or
+   * the stay is outside the listing's stay limits. A listing the traveller may not see is a 404, as it is elsewhere.
+   */
+  create(travellerId: string, input: QuoteInput): string {
+    const range = checkRange({ from: input.checkIn, to: input.checkOut }, 422);
+    const listing = this.listings.get(input.listingId, travellerId);
+    if (listing.status !== 'published') {
+      throw new Refusal(409, 'the listing is not published');
+    }
+    if (listing.hostId === travellerId) {
+      throw new Refusal(403, 'the host of a listing cannot quote its own stay');
+    }
+    const { guests } = input;
+    if (!Number.isSafeInteger(guests) || guests < 1) {
+      throw new Refusal(422, 'the guests are at least 1');
+    }
+    if (guests > listing.capacity) {
+      throw new Refusal(422, `the listing takes ${listing.capacity} guests at most`);
+    }
+    const today = Math.floor(Date.now() / DAY_MS) * DAY_MS;
+    if ((dayOf(range.from) ?? NaN) < today) {
+      throw new Refusal(422, 'the check-in is before today');
+    }
+    const nights = nightsBetween(range.from, range.to);
+    if (nights < listing.minNights || nights > listing.maxNights) {
+      throw new Refusal(
+        422,
+        `the listing takes stays from ${listing.minNights} to ${listing.maxNights} nights, not ${nights}`,
+      );
+    }
+    if (this.listings.hasBlockedNight(listing.id, range)) {
+      throw new Refusal(409, 'one of the nights cannot be booked');
+    }
+
+    const { lines, total } = priceLines(listing, guests, nights);
+    const now = Date.now();
+    const id = randomUUID();
+    this.database
+      .prepare(
+        `INSERT INTO quotes (id, traveller_id, listing_id, check_in, check_out, guests, nights, lines, total,
+                             cancellation_policy, created_at, valid_until)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        id,
+        travellerId,
+        listing.id,
+        range.from,
+        range.to,
+        guests,
+        nights,
+        JSON.stringify(lines),
+        total,
+        listing.cancellationPolicy,
+        new Date(now).toISOString(),
+        new Date(now + this.ttlSeconds * 1000).toISOString(),
+      );
+    return id;
+  }
+
+  /** The quote, when `viewerId` asked for it. Any other viewer, or an unknown id, gets a 404. */
+  get(id: string, viewerId: string): Quote {
+    const row = this.database
+      .prepare('SELECT * FROM quotes WHERE id = ? AND traveller_id = ?')
+      .get(id, viewerId) as unknown as Row | undefined;
+    if (!row) {
+      throw new Refusal(404, 'there is no such quote');
+    }
+    return {
+      id: row.id,
+      listingId: row.listing_id,
+      checkIn: row.check_in,
+      checkOut: row.check_out,
+      guests: row.guests,
+      nights: row.nights,
+      lines: JSON.parse(row.lines) as QuoteLine[],
+      total: row.total,
+      cancellationPolicy: row.cancellation_policy,
+      validUntil: row.valid_until,
+    };
+  }
+}

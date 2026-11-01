@@ -48,6 +48,20 @@ export function openDatabase(path: string): DatabaseSync {
       night TEXT NOT NULL,
       PRIMARY KEY (listing_id, night)
     );
+    CREATE TABLE IF NOT EXISTS quotes (
+      id TEXT PRIMARY KEY,
+      traveller_id TEXT NOT NULL REFERENCES accounts(id),
+      listing_id TEXT NOT NULL REFERENCES listings(id),
+      check_in TEXT NOT NULL,
+      check_out TEXT NOT NULL,
+      guests INTEGER NOT NULL,
+      nights INTEGER NOT NULL,
+      lines TEXT NOT NULL,
+      total INTEGER NOT NULL,
+      cancellation_policy TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      valid_until TEXT NOT NULL
+    );
   `);
   // The columns a search reads: the city as it is compared, and when a listing was first published.
   addColumnIfMissing(database, 'listings', 'city_key', 'TEXT');
@@ -55,6 +69,8 @@ export function openDatabase(path: string): DatabaseSync {
   // The shortest and the longest stay, in nights, until the host sets them: 1 and 365.
   addColumnIfMissing(database, 'listings', 'min_nights', 'INTEGER NOT NULL DEFAULT 1');
   addColumnIfMissing(database, 'listings', 'max_nights', 'INTEGER NOT NULL DEFAULT 365');
+  // The city's tourist tax per guest and per night, in cents: 0 until the host declares one.
+  addColumnIfMissing(database, 'listings', 'tourist_tax', 'INTEGER NOT NULL DEFAULT 0');
   const unkeyed = database.prepare('SELECT id, city FROM listings WHERE city_key IS NULL').all() as unknown as {
     id: string;
     city: string;

@@ -28,6 +28,8 @@ export interface Listing extends Description, StayLimits {
   id: string;
   hostId: string;
   status: ListingStatus;
+  /** The city's tourist tax per guest and per night, in cents. */
+  touristTax: number;
 }
 
 const MAX_TITLE_LENGTH = 100;
@@ -35,6 +37,7 @@ const MIN_CAPACITY = 1;
 const MAX_CAPACITY = 16;
 const MIN_NIGHTLY_PRICE = 100;
 const MIN_CLEANING_FEE = 0;
+const MIN_TOURIST_TAX = 0;
 
 /** Checks a description. Returns it with the title and city trimmed. */
 export function checkDescription(input: DescriptionInput): Description {
@@ -80,6 +83,7 @@ interface Row {
   status: ListingStatus;
   min_nights: number;
   max_nights: number;
+  tourist_tax: number;
 }
 
 function toListing(row: Row): Listing {
@@ -95,6 +99,7 @@ function toListing(row: Row): Listing {
     status: row.status,
     minNights: row.min_nights,
     maxNights: row.max_nights,
+    touristTax: row.tourist_tax,
   };
 }
 
@@ -206,6 +211,24 @@ export class Listings {
       .prepare('UPDATE listings SET min_nights = ?, max_nights = ? WHERE id = ?')
       .run(limits.minNights, limits.maxNights, id);
     return { ...listing, ...limits };
+  }
+
+  /** Sets the tourist tax per guest and per night, in cents, on a listing its host owns. 0 means no tax. */
+  setTouristTax(id: string, hostId: string, perGuestPerNight: number): Listing {
+    const listing = this.changeable(id, hostId);
+    if (!Number.isSafeInteger(perGuestPerNight) || perGuestPerNight < MIN_TOURIST_TAX) {
+      throw new Refusal(422, 'the tourist tax is 0 cents or more per guest per night');
+    }
+    this.database.prepare('UPDATE listings SET tourist_tax = ? WHERE id = ?').run(perGuestPerNight, id);
+    return { ...listing, touristTax: perGuestPerNight };
+  }
+
+  /** Whether one of the nights of a range is blocked on the listing. The range must be checked already. */
+  hasBlockedNight(id: string, range: NightRange): boolean {
+    const row = this.database
+      .prepare('SELECT 1 AS found FROM blocked_nights WHERE listing_id = ? AND night >= ? AND night < ? LIMIT 1')
+      .get(id, range.from, range.to);
+    return row !== undefined;
   }
 
   /** Makes a draft or suspended listing bookable. */
