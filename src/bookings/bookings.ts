@@ -11,6 +11,7 @@ import { secondsFromEnvironment } from '../seconds';
 import { Cancellation, CancelledBy, Refund, refundableOf } from './cancellation';
 import { releaseExpiredRequests } from './expiry';
 import { BookingEvent, readBookingHistory, recordBookingEvent } from './history';
+import { Notices } from '../notices/notices';
 
 const MAX_IDEMPOTENCY_KEY_LENGTH = 255;
 
@@ -151,6 +152,8 @@ export class Bookings {
     private readonly database: DatabaseSync,
     private readonly listings: Listings,
     private readonly quotes: Quotes,
+    /** Where the notice of each new booking is written, and sent from. */
+    private readonly notices: Notices,
     /** How long a request waits for its host before it expires. */
     private readonly requestTtlSeconds: number = DEFAULT_BOOKING_REQUEST_TTL_SECONDS,
   ) {}
@@ -165,7 +168,7 @@ export class Bookings {
    */
   create(actor: Account, body: unknown, idempotencyKey: string | undefined): string {
     const quoteId = requireString(requireObject(body), 'quoteId');
-    return this.inTransaction(() => {
+    const id = this.inTransaction(() => {
       if (idempotencyKey !== undefined) {
         const earlier = this.database
           .prepare('SELECT id FROM bookings WHERE traveller_id = ? AND idempotency_key = ?')
@@ -235,8 +238,13 @@ export class Bookings {
         id,
         requested ? { status: 'requested', by: actor.id, at: created } : { status: 'confirmed', by: null, at: created },
       );
+      // The host's notice is written with the booking, so the two are kept or lost together.
+      this.notices.record(id, listing.hostId, requested ? 'booking-requested' : 'booking-confirmed', created);
       return id;
     });
+    // Sent only now that the booking is committed: a notice for a booking that was rolled back is never sent.
+    this.notices.wake();
+    return id;
   }
 
   /** The booking, for the traveller who made it and the host of its listing. Anyone else is `404`. */

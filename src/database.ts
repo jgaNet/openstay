@@ -221,6 +221,19 @@ export const MIGRATIONS: readonly string[] = [
             CASE WHEN status = 'cancelled' THEN cancelled_at ELSE created_at END
        FROM bookings
       ORDER BY created_at, rowid;`,
+  `-- Each new booking has one notice for its host, written in the same transaction as the booking, so a booking that
+   -- was recorded has its notice and one that was not has none. \`kind\` is what the booking was when made. The notice
+   -- is kept until the notification service accepts it (\`accepted_at\`): one not yet accepted is sent again after a
+   -- crash, with the same \`id\`, which the service uses to recognise it.
+   CREATE TABLE notices (
+     id          TEXT PRIMARY KEY,
+     booking_id  TEXT NOT NULL UNIQUE REFERENCES bookings (id),
+     kind        TEXT NOT NULL CHECK (kind IN ('booking-confirmed', 'booking-requested')),
+     host_id     TEXT NOT NULL REFERENCES accounts (id),
+     created_at  TEXT NOT NULL,
+     accepted_at TEXT
+   );
+   CREATE INDEX notices_unaccepted ON notices (created_at) WHERE accepted_at IS NULL;`,
 ];
 
 /**

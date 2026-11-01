@@ -8,6 +8,7 @@ import { openDatabase } from './database';
 import { useErrorHandler } from './http';
 import { Listings } from './listings/listings';
 import { registerListingRoutes } from './listings/routes';
+import { Notices, notifyUrlFromEnvironment } from './notices/notices';
 import { Quotes, quoteTtlFromEnvironment } from './quotes/quotes';
 import { registerQuoteRoutes } from './quotes/routes';
 
@@ -25,7 +26,8 @@ export interface Application {
  * Builds the application. Every route is served under `/<apiPrefix>` (`/v1` by default). What the
  * application keeps is in the SQLite file at `databasePath` (`DATABASE_PATH`, `data/openstay.db` by default).
  * A quote is valid for `quoteTtlSeconds` (`QUOTE_TTL_SECONDS`, 1800 by default). A booking request waits for its host
- * for `bookingRequestTtlSeconds` (`BOOKING_REQUEST_TTL_SECONDS`, 86400 by default).
+ * for `bookingRequestTtlSeconds` (`BOOKING_REQUEST_TTL_SECONDS`, 86400 by default). Each new booking sends its host a
+ * notice to `notifyUrl` (`NOTIFY_URL`), until the service accepts it. Without a URL nothing is sent.
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
@@ -33,18 +35,22 @@ export async function createApplication({
   databasePath = process.env.DATABASE_PATH || 'data/openstay.db',
   quoteTtlSeconds = quoteTtlFromEnvironment(process.env.QUOTE_TTL_SECONDS),
   bookingRequestTtlSeconds = bookingRequestTtlFromEnvironment(process.env.BOOKING_REQUEST_TTL_SECONDS),
+  notifyUrl = process.env.NOTIFY_URL,
 }: {
   apiPrefix?: string;
   port?: number;
   databasePath?: string;
   quoteTtlSeconds?: number;
   bookingRequestTtlSeconds?: number;
+  notifyUrl?: string;
 } = {}): Promise<Application> {
+  const notifyService = notifyUrlFromEnvironment(notifyUrl);
   const database = openDatabase(databasePath);
   const accounts = new Accounts(database);
   const listings = new Listings(database);
   const quotes = new Quotes(database, listings, quoteTtlSeconds);
-  const bookings = new Bookings(database, listings, quotes, bookingRequestTtlSeconds);
+  const notices = new Notices(database, notifyService);
+  const bookings = new Bookings(database, listings, quotes, notices, bookingRequestTtlSeconds);
 
   const server = Fastify();
   await server.register(cors);
@@ -70,6 +76,8 @@ export async function createApplication({
       address = await server.listen({ port: listenOn, host: '127.0.0.1' });
     },
     async stop() {
+      // The senders finish first, so the database is not closed under one that is writing an acceptance.
+      await notices.stop();
       await server.close();
       database.close();
     },
