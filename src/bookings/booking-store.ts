@@ -6,6 +6,7 @@ import type { CancellationPolicy } from '../listings/listing';
 import type { Quote, QuoteLine } from '../quotes/quote';
 import type { Booking, BookingStatus, Cancellation, CancelledBy } from './booking';
 import { historyOf, type HistoryEntry, recordChange } from './booking-history';
+import { recordNotice } from '../notices/notice-store';
 import { expireRequests } from './request-expiry';
 
 interface BookingRow {
@@ -118,6 +119,12 @@ export class BookingStore {
       );
     // A request is made by its traveller; a stay confirmed at once is made by nobody.
     recordChange(this.db, id, isRequest ? 'requested' : 'confirmed', isRequest ? booking.travellerId : null, createdAt);
+    // The host is told of every new booking, once: a request, or a stay confirmed at once.
+    recordNotice(
+      this.db,
+      { bookingId: id, hostId: booking.hostId, kind: isRequest ? 'booking-requested' : 'booking-confirmed' },
+      createdAt,
+    );
     const takeNight = this.db.prepare('INSERT INTO booked_nights (listing_id, night, booking_id) VALUES (?, ?, ?)');
     for (const night of nightsBetween(quote.checkIn, quote.checkOut)) {
       takeNight.run(quote.listingId, night, id);

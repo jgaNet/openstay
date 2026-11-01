@@ -5,10 +5,21 @@ import { registerAccountRoutes } from './accounts/accounts.routes';
 import { BookingStore } from './bookings/booking-store';
 import { registerBookingRoutes } from './bookings/bookings.routes';
 import { openDatabase } from './database';
+import { NoticeSender } from './notices/notice-sender';
+import { NoticeStore } from './notices/notice-store';
 import { ListingStore } from './listings/listing-store';
 import { registerListingRoutes } from './listings/listings.routes';
 import { QuoteStore } from './quotes/quote-store';
 import { registerQuoteRoutes } from './quotes/quotes.routes';
+
+function isHttpUrl(value: string): boolean {
+  try {
+    const { protocol } = new URL(value);
+    return protocol === 'http:' || protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
 
 /** The running application: what the server entry point and the tests start and stop. */
 export interface Application {
@@ -24,7 +35,8 @@ export interface Application {
  * Builds the application. Every route is served under `/<apiPrefix>` (`/v1` by default). What the application
  * knows is kept in the SQLite file at `databasePath` (`DATABASE_PATH`, or `openstay.db`; `:memory:` for none). A quote
  * is valid for `quoteTtlSeconds` seconds (`QUOTE_TTL_SECONDS`, or 1800). A request waits for its host for
- * `bookingRequestTtlSeconds` seconds (`BOOKING_REQUEST_TTL_SECONDS`, or 86400).
+ * `bookingRequestTtlSeconds` seconds (`BOOKING_REQUEST_TTL_SECONDS`, or 86400). Each new booking tells its host through
+ * the notification service at `notifyUrl` (`NOTIFY_URL`), until the service accepts it; without one, nothing is sent.
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
@@ -32,12 +44,14 @@ export async function createApplication({
   databasePath = process.env.DATABASE_PATH || 'openstay.db',
   quoteTtlSeconds = Number(process.env.QUOTE_TTL_SECONDS || 1800),
   bookingRequestTtlSeconds = Number(process.env.BOOKING_REQUEST_TTL_SECONDS || 86400),
+  notifyUrl = process.env.NOTIFY_URL || undefined,
 }: {
   apiPrefix?: string;
   port?: number;
   databasePath?: string;
   quoteTtlSeconds?: number;
   bookingRequestTtlSeconds?: number;
+  notifyUrl?: string;
 } = {}): Promise<Application> {
   if (!Number.isInteger(quoteTtlSeconds) || quoteTtlSeconds < 1) {
     throw new Error(`QUOTE_TTL_SECONDS must be a whole number of seconds, at least 1 (got ${quoteTtlSeconds})`);
@@ -47,14 +61,20 @@ export async function createApplication({
       `BOOKING_REQUEST_TTL_SECONDS must be a whole number of seconds, at least 1 (got ${bookingRequestTtlSeconds})`,
     );
   }
+  if (notifyUrl !== undefined && !isHttpUrl(notifyUrl)) {
+    throw new Error(`NOTIFY_URL must be an http or https URL (got ${notifyUrl})`);
+  }
   const db = openDatabase(databasePath);
   const accounts = new AccountStore(db);
   const listings = new ListingStore(db);
   const quotes = new QuoteStore(db);
   const bookings = new BookingStore(db);
+  const notices = new NoticeSender(new NoticeStore(db), notifyUrl);
 
   const server = Fastify();
   server.addHook('onClose', async () => {
+    // The sender stops first: a notice accepted as it stops is marked before the database closes.
+    await notices.stop();
     db.close();
   });
   await server.register(cors);
@@ -63,7 +83,7 @@ export async function createApplication({
       registerAccountRoutes(api, accounts);
       registerListingRoutes(api, listings, accounts);
       registerQuoteRoutes(api, quotes, listings, accounts, quoteTtlSeconds);
-      registerBookingRoutes(api, bookings, quotes, listings, accounts, bookingRequestTtlSeconds);
+      registerBookingRoutes(api, bookings, quotes, listings, accounts, bookingRequestTtlSeconds, notices);
     },
     { prefix: `/${apiPrefix}` },
   );
@@ -77,6 +97,8 @@ export async function createApplication({
     },
     async start(listenOn = port) {
       address = await server.listen({ port: listenOn, host: '127.0.0.1' });
+      // Notices a stop left unaccepted are sent again now.
+      notices.wake();
     },
     async stop() {
       await server.close();

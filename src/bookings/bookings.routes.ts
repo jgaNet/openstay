@@ -7,6 +7,7 @@ import { isProblem, isRecord, Problem } from '../listings/listing-description';
 import { ownedListing } from '../listings/listings.routes';
 import type { ListingStore } from '../listings/listing-store';
 import type { QuoteStore } from '../quotes/quote-store';
+import type { NoticeSender } from '../notices/notice-sender';
 import { refundableAmount } from './cancellation';
 import { contactFor, type Contact } from './contact';
 import type { Booking, CancelledBy } from './booking';
@@ -182,6 +183,7 @@ export function registerBookingRoutes(
   listings: ListingStore,
   accounts: AccountStore,
   requestTtlSeconds: number,
+  notices: NoticeSender,
 ): void {
   api.post('/bookings', async (request, reply) => {
     const traveller = accountOf(accounts, request.headers.authorization);
@@ -203,6 +205,8 @@ export function registerBookingRoutes(
       if (isProblem(outcome)) {
         return fail(reply, outcome);
       }
+      // The booking is committed now: its notice can be sent.
+      notices.wake();
       return reply.code(201).send({ id: outcome.id });
     } catch (error) {
       // The database refuses a night that another booking took first, whatever the checks above saw.

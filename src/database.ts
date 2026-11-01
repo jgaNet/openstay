@@ -48,6 +48,8 @@ export function openDatabase(path: string): DatabaseSync {
   const db = new DatabaseSync(path);
   db.exec('PRAGMA busy_timeout = 5000;');
   db.exec('PRAGMA foreign_keys = ON;');
+  // A commit is on disk before it is answered, even if the machine loses power straight after.
+  db.exec('PRAGMA synchronous = FULL;');
   if (path !== ':memory:') {
     db.exec('PRAGMA journal_mode = WAL;');
   }
@@ -137,6 +139,18 @@ export function openDatabase(path: string): DatabaseSync {
       at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS booking_history_by_booking ON booking_history (booking_id, seq);
+    -- The notice to a host about a new booking, kept until the notification service accepts it. It is written in the
+    -- transaction that records the booking, so each booking has exactly one notice, or none if it was not recorded.
+    CREATE TABLE IF NOT EXISTS notices (
+      seq INTEGER PRIMARY KEY AUTOINCREMENT,
+      id TEXT NOT NULL UNIQUE,
+      booking_id TEXT NOT NULL UNIQUE REFERENCES bookings(id),
+      host_id TEXT NOT NULL REFERENCES accounts(id),
+      kind TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      accepted_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS notices_unaccepted ON notices (seq) WHERE accepted_at IS NULL;
   `);
   // A database made before a listing column existed gets the column. A listing made before `published_at` keeps a
   // null there, read as `created_at`; one made before the stay limits takes the defaults, 1 and 365 nights; one made
