@@ -125,6 +125,7 @@ describe('listings', () => {
           bookingMode: 'instant',
           amenities: [],
           houseRules: UNDECLARED_HOUSE_RULES,
+          location: null,
         },
       });
     });
@@ -248,6 +249,7 @@ describe('listings', () => {
         bookingMode: 'instant',
         amenities: [],
         houseRules: UNDECLARED_HOUSE_RULES,
+        location: null,
       });
       expect((await read(id, token)).body).toMatchObject(replaced);
     });
@@ -481,6 +483,7 @@ describe('listings', () => {
         bookingMode: 'instant',
         amenities: [],
         houseRules: UNDECLARED_HOUSE_RULES,
+        location: null,
       });
     });
 
@@ -535,6 +538,7 @@ describe('listings', () => {
           bookingMode: 'instant',
           amenities: [],
           houseRules: UNDECLARED_HOUSE_RULES,
+          location: null,
         },
       ]);
       expect(Object.keys(reply.body[0]).sort()).toEqual(
@@ -554,6 +558,7 @@ describe('listings', () => {
           'status',
           'title',
           'touristTax',
+          'location',
         ].sort(),
       );
     });

@@ -258,6 +258,10 @@ export const MIGRATIONS: readonly string[] = [
      PRIMARY KEY (account_id, listing_id)
    );
    CREATE INDEX favourites_by_account ON favourites (account_id, saved_at);`,
+  `-- A listing's location, in degrees: \`latitude\` from -90 to 90 and \`longitude\` from -180 to 180. Both are null until
+   -- the host places the listing, and the application sets them together. A listing with no location is found by no area.
+   ALTER TABLE listings ADD COLUMN latitude REAL CHECK (latitude BETWEEN -90 AND 90);
+   ALTER TABLE listings ADD COLUMN longitude REAL CHECK (longitude BETWEEN -180 AND 180);`,
 ];
 
 /**

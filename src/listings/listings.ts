@@ -8,6 +8,7 @@ import { HttpError } from '../http';
 import { CalendarNight, NightRange, nightsOf, parseCalendarRange, parseNightRange, parseStayLimits } from './calendar';
 import { AMENITIES, Amenity, parseAmenities } from './amenities';
 import { HouseRules, houseRulesOf, parseHouseRules } from './house-rules';
+import { Area, Location, parseArea, parseLocation } from './location';
 
 export const CANCELLATION_POLICIES = ['flexible', 'moderate', 'strict'] as const;
 export type CancellationPolicy = (typeof CANCELLATION_POLICIES)[number];
@@ -45,6 +46,8 @@ export interface Listing {
   amenities: Amenity[];
   /** What the listing allows and its check-in and check-out times. Undeclared until the host declares them. */
   houseRules: HouseRules;
+  /** Where the listing is, in degrees. `null` until the host places it. */
+  location: Location | null;
 }
 
 /**
@@ -142,6 +145,8 @@ interface ListingRow {
   booking_mode: BookingMode;
   amenities_json: string;
   house_rules_json: string;
+  latitude: number | null;
+  longitude: number | null;
 }
 
 function toListing(row: ListingRow): Listing {
@@ -161,12 +166,17 @@ function toListing(row: ListingRow): Listing {
     bookingMode: row.booking_mode,
     amenities: JSON.parse(row.amenities_json) as Amenity[],
     houseRules: houseRulesOf(row.house_rules_json),
+    location:
+      row.latitude === null || row.longitude === null ? null : { latitude: row.latitude, longitude: row.longitude },
   };
 }
 
 /** What a traveller searches for: a city, the stay when one is given, the number of guests, and the filters. */
 export interface Search {
-  city: string;
+  /** The city searched for. Absent when only an area is searched. */
+  city?: string;
+  /** The box searched for: only listings placed inside it are found. Absent when only a city is searched. */
+  area?: Area;
   /** The stay searched for: the nights from its `from` (check-in) up to its `to` (check-out). */
   stay?: NightRange;
   guests: number;
@@ -219,14 +229,19 @@ function searchPets(value: string | undefined): boolean {
 }
 
 /**
- * Checks a search. A search that makes no sense is `400`: no city, a check-in without a check-out or the
- * reverse, a check-out on or before the check-in, fewer than one guest, a highest price below 0 or not in whole
- * cents, an amenity outside `AMENITIES`, or a pets flag that is neither true nor false. Guests default to 1.
+ * Checks a search. A search that makes no sense is `400`: no city and no area, a city that is blank, a check-in without
+ * a check-out or the reverse, a check-out on or before the check-in, fewer than one guest, a highest price below 0 or
+ * not in whole cents, an amenity outside `AMENITIES`, a pets flag that is neither true nor false, or an area that is
+ * not one (see `parseArea`). Guests default to 1.
  */
 export function parseSearch(query: Record<string, unknown>): Search {
   const city = queryValue(query, 'city');
-  if (city === undefined || city.trim() === '') {
-    throw new HttpError(400, 'city is required');
+  const area = parseArea(query);
+  if (city === undefined && area === undefined) {
+    throw new HttpError(400, 'city or an area is required');
+  }
+  if (city !== undefined && city.trim() === '') {
+    throw new HttpError(400, 'city must not be blank');
   }
 
   const checkIn = queryValue(query, 'checkIn');
@@ -253,7 +268,8 @@ export function parseSearch(query: Record<string, unknown>): Search {
   const pets = queryValue(query, 'pets');
 
   return {
-    city: city.trim(),
+    city: city?.trim(),
+    area,
     stay,
     guests: guests === undefined ? 1 : Number(guests),
     maxPrice: maxPrice === undefined ? undefined : searchMaxPrice(maxPrice),
@@ -444,6 +460,20 @@ export class Listings {
     return this.find(id)!;
   }
 
+  /**
+   * Places the listing: its latitude and longitude, in degrees, replace any earlier place. Only its host may, and not
+   * once it is archived. Answers the listing.
+   */
+  setLocation(actor: Account, id: string, body: unknown): Listing {
+    const listing = this.forChange(id, actor);
+    const location = parseLocation(body);
+    this.refuseIfArchived(listing, 'change its location');
+    this.database
+      .prepare('UPDATE listings SET latitude = ?, longitude = ? WHERE id = ?')
+      .run(location.latitude, location.longitude, id);
+    return this.find(id)!;
+  }
+
   /** Sets the tourist tax per guest and per night. Only its host may, and not once it is archived. */
   setTouristTax(actor: Account, id: string, body: unknown): Listing {
     const listing = this.forChange(id, actor);
@@ -505,17 +535,24 @@ export class Listings {
   }
 
   /**
-   * The published listings in the searched city that take the guests, in the order the product states:
+   * The published listings in the searched city (or, with an area, inside the box) that take the guests, in the order
+   * the product states:
    * the lowest nightly price first, then the listing published first, then by id. Anyone may search.
    * With a stay, a listing is left out when a night of the stay is blocked or booked, or the stay is shorter or longer
    * than the listing takes. The filters only leave listings out: a highest price, every amenity asked for, and pets
    * when they are asked for. The order is the same whatever the filters.
    */
   search(search: Search): Listing[] {
-    const wanted = cityKey(search.city);
+    const wanted = search.city === undefined ? undefined : cityKey(search.city);
     releaseExpiredRequests(this.database);
     const conditions = ["status = 'published'", 'capacity >= ?'];
     const values: (string | number)[] = [search.guests];
+    if (search.area !== undefined) {
+      // A listing with no location has null coordinates, which no range holds: it is never found by an area.
+      const { south, west, north, east } = search.area;
+      conditions.push('latitude BETWEEN ? AND ?', 'longitude BETWEEN ? AND ?');
+      values.push(south, north, west, east);
+    }
     if (search.maxPrice !== undefined) {
       conditions.push('nightly_price <= ?');
       values.push(search.maxPrice);
@@ -547,7 +584,7 @@ export class Listings {
           ORDER BY nightly_price ASC, published_at ASC, id ASC`,
       )
       .all(...values) as unknown as ListingRow[];
-    return rows.filter(row => cityKey(row.city) === wanted).map(toListing);
+    return rows.filter(row => wanted === undefined || cityKey(row.city) === wanted).map(toListing);
   }
 
   /** The host's own listings, whatever their state, the most recently created first. */
