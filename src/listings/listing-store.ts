@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { expireRequests } from '../bookings/request-expiry';
 import { transaction } from '../database';
 import type { StayLimits } from './calendar';
+import type { Discounts } from './discounts';
 import { Amenity, AMENITIES } from './amenities';
 import type { Location } from './location';
 import { HouseRules } from './house-rules';
@@ -25,6 +26,8 @@ interface ListingRow {
   booking_mode: BookingMode;
   amenities: string;
   house_rules: string;
+  weekly_discount_percent: number;
+  monthly_discount_percent: number;
   latitude: number | null;
   longitude: number | null;
 }
@@ -46,6 +49,7 @@ function toListing(row: ListingRow): Listing {
     bookingMode: row.booking_mode,
     amenities: JSON.parse(row.amenities) as Amenity[],
     houseRules: JSON.parse(row.house_rules) as HouseRules,
+    discounts: { weeklyPercent: row.weekly_discount_percent, monthlyPercent: row.monthly_discount_percent },
     location:
       row.latitude === null || row.longitude === null ? null : { latitude: row.latitude, longitude: row.longitude },
   };
@@ -119,6 +123,13 @@ export class ListingStore {
   /** Records the tourist tax per guest and per night, in cents. */
   setTouristTax(id: string, perGuestPerNight: number): void {
     this.db.prepare('UPDATE listings SET tourist_tax = ? WHERE id = ?').run(perGuestPerNight, id);
+  }
+
+  /** Records the long-stay discounts of a listing, both at once. */
+  setDiscounts(id: string, discounts: Discounts): void {
+    this.db
+      .prepare('UPDATE listings SET weekly_discount_percent = ?, monthly_discount_percent = ? WHERE id = ?')
+      .run(discounts.weeklyPercent, discounts.monthlyPercent, id);
   }
 
   /** Replaces the amenities of a listing. They are kept in the order of `AMENITIES`. */

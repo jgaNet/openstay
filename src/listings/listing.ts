@@ -1,4 +1,5 @@
 import type { Amenity } from './amenities';
+import type { Discounts } from './discounts';
 import type { HouseRules } from './house-rules';
 import type { Location } from './location';
 
@@ -37,6 +38,8 @@ export interface Listing extends ListingDescription {
   readonly amenities: readonly Amenity[];
   /** The house rules the host declares. The defaults until declared. */
   readonly houseRules: HouseRules;
+  /** The long-stay discounts the host declares. 0 for both until declared. */
+  readonly discounts: Discounts;
   /** Where the listing is, placed by its host. `null` until placed: such a listing is never found by an area. */
   readonly location: Location | null;
 }

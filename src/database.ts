@@ -171,7 +171,8 @@ export function openDatabase(path: string): DatabaseSync {
   `);
   // A database made before a listing column existed gets the column. A listing made before `published_at` keeps a
   // null there, read as `created_at`; one made before the stay limits takes the defaults, 1 and 365 nights; one made
-  // before the tourist tax has none, 0; one made before the booking mode is `instant`, as it always was.
+  // before the tourist tax has none, 0; one made before the booking mode is `instant`, as it always was; one made before
+  // the discounts has none, 0 for both.
   const addColumnsMissing = (table: string, addedColumns: [name: string, definition: string][]): void => {
     const columns = new Set(
       (db.prepare(`PRAGMA table_info(${table})`).all() as unknown as { name: string }[]).map(column => column.name),
@@ -193,6 +194,8 @@ export function openDatabase(path: string): DatabaseSync {
     // A listing made before its location was placed has none: both coordinates stay null until the host places it.
     ['latitude', 'REAL'],
     ['longitude', 'REAL'],
+    ['weekly_discount_percent', 'INTEGER NOT NULL DEFAULT 0'],
+    ['monthly_discount_percent', 'INTEGER NOT NULL DEFAULT 0'],
   ]);
   // A quote and a booking made before house rules existed show the defaults, the rules every listing had then.
   addColumnsMissing('quotes', [['house_rules', `TEXT NOT NULL DEFAULT '${JSON.stringify(DEFAULT_HOUSE_RULES)}'`]]);

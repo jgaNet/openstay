@@ -12,6 +12,7 @@ import {
 } from './listing-description';
 import { describeAmenities } from './amenities';
 import { describeHouseRules } from './house-rules';
+import { describeDiscounts } from './discounts';
 import { isEditable, LifecycleAction, statusAfter } from './listing-lifecycle';
 import { describeSearch } from './listing-search';
 import { describeSeason, nightPrices } from './seasonal-prices';
@@ -350,6 +351,21 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
       return fail(reply, location);
     }
     listings.setLocation(found.id, location);
+    return reply.code(200).send(listings.find(found.id));
+  });
+
+  // The long-stay discounts: the host declares both at once, and they replace the ones declared before. A stay of 7
+  // nights or more gets the weekly one, one of 28 nights or more the monthly one instead.
+  api.put<{ Params: { id: string } }>('/listings/:id/discounts', async (request, reply) => {
+    const found = changeableListing(listings, accounts, request.params.id, request.headers.authorization);
+    if (isProblem(found)) {
+      return fail(reply, found);
+    }
+    const discounts = describeDiscounts(request.body);
+    if (isProblem(discounts)) {
+      return fail(reply, discounts);
+    }
+    listings.setDiscounts(found.id, discounts);
     return reply.code(200).send(listings.find(found.id));
   });
 
