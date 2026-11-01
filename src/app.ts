@@ -1,5 +1,8 @@
 import cors from '@fastify/cors';
 import Fastify, { FastifyInstance } from 'fastify';
+import { AccountStore } from './accounts/account-store';
+import { registerAccountRoutes } from './accounts/accounts.routes';
+import { openDatabase } from './database';
 
 /** The running application: what the server entry point and the tests start and stop. */
 export interface Application {
@@ -12,18 +15,25 @@ export interface Application {
 }
 
 /**
- * Builds the application. Every route is served under `/<apiPrefix>` (`/v1` by default). The
- * application has no routes yet: the features add them.
+ * Builds the application. Every route is served under `/<apiPrefix>` (`/v1` by default). What the application
+ * knows is kept in the SQLite file at `databasePath` (`DATABASE_PATH`, or `openstay.db`; `:memory:` for none).
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
   port = Number(process.env.PORT || 10000),
-}: { apiPrefix?: string; port?: number } = {}): Promise<Application> {
+  databasePath = process.env.DATABASE_PATH || 'openstay.db',
+}: { apiPrefix?: string; port?: number; databasePath?: string } = {}): Promise<Application> {
+  const db = openDatabase(databasePath);
+  const accounts = new AccountStore(db);
+
   const server = Fastify();
+  server.addHook('onClose', async () => {
+    db.close();
+  });
   await server.register(cors);
   await server.register(
-    async () => {
-      // Routes go here.
+    async api => {
+      registerAccountRoutes(api, accounts);
     },
     { prefix: `/${apiPrefix}` },
   );
