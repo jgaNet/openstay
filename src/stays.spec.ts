@@ -1,3 +1,7 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { day, testApplication, TestApplication } from './testing';
 
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
@@ -141,5 +145,43 @@ describe('stays: changes of dates, holds, the dashboard, bulk changes and condit
       [older, true],
     ]);
     expect(await t.list('/quotes/mine', host.token)).toEqual([]);
+  });
+
+  it('gives a booking made before its conditions were kept its own as a first version (request 25)', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'openstay-conditions-'));
+    const path = join(directory, 'openstay.sqlite');
+    try {
+      const before = await testApplication({ databasePath: path });
+      const host = await before.account(['host']);
+      const traveller = await before.account();
+      const id = await before.listing(host.token);
+      const booking = (await before.book(traveller.token, id, day(10), day(12))).body.id;
+      await before.stop();
+      // The file as a version before request 25 left it: the booking, and no conditions.
+      const file = new DatabaseSync(path);
+      file.exec('DELETE FROM booking_conditions');
+      file.close();
+
+      const after = await testApplication({ databasePath: path });
+      try {
+        const conditions = await after.list(`/bookings/${booking}/conditions`, traveller.token);
+        const made = (await after.call('GET', `/bookings/${booking}`, traveller.token)).body;
+        expect(conditions).toEqual([
+          expect.objectContaining({
+            version: 1,
+            since: made.createdAt,
+            by: traveller.id,
+            checkIn: day(10),
+            checkOut: day(12),
+            total: made.total,
+            lines: made.lines,
+          }),
+        ]);
+      } finally {
+        await after.stop();
+      }
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 });

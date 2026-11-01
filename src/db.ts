@@ -190,6 +190,14 @@ function migrate(db: Database) {
     if (!existing.some(each => each.name === column))
       db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
   }
+  // Request 25: a booking made before its conditions were kept has its own as a first version, brought
+  // by its traveller when it was made. Changes of dates came with the same version as the conditions,
+  // so such a booking still reads as it was made.
+  db.exec(`INSERT INTO booking_conditions (booking_id, version, since, by_account, check_in, check_out, guests, lines,
+      total, cancellation_policy, house_rules)
+    SELECT b.id, 1, b.created_at, b.traveller_id, b.check_in, b.check_out, b.guests, b.lines, b.total,
+      b.cancellation_policy, b.house_rules FROM bookings b
+    WHERE NOT EXISTS (SELECT 1 FROM booking_conditions c WHERE c.booking_id = b.id)`);
 }
 
 /** Opens the SQLite file: WAL, a busy timeout so that several servers share it, and the schema. */
