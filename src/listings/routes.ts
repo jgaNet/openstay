@@ -11,6 +11,7 @@ import {
   listingsOf,
   moveListing,
 } from './listings';
+import { searchListings, searchOf } from './search';
 
 function descriptionOf(request: FastifyRequest): ListingDescription {
   const body = bodyOf(request);
@@ -33,6 +34,8 @@ export function listingRoutes(db: Database) {
       const id = createListing(db, hostId, descriptionOf(request));
       return reply.status(201).send({ id });
     });
+
+    app.get('/listings', async request => searchListings(db, searchOf(request.query as Record<string, unknown>)));
 
     app.get('/listings/mine', async request => listingsOf(db, requireAccountId(db, request)));
 

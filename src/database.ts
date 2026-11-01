@@ -4,6 +4,9 @@ import { DatabaseSync } from 'node:sqlite';
 
 export type Database = DatabaseSync;
 
+/** A city as search compares it: whatever its case, spacing at either end or Unicode form. */
+export const cityKey = (city: string) => city.trim().normalize('NFKC').toUpperCase().toLowerCase();
+
 /** Schema changes, applied in order, once each. Append; never edit one already released. */
 const migrations: string[] = [
   `CREATE TABLE accounts (
@@ -33,6 +36,12 @@ const migrations: string[] = [
      created_at TEXT NOT NULL
    );
    CREATE INDEX listings_by_host ON listings (host_id, seq);`,
+  `ALTER TABLE listings ADD COLUMN city_key TEXT NOT NULL DEFAULT '';
+   UPDATE listings SET city_key = city_key(city);
+   ALTER TABLE listings ADD COLUMN published_seq INTEGER;
+   UPDATE listings SET published_seq = seq WHERE status <> 'draft';
+   CREATE UNIQUE INDEX listings_by_publication ON listings (published_seq);
+   CREATE INDEX listings_by_city ON listings (city_key, status, nightly_price);`,
 ];
 
 /**
@@ -45,6 +54,7 @@ export function openDatabase(path: string): Database {
   db.exec(
     'PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;',
   );
+  db.function('city_key', { deterministic: true }, (city: unknown) => cityKey(String(city)));
   const { user_version: version } = db.prepare('PRAGMA user_version').get() as { user_version: number };
   for (let i = version; i < migrations.length; i++) {
     db.exec('BEGIN');

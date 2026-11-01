@@ -1,6 +1,6 @@
 import { v4 as uuid } from 'uuid';
 import { findAccount } from '../accounts/accounts';
-import { Database } from '../database';
+import { cityKey, Database } from '../database';
 import { conflict, forbidden, notFound, unprocessable } from '../http';
 
 export const CANCELLATION_POLICIES = ['flexible', 'moderate', 'strict'] as const;
@@ -53,7 +53,7 @@ function validDescription(input: ListingDescription): ListingDescription & { can
   return { ...input, cancellationPolicy: input.cancellationPolicy as CancellationPolicy };
 }
 
-interface ListingRow {
+export interface ListingRow {
   id: string;
   host_id: string;
   title: string;
@@ -65,9 +65,10 @@ interface ListingRow {
   status: ListingStatus;
 }
 
-const COLUMNS = 'id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status';
+export const LISTING_COLUMNS =
+  'id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status';
 
-const toListing = (row: ListingRow): Listing => ({
+export const toListing = (row: ListingRow): Listing => ({
   id: row.id,
   hostId: row.host_id,
   title: row.title,
@@ -80,7 +81,7 @@ const toListing = (row: ListingRow): Listing => ({
 });
 
 function loadListing(db: Database, id: string): Listing | undefined {
-  const row = db.prepare(`SELECT ${COLUMNS} FROM listings WHERE id = ?`).get(id) as ListingRow | undefined;
+  const row = db.prepare(`SELECT ${LISTING_COLUMNS} FROM listings WHERE id = ?`).get(id) as ListingRow | undefined;
   return row && toListing(row);
 }
 
@@ -107,7 +108,7 @@ export function createListing(db: Database, hostId: string, input: ListingDescri
   const id = uuid();
   db.prepare(
     `INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy,
-       status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)`,
+       status, created_at, city_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?)`,
   ).run(
     id,
     hostId,
@@ -118,6 +119,7 @@ export function createListing(db: Database, hostId: string, input: ListingDescri
     description.cleaningFee,
     description.cancellationPolicy,
     new Date().toISOString(),
+    cityKey(description.city),
   );
   return id;
 }
@@ -128,7 +130,7 @@ export function describeListing(db: Database, id: string, accountId: string, inp
   const description = validDescription(input);
   db.prepare(
     `UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?,
-       cancellation_policy = ? WHERE id = ?`,
+       cancellation_policy = ?, city_key = ? WHERE id = ?`,
   ).run(
     description.title,
     description.city,
@@ -136,6 +138,7 @@ export function describeListing(db: Database, id: string, accountId: string, inp
     description.nightlyPrice,
     description.cleaningFee,
     description.cancellationPolicy,
+    cityKey(description.city),
     id,
   );
 }
@@ -155,13 +158,19 @@ export function moveListing(db: Database, id: string, accountId: string, move: L
   if (!(from as readonly ListingStatus[]).includes(listing.status)) {
     throw conflict(`a listing that is ${listing.status} cannot be made ${to}`);
   }
-  db.prepare('UPDATE listings SET status = ? WHERE id = ? AND status = ?').run(to, id, listing.status);
+  // The first publication fixes the listing's place among those published, for search's order.
+  db.prepare(
+    `UPDATE listings SET status = ?,
+       published_seq = CASE WHEN ? = 'published' AND published_seq IS NULL
+         THEN (SELECT COALESCE(MAX(published_seq), 0) + 1 FROM listings) ELSE published_seq END
+     WHERE id = ? AND status = ?`,
+  ).run(to, to, id, listing.status);
 }
 
 /** The host's own listings, whatever their state, the most recently created first. */
 export function listingsOf(db: Database, hostId: string): Listing[] {
   const rows = db
-    .prepare(`SELECT ${COLUMNS} FROM listings WHERE host_id = ? ORDER BY seq DESC`)
+    .prepare(`SELECT ${LISTING_COLUMNS} FROM listings WHERE host_id = ? ORDER BY seq DESC`)
     .all(hostId) as unknown as ListingRow[];
   return rows.map(toListing);
 }
