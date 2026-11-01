@@ -5,12 +5,17 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { ClearSeasonalPricesCommandEvent } from '@Contexts/Listings/Application/Commands/ClearSeasonalPrices/ClearSeasonalPricesCommandEvent';
 import { IListings } from '@Contexts/Listings/Application/Ports/IListings';
+import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborators';
+import { permissionOver } from '@Contexts/Listings/Application/Permissions/permissionOver';
 import { isSeenBy } from '@Contexts/Listings/Domain/Listing/ListingVisibility';
 import { NightSpan } from '@Contexts/Listings/Domain/Listing/NightSpan';
 
 /** A host gives a range of nights back to the nightly price; a listing its caller cannot see does not exist. */
 export class ClearSeasonalPricesCommandHandler extends CommandHandler<ClearSeasonalPricesCommandEvent> {
-  constructor(private listings: IListings) {
+  constructor(
+    private listings: IListings,
+    private collaborators: ICollaborators,
+  ) {
     super();
   }
 
@@ -19,14 +24,19 @@ export class ClearSeasonalPricesCommandHandler extends CommandHandler<ClearSeaso
     if (caller.isFailure()) return caller;
 
     const listing = await this.listings.load(payload.listingId);
-    if (!listing || !isSeenBy(listing, caller.data.value)) {
+    const permission = listing ? await permissionOver(listing, caller.data.value, this.collaborators) : null;
+    if (!listing || !isSeenBy(listing, caller.data.value, permission !== null)) {
       return Result.fail(new NotFoundException('Listings', 'Listing not found'));
     }
 
     const span = NightSpan.create({ from: payload.from, to: payload.to });
     if (span.isFailure()) return span;
 
-    const cleared = listing.clearSeasonalPrices({ actorId: caller.data.value, span: span.data });
+    const cleared = listing.clearSeasonalPrices({
+      actorId: caller.data.value,
+      actsForHost: permission === 'manager',
+      span: span.data,
+    });
     if (cleared.isFailure()) return cleared;
 
     const saved = await this.listings.save(listing);

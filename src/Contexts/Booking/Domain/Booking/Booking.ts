@@ -277,8 +277,17 @@ export class Booking extends AggregateRoot {
    * policy, lines and check-in, who cancels and the time (ADR 9). The booking is cancelled, and its refund is owed; the
    * calendar frees its nights in the same transaction. Records BookingCancelled.
    */
-  cancel({ actorId, at = new Date().toISOString() }: { actorId: string; at?: string }): IResult<unknown> {
-    const by: CancelledBy | null = actorId === this.travellerId ? 'traveller' : actorId === this.hostId ? 'host' : null;
+  cancel({
+    actorId,
+    actsForHost = false,
+    at = new Date().toISOString(),
+  }: {
+    actorId: string;
+    actsForHost?: boolean;
+    at?: string;
+  }): IResult<unknown> {
+    const by: CancelledBy | null =
+      actorId === this.travellerId ? 'traveller' : actorId === this.hostId || actsForHost ? 'host' : null;
     if (by === null) return Result.fail(new NotPartyToBooking());
     if (this.#status !== 'confirmed') return Result.fail(new BookingNotConfirmed());
 
@@ -334,8 +343,16 @@ export class Booking extends AggregateRoot {
   }
 
   /** The host accepts a request: the booking is confirmed and its nights are taken for good. */
-  accept({ actorId, at = new Date().toISOString() }: { actorId: string; at?: string }): IResult<unknown> {
-    const decidable = this.decidable({ actorId, at });
+  accept({
+    actorId,
+    actsForHost = false,
+    at = new Date().toISOString(),
+  }: {
+    actorId: string;
+    actsForHost?: boolean;
+    at?: string;
+  }): IResult<unknown> {
+    const decidable = this.decidable({ actorId, actsForHost, at });
     if (decidable.isFailure()) return decidable;
 
     this.#status = 'confirmed';
@@ -346,8 +363,16 @@ export class Booking extends AggregateRoot {
   }
 
   /** The host declines a request: the booking is declined, and its nights are released by the calendar. */
-  decline({ actorId, at = new Date().toISOString() }: { actorId: string; at?: string }): IResult<unknown> {
-    const decidable = this.decidable({ actorId, at });
+  decline({
+    actorId,
+    actsForHost = false,
+    at = new Date().toISOString(),
+  }: {
+    actorId: string;
+    actsForHost?: boolean;
+    at?: string;
+  }): IResult<unknown> {
+    const decidable = this.decidable({ actorId, actsForHost, at });
     if (decidable.isFailure()) return decidable;
 
     this.#status = 'declined';
@@ -409,8 +434,20 @@ export class Booking extends AggregateRoot {
   }
 
   /** Only the host of the listing decides, and only while the request is waiting and its time is not up (ADR 8). */
-  private decidable({ actorId, at }: { actorId: string; at: string }): IResult<unknown> {
-    if (actorId !== this.hostId) return Result.fail(new NotTheHostOfBooking());
+  /**
+   * The host decides a request, or a manager of the listing's organisation on the host's behalf, which the handler reads and
+   * says so as `actsForHost` (ADR 28). The traveller does not.
+   */
+  private decidable({
+    actorId,
+    actsForHost,
+    at,
+  }: {
+    actorId: string;
+    actsForHost: boolean;
+    at: string;
+  }): IResult<unknown> {
+    if (actorId !== this.hostId && !actsForHost) return Result.fail(new NotTheHostOfBooking());
     if (this.statusAt(at) === 'expired') return Result.fail(new RequestExpired());
     if (this.#status !== 'requested') return Result.fail(new BookingNotWaiting());
     return Result.ok();

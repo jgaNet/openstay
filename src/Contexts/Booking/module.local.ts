@@ -1,7 +1,7 @@
 import { Module } from '@Architecture/Application';
 import { SqliteDatabase } from '@Architecture/Infrastructure/SQLite/SqliteDatabase';
 
-import { accountContacts, accountRoles } from '@Contexts/Accounts/module.local';
+import { accountContacts, accountRoles, organisationMemberships } from '@Contexts/Accounts/module.local';
 import { AcceptBookingRequestCommandEvent } from '@Contexts/Booking/Application/Commands/AcceptBookingRequest/AcceptBookingRequestCommandEvent';
 import { AcceptBookingRequestCommandHandler } from '@Contexts/Booking/Application/Commands/AcceptBookingRequest/AcceptBookingRequestCommandHandler';
 import { BlockNightsCommandEvent } from '@Contexts/Booking/Application/Commands/BlockNights/BlockNightsCommandEvent';
@@ -38,6 +38,7 @@ import { PublishBookingConfirmedHandler } from '@Contexts/Booking/Application/Ev
 import { PublishBookingRequestedHandler } from '@Contexts/Booking/Application/Events/PublishBookingRequestedHandler';
 import { ExpireBookingRequestsSweep } from '@Contexts/Booking/Application/Sweeps/ExpireBookingRequestsSweep';
 import { BookingConfirmedEvent, BookingRequestedEvent } from '@Contexts/Booking/Domain/Booking/Events/BookingEvents';
+import { AccountsCollaborators } from '@Contexts/Booking/Infrastructure/AccountsCollaborators';
 import { AccountsContactDetails } from '@Contexts/Booking/Infrastructure/AccountsContactDetails';
 import { AccountsHosts } from '@Contexts/Booking/Infrastructure/AccountsHosts';
 import { AccountsTravellers } from '@Contexts/Booking/Infrastructure/AccountsTravellers';
@@ -56,6 +57,8 @@ const holds = new SqliteHolds(SqliteDatabase.shared);
 const travellers = new AccountsTravellers(accountRoles);
 const hosts = new AccountsHosts(accountRoles);
 const contactDetails = new AccountsContactDetails(accountContacts);
+// Whether a caller is a member of the organisation a listing is in, and as what: Accounts says, through the port Booking owns (ADR 28).
+const collaborators = new AccountsCollaborators(organisationMemberships);
 
 /**
  * The sweep that expires the requests nobody decided in time (ADR 8). It is not a command: the composition root runs it on a
@@ -72,7 +75,8 @@ export const expireBookingRequests = new ExpireBookingRequestsSweep(bookings, ca
  * leaves undecided expires (ADR 8). Each change of a booking's state is kept with who made it and when, and read as its history;
  * once a booking is confirmed, its parties read each other's email, asked of Accounts through a port Booking owns (ADR 10).
  * A traveller may hold the nights of a stay while deciding: a hold takes them in the calendar until its time, and a booking of
- * the traveller uses it up (ADR 24).
+ * the traveller uses it up (ADR 24). A member of a listing's organisation decides on its bookings and calendar as its host would,
+ * as far as its permission says, asking Accounts through the Collaborators port (ADR 28).
  *
  * The validity of a quote, the time a request waits and the time a hold runs are facts of the deployment, so the module is made by
  * the composition root, which reads `QUOTE_TTL_SECONDS`, `BOOKING_REQUEST_TTL_SECONDS` and `HOLD_TTL_SECONDS` and gives them here.
@@ -89,7 +93,10 @@ export function createBookingModule({
   return new Module({
     name: 'Booking',
     commands: [
-      { event: BlockNightsCommandEvent, handlers: [new BlockNightsCommandHandler(listingTerms, calendars)] },
+      {
+        event: BlockNightsCommandEvent,
+        handlers: [new BlockNightsCommandHandler(listingTerms, calendars, collaborators)],
+      },
       {
         event: BlockNightsInListingsCommandEvent,
         handlers: [new BlockNightsInListingsCommandHandler(listingTerms, calendars)],
@@ -99,7 +106,10 @@ export function createBookingModule({
         handlers: [new HoldNightsCommandHandler(listingTerms, calendars, travellers, holds, holdTtlSeconds)],
       },
       { event: ReleaseHoldCommandEvent, handlers: [new ReleaseHoldCommandHandler(holds, calendars)] },
-      { event: UnblockNightsCommandEvent, handlers: [new UnblockNightsCommandHandler(listingTerms, calendars)] },
+      {
+        event: UnblockNightsCommandEvent,
+        handlers: [new UnblockNightsCommandHandler(listingTerms, calendars, collaborators)],
+      },
       {
         event: QuoteStayCommandEvent,
         handlers: [new QuoteStayCommandHandler(listingTerms, calendars, holds, travellers, quotes, quoteTtlSeconds)],
@@ -110,15 +120,15 @@ export function createBookingModule({
       },
       {
         event: AcceptBookingRequestCommandEvent,
-        handlers: [new AcceptBookingRequestCommandHandler(bookings, calendars)],
+        handlers: [new AcceptBookingRequestCommandHandler(bookings, calendars, listingTerms, collaborators)],
       },
       {
         event: DeclineBookingRequestCommandEvent,
-        handlers: [new DeclineBookingRequestCommandHandler(bookings, calendars)],
+        handlers: [new DeclineBookingRequestCommandHandler(bookings, calendars, listingTerms, collaborators)],
       },
       {
         event: CancelBookingCommandEvent,
-        handlers: [new CancelBookingCommandHandler(bookings, calendars)],
+        handlers: [new CancelBookingCommandHandler(bookings, calendars, listingTerms, collaborators)],
       },
       {
         event: ChangeBookingDatesCommandEvent,
@@ -134,12 +144,12 @@ export function createBookingModule({
     ],
     queries: [
       new SearchListingsQueryHandler(listingTerms, calendars),
-      new GetCalendarQueryHandler(listingTerms, calendars),
+      new GetCalendarQueryHandler(listingTerms, calendars, collaborators),
       new GetQuoteQueryHandler(quotes),
-      new GetBookingQueryHandler(bookings, contactDetails),
-      new GetBookingHistoryQueryHandler(bookings),
+      new GetBookingQueryHandler(bookings, contactDetails, listingTerms, collaborators),
+      new GetBookingHistoryQueryHandler(bookings, listingTerms, collaborators),
       new GetMyBookingsQueryHandler(bookings),
-      new GetListingBookingsQueryHandler(listingTerms, bookings),
+      new GetListingBookingsQueryHandler(listingTerms, bookings, collaborators),
       new GetHostBookingsQueryHandler(listingTerms, hosts, bookings),
       new GetHostOccupancyQueryHandler(listingTerms, hosts, calendars),
       new GetMyHoldsQueryHandler(holds),

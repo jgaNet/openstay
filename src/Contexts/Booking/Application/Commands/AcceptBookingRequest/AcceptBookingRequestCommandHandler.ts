@@ -6,6 +6,9 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 import { AcceptBookingRequestCommandEvent } from '@Contexts/Booking/Application/Commands/AcceptBookingRequest/AcceptBookingRequestCommandEvent';
 import { IBookings } from '@Contexts/Booking/Application/Ports/IBookings';
 import { IListingCalendars } from '@Contexts/Booking/Application/Ports/IListingCalendars';
+import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import { ICollaborators } from '@Contexts/Booking/Application/Ports/ICollaborators';
+import { permissionOver } from '@Contexts/Booking/Application/Permissions/permissionOver';
 
 /**
  * The host accepts a request: the booking is confirmed, and the calendar holds its nights for good, in the same transaction.
@@ -16,6 +19,8 @@ export class AcceptBookingRequestCommandHandler extends CommandHandler<AcceptBoo
   constructor(
     private bookings: IBookings,
     private calendars: IListingCalendars,
+    private terms: IListingTerms,
+    private collaborators: ICollaborators,
   ) {
     super();
   }
@@ -26,11 +31,14 @@ export class AcceptBookingRequestCommandHandler extends CommandHandler<AcceptBoo
     const who = caller.data.value;
 
     const booking = await this.bookings.load(payload.bookingId);
-    if (!booking || (booking.travellerId !== who && booking.hostId !== who)) {
+    const permission = booking
+      ? await permissionOver(await this.terms.findListing(booking.listingId), who, this.collaborators)
+      : null;
+    if (!booking || (booking.travellerId !== who && booking.hostId !== who && permission === null)) {
       return Result.fail(new NotFoundException('Booking', 'Booking not found'));
     }
 
-    const accepted = booking.accept({ actorId: who });
+    const accepted = booking.accept({ actorId: who, actsForHost: permission === 'manager' });
     if (accepted.isFailure()) return accepted;
 
     const calendar = await this.calendars.load(booking.listingId);

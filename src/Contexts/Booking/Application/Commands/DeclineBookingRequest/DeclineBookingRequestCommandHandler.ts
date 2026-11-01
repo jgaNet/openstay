@@ -6,6 +6,9 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 import { DeclineBookingRequestCommandEvent } from '@Contexts/Booking/Application/Commands/DeclineBookingRequest/DeclineBookingRequestCommandEvent';
 import { IBookings } from '@Contexts/Booking/Application/Ports/IBookings';
 import { IListingCalendars } from '@Contexts/Booking/Application/Ports/IListingCalendars';
+import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import { ICollaborators } from '@Contexts/Booking/Application/Ports/ICollaborators';
+import { permissionOver } from '@Contexts/Booking/Application/Permissions/permissionOver';
 import { NightRange } from '@Contexts/Booking/Domain/Calendar/NightRange';
 
 /**
@@ -16,6 +19,8 @@ export class DeclineBookingRequestCommandHandler extends CommandHandler<DeclineB
   constructor(
     private bookings: IBookings,
     private calendars: IListingCalendars,
+    private terms: IListingTerms,
+    private collaborators: ICollaborators,
   ) {
     super();
   }
@@ -26,11 +31,14 @@ export class DeclineBookingRequestCommandHandler extends CommandHandler<DeclineB
     const who = caller.data.value;
 
     const booking = await this.bookings.load(payload.bookingId);
-    if (!booking || (booking.travellerId !== who && booking.hostId !== who)) {
+    const permission = booking
+      ? await permissionOver(await this.terms.findListing(booking.listingId), who, this.collaborators)
+      : null;
+    if (!booking || (booking.travellerId !== who && booking.hostId !== who && permission === null)) {
       return Result.fail(new NotFoundException('Booking', 'Booking not found'));
     }
 
-    const declined = booking.decline({ actorId: who });
+    const declined = booking.decline({ actorId: who, actsForHost: permission === 'manager' });
     if (declined.isFailure()) return declined;
 
     const range = NightRange.create({ from: booking.checkIn, to: booking.checkOut });

@@ -5,6 +5,8 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { DeclareHouseRulesCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareHouseRules/DeclareHouseRulesCommandEvent';
 import { IListings } from '@Contexts/Listings/Application/Ports/IListings';
+import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborators';
+import { permissionOver } from '@Contexts/Listings/Application/Permissions/permissionOver';
 import { HouseRules } from '@Contexts/Listings/Domain/Listing/HouseRules';
 import { isSeenBy } from '@Contexts/Listings/Domain/Listing/ListingVisibility';
 
@@ -13,7 +15,10 @@ import { isSeenBy } from '@Contexts/Listings/Domain/Listing/ListingVisibility';
  * may declare them. A listing its caller cannot see does not exist. A quote given before keeps the rules it was given with (ADR 15).
  */
 export class DeclareHouseRulesCommandHandler extends CommandHandler<DeclareHouseRulesCommandEvent> {
-  constructor(private listings: IListings) {
+  constructor(
+    private listings: IListings,
+    private collaborators: ICollaborators,
+  ) {
     super();
   }
 
@@ -22,7 +27,8 @@ export class DeclareHouseRulesCommandHandler extends CommandHandler<DeclareHouse
     if (caller.isFailure()) return caller;
 
     const listing = await this.listings.load(payload.listingId);
-    if (!listing || !isSeenBy(listing, caller.data.value)) {
+    const permission = listing ? await permissionOver(listing, caller.data.value, this.collaborators) : null;
+    if (!listing || !isSeenBy(listing, caller.data.value, permission !== null)) {
       return Result.fail(new NotFoundException('Listings', 'Listing not found'));
     }
 
@@ -35,7 +41,11 @@ export class DeclareHouseRulesCommandHandler extends CommandHandler<DeclareHouse
     });
     if (rules.isFailure()) return rules;
 
-    const declared = listing.declareHouseRules({ actorId: caller.data.value, rules: rules.data });
+    const declared = listing.declareHouseRules({
+      actorId: caller.data.value,
+      actsForHost: permission === 'manager',
+      rules: rules.data,
+    });
     if (declared.isFailure()) return declared;
 
     const saved = await this.listings.save(listing);

@@ -5,6 +5,8 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { SetBookingModeCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingMode/SetBookingModeCommandEvent';
 import { IListings } from '@Contexts/Listings/Application/Ports/IListings';
+import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborators';
+import { permissionOver } from '@Contexts/Listings/Application/Permissions/permissionOver';
 import { isSeenBy } from '@Contexts/Listings/Domain/Listing/ListingVisibility';
 
 /**
@@ -12,7 +14,10 @@ import { isSeenBy } from '@Contexts/Listings/Domain/Listing/ListingVisibility';
  * Booking when a booking is made, and kept with it (ADR 8). A listing its caller cannot see does not exist.
  */
 export class SetBookingModeCommandHandler extends CommandHandler<SetBookingModeCommandEvent> {
-  constructor(private listings: IListings) {
+  constructor(
+    private listings: IListings,
+    private collaborators: ICollaborators,
+  ) {
     super();
   }
 
@@ -21,11 +26,16 @@ export class SetBookingModeCommandHandler extends CommandHandler<SetBookingModeC
     if (caller.isFailure()) return caller;
 
     const listing = await this.listings.load(payload.listingId);
-    if (!listing || !isSeenBy(listing, caller.data.value)) {
+    const permission = listing ? await permissionOver(listing, caller.data.value, this.collaborators) : null;
+    if (!listing || !isSeenBy(listing, caller.data.value, permission !== null)) {
       return Result.fail(new NotFoundException('Listings', 'Listing not found'));
     }
 
-    const set = listing.setBookingMode({ actorId: caller.data.value, mode: payload.mode });
+    const set = listing.setBookingMode({
+      actorId: caller.data.value,
+      actsForHost: permission === 'manager',
+      mode: payload.mode,
+    });
     if (set.isFailure()) return set;
 
     const saved = await this.listings.save(listing);

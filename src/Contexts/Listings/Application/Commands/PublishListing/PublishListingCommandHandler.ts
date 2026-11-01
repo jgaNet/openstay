@@ -5,11 +5,16 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { PublishListingCommandEvent } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandEvent';
 import { IListings } from '@Contexts/Listings/Application/Ports/IListings';
+import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborators';
+import { permissionOver } from '@Contexts/Listings/Application/Permissions/permissionOver';
 import { isSeenBy } from '@Contexts/Listings/Domain/Listing/ListingVisibility';
 
 /** A host publishes a listing: travellers can then find and book it. */
 export class PublishListingCommandHandler extends CommandHandler<PublishListingCommandEvent> {
-  constructor(private listings: IListings) {
+  constructor(
+    private listings: IListings,
+    private collaborators: ICollaborators,
+  ) {
     super();
   }
 
@@ -18,11 +23,12 @@ export class PublishListingCommandHandler extends CommandHandler<PublishListingC
     if (caller.isFailure()) return caller;
 
     const listing = await this.listings.load(payload.listingId);
-    if (!listing || !isSeenBy(listing, caller.data.value)) {
+    const permission = listing ? await permissionOver(listing, caller.data.value, this.collaborators) : null;
+    if (!listing || !isSeenBy(listing, caller.data.value, permission !== null)) {
       return Result.fail(new NotFoundException('Listings', 'Listing not found'));
     }
 
-    const published = listing.publish({ actorId: caller.data.value });
+    const published = listing.publish({ actorId: caller.data.value, actsForHost: permission === 'manager' });
     if (published.isFailure()) return published;
 
     const saved = await this.listings.save(listing);

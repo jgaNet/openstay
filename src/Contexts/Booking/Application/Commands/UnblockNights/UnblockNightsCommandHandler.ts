@@ -5,6 +5,8 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { UnblockNightsCommandEvent } from '@Contexts/Booking/Application/Commands/UnblockNights/UnblockNightsCommandEvent';
 import { IListingCalendars } from '@Contexts/Booking/Application/Ports/IListingCalendars';
+import { ICollaborators } from '@Contexts/Booking/Application/Ports/ICollaborators';
+import { permissionOver } from '@Contexts/Booking/Application/Permissions/permissionOver';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { ListingCalendar } from '@Contexts/Booking/Domain/Calendar/ListingCalendar';
 import { NightRange } from '@Contexts/Booking/Domain/Calendar/NightRange';
@@ -17,6 +19,7 @@ export class UnblockNightsCommandHandler extends CommandHandler<UnblockNightsCom
   constructor(
     private terms: IListingTerms,
     private calendars: IListingCalendars,
+    private collaborators: ICollaborators,
   ) {
     super();
   }
@@ -32,7 +35,13 @@ export class UnblockNightsCommandHandler extends CommandHandler<UnblockNightsCom
     if (range.isFailure()) return range;
 
     const calendar = (await this.calendars.load(listing.id)) ?? ListingCalendar.create({ listingId: listing.id });
-    const changed = calendar.unblock({ actorId: caller.data.value, hostId: listing.hostId, range: range.data });
+    const actsForHost = (await permissionOver(listing, caller.data.value, this.collaborators)) === 'manager';
+    const changed = calendar.unblock({
+      actorId: caller.data.value,
+      hostId: listing.hostId,
+      actsForHost,
+      range: range.data,
+    });
     if (changed.isFailure()) return changed;
 
     const saved = await this.calendars.save(calendar);

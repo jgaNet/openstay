@@ -4,6 +4,8 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { IBookingQueries } from '@Contexts/Booking/Application/Ports/IBookingQueries';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import { ICollaborators } from '@Contexts/Booking/Application/Ports/ICollaborators';
+import { permissionOver } from '@Contexts/Booking/Application/Permissions/permissionOver';
 import { BookingReadModel, bookingShownAt } from '@Contexts/Booking/Application/ReadModel/BookingReadModel';
 
 /**
@@ -14,6 +16,7 @@ export class GetListingBookingsQueryHandler extends QueryHandler<IBookingQueries
   constructor(
     private terms: IListingTerms,
     bookings: IBookingQueries,
+    private collaborators: ICollaborators,
   ) {
     super(bookings);
   }
@@ -23,7 +26,8 @@ export class GetListingBookingsQueryHandler extends QueryHandler<IBookingQueries
     if (caller.isFailure()) return caller;
 
     const listing = await this.terms.findListing(listingId);
-    if (!listing || listing.hostId !== caller.data.value) {
+    const permission = await permissionOver(listing, caller.data.value, this.collaborators);
+    if (!listing || (listing.hostId !== caller.data.value && permission === null)) {
       return Result.fail(new NotFoundException('Booking', 'Listing not found'));
     }
 

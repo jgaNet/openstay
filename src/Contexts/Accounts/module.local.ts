@@ -6,6 +6,10 @@ import { SignUpCommandEvent } from '@Contexts/Accounts/Application/Commands/Sign
 import { SignUpCommandHandler } from '@Contexts/Accounts/Application/Commands/SignUp/SignUpCommandHandler';
 import { CreateOrganisationCommandEvent } from '@Contexts/Accounts/Application/Commands/CreateOrganisation/CreateOrganisationCommandEvent';
 import { CreateOrganisationCommandHandler } from '@Contexts/Accounts/Application/Commands/CreateOrganisation/CreateOrganisationCommandHandler';
+import { AddMemberCommandEvent } from '@Contexts/Accounts/Application/Commands/AddMember/AddMemberCommandEvent';
+import { AddMemberCommandHandler } from '@Contexts/Accounts/Application/Commands/AddMember/AddMemberCommandHandler';
+import { RemoveMemberCommandEvent } from '@Contexts/Accounts/Application/Commands/RemoveMember/RemoveMemberCommandEvent';
+import { RemoveMemberCommandHandler } from '@Contexts/Accounts/Application/Commands/RemoveMember/RemoveMemberCommandHandler';
 import { GetMyAccountQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyAccount/GetMyAccountQueryHandler';
 import { SignInQueryHandler } from '@Contexts/Accounts/Application/Queries/SignIn/SignInQueryHandler';
 import { GetOrganisationQueryHandler } from '@Contexts/Accounts/Application/Queries/GetOrganisation/GetOrganisationQueryHandler';
@@ -17,6 +21,7 @@ import { SqliteAccounts } from '@Contexts/Accounts/Infrastructure/SqliteAccounts
 import { SqliteOrganisations } from '@Contexts/Accounts/Infrastructure/SqliteOrganisations';
 import { IAccountContacts } from '@Contexts/Accounts/Domain/Ports/IAccountContacts';
 import { IAccountRoles } from '@Contexts/Accounts/Domain/Ports/IAccountRoles';
+import { IOrganisationMemberships } from '@Contexts/Accounts/Domain/Ports/IOrganisationMemberships';
 import { IOrganisationOwners } from '@Contexts/Accounts/Domain/Ports/IOrganisationOwners';
 
 const database = SqliteDatabase.shared;
@@ -36,6 +41,9 @@ export const accountContacts: IAccountContacts = accounts;
 /** Who owns an organisation: the read port Listings asks through, to decide a move into one (ADR 27). */
 export const organisationOwners: IOrganisationOwners = organisations;
 
+/** What a member may do on an organisation's listings: the read port Listings and Booking ask through (ADR 28). */
+export const organisationMemberships: IOrganisationMemberships = organisations;
+
 export const localAccountsModule = new Module({
   name: 'Accounts',
   commands: [
@@ -46,6 +54,14 @@ export const localAccountsModule = new Module({
     {
       event: CreateOrganisationCommandEvent,
       handlers: [new CreateOrganisationCommandHandler(organisations)],
+    },
+    {
+      event: AddMemberCommandEvent,
+      handlers: [new AddMemberCommandHandler(organisations, accounts)],
+    },
+    {
+      event: RemoveMemberCommandEvent,
+      handlers: [new RemoveMemberCommandHandler(organisations)],
     },
   ],
   queries: [

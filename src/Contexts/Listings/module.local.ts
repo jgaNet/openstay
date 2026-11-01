@@ -1,7 +1,7 @@
 import { Module } from '@Architecture/Application';
 import { SqliteDatabase } from '@Architecture/Infrastructure/SQLite/SqliteDatabase';
 
-import { accountRoles, organisationOwners } from '@Contexts/Accounts/module.local';
+import { accountRoles, organisationMemberships, organisationOwners } from '@Contexts/Accounts/module.local';
 import { ArchiveListingCommandEvent } from '@Contexts/Listings/Application/Commands/ArchiveListing/ArchiveListingCommandEvent';
 import { ArchiveListingCommandHandler } from '@Contexts/Listings/Application/Commands/ArchiveListing/ArchiveListingCommandHandler';
 import { LocateListingCommandEvent } from '@Contexts/Listings/Application/Commands/LocateListing/LocateListingCommandEvent';
@@ -57,8 +57,9 @@ import { ITermsOfListings } from '@Contexts/Listings/Domain/Ports/ITermsOfListin
 
 const listings = new SqliteListings(SqliteDatabase.shared);
 const hosts = new AccountsHosts(accountRoles);
-// Whether a caller owns the organisation a listing moves into: Accounts says, through the port Listings owns (ADR 27).
-const collaborators = new AccountsCollaborators(organisationOwners);
+// Whether a caller owns the organisation a listing moves into, and what a member may do on the listings of one: Accounts says,
+// through the port Listings owns (ADR 27, ADR 28).
+const collaborators = new AccountsCollaborators(organisationOwners, organisationMemberships);
 // The favourites are in the same database as the listings they point at, so the list is read through a join (ADR 17).
 const favourites = new SqliteFavourites(SqliteDatabase.shared);
 
@@ -73,25 +74,28 @@ export const localListingsModule = new Module({
   name: 'Listings',
   commands: [
     { event: DraftListingCommandEvent, handlers: [new DraftListingCommandHandler(listings, hosts)] },
-    { event: DescribeListingCommandEvent, handlers: [new DescribeListingCommandHandler(listings)] },
-    { event: PublishListingCommandEvent, handlers: [new PublishListingCommandHandler(listings)] },
-    { event: SuspendListingCommandEvent, handlers: [new SuspendListingCommandHandler(listings)] },
-    { event: ArchiveListingCommandEvent, handlers: [new ArchiveListingCommandHandler(listings)] },
-    { event: SetStayLimitsCommandEvent, handlers: [new SetStayLimitsCommandHandler(listings)] },
-    { event: DeclareTouristTaxCommandEvent, handlers: [new DeclareTouristTaxCommandHandler(listings)] },
-    { event: DeclareAmenitiesCommandEvent, handlers: [new DeclareAmenitiesCommandHandler(listings)] },
-    { event: DeclareHouseRulesCommandEvent, handlers: [new DeclareHouseRulesCommandHandler(listings)] },
-    { event: SetBookingModeCommandEvent, handlers: [new SetBookingModeCommandHandler(listings)] },
-    { event: LocateListingCommandEvent, handlers: [new LocateListingCommandHandler(listings)] },
-    { event: SetSeasonalPriceCommandEvent, handlers: [new SetSeasonalPriceCommandHandler(listings)] },
+    { event: DescribeListingCommandEvent, handlers: [new DescribeListingCommandHandler(listings, collaborators)] },
+    { event: PublishListingCommandEvent, handlers: [new PublishListingCommandHandler(listings, collaborators)] },
+    { event: SuspendListingCommandEvent, handlers: [new SuspendListingCommandHandler(listings, collaborators)] },
+    { event: ArchiveListingCommandEvent, handlers: [new ArchiveListingCommandHandler(listings, collaborators)] },
+    { event: SetStayLimitsCommandEvent, handlers: [new SetStayLimitsCommandHandler(listings, collaborators)] },
+    { event: DeclareTouristTaxCommandEvent, handlers: [new DeclareTouristTaxCommandHandler(listings, collaborators)] },
+    { event: DeclareAmenitiesCommandEvent, handlers: [new DeclareAmenitiesCommandHandler(listings, collaborators)] },
+    { event: DeclareHouseRulesCommandEvent, handlers: [new DeclareHouseRulesCommandHandler(listings, collaborators)] },
+    { event: SetBookingModeCommandEvent, handlers: [new SetBookingModeCommandHandler(listings, collaborators)] },
+    { event: LocateListingCommandEvent, handlers: [new LocateListingCommandHandler(listings, collaborators)] },
+    { event: SetSeasonalPriceCommandEvent, handlers: [new SetSeasonalPriceCommandHandler(listings, collaborators)] },
     {
       event: SetSeasonalPriceInListingsCommandEvent,
       handlers: [new SetSeasonalPriceInListingsCommandHandler(listings)],
     },
-    { event: ClearSeasonalPricesCommandEvent, handlers: [new ClearSeasonalPricesCommandHandler(listings)] },
-    { event: SetDiscountsCommandEvent, handlers: [new SetDiscountsCommandHandler(listings)] },
-    { event: SetBookingWindowCommandEvent, handlers: [new SetBookingWindowCommandHandler(listings)] },
-    { event: SetArrivalDaysCommandEvent, handlers: [new SetArrivalDaysCommandHandler(listings)] },
+    {
+      event: ClearSeasonalPricesCommandEvent,
+      handlers: [new ClearSeasonalPricesCommandHandler(listings, collaborators)],
+    },
+    { event: SetDiscountsCommandEvent, handlers: [new SetDiscountsCommandHandler(listings, collaborators)] },
+    { event: SetBookingWindowCommandEvent, handlers: [new SetBookingWindowCommandHandler(listings, collaborators)] },
+    { event: SetArrivalDaysCommandEvent, handlers: [new SetArrivalDaysCommandHandler(listings, collaborators)] },
     { event: FavouriteListingCommandEvent, handlers: [new FavouriteListingCommandHandler(listings, favourites)] },
     { event: UnfavouriteListingCommandEvent, handlers: [new UnfavouriteListingCommandHandler(favourites)] },
     {
@@ -103,9 +107,9 @@ export const localListingsModule = new Module({
     { event: ListingMovedToOrganisationEvent, handlers: [new PublishListingMovedToOrganisationHandler()] },
   ],
   queries: [
-    new GetListingQueryHandler(listings),
-    new GetMyListingsQueryHandler(listings),
-    new GetNightlyPricesQueryHandler(listings),
+    new GetListingQueryHandler(listings, collaborators),
+    new GetMyListingsQueryHandler(listings, collaborators),
+    new GetNightlyPricesQueryHandler(listings, collaborators),
     new GetMyFavouritesQueryHandler(favourites),
   ],
 });

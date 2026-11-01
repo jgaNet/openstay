@@ -5,6 +5,8 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { SetArrivalDaysCommandEvent } from '@Contexts/Listings/Application/Commands/SetArrivalDays/SetArrivalDaysCommandEvent';
 import { IListings } from '@Contexts/Listings/Application/Ports/IListings';
+import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborators';
+import { permissionOver } from '@Contexts/Listings/Application/Permissions/permissionOver';
 import { ArrivalDays } from '@Contexts/Listings/Domain/Listing/ArrivalDays';
 import { isSeenBy } from '@Contexts/Listings/Domain/Listing/ListingVisibility';
 
@@ -13,7 +15,10 @@ import { isSeenBy } from '@Contexts/Listings/Domain/Listing/ListingVisibility';
  * listing its caller cannot see does not exist. A quote given before keeps the days it was given with (ADR 22).
  */
 export class SetArrivalDaysCommandHandler extends CommandHandler<SetArrivalDaysCommandEvent> {
-  constructor(private listings: IListings) {
+  constructor(
+    private listings: IListings,
+    private collaborators: ICollaborators,
+  ) {
     super();
   }
 
@@ -22,14 +27,19 @@ export class SetArrivalDaysCommandHandler extends CommandHandler<SetArrivalDaysC
     if (caller.isFailure()) return caller;
 
     const listing = await this.listings.load(payload.listingId);
-    if (!listing || !isSeenBy(listing, caller.data.value)) {
+    const permission = listing ? await permissionOver(listing, caller.data.value, this.collaborators) : null;
+    if (!listing || !isSeenBy(listing, caller.data.value, permission !== null)) {
       return Result.fail(new NotFoundException('Listings', 'Listing not found'));
     }
 
     const arrivalDays = ArrivalDays.create({ checkInDays: payload.checkInDays, checkOutDays: payload.checkOutDays });
     if (arrivalDays.isFailure()) return arrivalDays;
 
-    const set = listing.setArrivalDays({ actorId: caller.data.value, arrivalDays: arrivalDays.data });
+    const set = listing.setArrivalDays({
+      actorId: caller.data.value,
+      actsForHost: permission === 'manager',
+      arrivalDays: arrivalDays.data,
+    });
     if (set.isFailure()) return set;
 
     const saved = await this.listings.save(listing);

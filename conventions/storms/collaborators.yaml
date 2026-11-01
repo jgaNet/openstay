@@ -3,7 +3,7 @@ schemaVersion: 1
 feature: collaborators
 intent: An organisation's owner brings in managers and viewers, who act on and read its listings, and loses them at once when
   removed.
-done: false
+done: true
 hotSpots:
 - question: Who decides who may act?
   decision: Listings for the listing, Booking for its bookings, each through a port it owns (Collaborators), answered over

@@ -5,6 +5,8 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { SetBookingWindowCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingWindow/SetBookingWindowCommandEvent';
 import { IListings } from '@Contexts/Listings/Application/Ports/IListings';
+import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborators';
+import { permissionOver } from '@Contexts/Listings/Application/Permissions/permissionOver';
 import { BookingWindow } from '@Contexts/Listings/Domain/Listing/BookingWindow';
 import { isSeenBy } from '@Contexts/Listings/Domain/Listing/ListingVisibility';
 
@@ -13,7 +15,10 @@ import { isSeenBy } from '@Contexts/Listings/Domain/Listing/ListingVisibility';
  * listing its caller cannot see does not exist. A quote given before keeps the window it was given with (ADR 21).
  */
 export class SetBookingWindowCommandHandler extends CommandHandler<SetBookingWindowCommandEvent> {
-  constructor(private listings: IListings) {
+  constructor(
+    private listings: IListings,
+    private collaborators: ICollaborators,
+  ) {
     super();
   }
 
@@ -22,7 +27,8 @@ export class SetBookingWindowCommandHandler extends CommandHandler<SetBookingWin
     if (caller.isFailure()) return caller;
 
     const listing = await this.listings.load(payload.listingId);
-    if (!listing || !isSeenBy(listing, caller.data.value)) {
+    const permission = listing ? await permissionOver(listing, caller.data.value, this.collaborators) : null;
+    if (!listing || !isSeenBy(listing, caller.data.value, permission !== null)) {
       return Result.fail(new NotFoundException('Listings', 'Listing not found'));
     }
 
@@ -32,7 +38,11 @@ export class SetBookingWindowCommandHandler extends CommandHandler<SetBookingWin
     });
     if (window.isFailure()) return window;
 
-    const set = listing.setBookingWindow({ actorId: caller.data.value, window: window.data });
+    const set = listing.setBookingWindow({
+      actorId: caller.data.value,
+      actsForHost: permission === 'manager',
+      window: window.data,
+    });
     if (set.isFailure()) return set;
 
     const saved = await this.listings.save(listing);

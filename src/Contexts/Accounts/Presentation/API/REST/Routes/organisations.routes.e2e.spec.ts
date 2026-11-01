@@ -98,6 +98,7 @@ describe('organisations', () => {
       name: 'Lisbon Stays',
       ownerId: expect.any(String),
       listingIds: [],
+      members: [],
     });
   });
 
@@ -196,5 +197,122 @@ describe('organisations', () => {
       other,
     );
     expect(done.status).toBe('ERROR');
+  });
+
+  it('brings a member in by email, as a manager or a viewer, and shows the members to the owner and to them', async () => {
+    const owner = await accountWith('boss.host@example.org', ['host']);
+    const viewer = await accountWith('view.member@example.org', ['traveller']);
+    const organisation = await createOrganisation(owner, 'Team Stays');
+
+    const added = await command(
+      'POST',
+      `/organisations/${organisation}/members`,
+      { email: 'view.member@example.org', role: 'viewer' },
+      owner,
+    );
+    expect(added.status).toBe('SUCCESS');
+
+    for (const token of [owner, viewer]) {
+      const read = await (await call('GET', `/organisations/${organisation}`, undefined, token)).json();
+      expect(read.members).toEqual([
+        { accountId: expect.any(String), email: 'view.member@example.org', role: 'viewer' },
+      ]);
+    }
+  });
+
+  it("lets a manager act on the organisation's listings as their host would, and a viewer only read them, drafts included", async () => {
+    const owner = await accountWith('shared.owner@example.org', ['host']);
+    const manager = await accountWith('shared.manager@example.org', ['host']);
+    const viewer = await accountWith('shared.viewer@example.org', ['traveller']);
+    const stranger = await accountWith('shared.stranger@example.org', ['traveller']);
+    const organisation = await createOrganisation(owner, 'Shared Stays');
+    await command(
+      'POST',
+      `/organisations/${organisation}/members`,
+      { email: 'shared.manager@example.org', role: 'manager' },
+      owner,
+    );
+    await command(
+      'POST',
+      `/organisations/${organisation}/members`,
+      { email: 'shared.viewer@example.org', role: 'viewer' },
+      owner,
+    );
+
+    const listing = await draftListing(owner);
+    const moved = await command(
+      'POST',
+      `/listings/${listing}/move-to-organisation`,
+      { organisationId: organisation },
+      owner,
+    );
+    expect(moved.status).toBe('SUCCESS');
+
+    // A draft is seen by the members of its organisation, and by no one else.
+    expect((await call('GET', `/listings/${listing}`, undefined, viewer)).status).toBe(200);
+    expect((await call('GET', `/listings/${listing}`, undefined, stranger)).status).toBe(404);
+
+    // A viewer changes nothing; a manager publishes it, as its host would.
+    expectRefused(await command('POST', `/listings/${listing}/publish`, undefined, viewer), 'NotTheHost');
+    expect((await command('POST', `/listings/${listing}/publish`, undefined, manager)).status).toBe('SUCCESS');
+    expect((await call('GET', `/listings/${listing}`, undefined, stranger)).status).toBe(200);
+
+    // The organisation's listings are in its members' lists, whatever their permission.
+    const mine = (await (await call('GET', '/listings/mine', undefined, viewer)).json()) as { id: string }[];
+    expect(mine.map(each => each.id)).toContain(listing);
+  });
+
+  it('takes from a removed member what it held, at once', async () => {
+    const owner = await accountWith('leaving.owner@example.org', ['host']);
+    const manager = await accountWith('leaving.manager@example.org', ['host']);
+    const organisation = await createOrganisation(owner, 'Leaving Stays');
+    await command(
+      'POST',
+      `/organisations/${organisation}/members`,
+      { email: 'leaving.manager@example.org', role: 'manager' },
+      owner,
+    );
+    const listing = await draftListing(owner);
+    await command('POST', `/listings/${listing}/move-to-organisation`, { organisationId: organisation }, owner);
+
+    const { members } = await (await call('GET', `/organisations/${organisation}`, undefined, owner)).json();
+    expect((await call('GET', `/listings/${listing}`, undefined, manager)).status).toBe(200);
+
+    const removed = await command(
+      'POST',
+      `/organisations/${organisation}/members/${members[0].accountId}/remove`,
+      undefined,
+      owner,
+    );
+    expect(removed.status).toBe('SUCCESS');
+    expect((await call('GET', `/listings/${listing}`, undefined, manager)).status).toBe(404);
+    expect((await call('GET', `/organisations/${organisation}`, undefined, manager)).status).toBe(404);
+    expect((await command('POST', `/listings/${listing}/publish`, undefined, manager)).status).toBe('ERROR');
+  });
+
+  it('refuses a member the owner cannot bring in, and a member who brings another in', async () => {
+    const owner = await accountWith('refuse.owner@example.org', ['host']);
+    const manager = await accountWith('refuse.manager@example.org', ['host']);
+    await accountWith('refuse.guest@example.org', ['traveller']);
+    const organisation = await createOrganisation(owner, 'Strict Stays');
+    const members = `/organisations/${organisation}/members`;
+
+    expectRefused(
+      await command('POST', members, { email: 'refuse.owner@example.org', role: 'viewer' }, owner),
+      'OwnerCannotBeMember',
+    );
+    expectRefused(
+      await command('POST', members, { email: 'refuse.guest@example.org', role: 'editor' }, owner),
+      'UnknownOrganisationPermission',
+    );
+    expect((await command('POST', members, { email: 'nobody@example.org', role: 'viewer' }, owner)).status).toBe(
+      'ERROR',
+    );
+
+    await command('POST', members, { email: 'refuse.manager@example.org', role: 'manager' }, owner);
+    expectRefused(
+      await command('POST', members, { email: 'refuse.guest@example.org', role: 'viewer' }, manager),
+      'NotTheOrganisationOwner',
+    );
   });
 });

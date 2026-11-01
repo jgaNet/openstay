@@ -3,6 +3,9 @@ import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { IBookingQueries } from '@Contexts/Booking/Application/Ports/IBookingQueries';
+import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import { ICollaborators } from '@Contexts/Booking/Application/Ports/ICollaborators';
+import { permissionOver } from '@Contexts/Booking/Application/Permissions/permissionOver';
 import { IContactDetails } from '@Contexts/Booking/Application/Ports/IContactDetails';
 import { BookingReadModel, bookingShownAt } from '@Contexts/Booking/Application/ReadModel/BookingReadModel';
 import { contactShared } from '@Contexts/Booking/Domain/Booking/Booking';
@@ -16,6 +19,8 @@ export class GetBookingQueryHandler extends QueryHandler<IBookingQueries, string
   constructor(
     bookings: IBookingQueries,
     private contacts: IContactDetails,
+    private terms: IListingTerms,
+    private collaborators: ICollaborators,
   ) {
     super(bookings);
   }
@@ -26,7 +31,9 @@ export class GetBookingQueryHandler extends QueryHandler<IBookingQueries, string
     const who = caller.data.value;
 
     const booking = await this.queries.findById(bookingId);
-    if (!booking || (booking.travellerId !== who && booking.hostId !== who)) {
+    const listing = booking ? await this.terms.findListing(booking.listingId) : null;
+    const permission = await permissionOver(listing, who, this.collaborators);
+    if (!booking || (booking.travellerId !== who && booking.hostId !== who && permission === null)) {
       return Result.fail(new NotFoundException('Booking', 'Booking not found'));
     }
 

@@ -20,7 +20,8 @@ export class CreateOrganisationCommandHandler extends CommandHandler<CreateOrgan
     const organisation = Organisation.register({ name: payload.name, ownerId: caller.data.value });
     if (organisation.isFailure()) return organisation;
 
-    await this.organisations.save(organisation.data);
+    const saved = await this.organisations.save(organisation.data);
+    if (saved.isFailure()) return saved;
     this.publishDomainEvents(organisation.data, context);
 
     return Result.ok({ id: organisation.data._id.value });

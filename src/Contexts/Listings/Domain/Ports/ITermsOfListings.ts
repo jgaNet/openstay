@@ -15,6 +15,8 @@ import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 export interface TermsOfListing {
   id: string;
   hostId: string;
+  /** The organisation the listing is in, or null: a member of it reads and decides on the listing's terms as its host would (ADR 28). */
+  organisationId: string | null;
   status: ListingStatus;
   capacity: number;
   nightlyPrice: number;

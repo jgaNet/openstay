@@ -89,15 +89,17 @@ export class ListingCalendar extends AggregateRoot {
   block({
     actorId,
     hostId,
+    actsForHost = false,
     range,
     at = new Date().toISOString(),
   }: {
     actorId: string;
     hostId: string;
+    actsForHost?: boolean;
     range: NightRange;
     at?: string;
   }): IResult<unknown> {
-    if (actorId !== hostId) return Result.fail(new NotTheHostOfListing());
+    if (actorId !== hostId && !actsForHost) return Result.fail(new NotTheHostOfListing());
 
     const nights = range.nights();
     if (nights.some(night => this.held(night, at))) return Result.fail(new NightsTaken());
@@ -109,8 +111,18 @@ export class ListingCalendar extends AggregateRoot {
   }
 
   /** Frees each night of the range; records NightsUnblocked only if at least one of them was blocked before. */
-  unblock({ actorId, hostId, range }: { actorId: string; hostId: string; range: NightRange }): IResult<unknown> {
-    if (actorId !== hostId) return Result.fail(new NotTheHostOfListing());
+  unblock({
+    actorId,
+    hostId,
+    actsForHost = false,
+    range,
+  }: {
+    actorId: string;
+    hostId: string;
+    actsForHost?: boolean;
+    range: NightRange;
+  }): IResult<unknown> {
+    if (actorId !== hostId && !actsForHost) return Result.fail(new NotTheHostOfListing());
 
     const nights = range.nights();
     if (!nights.some(night => this.#blocked.has(night))) return Result.ok();

@@ -68,6 +68,7 @@ function toTerms(row: TermsOfListing): ListingTerms {
   return {
     id: row.id,
     hostId: row.hostId,
+    organisationId: row.organisationId,
     status: row.status,
     capacity: row.capacity,
     nightlyPrice: row.nightlyPrice,

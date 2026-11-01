@@ -4,10 +4,13 @@ import { Module } from '@Architecture/Application';
 
 import { FastifyOrganisationController } from '@Contexts/Accounts/Presentation/API/REST/Controllers/FastifyOrganisationController';
 import {
+  AddMemberBodySchema,
   CreateOrganisationBodySchema,
   CreateOrganisationResSchema,
   GetMyOrganisationsResSchema,
   GetOrganisationResSchema,
+  MemberChangeResSchema,
+  MemberParamsSchema,
   OrganisationParamsSchema,
 } from '@Contexts/Accounts/Presentation/API/REST/Routes/organisations.routes.schema';
 
@@ -34,6 +37,31 @@ export const organisationRoutes = function (
     '/organisations/:id',
     { schema: { tags: ['organisations'], params: OrganisationParamsSchema, response: GetOrganisationResSchema } },
     controller.get.bind(controller),
+  );
+
+  fastify.post(
+    '/organisations/:id/members',
+    {
+      schema: {
+        tags: ['organisations'],
+        params: OrganisationParamsSchema,
+        body: AddMemberBodySchema,
+        response: MemberChangeResSchema,
+      },
+    },
+    controller.addMember.bind(controller),
+  );
+
+  fastify.post(
+    '/organisations/:id/members/:accountId/remove',
+    {
+      schema: {
+        tags: ['organisations'],
+        params: MemberParamsSchema,
+        response: MemberChangeResSchema,
+      },
+    },
+    controller.removeMember.bind(controller),
   );
 
   done();

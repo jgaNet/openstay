@@ -6,6 +6,9 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 import { CancelBookingCommandEvent } from '@Contexts/Booking/Application/Commands/CancelBooking/CancelBookingCommandEvent';
 import { IBookings } from '@Contexts/Booking/Application/Ports/IBookings';
 import { IListingCalendars } from '@Contexts/Booking/Application/Ports/IListingCalendars';
+import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import { ICollaborators } from '@Contexts/Booking/Application/Ports/ICollaborators';
+import { permissionOver } from '@Contexts/Booking/Application/Permissions/permissionOver';
 import { NightRange } from '@Contexts/Booking/Domain/Calendar/NightRange';
 
 /**
@@ -17,6 +20,8 @@ export class CancelBookingCommandHandler extends CommandHandler<CancelBookingCom
   constructor(
     private bookings: IBookings,
     private calendars: IListingCalendars,
+    private terms: IListingTerms,
+    private collaborators: ICollaborators,
   ) {
     super();
   }
@@ -27,11 +32,14 @@ export class CancelBookingCommandHandler extends CommandHandler<CancelBookingCom
     const who = caller.data.value;
 
     const booking = await this.bookings.load(payload.bookingId);
-    if (!booking || (booking.travellerId !== who && booking.hostId !== who)) {
+    const permission = booking
+      ? await permissionOver(await this.terms.findListing(booking.listingId), who, this.collaborators)
+      : null;
+    if (!booking || (booking.travellerId !== who && booking.hostId !== who && permission === null)) {
       return Result.fail(new NotFoundException('Booking', 'Booking not found'));
     }
 
-    const cancelled = booking.cancel({ actorId: who });
+    const cancelled = booking.cancel({ actorId: who, actsForHost: permission === 'manager' });
     if (cancelled.isFailure()) return cancelled;
 
     const range = NightRange.create({ from: booking.checkIn, to: booking.checkOut });

@@ -291,10 +291,15 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
       .map(row => ({ ...toReadModel(row), firstPublishedAt: row.first_published_at as string }));
   }
 
-  async findByHost(hostId: string): Promise<ListingReadModel[]> {
+  async findByHostOrInOrganisations(hostId: string, organisationIds: string[]): Promise<ListingReadModel[]> {
+    // The organisations' listings are the members' own, whatever their permission: a list of ids is bound one by one.
+    const marks = organisationIds.map(() => '?').join(', ');
+    const inOrganisations = organisationIds.length > 0 ? `OR organisation_id IN (${marks})` : '';
     const rows = this.database.connection
-      .prepare(`SELECT ${COLUMNS} FROM listings WHERE host_id = ? ORDER BY created_at DESC, rowid DESC`)
-      .all(hostId) as ListingRow[];
+      .prepare(
+        `SELECT ${COLUMNS} FROM listings WHERE host_id = ? ${inOrganisations} ORDER BY created_at DESC, rowid DESC`,
+      )
+      .all(hostId, ...organisationIds) as ListingRow[];
     return rows.map(toReadModel);
   }
 }
@@ -306,6 +311,7 @@ function termsOfRow(row: ListingRow, nights: string[]): TermsOfListing {
   return {
     id: row.id,
     hostId: row.host_id,
+    organisationId: row.organisation_id,
     nightPrices: seasons.data.pricesOf(nights, row.nightly_price),
     status: row.status as ListingStatus,
     capacity: row.capacity,

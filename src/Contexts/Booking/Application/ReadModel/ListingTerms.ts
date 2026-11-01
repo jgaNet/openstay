@@ -15,6 +15,8 @@ export const REQUEST_MODE = 'request';
 export interface ListingTerms {
   id: string;
   hostId: string;
+  /** The organisation the listing is in, or null (ADR 28): a member of it may decide on the listing's bookings as its host would. */
+  organisationId: string | null;
   status: string;
   capacity: number;
   nightlyPrice: number;

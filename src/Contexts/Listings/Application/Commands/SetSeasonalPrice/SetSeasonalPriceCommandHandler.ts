@@ -5,12 +5,17 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { SetSeasonalPriceCommandEvent } from '@Contexts/Listings/Application/Commands/SetSeasonalPrice/SetSeasonalPriceCommandEvent';
 import { IListings } from '@Contexts/Listings/Application/Ports/IListings';
+import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborators';
+import { permissionOver } from '@Contexts/Listings/Application/Permissions/permissionOver';
 import { isSeenBy } from '@Contexts/Listings/Domain/Listing/ListingVisibility';
 import { NightSpan } from '@Contexts/Listings/Domain/Listing/NightSpan';
 
 /** A host prices a range of nights apart from the nightly price; a listing its caller cannot see does not exist. */
 export class SetSeasonalPriceCommandHandler extends CommandHandler<SetSeasonalPriceCommandEvent> {
-  constructor(private listings: IListings) {
+  constructor(
+    private listings: IListings,
+    private collaborators: ICollaborators,
+  ) {
     super();
   }
 
@@ -19,7 +24,8 @@ export class SetSeasonalPriceCommandHandler extends CommandHandler<SetSeasonalPr
     if (caller.isFailure()) return caller;
 
     const listing = await this.listings.load(payload.listingId);
-    if (!listing || !isSeenBy(listing, caller.data.value)) {
+    const permission = listing ? await permissionOver(listing, caller.data.value, this.collaborators) : null;
+    if (!listing || !isSeenBy(listing, caller.data.value, permission !== null)) {
       return Result.fail(new NotFoundException('Listings', 'Listing not found'));
     }
 
@@ -28,6 +34,7 @@ export class SetSeasonalPriceCommandHandler extends CommandHandler<SetSeasonalPr
 
     const set = listing.setSeasonalPrice({
       actorId: caller.data.value,
+      actsForHost: permission === 'manager',
       span: span.data,
       nightlyPrice: payload.nightlyPrice,
     });

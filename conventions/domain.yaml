@@ -141,7 +141,9 @@ relationships:
       Only a host creates and changes a listing, and only Accounts knows who is a host. Listings asks in its own
       words, through a port it owns (Hosts). Carried by the code since ADR 3. A listing moves into an organisation
       only for its owner, and only Accounts knows who owns one: Listings asks through a second port it owns
-      (Collaborators), answered by an adapter over Accounts' owner port. Carried by the code since ADR 27.
+      (Collaborators), answered by an adapter over Accounts' owner port. Carried by the code since ADR 27. A manager or a
+      viewer of an organisation acts on or reads its listings the same way: Listings asks through the same port, which now
+      answers the membership too, read at the moment of each command or query, never cached (ADR 28).
   - upstream: Listings
     downstream: Accounts
     patterns: [published-language, anti-corruption-layer]
@@ -160,7 +162,9 @@ relationships:
       shows a host their bookings and occupancy, and the email each party of a confirmed booking reads of the other.
       Booking asks through ports it owns (Travellers, Hosts, ContactDetails), each answered by an adapter over an Accounts
       read port (roles, contacts). Carried by the code since ADR 6 for Travellers, since ADR 25 for Hosts, and since ADR 10
-      for ContactDetails, which Booking reads when a booking is read and keeps no copy of.
+      for ContactDetails, which Booking reads when a booking is read and keeps no copy of. A manager of an organisation
+      decides its listings' bookings and calendars, and a viewer reads them: Booking asks through a Collaborators port
+      it owns, answered by an adapter over Accounts' membership port, with the organisation its terms carry (ADR 28).
   - upstream: Listings
     downstream: Booking
     patterns: [customer-supplier, anti-corruption-layer]
@@ -172,7 +176,8 @@ relationships:
       for the calendar and the stay limits, and since ADR 6, for the terms a quote freezes, its tourist tax among them.
       A search's filters (the highest price, the amenities, pets) are asked through the same port, which refuses an
       amenity outside Listings' list (ADR 16). A search's area (its four edges, inclusive) is asked through it too, and a
-      listing with no location is never inside one (ADR 18). The terms carry the price of each night asked for, a season's
+      listing with no location is never inside one (ADR 18). The terms carry the organisation a listing is in, which Booking
+      reads to ask what a member may do on it (ADR 28). The terms carry the price of each night asked for, a season's
       or the nightly price, which a quote sums and keeps (ADR 19). The terms carry the weekly and the monthly discount too,
       which a quote takes off the nights of a longer stay and keeps (ADR 20). The terms carry the booking window too, which a quote refuses a stay outside of, and a search for such dates does not find the listing (ADR 21). The terms carry the days of the week a stay may start on and end on too, which a quote refuses a stay outside of, and a search for such dates does not find the listing (ADR 22).
   - upstream: Booking

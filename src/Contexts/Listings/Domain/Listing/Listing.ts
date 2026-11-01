@@ -301,8 +301,16 @@ export class Listing extends AggregateRoot {
    * Sets the days a stay may start on and end on, at any time until the listing is archived. A quote given before keeps
    * the days it was given with (ADR 22).
    */
-  setArrivalDays({ actorId, arrivalDays }: { actorId: string; arrivalDays: ArrivalDays }): IResult<unknown> {
-    const owned = this.ownedBy(actorId);
+  setArrivalDays({
+    actorId,
+    actsForHost = false,
+    arrivalDays,
+  }: {
+    actorId: string;
+    actsForHost?: boolean;
+    arrivalDays: ArrivalDays;
+  }): IResult<unknown> {
+    const owned = this.ownedBy(actorId, actsForHost);
     if (owned.isFailure()) return owned;
 
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingArchived());
@@ -316,8 +324,16 @@ export class Listing extends AggregateRoot {
    * Sets how soon and how far ahead a stay may start, at any time until the listing is archived. A quote given before keeps
    * the window it was given with (ADR 21).
    */
-  setBookingWindow({ actorId, window }: { actorId: string; window: BookingWindow }): IResult<unknown> {
-    const owned = this.ownedBy(actorId);
+  setBookingWindow({
+    actorId,
+    actsForHost = false,
+    window,
+  }: {
+    actorId: string;
+    actsForHost?: boolean;
+    window: BookingWindow;
+  }): IResult<unknown> {
+    const owned = this.ownedBy(actorId, actsForHost);
     if (owned.isFailure()) return owned;
 
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingArchived());
@@ -331,8 +347,16 @@ export class Listing extends AggregateRoot {
    * Sets the weekly and the monthly discount, at any time until the listing is archived. A quote given before keeps the
    * discount it was given with (ADR 20).
    */
-  setDiscounts({ actorId, discounts }: { actorId: string; discounts: Discounts }): IResult<unknown> {
-    const owned = this.ownedBy(actorId);
+  setDiscounts({
+    actorId,
+    actsForHost = false,
+    discounts,
+  }: {
+    actorId: string;
+    actsForHost?: boolean;
+    discounts: Discounts;
+  }): IResult<unknown> {
+    const owned = this.ownedBy(actorId, actsForHost);
     if (owned.isFailure()) return owned;
 
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingArchived());
@@ -348,14 +372,16 @@ export class Listing extends AggregateRoot {
    */
   setSeasonalPrice({
     actorId,
+    actsForHost = false,
     span,
     nightlyPrice,
   }: {
     actorId: string;
+    actsForHost?: boolean;
     span: NightSpan;
     nightlyPrice: number;
   }): IResult<unknown> {
-    const owned = this.ownedBy(actorId);
+    const owned = this.ownedBy(actorId, actsForHost);
     if (owned.isFailure()) return owned;
 
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingArchived());
@@ -369,8 +395,16 @@ export class Listing extends AggregateRoot {
   }
 
   /** Gives the nights of a span back to the listing's nightly price, at any time until the listing is archived. */
-  clearSeasonalPrices({ actorId, span }: { actorId: string; span: NightSpan }): IResult<unknown> {
-    const owned = this.ownedBy(actorId);
+  clearSeasonalPrices({
+    actorId,
+    actsForHost = false,
+    span,
+  }: {
+    actorId: string;
+    actsForHost?: boolean;
+    span: NightSpan;
+  }): IResult<unknown> {
+    const owned = this.ownedBy(actorId, actsForHost);
     if (owned.isFailure()) return owned;
 
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingArchived());
@@ -381,8 +415,16 @@ export class Listing extends AggregateRoot {
   }
 
   /** Places the listing on the map, at any time until the listing is archived. A later placing replaces the earlier one. */
-  locate({ actorId, location }: { actorId: string; location: Location }): IResult<unknown> {
-    const owned = this.ownedBy(actorId);
+  locate({
+    actorId,
+    actsForHost = false,
+    location,
+  }: {
+    actorId: string;
+    actsForHost?: boolean;
+    location: Location;
+  }): IResult<unknown> {
+    const owned = this.ownedBy(actorId, actsForHost);
     if (owned.isFailure()) return owned;
 
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingArchived());
@@ -393,8 +435,16 @@ export class Listing extends AggregateRoot {
   }
 
   /** Replaces every field of the description, at any time until the listing is archived. */
-  describe({ actorId, description }: { actorId: string; description: ListingDescription }): IResult<unknown> {
-    const owned = this.ownedBy(actorId);
+  describe({
+    actorId,
+    actsForHost = false,
+    description,
+  }: {
+    actorId: string;
+    actsForHost?: boolean;
+    description: ListingDescription;
+  }): IResult<unknown> {
+    const owned = this.ownedBy(actorId, actsForHost);
     if (owned.isFailure()) return owned;
 
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingArchived());
@@ -405,8 +455,16 @@ export class Listing extends AggregateRoot {
   }
 
   /** Sets the shortest and the longest stay the listing takes, at any time until the listing is archived. */
-  setStayLimits({ actorId, limits }: { actorId: string; limits: StayLimits }): IResult<unknown> {
-    const owned = this.ownedBy(actorId);
+  setStayLimits({
+    actorId,
+    actsForHost = false,
+    limits,
+  }: {
+    actorId: string;
+    actsForHost?: boolean;
+    limits: StayLimits;
+  }): IResult<unknown> {
+    const owned = this.ownedBy(actorId, actsForHost);
     if (owned.isFailure()) return owned;
 
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingArchived());
@@ -420,8 +478,16 @@ export class Listing extends AggregateRoot {
    * Sets how the bookings of the listing are confirmed, at any time until the listing is archived. The mode is a value the
    * domain allows (`instant` or `request`), refused as InvalidBookingMode otherwise. A request already made stays one.
    */
-  setBookingMode({ actorId, mode }: { actorId: string; mode: string }): IResult<unknown> {
-    const owned = this.ownedBy(actorId);
+  setBookingMode({
+    actorId,
+    actsForHost = false,
+    mode,
+  }: {
+    actorId: string;
+    actsForHost?: boolean;
+    mode: string;
+  }): IResult<unknown> {
+    const owned = this.ownedBy(actorId, actsForHost);
     if (owned.isFailure()) return owned;
 
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingArchived());
@@ -433,8 +499,16 @@ export class Listing extends AggregateRoot {
   }
 
   /** Declares the city's tourist tax of the listing, at any time until the listing is archived. A quote given before keeps its own. */
-  declareTouristTax({ actorId, tax }: { actorId: string; tax: TouristTax }): IResult<unknown> {
-    const owned = this.ownedBy(actorId);
+  declareTouristTax({
+    actorId,
+    actsForHost = false,
+    tax,
+  }: {
+    actorId: string;
+    actsForHost?: boolean;
+    tax: TouristTax;
+  }): IResult<unknown> {
+    const owned = this.ownedBy(actorId, actsForHost);
     if (owned.isFailure()) return owned;
 
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingArchived());
@@ -445,8 +519,16 @@ export class Listing extends AggregateRoot {
   }
 
   /** Replaces the whole set of amenities of the listing, at any time until the listing is archived. */
-  declareAmenities({ actorId, amenities }: { actorId: string; amenities: Amenities }): IResult<unknown> {
-    const owned = this.ownedBy(actorId);
+  declareAmenities({
+    actorId,
+    actsForHost = false,
+    amenities,
+  }: {
+    actorId: string;
+    actsForHost?: boolean;
+    amenities: Amenities;
+  }): IResult<unknown> {
+    const owned = this.ownedBy(actorId, actsForHost);
     if (owned.isFailure()) return owned;
 
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingArchived());
@@ -457,8 +539,16 @@ export class Listing extends AggregateRoot {
   }
 
   /** Declares the house rules of the listing, at any time until the listing is archived. A quote given before keeps its own (ADR 15). */
-  declareHouseRules({ actorId, rules }: { actorId: string; rules: HouseRules }): IResult<unknown> {
-    const owned = this.ownedBy(actorId);
+  declareHouseRules({
+    actorId,
+    actsForHost = false,
+    rules,
+  }: {
+    actorId: string;
+    actsForHost?: boolean;
+    rules: HouseRules;
+  }): IResult<unknown> {
+    const owned = this.ownedBy(actorId, actsForHost);
     if (owned.isFailure()) return owned;
 
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingArchived());
@@ -469,8 +559,16 @@ export class Listing extends AggregateRoot {
   }
 
   /** A draft, or a suspended listing, becomes published: travellers can find and book it. */
-  publish({ actorId, at = new Date().toISOString() }: { actorId: string; at?: string }): IResult<unknown> {
-    const owned = this.ownedBy(actorId);
+  publish({
+    actorId,
+    actsForHost = false,
+    at = new Date().toISOString(),
+  }: {
+    actorId: string;
+    actsForHost?: boolean;
+    at?: string;
+  }): IResult<unknown> {
+    const owned = this.ownedBy(actorId, actsForHost);
     if (owned.isFailure()) return owned;
 
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingArchived());
@@ -483,8 +581,8 @@ export class Listing extends AggregateRoot {
   }
 
   /** A published listing is suspended: nobody can book it until its host publishes it again. */
-  suspend({ actorId }: { actorId: string }): IResult<unknown> {
-    const owned = this.ownedBy(actorId);
+  suspend({ actorId, actsForHost = false }: { actorId: string; actsForHost?: boolean }): IResult<unknown> {
+    const owned = this.ownedBy(actorId, actsForHost);
     if (owned.isFailure()) return owned;
 
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingArchived());
@@ -496,8 +594,8 @@ export class Listing extends AggregateRoot {
   }
 
   /** Archived from any state; an archived listing changes no more. */
-  archive({ actorId }: { actorId: string }): IResult<unknown> {
-    const owned = this.ownedBy(actorId);
+  archive({ actorId, actsForHost = false }: { actorId: string; actsForHost?: boolean }): IResult<unknown> {
+    const owned = this.ownedBy(actorId, actsForHost);
     if (owned.isFailure()) return owned;
 
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingArchived());
@@ -550,8 +648,13 @@ export class Listing extends AggregateRoot {
     };
   }
 
-  private ownedBy(actorId: string): IResult<unknown> {
-    return actorId === this.hostId ? Result.ok() : Result.fail(new NotTheHost());
+  /**
+   * The host acts on the listing, and so does a manager of the organisation it is in, which the handler reads and says so as
+   * `actsForHost` (ADR 28). A manager has no authority over a listing in no organisation, and the host alone moves a listing.
+   */
+  private ownedBy(actorId: string, actsForHost = false): IResult<unknown> {
+    if (actorId === this.hostId) return Result.ok();
+    return actsForHost && this.#organisationId !== null ? Result.ok() : Result.fail(new NotTheHost());
   }
 
   private fact() {
