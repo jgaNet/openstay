@@ -13,6 +13,8 @@ import { ArrivalDaysFields } from '@Contexts/Listings/Domain/Listing/ArrivalDays
 export interface PublishedListing {
   id: string;
   hostId: string;
+  /** The organisation the listing belongs to, or null while its host keeps it alone. */
+  organisationId: string | null;
   title: string;
   city: string;
   capacity: number;

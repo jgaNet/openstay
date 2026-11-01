@@ -6,8 +6,9 @@ import { IOrganisationQueries } from '@Contexts/Accounts/Application/Ports/IOrga
 import { OrganisationView } from '@Contexts/Accounts/Application/ReadModel/OrganisationView';
 
 /**
- * The owner of an organisation reads it. Anyone else is told it does not exist: an organisation no one but its owner
- * may see is not found for the others, as a listing a caller does not see is.
+ * The owner of an organisation and each of its members reads it, with its members. Anyone else is told it does not
+ * exist: an organisation no one but its owner and its members may see is not found for the others, as a listing a caller
+ * does not see is.
  */
 export class GetOrganisationQueryHandler extends QueryHandler<
   IOrganisationQueries,
@@ -19,7 +20,9 @@ export class GetOrganisationQueryHandler extends QueryHandler<
     if (reader.isFailure()) return reader;
 
     const view = await this.queries.findView(id);
-    if (!view || view.ownerId !== reader.data.value) {
+    const who = reader.data.value;
+    const seen = view !== undefined && (view.ownerId === who || view.members.some(member => member.accountId === who));
+    if (!view || !seen) {
       return Result.fail(new NotFoundException('Accounts', 'Organisation not found', { id }));
     }
     return Result.ok(view);

@@ -4,3 +4,7 @@ export { SignInCommandEvent } from '@Contexts/Accounts/Application/Commands/Sign
 export { SignInCommandHandler } from '@Contexts/Accounts/Application/Commands/SignIn/SignInCommandHandler';
 export { CreateOrganisationCommandEvent } from '@Contexts/Accounts/Application/Commands/CreateOrganisation/CreateOrganisationCommandEvent';
 export { CreateOrganisationCommandHandler } from '@Contexts/Accounts/Application/Commands/CreateOrganisation/CreateOrganisationCommandHandler';
+export { AddMemberCommandEvent } from '@Contexts/Accounts/Application/Commands/AddMember/AddMemberCommandEvent';
+export { AddMemberCommandHandler } from '@Contexts/Accounts/Application/Commands/AddMember/AddMemberCommandHandler';
+export { RemoveMemberCommandEvent } from '@Contexts/Accounts/Application/Commands/RemoveMember/RemoveMemberCommandEvent';
+export { RemoveMemberCommandHandler } from '@Contexts/Accounts/Application/Commands/RemoveMember/RemoveMemberCommandHandler';

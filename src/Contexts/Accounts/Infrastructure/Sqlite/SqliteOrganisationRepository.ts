@@ -2,6 +2,7 @@ import { ConcurrencyConflictException, Id, IResult, Result } from '@Architecture
 
 import { Organisation } from '@Contexts/Accounts/Domain/Organisation/Organisation';
 import { IOrganisationRepository } from '@Contexts/Accounts/Domain/Organisation/Ports/IOrganisationRepository';
+import { OrganisationPermission } from '@Contexts/Accounts/Domain/Organisation/Permission';
 
 import type { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
 
@@ -26,12 +27,16 @@ export class SqliteOrganisationRepository implements IOrganisationRepository {
     const listings = this.db.writer
       .prepare('SELECT listing_id FROM organisation_listings WHERE organisation_id = ? ORDER BY rowid')
       .all(id.value) as { listing_id: string }[];
+    const members = this.db.writer
+      .prepare('SELECT account_id, permission FROM organisation_members WHERE organisation_id = ? ORDER BY rowid')
+      .all(id.value) as { account_id: string; permission: OrganisationPermission }[];
     return Organisation.fromSnapshot({
       id: row.id,
       name: row.name,
       ownerId: row.owner_id,
       createdAt: row.created_at,
       listingIds: listings.map(listing => listing.listing_id),
+      members: members.map(member => ({ accountId: member.account_id, permission: member.permission })),
       version: Number(row.version),
     });
   }
@@ -55,10 +60,16 @@ export class SqliteOrganisationRepository implements IOrganisationRepository {
         }
       }
       this.db.writer.prepare('DELETE FROM organisation_listings WHERE organisation_id = ?').run(id);
-      const insert = this.db.writer.prepare(
+      const insertListing = this.db.writer.prepare(
         'INSERT INTO organisation_listings (organisation_id, listing_id) VALUES (?, ?)',
       );
-      for (const listingId of snapshot.listingIds) insert.run(id, listingId);
+      for (const listingId of snapshot.listingIds) insertListing.run(id, listingId);
+
+      this.db.writer.prepare('DELETE FROM organisation_members WHERE organisation_id = ?').run(id);
+      const insertMember = this.db.writer.prepare(
+        'INSERT INTO organisation_members (organisation_id, account_id, permission) VALUES (?, ?, ?)',
+      );
+      for (const member of snapshot.members) insertMember.run(id, member.accountId, member.permission);
       return Result.ok();
     } catch (error) {
       return Result.fail(error);

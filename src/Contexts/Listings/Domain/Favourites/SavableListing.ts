@@ -12,7 +12,7 @@ import { ListingNotSaveable } from '@Contexts/Listings/Domain/Favourites/Favouri
  * of its host's, a suspended or an archived one) is refused, whoever asks.
  */
 export function requireSavable(listingId: string, listing: Listing | undefined, callerId: string): IResult {
-  if (!listing || !seenBy({ hostId: listing.hostId, status: listing.status }, callerId)) {
+  if (!listing || !seenBy({ hostId: listing.hostId, status: listing.status }, { id: callerId, memberOf: [] })) {
     return Result.fail(new NotFoundException('Listings', 'Listing not found', { id: listingId }));
   }
   if (listing.status !== ListingStatus.PUBLISHED) {

@@ -9,8 +9,12 @@ import {
   SignUpCommandHandler,
 } from '@Contexts/Accounts/Application/Commands';
 import {
+  AddMemberCommandEvent,
+  AddMemberCommandHandler,
   CreateOrganisationCommandEvent,
   CreateOrganisationCommandHandler,
+  RemoveMemberCommandEvent,
+  RemoveMemberCommandHandler,
 } from '@Contexts/Accounts/Application/Commands';
 import {
   GetMyAccountQueryHandler,
@@ -44,6 +48,9 @@ const organisationQueries = new SqliteOrganisationQueries(applicationDatabase);
 /** Who owns an organisation: what Listings adapts to its own Collaborators port. */
 export const organisationOwners = organisationQueries;
 
+/** Who is a member of an organisation, and with which permission: what Listings and Booking adapt to their own Collaborators ports. */
+export const organisationMembers = organisationQueries;
+
 /** What other contexts read of accounts' roles: the answer Listings adapts to its own Hosts port. */
 export const accountRoles = queries;
 
@@ -59,6 +66,8 @@ export const localAccountsModule = new Module({
       event: CreateOrganisationCommandEvent,
       handlers: [new CreateOrganisationCommandHandler(organisations, new RolesOrganisationHosts(queries))],
     },
+    { event: AddMemberCommandEvent, handlers: [new AddMemberCommandHandler(organisations, accounts)] },
+    { event: RemoveMemberCommandEvent, handlers: [new RemoveMemberCommandHandler(organisations)] },
   ],
   queries: [
     new GetMyAccountQueryHandler(queries),

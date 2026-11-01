@@ -1,3 +1,4 @@
+import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborators';
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
@@ -12,7 +13,10 @@ import { SetBookingModeCommandEvent } from '@Contexts/Listings/Application/Comma
  * A request already made stays a request whatever the mode becomes; Booking reads the mode when a booking is made.
  */
 export class SetBookingModeCommandHandler extends CommandHandler<SetBookingModeCommandEvent> {
-  constructor(private readonly listings: IListingRepository) {
+  constructor(
+    private readonly listings: IListingRepository,
+    private readonly collaborators: ICollaborators,
+  ) {
     super();
   }
 
@@ -20,7 +24,7 @@ export class SetBookingModeCommandHandler extends CommandHandler<SetBookingModeC
     const caller = requireSignedIn(context, 'Listings');
     if (caller.isFailure()) return caller;
 
-    const loaded = await loadListingOf(this.listings, event.payload.id, caller.data.value);
+    const loaded = await loadListingOf(this.listings, this.collaborators, event.payload.id, caller.data.value);
     if (loaded.isFailure()) return loaded;
 
     const mode = BookingMode.from(event.payload.mode);

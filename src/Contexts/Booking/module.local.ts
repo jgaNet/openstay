@@ -46,9 +46,10 @@ import { ListingsTerms } from '@Contexts/Booking/Infrastructure/Listings/Listing
 import { AccountsTravellers } from '@Contexts/Booking/Infrastructure/Accounts/AccountsTravellers';
 import { AccountsHosts } from '@Contexts/Booking/Infrastructure/Accounts/AccountsHosts';
 import { AccountsContactDetails } from '@Contexts/Booking/Infrastructure/Accounts/AccountsContactDetails';
+import { AccountsCollaborators } from '@Contexts/Booking/Infrastructure/Accounts/AccountsCollaborators';
 import { SqliteQuoteQueries } from '@Contexts/Booking/Infrastructure/Sqlite/SqliteQuoteQueries';
 import { SqliteQuoteRepository } from '@Contexts/Booking/Infrastructure/Sqlite/SqliteQuoteRepository';
-import { accountContacts, accountRoles } from '@Contexts/Accounts/module.local';
+import { accountContacts, accountRoles, organisationMembers } from '@Contexts/Accounts/module.local';
 import { quoteTtlSeconds } from '@Bootstrap/Fastify/quoteTtl';
 import { bookingRequestTtlSeconds } from '@Bootstrap/Fastify/bookingRequestTtl';
 import { SqliteListingCalendarQueries } from '@Contexts/Booking/Infrastructure/Sqlite/SqliteListingCalendarQueries';
@@ -60,8 +61,11 @@ import { holdTtlSeconds } from '@Bootstrap/Fastify/holdTtl';
 import { BookingConfirmedEvent, BookingRequestedEvent } from '@Contexts/Booking/Domain/Booking/Events/BookingEvents';
 import { listingTermsQueries, publishedListingQueries } from '@Contexts/Listings/module.local';
 
+/** Who is a manager or a viewer of an organisation is Accounts' fact, asked through Booking's own Collaborators port (docs/adr/0025-collaborators-and-permissions.md). */
+const collaborators = new AccountsCollaborators(organisationMembers);
+
 /** Booking reads listings through its own port, answered from Listings' read side (ADR 3, ADR 4). */
-const listingTerms = new ListingsTerms(publishedListingQueries, listingTermsQueries);
+const listingTerms = new ListingsTerms(publishedListingQueries, listingTermsQueries, collaborators);
 
 /** Each listing's calendar, and the nights it reads, over the application's database (docs/adr/0002). */
 const calendars = new SqliteListingCalendarRepository(applicationDatabase);
@@ -106,12 +110,18 @@ export const bookingRequestSweep = new ExpireBookingRequestsSweep(bookings, cale
 export const localBookingModule = new Module({
   name: 'Booking',
   commands: [
-    { event: BlockNightsCommandEvent, handlers: [new BlockNightsCommandHandler(listingTerms, calendars)] },
+    {
+      event: BlockNightsCommandEvent,
+      handlers: [new BlockNightsCommandHandler(listingTerms, calendars, collaborators)],
+    },
     {
       event: BlockNightsInListingsCommandEvent,
-      handlers: [new BlockNightsInListingsCommandHandler(listingTerms, calendars)],
+      handlers: [new BlockNightsInListingsCommandHandler(listingTerms, calendars, collaborators)],
     },
-    { event: UnblockNightsCommandEvent, handlers: [new UnblockNightsCommandHandler(listingTerms, calendars)] },
+    {
+      event: UnblockNightsCommandEvent,
+      handlers: [new UnblockNightsCommandHandler(listingTerms, calendars, collaborators)],
+    },
     {
       event: QuoteStayCommandEvent,
       handlers: [new QuoteStayCommandHandler(listingTerms, travellers, calendarQueries, quotes, quoteTtlSeconds())],
@@ -132,15 +142,15 @@ export const localBookingModule = new Module({
     },
     {
       event: AcceptBookingRequestCommandEvent,
-      handlers: [new AcceptBookingRequestCommandHandler(bookings)],
+      handlers: [new AcceptBookingRequestCommandHandler(bookings, listingTerms, collaborators)],
     },
     {
       event: DeclineBookingRequestCommandEvent,
-      handlers: [new DeclineBookingRequestCommandHandler(bookings, calendars)],
+      handlers: [new DeclineBookingRequestCommandHandler(bookings, calendars, listingTerms, collaborators)],
     },
     {
       event: CancelBookingCommandEvent,
-      handlers: [new CancelBookingCommandHandler(bookings, calendars)],
+      handlers: [new CancelBookingCommandHandler(bookings, calendars, listingTerms, collaborators)],
     },
     {
       event: ChangeBookingDatesCommandEvent,
@@ -173,10 +183,10 @@ export const localBookingModule = new Module({
     new SearchListingsQueryHandler(listingTerms, calendarQueries),
     new GetCalendarQueryHandler(listingTerms, calendarQueries),
     new GetQuoteQueryHandler(quoteQueries),
-    new GetBookingQueryHandler(bookingQueries, contacts),
-    new GetBookingHistoryQueryHandler(bookingQueries),
+    new GetBookingQueryHandler(bookingQueries, contacts, listingTerms, collaborators),
+    new GetBookingHistoryQueryHandler(bookingQueries, listingTerms, collaborators),
     new GetMyBookingsQueryHandler(bookingQueries),
-    new GetListingBookingsQueryHandler(listingTerms, bookingQueries),
+    new GetListingBookingsQueryHandler(listingTerms, bookingQueries, collaborators),
     new GetMyHoldsQueryHandler(holdQueries),
     new GetHostBookingsQueryHandler(listingTerms, hosts, bookingQueries),
     new GetHostOccupancyQueryHandler(listingTerms, hosts, calendarQueries),

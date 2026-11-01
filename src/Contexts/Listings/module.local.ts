@@ -2,7 +2,7 @@ import { Module } from '@Architecture/Application';
 
 import { applicationDatabase } from '@Bootstrap/Fastify/database';
 
-import { accountRoles, organisationOwners } from '@Contexts/Accounts/module.local';
+import { accountRoles, organisationMembers, organisationOwners } from '@Contexts/Accounts/module.local';
 import { ListingMovedToOrganisationEvent } from '@Contexts/Listings/Domain/Listing/Events/OrganisationEvents';
 import { ListingMovedToOrganisationHandler } from '@Contexts/Listings/Application/Events/ListingMovedToOrganisationHandler';
 import {
@@ -81,44 +81,56 @@ export const listingTermsQueries = queries;
 /** Who is a host is Accounts' fact, asked through Listings' own Hosts port. */
 const hosts = new AccountsHosts(accountRoles);
 
-/** Who owns an organisation is Accounts' fact, asked through Listings' own Collaborators port. */
-const collaborators = new AccountsCollaborators(organisationOwners);
+/** Who owns an organisation, and who is a member of it, is Accounts' fact, asked through Listings' own Collaborators port. */
+const collaborators = new AccountsCollaborators(organisationOwners, organisationMembers);
 
 export const localListingsModule = new Module({
   name: 'Listings',
   commands: [
     { event: DraftListingCommandEvent, handlers: [new DraftListingCommandHandler(listings, hosts)] },
-    { event: DescribeListingCommandEvent, handlers: [new DescribeListingCommandHandler(listings)] },
-    { event: SetBookingModeCommandEvent, handlers: [new SetBookingModeCommandHandler(listings)] },
-    { event: SetStayLimitsCommandEvent, handlers: [new SetStayLimitsCommandHandler(listings)] },
-    { event: SetSeasonalPriceCommandEvent, handlers: [new SetSeasonalPriceCommandHandler(listings)] },
-    { event: ClearSeasonalPricesCommandEvent, handlers: [new ClearSeasonalPricesCommandHandler(listings)] },
+    { event: DescribeListingCommandEvent, handlers: [new DescribeListingCommandHandler(listings, collaborators)] },
+    { event: SetBookingModeCommandEvent, handlers: [new SetBookingModeCommandHandler(listings, collaborators)] },
+    { event: SetStayLimitsCommandEvent, handlers: [new SetStayLimitsCommandHandler(listings, collaborators)] },
+    {
+      event: SetSeasonalPriceCommandEvent,
+      handlers: [new SetSeasonalPriceCommandHandler(listings, collaborators)],
+    },
+    {
+      event: ClearSeasonalPricesCommandEvent,
+      handlers: [new ClearSeasonalPricesCommandHandler(listings, collaborators)],
+    },
     {
       event: SetSeasonalPriceInListingsCommandEvent,
-      handlers: [new SetSeasonalPriceInListingsCommandHandler(listings)],
+      handlers: [new SetSeasonalPriceInListingsCommandHandler(listings, collaborators)],
     },
-    { event: SetDiscountsCommandEvent, handlers: [new SetDiscountsCommandHandler(listings)] },
-    { event: SetBookingWindowCommandEvent, handlers: [new SetBookingWindowCommandHandler(listings)] },
-    { event: SetArrivalDaysCommandEvent, handlers: [new SetArrivalDaysCommandHandler(listings)] },
-    { event: LocateListingCommandEvent, handlers: [new LocateListingCommandHandler(listings)] },
-    { event: DeclareTouristTaxCommandEvent, handlers: [new DeclareTouristTaxCommandHandler(listings)] },
-    { event: DeclareAmenitiesCommandEvent, handlers: [new DeclareAmenitiesCommandHandler(listings)] },
-    { event: DeclareHouseRulesCommandEvent, handlers: [new DeclareHouseRulesCommandHandler(listings)] },
-    { event: PublishListingCommandEvent, handlers: [new PublishListingCommandHandler(listings)] },
-    { event: SuspendListingCommandEvent, handlers: [new SuspendListingCommandHandler(listings)] },
+    { event: SetDiscountsCommandEvent, handlers: [new SetDiscountsCommandHandler(listings, collaborators)] },
+    { event: SetBookingWindowCommandEvent, handlers: [new SetBookingWindowCommandHandler(listings, collaborators)] },
+    { event: SetArrivalDaysCommandEvent, handlers: [new SetArrivalDaysCommandHandler(listings, collaborators)] },
+    { event: LocateListingCommandEvent, handlers: [new LocateListingCommandHandler(listings, collaborators)] },
+    {
+      event: DeclareTouristTaxCommandEvent,
+      handlers: [new DeclareTouristTaxCommandHandler(listings, collaborators)],
+    },
+    { event: DeclareAmenitiesCommandEvent, handlers: [new DeclareAmenitiesCommandHandler(listings, collaborators)] },
+    {
+      event: DeclareHouseRulesCommandEvent,
+      handlers: [new DeclareHouseRulesCommandHandler(listings, collaborators)],
+    },
+    { event: PublishListingCommandEvent, handlers: [new PublishListingCommandHandler(listings, collaborators)] },
+    { event: SuspendListingCommandEvent, handlers: [new SuspendListingCommandHandler(listings, collaborators)] },
     {
       event: MoveListingToOrganisationCommandEvent,
       handlers: [new MoveListingToOrganisationCommandHandler(listings, collaborators)],
     },
-    { event: ArchiveListingCommandEvent, handlers: [new ArchiveListingCommandHandler(listings)] },
+    { event: ArchiveListingCommandEvent, handlers: [new ArchiveListingCommandHandler(listings, collaborators)] },
     { event: FavouriteListingCommandEvent, handlers: [new FavouriteListingCommandHandler(listings, favourites)] },
     { event: UnfavouriteListingCommandEvent, handlers: [new UnfavouriteListingCommandHandler(favourites)] },
   ],
   domainEvents: [{ event: ListingMovedToOrganisationEvent, handlers: [new ListingMovedToOrganisationHandler()] }],
   queries: [
-    new GetListingQueryHandler(queries),
-    new GetMyListingsQueryHandler(queries),
+    new GetListingQueryHandler(queries, collaborators),
+    new GetMyListingsQueryHandler(queries, collaborators),
     new GetMyFavouritesQueryHandler(favouriteQueries),
-    new GetNightlyPricesQueryHandler(queries),
+    new GetNightlyPricesQueryHandler(queries, collaborators),
   ],
 });

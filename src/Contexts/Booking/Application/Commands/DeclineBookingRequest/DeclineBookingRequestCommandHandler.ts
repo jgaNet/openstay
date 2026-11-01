@@ -1,3 +1,5 @@
+import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import { ICollaborators } from '@Contexts/Booking/Application/Ports/ICollaborators';
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
@@ -15,6 +17,8 @@ export class DeclineBookingRequestCommandHandler extends CommandHandler<DeclineB
   constructor(
     private readonly bookings: IBookingRepository,
     private readonly calendars: IListingCalendarRepository,
+    private readonly listings: IListingTerms,
+    private readonly collaborators: ICollaborators,
   ) {
     super();
   }
@@ -23,7 +27,13 @@ export class DeclineBookingRequestCommandHandler extends CommandHandler<DeclineB
     const caller = requireSignedIn(context, 'Booking');
     if (caller.isFailure()) return caller;
 
-    const loaded = await loadBookingOf(this.bookings, event.payload.id, caller.data.value);
+    const loaded = await loadBookingOf(
+      this.bookings,
+      this.listings,
+      this.collaborators,
+      event.payload.id,
+      caller.data.value,
+    );
     if (loaded.isFailure()) return loaded;
 
     const booking = loaded.data;

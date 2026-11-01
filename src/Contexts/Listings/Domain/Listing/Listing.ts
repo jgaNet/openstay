@@ -16,7 +16,7 @@ import { Discounts } from '@Contexts/Listings/Domain/Listing/Discounts';
 import { BookingWindow } from '@Contexts/Listings/Domain/Listing/BookingWindow';
 import { ArrivalDays } from '@Contexts/Listings/Domain/Listing/ArrivalDays';
 import { BookingMode } from '@Contexts/Listings/Domain/Listing/BookingMode';
-import { seenBy } from '@Contexts/Listings/Domain/Listing/ListingVisibility';
+import { OrganisationAccess, seenBy } from '@Contexts/Listings/Domain/Listing/ListingVisibility';
 import {
   ListingArchivedEvent,
   ListingDescribedEvent,
@@ -260,12 +260,22 @@ export class Listing extends AggregateRoot {
    * Only its host changes a listing. A caller who does not see it at all is told it does not exist;
    * one who sees it but is not its host is refused as not theirs.
    */
-  authorize(callerId: string): IResult {
-    if (!seenBy({ hostId: this.#hostId, status: this.#status }, callerId)) {
-      return Result.fail(new NotFoundException('Listings', 'Listing not found', { id: this.id.value }));
+  authorize(callerId: string, access: OrganisationAccess | undefined): IResult {
+    const memberOf = access !== undefined && this.#organisationId !== undefined ? [this.#organisationId] : [];
+    const seen = seenBy(
+      { hostId: this.#hostId, status: this.#status, organisationId: this.#organisationId },
+      { id: callerId, memberOf },
+    );
+    if (!seen) return Result.fail(new NotFoundException('Listings', 'Listing not found', { id: this.id.value }));
+    if (callerId !== this.#hostId && access !== 'manager') {
+      return Result.fail(new ListingNotYours({ listingId: this.id.value }));
     }
-    if (callerId !== this.#hostId) return Result.fail(new ListingNotYours({ listingId: this.id.value }));
     return Result.ok();
+  }
+
+  /** Whether the account is the host of this listing: the one who may move it into an organisation. */
+  isHostedBy(callerId: string): boolean {
+    return callerId === this.#hostId;
   }
 
   /**
@@ -492,6 +502,11 @@ export class Listing extends AggregateRoot {
 
   get hostId(): string {
     return this.#hostId;
+  }
+
+  /** The organisation the listing belongs to, or undefined while its host keeps it alone. */
+  get organisationId(): string | undefined {
+    return this.#organisationId;
   }
 
   get description(): ListingDescription {

@@ -77,15 +77,16 @@ export class SqliteBookingQueries implements IBookingQueries {
   async findHistory(id: string, at: Date = new Date()): Promise<BookingHistoryView | undefined> {
     const row = this.db.reader
       .prepare(
-        `SELECT id, status, created_at, expires_at, traveller_id, host_id, cancelled_by, cancelled_at
+        `SELECT id, listing_id, status, created_at, expires_at, traveller_id, host_id, cancelled_by, cancelled_at
          FROM bookings WHERE id = ?`,
       )
-      .get(id) as HistoryRow | undefined;
+      .get(id) as (HistoryRow & { listing_id: string }) | undefined;
     if (!row) return undefined;
 
     const expiresAt = row.expires_at ? new Date(row.expires_at) : undefined;
     const steps = historyAt(stepsOf(this.db.reader, row), expiresAt, at);
     return {
+      listingId: row.listing_id,
       travellerId: row.traveller_id,
       hostId: row.host_id,
       steps: steps.map(step => ({ status: step.status, by: step.by, at: step.at.toISOString() })),

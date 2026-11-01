@@ -6,12 +6,15 @@ import {
 import { IListingTermsQueries, ListingTermsRecord } from '@Contexts/Listings/Domain/Listing/Ports/IListingTermsQueries';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 import { NightlyPrice } from '@Contexts/Listings/Domain/Listing/Season';
+import { Viewer } from '@Contexts/Listings/Domain/Listing/ListingVisibility';
 
 import { ListingsTerms } from '@Contexts/Booking/Infrastructure/Listings/ListingsTerms';
+import { ICollaborators } from '@Contexts/Booking/Application/Ports/ICollaborators';
 
 const listing = (id: string, nightlyPrice: number): PublishedListing => ({
   id,
   hostId: `host-of-${id}`,
+  organisationId: null,
   title: `Place ${id}`,
   city: 'Porto',
   capacity: 2,
@@ -47,8 +50,8 @@ class TermsDouble implements IListingTermsQueries {
     private readonly held: ListingTermsRecord | undefined,
     private readonly nights: NightlyPrice[] | undefined = undefined,
   ) {}
-  async visibleTerms(id: string, callerId: string | undefined): Promise<ListingTermsRecord | undefined> {
-    this.asked.push({ id, callerId });
+  async visibleTerms(id: string, viewer: Viewer): Promise<ListingTermsRecord | undefined> {
+    this.asked.push({ id, callerId: viewer.id });
     return this.held;
   }
   async hostedBy(): Promise<ListingTermsRecord[]> {
@@ -56,22 +59,28 @@ class TermsDouble implements IListingTermsQueries {
   }
   async visibleNightlyPrices(
     id: string,
-    callerId: string | undefined,
+    viewer: Viewer,
     span: { from: string; to: string },
   ): Promise<NightlyPrice[] | undefined> {
-    this.askedNights.push({ id, callerId, from: span.from, to: span.to });
+    this.askedNights.push({ id, callerId: viewer.id, from: span.from, to: span.to });
     return this.nights;
   }
 }
 
 const noTerms = new TermsDouble(undefined);
 
+/** Booking's Collaborators as a double: no account is a member of any organisation. */
+const nobody: ICollaborators = {
+  accessIn: async () => undefined,
+  organisationsOf: async () => [],
+};
+
 const NO_FILTERS: PublishedListingFilters = { amenities: [], pets: false };
 
 describe('ListingsTerms', () => {
   it('keeps the order the read side gives, and adds and drops no listing', async () => {
     const held = [listing('first', 6000), listing('second', 6000), listing('third', 9500)];
-    const terms = new ListingsTerms(new PublishedListingsDouble(held), noTerms);
+    const terms = new ListingsTerms(new PublishedListingsDouble(held), noTerms, nobody);
 
     const answer = await terms.publishedIn('Porto', 2, NO_FILTERS);
 
@@ -80,7 +89,7 @@ describe('ListingsTerms', () => {
 
   it("asks the read side for the city and the guests as they are, and answers in Booking's words", async () => {
     const read = new PublishedListingsDouble([listing('only', 7000)]);
-    const answer = await new ListingsTerms(read, noTerms).publishedIn('PORTO', 2, NO_FILTERS);
+    const answer = await new ListingsTerms(read, noTerms, nobody).publishedIn('PORTO', 2, NO_FILTERS);
 
     expect(read.asked).toEqual([{ city: 'PORTO', guests: 2, filters: NO_FILTERS }]);
     expect(answer).toEqual([
@@ -110,7 +119,7 @@ describe('ListingsTerms', () => {
     const read = new PublishedListingsDouble([listing('kept', 4000)]);
     const filters = { maxNightlyPrice: 5000, amenities: ['pool' as const], pets: true };
 
-    const answer = await new ListingsTerms(read, noTerms).publishedIn('Porto', 2, filters);
+    const answer = await new ListingsTerms(read, noTerms, nobody).publishedIn('Porto', 2, filters);
 
     expect(read.asked).toEqual([{ city: 'Porto', guests: 2, filters }]);
     expect(answer.map(each => each.id)).toEqual(['kept']);
@@ -118,19 +127,22 @@ describe('ListingsTerms', () => {
 
   it('answers nothing when the read side holds nothing', async () => {
     expect(
-      await new ListingsTerms(new PublishedListingsDouble([]), noTerms).publishedIn('Porto', 1, NO_FILTERS),
+      await new ListingsTerms(new PublishedListingsDouble([]), noTerms, nobody).publishedIn('Porto', 1, NO_FILTERS),
     ).toEqual([]);
   });
 
   it('answers a listing by id as the caller may see it, and nothing when Listings hides it', async () => {
     const seen = new TermsDouble({ ...listing('draft', 8000), status: ListingStatus.DRAFT });
-    const answer = await new ListingsTerms(new PublishedListingsDouble([]), seen).visibleTo('draft', 'host-of-draft');
+    const answer = await new ListingsTerms(new PublishedListingsDouble([]), seen, nobody).visibleTo(
+      'draft',
+      'host-of-draft',
+    );
 
     expect(seen.asked).toEqual([{ id: 'draft', callerId: 'host-of-draft' }]);
     expect(answer?.hostId).toBe('host-of-draft');
     expect(answer?.status).toBe('draft');
     expect(
-      await new ListingsTerms(new PublishedListingsDouble([]), noTerms).visibleTo('gone', undefined),
+      await new ListingsTerms(new PublishedListingsDouble([]), noTerms, nobody).visibleTo('gone', undefined),
     ).toBeUndefined();
   });
 });
@@ -142,7 +154,7 @@ describe('ListingsTerms nightly prices', () => {
       { date: '2030-06-02', nightlyPrice: 7000 },
     ];
     const terms = new TermsDouble(undefined, nights);
-    const answer = await new ListingsTerms(new PublishedListingsDouble([]), terms).visibleNightlyPrices(
+    const answer = await new ListingsTerms(new PublishedListingsDouble([]), terms, nobody).visibleNightlyPrices(
       'listing-1',
       'traveller-1',
       '2030-06-01',
@@ -158,7 +170,7 @@ describe('ListingsTerms nightly prices', () => {
   });
 
   it('answers undefined when the listing is not seen', async () => {
-    const answer = await new ListingsTerms(new PublishedListingsDouble([]), noTerms).visibleNightlyPrices(
+    const answer = await new ListingsTerms(new PublishedListingsDouble([]), noTerms, nobody).visibleNightlyPrices(
       'gone',
       undefined,
       '2030-06-01',

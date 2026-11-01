@@ -9,6 +9,7 @@ export interface BookingStepView {
 
 /** A booking's history with its parties: the traveller who made it, the host of its listing, and every change, oldest first. */
 export interface BookingHistoryView {
+  listingId: string;
   travellerId: string;
   hostId: string;
   steps: BookingStepView[];

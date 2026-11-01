@@ -17,6 +17,7 @@ const terms = (
 ): ListingTerms => ({
   id,
   hostId: 'host',
+  organisationId: undefined,
   title: `Place ${id}`,
   city: 'Lisbon',
   capacity: 4,

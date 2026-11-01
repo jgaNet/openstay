@@ -1,3 +1,4 @@
+import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborators';
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
@@ -9,7 +10,10 @@ import { ClearSeasonalPricesCommandEvent } from '@Contexts/Listings/Application/
 
 /** The host of a listing clears a range of nights: the range is checked, then the listing is saved without its seasons there. */
 export class ClearSeasonalPricesCommandHandler extends CommandHandler<ClearSeasonalPricesCommandEvent> {
-  constructor(private readonly listings: IListingRepository) {
+  constructor(
+    private readonly listings: IListingRepository,
+    private readonly collaborators: ICollaborators,
+  ) {
     super();
   }
 
@@ -17,7 +21,7 @@ export class ClearSeasonalPricesCommandHandler extends CommandHandler<ClearSeaso
     const caller = requireSignedIn(context, 'Listings');
     if (caller.isFailure()) return caller;
 
-    const loaded = await loadListingOf(this.listings, event.payload.id, caller.data.value);
+    const loaded = await loadListingOf(this.listings, this.collaborators, event.payload.id, caller.data.value);
     if (loaded.isFailure()) return loaded;
 
     const span = NightSpan.from({ from: event.payload.from, to: event.payload.to });

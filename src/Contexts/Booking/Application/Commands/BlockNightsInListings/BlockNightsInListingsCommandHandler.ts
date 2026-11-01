@@ -3,7 +3,8 @@ import { IResult, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
-import { requireHostOf } from '@Contexts/Booking/Application/Commands/requireHostOf';
+import { requireManagerOf } from '@Contexts/Booking/Application/Access/listingAccess';
+import { ICollaborators } from '@Contexts/Booking/Application/Ports/ICollaborators';
 import { BlockNightsInListingsCommandEvent } from '@Contexts/Booking/Application/Commands/BlockNightsInListings/BlockNightsInListingsCommandEvent';
 import { ListingCalendar } from '@Contexts/Booking/Domain/ListingCalendar/ListingCalendar';
 import { NightRange } from '@Contexts/Booking/Domain/ListingCalendar/NightRange';
@@ -20,6 +21,7 @@ export class BlockNightsInListingsCommandHandler extends CommandHandler<BlockNig
   constructor(
     private readonly listings: IListingTerms,
     private readonly calendars: IListingCalendarRepository,
+    private readonly collaborators: ICollaborators,
   ) {
     super();
   }
@@ -36,8 +38,8 @@ export class BlockNightsInListingsCommandHandler extends CommandHandler<BlockNig
 
     const changed: ListingCalendar[] = [];
     for (const listingId of new Set(listingIds)) {
-      const host = await requireHostOf(this.listings, listingId, caller.data.value);
-      if (host.isFailure()) return host;
+      const managed = await requireManagerOf(this.listings, this.collaborators, listingId, caller.data.value);
+      if (managed.isFailure()) return managed;
 
       const calendar = (await this.calendars.findByListing(listingId)) ?? ListingCalendar.create({ listingId });
       const blocked = calendar.blockNights(range.data);

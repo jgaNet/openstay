@@ -45,13 +45,13 @@ export class RangeTooLong extends Exception {
   }
 }
 
-/** Only the host of a listing blocks or frees its nights. */
+/** Only the host, or a manager of the listing, blocks or frees its nights. */
 export class NotTheHost extends Exception {
   constructor({ listingId }: { listingId: string }) {
     super({
       service: SERVICE,
       type: 'NotTheHost',
-      message: 'Only the host of a listing blocks or frees its nights',
+      message: 'X',
       context: { listingId },
     });
   }

@@ -1,3 +1,4 @@
+import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborators';
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
@@ -12,7 +13,10 @@ import { SetSeasonalPriceCommandEvent } from '@Contexts/Listings/Application/Com
  * with it. A later season replaces an earlier one on the nights they share.
  */
 export class SetSeasonalPriceCommandHandler extends CommandHandler<SetSeasonalPriceCommandEvent> {
-  constructor(private readonly listings: IListingRepository) {
+  constructor(
+    private readonly listings: IListingRepository,
+    private readonly collaborators: ICollaborators,
+  ) {
     super();
   }
 
@@ -20,7 +24,7 @@ export class SetSeasonalPriceCommandHandler extends CommandHandler<SetSeasonalPr
     const caller = requireSignedIn(context, 'Listings');
     if (caller.isFailure()) return caller;
 
-    const loaded = await loadListingOf(this.listings, event.payload.id, caller.data.value);
+    const loaded = await loadListingOf(this.listings, this.collaborators, event.payload.id, caller.data.value);
     if (loaded.isFailure()) return loaded;
 
     const season = Season.from({

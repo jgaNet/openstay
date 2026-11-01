@@ -6,12 +6,24 @@ export const CreateOrganisationBodySchema = {
 
 export const OrganisationResSchema = {
   type: 'object',
-  required: ['id', 'name', 'ownerId', 'listingIds'],
+  required: ['id', 'name', 'ownerId', 'listingIds', 'members'],
   properties: {
     id: { type: 'string' },
     name: { type: 'string' },
     ownerId: { type: 'string' },
     listingIds: { type: 'array', items: { type: 'string' } },
+    members: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['accountId', 'email', 'role'],
+        properties: {
+          accountId: { type: 'string' },
+          email: { type: 'string' },
+          role: { type: 'string', enum: ['manager', 'viewer'] },
+        },
+      },
+    },
   },
 };
 

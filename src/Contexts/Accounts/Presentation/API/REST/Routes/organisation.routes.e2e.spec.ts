@@ -97,6 +97,7 @@ describe('the organisations API', () => {
       name: 'Lisbon Stays',
       ownerId: expect.any(String),
       listingIds: [placeId],
+      members: [],
     });
 
     const mine = await call(api, 'GET', '/organisations/mine', undefined, host);
@@ -151,5 +152,117 @@ describe('the organisations API', () => {
     expect((await call(api, 'GET', `/listings/${ownPlace}`, undefined, owner)).body.organisationId).toBe(
       organisationId,
     );
+  });
+
+  it('the owner brings members in as a manager or a viewer; the owner and each member read them, and no one else', async () => {
+    const api = await boot();
+    const owner = await tokenOf(api, 'owner3@example.com');
+    const manager = await tokenOf(api, 'manager@example.com', ['traveller']);
+    const viewer = await tokenOf(api, 'viewer@example.com', ['traveller']);
+    const stranger = await tokenOf(api, 'stranger@example.com', ['traveller']);
+    const organisationId = (await call(api, 'POST', '/organisations', { name: 'Team' }, owner)).body.id as string;
+    const members = `/organisations/${organisationId}/members`;
+
+    expect((await call(api, 'POST', members, { email: 'manager@example.com', role: 'manager' }, owner)).status).toBe(
+      204,
+    );
+    expect((await call(api, 'POST', members, { email: 'viewer@example.com', role: 'viewer' }, owner)).status).toBe(204);
+    // Adding an account again changes its permission: it is one membership, not two.
+    expect((await call(api, 'POST', members, { email: 'viewer@example.com', role: 'manager' }, owner)).status).toBe(
+      204,
+    );
+
+    const read = await call(api, 'GET', `/organisations/${organisationId}`, undefined, owner);
+    expect(read.body.members).toEqual([
+      { accountId: expect.any(String), email: 'manager@example.com', role: 'manager' },
+      { accountId: expect.any(String), email: 'viewer@example.com', role: 'manager' },
+    ]);
+    expect((await call(api, 'GET', `/organisations/${organisationId}`, undefined, manager)).status).toBe(200);
+    expect((await call(api, 'GET', `/organisations/${organisationId}`, undefined, viewer)).status).toBe(200);
+    expect((await call(api, 'GET', `/organisations/${organisationId}`, undefined, stranger)).status).toBe(404);
+
+    // Only the owner brings members in; the owner is no member; an unknown email and a permission that is neither are refused.
+    expect((await call(api, 'POST', members, { email: 'stranger@example.com', role: 'viewer' }, manager)).status).toBe(
+      403,
+    );
+    expect((await call(api, 'POST', members, { email: 'stranger@example.com', role: 'viewer' }, stranger)).status).toBe(
+      404,
+    );
+    expect((await call(api, 'POST', members, { email: 'owner3@example.com', role: 'viewer' }, owner)).status).toBe(422);
+    expect((await call(api, 'POST', members, { email: 'nobody@example.com', role: 'viewer' }, owner)).status).toBe(404);
+    expect((await call(api, 'POST', members, { email: 'stranger@example.com', role: 'owner' }, owner)).status).toBe(
+      422,
+    );
+  });
+
+  it('a manager acts on the organisation’s listings, a viewer only reads them, and a removed member loses both at once', async () => {
+    const api = await boot();
+    const owner = await tokenOf(api, 'owner4@example.com');
+    const manager = await tokenOf(api, 'manager2@example.com', ['traveller']);
+    const viewer = await tokenOf(api, 'viewer2@example.com', ['traveller']);
+    const outsider = await tokenOf(api, 'outsider@example.com', ['traveller']);
+    const organisationId = (await call(api, 'POST', '/organisations', { name: 'Shared' }, owner)).body.id as string;
+    const members = `/organisations/${organisationId}/members`;
+    await call(api, 'POST', members, { email: 'manager2@example.com', role: 'manager' }, owner);
+    await call(api, 'POST', members, { email: 'viewer2@example.com', role: 'viewer' }, owner);
+
+    const drafted = await call(
+      api,
+      'POST',
+      '/listings',
+      {
+        title: 'Shared place',
+        city: 'Porto',
+        capacity: 2,
+        nightlyPrice: 9000,
+        cleaningFee: 0,
+        cancellationPolicy: 'moderate',
+      },
+      owner,
+    );
+    const placeId = drafted.body.id as string;
+    const moved = await call(api, 'POST', `/listings/${placeId}/move-to-organisation`, { organisationId }, owner);
+    expect(moved.status).toBe(204);
+
+    // Both members read the draft, which lists among their own; a stranger does not see it.
+    expect((await call(api, 'GET', `/listings/${placeId}`, undefined, manager)).status).toBe(200);
+    expect((await call(api, 'GET', `/listings/${placeId}`, undefined, viewer)).status).toBe(200);
+    expect((await call(api, 'GET', `/listings/${placeId}`, undefined, outsider)).status).toBe(404);
+    const viewerLists = await call(api, 'GET', '/listings/mine', undefined, viewer);
+    expect(viewerLists.body.map((place: { id: string }) => place.id)).toEqual([placeId]);
+
+    // A manager changes the listing as its host does; a viewer changes nothing, and a manager cannot move it.
+    expect((await call(api, 'POST', `/listings/${placeId}/publish`, undefined, manager)).status).toBe(204);
+    expect((await call(api, 'POST', `/listings/${placeId}/suspend`, undefined, viewer)).status).toBe(403);
+    expect((await call(api, 'POST', `/listings/${placeId}/suspend`, undefined, manager)).status).toBe(204);
+    expect(
+      (await call(api, 'POST', `/listings/${placeId}/move-to-organisation`, { organisationId }, manager)).status,
+    ).toBe(403);
+
+    // A viewer reads the bookings of the listing; a traveller who is no member does not see the listing at all.
+    expect((await call(api, 'GET', `/listings/${placeId}/bookings`, undefined, viewer)).status).toBe(200);
+    expect((await call(api, 'GET', `/listings/${placeId}/bookings`, undefined, outsider)).status).toBe(404);
+
+    // The owner removes both members; each loses what it had at once.
+    const view = (await call(api, 'GET', `/organisations/${organisationId}`, undefined, owner)).body;
+    const accountOf = (email: string) =>
+      view.members.find((member: { email: string }) => member.email === email).accountId as string;
+    expect(
+      (await call(api, 'POST', `${members}/${accountOf('viewer2@example.com')}/remove`, undefined, owner)).status,
+    ).toBe(204);
+    expect(
+      (await call(api, 'POST', `${members}/${accountOf('manager2@example.com')}/remove`, undefined, owner)).status,
+    ).toBe(204);
+    expect(
+      (await call(api, 'POST', `${members}/${accountOf('manager2@example.com')}/remove`, undefined, owner)).status,
+    ).toBe(404);
+
+    expect((await call(api, 'GET', `/organisations/${organisationId}`, undefined, manager)).status).toBe(404);
+    // Suspended, the listing is no longer seen by a removed member: it does not exist for them.
+    expect((await call(api, 'POST', `/listings/${placeId}/archive`, undefined, manager)).status).toBe(404);
+    expect((await call(api, 'GET', '/listings/mine', undefined, viewer)).body).toEqual([]);
+    expect(
+      (await call(api, 'GET', '/listings/mine', undefined, owner)).body.map((place: { id: string }) => place.id),
+    ).toEqual([placeId]);
   });
 });

@@ -28,6 +28,7 @@ why, what it costs, and when to revisit it.
 | [22](0022-the-host-dashboard.md) | The host's dashboard: queries in Booking, the host's listings through ListingTerms, who is a host through a Hosts port |
 | [23](0023-bulk-calendar-changes.md) | Changing several calendars at once: one command, one transaction over the listings named, all or nothing |
 | [24](0024-organisations-and-the-listings-they-hold.md) | Organisations live in Accounts; the listings an organisation holds reach Accounts as an integration event |
+| [25](0025-collaborators-and-permissions.md) | Collaborators and permissions: Accounts keeps the members, and Listings and Booking each ask through a Collaborators port |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

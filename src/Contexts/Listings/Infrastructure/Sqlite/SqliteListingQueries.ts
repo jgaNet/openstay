@@ -7,7 +7,7 @@ import {
 } from '@Contexts/Listings/Domain/Listing/Ports/IPublishedListingQueries';
 import { IListingTermsQueries, ListingTermsRecord } from '@Contexts/Listings/Domain/Listing/Ports/IListingTermsQueries';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
-import { seenBy } from '@Contexts/Listings/Domain/Listing/ListingVisibility';
+import { seenBy, Viewer } from '@Contexts/Listings/Domain/Listing/ListingVisibility';
 import { inCatalogueOrder } from '@Contexts/Listings/Domain/Listing/Amenities';
 import { NightlyPriceView } from '@Contexts/Listings/Application/ReadModel/NightlyPriceView';
 import { NightSpan, NightSpanFields } from '@Contexts/Listings/Domain/Listing/NightSpan';
@@ -75,15 +75,29 @@ export class SqliteListingQueries implements IListingQueries, IPublishedListingQ
     return rows.map(toView);
   }
 
+  /** Every listing of the host and of the organisations named, whatever their state, the newest first (see IListingQueries). */
+  async listMine(hostId: string, organisationIds: readonly string[]): Promise<ListingView[]> {
+    const clauses = ['host_id = ?'];
+    const values: string[] = [hostId];
+    if (organisationIds.length > 0) {
+      clauses.push(`organisation_id IN (${organisationIds.map(() => '?').join(', ')})`);
+      values.push(...organisationIds);
+    }
+    const rows = this.db.reader
+      .prepare(`SELECT ${COLUMNS} FROM listings WHERE ${clauses.join(' OR ')} ORDER BY created_at DESC, rowid DESC`)
+      .all(...values) as ViewRow[];
+    return rows.map(toView);
+  }
+
   /**
-   * The terms of one listing, when the caller sees it (seenBy, the same rule as the listing's own page): the rule
+   * The terms of one listing, when the viewer sees it (seenBy, the same rule as the listing's own page): the rule
    * is asked here, in Listings, so the asking context never copies it.
    */
-  async visibleTerms(id: string, callerId: string | undefined): Promise<ListingTermsRecord | undefined> {
+  async visibleTerms(id: string, viewer: Viewer): Promise<ListingTermsRecord | undefined> {
     const row = this.db.reader.prepare(`SELECT ${COLUMNS} FROM listings WHERE id = ?`).get(id) as ViewRow | undefined;
     if (!row) return undefined;
     const view = toView(row);
-    return seenBy(view, callerId) ? view : undefined;
+    return seenBy(view, viewer) ? view : undefined;
   }
 
   /** The listings of a host, whatever their state, by id (see IListingTermsQueries). */
@@ -95,21 +109,13 @@ export class SqliteListingQueries implements IListingQueries, IPublishedListingQ
   }
 
   /** The nightly price of each night of a range, for a caller who sees the listing (see IListingQueries). */
-  async nightlyPrices(
-    id: string,
-    callerId: string | undefined,
-    span: NightSpanFields,
-  ): Promise<NightlyPriceView[] | undefined> {
-    return this.pricesVisibleTo(id, callerId, span);
+  async nightlyPrices(id: string, viewer: Viewer, span: NightSpanFields): Promise<NightlyPriceView[] | undefined> {
+    return this.pricesVisibleTo(id, viewer, span);
   }
 
   /** The price of each night of a range, for a caller who sees the listing (see IListingTermsQueries). */
-  async visibleNightlyPrices(
-    id: string,
-    callerId: string | undefined,
-    span: NightSpanFields,
-  ): Promise<NightlyPrice[] | undefined> {
-    return this.pricesVisibleTo(id, callerId, span);
+  async visibleNightlyPrices(id: string, viewer: Viewer, span: NightSpanFields): Promise<NightlyPrice[] | undefined> {
+    return this.pricesVisibleTo(id, viewer, span);
   }
 
   /**
@@ -117,11 +123,11 @@ export class SqliteListingQueries implements IListingQueries, IPublishedListingQ
    * read only for the range, and the seen rule is the one of visibleTerms. A range that is not valid is a programming
    * error here: the callers name ranges they have already checked.
    */
-  private pricesVisibleTo(id: string, callerId: string | undefined, span: NightSpanFields): NightlyPrice[] | undefined {
+  private pricesVisibleTo(id: string, viewer: Viewer, span: NightSpanFields): NightlyPrice[] | undefined {
     const row = this.db.reader.prepare(`SELECT ${COLUMNS} FROM listings WHERE id = ?`).get(id) as ViewRow | undefined;
     if (!row) return undefined;
     const view = toView(row);
-    if (!seenBy(view, callerId)) return undefined;
+    if (!seenBy(view, viewer)) return undefined;
 
     const range = NightSpan.from(span);
     if (range.isFailure()) throw new Error(`The range of nights ${span.from} to ${span.to} was not checked`);

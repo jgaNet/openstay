@@ -5,14 +5,18 @@ import { DiscountsFields } from '@Contexts/Listings/Domain/Listing/Discounts';
 import { BookingWindowFields } from '@Contexts/Listings/Domain/Listing/BookingWindow';
 import { ArrivalDaysFields } from '@Contexts/Listings/Domain/Listing/ArrivalDays';
 import { NightlyPrice } from '@Contexts/Listings/Domain/Listing/Season';
+import { Viewer } from '@Contexts/Listings/Domain/Listing/ListingVisibility';
 
 /**
  * A listing's terms as another context reads them, in Listings' own words: what a stay at it costs, under which
- * conditions and between which nights, with its host and its state, and nothing that would let the reader change it.
+ * conditions and between which nights, with its host, its organisation and its state, and nothing that would let the
+ * reader change it.
  */
 export interface ListingTermsRecord {
   id: string;
   hostId: string;
+  /** The organisation the listing belongs to, or null while its host keeps it alone. */
+  organisationId: string | null;
   title: string;
   city: string;
   capacity: number;
@@ -38,10 +42,11 @@ export interface ListingTermsRecord {
  */
 export interface IListingTermsQueries {
   /**
-   * The terms of the listing with this id, when the caller sees it: a published listing anyone sees; a draft, a
-   * suspended or an archived one only its host (seenBy). For anyone else it is undefined, as for an id never used.
+   * The terms of the listing with this id, when the viewer sees it: a published listing anyone sees; a draft, a
+   * suspended or an archived one only its host and the members of its organisation (seenBy). For anyone else it is
+   * undefined, as for an id never used.
    */
-  visibleTerms(id: string, callerId: string | undefined): Promise<ListingTermsRecord | undefined>;
+  visibleTerms(id: string, viewer: Viewer): Promise<ListingTermsRecord | undefined>;
 
   /**
    * The listings this host hosts, whatever their state (draft, published, suspended, archived).
@@ -54,9 +59,5 @@ export interface IListingTermsQueries {
    * The price of each night of a range, in date order, when the caller sees the listing (the rule of visibleTerms):
    * a night a season covers is priced by that season, any other by the listing's nightly price. Undefined otherwise.
    */
-  visibleNightlyPrices(
-    id: string,
-    callerId: string | undefined,
-    span: NightSpanFields,
-  ): Promise<NightlyPrice[] | undefined>;
+  visibleNightlyPrices(id: string, viewer: Viewer, span: NightSpanFields): Promise<NightlyPrice[] | undefined>;
 }

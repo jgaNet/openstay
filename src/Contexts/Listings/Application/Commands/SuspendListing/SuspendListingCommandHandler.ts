@@ -1,3 +1,4 @@
+import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborators';
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
@@ -8,7 +9,10 @@ import { SuspendListingCommandEvent } from '@Contexts/Listings/Application/Comma
 
 /** The host of a listing suspends it: the listing checks the change, then the change is saved with what it records. */
 export class SuspendListingCommandHandler extends CommandHandler<SuspendListingCommandEvent> {
-  constructor(private readonly listings: IListingRepository) {
+  constructor(
+    private readonly listings: IListingRepository,
+    private readonly collaborators: ICollaborators,
+  ) {
     super();
   }
 
@@ -16,7 +20,7 @@ export class SuspendListingCommandHandler extends CommandHandler<SuspendListingC
     const caller = requireSignedIn(context, 'Listings');
     if (caller.isFailure()) return caller;
 
-    const loaded = await loadListingOf(this.listings, event.payload.id, caller.data.value);
+    const loaded = await loadListingOf(this.listings, this.collaborators, event.payload.id, caller.data.value);
     if (loaded.isFailure()) return loaded;
 
     const listing = loaded.data;

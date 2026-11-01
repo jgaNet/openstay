@@ -13,6 +13,8 @@ import { NightPrice, StayDiscounts } from '@Contexts/Booking/Domain/Quote/Quote'
 export interface ListingTerms {
   id: string;
   hostId: string;
+  /** The organisation the listing belongs to, or undefined while its host keeps it alone (docs/adr/0025-collaborators-and-permissions.md). */
+  organisationId: string | undefined;
   title: string;
   city: string;
   capacity: number;
@@ -76,7 +78,7 @@ export interface IListingTerms {
 
   /**
    * The listing with this id, when the caller sees it: a published one anyone sees; a draft, a suspended or an
-   * archived one only its host. For anyone else it is undefined, as for an id that was never used.
+   * archived one only its host and the members of its organisation. For anyone else it is undefined, as for an id that was never used.
    */
   visibleTo(listingId: string, callerId: string | undefined): Promise<ListingTerms | undefined>;
 

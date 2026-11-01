@@ -1,3 +1,4 @@
+import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborators';
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
@@ -9,7 +10,10 @@ import { DeclareAmenitiesCommandEvent } from '@Contexts/Listings/Application/Com
 
 /** The host of a listing declares its amenities: the list is checked, then saved with what changed. */
 export class DeclareAmenitiesCommandHandler extends CommandHandler<DeclareAmenitiesCommandEvent> {
-  constructor(private readonly listings: IListingRepository) {
+  constructor(
+    private readonly listings: IListingRepository,
+    private readonly collaborators: ICollaborators,
+  ) {
     super();
   }
 
@@ -17,7 +21,7 @@ export class DeclareAmenitiesCommandHandler extends CommandHandler<DeclareAmenit
     const caller = requireSignedIn(context, 'Listings');
     if (caller.isFailure()) return caller;
 
-    const loaded = await loadListingOf(this.listings, event.payload.id, caller.data.value);
+    const loaded = await loadListingOf(this.listings, this.collaborators, event.payload.id, caller.data.value);
     if (loaded.isFailure()) return loaded;
 
     const amenities = Amenities.from(event.payload.amenities);

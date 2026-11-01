@@ -140,16 +140,20 @@ relationships:
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port
     why: >-
-      Only a host creates and changes a listing, and only Accounts knows who is a host, and who owns an organisation.
-      Listings asks in its own words, through ports it owns (Hosts, Collaborators), answered from Accounts' read model
-      (docs/adr/0002-one-database-for-the-application.md; the organisation's owner, docs/adr/0024-organisations-and-the-listings-they-hold.md).
+      Only a host creates and changes a listing, and only Accounts knows who is a host, who owns an organisation and which
+      members it has, and with which permission (a manager acts on its listings, a viewer reads them). Listings asks in
+      its own words, through ports it owns (Hosts, Collaborators), answered from Accounts' read model
+      (docs/adr/0002-one-database-for-the-application.md; the organisation's owner, docs/adr/0024-organisations-and-the-listings-they-hold.md;
+      its members, docs/adr/0025-collaborators-and-permissions.md).
   - upstream: Accounts
     downstream: Booking
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port
     why: >-
       Booking needs to know who is a traveller, and to show each party the other one's email once a stay is
-      confirmed; both facts are Accounts'. Booking asks through ports it owns (Travellers, ContactDetails).
+      confirmed, and which members of an organisation manage or read the bookings of its listings: all of these facts are
+      Accounts'. Booking asks through ports it owns (Travellers, ContactDetails, Collaborators;
+      docs/adr/0025-collaborators-and-permissions.md).
   - upstream: Listings
     downstream: Booking
     patterns: [customer-supplier, anti-corruption-layer]

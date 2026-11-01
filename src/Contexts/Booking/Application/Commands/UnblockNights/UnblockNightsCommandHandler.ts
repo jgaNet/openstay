@@ -3,7 +3,8 @@ import { IResult, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
-import { requireHostOf } from '@Contexts/Booking/Application/Commands/requireHostOf';
+import { requireManagerOf } from '@Contexts/Booking/Application/Access/listingAccess';
+import { ICollaborators } from '@Contexts/Booking/Application/Ports/ICollaborators';
 import { UnblockNightsCommandEvent } from '@Contexts/Booking/Application/Commands/UnblockNights/UnblockNightsCommandEvent';
 import { NightRange } from '@Contexts/Booking/Domain/ListingCalendar/NightRange';
 import { IListingCalendarRepository } from '@Contexts/Booking/Domain/ListingCalendar/Ports/IListingCalendarRepository';
@@ -16,6 +17,7 @@ export class UnblockNightsCommandHandler extends CommandHandler<UnblockNightsCom
   constructor(
     private readonly listings: IListingTerms,
     private readonly calendars: IListingCalendarRepository,
+    private readonly collaborators: ICollaborators,
   ) {
     super();
   }
@@ -25,8 +27,8 @@ export class UnblockNightsCommandHandler extends CommandHandler<UnblockNightsCom
     if (caller.isFailure()) return caller;
 
     const { listingId, from, to } = event.payload;
-    const host = await requireHostOf(this.listings, listingId, caller.data.value);
-    if (host.isFailure()) return host;
+    const managed = await requireManagerOf(this.listings, this.collaborators, listingId, caller.data.value);
+    if (managed.isFailure()) return managed;
 
     const range = NightRange.from({ from, to });
     if (range.isFailure()) return range;

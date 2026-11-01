@@ -1,3 +1,4 @@
+import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborators';
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
@@ -15,7 +16,10 @@ import { SetSeasonalPriceInListingsCommandEvent } from '@Contexts/Listings/Appli
  * is saved in the command's one transaction, each with its version check. A repeated listing is changed once.
  */
 export class SetSeasonalPriceInListingsCommandHandler extends CommandHandler<SetSeasonalPriceInListingsCommandEvent> {
-  constructor(private readonly listings: IListingRepository) {
+  constructor(
+    private readonly listings: IListingRepository,
+    private readonly collaborators: ICollaborators,
+  ) {
     super();
   }
 
@@ -31,7 +35,7 @@ export class SetSeasonalPriceInListingsCommandHandler extends CommandHandler<Set
 
     const changed: Listing[] = [];
     for (const id of new Set(listingIds)) {
-      const loaded = await loadListingOf(this.listings, id, caller.data.value);
+      const loaded = await loadListingOf(this.listings, this.collaborators, id, caller.data.value);
       if (loaded.isFailure()) return loaded;
 
       const set = loaded.data.setSeasonalPrice(season.data);

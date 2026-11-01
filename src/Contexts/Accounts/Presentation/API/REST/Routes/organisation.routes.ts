@@ -50,5 +50,26 @@ export const organisationRoutes = function (
     organisationController.get.bind(organisationController),
   );
 
+  fastify.post(
+    '/organisations/:id/members',
+    {
+      schema: {
+        tags: ['organisations'],
+        body: {
+          type: 'object',
+          required: ['email', 'role'],
+          properties: { email: { type: 'string' }, role: { type: 'string' } },
+        },
+      },
+    },
+    organisationController.addMember.bind(organisationController),
+  );
+
+  fastify.post(
+    '/organisations/:id/members/:accountId/remove',
+    {},
+    organisationController.removeMember.bind(organisationController),
+  );
+
   done();
 };

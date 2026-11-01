@@ -126,12 +126,23 @@ describe('Listing', () => {
   it('is changed by its host only, and is not found by anyone who does not see it', () => {
     const listing = draft('host-1');
 
-    expect(listing.authorize('host-1').isSuccess()).toBe(true);
-    expect(listing.authorize('someone-else').isFailure()).toBe(true);
-    expect(listing.authorize('someone-else').error?.type).toBe('NotFound');
+    expect(listing.authorize('host-1', undefined).isSuccess()).toBe(true);
+    expect(listing.authorize('someone-else', undefined).isFailure()).toBe(true);
+    expect(listing.authorize('someone-else', undefined).error?.type).toBe('NotFound');
 
     listing.publish();
-    expect(listing.authorize('someone-else').error?.type).toBe('ListingNotYours');
+    expect(listing.authorize('someone-else', undefined).error?.type).toBe('ListingNotYours');
+  });
+
+  it('lets a manager of its organisation change it, shows a viewer of it and changes nothing for them', () => {
+    const listing = draft('host-1');
+    expect(listing.moveToOrganisation('org-1').isSuccess()).toBe(true);
+
+    expect(listing.authorize('manager-1', 'manager').isSuccess()).toBe(true);
+    expect(listing.authorize('viewer-1', 'viewer').error?.type).toBe('ListingNotYours');
+    expect(listing.authorize('someone-else', undefined).error?.type).toBe('NotFound');
+    expect(listing.isHostedBy('manager-1')).toBe(false);
+    expect(listing.isHostedBy('host-1')).toBe(true);
   });
 
   it('rebuilds from its snapshot, recording nothing, and refuses corrupted data by throwing', () => {
@@ -154,9 +165,16 @@ describe('seenBy', () => {
     const published = { hostId: 'host-1', status: ListingStatus.PUBLISHED };
     const draftListing = { hostId: 'host-1', status: ListingStatus.DRAFT };
 
-    expect(seenBy(published, undefined)).toBe(true);
-    expect(seenBy(draftListing, undefined)).toBe(false);
-    expect(seenBy(draftListing, 'host-1')).toBe(true);
-    expect(seenBy(draftListing, 'host-2')).toBe(false);
+    expect(seenBy(published, { id: undefined, memberOf: [] })).toBe(true);
+    expect(seenBy(draftListing, { id: undefined, memberOf: [] })).toBe(false);
+    expect(seenBy(draftListing, { id: 'host-1', memberOf: [] })).toBe(true);
+    expect(seenBy(draftListing, { id: 'host-2', memberOf: [] })).toBe(false);
+  });
+
+  it('shows a draft of an organisation to the members of that organisation, and to no other', () => {
+    const inOrganisation = { hostId: 'host-1', status: ListingStatus.DRAFT, organisationId: 'org-1' };
+
+    expect(seenBy(inOrganisation, { id: 'viewer-1', memberOf: ['org-1'] })).toBe(true);
+    expect(seenBy(inOrganisation, { id: 'viewer-2', memberOf: ['org-2'] })).toBe(false);
   });
 });

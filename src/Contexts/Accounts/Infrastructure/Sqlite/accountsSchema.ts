@@ -20,4 +20,11 @@ export const accountsSchema = `
     organisation_id TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS organisation_listings_by_organisation ON organisation_listings (organisation_id);
+  CREATE TABLE IF NOT EXISTS organisation_members (
+    organisation_id TEXT NOT NULL,
+    account_id TEXT NOT NULL,
+    permission TEXT NOT NULL,
+    PRIMARY KEY (organisation_id, account_id)
+  );
+  CREATE INDEX IF NOT EXISTS organisation_members_by_account ON organisation_members (account_id);
 `;

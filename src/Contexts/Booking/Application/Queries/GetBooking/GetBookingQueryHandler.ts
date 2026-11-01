@@ -4,6 +4,9 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { IBookingQueries } from '@Contexts/Booking/Application/Ports/IBookingQueries';
 import { IContactDetails } from '@Contexts/Booking/Application/Ports/IContactDetails';
+import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import { ICollaborators } from '@Contexts/Booking/Application/Ports/ICollaborators';
+import { bookingStandingOf } from '@Contexts/Booking/Application/Access/bookingAccess';
 import { BookingView } from '@Contexts/Booking/Application/ReadModel/BookingView';
 import { BookingStatus } from '@Contexts/Booking/Domain/Booking/BookingStatus';
 
@@ -13,14 +16,17 @@ export interface GetBookingQuery {
 }
 
 /**
- * The traveller who made a booking and the host of its listing read it. For anyone else it does not exist. Once the booking
- * is confirmed, each party reads the other's email; a cancelled booking was confirmed, so it still shows them. A request
- * that waits, is declined or expires shows nothing (docs/adr/0009-the-booking-history-and-contact-details.md).
+ * The traveller who made a booking reads it, and so do its host, a manager of its listing's organisation and a viewer of
+ * it. For anyone else it does not exist. Once the booking is confirmed, each party reads the other's email, and the host's
+ * side reads the traveller's; a cancelled booking was confirmed, so it still shows them. A request that waits, is declined
+ * or expires shows nothing (docs/adr/0009-the-booking-history-and-contact-details.md).
  */
 export class GetBookingQueryHandler extends QueryHandler<IBookingQueries, GetBookingQuery, IResult<BookingView>> {
   constructor(
     queries: IBookingQueries,
     private readonly contacts: IContactDetails,
+    private readonly listings: IListingTerms,
+    private readonly collaborators: ICollaborators,
   ) {
     super(queries);
   }
@@ -31,14 +37,15 @@ export class GetBookingQueryHandler extends QueryHandler<IBookingQueries, GetBoo
 
     const view = await this.queries.findView(id);
     const who = caller.data.value;
-    if (!view || (view.travellerId !== who && view.hostId !== who)) {
+    const standing = view && (await bookingStandingOf(this.listings, this.collaborators, view, who));
+    if (!view || !standing) {
       return Result.fail(new NotFoundException('Booking', 'Booking not found', { id }));
     }
 
     const confirmed = view.status === BookingStatus.CONFIRMED || view.status === BookingStatus.CANCELLED;
     if (!confirmed) return Result.ok(view);
 
-    const otherParty = who === view.travellerId ? view.hostId : view.travellerId;
+    const otherParty = standing === 'traveller' ? view.hostId : view.travellerId;
     const email = await this.contacts.emailOf(otherParty);
     return Result.ok(email === undefined ? view : { ...view, contact: { email } });
   }
