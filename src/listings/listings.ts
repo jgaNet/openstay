@@ -4,6 +4,7 @@ import type { Account } from '../accounts/accounts';
 import { dayOf, todayAsDay } from '../dates';
 import { queryValue, requireNumber, requireObject, requireString } from '../fields';
 import { releaseExpiredRequests } from '../bookings/expiry';
+import { releaseExpiredHolds } from '../holds/expiry';
 import { HttpError } from '../http';
 import { CalendarNight, NightRange, nightsOf, parseCalendarRange, parseNightRange, parseStayLimits } from './calendar';
 import { AMENITIES, Amenity, parseAmenities } from './amenities';
@@ -404,6 +405,10 @@ export class Listings {
     if (this.hasBookedNight(id, range.from, range.to)) {
       throw new HttpError(409, 'cannot block: one of the nights is booked');
     }
+    // Nor can a night a traveller holds: the holder has it for now, so it is refused whole too.
+    if (this.hasHeldNight(id, range.from, range.to)) {
+      throw new HttpError(409, 'cannot block: one of the nights is held');
+    }
     // One statement, so a range is blocked whole or not at all.
     this.database
       .prepare(
@@ -608,11 +613,40 @@ export class Listings {
   }
 
   /**
-   * Whether any night from `from` up to `to` cannot be booked: it is blocked by the host, or already booked (see
-   * `hasBookedNight` for `exceptBookingId`).
+   * Whether any night from `from` up to `to` (not itself a night) is held by a hold that is running. The nights of holds
+   * that have lapsed are released first. The holds of `exceptHolderId`, when given, are not counted: a traveller's own
+   * holds do not take their nights from them.
    */
-  hasUnavailableNight(id: string, from: string, to: string, exceptBookingId?: string): boolean {
-    return this.hasBlockedNight(id, from, to) || this.hasBookedNight(id, from, to, exceptBookingId);
+  hasHeldNight(id: string, from: string, to: string, exceptHolderId?: string): boolean {
+    releaseExpiredHolds(this.database);
+    return (
+      this.database
+        .prepare(
+          `SELECT 1 FROM held_nights AS held
+             JOIN holds ON holds.id = held.hold_id
+            WHERE held.listing_id = ? AND held.night >= ? AND held.night < ? AND holds.account_id IS NOT ?
+            LIMIT 1`,
+        )
+        .get(id, from, to, exceptHolderId ?? null) !== undefined
+    );
+  }
+
+  /**
+   * Whether any night from `from` up to `to` cannot be booked: it is blocked by the host, booked, or held. A booking
+   * and a change of dates may be given the booking whose nights they keep (`exceptBookingId`), and the traveller whose
+   * holds do not take their nights (`exceptHolderId`); see `hasBookedNight` and `hasHeldNight`.
+   */
+  hasUnavailableNight(
+    id: string,
+    from: string,
+    to: string,
+    except: { exceptBookingId?: string; exceptHolderId?: string } = {},
+  ): boolean {
+    return (
+      this.hasBlockedNight(id, from, to) ||
+      this.hasBookedNight(id, from, to, except.exceptBookingId) ||
+      this.hasHeldNight(id, from, to, except.exceptHolderId)
+    );
   }
 
   /**
@@ -625,15 +659,18 @@ export class Listings {
     }
     const range = parseCalendarRange(query);
     releaseExpiredRequests(this.database);
+    releaseExpiredHolds(this.database);
     const unavailable = new Set(
       (
         this.database
           .prepare(
             `SELECT night FROM blocked_nights WHERE listing_id = ? AND night >= ? AND night < ?
              UNION
-             SELECT night FROM booked_nights WHERE listing_id = ? AND night >= ? AND night < ?`,
+             SELECT night FROM booked_nights WHERE listing_id = ? AND night >= ? AND night < ?
+             UNION
+             SELECT night FROM held_nights WHERE listing_id = ? AND night >= ? AND night < ?`,
           )
-          .all(id, range.from, range.to, id, range.from, range.to) as { night: string }[]
+          .all(id, range.from, range.to, id, range.from, range.to, id, range.from, range.to) as { night: string }[]
       ).map(row => row.night),
     );
     return nightsOf(range).map(date => ({ date, available: !unavailable.has(date) }));
@@ -678,6 +715,7 @@ export class Listings {
   search(search: Search): Listing[] {
     const wanted = search.city === undefined ? undefined : cityKey(search.city);
     releaseExpiredRequests(this.database);
+    releaseExpiredHolds(this.database);
     const conditions = ["status = 'published'", 'capacity >= ?'];
     const values: (string | number)[] = [search.guests];
     if (search.area !== undefined) {
@@ -707,6 +745,10 @@ export class Listings {
       values.push(from, to);
       conditions.push(
         'NOT EXISTS (SELECT 1 FROM booked_nights AS booked WHERE booked.listing_id = listings.id AND booked.night >= ? AND booked.night < ?)',
+      );
+      values.push(from, to);
+      conditions.push(
+        'NOT EXISTS (SELECT 1 FROM held_nights AS held WHERE held.listing_id = listings.id AND held.night >= ? AND held.night < ?)',
       );
       values.push(from, to);
       // The window is counted from today to the check-in, in days, as a quote counts it.

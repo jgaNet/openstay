@@ -198,7 +198,8 @@ export class Quotes {
    * A listing the account cannot see is `404`, as it is everywhere else; a host asking about their own listing
    * is `403`. Then: a stay the listing does not take, guests it does not take, a stay that starts with less notice
    * or further ahead than its booking window allows, or a stay that starts or ends on a day the listing does not allow,
-   * is `422`; a stay with a night blocked is `409`.
+   * is `422`; a stay with a night blocked, booked, or held by someone else is `409`. The traveller's own holds do not
+   * take their nights.
    */
   create(actor: Account, body: unknown): string {
     const today = todayAsDay();
@@ -211,7 +212,9 @@ export class Quotes {
       throw new HttpError(403, 'a host cannot ask for a quote on their own listing');
     }
     checkStayTerms(listing, request, today);
-    if (this.listings.hasUnavailableNight(listing.id, request.checkIn, request.checkOut)) {
+    if (
+      this.listings.hasUnavailableNight(listing.id, request.checkIn, request.checkOut, { exceptHolderId: actor.id })
+    ) {
       throw new HttpError(409, 'one of the nights cannot be booked');
     }
 

@@ -8,6 +8,8 @@ import { openDatabase } from './database';
 import { useErrorHandler } from './http';
 import { Favourites } from './favourites/favourites';
 import { registerFavouriteRoutes } from './favourites/routes';
+import { Holds, holdTtlFromEnvironment } from './holds/holds';
+import { registerHoldRoutes } from './holds/routes';
 import { Listings } from './listings/listings';
 import { registerListingRoutes } from './listings/routes';
 import { Notices, notifyUrlFromEnvironment } from './notices/notices';
@@ -30,6 +32,7 @@ export interface Application {
  * A quote is valid for `quoteTtlSeconds` (`QUOTE_TTL_SECONDS`, 1800 by default). A booking request waits for its host
  * for `bookingRequestTtlSeconds` (`BOOKING_REQUEST_TTL_SECONDS`, 86400 by default). Each new booking sends its host a
  * notice to `notifyUrl` (`NOTIFY_URL`), until the service accepts it. Without a URL nothing is sent.
+ * A traveller's hold keeps its nights for `holdTtlSeconds` (`HOLD_TTL_SECONDS`, 900 by default).
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
@@ -38,6 +41,7 @@ export async function createApplication({
   quoteTtlSeconds = quoteTtlFromEnvironment(process.env.QUOTE_TTL_SECONDS),
   bookingRequestTtlSeconds = bookingRequestTtlFromEnvironment(process.env.BOOKING_REQUEST_TTL_SECONDS),
   notifyUrl = process.env.NOTIFY_URL,
+  holdTtlSeconds = holdTtlFromEnvironment(process.env.HOLD_TTL_SECONDS),
 }: {
   apiPrefix?: string;
   port?: number;
@@ -45,6 +49,7 @@ export async function createApplication({
   quoteTtlSeconds?: number;
   bookingRequestTtlSeconds?: number;
   notifyUrl?: string;
+  holdTtlSeconds?: number;
 } = {}): Promise<Application> {
   const notifyService = notifyUrlFromEnvironment(notifyUrl);
   const database = openDatabase(databasePath);
@@ -54,6 +59,7 @@ export async function createApplication({
   const notices = new Notices(database, notifyService);
   const bookings = new Bookings(database, listings, quotes, notices, bookingRequestTtlSeconds);
   const favourites = new Favourites(database, listings);
+  const holds = new Holds(database, listings, holdTtlSeconds);
 
   const server = Fastify();
   await server.register(cors);
@@ -65,6 +71,7 @@ export async function createApplication({
       registerQuoteRoutes(instance, accounts, quotes);
       registerBookingRoutes(instance, accounts, bookings);
       registerFavouriteRoutes(instance, accounts, favourites);
+      registerHoldRoutes(instance, accounts, holds);
     },
     { prefix: `/${apiPrefix}` },
   );

@@ -305,6 +305,28 @@ export const MIGRATIONS: readonly string[] = [
      SELECT seq, booking_id, status, by_account_id, at FROM booking_history_kept;
    DROP TABLE booking_history_kept;
    CREATE INDEX booking_history_by_booking ON booking_history (booking_id, seq);`,
+  `-- A traveller holds nights of a listing while deciding: a hold keeps its stay, its guests, the time it was made and the
+   -- time it ends (\`expires_at\`). Its nights are in \`held_nights\`, one row a night, so a listing has each night held at
+   -- most once. A hold ends when it is released, when a booking of its traveller uses it, or when its time passes.
+   CREATE TABLE holds (
+     id          TEXT PRIMARY KEY,
+     listing_id  TEXT NOT NULL REFERENCES listings (id),
+     account_id  TEXT NOT NULL REFERENCES accounts (id),
+     check_in    TEXT NOT NULL,
+     check_out   TEXT NOT NULL,
+     guests      INTEGER NOT NULL CHECK (guests >= 1),
+     nights      INTEGER NOT NULL CHECK (nights >= 1),
+     expires_at  TEXT NOT NULL,
+     created_at  TEXT NOT NULL
+   );
+   CREATE INDEX holds_by_account ON holds (account_id, created_at);
+   CREATE TABLE held_nights (
+     listing_id TEXT NOT NULL REFERENCES listings (id),
+     night      TEXT NOT NULL,
+     hold_id    TEXT NOT NULL REFERENCES holds (id),
+     PRIMARY KEY (listing_id, night)
+   );
+   CREATE INDEX held_nights_by_hold ON held_nights (hold_id);`,
 ];
 
 /**

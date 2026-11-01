@@ -8,6 +8,7 @@ import { HttpError } from '../http';
 import { CancellationPolicy, Listings } from '../listings/listings';
 import { HouseRules, houseRulesOf } from '../listings/house-rules';
 import { checkStayTerms, parseStayDates, QuoteLine, Quotes, stayLines } from '../quotes/quotes';
+import { endHoldsUsedBy } from '../holds/holds';
 import { secondsFromEnvironment } from '../seconds';
 import { Cancellation, CancelledBy, Refund, refundableOf } from './cancellation';
 import { releaseExpiredRequests } from './expiry';
@@ -167,7 +168,7 @@ export class Bookings {
    * Books the stay of a quote the signed-in account was given, and returns the booking's id. A request with an
    * idempotency key that an earlier booking by this traveller carries makes no booking: it answers that booking's id.
    * Otherwise: a quote that is someone else's, or does not exist, is `404`; an expired quote, a listing that is
-   * no longer published, or a night that is blocked or booked, is `409`. A missing `quoteId` is `400`.
+   * no longer published, or a night that is blocked, booked, or held by someone else, is `409`. A missing `quoteId` is `400`.
    * On a listing in `request` mode the booking is `requested`: its nights are held until its host decides, or
    * until the request expires.
    */
@@ -191,7 +192,8 @@ export class Bookings {
       if (listing.status !== 'published') {
         throw new HttpError(409, 'the listing is no longer published');
       }
-      if (this.listings.hasUnavailableNight(listing.id, quote.checkIn, quote.checkOut)) {
+      // The traveller's own holds do not take their nights: a hold is for the booking that uses it.
+      if (this.listings.hasUnavailableNight(listing.id, quote.checkIn, quote.checkOut, { exceptHolderId: actor.id })) {
         throw new HttpError(409, 'one of the nights has been taken');
       }
 
@@ -226,6 +228,8 @@ export class Bookings {
           created,
         );
       this.holdNights(listing.id, id, quote.checkIn, quote.checkOut, quote.nights);
+      // A hold of this traveller that shares a night with the stay is used up by it.
+      endHoldsUsedBy(this.database, actor.id, listing.id, quote.checkIn, quote.checkOut);
       // A request starts as the traveller's change; a booking confirmed at once has no one who made it.
       recordBookingEvent(
         this.database,
@@ -328,6 +332,7 @@ export class Bookings {
    * of today, and the booking's lines, total and nights are replaced. The nights the booking held count as its own, so
    * a stay may keep them; the nights it does not keep are free again. Its guests, cancellation policy and house rules
    * stay its own. Its history gains a `changed` step made by the traveller, and its host is not notified again.
+   * The traveller's own holds do not take the new nights, and a hold of theirs that shares a night with them is used up.
    * Anyone who cannot see the booking is `404`; its host, who can see it, is `403`. A missing date is `400`. A booking
    * that is not confirmed is `409`, as is a listing no longer published, or a night the host has blocked or another
    * booking holds. A stay refused as a quote refuses it (its dates, length, booking window or arrival days) is `422`.
@@ -357,7 +362,12 @@ export class Bookings {
       }
       const request = { ...stay, guests: row.guests };
       checkStayTerms(listing, request, todayAsDay(at));
-      if (this.listings.hasUnavailableNight(listing.id, checkIn, checkOut, id)) {
+      if (
+        this.listings.hasUnavailableNight(listing.id, checkIn, checkOut, {
+          exceptBookingId: id,
+          exceptHolderId: actor.id,
+        })
+      ) {
         throw new HttpError(409, 'one of the nights cannot be booked');
       }
 
@@ -368,6 +378,7 @@ export class Bookings {
       this.database
         .prepare('UPDATE bookings SET check_in = ?, check_out = ?, nights = ?, lines_json = ?, total = ? WHERE id = ?')
         .run(checkIn, checkOut, stay.nights, JSON.stringify(lines), total, id);
+      endHoldsUsedBy(this.database, actor.id, listing.id, checkIn, checkOut);
       recordBookingEvent(this.database, id, { status: 'changed', by: actor.id, at: at.toISOString() });
       return toBooking(this.visibleRow(actor, id)!, at.toISOString(), actor);
     });
