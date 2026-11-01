@@ -4,7 +4,15 @@ import { Module } from '@Architecture/Application';
 
 import { SearchListingsQueryHandler } from '@Contexts/Booking/Application/Queries/SearchListings/SearchListingsQueryHandler';
 
-type SearchQuerystring = { city?: string; checkIn?: string; checkOut?: string; guests?: string };
+type SearchQuerystring = {
+  city?: string;
+  checkIn?: string;
+  checkOut?: string;
+  guests?: string;
+  maxPrice?: string;
+  amenities?: string;
+  pets?: string;
+};
 
 export class FastifySearchController {
   #module: Module;
@@ -15,14 +23,17 @@ export class FastifySearchController {
 
   /** Anyone may search. A search that makes no sense is a 400 with the rule it broke; a query's answer is read at once. */
   async search(req: FastifyRequest<{ Querystring: SearchQuerystring }>, reply: FastifyReply) {
-    const { city, checkIn, checkOut, guests } = req.query;
-    // The query string is text: the number of guests is read as a number here, and the domain refuses what is not one.
+    const { city, checkIn, checkOut, guests, maxPrice, amenities, pets } = req.query;
+    // The query string is text: the number of guests is read as a number here, and the filters are read by the domain, which refuses what does not make sense.
     const result = await this.#module.getQuery(SearchListingsQueryHandler).handle(
       {
         city,
         checkIn,
         checkOut,
         guests: guests === undefined ? undefined : Number(guests),
+        maxPrice,
+        amenities,
+        pets,
       },
       req.executionContext,
     );

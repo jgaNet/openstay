@@ -5,7 +5,43 @@ describe('Search', () => {
     const search = Search.create({ city: '  Lisbon ' });
     expect(search.isFailure()).toBe(false);
     if (search.isFailure()) return;
-    expect(search.data.value).toEqual({ city: 'Lisbon', stay: null, guests: 1 });
+    expect(search.data.value).toEqual({
+      city: 'Lisbon',
+      stay: null,
+      guests: 1,
+      filters: { maxPrice: null, amenities: [], pets: false },
+    });
+  });
+
+  it('reads the filters as given: a highest price in cents, the amenities named, pets when asked', () => {
+    const search = Search.create({
+      city: 'Lisbon',
+      maxPrice: '12000',
+      amenities: 'wifi, pool,wifi',
+      pets: 'true',
+    });
+    if (search.isFailure()) throw new Error('expected a search');
+    expect(search.data.value.filters).toEqual({ maxPrice: 12000, amenities: ['wifi', 'pool'], pets: true });
+  });
+
+  it('reads a highest price of 0 as a filter, and pets=false as none', () => {
+    const search = Search.create({ city: 'Lisbon', maxPrice: '0', pets: 'false' });
+    if (search.isFailure()) throw new Error('expected a search');
+    expect(search.data.value.filters).toEqual({ maxPrice: 0, amenities: [], pets: false });
+  });
+
+  it.each([
+    ['a highest price below 0', { city: 'Lisbon', maxPrice: '-1' }, 'InvalidMaxPrice'],
+    ['a highest price that is a fraction of a cent', { city: 'Lisbon', maxPrice: '99.5' }, 'InvalidMaxPrice'],
+    ['a highest price that is not a number', { city: 'Lisbon', maxPrice: 'cheap' }, 'InvalidMaxPrice'],
+    ['an empty highest price', { city: 'Lisbon', maxPrice: '' }, 'InvalidMaxPrice'],
+    ['an amenity outside the list', { city: 'Lisbon', amenities: 'wifi,jacuzzi' }, 'UnknownFilterAmenity'],
+    ['an empty amenity between commas', { city: 'Lisbon', amenities: 'wifi,,pool' }, 'UnknownFilterAmenity'],
+    ['pets that are neither true nor false', { city: 'Lisbon', pets: 'yes' }, 'InvalidPets'],
+  ])('refuses %s', (_, raw, type) => {
+    const search = Search.create(raw);
+    expect(search.isFailure()).toBe(true);
+    if (search.isFailure()) expect(search.error.type).toBe(type);
   });
 
   it('counts the nights from the check-in to the night before the check-out', () => {

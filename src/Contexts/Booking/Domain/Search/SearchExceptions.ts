@@ -50,3 +50,36 @@ export class InvalidGuests extends Exception {
     });
   }
 }
+
+export class InvalidMaxPrice extends Exception {
+  constructor(maxPrice: unknown) {
+    super({
+      service: 'Booking',
+      type: 'InvalidMaxPrice',
+      message: 'The highest nightly price is a whole number of cents, 0 or more',
+      context: { maxPrice },
+    });
+  }
+}
+
+export class UnknownFilterAmenity extends Exception {
+  constructor(amenity: unknown) {
+    super({
+      service: 'Booking',
+      type: 'UnknownFilterAmenity',
+      message: 'A search names amenities from the list of amenities, separated by commas',
+      context: { amenity },
+    });
+  }
+}
+
+export class InvalidPets extends Exception {
+  constructor(pets: unknown) {
+    super({
+      service: 'Booking',
+      type: 'InvalidPets',
+      message: 'The pets filter is true or false',
+      context: { pets },
+    });
+  }
+}

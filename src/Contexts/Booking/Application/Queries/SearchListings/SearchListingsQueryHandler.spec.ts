@@ -2,8 +2,10 @@ import { ExecutionContext } from '@Architecture/Application';
 
 import { IListingCalendars } from '@Contexts/Booking/Application/Ports/IListingCalendars';
 import { IListingTerms, ListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
-import { Stay } from '@Contexts/Booking/Domain/Search/Search';
+import { SearchFilters, Stay } from '@Contexts/Booking/Domain/Search/Search';
 import { SearchListingsQueryHandler } from './SearchListingsQueryHandler';
+
+const NO_FILTERS: SearchFilters = { maxPrice: null, amenities: [], pets: false };
 
 const context = {} as ExecutionContext;
 
@@ -29,10 +31,10 @@ function listing(id: string, overrides: Partial<ListingTerms> = {}): ListingTerm
 
 /** Answers in the order it is given, as the port's contract says Listings answers: the handler must not reorder it. */
 class FakeListingTerms implements IListingTerms {
-  asked: { city: string; guests: number }[] = [];
+  asked: { city: string; guests: number; filters: SearchFilters }[] = [];
   constructor(private readonly answer: ListingTerms[]) {}
-  async findPublishedInCity(city: string, guests: number): Promise<ListingTerms[]> {
-    this.asked.push({ city, guests });
+  async findPublishedInCity(city: string, guests: number, filters: SearchFilters): Promise<ListingTerms[]> {
+    this.asked.push({ city, guests, filters });
     return this.answer;
   }
   async findById(id: string): Promise<ListingTerms | null> {
@@ -53,7 +55,7 @@ describe('SearchListingsQueryHandler', () => {
   it('asks the port for the city and the guests, defaulting to one guest', async () => {
     const terms = new FakeListingTerms([]);
     await new SearchListingsQueryHandler(terms, new FakeCalendars()).handle({ city: 'Lisbon' }, context);
-    expect(terms.asked).toEqual([{ city: 'Lisbon', guests: 1 }]);
+    expect(terms.asked).toEqual([{ city: 'Lisbon', guests: 1, filters: NO_FILTERS }]);
   });
 
   it('keeps the order the port gives, even when the listings are not in id order', async () => {
@@ -98,6 +100,30 @@ describe('SearchListingsQueryHandler', () => {
     );
     expect(result.isFailure()).toBe(true);
     if (result.isFailure()) expect(result.error.type).toBe('NoNight');
+    expect(terms.asked).toEqual([]);
+  });
+
+  it('asks the port with the filters, and keeps the order the port gives when it narrows the listings', async () => {
+    const terms = new FakeListingTerms([listing('c'), listing('a')]);
+    const result = await new SearchListingsQueryHandler(terms, new FakeCalendars()).handle(
+      { city: 'Lisbon', maxPrice: '12000', amenities: 'pool', pets: 'true' },
+      context,
+    );
+    expect(terms.asked).toEqual([
+      { city: 'Lisbon', guests: 1, filters: { maxPrice: 12000, amenities: ['pool'], pets: true } },
+    ]);
+    if (result.isFailure()) throw new Error('expected a result');
+    expect(result.data.map(each => each.id)).toEqual(['c', 'a']);
+  });
+
+  it('refuses a filter that makes no sense as a failed Result, and asks the port nothing', async () => {
+    const terms = new FakeListingTerms([listing('x')]);
+    const result = await new SearchListingsQueryHandler(terms, new FakeCalendars()).handle(
+      { city: 'Lisbon', amenities: 'jacuzzi' },
+      context,
+    );
+    expect(result.isFailure()).toBe(true);
+    if (result.isFailure()) expect(result.error.type).toBe('UnknownFilterAmenity');
     expect(terms.asked).toEqual([]);
   });
 });

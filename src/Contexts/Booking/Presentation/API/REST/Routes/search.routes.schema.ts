@@ -1,7 +1,7 @@
 /**
  * The search's query string is checked for its shape only: each parameter is text when it is given. Which
- * searches make sense (a city, dates given in pairs, a stay of a night, a number of guests of 1 or more) is the
- * domain's to refuse, as a 400 that names the rule.
+ * searches make sense (a city, dates given in pairs, a stay of a night, a number of guests of 1 or more, a highest
+ * price of 0 or more, amenities from the list, pets true or false) is the domain's to refuse, as a 400 that names the rule.
  */
 export const SearchQuerySchema = {
   type: 'object',
@@ -10,6 +10,9 @@ export const SearchQuerySchema = {
     checkIn: { type: 'string' },
     checkOut: { type: 'string' },
     guests: { type: 'string' },
+    maxPrice: { type: 'string' },
+    amenities: { type: 'string' },
+    pets: { type: 'string' },
   },
 } as const;
 

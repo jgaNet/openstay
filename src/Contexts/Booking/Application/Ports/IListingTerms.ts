@@ -1,4 +1,5 @@
 import { HouseRules } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
+import { SearchFilters } from '@Contexts/Booking/Domain/Search/Search';
 
 /** A listing as Booking reads it: what a traveller reads of it, and what Booking decides with. Booking's own words, not Listings' aggregate. */
 export interface ListingTerms {
@@ -26,15 +27,16 @@ export interface ListingTerms {
  * The listings Booking reads, asked of Listings through this port, which Booking owns (ADR 4, ADR 5).
  *
  * Contracts: `findPublishedInCity` answers the published listings of the city, whatever its case, that take that
- * many guests, in the stated order, the same for everyone — the lowest nightly price first, then the listing first
- * published, then by id. The order is kept by the answer, not by the caller: the search never sorts what the port
- * returns, and the contract test of the adapter holds it to this order.
+ * many guests and pass the filters (a highest nightly price, every amenity named, pets when asked; ADR 15), in the
+ * stated order, the same for everyone — the lowest nightly price first, then the listing first published, then by
+ * id. The filters remove listings and never reorder them. The order is kept by the answer, not by the caller: the
+ * search never sorts what the port returns, and the contract test of the adapter holds it to this order.
  *
  * `findById` answers the listing with that id in whatever state it is, or null when there is none. A quote reads the
  * listing's terms through it, and freezes them: the terms are plain values the quote keeps, not a reference (ADR 6).
  * A booking reads the listing's booking mode through it the same way, and keeps what it decided.
  */
 export interface IListingTerms {
-  findPublishedInCity(city: string, guests: number): Promise<ListingTerms[]>;
+  findPublishedInCity(city: string, guests: number, filters: SearchFilters): Promise<ListingTerms[]>;
   findById(listingId: string): Promise<ListingTerms | null>;
 }

@@ -1,14 +1,19 @@
 import { Id } from '@Architecture/Domain';
 import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
+import { AmenityName } from '@SharedKernel/Domain/Amenities';
 
+import { Amenities } from '@Contexts/Listings/Domain/Listing/Amenities';
 import { Listing } from '@Contexts/Listings/Domain/Listing/Listing';
 import { ListingDescription } from '@Contexts/Listings/Domain/Listing/ListingDescription';
+import { HouseRules } from '@Contexts/Listings/Domain/Listing/HouseRules';
+import { ListingFilters } from '@Contexts/Listings/Domain/Listing/Ports/IListingQueries';
 import { SqliteListingQueries } from './SqliteListingQueries';
 import { SqliteListings } from './SqliteListings';
 
 /**
  * The contract of Booking's ListingTerms port, held where it is answered: the published listings of a city, in the
- * order the port states (cheapest nightly price, then first published, then id), that take the guests.
+ * order the port states (cheapest nightly price, then first published, then id), that take the guests and pass the
+ * filters (ADR 15). The filters remove listings and never reorder them.
  */
 let database: SqliteDatabase;
 let listings: SqliteListings;
@@ -19,6 +24,8 @@ beforeEach(() => {
   queries = new SqliteListingQueries(database);
 });
 afterEach(() => database.close());
+
+const NO_FILTERS: ListingFilters = { maxNightlyPrice: null, amenities: [], petsAllowed: false };
 
 function description(overrides: { city?: string; capacity?: number; nightlyPrice?: number } = {}) {
   const created = ListingDescription.create({
@@ -33,12 +40,36 @@ function description(overrides: { city?: string; capacity?: number; nightlyPrice
   return created.data;
 }
 
-/** Saves a listing, published at `at` (or left as a draft), and returns its id. */
+/** Saves a listing, published at `at` (or left as a draft), with its amenities and pets rule, and returns its id. */
 async function save(
   host: Id,
-  options: { at?: Date; draft?: boolean; city?: string; capacity?: number; nightlyPrice?: number } = {},
+  options: {
+    at?: Date;
+    draft?: boolean;
+    city?: string;
+    capacity?: number;
+    nightlyPrice?: number;
+    amenities?: AmenityName[];
+    pets?: boolean;
+  } = {},
 ): Promise<string> {
   const listing = Listing.create({ hostId: host, description: description(options) });
+  if (options.amenities) {
+    const amenities = Amenities.create(options.amenities);
+    if (amenities.isFailure()) throw new Error('the amenities are invalid');
+    listing.declareAmenities(host, amenities.data);
+  }
+  if (options.pets !== undefined) {
+    const rules = HouseRules.create({
+      pets: options.pets,
+      smoking: false,
+      events: false,
+      checkInFrom: '15:00',
+      checkOutBefore: '11:00',
+    });
+    if (rules.isFailure()) throw new Error('the house rules are invalid');
+    listing.declareHouseRules(host, rules.data);
+  }
   if (!options.draft) listing.publish(host, options.at);
   await listings.save(listing);
   return listing.toSnapshot().id;
@@ -54,7 +85,7 @@ describe('SqliteListingQueries.findPublishedInCity', () => {
     const cheapEarlyA = await save(host, { nightlyPrice: 9000, at: early });
     const cheapEarlyB = await save(host, { nightlyPrice: 9000, at: early });
 
-    const found = await queries.findPublishedInCity('Lisbon', 1);
+    const found = await queries.findPublishedInCity('Lisbon', 1, NO_FILTERS);
 
     const tie = [cheapEarlyA, cheapEarlyB].sort();
     expect(found.map(each => each.id)).toEqual([...tie, cheapLate, dear]);
@@ -73,7 +104,7 @@ describe('SqliteListingQueries.findPublishedInCity', () => {
     archived.archive(host);
     await listings.save(archived);
 
-    const found = await queries.findPublishedInCity('Lisbon', 1);
+    const found = await queries.findPublishedInCity('Lisbon', 1, NO_FILTERS);
 
     expect(found.map(each => each.id)).toEqual([published]);
   });
@@ -83,7 +114,7 @@ describe('SqliteListingQueries.findPublishedInCity', () => {
     const lisbon = await save(host, { city: 'Lisbon' });
     await save(host, { city: 'Porto' });
 
-    const found = await queries.findPublishedInCity('LISBON', 1);
+    const found = await queries.findPublishedInCity('LISBON', 1, NO_FILTERS);
 
     expect(found.map(each => each.id)).toEqual([lisbon]);
   });
@@ -93,7 +124,67 @@ describe('SqliteListingQueries.findPublishedInCity', () => {
     const small = await save(host, { capacity: 2 });
     const large = await save(host, { capacity: 4 });
 
-    expect((await queries.findPublishedInCity('Lisbon', 3)).map(each => each.id)).toEqual([large]);
-    expect((await queries.findPublishedInCity('Lisbon', 2)).map(each => each.id).sort()).toEqual([small, large].sort());
+    expect((await queries.findPublishedInCity('Lisbon', 3, NO_FILTERS)).map(each => each.id)).toEqual([large]);
+    expect((await queries.findPublishedInCity('Lisbon', 2, NO_FILTERS)).map(each => each.id).sort()).toEqual(
+      [small, large].sort(),
+    );
+  });
+
+  it('keeps only the listings at or under the highest nightly price, and keeps their order', async () => {
+    const host = Id.generate();
+    const at = new Date('2027-01-01T10:00:00Z');
+    const cheap = await save(host, { nightlyPrice: 8000, at });
+    const exact = await save(host, { nightlyPrice: 12000, at });
+    await save(host, { nightlyPrice: 12001, at });
+
+    const found = await queries.findPublishedInCity('Lisbon', 1, { ...NO_FILTERS, maxNightlyPrice: 12000 });
+
+    expect(found.map(each => each.id)).toEqual([cheap, exact]);
+  });
+
+  it('keeps only the listings that have every amenity named, and no other', async () => {
+    const host = Id.generate();
+    const at = new Date('2027-01-01T10:00:00Z');
+    const both = await save(host, { amenities: ['wifi', 'pool'], at });
+    await save(host, { amenities: ['wifi'], at });
+    const bothAndMore = await save(host, { amenities: ['kitchen', 'pool', 'wifi'], at });
+
+    const found = await queries.findPublishedInCity('Lisbon', 1, {
+      ...NO_FILTERS,
+      amenities: ['wifi', 'pool'],
+    });
+
+    // Same price and publication: the order is then the id's.
+    expect(found.map(each => each.id)).toEqual([both, bothAndMore].sort());
+  });
+
+  it('keeps only the listings whose house rules allow pets, when asked', async () => {
+    const host = Id.generate();
+    const at = new Date('2027-01-01T10:00:00Z');
+    const withPets = await save(host, { pets: true, at });
+    await save(host, { pets: false, at });
+
+    expect(
+      (await queries.findPublishedInCity('Lisbon', 1, { ...NO_FILTERS, petsAllowed: true })).map(each => each.id),
+    ).toEqual([withPets]);
+    expect((await queries.findPublishedInCity('Lisbon', 1, NO_FILTERS)).length).toBe(2);
+  });
+
+  it('applies the filters together, and keeps the order they leave', async () => {
+    const host = Id.generate();
+    const late = new Date('2027-01-05T10:00:00Z');
+    const early = new Date('2027-01-01T10:00:00Z');
+    const dearLater = await save(host, { nightlyPrice: 9000, amenities: ['pool'], pets: true, at: late });
+    const dearEarlier = await save(host, { nightlyPrice: 9000, amenities: ['pool'], pets: true, at: early });
+    await save(host, { nightlyPrice: 9000, amenities: ['pool'], pets: false, at: early });
+    await save(host, { nightlyPrice: 15000, amenities: ['pool'], pets: true, at: early });
+
+    const found = await queries.findPublishedInCity('Lisbon', 1, {
+      maxNightlyPrice: 9000,
+      amenities: ['pool'],
+      petsAllowed: true,
+    });
+
+    expect(found.map(each => each.id)).toEqual([dearEarlier, dearLater]);
   });
 });

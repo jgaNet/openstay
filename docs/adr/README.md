@@ -19,6 +19,7 @@ why, what it costs, and when to revisit it.
 | [12](0012-a-booking-owes-its-host-one-notice-sent-until-accepted.md) | A booking owes its host one notice, from the facts Booking publishes; the notice is offered to an outside service until it accepts it, under one id, and nothing is sent without a service |
 | [13](0013-the-relay-acknowledges-once-reactions-committed.md) | The outbox relay acknowledges an entry once its reactions have committed |
 | [14](0014-the-j3-session-no-new-context.md) | The second series of features needs no new context |
+| [15](0015-search-filters-narrow-the-port-and-the-amenities-are-shared-vocabulary.md) | A search's filters narrow the port's answer, and the amenities are shared vocabulary in the shared kernel |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

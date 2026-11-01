@@ -1,16 +1,21 @@
 import { ListingTerms, IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import { SearchFilters } from '@Contexts/Booking/Domain/Search/Search';
 import { ListingView } from '@Contexts/Listings/Domain/Listing/ListingReadModels';
 import { IListingQueries } from '@Contexts/Listings/Domain/Listing/Ports/IListingQueries';
 
 /**
- * Answers Booking's ListingTerms port from Listings' read model (ADR 4). The order is Listings' query's, and
- * this adapter keeps it: it maps each listing as it comes and sorts nothing.
+ * Answers Booking's ListingTerms port from Listings' read model (ADR 4). The order and the filters are Listings'
+ * query's (ADR 15), and this adapter keeps them: it maps the filters across, maps each listing as it comes, and sorts nothing.
  */
 export class ListingsTerms implements IListingTerms {
   constructor(private readonly listings: IListingQueries) {}
 
-  async findPublishedInCity(city: string, guests: number): Promise<ListingTerms[]> {
-    const listings = await this.listings.findPublishedInCity(city, guests);
+  async findPublishedInCity(city: string, guests: number, filters: SearchFilters): Promise<ListingTerms[]> {
+    const listings = await this.listings.findPublishedInCity(city, guests, {
+      maxNightlyPrice: filters.maxPrice,
+      amenities: filters.amenities,
+      petsAllowed: filters.pets,
+    });
     return listings.map(toTerms);
   }
 

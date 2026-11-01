@@ -1,7 +1,8 @@
 import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
 
-import { IListingQueries } from '@Contexts/Listings/Domain/Listing/Ports/IListingQueries';
-import { AMENITIES, AmenityName } from '@Contexts/Listings/Domain/Listing/Amenities';
+import { AMENITIES, AmenityName } from '@SharedKernel/Domain/Amenities';
+
+import { IListingQueries, ListingFilters } from '@Contexts/Listings/Domain/Listing/Ports/IListingQueries';
 import { ListingView } from '@Contexts/Listings/Domain/Listing/ListingReadModels';
 import { CancellationPolicy } from '@Contexts/Listings/Domain/Listing/ListingDescription';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
@@ -44,18 +45,26 @@ export class SqliteListingQueries implements IListingQueries {
     return rows.map(toView);
   }
 
-  async findPublishedInCity(city: string, guests: number): Promise<ListingView[]> {
-    // The order is the port's: cheapest first, then first published, then id. The city is matched in
-    // JavaScript so that its case folds beyond ASCII, which SQLite's lower() does not.
+  async findPublishedInCity(city: string, guests: number, filters: ListingFilters): Promise<ListingView[]> {
+    // The order is the port's: cheapest first, then first published, then id. The city and the amenities are
+    // matched in JavaScript so that the city's case folds beyond ASCII, which SQLite's lower() does not, and the
+    // amenities are read from their JSON column. The price and the pets are filtered in SQL. Filters only remove.
+    const params: number[] = [guests];
+    const priceClause = filters.maxNightlyPrice === null ? '' : 'AND nightly_price <= ?';
+    if (filters.maxNightlyPrice !== null) params.push(filters.maxNightlyPrice);
+    const petsClause = filters.petsAllowed ? 'AND pets = 1' : '';
     const rows = this.database.connection
       .prepare(
         `SELECT * FROM listings
-          WHERE status = 'published' AND capacity >= ?
+          WHERE status = 'published' AND capacity >= ? ${priceClause} ${petsClause}
           ORDER BY nightly_price ASC, first_published_at ASC, id ASC`,
       )
-      .all(guests) as Row[];
+      .all(...params) as Row[];
     const wanted = city.toLowerCase();
-    return rows.map(toView).filter(listing => listing.city.toLowerCase() === wanted);
+    return rows
+      .map(toView)
+      .filter(listing => listing.city.toLowerCase() === wanted)
+      .filter(listing => filters.amenities.every(name => listing.amenities.includes(name)));
   }
 }
 

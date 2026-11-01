@@ -153,3 +153,66 @@ describe('GET /listings', () => {
     expect(((await response.json()) as { message: string }).message).toEqual(expect.any(String));
   });
 });
+
+describe('GET /listings with filters', () => {
+  let token: string;
+  let cheapWithPets: string;
+  let midWithPets: string;
+  let dearNoPets: string;
+  beforeAll(async () => {
+    token = await host('search-filter-host@example.com');
+    cheapWithPets = await listing(token, { city: 'Madrid', nightlyPrice: 8000 });
+    await command('PUT', `/listings/${cheapWithPets}/amenities`, { amenities: ['wifi', 'pool'] }, token);
+    await command(
+      'PUT',
+      `/listings/${cheapWithPets}/house-rules`,
+      { pets: true, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
+      token,
+    );
+    midWithPets = await listing(token, { city: 'Madrid', nightlyPrice: 10000 });
+    await command('PUT', `/listings/${midWithPets}/amenities`, { amenities: ['wifi'] }, token);
+    await command(
+      'PUT',
+      `/listings/${midWithPets}/house-rules`,
+      { pets: true, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
+      token,
+    );
+    dearNoPets = await listing(token, { city: 'Madrid', nightlyPrice: 12000 });
+    await command('PUT', `/listings/${dearNoPets}/amenities`, { amenities: ['wifi', 'pool'] }, token);
+  });
+
+  it('keeps the listings at or under the highest nightly price, in the order of the search', async () => {
+    const found = (await (await search('?city=Madrid&maxPrice=10000')).json()) as { id: string }[];
+    expect(found.map(each => each.id)).toEqual([cheapWithPets, midWithPets]);
+  });
+
+  it('keeps the listings that have every amenity named', async () => {
+    const found = (await (await search('?city=Madrid&amenities=wifi,pool')).json()) as { id: string }[];
+    expect(found.map(each => each.id)).toEqual([cheapWithPets, dearNoPets]);
+  });
+
+  it('keeps the listings that allow pets when pets=true, and nothing when pets=false', async () => {
+    const withPets = (await (await search('?city=Madrid&pets=true')).json()) as { id: string }[];
+    expect(withPets.map(each => each.id)).toEqual([cheapWithPets, midWithPets]);
+    const all = (await (await search('?city=Madrid&pets=false')).json()) as { id: string }[];
+    expect(all.map(each => each.id)).toEqual([cheapWithPets, midWithPets, dearNoPets]);
+  });
+
+  it('applies the filters together', async () => {
+    const found = (await (await search('?city=Madrid&maxPrice=9000&amenities=pool&pets=true')).json()) as {
+      id: string;
+    }[];
+    expect(found.map(each => each.id)).toEqual([cheapWithPets]);
+  });
+
+  it.each([
+    ['a highest price below 0', '?city=Madrid&maxPrice=-1'],
+    ['a highest price that is not a number', '?city=Madrid&maxPrice=cheap'],
+    ['an amenity outside the list', '?city=Madrid&amenities=wifi,jacuzzi'],
+    ['pets that are neither true nor false', '?city=Madrid&pets=yes'],
+  ])('refuses a search with %s as a 400', async (_, query) => {
+    const response = await search(query);
+    expect(response.status).toBe(400);
+    expect(((await response.json()) as { message: string }).message).toEqual(expect.any(String));
+  });
+});
