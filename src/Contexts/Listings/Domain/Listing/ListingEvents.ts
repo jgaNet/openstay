@@ -41,3 +41,6 @@ export class SeasonalPricesClearedEvent extends DomainEvent<{ listingId: string 
 
 /** A host set the weekly and the monthly discounts of a listing: the ones a quote given from now on computes from. */
 export class DiscountsSetEvent extends DomainEvent<{ listingId: string }> {}
+
+/** A host set the window a stay may start in: how much notice it needs and how far ahead it may start. */
+export class BookingWindowSetEvent extends DomainEvent<{ listingId: string }> {}

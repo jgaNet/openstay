@@ -33,6 +33,8 @@ export const LISTINGS_SCHEMA = `
     longitude REAL,
     weekly_discount_percent INTEGER NOT NULL DEFAULT 0,
     monthly_discount_percent INTEGER NOT NULL DEFAULT 0,
+    min_notice_days INTEGER NOT NULL DEFAULT 0,
+    max_advance_days INTEGER NOT NULL DEFAULT 365,
     version INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, seq);
@@ -66,6 +68,12 @@ const LOCATION_COLUMNS = `
 const DISCOUNTS_COLUMNS = `
   ALTER TABLE listings ADD COLUMN weekly_discount_percent INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE listings ADD COLUMN monthly_discount_percent INTEGER NOT NULL DEFAULT 0;
+`;
+
+/** The booking window came after the discounts: a database made before it gets 0 and 365, the window every listing has until its host sets one. */
+const BOOKING_WINDOW_COLUMNS = `
+  ALTER TABLE listings ADD COLUMN min_notice_days INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE listings ADD COLUMN max_advance_days INTEGER NOT NULL DEFAULT 365;
 `;
 
 /** The amenities and the house rules came last: a database made before them gets none, and the unset rules: 15:00 and 11:00. */
@@ -103,6 +111,8 @@ type Row = {
   longitude: number | null;
   weekly_discount_percent: number;
   monthly_discount_percent: number;
+  min_notice_days: number;
+  max_advance_days: number;
   version: number;
 };
 
@@ -122,6 +132,7 @@ export class SqliteListings implements IListingRepository {
     if (!columns.includes('amenities_json')) connection.exec(AMENITIES_AND_HOUSE_RULES_COLUMNS);
     if (!columns.includes('latitude')) connection.exec(LOCATION_COLUMNS);
     if (!columns.includes('weekly_discount_percent')) connection.exec(DISCOUNTS_COLUMNS);
+    if (!columns.includes('min_notice_days')) connection.exec(BOOKING_WINDOW_COLUMNS);
   }
 
   async findById(id: string): Promise<Listing | null> {
@@ -144,7 +155,7 @@ export class SqliteListings implements IListingRepository {
     if (listing.version === 0) {
       connection
         .prepare(
-          'INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, first_published_at, min_nights, max_nights, tourist_tax, booking_mode, amenities_json, pets, smoking, events, check_in_from, check_out_before, latitude, longitude, weekly_discount_percent, monthly_discount_percent, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          'INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, first_published_at, min_nights, max_nights, tourist_tax, booking_mode, amenities_json, pets, smoking, events, check_in_from, check_out_before, latitude, longitude, weekly_discount_percent, monthly_discount_percent, min_notice_days, max_advance_days, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         )
         .run(
           s.id,
@@ -166,6 +177,8 @@ export class SqliteListings implements IListingRepository {
           ...locationColumns(s.location),
           s.discounts.weeklyPercent,
           s.discounts.monthlyPercent,
+          s.bookingWindow.minNoticeDays,
+          s.bookingWindow.maxAdvanceDays,
           1,
         );
       writeSeasonalPrices(connection, s.id, s.seasonalPrices, { replace: false });
@@ -174,7 +187,7 @@ export class SqliteListings implements IListingRepository {
 
     const { changes } = connection
       .prepare(
-        'UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ?, status = ?, first_published_at = ?, min_nights = ?, max_nights = ?, tourist_tax = ?, booking_mode = ?, amenities_json = ?, pets = ?, smoking = ?, events = ?, check_in_from = ?, check_out_before = ?, latitude = ?, longitude = ?, weekly_discount_percent = ?, monthly_discount_percent = ?, version = ? WHERE id = ? AND version = ?',
+        'UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ?, status = ?, first_published_at = ?, min_nights = ?, max_nights = ?, tourist_tax = ?, booking_mode = ?, amenities_json = ?, pets = ?, smoking = ?, events = ?, check_in_from = ?, check_out_before = ?, latitude = ?, longitude = ?, weekly_discount_percent = ?, monthly_discount_percent = ?, min_notice_days = ?, max_advance_days = ?, version = ? WHERE id = ? AND version = ?',
       )
       .run(
         s.title,
@@ -194,6 +207,8 @@ export class SqliteListings implements IListingRepository {
         ...locationColumns(s.location),
         s.discounts.weeklyPercent,
         s.discounts.monthlyPercent,
+        s.bookingWindow.minNoticeDays,
+        s.bookingWindow.maxAdvanceDays,
         listing.version + 1,
         s.id,
         listing.version,
@@ -253,6 +268,7 @@ function toSnapshot(row: Row): Omit<ListingSnapshot, 'seasonalPrices'> {
     location:
       row.latitude === null || row.longitude === null ? null : { latitude: row.latitude, longitude: row.longitude },
     discounts: { weeklyPercent: row.weekly_discount_percent, monthlyPercent: row.monthly_discount_percent },
+    bookingWindow: { minNoticeDays: row.min_notice_days, maxAdvanceDays: row.max_advance_days },
     version: row.version,
   };
 }

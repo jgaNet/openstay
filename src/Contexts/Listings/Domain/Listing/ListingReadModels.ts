@@ -26,6 +26,8 @@ export interface ListingView {
   location: { latitude: number; longitude: number } | null;
   /** The weekly and the monthly discounts, each a whole percentage; 0 and 0 until its host sets them. */
   discounts: { weeklyPercent: number; monthlyPercent: number };
+  /** The fewest days of notice a stay needs and how many days ahead it may start; 0 and 365 until its host sets them. */
+  bookingWindow: { minNoticeDays: number; maxAdvanceDays: number };
 }
 
 /** The house rules as a screen reads them: what is allowed, and the times of arrival and departure, as HH:MM. */

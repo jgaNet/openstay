@@ -433,3 +433,47 @@ describe('PUT /v1/listings/{id}/discounts, and the discounts GET /v1/listings/{i
     expect(read.discounts).toEqual({ weeklyPercent: 0, monthlyPercent: 0 });
   });
 });
+
+describe('PUT /v1/listings/{id}/booking-window, and the booking window GET /v1/listings/{id} reads', () => {
+  it('is no notice and a year ahead until a host sets it; the host sets the notice and the days ahead, which read back on the listing', async () => {
+    const host = await accountWith('host.window@example.com', ['host']);
+    const id = ((await command('POST', '/listings', flat, host)).result as { id: string }).id;
+    await command('POST', `/listings/${id}/publish`, undefined, host);
+
+    const before = (await (await request('GET', `/listings/${id}`)).json()) as { bookingWindow: unknown };
+    expect(before.bookingWindow).toEqual({ minNoticeDays: 0, maxAdvanceDays: 365 });
+
+    expect(
+      (await command('PUT', `/listings/${id}/booking-window`, { minNoticeDays: 3, maxAdvanceDays: 90 }, host)).status,
+    ).toBe('SUCCESS');
+
+    const after = (await (await request('GET', `/listings/${id}`)).json()) as { bookingWindow: unknown };
+    expect(after.bookingWindow).toEqual({ minNoticeDays: 3, maxAdvanceDays: 90 });
+  });
+
+  it('refuses a window the domain does not hold as the operation error, a stranger, and a body without both days with 400', async () => {
+    const host = await accountWith('host.window.values@example.com', ['host']);
+    const stranger = await accountWith('stranger.window@example.com', ['host']);
+    const id = ((await command('POST', '/listings', flat, host)).result as { id: string }).id;
+    await command('POST', `/listings/${id}/publish`, undefined, host);
+
+    for (const body of [
+      { minNoticeDays: 31, maxAdvanceDays: 365 },
+      { minNoticeDays: -1, maxAdvanceDays: 365 },
+      { minNoticeDays: 0, maxAdvanceDays: 0 },
+      { minNoticeDays: 0, maxAdvanceDays: 731 },
+      { minNoticeDays: 1.5, maxAdvanceDays: 365 },
+      { minNoticeDays: 30, maxAdvanceDays: 20 },
+    ]) {
+      expect((await command('PUT', `/listings/${id}/booking-window`, body, host)).status).toBe('ERROR');
+    }
+    expect(
+      (await command('PUT', `/listings/${id}/booking-window`, { minNoticeDays: 1, maxAdvanceDays: 10 }, stranger))
+        .status,
+    ).toBe('ERROR');
+    expect((await request('PUT', `/listings/${id}/booking-window`, { minNoticeDays: 1 }, host)).status).toBe(400);
+
+    const read = (await (await request('GET', `/listings/${id}`)).json()) as { bookingWindow: unknown };
+    expect(read.bookingWindow).toEqual({ minNoticeDays: 0, maxAdvanceDays: 365 });
+  });
+});

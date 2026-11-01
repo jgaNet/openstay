@@ -184,7 +184,7 @@ describe('A booking history', () => {
     const traveller = await account('history-private-traveller@example.com', ['traveller']);
     const stranger = await account('history-private-stranger@example.com', ['traveller']);
     const id = await listing(host.token, 'instant');
-    const bookingId = await book(traveller.token, await quote(traveller.token, id, '2027-11-02', '2027-11-05'));
+    const bookingId = await book(traveller.token, await quote(traveller.token, id, '2027-06-02', '2027-06-05'));
 
     expect((await readHistory(bookingId, stranger.token)).status).toBe(404);
     expect((await readHistory(bookingId, stranger.token)).body).toEqual({ message: 'Booking not found' });

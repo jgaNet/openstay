@@ -41,6 +41,8 @@ export interface ListingTerms {
   houseRules: HouseRules;
   /** The weekly and the monthly discounts, each a whole percentage; 0 and 0 until the host sets them. */
   discounts: { weeklyPercent: number; monthlyPercent: number };
+  /** The fewest days of notice a stay needs and how many days ahead it may start: a quote and a search refuse a stay outside it. */
+  bookingWindow: { minNoticeDays: number; maxAdvanceDays: number };
   /** The price of each night of the span asked of `findById`, in date order; empty when no span is asked, as for a search. */
   nightlyPrices: NightPrice[];
 }
@@ -64,6 +66,9 @@ export interface ListingTerms {
  *
  * Every answer carries the listing's discounts (ADR 19): the percentages the host declared, which a quote reads and
  * freezes; which discount a stay takes is Booking's, decided by the quote.
+ *
+ * Every answer carries the listing's booking window (ADR 20): the notice a stay needs and how far ahead it may start,
+ * which a quote and a search read; whether a stay is inside it is Booking's, decided in `stayWithinWindow`.
  */
 export interface IListingTerms {
   findPublished(place: SearchPlace, guests: number, filters: SearchFilters): Promise<ListingTerms[]>;

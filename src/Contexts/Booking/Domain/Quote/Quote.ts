@@ -14,6 +14,7 @@ import {
 } from './QuoteExceptions';
 import { HouseRules, QuoteLine } from './QuoteReadModels';
 import { QuoteStay } from './QuoteStay';
+import { BookingWindowTerms, stayWithinWindow } from './BookingWindow';
 import { stayDiscountLine, StayDiscounts } from './StayDiscount';
 
 /** The price of one night of a stay, YYYY-MM-DD, in cents: what the listing takes for it when the quote is given. */
@@ -41,6 +42,8 @@ export interface QuotedListing {
   nightlyPrices: QuotedNight[];
   /** The weekly and the monthly discounts as the listing states them today: the quote computes the one that applies. */
   discounts: StayDiscounts;
+  /** The window the listing takes a stay in, as the listing states it today: a quote refuses a stay outside it. */
+  bookingWindow: BookingWindowTerms;
 }
 
 export interface QuoteSnapshot {
@@ -117,6 +120,8 @@ export class Quote extends AggregateRoot {
     if (listing.hostId === traveller.value) return Result.fail(new HostCannotQuoteOwnListing());
     if (stay.guests > listing.capacity) return Result.fail(new TooManyGuests(stay.guests, listing.capacity));
     if (stay.checkIn < nightOf(at)) return Result.fail(new CheckInInThePast(stay.checkIn));
+    const inWindow = stayWithinWindow(listing.bookingWindow, stay.checkIn, at);
+    if (inWindow.isFailure()) return Result.fail(inWindow.error);
 
     const { nights } = stay;
     if (nights < listing.minNights) return Result.fail(new StayShorterThanListingTakes(nights, listing.minNights));

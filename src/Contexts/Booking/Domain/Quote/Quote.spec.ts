@@ -2,6 +2,7 @@ import { Id } from '@Architecture/Domain';
 
 import { Quote, QuotedListing } from './Quote';
 import { QuoteStay } from './QuoteStay';
+import { NoticeTooShort, StartsTooFarAhead } from './QuoteExceptions';
 import { nightsFrom } from '@Contexts/Booking/Domain/Night';
 
 const at = new Date('2027-03-01T10:00:00Z');
@@ -22,6 +23,7 @@ const listing: QuotedListing = {
   touristTax: 500,
   houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
   discounts: { weeklyPercent: 0, monthlyPercent: 0 },
+  bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
   nightlyPrices,
 };
 
@@ -186,5 +188,17 @@ describe('Quote discounts', () => {
     const quote = give({ discounts: discounted }).data as Quote;
 
     expect(quote.lines.map(line => line.label)).toEqual(['Nights', 'Cleaning fee', 'Tourist tax', 'Platform share']);
+  });
+});
+
+describe('Quote under the booking window of its listing', () => {
+  it('refuses a stay with less notice than the window needs, or further ahead than it allows, and gives one inside it', () => {
+    const tooSoon = give({ bookingWindow: { minNoticeDays: 2, maxAdvanceDays: 365 } });
+    expect(tooSoon.error).toBeInstanceOf(NoticeTooShort);
+
+    const tooFar = give({ bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 0 } });
+    expect(tooFar.error).toBeInstanceOf(StartsTooFarAhead);
+
+    expect(give({ bookingWindow: { minNoticeDays: 1, maxAdvanceDays: 1 } }).isFailure()).toBe(false);
   });
 });

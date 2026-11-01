@@ -133,6 +133,20 @@ const LocationSchema = {
   properties: { latitude: { type: 'number' }, longitude: { type: 'number' } },
 } as const;
 
+/** The shape only: both are whole numbers of days, which is the domain's to refuse when out of its range. */
+export const SetBookingWindowBodySchema = {
+  type: 'object',
+  required: ['minNoticeDays', 'maxAdvanceDays'],
+  properties: { minNoticeDays: { type: 'number' }, maxAdvanceDays: { type: 'number' } },
+} as const;
+
+/** The window a listing shows: the fewest days of notice and the most days ahead; 0 and 365 until its host sets them. */
+const BookingWindowSchema = {
+  type: 'object',
+  required: ['minNoticeDays', 'maxAdvanceDays'],
+  properties: { minNoticeDays: { type: 'number' }, maxAdvanceDays: { type: 'number' } },
+} as const;
+
 /** The weekly and the monthly discounts a listing shows, each a whole percentage: 0 until its host sets them. */
 const DiscountsSchema = {
   type: 'object',
@@ -158,6 +172,7 @@ const ListingProperties = {
   houseRules: HouseRulesSchema,
   location: LocationSchema,
   discounts: DiscountsSchema,
+  bookingWindow: BookingWindowSchema,
 } as const;
 
 const ListingSchema = {

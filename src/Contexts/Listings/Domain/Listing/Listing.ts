@@ -9,6 +9,7 @@ import {
 } from './ListingExceptions';
 import { Amenities } from './Amenities';
 import { BookingMode } from './BookingMode';
+import { BookingWindow } from './BookingWindow';
 import { Discounts } from './Discounts';
 import { HouseRules } from './HouseRules';
 import { Location } from './Location';
@@ -21,6 +22,7 @@ import {
   ListingDraftedEvent,
   ListingLocatedEvent,
   ListingPublishedEvent,
+  BookingWindowSetEvent,
   DiscountsSetEvent,
   ListingSuspendedEvent,
   SeasonalPriceSetEvent,
@@ -69,6 +71,8 @@ export interface ListingSnapshot {
   seasonalPrices: PricedNight[];
   /** The weekly and the monthly discounts, each a whole percentage; 0 and 0 until the host sets them. */
   discounts: { weeklyPercent: number; monthlyPercent: number };
+  /** The fewest days of notice a stay needs and how many days ahead it may start; 0 and 365 until the host sets them. */
+  bookingWindow: { minNoticeDays: number; maxAdvanceDays: number };
   /** As stored: validated by `fromSnapshot`, never trusted. */
   version: number;
 }
@@ -91,6 +95,7 @@ export class Listing extends AggregateRoot {
   #location: Location | null;
   #seasonalPrices: SeasonalPrices;
   #discounts: Discounts;
+  #bookingWindow: BookingWindow;
 
   private constructor(
     id: Id,
@@ -106,10 +111,12 @@ export class Listing extends AggregateRoot {
     location: Location | null,
     seasonalPrices: SeasonalPrices,
     discounts: Discounts,
+    bookingWindow: BookingWindow,
     version: number,
   ) {
     super(id, version);
     this.#discounts = discounts;
+    this.#bookingWindow = bookingWindow;
     this.#hostId = hostId;
     this.#description = description;
     this.#status = status;
@@ -139,6 +146,7 @@ export class Listing extends AggregateRoot {
       null,
       SeasonalPrices.unset(),
       Discounts.unset(),
+      BookingWindow.unset(),
       0,
     );
     listing.record(ListingDraftedEvent.set({ listingId: listing._id.value, hostId: hostId.value }));
@@ -182,6 +190,9 @@ export class Listing extends AggregateRoot {
     const discounts = Discounts.create(snapshot.discounts);
     if (discounts.isFailure()) throw new Error(`Listing ${snapshot.id} holds invalid discounts`);
 
+    const bookingWindow = BookingWindow.create(snapshot.bookingWindow);
+    if (bookingWindow.isFailure()) throw new Error(`Listing ${snapshot.id} holds an invalid booking window`);
+
     return new Listing(
       new Id(snapshot.id),
       new Id(snapshot.hostId),
@@ -196,6 +207,7 @@ export class Listing extends AggregateRoot {
       location ? location.data : null,
       seasonalPrices,
       discounts.data,
+      bookingWindow.data,
       snapshot.version,
     );
   }
@@ -246,6 +258,10 @@ export class Listing extends AggregateRoot {
 
   get discounts(): Discounts {
     return this.#discounts;
+  }
+
+  get bookingWindow(): BookingWindow {
+    return this.#bookingWindow;
   }
 
   /** The host places the listing on the map, or moves it, at any time until the listing is archived. */
@@ -359,6 +375,20 @@ export class Listing extends AggregateRoot {
     return Result.ok();
   }
 
+  /**
+   * The host sets the window a stay may start in, at any time until the listing is archived. A quote given before keeps
+   * the window it was given under.
+   */
+  setBookingWindow(by: Id, window: BookingWindow): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+
+    this.#bookingWindow = window;
+    this.record(BookingWindowSetEvent.set({ listingId: this._id.value }));
+    return Result.ok();
+  }
+
   /** The host clears a range of nights, at any time until the listing is archived: those nights go back to the nightly price. */
   clearSeasonalPrices(by: Id, range: NightRange): IResult<undefined> {
     const owned = this.ownedBy(by);
@@ -430,6 +460,10 @@ export class Listing extends AggregateRoot {
       discounts: {
         weeklyPercent: this.#discounts.value.weeklyPercent,
         monthlyPercent: this.#discounts.value.monthlyPercent,
+      },
+      bookingWindow: {
+        minNoticeDays: this.#bookingWindow.value.minNoticeDays,
+        maxAdvanceDays: this.#bookingWindow.value.maxAdvanceDays,
       },
       version: this.version,
     };

@@ -33,6 +33,8 @@ type Row = {
   longitude: number | null;
   weekly_discount_percent: number;
   monthly_discount_percent: number;
+  min_notice_days: number;
+  max_advance_days: number;
 };
 
 /** The listings' read models, read from the table the aggregates are saved to. Created by SqliteListings. */
@@ -120,6 +122,7 @@ function toView(row: Row): ListingView {
     location:
       row.latitude === null || row.longitude === null ? null : { latitude: row.latitude, longitude: row.longitude },
     discounts: { weeklyPercent: row.weekly_discount_percent, monthlyPercent: row.monthly_discount_percent },
+    bookingWindow: { minNoticeDays: row.min_notice_days, maxAdvanceDays: row.max_advance_days },
   };
 }
 

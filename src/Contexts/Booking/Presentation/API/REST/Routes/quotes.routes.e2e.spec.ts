@@ -288,3 +288,28 @@ describe('A quote under the discounts of a host', () => {
     ]);
   });
 });
+
+/** The day `days` after today, in UTC, written YYYY-MM-DD: the dates a window is tested at, whatever the day it runs. */
+const dayAhead = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+
+describe('A quote under the booking window of a host', () => {
+  it('refuses a stay that starts with less notice, or further ahead, than the listing takes; a quote given before keeps what it showed', async () => {
+    const host = await account('host-quote-window@example.com', ['host']);
+    const traveller = await account('traveller-quote-window@example.com', ['traveller']);
+    const id = await listing(host);
+
+    const before = await ask(traveller, id, dayAhead(2), dayAhead(4));
+    expect(before.status).toBe('SUCCESS');
+
+    expect(
+      (await command('PUT', `/listings/${id}/booking-window`, { minNoticeDays: 3, maxAdvanceDays: 10 }, host)).status,
+    ).toBe('SUCCESS');
+
+    expect((await ask(traveller, id, dayAhead(2), dayAhead(4))).status).toBe('ERROR'); // 2 days of notice, 3 needed
+    expect((await ask(traveller, id, dayAhead(11), dayAhead(13))).status).toBe('ERROR'); // 11 days ahead, 10 allowed
+    expect((await ask(traveller, id, dayAhead(3), dayAhead(5))).status).toBe('SUCCESS'); // the notice needed exactly
+    expect((await ask(traveller, id, dayAhead(10), dayAhead(12))).status).toBe('SUCCESS'); // the days ahead allowed exactly
+
+    expect((await read(before.result!.id, traveller)).status).toBe(200);
+  });
+});

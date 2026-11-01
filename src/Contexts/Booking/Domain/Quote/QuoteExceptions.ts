@@ -80,3 +80,27 @@ export class NightNotBookable extends Exception {
     super({ service: 'Booking', type: 'NightNotBookable', message: 'A night of the stay cannot be booked' });
   }
 }
+
+/** A stay starts with less notice than its listing takes: `days` from today to its check-in, against the notice needed. */
+export class NoticeTooShort extends Exception {
+  constructor(days: number, minNoticeDays: number) {
+    super({
+      service: 'Booking',
+      type: 'NoticeTooShort',
+      message: 'The listing takes stays that start with at least its notice in days',
+      context: { days, minNoticeDays },
+    });
+  }
+}
+
+/** A stay starts further ahead than its listing takes: `days` from today to its check-in, against the days ahead allowed. */
+export class StartsTooFarAhead extends Exception {
+  constructor(days: number, maxAdvanceDays: number) {
+    super({
+      service: 'Booking',
+      type: 'StartsTooFarAhead',
+      message: 'The listing takes stays that start at most its days ahead',
+      context: { days, maxAdvanceDays },
+    });
+  }
+}

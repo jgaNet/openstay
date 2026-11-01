@@ -216,3 +216,25 @@ describe('GET /listings with filters', () => {
     expect(((await response.json()) as { message: string }).message).toEqual(expect.any(String));
   });
 });
+
+/** The day `days` after today, in UTC, written YYYY-MM-DD: the dates a window is tested at, whatever the day it runs. */
+const dayAhead = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+
+describe('GET /listings under the booking window of a host', () => {
+  it('does not find a listing for dates that start outside its window, and finds it for dates inside', async () => {
+    const hostToken = await host('search-window-host@example.com');
+    const id = await listing(hostToken, { city: 'Faro' });
+    expect(
+      (await command('PUT', `/listings/${id}/booking-window`, { minNoticeDays: 3, maxAdvanceDays: 10 }, hostToken))
+        .status,
+    ).toBe('SUCCESS');
+
+    const found = async (checkIn: string, checkOut: string) =>
+      ((await (await search(`?city=Faro&checkIn=${checkIn}&checkOut=${checkOut}`)).json()) as { id: string }[]).map(
+        each => each.id,
+      );
+    expect(await found(dayAhead(2), dayAhead(4))).not.toContain(id);
+    expect(await found(dayAhead(11), dayAhead(13))).not.toContain(id);
+    expect(await found(dayAhead(5), dayAhead(7))).toContain(id);
+  });
+});

@@ -4,6 +4,8 @@ import { IResult, Result } from '@Architecture/Domain';
 import { IListingCalendars } from '@Contexts/Booking/Application/Ports/IListingCalendars';
 import { IListingTerms, ListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { Search } from '@Contexts/Booking/Domain/Search/Search';
+import { stayWithinWindow } from '@Contexts/Booking/Domain/Quote/BookingWindow';
+import { nightOf } from '@Contexts/Booking/Domain/Night';
 
 /** What a traveller gave: the raw values of the search, validated by Search. */
 export type SearchListingsQuery = {
@@ -48,6 +50,7 @@ export class SearchListingsQueryHandler extends QueryHandler<
     const free: ListingTerms[] = [];
     for (const listing of listings) {
       if (stay.nights < listing.minNights || stay.nights > listing.maxNights) continue;
+      if (stayWithinWindow(listing.bookingWindow, nightOf(stay.checkIn)).isFailure()) continue;
       if (await this.calendars.canGiveEveryNight(listing.id, stay)) free.push(listing);
     }
     return Result.ok(free);

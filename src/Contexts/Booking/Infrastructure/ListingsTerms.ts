@@ -50,6 +50,10 @@ function toTerms(listing: ListingView, nightlyPrices: NightPrice[]): ListingTerm
     bookingMode: listing.bookingMode,
     houseRules: { ...listing.houseRules },
     discounts: { weeklyPercent: listing.discounts.weeklyPercent, monthlyPercent: listing.discounts.monthlyPercent },
+    bookingWindow: {
+      minNoticeDays: listing.bookingWindow.minNoticeDays,
+      maxAdvanceDays: listing.bookingWindow.maxAdvanceDays,
+    },
     nightlyPrices: nightlyPrices.map(each => ({ date: each.date, nightlyPrice: each.nightlyPrice })),
   };
 }
