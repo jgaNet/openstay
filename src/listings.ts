@@ -84,6 +84,7 @@ export function present(row: Row) {
         : { latitude: Number(row.latitude), longitude: Number(row.longitude) },
     discounts: { weeklyPercent: row.weekly_percent, monthlyPercent: row.monthly_percent },
     bookingWindow: { minNoticeDays: row.min_notice_days, maxAdvanceDays: row.max_advance_days },
+    organisationId: row.organisation_id ?? null,
     arrivalDays: { checkInDays: daysOf(Number(row.check_in_days)), checkOutDays: daysOf(Number(row.check_out_days)) },
   };
 }
@@ -168,9 +169,22 @@ export const findListing = (db: Database, id: string) => one(db, 'SELECT * FROM 
 /** What the caller may do on a listing beyond what anyone may: manage it as its host, or read it. */
 export type Access = 'manage' | 'read' | undefined;
 
-export function accessTo(_db: Database, listing: Row, caller?: Caller): Access {
+/**
+ * Its host manages a listing (and its host is its organisation's owner, request 23); on a listing of
+ * an organisation, a manager manages it and a viewer reads it (request 24), as long as they are members.
+ */
+export function accessTo(db: Database, listing: Row, caller?: Caller): Access {
   if (!caller) return undefined;
   if (listing.host_id === caller.id) return 'manage';
+  if (!listing.organisation_id) return undefined;
+  const member = one(
+    db,
+    'SELECT role FROM organisation_members WHERE organisation_id = ? AND account_id = ?',
+    String(listing.organisation_id),
+    caller.id,
+  );
+  if (member?.role === 'manager') return 'manage';
+  if (member?.role === 'viewer') return 'read';
   return undefined;
 }
 
@@ -179,7 +193,7 @@ export const visibleTo = (db: Database, listing: Row, caller?: Caller) =>
   listing.status === 'published' || accessTo(db, listing, caller) !== undefined;
 
 /** The listing, when the caller may see it; a 404 otherwise. */
-function visibleListing(db: Database, id: string, caller?: Caller): Row {
+export function visibleListing(db: Database, id: string, caller?: Caller): Row {
   const listing = findListing(db, id);
   if (!listing || !visibleTo(db, listing, caller)) throw notFound();
   return listing;
@@ -619,9 +633,14 @@ export function listingRoutes(app: FastifyInstance, db: Database) {
 
   app.get('/listings/mine', async request => {
     const caller = signedIn(db, request);
-    return all(db, 'SELECT * FROM listings WHERE host_id = ? ORDER BY created_at DESC, rowid DESC', caller.id).map(
-      present,
-    );
+    return all(
+      db,
+      `SELECT * FROM listings WHERE host_id = ? OR organisation_id IN
+         (SELECT organisation_id FROM organisation_members WHERE account_id = ?)
+       ORDER BY created_at DESC, rowid DESC`,
+      caller.id,
+      caller.id,
+    ).map(present);
   });
 
   app.get('/listings/:id', async request => {

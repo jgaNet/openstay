@@ -8,6 +8,7 @@ import { hostRoutes } from './hosts';
 import { Refused } from './http';
 import { listingRoutes } from './listings';
 import { startNotifier } from './notifier';
+import { organisationRoutes } from './organisations';
 
 /** The running application: what the server entry point and the tests start and stop. */
 export interface Application {
@@ -69,6 +70,7 @@ export async function createApplication({
       });
       holdRoutes(app, db, { holdTtlSeconds });
       hostRoutes(app, db);
+      organisationRoutes(app, db);
     },
     { prefix: `/${apiPrefix}` },
   );

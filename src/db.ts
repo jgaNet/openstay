@@ -137,6 +137,21 @@ CREATE TABLE IF NOT EXISTS booking_conditions (
   house_rules TEXT,
   PRIMARY KEY (booking_id, version)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS organisations (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  owner_id TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS organisations_by_owner ON organisations (owner_id);
+CREATE TABLE IF NOT EXISTS organisation_members (
+  organisation_id TEXT NOT NULL,
+  account_id TEXT NOT NULL,
+  role TEXT NOT NULL,
+  added_at INTEGER NOT NULL,
+  PRIMARY KEY (organisation_id, account_id)
+);
+CREATE INDEX IF NOT EXISTS members_by_account ON organisation_members (account_id);
 `;
 
 /**
@@ -165,6 +180,8 @@ const columns: [table: string, column: string, definition: string][] = [
   // request 18: arrival and departure days, a bit per day from Monday (127: every day)
   ['listings', 'check_in_days', 'INTEGER NOT NULL DEFAULT 127'],
   ['listings', 'check_out_days', 'INTEGER NOT NULL DEFAULT 127'],
+  // request 23: the organisation a listing belongs to
+  ['listings', 'organisation_id', 'TEXT'],
 ];
 
 function migrate(db: Database) {
