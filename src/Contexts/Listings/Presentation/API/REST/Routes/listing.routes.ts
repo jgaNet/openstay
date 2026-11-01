@@ -10,6 +10,7 @@ import {
   ListingDescriptionBodySchema,
   ListingParamsSchema,
   StayLimitsBodySchema,
+  TouristTaxBodySchema,
 } from '@Contexts/Listings/Presentation/API/REST/Routes/listing.routes.schema';
 
 export const listingRoutes = function (
@@ -38,6 +39,11 @@ export const listingRoutes = function (
     '/:id/stay-limits',
     { schema: { ...onListing, body: StayLimitsBodySchema } },
     controller.setStayLimits.bind(controller),
+  );
+  fastify.put(
+    '/:id/tourist-tax',
+    { schema: { ...onListing, body: TouristTaxBodySchema } },
+    controller.declareTouristTax.bind(controller),
   );
   fastify.get(
     '/mine',

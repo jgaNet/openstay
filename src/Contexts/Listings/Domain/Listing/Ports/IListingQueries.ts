@@ -14,6 +14,8 @@ export interface ListingView {
   status: ListingStatus;
   minNights: number;
   maxNights: number;
+  /** The city's tourist tax, per guest and per night, in cents; 0 until declared. */
+  touristTax: number;
 }
 
 export interface IListingQueries {

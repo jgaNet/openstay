@@ -37,7 +37,8 @@ export class SqliteListingRepository implements IListingRepository {
         ? database
             .prepare(
               `UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?,
-                 cancellation_policy = ?, status = ?, first_published_at = ?, min_nights = ?, max_nights = ?, version = ?
+                 cancellation_policy = ?, status = ?, first_published_at = ?, min_nights = ?, max_nights = ?,
+                 tourist_tax = ?, version = ?
                WHERE id = ? AND version = ?`,
             )
             .run(
@@ -51,6 +52,7 @@ export class SqliteListingRepository implements IListingRepository {
               s.firstPublishedAt,
               s.minNights,
               s.maxNights,
+              s.touristTax,
               s.version + 1,
               s.id,
               s.version,
@@ -58,8 +60,8 @@ export class SqliteListingRepository implements IListingRepository {
         : database
             .prepare(
               `INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee,
-                 cancellation_policy, status, drafted_at, first_published_at, min_nights, max_nights, version)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                 cancellation_policy, status, drafted_at, first_published_at, min_nights, max_nights, tourist_tax, version)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             )
             .run(
               s.id,
@@ -75,6 +77,7 @@ export class SqliteListingRepository implements IListingRepository {
               s.firstPublishedAt,
               s.minNights,
               s.maxNights,
+              s.touristTax,
               s.version + 1,
             ).changes;
       if (changes !== 1) throw new Error(`Listing ${s.id} changed since it was read`);

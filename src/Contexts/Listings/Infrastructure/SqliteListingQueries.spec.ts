@@ -57,6 +57,7 @@ describe('the published listings of a city', () => {
       status: 'published',
       minNights: 1,
       maxNights: 365,
+      touristTax: 0,
     });
     expect(await queries.findPublishedIn('Madrid', 1)).toEqual([]);
   });

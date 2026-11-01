@@ -8,6 +8,7 @@ import {
   InvalidCity,
   InvalidCleaningFee,
   InvalidStayLimits,
+  InvalidTouristTax,
   InvalidTitle,
   ListingIsArchived,
   MinNightsAboveMaxNights,
@@ -22,6 +23,7 @@ import {
   ListingPublishedEvent,
   ListingSuspendedEvent,
   StayLimitsSetEvent,
+  TouristTaxDeclaredEvent,
 } from '@Contexts/Listings/Domain/Listing/Events/ListingEvents';
 
 describe('Listing', () => {
@@ -152,5 +154,24 @@ describe('Listing', () => {
     expect(listing.setStayLimits({ minNights: 2, maxNights: 9 }, stranger).error).toBeInstanceOf(NotTheListingHost);
     listing.archive(host);
     expect(listing.setStayLimits({ minNights: 2, maxNights: 9 }, host).error).toBeInstanceOf(ListingIsArchived);
+  });
+
+  it('has no tourist tax until its host declares one, and records it when declared', () => {
+    const listing = draft();
+    expect(listing.touristTax.value).toEqual({ touristTax: 0 });
+    expect(listing.declareTouristTax(250, host).isSuccess()).toBe(true);
+    expect(listing.touristTax.value).toEqual({ touristTax: 250 });
+    const [fact] = listing.pullDomainEvents();
+    expect(fact).toBeInstanceOf(TouristTaxDeclaredEvent);
+    expect(fact.payload).toEqual({ listingId: listing._id.value, perGuestPerNight: 250 });
+    expect(listing.declareTouristTax(0, host).isSuccess()).toBe(true);
+  });
+
+  it.each([-1, 1.5, '100', null])('refuses the tourist tax %p', perGuestPerNight => {
+    const listing = draft();
+    expect(listing.declareTouristTax(perGuestPerNight, host).error).toBeInstanceOf(InvalidTouristTax);
+    expect(listing.declareTouristTax(100, stranger).error).toBeInstanceOf(NotTheListingHost);
+    expect(listing.touristTax.value).toEqual({ touristTax: 0 });
+    expect(listing.pullDomainEvents()).toEqual([]);
   });
 });

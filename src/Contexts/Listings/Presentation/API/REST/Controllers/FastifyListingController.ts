@@ -5,6 +5,7 @@ import { Module } from '@Architecture/Application';
 
 import {
   ArchiveListingCommandEvent,
+  DeclareTouristTaxCommandEvent,
   DescribeListingCommandEvent,
   DraftListingCommandEvent,
   ListingDescriptionPayload,
@@ -54,6 +55,11 @@ export class FastifyListingController {
   ) {
     const { minNights, maxNights } = req.body;
     return this.send(reply, req, SetStayLimitsCommandEvent.set({ listingId: req.params.id, minNights, maxNights }));
+  }
+
+  async declareTouristTax(req: FastifyRequest<ById & { Body: { perGuestPerNight: number } }>, reply: FastifyReply) {
+    const { perGuestPerNight } = req.body;
+    return this.send(reply, req, DeclareTouristTaxCommandEvent.set({ listingId: req.params.id, perGuestPerNight }));
   }
 
   async getListing(req: FastifyRequest<ById>, reply: FastifyReply) {

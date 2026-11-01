@@ -8,7 +8,7 @@ import {
   SearchQuerySchema,
 } from '@Contexts/Booking/Presentation/API/REST/Routes/search.routes.schema';
 
-/** Registered under `/listings`, next to Listings' own routes: a search is `GET /v1/listings?city=…`. */
+/** Mounted at the root with Booking's other routes, next to Listings' own: a search is `GET /v1/listings?city=…`. */
 export const searchRoutes = function (
   fastify: FastifyInstance,
   { bookingModule }: { bookingModule: Module },
@@ -16,7 +16,7 @@ export const searchRoutes = function (
 ) {
   const controller = new FastifySearchController({ module: bookingModule });
   fastify.get(
-    '/',
+    '/listings',
     { schema: { tags: ['booking'], querystring: SearchQuerySchema, response: SearchListingsResSchema } },
     controller.searchListings.bind(controller),
   );

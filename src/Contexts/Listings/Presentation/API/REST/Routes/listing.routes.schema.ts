@@ -42,6 +42,15 @@ const ListingSchema = {
     status: { type: 'string' },
     minNights: { type: 'number' },
     maxNights: { type: 'number' },
+    touristTax: { type: 'number' },
+  },
+} as const;
+
+export const TouristTaxBodySchema = {
+  type: 'object',
+  required: ['perGuestPerNight'],
+  properties: {
+    perGuestPerNight: { type: 'number' },
   },
 } as const;
 

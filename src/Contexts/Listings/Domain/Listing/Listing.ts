@@ -9,6 +9,7 @@ import {
   NotTheListingHost,
 } from '@Contexts/Listings/Domain/Listing/ListingExceptions';
 import { StayLimits } from '@Contexts/Listings/Domain/Listing/StayLimits';
+import { TouristTax } from '@Contexts/Listings/Domain/Listing/TouristTax';
 import {
   ListingArchivedEvent,
   ListingDescribedEvent,
@@ -16,6 +17,7 @@ import {
   ListingPublishedEvent,
   ListingSuspendedEvent,
   StayLimitsSetEvent,
+  TouristTaxDeclaredEvent,
 } from '@Contexts/Listings/Domain/Listing/Events/ListingEvents';
 
 type RawDescription = { [K in keyof ListingDescriptionValue]: unknown };
@@ -35,6 +37,7 @@ export class Listing extends AggregateRoot {
     readonly draftedAt: Date,
     private _firstPublishedAt: Date | null,
     private _stayLimits: StayLimits,
+    private _touristTax: TouristTax,
     version: number,
   ) {
     super(id, version);
@@ -56,6 +59,10 @@ export class Listing extends AggregateRoot {
     return this._stayLimits;
   }
 
+  get touristTax(): TouristTax {
+    return this._touristTax;
+  }
+
   static draft({
     hostId,
     description,
@@ -70,7 +77,9 @@ export class Listing extends AggregateRoot {
 
     const limits = StayLimits.create(StayLimits.DEFAULT);
     if (limits.isFailure()) return limits;
-    const listing = new Listing(Id.generate(), hostId, valid.data, 'draft', now, null, limits.data, 0);
+    const tax = TouristTax.create(TouristTax.NONE.touristTax);
+    if (tax.isFailure()) return tax;
+    const listing = new Listing(Id.generate(), hostId, valid.data, 'draft', now, null, limits.data, tax.data, 0);
     listing.record(
       ListingDraftedEvent.set({
         listingId: listing._id.value,
@@ -138,6 +147,20 @@ export class Listing extends AggregateRoot {
     return Result.ok();
   }
 
+  /** The city's tourist tax, in any state but archived; declaring the same amount again is a fact too. */
+  declareTouristTax(perGuestPerNight: unknown, by: Id): IResult<void> {
+    const changeable = this.changeableBy(by);
+    if (changeable.isFailure()) return changeable;
+    const valid = TouristTax.create(perGuestPerNight);
+    if (valid.isFailure()) return valid;
+
+    this._touristTax = valid.data;
+    this.record(
+      TouristTaxDeclaredEvent.set({ listingId: this._id.value, perGuestPerNight: valid.data.value.touristTax }),
+    );
+    return Result.ok();
+  }
+
   /** Any listing not archived yet is archived. */
   archive(by: Id): IResult<void> {
     const changeable = this.changeableBy(by);
@@ -157,9 +180,11 @@ export class Listing extends AggregateRoot {
   static fromSnapshot(snapshot: ListingSnapshot): Listing {
     const description = ListingDescription.create(snapshot);
     const limits = StayLimits.create(snapshot);
+    const tax = TouristTax.create(snapshot.touristTax);
     if (
       description.isFailure() ||
       limits.isFailure() ||
+      tax.isFailure() ||
       !snapshot.hostId ||
       !LISTING_STATUSES.includes(snapshot.status)
     ) {
@@ -173,6 +198,7 @@ export class Listing extends AggregateRoot {
       new Date(snapshot.draftedAt),
       snapshot.firstPublishedAt ? new Date(snapshot.firstPublishedAt) : null,
       limits.data,
+      tax.data,
       snapshot.version,
     );
   }
@@ -183,6 +209,7 @@ export class Listing extends AggregateRoot {
       hostId: this.hostId.value,
       ...this._description.value,
       ...this._stayLimits.value,
+      ...this._touristTax.value,
       status: this._status,
       draftedAt: this.draftedAt.toISOString(),
       firstPublishedAt: this._firstPublishedAt?.toISOString() ?? null,

@@ -1,31 +1,54 @@
 import { Module } from '@Architecture/Application';
 import { SqliteDataSource } from '@Architecture/Infrastructure/DataSources/SqliteDataSource';
 
+import { accountQueries } from '@Contexts/Accounts/module.local';
 import { listingQueries } from '@Contexts/Listings/module.local';
 
 import {
   BlockNightsCommandEvent,
   BlockNightsCommandHandler,
+  QuoteStayCommandEvent,
+  QuoteStayCommandHandler,
   UnblockNightsCommandEvent,
   UnblockNightsCommandHandler,
 } from '@Contexts/Booking/Application/Commands';
-import { GetCalendarQueryHandler, SearchListingsQueryHandler } from '@Contexts/Booking/Application/Queries';
+import {
+  GetCalendarQueryHandler,
+  GetQuoteQueryHandler,
+  SearchListingsQueryHandler,
+} from '@Contexts/Booking/Application/Queries';
+import { AccountsTravellers } from '@Contexts/Booking/Infrastructure/AccountsTravellers';
 import { ListingsListingTerms } from '@Contexts/Booking/Infrastructure/ListingsListingTerms';
 import { SqliteCalendars } from '@Contexts/Booking/Infrastructure/SqliteCalendars';
 import { SqliteListingCalendarRepository } from '@Contexts/Booking/Infrastructure/SqliteListingCalendarRepository';
+import { SqliteQuoteQueries } from '@Contexts/Booking/Infrastructure/SqliteQuoteQueries';
+import { SqliteQuoteRepository } from '@Contexts/Booking/Infrastructure/SqliteQuoteRepository';
 
 // The calendars are kept in the application's SQLite file (ADR 2); what a listing is and offers,
-// Listings says (ADR 4).
+// Listings says (ADR 4); who is a traveller, Accounts says (ADR 5).
 const database = SqliteDataSource.open(process.env.DATABASE_PATH || ':memory:');
 const terms = new ListingsListingTerms(listingQueries);
 const calendars = new SqliteCalendars(database);
 const listingCalendars = new SqliteListingCalendarRepository(database);
+const travellers = new AccountsTravellers(accountQueries);
+const quotes = new SqliteQuoteRepository(database);
+const quoteQueries = new SqliteQuoteQueries(database);
+// How long a quote is valid, in seconds (storm quote): QUOTE_TTL_SECONDS, 1800 when it is not set.
+const quoteTtlSeconds = Number(process.env.QUOTE_TTL_SECONDS) > 0 ? Number(process.env.QUOTE_TTL_SECONDS) : 1800;
 
 export const localBookingModule = new Module({
   name: 'Booking',
   commands: [
     { event: BlockNightsCommandEvent, handlers: [new BlockNightsCommandHandler(listingCalendars, terms)] },
     { event: UnblockNightsCommandEvent, handlers: [new UnblockNightsCommandHandler(listingCalendars, terms)] },
+    {
+      event: QuoteStayCommandEvent,
+      handlers: [new QuoteStayCommandHandler(quotes, travellers, terms, calendars, quoteTtlSeconds)],
+    },
   ],
-  queries: [new SearchListingsQueryHandler(terms, calendars), new GetCalendarQueryHandler(terms, calendars)],
+  queries: [
+    new SearchListingsQueryHandler(terms, calendars),
+    new GetCalendarQueryHandler(terms, calendars),
+    new GetQuoteQueryHandler(quoteQueries),
+  ],
 });

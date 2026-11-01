@@ -17,6 +17,7 @@ export type ListingRow = {
   first_published_at: string | null;
   min_nights: number;
   max_nights: number;
+  tourist_tax: number;
   version: number;
 };
 
@@ -36,6 +37,7 @@ export function listingsTable(source: SqliteDataSource): SqliteDataSource {
     first_published_at TEXT,
     min_nights INTEGER NOT NULL DEFAULT 1,
     max_nights INTEGER NOT NULL DEFAULT 365,
+    tourist_tax INTEGER NOT NULL DEFAULT 0,
     version INTEGER NOT NULL
   )`);
   // A file written before the stay limits had them: every listing it holds takes 1 to 365 nights.
@@ -43,6 +45,10 @@ export function listingsTable(source: SqliteDataSource): SqliteDataSource {
   if (!columns.some(({ name }) => name === 'min_nights')) {
     source.database.exec('ALTER TABLE listings ADD COLUMN min_nights INTEGER NOT NULL DEFAULT 1');
     source.database.exec('ALTER TABLE listings ADD COLUMN max_nights INTEGER NOT NULL DEFAULT 365');
+  }
+  // A file written before the tourist tax: no listing it holds has declared one.
+  if (!columns.some(({ name }) => name === 'tourist_tax')) {
+    source.database.exec('ALTER TABLE listings ADD COLUMN tourist_tax INTEGER NOT NULL DEFAULT 0');
   }
   source.database.exec('CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, drafted_at)');
   source.database.exec('CREATE INDEX IF NOT EXISTS listings_by_city ON listings (status, city COLLATE NOCASE)');
@@ -71,5 +77,6 @@ export function toView(row: ListingRow): ListingView {
     status: row.status as ListingView['status'],
     minNights: row.min_nights,
     maxNights: row.max_nights,
+    touristTax: row.tourist_tax,
   };
 }

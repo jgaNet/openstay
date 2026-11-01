@@ -29,3 +29,6 @@ export class ListingArchivedEvent extends DomainEvent<{ listingId: string; hostI
 
 /** The host set the shortest and the longest stay the listing takes, in nights. */
 export class StayLimitsSetEvent extends DomainEvent<{ listingId: string; minNights: number; maxNights: number }> {}
+
+/** The host declared the city's tourist tax on the listing, per guest and per night, in cents. */
+export class TouristTaxDeclaredEvent extends DomainEvent<{ listingId: string; perGuestPerNight: number }> {}

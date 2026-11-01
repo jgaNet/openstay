@@ -13,7 +13,8 @@ type ListingRule =
   | 'CannotPublish'
   | 'CannotSuspend'
   | 'InvalidStayLimits'
-  | 'MinNightsAboveMaxNights';
+  | 'MinNightsAboveMaxNights'
+  | 'InvalidTouristTax';
 
 /** Every refusal of the Listing aggregate, one `type` per rule. */
 export class ListingException extends Exception {
@@ -99,5 +100,11 @@ export class InvalidStayLimits extends ListingException {
 export class MinNightsAboveMaxNights extends ListingException {
   constructor(minNights: number, maxNights: number) {
     super('MinNightsAboveMaxNights', 'The shortest stay is not above the longest', { minNights, maxNights });
+  }
+}
+
+export class InvalidTouristTax extends ListingException {
+  constructor(perGuestPerNight: unknown) {
+    super('InvalidTouristTax', 'A tourist tax is a whole number of cents, 0 or more', { perGuestPerNight });
   }
 }

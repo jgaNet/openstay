@@ -9,7 +9,7 @@ import { accountRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes';
 import { localListingsModule } from '@Contexts/Listings/module.local';
 import { listingRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes';
 import { localBookingModule } from '@Contexts/Booking/module.local';
-import { calendarRoutes, searchRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes';
+import { calendarRoutes, quoteRoutes, searchRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes';
 import { localNotificationsModule } from '@Contexts/Notifications/module.local';
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
 
@@ -56,10 +56,12 @@ export async function createApplication({
     .registerRoutes('/operations', operationRoutes, { operationsModule: localTrackerModule })
     .registerRoutes('/accounts', accountRoutes, { accountsModule: localAccountsModule, authentication })
     .registerRoutes('/listings', listingRoutes, { listingsModule: localListingsModule })
-    // A search answers at the listings' collection, and Booking answers it (ADR 4).
-    .registerRoutes('/listings', searchRoutes, { bookingModule: localBookingModule })
-    // So does a listing's calendar, which is Booking's (storm host-calendar).
-    .registerRoutes('/listings', calendarRoutes, { bookingModule: localBookingModule });
+    // Booking's routes are mounted at the root, each with its full path, since they live under two
+    // collections: a search answers at the listings' collection (ADR 4), so does a listing's calendar
+    // (storm host-calendar), and a quote is Booking's own (storm quote).
+    .registerRoutes('/', searchRoutes, { bookingModule: localBookingModule })
+    .registerRoutes('/', calendarRoutes, { bookingModule: localBookingModule })
+    .registerRoutes('/', quoteRoutes, { bookingModule: localBookingModule });
 
   await app.startModules();
   // What a previous run made durable and did not publish goes out now (ADR 24): nothing, with

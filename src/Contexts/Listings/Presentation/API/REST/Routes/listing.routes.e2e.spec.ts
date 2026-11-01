@@ -77,6 +77,7 @@ describe('listings', () => {
       status: 'draft',
       minNights: 1,
       maxNights: 365,
+      touristTax: 0,
     });
     expect((await read(`/listings/${id}`)).status).toBe(404);
     expect((await read(`/listings/${id}`, traveller)).status).toBe(404);

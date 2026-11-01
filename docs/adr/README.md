@@ -9,6 +9,7 @@ why, what it costs, and when to revisit it.
 | [2](0002-one-sqlite-file-and-its-unit-of-work.md) | One SQLite file, and a unit of work that stores at commit |
 | [3](0003-listings-asks-accounts-who-is-a-host.md) | Listings asks Accounts who is a host, through a port it owns |
 | [4](0004-booking-asks-listings-for-terms.md) | Booking answers a search, asking Listings for terms through a port it owns |
+| [5](0005-a-quote-is-its-own-aggregate.md) | A quote is Booking's own aggregate; Booking asks Accounts who is a traveller |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

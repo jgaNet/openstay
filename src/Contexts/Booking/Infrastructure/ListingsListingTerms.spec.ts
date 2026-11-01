@@ -14,6 +14,7 @@ const view = (id: string, nightlyPrice: number): ListingView => ({
   status: 'published',
   minNights: 2,
   maxNights: 30,
+  touristTax: 150,
 });
 
 // The ListingTerms contract (ADR 4): the adapter asks Listings' read model, which keeps the stated order
