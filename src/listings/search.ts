@@ -1,3 +1,4 @@
+import { dayOf } from '../dates';
 import { Refusal } from '../errors';
 
 /**
@@ -19,7 +20,6 @@ export interface SearchQuery {
   guests?: unknown;
 }
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const WHOLE = /^\d+$/;
 
 /** A query field given once as text, or `undefined` when it is not given. */
@@ -28,18 +28,6 @@ function given(value: unknown, name: string): string | undefined {
     return value;
   }
   throw new Refusal(400, `${name} is given once`);
-}
-
-/** The UTC midnight of a real `YYYY-MM-DD` date, or `undefined` when the text is not one. */
-function dayOf(text: string): number | undefined {
-  if (!DATE.test(text)) {
-    return undefined;
-  }
-  const [year, month, day] = text.split('-').map(Number);
-  const time = Date.UTC(year, month - 1, day);
-  const date = new Date(time);
-  const real = date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
-  return real ? time : undefined;
 }
 
 /** Checks a search. A search that makes no sense is refused with a 400. */

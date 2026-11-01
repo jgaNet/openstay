@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
+import { nightsBetween } from '../dates';
 import { Refusal } from '../errors';
+import { CalendarDay, checkRange, checkStayLimits, NightRange, nightsOf, StayLimits } from './calendar';
 import type { Search } from './search';
 
 export const CANCELLATION_POLICIES = ['flexible', 'moderate', 'strict'] as const;
@@ -22,7 +24,7 @@ export interface Description {
 /** A description as sent by a host, before its policy is checked against the known ones. */
 export type DescriptionInput = Omit<Description, 'cancellationPolicy'> & { cancellationPolicy: string };
 
-export interface Listing extends Description {
+export interface Listing extends Description, StayLimits {
   id: string;
   hostId: string;
   status: ListingStatus;
@@ -76,6 +78,8 @@ interface Row {
   cleaning_fee: number;
   cancellation_policy: CancellationPolicy;
   status: ListingStatus;
+  min_nights: number;
+  max_nights: number;
 }
 
 function toListing(row: Row): Listing {
@@ -89,7 +93,21 @@ function toListing(row: Row): Listing {
     cleaningFee: row.cleaning_fee,
     cancellationPolicy: row.cancellation_policy,
     status: row.status,
+    minNights: row.min_nights,
+    maxNights: row.max_nights,
   };
+}
+
+/** Runs `work` in one transaction: every write it makes is kept, or none is. */
+function inTransaction(database: DatabaseSync, work: () => void) {
+  database.exec('BEGIN');
+  try {
+    work();
+    database.exec('COMMIT');
+  } catch (error) {
+    database.exec('ROLLBACK');
+    throw error;
+  }
 }
 
 /**
@@ -130,10 +148,7 @@ export class Listings {
 
   /** Replaces the description of a listing its host owns, until it is archived. */
   update(id: string, hostId: string, input: DescriptionInput): Listing {
-    const listing = this.owned(id, hostId);
-    if (listing.status === 'archived') {
-      throw new Refusal(409, 'an archived listing cannot be changed');
-    }
+    const listing = this.changeable(id, hostId);
     const description = checkDescription(input);
     this.database
       .prepare(
@@ -151,6 +166,46 @@ export class Listings {
         id,
       );
     return { ...listing, ...description };
+  }
+
+  /**
+   * Blocks the nights from `from` up to `to` on a listing its host owns, so nobody can book them.
+   * Blocking a night that is already blocked changes nothing.
+   */
+  blockNights(id: string, hostId: string, input: NightRange): void {
+    this.changeNights(id, hostId, input, 'block');
+  }
+
+  /** Frees the nights from `from` up to `to` on a listing its host owns. Freeing a night that is not blocked changes nothing. */
+  freeNights(id: string, hostId: string, input: NightRange): void {
+    this.changeNights(id, hostId, input, 'free');
+  }
+
+  /**
+   * The calendar of a listing for a range of nights: one day per night, in date order, saying whether the night
+   * can be booked. The listing must be visible to `viewerId`; a range that is not a valid query is a 400.
+   */
+  calendar(id: string, viewerId: string | undefined, input: NightRange): CalendarDay[] {
+    this.seen(id, viewerId);
+    const range = checkRange(input, 400);
+    const blocked = new Set(
+      (
+        this.database
+          .prepare('SELECT night FROM blocked_nights WHERE listing_id = ? AND night >= ? AND night < ?')
+          .all(id, range.from, range.to) as unknown as { night: string }[]
+      ).map(row => row.night),
+    );
+    return nightsOf(range).map(date => ({ date, available: !blocked.has(date) }));
+  }
+
+  /** Sets the shortest and the longest stay a listing its host owns takes, in nights. */
+  setStayLimits(id: string, hostId: string, input: StayLimits): Listing {
+    const listing = this.changeable(id, hostId);
+    const limits = checkStayLimits(input);
+    this.database
+      .prepare('UPDATE listings SET min_nights = ?, max_nights = ? WHERE id = ?')
+      .run(limits.minNights, limits.maxNights, id);
+    return { ...listing, ...limits };
   }
 
   /** Makes a draft or suspended listing bookable. */
@@ -181,13 +236,57 @@ export class Listings {
    * the lowest nightly price first, then the listing published first, then by id. The same for everyone.
    */
   search(search: Search): Listing[] {
+    // A search with a stay leaves out a listing whose stay limits the stay breaks, or that blocks one of its nights.
+    // A search without dates has no stay, so it leaves out none for these reasons.
+    const stay =
+      search.checkIn === undefined || search.checkOut === undefined
+        ? undefined
+        : { from: search.checkIn, to: search.checkOut, nights: nightsBetween(search.checkIn, search.checkOut) };
     const rows = this.database
       .prepare(
-        `SELECT * FROM listings WHERE status = 'published' AND city_key = ? AND capacity >= ?
-         ORDER BY nightly_price ASC, published_at ASC, id ASC`,
+        `SELECT * FROM listings
+          WHERE status = 'published' AND city_key = ? AND capacity >= ?
+            AND (? IS NULL OR (min_nights <= ? AND max_nights >= ?
+                 AND NOT EXISTS (SELECT 1 FROM blocked_nights
+                                  WHERE blocked_nights.listing_id = listings.id
+                                    AND blocked_nights.night >= ? AND blocked_nights.night < ?)))
+          ORDER BY nightly_price ASC, published_at ASC, id ASC`,
       )
-      .all(cityKey(search.city), search.guests) as unknown as Row[];
+      .all(
+        cityKey(search.city),
+        search.guests,
+        stay?.nights ?? null,
+        stay?.nights ?? null,
+        stay?.nights ?? null,
+        stay?.from ?? null,
+        stay?.to ?? null,
+      ) as unknown as Row[];
     return rows.map(toListing);
+  }
+
+  /** Blocks or frees the nights of a range on a listing its host owns. The range is checked after the ownership. */
+  private changeNights(id: string, hostId: string, input: NightRange, change: 'block' | 'free') {
+    this.changeable(id, hostId);
+    const range = checkRange(input, 422);
+    const nights = nightsOf(range);
+    inTransaction(this.database, () => {
+      const statement =
+        change === 'block'
+          ? this.database.prepare('INSERT OR IGNORE INTO blocked_nights (listing_id, night) VALUES (?, ?)')
+          : this.database.prepare('DELETE FROM blocked_nights WHERE listing_id = ? AND night = ?');
+      for (const night of nights) {
+        statement.run(id, night);
+      }
+    });
+  }
+
+  /** The listing, when the host owns it and it is not archived: an archived listing changes no more. */
+  private changeable(id: string, hostId: string): Listing {
+    const listing = this.owned(id, hostId);
+    if (listing.status === 'archived') {
+      throw new Refusal(409, 'an archived listing cannot be changed');
+    }
+    return listing;
   }
 
   private move(id: string, hostId: string, from: ListingStatus[], to: ListingStatus): Listing {

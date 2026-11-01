@@ -43,10 +43,18 @@ export function openDatabase(path: string): DatabaseSync {
       status TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS blocked_nights (
+      listing_id TEXT NOT NULL REFERENCES listings(id),
+      night TEXT NOT NULL,
+      PRIMARY KEY (listing_id, night)
+    );
   `);
   // The columns a search reads: the city as it is compared, and when a listing was first published.
   addColumnIfMissing(database, 'listings', 'city_key', 'TEXT');
   addColumnIfMissing(database, 'listings', 'published_at', 'TEXT');
+  // The shortest and the longest stay, in nights, until the host sets them: 1 and 365.
+  addColumnIfMissing(database, 'listings', 'min_nights', 'INTEGER NOT NULL DEFAULT 1');
+  addColumnIfMissing(database, 'listings', 'max_nights', 'INTEGER NOT NULL DEFAULT 365');
   const unkeyed = database.prepare('SELECT id, city FROM listings WHERE city_key IS NULL').all() as unknown as {
     id: string;
     city: string;

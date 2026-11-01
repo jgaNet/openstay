@@ -117,7 +117,9 @@ describe('who may search, and what they find', () => {
     const id = await published(app, owner);
 
     const response = await search(app, { city: 'Lisbon' });
-    expect(await response.json()).toEqual([{ id, hostId: owner.id, ...DESCRIPTION, status: 'published' }]);
+    expect(await response.json()).toEqual([
+      { id, hostId: owner.id, ...DESCRIPTION, minNights: 1, maxNights: 365, status: 'published' },
+    ]);
   });
 
   it('matches the city whatever its case, and ignores spaces around it', async () => {
@@ -319,5 +321,102 @@ describe('an existing database', () => {
 
     const app = await start(databasePath);
     expect(await idsOf(await search(app, { city: 'LISBON' }))).toEqual([id]);
+  });
+});
+
+/** Blocks or frees these nights of a listing as its host. */
+async function nights(app: Application, owner: Account, id: string, change: 'block' | 'unblock', range: unknown) {
+  const response = await send(app, 'POST', `/listings/${id}/${change}`, range, owner.token);
+  expect(response.status).toBe(200);
+}
+
+/** Sets the stay limits of a listing as its host. */
+async function stayLimits(app: Application, owner: Account, id: string, minNights: number, maxNights: number) {
+  const response = await send(app, 'PUT', `/listings/${id}/stay-limits`, { minNights, maxNights }, owner.token);
+  expect(response.status).toBe(200);
+}
+
+describe('a stay the listing does not take, or whose night it blocks', () => {
+  it('leaves out a listing when a night of the stay is blocked', async () => {
+    const app = await start();
+    const owner = await host(app);
+    const id = await published(app, owner);
+    await nights(app, owner, id, 'block', { from: '2026-12-04', to: '2026-12-05' });
+
+    expect(await idsOf(await search(app, { city: 'Lisbon', ...WEEK }))).toEqual([]);
+  });
+
+  it('keeps a listing whose blocked night is only the check-out day, which is not a night of the stay', async () => {
+    const app = await start();
+    const owner = await host(app);
+    const id = await published(app, owner);
+    await nights(app, owner, id, 'block', { from: '2026-12-08', to: '2026-12-09' });
+
+    expect(await idsOf(await search(app, { city: 'Lisbon', ...WEEK }))).toEqual([id]);
+  });
+
+  it('finds the listing again once the blocked night is freed', async () => {
+    const app = await start();
+    const owner = await host(app);
+    const id = await published(app, owner);
+    await nights(app, owner, id, 'block', { from: '2026-12-04', to: '2026-12-05' });
+    await nights(app, owner, id, 'unblock', { from: '2026-12-04', to: '2026-12-05' });
+
+    expect(await idsOf(await search(app, { city: 'Lisbon', ...WEEK }))).toEqual([id]);
+  });
+
+  it('leaves out a listing whose shortest stay is longer than the stay', async () => {
+    const app = await start();
+    const owner = await host(app);
+    const id = await published(app, owner);
+    await stayLimits(app, owner, id, 8, 30);
+
+    expect(await idsOf(await search(app, { city: 'Lisbon', ...WEEK }))).toEqual([]);
+    expect(await idsOf(await search(app, { city: 'Lisbon', checkIn: '2026-12-01', checkOut: '2026-12-09' }))).toEqual([
+      id,
+    ]);
+  });
+
+  it('leaves out a listing whose longest stay is shorter than the stay', async () => {
+    const app = await start();
+    const owner = await host(app);
+    const id = await published(app, owner);
+    await stayLimits(app, owner, id, 1, 6);
+
+    expect(await idsOf(await search(app, { city: 'Lisbon', ...WEEK }))).toEqual([]);
+    expect(await idsOf(await search(app, { city: 'Lisbon', checkIn: '2026-12-01', checkOut: '2026-12-07' }))).toEqual([
+      id,
+    ]);
+  });
+
+  it('finds a listing for a stay exactly as long as its limits, at both ends', async () => {
+    const app = await start();
+    const owner = await host(app);
+    const id = await published(app, owner);
+    await stayLimits(app, owner, id, 7, 7);
+
+    expect(await idsOf(await search(app, { city: 'Lisbon', ...WEEK }))).toEqual([id]);
+  });
+
+  it('ignores blocked nights and stay limits for a search without dates', async () => {
+    const app = await start();
+    const owner = await host(app);
+    const id = await published(app, owner);
+    await nights(app, owner, id, 'block', { from: '2026-12-04', to: '2026-12-05' });
+    await stayLimits(app, owner, id, 30, 60);
+
+    expect(await idsOf(await search(app, { city: 'Lisbon' }))).toEqual([id]);
+  });
+
+  it('keeps a listing for a stay that clears its limits and blocks none of its nights, beside one that does not', async () => {
+    const app = await start();
+    const owner = await host(app);
+    const blocked = await published(app, owner, { ...DESCRIPTION, nightlyPrice: 10000 });
+    const short = await published(app, owner, { ...DESCRIPTION, nightlyPrice: 11000 });
+    const open = await published(app, owner, { ...DESCRIPTION, nightlyPrice: 12000 });
+    await nights(app, owner, blocked, 'block', { from: '2026-12-03', to: '2026-12-04' });
+    await stayLimits(app, owner, short, 10, 20);
+
+    expect(await idsOf(await search(app, { city: 'Lisbon', ...WEEK }))).toEqual([open]);
   });
 });

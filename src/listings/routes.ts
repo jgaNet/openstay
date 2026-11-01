@@ -2,8 +2,21 @@ import type { FastifyInstance } from 'fastify';
 import { Accounts } from '../accounts/accounts';
 import { optionalAccount, requireAccount, requireRole } from '../accounts/routes';
 import { answerErrors } from '../errors';
+import { NightRange, StayLimits } from './calendar';
 import { DescriptionInput, Listings } from './listings';
 import { parseSearch, SearchQuery } from './search';
+
+const rangeSchema = {
+  type: 'object',
+  required: ['from', 'to'],
+  properties: { from: { type: 'string' }, to: { type: 'string' } },
+} as const;
+
+const stayLimitsSchema = {
+  type: 'object',
+  required: ['minNights', 'maxNights'],
+  properties: { minNights: { type: 'integer' }, maxNights: { type: 'integer' } },
+} as const;
 
 const descriptionSchema = {
   type: 'object',
@@ -76,4 +89,44 @@ export async function listingRoutes(
   app.post<{ Params: { id: string } }>('/listings/:id/archive', { preValidation: signedIn }, async (request, reply) => {
     return reply.code(200).send(listings.archive(request.params.id, request.account!.id));
   });
+
+  // The calendar: blocking and freeing nights answer the calendar of the range as it now stands.
+  app.post<{ Params: { id: string }; Body: NightRange }>(
+    '/listings/:id/block',
+    { schema: { body: rangeSchema }, preValidation: signedIn },
+    async (request, reply) => {
+      const hostId = request.account!.id;
+      listings.blockNights(request.params.id, hostId, request.body);
+      return reply.code(200).send(listings.calendar(request.params.id, hostId, request.body));
+    },
+  );
+
+  app.post<{ Params: { id: string }; Body: NightRange }>(
+    '/listings/:id/unblock',
+    { schema: { body: rangeSchema }, preValidation: signedIn },
+    async (request, reply) => {
+      const hostId = request.account!.id;
+      listings.freeNights(request.params.id, hostId, request.body);
+      return reply.code(200).send(listings.calendar(request.params.id, hostId, request.body));
+    },
+  );
+
+  app.put<{ Params: { id: string }; Body: StayLimits }>(
+    '/listings/:id/stay-limits',
+    { schema: { body: stayLimitsSchema }, preValidation: signedIn },
+    async (request, reply) => {
+      const { minNights, maxNights } = request.body;
+      return reply
+        .code(200)
+        .send(listings.setStayLimits(request.params.id, request.account!.id, { minNights, maxNights }));
+    },
+  );
+
+  app.get<{ Params: { id: string }; Querystring: NightRange }>(
+    '/listings/:id/calendar',
+    { schema: { querystring: rangeSchema }, preHandler: optionalAccount(accounts) },
+    async (request, reply) => {
+      return reply.code(200).send(listings.calendar(request.params.id, request.account?.id, request.query));
+    },
+  );
 }

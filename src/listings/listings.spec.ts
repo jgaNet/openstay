@@ -12,6 +12,8 @@ const DESCRIPTION = {
   cleaningFee: 2500,
   cancellationPolicy: 'moderate',
 };
+/** The stay limits a listing has until its host sets them. */
+const DEFAULT_STAY = { minNights: 1, maxNights: 365 };
 
 interface Listing {
   id: string;
@@ -23,6 +25,8 @@ interface Listing {
   cleaningFee: number;
   cancellationPolicy: string;
   status: string;
+  minNights: number;
+  maxNights: number;
 }
 
 interface Account {
@@ -117,7 +121,7 @@ describe('creating a listing', () => {
 
     const read = await readAs(app, id, owner);
     expect(read.status).toBe(200);
-    expect(await read.json()).toEqual({ id, hostId: owner.id, ...DESCRIPTION, status: 'draft' });
+    expect(await read.json()).toEqual({ id, hostId: owner.id, ...DESCRIPTION, ...DEFAULT_STAY, status: 'draft' });
   });
 
   it('refuses a traveller, who is not a host', async () => {
@@ -233,7 +237,7 @@ describe('changing a listing', () => {
       };
       const response = await send(app, 'PUT', `/listings/${id}`, replacement, owner.token);
       expect(response.status).toBe(200);
-      expect(await response.json()).toEqual({ id, hostId: owner.id, ...replacement, status });
+      expect(await response.json()).toEqual({ id, hostId: owner.id, ...replacement, ...DEFAULT_STAY, status });
     },
   );
 
@@ -486,6 +490,7 @@ describe('what the application keeps', () => {
       id,
       hostId: owner.id,
       ...DESCRIPTION,
+      ...DEFAULT_STAY,
       status: 'suspended',
     });
   });
