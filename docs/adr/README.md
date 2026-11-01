@@ -28,6 +28,7 @@ why, what it costs, and when to revisit it.
 | [21](0021-the-booking-window-is-a-term-of-the-listing-and-a-quote-refuses-a-stay-outside-it.md) | The booking window is a term of the listing, read through ListingTerms; a quote and a search refuse a stay with too little or too much notice, judged at the time the quote is given |
 | [22](0022-the-days-a-stay-starts-and-ends-on-are-terms-of-the-listing-and-a-quote-refuses-the-others.md) | The days of the week a stay may start on and end on are terms of the listing, read through ListingTerms; a quote and a search refuse a stay on any other day, in UTC |
 | [23](0023-a-traveller-moves-a-confirmed-booking-to-other-dates-in-one-transaction.md) | A traveller moves a confirmed booking to other dates in one transaction, priced by the quote rules for those dates; the nights it held are its own, the host is not told again, and the history records a `changed` step |
+| [24](0024-a-traveller-holds-nights-for-a-time-in-the-calendar-and-a-booking-uses-them-up.md) | A traveller holds the nights of a stay for a time, taken in the calendar under the hold's id and free once its time passes; a booking of theirs uses the hold up, and three running holds at most per traveller |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

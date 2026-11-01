@@ -13,6 +13,7 @@ import { favouriteRoutes, listingRoutes } from '@Contexts/Listings/Presentation/
 import { createBookingModule, expireBookingRequests } from '@Contexts/Booking/module.local';
 import {
   bookingRoutes,
+  holdRoutes,
   calendarRoutes,
   quoteRoutes,
   searchRoutes,
@@ -42,6 +43,7 @@ export async function createApplication({
     .filter(Boolean),
   quoteTtlSeconds = quoteTtlFromEnv(process.env.QUOTE_TTL_SECONDS),
   requestTtlSeconds = requestTtlFromEnv(process.env.BOOKING_REQUEST_TTL_SECONDS),
+  holdTtlSeconds = holdTtlFromEnv(process.env.HOLD_TTL_SECONDS),
   notifyUrl = notifyUrlFromEnv(process.env.NOTIFY_URL),
 }: {
   logger?: Logger;
@@ -50,9 +52,10 @@ export async function createApplication({
   webOrigins?: string[];
   quoteTtlSeconds?: number;
   requestTtlSeconds?: number;
+  holdTtlSeconds?: number;
   notifyUrl?: string;
 } = {}): Promise<FastifyApplication> {
-  const bookingModule = createBookingModule({ quoteTtlSeconds, requestTtlSeconds });
+  const bookingModule = createBookingModule({ quoteTtlSeconds, requestTtlSeconds, holdTtlSeconds });
   const app = new FastifyApplication({
     logger,
     apiPrefix,
@@ -74,6 +77,7 @@ export async function createApplication({
     .registerRoutes('', calendarRoutes, { bookingModule })
     .registerRoutes('', quoteRoutes, { bookingModule })
     .registerRoutes('', bookingRoutes, { bookingModule })
+    .registerRoutes('', holdRoutes, { bookingModule })
     .registerRoutes('/operations', operationRoutes, { operationsModule: localTrackerModule });
 
   await app.startModules();
@@ -147,6 +151,19 @@ function requestTtlFromEnv(raw: string | undefined): number {
   const seconds = Number(raw);
   if (!Number.isSafeInteger(seconds) || seconds < 1) {
     throw new Error(`BOOKING_REQUEST_TTL_SECONDS is a whole number of seconds, 1 or more: got "${raw}"`);
+  }
+  return seconds;
+}
+
+/**
+ * How long a hold runs, in seconds (ADR 24): HOLD_TTL_SECONDS, 900 when it is not set. A value that is not a whole number of
+ * seconds from 1 is a deployment error, refused at start rather than given to each hold.
+ */
+function holdTtlFromEnv(raw: string | undefined): number {
+  if (raw === undefined || raw === '') return 900;
+  const seconds = Number(raw);
+  if (!Number.isSafeInteger(seconds) || seconds < 1) {
+    throw new Error(`HOLD_TTL_SECONDS is a whole number of seconds, 1 or more: got "${raw}"`);
   }
   return seconds;
 }

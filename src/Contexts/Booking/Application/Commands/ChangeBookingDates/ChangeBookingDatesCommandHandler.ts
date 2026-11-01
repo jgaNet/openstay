@@ -50,7 +50,7 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
 
     const calendar = await this.calendars.load(booking.listingId);
     if (!calendar) return Result.fail(new NotFoundException('Booking', 'Calendar not found'));
-    calendar.release({ bookingId: booking._id.value, range: held.data });
+    calendar.releaseNights({ bookingId: booking._id.value, range: held.data });
 
     const quote = Quote.create({
       request: {
@@ -66,7 +66,7 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
     });
     if (quote.isFailure()) return quote;
 
-    const taken = calendar.take({ bookingId: booking._id.value, range: stay.data, holdUntil: null, at });
+    const taken = calendar.takeNights({ bookingId: booking._id.value, range: stay.data, holdUntil: null, at });
     if (taken.isFailure()) return taken;
     const changed = booking.changeDates({ actorId: who, quote: quote.data, at });
     if (changed.isFailure()) return changed;

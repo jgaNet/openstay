@@ -4,7 +4,8 @@ import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { QuoteStayCommandEvent } from '@Contexts/Booking/Application/Commands/QuoteStay/QuoteStayCommandEvent';
-import { ICalendars } from '@Contexts/Booking/Application/Ports/ICalendars';
+import { IHolds } from '@Contexts/Booking/Application/Ports/IHolds';
+import { IListingCalendars } from '@Contexts/Booking/Application/Ports/IListingCalendars';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { IQuotes } from '@Contexts/Booking/Application/Ports/IQuotes';
 import { ITravellers } from '@Contexts/Booking/Application/Ports/ITravellers';
@@ -19,7 +20,8 @@ import { Quote } from '@Contexts/Booking/Domain/Quote/Quote';
 export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEvent> {
   constructor(
     private terms: IListingTerms,
-    private calendars: ICalendars,
+    private calendars: IListingCalendars,
+    private holds: IHolds,
     private travellers: ITravellers,
     private quotes: IQuotes,
     private ttlSeconds: number,
@@ -40,6 +42,9 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
 
     // The time is asked once, and given to every rule that depends on it (DOMAIN-NON-DETERMINISM).
     const at = new Date().toISOString();
+    // The nights a traveller's own holds take are free to them (ADR 24); nobody else's are.
+    const calendar = await this.calendars.load(listing.id);
+    const ownHoldIds = (await this.holds.findRunning(travellerId, at)).map(hold => hold._id.value);
     const quote = Quote.create({
       request: {
         travellerId,
@@ -47,7 +52,7 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
         listing,
         range: range.data,
         guests: payload.guests,
-        nightsFree: await this.calendars.canGiveNights(listing.id, payload.checkIn, payload.checkOut, at),
+        nightsFree: calendar?.free({ range: range.data, at, ownHoldIds }) ?? true,
       },
       ttlSeconds: this.ttlSeconds,
       at,

@@ -14,6 +14,10 @@ import { ChangeBookingDatesCommandEvent } from '@Contexts/Booking/Application/Co
 import { ChangeBookingDatesCommandHandler } from '@Contexts/Booking/Application/Commands/ChangeBookingDates/ChangeBookingDatesCommandHandler';
 import { DeclineBookingRequestCommandEvent } from '@Contexts/Booking/Application/Commands/DeclineBookingRequest/DeclineBookingRequestCommandEvent';
 import { DeclineBookingRequestCommandHandler } from '@Contexts/Booking/Application/Commands/DeclineBookingRequest/DeclineBookingRequestCommandHandler';
+import { HoldNightsCommandEvent } from '@Contexts/Booking/Application/Commands/HoldNights/HoldNightsCommandEvent';
+import { HoldNightsCommandHandler } from '@Contexts/Booking/Application/Commands/HoldNights/HoldNightsCommandHandler';
+import { ReleaseHoldCommandEvent } from '@Contexts/Booking/Application/Commands/ReleaseHold/ReleaseHoldCommandEvent';
+import { ReleaseHoldCommandHandler } from '@Contexts/Booking/Application/Commands/ReleaseHold/ReleaseHoldCommandHandler';
 import { QuoteStayCommandEvent } from '@Contexts/Booking/Application/Commands/QuoteStay/QuoteStayCommandEvent';
 import { QuoteStayCommandHandler } from '@Contexts/Booking/Application/Commands/QuoteStay/QuoteStayCommandHandler';
 import { UnblockNightsCommandEvent } from '@Contexts/Booking/Application/Commands/UnblockNights/UnblockNightsCommandEvent';
@@ -23,6 +27,7 @@ import { GetBookingHistoryQueryHandler } from '@Contexts/Booking/Application/Que
 import { GetCalendarQueryHandler } from '@Contexts/Booking/Application/Queries/GetCalendar/GetCalendarQueryHandler';
 import { GetListingBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetListingBookings/GetListingBookingsQueryHandler';
 import { GetMyBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyBookings/GetMyBookingsQueryHandler';
+import { GetMyHoldsQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyHolds/GetMyHoldsQueryHandler';
 import { GetQuoteQueryHandler } from '@Contexts/Booking/Application/Queries/GetQuote/GetQuoteQueryHandler';
 import { SearchListingsQueryHandler } from '@Contexts/Booking/Application/Queries/SearchListings/SearchListingsQueryHandler';
 import { PublishBookingConfirmedHandler } from '@Contexts/Booking/Application/Events/PublishBookingConfirmedHandler';
@@ -34,6 +39,7 @@ import { AccountsTravellers } from '@Contexts/Booking/Infrastructure/AccountsTra
 import { ListingsAsTerms } from '@Contexts/Booking/Infrastructure/ListingsAsTerms';
 import { SqliteBookings } from '@Contexts/Booking/Infrastructure/SqliteBookings';
 import { SqliteCalendars } from '@Contexts/Booking/Infrastructure/SqliteCalendars';
+import { SqliteHolds } from '@Contexts/Booking/Infrastructure/SqliteHolds';
 import { SqliteQuotes } from '@Contexts/Booking/Infrastructure/SqliteQuotes';
 import { publishedListings, termsOfListings } from '@Contexts/Listings/module.local';
 
@@ -41,6 +47,7 @@ const listingTerms = new ListingsAsTerms(publishedListings, termsOfListings);
 const calendars = new SqliteCalendars(SqliteDatabase.shared);
 const quotes = new SqliteQuotes(SqliteDatabase.shared);
 const bookings = new SqliteBookings(SqliteDatabase.shared);
+const holds = new SqliteHolds(SqliteDatabase.shared);
 const travellers = new AccountsTravellers(accountRoles);
 const contactDetails = new AccountsContactDetails(accountContacts);
 
@@ -58,29 +65,38 @@ export const expireBookingRequests = new ExpireBookingRequestsSweep(bookings, ca
  * transaction (ADR 7). A booking in a request listing waits for its host, who accepts or declines it; a request its host
  * leaves undecided expires (ADR 8). Each change of a booking's state is kept with who made it and when, and read as its history;
  * once a booking is confirmed, its parties read each other's email, asked of Accounts through a port Booking owns (ADR 10).
+ * A traveller may hold the nights of a stay while deciding: a hold takes them in the calendar until its time, and a booking of
+ * the traveller uses it up (ADR 24).
  *
- * The validity of a quote and the time a request waits are facts of the deployment, so the module is made by the composition
- * root, which reads `QUOTE_TTL_SECONDS` and `BOOKING_REQUEST_TTL_SECONDS` and gives them here.
+ * The validity of a quote, the time a request waits and the time a hold runs are facts of the deployment, so the module is made by
+ * the composition root, which reads `QUOTE_TTL_SECONDS`, `BOOKING_REQUEST_TTL_SECONDS` and `HOLD_TTL_SECONDS` and gives them here.
  */
 export function createBookingModule({
   quoteTtlSeconds,
   requestTtlSeconds,
+  holdTtlSeconds,
 }: {
   quoteTtlSeconds: number;
   requestTtlSeconds: number;
+  holdTtlSeconds: number;
 }): Module {
   return new Module({
     name: 'Booking',
     commands: [
       { event: BlockNightsCommandEvent, handlers: [new BlockNightsCommandHandler(listingTerms, calendars)] },
+      {
+        event: HoldNightsCommandEvent,
+        handlers: [new HoldNightsCommandHandler(listingTerms, calendars, travellers, holds, holdTtlSeconds)],
+      },
+      { event: ReleaseHoldCommandEvent, handlers: [new ReleaseHoldCommandHandler(holds, calendars)] },
       { event: UnblockNightsCommandEvent, handlers: [new UnblockNightsCommandHandler(listingTerms, calendars)] },
       {
         event: QuoteStayCommandEvent,
-        handlers: [new QuoteStayCommandHandler(listingTerms, calendars, travellers, quotes, quoteTtlSeconds)],
+        handlers: [new QuoteStayCommandHandler(listingTerms, calendars, holds, travellers, quotes, quoteTtlSeconds)],
       },
       {
         event: BookStayCommandEvent,
-        handlers: [new BookStayCommandHandler(listingTerms, calendars, quotes, bookings, requestTtlSeconds)],
+        handlers: [new BookStayCommandHandler(listingTerms, calendars, quotes, bookings, holds, requestTtlSeconds)],
       },
       {
         event: AcceptBookingRequestCommandEvent,
@@ -114,6 +130,7 @@ export function createBookingModule({
       new GetBookingHistoryQueryHandler(bookings),
       new GetMyBookingsQueryHandler(bookings),
       new GetListingBookingsQueryHandler(listingTerms, bookings),
+      new GetMyHoldsQueryHandler(holds),
     ],
   });
 }

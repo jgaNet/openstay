@@ -51,7 +51,7 @@ export class ExpireBookingRequestsSweep {
     if (range.isFailure()) return Result.fail(range.error);
 
     const calendar = await this.calendars.load(booking.listingId);
-    calendar?.release({ bookingId, range: range.data });
+    calendar?.releaseNights({ bookingId, range: range.data });
 
     const savedBooking = await this.bookings.save(booking);
     if (savedBooking.isFailure()) return Result.fail(savedBooking.error);

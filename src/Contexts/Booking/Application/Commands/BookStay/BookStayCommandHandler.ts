@@ -6,11 +6,13 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 import { BookStayCommandEvent } from '@Contexts/Booking/Application/Commands/BookStay/BookStayCommandEvent';
 import { IBookings } from '@Contexts/Booking/Application/Ports/IBookings';
 import { IListingCalendars } from '@Contexts/Booking/Application/Ports/IListingCalendars';
+import { IHolds } from '@Contexts/Booking/Application/Ports/IHolds';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { IQuotes } from '@Contexts/Booking/Application/Ports/IQuotes';
 import { PUBLISHED_STATUS, REQUEST_MODE } from '@Contexts/Booking/Application/ReadModel/ListingTerms';
 import { Booking } from '@Contexts/Booking/Domain/Booking/Booking';
 import { ListingCalendar } from '@Contexts/Booking/Domain/Calendar/ListingCalendar';
+import { HoldOnCalendar } from '@Contexts/Booking/Domain/Hold/HoldOnCalendar';
 import { NightRange } from '@Contexts/Booking/Domain/Calendar/NightRange';
 
 /**
@@ -28,6 +30,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     private calendars: IListingCalendars,
     private quotes: IQuotes,
     private bookings: IBookings,
+    private holds: IHolds,
     private requestTtlSeconds: number,
   ) {
     super();
@@ -69,7 +72,16 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     if (range.isFailure()) return range;
 
     const calendar = (await this.calendars.load(listing.id)) ?? ListingCalendar.create({ listingId: listing.id });
-    const taken = calendar.take({
+    // The traveller's own holds that share a night with the stay are used up: the booking takes their nights (ADR 24).
+    const at = new Date().toISOString();
+    const used = (await this.holds.findRunning(travellerId, at)).filter(hold => hold.overlaps(range.data));
+    for (const hold of used) {
+      HoldOnCalendar.unplace({ hold, calendar });
+      const usedUp = hold.use({ at });
+      if (usedUp.isFailure()) return usedUp;
+    }
+
+    const taken = calendar.takeNights({
       bookingId: booking.data._id.value,
       range: range.data,
       holdUntil: booking.data.expiresAt,
@@ -78,10 +90,15 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
 
     const savedBooking = await this.bookings.save(booking.data);
     if (savedBooking.isFailure()) return savedBooking;
+    for (const hold of used) {
+      const savedHold = await this.holds.save(hold);
+      if (savedHold.isFailure()) return savedHold;
+    }
     const savedCalendar = await this.calendars.save(calendar);
     if (savedCalendar.isFailure()) return savedCalendar;
 
     this.publishDomainEvents(booking.data, context);
+    for (const hold of used) this.publishDomainEvents(hold, context);
     this.publishDomainEvents(calendar, context);
     return Result.ok(booking.data._id.value);
   }

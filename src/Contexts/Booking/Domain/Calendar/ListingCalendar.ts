@@ -37,7 +37,7 @@ interface Hold {
  * The nights of one listing that cannot be booked: the nights its host blocked, and the nights a booking holds. A night is
  * free unless it is one of those, and a request's hold ends when the request's time is up (ADR 8). A request for a stay is
  * given only if every night of it is free, and the nights it takes are recorded here with the booking that holds them, so
- * no night is ever held twice (ADR 7).
+ * no night is ever held twice (ADR 7). A hold takes its nights under its own id, as a booking does, and ends the same way (ADR 24).
  *
  * Only the host of the listing blocks and frees nights, and the host cannot block a night a booking holds. Blocking a
  * night already blocked, or freeing one that is not, is accepted and changes nothing, and records nothing. The time is a
@@ -125,7 +125,7 @@ export class ListingCalendar extends AggregateRoot {
    * the nights is blocked or held by a booking whose hold has not ended; a hold that has ended is free, and is taken over.
    * Records NightsTaken with the booking that holds them.
    */
-  take({
+  takeNights({
     bookingId,
     range,
     holdUntil,
@@ -147,11 +147,12 @@ export class ListingCalendar extends AggregateRoot {
   }
 
   /**
-   * Whether every night of the range can be taken at `at`: none is blocked, and none is held by a booking whose hold has not
-   * ended (ADR 7, ADR 8). Records nothing; the same answer `take` gives, asked before it (ADR 23).
+   * Whether every night of the range can be taken at `at`: none is blocked, and none is held by a booking or a hold whose time
+   * has not ended (ADR 7, ADR 8). The holds in `ownHoldIds` are the traveller's own, and their nights are free to that traveller
+   * (ADR 24). Records nothing; the same answer `take` gives, asked before it (ADR 23).
    */
-  free({ range, at }: { range: NightRange; at: string }): boolean {
-    return range.nights().every(night => !this.#blocked.has(night) && !this.held(night, at));
+  free({ range, at, ownHoldIds = [] }: { range: NightRange; at: string; ownHoldIds?: string[] }): boolean {
+    return range.nights().every(night => !this.#blocked.has(night) && !this.held(night, at, ownHoldIds));
   }
 
   /** The booking's request was accepted: the nights it holds are held for good. Records nothing: the nights were already its own. */
@@ -165,7 +166,7 @@ export class ListingCalendar extends AggregateRoot {
    * Frees the nights of the range that this booking holds, and only those: a night another booking took since is not
    * touched. Records NightsReleased only if the booking held one of them.
    */
-  release({ bookingId, range }: { bookingId: string; range: NightRange }): void {
+  releaseNights({ bookingId, range }: { bookingId: string; range: NightRange }): void {
     const released = range.nights().filter(night => this.#taken.get(night)?.bookingId === bookingId);
     if (released.length === 0) return;
 
@@ -183,10 +184,13 @@ export class ListingCalendar extends AggregateRoot {
     };
   }
 
-  /** Whether the night is held at `at`: taken by a booking whose hold has not ended (ADR 8). */
-  private held(night: string, at: string): boolean {
+  /**
+   * Whether the night is held at `at`: taken by a booking or a hold whose time has not ended (ADR 8, ADR 24), and not by one of
+   * the holds the asking traveller owns.
+   */
+  private held(night: string, at: string, ownHoldIds: string[] = []): boolean {
     const hold = this.#taken.get(night);
-    if (!hold) return false;
+    if (!hold || ownHoldIds.includes(hold.bookingId)) return false;
     return hold.holdUntil === null || Date.parse(at) < Date.parse(hold.holdUntil);
   }
 }

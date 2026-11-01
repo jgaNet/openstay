@@ -184,18 +184,10 @@ export class Quote extends AggregateRoot {
   }
 
   /**
-   * Gives a quote, or refuses it with the first rule the stay breaks. The time is a parameter with a default, so the same
-   * facts at the same moment give the same quote. A check-in is refused when it is before the day of `at`.
+   * The rules a quote is refused by, the first one the stay breaks, decided from the facts the handler gathered. A hold of nights
+   * is refused by the same rules (ADR 24), so they are kept in one place.
    */
-  static create({
-    request,
-    ttlSeconds,
-    at = new Date().toISOString(),
-  }: {
-    request: QuoteRequest;
-    ttlSeconds: number;
-    at?: string;
-  }): IResult<Quote> {
+  static refusalOf(request: QuoteRequest, at: string): IResult<unknown> {
     const { travellerId, isTraveller, listing, range, guests, nightsFree } = request;
 
     if (!isTraveller) return Result.fail(new NotATraveller());
@@ -218,6 +210,28 @@ export class Quote extends AggregateRoot {
     if (nights < listing.minNights) return Result.fail(new StayTooShort());
     if (nights > listing.maxNights) return Result.fail(new StayTooLong());
     if (!nightsFree) return Result.fail(new NightsNotBookable());
+    return Result.ok();
+  }
+
+  /**
+   * Gives a quote, or refuses it with the first rule the stay breaks. The time is a parameter with a default, so the same
+   * facts at the same moment give the same quote. A check-in is refused when it is before the day of `at`.
+   */
+  static create({
+    request,
+    ttlSeconds,
+    at = new Date().toISOString(),
+  }: {
+    request: QuoteRequest;
+    ttlSeconds: number;
+    at?: string;
+  }): IResult<Quote> {
+    const refused = Quote.refusalOf(request, at);
+    if (refused.isFailure()) return refused;
+
+    const { travellerId, listing, range, guests } = request;
+    const { from, to } = range.details;
+    const nights = range.nights().length;
 
     // Each night costs its own price, and the nights line is their sum (ADR 19).
     const own = new Map((listing.nightPrices ?? []).map(night => [night.date, night.nightlyPrice]));

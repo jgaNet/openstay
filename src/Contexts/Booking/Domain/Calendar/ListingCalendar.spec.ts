@@ -74,7 +74,7 @@ describe('ListingCalendar', () => {
 
   it('takes the nights of a stay for a booking, and records it with the booking that holds them', () => {
     const calendar = ListingCalendar.create({ listingId: 'loft' });
-    const taken = calendar.take({ bookingId: 'b1', range: range('2026-07-01', '2026-07-03'), holdUntil: null });
+    const taken = calendar.takeNights({ bookingId: 'b1', range: range('2026-07-01', '2026-07-03'), holdUntil: null });
     expect(taken.isSuccess()).toBe(true);
     expect(calendar.takenNights).toEqual([
       { night: '2026-07-01', bookingId: 'b1', holdUntil: null },
@@ -87,12 +87,16 @@ describe('ListingCalendar', () => {
 
   it('refuses a stay that touches a night already held or blocked, and takes none of its nights', () => {
     const calendar = ListingCalendar.create({ listingId: 'loft' });
-    calendar.take({ bookingId: 'b1', range: range('2026-07-01', '2026-07-03'), holdUntil: null });
+    calendar.takeNights({ bookingId: 'b1', range: range('2026-07-01', '2026-07-03'), holdUntil: null });
     calendar.block({ actorId: HOST, hostId: HOST, range: range('2026-07-05', '2026-07-06') });
 
-    const overlapping = calendar.take({ bookingId: 'b2', range: range('2026-07-02', '2026-07-04'), holdUntil: null });
+    const overlapping = calendar.takeNights({
+      bookingId: 'b2',
+      range: range('2026-07-02', '2026-07-04'),
+      holdUntil: null,
+    });
     expect(overlapping.error?.type).toBe('NightsTaken');
-    const blocked = calendar.take({ bookingId: 'b2', range: range('2026-07-04', '2026-07-06'), holdUntil: null });
+    const blocked = calendar.takeNights({ bookingId: 'b2', range: range('2026-07-04', '2026-07-06'), holdUntil: null });
     expect(blocked.error?.type).toBe('NightsTaken');
 
     expect(calendar.takenNights.map(night => night.night)).toEqual(['2026-07-01', '2026-07-02']);
@@ -101,7 +105,7 @@ describe('ListingCalendar', () => {
 
   it('refuses the host a block over a night a booking holds, and freeing blocked nights leaves taken ones held', () => {
     const calendar = ListingCalendar.create({ listingId: 'loft' });
-    calendar.take({ bookingId: 'b1', range: range('2026-07-01', '2026-07-02'), holdUntil: null });
+    calendar.takeNights({ bookingId: 'b1', range: range('2026-07-01', '2026-07-02'), holdUntil: null });
 
     const blocked = calendar.block({ actorId: HOST, hostId: HOST, range: range('2026-07-01', '2026-07-03') });
     expect(blocked.error?.type).toBe('NightsTaken');
@@ -126,14 +130,14 @@ describe('ListingCalendar', () => {
   it('holds a request its nights until its hold ends, then they are free and another booking takes them', () => {
     const calendar = ListingCalendar.create({ listingId: 'loft' });
     const holdUntil = '2026-06-02T10:00:00.000Z';
-    calendar.take({
+    calendar.takeNights({
       bookingId: 'request',
       range: range('2026-07-01', '2026-07-03'),
       holdUntil,
       at: '2026-06-01T09:00:00.000Z',
     });
 
-    const during = calendar.take({
+    const during = calendar.takeNights({
       bookingId: 'b2',
       range: range('2026-07-02', '2026-07-03'),
       holdUntil: null,
@@ -148,7 +152,7 @@ describe('ListingCalendar', () => {
     });
     expect(blocked.error?.type).toBe('NightsTaken');
 
-    const after = calendar.take({
+    const after = calendar.takeNights({
       bookingId: 'b2',
       range: range('2026-07-01', '2026-07-03'),
       holdUntil: null,
@@ -160,7 +164,7 @@ describe('ListingCalendar', () => {
 
   it('keeps the nights of an accepted request for good, and releases only the nights its booking holds', () => {
     const calendar = ListingCalendar.create({ listingId: 'loft' });
-    calendar.take({
+    calendar.takeNights({
       bookingId: 'r1',
       range: range('2026-07-01', '2026-07-02'),
       holdUntil: '2026-06-02T00:00:00.000Z',
@@ -169,10 +173,51 @@ describe('ListingCalendar', () => {
     calendar.settle({ bookingId: 'r1' });
     expect(calendar.takenNights).toEqual([{ night: '2026-07-01', bookingId: 'r1', holdUntil: null }]);
 
-    calendar.release({ bookingId: 'someone-else', range: range('2026-07-01', '2026-07-02') });
+    calendar.releaseNights({ bookingId: 'someone-else', range: range('2026-07-01', '2026-07-02') });
     expect(calendar.pullDomainEvents().map(event => event.name)).toEqual(['NightsTakenEvent']);
 
-    calendar.release({ bookingId: 'r1', range: range('2026-07-01', '2026-07-02') });
+    calendar.releaseNights({ bookingId: 'r1', range: range('2026-07-01', '2026-07-02') });
+    expect(calendar.takenNights).toEqual([]);
+    expect(calendar.pullDomainEvents().map(event => event.name)).toEqual(['NightsReleasedEvent']);
+  });
+
+  it('takes the nights of a hold like a booking, free to the traveller who holds them and to nobody else until its time', () => {
+    const calendar = ListingCalendar.create({ listingId: 'loft' });
+    const stay = range('2026-07-10', '2026-07-12');
+    calendar.takeNights({
+      bookingId: 'hold-1',
+      range: stay,
+      holdUntil: '2026-07-01T10:15:00.000Z',
+      at: '2026-07-01T10:00:00.000Z',
+    });
+
+    const during = '2026-07-01T10:05:00.000Z';
+    expect(calendar.free({ range: stay, at: during })).toBe(false);
+    expect(calendar.free({ range: stay, at: during, ownHoldIds: ['hold-1'] })).toBe(true);
+    expect(calendar.free({ range: stay, at: during, ownHoldIds: ['hold-2'] })).toBe(false);
+    expect(calendar.takeNights({ bookingId: 'booking-2', range: stay, holdUntil: null, at: during }).error?.type).toBe(
+      'NightsTaken',
+    );
+
+    const after = '2026-07-01T10:15:00.000Z';
+    expect(calendar.free({ range: stay, at: after })).toBe(true);
+    expect(calendar.takeNights({ bookingId: 'booking-2', range: stay, holdUntil: null, at: after }).isSuccess()).toBe(
+      true,
+    );
+  });
+
+  it('frees the nights a hold took when it is released, and no other nights', () => {
+    const calendar = ListingCalendar.create({ listingId: 'loft' });
+    const stay = range('2026-07-10', '2026-07-13');
+    calendar.takeNights({
+      bookingId: 'hold-1',
+      range: stay,
+      holdUntil: '2026-07-01T10:15:00.000Z',
+      at: '2026-07-01T10:00:00.000Z',
+    });
+    calendar.pullDomainEvents();
+
+    calendar.releaseNights({ bookingId: 'hold-1', range: stay });
     expect(calendar.takenNights).toEqual([]);
     expect(calendar.pullDomainEvents().map(event => event.name)).toEqual(['NightsReleasedEvent']);
   });

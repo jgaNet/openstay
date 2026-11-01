@@ -39,7 +39,7 @@ export class CancelBookingCommandHandler extends CommandHandler<CancelBookingCom
 
     const calendar = await this.calendars.load(booking.listingId);
     if (!calendar) return Result.fail(new NotFoundException('Booking', 'Calendar not found'));
-    calendar.release({ bookingId: booking._id.value, range: range.data });
+    calendar.releaseNights({ bookingId: booking._id.value, range: range.data });
 
     const savedBooking = await this.bookings.save(booking);
     if (savedBooking.isFailure()) return savedBooking;

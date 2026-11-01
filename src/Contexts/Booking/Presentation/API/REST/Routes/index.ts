@@ -2,3 +2,4 @@ export { searchRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/sea
 export { calendarRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/calendar.routes';
 export { quoteRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/quote.routes';
 export { bookingRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/booking.routes';
+export { holdRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/hold.routes';
