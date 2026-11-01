@@ -90,7 +90,13 @@ const migrations: string[] = [
      booking_id TEXT NOT NULL REFERENCES bookings(id),
      PRIMARY KEY (listing_id, night)
    ) WITHOUT ROWID;`,
+  `ALTER TABLE listings ADD COLUMN booking_mode TEXT NOT NULL DEFAULT 'instant';
+   ALTER TABLE bookings ADD COLUMN expires_at TEXT;
+   ALTER TABLE booked_nights ADD COLUMN held_until TEXT;`,
 ];
+
+/** Now, in SQL, as `Date.toISOString()` writes it, so it compares with the times kept as text. */
+export const SQL_NOW = `strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`;
 
 /**
  * Opens (creating if needed) the SQLite database at `path` and brings its schema up to date.

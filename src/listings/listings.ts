@@ -9,6 +9,10 @@ export type CancellationPolicy = (typeof CANCELLATION_POLICIES)[number];
 export const STATUSES = ['draft', 'published', 'suspended', 'archived'] as const;
 export type ListingStatus = (typeof STATUSES)[number];
 
+/** `instant`: a booking is confirmed at once; `request`: the host accepts or declines it first. */
+export const BOOKING_MODES = ['instant', 'request'] as const;
+export type BookingMode = (typeof BOOKING_MODES)[number];
+
 /** What the host describes, and replaces as a whole. */
 export interface ListingDescription {
   title: string;
@@ -29,6 +33,7 @@ export interface Listing extends ListingDescription {
   maxNights: number;
   /** The city's tourist tax, per guest and per night, in cents. */
   touristTax: number;
+  bookingMode: BookingMode;
 }
 
 export const MAX_TITLE_LENGTH = 100;
@@ -71,10 +76,11 @@ export interface ListingRow {
   min_nights: number;
   max_nights: number;
   tourist_tax: number;
+  booking_mode: BookingMode;
 }
 
 export const LISTING_COLUMNS =
-  'id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, min_nights, max_nights, tourist_tax';
+  'id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, min_nights, max_nights, tourist_tax, booking_mode';
 
 export const toListing = (row: ListingRow): Listing => ({
   id: row.id,
@@ -89,6 +95,7 @@ export const toListing = (row: ListingRow): Listing => ({
   minNights: row.min_nights,
   maxNights: row.max_nights,
   touristTax: row.tourist_tax,
+  bookingMode: row.booking_mode,
 });
 
 function loadListing(db: Database, id: string): Listing | undefined {

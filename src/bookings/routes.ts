@@ -2,17 +2,17 @@ import { FastifyInstance } from 'fastify';
 import { requireAccountId } from '../auth';
 import { Database } from '../database';
 import { bodyOf, stringField } from '../http';
-import { bookingsOf, bookingsOfListing, bookQuote, findBooking, idempotencyKeyOf } from './bookings';
+import { bookingsOf, bookingsOfListing, bookQuote, decideRequest, findBooking, idempotencyKeyOf } from './bookings';
 
 type WithId = { Params: { id: string } };
 
-export function bookingRoutes(db: Database) {
+export function bookingRoutes(db: Database, { requestTtlSeconds }: { requestTtlSeconds: number }) {
   return async (app: FastifyInstance) => {
     app.post('/bookings', async (request, reply) => {
       const travellerId = requireAccountId(db, request);
       const idempotencyKey = idempotencyKeyOf(request.headers['idempotency-key']);
       const quoteId = stringField(bodyOf(request), 'quoteId');
-      const { id, created } = bookQuote(db, travellerId, quoteId, { idempotencyKey });
+      const { id, created } = bookQuote(db, travellerId, quoteId, { idempotencyKey, requestTtlSeconds });
       return reply.status(created ? 201 : 200).send({ id });
     });
 
@@ -20,6 +20,14 @@ export function bookingRoutes(db: Database) {
 
     app.get<WithId>('/bookings/:id', async request =>
       findBooking(db, request.params.id, requireAccountId(db, request)),
+    );
+
+    app.post<WithId>('/bookings/:id/accept', async request =>
+      decideRequest(db, request.params.id, requireAccountId(db, request), 'accept'),
+    );
+
+    app.post<WithId>('/bookings/:id/decline', async request =>
+      decideRequest(db, request.params.id, requireAccountId(db, request), 'decline'),
     );
 
     app.get<WithId>('/listings/:id/bookings', async request =>

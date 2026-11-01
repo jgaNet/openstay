@@ -1,7 +1,7 @@
 import { Database } from '../database';
 import { isDate, nightsBetween, nightsOf } from '../dates';
 import { badRequest, conflict, unprocessable } from '../http';
-import { findListing, ownListing } from './listings';
+import { BOOKING_MODES, findListing, ownListing } from './listings';
 
 /** The nights from `from` to the night before `to`, as `YYYY-MM-DD` dates. */
 export interface NightRange {
@@ -88,6 +88,15 @@ export function setTouristTax(db: Database, id: string, accountId: string, perGu
     throw unprocessable('perGuestPerNight must be a whole number of cents, 0 or more');
   }
   db.prepare('UPDATE listings SET tourist_tax = ? WHERE id = ?').run(perGuestPerNight, id);
+}
+
+/** Sets whether bookings of the listing are confirmed at once or wait for the host; requests made stay requests. */
+export function setBookingMode(db: Database, id: string, accountId: string, mode: string): void {
+  changeableListing(db, id, accountId);
+  if (!(BOOKING_MODES as readonly string[]).includes(mode)) {
+    throw unprocessable(`mode must be one of ${BOOKING_MODES.join(', ')}`);
+  }
+  db.prepare('UPDATE listings SET booking_mode = ? WHERE id = ?').run(mode, id);
 }
 
 export interface CalendarNight {

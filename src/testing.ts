@@ -23,7 +23,7 @@ export interface TestClient {
 /** Starts the application on a fresh database, and a client for its API. */
 export async function startTestApplication(
   databasePath?: string,
-  options: { quoteTtlSeconds?: number } = {},
+  options: { quoteTtlSeconds?: number; bookingRequestTtlSeconds?: number } = {},
 ): Promise<TestClient> {
   const database = databasePath ? undefined : temporaryDatabase();
   const app = await createApplication({ databasePath: databasePath ?? database!.path, ...options });

@@ -21,16 +21,27 @@ export interface Application {
 /**
  * Builds the application. Every route is served under `/<apiPrefix>` (`/v1` by default). What it
  * knows is kept in the SQLite file at `databasePath` (`DATABASE_PATH`, by default `openstay.db`). A quote is
- * valid for `quoteTtlSeconds` (`QUOTE_TTL_SECONDS`, by default 1800).
+ * valid for `quoteTtlSeconds` (`QUOTE_TTL_SECONDS`, by default 1800). A request to book waits for its host
+ * `bookingRequestTtlSeconds` (`BOOKING_REQUEST_TTL_SECONDS`, by default 86400).
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
   port = Number(process.env.PORT || 10000),
   databasePath = process.env.DATABASE_PATH || 'openstay.db',
   quoteTtlSeconds = Number(process.env.QUOTE_TTL_SECONDS || 1800),
-}: { apiPrefix?: string; port?: number; databasePath?: string; quoteTtlSeconds?: number } = {}): Promise<Application> {
+  bookingRequestTtlSeconds = Number(process.env.BOOKING_REQUEST_TTL_SECONDS || 86400),
+}: {
+  apiPrefix?: string;
+  port?: number;
+  databasePath?: string;
+  quoteTtlSeconds?: number;
+  bookingRequestTtlSeconds?: number;
+} = {}): Promise<Application> {
   if (!Number.isFinite(quoteTtlSeconds) || quoteTtlSeconds <= 0) {
     throw new Error('QUOTE_TTL_SECONDS must be a number of seconds above 0');
+  }
+  if (!Number.isFinite(bookingRequestTtlSeconds) || bookingRequestTtlSeconds <= 0) {
+    throw new Error('BOOKING_REQUEST_TTL_SECONDS must be a number of seconds above 0');
   }
   const database = openDatabase(databasePath);
   const server = Fastify();
@@ -41,7 +52,7 @@ export async function createApplication({
       await api.register(accountRoutes(database));
       await api.register(listingRoutes(database));
       await api.register(quoteRoutes(database, { ttlSeconds: quoteTtlSeconds }));
-      await api.register(bookingRoutes(database));
+      await api.register(bookingRoutes(database, { requestTtlSeconds: bookingRequestTtlSeconds }));
     },
     { prefix: `/${apiPrefix}` },
   );

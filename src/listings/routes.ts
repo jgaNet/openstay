@@ -11,7 +11,16 @@ import {
   listingsOf,
   moveListing,
 } from './listings';
-import { blockNights, calendarOf, NightRange, rangeOf, setStayLimits, setTouristTax, unblockNights } from './calendar';
+import {
+  blockNights,
+  calendarOf,
+  NightRange,
+  rangeOf,
+  setBookingMode,
+  setStayLimits,
+  setTouristTax,
+  unblockNights,
+} from './calendar';
 import { parameter, searchListings, searchOf } from './search';
 
 function descriptionOf(request: FastifyRequest): ListingDescription {
@@ -91,6 +100,12 @@ export function listingRoutes(db: Database) {
     app.put<WithId>('/listings/:id/tourist-tax', async (request, reply) => {
       const accountId = requireAccountId(db, request);
       setTouristTax(db, request.params.id, accountId, numberField(bodyOf(request), 'perGuestPerNight'));
+      return reply.status(204).send();
+    });
+
+    app.put<WithId>('/listings/:id/booking-mode', async (request, reply) => {
+      const accountId = requireAccountId(db, request);
+      setBookingMode(db, request.params.id, accountId, stringField(bodyOf(request), 'mode'));
       return reply.status(204).send();
     });
 
