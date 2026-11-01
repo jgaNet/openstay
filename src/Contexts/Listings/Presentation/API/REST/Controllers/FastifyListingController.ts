@@ -8,6 +8,8 @@ import { DeclareHouseRulesCommandEvent } from '@Contexts/Listings/Application/Co
 import { DescribeListingCommandEvent } from '@Contexts/Listings/Application/Commands/DescribeListing/DescribeListingCommandEvent';
 import { DeclareTouristTaxCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareTouristTax/DeclareTouristTaxCommandEvent';
 import { DraftListingCommandEvent } from '@Contexts/Listings/Application/Commands/DraftListing/DraftListingCommandEvent';
+import { FavouriteListingCommandEvent } from '@Contexts/Listings/Application/Commands/FavouriteListing/FavouriteListingCommandEvent';
+import { UnfavouriteListingCommandEvent } from '@Contexts/Listings/Application/Commands/UnfavouriteListing/UnfavouriteListingCommandEvent';
 import { SetBookingModeCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingMode/SetBookingModeCommandEvent';
 import { PublishListingCommandEvent } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandEvent';
 import { SetStayLimitsCommandEvent } from '@Contexts/Listings/Application/Commands/SetStayLimits/SetStayLimitsCommandEvent';
@@ -170,5 +172,27 @@ export class FastifyListingController {
 
     if (result.isFailure()) return reply.code(403).send({ message: result.error.message });
     return result.data;
+  }
+
+  /** Accepted at once: the listing is checked by the domain when the operation runs; one that is not published is its error. */
+  async favourite(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const operation = req.executionContext.eventBus.publish(
+      FavouriteListingCommandEvent.set({ listingId: req.params.id }),
+      req.executionContext,
+    );
+    return reply.code(202).send({ operationId: operation.id });
+  }
+
+  /** Accepted at once: removing a listing that is not saved changes nothing. */
+  async unfavourite(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const operation = req.executionContext.eventBus.publish(
+      UnfavouriteListingCommandEvent.set({ listingId: req.params.id }),
+      req.executionContext,
+    );
+    return reply.code(202).send({ operationId: operation.id });
   }
 }

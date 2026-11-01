@@ -7,6 +7,13 @@ import { DescribeListingCommandEvent } from '@Contexts/Listings/Application/Comm
 import { DescribeListingCommandHandler } from '@Contexts/Listings/Application/Commands/DescribeListing/DescribeListingCommandHandler';
 import { DeclareAmenitiesCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareAmenities/DeclareAmenitiesCommandEvent';
 import { DeclareAmenitiesCommandHandler } from '@Contexts/Listings/Application/Commands/DeclareAmenities/DeclareAmenitiesCommandHandler';
+import { FavouriteListingCommandEvent } from '@Contexts/Listings/Application/Commands/FavouriteListing/FavouriteListingCommandEvent';
+import { FavouriteListingCommandHandler } from '@Contexts/Listings/Application/Commands/FavouriteListing/FavouriteListingCommandHandler';
+import { UnfavouriteListingCommandEvent } from '@Contexts/Listings/Application/Commands/UnfavouriteListing/UnfavouriteListingCommandEvent';
+import { UnfavouriteListingCommandHandler } from '@Contexts/Listings/Application/Commands/UnfavouriteListing/UnfavouriteListingCommandHandler';
+import { GetMyFavouritesQueryHandler } from '@Contexts/Listings/Application/Queries/GetMyFavourites/GetMyFavouritesQueryHandler';
+import { SqliteFavouriteQueries } from '@Contexts/Listings/Infrastructure/SqliteFavouriteQueries';
+import { SqliteFavourites } from '@Contexts/Listings/Infrastructure/SqliteFavourites';
 import { DeclareHouseRulesCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareHouseRules/DeclareHouseRulesCommandEvent';
 import { DeclareHouseRulesCommandHandler } from '@Contexts/Listings/Application/Commands/DeclareHouseRules/DeclareHouseRulesCommandHandler';
 import { DeclareTouristTaxCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareTouristTax/DeclareTouristTaxCommandEvent';
@@ -39,6 +46,8 @@ export function listingsWiring(
 ): { module: Module; listingQueries: IListingQueries } {
   const listings = new SqliteListings(database);
   const listingQueries = new SqliteListingQueries(database);
+  const favourites = new SqliteFavourites(database);
+  const favouriteQueries = new SqliteFavouriteQueries(database);
 
   const module = new Module({
     name: 'Listings',
@@ -53,8 +62,14 @@ export function listingsWiring(
       { event: DeclareAmenitiesCommandEvent, handlers: [new DeclareAmenitiesCommandHandler(listings)] },
       { event: DeclareHouseRulesCommandEvent, handlers: [new DeclareHouseRulesCommandHandler(listings)] },
       { event: ArchiveListingCommandEvent, handlers: [new ArchiveListingCommandHandler(listings)] },
+      { event: FavouriteListingCommandEvent, handlers: [new FavouriteListingCommandHandler(listings, favourites)] },
+      { event: UnfavouriteListingCommandEvent, handlers: [new UnfavouriteListingCommandHandler(favourites)] },
     ],
-    queries: [new GetListingQueryHandler(listingQueries), new GetMyListingsQueryHandler(listingQueries)],
+    queries: [
+      new GetListingQueryHandler(listingQueries),
+      new GetMyListingsQueryHandler(listingQueries),
+      new GetMyFavouritesQueryHandler(favouriteQueries),
+    ],
   });
   return { module, listingQueries };
 }

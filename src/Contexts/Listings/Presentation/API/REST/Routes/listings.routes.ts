@@ -25,73 +25,85 @@ export const listingRoutes = function (
   const controller = new FastifyListingController({ module: listingsModule });
 
   fastify.post(
-    '/',
+    '/listings',
     { schema: { tags: ['listings'], body: DraftListingBodySchema, response: DraftListingResSchema } },
     controller.draft.bind(controller),
   );
 
   fastify.put(
-    '/:id',
+    '/listings/:id',
     { schema: { tags: ['listings'], body: DescribeListingBodySchema, response: ActionResSchema } },
     controller.describe.bind(controller),
   );
 
   fastify.put(
-    '/:id/stay-limits',
+    '/listings/:id/stay-limits',
     { schema: { tags: ['listings'], body: SetStayLimitsBodySchema, response: ActionResSchema } },
     controller.setStayLimits.bind(controller),
   );
 
   fastify.put(
-    '/:id/amenities',
+    '/listings/:id/amenities',
     { schema: { tags: ['listings'], body: DeclareAmenitiesBodySchema, response: ActionResSchema } },
     controller.declareAmenities.bind(controller),
   );
 
   fastify.put(
-    '/:id/house-rules',
+    '/listings/:id/house-rules',
     { schema: { tags: ['listings'], body: DeclareHouseRulesBodySchema, response: ActionResSchema } },
     controller.declareHouseRules.bind(controller),
   );
 
   fastify.put(
-    '/:id/booking-mode',
+    '/listings/:id/booking-mode',
     { schema: { tags: ['listings'], body: SetBookingModeBodySchema, response: ActionResSchema } },
     controller.setBookingMode.bind(controller),
   );
 
   fastify.put(
-    '/:id/tourist-tax',
+    '/listings/:id/tourist-tax',
     { schema: { tags: ['listings'], body: DeclareTouristTaxBodySchema, response: ActionResSchema } },
     controller.declareTouristTax.bind(controller),
   );
 
   fastify.post(
-    '/:id/publish',
+    '/listings/:id/publish',
     { schema: { tags: ['listings'], response: ActionResSchema } },
     controller.publish.bind(controller),
   );
 
   fastify.post(
-    '/:id/suspend',
+    '/listings/:id/suspend',
     { schema: { tags: ['listings'], response: ActionResSchema } },
     controller.suspend.bind(controller),
   );
 
   fastify.post(
-    '/:id/archive',
+    '/listings/:id/archive',
     { schema: { tags: ['listings'], response: ActionResSchema } },
     controller.archive.bind(controller),
   );
 
+  fastify.post(
+    '/listings/:id/favourite',
+    { schema: { tags: ['favourites'], response: ActionResSchema } },
+    controller.favourite.bind(controller),
+  );
+
+  fastify.post(
+    '/listings/:id/unfavourite',
+    { schema: { tags: ['favourites'], response: ActionResSchema } },
+    controller.unfavourite.bind(controller),
+  );
+
   fastify.get(
-    '/mine',
+    '/listings/mine',
     { schema: { tags: ['listings'], response: GetMyListingsResSchema } },
     controller.getMine.bind(controller),
   );
 
   fastify.get(
-    '/:id',
+    '/listings/:id',
     { schema: { tags: ['listings'], response: GetListingResSchema } },
     controller.get.bind(controller),
   );

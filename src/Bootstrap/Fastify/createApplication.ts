@@ -13,6 +13,7 @@ import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes'
 import { accountRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/accounts.routes';
 import { AccountsHosts } from '@Contexts/Listings/Infrastructure/AccountsHosts';
 import { listingRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes/listings.routes';
+import { favouriteRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes/favourites.routes';
 import { ListingsTerms } from '@Contexts/Booking/Infrastructure/ListingsTerms';
 import { searchRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/search.routes';
 import { bookingRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/bookings.routes';
@@ -43,7 +44,8 @@ const NOTICE_DELIVERY_MS = 1_000;
  * through the port it owns (ADR 6), and gives quotes that expire after `QUOTE_TTL_SECONDS` (1800 when not set).
  * A booking at a listing in request mode waits for its host for `BOOKING_REQUEST_TTL_SECONDS` (86400 when not set), and a
  * sweep expires the requests nobody decided (docs/adr/0008-requests-hold-their-nights-until-decided.md).
- * A new context is wired here as those are: its module after the others, its routes under its own prefix.
+ * A new context is wired here as those are: its module after the others, its routes as full paths from the root, as
+ * Booking's and Listings' are (docs/adr/0016-listings-mounts-its-routes-from-the-root.md).
  */
 export async function createApplication({
   logger = new ConsoleLogger({ debug: false }),
@@ -96,7 +98,8 @@ export async function createApplication({
     .registerModule(booking)
     .registerRoutes('/operations', operationRoutes, { operationsModule: tracker.module })
     .registerRoutes('/accounts', accountRoutes, { accountsModule: accounts.module })
-    .registerRoutes('/listings', listingRoutes, { listingsModule: listings.module })
+    .registerRoutes('/', listingRoutes, { listingsModule: listings.module })
+    .registerRoutes('/', favouriteRoutes, { listingsModule: listings.module })
     .registerRoutes('/', searchRoutes, { bookingModule: booking })
     .registerRoutes('/', calendarRoutes, { bookingModule: booking })
     .registerRoutes('/', quoteRoutes, { bookingModule: booking })
