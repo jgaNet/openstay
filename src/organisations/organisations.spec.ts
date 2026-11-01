@@ -120,7 +120,13 @@ describe('organisations', () => {
 
     const read = await readOrganisation(created.body.id);
     expect(read.status).toBe(200);
-    expect(read.body).toEqual({ id: created.body.id, name: 'Coastal Stays', ownerId: host.id, listingIds: [] });
+    expect(read.body).toEqual({
+      id: created.body.id,
+      name: 'Coastal Stays',
+      ownerId: host.id,
+      listingIds: [],
+      members: [],
+    });
   });
 
   it('stores the name without the spaces around it', async () => {
@@ -162,7 +168,7 @@ describe('organisations', () => {
     const mine = await send('GET', '/organisations/mine', undefined, host.token);
     expect(mine.status).toBe(200);
     expect(mine.body.map((organisation: { id: string }) => organisation.id)).toEqual([second, first]);
-    expect(mine.body[0]).toEqual({ id: second, name: 'Second', ownerId: host.id, listingIds: [] });
+    expect(mine.body[0]).toEqual({ id: second, name: 'Second', ownerId: host.id, listingIds: [], members: [] });
 
     const others = await send('GET', '/organisations/mine', undefined, otherHost.token);
     expect(others.body.map((organisation: { name: string }) => organisation.name)).toEqual(['Someone else']);

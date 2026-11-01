@@ -391,4 +391,19 @@ export class ListingStore {
       .all(hostId) as unknown as ListingRow[];
     return rows.map(toListing);
   }
+
+  /**
+   * The listings an account hosts, and those of the organisations it is a member of, in every status, the most recently
+   * created first.
+   */
+  listForAccount(accountId: string): Listing[] {
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM listings WHERE host_id = ? OR organisation_id IN (
+           SELECT organisation_id FROM organisation_members WHERE account_id = ?
+         ) ORDER BY created_at DESC, rowid DESC`,
+      )
+      .all(accountId, accountId) as unknown as ListingRow[];
+    return rows.map(toListing);
+  }
 }

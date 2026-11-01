@@ -97,10 +97,20 @@ export async function createApplication({
   await server.register(
     async api => {
       registerAccountRoutes(api, accounts);
-      registerListingRoutes(api, listings, accounts);
+      registerListingRoutes(api, listings, accounts, organisations);
       registerQuoteRoutes(api, quotes, listings, accounts, quoteTtlSeconds);
-      registerBookingRoutes(api, bookings, quotes, listings, holds, accounts, bookingRequestTtlSeconds, notices);
-      registerFavouriteRoutes(api, favourites, listings, accounts);
+      registerBookingRoutes(
+        api,
+        bookings,
+        quotes,
+        listings,
+        holds,
+        accounts,
+        bookingRequestTtlSeconds,
+        notices,
+        organisations,
+      );
+      registerFavouriteRoutes(api, favourites, listings, accounts, organisations);
       registerHoldRoutes(api, holds, listings, accounts, holdTtlSeconds);
       registerHostRoutes(api, bookings, listings, accounts);
       registerOrganisationRoutes(api, organisations, listings, accounts);

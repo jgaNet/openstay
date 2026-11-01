@@ -21,6 +21,8 @@ import { describeSeason, nightPrices } from './seasonal-prices';
 import { describeLocation } from './location';
 import { Listing } from './listing';
 import { ListingStore } from './listing-store';
+import { mayManage, type Standing, standingOn } from '../organisations/access';
+import type { OrganisationStore } from '../organisations/organisation-store';
 
 const LIFECYCLE_ACTIONS: readonly LifecycleAction[] = ['publish', 'suspend', 'archive'];
 
@@ -28,6 +30,14 @@ const SIGN_IN_REQUIRED: Problem = { status: 401, error: 'a valid bearer token is
 const HOSTS_ONLY: Problem = { status: 403, error: 'only a host can do this' };
 const NOT_FOUND: Problem = { status: 404, error: 'there is no such listing' };
 const NOT_THE_HOST: Problem = { status: 403, error: 'only the host of the listing can do this' };
+const NOT_A_MANAGER: Problem = {
+  status: 403,
+  error: 'only the host of the listing or a manager of its organisation can do this',
+};
+const NOT_A_MEMBER: Problem = {
+  status: 403,
+  error: 'only the host of the listing or a member of its organisation can do this',
+};
 const ARCHIVED: Problem = { status: 409, error: 'an archived listing cannot be changed' };
 const BODY_IS_NOT_OBJECT: Problem = { status: 400, error: 'the body must be a JSON object' };
 const NIGHT_BOOKED: Problem = { status: 409, error: 'a booked night cannot be blocked' };
@@ -37,7 +47,7 @@ function fail(reply: FastifyReply, problem: Problem) {
   return reply.code(problem.status).send({ error: problem.error });
 }
 
-/** The listing as its host sees it. A listing that is someone else's and not published does not exist for them. */
+/** The listing as its host sees it: the host's own. Another host's listing that is not published does not exist for them. */
 export function ownedListing(listings: ListingStore, id: string, account: Account): Listing | Problem {
   const listing = listings.find(id);
   if (!listing) {
@@ -50,12 +60,56 @@ export function ownedListing(listings: ListingStore, id: string, account: Accoun
 }
 
 /**
- * The listing the request may change: its host's, signed in for, and not archived. What is refused comes back as a
- * Problem. Checked before the body, as the description is.
+ * The listing as `account` stands to it, when `allowed` takes its standing. Otherwise what is refused: `refusal` for a
+ * listing the account may see (a published one, or one it stands to), and not found for a draft it does not stand to.
+ */
+function standingListing(
+  listings: ListingStore,
+  organisations: OrganisationStore,
+  id: string,
+  account: Account,
+  allowed: (standing: Standing) => boolean,
+  refusal: Problem,
+): Listing | Problem {
+  const listing = listings.find(id);
+  if (!listing) {
+    return NOT_FOUND;
+  }
+  const standing = standingOn(listing, account, organisations);
+  if (allowed(standing)) {
+    return listing;
+  }
+  return listing.status === 'published' || standing !== undefined ? refusal : NOT_FOUND;
+}
+
+/** The listing `account` may read: as its host, or as a member of its organisation, a manager or a viewer. */
+export function seenListing(
+  listings: ListingStore,
+  organisations: OrganisationStore,
+  id: string,
+  account: Account,
+): Listing | Problem {
+  return standingListing(listings, organisations, id, account, standing => standing !== undefined, NOT_A_MEMBER);
+}
+
+/** The listing `account` may change: as its host, or as a manager of its organisation. A viewer changes nothing. */
+export function managedListing(
+  listings: ListingStore,
+  organisations: OrganisationStore,
+  id: string,
+  account: Account,
+): Listing | Problem {
+  return standingListing(listings, organisations, id, account, mayManage, NOT_A_MANAGER);
+}
+
+/**
+ * The listing the request may change: its host's or a manager's, signed in for, and not archived. What is refused comes
+ * back as a Problem. Checked before the body, as the description is.
  */
 function changeableListing(
   listings: ListingStore,
   accounts: AccountStore,
+  organisations: OrganisationStore,
   id: string,
   header: string | undefined,
 ): Listing | Problem {
@@ -63,11 +117,28 @@ function changeableListing(
   if (!account) {
     return SIGN_IN_REQUIRED;
   }
-  return changeableListingOf(listings, account, id);
+  return changeableListingOf(listings, organisations, account, id);
 }
 
-/** The listing `account` may change, checked as `changeableListing` checks it, for an account already signed in. */
-export function changeableListingOf(listings: ListingStore, account: Account, id: string): Listing | Problem {
+/** The listing `account` may change (its host or a manager), checked as `changeableListing` checks it. */
+export function changeableListingOf(
+  listings: ListingStore,
+  organisations: OrganisationStore,
+  account: Account,
+  id: string,
+): Listing | Problem {
+  const found = managedListing(listings, organisations, id, account);
+  if (isProblem(found)) {
+    return found;
+  }
+  return isEditable(found.status) ? found : ARCHIVED;
+}
+
+/**
+ * The host's own listing that it may change, and that is not archived. What the host's routes and moving a listing into an
+ * organisation use: a manager is no host, so it is refused here.
+ */
+export function changeableHostedListingOf(listings: ListingStore, account: Account, id: string): Listing | Problem {
   const found = ownedListing(listings, id, account);
   if (isProblem(found)) {
     return found;
@@ -86,13 +157,21 @@ function viewerOf(accounts: AccountStore, header: string | undefined): Account |
   return accountOf(accounts, header) ?? SIGN_IN_REQUIRED;
 }
 
-/** Whether `viewer` (undefined when nobody is signed in) may see the listing at all. */
-export function canSee(listing: Listing, viewer: Account | undefined): boolean {
-  return listing.status === 'published' || listing.hostId === viewer?.id;
+/**
+ * Whether `viewer` (undefined when nobody is signed in) may see the listing at all: a published one, or one it stands to
+ * as its host or as a member of its organisation.
+ */
+export function canSee(listing: Listing, viewer: Account | undefined, organisations: OrganisationStore): boolean {
+  return listing.status === 'published' || standingOn(listing, viewer, organisations) !== undefined;
 }
 
 /** Registers the listing routes on `api`, which is already under the API prefix. */
-export function registerListingRoutes(api: FastifyInstance, listings: ListingStore, accounts: AccountStore): void {
+export function registerListingRoutes(
+  api: FastifyInstance,
+  listings: ListingStore,
+  accounts: AccountStore,
+  organisations: OrganisationStore,
+): void {
   // Anyone may search, signed in or not, so the Authorization header is not read here.
   api.get<{ Querystring: Record<string, unknown> }>('/listings', async (request, reply) => {
     const search = describeSearch(request.query);
@@ -123,10 +202,12 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
     if (!account) {
       return fail(reply, SIGN_IN_REQUIRED);
     }
-    if (!account.roles.includes('host')) {
+    // A host sees its own listings, and those of the organisations it is a member of. Any other account sees the latter
+    // alone, and one that is neither a host nor a member is refused.
+    if (!account.roles.includes('host') && !organisations.isMember(account.id)) {
       return fail(reply, HOSTS_ONLY);
     }
-    return reply.code(200).send(listings.listByHost(account.id));
+    return reply.code(200).send(listings.listForAccount(account.id));
   });
 
   api.get<{ Params: { id: string } }>('/listings/:id', async (request, reply) => {
@@ -136,7 +217,7 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
       return fail(reply, viewer);
     }
     const listing = listings.find(request.params.id);
-    if (!listing || !canSee(listing, viewer)) {
+    if (!listing || !canSee(listing, viewer, organisations)) {
       return fail(reply, NOT_FOUND);
     }
     return reply.code(200).send(listing);
@@ -151,7 +232,7 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
         return fail(reply, viewer);
       }
       const listing = listings.find(request.params.id);
-      if (!listing || !canSee(listing, viewer)) {
+      if (!listing || !canSee(listing, viewer, organisations)) {
         return fail(reply, NOT_FOUND);
       }
       const range = describeNights(request.query.from, request.query.to);
@@ -168,7 +249,7 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
     if (!account) {
       return fail(reply, SIGN_IN_REQUIRED);
     }
-    const found = ownedListing(listings, request.params.id, account);
+    const found = managedListing(listings, organisations, request.params.id, account);
     if (isProblem(found)) {
       return fail(reply, found);
     }
@@ -189,7 +270,7 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
       if (!account) {
         return fail(reply, SIGN_IN_REQUIRED);
       }
-      const found = ownedListing(listings, request.params.id, account);
+      const found = managedListing(listings, organisations, request.params.id, account);
       if (isProblem(found)) {
         return fail(reply, found);
       }
@@ -205,7 +286,13 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
   // Blocking and freeing take the same range: from `from`, up to the night before `to`. Freeing a night not blocked
   // changes nothing, and both answer 204 with no body. A booked or held night cannot be blocked: then no night is, and 409.
   api.post<{ Params: { id: string } }>('/listings/:id/block', async (request, reply) => {
-    const found = changeableListing(listings, accounts, request.params.id, request.headers.authorization);
+    const found = changeableListing(
+      listings,
+      accounts,
+      organisations,
+      request.params.id,
+      request.headers.authorization,
+    );
     if (isProblem(found)) {
       return fail(reply, found);
     }
@@ -224,7 +311,13 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
   });
 
   api.post<{ Params: { id: string } }>('/listings/:id/unblock', async (request, reply) => {
-    const found = changeableListing(listings, accounts, request.params.id, request.headers.authorization);
+    const found = changeableListing(
+      listings,
+      accounts,
+      organisations,
+      request.params.id,
+      request.headers.authorization,
+    );
     if (isProblem(found)) {
       return fail(reply, found);
     }
@@ -242,7 +335,13 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
   // Seasons: the host sets a nightly price for a range of nights, and a later season replaces an earlier one on the nights
   // they share. Clearing a range sets its nights back to the listing's nightly price. Both answer 204 with no body.
   api.post<{ Params: { id: string } }>('/listings/:id/seasonal-prices', async (request, reply) => {
-    const found = changeableListing(listings, accounts, request.params.id, request.headers.authorization);
+    const found = changeableListing(
+      listings,
+      accounts,
+      organisations,
+      request.params.id,
+      request.headers.authorization,
+    );
     if (isProblem(found)) {
       return fail(reply, found);
     }
@@ -255,7 +354,13 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
   });
 
   api.post<{ Params: { id: string } }>('/listings/:id/seasonal-prices/clear', async (request, reply) => {
-    const found = changeableListing(listings, accounts, request.params.id, request.headers.authorization);
+    const found = changeableListing(
+      listings,
+      accounts,
+      organisations,
+      request.params.id,
+      request.headers.authorization,
+    );
     if (isProblem(found)) {
       return fail(reply, found);
     }
@@ -279,7 +384,7 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
         return fail(reply, viewer);
       }
       const listing = listings.find(request.params.id);
-      if (!listing || !canSee(listing, viewer)) {
+      if (!listing || !canSee(listing, viewer, organisations)) {
         return fail(reply, NOT_FOUND);
       }
       const range = describeNights(request.query.from, request.query.to);
@@ -293,7 +398,13 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
   );
 
   api.put<{ Params: { id: string } }>('/listings/:id/stay-limits', async (request, reply) => {
-    const found = changeableListing(listings, accounts, request.params.id, request.headers.authorization);
+    const found = changeableListing(
+      listings,
+      accounts,
+      organisations,
+      request.params.id,
+      request.headers.authorization,
+    );
     if (isProblem(found)) {
       return fail(reply, found);
     }
@@ -307,7 +418,13 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
 
   // The city's tourist tax: the host declares it, and a quote names it as an external fee. Replaces the amount.
   api.put<{ Params: { id: string } }>('/listings/:id/tourist-tax', async (request, reply) => {
-    const found = changeableListing(listings, accounts, request.params.id, request.headers.authorization);
+    const found = changeableListing(
+      listings,
+      accounts,
+      organisations,
+      request.params.id,
+      request.headers.authorization,
+    );
     if (isProblem(found)) {
       return fail(reply, found);
     }
@@ -322,7 +439,13 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
   // The booking mode: `instant` confirms a stay at once, `request` makes it a request the host decides on. It may change
   // at any time; a request already made stays a request.
   api.put<{ Params: { id: string } }>('/listings/:id/booking-mode', async (request, reply) => {
-    const found = changeableListing(listings, accounts, request.params.id, request.headers.authorization);
+    const found = changeableListing(
+      listings,
+      accounts,
+      organisations,
+      request.params.id,
+      request.headers.authorization,
+    );
     if (isProblem(found)) {
       return fail(reply, found);
     }
@@ -337,7 +460,13 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
   // The amenities: the host declares the whole set, from the list in `amenities.ts`. It replaces the set declared before;
   // an empty list declares none.
   api.put<{ Params: { id: string } }>('/listings/:id/amenities', async (request, reply) => {
-    const found = changeableListing(listings, accounts, request.params.id, request.headers.authorization);
+    const found = changeableListing(
+      listings,
+      accounts,
+      organisations,
+      request.params.id,
+      request.headers.authorization,
+    );
     if (isProblem(found)) {
       return fail(reply, found);
     }
@@ -351,7 +480,13 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
 
   // The location: the host places the listing by its latitude and longitude, in degrees. It replaces the place before.
   api.put<{ Params: { id: string } }>('/listings/:id/location', async (request, reply) => {
-    const found = changeableListing(listings, accounts, request.params.id, request.headers.authorization);
+    const found = changeableListing(
+      listings,
+      accounts,
+      organisations,
+      request.params.id,
+      request.headers.authorization,
+    );
     if (isProblem(found)) {
       return fail(reply, found);
     }
@@ -366,7 +501,13 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
   // The long-stay discounts: the host declares both at once, and they replace the ones declared before. A stay of 7
   // nights or more gets the weekly one, one of 28 nights or more the monthly one instead.
   api.put<{ Params: { id: string } }>('/listings/:id/discounts', async (request, reply) => {
-    const found = changeableListing(listings, accounts, request.params.id, request.headers.authorization);
+    const found = changeableListing(
+      listings,
+      accounts,
+      organisations,
+      request.params.id,
+      request.headers.authorization,
+    );
     if (isProblem(found)) {
       return fail(reply, found);
     }
@@ -381,7 +522,13 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
   // The booking window: the host declares the fewest days of notice a stay needs and how many days ahead it may start, both
   // at once, and they replace the ones declared before. A quote for a stay outside it is refused, and a search leaves it out.
   api.put<{ Params: { id: string } }>('/listings/:id/booking-window', async (request, reply) => {
-    const found = changeableListing(listings, accounts, request.params.id, request.headers.authorization);
+    const found = changeableListing(
+      listings,
+      accounts,
+      organisations,
+      request.params.id,
+      request.headers.authorization,
+    );
     if (isProblem(found)) {
       return fail(reply, found);
     }
@@ -396,7 +543,13 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
   // The arrival days: the host declares the days a stay may start on and the days it may end on, both at once, and they
   // replace the ones declared before. A quote for a stay on another day is refused, and a search leaves it out.
   api.put<{ Params: { id: string } }>('/listings/:id/arrival-days', async (request, reply) => {
-    const found = changeableListing(listings, accounts, request.params.id, request.headers.authorization);
+    const found = changeableListing(
+      listings,
+      accounts,
+      organisations,
+      request.params.id,
+      request.headers.authorization,
+    );
     if (isProblem(found)) {
       return fail(reply, found);
     }
@@ -410,7 +563,13 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
 
   // The house rules: the host declares all of them at once, and they replace the ones declared before.
   api.put<{ Params: { id: string } }>('/listings/:id/house-rules', async (request, reply) => {
-    const found = changeableListing(listings, accounts, request.params.id, request.headers.authorization);
+    const found = changeableListing(
+      listings,
+      accounts,
+      organisations,
+      request.params.id,
+      request.headers.authorization,
+    );
     if (isProblem(found)) {
       return fail(reply, found);
     }

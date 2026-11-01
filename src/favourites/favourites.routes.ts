@@ -3,6 +3,7 @@ import type { AccountStore } from '../accounts/account-store';
 import { accountOf } from '../accounts/authentication';
 import { canSee } from '../listings/listings.routes';
 import { ListingStore } from '../listings/listing-store';
+import type { OrganisationStore } from '../organisations/organisation-store';
 import { FavouriteStore } from './favourite-store';
 
 /** Registers the favourite routes on `api`, which is already under the API prefix. */
@@ -11,6 +12,7 @@ export function registerFavouriteRoutes(
   favourites: FavouriteStore,
   listings: ListingStore,
   accounts: AccountStore,
+  organisations: OrganisationStore,
 ): void {
   // Saving: only a published listing can be saved. A listing its viewer may not see does not exist for them (404); one
   // they may see but that is not published, as the host sees a draft, cannot be saved (409). Saving one already saved
@@ -21,7 +23,7 @@ export function registerFavouriteRoutes(
       return reply.code(401).send({ error: 'a valid bearer token is required' });
     }
     const listing = listings.find(request.params.id);
-    if (!listing || !canSee(listing, account)) {
+    if (!listing || !canSee(listing, account, organisations)) {
       return reply.code(404).send({ error: 'there is no such listing' });
     }
     const notPublished = { error: 'only a published listing can be saved to favourites' };

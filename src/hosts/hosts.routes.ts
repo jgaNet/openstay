@@ -7,7 +7,7 @@ import { describeNights } from '../listings/calendar';
 import type { Listing } from '../listings/listing';
 import type { ListingStore } from '../listings/listing-store';
 import { isProblem, isRecord, Problem } from '../listings/listing-description';
-import { changeableListingOf } from '../listings/listings.routes';
+import { changeableHostedListingOf } from '../listings/listings.routes';
 import { describeSeason } from '../listings/seasonal-prices';
 import { describeListingIds } from './bulk-calendar';
 import { occupancyOf } from './occupancy';
@@ -33,7 +33,7 @@ function byId(a: Listing, b: Listing): number {
  */
 function firstRefusal(listings: ListingStore, account: Account, ids: readonly string[]): Problem | undefined {
   for (const id of ids) {
-    const found = changeableListingOf(listings, account, id);
+    const found = changeableHostedListingOf(listings, account, id);
     if (isProblem(found)) {
       return found;
     }
@@ -43,7 +43,8 @@ function firstRefusal(listings: ListingStore, account: Account, ids: readonly st
 
 /**
  * Registers the host's dashboard routes on `api`, which is already under the API prefix. Both are for hosts only, and
- * show the host's own listings and bookings, whatever their status.
+ * show the host's own listings and bookings, whatever their status. The bulk routes change the host's own listings only:
+ * a manager of an organisation changes its listings through their own routes, not these.
  */
 export function registerHostRoutes(
   api: FastifyInstance,

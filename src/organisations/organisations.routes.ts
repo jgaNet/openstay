@@ -3,14 +3,18 @@ import type { AccountStore } from '../accounts/account-store';
 import { accountOf } from '../accounts/authentication';
 import { isProblem, isRecord, Problem } from '../listings/listing-description';
 import type { ListingStore } from '../listings/listing-store';
-import { changeableListingOf } from '../listings/listings.routes';
-import { describeOrganisationName } from './organisation';
+import { changeableHostedListingOf } from '../listings/listings.routes';
+import { describeMemberRequest, describeOrganisationName } from './organisation';
 import type { OrganisationStore } from './organisation-store';
 
 const SIGN_IN_REQUIRED: Problem = { status: 401, error: 'a valid bearer token is required' };
 const HOSTS_ONLY: Problem = { status: 403, error: 'only a host can do this' };
+const OWNER_ONLY: Problem = { status: 403, error: 'only the owner of the organisation can do this' };
 const BODY_IS_NOT_OBJECT: Problem = { status: 400, error: 'the body must be a JSON object' };
 const NOT_FOUND: Problem = { status: 404, error: 'there is no such organisation' };
+const NO_SUCH_ACCOUNT: Problem = { status: 404, error: 'there is no account with that email' };
+const NO_SUCH_MEMBER: Problem = { status: 404, error: 'there is no such member of the organisation' };
+const OWNER_IS_NO_MEMBER: Problem = { status: 422, error: 'the owner of the organisation is no member of it' };
 const ALREADY_IN_ORGANISATION: Problem = { status: 409, error: 'a listing already in an organisation cannot be moved' };
 
 function fail(reply: FastifyReply, problem: Problem) {
@@ -18,8 +22,8 @@ function fail(reply: FastifyReply, problem: Problem) {
 }
 
 /**
- * Registers the organisation routes on `api`, which is already under the API prefix. An organisation is for its owner
- * alone: another account's organisation does not exist for anyone else, so it answers 404.
+ * Registers the organisation routes on `api`, which is already under the API prefix. An organisation is seen by its owner
+ * and by its members. Another account's organisation does not exist for anyone else: it answers 404.
  */
 export function registerOrganisationRoutes(
   api: FastifyInstance,
@@ -56,17 +60,71 @@ export function registerOrganisationRoutes(
     return reply.code(200).send(organisations.listOwnedBy(account.id));
   });
 
+  // The organisation, with its members, to its owner and its members.
   api.get<{ Params: { id: string } }>('/organisations/:id', async (request, reply) => {
     const account = accountOf(accounts, request.headers.authorization);
     if (!account) {
       return fail(reply, SIGN_IN_REQUIRED);
     }
-    const organisation = organisations.findOwned(request.params.id, account.id);
+    const organisation = organisations.findVisible(request.params.id, account.id);
     if (!organisation) {
       return fail(reply, NOT_FOUND);
     }
     return reply.code(200).send(organisation);
   });
+
+  // Adding an account as a member, or changing the role of one already in: only the owner does it, by the account's email.
+  // Answers the member as it now is, 201 when it was added and 200 when its role was changed. The owner is no member.
+  api.post<{ Params: { id: string } }>('/organisations/:id/members', async (request, reply) => {
+    const account = accountOf(accounts, request.headers.authorization);
+    if (!account) {
+      return fail(reply, SIGN_IN_REQUIRED);
+    }
+    const organisation = organisations.findVisible(request.params.id, account.id);
+    if (!organisation) {
+      return fail(reply, NOT_FOUND);
+    }
+    if (organisation.ownerId !== account.id) {
+      return fail(reply, OWNER_ONLY);
+    }
+    const member = describeMemberRequest(request.body);
+    if (isProblem(member)) {
+      return fail(reply, member);
+    }
+    const added = accounts.findByEmail(member.email);
+    if (!added) {
+      return fail(reply, NO_SUCH_ACCOUNT);
+    }
+    if (added.id === organisation.ownerId) {
+      return fail(reply, OWNER_IS_NO_MEMBER);
+    }
+    const outcome = organisations.setMember(organisation.id, added.id, member.role);
+    return reply
+      .code(outcome === 'added' ? 201 : 200)
+      .send({ accountId: added.id, email: added.email, role: member.role });
+  });
+
+  // Removing a member: only the owner does it, and the member loses what its role gave it at once. Answers 204.
+  api.post<{ Params: { id: string; accountId: string } }>(
+    '/organisations/:id/members/:accountId/remove',
+    async (request, reply) => {
+      const account = accountOf(accounts, request.headers.authorization);
+      if (!account) {
+        return fail(reply, SIGN_IN_REQUIRED);
+      }
+      const organisation = organisations.findVisible(request.params.id, account.id);
+      if (!organisation) {
+        return fail(reply, NOT_FOUND);
+      }
+      if (organisation.ownerId !== account.id) {
+        return fail(reply, OWNER_ONLY);
+      }
+      if (!organisations.removeMember(organisation.id, request.params.accountId)) {
+        return fail(reply, NO_SUCH_MEMBER);
+      }
+      return reply.code(204).send();
+    },
+  );
 
   // Moving a listing into an organisation: the listing's host, who must also own the organisation, moves it. The listing
   // stays its host's; nothing else changes for anyone. A listing already in an organisation is refused, even for the one
@@ -76,7 +134,7 @@ export function registerOrganisationRoutes(
     if (!account) {
       return fail(reply, SIGN_IN_REQUIRED);
     }
-    const listing = changeableListingOf(listings, account, request.params.id);
+    const listing = changeableHostedListingOf(listings, account, request.params.id);
     if (isProblem(listing)) {
       return fail(reply, listing);
     }

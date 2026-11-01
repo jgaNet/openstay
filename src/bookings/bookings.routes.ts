@@ -5,12 +5,14 @@ import { isUniqueViolation } from '../database';
 import { nightsBetween, todayUtc } from '../listings/dates';
 import { describeNights, type NightRange } from '../listings/calendar';
 import { isProblem, isRecord, Problem } from '../listings/listing-description';
-import { ownedListing } from '../listings/listings.routes';
+import { seenListing } from '../listings/listings.routes';
 import type { ListingStore } from '../listings/listing-store';
 import type { QuoteStore } from '../quotes/quote-store';
 import { NOT_BOOKABLE, priceFor, refuseStay } from '../quotes/stay-terms';
 import type { HoldStore } from '../holds/hold-store';
 import type { NoticeSender } from '../notices/notice-sender';
+import { mayManage, type Standing, standingOn } from '../organisations/access';
+import type { OrganisationStore } from '../organisations/organisation-store';
 import { refundableAmount } from './cancellation';
 import { contactFor, type Contact } from './contact';
 import type { Booking, CancelledBy } from './booking';
@@ -22,7 +24,14 @@ const NO_SUCH_QUOTE: Problem = { status: 404, error: 'there is no such quote' };
 const QUOTE_EXPIRED: Problem = { status: 409, error: 'the quote is no longer valid' };
 const NOT_PUBLISHED: Problem = { status: 409, error: 'the listing is no longer published' };
 const NO_SUCH_BOOKING: Problem = { status: 404, error: 'there is no such booking' };
-const NOT_THE_HOST: Problem = { status: 403, error: 'only the host of the listing can decide on a request' };
+const NOT_THE_HOST: Problem = {
+  status: 403,
+  error: 'only the host of the listing, or a manager of its organisation, can decide on a request',
+};
+const NOT_A_CANCELLER: Problem = {
+  status: 403,
+  error: 'only the traveller, the host of the listing or a manager of its organisation can cancel a booking',
+};
 const NOT_THE_TRAVELLER: Problem = { status: 403, error: 'only the traveller of the booking can change its dates' };
 const REQUEST_EXPIRED: Problem = { status: 409, error: 'the request has expired' };
 const NOT_WAITING: Problem = { status: 409, error: 'the booking is not waiting for a decision' };
@@ -35,9 +44,48 @@ function fail(reply: FastifyReply, problem: Problem) {
   return reply.code(problem.status).send({ error: problem.error });
 }
 
-/** Whether `account` is one of the two parties to the booking: its traveller or the host of its listing. */
-function isParty(booking: Booking, account: Account): boolean {
-  return booking.travellerId === account.id || booking.hostId === account.id;
+/**
+ * What `account` is to a booking: its traveller, and how it stands to the booking's listing (its host, a manager or a
+ * viewer of the listing's organisation, or none).
+ */
+interface Stance {
+  readonly traveller: boolean;
+  readonly standing: Standing;
+}
+
+function stanceOn(
+  booking: Booking,
+  account: Account,
+  listings: ListingStore,
+  organisations: OrganisationStore,
+): Stance {
+  const listing = listings.find(booking.listingId);
+  return {
+    traveller: booking.travellerId === account.id,
+    standing: listing ? standingOn(listing, account, organisations) : undefined,
+  };
+}
+
+/** Whether the stance is one of the parties to the booking, who see it: its traveller, or one who stands to its listing. */
+function isParty(stance: Stance): boolean {
+  return stance.traveller || stance.standing !== undefined;
+}
+
+/** Whether the stance is on the host's side: the host of the listing, or a manager of its organisation. */
+function isHostSide(stance: Stance): boolean {
+  return mayManage(stance.standing);
+}
+
+/** The booking `id`, when `account` may see it: undefined otherwise, which is the same answer as for no booking. */
+function bookingSeenBy(
+  bookings: BookingStore,
+  listings: ListingStore,
+  organisations: OrganisationStore,
+  id: string,
+  account: Account,
+): Booking | undefined {
+  const booking = bookings.find(id);
+  return booking && isParty(stanceOn(booking, account, listings, organisations)) ? booking : undefined;
 }
 
 /** The booking as `account` sees it: with the other party's contact, once the stay is agreed. */
@@ -125,20 +173,26 @@ function bookFromQuote(
 
 /**
  * The host's decision on a request: accepted (confirmed) or declined. Inside a write transaction. Only the host of the
- * listing decides, and only while the request is waiting: one that has expired, or was decided already, is refused. The
- * traveller sees the booking but cannot decide on it; anyone else is told there is no such booking.
+ * listing, or a manager of its organisation, decides, and only while the request is waiting: one that has expired, or was
+ * decided already, is refused. The traveller and a viewer see the booking but cannot decide on it; anyone else is told
+ * there is no such booking.
  */
 function decideRequest(
-  bookings: BookingStore,
+  stores: { bookings: BookingStore; listings: ListingStore; organisations: OrganisationStore },
   account: Account,
   id: string,
   decision: 'accept' | 'decline',
 ): Booking | Problem {
+  const { bookings, listings, organisations } = stores;
   const booking = bookings.find(id);
-  if (!booking || !isParty(booking, account)) {
+  if (!booking) {
     return NO_SUCH_BOOKING;
   }
-  if (booking.hostId !== account.id) {
+  const stance = stanceOn(booking, account, listings, organisations);
+  if (!isParty(stance)) {
+    return NO_SUCH_BOOKING;
+  }
+  if (!isHostSide(stance)) {
     return NOT_THE_HOST;
   }
   if (booking.status === 'expired') {
@@ -156,14 +210,27 @@ function decideRequest(
 }
 
 /**
- * Cancels a confirmed booking, inside a write transaction. Its traveller or the host of its listing may cancel it, and
- * anyone else is told there is no such booking. It is cancelled once: one already cancelled, or not confirmed (a waiting,
- * declined or expired request), is refused. What is owed back is worked out from today, and its nights are free again.
+ * Cancels a confirmed booking, inside a write transaction. Its traveller, the host of its listing or a manager of its
+ * organisation may cancel it; a viewer may not. Anyone else is told there is no such booking. It is cancelled once: one
+ * already cancelled, or not confirmed (a waiting, declined or expired request), is refused. What is owed back is worked
+ * out from today, and its nights are free again.
  */
-function cancelBooking(bookings: BookingStore, account: Account, id: string): Booking | Problem {
+function cancelBooking(
+  stores: { bookings: BookingStore; listings: ListingStore; organisations: OrganisationStore },
+  account: Account,
+  id: string,
+): Booking | Problem {
+  const { bookings, listings, organisations } = stores;
   const booking = bookings.find(id);
-  if (!booking || !isParty(booking, account)) {
+  if (!booking) {
     return NO_SUCH_BOOKING;
+  }
+  const stance = stanceOn(booking, account, listings, organisations);
+  if (!isParty(stance)) {
+    return NO_SUCH_BOOKING;
+  }
+  if (!stance.traveller && !isHostSide(stance)) {
+    return NOT_A_CANCELLER;
   }
   if (booking.status === 'cancelled') {
     return ALREADY_CANCELLED;
@@ -171,7 +238,7 @@ function cancelBooking(bookings: BookingStore, account: Account, id: string): Bo
   if (booking.status !== 'confirmed') {
     return NOT_CONFIRMED;
   }
-  const by: CancelledBy = booking.hostId === account.id ? 'host' : 'traveller';
+  const by: CancelledBy = isHostSide(stance) ? 'host' : 'traveller';
   const refundable = refundableAmount(booking, by, todayUtc());
   bookings.cancel(id, { by, at: new Date().toISOString(), refundable }, account.id);
   return bookings.find(id) ?? NO_SUCH_BOOKING;
@@ -193,17 +260,21 @@ function describeDateChange(body: unknown): NightRange | Problem {
  * the house rules stay the booking's own, and the host is not told again: the booking is the same booking.
  */
 function changeBookingDates(
-  stores: { bookings: BookingStore; listings: ListingStore; holds: HoldStore },
+  stores: { bookings: BookingStore; listings: ListingStore; holds: HoldStore; organisations: OrganisationStore },
   account: Account,
   id: string,
   body: unknown,
 ): Booking | Problem {
-  const { bookings, listings, holds } = stores;
+  const { bookings, listings, holds, organisations } = stores;
   const booking = bookings.find(id);
-  if (!booking || !isParty(booking, account)) {
+  if (!booking) {
     return NO_SUCH_BOOKING;
   }
-  if (booking.travellerId !== account.id) {
+  const stance = stanceOn(booking, account, listings, organisations);
+  if (!isParty(stance)) {
+    return NO_SUCH_BOOKING;
+  }
+  if (!stance.traveller) {
     return NOT_THE_TRAVELLER;
   }
   const range = describeDateChange(body);
@@ -236,9 +307,10 @@ function changeBookingDates(
 }
 
 /**
- * Registers the booking routes on `api`, which is already under the API prefix. A booking is seen by its traveller and
- * by the host of its listing, and by nobody else. A request on a listing in request mode waits `requestTtlSeconds`
- * seconds for its host to accept or decline it. Either of them may cancel a confirmed booking, once.
+ * Registers the booking routes on `api`, which is already under the API prefix. A booking is seen by its traveller and by
+ * whoever stands to its listing as host, manager or viewer, and by nobody else. A request on a listing in request mode
+ * waits `requestTtlSeconds` seconds for its host, or a manager, to accept or decline it. The traveller, the host and a
+ * manager may cancel a confirmed booking, once.
  */
 export function registerBookingRoutes(
   api: FastifyInstance,
@@ -249,6 +321,7 @@ export function registerBookingRoutes(
   accounts: AccountStore,
   requestTtlSeconds: number,
   notices: NoticeSender,
+  organisations: OrganisationStore,
 ): void {
   api.post('/bookings', async (request, reply) => {
     const traveller = accountOf(accounts, request.headers.authorization);
@@ -296,8 +369,8 @@ export function registerBookingRoutes(
     if (!account) {
       return fail(reply, SIGN_IN_REQUIRED);
     }
-    const booking = bookings.find(request.params.id);
-    if (!booking || !isParty(booking, account)) {
+    const booking = bookingSeenBy(bookings, listings, organisations, request.params.id, account);
+    if (!booking) {
       return fail(reply, NO_SUCH_BOOKING);
     }
     return reply.code(200).send(seenBy(booking, account, accounts));
@@ -310,8 +383,8 @@ export function registerBookingRoutes(
     if (!account) {
       return fail(reply, SIGN_IN_REQUIRED);
     }
-    const booking = bookings.find(request.params.id);
-    if (!booking || !isParty(booking, account)) {
+    const booking = bookingSeenBy(bookings, listings, organisations, request.params.id, account);
+    if (!booking) {
       return fail(reply, NO_SUCH_BOOKING);
     }
     return reply.code(200).send(bookings.history(booking.id));
@@ -324,7 +397,9 @@ export function registerBookingRoutes(
       if (!account) {
         return fail(reply, SIGN_IN_REQUIRED);
       }
-      const outcome = bookings.transaction(() => decideRequest(bookings, account, request.params.id, decision));
+      const outcome = bookings.transaction(() =>
+        decideRequest({ bookings, listings, organisations }, account, request.params.id, decision),
+      );
       if (isProblem(outcome)) {
         return fail(reply, outcome);
       }
@@ -338,7 +413,9 @@ export function registerBookingRoutes(
     if (!account) {
       return fail(reply, SIGN_IN_REQUIRED);
     }
-    const outcome = bookings.transaction(() => cancelBooking(bookings, account, request.params.id));
+    const outcome = bookings.transaction(() =>
+      cancelBooking({ bookings, listings, organisations }, account, request.params.id),
+    );
     if (isProblem(outcome)) {
       return fail(reply, outcome);
     }
@@ -354,7 +431,7 @@ export function registerBookingRoutes(
     }
     try {
       const outcome = bookings.transaction(() =>
-        changeBookingDates({ bookings, listings, holds }, account, request.params.id, request.body),
+        changeBookingDates({ bookings, listings, holds, organisations }, account, request.params.id, request.body),
       );
       if (isProblem(outcome)) {
         return fail(reply, outcome);
@@ -368,13 +445,13 @@ export function registerBookingRoutes(
     }
   });
 
-  // The bookings of a listing, for its host only: the same rule as for changing the listing.
+  // The bookings of a listing, for its host, its managers and its viewers: a stranger sees none of them.
   api.get<{ Params: { id: string } }>('/listings/:id/bookings', async (request, reply) => {
     const account = accountOf(accounts, request.headers.authorization);
     if (!account) {
       return fail(reply, SIGN_IN_REQUIRED);
     }
-    const found = ownedListing(listings, request.params.id, account);
+    const found = seenListing(listings, organisations, request.params.id, account);
     if (isProblem(found)) {
       return fail(reply, found);
     }

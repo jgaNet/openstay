@@ -94,6 +94,16 @@ export function openDatabase(path: string): DatabaseSync {
       created_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS organisations_by_owner ON organisations (owner_id, created_at);
+    -- A collaborator of an organisation: a manager may do on its listings what their host may, a viewer only reads them.
+    -- The owner is no row here. A member is added once; adding it again changes its role.
+    CREATE TABLE IF NOT EXISTS organisation_members (
+      organisation_id TEXT NOT NULL REFERENCES organisations(id),
+      account_id TEXT NOT NULL REFERENCES accounts(id),
+      role TEXT NOT NULL CHECK (role IN ('manager', 'viewer')),
+      added_at TEXT NOT NULL,
+      PRIMARY KEY (organisation_id, account_id)
+    );
+    CREATE INDEX IF NOT EXISTS organisation_members_by_account ON organisation_members (account_id);
     CREATE TABLE IF NOT EXISTS blocked_nights (
       listing_id TEXT NOT NULL REFERENCES listings(id),
       night TEXT NOT NULL,
