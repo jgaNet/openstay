@@ -9,6 +9,7 @@ import {
   DraftListingCommandEvent,
   ListingDescriptionPayload,
   PublishListingCommandEvent,
+  SetStayLimitsCommandEvent,
   SuspendListingCommandEvent,
 } from '@Contexts/Listings/Application/Commands';
 import { GetListingQueryHandler, GetMyListingsQueryHandler } from '@Contexts/Listings/Application/Queries';
@@ -45,6 +46,14 @@ export class FastifyListingController {
 
   async archiveListing(req: FastifyRequest<ById>, reply: FastifyReply) {
     return this.send(reply, req, ArchiveListingCommandEvent.set({ listingId: req.params.id }));
+  }
+
+  async setStayLimits(
+    req: FastifyRequest<ById & { Body: { minNights: number; maxNights: number } }>,
+    reply: FastifyReply,
+  ) {
+    const { minNights, maxNights } = req.body;
+    return this.send(reply, req, SetStayLimitsCommandEvent.set({ listingId: req.params.id, minNights, maxNights }));
   }
 
   async getListing(req: FastifyRequest<ById>, reply: FastifyReply) {

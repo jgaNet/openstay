@@ -4,17 +4,21 @@ import { SearchListingsQueryHandler } from '@Contexts/Booking/Application/Querie
 import { ICalendars } from '@Contexts/Booking/Domain/Search/Ports/ICalendars';
 import { IListingTerms, ListingTerms } from '@Contexts/Booking/Domain/Search/Ports/IListingTerms';
 
-const listing = (id: string) => ({ id }) as ListingTerms;
+const listing = (id: string, minNights = 1, maxNights = 365) => ({ id, minNights, maxNights }) as ListingTerms;
 const context = {} as ExecutionContext;
 
 describe('SearchListingsQueryHandler', () => {
-  const terms: IListingTerms = { publishedIn: async () => [listing('c'), listing('a'), listing('b')] };
+  const terms: IListingTerms = {
+    publishedIn: async () => [listing('c'), listing('a'), listing('b')],
+    of: async () => null,
+  };
   const asked: string[][] = [];
   const calendars: ICalendars = {
     canGiveEvery: async (ids, nights) => {
       asked.push(nights);
       return ids.filter(id => id !== 'a');
     },
+    takenAmong: async () => [],
   };
   const search = new SearchListingsQueryHandler(terms, calendars);
 
@@ -33,5 +37,17 @@ describe('SearchListingsQueryHandler', () => {
   it('refuses a search that makes no sense', async () => {
     const refused = await search.handle({ city: 'Lisbon', guests: 0 }, context);
     expect(refused.isFailure() && refused.error.type).toBe('InvalidGuests');
+  });
+
+  it('leaves out the listings that take no stay that long', async () => {
+    const limited: IListingTerms = {
+      publishedIn: async () => [listing('short', 1, 2), listing('fits', 3, 3), listing('long', 4, 30)],
+      of: async () => null,
+    };
+    const found = await new SearchListingsQueryHandler(limited, {
+      ...calendars,
+      canGiveEvery: async ids => ids,
+    }).handle({ city: 'Lisbon', checkIn: '2026-05-01', checkOut: '2026-05-04' }, context);
+    expect(found.isSuccess() && found.data.map(({ id }) => id)).toEqual(['fits']);
   });
 });

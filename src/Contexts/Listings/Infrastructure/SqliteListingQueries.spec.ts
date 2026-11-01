@@ -55,6 +55,8 @@ describe('the published listings of a city', () => {
       cleaningFee: 0,
       cancellationPolicy: 'flexible',
       status: 'published',
+      minNights: 1,
+      maxNights: 365,
     });
     expect(await queries.findPublishedIn('Madrid', 1)).toEqual([]);
   });

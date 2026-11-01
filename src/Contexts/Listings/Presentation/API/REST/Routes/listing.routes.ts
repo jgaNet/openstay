@@ -9,6 +9,7 @@ import {
   ListingCommandResSchema,
   ListingDescriptionBodySchema,
   ListingParamsSchema,
+  StayLimitsBodySchema,
 } from '@Contexts/Listings/Presentation/API/REST/Routes/listing.routes.schema';
 
 export const listingRoutes = function (
@@ -33,6 +34,11 @@ export const listingRoutes = function (
   fastify.post('/:id/publish', { schema: onListing }, controller.publishListing.bind(controller));
   fastify.post('/:id/suspend', { schema: onListing }, controller.suspendListing.bind(controller));
   fastify.post('/:id/archive', { schema: onListing }, controller.archiveListing.bind(controller));
+  fastify.put(
+    '/:id/stay-limits',
+    { schema: { ...onListing, body: StayLimitsBodySchema } },
+    controller.setStayLimits.bind(controller),
+  );
   fastify.get(
     '/mine',
     { schema: { tags, response: GetMyListingsResSchema } },

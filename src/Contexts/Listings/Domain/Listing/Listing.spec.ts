@@ -7,8 +7,10 @@ import {
   InvalidCapacity,
   InvalidCity,
   InvalidCleaningFee,
+  InvalidStayLimits,
   InvalidTitle,
   ListingIsArchived,
+  MinNightsAboveMaxNights,
   NightlyPriceTooLow,
   NotTheListingHost,
   UnknownCancellationPolicy,
@@ -19,6 +21,7 @@ import {
   ListingDraftedEvent,
   ListingPublishedEvent,
   ListingSuspendedEvent,
+  StayLimitsSetEvent,
 } from '@Contexts/Listings/Domain/Listing/Events/ListingEvents';
 
 describe('Listing', () => {
@@ -119,5 +122,35 @@ describe('Listing', () => {
     expect(rebuilt.toSnapshot()).toEqual({ ...listing.toSnapshot(), version: 2 });
     expect(rebuilt.pullDomainEvents()).toEqual([]);
     expect(() => Listing.fromSnapshot({ ...listing.toSnapshot(), capacity: 0 })).toThrow();
+  });
+
+  it('takes 1 to 365 nights until its host sets the limits, and records them when set', () => {
+    const listing = draft();
+    expect(listing.stayLimits.value).toEqual({ minNights: 1, maxNights: 365 });
+    expect(listing.setStayLimits({ minNights: 2, maxNights: 2 }, host).isSuccess()).toBe(true);
+    expect(listing.stayLimits.value).toEqual({ minNights: 2, maxNights: 2 });
+    const [fact] = listing.pullDomainEvents();
+    expect(fact).toBeInstanceOf(StayLimitsSetEvent);
+    expect(fact.payload).toEqual({ listingId: listing._id.value, minNights: 2, maxNights: 2 });
+  });
+
+  it.each([
+    [0, 7, InvalidStayLimits],
+    [1, 366, InvalidStayLimits],
+    [1.5, 7, InvalidStayLimits],
+    ['2', 7, InvalidStayLimits],
+    [8, 7, MinNightsAboveMaxNights],
+  ])('refuses the limits %p to %p', (minNights, maxNights, rule) => {
+    const listing = draft();
+    expect(listing.setStayLimits({ minNights, maxNights }, host).error).toBeInstanceOf(rule);
+    expect(listing.stayLimits.value).toEqual({ minNights: 1, maxNights: 365 });
+    expect(listing.pullDomainEvents()).toEqual([]);
+  });
+
+  it('lets only its host set the limits, and never once archived', () => {
+    const listing = draft();
+    expect(listing.setStayLimits({ minNights: 2, maxNights: 9 }, stranger).error).toBeInstanceOf(NotTheListingHost);
+    listing.archive(host);
+    expect(listing.setStayLimits({ minNights: 2, maxNights: 9 }, host).error).toBeInstanceOf(ListingIsArchived);
   });
 });

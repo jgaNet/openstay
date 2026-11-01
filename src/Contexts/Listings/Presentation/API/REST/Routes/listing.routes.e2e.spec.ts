@@ -70,7 +70,14 @@ describe('listings', () => {
     const id = await draft();
     const asHost = await read(`/listings/${id}`, host);
     expect(asHost.status).toBe(200);
-    expect(await asHost.json()).toEqual({ id, hostId: expect.any(String), ...description, status: 'draft' });
+    expect(await asHost.json()).toEqual({
+      id,
+      hostId: expect.any(String),
+      ...description,
+      status: 'draft',
+      minNights: 1,
+      maxNights: 365,
+    });
     expect((await read(`/listings/${id}`)).status).toBe(404);
     expect((await read(`/listings/${id}`, traveller)).status).toBe(404);
 

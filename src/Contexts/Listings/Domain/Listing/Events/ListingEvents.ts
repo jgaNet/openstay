@@ -26,3 +26,6 @@ export class ListingSuspendedEvent extends DomainEvent<{ listingId: string; host
 
 /** The listing is withdrawn for good: it changes no more. */
 export class ListingArchivedEvent extends DomainEvent<{ listingId: string; hostId: string }> {}
+
+/** The host set the shortest and the longest stay the listing takes, in nights. */
+export class StayLimitsSetEvent extends DomainEvent<{ listingId: string; minNights: number; maxNights: number }> {}

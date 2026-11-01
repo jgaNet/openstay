@@ -40,6 +40,17 @@ const ListingSchema = {
     cleaningFee: { type: 'number' },
     cancellationPolicy: { type: 'string' },
     status: { type: 'string' },
+    minNights: { type: 'number' },
+    maxNights: { type: 'number' },
+  },
+} as const;
+
+export const StayLimitsBodySchema = {
+  type: 'object',
+  required: ['minNights', 'maxNights'],
+  properties: {
+    minNights: { type: 'number' },
+    maxNights: { type: 'number' },
   },
 } as const;
 

@@ -15,6 +15,8 @@ export type ListingRow = {
   status: string;
   drafted_at: string;
   first_published_at: string | null;
+  min_nights: number;
+  max_nights: number;
   version: number;
 };
 
@@ -32,8 +34,16 @@ export function listingsTable(source: SqliteDataSource): SqliteDataSource {
     status TEXT NOT NULL,
     drafted_at TEXT NOT NULL,
     first_published_at TEXT,
+    min_nights INTEGER NOT NULL DEFAULT 1,
+    max_nights INTEGER NOT NULL DEFAULT 365,
     version INTEGER NOT NULL
   )`);
+  // A file written before the stay limits had them: every listing it holds takes 1 to 365 nights.
+  const columns = source.database.prepare('PRAGMA table_info(listings)').all() as { name: string }[];
+  if (!columns.some(({ name }) => name === 'min_nights')) {
+    source.database.exec('ALTER TABLE listings ADD COLUMN min_nights INTEGER NOT NULL DEFAULT 1');
+    source.database.exec('ALTER TABLE listings ADD COLUMN max_nights INTEGER NOT NULL DEFAULT 365');
+  }
   source.database.exec('CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, drafted_at)');
   source.database.exec('CREATE INDEX IF NOT EXISTS listings_by_city ON listings (status, city COLLATE NOCASE)');
   return source;
@@ -59,5 +69,7 @@ export function toView(row: ListingRow): ListingView {
     cleaningFee: row.cleaning_fee,
     cancellationPolicy: row.cancellation_policy as ListingView['cancellationPolicy'],
     status: row.status as ListingView['status'],
+    minNights: row.min_nights,
+    maxNights: row.max_nights,
   };
 }

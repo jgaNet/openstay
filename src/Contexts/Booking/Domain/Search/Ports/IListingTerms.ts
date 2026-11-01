@@ -1,4 +1,4 @@
-/** A listing as Booking reads it from Listings: what it is and its terms today. */
+/** A listing as Booking reads it from Listings: what it is, who hosts it, and its terms today. */
 export interface ListingTerms {
   id: string;
   hostId: string;
@@ -9,6 +9,8 @@ export interface ListingTerms {
   cleaningFee: number;
   cancellationPolicy: string;
   status: string;
+  minNights: number;
+  maxNights: number;
 }
 
 /**
@@ -26,4 +28,6 @@ export interface IListingTerms {
    * None found is an empty list.
    */
   publishedIn(city: string, guests: number): Promise<ListingTerms[]>;
+  /** The listing, whatever its state, or null; who may read or change its calendar is Booking's rule. */
+  of(listingId: string): Promise<ListingTerms | null>;
 }

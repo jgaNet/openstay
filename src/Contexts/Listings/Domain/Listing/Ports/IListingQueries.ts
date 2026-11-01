@@ -12,6 +12,8 @@ export interface ListingView {
   cleaningFee: number;
   cancellationPolicy: CancellationPolicy;
   status: ListingStatus;
+  minNights: number;
+  maxNights: number;
 }
 
 export interface IListingQueries {

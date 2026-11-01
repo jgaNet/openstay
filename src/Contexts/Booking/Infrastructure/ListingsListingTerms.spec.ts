@@ -12,6 +12,8 @@ const view = (id: string, nightlyPrice: number): ListingView => ({
   cleaningFee: 500,
   cancellationPolicy: 'strict',
   status: 'published',
+  minNights: 2,
+  maxNights: 30,
 });
 
 // The ListingTerms contract (ADR 4): the adapter asks Listings' read model, which keeps the stated order
@@ -29,5 +31,15 @@ describe('ListingTerms, answered by Listings', () => {
     const found = await new ListingsListingTerms(listings).publishedIn('lisbon', 2);
     expect(asked).toEqual([['lisbon', 2]]);
     expect(found).toEqual([view('b', 9000), view('a', 12000)]);
+  });
+
+  it('reads one listing, whatever its state, or none', async () => {
+    const listings = {
+      findListing: async (id: string) => (id === 'a' ? { ...view('a', 9000), status: 'draft' } : null),
+    } as unknown as IListingQueries;
+
+    const terms = new ListingsListingTerms(listings);
+    expect(await terms.of('a')).toEqual({ ...view('a', 9000), status: 'draft' });
+    expect(await terms.of('b')).toBeNull();
   });
 });

@@ -11,7 +11,9 @@ type ListingRule =
   | 'NotTheListingHost'
   | 'ListingIsArchived'
   | 'CannotPublish'
-  | 'CannotSuspend';
+  | 'CannotSuspend'
+  | 'InvalidStayLimits'
+  | 'MinNightsAboveMaxNights';
 
 /** Every refusal of the Listing aggregate, one `type` per rule. */
 export class ListingException extends Exception {
@@ -85,5 +87,17 @@ export class CannotPublish extends ListingException {
 export class CannotSuspend extends ListingException {
   constructor(listingId: string, status: string) {
     super('CannotSuspend', 'Only a published listing is suspended', { listingId, status });
+  }
+}
+
+export class InvalidStayLimits extends ListingException {
+  constructor(minNights: unknown, maxNights: unknown) {
+    super('InvalidStayLimits', 'A stay limit is a whole number of nights from 1 to 365', { minNights, maxNights });
+  }
+}
+
+export class MinNightsAboveMaxNights extends ListingException {
+  constructor(minNights: number, maxNights: number) {
+    super('MinNightsAboveMaxNights', 'The shortest stay is not above the longest', { minNights, maxNights });
   }
 }

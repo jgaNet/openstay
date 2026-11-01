@@ -8,12 +8,14 @@ import {
   ListingIsArchived,
   NotTheListingHost,
 } from '@Contexts/Listings/Domain/Listing/ListingExceptions';
+import { StayLimits } from '@Contexts/Listings/Domain/Listing/StayLimits';
 import {
   ListingArchivedEvent,
   ListingDescribedEvent,
   ListingDraftedEvent,
   ListingPublishedEvent,
   ListingSuspendedEvent,
+  StayLimitsSetEvent,
 } from '@Contexts/Listings/Domain/Listing/Events/ListingEvents';
 
 type RawDescription = { [K in keyof ListingDescriptionValue]: unknown };
@@ -32,6 +34,7 @@ export class Listing extends AggregateRoot {
     private _status: ListingStatus,
     readonly draftedAt: Date,
     private _firstPublishedAt: Date | null,
+    private _stayLimits: StayLimits,
     version: number,
   ) {
     super(id, version);
@@ -49,6 +52,10 @@ export class Listing extends AggregateRoot {
     return this._firstPublishedAt;
   }
 
+  get stayLimits(): StayLimits {
+    return this._stayLimits;
+  }
+
   static draft({
     hostId,
     description,
@@ -61,7 +68,9 @@ export class Listing extends AggregateRoot {
     const valid = ListingDescription.create(description);
     if (valid.isFailure()) return valid;
 
-    const listing = new Listing(Id.generate(), hostId, valid.data, 'draft', now, null, 0);
+    const limits = StayLimits.create(StayLimits.DEFAULT);
+    if (limits.isFailure()) return limits;
+    const listing = new Listing(Id.generate(), hostId, valid.data, 'draft', now, null, limits.data, 0);
     listing.record(
       ListingDraftedEvent.set({
         listingId: listing._id.value,
@@ -117,6 +126,18 @@ export class Listing extends AggregateRoot {
     return Result.ok();
   }
 
+  /** The shortest and the longest stay it takes, in any state but archived; setting the same ones again is a fact too. */
+  setStayLimits(limits: { minNights: unknown; maxNights: unknown }, by: Id): IResult<void> {
+    const changeable = this.changeableBy(by);
+    if (changeable.isFailure()) return changeable;
+    const valid = StayLimits.create(limits);
+    if (valid.isFailure()) return valid;
+
+    this._stayLimits = valid.data;
+    this.record(StayLimitsSetEvent.set({ listingId: this._id.value, ...valid.data.value }));
+    return Result.ok();
+  }
+
   /** Any listing not archived yet is archived. */
   archive(by: Id): IResult<void> {
     const changeable = this.changeableBy(by);
@@ -135,7 +156,13 @@ export class Listing extends AggregateRoot {
 
   static fromSnapshot(snapshot: ListingSnapshot): Listing {
     const description = ListingDescription.create(snapshot);
-    if (description.isFailure() || !snapshot.hostId || !LISTING_STATUSES.includes(snapshot.status)) {
+    const limits = StayLimits.create(snapshot);
+    if (
+      description.isFailure() ||
+      limits.isFailure() ||
+      !snapshot.hostId ||
+      !LISTING_STATUSES.includes(snapshot.status)
+    ) {
       throw new Error(`Corrupted listing snapshot ${snapshot.id}`);
     }
     return new Listing(
@@ -145,6 +172,7 @@ export class Listing extends AggregateRoot {
       snapshot.status,
       new Date(snapshot.draftedAt),
       snapshot.firstPublishedAt ? new Date(snapshot.firstPublishedAt) : null,
+      limits.data,
       snapshot.version,
     );
   }
@@ -154,6 +182,7 @@ export class Listing extends AggregateRoot {
       id: this._id.value,
       hostId: this.hostId.value,
       ...this._description.value,
+      ...this._stayLimits.value,
       status: this._status,
       draftedAt: this.draftedAt.toISOString(),
       firstPublishedAt: this._firstPublishedAt?.toISOString() ?? null,
