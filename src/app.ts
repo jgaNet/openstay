@@ -1,10 +1,14 @@
 import cors from '@fastify/cors';
 import Fastify, { FastifyInstance } from 'fastify';
+import { accountRoutes } from './accounts/routes';
+import { Database, openDatabase } from './database';
+import { replyWithError } from './http';
 
 /** The running application: what the server entry point and the tests start and stop. */
 export interface Application {
   readonly server: FastifyInstance;
   readonly apiPrefix: string;
+  readonly database: Database;
   /** `http://host:port` once started. */
   readonly address: string;
   start(port?: number): Promise<void>;
@@ -12,18 +16,21 @@ export interface Application {
 }
 
 /**
- * Builds the application. Every route is served under `/<apiPrefix>` (`/v1` by default). The
- * application has no routes yet: the features add them.
+ * Builds the application. Every route is served under `/<apiPrefix>` (`/v1` by default). What it
+ * knows is kept in the SQLite file at `databasePath` (`DATABASE_PATH`, by default `openstay.db`).
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
   port = Number(process.env.PORT || 10000),
-}: { apiPrefix?: string; port?: number } = {}): Promise<Application> {
+  databasePath = process.env.DATABASE_PATH || 'openstay.db',
+}: { apiPrefix?: string; port?: number; databasePath?: string } = {}): Promise<Application> {
+  const database = openDatabase(databasePath);
   const server = Fastify();
+  server.setErrorHandler(replyWithError);
   await server.register(cors);
   await server.register(
-    async () => {
-      // Routes go here.
+    async api => {
+      await api.register(accountRoutes(database));
     },
     { prefix: `/${apiPrefix}` },
   );
@@ -32,6 +39,7 @@ export async function createApplication({
   return {
     server,
     apiPrefix,
+    database,
     get address() {
       return address;
     },
@@ -40,6 +48,7 @@ export async function createApplication({
     },
     async stop() {
       await server.close();
+      if (database.isOpen) database.close();
     },
   };
 }
