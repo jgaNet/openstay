@@ -27,6 +27,8 @@ export const bookingRoutes = function (
 
   fastify.post('/bookings/:id/decline', {}, bookingController.decline.bind(bookingController));
 
+  fastify.post('/bookings/:id/cancel', {}, bookingController.cancel.bind(bookingController));
+
   fastify.get(
     '/bookings/mine',
     { schema: { tags: ['booking'], response: { 200: BookingListResSchema } } },

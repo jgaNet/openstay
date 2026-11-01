@@ -50,8 +50,25 @@ export const BookingResSchema = {
     },
     total: { type: 'number' },
     cancellationPolicy: { type: 'string' },
-    status: { type: 'string', enum: ['requested', 'confirmed', 'declined', 'expired'] },
+    status: { type: 'string', enum: ['requested', 'confirmed', 'declined', 'expired', 'cancelled'] },
     expiresAt: { type: 'string' },
+    cancellation: {
+      type: 'object',
+      required: ['by', 'at', 'refundable'],
+      properties: {
+        by: { type: 'string', enum: ['traveller', 'host'] },
+        at: { type: 'string' },
+        refundable: { type: 'number' },
+      },
+    },
+    refund: {
+      type: 'object',
+      required: ['amount', 'status'],
+      properties: {
+        amount: { type: 'number' },
+        status: { type: 'string', enum: ['owed'] },
+      },
+    },
   },
 };
 

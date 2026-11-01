@@ -1,5 +1,7 @@
 import { DomainEvent } from '@Architecture/Domain';
 
+import { CancelledBy } from '@Contexts/Booking/Domain/Booking/Refund';
+
 /** The facts of one booking, as every booking event names them: its id, its listing, its host, its traveller and its stay. */
 export interface BookingFacts {
   bookingId: string;
@@ -24,3 +26,6 @@ export class BookingDeclinedEvent extends DomainEvent<BookingFacts> {}
 
 /** A request passed its time without a decision: its nights are released, and the expiry is recorded. */
 export class BookingRequestExpiredEvent extends DomainEvent<BookingFacts> {}
+
+/** A confirmed booking was cancelled, once, by its traveller or its host: its nights are released, and what is owed back is recorded. */
+export class BookingCancelledEvent extends DomainEvent<BookingFacts & { by: CancelledBy; refundable: number }> {}

@@ -18,6 +18,8 @@ import {
   BookStayCommandHandler,
   DeclineBookingRequestCommandEvent,
   DeclineBookingRequestCommandHandler,
+  CancelBookingCommandEvent,
+  CancelBookingCommandHandler,
 } from '@Contexts/Booking/Application/Commands';
 import {
   GetBookingQuery,
@@ -28,7 +30,11 @@ import {
 } from '@Contexts/Booking/Application/Queries';
 import { NotATraveller } from '@Contexts/Booking/Domain/Quote/QuoteExceptions';
 import { NotTheHost } from '@Contexts/Booking/Domain/ListingCalendar/CalendarExceptions';
-import { RequestExpired, RequestNotWaiting } from '@Contexts/Booking/Domain/Booking/BookingExceptions';
+import {
+  BookingNotCancellable,
+  RequestExpired,
+  RequestNotWaiting,
+} from '@Contexts/Booking/Domain/Booking/BookingExceptions';
 
 /** The body of a booking request: the quote it is made from. */
 export interface BookBody {
@@ -38,7 +44,8 @@ export interface BookBody {
 /**
  * The bookings' requests. A booking answers at once with its id, or with the refusal, named, in the body. A repeated
  * Idempotency-Key of the same traveller answers the booking it made. The traveller who made a booking and the host of
- * its listing read it; a traveller reads their own, a host a listing's. Only the host accepts or declines a request.
+ * its listing read it; a traveller reads their own, a host a listing's. Only the host accepts or declines a request; the
+ * traveller who made a booking or its host cancels it.
  */
 export class BookingController {
   readonly #module: Module;
@@ -81,6 +88,15 @@ export class BookingController {
     return this.answerNoContent(reply, result);
   }
 
+  async cancel(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    const result = await answerAtOnce(
+      this.#module.getCommand(CancelBookingCommandHandler),
+      CancelBookingCommandEvent.set({ id: req.params.id }),
+      req.executionContext,
+    );
+    return this.answerNoContent(reply, result);
+  }
+
   async getBooking(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
     const result = await this.#module
       .getQuery(GetBookingQueryHandler)
@@ -113,6 +129,7 @@ export class BookingController {
     else if (
       error instanceof RequestExpired ||
       error instanceof RequestNotWaiting ||
+      error instanceof BookingNotCancellable ||
       error instanceof ConcurrencyConflictException
     ) {
       reply.code(409);

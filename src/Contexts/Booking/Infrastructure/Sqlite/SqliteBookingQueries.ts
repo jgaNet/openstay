@@ -2,6 +2,7 @@ import { IBookingQueries } from '@Contexts/Booking/Application/Ports/IBookingQue
 import { BookingView } from '@Contexts/Booking/Application/ReadModel/BookingView';
 import { BookingLine } from '@Contexts/Booking/Domain/Booking/Booking';
 import { BookingStatus, statusAt } from '@Contexts/Booking/Domain/Booking/BookingStatus';
+import { CancelledBy, RefundStatus } from '@Contexts/Booking/Domain/Booking/Refund';
 
 import type { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
 
@@ -18,10 +19,13 @@ type BookingViewRow = {
   cancellation_policy: string;
   status: string;
   expires_at: string | null;
+  cancelled_by: string | null;
+  cancelled_at: string | null;
+  refundable: number | null;
 };
 
 const COLUMNS = `id, listing_id, traveller_id, host_id, check_in, check_out, guests, lines, total, cancellation_policy,
-  status, expires_at`;
+  status, expires_at, cancelled_by, cancelled_at, refundable`;
 
 /** Bookings as a screen reads them, from the reader connection: committed rows only. Most recent first where listed. */
 export class SqliteBookingQueries implements IBookingQueries {
@@ -66,5 +70,19 @@ function toView(row: BookingViewRow, at: Date): BookingView {
     cancellationPolicy: row.cancellation_policy,
     status,
     ...(status === BookingStatus.REQUESTED && row.expires_at ? { expiresAt: row.expires_at } : {}),
+    ...(status === BookingStatus.CANCELLED ? cancellationOf(row) : {}),
+  };
+}
+
+/** A cancelled booking's cancellation, and its refund: what is owed back, which is never read as refunded. */
+function cancellationOf(row: BookingViewRow): Pick<BookingView, 'cancellation' | 'refund'> {
+  const refundable = Number(row.refundable ?? 0);
+  return {
+    cancellation: {
+      by: row.cancelled_by as CancelledBy,
+      at: row.cancelled_at ?? '',
+      refundable,
+    },
+    refund: { amount: refundable, status: RefundStatus.OWED },
   };
 }

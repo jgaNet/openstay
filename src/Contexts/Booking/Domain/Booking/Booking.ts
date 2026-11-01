@@ -3,6 +3,7 @@ import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 import { NightRange } from '@Contexts/Booking/Domain/ListingCalendar/NightRange';
 import { BookingStatus, statusAt } from '@Contexts/Booking/Domain/Booking/BookingStatus';
 import {
+  BookingCancelledEvent,
   BookingConfirmedEvent,
   BookingDeclinedEvent,
   BookingFacts,
@@ -10,10 +11,12 @@ import {
   BookingRequestedEvent,
   BookingRequestExpiredEvent,
 } from '@Contexts/Booking/Domain/Booking/Events/BookingEvents';
+import { CancelledBy, refundableAmount } from '@Contexts/Booking/Domain/Booking/Refund';
 import {
   IdempotencyKeyInvalid,
   ListingNotPublished,
   QuoteExpired,
+  BookingNotCancellable,
   RequestExpired,
   RequestNotExpired,
   RequestNotWaiting,
@@ -64,8 +67,18 @@ export interface BookingSnapshot {
   idempotencyKey?: string;
   status: BookingStatus;
   expiresAt?: string;
+  cancelledBy?: CancelledBy;
+  cancelledAt?: string;
+  refundable?: number;
   createdAt: string;
   version: number;
+}
+
+/** A cancelled booking's cancellation: who cancelled it, when, and what is owed back, in cents. */
+export interface BookingCancellation {
+  by: CancelledBy;
+  at: Date;
+  refundable: number;
 }
 
 /**
@@ -87,6 +100,7 @@ export class Booking extends AggregateRoot {
   readonly #idempotencyKey?: string;
   readonly #createdAt: Date;
   readonly #expiresAt?: Date;
+  #cancellation?: BookingCancellation;
   #status: BookingStatus;
 
   private constructor(fields: {
@@ -103,6 +117,7 @@ export class Booking extends AggregateRoot {
     idempotencyKey?: string;
     status: BookingStatus;
     expiresAt?: Date;
+    cancellation?: BookingCancellation;
     createdAt: Date;
   }) {
     super(fields.id, fields.version);
@@ -117,6 +132,7 @@ export class Booking extends AggregateRoot {
     this.#idempotencyKey = fields.idempotencyKey;
     this.#status = fields.status;
     this.#expiresAt = fields.expiresAt;
+    this.#cancellation = fields.cancellation;
     this.#createdAt = fields.createdAt;
   }
 
@@ -168,6 +184,10 @@ export class Booking extends AggregateRoot {
       idempotencyKey: snapshot.idempotencyKey,
       status: snapshot.status,
       expiresAt: snapshot.expiresAt ? new Date(snapshot.expiresAt) : undefined,
+      cancellation:
+        snapshot.cancelledBy !== undefined && snapshot.cancelledAt !== undefined && snapshot.refundable !== undefined
+          ? { by: snapshot.cancelledBy, at: new Date(snapshot.cancelledAt), refundable: snapshot.refundable }
+          : undefined,
       createdAt: new Date(snapshot.createdAt),
     });
   }
@@ -188,6 +208,9 @@ export class Booking extends AggregateRoot {
       idempotencyKey: this.#idempotencyKey,
       status: this.#status,
       expiresAt: this.#expiresAt?.toISOString(),
+      cancelledBy: this.#cancellation?.by,
+      cancelledAt: this.#cancellation?.at.toISOString(),
+      refundable: this.#cancellation?.refundable,
       createdAt: this.#createdAt.toISOString(),
       version: this.version,
     };
@@ -233,6 +256,28 @@ export class Booking extends AggregateRoot {
     return Result.ok();
   }
 
+  /**
+   * Cancels a confirmed booking, once: it reads as cancelled, with who cancelled it, when, and what is owed back under its
+   * own policy (see `refundableAmount`), and `BookingCancelled` is recorded. Nothing is refunded here: the refund stays owed.
+   */
+  cancel(by: CancelledBy, at: Date = new Date()): IResult {
+    if (this.#status !== BookingStatus.CONFIRMED) {
+      return Result.fail(new BookingNotCancellable({ bookingId: this.id.value, status: this.#status }));
+    }
+
+    const refundable = refundableAmount({
+      lines: this.#lines,
+      checkIn: this.#stay.from,
+      policy: this.#cancellationPolicy,
+      by,
+      at,
+    });
+    this.#status = BookingStatus.CANCELLED;
+    this.#cancellation = { by, at, refundable };
+    this.record(BookingCancelledEvent.set({ ...this.facts(), by, refundable }));
+    return Result.ok();
+  }
+
   /** The status this booking reads as at `at`: a request past its time is expired, whether or not that is recorded. */
   statusAt(at: Date = new Date()): BookingStatus {
     return statusAt(this.#status, this.#expiresAt, at);
@@ -265,6 +310,11 @@ export class Booking extends AggregateRoot {
 
   get expiresAt(): Date | undefined {
     return this.#expiresAt;
+  }
+
+  /** Who cancelled the booking, when, and what is owed back; undefined while the booking is not cancelled. */
+  get cancellation(): BookingCancellation | undefined {
+    return this.#cancellation;
   }
 
   /** A request is accepted or declined only while it waits: an expired one is refused as expired, a decided one as not waiting. */

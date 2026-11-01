@@ -6,6 +6,8 @@ import {
   AcceptBookingRequestCommandEvent,
   AcceptBookingRequestCommandHandler,
   BlockNightsCommandEvent,
+  CancelBookingCommandEvent,
+  CancelBookingCommandHandler,
   BlockNightsCommandHandler,
   BookStayCommandEvent,
   BookStayCommandHandler,
@@ -96,6 +98,10 @@ export const localBookingModule = new Module({
     {
       event: DeclineBookingRequestCommandEvent,
       handlers: [new DeclineBookingRequestCommandHandler(bookings, calendars)],
+    },
+    {
+      event: CancelBookingCommandEvent,
+      handlers: [new CancelBookingCommandHandler(bookings, calendars)],
     },
   ],
   queries: [

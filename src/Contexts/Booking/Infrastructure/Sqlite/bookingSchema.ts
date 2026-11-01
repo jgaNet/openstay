@@ -2,7 +2,8 @@
  * The bookings' table, created with the application's database. A traveller's Idempotency-Key is unique among that
  * traveller's bookings: a repeated key answers the booking it made (docs/adr/0006-booking-and-the-nights-it-takes.md).
  * A request keeps the moment its host's time runs out in `expires_at`; its status changes with its host's decision or its
- * expiry, each at a version of its own (docs/adr/0007-requests-and-the-nights-they-hold.md).
+ * expiry, each at a version of its own (docs/adr/0007-requests-and-the-nights-they-hold.md). A cancelled booking keeps who cancelled it, when, and
+ * what is owed back, in `cancelled_by`, `cancelled_at` and `refundable` (docs/adr/0008-cancelling-a-booking.md).
  */
 export const bookingSchema = `
   CREATE TABLE IF NOT EXISTS bookings (
@@ -20,6 +21,9 @@ export const bookingSchema = `
     idempotency_key TEXT,
     status TEXT NOT NULL,
     expires_at TEXT,
+    cancelled_by TEXT,
+    cancelled_at TEXT,
+    refundable INTEGER,
     created_at TEXT NOT NULL,
     version INTEGER NOT NULL,
     UNIQUE (traveller_id, idempotency_key)

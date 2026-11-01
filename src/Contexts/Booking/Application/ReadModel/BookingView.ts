@@ -1,9 +1,11 @@
 import { BookingLine } from '@Contexts/Booking/Domain/Booking/Booking';
 import { BookingStatus } from '@Contexts/Booking/Domain/Booking/BookingStatus';
+import { CancelledBy, RefundStatus } from '@Contexts/Booking/Domain/Booking/Refund';
 
 /**
  * A booking as a screen reads it: what the quote showed, and its status as of the moment it is read. A request that
- * waits for its host carries the moment it expires; a request whose time has passed reads as expired.
+ * waits for its host carries the moment it expires; a request whose time has passed reads as expired. A cancelled booking
+ * says who cancelled it, when, and what is owed back, which stays owed (never refunded) until payments exist.
  */
 export interface BookingView {
   id: string;
@@ -18,4 +20,6 @@ export interface BookingView {
   cancellationPolicy: string;
   status: BookingStatus;
   expiresAt?: string;
+  cancellation?: { by: CancelledBy; at: string; refundable: number };
+  refund?: { amount: number; status: RefundStatus };
 }

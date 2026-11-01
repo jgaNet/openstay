@@ -12,6 +12,7 @@ why, what it costs, and when to revisit it.
 | [5](0005-quotes-and-the-tourist-tax.md) | Quotes and the tourist tax: where they live, and how a traveller's quote is frozen |
 | [6](0006-booking-and-the-nights-it-takes.md) | Booking and the nights it takes: where they live, and how a night is never booked twice |
 | [7](0007-requests-and-the-nights-they-hold.md) | Requests and the nights they hold: where the mode and the request live, and how a night comes back |
+| [8](0008-cancelling-a-booking.md) | Cancelling a booking: where the refund is worked out, and how it stays owed |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

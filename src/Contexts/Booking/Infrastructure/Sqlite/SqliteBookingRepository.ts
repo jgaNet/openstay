@@ -4,6 +4,7 @@ import type { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteD
 
 import { Booking, BookingLine, BookingSnapshot } from '@Contexts/Booking/Domain/Booking/Booking';
 import { BookingStatus } from '@Contexts/Booking/Domain/Booking/BookingStatus';
+import { CancelledBy } from '@Contexts/Booking/Domain/Booking/Refund';
 import { IBookingRepository } from '@Contexts/Booking/Domain/Booking/Ports/IBookingRepository';
 
 type BookingRow = {
@@ -21,12 +22,15 @@ type BookingRow = {
   idempotency_key: string | null;
   status: string;
   expires_at: string | null;
+  cancelled_by: string | null;
+  cancelled_at: string | null;
+  refundable: number | null;
   created_at: string;
   version: number;
 };
 
 const COLUMNS = `id, quote_id, listing_id, host_id, traveller_id, check_in, check_out, guests, lines, total,
-  cancellation_policy, idempotency_key, status, expires_at, created_at, version`;
+  cancellation_policy, idempotency_key, status, expires_at, cancelled_by, cancelled_at, refundable, created_at, version`;
 
 /**
  * Bookings in the application's database. A booking is added once and then changed by its host's decision or its expiry;
@@ -88,8 +92,19 @@ export class SqliteBookingRepository implements IBookingRepository {
       }
 
       const { changes } = this.db.writer
-        .prepare('UPDATE bookings SET status = ?, version = ? WHERE id = ? AND version = ?')
-        .run(s.status, s.version + 1, s.id, s.version);
+        .prepare(
+          `UPDATE bookings SET status = ?, cancelled_by = ?, cancelled_at = ?, refundable = ?, version = ?
+           WHERE id = ? AND version = ?`,
+        )
+        .run(
+          s.status,
+          s.cancelledBy ?? null,
+          s.cancelledAt ?? null,
+          s.refundable ?? null,
+          s.version + 1,
+          s.id,
+          s.version,
+        );
       if (Number(changes) === 0) {
         return Result.fail(
           new ConcurrencyConflictException('Booking', 'The booking changed since it was read', { id: s.id }),
@@ -118,6 +133,9 @@ function toSnapshot(row: BookingRow): BookingSnapshot {
     idempotencyKey: row.idempotency_key ?? undefined,
     status: row.status as BookingStatus,
     expiresAt: row.expires_at ?? undefined,
+    cancelledBy: (row.cancelled_by ?? undefined) as CancelledBy | undefined,
+    cancelledAt: row.cancelled_at ?? undefined,
+    refundable: row.refundable === null ? undefined : Number(row.refundable),
     createdAt: row.created_at,
     version: Number(row.version),
   };

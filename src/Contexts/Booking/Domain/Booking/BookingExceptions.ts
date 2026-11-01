@@ -73,3 +73,15 @@ export class RequestNotExpired extends Exception {
     });
   }
 }
+
+/** A booking is cancelled only once, and only while it is confirmed. */
+export class BookingNotCancellable extends Exception {
+  constructor({ bookingId, status }: { bookingId: string; status: string }) {
+    super({
+      service: SERVICE,
+      type: 'BookingNotCancellable',
+      message: 'Only a confirmed booking can be cancelled, and only once',
+      context: { bookingId, status },
+    });
+  }
+}
