@@ -9,6 +9,7 @@ import { FavouriteStore } from './favourites/favourite-store';
 import { registerFavouriteRoutes } from './favourites/favourites.routes';
 import { HoldStore } from './holds/hold-store';
 import { registerHoldRoutes } from './holds/holds.routes';
+import { registerHostRoutes } from './hosts/hosts.routes';
 import { NoticeSender } from './notices/notice-sender';
 import { NoticeStore } from './notices/notice-store';
 import { ListingStore } from './listings/listing-store';
@@ -98,6 +99,7 @@ export async function createApplication({
       registerBookingRoutes(api, bookings, quotes, listings, holds, accounts, bookingRequestTtlSeconds, notices);
       registerFavouriteRoutes(api, favourites, listings, accounts);
       registerHoldRoutes(api, holds, listings, accounts, holdTtlSeconds);
+      registerHostRoutes(api, bookings, listings, accounts);
     },
     { prefix: `/${apiPrefix}` },
   );

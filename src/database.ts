@@ -123,6 +123,7 @@ export function openDatabase(path: string): DatabaseSync {
     );
     CREATE INDEX IF NOT EXISTS bookings_by_traveller ON bookings (traveller_id, created_at);
     CREATE INDEX IF NOT EXISTS bookings_by_listing ON bookings (listing_id, created_at);
+    CREATE INDEX IF NOT EXISTS bookings_by_host ON bookings (host_id, check_in);
     CREATE UNIQUE INDEX IF NOT EXISTS bookings_by_idempotency_key
       ON bookings (traveller_id, idempotency_key) WHERE idempotency_key IS NOT NULL;
     -- A night is booked once per listing: the primary key is what keeps two bookings from taking the same night.

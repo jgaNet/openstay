@@ -41,7 +41,7 @@ function isParty(booking: Booking, account: Account): boolean {
 }
 
 /** The booking as `account` sees it: with the other party's contact, once the stay is agreed. */
-function seenBy(booking: Booking, account: Account, accounts: AccountStore): Booking & { contact?: Contact } {
+export function seenBy(booking: Booking, account: Account, accounts: AccountStore): Booking & { contact?: Contact } {
   const contact = contactFor(booking, account, accounts);
   return contact === undefined ? booking : { ...booking, contact };
 }

@@ -233,6 +233,28 @@ export class ListingStore {
   }
 
   /**
+   * For the nights from `from` up to the night before `to`: how many are blocked, and how many of the others a confirmed
+   * booking takes. A requested stay takes its nights too, but it is not counted: only a confirmed one is booked. A night
+   * both blocked and booked is counted as blocked only.
+   */
+  nightCountsOf(id: string, from: string, to: string): { blocked: number; booked: number } {
+    const { blocked } = this.db
+      .prepare('SELECT COUNT(*) AS blocked FROM blocked_nights WHERE listing_id = ? AND night >= ? AND night < ?')
+      .get(id, from, to) as unknown as { blocked: number };
+    const { booked } = this.db
+      .prepare(
+        `SELECT COUNT(*) AS booked FROM booked_nights
+         JOIN bookings ON bookings.id = booked_nights.booking_id
+         WHERE booked_nights.listing_id = ? AND bookings.status = 'confirmed'
+           AND booked_nights.night >= ? AND booked_nights.night < ?
+           AND NOT EXISTS (SELECT 1 FROM blocked_nights
+             WHERE blocked_nights.listing_id = booked_nights.listing_id AND blocked_nights.night = booked_nights.night)`,
+      )
+      .get(id, from, to) as unknown as { booked: number };
+    return { blocked, booked };
+  }
+
+  /**
    * The nights from `from` up to the night before `to` that cannot be booked: blocked by the host, booked by a traveller,
    * or held by a traveller. The holds of `viewerId` do not count: a hold does not take nights for the traveller who holds
    * them. Without a `viewerId`, every running hold counts.

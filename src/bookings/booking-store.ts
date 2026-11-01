@@ -214,6 +214,23 @@ export class BookingStore {
     return rows.map(toBooking);
   }
 
+  /**
+   * The requested and confirmed bookings of a host's listings whose stay shares a night with the nights from `from` up to
+   * the night before `to`, in check-in order, then by listing, then by booking id. Declined, expired and cancelled bookings
+   * are left out, as their nights are free.
+   */
+  listForHost(hostId: string, from: string, to: string): Booking[] {
+    expireRequests(this.db);
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM bookings
+         WHERE host_id = ? AND status IN ('requested', 'confirmed') AND check_in < ? AND check_out > ?
+         ORDER BY check_in ASC, listing_id ASC, id ASC`,
+      )
+      .all(hostId, to, from) as unknown as BookingRow[];
+    return rows.map(toBooking);
+  }
+
   /** The bookings of a listing, the most recently made first. */
   listByListing(listingId: string): Booking[] {
     expireRequests(this.db);
