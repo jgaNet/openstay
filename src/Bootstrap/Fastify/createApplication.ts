@@ -20,7 +20,12 @@ import { calendarRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/c
 import { quoteRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/quotes.routes';
 import { AccountsTravellers } from '@Contexts/Booking/Infrastructure/AccountsTravellers';
 
+import { ExpireBookingRequestsCommandEvent } from '@Contexts/Booking/Application/Commands/ExpireBookingRequests/ExpireBookingRequestsCommandEvent';
+
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+
+/** How often the sweep looks for requests whose time has passed. Each run is an operation of its own, sent by nobody. */
+const BOOKING_REQUEST_SWEEP_MS = 60_000;
 
 /**
  * The composition root an application starts from (ADR 27): every context is wired here to the one
@@ -32,6 +37,8 @@ import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
  * Booking searches the listings, asking Listings for their terms through a port it owns (ADR 4), and keeps the
  * calendar of each listing, which its host blocks and frees (ADR 5). It asks Accounts whether the caller is a traveller,
  * through the port it owns (ADR 6), and gives quotes that expire after `QUOTE_TTL_SECONDS` (1800 when not set).
+ * A booking at a listing in request mode waits for its host for `BOOKING_REQUEST_TTL_SECONDS` (86400 when not set), and a
+ * sweep expires the requests nobody decided (docs/adr/0008-requests-hold-their-nights-until-decided.md).
  * A new context is wired here as those are: its module after the others, its routes under its own prefix.
  */
 export async function createApplication({
@@ -43,6 +50,7 @@ export async function createApplication({
     .filter(Boolean),
   databasePath = ':memory:',
   quoteTtlSeconds = Number(process.env.QUOTE_TTL_SECONDS || 1800),
+  requestTtlSeconds = Number(process.env.BOOKING_REQUEST_TTL_SECONDS || 86400),
 }: {
   logger?: Logger;
   apiPrefix?: string;
@@ -50,6 +58,7 @@ export async function createApplication({
   webOrigins?: string[];
   databasePath?: string;
   quoteTtlSeconds?: number;
+  requestTtlSeconds?: number;
 } = {}): Promise<FastifyApplication> {
   const database = new SqliteDatabase(databasePath);
   const tracker = trackerWiring(database);
@@ -60,6 +69,7 @@ export async function createApplication({
     new ListingsTerms(listings.listingQueries),
     new AccountsTravellers(accounts.accountQueries),
     quoteTtlSeconds,
+    requestTtlSeconds,
   );
 
   const app = new FastifyApplication({
@@ -83,6 +93,14 @@ export async function createApplication({
     .registerRoutes('/', calendarRoutes, { bookingModule: booking })
     .registerRoutes('/', quoteRoutes, { bookingModule: booking })
     .registerRoutes('/', bookingRoutes, { bookingModule: booking });
+
+  // The sweep sends its command on a timer, as nobody: the Tracker records each run like any operation. The timer does not
+  // keep the process alive, and it is stopped before the file is closed.
+  const sweep = setInterval(() => {
+    app.getEventBus().publish(ExpireBookingRequestsCommandEvent.set({}), app.executionContext('sweep'));
+  }, BOOKING_REQUEST_SWEEP_MS);
+  sweep.unref();
+  app.fastify.addHook('onClose', async () => clearInterval(sweep));
 
   // The file is closed when the server stops, so that a new application can open it again.
   app.fastify.addHook('onClose', async () => database.close());

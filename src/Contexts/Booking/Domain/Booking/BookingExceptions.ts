@@ -45,3 +45,49 @@ export class InvalidIdempotencyKey extends Exception {
     });
   }
 }
+
+/** Only the host of the listing accepts or declines a request for it. */
+export class NotTheBookingHost extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'NotTheBookingHost',
+      message: 'Only the host of the listing accepts or declines a request for it',
+    });
+  }
+}
+
+/** A request is accepted or declined while it waits for its decision: this booking is already decided. */
+export class BookingNotRequested extends Exception {
+  constructor(status: string) {
+    super({
+      service: 'Booking',
+      type: 'BookingNotRequested',
+      message: 'Only a request waiting for its host can be accepted or declined',
+      context: { status },
+    });
+  }
+}
+
+/** A request is no longer accepted or declined once its time has passed: it expired, and its nights are free. */
+export class RequestExpired extends Exception {
+  constructor(expiresAt: string) {
+    super({
+      service: 'Booking',
+      type: 'RequestExpired',
+      message: 'The request expired before its host decided, and can no longer be accepted or declined',
+      context: { expiresAt },
+    });
+  }
+}
+
+/** The sweep expires a request only once its time has passed. */
+export class RequestNotExpired extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'RequestNotExpired',
+      message: 'A request expires only once its time has passed',
+    });
+  }
+}

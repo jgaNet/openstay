@@ -20,3 +20,6 @@ export class StayLimitsSetEvent extends DomainEvent<{ listingId: string }> {}
 
 /** A host declared the city's tourist tax of the listing, per guest and per night. */
 export class TouristTaxDeclaredEvent extends DomainEvent<{ listingId: string }> {}
+
+/** A host set how the listing is booked: instantly, or on request. A request already made stays a request. */
+export class BookingModeSetEvent extends DomainEvent<{ listingId: string; mode: string }> {}

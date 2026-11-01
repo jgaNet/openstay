@@ -2,6 +2,7 @@ import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Dom
 import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
 
 import { Booking, BookingSnapshot } from '@Contexts/Booking/Domain/Booking/Booking';
+import { BookingStatus } from '@Contexts/Booking/Domain/Booking/BookingReadModels';
 import { IBookingRepository } from '@Contexts/Booking/Domain/Booking/Ports/IBookingRepository';
 import { QuoteLine } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
 
@@ -22,12 +23,23 @@ export const BOOKINGS_SCHEMA = `
     lines_json TEXT NOT NULL,
     idempotency_key TEXT,
     made_at TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'confirmed',
+    expires_at TEXT,
     version INTEGER NOT NULL
   );
   CREATE UNIQUE INDEX IF NOT EXISTS bookings_traveller_key ON bookings (traveller_id, idempotency_key);
   CREATE INDEX IF NOT EXISTS bookings_by_traveller ON bookings (traveller_id);
   CREATE INDEX IF NOT EXISTS bookings_by_listing ON bookings (listing_id);
 `;
+
+/** The status and the expiry came after the first bookings, all of which were confirmed at once: they get that status and no expiry. */
+const STATUS_COLUMNS = `
+  ALTER TABLE bookings ADD COLUMN status TEXT NOT NULL DEFAULT 'confirmed';
+  ALTER TABLE bookings ADD COLUMN expires_at TEXT;
+`;
+
+/** The sweep looks for the requests still waiting, by when they expire: an index on the two. */
+const WAITING_INDEX = `CREATE INDEX IF NOT EXISTS bookings_waiting ON bookings (status, expires_at);`;
 
 export type BookingRow = {
   id: string;
@@ -41,17 +53,29 @@ export type BookingRow = {
   lines_json: string;
   idempotency_key: string | null;
   made_at: string;
+  status: BookingStatus;
+  expires_at: string | null;
   version: number;
 };
 
 /**
- * The bookings in the database. A booking is written once, when it is made: its version is 0 until then, and it is
- * stored at 1. A key the traveller already booked with is a conflict, re-decided from a fresh read as the booking
- * that key made.
+ * The bookings in the database. A booking is written when it is made, at version 0 and stored at 1; each decision after
+ * that is stored at the version it was read at plus one, and only if the row is still at that version. A key the
+ * traveller already booked with is a conflict, re-decided from a fresh read as the booking that key made.
  */
 export class SqliteBookings implements IBookingRepository {
   constructor(private readonly database: SqliteDatabase) {
-    database.connection.exec(BOOKINGS_SCHEMA);
+    const { connection } = database;
+    connection.exec(BOOKINGS_SCHEMA);
+    const columns = (connection.prepare('PRAGMA table_info(bookings)').all() as { name: string }[]).map(c => c.name);
+    if (!columns.includes('status')) connection.exec(STATUS_COLUMNS);
+    connection.exec(WAITING_INDEX);
+  }
+
+  async findById(id: string): Promise<Booking | null> {
+    const row = this.database.connection.prepare('SELECT * FROM bookings WHERE id = ?').get(id) as
+      BookingRow | undefined;
+    return row ? Booking.fromSnapshot(toSnapshot(row)) : null;
   }
 
   async findByTravellerAndKey(travellerId: string, key: string): Promise<Booking | null> {
@@ -61,36 +85,58 @@ export class SqliteBookings implements IBookingRepository {
     return row ? Booking.fromSnapshot(toSnapshot(row)) : null;
   }
 
+  async findRequestsPastTime(at: Date, limit: number): Promise<Booking[]> {
+    const rows = this.database.connection
+      .prepare(
+        `SELECT * FROM bookings
+          WHERE status = 'requested' AND expires_at <= ?
+          ORDER BY expires_at ASC, rowid ASC
+          LIMIT ?`,
+      )
+      .all(at.toISOString(), limit) as BookingRow[];
+    return rows.map(row => Booking.fromSnapshot(toSnapshot(row)));
+  }
+
   async save(booking: Booking): Promise<IResult<undefined>> {
+    const { connection } = this.database;
     const s = booking.toSnapshot();
     const conflict = (message: string) =>
       Result.fail(new ConcurrencyConflictException('Booking', message, { id: s.id }));
-    if (booking.version !== 0) return conflict('A booking is never changed once made');
 
-    try {
-      this.database.connection
-        .prepare(
-          'INSERT INTO bookings (id, listing_id, traveller_id, host_id, check_in, check_out, guests, cancellation_policy, lines_json, idempotency_key, made_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
-        )
-        .run(
-          s.id,
-          s.listingId,
-          s.travellerId,
-          s.hostId,
-          s.checkIn,
-          s.checkOut,
-          s.guests,
-          s.cancellationPolicy,
-          JSON.stringify(s.lines),
-          s.idempotencyKey,
-          s.madeAt,
-        );
-    } catch (error) {
-      if (error instanceof Error && /UNIQUE constraint failed/.test(error.message)) {
-        return conflict('The traveller already booked with this key');
+    if (booking.version === 0) {
+      try {
+        connection
+          .prepare(
+            'INSERT INTO bookings (id, listing_id, traveller_id, host_id, check_in, check_out, guests, cancellation_policy, lines_json, idempotency_key, made_at, status, expires_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
+          )
+          .run(
+            s.id,
+            s.listingId,
+            s.travellerId,
+            s.hostId,
+            s.checkIn,
+            s.checkOut,
+            s.guests,
+            s.cancellationPolicy,
+            JSON.stringify(s.lines),
+            s.idempotencyKey,
+            s.madeAt,
+            s.status,
+            s.expiresAt,
+          );
+      } catch (error) {
+        if (error instanceof Error && /UNIQUE constraint failed/.test(error.message)) {
+          return conflict('The traveller already booked with this key');
+        }
+        throw error;
       }
-      throw error;
+      return Result.ok();
     }
+
+    const { changes } = connection
+      .prepare('UPDATE bookings SET status = ?, expires_at = ?, version = ? WHERE id = ? AND version = ?')
+      .run(s.status, s.expiresAt, booking.version + 1, s.id, booking.version);
+    if (changes === 0) return conflict('The booking changed since it was read');
     return Result.ok();
   }
 }
@@ -108,6 +154,8 @@ function toSnapshot(row: BookingRow): BookingSnapshot {
     lines: JSON.parse(row.lines_json) as QuoteLine[],
     idempotencyKey: row.idempotency_key,
     madeAt: row.made_at,
+    status: row.status,
+    expiresAt: row.expires_at,
     version: row.version,
   };
 }

@@ -3,8 +3,23 @@ import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 import { Quote } from '@Contexts/Booking/Domain/Quote/Quote';
 import { QuoteLine, totalOf } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
 
-import { BookingConfirmedEvent } from './BookingEvents';
-import { ListingNoLongerPublished, QuoteExpired, QuoteNotTheTravellers } from './BookingExceptions';
+import {
+  BookingConfirmedEvent,
+  BookingDeclinedEvent,
+  BookingRequestAcceptedEvent,
+  BookingRequestedEvent,
+  BookingRequestExpiredEvent,
+} from './BookingEvents';
+import {
+  BookingNotRequested,
+  ListingNoLongerPublished,
+  NotTheBookingHost,
+  QuoteExpired,
+  QuoteNotTheTravellers,
+  RequestExpired,
+  RequestNotExpired,
+} from './BookingExceptions';
+import { BookingStatus } from './BookingReadModels';
 import { IdempotencyKey } from './IdempotencyKey';
 
 /** What a booking needs of the listing as it is when it is made: plain values, read through Booking's port. */
@@ -12,6 +27,8 @@ export interface BookedListing {
   id: string;
   hostId: string;
   status: string;
+  /** `instant`, or `request` when the stay waits for the host to accept or decline it. */
+  bookingMode: string;
 }
 
 export interface BookingSnapshot {
@@ -28,16 +45,27 @@ export interface BookingSnapshot {
   idempotencyKey: string | null;
   /** When it was made, an ISO instant. */
   madeAt: string;
+  /** Where it is as stored: a request past its time still reads as `requested` here until it is expired. */
+  status: BookingStatus;
+  /** When a request waiting for its host expires, an ISO instant; null for any other booking. */
+  expiresAt: string | null;
   version: number;
 }
 
+/** The status a booking reads as at `at`: a request waiting past its time reads as expired, without anyone acting. */
+export function statusAt(status: BookingStatus, expiresAt: string | null, at: Date): BookingStatus {
+  if (status === 'requested' && expiresAt !== null && new Date(expiresAt).getTime() <= at.getTime()) return 'expired';
+  return status;
+}
+
 /**
- * A stay a traveller booked from a quote, confirmed at once. It keeps what the quote showed — the lines, the total, the
- * policy — and never reads the listing for them again. It also keeps the traveller's key, if they sent one, so that
- * the same request sent twice answers the same booking.
+ * A stay a traveller booked from a quote. At an instant listing it is confirmed at once; at a listing in request mode it
+ * is a request that holds its nights until its host accepts or declines it, or until it expires. It keeps what the quote
+ * showed — the lines, the total, the policy — and never reads the listing for them again, and the traveller's key, if
+ * they sent one, so that the same request sent twice answers the same booking.
  */
 export class Booking extends AggregateRoot {
-  readonly #snapshot: Omit<BookingSnapshot, 'id' | 'version'>;
+  #snapshot: Omit<BookingSnapshot, 'id' | 'version'>;
 
   private constructor(id: Id, snapshot: Omit<BookingSnapshot, 'id' | 'version'>, version: number) {
     super(id, version);
@@ -45,27 +73,34 @@ export class Booking extends AggregateRoot {
   }
 
   /**
-   * Confirms a stay from the traveller's own quote, if it is still valid at `at` and the listing is still published.
-   * Whether every night can still be taken is the calendar's rule, decided in the same transaction. Records that the
-   * booking is confirmed.
+   * Books a stay from the traveller's own quote, if it is still valid at `at` and the listing is still published. At a
+   * listing in request mode it is made as a request, which expires `requestTtlSeconds` after `at`; otherwise it is
+   * confirmed at once. Whether every night can still be taken is the calendar's rule, decided in the same transaction.
+   * Records the fact of what was made: a request, or a booking confirmed at once.
    */
-  static confirm({
+  static book({
     quote,
     listing,
     traveller,
     idempotencyKey,
     at = new Date(),
+    requestTtlSeconds,
   }: {
     quote: Quote;
     listing: BookedListing;
     traveller: Id;
     idempotencyKey?: IdempotencyKey;
     at?: Date;
+    requestTtlSeconds: number;
   }): IResult<Booking> {
     if (!quote.travellerId.equals(traveller)) return Result.fail(new QuoteNotTheTravellers());
     if (quote.validUntil.getTime() <= at.getTime())
       return Result.fail(new QuoteExpired(quote.validUntil.toISOString()));
     if (listing.status !== 'published') return Result.fail(new ListingNoLongerPublished(listing.status));
+
+    const requested = listing.bookingMode === 'request';
+    const expiresAt = requested ? new Date(at.getTime() + requestTtlSeconds * 1000) : null;
+    const status: BookingStatus = requested ? 'requested' : 'confirmed';
 
     const booking = new Booking(
       Id.generate(),
@@ -80,19 +115,24 @@ export class Booking extends AggregateRoot {
         lines: quote.lines,
         idempotencyKey: idempotencyKey ? idempotencyKey.value : null,
         madeAt: at.toISOString(),
+        status,
+        expiresAt: expiresAt ? expiresAt.toISOString() : null,
       },
       0,
     );
-    booking.record(
-      BookingConfirmedEvent.set({
-        bookingId: booking._id.value,
-        listingId: listing.id,
-        travellerId: traveller.value,
-        hostId: listing.hostId,
-        checkIn: quote.stay.checkIn,
-        checkOut: quote.stay.checkOut,
-      }),
-    );
+    const stay = {
+      bookingId: booking._id.value,
+      listingId: listing.id,
+      travellerId: traveller.value,
+      hostId: listing.hostId,
+      checkIn: quote.stay.checkIn,
+      checkOut: quote.stay.checkOut,
+    };
+    if (expiresAt) {
+      booking.record(BookingRequestedEvent.set({ ...stay, expiresAt: expiresAt.toISOString() }));
+    } else {
+      booking.record(BookingConfirmedEvent.set(stay));
+    }
     return Result.ok(booking);
   }
 
@@ -106,9 +146,53 @@ export class Booking extends AggregateRoot {
     return this._id.value;
   }
 
+  get listingId(): string {
+    return this.#snapshot.listingId;
+  }
+
   /** What the stay costs: the sum of the lines it was booked with, in cents. */
   get total(): number {
     return totalOf(this.#snapshot.lines);
+  }
+
+  /** Where the booking is at `at`: a request past its time is expired. */
+  statusAt(at: Date = new Date()): BookingStatus {
+    return statusAt(this.#snapshot.status, this.#snapshot.expiresAt, at);
+  }
+
+  /** The moment a request waiting for its host expires; null for any other booking. */
+  get expiresAt(): Date | null {
+    return this.#snapshot.expiresAt ? new Date(this.#snapshot.expiresAt) : null;
+  }
+
+  /** The host of the listing accepts a request waiting for them: the booking is confirmed. Refused once it expired. */
+  accept(by: Id, at: Date = new Date()): IResult<undefined> {
+    const waiting = this.waitingFor(by, at);
+    if (waiting.isFailure()) return waiting;
+
+    this.#snapshot = { ...this.#snapshot, status: 'confirmed', expiresAt: null };
+    this.record(BookingRequestAcceptedEvent.set({ bookingId: this._id.value, listingId: this.listingId }));
+    return Result.ok();
+  }
+
+  /** The host of the listing declines a request waiting for them: the booking is declined, and its nights are freed. */
+  decline(by: Id, at: Date = new Date()): IResult<undefined> {
+    const waiting = this.waitingFor(by, at);
+    if (waiting.isFailure()) return waiting;
+
+    this.#snapshot = { ...this.#snapshot, status: 'declined', expiresAt: null };
+    this.record(BookingDeclinedEvent.set({ bookingId: this._id.value, listingId: this.listingId }));
+    return Result.ok();
+  }
+
+  /** The sweep expires a request whose time has passed without a decision. Nobody asks for it, so it names no one. */
+  expire(at: Date = new Date()): IResult<undefined> {
+    if (this.#snapshot.status !== 'requested') return Result.fail(new BookingNotRequested(this.#snapshot.status));
+    if (this.statusAt(at) !== 'expired') return Result.fail(new RequestNotExpired());
+
+    this.#snapshot = { ...this.#snapshot, status: 'expired' };
+    this.record(BookingRequestExpiredEvent.set({ bookingId: this._id.value, listingId: this.listingId }));
+    return Result.ok();
   }
 
   toSnapshot(): BookingSnapshot {
@@ -118,5 +202,15 @@ export class Booking extends AggregateRoot {
       lines: this.#snapshot.lines.map(line => ({ ...line })),
       version: this.version,
     };
+  }
+
+  /** Only the host of the listing decides, and only a request still waiting for its decision, in time. */
+  private waitingFor(by: Id, at: Date): IResult<undefined> {
+    if (this.#snapshot.hostId !== by.value) return Result.fail(new NotTheBookingHost());
+    if (this.#snapshot.status !== 'requested') return Result.fail(new BookingNotRequested(this.#snapshot.status));
+    if (this.statusAt(at) === 'expired') {
+      return Result.fail(new RequestExpired(this.#snapshot.expiresAt as string));
+    }
+    return Result.ok();
   }
 }

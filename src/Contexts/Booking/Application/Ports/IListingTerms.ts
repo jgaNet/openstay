@@ -14,6 +14,8 @@ export interface ListingTerms {
   maxNights: number;
   /** The city's tourist tax per guest and per night, in cents; 0 until the host declares it. */
   touristTax: number;
+  /** `instant`, or `request` when a booking waits for the host to accept or decline it. */
+  bookingMode: string;
 }
 
 /**
@@ -26,6 +28,7 @@ export interface ListingTerms {
  *
  * `findById` answers the listing with that id in whatever state it is, or null when there is none. A quote reads the
  * listing's terms through it, and freezes them: the terms are plain values the quote keeps, not a reference (ADR 6).
+ * A booking reads the listing's booking mode through it the same way, and keeps what it decided.
  */
 export interface IListingTerms {
   findPublishedInCity(city: string, guests: number): Promise<ListingTerms[]>;

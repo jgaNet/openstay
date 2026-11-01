@@ -36,6 +36,13 @@ export const DeclareTouristTaxBodySchema = {
   properties: { perGuestPerNight: { type: 'number' } },
 } as const;
 
+/** The shape only: a mode is `instant` or `request`, which is the domain's to refuse. */
+export const SetBookingModeBodySchema = {
+  type: 'object',
+  required: ['mode'],
+  properties: { mode: { type: 'string' } },
+} as const;
+
 const RefusedSchema = {
   type: 'object',
   properties: { message: { type: 'string' } },
@@ -60,6 +67,7 @@ const ListingProperties = {
   minNights: { type: 'number' },
   maxNights: { type: 'number' },
   touristTax: { type: 'number' },
+  bookingMode: { type: 'string' },
 } as const;
 
 const ListingSchema = {

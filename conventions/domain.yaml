@@ -80,6 +80,8 @@ contexts:
         meaning: what a stay at a listing would cost and under which conditions, as the listing says today.
       - term: Published
         meaning: the state in which travellers can find and book a listing.
+      - term: BookingMode
+        meaning: how a listing is booked, instant (confirmed at once) or request (the host accepts or declines); instant until its host says otherwise.
   - id: Booking
     purpose: >-
       Turning nights into stays: the calendar of each listing, quotes, bookings and requests, their cancellation,
@@ -91,6 +93,10 @@ contexts:
         meaning: what a stay would cost, line by line, frozen when it is given and valid for a while.
       - term: Booking
         meaning: a stay a traveller asked for, requested or confirmed, keeping the lines and policy of its quote.
+      - term: Request
+        meaning: a booking at a listing in request mode, waiting for its host to accept or decline it, expiring when its time runs out.
+      - term: Hold
+        meaning: the nights a request takes while it waits, free again once it runs out, when it is declined or when it expires.
       - term: Refundable
         meaning: what a cancellation owes back; never the same thing as refunded.
   - id: Notifications

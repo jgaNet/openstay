@@ -1,5 +1,5 @@
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
-import { IResult, NotFoundException, Result } from '@Architecture/Domain';
+import { Id, IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
@@ -9,15 +9,15 @@ import { IBookingRepository } from '@Contexts/Booking/Domain/Booking/Ports/IBook
 import { ListingCalendar } from '@Contexts/Booking/Domain/Calendar/ListingCalendar';
 import { IListingCalendarRepository } from '@Contexts/Booking/Domain/Calendar/Ports/IListingCalendarRepository';
 import { IQuoteRepository } from '@Contexts/Booking/Domain/Quote/Ports/IQuoteRepository';
-import { Id } from '@Architecture/Domain';
 
 import { BookStayCommandEvent } from './BookStayCommandEvent';
 
 /**
- * Books a stay from the caller's quote. The calendar takes the nights and the booking is made in one transaction, so
- * that of travellers booking the same nights at once only the first to write wins: the calendar's version refuses the
- * others, the base handler reads again, and the calendar then refuses them as nights not available. A key the caller
- * already booked with answers that booking and changes nothing.
+ * Books a stay from the caller's quote. At a listing that takes instant bookings it is confirmed at once; at one in
+ * request mode it is a request, holding its nights until its host decides or the request expires. The calendar takes
+ * the nights and the booking is made in one transaction, so that of travellers booking the same nights at once only the
+ * first to write wins: the calendar's version refuses the others, the base handler reads again, and the calendar then
+ * refuses them as nights not available. A key the caller already booked with answers that booking and changes nothing.
  */
 export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent> {
   constructor(
@@ -25,6 +25,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     private readonly quotes: IQuoteRepository,
     private readonly calendars: IListingCalendarRepository,
     private readonly bookings: IBookingRepository,
+    private readonly requestTtlSeconds: number,
   ) {
     super();
   }
@@ -49,14 +50,26 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     const listing = await this.listings.findById(quote.listingId);
     if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
 
-    const booking = Booking.confirm({ quote, listing, traveller: by.data, idempotencyKey: key });
+    const at = new Date();
+    const booking = Booking.book({
+      quote,
+      listing,
+      traveller: by.data,
+      idempotencyKey: key,
+      at,
+      requestTtlSeconds: this.requestTtlSeconds,
+    });
     if (booking.isFailure()) return booking;
 
     const calendar =
       (await this.calendars.findByListing(listing.id)) ??
       ListingCalendar.create({ listingId: listing.id, hostId: new Id(listing.hostId) });
 
-    const taken = calendar.take(booking.data._id, quote.stay.nightList);
+    // A request holds its nights until it expires; a confirmed booking takes them for good.
+    const taken = calendar.take(booking.data._id, quote.stay.nightList, {
+      heldUntil: booking.data.expiresAt,
+      at,
+    });
     if (taken.isFailure()) return taken;
 
     const savedCalendar = await this.calendars.save(calendar);

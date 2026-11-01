@@ -20,19 +20,29 @@ export const CALENDARS_SCHEMA = `
     listing_id TEXT NOT NULL,
     night TEXT NOT NULL,
     booking_id TEXT NOT NULL,
+    held_until TEXT,
     PRIMARY KEY (listing_id, night)
   );
 `;
 
+/** The holds came after the first bookings: a night taken before them is confirmed, so it gets no hold, which is NULL. */
+const HELD_UNTIL_COLUMN = `ALTER TABLE booked_nights ADD COLUMN held_until TEXT;`;
+
 type Row = { id: string; listing_id: string; host_id: string; version: number };
 
 /**
- * The calendars in the database: one row per listing, and a row per blocked night. The version is the
- * optimistic-concurrency check (ADR 8): a calendar read at version n is stored at n + 1 only if its row is still at n.
+ * The calendars in the database: one row per listing, a row per blocked night, and a row per night taken. The version is
+ * the optimistic-concurrency check: a calendar read at version n is stored at n + 1 only if its row is still at n,
+ * so the nights taken are written whole with it, in the same transaction.
  */
 export class SqliteListingCalendars implements IListingCalendarRepository {
   constructor(private readonly database: SqliteDatabase) {
-    database.connection.exec(CALENDARS_SCHEMA);
+    const { connection } = database;
+    connection.exec(CALENDARS_SCHEMA);
+    const columns = (connection.prepare('PRAGMA table_info(booked_nights)').all() as { name: string }[]).map(
+      c => c.name,
+    );
+    if (!columns.includes('held_until')) connection.exec(HELD_UNTIL_COLUMN);
   }
 
   async findByListing(listingId: string): Promise<ListingCalendar | null> {
@@ -45,14 +55,18 @@ export class SqliteListingCalendars implements IListingCalendarRepository {
       .prepare('SELECT night FROM blocked_nights WHERE listing_id = ? ORDER BY night')
       .all(listingId) as { night: string }[];
     const booked = connection
-      .prepare('SELECT night, booking_id FROM booked_nights WHERE listing_id = ? ORDER BY night')
-      .all(listingId) as { night: string; booking_id: string }[];
+      .prepare('SELECT night, booking_id, held_until FROM booked_nights WHERE listing_id = ? ORDER BY night')
+      .all(listingId) as { night: string; booking_id: string; held_until: string | null }[];
     return ListingCalendar.fromSnapshot({
       id: row.id,
       listingId: row.listing_id,
       hostId: row.host_id,
       blockedNights: nights.map(each => each.night),
-      bookedNights: booked.map(each => ({ night: each.night, bookingId: each.booking_id })),
+      bookedNights: booked.map(each => ({
+        night: each.night,
+        bookingId: each.booking_id,
+        heldUntil: each.held_until,
+      })),
       version: row.version,
     });
   }
@@ -84,28 +98,17 @@ export class SqliteListingCalendars implements IListingCalendarRepository {
       if (changes === 0) return conflict();
     }
 
+    // The version check above made this write the only one of its calendar: the nights are written whole, so a hold
+    // that was freed, declined or kept is written as the calendar now says it is.
     connection.prepare('DELETE FROM blocked_nights WHERE listing_id = ?').run(s.listingId);
-    const insert = connection.prepare('INSERT INTO blocked_nights (listing_id, night) VALUES (?, ?)');
-    for (const night of s.blockedNights) insert.run(s.listingId, night);
+    const block = connection.prepare('INSERT INTO blocked_nights (listing_id, night) VALUES (?, ?)');
+    for (const night of s.blockedNights) block.run(s.listingId, night);
 
-    // A night taken is never freed: only the nights this calendar did not read are written. The row is unique, so a
-    // night another writer took meanwhile is a conflict even where the version check could not see it.
-    const stored = new Set(
-      (
-        connection.prepare('SELECT night FROM booked_nights WHERE listing_id = ?').all(s.listingId) as {
-          night: string;
-        }[]
-      ).map(each => each.night),
+    connection.prepare('DELETE FROM booked_nights WHERE listing_id = ?').run(s.listingId);
+    const take = connection.prepare(
+      'INSERT INTO booked_nights (listing_id, night, booking_id, held_until) VALUES (?, ?, ?, ?)',
     );
-    const take = connection.prepare('INSERT INTO booked_nights (listing_id, night, booking_id) VALUES (?, ?, ?)');
-    for (const { night, bookingId } of s.bookedNights.filter(each => !stored.has(each.night))) {
-      try {
-        take.run(s.listingId, night, bookingId);
-      } catch (error) {
-        if (error instanceof Error && /UNIQUE constraint failed/.test(error.message)) return conflict();
-        throw error;
-      }
-    }
+    for (const each of s.bookedNights) take.run(s.listingId, each.night, each.bookingId, each.heldUntil);
     return Result.ok();
   }
 }

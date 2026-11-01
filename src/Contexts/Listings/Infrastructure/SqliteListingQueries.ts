@@ -18,6 +18,7 @@ type Row = {
   min_nights: number;
   max_nights: number;
   tourist_tax: number;
+  booking_mode: string;
 };
 
 /** The listings' read models, read from the table the aggregates are saved to. Created by SqliteListings. */
@@ -65,5 +66,6 @@ function toView(row: Row): ListingView {
     minNights: row.min_nights,
     maxNights: row.max_nights,
     touristTax: row.tourist_tax,
+    bookingMode: row.booking_mode,
   };
 }

@@ -1,5 +1,6 @@
 import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
 
+import { statusAt } from '@Contexts/Booking/Domain/Booking/Booking';
 import { BookingView } from '@Contexts/Booking/Domain/Booking/BookingReadModels';
 import { IBookingQueries } from '@Contexts/Booking/Domain/Booking/Ports/IBookingQueries';
 import { QuoteLine, totalOf } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
@@ -29,12 +30,14 @@ export class SqliteBookingQueries implements IBookingQueries {
     const rows = this.database.connection
       .prepare(`SELECT * FROM bookings WHERE ${column} = ? ORDER BY made_at DESC, rowid DESC`)
       .all(value) as BookingRow[];
-    return rows.map(toView);
+    return rows.map(row => toView(row));
   }
 }
 
-function toView(row: BookingRow): BookingView {
+/** The view reads the status at the moment it is read: a request past its time reads as expired. */
+function toView(row: BookingRow, at: Date = new Date()): BookingView {
   const lines = JSON.parse(row.lines_json) as QuoteLine[];
+  const status = statusAt(row.status, row.expires_at, at);
   return {
     id: row.id,
     listingId: row.listing_id,
@@ -46,6 +49,7 @@ function toView(row: BookingRow): BookingView {
     lines,
     total: totalOf(lines),
     cancellationPolicy: row.cancellation_policy,
-    status: 'confirmed',
+    status,
+    ...(status === 'requested' && row.expires_at ? { expiresAt: row.expires_at } : {}),
   };
 }

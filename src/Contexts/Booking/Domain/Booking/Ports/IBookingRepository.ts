@@ -2,10 +2,16 @@ import { IResult } from '@Architecture/Domain';
 
 import { Booking } from '@Contexts/Booking/Domain/Booking/Booking';
 
-/** The bookings as aggregates. It answers the one fact the idempotency rule needs about the collection. */
+/** The bookings as aggregates. It answers the facts the rules need about the collection, and never a new identity. */
 export interface IBookingRepository {
+  findById(id: string): Promise<Booking | null>;
   /** The booking this traveller made with this key, or null when they never used it. */
   findByTravellerAndKey(travellerId: string, key: string): Promise<Booking | null>;
-  /** A booking is saved once, when it is made. A key already used by the traveller is a conflict. */
+  /** The requests still waiting whose time has passed by `at`, the oldest first: at most `limit` of them. */
+  findRequestsPastTime(at: Date, limit: number): Promise<Booking[]>;
+  /**
+   * Saves a new booking, made at version 0, or a booking read at its version: stored at version + 1 only if the stored
+   * one is still at that version, and otherwise a conflict the handler re-decides.
+   */
   save(booking: Booking): Promise<IResult<undefined>>;
 }

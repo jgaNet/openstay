@@ -21,6 +21,7 @@ function listing(id: string, overrides: Partial<ListingTerms> = {}): ListingTerm
     minNights: 1,
     maxNights: 365,
     touristTax: 0,
+    bookingMode: 'instant',
     ...overrides,
   };
 }

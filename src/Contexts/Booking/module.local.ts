@@ -1,10 +1,16 @@
 import { Module } from '@Architecture/Application';
 import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
 
+import { AcceptBookingRequestCommandEvent } from '@Contexts/Booking/Application/Commands/AcceptBookingRequest/AcceptBookingRequestCommandEvent';
+import { AcceptBookingRequestCommandHandler } from '@Contexts/Booking/Application/Commands/AcceptBookingRequest/AcceptBookingRequestCommandHandler';
 import { BookStayCommandEvent } from '@Contexts/Booking/Application/Commands/BookStay/BookStayCommandEvent';
 import { BookStayCommandHandler } from '@Contexts/Booking/Application/Commands/BookStay/BookStayCommandHandler';
 import { BlockNightsCommandEvent } from '@Contexts/Booking/Application/Commands/BlockNights/BlockNightsCommandEvent';
 import { BlockNightsCommandHandler } from '@Contexts/Booking/Application/Commands/BlockNights/BlockNightsCommandHandler';
+import { DeclineBookingRequestCommandEvent } from '@Contexts/Booking/Application/Commands/DeclineBookingRequest/DeclineBookingRequestCommandEvent';
+import { DeclineBookingRequestCommandHandler } from '@Contexts/Booking/Application/Commands/DeclineBookingRequest/DeclineBookingRequestCommandHandler';
+import { ExpireBookingRequestsCommandEvent } from '@Contexts/Booking/Application/Commands/ExpireBookingRequests/ExpireBookingRequestsCommandEvent';
+import { ExpireBookingRequestsCommandHandler } from '@Contexts/Booking/Application/Commands/ExpireBookingRequests/ExpireBookingRequestsCommandHandler';
 import { QuoteStayCommandEvent } from '@Contexts/Booking/Application/Commands/QuoteStay/QuoteStayCommandEvent';
 import { QuoteStayCommandHandler } from '@Contexts/Booking/Application/Commands/QuoteStay/QuoteStayCommandHandler';
 import { UnblockNightsCommandEvent } from '@Contexts/Booking/Application/Commands/UnblockNights/UnblockNightsCommandEvent';
@@ -29,15 +35,21 @@ import { SqliteQuotes } from '@Contexts/Booking/Infrastructure/SqliteQuotes';
  * Listings for (ADR 4), and to Accounts' answer on who is a traveller (ADR 6). The calendars of the listings are kept
  * here, one per listing (ADR 5); the search and the calendar's reads answer from them, and the host's commands change
  * them, and so do the bookings, which take the nights (ADR 7). A quote is given from the listing's terms as they are then, and is valid for `quoteTtlSeconds` (ADR 6).
+ * A booking at a listing in request mode is a request that holds its nights until its host accepts or declines it, or until
+ * it expires after `requestTtlSeconds`; the sweep expires those nobody decided (docs/adr/0008-requests-hold-their-nights-until-decided.md).
  */
 export function bookingWiring(
   database: SqliteDatabase,
   listingTerms: IListingTerms,
   travellers: ITravellers,
   quoteTtlSeconds: number,
+  requestTtlSeconds: number,
 ): Module {
   if (!Number.isInteger(quoteTtlSeconds) || quoteTtlSeconds < 1) {
     throw new Error('QUOTE_TTL_SECONDS is a whole number of seconds, 1 or more');
+  }
+  if (!Number.isInteger(requestTtlSeconds) || requestTtlSeconds < 1) {
+    throw new Error('BOOKING_REQUEST_TTL_SECONDS is a whole number of seconds, 1 or more');
   }
 
   const calendars = new SqliteListingCalendars(database);
@@ -62,7 +74,19 @@ export function bookingWiring(
       },
       {
         event: BookStayCommandEvent,
-        handlers: [new BookStayCommandHandler(listingTerms, quotes, calendars, bookings)],
+        handlers: [new BookStayCommandHandler(listingTerms, quotes, calendars, bookings, requestTtlSeconds)],
+      },
+      {
+        event: AcceptBookingRequestCommandEvent,
+        handlers: [new AcceptBookingRequestCommandHandler(bookings, calendars)],
+      },
+      {
+        event: DeclineBookingRequestCommandEvent,
+        handlers: [new DeclineBookingRequestCommandHandler(bookings, calendars)],
+      },
+      {
+        event: ExpireBookingRequestsCommandEvent,
+        handlers: [new ExpireBookingRequestsCommandHandler(bookings, calendars)],
       },
     ],
     queries: [

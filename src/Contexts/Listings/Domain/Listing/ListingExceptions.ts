@@ -130,6 +130,18 @@ export class InvalidTouristTax extends Exception {
   }
 }
 
+/** A listing is booked instantly or on request, and no other way. */
+export class InvalidBookingMode extends Exception {
+  constructor(mode: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidBookingMode',
+      message: 'A listing is booked instant or request',
+      context: { mode },
+    });
+  }
+}
+
 /** The shortest stay is not above the longest. */
 export class StayLimitsInverted extends Exception {
   constructor(minNights: unknown, maxNights: unknown) {

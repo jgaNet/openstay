@@ -41,3 +41,14 @@ export class NightsAlreadyBooked extends Exception {
     });
   }
 }
+
+/** A request is accepted only while its nights are still held for it: they were freed, or never held. */
+export class NightsNotHeld extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'NightsNotHeld',
+      message: 'The nights of the request are no longer held for it',
+    });
+  }
+}

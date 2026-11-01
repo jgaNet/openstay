@@ -17,4 +17,6 @@ export interface ListingView {
   maxNights: number;
   /** The city's tourist tax per guest and per night, in cents; 0 until the host declares it. */
   touristTax: number;
+  /** How the listing is booked: `instant` until its host sets `request`. */
+  bookingMode: string;
 }

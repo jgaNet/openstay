@@ -14,3 +14,14 @@ export class NightsUnblockedEvent extends DomainEvent<{ listingId: string; from:
  * calendar records it with the booking's own fact, in the same transaction.
  */
 export class NightsTakenEvent extends DomainEvent<{ listingId: string; bookingId: string; from: string; to: string }> {}
+
+/**
+ * The nights a request held were freed: it was declined, or it expired. From the first night freed to the last one
+ * (both written YYYY-MM-DD). Recorded only when at least one night was freed.
+ */
+export class NightsReleasedEvent extends DomainEvent<{
+  listingId: string;
+  bookingId: string;
+  from: string;
+  to: string;
+}> {}

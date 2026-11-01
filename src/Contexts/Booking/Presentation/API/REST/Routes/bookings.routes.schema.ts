@@ -20,6 +20,17 @@ export const BookStayResSchema = {
   401: RefusedSchema,
 } as const;
 
+/** A host's decision on a request: accepted at once; the outcome is followed at GET /v1/operations/{operationId}. */
+export const DecideBookingRequestResSchema = {
+  202: {
+    type: 'object',
+    required: ['operationId'],
+    properties: { operationId: { type: 'string' } },
+    description: 'Accepted: the outcome is followed at GET /v1/operations/{operationId}',
+  },
+  401: RefusedSchema,
+} as const;
+
 const LineSchema = {
   type: 'object',
   required: ['label', 'for', 'amount'],
@@ -56,7 +67,8 @@ const BookingSchema = {
     lines: { type: 'array', items: LineSchema },
     total: { type: 'number' },
     cancellationPolicy: { type: 'string' },
-    status: { type: 'string', enum: ['confirmed'] },
+    status: { type: 'string', enum: ['requested', 'confirmed', 'declined', 'expired'] },
+    expiresAt: { type: 'string', description: 'Only a request waiting for its host has one' },
   },
 } as const;
 
