@@ -1,0 +1,91 @@
+import { CommandHandler, ExecutionContext } from '@Architecture/Application';
+import { Id, IResult, NotFoundException, Result } from '@Architecture/Domain';
+import { requireSignedIn } from '@SharedKernel/Application/Guards';
+
+import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import { IBookingRepository } from '@Contexts/Booking/Domain/Booking/Ports/IBookingRepository';
+import { ListingCalendar } from '@Contexts/Booking/Domain/Calendar/ListingCalendar';
+import { IListingCalendarRepository } from '@Contexts/Booking/Domain/Calendar/Ports/IListingCalendarRepository';
+import { Quote } from '@Contexts/Booking/Domain/Quote/Quote';
+import { QuoteStay } from '@Contexts/Booking/Domain/Quote/QuoteStay';
+
+import { ChangeBookingDatesCommandEvent } from './ChangeBookingDatesCommandEvent';
+
+/**
+ * Moves a confirmed booking to other dates, for the traveller who made it. The new stay is priced as a quote for those
+ * dates would be, at the listing's terms of today, and refused for everything such a quote refuses: the nights another
+ * booking or the host holds, the stay's length, the booking window, the arrival days. The nights the booking holds are
+ * its own: they are released first, so they count as free for the new stay, and the calendar takes the new nights. The
+ * calendar and the booking are saved in one transaction, so that a concurrent taker of a night is refused by the calendar's
+ * version, and the base handler reads again. The booking keeps its policy, house rules and guests; the host is not told.
+ */
+export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBookingDatesCommandEvent> {
+  constructor(
+    private readonly listings: IListingTerms,
+    private readonly bookings: IBookingRepository,
+    private readonly calendars: IListingCalendarRepository,
+    private readonly quoteTtlSeconds: number,
+  ) {
+    super();
+  }
+
+  async execute({ payload }: ChangeBookingDatesCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
+    const by = requireSignedIn(context, 'Booking');
+    if (by.isFailure()) return by;
+
+    const booking = await this.bookings.findById(payload.bookingId);
+    if (!booking) return Result.fail(new NotFoundException('Booking', 'Booking not found'));
+
+    const may = booking.checkChangeBy(by.data);
+    if (may.isFailure()) return may;
+
+    const stay = QuoteStay.create({ checkIn: payload.checkIn, checkOut: payload.checkOut, guests: booking.guests });
+    if (stay.isFailure()) return stay;
+
+    const listing = await this.listings.findById(booking.listingId, {
+      from: stay.data.checkIn,
+      to: stay.data.checkOut,
+    });
+    if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
+
+    const at = new Date();
+    const calendar =
+      (await this.calendars.findByListing(booking.listingId)) ??
+      ListingCalendar.create({ listingId: booking.listingId, hostId: new Id(listing.hostId) });
+
+    // The nights the booking holds are its own: freed here, so the new stay may keep any of them. Nothing is saved
+    // unless the new stay is given and its nights taken.
+    calendar.release(new Id(booking.id), { kept: true });
+    const quote = Quote.create({
+      listing,
+      traveller: by.data,
+      stay: stay.data,
+      nightsFree: calendar.givesEveryNight(stay.data.nightList, at),
+      ttlSeconds: this.quoteTtlSeconds,
+      at,
+    });
+    if (quote.isFailure()) return quote;
+
+    const changed = booking.changeDates({
+      by: by.data,
+      checkIn: stay.data.checkIn,
+      checkOut: stay.data.checkOut,
+      lines: quote.data.lines,
+      at,
+    });
+    if (changed.isFailure()) return changed;
+
+    const taken = calendar.take(new Id(booking.id), stay.data.nightList, { at });
+    if (taken.isFailure()) return taken;
+
+    const savedCalendar = await this.calendars.save(calendar);
+    if (savedCalendar.isFailure()) return savedCalendar;
+
+    const savedBooking = await this.bookings.save(booking);
+    if (savedBooking.isFailure()) return savedBooking;
+
+    this.publishDomainEvents(calendar, context);
+    this.publishDomainEvents(booking, context);
+    return Result.ok({ id: booking.id });
+  }
+}

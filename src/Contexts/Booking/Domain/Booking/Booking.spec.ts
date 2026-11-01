@@ -6,10 +6,12 @@ import { QuoteStay } from '@Contexts/Booking/Domain/Quote/QuoteStay';
 import { Booking, BookedListing } from './Booking';
 import { IdempotencyKey } from './IdempotencyKey';
 import {
+  BookingDatesNotChangeable,
   BookingNotConfirmed,
   BookingNotRequested,
   NotABookingParty,
   NotTheBookingHost,
+  NotTheBookingTraveller,
   RequestExpired,
   RequestNotExpired,
 } from './BookingExceptions';
@@ -231,5 +233,89 @@ describe('A confirmed booking is cancelled once, by its traveller or its host', 
     const rebuilt = Booking.fromSnapshot({ ...booking.toSnapshot(), version: 2 });
     expect(rebuilt.pullDomainEvents()).toEqual([]);
     expect(rebuilt.toSnapshot().cancellation).toEqual(booking.toSnapshot().cancellation);
+  });
+});
+
+describe("A change of a confirmed booking's dates", () => {
+  const stranger = new Id('stranger-1');
+  const confirmed = () => made(instant);
+  const later = (checkIn: string, checkOut: string) =>
+    Quote.create({
+      listing,
+      traveller,
+      stay: QuoteStay.create({ checkIn, checkOut, guests: 2 }).data as QuoteStay,
+      nightsFree: true,
+      ttlSeconds: 1800,
+      at: quotedAt,
+    }).data as Quote;
+
+  it('moves the stay to the new dates, replaces its lines, and keeps its policy and house rules', () => {
+    const booking = confirmed();
+    const before = booking.toSnapshot();
+    const moved = later('2027-03-10', '2027-03-12');
+
+    expect(
+      booking
+        .changeDates({
+          by: traveller,
+          checkIn: '2027-03-10',
+          checkOut: '2027-03-12',
+          lines: moved.lines,
+          at,
+        })
+        .isSuccess(),
+    ).toBe(true);
+
+    const after = booking.toSnapshot();
+    expect(after.checkIn).toBe('2027-03-10');
+    expect(after.checkOut).toBe('2027-03-12');
+    expect(after.lines).toEqual(moved.lines);
+    expect(booking.total).toBe(moved.lines.reduce((sum, line) => sum + line.amount, 0));
+    expect(after.cancellationPolicy).toBe(before.cancellationPolicy);
+    expect(after.houseRules).toEqual(before.houseRules);
+    expect(after.status).toBe('confirmed');
+    expect(after.version).toBe(before.version);
+  });
+
+  it('records BookingDatesChanged, and a changed step of the history made by the traveller', () => {
+    const booking = confirmed();
+    booking.pullDomainEvents();
+    booking.changeDates({
+      by: traveller,
+      checkIn: '2027-03-10',
+      checkOut: '2027-03-12',
+      lines: later('2027-03-10', '2027-03-12').lines,
+      at,
+    });
+    expect(booking.pullDomainEvents().map(event => event.constructor.name)).toEqual(['BookingDatesChangedEvent']);
+    expect(booking.changes().at(-1)).toEqual({ status: 'changed', by: traveller.value, at: at.toISOString() });
+  });
+
+  it('is refused for anyone but the traveller who made it, and changes nothing', () => {
+    const booking = confirmed();
+    booking.pullDomainEvents();
+    const once = booking.toSnapshot();
+    const moved = later('2027-03-10', '2027-03-12').lines;
+    expect(
+      booking.changeDates({ by: host, checkIn: '2027-03-10', checkOut: '2027-03-12', lines: moved, at }).error,
+    ).toBeInstanceOf(NotTheBookingTraveller);
+    expect(
+      booking.changeDates({ by: stranger, checkIn: '2027-03-10', checkOut: '2027-03-12', lines: moved, at }).error,
+    ).toBeInstanceOf(NotTheBookingTraveller);
+    expect(booking.toSnapshot()).toEqual(once);
+    expect(booking.pullDomainEvents()).toEqual([]);
+  });
+
+  it('is refused for a request still waiting for its host, and for a booking cancelled', () => {
+    const request = made(onRequest);
+    expect(
+      request.changeDates({ by: traveller, checkIn: '2027-03-10', checkOut: '2027-03-12', lines: [], at }).error,
+    ).toBeInstanceOf(BookingDatesNotChangeable);
+
+    const cancelled = confirmed();
+    cancelled.cancel(traveller, at);
+    expect(
+      cancelled.changeDates({ by: traveller, checkIn: '2027-03-10', checkOut: '2027-03-12', lines: [], at }).error,
+    ).toBeInstanceOf(BookingDatesNotChangeable);
   });
 });

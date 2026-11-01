@@ -3,11 +3,11 @@ import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDataba
 import { statusAt } from '@Contexts/Booking/Domain/Booking/Booking';
 import {
   BookingHistoryEntry,
+  BookingHistoryStatus,
   BookingHistoryView,
   BookingView,
 } from '@Contexts/Booking/Domain/Booking/BookingReadModels';
 import { IBookingQueries } from '@Contexts/Booking/Domain/Booking/Ports/IBookingQueries';
-import { BookingStatus } from '@Contexts/Booking/Domain/Booking/BookingReadModels';
 import { HouseRules, QuoteLine, totalOf } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
 
 import { BookingRow } from './SqliteBookings';
@@ -33,7 +33,7 @@ export class SqliteBookingQueries implements IBookingQueries {
 
     const rows = connection
       .prepare('SELECT status, by_account, at FROM booking_history WHERE booking_id = ? ORDER BY rowid ASC')
-      .all(id) as { status: BookingStatus; by_account: string | null; at: string }[];
+      .all(id) as { status: BookingHistoryStatus; by_account: string | null; at: string }[];
     const entries: BookingHistoryEntry[] = rows.map(entry => ({
       status: entry.status,
       by: entry.by_account,

@@ -31,6 +31,24 @@ export const CancelBookingResSchema = {
   401: RefusedSchema,
 } as const;
 
+/** The new dates of a confirmed booking: a check-in and a check-out that are text, whether the stay is given is the domain's. */
+export const ChangeBookingDatesBodySchema = {
+  type: 'object',
+  required: ['checkIn', 'checkOut'],
+  properties: { checkIn: { type: 'string' }, checkOut: { type: 'string' } },
+} as const;
+
+/** A change of dates is accepted at once; the outcome is followed at GET /v1/operations/{operationId}. */
+export const ChangeBookingDatesResSchema = {
+  202: {
+    type: 'object',
+    required: ['operationId'],
+    properties: { operationId: { type: 'string' } },
+    description: 'Accepted: the outcome is followed at GET /v1/operations/{operationId}',
+  },
+  401: RefusedSchema,
+} as const;
+
 /** A host's decision on a request: accepted at once; the outcome is followed at GET /v1/operations/{operationId}. */
 export const DecideBookingRequestResSchema = {
   202: {
@@ -129,7 +147,11 @@ const HistoryEntrySchema = {
   type: 'object',
   required: ['status', 'by', 'at'],
   properties: {
-    status: { type: 'string', enum: ['requested', 'confirmed', 'declined', 'expired', 'cancelled'] },
+    status: {
+      type: 'string',
+      enum: ['requested', 'confirmed', 'declined', 'expired', 'cancelled', 'changed'],
+      description: '`changed`: a confirmed booking the traveller moved to other dates',
+    },
     by: { type: ['string', 'null'], description: 'The account that made the change, or null when nobody did' },
     at: { type: 'string', description: 'When the change happened, an ISO instant' },
   },

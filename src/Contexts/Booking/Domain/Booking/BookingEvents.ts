@@ -39,6 +39,20 @@ export class BookingDeclinedEvent extends DomainEvent<{ bookingId: string; listi
 export class BookingRequestExpiredEvent extends DomainEvent<{ bookingId: string; listingId: string }> {}
 
 /**
+ * A traveller moved a confirmed booking to other dates: it keeps its policy and house rules, and its lines are the new
+ * stay's. The nights are released and taken by the calendar in the same transaction. No integration event carries it:
+ * the host is not told again, as the booking is the same booking (ADR 22).
+ */
+export class BookingDatesChangedEvent extends DomainEvent<{
+  bookingId: string;
+  listingId: string;
+  travellerId: string;
+  hostId: string;
+  checkIn: string;
+  checkOut: string;
+}> {}
+
+/**
  * A confirmed booking was cancelled, by the traveller who made it or the host of its listing. `refundable` is what the
  * cancellation owes back, in cents: owed, not refunded, as nothing has been paid through OpenStay yet.
  */

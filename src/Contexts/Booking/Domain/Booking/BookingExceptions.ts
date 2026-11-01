@@ -103,6 +103,29 @@ export class NotABookingParty extends Exception {
   }
 }
 
+/** A booking's dates are changed by the traveller who made it, and by nobody else. */
+export class NotTheBookingTraveller extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'NotTheBookingTraveller',
+      message: 'Only the traveller who made a booking changes its dates',
+    });
+  }
+}
+
+/** Only a confirmed booking has its dates changed: this one is a request, or it is no longer a stay. */
+export class BookingDatesNotChangeable extends Exception {
+  constructor(status: string) {
+    super({
+      service: 'Booking',
+      type: 'BookingDatesNotChangeable',
+      message: 'Only a confirmed booking has its dates changed',
+      context: { status },
+    });
+  }
+}
+
 /** Only a confirmed booking is cancelled, and only once: this one is not confirmed any more. */
 export class BookingNotConfirmed extends Exception {
   constructor(status: string) {

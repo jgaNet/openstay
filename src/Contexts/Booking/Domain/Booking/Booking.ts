@@ -6,23 +6,26 @@ import { HouseRules, QuoteLine, totalOf } from '@Contexts/Booking/Domain/Quote/Q
 import {
   BookingCancelledEvent,
   BookingConfirmedEvent,
+  BookingDatesChangedEvent,
   BookingDeclinedEvent,
   BookingRequestAcceptedEvent,
   BookingRequestedEvent,
   BookingRequestExpiredEvent,
 } from './BookingEvents';
 import {
+  BookingDatesNotChangeable,
   BookingNotConfirmed,
   BookingNotRequested,
   ListingNoLongerPublished,
   NotABookingParty,
   NotTheBookingHost,
+  NotTheBookingTraveller,
   QuoteExpired,
   QuoteNotTheTravellers,
   RequestExpired,
   RequestNotExpired,
 } from './BookingExceptions';
-import { BookingStatus } from './BookingReadModels';
+import { BookingHistoryStatus, BookingStatus } from './BookingReadModels';
 import { IdempotencyKey } from './IdempotencyKey';
 import { CancelledBy, refundableOf } from './Refund';
 
@@ -48,7 +51,7 @@ export interface Cancellation {
  * acted: a booking confirmed at once, or a request that ran out), and when it happened, an ISO instant.
  */
 export interface BookingChange {
-  status: BookingStatus;
+  status: BookingHistoryStatus;
   by: string | null;
   at: string;
 }
@@ -185,6 +188,14 @@ export class Booking extends AggregateRoot {
     return this.#snapshot.listingId;
   }
 
+  get travellerId(): string {
+    return this.#snapshot.travellerId;
+  }
+
+  get guests(): number {
+    return this.#snapshot.guests;
+  }
+
   /** What the stay costs: the sum of the lines it was booked with, in cents. */
   get total(): number {
     return totalOf(this.#snapshot.lines);
@@ -253,6 +264,53 @@ export class Booking extends AggregateRoot {
         listingId: this.listingId,
         by: who,
         refundable,
+      }),
+    );
+    return Result.ok();
+  }
+
+  /**
+   * Whether the traveller's dates of this booking may be changed by `by`: only the traveller who made it, and only a
+   * confirmed booking. Read before the new stay is priced, so that a refusal of the party or the status says so first.
+   */
+  checkChangeBy(by: Id): IResult<undefined> {
+    if (this.#snapshot.travellerId !== by.value) return Result.fail(new NotTheBookingTraveller());
+    if (this.#snapshot.status !== 'confirmed') return Result.fail(new BookingDatesNotChangeable(this.#snapshot.status));
+    return Result.ok();
+  }
+
+  /**
+   * The traveller moves a confirmed booking to other dates: its check-in and check-out are the new stay's, and its lines
+   * are the lines that stay was priced at. Its policy, house rules and guests stay its own. The new stay is priced and
+   * its nights taken by the caller, the calendar, in the same transaction. Records `BookingDatesChanged`, and a `changed`
+   * step of its history made by the traveller.
+   */
+  changeDates({
+    by,
+    checkIn,
+    checkOut,
+    lines,
+    at = new Date(),
+  }: {
+    by: Id;
+    checkIn: string;
+    checkOut: string;
+    lines: QuoteLine[];
+    at?: Date;
+  }): IResult<undefined> {
+    const may = this.checkChangeBy(by);
+    if (may.isFailure()) return may;
+
+    this.#snapshot = { ...this.#snapshot, checkIn, checkOut, lines: lines.map(line => ({ ...line })) };
+    this.#changes.push({ status: 'changed', by: by.value, at: at.toISOString() });
+    this.record(
+      BookingDatesChangedEvent.set({
+        bookingId: this._id.value,
+        listingId: this.listingId,
+        travellerId: this.#snapshot.travellerId,
+        hostId: this.#snapshot.hostId,
+        checkIn,
+        checkOut,
       }),
     );
     return Result.ok();

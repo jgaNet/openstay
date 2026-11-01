@@ -8,6 +8,12 @@ import { HouseRules, QuoteLine } from '@Contexts/Booking/Domain/Quote/QuoteReadM
 export type BookingStatus = 'requested' | 'confirmed' | 'declined' | 'expired' | 'cancelled';
 
 /**
+ * What a booking's history records: a state it became, or `changed`, a confirmed booking the traveller moved to other
+ * dates. A change keeps the booking where it is: its status stays `confirmed`.
+ */
+export type BookingHistoryStatus = BookingStatus | 'changed';
+
+/**
  * What a cancellation owes back. Only `owed` exists: nothing is paid through OpenStay yet, so nothing is refunded, and
  * a refund becomes `refunded` only when a payment reaches it.
  */
@@ -47,7 +53,7 @@ export interface BookingView {
 
 /** One change of a booking's state as its history shows it: where it became, who made it (null for nobody), and when. */
 export interface BookingHistoryEntry {
-  status: BookingStatus;
+  status: BookingHistoryStatus;
   by: string | null;
   at: string;
 }
