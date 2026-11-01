@@ -35,9 +35,30 @@ describe('StaySearch', () => {
     expect(result.data.city).toBe('LISBON');
   });
 
-  it('refuses a search with no city', () => {
-    expect(reason(StaySearch.from({}))).toBe('CityMissing');
-    expect(reason(StaySearch.from({ city: '   ' }))).toBe('CityMissing');
+  it('refuses a search with neither a city nor an area', () => {
+    expect(reason(StaySearch.from({}))).toBe('PlaceMissing');
+    expect(reason(StaySearch.from({ city: '   ' }))).toBe('PlaceMissing');
+  });
+
+  it('is an area alone, with no city, when the box is given and no city', () => {
+    const result = StaySearch.from({ south: '38.7', west: '-9.2', north: '38.8', east: '-9.1' });
+    if (result.isFailure()) throw new Error(result.error.type);
+    expect(result.data.city).toBeUndefined();
+    expect(result.data.area).toEqual({ south: 38.7, west: -9.2, north: 38.8, east: -9.1 });
+  });
+
+  it('is a city with an area when both are given', () => {
+    const result = StaySearch.from({ city: 'Lisbon', south: '38.7', west: '-9.2', north: '38.8', east: '-9.1' });
+    if (result.isFailure()) throw new Error(result.error.type);
+    expect(result.data.city).toBe('Lisbon');
+    expect(result.data.area).toEqual({ south: 38.7, west: -9.2, north: 38.8, east: -9.1 });
+  });
+
+  it('refuses an area that makes no sense, whether or not a city is named', () => {
+    const box = { south: '38.7', west: '-9.2', north: '38.8', east: '-9.1' };
+    expect(reason(StaySearch.from({ ...box, east: undefined }))).toBe('AreaEdgesIncomplete');
+    expect(reason(StaySearch.from({ city: 'Lisbon', ...box, south: '39' }))).toBe('AreaInverted');
+    expect(reason(StaySearch.from({ ...box, north: 'x' }))).toBe('CoordinateNotANumber');
   });
 
   it('refuses a check-in without a check-out, and the reverse', () => {

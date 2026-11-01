@@ -14,6 +14,10 @@ export interface SearchQueryString {
   maxPrice?: string;
   amenities?: string;
   pets?: string;
+  south?: string;
+  west?: string;
+  north?: string;
+  east?: string;
 }
 
 /**
@@ -28,7 +32,7 @@ export class SearchController {
   }
 
   async search(req: FastifyRequest<{ Querystring: SearchQueryString }>, reply: FastifyReply) {
-    const { city, checkIn, checkOut, guests, maxPrice, amenities, pets } = req.query;
+    const { city, checkIn, checkOut, guests, maxPrice, amenities, pets, south, west, north, east } = req.query;
     const result = await this.#module.getQuery(SearchListingsQueryHandler).handle(
       // A guest count that is not a number is read as NaN and refused by the domain, like any other. The filters
       // stay text: the domain reads them and refuses what makes no sense.
@@ -40,6 +44,11 @@ export class SearchController {
         maxPrice,
         amenities,
         pets,
+        // The box's edges stay text too: the domain reads them, and refuses a blank or non-numeric one by name.
+        south,
+        west,
+        north,
+        east,
       },
       req.executionContext,
     );

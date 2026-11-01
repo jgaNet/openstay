@@ -35,6 +35,12 @@ export const StayLimitsBodySchema = {
   properties: StayLimitProperties,
 };
 
+export const LocationBodySchema = {
+  type: 'object',
+  required: ['latitude', 'longitude'],
+  properties: { latitude: { type: 'number' }, longitude: { type: 'number' } },
+};
+
 export const BookingModeBodySchema = {
   type: 'object',
   required: ['mode'],
@@ -90,6 +96,7 @@ export const ListingResSchema = {
     'bookingMode',
     'amenities',
     'houseRules',
+    'location',
   ],
   properties: {
     id: { type: 'string' },
@@ -101,5 +108,10 @@ export const ListingResSchema = {
     bookingMode: { type: 'string', enum: ['instant', 'request'] },
     amenities: { type: 'array', items: { type: 'string' } },
     houseRules: HouseRulesResSchema,
+    location: {
+      type: ['object', 'null'],
+      required: ['latitude', 'longitude'],
+      properties: { latitude: { type: 'number' }, longitude: { type: 'number' } },
+    },
   },
 };

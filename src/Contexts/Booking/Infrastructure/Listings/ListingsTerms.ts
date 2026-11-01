@@ -16,8 +16,12 @@ export class ListingsTerms implements IListingTerms {
     private readonly terms: IListingTermsQueries,
   ) {}
 
-  async publishedIn(city: string, guests: number, filters: ListingFilters): Promise<ListingTerms[]> {
-    const listed = await this.published.publishedIn(city, guests, { ...filters, amenities: [...filters.amenities] });
+  async publishedIn(city: string | undefined, guests: number, filters: ListingFilters): Promise<ListingTerms[]> {
+    const listed = await this.published.publishedIn(city, guests, {
+      ...filters,
+      amenities: [...filters.amenities],
+      area: filters.area ? { ...filters.area } : undefined,
+    });
     return listed.map(toTerms);
   }
 

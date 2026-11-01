@@ -2,10 +2,57 @@ import { Exception } from '@Architecture/Domain';
 
 const SERVICE = 'Booking';
 
-/** A search names a city, and a city is not blank. */
-export class CityMissing extends Exception {
+/** A search names a city, or an area, or both: a city that is blank and no area is no place to search. */
+export class PlaceMissing extends Exception {
   constructor() {
-    super({ service: SERVICE, type: 'CityMissing', message: 'A search names a city' });
+    super({ service: SERVICE, type: 'PlaceMissing', message: 'A search names a city or an area' });
+  }
+}
+
+/** An area names all four edges of its box, or none of them. */
+export class AreaEdgesIncomplete extends Exception {
+  constructor() {
+    super({
+      service: SERVICE,
+      type: 'AreaEdgesIncomplete',
+      message: 'An area names all four edges of its box: a south, a west, a north and an east',
+    });
+  }
+}
+
+/** A coordinate of an area's edge is a number of degrees, not text. */
+export class CoordinateNotANumber extends Exception {
+  constructor({ edge, value }: { edge: string; value: string }) {
+    super({
+      service: SERVICE,
+      type: 'CoordinateNotANumber',
+      message: 'An edge of an area is a number of degrees',
+      context: { edge, value },
+    });
+  }
+}
+
+/** A latitude edge is from -90 to 90 degrees, a longitude edge from -180 to 180. */
+export class CoordinateOutOfRange extends Exception {
+  constructor({ edge, degrees }: { edge: string; degrees: number }) {
+    super({
+      service: SERVICE,
+      type: 'CoordinateOutOfRange',
+      message: 'A latitude is from -90 to 90 degrees, a longitude from -180 to 180',
+      context: { edge, degrees },
+    });
+  }
+}
+
+/** The south of an area is not above its north, and its west is not east of its east. */
+export class AreaInverted extends Exception {
+  constructor({ south, west, north, east }: { south: number; west: number; north: number; east: number }) {
+    super({
+      service: SERVICE,
+      type: 'AreaInverted',
+      message: 'The south of an area is not above its north, nor its west east of its east',
+      context: { south, west, north, east },
+    });
   }
 }
 

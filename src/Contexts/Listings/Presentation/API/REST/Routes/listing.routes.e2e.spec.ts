@@ -84,6 +84,7 @@ describe('the listings API', () => {
       bookingMode: 'instant',
       amenities: [],
       houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
+      location: null,
     });
 
     expect((await call(api, 'PUT', `/listings/${id}`, { ...flat, title: 'Renamed' }, host)).status).toBe(204);

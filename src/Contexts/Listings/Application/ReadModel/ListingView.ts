@@ -19,4 +19,6 @@ export interface ListingView {
   /** The amenities in the order of the list the product offers. */
   amenities: string[];
   houseRules: HouseRulesFields;
+  /** Where the listing is on the map, or null until its host places it. */
+  location: { latitude: number; longitude: number } | null;
 }

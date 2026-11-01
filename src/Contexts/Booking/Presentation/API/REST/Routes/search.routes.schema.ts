@@ -13,6 +13,10 @@ export const SearchQuerySchema = {
     maxPrice: { type: 'string' },
     amenities: { type: 'string' },
     pets: { type: 'string' },
+    south: { type: 'string' },
+    west: { type: 'string' },
+    north: { type: 'string' },
+    east: { type: 'string' },
   },
 };
 

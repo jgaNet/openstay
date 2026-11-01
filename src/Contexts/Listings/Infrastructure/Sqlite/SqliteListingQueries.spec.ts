@@ -128,6 +128,7 @@ describe('SqliteListingQueries.publishedIn', () => {
       bookingMode: 'instant',
       amenities: [],
       houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
+      location: null,
     });
   });
 
@@ -162,5 +163,68 @@ describe('SqliteListingQueries.publishedIn', () => {
 
     expect(withPets.map(listing => listing.id)).toEqual(['pets']);
     expect(any.map(listing => listing.id).sort()).toEqual(['no', 'pets']);
+  });
+});
+
+describe('SqliteListingQueries.publishedIn, by area', () => {
+  let dir: string;
+  let db: SqliteDatabase;
+  let queries: SqliteListingQueries;
+
+  const insertAt = (id: string, latitude: number | null, longitude: number | null, city = 'Lisbon') => {
+    db.writer
+      .prepare(
+        `INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy,
+           status, created_at, first_published_at, latitude, longitude, version)
+         VALUES (?, 'host', 'A place', ?, 4, 10000, 0, 'flexible', 'published', '2026-01-01T09:00:00.000Z',
+           '2026-01-01T10:00:00.000Z', ?, ?, 1)`,
+      )
+      .run(id, city, latitude, longitude);
+  };
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'openstay-area-'));
+    db = new SqliteDatabase(() => join(dir, 'listings.sqlite'), [listingsSchema]);
+    db.open();
+    queries = new SqliteListingQueries(db);
+  });
+
+  afterEach(() => {
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('answers the listings inside the box, its edges included, and never one with no place', async () => {
+    insertAt('inside', 38.75, -9.15);
+    insertAt('on-south-west', 38.7, -9.2);
+    insertAt('on-north-east', 38.8, -9.1);
+    insertAt('outside', 38.9, -9.15);
+    insertAt('unplaced', null, null);
+    const area = { south: 38.7, west: -9.2, north: 38.8, east: -9.1 };
+
+    const found = await queries.publishedIn(undefined, 1, { amenities: [], pets: false, area });
+
+    expect(found.map(listing => listing.id).sort()).toEqual(['inside', 'on-north-east', 'on-south-west']);
+  });
+
+  it('narrows by the city as well, when a city is named with the area', async () => {
+    insertAt('in-lisbon', 38.75, -9.15, 'Lisbon');
+    insertAt('in-porto', 38.75, -9.15, 'Porto');
+    const area = { south: 38.7, west: -9.2, north: 38.8, east: -9.1 };
+
+    const found = await queries.publishedIn('porto', 1, { amenities: [], pets: false, area });
+
+    expect(found.map(listing => listing.id)).toEqual(['in-porto']);
+  });
+
+  it('shows each listing its place, or none until it has one', async () => {
+    insertAt('placed', 38.75, -9.15);
+    insertAt('unplaced', null, null);
+
+    const found = await queries.publishedIn(undefined, 1, { amenities: [], pets: false });
+
+    const byId = Object.fromEntries(found.map(listing => [listing.id, listing]));
+    expect(byId.placed).toMatchObject({ location: { latitude: 38.75, longitude: -9.15 } });
+    expect(byId.unplaced).toMatchObject({ location: null });
   });
 });

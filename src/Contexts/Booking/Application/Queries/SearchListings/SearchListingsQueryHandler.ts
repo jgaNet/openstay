@@ -40,7 +40,10 @@ export class SearchListingsQueryHandler extends QueryHandler<
     const filters = SearchFilters.from(fields);
     if (filters.isFailure()) return Result.fail(filters.error);
 
-    let found = await this.queries.publishedIn(search.data.city, search.data.guests, filters.data.fields);
+    let found = await this.queries.publishedIn(search.data.city, search.data.guests, {
+      ...filters.data.fields,
+      area: search.data.area,
+    });
     const stay = search.data.stay;
     if (stay) {
       const fits = found.filter(listing => stay.nights >= listing.minNights && stay.nights <= listing.maxNights);

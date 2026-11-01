@@ -30,6 +30,8 @@ import {
   FavouriteListingCommandHandler,
   UnfavouriteListingCommandEvent,
   UnfavouriteListingCommandHandler,
+  LocateListingCommandEvent,
+  LocateListingCommandHandler,
 } from '@Contexts/Listings/Application/Commands';
 import {
   GetListingQueryHandler,
@@ -66,6 +68,7 @@ export const localListingsModule = new Module({
     { event: DescribeListingCommandEvent, handlers: [new DescribeListingCommandHandler(listings)] },
     { event: SetBookingModeCommandEvent, handlers: [new SetBookingModeCommandHandler(listings)] },
     { event: SetStayLimitsCommandEvent, handlers: [new SetStayLimitsCommandHandler(listings)] },
+    { event: LocateListingCommandEvent, handlers: [new LocateListingCommandHandler(listings)] },
     { event: DeclareTouristTaxCommandEvent, handlers: [new DeclareTouristTaxCommandHandler(listings)] },
     { event: DeclareAmenitiesCommandEvent, handlers: [new DeclareAmenitiesCommandHandler(listings)] },
     { event: DeclareHouseRulesCommandEvent, handlers: [new DeclareHouseRulesCommandHandler(listings)] },

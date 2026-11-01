@@ -27,6 +27,8 @@ import { AmenitiesDeclaredEvent } from '@Contexts/Listings/Domain/Listing/Events
 import { HouseRulesDeclaredEvent } from '@Contexts/Listings/Domain/Listing/Events/HouseRulesDeclaredEvent';
 import { Amenities } from '@Contexts/Listings/Domain/Listing/Amenities';
 import { HouseRules, HouseRulesFields } from '@Contexts/Listings/Domain/Listing/HouseRules';
+import { Location } from '@Contexts/Listings/Domain/Listing/Location';
+import { ListingLocatedEvent } from '@Contexts/Listings/Domain/Listing/Events/ListingLocatedEvent';
 
 /**
  * A listing: one place a host lets, with its description, its state, the stay limits it takes, how its bookings are
@@ -44,6 +46,7 @@ export class Listing extends AggregateRoot {
   #bookingMode: BookingMode;
   #amenities: Amenities;
   #houseRules: HouseRules;
+  #location: Location | undefined;
 
   private constructor({
     id,
@@ -58,6 +61,7 @@ export class Listing extends AggregateRoot {
     bookingMode,
     amenities,
     houseRules,
+    location,
   }: {
     id: Id;
     version: number;
@@ -71,6 +75,7 @@ export class Listing extends AggregateRoot {
     bookingMode: BookingMode;
     amenities: Amenities;
     houseRules: HouseRules;
+    location: Location | undefined;
   }) {
     super(id, version);
     this.#hostId = hostId;
@@ -83,6 +88,7 @@ export class Listing extends AggregateRoot {
     this.#bookingMode = bookingMode;
     this.#amenities = amenities;
     this.#houseRules = houseRules;
+    this.#location = location;
   }
 
   /** A new draft: its Id is generated here, its creation is recorded. `at` is the moment it is made. */
@@ -108,6 +114,7 @@ export class Listing extends AggregateRoot {
       bookingMode: BookingMode.instant(),
       amenities: Amenities.none(),
       houseRules: HouseRules.defaults(),
+      location: undefined,
     });
     listing.record(ListingDraftedEvent.set({ listingId: listing.id.value, hostId }));
     return listing;
@@ -121,6 +128,11 @@ export class Listing extends AggregateRoot {
     const bookingMode = BookingMode.from(snapshot.bookingMode);
     const amenities = Amenities.from(snapshot.amenities);
     const houseRules = HouseRules.from(snapshot.houseRules);
+    // A listing is placed by both of its coordinates, or by neither: one of them alone is corrupted data.
+    const location =
+      snapshot.latitude === null && snapshot.longitude === null
+        ? undefined
+        : Location.from({ latitude: snapshot.latitude ?? NaN, longitude: snapshot.longitude ?? NaN });
     const known: string[] = Object.values(ListingStatus);
     if (
       description.isFailure() ||
@@ -129,6 +141,7 @@ export class Listing extends AggregateRoot {
       bookingMode.isFailure() ||
       amenities.isFailure() ||
       houseRules.isFailure() ||
+      location?.isFailure() ||
       !known.includes(snapshot.status)
     ) {
       throw new Error(`The stored listing ${snapshot.id} is corrupted`);
@@ -146,6 +159,7 @@ export class Listing extends AggregateRoot {
       bookingMode: bookingMode.data,
       amenities: amenities.data,
       houseRules: houseRules.data,
+      location: location?.data,
     });
   }
 
@@ -169,6 +183,8 @@ export class Listing extends AggregateRoot {
       bookingMode: this.#bookingMode.mode,
       amenities: this.#amenities.names,
       houseRules: this.#houseRules.fields,
+      latitude: this.#location?.latitude ?? null,
+      longitude: this.#location?.longitude ?? null,
       version: this.version,
     };
   }
@@ -204,6 +220,24 @@ export class Listing extends AggregateRoot {
         ...this.fact(),
         minNights: stayLimits.minNights,
         maxNights: stayLimits.maxNights,
+      }),
+    );
+    return Result.ok();
+  }
+
+  /**
+   * The host places the listing on the map, at any time until it is archived. A new place replaces the one it had:
+   * the listing has one location at a time, and an area search reads only that one.
+   */
+  locate(location: Location): IResult {
+    if (this.#status === ListingStatus.ARCHIVED) return this.refuseArchived();
+
+    this.#location = location;
+    this.record(
+      ListingLocatedEvent.set({
+        ...this.fact(),
+        latitude: location.latitude,
+        longitude: location.longitude,
       }),
     );
     return Result.ok();
@@ -300,6 +334,11 @@ export class Listing extends AggregateRoot {
 
   get status(): ListingStatus {
     return this.#status;
+  }
+
+  /** Where the listing is on the map, or undefined until its host places it. */
+  get location(): Location | undefined {
+    return this.#location;
   }
 
   get stayLimits(): StayLimits {

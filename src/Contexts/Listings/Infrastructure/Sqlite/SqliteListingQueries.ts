@@ -32,10 +32,12 @@ type ViewRow = {
   house_events: number;
   house_check_in_from: string;
   house_check_out_before: string;
+  latitude: number | null;
+  longitude: number | null;
 };
 
 const COLUMNS =
-  'id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, min_nights, max_nights, tourist_tax, booking_mode, amenities, house_pets, house_smoking, house_events, house_check_in_from, house_check_out_before';
+  'id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, min_nights, max_nights, tourist_tax, booking_mode, amenities, house_pets, house_smoking, house_events, house_check_in_from, house_check_out_before, latitude, longitude';
 
 /** What screens read of listings, from the reader connection: committed rows only. */
 export class SqliteListingQueries implements IListingQueries, IPublishedListingQueries, IListingTermsQueries {
@@ -69,8 +71,12 @@ export class SqliteListingQueries implements IListingQueries, IPublishedListingQ
    * and the pets are filtered by the query; the city is folded in code, since SQLite folds only ASCII case and a
    * city is written in any alphabet; the amenities are read from each listing's list, which is kept in code too.
    */
-  async publishedIn(city: string, guests: number, filters: PublishedListingFilters): Promise<PublishedListing[]> {
-    const wanted = foldCase(city);
+  async publishedIn(
+    city: string | undefined,
+    guests: number,
+    filters: PublishedListingFilters,
+  ): Promise<PublishedListing[]> {
+    const wanted = city === undefined ? undefined : foldCase(city);
     const clauses = ['status = ?', 'capacity >= ?'];
     const values: Array<string | number> = [ListingStatus.PUBLISHED, guests];
     if (filters.maxNightlyPrice !== undefined) {
@@ -78,6 +84,11 @@ export class SqliteListingQueries implements IListingQueries, IPublishedListingQ
       values.push(filters.maxNightlyPrice);
     }
     if (filters.pets) clauses.push('house_pets = 1');
+    // BETWEEN is inclusive on both edges; a listing with no place has NULL coordinates, which never match.
+    if (filters.area) {
+      clauses.push('latitude BETWEEN ? AND ?', 'longitude BETWEEN ? AND ?');
+      values.push(filters.area.south, filters.area.north, filters.area.west, filters.area.east);
+    }
     const rows = this.db.reader
       .prepare(
         `SELECT ${COLUMNS} FROM listings
@@ -86,7 +97,7 @@ export class SqliteListingQueries implements IListingQueries, IPublishedListingQ
       )
       .all(...values) as ViewRow[];
     return rows
-      .filter(row => foldCase(row.city) === wanted)
+      .filter(row => wanted === undefined || foldCase(row.city) === wanted)
       .map(toView)
       .filter(listing => filters.amenities.every(name => listing.amenities.includes(name)));
   }
@@ -119,5 +130,9 @@ function toView(row: ViewRow): ListingView {
       checkInFrom: row.house_check_in_from,
       checkOutBefore: row.house_check_out_before,
     },
+    location:
+      row.latitude === null || row.longitude === null
+        ? null
+        : { latitude: Number(row.latitude), longitude: Number(row.longitude) },
   };
 }

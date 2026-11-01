@@ -37,6 +37,16 @@ export interface ListingFilters {
   amenities: readonly AmenityName[];
   /** When true, a listing must allow pets. */
   pets: boolean;
+  /** The box a listing's place must be in, its edges included. A listing with no place is left out. Absent, none. */
+  area?: Area;
+}
+
+/** A box on the map, in degrees: a southern and a northern latitude, a western and an eastern longitude. */
+export interface Area {
+  south: number;
+  west: number;
+  north: number;
+  east: number;
 }
 
 /**
@@ -45,14 +55,15 @@ export interface ListingFilters {
  */
 export interface IListingTerms {
   /**
-   * The published listings of this city, matched whatever its case, that take at least this many guests and pass
-   * the filters (docs/adr/0013-search-filters-narrow-the-listings-at-the-port.md).
+   * The published listings of this city, matched whatever its case, when a city is named (none, an area alone), that
+   * take at least this many guests, that lie in the area when one is given, and that pass the filters
+   * (docs/adr/0013-search-filters-narrow-the-listings-at-the-port.md, docs/adr/0015-map-search-a-place-and-an-area.md).
    *
    * ORDER — part of the answer, the same for everyone and never bought: the lowest nightly price first; then
    * the listing published first; then by id. Whoever answers keeps this order, and the caller never sorts.
    * The contract test of the adapter proves it.
    */
-  publishedIn(city: string, guests: number, filters: ListingFilters): Promise<ListingTerms[]>;
+  publishedIn(city: string | undefined, guests: number, filters: ListingFilters): Promise<ListingTerms[]>;
 
   /**
    * The listing with this id, when the caller sees it: a published one anyone sees; a draft, a suspended or an

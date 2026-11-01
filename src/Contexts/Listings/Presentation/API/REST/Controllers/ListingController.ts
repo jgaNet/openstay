@@ -42,6 +42,8 @@ import {
   SetBookingModeCommandHandler,
   SetStayLimitsCommandEvent,
   SetStayLimitsCommandHandler,
+  LocateListingCommandEvent,
+  LocateListingCommandHandler,
   SuspendListingCommandEvent,
   SuspendListingCommandHandler,
 } from '@Contexts/Listings/Application/Commands';
@@ -96,6 +98,22 @@ export class ListingController {
         id: req.params.id,
         minNights: req.body.minNights,
         maxNights: req.body.maxNights,
+      }),
+      req.executionContext,
+    );
+    return this.answerNoContent(reply, result);
+  }
+
+  async locate(
+    req: FastifyRequest<{ Params: { id: string }; Body: { latitude: number; longitude: number } }>,
+    reply: FastifyReply,
+  ) {
+    const result = await answerAtOnce(
+      this.#module.getCommand(LocateListingCommandHandler),
+      LocateListingCommandEvent.set({
+        id: req.params.id,
+        latitude: req.body.latitude,
+        longitude: req.body.longitude,
       }),
       req.executionContext,
     );

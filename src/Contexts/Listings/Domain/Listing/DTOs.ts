@@ -24,5 +24,8 @@ export interface ListingSnapshot extends DescriptionFields {
   bookingMode: string;
   amenities: string[];
   houseRules: HouseRulesFields;
+  /** The listing's place on the map, both coordinates or neither (null until its host places it). */
+  latitude: number | null;
+  longitude: number | null;
   version: number;
 }

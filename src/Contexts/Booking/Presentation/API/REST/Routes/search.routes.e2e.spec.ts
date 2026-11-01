@@ -200,4 +200,41 @@ describe('the search API', () => {
       expect(refused.body.message).toEqual(expect.any(String));
     }
   });
+
+  it('places a listing on the map, and finds the listings in an area, its edges included, with or without a city', async () => {
+    const api = await boot();
+    const host = await hostToken(api);
+    const inside = await publish(api, host, {});
+    const onEdge = await publish(api, host, {});
+    const outside = await publish(api, host, {});
+    const unplaced = await publish(api, host, {});
+    const place = (id: string, latitude: number, longitude: number) =>
+      call(api, 'PUT', `/listings/${id}/location`, { latitude, longitude }, host);
+    expect((await place(inside, 38.75, -9.15)).status).toBe(204);
+    expect((await place(onEdge, 38.7, -9.2)).status).toBe(204);
+    expect((await place(outside, 39, -9.15)).status).toBe(204);
+
+    expect((await call(api, 'GET', `/listings/${inside}`)).body.location).toEqual({
+      latitude: 38.75,
+      longitude: -9.15,
+    });
+    expect((await call(api, 'GET', `/listings/${unplaced}`)).body.location).toBeNull();
+
+    const box = 'south=38.7&west=-9.2&north=38.8&east=-9.1';
+    const ids = (body: Array<{ id: string }>) => body.map(listing => listing.id).sort();
+    const byArea = await call(api, 'GET', `/listings?${box}`);
+    expect(byArea.status).toBe(200);
+    expect(ids(byArea.body)).toEqual([inside, onEdge].sort());
+    expect(ids((await call(api, 'GET', `/listings?city=lisbon&${box}`)).body)).toEqual([inside, onEdge].sort());
+
+    for (const query of [
+      'south=38.7&west=-9.2&north=38.8',
+      'south=39&west=-9.2&north=38.8&east=-9.1',
+      'south=x&west=-9.2&north=38.8&east=-9.1',
+      'south=-91&west=-9.2&north=38.8&east=-9.1',
+    ]) {
+      expect((await call(api, 'GET', `/listings?${query}`)).status).toBe(400);
+    }
+    expect((await call(api, 'GET', '/listings')).status).toBe(400);
+  });
 });

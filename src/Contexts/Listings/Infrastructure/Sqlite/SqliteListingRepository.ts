@@ -28,6 +28,8 @@ type ListingRow = {
   house_events: number;
   house_check_in_from: string;
   house_check_out_before: string;
+  latitude: number | null;
+  longitude: number | null;
   version: number;
 };
 
@@ -64,6 +66,8 @@ export class SqliteListingRepository implements IListingRepository {
       snapshot.houseRules.events ? 1 : 0,
       snapshot.houseRules.checkInFrom,
       snapshot.houseRules.checkOutBefore,
+      snapshot.latitude,
+      snapshot.longitude,
     ];
     try {
       if (version === 0) {
@@ -71,8 +75,9 @@ export class SqliteListingRepository implements IListingRepository {
           .prepare(
             `INSERT INTO listings (host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy,
                status, created_at, first_published_at, min_nights, max_nights, tourist_tax, booking_mode, amenities,
-               house_pets, house_smoking, house_events, house_check_in_from, house_check_out_before, id, version)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+               house_pets, house_smoking, house_events, house_check_in_from, house_check_out_before, latitude,
+               longitude, id, version)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
           .run(...values, id, 1);
         return Result.ok();
@@ -83,7 +88,8 @@ export class SqliteListingRepository implements IListingRepository {
           `UPDATE listings SET host_id = ?, title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?,
              cancellation_policy = ?, status = ?, created_at = ?, first_published_at = ?, min_nights = ?,
              max_nights = ?, tourist_tax = ?, booking_mode = ?, amenities = ?, house_pets = ?, house_smoking = ?,
-             house_events = ?, house_check_in_from = ?, house_check_out_before = ?, version = ?
+             house_events = ?, house_check_in_from = ?, house_check_out_before = ?, latitude = ?, longitude = ?,
+             version = ?
            WHERE id = ? AND version = ?`,
         )
         .run(...values, version + 1, id, version);
@@ -125,6 +131,8 @@ function toSnapshot(row: ListingRow): ListingSnapshot {
       checkInFrom: row.house_check_in_from,
       checkOutBefore: row.house_check_out_before,
     },
+    latitude: row.latitude === null ? null : Number(row.latitude),
+    longitude: row.longitude === null ? null : Number(row.longitude),
     version: Number(row.version),
   };
 }

@@ -34,6 +34,19 @@ export interface PublishedListingFilters {
   amenities: readonly AmenityName[];
   /** When true, a listing must allow pets (its house rules). */
   pets: boolean;
+  /**
+   * The box a listing's place must be in, its edges included, in degrees. A listing with no place is left out.
+   * Absent, no area is asked for.
+   */
+  area?: PublishedArea;
+}
+
+/** A box on the map, in degrees: a southern and a northern latitude, a western and an eastern longitude. */
+export interface PublishedArea {
+  south: number;
+  west: number;
+  north: number;
+  east: number;
 }
 
 /**
@@ -43,9 +56,10 @@ export interface PublishedListingFilters {
  */
 export interface IPublishedListingQueries {
   /**
-   * The published listings of this city that take at least this many guests and pass the filters, in this
-   * order: the lowest nightly price first, then the one published first, then by id. The city is matched whatever
-   * its case. The order is part of the answer: a caller relies on it and never sorts.
+   * The published listings that take at least this many guests and pass the filters, in this order: the lowest
+   * nightly price first, then the one published first, then by id. When a city is given, only the listings of that
+   * city are answered, matched whatever its case; when none is, the city is not asked (an area alone). The order is
+   * part of the answer: a caller relies on it and never sorts.
    */
-  publishedIn(city: string, guests: number, filters: PublishedListingFilters): Promise<PublishedListing[]>;
+  publishedIn(city: string | undefined, guests: number, filters: PublishedListingFilters): Promise<PublishedListing[]>;
 }
