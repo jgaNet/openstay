@@ -19,4 +19,10 @@ export interface IListingQueries {
   findListing(id: string): Promise<ListingView | null>;
   /** The host's listings, whatever their state, the most recently created first. */
   findByHost(hostId: string): Promise<ListingView[]>;
+  /**
+   * The published listings of a city, whatever its case, that take at least that many guests, in the
+   * order stated once for everyone: the lowest nightly price first, then the listing published first,
+   * then by id. A draft, a suspended or an archived listing is never among them.
+   */
+  findPublishedIn(city: string, guests: number): Promise<ListingView[]>;
 }

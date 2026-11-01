@@ -9,6 +9,7 @@ import { accountRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes';
 import { localListingsModule } from '@Contexts/Listings/module.local';
 import { listingRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes';
 import { localBookingModule } from '@Contexts/Booking/module.local';
+import { searchRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes';
 import { localNotificationsModule } from '@Contexts/Notifications/module.local';
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
 
@@ -54,7 +55,9 @@ export async function createApplication({
     // The product's API follows an operation at `/v1/operations/:id`; the same routes, both places.
     .registerRoutes('/operations', operationRoutes, { operationsModule: localTrackerModule })
     .registerRoutes('/accounts', accountRoutes, { accountsModule: localAccountsModule, authentication })
-    .registerRoutes('/listings', listingRoutes, { listingsModule: localListingsModule });
+    .registerRoutes('/listings', listingRoutes, { listingsModule: localListingsModule })
+    // A search answers at the listings' collection, and Booking answers it (ADR 4).
+    .registerRoutes('/listings', searchRoutes, { bookingModule: localBookingModule });
 
   await app.startModules();
   // What a previous run made durable and did not publish goes out now (ADR 24): nothing, with

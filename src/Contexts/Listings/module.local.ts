@@ -24,6 +24,8 @@ import { AccountsHosts } from '@Contexts/Listings/Infrastructure/AccountsHosts';
 const database = SqliteDataSource.open(process.env.DATABASE_PATH || ':memory:');
 const listings = new SqliteListingRepository(database);
 const queries = new SqliteListingQueries(database);
+/** Listings' read model, the instance its own queries read; Booking adapts it to its ListingTerms port (ADR 4). */
+export const listingQueries = queries;
 const hosts = new AccountsHosts(accountQueries);
 
 export const localListingsModule = new Module({

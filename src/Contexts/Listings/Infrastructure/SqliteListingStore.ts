@@ -35,6 +35,7 @@ export function listingsTable(source: SqliteDataSource): SqliteDataSource {
     version INTEGER NOT NULL
   )`);
   source.database.exec('CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, drafted_at)');
+  source.database.exec('CREATE INDEX IF NOT EXISTS listings_by_city ON listings (status, city COLLATE NOCASE)');
   return source;
 }
 

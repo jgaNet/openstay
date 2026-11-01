@@ -5,7 +5,7 @@ feature: search
 intent: >-
   Anyone finds the published listings of a city that take the guests and can give every night of the stay, in an order stated once and the same for everyone.
 
-done: false
+done: true
 
 hotSpots:
   - question: Which context answers a search?

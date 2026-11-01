@@ -20,4 +20,15 @@ export class SqliteListingQueries implements IListingQueries {
       .all(hostId) as ListingRow[];
     return rows.map(toView);
   }
+
+  async findPublishedIn(city: string, guests: number): Promise<ListingView[]> {
+    const rows = this.source.database
+      .prepare(
+        `SELECT * FROM listings
+         WHERE status = 'published' AND city = ? COLLATE NOCASE AND capacity >= ?
+         ORDER BY nightly_price ASC, first_published_at ASC, id ASC`,
+      )
+      .all(city, guests) as ListingRow[];
+    return rows.map(toView);
+  }
 }
