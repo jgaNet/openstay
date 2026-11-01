@@ -3,6 +3,7 @@ import { SqliteUnitOfWork } from '@Architecture/Infrastructure/Sqlite/SqliteUnit
 
 import { accountsSchema } from '@Contexts/Accounts/Infrastructure/Sqlite/accountsSchema';
 import { listingsSchema } from '@Contexts/Listings/Infrastructure/Sqlite/listingsSchema';
+import { favouritesSchema } from '@Contexts/Listings/Infrastructure/Sqlite/favouritesSchema';
 import { calendarSchema } from '@Contexts/Booking/Infrastructure/Sqlite/calendarSchema';
 import { quoteSchema } from '@Contexts/Booking/Infrastructure/Sqlite/quoteSchema';
 import { bookingSchema } from '@Contexts/Booking/Infrastructure/Sqlite/bookingSchema';
@@ -15,7 +16,7 @@ import { deliverySchema } from '@Contexts/Notifications/Infrastructure/Sqlite/de
  */
 export const applicationDatabase = new SqliteDatabase(
   () => process.env.DATABASE_PATH || 'data/openstay.sqlite',
-  [accountsSchema, listingsSchema, calendarSchema, quoteSchema, bookingSchema, deliverySchema],
+  [accountsSchema, listingsSchema, favouritesSchema, calendarSchema, quoteSchema, bookingSchema, deliverySchema],
 );
 
 /** A unit of work for one request, over the application's database. */

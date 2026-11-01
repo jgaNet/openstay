@@ -6,7 +6,7 @@ import { accountTokens, localAccountsModule } from '@Contexts/Accounts/module.lo
 import { accountRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes';
 import { authenticateBearer } from '@Contexts/Accounts/Presentation/API/REST/authenticate';
 import { localListingsModule } from '@Contexts/Listings/module.local';
-import { listingRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes';
+import { favouriteRoutes, listingRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes';
 import { bookingRequestSweep, localBookingModule } from '@Contexts/Booking/module.local';
 import {
   bookingRoutes,
@@ -64,7 +64,8 @@ export async function createApplication({
     .registerModule(localNotificationsModule)
     .registerRoutes('/tracker/operations', operationRoutes, { operationsModule: localTrackerModule })
     .registerRoutes('/accounts', accountRoutes, { accountsModule: localAccountsModule })
-    .registerRoutes('/listings', listingRoutes, { listingsModule: localListingsModule })
+    .registerRoutes('/', listingRoutes, { listingsModule: localListingsModule })
+    .registerRoutes('/', favouriteRoutes, { listingsModule: localListingsModule })
     .registerRoutes('/', searchRoutes, { bookingModule: localBookingModule })
     .registerRoutes('/', calendarRoutes, { bookingModule: localBookingModule })
     .registerRoutes('/', quoteRoutes, { bookingModule: localBookingModule })

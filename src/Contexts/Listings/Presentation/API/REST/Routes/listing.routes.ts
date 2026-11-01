@@ -15,6 +15,7 @@ import {
   TouristTaxBodySchema,
 } from '@Contexts/Listings/Presentation/API/REST/Routes/listing.routes.schema';
 
+/** The listings' routes, with their full paths, mounted at the root like every other context's (the paths are the API). */
 export const listingRoutes = function (
   fastify: FastifyInstance,
   { listingsModule }: { listingsModule: Module },
@@ -23,64 +24,64 @@ export const listingRoutes = function (
   const listingController = new ListingController({ module: listingsModule });
 
   fastify.post(
-    '/',
+    '/listings',
     { schema: { tags: ['listings'], body: DraftBodySchema, response: { 201: IdResSchema } } },
     listingController.draft.bind(listingController),
   );
 
   fastify.get(
-    '/mine',
+    '/listings/mine',
     { schema: { tags: ['listings'], response: { 200: { type: 'array', items: ListingResSchema } } } },
     listingController.mine.bind(listingController),
   );
 
   fastify.get(
-    '/:id',
+    '/listings/:id',
     { schema: { tags: ['listings'], response: { 200: ListingResSchema } } },
     listingController.get.bind(listingController),
   );
 
   fastify.put(
-    '/:id',
+    '/listings/:id',
     { schema: { tags: ['listings'], body: DescribeBodySchema } },
     listingController.describe.bind(listingController),
   );
 
   fastify.put(
-    '/:id/stay-limits',
+    '/listings/:id/stay-limits',
     { schema: { tags: ['listings'], body: StayLimitsBodySchema } },
     listingController.setStayLimits.bind(listingController),
   );
 
   fastify.put(
-    '/:id/booking-mode',
+    '/listings/:id/booking-mode',
     { schema: { tags: ['listings'], body: BookingModeBodySchema } },
     listingController.setBookingMode.bind(listingController),
   );
 
   fastify.put(
-    '/:id/tourist-tax',
+    '/listings/:id/tourist-tax',
     { schema: { tags: ['listings'], body: TouristTaxBodySchema } },
     listingController.declareTouristTax.bind(listingController),
   );
 
   fastify.put(
-    '/:id/amenities',
+    '/listings/:id/amenities',
     { schema: { tags: ['listings'], body: AmenitiesBodySchema } },
     listingController.declareAmenities.bind(listingController),
   );
 
   fastify.put(
-    '/:id/house-rules',
+    '/listings/:id/house-rules',
     { schema: { tags: ['listings'], body: HouseRulesBodySchema } },
     listingController.declareHouseRules.bind(listingController),
   );
 
-  fastify.post('/:id/publish', {}, listingController.publish.bind(listingController));
+  fastify.post('/listings/:id/publish', {}, listingController.publish.bind(listingController));
 
-  fastify.post('/:id/suspend', {}, listingController.suspend.bind(listingController));
+  fastify.post('/listings/:id/suspend', {}, listingController.suspend.bind(listingController));
 
-  fastify.post('/:id/archive', {}, listingController.archive.bind(listingController));
+  fastify.post('/listings/:id/archive', {}, listingController.archive.bind(listingController));
 
   done();
 };

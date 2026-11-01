@@ -17,6 +17,7 @@ why, what it costs, and when to revisit it.
 | [11](0011-the-relay-acknowledges-once-reactions-committed.md) | The outbox relay acknowledges an entry once its reactions have committed |
 | [12](0012-the-j3-session-no-new-context.md) | The second series of features needs no new context |
 | [13](0013-search-filters-narrow-the-listings-at-the-port.md) | Search filters narrow the listings at the port, and the amenity list is shared |
+| [14](0014-favourites-one-list-per-traveller.md) | Favourites: one list per traveller, a domain rule between two aggregates, and the routes at the root |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

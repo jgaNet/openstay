@@ -25,14 +25,30 @@ import {
   SuspendListingCommandEvent,
   SuspendListingCommandHandler,
 } from '@Contexts/Listings/Application/Commands';
-import { GetListingQueryHandler, GetMyListingsQueryHandler } from '@Contexts/Listings/Application/Queries';
+import {
+  FavouriteListingCommandEvent,
+  FavouriteListingCommandHandler,
+  UnfavouriteListingCommandEvent,
+  UnfavouriteListingCommandHandler,
+} from '@Contexts/Listings/Application/Commands';
+import {
+  GetListingQueryHandler,
+  GetMyFavouritesQueryHandler,
+  GetMyListingsQueryHandler,
+} from '@Contexts/Listings/Application/Queries';
 import { SqliteListingRepository } from '@Contexts/Listings/Infrastructure/Sqlite/SqliteListingRepository';
 import { SqliteListingQueries } from '@Contexts/Listings/Infrastructure/Sqlite/SqliteListingQueries';
+import { SqliteFavouritesRepository } from '@Contexts/Listings/Infrastructure/Sqlite/SqliteFavouritesRepository';
+import { SqliteFavouriteQueries } from '@Contexts/Listings/Infrastructure/Sqlite/SqliteFavouriteQueries';
 import { AccountsHosts } from '@Contexts/Listings/Infrastructure/Accounts/AccountsHosts';
 
 /** The listings' repository and read side, over the application's database. */
 const listings = new SqliteListingRepository(applicationDatabase);
 const queries = new SqliteListingQueries(applicationDatabase);
+
+/** A traveller's favourites: their repository and their read side, over the same database. */
+const favourites = new SqliteFavouritesRepository(applicationDatabase);
+const favouriteQueries = new SqliteFavouriteQueries(applicationDatabase);
 
 /** The published listings, as Booking's search reads them: the one read side another context is given (ARCH-WIRING). */
 export const publishedListingQueries = queries;
@@ -56,6 +72,12 @@ export const localListingsModule = new Module({
     { event: PublishListingCommandEvent, handlers: [new PublishListingCommandHandler(listings)] },
     { event: SuspendListingCommandEvent, handlers: [new SuspendListingCommandHandler(listings)] },
     { event: ArchiveListingCommandEvent, handlers: [new ArchiveListingCommandHandler(listings)] },
+    { event: FavouriteListingCommandEvent, handlers: [new FavouriteListingCommandHandler(listings, favourites)] },
+    { event: UnfavouriteListingCommandEvent, handlers: [new UnfavouriteListingCommandHandler(favourites)] },
   ],
-  queries: [new GetListingQueryHandler(queries), new GetMyListingsQueryHandler(queries)],
+  queries: [
+    new GetListingQueryHandler(queries),
+    new GetMyListingsQueryHandler(queries),
+    new GetMyFavouritesQueryHandler(favouriteQueries),
+  ],
 });

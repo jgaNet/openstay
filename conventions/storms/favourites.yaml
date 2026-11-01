@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: favourites
 intent: A traveller keeps a list of the published listings they like, and reads it back, the most recently saved first.
-done: false
+done: true
 hotSpots:
 - question: Whose list, in which context?
   decision: 'Listings: one Favourites aggregate per traveller, holding listing ids with when each was saved. Saving twice

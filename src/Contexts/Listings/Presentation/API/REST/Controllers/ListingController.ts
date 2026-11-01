@@ -19,6 +19,7 @@ import {
   ListingNotYours,
   NotAHost,
 } from '@Contexts/Listings/Domain/Listing/ListingExceptions';
+import { ListingNotSaveable } from '@Contexts/Listings/Domain/Favourites/FavouriteExceptions';
 import { StayLimitsFields } from '@Contexts/Listings/Domain/Listing/StayLimits';
 import { TouristTaxFields } from '@Contexts/Listings/Domain/Listing/TouristTax';
 import { HouseRulesFields } from '@Contexts/Listings/Domain/Listing/HouseRules';
@@ -44,7 +45,17 @@ import {
   SuspendListingCommandEvent,
   SuspendListingCommandHandler,
 } from '@Contexts/Listings/Application/Commands';
-import { GetListingQueryHandler, GetMyListingsQueryHandler } from '@Contexts/Listings/Application/Queries';
+import {
+  FavouriteListingCommandEvent,
+  FavouriteListingCommandHandler,
+  UnfavouriteListingCommandEvent,
+  UnfavouriteListingCommandHandler,
+} from '@Contexts/Listings/Application/Commands';
+import {
+  GetListingQueryHandler,
+  GetMyFavouritesQueryHandler,
+  GetMyListingsQueryHandler,
+} from '@Contexts/Listings/Application/Queries';
 
 /**
  * The listings' requests. Each command answers at once: a refusal is the Result's error, mapped to its
@@ -176,6 +187,29 @@ export class ListingController {
     return result.isFailure() ? this.refuse(reply, result.error) : result.data;
   }
 
+  async favourite(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    const result = await answerAtOnce(
+      this.#module.getCommand(FavouriteListingCommandHandler),
+      FavouriteListingCommandEvent.set({ id: req.params.id }),
+      req.executionContext,
+    );
+    return this.answerNoContent(reply, result);
+  }
+
+  async unfavourite(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    const result = await answerAtOnce(
+      this.#module.getCommand(UnfavouriteListingCommandHandler),
+      UnfavouriteListingCommandEvent.set({ id: req.params.id }),
+      req.executionContext,
+    );
+    return this.answerNoContent(reply, result);
+  }
+
+  async favourites(req: FastifyRequest, reply: FastifyReply) {
+    const result = await this.#module.getQuery(GetMyFavouritesQueryHandler).handle(undefined, req.executionContext);
+    return result.isFailure() ? this.refuse(reply, result.error) : result.data;
+  }
+
   private answerNoContent(reply: FastifyReply, result: IResult<unknown>) {
     if (result.isFailure()) return this.refuse(reply, result.error);
     reply.code(204);
@@ -190,6 +224,7 @@ export class ListingController {
       error instanceof ListingIsArchived ||
       error instanceof ListingAlreadyPublished ||
       error instanceof ListingNotPublished ||
+      error instanceof ListingNotSaveable ||
       error instanceof ConcurrencyConflictException
     ) {
       reply.code(409);
