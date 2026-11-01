@@ -2,7 +2,9 @@ import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 
 import { NightRange } from '@Contexts/Booking/Domain/ListingCalendar/NightRange';
 import {
+  CheckInDayNotAllowed,
   CheckInInPast,
+  CheckOutDayNotAllowed,
   GuestsInvalid,
   GuestsOverCapacity,
   NightUnavailable,
@@ -13,6 +15,7 @@ import {
 import { StayQuotedEvent } from '@Contexts/Booking/Domain/Quote/Events/QuoteEvents';
 import { HouseRules } from '@Contexts/Booking/Domain/HouseRules';
 import { BookingWindowTerms, noticeOf, withinBookingWindow } from '@Contexts/Booking/Domain/BookingWindow';
+import { ArrivalDaysTerms, checkInAllowed, checkOutAllowed, weekdayOf } from '@Contexts/Booking/Domain/ArrivalDays';
 
 /** Whom a line of the quote is for: the host, the city (external) or the platform. */
 export type QuotedFor = 'host' | 'external' | 'platform';
@@ -58,6 +61,8 @@ export interface QuoteTerms {
   discounts: StayDiscounts;
   /** How soon a stay may start and how far ahead, as the listing states it now. */
   bookingWindow: BookingWindowTerms;
+  /** The weekdays a stay may start on and end on, as the listing states them now. */
+  arrivalDays: ArrivalDaysTerms;
 }
 
 /** What a quote is asked with. `at` is the moment it is given; `blockedNights` are the nights of the stay not free. */
@@ -153,6 +158,13 @@ export class Quote extends AggregateRoot {
           maxAdvanceDays: terms.bookingWindow.maxAdvanceDays,
         }),
       );
+    }
+
+    if (!checkInAllowed(terms.arrivalDays, stay.from)) {
+      return Result.fail(new CheckInDayNotAllowed({ checkIn: stay.from, weekday: weekdayOf(stay.from) }));
+    }
+    if (!checkOutAllowed(terms.arrivalDays, stay.to)) {
+      return Result.fail(new CheckOutDayNotAllowed({ checkOut: stay.to, weekday: weekdayOf(stay.to) }));
     }
 
     const nights = stay.nights.length;

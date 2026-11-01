@@ -60,5 +60,9 @@ function toTerms(listing: PublishedListing | ListingTermsRecord): ListingTerms {
     bookingMode: listing.bookingMode,
     discounts: { ...listing.discounts },
     bookingWindow: { ...listing.bookingWindow },
+    arrivalDays: {
+      checkInDays: [...listing.arrivalDays.checkInDays],
+      checkOutDays: [...listing.arrivalDays.checkOutDays],
+    },
   };
 }

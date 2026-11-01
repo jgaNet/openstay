@@ -31,9 +31,11 @@ const terms = (
   bookingMode: 'instant',
   discounts: { weeklyPercent: 0, monthlyPercent: 0 },
   bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
+  arrivalDays: { checkInDays: EVERY_DAY, checkOutDays: EVERY_DAY },
 });
 
 /** Listings as a double: it answers the listings it was given, in the order it was given them, and records the question. */
+const EVERY_DAY = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 const NO_FILTERS: ListingFilters = { amenities: [], pets: false };
 
 class ListingTermsDouble implements IListingTerms {

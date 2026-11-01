@@ -5,6 +5,7 @@ import { IResult, Result } from '@Architecture/Domain';
 import { IListingCalendarQueries } from '@Contexts/Booking/Application/Ports/IListingCalendarQueries';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { noticeOf, withinBookingWindow } from '@Contexts/Booking/Domain/BookingWindow';
+import { checkInAllowed, checkOutAllowed } from '@Contexts/Booking/Domain/ArrivalDays';
 import { FoundListing } from '@Contexts/Booking/Application/ReadModel/FoundListing';
 import { StaySearch, StaySearchFields } from '@Contexts/Booking/Domain/Search/StaySearch';
 import { SearchFilters, SearchFiltersFields } from '@Contexts/Booking/Domain/Search/SearchFilters';
@@ -59,7 +60,9 @@ export class SearchListingsQueryHandler extends QueryHandler<
         listing =>
           stay.nights >= listing.minNights &&
           stay.nights <= listing.maxNights &&
-          withinBookingWindow(listing.bookingWindow, notice),
+          withinBookingWindow(listing.bookingWindow, notice) &&
+          checkInAllowed(listing.arrivalDays, stay.checkIn) &&
+          checkOutAllowed(listing.arrivalDays, stay.checkOut),
       );
       const blocked = new Set(
         await this.calendars.listingsWithBlockedNights(

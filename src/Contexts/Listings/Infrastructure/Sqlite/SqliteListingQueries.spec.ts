@@ -131,6 +131,10 @@ describe('SqliteListingQueries.publishedIn', () => {
       location: null,
       discounts: { weeklyPercent: 0, monthlyPercent: 0 },
       bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
+      arrivalDays: {
+        checkInDays: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'],
+        checkOutDays: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'],
+      },
     });
   });
 

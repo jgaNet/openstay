@@ -8,6 +8,8 @@ const everyNight = (nightlyPrice: number) =>
     nightlyPrice,
   }));
 
+const EVERY_DAY = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+
 const terms = (overrides: Partial<QuoteTerms> = {}): QuoteTerms => ({
   published: true,
   capacity: 4,
@@ -20,6 +22,7 @@ const terms = (overrides: Partial<QuoteTerms> = {}): QuoteTerms => ({
   maxNights: 30,
   discounts: { weeklyPercent: 0, monthlyPercent: 0 },
   bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
+  arrivalDays: { checkInDays: EVERY_DAY, checkOutDays: EVERY_DAY },
   ...overrides,
 });
 

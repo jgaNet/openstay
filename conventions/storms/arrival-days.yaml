@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: arrival-days
 intent: A host says on which weekdays a stay may start and end; a quote on other days is refused.
-done: false
+done: true
 hotSpots:
 - question: Whose rule?
   decision: The quote's, in Booking, on the weekdays of the dates in UTC; the days are a term of the listing (ArrivalDaysSet),

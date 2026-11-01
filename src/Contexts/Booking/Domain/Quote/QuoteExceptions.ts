@@ -96,6 +96,30 @@ export class NightUnavailable extends Exception {
   }
 }
 
+/** The listing does not take a stay that starts on this day of the week (its check-in days leave it out). */
+export class CheckInDayNotAllowed extends Exception {
+  constructor({ checkIn, weekday }: { checkIn: string; weekday: string }) {
+    super({
+      service: SERVICE,
+      type: 'CheckInDayNotAllowed',
+      message: 'The listing does not take a stay that starts on this day of the week',
+      context: { checkIn, weekday },
+    });
+  }
+}
+
+/** The listing does not take a stay that ends on this day of the week (its check-out days leave it out). */
+export class CheckOutDayNotAllowed extends Exception {
+  constructor({ checkOut, weekday }: { checkOut: string; weekday: string }) {
+    super({
+      service: SERVICE,
+      type: 'CheckOutDayNotAllowed',
+      message: 'The listing does not take a stay that ends on this day of the week',
+      context: { checkOut, weekday },
+    });
+  }
+}
+
 /** Only a traveller asks for a quote. */
 export class NotATraveller extends Exception {
   constructor() {

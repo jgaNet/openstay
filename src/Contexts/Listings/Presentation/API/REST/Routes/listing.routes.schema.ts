@@ -62,6 +62,17 @@ export const BookingWindowBodySchema = {
   properties: { minNoticeDays: { type: 'number' }, maxAdvanceDays: { type: 'number' } },
 };
 
+// The arrival days: each a list of weekdays. Which days are allowed, and that the list is not empty, is the domain's to
+// say, so the schema carries no value keyword.
+export const ArrivalDaysBodySchema = {
+  type: 'object',
+  required: ['checkInDays', 'checkOutDays'],
+  properties: {
+    checkInDays: { type: 'array', items: { type: 'string' } },
+    checkOutDays: { type: 'array', items: { type: 'string' } },
+  },
+};
+
 export const TouristTaxBodySchema = {
   type: 'object',
   required: ['perGuestPerNight'],
@@ -110,6 +121,7 @@ export const ListingResSchema = {
     'touristTax',
     'discounts',
     'bookingWindow',
+    'arrivalDays',
     'bookingMode',
     'amenities',
     'houseRules',
@@ -131,6 +143,14 @@ export const ListingResSchema = {
       type: 'object',
       required: ['minNoticeDays', 'maxAdvanceDays'],
       properties: { minNoticeDays: { type: 'number' }, maxAdvanceDays: { type: 'number' } },
+    },
+    arrivalDays: {
+      type: 'object',
+      required: ['checkInDays', 'checkOutDays'],
+      properties: {
+        checkInDays: { type: 'array', items: { type: 'string' } },
+        checkOutDays: { type: 'array', items: { type: 'string' } },
+      },
     },
     bookingMode: { type: 'string', enum: ['instant', 'request'] },
     amenities: { type: 'array', items: { type: 'string' } },

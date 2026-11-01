@@ -72,6 +72,7 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
         houseRules: listing.houseRules,
         discounts: listing.discounts,
         bookingWindow: listing.bookingWindow,
+        arrivalDays: listing.arrivalDays,
       },
       blockedNights,
       ttlSeconds: this.ttlSeconds,

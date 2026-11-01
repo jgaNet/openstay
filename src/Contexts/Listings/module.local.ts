@@ -30,6 +30,8 @@ import {
   SetDiscountsCommandHandler,
   SetBookingWindowCommandEvent,
   SetBookingWindowCommandHandler,
+  SetArrivalDaysCommandEvent,
+  SetArrivalDaysCommandHandler,
   SuspendListingCommandEvent,
   SuspendListingCommandHandler,
 } from '@Contexts/Listings/Application/Commands';
@@ -81,6 +83,7 @@ export const localListingsModule = new Module({
     { event: ClearSeasonalPricesCommandEvent, handlers: [new ClearSeasonalPricesCommandHandler(listings)] },
     { event: SetDiscountsCommandEvent, handlers: [new SetDiscountsCommandHandler(listings)] },
     { event: SetBookingWindowCommandEvent, handlers: [new SetBookingWindowCommandHandler(listings)] },
+    { event: SetArrivalDaysCommandEvent, handlers: [new SetArrivalDaysCommandHandler(listings)] },
     { event: LocateListingCommandEvent, handlers: [new LocateListingCommandHandler(listings)] },
     { event: DeclareTouristTaxCommandEvent, handlers: [new DeclareTouristTaxCommandHandler(listings)] },
     { event: DeclareAmenitiesCommandEvent, handlers: [new DeclareAmenitiesCommandHandler(listings)] },

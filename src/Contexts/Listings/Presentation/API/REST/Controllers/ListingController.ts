@@ -24,6 +24,7 @@ import { StayLimitsFields } from '@Contexts/Listings/Domain/Listing/StayLimits';
 import { TouristTaxFields } from '@Contexts/Listings/Domain/Listing/TouristTax';
 import { DiscountsFields } from '@Contexts/Listings/Domain/Listing/Discounts';
 import { BookingWindowFields } from '@Contexts/Listings/Domain/Listing/BookingWindow';
+import { ArrivalDaysFields } from '@Contexts/Listings/Domain/Listing/ArrivalDays';
 import { HouseRulesFields } from '@Contexts/Listings/Domain/Listing/HouseRules';
 import {
   ArchiveListingCommandEvent,
@@ -39,6 +40,8 @@ import {
   SetDiscountsCommandHandler,
   SetBookingWindowCommandEvent,
   SetBookingWindowCommandHandler,
+  SetArrivalDaysCommandEvent,
+  SetArrivalDaysCommandHandler,
   DescribeListingCommandHandler,
   DraftListingCommandEvent,
   DraftListingCommandHandler,
@@ -202,6 +205,19 @@ export class ListingController {
         id: req.params.id,
         minNoticeDays: req.body.minNoticeDays,
         maxAdvanceDays: req.body.maxAdvanceDays,
+      }),
+      req.executionContext,
+    );
+    return this.answerNoContent(reply, result);
+  }
+
+  async setArrivalDays(req: FastifyRequest<{ Params: { id: string }; Body: ArrivalDaysFields }>, reply: FastifyReply) {
+    const result = await answerAtOnce(
+      this.#module.getCommand(SetArrivalDaysCommandHandler),
+      SetArrivalDaysCommandEvent.set({
+        id: req.params.id,
+        checkInDays: req.body.checkInDays,
+        checkOutDays: req.body.checkOutDays,
       }),
       req.executionContext,
     );

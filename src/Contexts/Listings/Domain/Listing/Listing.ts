@@ -13,6 +13,7 @@ import { StayLimits } from '@Contexts/Listings/Domain/Listing/StayLimits';
 import { TouristTax } from '@Contexts/Listings/Domain/Listing/TouristTax';
 import { Discounts } from '@Contexts/Listings/Domain/Listing/Discounts';
 import { BookingWindow } from '@Contexts/Listings/Domain/Listing/BookingWindow';
+import { ArrivalDays } from '@Contexts/Listings/Domain/Listing/ArrivalDays';
 import { BookingMode } from '@Contexts/Listings/Domain/Listing/BookingMode';
 import { seenBy } from '@Contexts/Listings/Domain/Listing/ListingVisibility';
 import {
@@ -25,6 +26,7 @@ import {
 import { BookingModeSetEvent } from '@Contexts/Listings/Domain/Listing/Events/BookingModeSetEvent';
 import { DiscountsSetEvent } from '@Contexts/Listings/Domain/Listing/Events/DiscountsSetEvent';
 import { BookingWindowSetEvent } from '@Contexts/Listings/Domain/Listing/Events/BookingWindowSetEvent';
+import { ArrivalDaysSetEvent } from '@Contexts/Listings/Domain/Listing/Events/ArrivalDaysSetEvent';
 import { StayLimitsSetEvent } from '@Contexts/Listings/Domain/Listing/Events/StayLimitsSetEvent';
 import { TouristTaxDeclaredEvent } from '@Contexts/Listings/Domain/Listing/Events/TouristTaxDeclaredEvent';
 import { AmenitiesDeclaredEvent } from '@Contexts/Listings/Domain/Listing/Events/AmenitiesDeclaredEvent';
@@ -60,6 +62,7 @@ export class Listing extends AggregateRoot {
   #seasons: Season[];
   #discounts: Discounts;
   #bookingWindow: BookingWindow;
+  #arrivalDays: ArrivalDays;
 
   private constructor({
     id,
@@ -78,6 +81,7 @@ export class Listing extends AggregateRoot {
     seasons,
     discounts,
     bookingWindow,
+    arrivalDays,
   }: {
     id: Id;
     version: number;
@@ -95,6 +99,7 @@ export class Listing extends AggregateRoot {
     seasons: Season[];
     discounts: Discounts;
     bookingWindow: BookingWindow;
+    arrivalDays: ArrivalDays;
   }) {
     super(id, version);
     this.#hostId = hostId;
@@ -111,6 +116,7 @@ export class Listing extends AggregateRoot {
     this.#seasons = seasons;
     this.#discounts = discounts;
     this.#bookingWindow = bookingWindow;
+    this.#arrivalDays = arrivalDays;
   }
 
   /** A new draft: its Id is generated here, its creation is recorded. `at` is the moment it is made. */
@@ -140,6 +146,7 @@ export class Listing extends AggregateRoot {
       seasons: [],
       discounts: Discounts.none(),
       bookingWindow: BookingWindow.defaults(),
+      arrivalDays: ArrivalDays.defaults(),
     });
     listing.record(ListingDraftedEvent.set({ listingId: listing.id.value, hostId }));
     return listing;
@@ -156,6 +163,7 @@ export class Listing extends AggregateRoot {
     const seasons = snapshot.seasons.map(season => Season.from(season));
     const discounts = Discounts.from(snapshot.discounts);
     const bookingWindow = BookingWindow.from(snapshot.bookingWindow);
+    const arrivalDays = ArrivalDays.from(snapshot.arrivalDays);
     // A listing is placed by both of its coordinates, or by neither: one of them alone is corrupted data.
     const location =
       snapshot.latitude === null && snapshot.longitude === null
@@ -172,6 +180,7 @@ export class Listing extends AggregateRoot {
       seasons.some(season => season.isFailure()) ||
       discounts.isFailure() ||
       bookingWindow.isFailure() ||
+      arrivalDays.isFailure() ||
       location?.isFailure() ||
       !known.includes(snapshot.status)
     ) {
@@ -194,6 +203,7 @@ export class Listing extends AggregateRoot {
       seasons: seasons.flatMap(season => (season.isFailure() ? [] : [season.data])),
       discounts: discounts.data,
       bookingWindow: bookingWindow.data,
+      arrivalDays: arrivalDays.data,
     });
   }
 
@@ -228,6 +238,10 @@ export class Listing extends AggregateRoot {
       bookingWindow: {
         minNoticeDays: this.#bookingWindow.minNoticeDays,
         maxAdvanceDays: this.#bookingWindow.maxAdvanceDays,
+      },
+      arrivalDays: {
+        checkInDays: this.#arrivalDays.checkInDays,
+        checkOutDays: this.#arrivalDays.checkOutDays,
       },
       version: this.version,
     };
@@ -363,6 +377,24 @@ export class Listing extends AggregateRoot {
     return Result.ok();
   }
 
+  /**
+   * The host sets on which weekdays a stay may start and on which it may end, at any time until the listing is archived.
+   * A quote given from now on reads them; a quote or a booking already made keeps the days it was given with.
+   */
+  setArrivalDays(arrivalDays: ArrivalDays): IResult {
+    if (this.#status === ListingStatus.ARCHIVED) return this.refuseArchived();
+
+    this.#arrivalDays = arrivalDays;
+    this.record(
+      ArrivalDaysSetEvent.set({
+        ...this.fact(),
+        checkInDays: arrivalDays.checkInDays,
+        checkOutDays: arrivalDays.checkOutDays,
+      }),
+    );
+    return Result.ok();
+  }
+
   /** The host declares the tourist tax per guest and per night, at any time until the listing is archived. */
   declareTouristTax(touristTax: TouristTax): IResult {
     if (this.#status === ListingStatus.ARCHIVED) return this.refuseArchived();
@@ -466,6 +498,11 @@ export class Listing extends AggregateRoot {
   /** How soon, and how far ahead, a stay may start: 0 days of notice and 365 days ahead until the host sets them. */
   get bookingWindow(): BookingWindow {
     return this.#bookingWindow;
+  }
+
+  /** The weekdays a stay may start on and may end on: every day until the host sets them. */
+  get arrivalDays(): ArrivalDays {
+    return this.#arrivalDays;
   }
 
   get touristTax(): TouristTax {
