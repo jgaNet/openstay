@@ -1,5 +1,6 @@
 import { AmenityName } from '@SharedKernel/Domain';
 
+import { BookingWindowTerms } from '@Contexts/Booking/Domain/BookingWindow';
 import { HouseRules } from '@Contexts/Booking/Domain/HouseRules';
 import { NightPrice, StayDiscounts } from '@Contexts/Booking/Domain/Quote/Quote';
 
@@ -27,6 +28,8 @@ export interface ListingTerms {
   bookingMode: string;
   /** The weekly and the monthly discount as the listing states them now: a quote copies them when it is given. */
   discounts: StayDiscounts;
+  /** How soon a stay may start and how far ahead, as the listing states them now: a quote copies them when it is given. */
+  bookingWindow: BookingWindowTerms;
 }
 
 /**

@@ -2,6 +2,7 @@ import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 import { HouseRulesFields } from '@Contexts/Listings/Domain/Listing/HouseRules';
 import { NightSpanFields } from '@Contexts/Listings/Domain/Listing/NightSpan';
 import { DiscountsFields } from '@Contexts/Listings/Domain/Listing/Discounts';
+import { BookingWindowFields } from '@Contexts/Listings/Domain/Listing/BookingWindow';
 import { NightlyPrice } from '@Contexts/Listings/Domain/Listing/Season';
 
 /**
@@ -24,6 +25,8 @@ export interface ListingTermsRecord {
   bookingMode: string;
   houseRules: HouseRulesFields;
   discounts: DiscountsFields;
+  /** How soon a stay may start (the notice) and how far ahead (the advance), in days. */
+  bookingWindow: BookingWindowFields;
 }
 
 /**

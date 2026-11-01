@@ -29,6 +29,8 @@ export const listingsSchema = `
     longitude REAL,
     weekly_discount INTEGER NOT NULL DEFAULT 0,
     monthly_discount INTEGER NOT NULL DEFAULT 0,
+    booking_window_min_notice INTEGER NOT NULL DEFAULT 0,
+    booking_window_max_advance INTEGER NOT NULL DEFAULT 365,
     version INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, created_at);

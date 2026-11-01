@@ -15,6 +15,7 @@ import {
   StayLimitsBodySchema,
   TouristTaxBodySchema,
   DiscountsBodySchema,
+  BookingWindowBodySchema,
   SeasonalPriceBodySchema,
   ClearSeasonalPricesBodySchema,
   NightlyPricesQuerySchema,
@@ -99,6 +100,12 @@ export const listingRoutes = function (
     '/listings/:id/discounts',
     { schema: { tags: ['listings'], body: DiscountsBodySchema } },
     listingController.setDiscounts.bind(listingController),
+  );
+
+  fastify.put(
+    '/listings/:id/booking-window',
+    { schema: { tags: ['listings'], body: BookingWindowBodySchema } },
+    listingController.setBookingWindow.bind(listingController),
   );
 
   fastify.put(

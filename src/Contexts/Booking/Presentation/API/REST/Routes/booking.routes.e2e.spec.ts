@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { inWindow } from './fixtureDays';
 
 /**
  * Booking from a quote, over HTTP: the application boots on a free port over a database file of its own. A traveller
@@ -76,8 +77,8 @@ describe('the bookings API', () => {
     api: string,
     token: string,
     listingId: string,
-    checkIn = '2030-06-01',
-    checkOut = '2030-06-04',
+    checkIn = inWindow('2030-06-01'),
+    checkOut = inWindow('2030-06-04'),
   ) => {
     const asked = await call(api, 'POST', '/quotes', { listingId, checkIn, checkOut, guests: 2 }, token);
     expect(asked.status).toBe(201);
@@ -114,8 +115,8 @@ describe('the bookings API', () => {
     expect(read.body).toMatchObject({
       id: booked.body.id,
       listingId: id,
-      checkIn: '2030-06-01',
-      checkOut: '2030-06-04',
+      checkIn: inWindow('2030-06-01'),
+      checkOut: inWindow('2030-06-04'),
       guests: 2,
       total: quoted.body.total,
       lines: quoted.body.lines,
@@ -158,13 +159,19 @@ describe('the bookings API', () => {
     const otherQuote = await quoteFor(api, other, id);
     expect((await book(api, traveller, quoteId)).status).toBe(201);
 
-    const calendar = await call(api, 'GET', `/listings/${id}/calendar?from=2030-06-01&to=2030-06-04`, undefined, other);
+    const calendar = await call(
+      api,
+      'GET',
+      `/listings/${id}/calendar?from=${inWindow('2030-06-01')}&to=${inWindow('2030-06-04')}`,
+      undefined,
+      other,
+    );
     expect(calendar.body.map((night: { available: boolean }) => night.available)).toEqual([false, false, false]);
 
     const search = await call(
       api,
       'GET',
-      '/listings?city=Lisbon&checkIn=2030-06-01&checkOut=2030-06-04',
+      `/listings?city=Lisbon&checkIn=${inWindow('2030-06-01')}&checkOut=${inWindow('2030-06-04')}`,
       undefined,
       other,
     );
@@ -176,14 +183,20 @@ describe('the bookings API', () => {
           api,
           'POST',
           '/quotes',
-          { listingId: id, checkIn: '2030-06-02', checkOut: '2030-06-03', guests: 2 },
+          { listingId: id, checkIn: inWindow('2030-06-02'), checkOut: inWindow('2030-06-03'), guests: 2 },
           other,
         )
       ).status,
     ).toBe(422);
     expect((await book(api, other, otherQuote)).status).toBe(422);
 
-    const blocked = await call(api, 'POST', `/listings/${id}/block`, { from: '2030-06-02', to: '2030-06-03' }, host);
+    const blocked = await call(
+      api,
+      'POST',
+      `/listings/${id}/block`,
+      { from: inWindow('2030-06-02'), to: inWindow('2030-06-03') },
+      host,
+    );
     expect(blocked.status).toBe(422);
   });
 
@@ -226,7 +239,7 @@ describe('the bookings API', () => {
     const traveller = await tokenFor(api, 'key-traveller@example.test', ['traveller']);
     const id = await listing(api, host);
     const quoteId = await quoteFor(api, traveller, id);
-    const otherQuote = await quoteFor(api, traveller, id, '2030-07-01', '2030-07-03');
+    const otherQuote = await quoteFor(api, traveller, id, inWindow('2030-07-01'), inWindow('2030-07-03'));
 
     const first = await book(api, traveller, quoteId, 'key-1');
     const again = await book(api, traveller, quoteId, 'key-1');
@@ -245,8 +258,16 @@ describe('the bookings API', () => {
     const stranger = await tokenFor(api, 'list-stranger@example.test', ['traveller']);
     const otherHost = await tokenFor(api, 'list-other-host@example.test', ['host']);
     const id = await listing(api, host);
-    const first = await book(api, traveller, await quoteFor(api, traveller, id, '2030-07-01', '2030-07-03'));
-    const second = await book(api, traveller, await quoteFor(api, traveller, id, '2030-08-01', '2030-08-03'));
+    const first = await book(
+      api,
+      traveller,
+      await quoteFor(api, traveller, id, inWindow('2030-07-01'), inWindow('2030-07-03')),
+    );
+    const second = await book(
+      api,
+      traveller,
+      await quoteFor(api, traveller, id, inWindow('2030-08-01'), inWindow('2030-08-03')),
+    );
 
     const mine = await call(api, 'GET', '/bookings/mine', undefined, traveller);
     expect(mine.body.map((booking: { id: string }) => booking.id)).toEqual([second.body.id, first.body.id]);

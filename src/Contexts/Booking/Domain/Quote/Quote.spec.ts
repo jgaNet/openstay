@@ -19,6 +19,7 @@ const terms = (overrides: Partial<QuoteTerms> = {}): QuoteTerms => ({
   minNights: 1,
   maxNights: 30,
   discounts: { weeklyPercent: 0, monthlyPercent: 0 },
+  bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
   ...overrides,
 });
 
@@ -188,5 +189,46 @@ describe('Quote', () => {
       }).data!;
       expect(discountOf(quote.toSnapshot())).toEqual([]);
     });
+  });
+});
+
+describe('a quote and the booking window of the listing', () => {
+  // The clock is 2029-01-01, so a stay that starts on 2030-06-01 is 516 days ahead: too far for a year's advance.
+  const earlier = new Date('2029-01-01T10:00:00Z');
+
+  it('is refused for a stay that starts with less notice than the listing takes', () => {
+    const result = quoteOf({
+      at: earlier,
+      stay: NightRange.from({ from: '2029-01-02', to: '2029-01-04' }).data!,
+      terms: terms({ bookingWindow: { minNoticeDays: 2, maxAdvanceDays: 365 } }),
+    });
+    expect(result.isFailure()).toBe(true);
+    if (result.isFailure()) expect(result.error.type).toBe('StayOutsideBookingWindow');
+  });
+
+  it('is given for a stay that starts with exactly the notice the listing takes', () => {
+    const result = quoteOf({
+      at: earlier,
+      stay: NightRange.from({ from: '2029-01-03', to: '2029-01-05' }).data!,
+      terms: terms({
+        nightlyPrices: [
+          { night: '2029-01-03', nightlyPrice: 10000 },
+          { night: '2029-01-04', nightlyPrice: 10000 },
+        ],
+        bookingWindow: { minNoticeDays: 2, maxAdvanceDays: 365 },
+      }),
+    });
+    expect(result.isSuccess()).toBe(true);
+  });
+
+  it('is refused for a stay that starts further ahead than the listing takes', () => {
+    const result = quoteOf({ at: earlier, terms: terms({ bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 } }) });
+    expect(result.isFailure()).toBe(true);
+    if (result.isFailure()) expect(result.error.type).toBe('StayOutsideBookingWindow');
+  });
+
+  it('is given for a stay exactly as far ahead as the listing takes', () => {
+    const result = quoteOf({ at: earlier, terms: terms({ bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 517 } }) });
+    expect(result.isSuccess()).toBe(true);
   });
 });

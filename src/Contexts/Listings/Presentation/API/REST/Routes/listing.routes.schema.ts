@@ -54,6 +54,14 @@ export const DiscountsBodySchema = {
   properties: { weeklyPercent: { type: 'number' }, monthlyPercent: { type: 'number' } },
 };
 
+// The booking window: each a whole number of days. Whether the notice and the advance are in range, and whether the
+// notice is not longer than the advance, is the domain's to say.
+export const BookingWindowBodySchema = {
+  type: 'object',
+  required: ['minNoticeDays', 'maxAdvanceDays'],
+  properties: { minNoticeDays: { type: 'number' }, maxAdvanceDays: { type: 'number' } },
+};
+
 export const TouristTaxBodySchema = {
   type: 'object',
   required: ['perGuestPerNight'],
@@ -101,6 +109,7 @@ export const ListingResSchema = {
     'maxNights',
     'touristTax',
     'discounts',
+    'bookingWindow',
     'bookingMode',
     'amenities',
     'houseRules',
@@ -117,6 +126,11 @@ export const ListingResSchema = {
       type: 'object',
       required: ['weeklyPercent', 'monthlyPercent'],
       properties: { weeklyPercent: { type: 'number' }, monthlyPercent: { type: 'number' } },
+    },
+    bookingWindow: {
+      type: 'object',
+      required: ['minNoticeDays', 'maxAdvanceDays'],
+      properties: { minNoticeDays: { type: 'number' }, maxAdvanceDays: { type: 'number' } },
     },
     bookingMode: { type: 'string', enum: ['instant', 'request'] },
     amenities: { type: 'array', items: { type: 'string' } },

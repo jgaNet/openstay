@@ -2,6 +2,7 @@ import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 import { HouseRulesFields } from '@Contexts/Listings/Domain/Listing/HouseRules';
 import { SeasonFields } from '@Contexts/Listings/Domain/Listing/Season';
 import { DiscountsFields } from '@Contexts/Listings/Domain/Listing/Discounts';
+import { BookingWindowFields } from '@Contexts/Listings/Domain/Listing/BookingWindow';
 
 /** The fields a host describes a listing with, as the request sent them: whether each is allowed is the value object's to say. */
 export interface DescriptionFields {
@@ -30,6 +31,8 @@ export interface ListingSnapshot extends DescriptionFields {
   seasons: SeasonFields[];
   /** The discounts for a weekly and for a monthly stay, each a whole percentage from 0 to 50. */
   discounts: DiscountsFields;
+  /** How soon a stay may start (the notice) and how far ahead (the advance), in days. */
+  bookingWindow: BookingWindowFields;
   /** The listing's place on the map, both coordinates or neither (null until its host places it). */
   latitude: number | null;
   longitude: number | null;

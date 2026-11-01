@@ -30,6 +30,7 @@ const terms = (
   touristTax: 0,
   bookingMode: 'instant',
   discounts: { weeklyPercent: 0, monthlyPercent: 0 },
+  bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
 });
 
 /** Listings as a double: it answers the listings it was given, in the order it was given them, and records the question. */
@@ -181,5 +182,38 @@ describe('SearchListingsQueryHandler', () => {
     expect(result.isFailure()).toBe(true);
     if (result.isFailure()) expect(result.error.type).toBe('MaxPriceInvalid');
     expect(port.asked).toEqual([]);
+  });
+});
+
+describe('a search and the booking window of the listings', () => {
+  // The search is made on 2027-02-27: a stay from 2027-03-01 starts 2 days ahead.
+  const madeOn = new Date('2027-02-27T12:00:00Z');
+  const withWindow = (id: string, bookingWindow: { minNoticeDays: number; maxAdvanceDays: number }) => ({
+    ...terms(id, 9000),
+    bookingWindow,
+  });
+
+  it('does not find a listing that wants more notice than the stay gives, nor one booked further ahead than it takes', async () => {
+    const port = new ListingTermsDouble([
+      withWindow('needs-more-notice', { minNoticeDays: 3, maxAdvanceDays: 365 }),
+      withWindow('too-far-ahead', { minNoticeDays: 0, maxAdvanceDays: 1 }),
+      withWindow('within', { minNoticeDays: 2, maxAdvanceDays: 10 }),
+    ]);
+
+    const result = await handlerWith(port).execute(
+      { city: 'Lisbon', checkIn: '2027-03-01', checkOut: '2027-03-03' },
+      context,
+      madeOn,
+    );
+
+    expect(result.isSuccess() && result.data.map(listing => listing.id)).toEqual(['within']);
+  });
+
+  it('keeps finding a listing for a stay with no check-in date, whatever its window', async () => {
+    const port = new ListingTermsDouble([withWindow('any-window', { minNoticeDays: 30, maxAdvanceDays: 31 })]);
+
+    const result = await handlerWith(port).execute({ city: 'Lisbon' }, context, madeOn);
+
+    expect(result.isSuccess() && result.data.map(listing => listing.id)).toEqual(['any-window']);
   });
 });

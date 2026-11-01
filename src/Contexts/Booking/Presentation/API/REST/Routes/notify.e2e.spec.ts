@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { inWindow } from './fixtureDays';
 
 /** Notifying the host over HTTP: a flaky outside service, retried until it accepts, one notice per booking. */
 describe('notifying the host', () => {
@@ -99,7 +100,7 @@ describe('notifying the host', () => {
       api,
       'POST',
       '/quotes',
-      { listingId, checkIn: '2030-06-01', checkOut: '2030-06-04', guests: 2 },
+      { listingId, checkIn: inWindow('2030-06-01'), checkOut: inWindow('2030-06-04'), guests: 2 },
       traveller,
     );
     const booked = await call(api, 'POST', '/bookings', { quoteId: quote.body.id }, traveller);

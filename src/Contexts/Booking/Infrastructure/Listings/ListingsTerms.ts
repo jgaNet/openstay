@@ -59,5 +59,6 @@ function toTerms(listing: PublishedListing | ListingTermsRecord): ListingTerms {
     houseRules: { ...listing.houseRules },
     bookingMode: listing.bookingMode,
     discounts: { ...listing.discounts },
+    bookingWindow: { ...listing.bookingWindow },
   };
 }

@@ -8,9 +8,11 @@ import {
   NightUnavailable,
   QuoteListingNotPublished,
   StayLengthOutOfLimits,
+  StayOutsideBookingWindow,
 } from '@Contexts/Booking/Domain/Quote/QuoteExceptions';
 import { StayQuotedEvent } from '@Contexts/Booking/Domain/Quote/Events/QuoteEvents';
 import { HouseRules } from '@Contexts/Booking/Domain/HouseRules';
+import { BookingWindowTerms, noticeOf, withinBookingWindow } from '@Contexts/Booking/Domain/BookingWindow';
 
 /** Whom a line of the quote is for: the host, the city (external) or the platform. */
 export type QuotedFor = 'host' | 'external' | 'platform';
@@ -54,6 +56,8 @@ export interface QuoteTerms {
   houseRules: HouseRules;
   /** The discounts of the listing as it states them now: the stay takes the one that applies to its length. */
   discounts: StayDiscounts;
+  /** How soon a stay may start and how far ahead, as the listing states it now. */
+  bookingWindow: BookingWindowTerms;
 }
 
 /** What a quote is asked with. `at` is the moment it is given; `blockedNights` are the nights of the stay not free. */
@@ -126,7 +130,7 @@ export class Quote extends AggregateRoot {
 
   /**
    * Gives a quote, if the stay can be given: the listing is published, the guests fit, the stay starts today or
-   * later, it is as long as the listing takes and no night of it is taken. Its Id is generated here, and its
+   * later, it starts within the listing's booking window, it is as long as the listing takes and no night of it is taken. Its Id is generated here, and its
    * creation is recorded. The lines are the nights, the discount that applies to them when there is one, the cleaning
    * fee, the tourist tax and the platform's share.
    */
@@ -138,6 +142,18 @@ export class Quote extends AggregateRoot {
 
     const today = at.toISOString().slice(0, 10);
     if (stay.from < today) return Result.fail(new CheckInInPast({ checkIn: stay.from, today }));
+
+    const notice = noticeOf(stay.from, today);
+    if (!withinBookingWindow(terms.bookingWindow, notice)) {
+      return Result.fail(
+        new StayOutsideBookingWindow({
+          checkIn: stay.from,
+          notice,
+          minNoticeDays: terms.bookingWindow.minNoticeDays,
+          maxAdvanceDays: terms.bookingWindow.maxAdvanceDays,
+        }),
+      );
+    }
 
     const nights = stay.nights.length;
     if (nights < terms.minNights || nights > terms.maxNights) {

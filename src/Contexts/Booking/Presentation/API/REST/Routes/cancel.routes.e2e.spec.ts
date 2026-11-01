@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { inWindow } from './fixtureDays';
 
 /**
  * Cancelling a booking, over HTTP: the traveller who made a confirmed booking or its host cancels it, once; the booking
@@ -86,7 +87,7 @@ describe('cancelling a booking over the API', () => {
     const traveller = await tokenFor(api, 'cancel-traveller@example.test', ['traveller']);
     const other = await tokenFor(api, 'cancel-other@example.test', ['traveller']);
     const id = await listing(api, host, 'moderate');
-    const booked = await bookStay(api, traveller, id, '2030-06-10', '2030-06-12');
+    const booked = await bookStay(api, traveller, id, inWindow('2030-06-10'), inWindow('2030-06-12'));
     expect(booked.status).toBe(201);
     const bookingId = booked.body.id as string;
 
@@ -94,7 +95,7 @@ describe('cancelling a booking over the API', () => {
       api,
       'POST',
       '/quotes',
-      { listingId: id, checkIn: '2030-06-10', checkOut: '2030-06-12', guests: 2 },
+      { listingId: id, checkIn: inWindow('2030-06-10'), checkOut: inWindow('2030-06-12'), guests: 2 },
       other,
     );
     expect(takenQuote.status).toBe(422);
@@ -108,7 +109,7 @@ describe('cancelling a booking over the API', () => {
       refund: { amount: read.body.cancellation.refundable, status: 'owed' },
     });
     expect(read.body.refund.amount).toBe(read.body.total);
-    expect((await bookStay(api, other, id, '2030-06-10', '2030-06-12')).status).toBe(201);
+    expect((await bookStay(api, other, id, inWindow('2030-06-10'), inWindow('2030-06-12'))).status).toBe(201);
   });
 
   it('the host cancels, everything is owed back; a second cancellation is refused as not cancellable', async () => {
@@ -116,7 +117,8 @@ describe('cancelling a booking over the API', () => {
     const host = await tokenFor(api, 'host-cancel-host@example.test', ['host']);
     const traveller = await tokenFor(api, 'host-cancel-traveller@example.test', ['traveller']);
     const id = await listing(api, host, 'strict');
-    const bookingId = (await bookStay(api, traveller, id, '2030-07-01', '2030-07-03')).body.id as string;
+    const bookingId = (await bookStay(api, traveller, id, inWindow('2030-07-01'), inWindow('2030-07-03'))).body
+      .id as string;
 
     expect((await call(api, 'POST', `/bookings/${bookingId}/cancel`, undefined, host)).status).toBe(204);
 
@@ -136,7 +138,8 @@ describe('cancelling a booking over the API', () => {
     const stranger = await tokenFor(api, 'refuse-stranger@example.test', ['traveller']);
     const id = await listing(api, host, 'flexible');
     expect((await call(api, 'PUT', `/listings/${id}/booking-mode`, { mode: 'request' }, host)).status).toBe(204);
-    const bookingId = (await bookStay(api, traveller, id, '2030-08-01', '2030-08-03')).body.id as string;
+    const bookingId = (await bookStay(api, traveller, id, inWindow('2030-08-01'), inWindow('2030-08-03'))).body
+      .id as string;
 
     expect((await call(api, 'POST', `/bookings/${bookingId}/cancel`, undefined, stranger)).status).toBe(404);
     expect((await call(api, 'POST', `/bookings/${bookingId}/cancel`, undefined, traveller)).status).toBe(409);

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { inWindow } from './fixtureDays';
 
 /**
  * The tourist tax and the quotes, over HTTP: the application boots on a free port over a database file of its own.
@@ -70,8 +71,8 @@ describe('the quotes API', () => {
     token: string | undefined,
     listingId: string,
     stay: { checkIn: string; checkOut: string; guests: number } = {
-      checkIn: '2030-06-01',
-      checkOut: '2030-06-04',
+      checkIn: inWindow('2030-06-01'),
+      checkOut: inWindow('2030-06-04'),
       guests: 2,
     },
   ) => call(api, 'POST', '/quotes', { listingId, ...stay }, token);
@@ -122,8 +123,8 @@ describe('the quotes API', () => {
     expect(read.body).toMatchObject({
       id: asked.body.id,
       listingId: id,
-      checkIn: '2030-06-01',
-      checkOut: '2030-06-04',
+      checkIn: inWindow('2030-06-01'),
+      checkOut: inWindow('2030-06-04'),
       guests: 2,
       nights: 3,
       cancellationPolicy: 'moderate',
@@ -177,7 +178,13 @@ describe('the quotes API', () => {
     const id = await listing(api, host);
 
     expect(
-      (await quoteStay(api, traveller, id, { checkIn: '2030-06-01', checkOut: '2030-06-04', guests: 5 })).status,
+      (
+        await quoteStay(api, traveller, id, {
+          checkIn: inWindow('2030-06-01'),
+          checkOut: inWindow('2030-06-04'),
+          guests: 5,
+        })
+      ).status,
     ).toBe(422);
     expect(
       (await quoteStay(api, traveller, id, { checkIn: '2020-06-01', checkOut: '2020-06-04', guests: 2 })).status,
@@ -189,7 +196,13 @@ describe('the quotes API', () => {
     expect((await quoteStay(api, traveller, id)).status).toBe(422);
     await call(api, 'PUT', `/listings/${id}/stay-limits`, { minNights: 1, maxNights: 365 }, host);
 
-    await call(api, 'POST', `/listings/${id}/block`, { from: '2030-06-02', to: '2030-06-03' }, host);
+    await call(
+      api,
+      'POST',
+      `/listings/${id}/block`,
+      { from: inWindow('2030-06-02'), to: inWindow('2030-06-03') },
+      host,
+    );
     const blocked = await quoteStay(api, traveller, id);
     expect(blocked.status).toBe(422);
   });
@@ -215,14 +228,20 @@ describe('the quotes API', () => {
     const traveller = await tokenFor(api, 'season-traveller@example.test', ['traveller']);
     const id = await listing(api, host);
 
-    const set = { from: '2030-06-02', to: '2030-06-04', nightlyPrice: 15000 };
+    const set = { from: inWindow('2030-06-02'), to: inWindow('2030-06-04'), nightlyPrice: 15000 };
     expect((await call(api, 'POST', `/listings/${id}/seasonal-prices`, set, host)).status).toBe(204);
 
-    const prices = await call(api, 'GET', `/listings/${id}/prices?from=2030-06-01&to=2030-06-04`, undefined, traveller);
+    const prices = await call(
+      api,
+      'GET',
+      `/listings/${id}/prices?from=${inWindow('2030-06-01')}&to=${inWindow('2030-06-04')}`,
+      undefined,
+      traveller,
+    );
     expect(prices.body).toEqual([
-      { date: '2030-06-01', nightlyPrice: 10000 },
-      { date: '2030-06-02', nightlyPrice: 15000 },
-      { date: '2030-06-03', nightlyPrice: 15000 },
+      { date: inWindow('2030-06-01'), nightlyPrice: 10000 },
+      { date: inWindow('2030-06-02'), nightlyPrice: 15000 },
+      { date: inWindow('2030-06-03'), nightlyPrice: 15000 },
     ]);
 
     const asked = await quoteStay(api, traveller, id);
@@ -234,7 +253,7 @@ describe('the quotes API', () => {
     const cleared = await call(
       api,
       'GET',
-      `/listings/${id}/prices?from=2030-06-01&to=2030-06-04`,
+      `/listings/${id}/prices?from=${inWindow('2030-06-01')}&to=${inWindow('2030-06-04')}`,
       undefined,
       traveller,
     );
@@ -251,7 +270,11 @@ describe('the quotes API', () => {
     const id = await listing(api, host);
     await call(api, 'PUT', `/listings/${id}/discounts`, { weeklyPercent: 10, monthlyPercent: 20 }, host);
 
-    const week = await quoteStay(api, traveller, id, { checkIn: '2030-06-01', checkOut: '2030-06-08', guests: 2 });
+    const week = await quoteStay(api, traveller, id, {
+      checkIn: inWindow('2030-06-01'),
+      checkOut: inWindow('2030-06-08'),
+      guests: 2,
+    });
     expect(week.status).toBe(201);
     const kept = await call(api, 'GET', `/quotes/${week.body.id}`, undefined, traveller);
     expect(kept.body.lines).toEqual([

@@ -23,6 +23,7 @@ import { ListingNotSaveable } from '@Contexts/Listings/Domain/Favourites/Favouri
 import { StayLimitsFields } from '@Contexts/Listings/Domain/Listing/StayLimits';
 import { TouristTaxFields } from '@Contexts/Listings/Domain/Listing/TouristTax';
 import { DiscountsFields } from '@Contexts/Listings/Domain/Listing/Discounts';
+import { BookingWindowFields } from '@Contexts/Listings/Domain/Listing/BookingWindow';
 import { HouseRulesFields } from '@Contexts/Listings/Domain/Listing/HouseRules';
 import {
   ArchiveListingCommandEvent,
@@ -36,6 +37,8 @@ import {
   DeclareTouristTaxCommandHandler,
   SetDiscountsCommandEvent,
   SetDiscountsCommandHandler,
+  SetBookingWindowCommandEvent,
+  SetBookingWindowCommandHandler,
   DescribeListingCommandHandler,
   DraftListingCommandEvent,
   DraftListingCommandHandler,
@@ -183,6 +186,22 @@ export class ListingController {
         id: req.params.id,
         weeklyPercent: req.body.weeklyPercent,
         monthlyPercent: req.body.monthlyPercent,
+      }),
+      req.executionContext,
+    );
+    return this.answerNoContent(reply, result);
+  }
+
+  async setBookingWindow(
+    req: FastifyRequest<{ Params: { id: string }; Body: BookingWindowFields }>,
+    reply: FastifyReply,
+  ) {
+    const result = await answerAtOnce(
+      this.#module.getCommand(SetBookingWindowCommandHandler),
+      SetBookingWindowCommandEvent.set({
+        id: req.params.id,
+        minNoticeDays: req.body.minNoticeDays,
+        maxAdvanceDays: req.body.maxAdvanceDays,
       }),
       req.executionContext,
     );

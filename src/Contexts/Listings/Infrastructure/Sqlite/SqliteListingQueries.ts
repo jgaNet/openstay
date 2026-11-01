@@ -39,6 +39,8 @@ type ViewRow = {
   longitude: number | null;
   weekly_discount: number;
   monthly_discount: number;
+  booking_window_min_notice: number;
+  booking_window_max_advance: number;
 };
 
 type SeasonRow = {
@@ -52,7 +54,7 @@ function toSeason(row: SeasonRow): SeasonFields {
 }
 
 const COLUMNS =
-  'id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, min_nights, max_nights, tourist_tax, booking_mode, amenities, house_pets, house_smoking, house_events, house_check_in_from, house_check_out_before, latitude, longitude, weekly_discount, monthly_discount';
+  'id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, min_nights, max_nights, tourist_tax, booking_mode, amenities, house_pets, house_smoking, house_events, house_check_in_from, house_check_out_before, latitude, longitude, weekly_discount, monthly_discount, booking_window_min_notice, booking_window_max_advance';
 
 /** What screens read of listings, from the reader connection: committed rows only. */
 export class SqliteListingQueries implements IListingQueries, IPublishedListingQueries, IListingTermsQueries {
@@ -190,5 +192,9 @@ function toView(row: ViewRow): ListingView {
         ? null
         : { latitude: Number(row.latitude), longitude: Number(row.longitude) },
     discounts: { weeklyPercent: Number(row.weekly_discount), monthlyPercent: Number(row.monthly_discount) },
+    bookingWindow: {
+      minNoticeDays: Number(row.booking_window_min_notice),
+      maxAdvanceDays: Number(row.booking_window_max_advance),
+    },
   };
 }

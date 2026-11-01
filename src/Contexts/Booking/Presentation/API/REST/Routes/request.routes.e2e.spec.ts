@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { inWindow } from './fixtureDays';
 
 /**
  * Booking in request mode, over HTTP: a listing is instant until its host says otherwise; a request holds its nights
@@ -118,22 +119,36 @@ describe('booking requests over the API', () => {
     const id = await listing(api, host);
     expect((await setMode(api, host, id, 'request')).status).toBe(204);
 
-    const asked = await bookStay(api, traveller, id, '2030-06-01', '2030-06-04');
+    const asked = await bookStay(api, traveller, id, inWindow('2030-06-01'), inWindow('2030-06-04'));
     expect(asked.status).toBe(201);
     const read = await call(api, 'GET', `/bookings/${asked.body.id}`, undefined, traveller);
     expect(read.body).toMatchObject({ status: 'requested' });
     expect(Date.parse(read.body.expiresAt)).toBeGreaterThan(Date.now());
 
     // The nights are held: another traveller cannot quote them, and the host cannot block them.
-    expect((await quoteFor(api, other, id, '2030-06-02', '2030-06-03')).status).toBe(422);
+    expect((await quoteFor(api, other, id, inWindow('2030-06-02'), inWindow('2030-06-03'))).status).toBe(422);
     expect(
-      (await call(api, 'POST', `/listings/${id}/block`, { from: '2030-06-01', to: '2030-06-02' }, host)).status,
+      (
+        await call(
+          api,
+          'POST',
+          `/listings/${id}/block`,
+          { from: inWindow('2030-06-01'), to: inWindow('2030-06-02') },
+          host,
+        )
+      ).status,
     ).toBe(422);
-    const calendar = await call(api, 'GET', `/listings/${id}/calendar?from=2030-06-01&to=2030-06-04`, undefined, other);
+    const calendar = await call(
+      api,
+      'GET',
+      `/listings/${id}/calendar?from=${inWindow('2030-06-01')}&to=${inWindow('2030-06-04')}`,
+      undefined,
+      other,
+    );
     expect(calendar.body.map((night: { date: string; available: boolean }) => [night.date, night.available])).toEqual([
-      ['2030-06-01', false],
-      ['2030-06-02', false],
-      ['2030-06-03', false],
+      [inWindow('2030-06-01'), false],
+      [inWindow('2030-06-02'), false],
+      [inWindow('2030-06-03'), false],
     ]);
 
     expect((await call(api, 'POST', `/bookings/${asked.body.id}/accept`, undefined, traveller)).status).toBe(403);
@@ -155,13 +170,13 @@ describe('booking requests over the API', () => {
     const id = await listing(api, host);
     await setMode(api, host, id, 'request');
 
-    const asked = await bookStay(api, traveller, id, '2030-06-01', '2030-06-04');
-    expect((await quoteFor(api, other, id, '2030-06-02', '2030-06-03')).status).toBe(422);
+    const asked = await bookStay(api, traveller, id, inWindow('2030-06-01'), inWindow('2030-06-04'));
+    expect((await quoteFor(api, other, id, inWindow('2030-06-02'), inWindow('2030-06-03'))).status).toBe(422);
 
     expect((await call(api, 'POST', `/bookings/${asked.body.id}/decline`, undefined, host)).status).toBe(204);
     expect((await call(api, 'GET', `/bookings/${asked.body.id}`, undefined, traveller)).body.status).toBe('declined');
 
-    expect((await bookStay(api, other, id, '2030-06-01', '2030-06-04')).status).toBe(201);
+    expect((await bookStay(api, other, id, inWindow('2030-06-01'), inWindow('2030-06-04'))).status).toBe(201);
   });
 
   it('a change of mode does not change a request already made; a later booking follows the new mode', async () => {
@@ -170,12 +185,12 @@ describe('booking requests over the API', () => {
     const traveller = await tokenFor(api, 'change-traveller@example.test', ['traveller']);
     const id = await listing(api, host);
     await setMode(api, host, id, 'request');
-    const asked = await bookStay(api, traveller, id, '2030-06-01', '2030-06-04');
+    const asked = await bookStay(api, traveller, id, inWindow('2030-06-01'), inWindow('2030-06-04'));
 
     expect((await setMode(api, host, id, 'instant')).status).toBe(204);
 
     expect((await call(api, 'GET', `/bookings/${asked.body.id}`, undefined, traveller)).body.status).toBe('requested');
-    const later = await bookStay(api, traveller, id, '2030-07-01', '2030-07-03');
+    const later = await bookStay(api, traveller, id, inWindow('2030-07-01'), inWindow('2030-07-03'));
     expect((await call(api, 'GET', `/bookings/${later.body.id}`, undefined, traveller)).body.status).toBe('confirmed');
   });
 
@@ -187,7 +202,7 @@ describe('booking requests over the API', () => {
     const other = await tokenFor(api, 'expire-other@example.test', ['traveller']);
     const id = await listing(api, host);
     await setMode(api, host, id, 'request');
-    const asked = await bookStay(api, traveller, id, '2030-06-01', '2030-06-04');
+    const asked = await bookStay(api, traveller, id, inWindow('2030-06-01'), inWindow('2030-06-04'));
     expect(asked.status).toBe(201);
 
     await new Promise(resolve => setTimeout(resolve, 1200));
@@ -198,7 +213,7 @@ describe('booking requests over the API', () => {
     expect((await call(api, 'POST', `/bookings/${asked.body.id}/accept`, undefined, host)).status).toBe(409);
     expect((await call(api, 'POST', `/bookings/${asked.body.id}/decline`, undefined, host)).status).toBe(409);
 
-    expect((await bookStay(api, other, id, '2030-06-01', '2030-06-04')).status).toBe(201);
+    expect((await bookStay(api, other, id, inWindow('2030-06-01'), inWindow('2030-06-04'))).status).toBe(201);
 
     const { bookingRequestSweep } = await import('@Contexts/Booking/module.local');
     expect(await bookingRequestSweep.run(app.executionContext('sweep-test'))).toBe(1);

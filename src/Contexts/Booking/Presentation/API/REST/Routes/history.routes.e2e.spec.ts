@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { inWindow } from './fixtureDays';
 
 /**
  * A booking's history and who may contact whom, over HTTP: every change of a booking's state is kept with who made it
@@ -92,7 +93,7 @@ describe('a booking history and contact details over the API', () => {
     const traveller = await tokenFor(api, 'instant-traveller@example.test', ['traveller']);
     const stranger = await tokenFor(api, 'instant-stranger@example.test', ['traveller']);
     const id = await listing(api, host, 'instant');
-    const bookingId = await bookStay(api, traveller, id, '2030-06-01', '2030-06-04');
+    const bookingId = await bookStay(api, traveller, id, inWindow('2030-06-01'), inWindow('2030-06-04'));
 
     const asTraveller = await call(api, 'GET', `/bookings/${bookingId}/history`, undefined, traveller);
     expect(asTraveller.status).toBe(200);
@@ -108,7 +109,7 @@ describe('a booking history and contact details over the API', () => {
     const host = await tokenFor(api, 'accept-history-host@example.test', ['host']);
     const traveller = await tokenFor(api, 'accept-history-traveller@example.test', ['traveller']);
     const id = await listing(api, host, 'request');
-    const bookingId = await bookStay(api, traveller, id, '2030-06-01', '2030-06-04');
+    const bookingId = await bookStay(api, traveller, id, inWindow('2030-06-01'), inWindow('2030-06-04'));
 
     const waiting = await call(api, 'GET', `/bookings/${bookingId}/history`, undefined, host);
     expect(waiting.body).toEqual([{ status: 'requested', by: expect.any(String), at: expect.any(String) }]);
@@ -128,7 +129,7 @@ describe('a booking history and contact details over the API', () => {
     const host = await tokenFor(api, 'decline-history-host@example.test', ['host']);
     const traveller = await tokenFor(api, 'decline-history-traveller@example.test', ['traveller']);
     const id = await listing(api, host, 'request');
-    const bookingId = await bookStay(api, traveller, id, '2030-06-01', '2030-06-04');
+    const bookingId = await bookStay(api, traveller, id, inWindow('2030-06-01'), inWindow('2030-06-04'));
 
     expect((await call(api, 'GET', `/bookings/${bookingId}`, undefined, traveller)).body.contact).toBeUndefined();
     expect((await call(api, 'POST', `/bookings/${bookingId}/decline`, undefined, host)).status).toBe(204);
@@ -149,7 +150,7 @@ describe('a booking history and contact details over the API', () => {
     const host = await tokenFor(api, 'expire-history-host@example.test', ['host']);
     const traveller = await tokenFor(api, 'expire-history-traveller@example.test', ['traveller']);
     const id = await listing(api, host, 'request');
-    const bookingId = await bookStay(api, traveller, id, '2030-06-01', '2030-06-04');
+    const bookingId = await bookStay(api, traveller, id, inWindow('2030-06-01'), inWindow('2030-06-04'));
 
     await new Promise(resolve => setTimeout(resolve, 1200));
 
@@ -172,7 +173,7 @@ describe('a booking history and contact details over the API', () => {
     const host = await tokenFor(api, hostEmail, ['host']);
     const traveller = await tokenFor(api, travellerEmail, ['traveller']);
     const id = await listing(api, host, 'instant');
-    const bookingId = await bookStay(api, traveller, id, '2030-06-01', '2030-06-04');
+    const bookingId = await bookStay(api, traveller, id, inWindow('2030-06-01'), inWindow('2030-06-04'));
 
     expect((await call(api, 'GET', `/bookings/${bookingId}`, undefined, traveller)).body.contact).toEqual({
       email: hostEmail,
@@ -200,7 +201,7 @@ describe('a booking history and contact details over the API', () => {
     const host = await tokenFor(api, 'legacy-host@example.test', ['host']);
     const traveller = await tokenFor(api, 'legacy-traveller@example.test', ['traveller']);
     const id = await listing(api, host, 'instant');
-    const bookingId = await bookStay(api, traveller, id, '2030-06-01', '2030-06-04');
+    const bookingId = await bookStay(api, traveller, id, inWindow('2030-06-01'), inWindow('2030-06-04'));
 
     // A booking written before the history was kept has no rows in booking_history.
     const { applicationDatabase } = await import('@Bootstrap/Fastify/database');

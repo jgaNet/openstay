@@ -62,6 +62,28 @@ export class StayLengthOutOfLimits extends Exception {
   }
 }
 
+/** A stay starts with the notice the listing takes, and no further ahead than it takes: its booking window. */
+export class StayOutsideBookingWindow extends Exception {
+  constructor({
+    checkIn,
+    notice,
+    minNoticeDays,
+    maxAdvanceDays,
+  }: {
+    checkIn: string;
+    notice: number;
+    minNoticeDays: number;
+    maxAdvanceDays: number;
+  }) {
+    super({
+      service: SERVICE,
+      type: 'StayOutsideBookingWindow',
+      message: 'A stay starts with the notice the listing takes, and no further ahead than it takes',
+      context: { checkIn, notice, minNoticeDays, maxAdvanceDays },
+    });
+  }
+}
+
 /** Every night of a stay can be booked: a night the host blocked, or one already taken, cannot be quoted. */
 export class NightUnavailable extends Exception {
   constructor({ night }: { night: string }) {

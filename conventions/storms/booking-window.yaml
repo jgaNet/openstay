@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: booking-window
 intent: A host says how much notice a stay needs and how far ahead it may start; a quote outside the window is refused.
-done: false
+done: true
 hotSpots:
 - question: Who knows today?
   decision: The quote's handler, with the time as a parameter, as for its validity (DOMAIN-NON-DETERMINISM); the window is
