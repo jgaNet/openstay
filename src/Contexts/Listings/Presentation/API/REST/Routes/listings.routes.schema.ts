@@ -1,0 +1,73 @@
+// The shapes only: which values are allowed (a title's length, a capacity's range, a policy's name) is the
+// domain's to refuse, behind the 202, as the operation's ERROR (API-BODY-SHAPE).
+
+const RefusedSchema = {
+  type: 'object',
+  properties: { message: { type: 'string' } },
+} as const;
+
+export const ListingBodySchema = {
+  type: 'object',
+  required: ['title', 'city', 'capacity', 'nightlyPrice', 'cleaningFee', 'cancellationPolicy'],
+  properties: {
+    title: { type: 'string' },
+    city: { type: 'string' },
+    capacity: { type: 'number' },
+    nightlyPrice: { type: 'number' },
+    cleaningFee: { type: 'number' },
+    cancellationPolicy: { type: 'string' },
+  },
+} as const;
+
+export const ListingParamsSchema = {
+  type: 'object',
+  required: ['id'],
+  properties: { id: { type: 'string' } },
+} as const;
+
+/** A command is accepted with its operation id; its outcome, and a created listing's id, are read at /operations. */
+export const AcceptedResSchema = {
+  202: {
+    description: 'Accepted: the outcome is read at GET /v1/operations/:operationId',
+    type: 'object',
+    required: ['operationId'],
+    properties: { operationId: { type: 'string', format: 'uuid' } },
+  },
+  400: RefusedSchema,
+} as const;
+
+const ListingItemSchema = {
+  type: 'object',
+  required: [
+    'id',
+    'hostId',
+    'title',
+    'city',
+    'capacity',
+    'nightlyPrice',
+    'cleaningFee',
+    'cancellationPolicy',
+    'status',
+  ],
+  properties: {
+    id: { type: 'string' },
+    hostId: { type: 'string' },
+    title: { type: 'string' },
+    city: { type: 'string' },
+    capacity: { type: 'number' },
+    nightlyPrice: { type: 'number' },
+    cleaningFee: { type: 'number' },
+    cancellationPolicy: { type: 'string' },
+    status: { type: 'string' },
+  },
+} as const;
+
+export const ListingResSchema = {
+  200: { description: 'Success', ...ListingItemSchema },
+  404: RefusedSchema,
+} as const;
+
+export const MyListingsResSchema = {
+  200: { description: 'Success', type: 'array', items: ListingItemSchema },
+  401: RefusedSchema,
+} as const;

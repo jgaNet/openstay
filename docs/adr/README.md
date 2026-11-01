@@ -7,6 +7,7 @@ why, what it costs, and when to revisit it.
 |---|---|
 | [1](0001-four-contexts-for-the-pilot.md) | Four contexts for the pilot, and how they relate |
 | [2](0002-accounts-on-sqlite-with-tracked-sign-up.md) | Accounts on SQLite: sign-up tracked, sign-in a token, operations at /v1/operations |
+| [3](0003-listings-asks-accounts-for-hosts-through-a-port.md) | Listings asks Accounts who is a host through a port; a listing is published again and keeps its first publication |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

@@ -1,0 +1,22 @@
+import { DomainEvent } from '@Architecture/Domain';
+
+/** What a lifecycle fact of a listing carries: the listing and its host, which is all a consumer needs today. */
+export interface ListingFactPayload {
+  listingId: string;
+  hostId: string;
+}
+
+/** A host drafted a place. The listing exists, and only its host sees it. */
+export class ListingDraftedEvent extends DomainEvent<ListingFactPayload> {}
+
+/** A host replaced the description of a listing. */
+export class ListingDescribedEvent extends DomainEvent<ListingFactPayload> {}
+
+/** A listing became published: travellers can find and book it. Recorded again after a suspension. */
+export class ListingPublishedEvent extends DomainEvent<ListingFactPayload> {}
+
+/** A published listing was suspended: nobody can book it until its host publishes it again. */
+export class ListingSuspendedEvent extends DomainEvent<ListingFactPayload> {}
+
+/** A listing was archived, from any state; it changes no more. */
+export class ListingArchivedEvent extends DomainEvent<ListingFactPayload> {}

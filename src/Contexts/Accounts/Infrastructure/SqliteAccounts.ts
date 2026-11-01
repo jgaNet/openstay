@@ -2,6 +2,8 @@ import { SqliteDatabase } from '@Architecture/Infrastructure/SQLite/SqliteDataba
 import { Email } from '@SharedKernel/Domain';
 
 import { Account } from '@Contexts/Accounts/Domain/Account';
+import { AccountRole } from '@Contexts/Accounts/Domain/AccountRoles';
+import { IAccountRoles } from '@Contexts/Accounts/Domain/Ports/IAccountRoles';
 import { IAccounts } from '@Contexts/Accounts/Application/Ports/IAccounts';
 import { IAccountQueries } from '@Contexts/Accounts/Application/Ports/IAccountQueries';
 import { AccountCredentials } from '@Contexts/Accounts/Application/ReadModel/AccountCredentials';
@@ -10,7 +12,7 @@ import { AccountReadModel } from '@Contexts/Accounts/Application/ReadModel/Accou
 type AccountRow = { id: string; email: string; password_hash: string; roles: string; version: number };
 
 /** The accounts in the application's database: the write side and the read side of one table. */
-export class SqliteAccounts implements IAccounts, IAccountQueries {
+export class SqliteAccounts implements IAccounts, IAccountQueries, IAccountRoles {
   constructor(private database: SqliteDatabase) {
     database.connection.exec(`
       CREATE TABLE IF NOT EXISTS accounts (
@@ -46,6 +48,12 @@ export class SqliteAccounts implements IAccounts, IAccountQueries {
       AccountRow | undefined;
     if (!row) return null;
     return { id: row.id, email: row.email, roles: JSON.parse(row.roles) };
+  }
+
+  async rolesOf(accountId: string): Promise<AccountRole[] | null> {
+    const row = this.database.connection.prepare('SELECT roles FROM accounts WHERE id = ?').get(accountId) as
+      Pick<AccountRow, 'roles'> | undefined;
+    return row ? (JSON.parse(row.roles) as AccountRole[]) : null;
   }
 
   async findCredentialsByEmail(email: string): Promise<AccountCredentials | null> {

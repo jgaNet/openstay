@@ -1,0 +1,70 @@
+import { FastifyReply, FastifyRequest } from 'fastify';
+
+import { Module } from '@Architecture/Application';
+import { CommandEvent } from '@Architecture/Domain';
+
+import { ListingFields } from '@Contexts/Listings/Domain/Listing/ListingDescription';
+import { ArchiveListingCommandEvent } from '@Contexts/Listings/Application/Commands/ArchiveListing/ArchiveListingCommandEvent';
+import { DescribeListingCommandEvent } from '@Contexts/Listings/Application/Commands/DescribeListing/DescribeListingCommandEvent';
+import { DraftListingCommandEvent } from '@Contexts/Listings/Application/Commands/DraftListing/DraftListingCommandEvent';
+import { PublishListingCommandEvent } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandEvent';
+import { SuspendListingCommandEvent } from '@Contexts/Listings/Application/Commands/SuspendListing/SuspendListingCommandEvent';
+import { GetListingQueryHandler } from '@Contexts/Listings/Application/Queries/GetListing/GetListingQueryHandler';
+import { GetMyListingsQueryHandler } from '@Contexts/Listings/Application/Queries/GetMyListings/GetMyListingsQueryHandler';
+
+type IdParams = { Params: { id: string } };
+
+/**
+ * The listings' HTTP face: every change is a command answered 202 with its operation id, and reading a listing
+ * or one's own listings is a query answered at once.
+ */
+export class FastifyListingController {
+  #module: Module;
+
+  constructor({ module }: { module: Module }) {
+    this.#module = module;
+  }
+
+  async draft(req: FastifyRequest<{ Body: ListingFields }>, reply: FastifyReply) {
+    return this.accept(reply, DraftListingCommandEvent.set(req.body), req);
+  }
+
+  async describe(req: FastifyRequest<IdParams & { Body: ListingFields }>, reply: FastifyReply) {
+    return this.accept(reply, DescribeListingCommandEvent.set({ listingId: req.params.id, ...req.body }), req);
+  }
+
+  async publish(req: FastifyRequest<IdParams>, reply: FastifyReply) {
+    return this.accept(reply, PublishListingCommandEvent.set({ listingId: req.params.id }), req);
+  }
+
+  async suspend(req: FastifyRequest<IdParams>, reply: FastifyReply) {
+    return this.accept(reply, SuspendListingCommandEvent.set({ listingId: req.params.id }), req);
+  }
+
+  async archive(req: FastifyRequest<IdParams>, reply: FastifyReply) {
+    return this.accept(reply, ArchiveListingCommandEvent.set({ listingId: req.params.id }), req);
+  }
+
+  async get(req: FastifyRequest<IdParams>, reply: FastifyReply) {
+    const result = await this.#module.getQuery(GetListingQueryHandler).handle(req.params.id, req.executionContext);
+
+    if (result.isFailure()) return reply.code(404).send({ message: result.error.message });
+    return result.data;
+  }
+
+  async mine(req: FastifyRequest, reply: FastifyReply) {
+    if (!req.executionContext.auth.subjectId) {
+      return reply.code(401).send({ message: 'Authentication required' });
+    }
+
+    const result = await this.#module.getQuery(GetMyListingsQueryHandler).handle(undefined, req.executionContext);
+
+    if (result.isFailure()) return reply.code(401).send({ message: result.error.message });
+    return result.data;
+  }
+
+  private accept(reply: FastifyReply, event: CommandEvent<unknown>, req: FastifyRequest) {
+    const operation = req.executionContext.eventBus.publish(event, req.executionContext);
+    return reply.code(202).send({ operationId: operation.id });
+  }
+}

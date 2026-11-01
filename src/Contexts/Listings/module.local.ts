@@ -1,7 +1,34 @@
 import { Module } from '@Architecture/Application';
+import { SqliteDatabase } from '@Architecture/Infrastructure/SQLite/SqliteDatabase';
 
-/**
- * The Listings context, declared by the strategic session before the first feature (conventions/domain.yaml).
- * It has no command, query or reaction yet: the features that need it bring them.
- */
-export const localListingsModule = new Module({ name: 'Listings' });
+import { accountRoles } from '@Contexts/Accounts/module.local';
+import { ArchiveListingCommandEvent } from '@Contexts/Listings/Application/Commands/ArchiveListing/ArchiveListingCommandEvent';
+import { ArchiveListingCommandHandler } from '@Contexts/Listings/Application/Commands/ArchiveListing/ArchiveListingCommandHandler';
+import { DescribeListingCommandEvent } from '@Contexts/Listings/Application/Commands/DescribeListing/DescribeListingCommandEvent';
+import { DescribeListingCommandHandler } from '@Contexts/Listings/Application/Commands/DescribeListing/DescribeListingCommandHandler';
+import { DraftListingCommandEvent } from '@Contexts/Listings/Application/Commands/DraftListing/DraftListingCommandEvent';
+import { DraftListingCommandHandler } from '@Contexts/Listings/Application/Commands/DraftListing/DraftListingCommandHandler';
+import { PublishListingCommandEvent } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandEvent';
+import { PublishListingCommandHandler } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandHandler';
+import { SuspendListingCommandEvent } from '@Contexts/Listings/Application/Commands/SuspendListing/SuspendListingCommandEvent';
+import { SuspendListingCommandHandler } from '@Contexts/Listings/Application/Commands/SuspendListing/SuspendListingCommandHandler';
+import { GetListingQueryHandler } from '@Contexts/Listings/Application/Queries/GetListing/GetListingQueryHandler';
+import { GetMyListingsQueryHandler } from '@Contexts/Listings/Application/Queries/GetMyListings/GetMyListingsQueryHandler';
+import { AccountsHosts } from '@Contexts/Listings/Infrastructure/AccountsHosts';
+import { SqliteListings } from '@Contexts/Listings/Infrastructure/SqliteListings';
+
+const listings = new SqliteListings(SqliteDatabase.shared);
+const hosts = new AccountsHosts(accountRoles);
+
+/** The Listings context: its commands, its queries, and the port it asks Accounts through (ADR 3). */
+export const localListingsModule = new Module({
+  name: 'Listings',
+  commands: [
+    { event: DraftListingCommandEvent, handlers: [new DraftListingCommandHandler(listings, hosts)] },
+    { event: DescribeListingCommandEvent, handlers: [new DescribeListingCommandHandler(listings)] },
+    { event: PublishListingCommandEvent, handlers: [new PublishListingCommandHandler(listings)] },
+    { event: SuspendListingCommandEvent, handlers: [new SuspendListingCommandHandler(listings)] },
+    { event: ArchiveListingCommandEvent, handlers: [new ArchiveListingCommandHandler(listings)] },
+  ],
+  queries: [new GetListingQueryHandler(listings), new GetMyListingsQueryHandler(listings)],
+});

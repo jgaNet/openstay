@@ -9,6 +9,7 @@ import { localAccountsModule, sessionTokens } from '@Contexts/Accounts/module.lo
 import { accountRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes';
 import { bearerAuthentication } from '@Contexts/Accounts/Presentation/API/REST/authenticate';
 import { localListingsModule } from '@Contexts/Listings/module.local';
+import { listingRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes';
 import { localBookingModule } from '@Contexts/Booking/module.local';
 import { localNotificationsModule } from '@Contexts/Notifications/module.local';
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
@@ -49,6 +50,7 @@ export async function createApplication({
     .registerModule(localBookingModule)
     .registerModule(localNotificationsModule)
     .registerRoutes('/accounts', accountRoutes, { accountsModule: localAccountsModule })
+    .registerRoutes('/listings', listingRoutes, { listingsModule: localListingsModule })
     .registerRoutes('/operations', operationRoutes, { operationsModule: localTrackerModule });
 
   await app.startModules();
