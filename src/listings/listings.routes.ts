@@ -63,6 +63,11 @@ function changeableListing(
   if (!account) {
     return SIGN_IN_REQUIRED;
   }
+  return changeableListingOf(listings, account, id);
+}
+
+/** The listing `account` may change, checked as `changeableListing` checks it, for an account already signed in. */
+export function changeableListingOf(listings: ListingStore, account: Account, id: string): Listing | Problem {
   const found = ownedListing(listings, id, account);
   if (isProblem(found)) {
     return found;

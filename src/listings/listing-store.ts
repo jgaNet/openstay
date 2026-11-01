@@ -72,6 +72,14 @@ function toListing(row: ListingRow): Listing {
 export class ListingStore {
   constructor(private readonly db: DatabaseSync) {}
 
+  /**
+   * Runs `work` in one write transaction, so that what it checks about the listings and their nights is still true when it
+   * writes. Nothing it writes is kept if it throws.
+   */
+  transaction<T>(work: () => T): T {
+    return transaction(this.db, work);
+  }
+
   create(hostId: string, description: ListingDescription): string {
     const id = randomUUID();
     this.db
@@ -178,25 +186,33 @@ export class ListingStore {
   }
 
   /**
-   * Blocks each of `nights` (dates written `YYYY-MM-DD`). A night already blocked stays blocked. A night that is booked, or
-   * held by a traveller, cannot be blocked: then nothing is blocked, and this answers which of the two it is.
+   * Blocks each of `nights` (dates written `YYYY-MM-DD`) in each of the listings `ids`. A night already blocked stays
+   * blocked. If any of the listings has a night that is booked, or held by a traveller, nothing is blocked in any of them,
+   * and this answers which of the two it is. Call it inside `transaction` when the listings were checked first.
    */
-  blockNights(id: string, nights: readonly string[]): 'blocked' | 'booked' | 'held' {
+  blockNightsIn(ids: readonly string[], nights: readonly string[]): 'blocked' | 'booked' | 'held' {
     const booked = this.db.prepare('SELECT 1 FROM booked_nights WHERE listing_id = ? AND night = ?');
     const insert = this.db.prepare('INSERT OR IGNORE INTO blocked_nights (listing_id, night) VALUES (?, ?)');
     return transaction(this.db, () => {
       expireRequests(this.db);
-      if (nights.some(night => booked.get(id, night) !== undefined)) {
+      if (ids.some(id => nights.some(night => booked.get(id, night) !== undefined))) {
         return 'booked';
       }
-      if (nights.some(night => isNightHeld(this.db, id, night))) {
+      if (ids.some(id => nights.some(night => isNightHeld(this.db, id, night)))) {
         return 'held';
       }
-      for (const night of nights) {
-        insert.run(id, night);
+      for (const id of ids) {
+        for (const night of nights) {
+          insert.run(id, night);
+        }
       }
       return 'blocked';
     });
+  }
+
+  /** Blocks each of `nights` in the listing `id`: see `blockNightsIn`. */
+  blockNights(id: string, nights: readonly string[]): 'blocked' | 'booked' | 'held' {
+    return this.blockNightsIn([id], nights);
   }
 
   /** Frees the blocked nights from `from` up to the night before `to`. A night not blocked is left as it is. */
@@ -204,17 +220,27 @@ export class ListingStore {
     this.db.prepare('DELETE FROM blocked_nights WHERE listing_id = ? AND night >= ? AND night < ?').run(id, from, to);
   }
 
-  /** Sets the nightly price of each of `nights`, in cents, replacing the price a night had from an earlier season. */
-  setSeasonalPrices(id: string, nights: readonly string[], nightlyPrice: number): void {
+  /**
+   * Sets the nightly price of each of `nights`, in cents, in each of the listings `ids`, replacing the price a night had
+   * from an earlier season.
+   */
+  setSeasonalPricesIn(ids: readonly string[], nights: readonly string[], nightlyPrice: number): void {
     const upsert = this.db.prepare(
       `INSERT INTO seasonal_prices (listing_id, night, nightly_price) VALUES (?, ?, ?)
        ON CONFLICT (listing_id, night) DO UPDATE SET nightly_price = excluded.nightly_price`,
     );
     transaction(this.db, () => {
-      for (const night of nights) {
-        upsert.run(id, night, nightlyPrice);
+      for (const id of ids) {
+        for (const night of nights) {
+          upsert.run(id, night, nightlyPrice);
+        }
       }
     });
+  }
+
+  /** Sets the nightly price of each of `nights`, in cents, in the listing `id`: see `setSeasonalPricesIn`. */
+  setSeasonalPrices(id: string, nights: readonly string[], nightlyPrice: number): void {
+    this.setSeasonalPricesIn([id], nights, nightlyPrice);
   }
 
   /** Clears the seasons of the nights from `from` up to the night before `to`: those nights cost the nightly price again. */
