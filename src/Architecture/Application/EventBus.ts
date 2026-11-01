@@ -2,7 +2,7 @@
  * EventBus: publishes events and routes them to the handlers subscribed to their name.
  *
  * Publishing returns an Operation: a handle on the asynchronous processing of that event,
- * which the Tracker context records so a client can poll `GET /v1/tracker/operations/:id`.
+ * which the Tracker context records so a client can poll `GET /v1/operations/:id`.
  *
  * Implementations: Infrastructure/EventBus/InMemoryEventBus.ts (plain in-process emitter)
  * and Contexts/Tracker/Infrastructure/TrackedEventBus.ts (a decorator that records every operation).

@@ -5,7 +5,7 @@ feature: accounts
 intent: >-
   Anyone signs up as a traveller, a host or both; a signed-in person reads their own account.
 
-done: false
+done: true
 
 hotSpots:
   - question: Is signing in a fact of the domain?

@@ -215,7 +215,7 @@ checklists:
       - >-
         A route answering `202 { operationId }`, its JSON schema, and the handler registered in
         `module.local.ts`. A create never answers its new id: the handler returns it, and the client reads it
-        as the operation's `result` at `GET /v1/tracker/operations/:id`.
+        as the operation's `result` at `GET /v1/operations/:id`.
       - >-
         An end-to-end case when the flow is user-visible, in
         `Presentation/API/REST/Routes/<things>.routes.e2e.spec.ts` beside the routes: it boots the application

@@ -14,6 +14,7 @@ import { Role } from '@SharedKernel/Domain';
 import { Application, ExecutionContext, Logger } from '@Architecture/Application';
 import { formatOf } from '@Architecture/Presentation/Format';
 import { InMemoryUnitOfWork } from '@Architecture/Infrastructure/UnitOfWork/InMemoryUnitOfWork';
+import { UnitOfWork } from '@Architecture/Application';
 
 const ANONYMOUS = { subjectId: '', role: Role.GUEST };
 
@@ -30,6 +31,11 @@ export interface FastifyApplicationOptions {
    * Without one, every caller is anonymous.
    */
   authenticate?(request: FastifyRequest): Promise<void>;
+  /**
+   * Makes the unit of work of each request's context: a request-scoped thing, so one per call.
+   * Without one, the in-memory unit of work (the tests' and the reference's default).
+   */
+  unitOfWork?: () => UnitOfWork;
 }
 
 /**
@@ -43,13 +49,24 @@ export class FastifyApplication extends Application {
   readonly logger: Logger;
   readonly apiPrefix: string;
   readonly port: number;
+  readonly #unitOfWork: () => UnitOfWork;
 
-  constructor({ logger, apiPrefix, port = 0, webOrigins = [], authenticate }: FastifyApplicationOptions) {
+  constructor({
+    logger,
+    apiPrefix,
+    port = 0,
+    webOrigins = [],
+    authenticate,
+    unitOfWork = () => new InMemoryUnitOfWork(),
+  }: FastifyApplicationOptions) {
     super();
     this.logger = logger;
     this.apiPrefix = apiPrefix;
     this.port = port;
-    this.fastify = Fastify({ logger: false });
+    this.#unitOfWork = unitOfWork;
+    // Bodies are checked for their shape only: a number sent for a string is a 400, not a string
+    // (the value rules are the domain's, and answer with its own exception).
+    this.fastify = Fastify({ logger: false, ajv: { customOptions: { coerceTypes: false } } });
 
     // Anonymous until the authentication says otherwise; without one, anonymous throughout.
     this.fastify.addHook('onRequest', async request => {
@@ -137,7 +154,7 @@ export class FastifyApplication extends Application {
       traceId,
       auth,
       eventBus: this.getEventBus(),
-      unitOfWork: new InMemoryUnitOfWork(),
+      unitOfWork: this.#unitOfWork(),
       logger: this.logger,
     });
   }
