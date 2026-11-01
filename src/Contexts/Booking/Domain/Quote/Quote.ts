@@ -122,6 +122,14 @@ export interface QuoteRequest {
   nightsFree: boolean;
 }
 
+/**
+ * Whether a quote is still valid at `at`: it is not past its `validUntil`, booked or not (ADR 29). The one rule the booking
+ * refuses a quote by and the read side shows a quote's validity from.
+ */
+export function quoteValidAt(quote: { validUntil: string }, at: string): boolean {
+  return Date.parse(at) < Date.parse(quote.validUntil);
+}
+
 /** The platform's line is always named, and is always zero: OpenStay takes no commission. */
 export const PLATFORM_LINE_LABEL = 'Platform share';
 

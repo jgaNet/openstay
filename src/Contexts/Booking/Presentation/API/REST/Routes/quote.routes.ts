@@ -60,6 +60,21 @@ const HouseRulesSchema = {
   },
 } as const;
 
+const QuoteSummarySchema = {
+  type: 'object',
+  required: ['id', 'listingId', 'checkIn', 'checkOut', 'guests', 'total', 'validUntil', 'valid'],
+  properties: {
+    id: { type: 'string' },
+    listingId: { type: 'string' },
+    checkIn: { type: 'string' },
+    checkOut: { type: 'string' },
+    guests: { type: 'number' },
+    total: { type: 'number' },
+    validUntil: { type: 'string' },
+    valid: { type: 'boolean', description: 'Not past its validUntil, booked or not' },
+  },
+} as const;
+
 const QuoteResSchema = {
   200: {
     description: 'Success',
@@ -111,6 +126,20 @@ export const quoteRoutes = function (
     '/quotes',
     { schema: { tags: ['quotes'], body: QuoteBodySchema, response: AcceptedResSchema } },
     controller.quote.bind(controller),
+  );
+
+  fastify.get(
+    '/quotes/mine',
+    {
+      schema: {
+        tags: ['quotes'],
+        response: {
+          200: { description: 'Success, the most recently given first', type: 'array', items: QuoteSummarySchema },
+          401: RefusedSchema,
+        },
+      },
+    },
+    controller.listMyQuotes.bind(controller),
   );
 
   fastify.get(

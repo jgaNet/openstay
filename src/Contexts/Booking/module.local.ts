@@ -25,6 +25,7 @@ import { QuoteStayCommandHandler } from '@Contexts/Booking/Application/Commands/
 import { UnblockNightsCommandEvent } from '@Contexts/Booking/Application/Commands/UnblockNights/UnblockNightsCommandEvent';
 import { UnblockNightsCommandHandler } from '@Contexts/Booking/Application/Commands/UnblockNights/UnblockNightsCommandHandler';
 import { GetBookingQueryHandler } from '@Contexts/Booking/Application/Queries/GetBooking/GetBookingQueryHandler';
+import { GetBookingConditionsQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingConditions/GetBookingConditionsQueryHandler';
 import { GetBookingHistoryQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingHistory/GetBookingHistoryQueryHandler';
 import { GetCalendarQueryHandler } from '@Contexts/Booking/Application/Queries/GetCalendar/GetCalendarQueryHandler';
 import { GetHostBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetHostBookings/GetHostBookingsQueryHandler';
@@ -32,6 +33,7 @@ import { GetHostOccupancyQueryHandler } from '@Contexts/Booking/Application/Quer
 import { GetListingBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetListingBookings/GetListingBookingsQueryHandler';
 import { GetMyBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyBookings/GetMyBookingsQueryHandler';
 import { GetMyHoldsQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyHolds/GetMyHoldsQueryHandler';
+import { GetMyQuotesQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyQuotes/GetMyQuotesQueryHandler';
 import { GetQuoteQueryHandler } from '@Contexts/Booking/Application/Queries/GetQuote/GetQuoteQueryHandler';
 import { SearchListingsQueryHandler } from '@Contexts/Booking/Application/Queries/SearchListings/SearchListingsQueryHandler';
 import { PublishBookingConfirmedHandler } from '@Contexts/Booking/Application/Events/PublishBookingConfirmedHandler';
@@ -148,11 +150,13 @@ export function createBookingModule({
       new GetQuoteQueryHandler(quotes),
       new GetBookingQueryHandler(bookings, contactDetails, listingTerms, collaborators),
       new GetBookingHistoryQueryHandler(bookings, listingTerms, collaborators),
+      new GetBookingConditionsQueryHandler(bookings, listingTerms, collaborators),
       new GetMyBookingsQueryHandler(bookings),
       new GetListingBookingsQueryHandler(listingTerms, bookings, collaborators),
       new GetHostBookingsQueryHandler(listingTerms, hosts, bookings),
       new GetHostOccupancyQueryHandler(listingTerms, hosts, calendars),
       new GetMyHoldsQueryHandler(holds),
+      new GetMyQuotesQueryHandler(quotes),
     ],
   });
 }

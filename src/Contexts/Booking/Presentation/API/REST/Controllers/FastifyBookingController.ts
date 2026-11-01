@@ -9,6 +9,7 @@ import { CancelBookingCommandEvent } from '@Contexts/Booking/Application/Command
 import { ChangeBookingDatesCommandEvent } from '@Contexts/Booking/Application/Commands/ChangeBookingDates/ChangeBookingDatesCommandEvent';
 import { DeclineBookingRequestCommandEvent } from '@Contexts/Booking/Application/Commands/DeclineBookingRequest/DeclineBookingRequestCommandEvent';
 import { GetBookingQueryHandler } from '@Contexts/Booking/Application/Queries/GetBooking/GetBookingQueryHandler';
+import { GetBookingConditionsQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingConditions/GetBookingConditionsQueryHandler';
 import { GetBookingHistoryQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingHistory/GetBookingHistoryQueryHandler';
 import { GetListingBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetListingBookings/GetListingBookingsQueryHandler';
 import { GetMyBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyBookings/GetMyBookingsQueryHandler';
@@ -65,6 +66,14 @@ export class FastifyBookingController {
   async getHistory(req: FastifyRequest<IdParams>, reply: FastifyReply) {
     const result = await this.#module
       .getQuery(GetBookingHistoryQueryHandler)
+      .handle(req.params.id, req.executionContext);
+    return this.answer(reply, result);
+  }
+
+  /** Every version of the conditions the booking was under, oldest first, to its traveller, its host and a member (ADR 29). */
+  async getConditions(req: FastifyRequest<IdParams>, reply: FastifyReply) {
+    const result = await this.#module
+      .getQuery(GetBookingConditionsQueryHandler)
       .handle(req.params.id, req.executionContext);
     return this.answer(reply, result);
   }

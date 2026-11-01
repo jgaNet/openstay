@@ -22,6 +22,9 @@ type QuoteRow = {
   valid_until: string;
 };
 
+const COLUMNS = `id, traveller_id, listing_id, check_in, check_out, guests, nights, lines, total,
+  cancellation_policy, house_rules, created_at, valid_until`;
+
 /**
  * The quotes in the application's database: one row per quote, written once. Its lines are kept as they were given, so a
  * quote reads back exactly as it was frozen (ADR 6), and a booking loads it to book from it (ADR 7).
@@ -44,6 +47,7 @@ export class SqliteQuotes implements IQuotes, IQuoteQueries {
         created_at TEXT NOT NULL,
         valid_until TEXT NOT NULL
       );
+      CREATE INDEX IF NOT EXISTS quotes_by_traveller ON quotes (traveller_id);
     `);
 
     // A quote made before house rules existed was given to a listing with none declared: the rules it has until its host declares them.
@@ -91,33 +95,38 @@ export class SqliteQuotes implements IQuotes, IQuoteQueries {
 
   async findById(id: string): Promise<QuoteReadModel | null> {
     const row = this.row(id);
-    if (!row) return null;
-    return {
-      id: row.id,
-      travellerId: row.traveller_id,
-      listingId: row.listing_id,
-      checkIn: row.check_in,
-      checkOut: row.check_out,
-      guests: row.guests,
-      nights: row.nights,
-      lines: JSON.parse(row.lines) as QuoteLine[],
-      total: row.total,
-      cancellationPolicy: row.cancellation_policy,
-      houseRules: JSON.parse(row.house_rules) as HouseRules,
-      validUntil: row.valid_until,
-    };
+    return row ? toReadModel(row) : null;
+  }
+
+  async findByTraveller(travellerId: string): Promise<QuoteReadModel[]> {
+    const rows = this.database.connection
+      .prepare(`SELECT ${COLUMNS} FROM quotes WHERE traveller_id = ? ORDER BY rowid DESC`)
+      .all(travellerId) as QuoteRow[];
+    return rows.map(toReadModel);
   }
 
   private row(id: string): QuoteRow | null {
-    const row = this.database.connection
-      .prepare(
-        `SELECT id, traveller_id, listing_id, check_in, check_out, guests, nights, lines, total,
-           cancellation_policy, house_rules, created_at, valid_until
-         FROM quotes WHERE id = ?`,
-      )
-      .get(id) as QuoteRow | undefined;
+    const row = this.database.connection.prepare(`SELECT ${COLUMNS} FROM quotes WHERE id = ?`).get(id) as
+      QuoteRow | undefined;
     return row ?? null;
   }
+}
+
+function toReadModel(row: QuoteRow): QuoteReadModel {
+  return {
+    id: row.id,
+    travellerId: row.traveller_id,
+    listingId: row.listing_id,
+    checkIn: row.check_in,
+    checkOut: row.check_out,
+    guests: row.guests,
+    nights: row.nights,
+    lines: JSON.parse(row.lines) as QuoteLine[],
+    total: row.total,
+    cancellationPolicy: row.cancellation_policy,
+    houseRules: JSON.parse(row.house_rules) as HouseRules,
+    validUntil: row.valid_until,
+  };
 }
 
 function toSnapshot(row: QuoteRow): QuoteSnapshot {

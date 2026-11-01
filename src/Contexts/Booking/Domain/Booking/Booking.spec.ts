@@ -1,4 +1,5 @@
 import { Booking, BookingSnapshot, contactShared } from '@Contexts/Booking/Domain/Booking/Booking';
+import { Quote, QuoteSnapshot, quoteValidAt } from '@Contexts/Booking/Domain/Quote/Quote';
 
 const TRAVELLER = 'tomas';
 const HOST = 'ines';
@@ -169,5 +170,114 @@ describe('contactShared: when the two parties of a booking may see each other (A
     expect(contactShared('requested')).toBe(false);
     expect(contactShared('declined')).toBe(false);
     expect(contactShared('expired')).toBe(false);
+  });
+});
+
+function quoteFor(overrides: Partial<QuoteSnapshot> = {}): Quote {
+  return Quote.fromSnapshot({
+    id: 'q-2',
+    travellerId: TRAVELLER,
+    listingId: 'loft',
+    checkIn: '2026-12-20',
+    checkOut: '2026-12-23',
+    guests: 2,
+    nights: 3,
+    lines: [
+      { label: 'Nights', for: 'host', amount: 36000 },
+      { label: 'Cleaning fee', for: 'host', amount: 3000 },
+      { label: 'Tourist tax', for: 'external', amount: 1500 },
+      { label: 'Platform share', for: 'platform', amount: 0 },
+    ],
+    total: 40500,
+    cancellationPolicy: 'strict',
+    houseRules: { pets: true, smoking: false, events: false, checkInFrom: '16:00', checkOutBefore: '10:00' },
+    createdAt: AT_5_DAYS,
+    validUntil: '2026-12-06T10:00:00.000Z',
+    ...overrides,
+  });
+}
+
+describe('Booking conditions: every version the booking was under, and who brought it (ADR 29)', () => {
+  it('keeps the first version when the booking is made: its traveller brought it, at the time it was made', () => {
+    const made = Booking.book({
+      request: {
+        travellerId: TRAVELLER,
+        quote: quoteFor({ validUntil: '2026-12-06T10:00:00.000Z' }),
+        listing: { hostId: HOST, published: true, requiresDecision: false },
+        idempotencyKey: null,
+      },
+      requestTtlSeconds: 3600,
+      at: AT_5_DAYS,
+    });
+
+    const versions = made.data?.pullConditionsVersions();
+    expect(versions).toEqual([
+      {
+        since: AT_5_DAYS,
+        by: TRAVELLER,
+        checkIn: '2026-12-20',
+        checkOut: '2026-12-23',
+        guests: 2,
+        lines: expect.any(Array),
+        total: 40500,
+        cancellationPolicy: 'strict',
+        houseRules: { pets: true, smoking: false, events: false, checkInFrom: '16:00', checkOutBefore: '10:00' },
+      },
+    ]);
+  });
+
+  it('keeps a version for a request too, when it is made and waiting for its host', () => {
+    const made = Booking.book({
+      request: {
+        travellerId: TRAVELLER,
+        quote: quoteFor({ validUntil: '2026-12-06T10:00:00.000Z' }),
+        listing: { hostId: HOST, published: true, requiresDecision: true },
+        idempotencyKey: null,
+      },
+      requestTtlSeconds: 3600,
+      at: AT_5_DAYS,
+    });
+
+    expect(made.data?.pullConditionsVersions()).toEqual([expect.objectContaining({ since: AT_5_DAYS, by: TRAVELLER })]);
+  });
+
+  it('adds a version when the traveller changes the dates, brought by the traveller, and keeps the first unchanged', () => {
+    const booking = confirmed();
+    booking.pullConditionsVersions();
+    const moved = quoteFor({ checkIn: '2026-12-15', checkOut: '2026-12-16', nights: 1, total: 15000 });
+
+    expect(booking.changeDates({ actorId: TRAVELLER, quote: moved, at: AT_5_DAYS }).isSuccess()).toBe(true);
+
+    expect(booking.pullConditionsVersions()).toEqual([
+      expect.objectContaining({
+        since: AT_5_DAYS,
+        by: TRAVELLER,
+        checkIn: '2026-12-15',
+        checkOut: '2026-12-16',
+        total: 15000,
+        cancellationPolicy: 'moderate',
+      }),
+    ]);
+  });
+
+  it('keeps no version for a change refused, and hands versions over once', () => {
+    const booking = confirmed();
+    expect(booking.changeDates({ actorId: HOST, quote: quoteFor(), at: AT_5_DAYS }).isFailure()).toBe(true);
+    expect(booking.pullConditionsVersions()).toEqual([]);
+
+    booking.changeDates({ actorId: TRAVELLER, quote: quoteFor(), at: AT_5_DAYS });
+    expect(booking.pullConditionsVersions()).toHaveLength(1);
+    expect(booking.pullConditionsVersions()).toEqual([]);
+    expect(Booking.fromSnapshot(booking.toSnapshot()).pullConditionsVersions()).toEqual([]);
+  });
+});
+
+describe('quoteValidAt: a quote is valid until its validUntil, booked or not (ADR 29)', () => {
+  it('is valid before its validUntil and not at or after it', () => {
+    const quote = quoteFor({ validUntil: '2026-12-06T10:00:00.000Z' });
+
+    expect(quoteValidAt(quote, '2026-12-06T09:59:59.999Z')).toBe(true);
+    expect(quoteValidAt(quote, '2026-12-06T10:00:00.000Z')).toBe(false);
+    expect(quoteValidAt(quote, '2026-12-07T00:00:00.000Z')).toBe(false);
   });
 });

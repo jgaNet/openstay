@@ -128,6 +128,34 @@ export const BookingSchema = {
   },
 } as const;
 
+const ConditionsEntrySchema = {
+  type: 'object',
+  required: [
+    'version',
+    'since',
+    'by',
+    'checkIn',
+    'checkOut',
+    'guests',
+    'lines',
+    'total',
+    'cancellationPolicy',
+    'houseRules',
+  ],
+  properties: {
+    version: { type: 'number', description: 'From 1: the booking itself, then one more with each change of dates' },
+    since: { type: 'string', description: 'When this version began' },
+    by: { type: 'string', description: 'The account that brought this version' },
+    checkIn: { type: 'string' },
+    checkOut: { type: 'string' },
+    guests: { type: 'number' },
+    lines: { type: 'array', items: BookingLineSchema },
+    total: { type: 'number' },
+    cancellationPolicy: { type: 'string' },
+    houseRules: HouseRulesSchema,
+  },
+} as const;
+
 const BookingsResSchema = {
   200: { description: 'Success', type: 'array', items: BookingSchema },
   401: RefusedSchema,
@@ -165,6 +193,22 @@ export const bookingRoutes = function (
       },
     },
     controller.getHistory.bind(controller),
+  );
+
+  fastify.get(
+    '/bookings/:id/conditions',
+    {
+      schema: {
+        tags: ['bookings'],
+        params: ParamsSchema,
+        response: {
+          200: { description: 'Success, oldest first', type: 'array', items: ConditionsEntrySchema },
+          401: RefusedSchema,
+          404: RefusedSchema,
+        },
+      },
+    },
+    controller.getConditions.bind(controller),
   );
 
   fastify.get(

@@ -22,7 +22,7 @@ import {
   RequestExpired,
 } from '@Contexts/Booking/Domain/Booking/BookingExceptions';
 import { CancelledBy, refundableOf } from '@Contexts/Booking/Domain/Booking/Refund';
-import { HouseRules, Quote, QuoteLine } from '@Contexts/Booking/Domain/Quote/Quote';
+import { HouseRules, Quote, quoteValidAt, QuoteLine } from '@Contexts/Booking/Domain/Quote/Quote';
 
 /**
  * Where a booking is. `confirmed`: booked at once, or accepted by its host. `requested`: waiting for its host until its
@@ -105,6 +105,23 @@ export interface StatusChange {
 }
 
 /**
+ * The conditions a booking was under from a moment: its stay, its lines, its total, its policy and its house rules, and who
+ * brought them and since when (ADR 29). The first version is the booking's own, brought by its traveller when it was made;
+ * a change of dates adds one, brought by the traveller who changed them. A version is written once and never changed.
+ */
+export interface ConditionsVersion {
+  since: string;
+  by: string;
+  checkIn: string;
+  checkOut: string;
+  guests: number;
+  lines: QuoteLine[];
+  total: number;
+  cancellationPolicy: string;
+  houseRules: HouseRules;
+}
+
+/**
  * Whether the two parties of a booking may see each other's contact details at this status: once it was confirmed, and not
  * before. A request that is waiting, declined or expired never shows them; a cancelled booking, which was confirmed, still does (ADR 10).
  */
@@ -144,6 +161,8 @@ export class Booking extends AggregateRoot {
   #refundOwed: boolean;
   /** The changes of state made since the booking was read, not yet kept by the store (ADR 10). */
   #changes: StatusChange[] = [];
+  /** The versions of conditions made since the booking was read, not yet kept by the store (ADR 29). */
+  #newConditions: ConditionsVersion[] = [];
 
   private constructor(state: Omit<BookingSnapshot, 'id'> & { id: Id }) {
     super(state.id, state.version);
@@ -185,7 +204,7 @@ export class Booking extends AggregateRoot {
     const { travellerId, quote, listing, idempotencyKey } = request;
 
     if (quote.travellerId !== travellerId) return Result.fail(new NotYourQuote());
-    if (Date.parse(at) >= Date.parse(quote.validUntil)) return Result.fail(new QuoteExpired());
+    if (!quoteValidAt(quote, at)) return Result.fail(new QuoteExpired());
     if (!listing.published) return Result.fail(new ListingNoLongerPublished());
 
     const waits = listing.requiresDecision;
@@ -212,6 +231,7 @@ export class Booking extends AggregateRoot {
       createdAt: at,
     });
     booking.changeTo(booking.#status, waits ? travellerId : null, at);
+    booking.keepConditions(at, travellerId);
     if (waits) {
       booking.record(
         BookingRequestedEvent.set({ ...booking.fact(), quoteId: booking.quoteId, expiresAt: booking.expiresAt }),
@@ -331,6 +351,7 @@ export class Booking extends AggregateRoot {
     this.#lines = quote.lines.map(line => ({ ...line }));
     this.#total = quote.total;
     this.changeTo('changed', actorId, at);
+    this.keepConditions(at, actorId);
     this.record(
       BookingDatesChangedEvent.set({
         ...this.fact(),
@@ -408,6 +429,16 @@ export class Booking extends AggregateRoot {
     return changes;
   }
 
+  /**
+   * The versions of conditions made since the booking was read, oldest first, handed over once: the store keeps them in the
+   * transaction of the save that makes them, numbered after the versions it holds (ADR 29). Records no domain event.
+   */
+  pullConditionsVersions(): ConditionsVersion[] {
+    const versions = this.#newConditions;
+    this.#newConditions = [];
+    return versions;
+  }
+
   toSnapshot(): BookingSnapshot {
     return {
       id: this._id.value,
@@ -456,6 +487,21 @@ export class Booking extends AggregateRoot {
   /** Keeps the change of state the behaviour made, with the account that made it and when (ADR 10). */
   private changeTo(status: HistoryStatus, by: string | null, at: string): void {
     this.#changes.push({ status, by, at });
+  }
+
+  /** Keeps the conditions the booking is under now as a new version, brought by `by` since `since` (ADR 29). */
+  private keepConditions(since: string, by: string): void {
+    this.#newConditions.push({
+      since,
+      by,
+      checkIn: this.#checkIn,
+      checkOut: this.#checkOut,
+      guests: this.guests,
+      lines: this.#lines.map(line => ({ ...line })),
+      total: this.#total,
+      cancellationPolicy: this.cancellationPolicy,
+      houseRules: { ...this.houseRules },
+    });
   }
 
   private fact(): BookingFactPayload {

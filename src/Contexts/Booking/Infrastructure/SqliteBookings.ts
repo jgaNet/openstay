@@ -3,11 +3,13 @@ import { SqliteDatabase } from '@Architecture/Infrastructure/SQLite/SqliteDataba
 
 import { IBookingQueries } from '@Contexts/Booking/Application/Ports/IBookingQueries';
 import { IBookings } from '@Contexts/Booking/Application/Ports/IBookings';
+import { BookingConditionsEntry } from '@Contexts/Booking/Application/ReadModel/BookingConditionsEntry';
 import { BookingHistoryEntry } from '@Contexts/Booking/Application/ReadModel/BookingHistoryEntry';
 import { BookingReadModel } from '@Contexts/Booking/Application/ReadModel/BookingReadModel';
 import {
   Booking,
   BookingSnapshot,
+  ConditionsVersion,
   BookingStatus,
   Cancellation,
   HistoryStatus,
@@ -43,6 +45,19 @@ type BookingRow = {
 };
 
 type HistoryRow = { status: HistoryStatus; by_account: string | null; at: string };
+
+type ConditionsRow = {
+  version: number;
+  since: string;
+  by_account: string;
+  check_in: string;
+  check_out: string;
+  guests: number;
+  lines: string;
+  total: number;
+  cancellation_policy: string;
+  house_rules: string;
+};
 
 const COLUMNS = `id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, nights, lines, total,
   cancellation_policy, status, expires_at, cancelled_by, cancelled_at, refundable, refund_owed, idempotency_key,
@@ -93,6 +108,20 @@ export class SqliteBookings implements IBookings, IBookingQueries {
         at TEXT NOT NULL
       );
       CREATE INDEX IF NOT EXISTS booking_history_by_booking ON booking_history (booking_id);
+      CREATE TABLE IF NOT EXISTS booking_conditions (
+        booking_id TEXT NOT NULL,
+        version INTEGER NOT NULL,
+        since TEXT NOT NULL,
+        by_account TEXT NOT NULL,
+        check_in TEXT NOT NULL,
+        check_out TEXT NOT NULL,
+        guests INTEGER NOT NULL,
+        lines TEXT NOT NULL,
+        total INTEGER NOT NULL,
+        cancellation_policy TEXT NOT NULL,
+        house_rules TEXT NOT NULL,
+        PRIMARY KEY (booking_id, version)
+      );
     `);
 
     // A database made before requests and cancellations existed holds only confirmed bookings, which have no time to expire
@@ -132,6 +161,46 @@ export class SqliteBookings implements IBookings, IBookingQueries {
       FROM bookings
       WHERE NOT EXISTS (SELECT 1 FROM booking_history WHERE booking_id = bookings.id)
       ORDER BY created_at, id;
+    `);
+
+    // The conditions a booking was under are kept with each version (ADR 29). A booking made before they were kept has its first version
+    // now: the quote it was booked from, as it was given, when the database still holds that quote (the module makes the quotes first);
+    // otherwise its own row, which is exact for a booking nobody changed and is the only one this can give to a booking whose quote is gone. A booking changed before they were kept has, as its latest
+    // version, the stay it was changed to, given when its last change was made. What was changed in between is not recoverable. Only
+    // bookings with no version get one, so each step runs once.
+    const quotesKept =
+      connection.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'quotes'").get() !== undefined;
+    connection.exec(
+      quotesKept
+        ? `INSERT INTO booking_conditions (booking_id, version, since, by_account, check_in, check_out, guests, lines, total,
+             cancellation_policy, house_rules)
+           SELECT b.id, 1, b.created_at, b.traveller_id,
+             COALESCE(q.check_in, b.check_in), COALESCE(q.check_out, b.check_out), b.guests,
+             COALESCE(q.lines, b.lines), COALESCE(q.total, b.total),
+             COALESCE(q.cancellation_policy, b.cancellation_policy), COALESCE(q.house_rules, b.house_rules)
+           FROM bookings b LEFT JOIN quotes q ON q.id = b.quote_id
+           WHERE NOT EXISTS (SELECT 1 FROM booking_conditions c WHERE c.booking_id = b.id)
+             AND (q.id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM booking_history h WHERE h.booking_id = b.id AND h.status = 'changed'))
+           ORDER BY b.created_at, b.id;`
+        : `INSERT INTO booking_conditions (booking_id, version, since, by_account, check_in, check_out, guests, lines, total,
+             cancellation_policy, house_rules)
+           SELECT id, 1, created_at, traveller_id, check_in, check_out, guests, lines, total, cancellation_policy, house_rules
+           FROM bookings
+           WHERE NOT EXISTS (SELECT 1 FROM booking_conditions c WHERE c.booking_id = bookings.id)
+             AND NOT EXISTS (SELECT 1 FROM booking_history h WHERE h.booking_id = bookings.id AND h.status = 'changed')
+           ORDER BY created_at, id;`,
+    );
+    connection.exec(`
+      INSERT INTO booking_conditions (booking_id, version, since, by_account, check_in, check_out, guests, lines, total,
+        cancellation_policy, house_rules)
+      SELECT b.id, 2,
+        (SELECT MAX(h.at) FROM booking_history h WHERE h.booking_id = b.id AND h.status = 'changed'),
+        b.traveller_id, b.check_in, b.check_out, b.guests, b.lines, b.total, b.cancellation_policy, b.house_rules
+      FROM bookings b
+      WHERE EXISTS (SELECT 1 FROM booking_history h WHERE h.booking_id = b.id AND h.status = 'changed')
+        AND EXISTS (SELECT 1 FROM booking_conditions c WHERE c.booking_id = b.id AND c.version = 1)
+        AND NOT EXISTS (SELECT 1 FROM booking_conditions c WHERE c.booking_id = b.id AND c.version = 2)
+      ORDER BY b.created_at, b.id;
     `);
   }
 
@@ -204,6 +273,7 @@ export class SqliteBookings implements IBookings, IBookingQueries {
       throw error;
     }
     this.keepChanges(s.id, booking.pullStatusChanges());
+    this.keepConditions(s.id, booking.pullConditionsVersions());
     return Result.ok();
   }
 
@@ -240,6 +310,27 @@ export class SqliteBookings implements IBookings, IBookingQueries {
     return rows.map(row => ({ status: row.status, by: row.by_account, at: row.at }));
   }
 
+  async conditionsOf(bookingId: string): Promise<BookingConditionsEntry[]> {
+    const rows = this.database.connection
+      .prepare(
+        `SELECT version, since, by_account, check_in, check_out, guests, lines, total, cancellation_policy, house_rules
+         FROM booking_conditions WHERE booking_id = ? ORDER BY version`,
+      )
+      .all(bookingId) as ConditionsRow[];
+    return rows.map(row => ({
+      version: row.version,
+      since: row.since,
+      by: row.by_account,
+      checkIn: row.check_in,
+      checkOut: row.check_out,
+      guests: row.guests,
+      lines: JSON.parse(row.lines) as QuoteLine[],
+      total: row.total,
+      cancellationPolicy: row.cancellation_policy,
+      houseRules: JSON.parse(row.house_rules) as HouseRules,
+    }));
+  }
+
   async findByTraveller(travellerId: string): Promise<BookingReadModel[]> {
     const rows = this.database.connection
       .prepare(`SELECT ${COLUMNS} FROM bookings WHERE traveller_id = ? ORDER BY rowid DESC`)
@@ -265,6 +356,37 @@ export class SqliteBookings implements IBookings, IBookingQueries {
       )
       .all(...listingIds, to, from) as BookingRow[];
     return rows.map(toReadModel);
+  }
+
+  /**
+   * Appends the versions of conditions a save made, numbered after the versions the booking already holds, in the transaction of the
+   * save that made them (ADR 29).
+   */
+  private keepConditions(bookingId: string, versions: ConditionsVersion[]): void {
+    const connection = this.database.connection;
+    const last = connection
+      .prepare('SELECT COALESCE(MAX(version), 0) AS last FROM booking_conditions WHERE booking_id = ?')
+      .get(bookingId) as { last: number };
+    const insert = connection.prepare(
+      `INSERT INTO booking_conditions (booking_id, version, since, by_account, check_in, check_out, guests, lines, total,
+         cancellation_policy, house_rules)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    versions.forEach((version, index) => {
+      insert.run(
+        bookingId,
+        last.last + index + 1,
+        version.since,
+        version.by,
+        version.checkIn,
+        version.checkOut,
+        version.guests,
+        JSON.stringify(version.lines),
+        version.total,
+        version.cancellationPolicy,
+        JSON.stringify(version.houseRules),
+      );
+    });
   }
 
   /** Appends the changes of state a save made, in the order they happened, to the booking's history (ADR 10). */

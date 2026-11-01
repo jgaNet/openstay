@@ -4,6 +4,7 @@ import { Module } from '@Architecture/Application';
 import { CommandEvent, NotAllowedException, NotFoundException } from '@Architecture/Domain';
 
 import { QuoteStayCommandEvent } from '@Contexts/Booking/Application/Commands/QuoteStay/QuoteStayCommandEvent';
+import { GetMyQuotesQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyQuotes/GetMyQuotesQueryHandler';
 import { GetQuoteQueryHandler } from '@Contexts/Booking/Application/Queries/GetQuote/GetQuoteQueryHandler';
 
 type IdParams = { Params: { id: string } };
@@ -31,6 +32,16 @@ export class FastifyQuoteController {
     if (result.isFailure()) {
       const code =
         result.error instanceof NotAllowedException ? 401 : result.error instanceof NotFoundException ? 404 : 400;
+      return reply.code(code).send({ message: result.error.message });
+    }
+    return result.data;
+  }
+
+  /** The signed-in traveller's own quotes, the most recently given first, each with whether it is still valid (ADR 29). */
+  async listMyQuotes(req: FastifyRequest, reply: FastifyReply) {
+    const result = await this.#module.getQuery(GetMyQuotesQueryHandler).handle(undefined, req.executionContext);
+    if (result.isFailure()) {
+      const code = result.error instanceof NotAllowedException ? 401 : 400;
       return reply.code(code).send({ message: result.error.message });
     }
     return result.data;

@@ -32,6 +32,7 @@ why, what it costs, and when to revisit it.
 | [25](0025-a-host-reads-the-bookings-and-occupancy-of-all-their-listings-through-ports.md) | A host reads the bookings of all their listings over a range of nights, and each listing's occupancy, through ports Booking owns: the listings through ListingTerms, the host check through Accounts' roles |
 | [27](0027-an-organisation-is-held-in-accounts-and-its-listings-move-by-listings-alone.md) | An organisation is an Accounts aggregate; Listings moves a listing into one, asking Accounts who owns it through a port, and Accounts keeps the listing ids from Listings' integration event |
 | [28](0028-an-organisation-s-members-act-on-its-listings-through-a-collaborators-port-in-each-context.md) | An organisation's members are held in Accounts; Listings and Booking ask what a member may do through a Collaborators port they own, and a manager acts through an `actsForHost` fact the aggregate checks |
+| [29](0029-a-booking-keeps-every-version-of-its-conditions-and-a-traveller-lists-their-quotes.md) | A booking keeps every version of its conditions as its own rows, written in its save, and a traveller lists their quotes by a query that decides validity at a time |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link
