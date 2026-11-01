@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { Account, AccountStore } from '../accounts/account-store';
 import { accountOf } from '../accounts/authentication';
 import { calendarOf, describeNights, describeStayLimits } from './calendar';
+import { describeBookingWindow } from './booking-window';
 import {
   describeBookingMode,
   describeListing,
@@ -366,6 +367,21 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
       return fail(reply, discounts);
     }
     listings.setDiscounts(found.id, discounts);
+    return reply.code(200).send(listings.find(found.id));
+  });
+
+  // The booking window: the host declares the fewest days of notice a stay needs and how many days ahead it may start, both
+  // at once, and they replace the ones declared before. A quote for a stay outside it is refused, and a search leaves it out.
+  api.put<{ Params: { id: string } }>('/listings/:id/booking-window', async (request, reply) => {
+    const found = changeableListing(listings, accounts, request.params.id, request.headers.authorization);
+    if (isProblem(found)) {
+      return fail(reply, found);
+    }
+    const window = describeBookingWindow(request.body);
+    if (isProblem(window)) {
+      return fail(reply, window);
+    }
+    listings.setBookingWindow(found.id, window);
     return reply.code(200).send(listings.find(found.id));
   });
 

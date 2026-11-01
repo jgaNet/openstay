@@ -16,6 +16,14 @@ interface Signed {
 }
 
 const PASSWORD = 'correct horse';
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** `YYYY-MM-DD` for the day `days` after today, in UTC. A stay must start within a listing's booking window, from today on. */
+const dayFromToday = (days: number): string => new Date(Date.now() + days * DAY_MS).toISOString().slice(0, 10);
+/** The check-in and check-out of a stay of `nights` nights starting `days` from today, as a query string. */
+const stayFromToday = (days: number, nights: number): string =>
+  `checkIn=${dayFromToday(days)}&checkOut=${dayFromToday(days + nights)}`;
+
 const description = {
   title: 'Sunny loft',
   city: 'Lisbon',
@@ -115,6 +123,7 @@ describe('searching listings', () => {
           amenities: [],
           houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
           discounts: { weeklyPercent: 0, monthlyPercent: 0 },
+          bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
           location: null,
         },
       ]);
@@ -166,8 +175,8 @@ describe('searching listings', () => {
   describe('the stay', () => {
     it('accepts a stay of one night, and any longer one', async () => {
       const id = await listing({});
-      expect(await found('?city=Lisbon&checkIn=2026-07-01&checkOut=2026-07-02')).toEqual([id]);
-      expect(await found('?city=Lisbon&checkIn=2026-07-01&checkOut=2026-07-10&guests=2')).toEqual([id]);
+      expect(await found(`?city=Lisbon&${stayFromToday(10, 1)}`)).toEqual([id]);
+      expect(await found(`?city=Lisbon&${stayFromToday(10, 9)}&guests=2`)).toEqual([id]);
     });
 
     it('refuses a check-in without a check-out, or a check-out without a check-in', async () => {
@@ -363,9 +372,7 @@ describe('searching listings', () => {
       await setPets(noAmenity, true);
 
       expect(
-        await found(
-          '?city=Lisbon&guests=2&maxPrice=10000&amenities=wifi,parking&pets=true&checkIn=2026-07-01&checkOut=2026-07-03',
-        ),
+        await found(`?city=Lisbon&guests=2&maxPrice=10000&amenities=wifi,parking&pets=true&${stayFromToday(10, 2)}`),
       ).toEqual([passes]);
     });
 
@@ -444,11 +451,7 @@ describe('searching listings', () => {
       await setAmenities(dear, ['wifi']);
       expect(await found(inBox(38, -10, 39, -9, '&guests=2&amenities=wifi&maxPrice=20000'))).toEqual([cheap, dear]);
       expect(await found(inBox(38, -10, 39, -9, '&maxPrice=10000'))).toEqual([tooSmall, cheap]);
-      expect(await found(inBox(38, -10, 39, -9, '&checkIn=2026-07-01&checkOut=2026-07-03'))).toEqual([
-        tooSmall,
-        cheap,
-        dear,
-      ]);
+      expect(await found(inBox(38, -10, 39, -9, `&${stayFromToday(10, 2)}`))).toEqual([tooSmall, cheap, dear]);
     });
 
     /** The host declares the amenities of a listing. */

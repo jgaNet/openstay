@@ -1,4 +1,5 @@
 import { Application, createApplication } from '../app';
+import { daysBetween } from '../listings/dates';
 
 interface Reply {
   status: number;
@@ -14,6 +15,14 @@ interface Signed {
 type Status = 'draft' | 'published' | 'suspended' | 'archived';
 
 const PASSWORD = 'correct horse';
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The day `date` (a 2026-07 date written here) moved to the same distance from today, in UTC. A search's stay must start
+ * within a listing's booking window, which counts from today, so these dates are kept ahead of today.
+ */
+const soon = (date: string): string =>
+  new Date(Date.now() + (10 + daysBetween('2026-07-01', date)) * DAY_MS).toISOString().slice(0, 10);
 const description = {
   title: 'Sunny loft',
   city: 'Lisbon',
@@ -319,29 +328,29 @@ describe('the host calendar', () => {
 
     it('leaves out a listing when one of the nights of the stay is blocked', async () => {
       const id = await listingIn('published');
-      await block(id, '2026-07-03', '2026-07-04');
-      expect(await found(stayed('2026-07-01', '2026-07-05'))).toEqual([]);
+      await block(id, soon('2026-07-03'), soon('2026-07-04'));
+      expect(await found(stayed(soon('2026-07-01'), soon('2026-07-05')))).toEqual([]);
     });
 
     it('still finds a listing whose blocked night is the check-out day or a night before the check-in', async () => {
       const id = await listingIn('published');
-      await block(id, '2026-07-05', '2026-07-06');
-      await block(id, '2026-06-30', '2026-07-01');
-      expect(await found(stayed('2026-07-01', '2026-07-05'))).toEqual([id]);
+      await block(id, soon('2026-07-05'), soon('2026-07-06'));
+      await block(id, soon('2026-06-30'), soon('2026-07-01'));
+      expect(await found(stayed(soon('2026-07-01'), soon('2026-07-05')))).toEqual([id]);
     });
 
     it('leaves out a listing whose stay limits the stay breaks, and finds one whose limits it meets', async () => {
       const id = await listingIn('published');
       await setLimits(id, { minNights: 3, maxNights: 5 });
-      expect(await found(stayed('2026-07-01', '2026-07-03'))).toEqual([]);
-      expect(await found(stayed('2026-07-01', '2026-07-04'))).toEqual([id]);
-      expect(await found(stayed('2026-07-01', '2026-07-06'))).toEqual([id]);
-      expect(await found(stayed('2026-07-01', '2026-07-07'))).toEqual([]);
+      expect(await found(stayed(soon('2026-07-01'), soon('2026-07-03')))).toEqual([]);
+      expect(await found(stayed(soon('2026-07-01'), soon('2026-07-04')))).toEqual([id]);
+      expect(await found(stayed(soon('2026-07-01'), soon('2026-07-06')))).toEqual([id]);
+      expect(await found(stayed(soon('2026-07-01'), soon('2026-07-07')))).toEqual([]);
     });
 
     it('ignores the blocked nights and the limits when a search gives no stay', async () => {
       const id = await listingIn('published');
-      await block(id, '2026-07-01', '2026-07-02');
+      await block(id, soon('2026-07-01'), soon('2026-07-02'));
       await setLimits(id, { minNights: 3, maxNights: 3 });
       expect(await found('?city=Lisbon')).toEqual([id]);
     });

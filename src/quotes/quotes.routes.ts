@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { AccountStore } from '../accounts/account-store';
 import { accountOf } from '../accounts/authentication';
+import { startsInWindow } from '../listings/booking-window';
 import { todayUtc } from '../listings/dates';
 import { Problem, isProblem } from '../listings/listing-description';
 import type { ListingStore } from '../listings/listing-store';
@@ -55,13 +56,21 @@ export function registerQuoteRoutes(
     if (guests > listing.capacity) {
       return fail(reply, { status: 422, error: `the listing takes at most ${listing.capacity} guests` });
     }
-    if (range.from < todayUtc()) {
+    const today = todayUtc();
+    if (range.from < today) {
       return fail(reply, { status: 422, error: 'the check-in cannot be before today' });
     }
     if (nights < listing.minNights || nights > listing.maxNights) {
       return fail(reply, {
         status: 422,
         error: `the listing takes stays of ${listing.minNights} to ${listing.maxNights} nights`,
+      });
+    }
+    if (!startsInWindow(listing.bookingWindow, range.from, today)) {
+      const { minNoticeDays, maxAdvanceDays } = listing.bookingWindow;
+      return fail(reply, {
+        status: 422,
+        error: `the listing takes stays that start from ${minNoticeDays} to ${maxAdvanceDays} days from today`,
       });
     }
     if (listings.unavailableNights(listing.id, range.from, range.to).size > 0) {

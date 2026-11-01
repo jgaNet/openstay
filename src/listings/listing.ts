@@ -1,4 +1,5 @@
 import type { Amenity } from './amenities';
+import type { BookingWindow } from './booking-window';
 import type { Discounts } from './discounts';
 import type { HouseRules } from './house-rules';
 import type { Location } from './location';
@@ -40,6 +41,8 @@ export interface Listing extends ListingDescription {
   readonly houseRules: HouseRules;
   /** The long-stay discounts the host declares. 0 for both until declared. */
   readonly discounts: Discounts;
+  /** How soon and how far ahead a stay may start. Notice 0 and 365 days ahead until the host sets them. */
+  readonly bookingWindow: BookingWindow;
   /** Where the listing is, placed by its host. `null` until placed: such a listing is never found by an area. */
   readonly location: Location | null;
 }

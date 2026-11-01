@@ -3,6 +3,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import { expireRequests } from '../bookings/request-expiry';
 import { transaction } from '../database';
 import type { StayLimits } from './calendar';
+import { todayUtc } from './dates';
+import type { BookingWindow } from './booking-window';
 import type { Discounts } from './discounts';
 import { Amenity, AMENITIES } from './amenities';
 import type { Location } from './location';
@@ -28,6 +30,8 @@ interface ListingRow {
   house_rules: string;
   weekly_discount_percent: number;
   monthly_discount_percent: number;
+  min_notice_days: number;
+  max_advance_days: number;
   latitude: number | null;
   longitude: number | null;
 }
@@ -50,6 +54,7 @@ function toListing(row: ListingRow): Listing {
     amenities: JSON.parse(row.amenities) as Amenity[],
     houseRules: JSON.parse(row.house_rules) as HouseRules,
     discounts: { weeklyPercent: row.weekly_discount_percent, monthlyPercent: row.monthly_discount_percent },
+    bookingWindow: { minNoticeDays: row.min_notice_days, maxAdvanceDays: row.max_advance_days },
     location:
       row.latitude === null || row.longitude === null ? null : { latitude: row.latitude, longitude: row.longitude },
   };
@@ -130,6 +135,13 @@ export class ListingStore {
     this.db
       .prepare('UPDATE listings SET weekly_discount_percent = ?, monthly_discount_percent = ? WHERE id = ?')
       .run(discounts.weeklyPercent, discounts.monthlyPercent, id);
+  }
+
+  /** Records the booking window of a listing, both values at once. */
+  setBookingWindow(id: string, window: BookingWindow): void {
+    this.db
+      .prepare('UPDATE listings SET min_notice_days = ?, max_advance_days = ? WHERE id = ?')
+      .run(window.minNoticeDays, window.maxAdvanceDays, id);
   }
 
   /** Replaces the amenities of a listing. They are kept in the order of `AMENITIES`. */
@@ -222,13 +234,15 @@ export class ListingStore {
    * The published listings with room for `guests`, in the city (whatever its case) when the search gives one, and in the
    * area when it gives one, in the order a search gives them:
    * the lowest nightly price first, then the one published first, then by id. With a `stay`, a listing is left out
-   * when one of the stay's nights is blocked or booked, or when the stay is shorter or longer than the listing's stay
-   * limits. A night of a request that has expired is free. The filters leave out more: a listing whose nightly price is
+   * when one of the stay's nights is blocked or booked, when the stay is shorter or longer than the listing's stay
+   * limits, or when the check-in is less notice or further ahead than the listing's booking window allows, counted from
+   * today. A night of a request that has expired is free. The filters leave out more: a listing whose nightly price is
    * above `maxPrice`, one that lacks any of the `amenities`, and, when `pets` is asked, one that does not allow pets.
    */
   searchPublished(search: ListingSearch): Listing[] {
     expireRequests(this.db);
     const { city, area, guests, stay, maxPrice, amenities, pets } = search;
+    const today = todayUtc();
     const conditions = ["status = 'published'", 'capacity >= ?'];
     const values: (string | number)[] = [guests];
     if (city !== undefined) {
@@ -248,8 +262,22 @@ export class ListingStore {
            WHERE blocked_nights.listing_id = listings.id AND blocked_nights.night >= ? AND blocked_nights.night < ?)`,
         `NOT EXISTS (SELECT 1 FROM booked_nights
            WHERE booked_nights.listing_id = listings.id AND booked_nights.night >= ? AND booked_nights.night < ?)`,
+        // The check-in is no earlier than today plus the notice, and no later than today plus the most days ahead.
+        "date(?, '+' || min_notice_days || ' days') <= ?",
+        "? <= date(?, '+' || max_advance_days || ' days')",
       );
-      values.push(stay.nights, stay.nights, stay.checkIn, stay.checkOut, stay.checkIn, stay.checkOut);
+      values.push(
+        stay.nights,
+        stay.nights,
+        stay.checkIn,
+        stay.checkOut,
+        stay.checkIn,
+        stay.checkOut,
+        today,
+        stay.checkIn,
+        stay.checkIn,
+        today,
+      );
     }
     if (maxPrice !== undefined) {
       conditions.push('nightly_price <= ?');

@@ -196,6 +196,9 @@ export function openDatabase(path: string): DatabaseSync {
     ['longitude', 'REAL'],
     ['weekly_discount_percent', 'INTEGER NOT NULL DEFAULT 0'],
     ['monthly_discount_percent', 'INTEGER NOT NULL DEFAULT 0'],
+    // A listing made before its booking window has no notice to give and takes a stay up to a year ahead.
+    ['min_notice_days', 'INTEGER NOT NULL DEFAULT 0'],
+    ['max_advance_days', 'INTEGER NOT NULL DEFAULT 365'],
   ]);
   // A quote and a booking made before house rules existed show the defaults, the rules every listing had then.
   addColumnsMissing('quotes', [['house_rules', `TEXT NOT NULL DEFAULT '${JSON.stringify(DEFAULT_HOUSE_RULES)}'`]]);
