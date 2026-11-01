@@ -1,4 +1,4 @@
-import { Booking, BookingSnapshot } from '@Contexts/Booking/Domain/Booking/Booking';
+import { Booking, BookingSnapshot, contactShared } from '@Contexts/Booking/Domain/Booking/Booking';
 
 const TRAVELLER = 'tomas';
 const HOST = 'ines';
@@ -105,5 +105,68 @@ describe('Booking.cancel', () => {
     const booking = confirmed();
     expect(booking.cancellation).toBeNull();
     expect(booking.refund).toBeNull();
+  });
+});
+
+const EXPIRES = '2026-12-08T10:00:00.000Z';
+const AFTER_EXPIRY = '2026-12-09T10:00:00.000Z';
+
+describe('Booking history: the changes of its state, as they happened (ADR 10)', () => {
+  it('records a cancellation by the account that made it, at the time it was made', () => {
+    const booking = confirmed();
+    booking.cancel({ actorId: TRAVELLER, at: AT_5_DAYS });
+
+    expect(booking.pullStatusChanges()).toEqual([{ status: 'cancelled', by: TRAVELLER, at: AT_5_DAYS }]);
+  });
+
+  it('records an accepted request as confirmed by its host', () => {
+    const waiting = confirmed({ status: 'requested', expiresAt: EXPIRES });
+    waiting.accept({ actorId: HOST, at: AT_5_DAYS });
+
+    expect(waiting.pullStatusChanges()).toEqual([{ status: 'confirmed', by: HOST, at: AT_5_DAYS }]);
+  });
+
+  it('records a declined request as declined by its host', () => {
+    const waiting = confirmed({ status: 'requested', expiresAt: EXPIRES });
+    waiting.decline({ actorId: HOST, at: AT_5_DAYS });
+
+    expect(waiting.pullStatusChanges()).toEqual([{ status: 'declined', by: HOST, at: AT_5_DAYS }]);
+  });
+
+  it('records an expired request by nobody, at the moment its time ran out, not when the sweep got to it', () => {
+    const waiting = confirmed({ status: 'requested', expiresAt: EXPIRES });
+    waiting.expire({ at: AFTER_EXPIRY });
+
+    expect(waiting.pullStatusChanges()).toEqual([{ status: 'expired', by: null, at: EXPIRES }]);
+  });
+
+  it('records nothing for a refused decision or a sweep that finds nothing to do', () => {
+    const booking = confirmed();
+    expect(booking.cancel({ actorId: 'rita', at: AT_5_DAYS }).isFailure()).toBe(true);
+    expect(booking.expire({ at: AFTER_EXPIRY }).isSuccess()).toBe(true);
+
+    expect(booking.pullStatusChanges()).toEqual([]);
+  });
+
+  it('hands its changes over once, and keeps none of them in its snapshot', () => {
+    const booking = confirmed();
+    booking.cancel({ actorId: TRAVELLER, at: AT_5_DAYS });
+
+    expect(booking.pullStatusChanges()).toHaveLength(1);
+    expect(booking.pullStatusChanges()).toEqual([]);
+    expect(Booking.fromSnapshot(booking.toSnapshot()).pullStatusChanges()).toEqual([]);
+  });
+});
+
+describe('contactShared: when the two parties of a booking may see each other (ADR 10)', () => {
+  it('shares it once a booking was confirmed, and still after its cancellation', () => {
+    expect(contactShared('confirmed')).toBe(true);
+    expect(contactShared('cancelled')).toBe(true);
+  });
+
+  it('never shares it while a request waits, or once it was declined or expired', () => {
+    expect(contactShared('requested')).toBe(false);
+    expect(contactShared('declined')).toBe(false);
+    expect(contactShared('expired')).toBe(false);
   });
 });

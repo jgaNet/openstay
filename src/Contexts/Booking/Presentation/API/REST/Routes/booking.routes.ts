@@ -42,6 +42,16 @@ const BookingLineSchema = {
   },
 } as const;
 
+const HistoryEntrySchema = {
+  type: 'object',
+  required: ['status', 'by', 'at'],
+  properties: {
+    status: { type: 'string' },
+    by: { type: ['string', 'null'], description: 'The account that made the change, or null when nobody did' },
+    at: { type: 'string' },
+  },
+} as const;
+
 const BookingSchema = {
   type: 'object',
   required: [
@@ -87,6 +97,12 @@ const BookingSchema = {
         status: { type: 'string' },
       },
     },
+    contact: {
+      type: 'object',
+      description: 'Given once the booking was confirmed, to each party: the email of the other one, as it signed up',
+      required: ['email'],
+      properties: { email: { type: 'string' } },
+    },
   },
 } as const;
 
@@ -111,6 +127,22 @@ export const bookingRoutes = function (
     '/bookings',
     { schema: { tags: ['bookings'], body: BookBodySchema, response: AcceptedResSchema } },
     controller.book.bind(controller),
+  );
+
+  fastify.get(
+    '/bookings/:id/history',
+    {
+      schema: {
+        tags: ['bookings'],
+        params: ParamsSchema,
+        response: {
+          200: { description: 'Success, oldest first', type: 'array', items: HistoryEntrySchema },
+          401: RefusedSchema,
+          404: RefusedSchema,
+        },
+      },
+    },
+    controller.getHistory.bind(controller),
   );
 
   fastify.get(

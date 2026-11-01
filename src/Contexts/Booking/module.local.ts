@@ -1,7 +1,7 @@
 import { Module } from '@Architecture/Application';
 import { SqliteDatabase } from '@Architecture/Infrastructure/SQLite/SqliteDatabase';
 
-import { accountRoles } from '@Contexts/Accounts/module.local';
+import { accountContacts, accountRoles } from '@Contexts/Accounts/module.local';
 import { AcceptBookingRequestCommandEvent } from '@Contexts/Booking/Application/Commands/AcceptBookingRequest/AcceptBookingRequestCommandEvent';
 import { AcceptBookingRequestCommandHandler } from '@Contexts/Booking/Application/Commands/AcceptBookingRequest/AcceptBookingRequestCommandHandler';
 import { BlockNightsCommandEvent } from '@Contexts/Booking/Application/Commands/BlockNights/BlockNightsCommandEvent';
@@ -17,12 +17,14 @@ import { QuoteStayCommandHandler } from '@Contexts/Booking/Application/Commands/
 import { UnblockNightsCommandEvent } from '@Contexts/Booking/Application/Commands/UnblockNights/UnblockNightsCommandEvent';
 import { UnblockNightsCommandHandler } from '@Contexts/Booking/Application/Commands/UnblockNights/UnblockNightsCommandHandler';
 import { GetBookingQueryHandler } from '@Contexts/Booking/Application/Queries/GetBooking/GetBookingQueryHandler';
+import { GetBookingHistoryQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingHistory/GetBookingHistoryQueryHandler';
 import { GetCalendarQueryHandler } from '@Contexts/Booking/Application/Queries/GetCalendar/GetCalendarQueryHandler';
 import { GetListingBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetListingBookings/GetListingBookingsQueryHandler';
 import { GetMyBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyBookings/GetMyBookingsQueryHandler';
 import { GetQuoteQueryHandler } from '@Contexts/Booking/Application/Queries/GetQuote/GetQuoteQueryHandler';
 import { SearchListingsQueryHandler } from '@Contexts/Booking/Application/Queries/SearchListings/SearchListingsQueryHandler';
 import { ExpireBookingRequestsSweep } from '@Contexts/Booking/Application/Sweeps/ExpireBookingRequestsSweep';
+import { AccountsContactDetails } from '@Contexts/Booking/Infrastructure/AccountsContactDetails';
 import { AccountsTravellers } from '@Contexts/Booking/Infrastructure/AccountsTravellers';
 import { ListingsAsTerms } from '@Contexts/Booking/Infrastructure/ListingsAsTerms';
 import { SqliteBookings } from '@Contexts/Booking/Infrastructure/SqliteBookings';
@@ -35,6 +37,7 @@ const calendars = new SqliteCalendars(SqliteDatabase.shared);
 const quotes = new SqliteQuotes(SqliteDatabase.shared);
 const bookings = new SqliteBookings(SqliteDatabase.shared);
 const travellers = new AccountsTravellers(accountRoles);
+const contactDetails = new AccountsContactDetails(accountContacts);
 
 /**
  * The sweep that expires the requests nobody decided in time (ADR 8). It is not a command: the composition root runs it on a
@@ -48,7 +51,8 @@ export const expireBookingRequests = new ExpireBookingRequestsSweep(bookings, ca
  * quotes, which a traveller asks for and reads, asking Accounts whether the caller is a traveller through a port it owns
  * (Travellers, ADR 6); and the bookings, which a traveller books from a quote, the calendar taking its nights in the same
  * transaction (ADR 7). A booking in a request listing waits for its host, who accepts or declines it; a request its host
- * leaves undecided expires (ADR 8).
+ * leaves undecided expires (ADR 8). Each change of a booking's state is kept with who made it and when, and read as its history;
+ * once a booking is confirmed, its parties read each other's email, asked of Accounts through a port Booking owns (ADR 10).
  *
  * The validity of a quote and the time a request waits are facts of the deployment, so the module is made by the composition
  * root, which reads `QUOTE_TTL_SECONDS` and `BOOKING_REQUEST_TTL_SECONDS` and gives them here.
@@ -90,7 +94,8 @@ export function createBookingModule({
       new SearchListingsQueryHandler(listingTerms, calendars),
       new GetCalendarQueryHandler(listingTerms, calendars),
       new GetQuoteQueryHandler(quotes),
-      new GetBookingQueryHandler(bookings),
+      new GetBookingQueryHandler(bookings, contactDetails),
+      new GetBookingHistoryQueryHandler(bookings),
       new GetMyBookingsQueryHandler(bookings),
       new GetListingBookingsQueryHandler(listingTerms, bookings),
     ],

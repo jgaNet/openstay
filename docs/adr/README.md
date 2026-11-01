@@ -14,6 +14,7 @@ why, what it costs, and when to revisit it.
 | [7](0007-bookings-take-their-nights-in-the-calendar-behind-a-traveller-s-key.md) | A booking is its own aggregate; the calendar takes its nights in the same transaction; a traveller's key answers the booking it made |
 | [8](0008-request-to-book-holds-the-nights-until-the-host-decides.md) | A listing chooses how its bookings are confirmed; a request holds its nights until its host decides or its time is up, and a sweep expires it |
 | [9](0009-a-cancelled-booking-says-what-is-owed-under-its-policy.md) | A confirmed booking is cancelled by its traveller or its host, once; it says what is owed back under the policy it was made with, and nothing is refunded yet |
+| [10](0010-a-booking-keeps-its-history-and-shares-contacts-once-confirmed.md) | A booking keeps each change of its state with who made it and when, and its two parties read each other's email once it was confirmed |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

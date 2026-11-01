@@ -89,6 +89,24 @@ export function statusShownAt(
 }
 
 /**
+ * One change of a booking's state, as it happened (ADR 10): the status it changed to, the account that made the change
+ * (`null` when nobody did: a booking confirmed at once, or a request that expired), and when it happened.
+ */
+export interface StatusChange {
+  status: BookingStatus;
+  by: string | null;
+  at: string;
+}
+
+/**
+ * Whether the two parties of a booking may see each other's contact details at this status: once it was confirmed, and not
+ * before. A request that is waiting, declined or expired never shows them; a cancelled booking, which was confirmed, still does (ADR 10).
+ */
+export function contactShared(status: BookingStatus): boolean {
+  return status === 'confirmed' || status === 'cancelled';
+}
+
+/**
  * A stay a traveller booked from one of their quotes. It keeps everything the quote showed (its lines, its total and its
  * cancellation policy), whatever the listing says afterwards, and the key the traveller sent with it, so that the same key
  * answers this booking and makes no other (ADR 7).
@@ -115,6 +133,8 @@ export class Booking extends AggregateRoot {
   #expiresAt: string | null;
   #cancellation: Cancellation | null;
   #refundOwed: boolean;
+  /** The changes of state made since the booking was read, not yet kept by the store (ADR 10). */
+  #changes: StatusChange[] = [];
 
   private constructor(state: Omit<BookingSnapshot, 'id'> & { id: Id }) {
     super(state.id, state.version);
@@ -180,6 +200,7 @@ export class Booking extends AggregateRoot {
       idempotencyKey,
       createdAt: at,
     });
+    booking.changeTo(booking.#status, waits ? travellerId : null, at);
     if (waits) {
       booking.record(
         BookingRequestedEvent.set({ ...booking.fact(), quoteId: booking.quoteId, expiresAt: booking.expiresAt }),
@@ -241,6 +262,7 @@ export class Booking extends AggregateRoot {
     this.#expiresAt = null;
     this.#cancellation = { by, at, refundable };
     this.#refundOwed = true;
+    this.changeTo('cancelled', actorId, at);
     this.record(BookingCancelledEvent.set({ ...this.fact(), by, at, refundable }));
     return Result.ok();
   }
@@ -252,6 +274,7 @@ export class Booking extends AggregateRoot {
 
     this.#status = 'confirmed';
     this.#expiresAt = null;
+    this.changeTo('confirmed', actorId, at);
     this.record(BookingRequestAcceptedEvent.set(this.fact()));
     return Result.ok();
   }
@@ -263,6 +286,7 @@ export class Booking extends AggregateRoot {
 
     this.#status = 'declined';
     this.#expiresAt = null;
+    this.changeTo('declined', actorId, at);
     this.record(BookingDeclinedEvent.set(this.fact()));
     return Result.ok();
   }
@@ -274,10 +298,23 @@ export class Booking extends AggregateRoot {
   expire({ at = new Date().toISOString() }: { at?: string } = {}): IResult<unknown> {
     if (this.#status !== 'requested' || this.statusAt(at) !== 'expired') return Result.ok();
 
+    // A request expires at the moment its time ran out, not at the moment the sweep noticed (ADR 10).
+    const dueAt = this.#expiresAt ?? at;
     this.#status = 'expired';
     this.#expiresAt = null;
+    this.changeTo('expired', null, dueAt);
     this.record(BookingRequestExpiredEvent.set(this.fact()));
     return Result.ok();
+  }
+
+  /**
+   * The changes of state made since the booking was read, oldest first, handed over once: the store keeps them in the transaction
+   * of the save that stores the state they describe (ADR 10). Records no domain event.
+   */
+  pullStatusChanges(): StatusChange[] {
+    const changes = this.#changes;
+    this.#changes = [];
+    return changes;
   }
 
   toSnapshot(): BookingSnapshot {
@@ -310,6 +347,11 @@ export class Booking extends AggregateRoot {
     if (this.statusAt(at) === 'expired') return Result.fail(new RequestExpired());
     if (this.#status !== 'requested') return Result.fail(new BookingNotWaiting());
     return Result.ok();
+  }
+
+  /** Keeps the change of state the behaviour made, with the account that made it and when (ADR 10). */
+  private changeTo(status: BookingStatus, by: string | null, at: string): void {
+    this.#changes.push({ status, by, at });
   }
 
   private fact(): BookingFactPayload {

@@ -3,6 +3,7 @@ import { SqliteDatabase } from '@Architecture/Infrastructure/SQLite/SqliteDataba
 
 import { IBookingQueries } from '@Contexts/Booking/Application/Ports/IBookingQueries';
 import { IBookings } from '@Contexts/Booking/Application/Ports/IBookings';
+import { BookingHistoryEntry } from '@Contexts/Booking/Application/ReadModel/BookingHistoryEntry';
 import { BookingReadModel } from '@Contexts/Booking/Application/ReadModel/BookingReadModel';
 import {
   Booking,
@@ -10,6 +11,7 @@ import {
   BookingStatus,
   Cancellation,
   Refund,
+  StatusChange,
 } from '@Contexts/Booking/Domain/Booking/Booking';
 import { CancelledBy } from '@Contexts/Booking/Domain/Booking/Refund';
 import { QuoteLine } from '@Contexts/Booking/Domain/Quote/Quote';
@@ -38,15 +40,17 @@ type BookingRow = {
   version: number;
 };
 
+type HistoryRow = { status: BookingStatus; by_account: string | null; at: string };
+
 const COLUMNS = `id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, nights, lines, total,
   cancellation_policy, status, expires_at, cancelled_by, cancelled_at, refundable, refund_owed, idempotency_key,
   created_at, version`;
 
 /**
- * The bookings in the application's database: one row per booking, saved over the version it was read at (ADR 8). The most
- * recently made first is the rowid order of a write, which only one transaction at a time makes (SqliteDatabase). A
- * traveller's key is unique per traveller, so a second booking with the same key is a lost race: it is a conflict, and the
- * handler re-reads and answers the first (ADR 7).
+ * The bookings in the application's database: one row per booking, saved over the version it was read at (ADR 8), and one row per
+ * change of its state, kept in the same transaction as the save that made it (ADR 10). The most recently made first is the rowid
+ * order of a write, which only one transaction at a time makes (SqliteDatabase). A traveller's key is unique per traveller, so a
+ * second booking with the same key is a lost race: it is a conflict, and the handler re-reads and answers the first (ADR 7).
  */
 export class SqliteBookings implements IBookings, IBookingQueries {
   constructor(private database: SqliteDatabase) {
@@ -78,6 +82,14 @@ export class SqliteBookings implements IBookings, IBookingQueries {
       );
       CREATE INDEX IF NOT EXISTS bookings_by_traveller ON bookings (traveller_id);
       CREATE INDEX IF NOT EXISTS bookings_by_listing ON bookings (listing_id);
+      CREATE TABLE IF NOT EXISTS booking_history (
+        seq INTEGER PRIMARY KEY AUTOINCREMENT,
+        booking_id TEXT NOT NULL,
+        status TEXT NOT NULL,
+        by_account TEXT,
+        at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS booking_history_by_booking ON booking_history (booking_id);
     `);
 
     // A database made before requests and cancellations existed holds only confirmed bookings, which have no time to expire
@@ -93,8 +105,31 @@ export class SqliteBookings implements IBookings, IBookingQueries {
     if (!columns.includes('refund_owed')) {
       connection.exec('ALTER TABLE bookings ADD COLUMN refund_owed INTEGER NOT NULL DEFAULT 0;');
     }
+
+    // A booking made before its history was kept has no history: it gets one entry, the state it is in now, so that its history
+    // starts from there (ADR 10). The time is the one the database knows: a cancellation's, or else the creation's; who acted is the
+    // account the row names, and nobody when no one did. Only bookings with no history are given one, so this runs once.
+    connection.exec(`
+      INSERT INTO booking_history (booking_id, status, by_account, at)
+      SELECT id, status,
+        CASE
+          WHEN status = 'cancelled' AND cancelled_by = 'traveller' THEN traveller_id
+          WHEN status = 'cancelled' AND cancelled_by = 'host' THEN host_id
+          WHEN status = 'declined' THEN host_id
+          WHEN status = 'requested' THEN traveller_id
+          ELSE NULL
+        END,
+        COALESCE(cancelled_at, created_at)
+      FROM bookings
+      WHERE NOT EXISTS (SELECT 1 FROM booking_history WHERE booking_id = bookings.id)
+      ORDER BY created_at, id;
+    `);
   }
 
+  /**
+   * Stores a new booking, or saves a booking over the version it was read at, and keeps the changes of its state the aggregate made, in
+   * the transaction of the save (ADR 8, ADR 10). A refused save keeps nothing.
+   */
   async save(booking: Booking): Promise<IResult<unknown>> {
     const s = booking.toSnapshot();
     const connection = this.database.connection;
@@ -125,27 +160,26 @@ export class SqliteBookings implements IBookings, IBookingQueries {
             s.createdAt,
             s.version + 1,
           );
-        return Result.ok();
-      }
-
-      const updated = connection
-        .prepare(
-          `UPDATE bookings SET status = ?, expires_at = ?, cancelled_by = ?, cancelled_at = ?, refundable = ?,
-            refund_owed = ?, version = ? WHERE id = ? AND version = ?`,
-        )
-        .run(
-          s.status,
-          s.expiresAt,
-          s.cancellation?.by ?? null,
-          s.cancellation?.at ?? null,
-          s.cancellation?.refundable ?? null,
-          s.refundOwed ? 1 : 0,
-          s.version + 1,
-          s.id,
-          s.version,
-        );
-      if (updated.changes === 0) {
-        return Result.fail(new ConcurrencyConflictException('Booking', 'The booking changed since it was read'));
+      } else {
+        const updated = connection
+          .prepare(
+            `UPDATE bookings SET status = ?, expires_at = ?, cancelled_by = ?, cancelled_at = ?, refundable = ?,
+              refund_owed = ?, version = ? WHERE id = ? AND version = ?`,
+          )
+          .run(
+            s.status,
+            s.expiresAt,
+            s.cancellation?.by ?? null,
+            s.cancellation?.at ?? null,
+            s.cancellation?.refundable ?? null,
+            s.refundOwed ? 1 : 0,
+            s.version + 1,
+            s.id,
+            s.version,
+          );
+        if (updated.changes === 0) {
+          return Result.fail(new ConcurrencyConflictException('Booking', 'The booking changed since it was read'));
+        }
       }
     } catch (error) {
       // The traveller's key was used by another request that committed first: that is a lost race, not a crash.
@@ -154,6 +188,7 @@ export class SqliteBookings implements IBookings, IBookingQueries {
       }
       throw error;
     }
+    this.keepChanges(s.id, booking.pullStatusChanges());
     return Result.ok();
   }
 
@@ -183,6 +218,13 @@ export class SqliteBookings implements IBookings, IBookingQueries {
     return row ? toReadModel(row) : null;
   }
 
+  async historyOf(bookingId: string): Promise<BookingHistoryEntry[]> {
+    const rows = this.database.connection
+      .prepare('SELECT status, by_account, at FROM booking_history WHERE booking_id = ? ORDER BY seq')
+      .all(bookingId) as HistoryRow[];
+    return rows.map(row => ({ status: row.status, by: row.by_account, at: row.at }));
+  }
+
   async findByTraveller(travellerId: string): Promise<BookingReadModel[]> {
     const rows = this.database.connection
       .prepare(`SELECT ${COLUMNS} FROM bookings WHERE traveller_id = ? ORDER BY rowid DESC`)
@@ -195,6 +237,16 @@ export class SqliteBookings implements IBookings, IBookingQueries {
       .prepare(`SELECT ${COLUMNS} FROM bookings WHERE listing_id = ? ORDER BY rowid DESC`)
       .all(listingId) as BookingRow[];
     return rows.map(toReadModel);
+  }
+
+  /** Appends the changes of state a save made, in the order they happened, to the booking's history (ADR 10). */
+  private keepChanges(bookingId: string, changes: StatusChange[]): void {
+    const insert = this.database.connection.prepare(
+      'INSERT INTO booking_history (booking_id, status, by_account, at) VALUES (?, ?, ?, ?)',
+    );
+    for (const change of changes) {
+      insert.run(bookingId, change.status, change.by, change.at);
+    }
   }
 }
 

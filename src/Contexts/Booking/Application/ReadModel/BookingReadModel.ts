@@ -21,6 +21,8 @@ export interface BookingReadModel {
   expiresAt: string | null;
   cancellation?: Cancellation;
   refund?: Refund;
+  /** Given only to a booking that was confirmed, and to its other party: the email they signed up with (ADR 10). */
+  contact?: { email: string };
 }
 
 /**

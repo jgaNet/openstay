@@ -3,13 +3,23 @@ import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { IBookingQueries } from '@Contexts/Booking/Application/Ports/IBookingQueries';
+import { IContactDetails } from '@Contexts/Booking/Application/Ports/IContactDetails';
 import { BookingReadModel, bookingShownAt } from '@Contexts/Booking/Application/ReadModel/BookingReadModel';
+import { contactShared } from '@Contexts/Booking/Domain/Booking/Booking';
 
 /**
  * A booking for the traveller who made it and the host of its listing, and for nobody else: anyone else is told it is not
- * found (ADR 7). It shows as it is at this moment: a request whose time is up reads as expired (ADR 8).
+ * found (ADR 7). It shows as it is at this moment: a request whose time is up reads as expired (ADR 8). Once the booking was
+ * confirmed, each party is given the other's email, read from Accounts when the booking is read; before that, none is (ADR 10).
  */
 export class GetBookingQueryHandler extends QueryHandler<IBookingQueries, string, IResult<BookingReadModel>> {
+  constructor(
+    bookings: IBookingQueries,
+    private contacts: IContactDetails,
+  ) {
+    super(bookings);
+  }
+
   async execute(bookingId: string, context: ExecutionContext): Promise<IResult<BookingReadModel>> {
     const caller = requireSignedIn(context, 'Booking');
     if (caller.isFailure()) return caller;
@@ -19,6 +29,12 @@ export class GetBookingQueryHandler extends QueryHandler<IBookingQueries, string
     if (!booking || (booking.travellerId !== who && booking.hostId !== who)) {
       return Result.fail(new NotFoundException('Booking', 'Booking not found'));
     }
-    return Result.ok(bookingShownAt(booking, new Date().toISOString()));
+
+    const shown = bookingShownAt(booking, new Date().toISOString());
+    if (!contactShared(shown.status)) return Result.ok(shown);
+
+    const otherParty = who === booking.travellerId ? booking.hostId : booking.travellerId;
+    const email = await this.contacts.emailOf(otherParty);
+    return Result.ok(email === null ? shown : { ...shown, contact: { email } });
   }
 }

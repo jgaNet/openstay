@@ -8,6 +8,7 @@ import { SignInQueryHandler } from '@Contexts/Accounts/Application/Queries/SignI
 import { ScryptPasswordHasher } from '@Contexts/Accounts/Infrastructure/ScryptPasswordHasher';
 import { SignedSessionTokens } from '@Contexts/Accounts/Infrastructure/SignedSessionTokens';
 import { SqliteAccounts } from '@Contexts/Accounts/Infrastructure/SqliteAccounts';
+import { IAccountContacts } from '@Contexts/Accounts/Domain/Ports/IAccountContacts';
 import { IAccountRoles } from '@Contexts/Accounts/Domain/Ports/IAccountRoles';
 
 const database = SqliteDatabase.shared;
@@ -19,6 +20,9 @@ export const sessionTokens = new SignedSessionTokens(database.secret('accounts.s
 
 /** What another context reads of an account's roles: the read port Listings asks through (ADR 3). */
 export const accountRoles: IAccountRoles = accounts;
+
+/** What another context reads of an account's contact details: the email its owner signed up with (ADR 10). */
+export const accountContacts: IAccountContacts = accounts;
 
 export const localAccountsModule = new Module({
   name: 'Accounts',

@@ -93,6 +93,8 @@ contexts:
         meaning: a stay a traveller asked for, requested or confirmed, keeping the lines and policy of its quote.
       - term: Refundable
         meaning: what a cancellation owes back; never the same thing as refunded.
+      - term: History
+        meaning: each change of a booking's state, in the order it happened, with the account that made it (none when nobody did) and when.
   - id: Notifications
     purpose: >-
       Telling people what concerns them through an outside service that may refuse or fall silent, until it
@@ -115,9 +117,10 @@ relationships:
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port
     why: >-
-      Booking needs to know who is a traveller before it gives a quote, which is Accounts' fact. Booking asks through a
-      port it owns (Travellers), answered by an adapter over Accounts' roles. Carried by the code since ADR 6; the
-      contact details each party shares once a stay is confirmed will be a second port, with the bookings.
+      Booking needs to know who is a traveller before it gives a quote, which is Accounts' fact, and the email each party
+      of a confirmed booking reads of the other. Booking asks through ports it owns (Travellers, ContactDetails), each
+      answered by an adapter over an Accounts read port (roles, contacts). Carried by the code since ADR 6 for Travellers,
+      and since ADR 10 for ContactDetails, which Booking reads when a booking is read and keeps no copy of.
   - upstream: Listings
     downstream: Booking
     patterns: [customer-supplier, anti-corruption-layer]

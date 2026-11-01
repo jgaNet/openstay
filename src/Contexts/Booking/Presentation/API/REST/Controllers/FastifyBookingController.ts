@@ -8,6 +8,7 @@ import { BookStayCommandEvent } from '@Contexts/Booking/Application/Commands/Boo
 import { CancelBookingCommandEvent } from '@Contexts/Booking/Application/Commands/CancelBooking/CancelBookingCommandEvent';
 import { DeclineBookingRequestCommandEvent } from '@Contexts/Booking/Application/Commands/DeclineBookingRequest/DeclineBookingRequestCommandEvent';
 import { GetBookingQueryHandler } from '@Contexts/Booking/Application/Queries/GetBooking/GetBookingQueryHandler';
+import { GetBookingHistoryQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingHistory/GetBookingHistoryQueryHandler';
 import { GetListingBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetListingBookings/GetListingBookingsQueryHandler';
 import { GetMyBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyBookings/GetMyBookingsQueryHandler';
 
@@ -48,6 +49,14 @@ export class FastifyBookingController {
 
   async getBooking(req: FastifyRequest<IdParams>, reply: FastifyReply) {
     const result = await this.#module.getQuery(GetBookingQueryHandler).handle(req.params.id, req.executionContext);
+    return this.answer(reply, result);
+  }
+
+  /** The booking's changes of state, oldest first, to its traveller and its host (ADR 10). */
+  async getHistory(req: FastifyRequest<IdParams>, reply: FastifyReply) {
+    const result = await this.#module
+      .getQuery(GetBookingHistoryQueryHandler)
+      .handle(req.params.id, req.executionContext);
     return this.answer(reply, result);
   }
 

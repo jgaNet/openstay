@@ -136,6 +136,7 @@ describe('a booking', () => {
       cancellationPolicy: 'moderate',
       status: 'confirmed',
       expiresAt: null,
+      contact: { email: 'mara.host@example.org' },
     });
   });
 
