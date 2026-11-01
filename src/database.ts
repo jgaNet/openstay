@@ -152,6 +152,14 @@ export function openDatabase(path: string): DatabaseSync {
       accepted_at TEXT
     );
     CREATE INDEX IF NOT EXISTS notices_unaccepted ON notices (seq) WHERE accepted_at IS NULL;
+    -- The listings an account saved. Saving one already saved changes nothing, so it keeps its first saved_at; the order
+    -- of the list is by saved_at, then by rowid, which is the order the rows were inserted in.
+    CREATE TABLE IF NOT EXISTS favourites (
+      account_id TEXT NOT NULL REFERENCES accounts(id),
+      listing_id TEXT NOT NULL REFERENCES listings(id),
+      saved_at TEXT NOT NULL,
+      PRIMARY KEY (account_id, listing_id)
+    );
   `);
   // A database made before a listing column existed gets the column. A listing made before `published_at` keeps a
   // null there, read as `created_at`; one made before the stay limits takes the defaults, 1 and 365 nights; one made

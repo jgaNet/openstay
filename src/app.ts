@@ -5,6 +5,8 @@ import { registerAccountRoutes } from './accounts/accounts.routes';
 import { BookingStore } from './bookings/booking-store';
 import { registerBookingRoutes } from './bookings/bookings.routes';
 import { openDatabase } from './database';
+import { FavouriteStore } from './favourites/favourite-store';
+import { registerFavouriteRoutes } from './favourites/favourites.routes';
 import { NoticeSender } from './notices/notice-sender';
 import { NoticeStore } from './notices/notice-store';
 import { ListingStore } from './listings/listing-store';
@@ -69,6 +71,7 @@ export async function createApplication({
   const listings = new ListingStore(db);
   const quotes = new QuoteStore(db);
   const bookings = new BookingStore(db);
+  const favourites = new FavouriteStore(db);
   const notices = new NoticeSender(new NoticeStore(db), notifyUrl);
 
   const server = Fastify();
@@ -84,6 +87,7 @@ export async function createApplication({
       registerListingRoutes(api, listings, accounts);
       registerQuoteRoutes(api, quotes, listings, accounts, quoteTtlSeconds);
       registerBookingRoutes(api, bookings, quotes, listings, accounts, bookingRequestTtlSeconds, notices);
+      registerFavouriteRoutes(api, favourites, listings, accounts);
     },
     { prefix: `/${apiPrefix}` },
   );

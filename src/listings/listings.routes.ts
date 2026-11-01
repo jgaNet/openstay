@@ -76,7 +76,7 @@ function viewerOf(accounts: AccountStore, header: string | undefined): Account |
 }
 
 /** Whether `viewer` (undefined when nobody is signed in) may see the listing at all. */
-function canSee(listing: Listing, viewer: Account | undefined): boolean {
+export function canSee(listing: Listing, viewer: Account | undefined): boolean {
   return listing.status === 'published' || listing.hostId === viewer?.id;
 }
 
