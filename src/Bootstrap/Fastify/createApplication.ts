@@ -11,6 +11,7 @@ import { bookingRequestSweep, localBookingModule } from '@Contexts/Booking/modul
 import {
   bookingRoutes,
   holdRoutes,
+  hostRoutes,
   calendarRoutes,
   quoteRoutes,
   searchRoutes,
@@ -71,7 +72,8 @@ export async function createApplication({
     .registerRoutes('/', calendarRoutes, { bookingModule: localBookingModule })
     .registerRoutes('/', quoteRoutes, { bookingModule: localBookingModule })
     .registerRoutes('/', bookingRoutes, { bookingModule: localBookingModule })
-    .registerRoutes('/', holdRoutes, { bookingModule: localBookingModule });
+    .registerRoutes('/', holdRoutes, { bookingModule: localBookingModule })
+    .registerRoutes('/', hostRoutes, { bookingModule: localBookingModule });
 
   app.fastify.addHook('onClose', async () => applicationDatabase.close());
 

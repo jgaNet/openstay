@@ -8,3 +8,5 @@ export * from './booking.routes';
 export * from './booking.routes.schema';
 export * from './holds.routes';
 export * from './holds.routes.schema';
+export * from './host.routes';
+export * from './host.routes.schema';

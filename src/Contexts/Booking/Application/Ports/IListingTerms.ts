@@ -81,6 +81,13 @@ export interface IListingTerms {
   visibleTo(listingId: string, callerId: string | undefined): Promise<ListingTerms | undefined>;
 
   /**
+   * The listings this host hosts, whatever their state.
+   *
+   * ORDER — part of the answer: by id. Whoever answers keeps this order, and the caller never sorts.
+   */
+  hostedBy(hostId: string): Promise<ListingTerms[]>;
+
+  /**
    * The price of each night of the range from `from` up to the night before `to`, in date order, when the caller sees
    * the listing (the rule of visibleTo). A night a season covers is priced by that season; any other night by the
    * listing's nightly price. Undefined for anyone who does not see the listing.

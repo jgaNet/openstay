@@ -31,6 +31,10 @@ export class ListingsTerms implements IListingTerms {
     return found ? toTerms(found) : undefined;
   }
 
+  async hostedBy(hostId: string): Promise<ListingTerms[]> {
+    return (await this.terms.hostedBy(hostId)).map(toTerms);
+  }
+
   async visibleNightlyPrices(
     listingId: string,
     callerId: string | undefined,

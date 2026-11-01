@@ -51,6 +51,9 @@ class TermsDouble implements IListingTermsQueries {
     this.asked.push({ id, callerId });
     return this.held;
   }
+  async hostedBy(): Promise<ListingTermsRecord[]> {
+    return this.held ? [this.held] : [];
+  }
   async visibleNightlyPrices(
     id: string,
     callerId: string | undefined,

@@ -85,6 +85,14 @@ export class SqliteListingQueries implements IListingQueries, IPublishedListingQ
     return seenBy(view, callerId) ? view : undefined;
   }
 
+  /** The listings of a host, whatever their state, by id (see IListingTermsQueries). */
+  async hostedBy(hostId: string): Promise<ListingTermsRecord[]> {
+    const rows = this.db.reader
+      .prepare(`SELECT ${COLUMNS} FROM listings WHERE host_id = ? ORDER BY id`)
+      .all(hostId) as ViewRow[];
+    return rows.map(toView);
+  }
+
   /** The nightly price of each night of a range, for a caller who sees the listing (see IListingQueries). */
   async nightlyPrices(
     id: string,

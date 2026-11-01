@@ -1,4 +1,4 @@
-import { IListingCalendarQueries } from '@Contexts/Booking/Application/Ports/IListingCalendarQueries';
+import { IListingCalendarQueries, NightsOccupied } from '@Contexts/Booking/Application/Ports/IListingCalendarQueries';
 
 import type { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
 
@@ -53,4 +53,26 @@ export class SqliteListingCalendarQueries implements IListingCalendarQueries {
       .all(at.toISOString(), from, to, ...listingIds) as Array<{ listing_id: string }>;
     return rows.map(row => row.listing_id);
   }
+
+  async occupancyOf(listingIds: string[], from: string, to: string): Promise<NightsOccupied[]> {
+    const length = nightsBetween(from, to);
+    const blocked = this.db.reader.prepare(
+      `SELECT COUNT(*) AS n FROM blocked_nights WHERE listing_id = ? AND night >= ? AND night < ?`,
+    );
+    const taken = this.db.reader.prepare(
+      `SELECT COUNT(*) AS n FROM taken_nights
+       WHERE listing_id = ? AND night >= ? AND night < ? AND held_until IS NULL
+         AND night NOT IN (SELECT night FROM blocked_nights WHERE listing_id = ?)`,
+    );
+    return listingIds.map(listingId => ({
+      listingId,
+      availableNights: length - Number((blocked.get(listingId, from, to) as { n: number }).n),
+      bookedNights: Number((taken.get(listingId, from, to, listingId) as { n: number }).n),
+    }));
+  }
+}
+
+/** The number of nights from `from` up to the night before `to`, both real days written as YYYY-MM-DD. */
+function nightsBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 }

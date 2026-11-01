@@ -14,6 +14,13 @@ export class NightDateInvalid extends Exception {
   }
 }
 
+/** Only a host reads a dashboard of listings. */
+export class NotAHost extends Exception {
+  constructor() {
+    super({ service: SERVICE, type: 'NotAHost', message: 'Only a host reads the dashboard of their listings' });
+  }
+}
+
 /** A range of nights has at least one night: its end is after its start. */
 export class RangeHasNoNight extends Exception {
   constructor({ from, to }: { from: string; to: string }) {

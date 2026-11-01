@@ -44,6 +44,13 @@ export interface IListingTermsQueries {
   visibleTerms(id: string, callerId: string | undefined): Promise<ListingTermsRecord | undefined>;
 
   /**
+   * The listings this host hosts, whatever their state (draft, published, suspended, archived).
+   *
+   * ORDER — part of the answer: by id. Whoever answers keeps it, and the caller never sorts.
+   */
+  hostedBy(hostId: string): Promise<ListingTermsRecord[]>;
+
+  /**
    * The price of each night of a range, in date order, when the caller sees the listing (the rule of visibleTerms):
    * a night a season covers is priced by that season, any other by the listing's nightly price. Undefined otherwise.
    */

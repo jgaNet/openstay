@@ -54,6 +54,26 @@ export class SqliteBookingQueries implements IBookingQueries {
     return this.list(`WHERE listing_id = ?`, listingId, at);
   }
 
+  async forHostedListings(
+    listingIds: string[],
+    from: string,
+    to: string,
+    at: Date = new Date(),
+  ): Promise<BookingView[]> {
+    if (listingIds.length === 0) return [];
+    const marks = listingIds.map(() => '?').join(', ');
+    const rows = this.db.reader
+      .prepare(
+        `SELECT ${COLUMNS} FROM bookings
+         WHERE listing_id IN (${marks}) AND check_in < ? AND check_out > ? AND status IN (?, ?)
+         ORDER BY check_in, listing_id, id`,
+      )
+      .all(...listingIds, to, from, BookingStatus.REQUESTED, BookingStatus.CONFIRMED) as BookingViewRow[];
+    return rows
+      .map(row => toView(row, at))
+      .filter(view => view.status === BookingStatus.REQUESTED || view.status === BookingStatus.CONFIRMED);
+  }
+
   async findHistory(id: string, at: Date = new Date()): Promise<BookingHistoryView | undefined> {
     const row = this.db.reader
       .prepare(

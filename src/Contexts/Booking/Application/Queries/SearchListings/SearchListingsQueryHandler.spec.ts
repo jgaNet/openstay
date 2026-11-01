@@ -48,6 +48,9 @@ class ListingTermsDouble implements IListingTerms {
   async visibleTo(): Promise<ListingTerms | undefined> {
     return undefined;
   }
+  async hostedBy(): Promise<ListingTerms[]> {
+    return [];
+  }
   async visibleNightlyPrices(): Promise<undefined> {
     return undefined;
   }
@@ -55,6 +58,9 @@ class ListingTermsDouble implements IListingTerms {
 
 /** The calendar as a double: the nights each listing has blocked, asked for by the stay's range. */
 class CalendarDouble implements IListingCalendarQueries {
+  async occupancyOf(): Promise<[]> {
+    return [];
+  }
   asked: Array<{ ids: string[]; from: string; to: string }> = [];
   constructor(private readonly blocked: Record<string, string[]> = {}) {}
   async blockedNights(listingId: string, from: string, to: string): Promise<string[]> {

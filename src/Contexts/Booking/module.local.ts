@@ -30,6 +30,8 @@ import {
   GetBookingHistoryQueryHandler,
   GetBookingQueryHandler,
   GetCalendarQueryHandler,
+  GetHostBookingsQueryHandler,
+  GetHostOccupancyQueryHandler,
   GetListingBookingsQueryHandler,
   GetMyBookingsQueryHandler,
   GetMyHoldsQueryHandler,
@@ -40,6 +42,7 @@ import { SqliteBookingQueries } from '@Contexts/Booking/Infrastructure/Sqlite/Sq
 import { SqliteBookingRepository } from '@Contexts/Booking/Infrastructure/Sqlite/SqliteBookingRepository';
 import { ListingsTerms } from '@Contexts/Booking/Infrastructure/Listings/ListingsTerms';
 import { AccountsTravellers } from '@Contexts/Booking/Infrastructure/Accounts/AccountsTravellers';
+import { AccountsHosts } from '@Contexts/Booking/Infrastructure/Accounts/AccountsHosts';
 import { AccountsContactDetails } from '@Contexts/Booking/Infrastructure/Accounts/AccountsContactDetails';
 import { SqliteQuoteQueries } from '@Contexts/Booking/Infrastructure/Sqlite/SqliteQuoteQueries';
 import { SqliteQuoteRepository } from '@Contexts/Booking/Infrastructure/Sqlite/SqliteQuoteRepository';
@@ -64,6 +67,9 @@ const calendarQueries = new SqliteListingCalendarQueries(applicationDatabase);
 
 /** Who is a traveller is Accounts' fact, asked through Booking's own port (docs/adr/0005-quotes-and-the-tourist-tax.md). */
 const travellers = new AccountsTravellers(accountRoles);
+
+/** Who is a host is Accounts' fact too, asked through Booking's own Hosts port (docs/adr/0022-the-host-dashboard.md). */
+const hosts = new AccountsHosts(accountRoles);
 
 /** Each party's email is Accounts' fact, read once a booking is confirmed, through Booking's own ContactDetails port. */
 const contacts = new AccountsContactDetails(accountContacts);
@@ -166,5 +172,7 @@ export const localBookingModule = new Module({
     new GetMyBookingsQueryHandler(bookingQueries),
     new GetListingBookingsQueryHandler(listingTerms, bookingQueries),
     new GetMyHoldsQueryHandler(holdQueries),
+    new GetHostBookingsQueryHandler(listingTerms, hosts, bookingQueries),
+    new GetHostOccupancyQueryHandler(listingTerms, hosts, calendarQueries),
   ],
 });
