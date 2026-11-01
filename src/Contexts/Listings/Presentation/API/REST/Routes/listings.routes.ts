@@ -7,6 +7,7 @@ import {
   AcceptedResSchema,
   ListingBodySchema,
   StayLimitsBodySchema,
+  TouristTaxBodySchema,
   ListingParamsSchema,
   ListingResSchema,
   MyListingsResSchema,
@@ -74,6 +75,19 @@ export const listingRoutes = function (
       },
     },
     controller.setStayLimits.bind(controller),
+  );
+
+  fastify.put(
+    '/:id/tourist-tax',
+    {
+      schema: {
+        tags: ['listings'],
+        params: ListingParamsSchema,
+        body: TouristTaxBodySchema,
+        response: AcceptedResSchema,
+      },
+    },
+    controller.declareTouristTax.bind(controller),
   );
 
   fastify.post(

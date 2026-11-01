@@ -22,13 +22,14 @@ type ListingRow = {
   cancellation_policy: string;
   min_nights: number;
   max_nights: number;
+  tourist_tax: number;
   status: string;
   first_published_at: string | null;
   version: number;
 };
 
 const COLUMNS =
-  'id, host_id, created_at, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, min_nights, max_nights, status, first_published_at, version';
+  'id, host_id, created_at, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, min_nights, max_nights, tourist_tax, status, first_published_at, version';
 
 /**
  * The listings in the application's database: the write side and the read side of one table. A save over a
@@ -50,6 +51,7 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
         cancellation_policy TEXT NOT NULL,
         min_nights INTEGER NOT NULL DEFAULT 1,
         max_nights INTEGER NOT NULL DEFAULT 365,
+        tourist_tax INTEGER NOT NULL DEFAULT 0,
         status TEXT NOT NULL,
         first_published_at TEXT,
         version INTEGER NOT NULL
@@ -57,13 +59,16 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
       CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, created_at);
     `);
 
-    // A database made before the stay limits existed takes the limits a listing has until its host sets them.
+    // A database made before the stay limits and the tourist tax existed takes the defaults a listing has until its host sets them.
     const columns = (connection.prepare('PRAGMA table_info(listings)').all() as { name: string }[]).map(c => c.name);
     if (!columns.includes('min_nights')) {
       connection.exec(`
         ALTER TABLE listings ADD COLUMN min_nights INTEGER NOT NULL DEFAULT 1;
         ALTER TABLE listings ADD COLUMN max_nights INTEGER NOT NULL DEFAULT 365;
       `);
+    }
+    if (!columns.includes('tourist_tax')) {
+      connection.exec('ALTER TABLE listings ADD COLUMN tourist_tax INTEGER NOT NULL DEFAULT 0;');
     }
   }
 
@@ -80,7 +85,7 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
 
     if (snapshot.version === 0) {
       connection
-        .prepare(`INSERT INTO listings (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .prepare(`INSERT INTO listings (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
         .run(
           snapshot.id,
           snapshot.hostId,
@@ -93,6 +98,7 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
           description.cancellationPolicy,
           stayLimits.minNights,
           stayLimits.maxNights,
+          snapshot.touristTax,
           snapshot.status,
           snapshot.firstPublishedAt,
           snapshot.version + 1,
@@ -103,7 +109,8 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
     const updated = connection
       .prepare(
         `UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?,
-           cancellation_policy = ?, min_nights = ?, max_nights = ?, status = ?, first_published_at = ?, version = ?
+           cancellation_policy = ?, min_nights = ?, max_nights = ?, tourist_tax = ?, status = ?,
+           first_published_at = ?, version = ?
          WHERE id = ? AND version = ?`,
       )
       .run(
@@ -115,6 +122,7 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
         description.cancellationPolicy,
         stayLimits.minNights,
         stayLimits.maxNights,
+        snapshot.touristTax,
         snapshot.status,
         snapshot.firstPublishedAt,
         snapshot.version + 1,
@@ -142,6 +150,11 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
       id: row.id,
       hostId: row.host_id,
       status: row.status as ListingStatus,
+      capacity: row.capacity,
+      nightlyPrice: row.nightly_price,
+      cleaningFee: row.cleaning_fee,
+      cancellationPolicy: row.cancellation_policy as CancellationPolicy,
+      touristTax: row.tourist_tax,
       minNights: row.min_nights,
       maxNights: row.max_nights,
     };
@@ -182,6 +195,7 @@ function toSnapshot(row: ListingRow): ListingSnapshot {
       cancellationPolicy: row.cancellation_policy,
     },
     stayLimits: { minNights: row.min_nights, maxNights: row.max_nights },
+    touristTax: row.tourist_tax,
     status: row.status,
     firstPublishedAt: row.first_published_at,
     version: row.version,
@@ -200,6 +214,7 @@ function toReadModel(row: ListingRow): ListingReadModel {
     cancellationPolicy: row.cancellation_policy as CancellationPolicy,
     minNights: row.min_nights,
     maxNights: row.max_nights,
+    touristTax: row.tourist_tax,
     status: row.status as ListingStatus,
   };
 }

@@ -38,6 +38,11 @@ export class ListingsAsTerms implements IListingTerms {
       id: row.id,
       hostId: row.hostId,
       status: row.status,
+      capacity: row.capacity,
+      nightlyPrice: row.nightlyPrice,
+      cleaningFee: row.cleaningFee,
+      cancellationPolicy: row.cancellationPolicy,
+      touristTax: row.touristTax,
       minNights: row.minNights,
       maxNights: row.maxNights,
     };

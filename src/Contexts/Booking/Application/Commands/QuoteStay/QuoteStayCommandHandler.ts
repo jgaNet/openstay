@@ -1,0 +1,60 @@
+import { ExecutionContext } from '@Architecture/Application';
+import { CommandHandler } from '@Architecture/Application/CommandHandler';
+import { IResult, NotFoundException, Result } from '@Architecture/Domain';
+import { requireSignedIn } from '@SharedKernel/Application/Guards';
+
+import { QuoteStayCommandEvent } from '@Contexts/Booking/Application/Commands/QuoteStay/QuoteStayCommandEvent';
+import { ICalendars } from '@Contexts/Booking/Application/Ports/ICalendars';
+import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import { IQuotes } from '@Contexts/Booking/Application/Ports/IQuotes';
+import { ITravellers } from '@Contexts/Booking/Application/Ports/ITravellers';
+import { NightRange } from '@Contexts/Booking/Domain/Calendar/NightRange';
+import { Quote } from '@Contexts/Booking/Domain/Quote/Quote';
+
+/**
+ * A traveller asks what a stay costs: the quote decides, from the listing's terms, the nights the calendar can give and
+ * the traveller's role, and is given and kept as it was given. The quote's id is the operation's result. Its validity
+ * is the composition root's (`QUOTE_TTL_SECONDS`, ADR 6).
+ */
+export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEvent> {
+  constructor(
+    private terms: IListingTerms,
+    private calendars: ICalendars,
+    private travellers: ITravellers,
+    private quotes: IQuotes,
+    private ttlSeconds: number,
+  ) {
+    super();
+  }
+
+  async execute({ payload }: QuoteStayCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
+    const caller = requireSignedIn(context, 'Booking');
+    if (caller.isFailure()) return caller;
+    const travellerId = caller.data.value;
+
+    const listing = await this.terms.findListing(payload.listingId);
+    if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
+
+    const range = NightRange.create({ from: payload.checkIn, to: payload.checkOut });
+    if (range.isFailure()) return range;
+
+    const quote = Quote.create({
+      request: {
+        travellerId,
+        isTraveller: await this.travellers.isTraveller(travellerId),
+        listing,
+        range: range.data,
+        guests: payload.guests,
+        nightsFree: await this.calendars.canGiveNights(listing.id, payload.checkIn, payload.checkOut),
+      },
+      ttlSeconds: this.ttlSeconds,
+    });
+    if (quote.isFailure()) return quote;
+
+    const saved = await this.quotes.save(quote.data);
+    if (saved.isFailure()) return saved;
+    this.publishDomainEvents(quote.data, context);
+
+    return Result.ok(quote.data._id.value);
+  }
+}

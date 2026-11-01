@@ -100,6 +100,7 @@ describe('listings', () => {
       ...LOFT,
       minNights: 1,
       maxNights: 365,
+      touristTax: 0,
       status: 'draft',
     });
   });

@@ -1,0 +1,59 @@
+import { Exception } from '@Architecture/Domain';
+
+export class NotATraveller extends Exception {
+  constructor() {
+    super({ service: 'Booking', type: 'NotATraveller', message: 'Only a traveller asks what a stay costs' });
+  }
+}
+
+export class HostOfListing extends Exception {
+  constructor() {
+    super({ service: 'Booking', type: 'HostOfListing', message: 'The host of a listing does not quote its own stay' });
+  }
+}
+
+export class ListingNotPublished extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'ListingNotPublished',
+      message: 'A stay is quoted for a published listing only',
+    });
+  }
+}
+
+export class InvalidGuests extends Exception {
+  constructor() {
+    super({ service: 'Booking', type: 'InvalidGuests', message: 'The guests are a whole number, at least 1' });
+  }
+}
+
+export class TooManyGuests extends Exception {
+  constructor() {
+    super({ service: 'Booking', type: 'TooManyGuests', message: 'The listing does not take that many guests' });
+  }
+}
+
+export class CheckInInPast extends Exception {
+  constructor() {
+    super({ service: 'Booking', type: 'CheckInInPast', message: 'The check-in is not before today' });
+  }
+}
+
+export class StayTooShort extends Exception {
+  constructor() {
+    super({ service: 'Booking', type: 'StayTooShort', message: 'The stay is shorter than the listing takes' });
+  }
+}
+
+export class StayTooLong extends Exception {
+  constructor() {
+    super({ service: 'Booking', type: 'StayTooLong', message: 'The stay is longer than the listing takes' });
+  }
+}
+
+export class NightsNotBookable extends Exception {
+  constructor() {
+    super({ service: 'Booking', type: 'NightsNotBookable', message: 'One of the nights cannot be booked' });
+  }
+}

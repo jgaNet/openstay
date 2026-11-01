@@ -1,0 +1,184 @@
+import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
+
+import { NightRange } from '@Contexts/Booking/Domain/Calendar/NightRange';
+import { StayQuotedEvent } from '@Contexts/Booking/Domain/Quote/Events/QuoteEvents';
+import {
+  CheckInInPast,
+  HostOfListing,
+  InvalidGuests,
+  ListingNotPublished,
+  NightsNotBookable,
+  NotATraveller,
+  StayTooLong,
+  StayTooShort,
+  TooManyGuests,
+} from '@Contexts/Booking/Domain/Quote/QuoteExceptions';
+
+/** Who pays a line: the host, the city's tax (external to the platform), or the platform itself. */
+export type QuoteLineFor = 'host' | 'external' | 'platform';
+
+/** One named euro amount of a quote, in cents, and whom it is for. */
+export interface QuoteLine {
+  label: string;
+  for: QuoteLineFor;
+  amount: number;
+}
+
+/** What the database holds of a quote: written once, never changed. */
+export interface QuoteSnapshot {
+  id: string;
+  travellerId: string;
+  listingId: string;
+  checkIn: string;
+  checkOut: string;
+  guests: number;
+  nights: number;
+  lines: QuoteLine[];
+  total: number;
+  cancellationPolicy: string;
+  createdAt: string;
+  validUntil: string;
+}
+
+/** The terms of a listing a quote freezes: its prices, its tax, its policy, and what it takes. */
+export interface QuotedTerms {
+  id: string;
+  hostId: string;
+  status: string;
+  capacity: number;
+  nightlyPrice: number;
+  cleaningFee: number;
+  cancellationPolicy: string;
+  touristTax: number;
+  minNights: number;
+  maxNights: number;
+}
+
+/** The request for a quote, as the handler has gathered its facts: the caller, the listing, the stay and what Accounts and the calendar said. */
+export interface QuoteRequest {
+  travellerId: string;
+  isTraveller: boolean;
+  listing: QuotedTerms;
+  range: NightRange;
+  guests: number;
+  nightsFree: boolean;
+}
+
+/** The platform's line is always named, and is always zero: OpenStay takes no commission. */
+export const PLATFORM_LINE_LABEL = 'Platform share';
+
+/**
+ * What a stay would cost, line by line, given to one traveller and frozen when it is given: a quote never changes, so a
+ * host who changes a price, a fee, the tax or the policy afterwards leaves it as it was. Its lines are the nights at the
+ * nightly price and the cleaning fee for the host, the city's tax for the guests and nights as an external fee, and the
+ * platform's share, zero. A quote is valid for `ttlSeconds` from the moment it is given.
+ *
+ * The aggregate decides every refusal of a quote from the facts it is given; the handler gathers them. A refused quote is
+ * a failed Result, and nothing is recorded but StayQuoted, for a quote that was given.
+ */
+export class Quote extends AggregateRoot {
+  readonly travellerId: string;
+  readonly listingId: string;
+  readonly checkIn: string;
+  readonly checkOut: string;
+  readonly guests: number;
+  readonly nights: number;
+  readonly lines: QuoteLine[];
+  readonly total: number;
+  readonly cancellationPolicy: string;
+  readonly createdAt: string;
+  readonly validUntil: string;
+
+  private constructor(state: Omit<QuoteSnapshot, 'id'> & { id: Id; version: number }) {
+    super(state.id, state.version);
+    this.travellerId = state.travellerId;
+    this.listingId = state.listingId;
+    this.checkIn = state.checkIn;
+    this.checkOut = state.checkOut;
+    this.guests = state.guests;
+    this.nights = state.nights;
+    this.lines = state.lines;
+    this.total = state.total;
+    this.cancellationPolicy = state.cancellationPolicy;
+    this.createdAt = state.createdAt;
+    this.validUntil = state.validUntil;
+  }
+
+  /**
+   * Gives a quote, or refuses it with the first rule the stay breaks. The time is a parameter with a default, so the same
+   * facts at the same moment give the same quote. A check-in is refused when it is before the day of `at`.
+   */
+  static create({
+    request,
+    ttlSeconds,
+    at = new Date().toISOString(),
+  }: {
+    request: QuoteRequest;
+    ttlSeconds: number;
+    at?: string;
+  }): IResult<Quote> {
+    const { travellerId, isTraveller, listing, range, guests, nightsFree } = request;
+
+    if (!isTraveller) return Result.fail(new NotATraveller());
+    if (listing.hostId === travellerId) return Result.fail(new HostOfListing());
+    if (listing.status !== 'published') return Result.fail(new ListingNotPublished());
+    if (!Number.isSafeInteger(guests) || guests < 1) return Result.fail(new InvalidGuests());
+    if (guests > listing.capacity) return Result.fail(new TooManyGuests());
+
+    const { from, to } = range.details;
+    if (from < at.slice(0, 10)) return Result.fail(new CheckInInPast());
+
+    const nights = range.nights().length;
+    if (nights < listing.minNights) return Result.fail(new StayTooShort());
+    if (nights > listing.maxNights) return Result.fail(new StayTooLong());
+    if (!nightsFree) return Result.fail(new NightsNotBookable());
+
+    const lines: QuoteLine[] = [
+      { label: 'Nights', for: 'host', amount: nights * listing.nightlyPrice },
+      { label: 'Cleaning fee', for: 'host', amount: listing.cleaningFee },
+      { label: 'Tourist tax', for: 'external', amount: guests * nights * listing.touristTax },
+      { label: PLATFORM_LINE_LABEL, for: 'platform', amount: 0 },
+    ];
+    const total = lines.reduce((sum, line) => sum + line.amount, 0);
+
+    const quote = new Quote({
+      id: Id.generate(),
+      version: 0,
+      travellerId,
+      listingId: listing.id,
+      checkIn: from,
+      checkOut: to,
+      guests,
+      nights,
+      lines,
+      total,
+      cancellationPolicy: listing.cancellationPolicy,
+      createdAt: at,
+      validUntil: new Date(Date.parse(at) + ttlSeconds * 1000).toISOString(),
+    });
+    quote.record(StayQuotedEvent.set({ quoteId: quote._id.value, listingId: listing.id, travellerId }));
+    return Result.ok(quote);
+  }
+
+  /** Rebuilds a quote from storage: records nothing, and is never changed afterwards. */
+  static fromSnapshot(snapshot: QuoteSnapshot): Quote {
+    return new Quote({ ...snapshot, id: new Id(snapshot.id), version: 0 });
+  }
+
+  toSnapshot(): QuoteSnapshot {
+    return {
+      id: this._id.value,
+      travellerId: this.travellerId,
+      listingId: this.listingId,
+      checkIn: this.checkIn,
+      checkOut: this.checkOut,
+      guests: this.guests,
+      nights: this.nights,
+      lines: this.lines.map(line => ({ ...line })),
+      total: this.total,
+      cancellationPolicy: this.cancellationPolicy,
+      createdAt: this.createdAt,
+      validUntil: this.validUntil,
+    };
+  }
+}

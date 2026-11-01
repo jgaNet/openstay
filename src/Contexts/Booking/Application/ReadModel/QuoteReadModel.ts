@@ -1,0 +1,16 @@
+import { QuoteLine } from '@Contexts/Booking/Domain/Quote/Quote';
+
+/** A quote as its traveller reads it: its stay, its lines, its total, its policy and when it stops being valid. */
+export interface QuoteReadModel {
+  id: string;
+  travellerId: string;
+  listingId: string;
+  checkIn: string;
+  checkOut: string;
+  guests: number;
+  nights: number;
+  lines: QuoteLine[];
+  total: number;
+  cancellationPolicy: string;
+  validUntil: string;
+}

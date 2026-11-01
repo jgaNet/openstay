@@ -69,19 +69,19 @@ export const calendarRoutes = function (
   const controller = new FastifyCalendarController({ module: bookingModule });
 
   fastify.post(
-    '/:id/block',
+    '/listings/:id/block',
     { schema: { tags: ['listings'], params: ParamsSchema, body: RangeBodySchema, response: AcceptedResSchema } },
     controller.block.bind(controller),
   );
 
   fastify.post(
-    '/:id/unblock',
+    '/listings/:id/unblock',
     { schema: { tags: ['listings'], params: ParamsSchema, body: RangeBodySchema, response: AcceptedResSchema } },
     controller.unblock.bind(controller),
   );
 
   fastify.get(
-    '/:id/calendar',
+    '/listings/:id/calendar',
     {
       schema: { tags: ['listings'], params: ParamsSchema, querystring: RangeQuerySchema, response: CalendarResSchema },
     },

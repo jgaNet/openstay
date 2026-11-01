@@ -1,20 +1,27 @@
+import { CancellationPolicy } from '@Contexts/Listings/Domain/Listing/CancellationPolicy';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 
 /**
- * A listing as another context reads its terms: who hosts it, where it is in its life, and the shortest and the
- * longest stay it takes. Whatever its state, a draft included, so that its host can keep a calendar before publishing.
+ * A listing as another context reads its terms: who hosts it, where it is in its life, what a stay at it costs and
+ * under which conditions (its prices, fees, tourist tax and cancellation policy), and the shortest and the longest
+ * stay it takes. Whatever its state, a draft included, so that its host can keep a calendar before publishing.
  */
 export interface TermsOfListing {
   id: string;
   hostId: string;
   status: ListingStatus;
+  capacity: number;
+  nightlyPrice: number;
+  cleaningFee: number;
+  cancellationPolicy: CancellationPolicy;
+  touristTax: number;
   minNights: number;
   maxNights: number;
 }
 
 /**
  * The terms of a listing, as Booking reads them: a read port of Listings' own, in its Domain. The asking context
- * translates the answer through a port it owns (ListingTerms, ADR 4 and ADR 5).
+ * translates the answer through a port it owns (ListingTerms, ADR 4, ADR 5 and ADR 6).
  */
 export interface ITermsOfListings {
   /** The terms of the listing with this id, or null when none has it. Who may see it is the asking context's rule. */

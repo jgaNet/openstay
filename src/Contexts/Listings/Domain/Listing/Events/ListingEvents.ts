@@ -28,3 +28,10 @@ export interface StayLimitsSetPayload extends ListingFactPayload {
 }
 
 export class StayLimitsSetEvent extends DomainEvent<StayLimitsSetPayload> {}
+
+/** A host declared the tourist tax of a listing: cents per guest and per night, 0 until declared. */
+export interface TouristTaxDeclaredPayload extends ListingFactPayload {
+  perGuestPerNight: number;
+}
+
+export class TouristTaxDeclaredEvent extends DomainEvent<TouristTaxDeclaredPayload> {}

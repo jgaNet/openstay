@@ -46,6 +46,15 @@ export const StayLimitsBodySchema = {
   },
 } as const;
 
+/** The tourist tax as the host gives it, in cents per guest and night: the shape only, the domain says which are allowed. */
+export const TouristTaxBodySchema = {
+  type: 'object',
+  required: ['perGuestPerNight'],
+  properties: {
+    perGuestPerNight: { type: 'number' },
+  },
+} as const;
+
 const ListingItemSchema = {
   type: 'object',
   required: [
@@ -59,6 +68,7 @@ const ListingItemSchema = {
     'cancellationPolicy',
     'minNights',
     'maxNights',
+    'touristTax',
     'status',
   ],
   properties: {
@@ -72,6 +82,7 @@ const ListingItemSchema = {
     cancellationPolicy: { type: 'string' },
     minNights: { type: 'number' },
     maxNights: { type: 'number' },
+    touristTax: { type: 'number' },
     status: { type: 'string' },
   },
 } as const;

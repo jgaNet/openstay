@@ -53,7 +53,7 @@ export const searchRoutes = function (
   const controller = new FastifySearchController({ module: bookingModule });
 
   fastify.get(
-    '/',
+    '/listings',
     { schema: { tags: ['listings'], querystring: SearchQuerySchema, response: SearchResSchema } },
     controller.search.bind(controller),
   );

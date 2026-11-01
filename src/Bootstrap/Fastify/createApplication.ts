@@ -10,8 +10,8 @@ import { accountRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes';
 import { bearerAuthentication } from '@Contexts/Accounts/Presentation/API/REST/authenticate';
 import { localListingsModule } from '@Contexts/Listings/module.local';
 import { listingRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes';
-import { localBookingModule } from '@Contexts/Booking/module.local';
-import { calendarRoutes, searchRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes';
+import { createBookingModule } from '@Contexts/Booking/module.local';
+import { calendarRoutes, quoteRoutes, searchRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes';
 import { localNotificationsModule } from '@Contexts/Notifications/module.local';
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
 
@@ -35,7 +35,15 @@ export async function createApplication({
   webOrigins = String(process.env.WEB_ORIGINS || '')
     .split(',')
     .filter(Boolean),
-}: { logger?: Logger; apiPrefix?: string; port?: number; webOrigins?: string[] } = {}): Promise<FastifyApplication> {
+  quoteTtlSeconds = quoteTtlFromEnv(process.env.QUOTE_TTL_SECONDS),
+}: {
+  logger?: Logger;
+  apiPrefix?: string;
+  port?: number;
+  webOrigins?: string[];
+  quoteTtlSeconds?: number;
+} = {}): Promise<FastifyApplication> {
+  const bookingModule = createBookingModule({ quoteTtlSeconds });
   const app = new FastifyApplication({
     logger,
     apiPrefix,
@@ -48,12 +56,13 @@ export async function createApplication({
     .registerModule(localTrackerModule)
     .registerModule(localAccountsModule)
     .registerModule(localListingsModule)
-    .registerModule(localBookingModule)
+    .registerModule(bookingModule)
     .registerModule(localNotificationsModule)
     .registerRoutes('/accounts', accountRoutes, { accountsModule: localAccountsModule })
     .registerRoutes('/listings', listingRoutes, { listingsModule: localListingsModule })
-    .registerRoutes('/listings', searchRoutes, { bookingModule: localBookingModule })
-    .registerRoutes('/listings', calendarRoutes, { bookingModule: localBookingModule })
+    .registerRoutes('', searchRoutes, { bookingModule })
+    .registerRoutes('', calendarRoutes, { bookingModule })
+    .registerRoutes('', quoteRoutes, { bookingModule })
     .registerRoutes('/operations', operationRoutes, { operationsModule: localTrackerModule });
 
   await app.startModules();
@@ -63,4 +72,17 @@ export async function createApplication({
   // runs in a transaction of its own and publishes through the outbox, as after a request.
   relayOutbox(new SqliteOutbox(SqliteDatabase.shared), app.getEventBus(), app.executionContext('startup'));
   return app;
+}
+
+/**
+ * How long a quote stays valid, in seconds (ADR 6): QUOTE_TTL_SECONDS, 1800 when it is not set. A value that is not a
+ * whole number of seconds from 1 is a deployment error, refused at start rather than given to each quote.
+ */
+function quoteTtlFromEnv(raw: string | undefined): number {
+  if (raw === undefined || raw === '') return 1800;
+  const seconds = Number(raw);
+  if (!Number.isSafeInteger(seconds) || seconds < 1) {
+    throw new Error(`QUOTE_TTL_SECONDS is a whole number of seconds, 1 or more: got "${raw}"`);
+  }
+  return seconds;
 }

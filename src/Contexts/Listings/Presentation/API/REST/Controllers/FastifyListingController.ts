@@ -5,6 +5,7 @@ import { CommandEvent } from '@Architecture/Domain';
 
 import { ListingFields } from '@Contexts/Listings/Domain/Listing/ListingDescription';
 import { ArchiveListingCommandEvent } from '@Contexts/Listings/Application/Commands/ArchiveListing/ArchiveListingCommandEvent';
+import { DeclareTouristTaxCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareTouristTax/DeclareTouristTaxCommandEvent';
 import { DescribeListingCommandEvent } from '@Contexts/Listings/Application/Commands/DescribeListing/DescribeListingCommandEvent';
 import { DraftListingCommandEvent } from '@Contexts/Listings/Application/Commands/DraftListing/DraftListingCommandEvent';
 import { PublishListingCommandEvent } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandEvent';
@@ -48,6 +49,11 @@ export class FastifyListingController {
   ) {
     const { minNights, maxNights } = req.body;
     return this.accept(reply, SetStayLimitsCommandEvent.set({ listingId: req.params.id, minNights, maxNights }), req);
+  }
+
+  async declareTouristTax(req: FastifyRequest<IdParams & { Body: { perGuestPerNight: number } }>, reply: FastifyReply) {
+    const { perGuestPerNight } = req.body;
+    return this.accept(reply, DeclareTouristTaxCommandEvent.set({ listingId: req.params.id, perGuestPerNight }), req);
   }
 
   async archive(req: FastifyRequest<IdParams>, reply: FastifyReply) {

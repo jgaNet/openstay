@@ -112,3 +112,13 @@ export class MinNightsAboveMax extends Exception {
     });
   }
 }
+
+export class InvalidTouristTax extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'InvalidTouristTax',
+      message: 'A tourist tax is a whole number of cents per guest and night, 0 or more',
+    });
+  }
+}
