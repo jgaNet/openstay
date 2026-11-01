@@ -138,6 +138,10 @@ export function openDatabase(path: string): DatabaseSync {
   // given under the defaults, since no listing had declared any.
   addColumnIfMissing(database, 'quotes', 'house_rules', `TEXT NOT NULL DEFAULT '${DEFAULT_HOUSE_RULES_JSON}'`);
   addColumnIfMissing(database, 'bookings', 'house_rules', `TEXT NOT NULL DEFAULT '${DEFAULT_HOUSE_RULES_JSON}'`);
+  // Where a listing is, in degrees: both NULL until its host places it. A search by area reads them.
+  addColumnIfMissing(database, 'listings', 'latitude', 'REAL');
+  addColumnIfMissing(database, 'listings', 'longitude', 'REAL');
+  database.exec('CREATE INDEX IF NOT EXISTS listings_by_location ON listings (latitude, longitude);');
 
   // A booking written before its history was kept gets one entry, the state it was in: by its traveller when it is a
   // request, by its host when declined, by whoever cancelled it, and by nobody otherwise. Its time is the one stored

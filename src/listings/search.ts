@@ -1,15 +1,28 @@
 import { dayOf } from '../dates';
 import { Refusal } from '../errors';
 import { AMENITIES, Amenity } from './amenities';
+import { inDegrees, LATITUDE, LONGITUDE } from './location';
 
 /**
- * What a traveller searches for. `checkIn` and `checkOut` are both given or both absent; the stay is
- * the nights from `checkIn` up to, not including, `checkOut`. Dates are `YYYY-MM-DD`.
+ * A box of the map: a southern and a northern latitude and a western and an eastern longitude, in degrees. Its edges
+ * are part of it, and a listing is found inside it when its location is.
+ */
+export interface Area {
+  south: number;
+  west: number;
+  north: number;
+  east: number;
+}
+
+/**
+ * What a traveller searches for. A search names a city, or an area, or both. `checkIn` and `checkOut` are both given
+ * or both absent; the stay is the nights from `checkIn` up to, not including, `checkOut`. Dates are `YYYY-MM-DD`.
  * The filters only remove listings: `maxPrice` is the highest nightly price in cents, `amenities` are
  * the amenities every listing found must have, and `pets` keeps only the listings that allow pets.
  */
 export interface Search {
-  city: string;
+  city?: string;
+  area?: Area;
   guests: number;
   checkIn?: string;
   checkOut?: string;
@@ -21,6 +34,10 @@ export interface Search {
 /** The query string of a search, as it arrives: every field is text, and may be missing. */
 export interface SearchQuery {
   city?: unknown;
+  south?: unknown;
+  west?: unknown;
+  north?: unknown;
+  east?: unknown;
   checkIn?: unknown;
   checkOut?: unknown;
   guests?: unknown;
@@ -30,6 +47,8 @@ export interface SearchQuery {
 }
 
 const WHOLE = /^\d+$/;
+/** A number of degrees as text: an optional minus sign, then digits with an optional point. */
+const DEGREES = /^-?(\d+(\.\d*)?|\.\d+)$/;
 
 /** The amenities a search names, separated by commas: each is one of `AMENITIES`, and the set is in the order of `AMENITIES`. */
 function amenitiesOf(text: string): Amenity[] {
@@ -55,12 +74,55 @@ function given(value: unknown, name: string): string | undefined {
   throw new Refusal(400, `${name} is given once`);
 }
 
+/** A number of degrees given as text, which must be in range for its axis; a refusal is a 400. */
+function degreesOf(text: string, name: string, limit: number): number {
+  const value = DEGREES.test(text) ? Number(text) : NaN;
+  if (!inDegrees(value, limit)) {
+    throw new Refusal(400, `${name} is a number of degrees, from -${limit} to ${limit}`);
+  }
+  return value;
+}
+
+/** The box a search gives, or `undefined` when it gives none. It gives all four edges or none. */
+function areaOf(query: SearchQuery): Area | undefined {
+  const south = given(query.south, 'the south');
+  const west = given(query.west, 'the west');
+  const north = given(query.north, 'the north');
+  const east = given(query.east, 'the east');
+  const edges = [south, west, north, east];
+  if (edges.every(edge => edge === undefined)) {
+    return undefined;
+  }
+  if (south === undefined || west === undefined || north === undefined || east === undefined) {
+    throw new Refusal(400, 'an area needs all of south, west, north and east');
+  }
+  const area = {
+    south: degreesOf(south, 'the south', LATITUDE.limit),
+    west: degreesOf(west, 'the west', LONGITUDE.limit),
+    north: degreesOf(north, 'the north', LATITUDE.limit),
+    east: degreesOf(east, 'the east', LONGITUDE.limit),
+  };
+  if (area.south > area.north) {
+    throw new Refusal(400, 'the south is not above the north');
+  }
+  if (area.west > area.east) {
+    throw new Refusal(400, 'the west is not east of the east');
+  }
+  return area;
+}
+
 /** Checks a search. A search that makes no sense is refused with a 400. */
 export function parseSearch(query: SearchQuery): Search {
-  const city = (given(query.city, 'the city') ?? '').trim();
-  if (city.length === 0) {
-    throw new Refusal(400, 'the city is needed');
+  const cityText = given(query.city, 'the city');
+  const city = cityText?.trim();
+  if (city === '') {
+    throw new Refusal(400, 'the city is needed when it is given');
   }
+  const area = areaOf(query);
+  if (city === undefined && area === undefined) {
+    throw new Refusal(400, 'a search names a city, an area, or both');
+  }
+  const place = { city, area };
 
   const checkIn = given(query.checkIn, 'the check-in');
   const checkOut = given(query.checkOut, 'the check-out');
@@ -89,7 +151,7 @@ export function parseSearch(query: SearchQuery): Search {
   const filters = { maxPrice, amenities, pets: petsText === 'true' };
 
   if (checkIn === undefined || checkOut === undefined) {
-    return { city, guests, ...filters };
+    return { ...place, guests, ...filters };
   }
   const arrival = dayOf(checkIn);
   const departure = dayOf(checkOut);
@@ -99,5 +161,5 @@ export function parseSearch(query: SearchQuery): Search {
   if (departure <= arrival) {
     throw new Refusal(400, 'the check-out is after the check-in, so the stay has at least one night');
   }
-  return { city, guests, checkIn, checkOut, ...filters };
+  return { ...place, guests, checkIn, checkOut, ...filters };
 }

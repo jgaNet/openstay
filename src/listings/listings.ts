@@ -7,6 +7,7 @@ import { inTransaction } from '../transactions';
 import { Amenity, checkAmenities } from './amenities';
 import { CalendarDay, checkRange, checkStayLimits, NightRange, nightsOf, StayLimits } from './calendar';
 import { checkHouseRules, HouseRules } from './house-rules';
+import { checkLocation, Location } from './location';
 import type { Search } from './search';
 
 export const CANCELLATION_POLICIES = ['flexible', 'moderate', 'strict'] as const;
@@ -42,6 +43,8 @@ export interface Listing extends Description, StayLimits {
   /** The amenities the host declared, in the order of `AMENITIES`; none until declared. */
   amenities: Amenity[];
   houseRules: HouseRules;
+  /** Where the listing is, placed by its host; `null` until it is placed. */
+  location: Location | null;
 }
 
 const MAX_TITLE_LENGTH = 100;
@@ -99,6 +102,8 @@ interface Row {
   booking_mode: BookingMode;
   amenities: string;
   house_rules: string;
+  latitude: number | null;
+  longitude: number | null;
 }
 
 function toListing(row: Row): Listing {
@@ -118,6 +123,8 @@ function toListing(row: Row): Listing {
     bookingMode: row.booking_mode,
     amenities: JSON.parse(row.amenities) as Amenity[],
     houseRules: JSON.parse(row.house_rules) as HouseRules,
+    location:
+      row.latitude === null || row.longitude === null ? null : { latitude: row.latitude, longitude: row.longitude },
   };
 }
 
@@ -273,6 +280,16 @@ export class Listings {
     return { ...listing, houseRules };
   }
 
+  /** Places a listing its host owns: the latitude and longitude it is given, in degrees. Refused (422) when out of range. */
+  setLocation(id: string, hostId: string, input: unknown): Listing {
+    const listing = this.changeable(id, hostId);
+    const location = checkLocation(input);
+    this.database
+      .prepare('UPDATE listings SET latitude = ?, longitude = ? WHERE id = ?')
+      .run(location.latitude, location.longitude, id);
+    return { ...listing, location };
+  }
+
   /** Makes a draft or suspended listing bookable. */
   publish(id: string, hostId: string): Listing {
     return this.move(id, hostId, ['draft', 'suspended'], 'published');
@@ -297,7 +314,7 @@ export class Listings {
   }
 
   /**
-   * The published listings in the searched city that take the guests, in the order a search gives them:
+   * The published listings in the searched city and/or box that take the guests, in the order a search gives them:
    * the lowest nightly price first, then the listing published first, then by id. The same for everyone.
    * The filters of the search only remove listings from these, so the order of what remains does not change.
    */
@@ -311,13 +328,18 @@ export class Listings {
     // The filters: a listing above the highest price is left out; a listing must have every amenity named; and
     // pets, when asked for, must be allowed. A filter that is not given leaves out none.
     const maxPrice = search.maxPrice ?? null;
+    // The place: a city, compared in its key, and/or a box of the map. A listing with no location is never in a box.
+    const city = search.city === undefined ? null : cityKey(search.city);
+    const area = search.area;
     const amenityClauses = search.amenities
       .map(() => 'AND EXISTS (SELECT 1 FROM json_each(listings.amenities) WHERE json_each.value = ?)')
       .join('\n            ');
     const rows = this.database
       .prepare(
         `SELECT * FROM listings
-          WHERE status = 'published' AND city_key = ? AND capacity >= ?
+          WHERE status = 'published' AND capacity >= ?
+            AND (? IS NULL OR city_key = ?)
+            AND (? = 0 OR (latitude BETWEEN ? AND ? AND longitude BETWEEN ? AND ?))
             AND (? IS NULL OR (min_nights <= ? AND max_nights >= ?
                  AND NOT EXISTS (SELECT 1 FROM unavailable_nights
                                   WHERE unavailable_nights.listing_id = listings.id
@@ -328,8 +350,14 @@ export class Listings {
           ORDER BY nightly_price ASC, published_at ASC, id ASC`,
       )
       .all(
-        cityKey(search.city),
         search.guests,
+        city,
+        city,
+        area === undefined ? 0 : 1,
+        area?.south ?? null,
+        area?.north ?? null,
+        area?.west ?? null,
+        area?.east ?? null,
         stay?.nights ?? null,
         stay?.nights ?? null,
         stay?.nights ?? null,

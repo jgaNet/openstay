@@ -128,6 +128,7 @@ describe('who may search, and what they find', () => {
         bookingMode: 'instant',
         amenities: [],
         houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
+        location: null,
         status: 'published',
       },
     ]);

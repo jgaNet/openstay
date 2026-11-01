@@ -49,6 +49,12 @@ const houseRulesSchema = {
   },
 } as const;
 
+const locationSchema = {
+  type: 'object',
+  required: ['latitude', 'longitude'],
+  properties: { latitude: {}, longitude: {} },
+} as const;
+
 const descriptionSchema = {
   type: 'object',
   required: ['title', 'city', 'capacity', 'nightlyPrice', 'cleaningFee', 'cancellationPolicy'],
@@ -84,7 +90,8 @@ export async function listingRoutes(
     },
   );
 
-  // Anyone may search, signed in or not; a search that makes no sense is refused with a 400 by `parseSearch`.
+  // Anyone may search, signed in or not, by a city, an area of the map, or both; a search that makes no sense is refused
+  // with a 400 by `parseSearch`.
   app.get<{ Querystring: SearchQuery }>('/listings', async (request, reply) => {
     return reply.code(200).send(listings.search(parseSearch(request.query)));
   });
@@ -181,6 +188,16 @@ export async function listingRoutes(
       return reply
         .code(200)
         .send(listings.setAmenities(request.params.id, request.account!.id, request.body.amenities));
+    },
+  );
+
+  // Where a listing is, in degrees. The coordinates are untyped in the schema, so a text is refused by the listing (422)
+  // rather than coerced into a number.
+  app.put<{ Params: { id: string }; Body: { latitude: unknown; longitude: unknown } }>(
+    '/listings/:id/location',
+    { schema: { body: locationSchema }, preValidation: signedIn },
+    async (request, reply) => {
+      return reply.code(200).send(listings.setLocation(request.params.id, request.account!.id, request.body));
     },
   );
 
