@@ -1,4 +1,8 @@
-# openstay
+# OpenStay
+
+A place where hosts let rooms and homes to travellers and take no commission: every euro a traveller pays is named before they commit, no night is ever booked twice, and what was accepted is kept as it was accepted. The product's brief, as its author wrote it, is [`docs/brief.md`](docs/brief.md).
+
+This repository is the product track. It starts from the Clean DDD starting tree of OpenStay's benchmark: `clean-ddd create`, then the strategic session, which declared four contexts (Accounts, Listings, Booking, Notifications) and how they relate ([ADR 1](docs/adr/0001-four-contexts-for-the-pilot.md)). The benchmark itself, with its requests, its hidden tests and its storms, stays in [clean-ddd](https://github.com/jgaNet/clean-ddd/tree/main/docs/evaluations/benchmark/openstay), so that no tree an agent works in ever holds the tests that grade it.
 
 An application built on the Clean Architecture and Domain-Driven Design reference implementation
 [clean-ddd](https://github.com/jgaNet/clean-ddd), in TypeScript: its building blocks, its shared kernel, its
