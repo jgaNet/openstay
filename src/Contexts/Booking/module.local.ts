@@ -18,6 +18,7 @@ import {
   UnblockNightsCommandEvent,
   UnblockNightsCommandHandler,
 } from '@Contexts/Booking/Application/Commands';
+import { BookingConfirmedHandler, BookingRequestedHandler } from '@Contexts/Booking/Application/Events';
 import { ExpireBookingRequestsSweep } from '@Contexts/Booking/Application/Sweeps/ExpireBookingRequestsSweep';
 import {
   GetBookingHistoryQueryHandler,
@@ -40,6 +41,7 @@ import { quoteTtlSeconds } from '@Bootstrap/Fastify/quoteTtl';
 import { bookingRequestTtlSeconds } from '@Bootstrap/Fastify/bookingRequestTtl';
 import { SqliteListingCalendarQueries } from '@Contexts/Booking/Infrastructure/Sqlite/SqliteListingCalendarQueries';
 import { SqliteListingCalendarRepository } from '@Contexts/Booking/Infrastructure/Sqlite/SqliteListingCalendarRepository';
+import { BookingConfirmedEvent, BookingRequestedEvent } from '@Contexts/Booking/Domain/Booking/Events/BookingEvents';
 import { listingTermsQueries, publishedListingQueries } from '@Contexts/Listings/module.local';
 
 /** Booking reads listings through its own port, answered from Listings' read side (ADR 3, ADR 4). */
@@ -108,6 +110,10 @@ export const localBookingModule = new Module({
       event: CancelBookingCommandEvent,
       handlers: [new CancelBookingCommandHandler(bookings, calendars)],
     },
+  ],
+  domainEvents: [
+    { event: BookingConfirmedEvent, handlers: [new BookingConfirmedHandler()] },
+    { event: BookingRequestedEvent, handlers: [new BookingRequestedHandler()] },
   ],
   queries: [
     new SearchListingsQueryHandler(listingTerms, calendarQueries),

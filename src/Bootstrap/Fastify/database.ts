@@ -6,6 +6,7 @@ import { listingsSchema } from '@Contexts/Listings/Infrastructure/Sqlite/listing
 import { calendarSchema } from '@Contexts/Booking/Infrastructure/Sqlite/calendarSchema';
 import { quoteSchema } from '@Contexts/Booking/Infrastructure/Sqlite/quoteSchema';
 import { bookingSchema } from '@Contexts/Booking/Infrastructure/Sqlite/bookingSchema';
+import { deliverySchema } from '@Contexts/Notifications/Infrastructure/Sqlite/deliverySchema';
 
 /**
  * The application's one database (docs/adr/0002-one-database-for-the-application.md): every context's
@@ -14,7 +15,7 @@ import { bookingSchema } from '@Contexts/Booking/Infrastructure/Sqlite/bookingSc
  */
 export const applicationDatabase = new SqliteDatabase(
   () => process.env.DATABASE_PATH || 'data/openstay.sqlite',
-  [accountsSchema, listingsSchema, calendarSchema, quoteSchema, bookingSchema],
+  [accountsSchema, listingsSchema, calendarSchema, quoteSchema, bookingSchema, deliverySchema],
 );
 
 /** A unit of work for one request, over the application's database. */

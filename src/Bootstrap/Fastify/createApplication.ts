@@ -14,7 +14,7 @@ import {
   quoteRoutes,
   searchRoutes,
 } from '@Contexts/Booking/Presentation/API/REST/Routes';
-import { localNotificationsModule } from '@Contexts/Notifications/module.local';
+import { localNotificationsModule, noticeSender } from '@Contexts/Notifications/module.local';
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
 
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
@@ -22,6 +22,9 @@ import { applicationDatabase, newUnitOfWork } from '@Bootstrap/Fastify/database'
 
 /** How often the sweep of booking requests runs, in seconds. It writes history only; the reads already expire requests at their time. */
 const BOOKING_REQUEST_SWEEP_SECONDS = 60;
+
+/** How often the sender looks for owed notices that are due, in milliseconds. */
+const NOTICE_SENDER_POLL_MS = 100;
 
 /**
  * The composition root an application starts from (ADR 27): `clean-ddd create` gives it as
@@ -83,5 +86,16 @@ export async function createApplication({
   }, BOOKING_REQUEST_SWEEP_SECONDS * 1000);
   sweep.unref();
   app.fastify.addHook('onClose', async () => clearInterval(sweep));
+
+  // Owed notices are sent on a timer until the service accepts them (ADR 10); with no NOTIFY_URL there is no sender.
+  const sender = noticeSender();
+  if (sender) {
+    const noticeContext = app.executionContext('notice-sender');
+    const sending = setInterval(() => {
+      sender.run(noticeContext).catch(error => logger.error('The sender of notices failed', error));
+    }, NOTICE_SENDER_POLL_MS);
+    sending.unref();
+    app.fastify.addHook('onClose', async () => clearInterval(sending));
+  }
   return app;
 }
