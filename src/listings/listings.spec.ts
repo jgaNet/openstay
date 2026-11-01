@@ -105,7 +105,14 @@ describe('listings', () => {
       const listing = await read(created.body.id, token);
       expect(listing).toEqual({
         status: 200,
-        body: { id: created.body.id, hostId: expect.any(String), ...DESCRIPTION, status: 'draft' },
+        body: {
+          id: created.body.id,
+          hostId: expect.any(String),
+          ...DESCRIPTION,
+          status: 'draft',
+          minNights: 1,
+          maxNights: 365,
+        },
       });
     });
 
@@ -217,7 +224,14 @@ describe('listings', () => {
       };
       const reply = await request('PUT', `/listings/${id}`, { token, body: replaced });
       expect(reply.status).toBe(200);
-      expect(reply.body).toEqual({ id, hostId: expect.any(String), ...replaced, status: 'draft' });
+      expect(reply.body).toEqual({
+        id,
+        hostId: expect.any(String),
+        ...replaced,
+        status: 'draft',
+        minNights: 1,
+        maxNights: 365,
+      });
       expect((await read(id, token)).body).toMatchObject(replaced);
     });
 
@@ -444,6 +458,8 @@ describe('listings', () => {
         ...DESCRIPTION,
         title: 'Third',
         status: 'archived',
+        minNights: 1,
+        maxNights: 365,
       });
     });
 
@@ -486,7 +502,15 @@ describe('listings', () => {
       const reply = await search('?city=Lisbon');
       expect(reply.status).toBe(200);
       expect(reply.body).toEqual([
-        { id, hostId: expect.any(String), ...DESCRIPTION, title: 'Harbour loft', status: 'published' },
+        {
+          id,
+          hostId: expect.any(String),
+          ...DESCRIPTION,
+          title: 'Harbour loft',
+          status: 'published',
+          minNights: 1,
+          maxNights: 365,
+        },
       ]);
       expect(Object.keys(reply.body[0]).sort()).toEqual(
         [
@@ -496,6 +520,8 @@ describe('listings', () => {
           'cleaningFee',
           'hostId',
           'id',
+          'maxNights',
+          'minNights',
           'nightlyPrice',
           'status',
           'title',

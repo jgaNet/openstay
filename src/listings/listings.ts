@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Account } from '../accounts/accounts';
-import { requireNumber, requireObject, requireString } from '../fields';
+import { dayOf } from '../dates';
+import { queryValue, requireNumber, requireObject, requireString } from '../fields';
 import { HttpError } from '../http';
+import { CalendarNight, NightRange, nightsOf, parseCalendarRange, parseNightRange, parseStayLimits } from './calendar';
 
 export const CANCELLATION_POLICIES = ['flexible', 'moderate', 'strict'] as const;
 export type CancellationPolicy = (typeof CANCELLATION_POLICIES)[number];
@@ -25,6 +27,9 @@ export interface Listing {
   cleaningFee: number;
   cancellationPolicy: CancellationPolicy;
   status: ListingStatus;
+  /** The shortest and the longest stay the listing takes, in nights. */
+  minNights: number;
+  maxNights: number;
 }
 
 /** What a host says about a listing: every field a host may replace. */
@@ -91,6 +96,8 @@ interface ListingRow {
   cleaning_fee: number;
   cancellation_policy: CancellationPolicy;
   status: ListingStatus;
+  min_nights: number;
+  max_nights: number;
 }
 
 function toListing(row: ListingRow): Listing {
@@ -104,36 +111,26 @@ function toListing(row: ListingRow): Listing {
     cleaningFee: row.cleaning_fee,
     cancellationPolicy: row.cancellation_policy,
     status: row.status,
+    minNights: row.min_nights,
+    maxNights: row.max_nights,
   };
 }
 
 /** What a traveller searches for: a city, the stay when one is given, and the number of guests. */
 export interface Search {
   city: string;
-  /** Both are given together, as `YYYY-MM-DD`; the stay is the nights from `checkIn` up to `checkOut`. */
-  checkIn?: string;
-  checkOut?: string;
+  /** The stay searched for: the nights from its `from` (check-in) up to its `to` (check-out). */
+  stay?: NightRange;
   guests: number;
 }
 
-const DATE_SHAPE = /^\d{4}-\d{2}-\d{2}$/;
-
-/** A query-string value given once. Not given is `undefined`; given more than once is `400`. */
-function queryValue(query: Record<string, unknown>, name: string): string | undefined {
-  const value = query[name];
-  if (value === undefined || typeof value === 'string') {
-    return value;
-  }
-  throw new HttpError(400, `${name} must be given once`);
-}
-
-/** A calendar date written `YYYY-MM-DD` that exists. Anything else is `400`. Answers the date's time in milliseconds. */
-function parseDate(value: string, name: string): number {
-  const time = DATE_SHAPE.test(value) ? Date.parse(`${value}T00:00:00Z`) : NaN;
-  if (!Number.isFinite(time) || new Date(time).toISOString().slice(0, 10) !== value) {
+/** A query-string date that must be a real date. Anything else is `400`, named after its parameter. */
+function searchDay(value: string, name: string): number {
+  const day = dayOf(value);
+  if (day === undefined) {
     throw new HttpError(400, `${name} must be a date as YYYY-MM-DD`);
   }
-  return time;
+  return day;
 }
 
 /**
@@ -151,10 +148,13 @@ export function parseSearch(query: Record<string, unknown>): Search {
   if ((checkIn === undefined) !== (checkOut === undefined)) {
     throw new HttpError(400, 'checkIn and checkOut must be given together');
   }
+  let stay: NightRange | undefined;
   if (checkIn !== undefined && checkOut !== undefined) {
-    if (parseDate(checkOut, 'checkOut') <= parseDate(checkIn, 'checkIn')) {
+    const nights = searchDay(checkOut, 'checkOut') - searchDay(checkIn, 'checkIn');
+    if (nights < 1) {
       throw new HttpError(400, 'checkOut must be after checkIn: a stay is at least one night');
     }
+    stay = { from: checkIn, to: checkOut, nights };
   }
 
   const guests = queryValue(query, 'guests');
@@ -164,8 +164,7 @@ export function parseSearch(query: Record<string, unknown>): Search {
 
   return {
     city: city.trim(),
-    checkIn,
-    checkOut,
+    stay,
     guests: guests === undefined ? 1 : Number(guests),
   };
 }
@@ -266,18 +265,97 @@ export class Listings {
   }
 
   /**
+   * Blocks the nights of a range, so nobody can book them. Only its host may, and not once it is archived.
+   * A night already blocked stays blocked. Answers the listing.
+   */
+  blockNights(actor: Account, id: string, body: unknown): Listing {
+    const listing = this.forChange(id, actor);
+    const range = parseNightRange(body);
+    this.refuseIfArchived(listing, 'change its calendar');
+    // One statement, so a range is blocked whole or not at all.
+    this.database
+      .prepare(
+        `WITH RECURSIVE nights (night) AS (
+           SELECT ?
+           UNION ALL
+           SELECT date(night, '+1 day') FROM nights WHERE night < date(?, '-1 day')
+         )
+         INSERT OR IGNORE INTO blocked_nights (listing_id, night) SELECT ?, night FROM nights`,
+      )
+      .run(range.from, range.to, id);
+    return this.find(id)!;
+  }
+
+  /**
+   * Frees the nights of a range, so they can be booked again. Only its host may, and not once it is archived.
+   * A night not blocked changes nothing. Answers the listing.
+   */
+  unblockNights(actor: Account, id: string, body: unknown): Listing {
+    const listing = this.forChange(id, actor);
+    const range = parseNightRange(body);
+    this.refuseIfArchived(listing, 'change its calendar');
+    this.database
+      .prepare('DELETE FROM blocked_nights WHERE listing_id = ? AND night >= ? AND night < ?')
+      .run(id, range.from, range.to);
+    return this.find(id)!;
+  }
+
+  /** Sets the shortest and the longest stay the listing takes. Only its host may, and not once it is archived. */
+  setStayLimits(actor: Account, id: string, body: unknown): Listing {
+    const listing = this.forChange(id, actor);
+    const limits = parseStayLimits(body);
+    this.refuseIfArchived(listing, 'change its stay limits');
+    this.database
+      .prepare('UPDATE listings SET min_nights = ?, max_nights = ? WHERE id = ?')
+      .run(limits.minNights, limits.maxNights, id);
+    return this.find(id)!;
+  }
+
+  /**
+   * The calendar of a listing for a range of nights: each night, in date order, and whether it can be booked.
+   * Anyone who can see the listing reads it; a listing they cannot see is `404`.
+   */
+  calendar(id: string, viewer: Account | undefined, query: Record<string, unknown>): CalendarNight[] {
+    if (this.findVisible(id, viewer) === undefined) {
+      throw new HttpError(404, 'no such listing');
+    }
+    const range = parseCalendarRange(query);
+    const blocked = new Set(
+      (
+        this.database
+          .prepare('SELECT night FROM blocked_nights WHERE listing_id = ? AND night >= ? AND night < ?')
+          .all(id, range.from, range.to) as { night: string }[]
+      ).map(row => row.night),
+    );
+    return nightsOf(range).map(date => ({ date, available: !blocked.has(date) }));
+  }
+
+  /**
    * The published listings in the searched city that take the guests, in the order the product states:
    * the lowest nightly price first, then the listing published first, then by id. Anyone may search.
+   * With a stay, a listing is left out when a night of the stay is blocked, or the stay is shorter or longer
+   * than the listing takes.
    */
   search(search: Search): Listing[] {
     const wanted = cityKey(search.city);
+    const conditions = ["status = 'published'", 'capacity >= ?'];
+    const values: (string | number)[] = [search.guests];
+    if (search.stay !== undefined) {
+      const { from, to, nights } = search.stay;
+      conditions.push('min_nights <= ?', 'max_nights >= ?');
+      values.push(nights, nights);
+      conditions.push(
+        'NOT EXISTS (SELECT 1 FROM blocked_nights AS blocked WHERE blocked.listing_id = listings.id AND blocked.night >= ? AND blocked.night < ?)',
+      );
+      values.push(from, to);
+    }
     const rows = this.database
       .prepare(
         `SELECT * FROM listings
-          WHERE status = 'published' AND capacity >= ?
+          WHERE ${conditions.join(' AND ')}
           ORDER BY nightly_price ASC, published_at ASC, id ASC`,
       )
-      .all(search.guests) as unknown as ListingRow[];
+      .all(...values) as unknown as ListingRow[];
     return rows.filter(row => cityKey(row.city) === wanted).map(toListing);
   }
 
@@ -317,6 +395,13 @@ export class Listings {
       throw new HttpError(403, 'only its host can change a listing');
     }
     return listing;
+  }
+
+  /** An archived listing changes no more: `409`, saying what the caller tried to change. */
+  private refuseIfArchived(listing: Listing, change: string): void {
+    if (listing.status === 'archived') {
+      throw new HttpError(409, `cannot ${change}: the listing is archived`);
+    }
   }
 
   private find(id: string): Listing | undefined {

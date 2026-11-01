@@ -54,4 +54,26 @@ export function registerListingRoutes(server: FastifyInstance, accounts: Account
     const { id } = request.params as { id: string };
     return reply.code(200).send(listings.archive(signIn(request.headers.authorization), id));
   });
+
+  server.post('/listings/:id/block', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    return reply.code(200).send(listings.blockNights(signIn(request.headers.authorization), id, request.body));
+  });
+
+  server.post('/listings/:id/unblock', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    return reply.code(200).send(listings.unblockNights(signIn(request.headers.authorization), id, request.body));
+  });
+
+  server.put('/listings/:id/stay-limits', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    return reply.code(200).send(listings.setStayLimits(signIn(request.headers.authorization), id, request.body));
+  });
+
+  // Whoever may see the listing reads its calendar, so a bad token is refused but no token is not.
+  server.get('/listings/:id/calendar', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const viewer = currentAccount(accounts, request.headers.authorization);
+    return reply.code(200).send(listings.calendar(id, viewer, request.query as Record<string, unknown>));
+  });
 }

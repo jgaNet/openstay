@@ -20,6 +20,15 @@ export function requireString(fields: Record<string, unknown>, field: string): s
   return value;
 }
 
+/** A query-string value given once. Not given is `undefined`; given more than once is `400`. */
+export function queryValue(query: Record<string, unknown>, name: string): string | undefined {
+  const value = query[name];
+  if (value === undefined || typeof value === 'string') {
+    return value;
+  }
+  throw new HttpError(400, `${name} must be given once`);
+}
+
 /** A field that must be present and a number. Missing or mistyped is `400`. */
 export function requireNumber(fields: Record<string, unknown>, field: string): number {
   const value = fields[field];

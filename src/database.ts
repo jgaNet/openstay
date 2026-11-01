@@ -35,6 +35,14 @@ const MIGRATIONS: readonly string[] = [
   `ALTER TABLE listings ADD COLUMN published_at TEXT;
    -- Listings published before this migration are dated by when they were created: nothing better is kept.
    UPDATE listings SET published_at = created_at WHERE status = 'published';`,
+  `ALTER TABLE listings ADD COLUMN min_nights INTEGER NOT NULL DEFAULT 1 CHECK (min_nights BETWEEN 1 AND 365);
+   ALTER TABLE listings ADD COLUMN max_nights INTEGER NOT NULL DEFAULT 365 CHECK (max_nights BETWEEN 1 AND 365);
+   -- A night is in this table while its host has blocked it. Each listing has a night at most once.
+   CREATE TABLE blocked_nights (
+     listing_id TEXT NOT NULL REFERENCES listings (id),
+     night      TEXT NOT NULL,
+     PRIMARY KEY (listing_id, night)
+   );`,
 ];
 
 /**
