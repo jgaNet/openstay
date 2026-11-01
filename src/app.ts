@@ -3,6 +3,8 @@ import Fastify, { FastifyError, FastifyInstance } from 'fastify';
 import { accountRoutes } from './accounts';
 import { bookingRoutes } from './bookings';
 import { openDatabase } from './db';
+import { holdRoutes } from './holds';
+import { hostRoutes } from './hosts';
 import { Refused } from './http';
 import { listingRoutes } from './listings';
 import { startNotifier } from './notifier';
@@ -33,6 +35,7 @@ export async function createApplication({
   notifyUrl = process.env.NOTIFY_URL || undefined,
   quoteTtlSeconds = seconds(process.env.QUOTE_TTL_SECONDS, 1800),
   requestTtlSeconds = seconds(process.env.BOOKING_REQUEST_TTL_SECONDS, 86400),
+  holdTtlSeconds = seconds(process.env.HOLD_TTL_SECONDS, 900),
 }: {
   apiPrefix?: string;
   port?: number;
@@ -40,6 +43,7 @@ export async function createApplication({
   notifyUrl?: string;
   quoteTtlSeconds?: number;
   requestTtlSeconds?: number;
+  holdTtlSeconds?: number;
 } = {}): Promise<Application> {
   const db = openDatabase(databasePath);
   let notifier: ReturnType<typeof startNotifier> | undefined;
@@ -63,6 +67,8 @@ export async function createApplication({
         notify: notifyUrl !== undefined,
         onNotice: () => notifier?.wake(),
       });
+      holdRoutes(app, db, { holdTtlSeconds });
+      hostRoutes(app, db);
     },
     { prefix: `/${apiPrefix}` },
   );

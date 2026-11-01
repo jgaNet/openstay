@@ -58,6 +58,8 @@ export const DEFAULT_HOUSE_RULES: HouseRules = {
 
 /** A booking that holds its nights: confirmed, or a request still waiting at `now`. */
 export const HOLDS = `(status = 'confirmed' OR (status = 'requested' AND expires_at > ?))`;
+/** A traveller's hold that still runs at `now` (request 20). */
+export const RUNNING = `(ended_at IS NULL AND expires_at > ?)`;
 
 export function present(row: Row) {
   return {
@@ -113,8 +115,9 @@ export function nightPrices(
 }
 
 /**
- * The nights in [from, to) that cannot be booked: blocked by the host, or held by a booking.
- * `exceptBooking` is a booking whose nights are not counted (one whose dates change).
+ * The nights in [from, to) that cannot be booked: blocked by the host, held by a booking, or held by
+ * a traveller other than `viewer` (request 20). `exceptBooking` is a booking whose nights are not
+ * counted (one whose dates change).
  */
 export function takenNights(
   db: Database,
@@ -122,7 +125,7 @@ export function takenNights(
   from: string,
   to: string,
   now = Date.now(),
-  { exceptBooking }: { viewer?: string; exceptBooking?: string } = {},
+  { viewer, exceptBooking }: { viewer?: string; exceptBooking?: string } = {},
 ): Set<string> {
   const taken = new Set<string>();
   for (const row of all(
@@ -145,14 +148,35 @@ export function takenNights(
   ))
     for (const night of nights(String(row.check_in), String(row.check_out)))
       if (night >= from && night < to) taken.add(night);
+  for (const row of all(
+    db,
+    `SELECT check_in, check_out FROM holds WHERE listing_id = ? AND check_in < ? AND check_out > ? AND ${RUNNING}
+       AND traveller_id != ?`,
+    listingId,
+    to,
+    from,
+    now,
+    viewer ?? '',
+  ))
+    for (const night of nights(String(row.check_in), String(row.check_out)))
+      if (night >= from && night < to) taken.add(night);
   return taken;
 }
 
 export const findListing = (db: Database, id: string) => one(db, 'SELECT * FROM listings WHERE id = ?', id);
 
-/** Whether the caller may see the listing: anyone a published one, its host any. */
-export const visibleTo = (_db: Database, listing: Row, caller?: Caller) =>
-  listing.status === 'published' || listing.host_id === caller?.id;
+/** What the caller may do on a listing beyond what anyone may: manage it as its host, or read it. */
+export type Access = 'manage' | 'read' | undefined;
+
+export function accessTo(_db: Database, listing: Row, caller?: Caller): Access {
+  if (!caller) return undefined;
+  if (listing.host_id === caller.id) return 'manage';
+  return undefined;
+}
+
+/** Whether the caller may see the listing: anyone a published one, whoever has access to it any. */
+export const visibleTo = (db: Database, listing: Row, caller?: Caller) =>
+  listing.status === 'published' || accessTo(db, listing, caller) !== undefined;
 
 /** The listing, when the caller may see it; a 404 otherwise. */
 function visibleListing(db: Database, id: string, caller?: Caller): Row {
@@ -161,14 +185,14 @@ function visibleListing(db: Database, id: string, caller?: Caller): Row {
   return listing;
 }
 
-/** The listing, when the caller is its host: a 404 when they cannot see it, a 403 when they can but are not. */
-function ownListing(db: Database, id: string, caller: Caller): Row {
+/** The listing, when the caller manages it: a 404 when they cannot see it, a 403 when they can but do not. */
+export function ownListing(db: Database, id: string, caller: Caller): Row {
   const listing = visibleListing(db, id, caller);
-  if (listing.host_id !== caller.id) throw forbidden('not-the-host');
+  if (accessTo(db, listing, caller) !== 'manage') throw forbidden('not-the-host');
   return listing;
 }
 
-function changeable(listing: Row) {
+export function changeable(listing: Row) {
   if (listing.status === 'archived') throw notAllowed('listing-archived');
 }
 
@@ -189,7 +213,7 @@ function description(body: Body) {
   return { title, city, capacity, nightlyPrice, cleaningFee, cancellationPolicy };
 }
 
-function range(body: Body) {
+export function range(body: Body) {
   const from = string(body, 'from');
   const to = string(body, 'to');
   if (!isDate(from) || !isDate(to)) throw notAllowed('invalid-date');
@@ -234,6 +258,34 @@ export function setSeason(db: Database, listingId: string, from: string, to: str
     'INSERT OR REPLACE INTO seasonal_prices (listing_id, night, nightly_price) VALUES (?, ?, ?)',
   );
   for (const night of nights(from, to)) insert.run(listingId, night, nightlyPrice);
+}
+
+/** Refuses to block nights in [from, to) that a booking or a hold has taken (requests 6, 7 and 20). */
+export function ensureBlockable(db: Database, listingId: string, from: string, to: string, now = Date.now()) {
+  const booked = one(
+    db,
+    `SELECT id FROM bookings WHERE listing_id = ? AND check_in < ? AND check_out > ? AND ${HOLDS}`,
+    listingId,
+    to,
+    from,
+    now,
+  );
+  if (booked) throw notAllowed('nights-booked');
+  const held = one(
+    db,
+    `SELECT id FROM holds WHERE listing_id = ? AND check_in < ? AND check_out > ? AND ${RUNNING}`,
+    listingId,
+    to,
+    from,
+    now,
+  );
+  if (held) throw notAllowed('nights-held');
+}
+
+/** Blocks the nights in [from, to). */
+export function block(db: Database, listingId: string, from: string, to: string) {
+  const insert = db.prepare('INSERT OR IGNORE INTO blocked_nights (listing_id, night) VALUES (?, ?)');
+  for (const night of nights(from, to)) insert.run(listingId, night);
 }
 
 export function listingRoutes(app: FastifyInstance, db: Database) {
@@ -323,18 +375,8 @@ export function listingRoutes(app: FastifyInstance, db: Database) {
     const { from, to } = range(bodyOf(request));
     change(request, listing => {
       changeable(listing);
-      const id = String(listing.id);
-      const held = all(
-        db,
-        `SELECT id FROM bookings WHERE listing_id = ? AND check_in < ? AND check_out > ? AND ${HOLDS}`,
-        id,
-        to,
-        from,
-        Date.now(),
-      );
-      if (held.length > 0) throw notAllowed('nights-booked');
-      const insert = db.prepare('INSERT OR IGNORE INTO blocked_nights (listing_id, night) VALUES (?, ?)');
-      for (const night of nights(from, to)) insert.run(id, night);
+      ensureBlockable(db, String(listing.id), from, to);
+      block(db, String(listing.id), from, to);
     });
     return reply.code(204).send();
   });
@@ -540,6 +582,7 @@ export function listingRoutes(app: FastifyInstance, db: Database) {
     const maxAdvanceDays = integer(body, 'maxAdvanceDays');
     if (minNoticeDays < 0 || minNoticeDays > 30 || maxAdvanceDays < 1 || maxAdvanceDays > 730)
       throw notAllowed('invalid-booking-window');
+    if (minNoticeDays > maxAdvanceDays) throw notAllowed('notice-longer-than-advance');
     change(request, listing => {
       changeable(listing);
       run(
@@ -590,6 +633,7 @@ export function listingRoutes(app: FastifyInstance, db: Database) {
     const { id } = request.params as { id: string };
     const listing = visibleListing(db, id, maybeSignedIn(db, request));
     const { from, to } = readRange(request);
+    // A held night reads as taken whoever asks, its traveller too (request 20).
     const taken = takenNights(db, String(listing.id), from, to);
     return nights(from, to).map(date => ({ date, available: !taken.has(date) }));
   });
@@ -642,8 +686,11 @@ export function listingRoutes(app: FastifyInstance, db: Database) {
       where.push(`l.min_nights <= ? AND l.max_nights >= ?
         AND NOT EXISTS (SELECT 1 FROM blocked_nights b WHERE b.listing_id = l.id AND b.night >= ? AND b.night < ?)
         AND NOT EXISTS (SELECT 1 FROM bookings k WHERE k.listing_id = l.id AND k.check_in < ? AND k.check_out > ?
-          AND (k.status = 'confirmed' OR (k.status = 'requested' AND k.expires_at > ?)))`);
-      params.push(length, length, checkIn!, checkOut!, checkOut!, checkIn!, Date.now());
+          AND (k.status = 'confirmed' OR (k.status = 'requested' AND k.expires_at > ?)))
+        AND NOT EXISTS (SELECT 1 FROM holds h WHERE h.listing_id = l.id AND h.check_in < ? AND h.check_out > ?
+          AND h.ended_at IS NULL AND h.expires_at > ?)`);
+      const now = Date.now();
+      params.push(length, length, checkIn!, checkOut!, checkOut!, checkIn!, now, checkOut!, checkIn!, now);
     }
     return all(
       db,

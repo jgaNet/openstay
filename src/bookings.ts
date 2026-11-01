@@ -3,7 +3,7 @@ import { FastifyInstance, FastifyRequest } from 'fastify';
 import { daysBetween, isDate, iso, today } from './dates';
 import { all, Database, one, Row, run, transaction } from './db';
 import { bodyOf, Caller, forbidden, integer, notAllowed, notFound, signedIn, string } from './http';
-import { DEFAULT_HOUSE_RULES, findListing, HouseRules, houseRulesOf, takenNights } from './listings';
+import { accessTo, DEFAULT_HOUSE_RULES, findListing, HouseRules, houseRulesOf, RUNNING, takenNights } from './listings';
 import { assessStay, Line } from './stays';
 
 export type { Line } from './stays';
@@ -42,10 +42,10 @@ const statusOf = (row: Row, now = Date.now()) =>
 const rulesOf = (row: Row): HouseRules =>
   row.house_rules ? (JSON.parse(String(row.house_rules)) as HouseRules) : DEFAULT_HOUSE_RULES;
 
-const BOOKING = `SELECT b.*, t.email AS traveller_email, h.email AS host_email FROM bookings b
+export const BOOKING = `SELECT b.*, t.email AS traveller_email, h.email AS host_email FROM bookings b
   JOIN accounts t ON t.id = b.traveller_id JOIN accounts h ON h.id = b.host_id`;
 
-function present(row: Row, viewer: Caller) {
+export function presentBooking(row: Row, viewer: Caller) {
   const status = statusOf(row);
   return {
     id: row.id,
@@ -68,7 +68,7 @@ function present(row: Row, viewer: Caller) {
     }),
     // A cancelled booking was confirmed first: only a confirmed booking is cancelled.
     ...((status === 'confirmed' || status === 'cancelled') && {
-      contact: { email: viewer.id === row.host_id ? row.traveller_email : row.host_email },
+      contact: { email: viewer.id === row.traveller_id ? row.host_email : row.traveller_email },
     }),
   };
 }
@@ -99,6 +99,21 @@ const record = (db: Database, bookingId: string, status: string, by: string | nu
     at,
   );
 
+/** Keeps a version of the conditions a booking is under (requests 19 and 25): a version never changes. */
+function keepConditions(db: Database, bookingId: string, by: string, since: number) {
+  run(
+    db,
+    `INSERT INTO booking_conditions (booking_id, version, since, by_account, check_in, check_out, guests, lines, total,
+       cancellation_policy, house_rules)
+     SELECT id, (SELECT COUNT(*) + 1 FROM booking_conditions WHERE booking_id = ?), ?, ?, check_in, check_out, guests,
+       lines, total, cancellation_policy, house_rules FROM bookings WHERE id = ?`,
+    bookingId,
+    since,
+    by,
+    bookingId,
+  );
+}
+
 export function bookingRoutes(app: FastifyInstance, db: Database, settings: Settings) {
   const traveller = (request: FastifyRequest) => {
     const caller = signedIn(db, request);
@@ -106,11 +121,17 @@ export function bookingRoutes(app: FastifyInstance, db: Database, settings: Sett
     return caller;
   };
 
-  /** The booking, when the caller is its traveller or its host; a 404 otherwise. */
+  /**
+   * The booking, and what the caller is to it: its traveller, or someone who manages or reads its
+   * listing (its host); a 404 for anyone else.
+   */
   const visibleBooking = (id: string, caller: Caller) => {
     const row = one(db, `${BOOKING} WHERE b.id = ?`, id);
-    if (!row || (row.traveller_id !== caller.id && row.host_id !== caller.id)) throw notFound();
-    return row;
+    if (!row) throw notFound();
+    const listing = findListing(db, String(row.listing_id));
+    const access = listing ? accessTo(db, listing, caller) : undefined;
+    if (row.traveller_id !== caller.id && !access) throw notFound();
+    return { row, traveller: row.traveller_id === caller.id, access };
   };
 
   app.post('/quotes', async (request, reply) => {
@@ -177,7 +198,9 @@ export function bookingRoutes(app: FastifyInstance, db: Database, settings: Sett
       const listing = findListing(db, String(quote.listing_id));
       if (!listing || listing.status !== 'published') throw notAllowed('listing-not-published');
       const [checkIn, checkOut] = [String(quote.check_in), String(quote.check_out)];
-      if (takenNights(db, String(listing.id), checkIn, checkOut, now).size > 0) throw notAllowed('nights-taken');
+      // A hold takes its nights for everyone but its traveller (request 20), even with a quote given before it.
+      if (takenNights(db, String(listing.id), checkIn, checkOut, now, { viewer: caller.id }).size > 0)
+        throw notAllowed('nights-taken');
       const requested = listing.booking_mode === 'request';
       const id = randomUUID();
       run(
@@ -203,6 +226,19 @@ export function bookingRoutes(app: FastifyInstance, db: Database, settings: Sett
         (quote.house_rules as string | null) ?? null,
       );
       record(db, id, requested ? 'requested' : 'confirmed', requested ? caller.id : null, now);
+      keepConditions(db, id, caller.id, now);
+      // The traveller's holds that share a night with the stay are used up.
+      run(
+        db,
+        `UPDATE holds SET ended_at = ?, ended_how = 'used' WHERE traveller_id = ? AND listing_id = ? AND check_in < ?
+           AND check_out > ? AND ${RUNNING}`,
+        now,
+        caller.id,
+        String(listing.id),
+        checkOut,
+        checkIn,
+        now,
+      );
       if (settings.notify)
         run(
           db,
@@ -222,7 +258,7 @@ export function bookingRoutes(app: FastifyInstance, db: Database, settings: Sett
   app.get('/bookings/mine', async request => {
     const caller = signedIn(db, request);
     return all(db, `${BOOKING} WHERE b.traveller_id = ? ORDER BY b.created_at DESC, b.rowid DESC`, caller.id).map(row =>
-      present(row, caller),
+      presentBooking(row, caller),
     );
   });
 
@@ -230,22 +266,22 @@ export function bookingRoutes(app: FastifyInstance, db: Database, settings: Sett
     const caller = signedIn(db, request);
     const { id } = request.params as { id: string };
     const listing = findListing(db, id);
-    if (!listing || listing.host_id !== caller.id) throw notFound();
+    if (!listing || !accessTo(db, listing, caller)) throw notFound();
     return all(db, `${BOOKING} WHERE b.listing_id = ? ORDER BY b.created_at DESC, b.rowid DESC`, id).map(row =>
-      present(row, caller),
+      presentBooking(row, caller),
     );
   });
 
   app.get('/bookings/:id', async request => {
     const caller = signedIn(db, request);
     const { id } = request.params as { id: string };
-    return present(visibleBooking(id, caller), caller);
+    return presentBooking(visibleBooking(id, caller).row, caller);
   });
 
   app.get('/bookings/:id/history', async request => {
     const caller = signedIn(db, request);
     const { id } = request.params as { id: string };
-    const booking = visibleBooking(id, caller);
+    const { row: booking } = visibleBooking(id, caller);
     const history = all(
       db,
       'SELECT status, by_account, at FROM booking_history WHERE booking_id = ? ORDER BY seq',
@@ -267,8 +303,8 @@ export function bookingRoutes(app: FastifyInstance, db: Database, settings: Sett
       const caller = signedIn(db, request);
       const { id } = request.params as { id: string };
       transaction(db, () => {
-        const booking = visibleBooking(id, caller);
-        if (booking.host_id !== caller.id) throw forbidden('not-the-host');
+        const { row: booking, access } = visibleBooking(id, caller);
+        if (access !== 'manage') throw forbidden('not-the-host');
         if (statusOf(booking) !== 'requested') throw notAllowed('not-waiting');
         run(db, 'UPDATE bookings SET status = ?, expires_at = NULL WHERE id = ?', decision, id);
         record(db, id, decision, caller.id, Date.now());
@@ -282,9 +318,10 @@ export function bookingRoutes(app: FastifyInstance, db: Database, settings: Sett
     const caller = signedIn(db, request);
     const { id } = request.params as { id: string };
     transaction(db, () => {
-      const booking = visibleBooking(id, caller);
+      const { row: booking, traveller, access } = visibleBooking(id, caller);
+      if (!traveller && access !== 'manage') throw forbidden('not-the-traveller-or-the-host');
       if (statusOf(booking) !== 'confirmed') throw notAllowed('not-confirmed');
-      const by = booking.host_id === caller.id ? 'host' : 'traveller';
+      const by = traveller ? 'traveller' : 'host';
       const now = Date.now();
       const amount = refundable(
         JSON.parse(String(booking.lines)) as Line[],
@@ -303,5 +340,75 @@ export function bookingRoutes(app: FastifyInstance, db: Database, settings: Sett
       record(db, id, 'cancelled', caller.id, now);
     });
     return reply.code(204).send();
+  });
+
+  app.post('/bookings/:id/change-dates', async (request, reply) => {
+    const caller = signedIn(db, request);
+    const { id } = request.params as { id: string };
+    const body = bodyOf(request);
+    const checkIn = string(body, 'checkIn');
+    const checkOut = string(body, 'checkOut');
+    if (!isDate(checkIn) || !isDate(checkOut)) throw notAllowed('invalid-date');
+    transaction(db, () => {
+      const { row: booking, traveller } = visibleBooking(id, caller);
+      if (!traveller) throw forbidden('not-the-traveller');
+      if (statusOf(booking) !== 'confirmed') throw notAllowed('not-confirmed');
+      const now = Date.now();
+      // Priced and refused as a quote for the new dates would be; the booking's own nights count as its own.
+      const { lines, total } = assessStay(
+        db,
+        caller,
+        { listingId: String(booking.listing_id), checkIn, checkOut, guests: Number(booking.guests) },
+        { now, exceptBooking: id },
+      );
+      run(
+        db,
+        'UPDATE bookings SET check_in = ?, check_out = ?, lines = ?, total = ? WHERE id = ?',
+        checkIn,
+        checkOut,
+        JSON.stringify(lines),
+        total,
+        id,
+      );
+      record(db, id, 'changed', caller.id, now);
+      keepConditions(db, id, caller.id, now);
+    });
+    return reply.code(204).send();
+  });
+
+  app.get('/bookings/:id/conditions', async request => {
+    const caller = signedIn(db, request);
+    const { id } = request.params as { id: string };
+    visibleBooking(id, caller);
+    return all(db, 'SELECT * FROM booking_conditions WHERE booking_id = ? ORDER BY version', id).map(row => ({
+      version: row.version,
+      since: iso(Number(row.since)),
+      by: row.by_account,
+      checkIn: row.check_in,
+      checkOut: row.check_out,
+      guests: row.guests,
+      lines: JSON.parse(String(row.lines)) as Line[],
+      total: row.total,
+      cancellationPolicy: row.cancellation_policy,
+      houseRules: rulesOf(row),
+    }));
+  });
+
+  app.get('/quotes/mine', async request => {
+    const caller = signedIn(db, request);
+    const now = Date.now();
+    return all(db, 'SELECT * FROM quotes WHERE traveller_id = ? ORDER BY created_at DESC, rowid DESC', caller.id).map(
+      row => ({
+        id: row.id,
+        listingId: row.listing_id,
+        checkIn: row.check_in,
+        checkOut: row.check_out,
+        guests: row.guests,
+        total: row.total,
+        validUntil: iso(Number(row.valid_until)),
+        // Valid until its time has passed, booked or not (request 25).
+        valid: now <= Number(row.valid_until),
+      }),
+    );
   });
 }

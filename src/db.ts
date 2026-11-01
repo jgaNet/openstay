@@ -109,6 +109,34 @@ CREATE TABLE IF NOT EXISTS seasonal_prices (
   nightly_price INTEGER NOT NULL,
   PRIMARY KEY (listing_id, night)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS holds (
+  id TEXT PRIMARY KEY,
+  traveller_id TEXT NOT NULL,
+  listing_id TEXT NOT NULL,
+  check_in TEXT NOT NULL,
+  check_out TEXT NOT NULL,
+  guests INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  ended_at INTEGER,
+  ended_how TEXT,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS holds_by_listing ON holds (listing_id, check_in);
+CREATE INDEX IF NOT EXISTS holds_by_traveller ON holds (traveller_id);
+CREATE TABLE IF NOT EXISTS booking_conditions (
+  booking_id TEXT NOT NULL,
+  version INTEGER NOT NULL,
+  since INTEGER NOT NULL,
+  by_account TEXT NOT NULL,
+  check_in TEXT NOT NULL,
+  check_out TEXT NOT NULL,
+  guests INTEGER NOT NULL,
+  lines TEXT NOT NULL,
+  total INTEGER NOT NULL,
+  cancellation_policy TEXT NOT NULL,
+  house_rules TEXT,
+  PRIMARY KEY (booking_id, version)
+) WITHOUT ROWID;
 `;
 
 /**
