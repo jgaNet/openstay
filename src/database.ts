@@ -99,6 +99,10 @@ export function openDatabase(path: string): DatabaseSync {
   // A request waits for its host until its expiry time, and a booking's mode is kept on the listing.
   addColumnIfMissing(database, 'bookings', 'expires_at', 'TEXT');
   addColumnIfMissing(database, 'listings', 'booking_mode', "TEXT NOT NULL DEFAULT 'instant'");
+  // A cancelled booking says who cancelled it, when, and what it owes back (cents), set when it is cancelled.
+  addColumnIfMissing(database, 'bookings', 'cancelled_by', 'TEXT');
+  addColumnIfMissing(database, 'bookings', 'cancelled_at', 'TEXT');
+  addColumnIfMissing(database, 'bookings', 'refundable', 'INTEGER');
 
   // The nights a traveller cannot book: the host has blocked them, a confirmed booking has taken them, or a request
   // still waiting for the host holds them until its time passes. Recreated each time, so a database written before

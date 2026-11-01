@@ -13,7 +13,8 @@ const bookingSchema = {
 
 /**
  * The booking routes. Anyone signed in may book from their own quote, and reads the bookings they made or host;
- * a host reads the bookings of a listing they own, and accepts or declines the requests on it.
+ * a host reads the bookings of a listing they own, and accepts or declines the requests on it. The traveller or the host
+ * of a confirmed booking may cancel it.
  */
 export async function bookingRoutes(
   app: FastifyInstance,
@@ -53,6 +54,11 @@ export async function bookingRoutes(
 
   app.post<{ Params: { id: string } }>('/bookings/:id/decline', { preValidation: signedIn }, async (request, reply) => {
     return reply.code(200).send(bookings.decline(request.params.id, request.account!.id));
+  });
+
+  // The traveller or the host cancels a confirmed stay: its nights are free again and what it owes back is worked out.
+  app.post<{ Params: { id: string } }>('/bookings/:id/cancel', { preValidation: signedIn }, async (request, reply) => {
+    return reply.code(200).send(bookings.cancel(request.params.id, request.account!.id));
   });
 
   app.get<{ Params: { id: string } }>('/listings/:id/bookings', { preValidation: signedIn }, async (request, reply) => {
