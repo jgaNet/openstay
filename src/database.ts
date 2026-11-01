@@ -160,6 +160,21 @@ export function openDatabase(path: string): DatabaseSync {
       at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS booking_history_by_booking ON booking_history (booking_id, seq);
+    -- Every version of the conditions a booking was under, oldest first. A version is written once and never changed.
+    CREATE TABLE IF NOT EXISTS booking_conditions (
+      booking_id TEXT NOT NULL REFERENCES bookings(id),
+      version INTEGER NOT NULL,
+      since TEXT NOT NULL,
+      by_account_id TEXT NOT NULL REFERENCES accounts(id),
+      check_in TEXT NOT NULL,
+      check_out TEXT NOT NULL,
+      guests INTEGER NOT NULL,
+      lines TEXT NOT NULL,
+      total INTEGER NOT NULL,
+      cancellation_policy TEXT NOT NULL,
+      house_rules TEXT NOT NULL,
+      PRIMARY KEY (booking_id, version)
+    );
     -- The notice to a host about a new booking, kept until the notification service accepts it. It is written in the
     -- transaction that records the booking, so each booking has exactly one notice, or none if it was not recorded.
     CREATE TABLE IF NOT EXISTS notices (
@@ -274,6 +289,14 @@ export function openDatabase(path: string): DatabaseSync {
       END
     FROM bookings
     WHERE NOT EXISTS (SELECT 1 FROM booking_history WHERE booking_history.booking_id = bookings.id);
+  `);
+  // A booking made before the conditions were kept has one version, its conditions as they are now, since it was made.
+  db.exec(`
+    INSERT INTO booking_conditions (booking_id, version, since, by_account_id, check_in, check_out, guests, lines, total,
+                                    cancellation_policy, house_rules)
+    SELECT id, 1, created_at, traveller_id, check_in, check_out, guests, lines, total, cancellation_policy, house_rules
+    FROM bookings
+    WHERE NOT EXISTS (SELECT 1 FROM booking_conditions WHERE booking_conditions.booking_id = bookings.id);
   `);
   return db;
 }

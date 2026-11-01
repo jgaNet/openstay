@@ -25,6 +25,22 @@ export interface StoredQuote {
   readonly requesterId: string;
 }
 
+function toQuote(row: QuoteRow): Quote {
+  return {
+    id: row.id,
+    listingId: row.listing_id,
+    checkIn: row.check_in,
+    checkOut: row.check_out,
+    guests: row.guests,
+    nights: row.nights,
+    lines: JSON.parse(row.lines) as QuoteLine[],
+    total: row.total,
+    cancellationPolicy: row.cancellation_policy,
+    validUntil: row.valid_until,
+    houseRules: JSON.parse(row.house_rules) as HouseRules,
+  };
+}
+
 /** Reads and writes quotes in the database. A quote is written once and never changed. */
 export class QuoteStore {
   constructor(private readonly db: DatabaseSync) {}
@@ -56,26 +72,19 @@ export class QuoteStore {
     return id;
   }
 
+  /** The quotes the account asked for, the most recently given first. */
+  listByRequester(requesterId: string): Quote[] {
+    const rows = this.db
+      .prepare('SELECT * FROM quotes WHERE requester_id = ? ORDER BY created_at DESC, rowid DESC')
+      .all(requesterId) as unknown as QuoteRow[];
+    return rows.map(toQuote);
+  }
+
   find(id: string): StoredQuote | undefined {
     const row = this.db.prepare('SELECT * FROM quotes WHERE id = ?').get(id) as QuoteRow | undefined;
     if (!row) {
       return undefined;
     }
-    return {
-      requesterId: row.requester_id,
-      quote: {
-        id: row.id,
-        listingId: row.listing_id,
-        checkIn: row.check_in,
-        checkOut: row.check_out,
-        guests: row.guests,
-        nights: row.nights,
-        lines: JSON.parse(row.lines) as QuoteLine[],
-        total: row.total,
-        cancellationPolicy: row.cancellation_policy,
-        validUntil: row.valid_until,
-        houseRules: JSON.parse(row.house_rules) as HouseRules,
-      },
-    };
+    return { requesterId: row.requester_id, quote: toQuote(row) };
   }
 }

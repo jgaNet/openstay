@@ -6,6 +6,7 @@ import type { HouseRules } from '../listings/house-rules';
 import type { CancellationPolicy } from '../listings/listing';
 import type { Quote, QuoteLine } from '../quotes/quote';
 import type { Booking, BookingStatus, Cancellation, CancelledBy } from './booking';
+import { conditionsOf, recordConditions, type Conditions } from './booking-conditions';
 import { historyOf, type HistoryEntry, recordChange } from './booking-history';
 import { recordNotice } from '../notices/notice-store';
 import { expireRequests } from './request-expiry';
@@ -123,6 +124,7 @@ export class BookingStore {
       );
     // A request is made by its traveller; a stay confirmed at once is made by nobody.
     recordChange(this.db, id, isRequest ? 'requested' : 'confirmed', isRequest ? booking.travellerId : null, createdAt);
+    recordConditions(this.db, id, booking.travellerId, createdAt);
     // The host is told of every new booking, once: a request, or a stay confirmed at once.
     recordNotice(
       this.db,
@@ -167,7 +169,9 @@ export class BookingStore {
     for (const night of nightsBetween(stay.checkIn, stay.checkOut)) {
       takeNight.run(stay.listingId, night, id);
     }
-    recordChange(this.db, id, 'changed', by, new Date().toISOString());
+    const at = new Date().toISOString();
+    recordChange(this.db, id, 'changed', by, at);
+    recordConditions(this.db, id, by, at);
   }
 
   /**
@@ -194,6 +198,11 @@ export class BookingStore {
   history(id: string): HistoryEntry[] {
     expireRequests(this.db);
     return historyOf(this.db, id);
+  }
+
+  /** The versions of a booking's conditions, the oldest first. */
+  conditions(id: string): Conditions[] {
+    return conditionsOf(this.db, id);
   }
 
   /** The booking the traveller made with `key`, if there is one. Keys are the traveller's own: another's are not seen. */

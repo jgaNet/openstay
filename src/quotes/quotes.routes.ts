@@ -68,6 +68,27 @@ export function registerQuoteRoutes(
     return reply.code(201).send({ id });
   });
 
+  // The account's own quotes, the most recently given first, each saying whether it is still valid.
+  api.get('/quotes/mine', async (request, reply) => {
+    const account = accountOf(accounts, request.headers.authorization);
+    if (!account) {
+      return fail(reply, SIGN_IN_REQUIRED);
+    }
+    const now = Date.now();
+    return reply.code(200).send(
+      quotes.listByRequester(account.id).map(q => ({
+        id: q.id,
+        listingId: q.listingId,
+        checkIn: q.checkIn,
+        checkOut: q.checkOut,
+        guests: q.guests,
+        total: q.total,
+        validUntil: q.validUntil,
+        valid: Date.parse(q.validUntil) > now,
+      })),
+    );
+  });
+
   api.get<{ Params: { id: string } }>('/quotes/:id', async (request, reply) => {
     const account = accountOf(accounts, request.headers.authorization);
     if (!account) {

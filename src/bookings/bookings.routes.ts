@@ -390,6 +390,19 @@ export function registerBookingRoutes(
     return reply.code(200).send(bookings.history(booking.id));
   });
 
+  // Every version of the conditions the booking was under, the oldest first, for whoever may read the booking.
+  api.get<{ Params: { id: string } }>('/bookings/:id/conditions', async (request, reply) => {
+    const account = accountOf(accounts, request.headers.authorization);
+    if (!account) {
+      return fail(reply, SIGN_IN_REQUIRED);
+    }
+    const booking = bookingSeenBy(bookings, listings, organisations, request.params.id, account);
+    if (!booking) {
+      return fail(reply, NO_SUCH_BOOKING);
+    }
+    return reply.code(200).send(bookings.conditions(booking.id));
+  });
+
   // The host accepts or declines a waiting request. Each answers the booking as it now is.
   for (const decision of ['accept', 'decline'] as const) {
     api.post<{ Params: { id: string } }>(`/bookings/:id/${decision}`, async (request, reply) => {
