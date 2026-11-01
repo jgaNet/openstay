@@ -592,20 +592,27 @@ export class Listings {
 
   /**
    * Whether any night from `from` up to `to` (not itself a night) is held by a booking, a waiting request included.
-   * The nights of requests that have lapsed are released first, so they are not counted.
+   * The nights of requests that have lapsed are released first, so they are not counted. The nights held by the booking
+   * `exceptBookingId`, when given, are not counted either: a change of that booking's dates keeps its own nights.
    */
-  hasBookedNight(id: string, from: string, to: string): boolean {
+  hasBookedNight(id: string, from: string, to: string, exceptBookingId?: string): boolean {
     releaseExpiredRequests(this.database);
     return (
       this.database
-        .prepare('SELECT 1 FROM booked_nights WHERE listing_id = ? AND night >= ? AND night < ? LIMIT 1')
-        .get(id, from, to) !== undefined
+        .prepare(
+          `SELECT 1 FROM booked_nights WHERE listing_id = ? AND night >= ? AND night < ? AND booking_id IS NOT ?
+           LIMIT 1`,
+        )
+        .get(id, from, to, exceptBookingId ?? null) !== undefined
     );
   }
 
-  /** Whether any night from `from` up to `to` cannot be booked: it is blocked by the host, or already booked. */
-  hasUnavailableNight(id: string, from: string, to: string): boolean {
-    return this.hasBlockedNight(id, from, to) || this.hasBookedNight(id, from, to);
+  /**
+   * Whether any night from `from` up to `to` cannot be booked: it is blocked by the host, or already booked (see
+   * `hasBookedNight` for `exceptBookingId`).
+   */
+  hasUnavailableNight(id: string, from: string, to: string, exceptBookingId?: string): boolean {
+    return this.hasBlockedNight(id, from, to) || this.hasBookedNight(id, from, to, exceptBookingId);
   }
 
   /**

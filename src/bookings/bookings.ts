@@ -7,7 +7,7 @@ import { requireObject, requireString } from '../fields';
 import { HttpError } from '../http';
 import { CancellationPolicy, Listings } from '../listings/listings';
 import { HouseRules, houseRulesOf } from '../listings/house-rules';
-import { QuoteLine, Quotes } from '../quotes/quotes';
+import { checkStayTerms, parseStayDates, QuoteLine, Quotes, stayLines } from '../quotes/quotes';
 import { secondsFromEnvironment } from '../seconds';
 import { Cancellation, CancelledBy, Refund, refundableOf } from './cancellation';
 import { releaseExpiredRequests } from './expiry';
@@ -225,19 +225,7 @@ export class Bookings {
           idempotencyKey ?? null,
           created,
         );
-      const holdNight = this.database.prepare(
-        'INSERT INTO booked_nights (listing_id, night, booking_id) VALUES (?, ?, ?)',
-      );
-      try {
-        for (const night of nightsOf({ from: quote.checkIn, to: quote.checkOut, nights: quote.nights })) {
-          holdNight.run(listing.id, night, id);
-        }
-      } catch (error) {
-        if ((error as { errcode?: number } | null)?.errcode === SQLITE_CONSTRAINT_PRIMARYKEY) {
-          throw new HttpError(409, 'one of the nights has been taken');
-        }
-        throw error;
-      }
+      this.holdNights(listing.id, id, quote.checkIn, quote.checkOut, quote.nights);
       // A request starts as the traveller's change; a booking confirmed at once has no one who made it.
       recordBookingEvent(
         this.database,
@@ -334,6 +322,57 @@ export class Bookings {
     });
   }
 
+  /**
+   * Changes the dates of a confirmed booking to `checkIn` and `checkOut` (`YYYY-MM-DD`), made by its traveller, and
+   * returns the booking. The new stay is checked and priced as a quote for those dates would be, at the listing's terms
+   * of today, and the booking's lines, total and nights are replaced. The nights the booking held count as its own, so
+   * a stay may keep them; the nights it does not keep are free again. Its guests, cancellation policy and house rules
+   * stay its own. Its history gains a `changed` step made by the traveller, and its host is not notified again.
+   * Anyone who cannot see the booking is `404`; its host, who can see it, is `403`. A missing date is `400`. A booking
+   * that is not confirmed is `409`, as is a listing no longer published, or a night the host has blocked or another
+   * booking holds. A stay refused as a quote refuses it (its dates, length, booking window or arrival days) is `422`.
+   */
+  changeDates(actor: Account, id: string, body: unknown): Booking {
+    const fields = requireObject(body);
+    const checkIn = requireString(fields, 'checkIn');
+    const checkOut = requireString(fields, 'checkOut');
+    return this.inTransaction(() => {
+      const at = new Date();
+      releaseExpiredRequests(this.database, at);
+      const row = this.visibleRow(actor, id);
+      if (row === undefined) {
+        throw new HttpError(404, 'no such booking');
+      }
+      if (row.traveller_id !== actor.id) {
+        throw new HttpError(403, 'only its traveller can change its dates');
+      }
+      if (row.status !== 'confirmed') {
+        throw new HttpError(409, `the booking is ${row.status}, not confirmed`);
+      }
+
+      const stay = parseStayDates(checkIn, checkOut, todayAsDay(at));
+      const listing = this.listings.find(row.listing_id)!;
+      if (listing.status !== 'published') {
+        throw new HttpError(409, 'the listing is no longer published');
+      }
+      const request = { ...stay, guests: row.guests };
+      checkStayTerms(listing, request, todayAsDay(at));
+      if (this.listings.hasUnavailableNight(listing.id, checkIn, checkOut, id)) {
+        throw new HttpError(409, 'one of the nights cannot be booked');
+      }
+
+      const lines = stayLines(this.listings, listing, request);
+      const total = lines.reduce((sum, line) => sum + line.amount, 0);
+      this.database.prepare('DELETE FROM booked_nights WHERE booking_id = ?').run(id);
+      this.holdNights(listing.id, id, checkIn, checkOut, stay.nights);
+      this.database
+        .prepare('UPDATE bookings SET check_in = ?, check_out = ?, nights = ?, lines_json = ?, total = ? WHERE id = ?')
+        .run(checkIn, checkOut, stay.nights, JSON.stringify(lines), total, id);
+      recordBookingEvent(this.database, id, { status: 'changed', by: actor.id, at: at.toISOString() });
+      return toBooking(this.visibleRow(actor, id)!, at.toISOString(), actor);
+    });
+  }
+
   /** The traveller's own bookings, the most recently made first. */
   listMine(actor: Account): Booking[] {
     const rows = this.database
@@ -400,6 +439,23 @@ export class Bookings {
       });
       return toBooking(this.visibleRow(actor, id)!, at.toISOString(), actor);
     });
+  }
+
+  /** Holds each night of a stay for a booking. A night another booking holds is `409`. */
+  private holdNights(listingId: string, bookingId: string, checkIn: string, checkOut: string, nights: number): void {
+    const holdNight = this.database.prepare(
+      'INSERT INTO booked_nights (listing_id, night, booking_id) VALUES (?, ?, ?)',
+    );
+    try {
+      for (const night of nightsOf({ from: checkIn, to: checkOut, nights })) {
+        holdNight.run(listingId, night, bookingId);
+      }
+    } catch (error) {
+      if ((error as { errcode?: number } | null)?.errcode === SQLITE_CONSTRAINT_PRIMARYKEY) {
+        throw new HttpError(409, 'one of the nights has been taken');
+      }
+      throw error;
+    }
   }
 
   /** Runs `work` as one transaction that holds the write lock from its start. Any refusal rolls it back. */

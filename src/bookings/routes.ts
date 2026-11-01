@@ -32,6 +32,12 @@ export function registerBookingRoutes(server: FastifyInstance, accounts: Account
     return reply.code(200).send(bookings.cancel(actor, id));
   });
 
+  server.post('/bookings/:id/change-dates', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const actor = signIn(request.headers.authorization, 'sign in to change a booking’s dates');
+    return reply.code(200).send(bookings.changeDates(actor, id, request.body));
+  });
+
   // Registered before `/bookings/:id`, so `mine` is never taken for an id.
   server.get('/bookings/mine', async (request, reply) => {
     const actor = signIn(request.headers.authorization, 'sign in to see your bookings');

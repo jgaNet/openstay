@@ -4,7 +4,7 @@ import type { Account } from '../accounts/accounts';
 import { dayOf, todayAsDay } from '../dates';
 import { requireNumber, requireObject, requireString } from '../fields';
 import { HttpError } from '../http';
-import { CancellationPolicy, Listings } from '../listings/listings';
+import { CancellationPolicy, Listing, Listings } from '../listings/listings';
 import { weekdayOf } from '../listings/arrival-days';
 import { HouseRules, houseRulesOf } from '../listings/house-rules';
 import { discountOf } from '../listings/discounts';
@@ -63,6 +63,30 @@ function dayFrom(value: string, field: string): number {
   return day;
 }
 
+/** The dates of a stay and its length in nights. */
+export interface StayDates {
+  checkIn: string;
+  checkOut: string;
+  nights: number;
+}
+
+/**
+ * Checks the dates of a stay, as a quote and a change of dates both do. A date that is not real is `422`. The stay
+ * must start today or later and be at least one night. The listing's own limits are checked by `checkStayTerms`.
+ */
+export function parseStayDates(checkIn: string, checkOut: string, today: number): StayDates {
+  const checkInDay = dayFrom(checkIn, 'checkIn');
+  const checkOutDay = dayFrom(checkOut, 'checkOut');
+  if (checkInDay < today) {
+    throw new HttpError(422, 'checkIn must not be before today');
+  }
+  const nights = checkOutDay - checkInDay;
+  if (nights < 1) {
+    throw new HttpError(422, 'checkOut must be after checkIn: a stay is at least one night');
+  }
+  return { checkIn, checkOut, nights };
+}
+
 /**
  * Checks a request for a quote. A missing or mistyped field is `400`; a value not allowed is `422`.
  * The stay must start today or later and be at least one night. The listing's own limits are checked later.
@@ -74,19 +98,60 @@ export function parseQuoteRequest(body: unknown, today: number): QuoteRequest {
   const checkOut = requireString(fields, 'checkOut');
   const guests = requireNumber(fields, 'guests');
 
-  const checkInDay = dayFrom(checkIn, 'checkIn');
-  const checkOutDay = dayFrom(checkOut, 'checkOut');
-  if (checkInDay < today) {
-    throw new HttpError(422, 'checkIn must not be before today');
-  }
-  const nights = checkOutDay - checkInDay;
-  if (nights < 1) {
-    throw new HttpError(422, 'checkOut must be after checkIn: a stay is at least one night');
-  }
+  const stay = parseStayDates(checkIn, checkOut, today);
   if (!Number.isInteger(guests) || guests < 1) {
     throw new HttpError(422, 'guests must be a whole number, 1 or more');
   }
-  return { listingId, checkIn, checkOut, guests, nights };
+  return { listingId, checkIn, checkOut, guests, nights: stay.nights };
+}
+
+/**
+ * Checks a stay against the listing's own terms of today: its guests, its length, its booking window, and its arrival
+ * and departure days. Each refusal is `422`. Whether the nights are free is checked apart, since a change of dates
+ * counts the nights its own booking holds as free.
+ */
+export function checkStayTerms(listing: Listing, stay: StayDates & { guests: number }, today: number): void {
+  if (stay.guests > listing.capacity) {
+    throw new HttpError(422, `the listing takes ${listing.capacity} guests at most`);
+  }
+  if (stay.nights < listing.minNights || stay.nights > listing.maxNights) {
+    throw new HttpError(422, `the listing takes stays of ${listing.minNights} to ${listing.maxNights} nights`);
+  }
+  const daysAhead = dayOf(stay.checkIn)! - today;
+  if (daysAhead < listing.bookingWindow.minNoticeDays) {
+    throw new HttpError(422, `the listing needs ${listing.bookingWindow.minNoticeDays} days of notice before a stay`);
+  }
+  if (daysAhead > listing.bookingWindow.maxAdvanceDays) {
+    throw new HttpError(
+      422,
+      `the listing takes stays starting at most ${listing.bookingWindow.maxAdvanceDays} days ahead`,
+    );
+  }
+  if (!listing.arrivalDays.checkInDays.includes(weekdayOf(dayOf(stay.checkIn)!))) {
+    throw new HttpError(422, `the listing takes stays starting on ${listing.arrivalDays.checkInDays.join(', ')}`);
+  }
+  if (!listing.arrivalDays.checkOutDays.includes(weekdayOf(dayOf(stay.checkOut)!))) {
+    throw new HttpError(422, `the listing takes stays ending on ${listing.arrivalDays.checkOutDays.join(', ')}`);
+  }
+}
+
+/**
+ * The lines of a stay at the listing's terms of today. Each night costs its own price: a season's where one prices it,
+ * the listing's nightly price elsewhere. A stay that gets a discount (see `discountOf`) has it as a line of its own,
+ * after the nights, and only the nights are discounted. The platform's line is always 0.
+ */
+export function stayLines(listings: Listings, listing: Listing, stay: StayDates & { guests: number }): QuoteLine[] {
+  const nightsAmount = listings
+    .nightlyPricesOf(listing, { from: stay.checkIn, to: stay.checkOut, nights: stay.nights })
+    .reduce((sum, night) => sum + night.nightlyPrice, 0);
+  const discount = discountOf(listing.discounts, stay.nights, nightsAmount);
+  return [
+    { label: 'Nights', for: 'host', amount: nightsAmount },
+    ...(discount === undefined ? [] : [{ label: discount.label, for: 'host' as const, amount: discount.amount }]),
+    { label: 'Cleaning fee', for: 'host', amount: listing.cleaningFee },
+    { label: 'Tourist tax', for: 'external', amount: stay.guests * stay.nights * listing.touristTax },
+    { label: 'Platform share', for: 'platform', amount: 0 },
+  ];
 }
 
 interface QuoteRow {
@@ -145,45 +210,12 @@ export class Quotes {
     if (listing.hostId === actor.id) {
       throw new HttpError(403, 'a host cannot ask for a quote on their own listing');
     }
-    if (request.guests > listing.capacity) {
-      throw new HttpError(422, `the listing takes ${listing.capacity} guests at most`);
-    }
-    if (request.nights < listing.minNights || request.nights > listing.maxNights) {
-      throw new HttpError(422, `the listing takes stays of ${listing.minNights} to ${listing.maxNights} nights`);
-    }
-    const daysAhead = dayOf(request.checkIn)! - today;
-    if (daysAhead < listing.bookingWindow.minNoticeDays) {
-      throw new HttpError(422, `the listing needs ${listing.bookingWindow.minNoticeDays} days of notice before a stay`);
-    }
-    if (daysAhead > listing.bookingWindow.maxAdvanceDays) {
-      throw new HttpError(
-        422,
-        `the listing takes stays starting at most ${listing.bookingWindow.maxAdvanceDays} days ahead`,
-      );
-    }
-    if (!listing.arrivalDays.checkInDays.includes(weekdayOf(dayOf(request.checkIn)!))) {
-      throw new HttpError(422, `the listing takes stays starting on ${listing.arrivalDays.checkInDays.join(', ')}`);
-    }
-    if (!listing.arrivalDays.checkOutDays.includes(weekdayOf(dayOf(request.checkOut)!))) {
-      throw new HttpError(422, `the listing takes stays ending on ${listing.arrivalDays.checkOutDays.join(', ')}`);
-    }
+    checkStayTerms(listing, request, today);
     if (this.listings.hasUnavailableNight(listing.id, request.checkIn, request.checkOut)) {
       throw new HttpError(409, 'one of the nights cannot be booked');
     }
 
-    // Each night costs its own price: a season's where one prices it, the listing's nightly price elsewhere.
-    const nightsAmount = this.listings
-      .nightlyPricesOf(listing, { from: request.checkIn, to: request.checkOut, nights: request.nights })
-      .reduce((sum, night) => sum + night.nightlyPrice, 0);
-    // A stay that gets a discount has it as a line of its own, after the nights, and only the nights are discounted.
-    const discount = discountOf(listing.discounts, request.nights, nightsAmount);
-    const lines: QuoteLine[] = [
-      { label: 'Nights', for: 'host', amount: nightsAmount },
-      ...(discount === undefined ? [] : [{ label: discount.label, for: 'host' as const, amount: discount.amount }]),
-      { label: 'Cleaning fee', for: 'host', amount: listing.cleaningFee },
-      { label: 'Tourist tax', for: 'external', amount: request.guests * request.nights * listing.touristTax },
-      { label: 'Platform share', for: 'platform', amount: 0 },
-    ];
+    const lines = stayLines(this.listings, listing, request);
     const total = lines.reduce((sum, line) => sum + line.amount, 0);
     const createdAt = Date.now();
     const validUntil = new Date(createdAt + this.ttlSeconds * 1000).toISOString();

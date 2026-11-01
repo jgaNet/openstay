@@ -289,6 +289,22 @@ export const MIGRATIONS: readonly string[] = [
    ALTER TABLE listings ADD COLUMN check_out_days_json TEXT NOT NULL
      DEFAULT '["monday","tuesday","wednesday","thursday","friday","saturday","sunday"]'
      CHECK (json_valid(check_out_days_json) AND json_array_length(check_out_days_json) > 0);`,
+  `-- A traveller changes the dates of a confirmed booking, which stays confirmed: the change is a step of its history,
+   -- \`changed\`, made by the traveller. SQLite cannot change a CHECK in place, so the history is rebuilt under its own
+   -- name, keeping every entry's \`seq\` so the order does not change. Nothing else refers to it.
+   CREATE TABLE booking_history_kept AS SELECT seq, booking_id, status, by_account_id, at FROM booking_history;
+   DROP TABLE booking_history;
+   CREATE TABLE booking_history (
+     seq           INTEGER PRIMARY KEY,
+     booking_id    TEXT NOT NULL REFERENCES bookings (id),
+     status        TEXT NOT NULL CHECK (status IN ('requested', 'confirmed', 'declined', 'expired', 'cancelled', 'changed')),
+     by_account_id TEXT REFERENCES accounts (id),
+     at            TEXT NOT NULL
+   );
+   INSERT INTO booking_history (seq, booking_id, status, by_account_id, at)
+     SELECT seq, booking_id, status, by_account_id, at FROM booking_history_kept;
+   DROP TABLE booking_history_kept;
+   CREATE INDEX booking_history_by_booking ON booking_history (booking_id, seq);`,
 ];
 
 /**
