@@ -11,7 +11,12 @@ import { bearerAuthentication } from '@Contexts/Accounts/Presentation/API/REST/a
 import { localListingsModule } from '@Contexts/Listings/module.local';
 import { listingRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes';
 import { createBookingModule } from '@Contexts/Booking/module.local';
-import { calendarRoutes, quoteRoutes, searchRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes';
+import {
+  bookingRoutes,
+  calendarRoutes,
+  quoteRoutes,
+  searchRoutes,
+} from '@Contexts/Booking/Presentation/API/REST/Routes';
 import { localNotificationsModule } from '@Contexts/Notifications/module.local';
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
 
@@ -63,6 +68,7 @@ export async function createApplication({
     .registerRoutes('', searchRoutes, { bookingModule })
     .registerRoutes('', calendarRoutes, { bookingModule })
     .registerRoutes('', quoteRoutes, { bookingModule })
+    .registerRoutes('', bookingRoutes, { bookingModule })
     .registerRoutes('/operations', operationRoutes, { operationsModule: localTrackerModule });
 
   await app.startModules();

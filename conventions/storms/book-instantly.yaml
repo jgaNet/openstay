@@ -5,7 +5,7 @@ feature: book-instantly
 intent: >-
   A traveller books from a quote and the stay is confirmed at once, at the quote's price and policy, never on a night already taken, and never twice by mistake.
 
-done: false
+done: true
 
 hotSpots:
   - question: What keeps two travellers off the same night?

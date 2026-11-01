@@ -1,0 +1,137 @@
+import { FastifyInstance } from 'fastify';
+
+import { Module } from '@Architecture/Application';
+
+import { FastifyBookingController } from '@Contexts/Booking/Presentation/API/REST/Controllers/FastifyBookingController';
+
+const RefusedSchema = {
+  type: 'object',
+  properties: { message: { type: 'string' } },
+} as const;
+
+/** The shapes only: which quote may be booked, and whether its nights are free, is the domain's to refuse behind the 202. */
+const BookBodySchema = {
+  type: 'object',
+  required: ['quoteId'],
+  properties: { quoteId: { type: 'string' } },
+} as const;
+
+const ParamsSchema = {
+  type: 'object',
+  required: ['id'],
+  properties: { id: { type: 'string' } },
+} as const;
+
+const AcceptedResSchema = {
+  202: {
+    description: 'Accepted: the booking id is the operation result, read at GET /v1/operations/:operationId',
+    type: 'object',
+    required: ['operationId'],
+    properties: { operationId: { type: 'string', format: 'uuid' } },
+  },
+  400: RefusedSchema,
+} as const;
+
+const BookingLineSchema = {
+  type: 'object',
+  required: ['label', 'for', 'amount'],
+  properties: {
+    label: { type: 'string' },
+    for: { type: 'string' },
+    amount: { type: 'number' },
+  },
+} as const;
+
+const BookingSchema = {
+  type: 'object',
+  required: [
+    'id',
+    'listingId',
+    'travellerId',
+    'hostId',
+    'checkIn',
+    'checkOut',
+    'guests',
+    'lines',
+    'total',
+    'cancellationPolicy',
+    'status',
+  ],
+  properties: {
+    id: { type: 'string' },
+    listingId: { type: 'string' },
+    travellerId: { type: 'string' },
+    hostId: { type: 'string' },
+    checkIn: { type: 'string' },
+    checkOut: { type: 'string' },
+    guests: { type: 'number' },
+    lines: { type: 'array', items: BookingLineSchema },
+    total: { type: 'number' },
+    cancellationPolicy: { type: 'string' },
+    status: { type: 'string' },
+  },
+} as const;
+
+const BookingsResSchema = {
+  200: { description: 'Success', type: 'array', items: BookingSchema },
+  401: RefusedSchema,
+} as const;
+
+/**
+ * The bookings under /v1/bookings and /v1/listings/:id/bookings: booking is a command answered 202; the reads are queries,
+ * each for those who may see the booking (the traveller who made it and the host) or the listing's bookings (its host).
+ * A context is mounted once, at the root, so each route states its full path (see createApplication).
+ */
+export const bookingRoutes = function (
+  fastify: FastifyInstance,
+  { bookingModule }: { bookingModule: Module },
+  done: () => void,
+) {
+  const controller = new FastifyBookingController({ module: bookingModule });
+
+  fastify.post(
+    '/bookings',
+    { schema: { tags: ['bookings'], body: BookBodySchema, response: AcceptedResSchema } },
+    controller.book.bind(controller),
+  );
+
+  fastify.get(
+    '/bookings/mine',
+    { schema: { tags: ['bookings'], response: BookingsResSchema } },
+    controller.listMine.bind(controller),
+  );
+
+  fastify.get(
+    '/bookings/:id',
+    {
+      schema: {
+        tags: ['bookings'],
+        params: ParamsSchema,
+        response: {
+          200: BookingSchema,
+          401: RefusedSchema,
+          404: RefusedSchema,
+        },
+      },
+    },
+    controller.getBooking.bind(controller),
+  );
+
+  fastify.get(
+    '/listings/:id/bookings',
+    {
+      schema: {
+        tags: ['bookings'],
+        params: ParamsSchema,
+        response: {
+          200: { description: 'Success', type: 'array', items: BookingSchema },
+          401: RefusedSchema,
+          404: RefusedSchema,
+        },
+      },
+    },
+    controller.listOfListing.bind(controller),
+  );
+
+  done();
+};

@@ -12,3 +12,10 @@ export class NightsBlockedEvent extends DomainEvent<NightsFactPayload> {}
 
 /** The host freed nights of a listing. Recorded only when a night was blocked before. */
 export class NightsUnblockedEvent extends DomainEvent<NightsFactPayload> {}
+
+/** A booking took nights of a listing: nobody else can book them, and the host cannot block them (ADR 7). */
+export interface NightsTakenPayload extends NightsFactPayload {
+  bookingId: string;
+}
+
+export class NightsTakenEvent extends DomainEvent<NightsTakenPayload> {}

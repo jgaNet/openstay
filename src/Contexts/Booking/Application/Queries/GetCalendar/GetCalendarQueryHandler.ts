@@ -34,7 +34,7 @@ export class GetCalendarQueryHandler extends QueryHandler<ICalendarQueries, Cale
     const range = NightRange.create({ from, to });
     if (range.isFailure()) return range;
 
-    const blocked = new Set(await this.queries.blockedBetween(listingId, from, to));
-    return Result.ok(range.data.nights().map(date => ({ date, available: !blocked.has(date) })));
+    const unavailable = new Set(await this.queries.unavailableBetween(listingId, from, to));
+    return Result.ok(range.data.nights().map(date => ({ date, available: !unavailable.has(date) })));
   }
 }

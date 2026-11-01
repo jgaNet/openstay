@@ -11,6 +11,7 @@ why, what it costs, and when to revisit it.
 | [4](0004-search-reads-published-listings-through-a-port.md) | Search asks Listings for the published listings through a port Booking owns, and keeps the order Listings answers |
 | [5](0005-the-host-calendar-in-booking-and-the-stay-limits-in-listings.md) | The host's calendar lives in Booking, one per listing; the stay limits are a term of the listing, read through ListingTerms |
 | [6](0006-quotes-in-booking-with-the-tourist-tax-as-a-listing-term.md) | A quote lives in Booking, the tourist tax is a term of the listing, and Booking asks Accounts who is a traveller through a port |
+| [7](0007-bookings-take-their-nights-in-the-calendar-behind-a-traveller-s-key.md) | A booking is its own aggregate; the calendar takes its nights in the same transaction; a traveller's key answers the booking it made |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

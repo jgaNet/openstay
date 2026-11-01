@@ -9,9 +9,10 @@ import { ListingCalendar, ListingCalendarSnapshot } from '@Contexts/Booking/Doma
 type CalendarRow = { id: string; listing_id: string; version: number };
 
 /**
- * The calendars in the application's database: one row per listing and its blocked nights, one row per night. The
- * write side saves whole calendars at the version they were read at (ADR 8); the read side answers which nights are
- * blocked, and a search asks whether a stay's nights are all free (ADR 5).
+ * The calendars in the application's database: one row per listing, its blocked nights (one row per night), and the nights
+ * its bookings took with the booking that holds each (ADR 5 and ADR 7). The write side saves whole calendars at the version
+ * they were read at (ADR 8); the read side answers which nights are unavailable, and a search asks whether a stay's nights
+ * are all free.
  */
 export class SqliteCalendars implements IListingCalendars, ICalendars, ICalendarQueries {
   constructor(private database: SqliteDatabase) {
@@ -26,6 +27,12 @@ export class SqliteCalendars implements IListingCalendars, ICalendars, ICalendar
         night TEXT NOT NULL,
         PRIMARY KEY (listing_id, night)
       );
+      CREATE TABLE IF NOT EXISTS taken_nights (
+        listing_id TEXT NOT NULL,
+        night TEXT NOT NULL,
+        booking_id TEXT NOT NULL,
+        PRIMARY KEY (listing_id, night)
+      );
     `);
   }
 
@@ -36,13 +43,17 @@ export class SqliteCalendars implements IListingCalendars, ICalendars, ICalendar
       .get(listingId) as CalendarRow | undefined;
     if (!row) return null;
 
-    const nights = connection
+    const blocked = connection
       .prepare('SELECT night FROM blocked_nights WHERE listing_id = ? ORDER BY night')
       .all(listingId) as { night: string }[];
+    const taken = connection
+      .prepare('SELECT night, booking_id FROM taken_nights WHERE listing_id = ? ORDER BY night')
+      .all(listingId) as { night: string; booking_id: string }[];
     return ListingCalendar.fromSnapshot(
       toSnapshot(
         row,
-        nights.map(night => night.night),
+        blocked.map(night => night.night),
+        taken.map(night => ({ night: night.night, bookingId: night.booking_id })),
       ),
     );
   }
@@ -70,26 +81,43 @@ export class SqliteCalendars implements IListingCalendars, ICalendars, ICalendar
     }
 
     connection.prepare('DELETE FROM blocked_nights WHERE listing_id = ?').run(snapshot.listingId);
-    const insert = connection.prepare('INSERT INTO blocked_nights (listing_id, night) VALUES (?, ?)');
-    for (const night of snapshot.blockedNights) insert.run(snapshot.listingId, night);
+    const insertBlocked = connection.prepare('INSERT INTO blocked_nights (listing_id, night) VALUES (?, ?)');
+    for (const night of snapshot.blockedNights) insertBlocked.run(snapshot.listingId, night);
+
+    connection.prepare('DELETE FROM taken_nights WHERE listing_id = ?').run(snapshot.listingId);
+    const insertTaken = connection.prepare('INSERT INTO taken_nights (listing_id, night, booking_id) VALUES (?, ?, ?)');
+    for (const taken of snapshot.takenNights) insertTaken.run(snapshot.listingId, taken.night, taken.bookingId);
     return Result.ok();
   }
 
   async canGiveNights(listingId: string, checkIn: string, checkOut: string): Promise<boolean> {
     const row = this.database.connection
-      .prepare('SELECT COUNT(*) AS blocked FROM blocked_nights WHERE listing_id = ? AND night >= ? AND night < ?')
-      .get(listingId, checkIn, checkOut) as { blocked: number };
-    return row.blocked === 0;
+      .prepare(
+        `SELECT
+           (SELECT COUNT(*) FROM blocked_nights WHERE listing_id = ? AND night >= ? AND night < ?) +
+           (SELECT COUNT(*) FROM taken_nights WHERE listing_id = ? AND night >= ? AND night < ?) AS unavailable`,
+      )
+      .get(listingId, checkIn, checkOut, listingId, checkIn, checkOut) as { unavailable: number };
+    return row.unavailable === 0;
   }
 
-  async blockedBetween(listingId: string, from: string, to: string): Promise<string[]> {
+  async unavailableBetween(listingId: string, from: string, to: string): Promise<string[]> {
     const rows = this.database.connection
-      .prepare('SELECT night FROM blocked_nights WHERE listing_id = ? AND night >= ? AND night < ? ORDER BY night')
-      .all(listingId, from, to) as { night: string }[];
+      .prepare(
+        `SELECT night FROM blocked_nights WHERE listing_id = ? AND night >= ? AND night < ?
+         UNION
+         SELECT night FROM taken_nights WHERE listing_id = ? AND night >= ? AND night < ?
+         ORDER BY night`,
+      )
+      .all(listingId, from, to, listingId, from, to) as { night: string }[];
     return rows.map(row => row.night);
   }
 }
 
-function toSnapshot(row: CalendarRow, blockedNights: string[]): ListingCalendarSnapshot {
-  return { id: row.id, listingId: row.listing_id, blockedNights, version: row.version };
+function toSnapshot(
+  row: CalendarRow,
+  blockedNights: string[],
+  takenNights: ListingCalendarSnapshot['takenNights'],
+): ListingCalendarSnapshot {
+  return { id: row.id, listingId: row.listing_id, blockedNights, takenNights, version: row.version };
 }

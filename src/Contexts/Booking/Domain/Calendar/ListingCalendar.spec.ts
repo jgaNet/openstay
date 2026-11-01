@@ -64,10 +64,62 @@ describe('ListingCalendar', () => {
       id: 'c1',
       listingId: 'loft',
       blockedNights: ['2026-07-05'],
+      takenNights: [],
       version: 3,
     });
     expect(calendar.blockedNights).toEqual(['2026-07-05']);
     expect(calendar.version).toBe(3);
+    expect(calendar.pullDomainEvents()).toEqual([]);
+  });
+
+  it('takes the nights of a stay for a booking, and records it with the booking that holds them', () => {
+    const calendar = ListingCalendar.create({ listingId: 'loft' });
+    const taken = calendar.take({ bookingId: 'b1', range: range('2026-07-01', '2026-07-03') });
+    expect(taken.isSuccess()).toBe(true);
+    expect(calendar.takenNights).toEqual([
+      { night: '2026-07-01', bookingId: 'b1' },
+      { night: '2026-07-02', bookingId: 'b1' },
+    ]);
+    expect(calendar.pullDomainEvents()).toEqual([
+      expect.objectContaining({ name: 'NightsTakenEvent', payload: expect.objectContaining({ bookingId: 'b1' }) }),
+    ]);
+  });
+
+  it('refuses a stay that touches a night already held or blocked, and takes none of its nights', () => {
+    const calendar = ListingCalendar.create({ listingId: 'loft' });
+    calendar.take({ bookingId: 'b1', range: range('2026-07-01', '2026-07-03') });
+    calendar.block({ actorId: HOST, hostId: HOST, range: range('2026-07-05', '2026-07-06') });
+
+    const overlapping = calendar.take({ bookingId: 'b2', range: range('2026-07-02', '2026-07-04') });
+    expect(overlapping.error?.type).toBe('NightsTaken');
+    const blocked = calendar.take({ bookingId: 'b2', range: range('2026-07-04', '2026-07-06') });
+    expect(blocked.error?.type).toBe('NightsTaken');
+
+    expect(calendar.takenNights.map(night => night.night)).toEqual(['2026-07-01', '2026-07-02']);
+    expect(calendar.blockedNights).toEqual(['2026-07-05']);
+  });
+
+  it('refuses the host a block over a night a booking holds, and freeing blocked nights leaves taken ones held', () => {
+    const calendar = ListingCalendar.create({ listingId: 'loft' });
+    calendar.take({ bookingId: 'b1', range: range('2026-07-01', '2026-07-02') });
+
+    const blocked = calendar.block({ actorId: HOST, hostId: HOST, range: range('2026-07-01', '2026-07-03') });
+    expect(blocked.error?.type).toBe('NightsTaken');
+    expect(calendar.blockedNights).toEqual([]);
+
+    calendar.unblock({ actorId: HOST, hostId: HOST, range: range('2026-07-01', '2026-07-02') });
+    expect(calendar.takenNights).toEqual([{ night: '2026-07-01', bookingId: 'b1' }]);
+  });
+
+  it('is rebuilt from storage with the nights a booking took, recording nothing', () => {
+    const calendar = ListingCalendar.fromSnapshot({
+      id: 'c1',
+      listingId: 'loft',
+      blockedNights: [],
+      takenNights: [{ night: '2026-07-01', bookingId: 'b1' }],
+      version: 2,
+    });
+    expect(calendar.takenNights).toEqual([{ night: '2026-07-01', bookingId: 'b1' }]);
     expect(calendar.pullDomainEvents()).toEqual([]);
   });
 });

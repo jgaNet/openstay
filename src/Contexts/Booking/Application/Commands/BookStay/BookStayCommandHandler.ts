@@ -1,0 +1,77 @@
+import { ExecutionContext } from '@Architecture/Application';
+import { CommandHandler } from '@Architecture/Application/CommandHandler';
+import { IResult, NotFoundException, Result } from '@Architecture/Domain';
+import { requireSignedIn } from '@SharedKernel/Application/Guards';
+
+import { BookStayCommandEvent } from '@Contexts/Booking/Application/Commands/BookStay/BookStayCommandEvent';
+import { IBookings } from '@Contexts/Booking/Application/Ports/IBookings';
+import { IListingCalendars } from '@Contexts/Booking/Application/Ports/IListingCalendars';
+import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import { IQuotes } from '@Contexts/Booking/Application/Ports/IQuotes';
+import { PUBLISHED_STATUS } from '@Contexts/Booking/Application/ReadModel/ListingTerms';
+import { Booking } from '@Contexts/Booking/Domain/Booking/Booking';
+import { ListingCalendar } from '@Contexts/Booking/Domain/Calendar/ListingCalendar';
+import { NightRange } from '@Contexts/Booking/Domain/Calendar/NightRange';
+
+/**
+ * A traveller books from one of their quotes: the booking decides the quote's rules (the quote is theirs, still valid, the
+ * listing still published) and the calendar takes its nights, in the same transaction. The booking's id is the operation's
+ * result.
+ *
+ * The traveller's key is looked up first, on every attempt: a request that lost the race for the nights is run again from
+ * a fresh read, finds the booking the other request made with the same key, and answers it (ADR 7).
+ */
+export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent> {
+  constructor(
+    private terms: IListingTerms,
+    private calendars: IListingCalendars,
+    private quotes: IQuotes,
+    private bookings: IBookings,
+  ) {
+    super();
+  }
+
+  async execute({ payload }: BookStayCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
+    const caller = requireSignedIn(context, 'Booking');
+    if (caller.isFailure()) return caller;
+    const travellerId = caller.data.value;
+    const idempotencyKey = payload.idempotencyKey;
+
+    if (idempotencyKey !== null) {
+      const earlier = await this.bookings.findByIdempotencyKey(travellerId, idempotencyKey);
+      if (earlier) return Result.ok(earlier._id.value);
+    }
+
+    const quote = await this.quotes.load(payload.quoteId);
+    if (!quote) return Result.fail(new NotFoundException('Booking', 'Quote not found'));
+
+    const listing = await this.terms.findListing(quote.listingId);
+    if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
+
+    const booking = Booking.confirm({
+      request: {
+        travellerId,
+        quote,
+        listing: { hostId: listing.hostId, published: listing.status === PUBLISHED_STATUS },
+        idempotencyKey,
+      },
+    });
+    if (booking.isFailure()) return booking;
+
+    const range = NightRange.create({ from: quote.checkIn, to: quote.checkOut });
+    if (range.isFailure()) return range;
+
+    const calendar = (await this.calendars.load(listing.id)) ?? ListingCalendar.create({ listingId: listing.id });
+    const taken = calendar.take({ bookingId: booking.data._id.value, range: range.data });
+    if (taken.isFailure()) return taken;
+
+    const savedBooking = await this.bookings.save(booking.data);
+    if (savedBooking.isFailure()) return savedBooking;
+    const savedCalendar = await this.calendars.save(calendar);
+    if (savedCalendar.isFailure()) return savedCalendar;
+
+    this.publishDomainEvents(booking.data, context);
+    this.publishDomainEvents(calendar, context);
+    return Result.ok(booking.data._id.value);
+  }
+}

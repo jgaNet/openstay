@@ -27,3 +27,13 @@ export class NotTheHostOfListing extends Exception {
     super({ service: 'Booking', type: 'NotTheHostOfListing', message: 'Only the host of a listing blocks its nights' });
   }
 }
+
+export class NightsTaken extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'NightsTaken',
+      message: 'One of the nights is no longer free: a booking holds it, or it is blocked',
+    });
+  }
+}
