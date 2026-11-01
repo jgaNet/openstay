@@ -2,10 +2,17 @@ import { IResult } from '@Architecture/Domain';
 
 import { FoundListing } from '@Contexts/Booking/Application/ReadModel/FoundListing';
 import { ListingTerms } from '@Contexts/Booking/Application/ReadModel/ListingTerms';
+import { SearchAreaFields } from '@Contexts/Booking/Domain/Search/SearchArea';
 
-/** What a search asks Listings for: the city, the guests and the filters (ADR 16). Filters only remove listings. */
+/**
+ * What a search asks Listings for: a city, an area or both (ADR 18), the guests and the filters (ADR 16). The filters and
+ * the area only remove listings.
+ */
 export interface PublishedSearch {
-  city: string;
+  /** The city, when the search names one. */
+  city?: string;
+  /** The box the listings must be placed inside, its edges included, when the search gives one (ADR 18). */
+  area?: SearchAreaFields;
   guests: number;
   /** The highest nightly price in cents, when given. */
   maxPrice?: number;
@@ -22,10 +29,12 @@ export interface PublishedSearch {
  */
 export interface IListingTerms {
   /**
-   * The published listings in the city, its case ignored, that take at least `guests` guests and pass every filter, in
-   * that order. The order is stated here, once, and kept by the adapter: the lowest nightly price first, then the
-   * listing first published, then by id. A search never sorts what this port answers. The filters only remove
-   * listings. A filter that Listings does not know (an amenity outside its list) is a failed result, not an empty one.
+   * The published listings in the city, its case ignored (every city when none is named), placed inside the area when one
+   * is given, that take at least `guests` guests and pass every filter, in that order. The order is stated here, once,
+   * and kept by the adapter: the lowest nightly price first, then the listing first published, then by id. A search
+   * never sorts what this port answers. The filters and the area only remove listings; a listing with no location is
+   * never inside an area. A filter that Listings does not know (an amenity outside its list) is a failed result, not an
+   * empty one.
    */
   findPublished(search: PublishedSearch): Promise<IResult<FoundListing[]>>;
 

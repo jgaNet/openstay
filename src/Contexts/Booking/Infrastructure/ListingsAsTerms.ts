@@ -18,14 +18,22 @@ export class ListingsAsTerms implements IListingTerms {
     private termsOf: ITermsOfListings,
   ) {}
 
-  async findPublished({ city, guests, maxPrice, amenities, pets }: PublishedSearch): Promise<IResult<FoundListing[]>> {
+  async findPublished({
+    city,
+    area,
+    guests,
+    maxPrice,
+    amenities,
+    pets,
+  }: PublishedSearch): Promise<IResult<FoundListing[]>> {
     // The list of amenities is Listings' own: a name it does not know is refused here, once, in Listings' words.
     if (Amenities.create({ amenities: [...amenities] }).isFailure()) return Result.fail(new UnknownAmenity());
 
-    const rows = await this.listings.findPublishedInCity(city, guests, {
-      maxNightlyPrice: maxPrice,
-      amenities,
-      pets,
+    const rows = await this.listings.findPublished({
+      city,
+      area,
+      guests,
+      filter: { maxNightlyPrice: maxPrice, amenities, pets },
     });
     return Result.ok(
       rows.map(row => ({

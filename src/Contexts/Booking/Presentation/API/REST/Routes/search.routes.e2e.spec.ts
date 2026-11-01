@@ -239,3 +239,59 @@ describe('search filters', () => {
     expect((await search(`city=Faro&${filter}`)).status).toBe(400);
   });
 });
+
+describe('search by area (ADR 18)', () => {
+  // The box: from 38.6 to 38.8 north, and from -9.3 to -9.0 east; its edges are inside it.
+  const BOX = 'south=38.6&west=-9.3&north=38.8&east=-9.0';
+  let host: string;
+  let inside: string;
+  let onEdge: string;
+  let outside: string;
+  let unplaced: string;
+
+  async function place(id: string, latitude: number, longitude: number) {
+    const done = await command('PUT', `/listings/${id}/location`, { latitude, longitude }, host);
+    expect(done.status).toBe('SUCCESS');
+  }
+
+  beforeAll(async () => {
+    host = await hostToken('map.search@example.org');
+    inside = await listing(host, { title: 'Inside the box', nightlyPrice: 9000 });
+    onEdge = await listing(host, { title: 'On its corner', nightlyPrice: 10000 });
+    outside = await listing(host, { title: 'North of it', city: 'Porto', nightlyPrice: 8000 });
+    unplaced = await listing(host, { title: 'Never placed', nightlyPrice: 7000 });
+    await place(inside, 38.72, -9.14);
+    await place(onEdge, 38.6, -9.0);
+    await place(outside, 38.9, -9.14);
+  });
+
+  it('finds the listings placed inside the box, its edges included, without a city, in the stated order', async () => {
+    const found = (await (await search(BOX)).json()) as { id: string }[];
+    expect(found.map(item => item.id)).toEqual([inside, onEdge]);
+  });
+
+  it('finds, with a city, only the listings of that city inside the box', async () => {
+    const lisbon = (await (await search(`city=Lisbon&${BOX}`)).json()) as { id: string }[];
+    expect(lisbon.map(item => item.id)).toEqual([inside, onEdge]);
+
+    const porto = (await (await search(`city=Porto&${BOX}`)).json()) as { id: string }[];
+    expect(porto).toEqual([]);
+  });
+
+  it('never finds a listing with no location by an area', async () => {
+    const found = (await (await search(BOX)).json()) as { id: string }[];
+    expect(found.map(item => item.id)).not.toContain(unplaced);
+  });
+
+  it.each([
+    ['some of its edges', 'south=38.6&west=-9.3&north=38.8'],
+    ['an empty edge', 'south=&west=-9.3&north=38.8&east=-9.0'],
+    ['a latitude out of range', 'south=-91&west=-9.3&north=38.8&east=-9.0'],
+    ['a longitude out of range', 'south=38.6&west=-9.3&north=38.8&east=181'],
+    ['a latitude that is not a number', 'south=abc&west=-9.3&north=38.8&east=-9.0'],
+    ['a south above its north', 'south=39&west=-9.3&north=38.8&east=-9.0'],
+    ['a west east of its east', 'south=38.6&west=-8.0&north=38.8&east=-9.0'],
+  ])('answers 400 to a box with %s', async (_, query) => {
+    expect((await search(query)).status).toBe(400);
+  });
+});

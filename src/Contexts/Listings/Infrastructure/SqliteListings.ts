@@ -12,7 +12,8 @@ import { inListOrder } from '@Contexts/Listings/Domain/Listing/Amenities';
 import { HouseRules, HouseRulesFields } from '@Contexts/Listings/Domain/Listing/HouseRules';
 import {
   IPublishedListings,
-  PublishedFilter,
+  PublishedArea,
+  PublishedCriteria,
   PublishedListing,
 } from '@Contexts/Listings/Domain/Ports/IPublishedListings';
 import { ITermsOfListings, TermsOfListing } from '@Contexts/Listings/Domain/Ports/ITermsOfListings';
@@ -36,10 +37,12 @@ type ListingRow = {
   booking_mode: string;
   amenities: string;
   house_rules: string;
+  latitude: number | null;
+  longitude: number | null;
 };
 
 const COLUMNS =
-  'id, host_id, created_at, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, min_nights, max_nights, tourist_tax, status, first_published_at, version, booking_mode, amenities, house_rules';
+  'id, host_id, created_at, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, min_nights, max_nights, tourist_tax, status, first_published_at, version, booking_mode, amenities, house_rules, latitude, longitude';
 
 /** The house rules a listing has until its host declares them, as the table stores them. */
 const DEFAULT_HOUSE_RULES = JSON.stringify(HouseRules.defaults().details);
@@ -70,7 +73,9 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
         version INTEGER NOT NULL,
         booking_mode TEXT NOT NULL DEFAULT 'instant',
         amenities TEXT NOT NULL DEFAULT '[]',
-        house_rules TEXT NOT NULL DEFAULT '${DEFAULT_HOUSE_RULES}'
+        house_rules TEXT NOT NULL DEFAULT '${DEFAULT_HOUSE_RULES}',
+        latitude REAL,
+        longitude REAL
       );
       CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, created_at);
     `);
@@ -97,6 +102,10 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
     if (!columns.includes('house_rules')) {
       connection.exec(`ALTER TABLE listings ADD COLUMN house_rules TEXT NOT NULL DEFAULT '${DEFAULT_HOUSE_RULES}';`);
     }
+    // A database made before a listing could be placed on the map has none: a listing with no location until its host places it (ADR 18).
+    if (!columns.includes('latitude')) {
+      connection.exec('ALTER TABLE listings ADD COLUMN latitude REAL; ALTER TABLE listings ADD COLUMN longitude REAL;');
+    }
   }
 
   async load(id: string): Promise<Listing | null> {
@@ -112,7 +121,9 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
 
     if (snapshot.version === 0) {
       connection
-        .prepare(`INSERT INTO listings (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .prepare(
+          `INSERT INTO listings (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
         .run(
           snapshot.id,
           snapshot.hostId,
@@ -132,6 +143,8 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
           snapshot.bookingMode,
           JSON.stringify(snapshot.amenities),
           JSON.stringify(snapshot.houseRules),
+          snapshot.location?.latitude ?? null,
+          snapshot.location?.longitude ?? null,
         );
       return Result.ok();
     }
@@ -140,7 +153,8 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
       .prepare(
         `UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?,
            cancellation_policy = ?, min_nights = ?, max_nights = ?, tourist_tax = ?, status = ?,
-           first_published_at = ?, version = ?, booking_mode = ?, amenities = ?, house_rules = ?
+           first_published_at = ?, version = ?, booking_mode = ?, amenities = ?, house_rules = ?,
+           latitude = ?, longitude = ?
          WHERE id = ? AND version = ?`,
       )
       .run(
@@ -159,6 +173,8 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
         snapshot.bookingMode,
         JSON.stringify(snapshot.amenities),
         JSON.stringify(snapshot.houseRules),
+        snapshot.location?.latitude ?? null,
+        snapshot.location?.longitude ?? null,
         snapshot.id,
         snapshot.version,
       );
@@ -195,10 +211,14 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
     };
   }
 
-  async findPublishedInCity(city: string, guests: number, filter: PublishedFilter): Promise<PublishedListing[]> {
+  async findPublished(criteria: PublishedCriteria): Promise<PublishedListing[]> {
+    const { city, area, guests, filter } = criteria;
+    // A box is four bounds in the query: a listing with no location has NULL coordinates, and NULL is never between two numbers (ADR 18).
+    const inArea = area ? 'AND latitude BETWEEN ? AND ? AND longitude BETWEEN ? AND ?' : '';
+    const bounds = area ? boundsOf(area) : [];
     const rows = this.database.connection
       .prepare(
-        `SELECT ${COLUMNS} FROM listings WHERE status = ? AND capacity >= ? AND (? IS NULL OR nightly_price <= ?)
+        `SELECT ${COLUMNS} FROM listings WHERE status = ? AND capacity >= ? AND (? IS NULL OR nightly_price <= ?) ${inArea}
          ORDER BY nightly_price ASC, first_published_at ASC, id ASC`,
       )
       .all(
@@ -206,10 +226,11 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
         guests,
         filter.maxNightlyPrice ?? null,
         filter.maxNightlyPrice ?? null,
+        ...bounds,
       ) as ListingRow[];
-    const wanted = city.toLowerCase();
+    const wanted = city?.toLowerCase();
     return rows
-      .filter(row => row.city.toLowerCase() === wanted)
+      .filter(row => wanted === undefined || row.city.toLowerCase() === wanted)
       .filter(row => offersAll(JSON.parse(row.amenities) as string[], filter.amenities))
       .filter(row => !filter.pets || (JSON.parse(row.house_rules) as HouseRulesFields).pets)
       .map(row => ({ ...toReadModel(row), firstPublishedAt: row.first_published_at as string }));
@@ -243,6 +264,7 @@ function toSnapshot(row: ListingRow): ListingSnapshot {
     status: row.status,
     bookingMode: row.booking_mode,
     firstPublishedAt: row.first_published_at,
+    location: toLocation(row),
     version: row.version,
   };
 }
@@ -264,7 +286,19 @@ function toReadModel(row: ListingRow): ListingReadModel {
     houseRules: JSON.parse(row.house_rules) as HouseRulesFields,
     status: row.status as ListingStatus,
     bookingMode: row.booking_mode as BookingMode,
+    location: toLocation(row),
   };
+}
+
+/** Where the listing is on the map, or null until its host places it. */
+function toLocation(row: ListingRow): { latitude: number; longitude: number } | null {
+  if (row.latitude === null || row.longitude === null) return null;
+  return { latitude: row.latitude, longitude: row.longitude };
+}
+
+/** The four bounds of a box, in the order the query takes them: the south, the north, the west, the east. */
+function boundsOf(area: PublishedArea): number[] {
+  return [area.south, area.north, area.west, area.east];
 }
 
 /** Whether a listing's amenities include every one the search asked for. */

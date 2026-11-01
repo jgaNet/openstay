@@ -30,14 +30,40 @@ export interface PublishedFilter {
 }
 
 /**
+ * A box of the map a search is limited to: the southern and northern latitudes and the western and eastern longitudes,
+ * in degrees. Its edges are inside it. The asking side has checked that it makes sense (south not above north, west not
+ * east of east), so the port does not.
+ */
+export interface PublishedArea {
+  south: number;
+  west: number;
+  north: number;
+  east: number;
+}
+
+/**
+ * What a search asks for of the published listings: a city, when it names one; a box, when it names one; the guests and
+ * the filter. A search names a city, a box or both; with a box, only the listings placed inside it are answered, and a
+ * listing with no location is never inside one (ADR 18).
+ */
+export interface PublishedCriteria {
+  /** The city, compared without its case; every city when absent. */
+  city?: string;
+  /** The box the listings must be placed inside, its edges included; every place when absent. */
+  area?: PublishedArea;
+  guests: number;
+  filter: PublishedFilter;
+}
+
+/**
  * The published listings, as Booking's search reads them. It is a read port of Listings' own, in its Domain, and
  * the asking context translates the answer through a port it owns (ListingTerms, ADR 4).
  */
 export interface IPublishedListings {
   /**
-   * The published listings in a city that take at least `guests` guests and pass the filter, in the order a search
-   * shows them: the lowest nightly price first, then the listing first published, then by id. The city is compared
-   * without its case. The filter removes listings and never changes that order.
+   * The published listings that match the criteria and take at least `guests` guests, in the order a search shows them:
+   * the lowest nightly price first, then the listing first published, then by id. The filter and the area remove listings
+   * and never change that order.
    */
-  findPublishedInCity(city: string, guests: number, filter: PublishedFilter): Promise<PublishedListing[]>;
+  findPublished(criteria: PublishedCriteria): Promise<PublishedListing[]>;
 }

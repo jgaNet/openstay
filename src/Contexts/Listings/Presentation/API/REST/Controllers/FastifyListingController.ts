@@ -10,6 +10,7 @@ import { DeclareHouseRulesCommandEvent } from '@Contexts/Listings/Application/Co
 import { DeclareTouristTaxCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareTouristTax/DeclareTouristTaxCommandEvent';
 import { DescribeListingCommandEvent } from '@Contexts/Listings/Application/Commands/DescribeListing/DescribeListingCommandEvent';
 import { DraftListingCommandEvent } from '@Contexts/Listings/Application/Commands/DraftListing/DraftListingCommandEvent';
+import { LocateListingCommandEvent } from '@Contexts/Listings/Application/Commands/LocateListing/LocateListingCommandEvent';
 import { PublishListingCommandEvent } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandEvent';
 import { SetBookingModeCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingMode/SetBookingModeCommandEvent';
 import { SetStayLimitsCommandEvent } from '@Contexts/Listings/Application/Commands/SetStayLimits/SetStayLimitsCommandEvent';
@@ -55,6 +56,11 @@ export class FastifyListingController {
   ) {
     const { minNights, maxNights } = req.body;
     return this.accept(reply, SetStayLimitsCommandEvent.set({ listingId: req.params.id, minNights, maxNights }), req);
+  }
+
+  async locate(req: FastifyRequest<IdParams & { Body: { latitude: number; longitude: number } }>, reply: FastifyReply) {
+    const { latitude, longitude } = req.body;
+    return this.accept(reply, LocateListingCommandEvent.set({ listingId: req.params.id, latitude, longitude }), req);
   }
 
   async setBookingMode(req: FastifyRequest<IdParams & { Body: { mode: string } }>, reply: FastifyReply) {

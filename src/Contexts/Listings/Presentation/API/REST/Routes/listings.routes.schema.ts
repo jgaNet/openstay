@@ -55,6 +55,16 @@ export const TouristTaxBodySchema = {
   },
 } as const;
 
+/** The place of a listing as the host gives it, in degrees: the shape only; the range is the domain's to refuse, behind the 202 (API-BODY-SHAPE, ADR 18). */
+export const LocationBodySchema = {
+  type: 'object',
+  required: ['latitude', 'longitude'],
+  properties: {
+    latitude: { type: 'number' },
+    longitude: { type: 'number' },
+  },
+} as const;
+
 /** The booking mode as the host gives it: the shape only, the domain says which values are allowed (ADR 8). */
 export const BookingModeBodySchema = {
   type: 'object',
@@ -98,6 +108,18 @@ const HouseRulesSchema = {
   },
 } as const;
 
+/** Where a listing is on the map, or null until its host places it (ADR 18). */
+const LocationSchema = {
+  anyOf: [
+    {
+      type: 'object',
+      required: ['latitude', 'longitude'],
+      properties: { latitude: { type: 'number' }, longitude: { type: 'number' } },
+    },
+    { type: 'null' },
+  ],
+} as const;
+
 const ListingItemSchema = {
   type: 'object',
   required: [
@@ -132,6 +154,7 @@ const ListingItemSchema = {
     touristTax: { type: 'number' },
     status: { type: 'string' },
     bookingMode: { type: 'string' },
+    location: LocationSchema,
   },
 } as const;
 

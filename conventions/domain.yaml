@@ -119,6 +119,8 @@ contexts:
         meaning: nights a traveller keeps from everyone else for a little while, until released, used or past its time.
       - term: Conditions
         meaning: what a booking was accepted under, in versions; the first when it is made, one more with each change of its dates.
+      - term: Area
+        meaning: a box of the map a search is limited to, by its four edges in degrees, its edges inside it; the listings placed inside it are found.
   - id: Notifications
     purpose: >-
       Telling people what concerns them through an outside service that may refuse or fall silent, until it
@@ -155,7 +157,8 @@ relationships:
       a port it owns (ListingTerms), and keeps what it read. Carried by the code since ADR 4, for search, since ADR 5,
       for the calendar and the stay limits, and since ADR 6, for the terms a quote freezes, its tourist tax among them.
       A search's filters (the highest price, the amenities, pets) are asked through the same port, which refuses an
-      amenity outside Listings' list (ADR 16).
+      amenity outside Listings' list (ADR 16). A search's area (its four edges, inclusive) is asked through it too, and a
+      listing with no location is never inside one (ADR 18).
   - upstream: Booking
     downstream: Notifications
     patterns: [published-language, anti-corruption-layer]

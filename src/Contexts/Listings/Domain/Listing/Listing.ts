@@ -5,6 +5,7 @@ import { StayLimits, StayLimitsFields } from '@Contexts/Listings/Domain/Listing/
 import { TouristTax } from '@Contexts/Listings/Domain/Listing/TouristTax';
 import { Amenities } from '@Contexts/Listings/Domain/Listing/Amenities';
 import { HouseRules, HouseRulesFields } from '@Contexts/Listings/Domain/Listing/HouseRules';
+import { Location, LocationFields } from '@Contexts/Listings/Domain/Listing/Location';
 import {
   InvalidBookingMode,
   ListingAlreadyPublished,
@@ -21,6 +22,7 @@ import {
   ListingArchivedEvent,
   ListingDescribedEvent,
   ListingDraftedEvent,
+  ListingLocatedEvent,
   ListingPublishedEvent,
   ListingSuspendedEvent,
   StayLimitsSetEvent,
@@ -40,6 +42,8 @@ export interface ListingSnapshot {
   status: string;
   bookingMode: string;
   firstPublishedAt: string | null;
+  /** Where the host placed the listing, or null until it does. */
+  location: LocationFields | null;
   version: number;
 }
 
@@ -55,6 +59,7 @@ interface ListingState {
   status: ListingStatus;
   bookingMode: BookingMode;
   firstPublishedAt: string | null;
+  location: Location | null;
   version: number;
 }
 
@@ -77,6 +82,7 @@ export class Listing extends AggregateRoot {
   #status: ListingStatus;
   #bookingMode: BookingMode;
   #firstPublishedAt: string | null;
+  #location: Location | null;
 
   private constructor(state: ListingState) {
     super(state.id, state.version);
@@ -90,6 +96,7 @@ export class Listing extends AggregateRoot {
     this.#status = state.status;
     this.#bookingMode = state.bookingMode;
     this.#firstPublishedAt = state.firstPublishedAt;
+    this.#location = state.location;
   }
 
   /** A host drafts a place: a draft, recorded as drafted. The time is a parameter, so the same input gives the same listing. */
@@ -114,6 +121,7 @@ export class Listing extends AggregateRoot {
       status: ListingStatus.DRAFT,
       bookingMode: BookingMode.INSTANT,
       firstPublishedAt: null,
+      location: null,
       version: 0,
     });
     listing.record(ListingDraftedEvent.set({ listingId: listing._id.value, hostId }));
@@ -140,6 +148,13 @@ export class Listing extends AggregateRoot {
     if (!isListingStatus(snapshot.status)) throw new Error(`Corrupted status of listing ${snapshot.id}`);
     if (!isBookingMode(snapshot.bookingMode)) throw new Error(`Corrupted booking mode of listing ${snapshot.id}`);
 
+    let location: Location | null = null;
+    if (snapshot.location) {
+      const placed = Location.create(snapshot.location);
+      if (placed.isFailure()) throw new Error(`Corrupted location of listing ${snapshot.id}`);
+      location = placed.data;
+    }
+
     return new Listing({
       id: new Id(snapshot.id),
       hostId: snapshot.hostId,
@@ -152,12 +167,18 @@ export class Listing extends AggregateRoot {
       status: snapshot.status,
       bookingMode: snapshot.bookingMode,
       firstPublishedAt: snapshot.firstPublishedAt,
+      location,
       version: snapshot.version,
     });
   }
 
   get description(): ListingDescription {
     return this.#description;
+  }
+
+  /** Where the host placed the listing, or null until it does. */
+  get location(): LocationFields | null {
+    return this.#location?.details ?? null;
   }
 
   get status(): ListingStatus {
@@ -190,6 +211,18 @@ export class Listing extends AggregateRoot {
   /** The house rules the host declared: nothing allowed and the default times until the host declares them. */
   get houseRules(): HouseRulesFields {
     return this.#houseRules.details;
+  }
+
+  /** Places the listing on the map, at any time until the listing is archived. A later placing replaces the earlier one. */
+  locate({ actorId, location }: { actorId: string; location: Location }): IResult<unknown> {
+    const owned = this.ownedBy(actorId);
+    if (owned.isFailure()) return owned;
+
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingArchived());
+
+    this.#location = location;
+    this.record(ListingLocatedEvent.set({ ...this.fact(), ...location.details }));
+    return Result.ok();
   }
 
   /** Replaces every field of the description, at any time until the listing is archived. */
@@ -320,6 +353,7 @@ export class Listing extends AggregateRoot {
       status: this.#status,
       bookingMode: this.#bookingMode,
       firstPublishedAt: this.#firstPublishedAt,
+      location: this.#location ? { ...this.#location.details } : null,
       version: this.version,
     };
   }

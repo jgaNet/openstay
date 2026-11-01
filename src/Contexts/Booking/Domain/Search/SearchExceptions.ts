@@ -2,7 +2,7 @@ import { Exception } from '@Architecture/Domain';
 
 export class BlankCity extends Exception {
   constructor() {
-    super({ service: 'Booking', type: 'BlankCity', message: 'A search names a city' });
+    super({ service: 'Booking', type: 'BlankCity', message: 'A search names a city, an area, or both' });
   }
 }
 
@@ -60,6 +60,56 @@ export class UnknownAmenity extends Exception {
       service: 'Booking',
       type: 'UnknownAmenity',
       message: 'A search names only the amenities a listing can offer',
+    });
+  }
+}
+
+export class PartialArea extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'PartialArea',
+      message: 'An area gives all four of its edges, south, west, north and east, or none',
+    });
+  }
+}
+
+export class InvalidLatitude extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'InvalidLatitude',
+      message: 'A latitude of an area is a number of degrees from -90 to 90',
+    });
+  }
+}
+
+export class InvalidLongitude extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'InvalidLongitude',
+      message: 'A longitude of an area is a number of degrees from -180 to 180',
+    });
+  }
+}
+
+export class SouthAboveNorth extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'SouthAboveNorth',
+      message: 'The south edge of an area is not above its north edge',
+    });
+  }
+}
+
+export class WestEastOfEast extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'WestEastOfEast',
+      message: 'The west edge of an area is not east of its east edge',
     });
   }
 }

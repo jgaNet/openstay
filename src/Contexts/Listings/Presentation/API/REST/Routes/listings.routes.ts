@@ -7,6 +7,7 @@ import {
   AcceptedResSchema,
   ListingBodySchema,
   BookingModeBodySchema,
+  LocationBodySchema,
   StayLimitsBodySchema,
   TouristTaxBodySchema,
   AmenitiesBodySchema,
@@ -91,6 +92,19 @@ export const listingRoutes = function (
       },
     },
     controller.declareTouristTax.bind(controller),
+  );
+
+  fastify.put(
+    '/listings/:id/location',
+    {
+      schema: {
+        tags: ['listings'],
+        params: ListingParamsSchema,
+        body: LocationBodySchema,
+        response: AcceptedResSchema,
+      },
+    },
+    controller.locate.bind(controller),
   );
 
   fastify.put(

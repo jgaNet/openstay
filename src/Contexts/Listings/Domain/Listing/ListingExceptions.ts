@@ -178,3 +178,23 @@ export class InvalidCheckOutTime extends Exception {
     });
   }
 }
+
+export class InvalidLatitude extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'InvalidLatitude',
+      message: 'A latitude is a number of degrees from -90 to 90',
+    });
+  }
+}
+
+export class InvalidLongitude extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'InvalidLongitude',
+      message: 'A longitude is a number of degrees from -180 to 180',
+    });
+  }
+}

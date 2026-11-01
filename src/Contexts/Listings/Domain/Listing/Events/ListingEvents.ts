@@ -60,3 +60,11 @@ export interface HouseRulesDeclaredPayload extends ListingFactPayload {
 }
 
 export class HouseRulesDeclaredEvent extends DomainEvent<HouseRulesDeclaredPayload> {}
+
+/** A host placed a listing on the map: its latitude and longitude in degrees. A later placing replaces it. */
+export interface ListingLocatedPayload extends ListingFactPayload {
+  latitude: number;
+  longitude: number;
+}
+
+export class ListingLocatedEvent extends DomainEvent<ListingLocatedPayload> {}
