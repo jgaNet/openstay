@@ -37,3 +37,13 @@ export class NightsTaken extends Exception {
     });
   }
 }
+
+export class NoListingNamed extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'NoListingNamed',
+      message: 'A change of several calendars names at least one listing',
+    });
+  }
+}

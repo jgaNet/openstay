@@ -14,6 +14,7 @@ import {
   PricesQuerySchema,
   PricesResSchema,
   SeasonalPriceBodySchema,
+  SeasonalPricesInListingsBodySchema,
   SeasonRangeBodySchema,
   StayLimitsBodySchema,
   TouristTaxBodySchema,
@@ -112,6 +113,18 @@ export const listingRoutes = function (
       },
     },
     controller.locate.bind(controller),
+  );
+
+  fastify.post(
+    '/hosts/me/seasonal-prices',
+    {
+      schema: {
+        tags: ['hosts'],
+        body: SeasonalPricesInListingsBodySchema,
+        response: AcceptedResSchema,
+      },
+    },
+    controller.setSeasonalPriceInListings.bind(controller),
   );
 
   fastify.post(

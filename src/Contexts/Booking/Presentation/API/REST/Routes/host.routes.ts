@@ -34,6 +34,26 @@ const OccupancySchema = {
   },
 } as const;
 
+const BlockBodySchema = {
+  type: 'object',
+  required: ['listingIds', 'from', 'to'],
+  properties: {
+    listingIds: { type: 'array', items: { type: 'string' } },
+    from: { type: 'string' },
+    to: { type: 'string' },
+  },
+} as const;
+
+const AcceptedSchema = {
+  202: {
+    description: 'Accepted: the outcome is read at GET /v1/operations/:operationId',
+    type: 'object',
+    required: ['operationId'],
+    properties: { operationId: { type: 'string', format: 'uuid' } },
+  },
+  400: RefusedSchema,
+} as const;
+
 /** The host's dashboard under /v1/hosts/me: both are queries, for a signed-in host, over a range of nights (ADR 25). */
 export const hostRoutes = function (
   fastify: FastifyInstance,
@@ -41,6 +61,12 @@ export const hostRoutes = function (
   done: () => void,
 ) {
   const controller = new FastifyHostController({ module: bookingModule });
+
+  fastify.post(
+    '/hosts/me/block',
+    { schema: { tags: ['hosts'], body: BlockBodySchema, response: AcceptedSchema } },
+    controller.blockInListings.bind(controller),
+  );
 
   fastify.get(
     '/hosts/me/bookings',

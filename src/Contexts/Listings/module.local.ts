@@ -39,6 +39,8 @@ import { SetBookingWindowCommandEvent } from '@Contexts/Listings/Application/Com
 import { SetBookingWindowCommandHandler } from '@Contexts/Listings/Application/Commands/SetBookingWindow/SetBookingWindowCommandHandler';
 import { SetArrivalDaysCommandEvent } from '@Contexts/Listings/Application/Commands/SetArrivalDays/SetArrivalDaysCommandEvent';
 import { SetArrivalDaysCommandHandler } from '@Contexts/Listings/Application/Commands/SetArrivalDays/SetArrivalDaysCommandHandler';
+import { SetSeasonalPriceInListingsCommandEvent } from '@Contexts/Listings/Application/Commands/SetSeasonalPriceInListings/SetSeasonalPriceInListingsCommandEvent';
+import { SetSeasonalPriceInListingsCommandHandler } from '@Contexts/Listings/Application/Commands/SetSeasonalPriceInListings/SetSeasonalPriceInListingsCommandHandler';
 import { ClearSeasonalPricesCommandEvent } from '@Contexts/Listings/Application/Commands/ClearSeasonalPrices/ClearSeasonalPricesCommandEvent';
 import { ClearSeasonalPricesCommandHandler } from '@Contexts/Listings/Application/Commands/ClearSeasonalPrices/ClearSeasonalPricesCommandHandler';
 import { GetNightlyPricesQueryHandler } from '@Contexts/Listings/Application/Queries/GetNightlyPrices/GetNightlyPricesQueryHandler';
@@ -75,6 +77,10 @@ export const localListingsModule = new Module({
     { event: SetBookingModeCommandEvent, handlers: [new SetBookingModeCommandHandler(listings)] },
     { event: LocateListingCommandEvent, handlers: [new LocateListingCommandHandler(listings)] },
     { event: SetSeasonalPriceCommandEvent, handlers: [new SetSeasonalPriceCommandHandler(listings)] },
+    {
+      event: SetSeasonalPriceInListingsCommandEvent,
+      handlers: [new SetSeasonalPriceInListingsCommandHandler(listings)],
+    },
     { event: ClearSeasonalPricesCommandEvent, handlers: [new ClearSeasonalPricesCommandHandler(listings)] },
     { event: SetDiscountsCommandEvent, handlers: [new SetDiscountsCommandHandler(listings)] },
     { event: SetBookingWindowCommandEvent, handlers: [new SetBookingWindowCommandHandler(listings)] },

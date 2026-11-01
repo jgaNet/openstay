@@ -294,3 +294,13 @@ export class UnknownArrivalDay extends Exception {
     });
   }
 }
+
+export class NoListingNamed extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'NoListingNamed',
+      message: 'A change of several listings names at least one listing',
+    });
+  }
+}

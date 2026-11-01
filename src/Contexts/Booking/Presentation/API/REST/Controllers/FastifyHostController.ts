@@ -3,6 +3,7 @@ import { FastifyReply, FastifyRequest } from 'fastify';
 import { Module } from '@Architecture/Application';
 import { NotAllowedException, NotFoundException } from '@Architecture/Domain';
 
+import { BlockNightsInListingsCommandEvent } from '@Contexts/Booking/Application/Commands/BlockNightsInListings/BlockNightsInListingsCommandEvent';
 import { GetHostBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetHostBookings/GetHostBookingsQueryHandler';
 import { GetHostOccupancyQueryHandler } from '@Contexts/Booking/Application/Queries/GetHostOccupancy/GetHostOccupancyQueryHandler';
 
@@ -27,6 +28,18 @@ export class FastifyHostController {
   async occupancy(req: FastifyRequest<RangeQuery>, reply: FastifyReply) {
     const result = await this.#module.getQuery(GetHostOccupancyQueryHandler).handle(req.query, req.executionContext);
     return this.answer(reply, result);
+  }
+
+  async blockInListings(
+    req: FastifyRequest<{ Body: { listingIds: string[]; from: string; to: string } }>,
+    reply: FastifyReply,
+  ) {
+    const { listingIds, from, to } = req.body;
+    const operation = req.executionContext.eventBus.publish(
+      BlockNightsInListingsCommandEvent.set({ listingIds, from, to }),
+      req.executionContext,
+    );
+    return reply.code(202).send({ operationId: operation.id });
   }
 
   private answer<T>(reply: FastifyReply, result: { isFailure(): boolean; data?: T; error?: unknown }) {

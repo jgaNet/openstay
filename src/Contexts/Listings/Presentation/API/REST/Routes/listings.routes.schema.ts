@@ -250,6 +250,18 @@ export const SeasonalPriceBodySchema = {
   },
 } as const;
 
+/** Seasons for several listings: the shape only; which listings, which nights and which price are the domain's to refuse. */
+export const SeasonalPricesInListingsBodySchema = {
+  type: 'object',
+  required: ['listingIds', 'from', 'to', 'nightlyPrice'],
+  properties: {
+    listingIds: { type: 'array', items: { type: 'string' } },
+    from: { type: 'string' },
+    to: { type: 'string' },
+    nightlyPrice: { type: 'number' },
+  },
+} as const;
+
 /** The range a host clears, or a traveller asks the prices of: the shape only. */
 export const SeasonRangeBodySchema = {
   type: 'object',

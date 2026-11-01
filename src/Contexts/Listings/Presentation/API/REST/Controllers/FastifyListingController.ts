@@ -15,6 +15,7 @@ import { DescribeListingCommandEvent } from '@Contexts/Listings/Application/Comm
 import { DraftListingCommandEvent } from '@Contexts/Listings/Application/Commands/DraftListing/DraftListingCommandEvent';
 import { LocateListingCommandEvent } from '@Contexts/Listings/Application/Commands/LocateListing/LocateListingCommandEvent';
 import { ClearSeasonalPricesCommandEvent } from '@Contexts/Listings/Application/Commands/ClearSeasonalPrices/ClearSeasonalPricesCommandEvent';
+import { SetSeasonalPriceInListingsCommandEvent } from '@Contexts/Listings/Application/Commands/SetSeasonalPriceInListings/SetSeasonalPriceInListingsCommandEvent';
 import { SetSeasonalPriceCommandEvent } from '@Contexts/Listings/Application/Commands/SetSeasonalPrice/SetSeasonalPriceCommandEvent';
 import { GetNightlyPricesQueryHandler } from '@Contexts/Listings/Application/Queries/GetNightlyPrices/GetNightlyPricesQueryHandler';
 import { PublishListingCommandEvent } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandEvent';
@@ -79,6 +80,14 @@ export class FastifyListingController {
       SetSeasonalPriceCommandEvent.set({ listingId: req.params.id, from, to, nightlyPrice }),
       req,
     );
+  }
+
+  async setSeasonalPriceInListings(
+    req: FastifyRequest<{ Body: { listingIds: string[]; from: string; to: string; nightlyPrice: number } }>,
+    reply: FastifyReply,
+  ) {
+    const { listingIds, from, to, nightlyPrice } = req.body;
+    return this.accept(reply, SetSeasonalPriceInListingsCommandEvent.set({ listingIds, from, to, nightlyPrice }), req);
   }
 
   async clearSeasonalPrices(

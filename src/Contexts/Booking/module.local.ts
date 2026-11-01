@@ -6,6 +6,8 @@ import { AcceptBookingRequestCommandEvent } from '@Contexts/Booking/Application/
 import { AcceptBookingRequestCommandHandler } from '@Contexts/Booking/Application/Commands/AcceptBookingRequest/AcceptBookingRequestCommandHandler';
 import { BlockNightsCommandEvent } from '@Contexts/Booking/Application/Commands/BlockNights/BlockNightsCommandEvent';
 import { BlockNightsCommandHandler } from '@Contexts/Booking/Application/Commands/BlockNights/BlockNightsCommandHandler';
+import { BlockNightsInListingsCommandEvent } from '@Contexts/Booking/Application/Commands/BlockNightsInListings/BlockNightsInListingsCommandEvent';
+import { BlockNightsInListingsCommandHandler } from '@Contexts/Booking/Application/Commands/BlockNightsInListings/BlockNightsInListingsCommandHandler';
 import { BookStayCommandEvent } from '@Contexts/Booking/Application/Commands/BookStay/BookStayCommandEvent';
 import { BookStayCommandHandler } from '@Contexts/Booking/Application/Commands/BookStay/BookStayCommandHandler';
 import { CancelBookingCommandEvent } from '@Contexts/Booking/Application/Commands/CancelBooking/CancelBookingCommandEvent';
@@ -88,6 +90,10 @@ export function createBookingModule({
     name: 'Booking',
     commands: [
       { event: BlockNightsCommandEvent, handlers: [new BlockNightsCommandHandler(listingTerms, calendars)] },
+      {
+        event: BlockNightsInListingsCommandEvent,
+        handlers: [new BlockNightsInListingsCommandHandler(listingTerms, calendars)],
+      },
       {
         event: HoldNightsCommandEvent,
         handlers: [new HoldNightsCommandHandler(listingTerms, calendars, travellers, holds, holdTtlSeconds)],
