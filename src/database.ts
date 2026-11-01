@@ -106,6 +106,13 @@ export function openDatabase(path: string): DatabaseSync {
       saved_at TEXT NOT NULL,
       PRIMARY KEY (account_id, listing_id)
     );
+    -- The nightly price a host set for one night of a listing. A night with no row costs the listing's nightly price.
+    CREATE TABLE IF NOT EXISTS seasonal_prices (
+      listing_id TEXT NOT NULL REFERENCES listings(id),
+      night TEXT NOT NULL,
+      nightly_price INTEGER NOT NULL,
+      PRIMARY KEY (listing_id, night)
+    );
     -- The notice to a booking's host, written with the booking. It is kept until the notification service accepts it.
     CREATE TABLE IF NOT EXISTS notices (
       id TEXT PRIMARY KEY,

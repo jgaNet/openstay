@@ -4,7 +4,7 @@ import { optionalAccount, requireAccount, requireRole } from '../accounts/routes
 import { answerErrors } from '../errors';
 import { NightRange, StayLimits } from './calendar';
 import { HouseRules } from './house-rules';
-import { DescriptionInput, Listings } from './listings';
+import { DescriptionInput, Listings, SeasonalPriceInput } from './listings';
 import { parseSearch, SearchQuery } from './search';
 
 const rangeSchema = {
@@ -29,6 +29,12 @@ const touristTaxSchema = {
   type: 'object',
   required: ['perGuestPerNight'],
   properties: { perGuestPerNight: { type: 'integer' } },
+} as const;
+
+const seasonalPriceSchema = {
+  type: 'object',
+  required: ['from', 'to', 'nightlyPrice'],
+  properties: { from: { type: 'string' }, to: { type: 'string' }, nightlyPrice: { type: 'integer' } },
 } as const;
 
 const amenitiesSchema = {
@@ -216,6 +222,35 @@ export async function listingRoutes(
           checkOutBefore,
         }),
       );
+    },
+  );
+
+  // The nightly price of each night: a host sets a season's price for a range of nights or clears it, and anyone who
+  // sees the listing reads the price of each night. Setting or clearing answers the prices of the range as they now stand.
+  app.post<{ Params: { id: string }; Body: SeasonalPriceInput }>(
+    '/listings/:id/seasonal-prices',
+    { schema: { body: seasonalPriceSchema }, preValidation: signedIn },
+    async (request, reply) => {
+      const { from, to, nightlyPrice } = request.body;
+      return reply
+        .code(200)
+        .send(listings.setSeasonalPrice(request.params.id, request.account!.id, { from, to, nightlyPrice }));
+    },
+  );
+
+  app.post<{ Params: { id: string }; Body: NightRange }>(
+    '/listings/:id/seasonal-prices/clear',
+    { schema: { body: rangeSchema }, preValidation: signedIn },
+    async (request, reply) => {
+      return reply.code(200).send(listings.clearSeasonalPrices(request.params.id, request.account!.id, request.body));
+    },
+  );
+
+  app.get<{ Params: { id: string }; Querystring: NightRange }>(
+    '/listings/:id/prices',
+    { schema: { querystring: rangeSchema }, preHandler: optionalAccount(accounts) },
+    async (request, reply) => {
+      return reply.code(200).send(listings.prices(request.params.id, request.account?.id, request.query));
     },
   );
 

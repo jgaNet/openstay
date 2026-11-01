@@ -70,12 +70,18 @@ interface Row {
 }
 
 /**
- * The lines of a quote for a stay: the nights at the nightly price, the cleaning fee, the tourist tax (guests times
- * nights times the tax), and the platform's share, which is zero. The total is the sum of the lines.
+ * The lines of a quote for a stay: the nights at their own prices (`nightPrices`, one per night, in cents), the cleaning
+ * fee, the tourist tax (guests times nights times the tax), and the platform's share, which is zero. The total is the
+ * sum of the lines.
  */
-export function priceLines(listing: Listing, guests: number, nights: number): { lines: QuoteLine[]; total: number } {
+export function priceLines(
+  listing: Listing,
+  guests: number,
+  nightPrices: number[],
+): { lines: QuoteLine[]; total: number } {
+  const nights = nightPrices.length;
   const lines: QuoteLine[] = [
-    { label: 'Nights', for: 'host', amount: nights * listing.nightlyPrice },
+    { label: 'Nights', for: 'host', amount: nightPrices.reduce((sum, price) => sum + price, 0) },
     { label: 'Cleaning fee', for: 'host', amount: listing.cleaningFee },
     { label: 'Tourist tax', for: 'external', amount: guests * nights * listing.touristTax },
     { label: 'Platform share', for: 'platform', amount: 0 },
@@ -131,7 +137,11 @@ export class Quotes {
       throw new Refusal(409, 'one of the nights cannot be booked');
     }
 
-    const { lines, total } = priceLines(listing, guests, nights);
+    const { lines, total } = priceLines(
+      listing,
+      guests,
+      this.listings.nightPrices(listing, range).map(night => night.nightlyPrice),
+    );
     const now = Date.now();
     const id = randomUUID();
     this.database

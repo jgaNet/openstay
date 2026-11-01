@@ -20,6 +20,17 @@ export type ListingStatus = (typeof LISTING_STATUSES)[number];
 export const BOOKING_MODES = ['instant', 'request'] as const;
 export type BookingMode = (typeof BOOKING_MODES)[number];
 
+/** The price of one night of a listing: its season's price, or the nightly price when no season sets one. Money is in cents. */
+export interface NightPrice {
+  date: string;
+  nightlyPrice: number;
+}
+
+/** A season as a host sends it: a range of nights and the nightly price for each of them. */
+export interface SeasonalPriceInput extends NightRange {
+  nightlyPrice: number;
+}
+
 /** What a host says about a place. Money is in cents. */
 export interface Description {
   title: string;
@@ -248,6 +259,66 @@ export class Listings {
       .prepare('SELECT 1 AS found FROM unavailable_nights WHERE listing_id = ? AND night >= ? AND night < ? LIMIT 1')
       .get(id, range.from, range.to);
     return row !== undefined;
+  }
+
+  /**
+   * Sets the nightly price of the nights from `from` up to `to` on a listing its host owns, at least 100 cents. A later
+   * season replaces an earlier one on the nights they share. Answers the prices of the range as they now stand.
+   */
+  setSeasonalPrice(id: string, hostId: string, input: SeasonalPriceInput): NightPrice[] {
+    const listing = this.changeable(id, hostId);
+    const range = checkRange(input, 422);
+    const { nightlyPrice } = input;
+    if (!Number.isSafeInteger(nightlyPrice) || nightlyPrice < MIN_NIGHTLY_PRICE) {
+      throw new Refusal(422, `the nightly price is at least ${MIN_NIGHTLY_PRICE} cents`);
+    }
+    inTransaction(
+      this.database,
+      () => {
+        const statement = this.database.prepare(
+          'INSERT OR REPLACE INTO seasonal_prices (listing_id, night, nightly_price) VALUES (?, ?, ?)',
+        );
+        for (const night of nightsOf(range)) {
+          statement.run(id, night, nightlyPrice);
+        }
+      },
+      'IMMEDIATE',
+    );
+    return this.nightPrices(listing, range);
+  }
+
+  /**
+   * Clears the season of the nights from `from` up to `to` on a listing its host owns: those nights go back to the
+   * listing's nightly price. Answers the prices of the range as they now stand.
+   */
+  clearSeasonalPrices(id: string, hostId: string, input: NightRange): NightPrice[] {
+    const listing = this.changeable(id, hostId);
+    const range = checkRange(input, 422);
+    this.database
+      .prepare('DELETE FROM seasonal_prices WHERE listing_id = ? AND night >= ? AND night < ?')
+      .run(id, range.from, range.to);
+    return this.nightPrices(listing, range);
+  }
+
+  /**
+   * The price of each night of a range on a listing the viewer may see, one per night in date order: the season's price
+   * where a season sets one, otherwise the listing's nightly price. A range that is not a valid query is a 400.
+   */
+  prices(id: string, viewerId: string | undefined, input: NightRange): NightPrice[] {
+    const listing = this.seen(id, viewerId);
+    return this.nightPrices(listing, checkRange(input, 400));
+  }
+
+  /** The price of each night of a checked range on a listing, as `prices` gives it. Does not check who may see it. */
+  nightPrices(listing: Listing, range: NightRange): NightPrice[] {
+    const seasons = new Map(
+      (
+        this.database
+          .prepare('SELECT night, nightly_price FROM seasonal_prices WHERE listing_id = ? AND night >= ? AND night < ?')
+          .all(listing.id, range.from, range.to) as unknown as { night: string; nightly_price: number }[]
+      ).map(row => [row.night, row.nightly_price]),
+    );
+    return nightsOf(range).map(date => ({ date, nightlyPrice: seasons.get(date) ?? listing.nightlyPrice }));
   }
 
   /** Sets how a listing its host owns is booked. Each booking takes the mode of the listing when it is made. */
