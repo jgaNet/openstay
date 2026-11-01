@@ -3,6 +3,7 @@ import type { Account, AccountStore } from '../accounts/account-store';
 import { accountOf } from '../accounts/authentication';
 import { describeListing, isProblem, Problem } from './listing-description';
 import { isEditable, LifecycleAction, statusAfter } from './listing-lifecycle';
+import { describeSearch } from './listing-search';
 import { Listing } from './listing';
 import { ListingStore } from './listing-store';
 
@@ -37,6 +38,15 @@ function canSee(listing: Listing, viewer: Account | undefined): boolean {
 
 /** Registers the listing routes on `api`, which is already under the API prefix. */
 export function registerListingRoutes(api: FastifyInstance, listings: ListingStore, accounts: AccountStore): void {
+  // Anyone may search, signed in or not, so the Authorization header is not read here.
+  api.get<{ Querystring: Record<string, unknown> }>('/listings', async (request, reply) => {
+    const search = describeSearch(request.query);
+    if (isProblem(search)) {
+      return fail(reply, search);
+    }
+    return reply.code(200).send(listings.searchPublished(search.city, search.guests));
+  });
+
   api.post('/listings', async (request, reply) => {
     const account = accountOf(accounts, request.headers.authorization);
     if (!account) {

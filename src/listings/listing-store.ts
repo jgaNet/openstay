@@ -74,8 +74,26 @@ export class ListingStore {
       );
   }
 
+  /** Sets the status. The first publication is kept: a listing suspended and published again keeps its place in the search. */
   setStatus(id: string, status: ListingStatus): void {
-    this.db.prepare('UPDATE listings SET status = ? WHERE id = ?').run(status, id);
+    this.db
+      .prepare('UPDATE listings SET status = ?, published_at = COALESCE(published_at, ?) WHERE id = ?')
+      .run(status, status === 'published' ? new Date().toISOString() : null, id);
+  }
+
+  /**
+   * The published listings in `city` (whatever its case) with room for `guests`, in the order a search gives them:
+   * the lowest nightly price first, then the one published first, then by id.
+   */
+  searchPublished(city: string, guests: number): Listing[] {
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM listings
+         WHERE status = 'published' AND capacity >= ? AND fold_case(city) = fold_case(?)
+         ORDER BY nightly_price ASC, COALESCE(published_at, created_at) ASC, id ASC`,
+      )
+      .all(guests, city) as unknown as ListingRow[];
+    return rows.map(toListing);
   }
 
   /** The host's listings in every status, the most recently created first. */

@@ -15,6 +15,8 @@ export function openDatabase(path: string): DatabaseSync {
   if (path !== ':memory:') {
     db.exec('PRAGMA journal_mode = WAL;');
   }
+  // Compares cities whatever their case, letters outside ASCII included: `fold_case(a) = fold_case(b)`.
+  db.function('fold_case', { deterministic: true }, value => String(value).normalize('NFC').toLowerCase());
   db.exec(`
     CREATE TABLE IF NOT EXISTS accounts (
       id TEXT PRIMARY KEY,
@@ -38,9 +40,15 @@ export function openDatabase(path: string): DatabaseSync {
       cleaning_fee INTEGER NOT NULL,
       cancellation_policy TEXT NOT NULL,
       status TEXT NOT NULL,
-      created_at TEXT NOT NULL
+      created_at TEXT NOT NULL,
+      published_at TEXT
     );
     CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, created_at);
   `);
+  // A database made before `published_at` existed gets the column; its listings keep a null, read as `created_at`.
+  const listingColumns = db.prepare('PRAGMA table_info(listings)').all() as unknown as { name: string }[];
+  if (!listingColumns.some(column => column.name === 'published_at')) {
+    db.exec('ALTER TABLE listings ADD COLUMN published_at TEXT;');
+  }
   return db;
 }
