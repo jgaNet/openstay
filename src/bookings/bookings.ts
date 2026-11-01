@@ -4,6 +4,7 @@ import { DAY_MS, dayOf } from '../dates';
 import { nightsOf } from '../listings/calendar';
 import { CancellationPolicy, Listings } from '../listings/listings';
 import { Refusal } from '../errors';
+import { Notice, Notices } from '../notices/notices';
 import { Quotes, QuoteLine } from '../quotes/quotes';
 import { inTransaction } from '../transactions';
 import { Canceller, refundableOf } from './cancellation';
@@ -61,6 +62,11 @@ export interface Booking {
 export interface BookingResult {
   id: string;
   created: boolean;
+}
+
+/** What a booking's transaction makes: the answer, and the notice to send to the host once it has committed. */
+interface Booked extends BookingResult {
+  notice?: Notice;
 }
 
 interface Row {
@@ -136,6 +142,7 @@ export class Bookings {
     private readonly database: DatabaseSync,
     private readonly listings: Listings,
     private readonly quotes: Quotes,
+    private readonly notices: Notices,
     private readonly requestTtlSeconds: number = DEFAULT_BOOKING_REQUEST_TTL_SECONDS,
   ) {}
 
@@ -149,7 +156,7 @@ export class Bookings {
    * both make a booking.
    */
   create(travellerId: string, quoteId: string, idempotencyKey?: string): BookingResult {
-    return inTransaction(
+    const booked = inTransaction<Booked>(
       this.database,
       () => {
         const now = Date.now();
@@ -209,17 +216,24 @@ export class Bookings {
           holdNight.run(listing.id, night, id);
         }
         // A request is made by its traveller; a booking confirmed at once is made by nobody.
-        recordStatus(
-          this.database,
+        const at = new Date(now).toISOString();
+        recordStatus(this.database, id, requested ? 'requested' : 'confirmed', requested ? travellerId : null, at);
+        // The host hears of the booking in the same transaction, so a booking recorded has its notice, and none otherwise.
+        const notice = this.notices.record(
           id,
-          requested ? 'requested' : 'confirmed',
-          requested ? travellerId : null,
-          new Date(now).toISOString(),
+          listing.hostId,
+          requested ? 'booking-requested' : 'booking-confirmed',
+          at,
         );
-        return { id, created: true };
+        return { id, created: true, notice };
       },
       'IMMEDIATE',
     );
+    // Sent only now that the booking is committed: a notice for a booking that was rolled back would tell the host of nothing.
+    if (booked.notice) {
+      this.notices.deliver(booked.notice);
+    }
+    return { id: booked.id, created: booked.created };
   }
 
   /**

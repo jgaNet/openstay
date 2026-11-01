@@ -95,6 +95,15 @@ export function openDatabase(path: string): DatabaseSync {
       at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS booking_history_by_booking ON booking_history (booking_id, seq);
+    -- The notice to a booking's host, written with the booking. It is kept until the notification service accepts it.
+    CREATE TABLE IF NOT EXISTS notices (
+      id TEXT PRIMARY KEY,
+      booking_id TEXT NOT NULL UNIQUE REFERENCES bookings(id),
+      host_id TEXT NOT NULL REFERENCES accounts(id),
+      kind TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      accepted_at TEXT
+    );
   `);
   // The columns a search reads: the city as it is compared, and when a listing was first published.
   addColumnIfMissing(database, 'listings', 'city_key', 'TEXT');
