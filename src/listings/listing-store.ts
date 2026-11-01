@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
+import type { StayLimits } from './calendar';
 import { CancellationPolicy, Listing, ListingDescription, ListingStatus } from './listing';
+import type { StaySearch } from './listing-search';
 
 interface ListingRow {
   id: string;
@@ -12,6 +14,8 @@ interface ListingRow {
   cleaning_fee: number;
   cancellation_policy: CancellationPolicy;
   status: ListingStatus;
+  min_nights: number;
+  max_nights: number;
 }
 
 function toListing(row: ListingRow): Listing {
@@ -25,6 +29,8 @@ function toListing(row: ListingRow): Listing {
     cleaningFee: row.cleaning_fee,
     cancellationPolicy: row.cancellation_policy,
     status: row.status,
+    minNights: row.min_nights,
+    maxNights: row.max_nights,
   };
 }
 
@@ -81,19 +87,73 @@ export class ListingStore {
       .run(status, status === 'published' ? new Date().toISOString() : null, id);
   }
 
+  /** Records the stay limits of a listing. */
+  setStayLimits(id: string, limits: StayLimits): void {
+    this.db
+      .prepare('UPDATE listings SET min_nights = ?, max_nights = ? WHERE id = ?')
+      .run(limits.minNights, limits.maxNights, id);
+  }
+
+  /** Blocks each of `nights` (dates written `YYYY-MM-DD`). A night already blocked stays blocked. */
+  blockNights(id: string, nights: readonly string[]): void {
+    const insert = this.db.prepare('INSERT OR IGNORE INTO blocked_nights (listing_id, night) VALUES (?, ?)');
+    this.inTransaction(() => {
+      for (const night of nights) {
+        insert.run(id, night);
+      }
+    });
+  }
+
+  /** Frees the blocked nights from `from` up to the night before `to`. A night not blocked is left as it is. */
+  unblockNights(id: string, from: string, to: string): void {
+    this.db.prepare('DELETE FROM blocked_nights WHERE listing_id = ? AND night >= ? AND night < ?').run(id, from, to);
+  }
+
+  /** The nights from `from` up to the night before `to` that are blocked. */
+  blockedNights(id: string, from: string, to: string): Set<string> {
+    const rows = this.db
+      .prepare('SELECT night FROM blocked_nights WHERE listing_id = ? AND night >= ? AND night < ?')
+      .all(id, from, to) as unknown as { night: string }[];
+    return new Set(rows.map(row => row.night));
+  }
+
   /**
    * The published listings in `city` (whatever its case) with room for `guests`, in the order a search gives them:
-   * the lowest nightly price first, then the one published first, then by id.
+   * the lowest nightly price first, then the one published first, then by id. With a `stay`, a listing is left out
+   * when one of the stay's nights is blocked, or when the stay is shorter or longer than the listing's stay limits.
    */
-  searchPublished(city: string, guests: number): Listing[] {
+  searchPublished(city: string, guests: number, stay?: StaySearch): Listing[] {
+    const conditions = ["status = 'published'", 'capacity >= ?', 'fold_case(city) = fold_case(?)'];
+    const values: (string | number)[] = [guests, city];
+    if (stay !== undefined) {
+      conditions.push(
+        'min_nights <= ?',
+        'max_nights >= ?',
+        `NOT EXISTS (SELECT 1 FROM blocked_nights
+           WHERE blocked_nights.listing_id = listings.id AND blocked_nights.night >= ? AND blocked_nights.night < ?)`,
+      );
+      values.push(stay.nights, stay.nights, stay.checkIn, stay.checkOut);
+    }
     const rows = this.db
       .prepare(
         `SELECT * FROM listings
-         WHERE status = 'published' AND capacity >= ? AND fold_case(city) = fold_case(?)
+         WHERE ${conditions.join(' AND ')}
          ORDER BY nightly_price ASC, COALESCE(published_at, created_at) ASC, id ASC`,
       )
-      .all(guests, city) as unknown as ListingRow[];
+      .all(...values) as unknown as ListingRow[];
     return rows.map(toListing);
+  }
+
+  /** Runs `work` in one transaction: all its writes are kept, or none if it throws. */
+  private inTransaction(work: () => void): void {
+    this.db.exec('BEGIN');
+    try {
+      work();
+      this.db.exec('COMMIT');
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
   }
 
   /** The host's listings in every status, the most recently created first. */

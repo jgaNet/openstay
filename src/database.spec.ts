@@ -42,4 +42,27 @@ describe('the database', () => {
 
     openDatabase(path).close();
   });
+
+  it('gives a listing made before the stay limits existed the defaults, 1 and 365 nights, and a table for blocked nights', () => {
+    const old = new DatabaseSync(path);
+    old.exec(`
+      CREATE TABLE listings (
+        id TEXT PRIMARY KEY, host_id TEXT NOT NULL, title TEXT NOT NULL, city TEXT NOT NULL,
+        capacity INTEGER NOT NULL, nightly_price INTEGER NOT NULL, cleaning_fee INTEGER NOT NULL,
+        cancellation_policy TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL, published_at TEXT
+      );
+      INSERT INTO listings VALUES ('old', 'host', 'Old place', 'Lisbon', 2, 12000, 0, 'flexible', 'published', '2026-01-01T00:00:00.000Z', NULL);
+    `);
+    old.close();
+
+    const db = openDatabase(path);
+    expect(db.prepare("SELECT min_nights, max_nights FROM listings WHERE id = 'old'").get()).toEqual({
+      min_nights: 1,
+      max_nights: 365,
+    });
+    expect(
+      db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'blocked_nights'").all(),
+    ).toHaveLength(1);
+    db.close();
+  });
 });

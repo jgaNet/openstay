@@ -18,4 +18,7 @@ export interface Listing extends ListingDescription {
   readonly id: string;
   readonly hostId: string;
   readonly status: ListingStatus;
+  /** The shortest and the longest stay, in nights. The host sets them; until then they are 1 and 365. */
+  readonly minNights: number;
+  readonly maxNights: number;
 }

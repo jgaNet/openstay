@@ -41,14 +41,31 @@ export function openDatabase(path: string): DatabaseSync {
       cancellation_policy TEXT NOT NULL,
       status TEXT NOT NULL,
       created_at TEXT NOT NULL,
-      published_at TEXT
+      published_at TEXT,
+      min_nights INTEGER NOT NULL DEFAULT 1,
+      max_nights INTEGER NOT NULL DEFAULT 365
     );
     CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, created_at);
+    CREATE TABLE IF NOT EXISTS blocked_nights (
+      listing_id TEXT NOT NULL REFERENCES listings(id),
+      night TEXT NOT NULL,
+      PRIMARY KEY (listing_id, night)
+    );
   `);
-  // A database made before `published_at` existed gets the column; its listings keep a null, read as `created_at`.
-  const listingColumns = db.prepare('PRAGMA table_info(listings)').all() as unknown as { name: string }[];
-  if (!listingColumns.some(column => column.name === 'published_at')) {
-    db.exec('ALTER TABLE listings ADD COLUMN published_at TEXT;');
+  // A database made before a listing column existed gets the column. A listing made before `published_at` keeps a
+  // null there, read as `created_at`; one made before the stay limits takes the defaults, 1 and 365 nights.
+  const listingColumns = new Set(
+    (db.prepare('PRAGMA table_info(listings)').all() as unknown as { name: string }[]).map(column => column.name),
+  );
+  const addedColumns: [name: string, definition: string][] = [
+    ['published_at', 'TEXT'],
+    ['min_nights', 'INTEGER NOT NULL DEFAULT 1'],
+    ['max_nights', 'INTEGER NOT NULL DEFAULT 365'],
+  ];
+  for (const [name, definition] of addedColumns) {
+    if (!listingColumns.has(name)) {
+      db.exec(`ALTER TABLE listings ADD COLUMN ${name} ${definition};`);
+    }
   }
   return db;
 }

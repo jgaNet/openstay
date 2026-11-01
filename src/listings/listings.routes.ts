@@ -1,7 +1,8 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { Account, AccountStore } from '../accounts/account-store';
 import { accountOf } from '../accounts/authentication';
-import { describeListing, isProblem, Problem } from './listing-description';
+import { calendarOf, describeNights, describeStayLimits } from './calendar';
+import { describeListing, isProblem, isRecord, Problem } from './listing-description';
 import { isEditable, LifecycleAction, statusAfter } from './listing-lifecycle';
 import { describeSearch } from './listing-search';
 import { Listing } from './listing';
@@ -14,6 +15,7 @@ const HOSTS_ONLY: Problem = { status: 403, error: 'only a host can do this' };
 const NOT_FOUND: Problem = { status: 404, error: 'there is no such listing' };
 const NOT_THE_HOST: Problem = { status: 403, error: 'only the host of the listing can do this' };
 const ARCHIVED: Problem = { status: 409, error: 'an archived listing cannot be changed' };
+const BODY_IS_NOT_OBJECT: Problem = { status: 400, error: 'the body must be a JSON object' };
 
 function fail(reply: FastifyReply, problem: Problem) {
   return reply.code(problem.status).send({ error: problem.error });
@@ -31,6 +33,38 @@ function ownedListing(listings: ListingStore, id: string, account: Account): Lis
   return listing.status === 'published' ? NOT_THE_HOST : NOT_FOUND;
 }
 
+/**
+ * The listing the request may change: its host's, signed in for, and not archived. What is refused comes back as a
+ * Problem. Checked before the body, as the description is.
+ */
+function changeableListing(
+  listings: ListingStore,
+  accounts: AccountStore,
+  id: string,
+  header: string | undefined,
+): Listing | Problem {
+  const account = accountOf(accounts, header);
+  if (!account) {
+    return SIGN_IN_REQUIRED;
+  }
+  const found = ownedListing(listings, id, account);
+  if (isProblem(found)) {
+    return found;
+  }
+  return isEditable(found.status) ? found : ARCHIVED;
+}
+
+/**
+ * Who is asking: undefined when nobody is signed in, the account otherwise. A token that belongs to no account is a
+ * Problem.
+ */
+function viewerOf(accounts: AccountStore, header: string | undefined): Account | undefined | Problem {
+  if (header === undefined) {
+    return undefined;
+  }
+  return accountOf(accounts, header) ?? SIGN_IN_REQUIRED;
+}
+
 /** Whether `viewer` (undefined when nobody is signed in) may see the listing at all. */
 function canSee(listing: Listing, viewer: Account | undefined): boolean {
   return listing.status === 'published' || listing.hostId === viewer?.id;
@@ -44,7 +78,7 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
     if (isProblem(search)) {
       return fail(reply, search);
     }
-    return reply.code(200).send(listings.searchPublished(search.city, search.guests));
+    return reply.code(200).send(listings.searchPublished(search.city, search.guests, search.stay));
   });
 
   api.post('/listings', async (request, reply) => {
@@ -76,10 +110,9 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
 
   api.get<{ Params: { id: string } }>('/listings/:id', async (request, reply) => {
     // Nobody signed in is fine; a token that is presented but does not belong to an account is refused.
-    const header = request.headers.authorization;
-    const viewer = header === undefined ? undefined : accountOf(accounts, header);
-    if (header !== undefined && !viewer) {
-      return fail(reply, SIGN_IN_REQUIRED);
+    const viewer = viewerOf(accounts, request.headers.authorization);
+    if (isProblem(viewer)) {
+      return fail(reply, viewer);
     }
     const listing = listings.find(request.params.id);
     if (!listing || !canSee(listing, viewer)) {
@@ -87,6 +120,27 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
     }
     return reply.code(200).send(listing);
   });
+
+  // Anyone who can see the listing reads its calendar: a night is available unless it is blocked.
+  api.get<{ Params: { id: string }; Querystring: Record<string, unknown> }>(
+    '/listings/:id/calendar',
+    async (request, reply) => {
+      const viewer = viewerOf(accounts, request.headers.authorization);
+      if (isProblem(viewer)) {
+        return fail(reply, viewer);
+      }
+      const listing = listings.find(request.params.id);
+      if (!listing || !canSee(listing, viewer)) {
+        return fail(reply, NOT_FOUND);
+      }
+      const range = describeNights(request.query.from, request.query.to);
+      if (isProblem(range)) {
+        return fail(reply, range);
+      }
+      const blocked = listings.blockedNights(listing.id, range.from, range.to);
+      return reply.code(200).send(calendarOf(range, blocked));
+    },
+  );
 
   api.put<{ Params: { id: string } }>('/listings/:id', async (request, reply) => {
     const account = accountOf(accounts, request.headers.authorization);
@@ -126,4 +180,51 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
       return reply.code(200).send(listings.find(found.id));
     });
   }
+
+  // Blocking and freeing take the same range: from `from`, up to the night before `to`. Freeing a night not blocked
+  // changes nothing, and both answer 204 with no body.
+  api.post<{ Params: { id: string } }>('/listings/:id/block', async (request, reply) => {
+    const found = changeableListing(listings, accounts, request.params.id, request.headers.authorization);
+    if (isProblem(found)) {
+      return fail(reply, found);
+    }
+    if (!isRecord(request.body)) {
+      return fail(reply, BODY_IS_NOT_OBJECT);
+    }
+    const range = describeNights(request.body.from, request.body.to);
+    if (isProblem(range)) {
+      return fail(reply, range);
+    }
+    listings.blockNights(found.id, range.nights);
+    return reply.code(204).send();
+  });
+
+  api.post<{ Params: { id: string } }>('/listings/:id/unblock', async (request, reply) => {
+    const found = changeableListing(listings, accounts, request.params.id, request.headers.authorization);
+    if (isProblem(found)) {
+      return fail(reply, found);
+    }
+    if (!isRecord(request.body)) {
+      return fail(reply, BODY_IS_NOT_OBJECT);
+    }
+    const range = describeNights(request.body.from, request.body.to);
+    if (isProblem(range)) {
+      return fail(reply, range);
+    }
+    listings.unblockNights(found.id, range.from, range.to);
+    return reply.code(204).send();
+  });
+
+  api.put<{ Params: { id: string } }>('/listings/:id/stay-limits', async (request, reply) => {
+    const found = changeableListing(listings, accounts, request.params.id, request.headers.authorization);
+    if (isProblem(found)) {
+      return fail(reply, found);
+    }
+    const limits = describeStayLimits(request.body);
+    if (isProblem(limits)) {
+      return fail(reply, limits);
+    }
+    listings.setStayLimits(found.id, limits);
+    return reply.code(200).send(listings.find(found.id));
+  });
 }

@@ -99,7 +99,7 @@ describe('listings', () => {
 
       expect(await read(created.body.id, host.token)).toEqual({
         status: 200,
-        body: { id: created.body.id, hostId: host.id, ...description, status: 'draft' },
+        body: { id: created.body.id, hostId: host.id, ...description, status: 'draft', minNights: 1, maxNights: 365 },
       });
     });
 
@@ -183,7 +183,7 @@ describe('listings', () => {
       expect(reply.status).toBe(200);
       expect(await read(id, host.token)).toEqual({
         status: 200,
-        body: { id, hostId: host.id, ...replaced, status: 'draft' },
+        body: { id, hostId: host.id, ...replaced, status: 'draft', minNights: 1, maxNights: 365 },
       });
     });
 
@@ -313,6 +313,8 @@ describe('listings', () => {
         hostId: host.id,
         ...{ ...description, title: 'archived place' },
         status: 'archived',
+        minNights: 1,
+        maxNights: 365,
       });
     });
 
@@ -348,7 +350,14 @@ describe('listings', () => {
       await app.stop();
 
       app = await start(databasePath);
-      expect((await read(id)).body).toEqual({ id, hostId: host2.id, ...description, status: 'published' });
+      expect((await read(id)).body).toEqual({
+        id,
+        hostId: host2.id,
+        ...description,
+        status: 'published',
+        minNights: 1,
+        maxNights: 365,
+      });
     });
   });
 });
