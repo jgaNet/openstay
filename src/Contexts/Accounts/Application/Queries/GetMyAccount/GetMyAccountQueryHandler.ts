@@ -2,8 +2,8 @@ import { ExecutionContext, QueryHandler } from '@Architecture/Application';
 import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
-import { IAccountQueries } from '@Contexts/Accounts/Application/Ports/IAccountQueries';
-import { AccountView } from '@Contexts/Accounts/Application/ReadModel/AccountReadModels';
+import { IAccountQueries } from '@Contexts/Accounts/Domain/Account/Ports/IAccountQueries';
+import { AccountView } from '@Contexts/Accounts/Domain/Account/AccountReadModels';
 
 /** A signed-in person reads their own account, and no one else's. */
 export class GetMyAccountQueryHandler extends QueryHandler<IAccountQueries, void, IResult<AccountView>> {

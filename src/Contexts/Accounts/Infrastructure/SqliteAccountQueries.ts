@@ -1,8 +1,8 @@
 import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
 import { Email } from '@SharedKernel/Domain';
 
-import { IAccountQueries } from '@Contexts/Accounts/Application/Ports/IAccountQueries';
-import { AccountCredentials, AccountView } from '@Contexts/Accounts/Application/ReadModel/AccountReadModels';
+import { IAccountQueries } from '@Contexts/Accounts/Domain/Account/Ports/IAccountQueries';
+import { AccountCredentials, AccountView } from '@Contexts/Accounts/Domain/Account/AccountReadModels';
 
 /** The accounts' read models, read from the same table the aggregates are saved to. */
 export class SqliteAccountQueries implements IAccountQueries {

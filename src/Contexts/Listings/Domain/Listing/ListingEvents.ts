@@ -1,0 +1,16 @@
+import { DomainEvent } from '@Architecture/Domain';
+
+/** A host drafted a listing: the fact the Listing aggregate records when it is created. */
+export class ListingDraftedEvent extends DomainEvent<{ listingId: string; hostId: string }> {}
+
+/** A host changed what a listing says about its place. */
+export class ListingDescribedEvent extends DomainEvent<{ listingId: string }> {}
+
+/** A listing became bookable. Published again after a suspension, it records this fact again. */
+export class ListingPublishedEvent extends DomainEvent<{ listingId: string }> {}
+
+/** A listing stopped being bookable, until its host publishes it again. */
+export class ListingSuspendedEvent extends DomainEvent<{ listingId: string }> {}
+
+/** A listing is gone for good: it changes no more. */
+export class ListingArchivedEvent extends DomainEvent<{ listingId: string }> {}

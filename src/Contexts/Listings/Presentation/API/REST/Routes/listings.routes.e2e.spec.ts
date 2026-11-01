@@ -1,0 +1,170 @@
+import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { createApplication } from '@Bootstrap/Fastify/createApplication';
+
+/**
+ * The listings API over HTTP, as a client sees it. A command is accepted at once and its outcome is
+ * followed at /v1/operations/:id; a read answers at once. Hosts and travellers sign up and sign in
+ * through the accounts API, as any client does.
+ */
+let app: FastifyApplication;
+let api: string;
+beforeAll(async () => {
+  app = await createApplication();
+  await app.start(0);
+  api = `${app.address}/${app.apiPrefix}`;
+});
+afterAll(() => app.stop());
+
+const request = (method: string, path: string, body?: unknown, token?: string) =>
+  fetch(`${api}${path}`, {
+    method,
+    headers: {
+      ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+
+/** Signs up (a command, followed to its outcome) and signs in. */
+async function accountWith(email: string, roles: string[]): Promise<string> {
+  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles });
+  await settled(((await accepted.json()) as { operationId: string }).operationId, undefined);
+  const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
+  return ((await login.json()) as { token: string }).token;
+}
+
+/** Follows an operation to its outcome, as the one who sent it may (GET /v1/operations/:id is the caller's). */
+async function settled(
+  operationId: string,
+  token?: string,
+): Promise<{ status: string; result?: { id: string }; error?: unknown }> {
+  for (let attempt = 0; attempt < 200; attempt++) {
+    const record = (await (
+      await fetch(`${api}/operations/${operationId}`, {
+        headers: token ? { authorization: `Bearer ${token}` } : {},
+      })
+    ).json()) as {
+      status: string;
+      result?: { id: string };
+      error?: unknown;
+    };
+    if (record.status !== 'PENDING' && record.status !== 'SENT') return record;
+    await new Promise(resolve => setTimeout(resolve, 5));
+  }
+  throw new Error('The operation never ended');
+}
+
+/** Sends a command and follows it to its outcome, as a client does. */
+async function command(method: string, path: string, body: unknown, token?: string) {
+  const accepted = await request(method, path, body, token);
+  expect(accepted.status).toBe(202);
+  return settled(((await accepted.json()) as { operationId: string }).operationId, token);
+}
+
+const flat = {
+  title: 'A flat by the harbour',
+  city: 'Lisbon',
+  capacity: 4,
+  nightlyPrice: 12000,
+  cleaningFee: 3000,
+  cancellationPolicy: 'moderate',
+};
+
+describe('POST /v1/listings', () => {
+  it('drafts a listing for a host, whose id is the operation result', async () => {
+    const host = await accountWith('host.draft@example.com', ['host']);
+    const outcome = await command('POST', '/listings', flat, host);
+
+    expect(outcome).toMatchObject({ status: 'SUCCESS', result: { id: expect.any(String) } });
+  });
+
+  it('refuses a draft from an account that is not a host, as the operation error', async () => {
+    const traveller = await accountWith('traveller.draft@example.com', ['traveller']);
+
+    expect((await command('POST', '/listings', flat, traveller)).status).toBe('ERROR');
+  });
+
+  it('answers 401 to a caller nobody signed in', async () => {
+    expect((await request('POST', '/listings', flat)).status).toBe(401);
+  });
+
+  it('refuses a value outside the rules as the operation error, and a bad shape with 400', async () => {
+    const host = await accountWith('host.values@example.com', ['host']);
+
+    for (const body of [
+      { ...flat, title: '   ' },
+      { ...flat, capacity: 17 },
+      { ...flat, nightlyPrice: 99 },
+      { ...flat, cancellationPolicy: 'lenient' },
+    ]) {
+      expect((await command('POST', '/listings', body, host)).status).toBe('ERROR');
+    }
+    expect((await request('POST', '/listings', { ...flat, capacity: '4' }, host)).status).toBe(400);
+    expect((await request('POST', '/listings', { city: 'Lisbon' }, host)).status).toBe(400);
+  });
+});
+
+describe('a listing through its life', () => {
+  it('is hidden from anyone but its host while a draft, and seen by anyone once published', async () => {
+    const host = await accountWith('host.life@example.com', ['host']);
+    const { result } = await command('POST', '/listings', flat, host);
+    const id = result?.id as string;
+
+    expect((await request('GET', `/listings/${id}`)).status).toBe(404);
+    expect(
+      (await request('GET', `/listings/${id}`, undefined, await accountWith('other.life@example.com', ['traveller'])))
+        .status,
+    ).toBe(404);
+
+    const mine = (await (await request('GET', `/listings/${id}`, undefined, host)).json()) as Record<string, unknown>;
+    expect(mine).toMatchObject({ id, hostId: expect.any(String), status: 'draft', cancellationPolicy: 'moderate' });
+
+    expect((await command('POST', `/listings/${id}/publish`, undefined, host)).status).toBe('SUCCESS');
+    expect(await (await request('GET', `/listings/${id}`)).json()).toMatchObject({ id, status: 'published' });
+
+    expect((await command('POST', `/listings/${id}/suspend`, undefined, host)).status).toBe('SUCCESS');
+    expect((await request('GET', `/listings/${id}`)).status).toBe(404);
+
+    expect((await command('POST', `/listings/${id}/publish`, undefined, host)).status).toBe('SUCCESS');
+    expect((await command('POST', `/listings/${id}/archive`, undefined, host)).status).toBe('SUCCESS');
+    expect((await command('POST', `/listings/${id}/publish`, undefined, host)).status).toBe('ERROR');
+    expect((await request('GET', `/listings/${id}`)).status).toBe(404);
+  });
+
+  it('is changed by its host alone, and changed as a whole while it is not archived', async () => {
+    const host = await accountWith('host.change@example.com', ['host']);
+    const intruder = await accountWith('intruder.change@example.com', ['host']);
+    const { result } = await command('POST', '/listings', flat, host);
+    const id = result?.id as string;
+
+    expect((await command('PUT', `/listings/${id}`, { ...flat, title: 'Hijacked' }, intruder)).status).toBe('ERROR');
+
+    expect((await command('PUT', `/listings/${id}`, { ...flat, title: 'A house by the sea' }, host)).status).toBe(
+      'SUCCESS',
+    );
+    expect(await (await request('GET', `/listings/${id}`, undefined, host)).json()).toMatchObject({
+      title: 'A house by the sea',
+    });
+  });
+
+  it('lists the host’s own listings, in every state, the most recently created first', async () => {
+    const host = await accountWith('host.mine@example.com', ['host']);
+    const first = (await command('POST', '/listings', { ...flat, title: 'First' }, host)).result?.id;
+    const second = (await command('POST', '/listings', { ...flat, title: 'Second' }, host)).result?.id;
+    await command('POST', `/listings/${second}/archive`, undefined, host);
+
+    const mine = (await (await request('GET', '/listings/mine', undefined, host)).json()) as Array<{
+      id: string;
+      title: string;
+      status: string;
+    }>;
+    expect(mine.map(listing => [listing.id, listing.title, listing.status])).toEqual([
+      [second, 'Second', 'archived'],
+      [first, 'First', 'draft'],
+    ]);
+  });
+
+  it('answers 401 to a list of mine with no caller', async () => {
+    expect((await request('GET', '/listings/mine')).status).toBe(401);
+  });
+});

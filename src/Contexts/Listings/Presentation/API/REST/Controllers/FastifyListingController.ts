@@ -1,0 +1,99 @@
+import { FastifyReply, FastifyRequest } from 'fastify';
+
+import { Module } from '@Architecture/Application';
+
+import { ArchiveListingCommandEvent } from '@Contexts/Listings/Application/Commands/ArchiveListing/ArchiveListingCommandEvent';
+import { DescribeListingCommandEvent } from '@Contexts/Listings/Application/Commands/DescribeListing/DescribeListingCommandEvent';
+import { DraftListingCommandEvent } from '@Contexts/Listings/Application/Commands/DraftListing/DraftListingCommandEvent';
+import { PublishListingCommandEvent } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandEvent';
+import { SuspendListingCommandEvent } from '@Contexts/Listings/Application/Commands/SuspendListing/SuspendListingCommandEvent';
+import { GetListingQueryHandler } from '@Contexts/Listings/Application/Queries/GetListing/GetListingQueryHandler';
+import { GetMyListingsQueryHandler } from '@Contexts/Listings/Application/Queries/GetMyListings/GetMyListingsQueryHandler';
+
+type ListingBody = {
+  title: string;
+  city: string;
+  capacity: number;
+  nightlyPrice: number;
+  cleaningFee: number;
+  cancellationPolicy: string;
+};
+
+export class FastifyListingController {
+  #module: Module;
+
+  constructor({ module }: { module: Module }) {
+    this.#module = module;
+  }
+
+  /** Accepted at once; the new listing's id is the operation's result. A caller nobody signed in is a 401. */
+  async draft(req: FastifyRequest<{ Body: ListingBody }>, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const operation = req.executionContext.eventBus.publish(
+      DraftListingCommandEvent.set(req.body),
+      req.executionContext,
+    );
+    return reply.code(202).send({ operationId: operation.id });
+  }
+
+  async describe(req: FastifyRequest<{ Params: { id: string }; Body: ListingBody }>, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const operation = req.executionContext.eventBus.publish(
+      DescribeListingCommandEvent.set({ ...req.body, listingId: req.params.id }),
+      req.executionContext,
+    );
+    return reply.code(202).send({ operationId: operation.id });
+  }
+
+  async publish(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const operation = req.executionContext.eventBus.publish(
+      PublishListingCommandEvent.set({ listingId: req.params.id }),
+      req.executionContext,
+    );
+    return reply.code(202).send({ operationId: operation.id });
+  }
+
+  async suspend(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const operation = req.executionContext.eventBus.publish(
+      SuspendListingCommandEvent.set({ listingId: req.params.id }),
+      req.executionContext,
+    );
+    return reply.code(202).send({ operationId: operation.id });
+  }
+
+  async archive(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const operation = req.executionContext.eventBus.publish(
+      ArchiveListingCommandEvent.set({ listingId: req.params.id }),
+      req.executionContext,
+    );
+    return reply.code(202).send({ operationId: operation.id });
+  }
+
+  /** A listing that is not visible to the caller answers 404, the same as one that is not there. */
+  async get(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    const result = await this.#module
+      .getQuery(GetListingQueryHandler)
+      .handle({ listingId: req.params.id }, req.executionContext);
+
+    if (result.isFailure())
+      return reply.code(result.error.type === 'NotFound' ? 404 : 403).send({ message: result.error.message });
+    return result.data;
+  }
+
+  async getMine(req: FastifyRequest, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const result = await this.#module.getQuery(GetMyListingsQueryHandler).handle(undefined, req.executionContext);
+
+    if (result.isFailure()) return reply.code(403).send({ message: result.error.message });
+    return result.data;
+  }
+}

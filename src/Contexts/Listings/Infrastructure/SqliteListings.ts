@@ -1,0 +1,121 @@
+import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Domain';
+import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
+
+import { Listing, ListingSnapshot } from '@Contexts/Listings/Domain/Listing/Listing';
+import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/IListingRepository';
+
+/** `seq` is the order the listings were created in: the host's list reads it newest first. */
+export const LISTINGS_SCHEMA = `
+  CREATE TABLE IF NOT EXISTS listings (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    id TEXT NOT NULL UNIQUE,
+    host_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    city TEXT NOT NULL,
+    capacity INTEGER NOT NULL,
+    nightly_price INTEGER NOT NULL,
+    cleaning_fee INTEGER NOT NULL,
+    cancellation_policy TEXT NOT NULL,
+    status TEXT NOT NULL,
+    first_published_at TEXT,
+    version INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, seq);
+`;
+
+type Row = {
+  id: string;
+  host_id: string;
+  title: string;
+  city: string;
+  capacity: number;
+  nightly_price: number;
+  cleaning_fee: number;
+  cancellation_policy: string;
+  status: string;
+  first_published_at: string | null;
+  version: number;
+};
+
+/**
+ * The listings in the database. The version is the optimistic-concurrency check (ADR 8): a listing read at
+ * version n is stored at n + 1 only if its row is still at n, and otherwise the save is a conflict the
+ * handler re-decides.
+ */
+export class SqliteListings implements IListingRepository {
+  constructor(private readonly database: SqliteDatabase) {
+    database.connection.exec(LISTINGS_SCHEMA);
+  }
+
+  async findById(id: string): Promise<Listing | null> {
+    const row = this.database.connection.prepare('SELECT * FROM listings WHERE id = ?').get(id) as Row | undefined;
+    return row ? Listing.fromSnapshot(toSnapshot(row)) : null;
+  }
+
+  async save(listing: Listing): Promise<IResult<undefined>> {
+    const { connection } = this.database;
+    const s = listing.toSnapshot();
+
+    if (listing.version === 0) {
+      connection
+        .prepare(
+          'INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, first_published_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        )
+        .run(
+          s.id,
+          s.hostId,
+          s.title,
+          s.city,
+          s.capacity,
+          s.nightlyPrice,
+          s.cleaningFee,
+          s.cancellationPolicy,
+          s.status,
+          s.firstPublishedAt,
+          1,
+        );
+      return Result.ok();
+    }
+
+    const { changes } = connection
+      .prepare(
+        'UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ?, status = ?, first_published_at = ?, version = ? WHERE id = ? AND version = ?',
+      )
+      .run(
+        s.title,
+        s.city,
+        s.capacity,
+        s.nightlyPrice,
+        s.cleaningFee,
+        s.cancellationPolicy,
+        s.status,
+        s.firstPublishedAt,
+        listing.version + 1,
+        s.id,
+        listing.version,
+      );
+
+    if (changes === 0) {
+      return Result.fail(
+        new ConcurrencyConflictException('Listings', 'The listing changed since it was read', { id: s.id }),
+      );
+    }
+    return Result.ok();
+  }
+}
+
+function toSnapshot(row: Row): ListingSnapshot {
+  return {
+    id: row.id,
+    hostId: row.host_id,
+    title: row.title,
+    city: row.city,
+    capacity: row.capacity,
+    nightlyPrice: row.nightly_price,
+    cleaningFee: row.cleaning_fee,
+    cancellationPolicy: row.cancellation_policy,
+    status: row.status,
+    firstPublishedAt: row.first_published_at,
+    version: row.version,
+  };
+}

@@ -1,0 +1,74 @@
+/**
+ * The bodies are checked for their shape only: a field missing or of the wrong type is a 400. Which values
+ * are allowed (a title's length, a capacity's range, a price's floor, the policy's name) is the domain's to
+ * refuse, as the operation's error.
+ */
+const DescriptionProperties = {
+  title: { type: 'string' },
+  city: { type: 'string' },
+  capacity: { type: 'number' },
+  nightlyPrice: { type: 'number' },
+  cleaningFee: { type: 'number' },
+  cancellationPolicy: { type: 'string' },
+} as const;
+
+const DescriptionFields = ['title', 'city', 'capacity', 'nightlyPrice', 'cleaningFee', 'cancellationPolicy'];
+
+export const DraftListingBodySchema = {
+  type: 'object',
+  required: DescriptionFields,
+  properties: DescriptionProperties,
+} as const;
+
+export const DescribeListingBodySchema = DraftListingBodySchema;
+
+const RefusedSchema = {
+  type: 'object',
+  properties: { message: { type: 'string' } },
+} as const;
+
+const AcceptedSchema = {
+  type: 'object',
+  required: ['operationId'],
+  properties: { operationId: { type: 'string' } },
+} as const;
+
+const ListingProperties = {
+  id: { type: 'string' },
+  hostId: { type: 'string' },
+  title: { type: 'string' },
+  city: { type: 'string' },
+  capacity: { type: 'number' },
+  nightlyPrice: { type: 'number' },
+  cleaningFee: { type: 'number' },
+  cancellationPolicy: { type: 'string', enum: ['flexible', 'moderate', 'strict'] },
+  status: { type: 'string', enum: ['draft', 'published', 'suspended', 'archived'] },
+} as const;
+
+const ListingSchema = {
+  type: 'object',
+  required: Object.keys(ListingProperties),
+  properties: ListingProperties,
+} as const;
+
+export const DraftListingResSchema = {
+  202: { ...AcceptedSchema, description: 'Accepted: the new listing id is the operation result' },
+  401: RefusedSchema,
+} as const;
+
+export const ActionResSchema = {
+  202: { ...AcceptedSchema, description: 'Accepted: the outcome is followed at GET /v1/operations/{operationId}' },
+  401: RefusedSchema,
+} as const;
+
+export const GetListingResSchema = {
+  200: ListingSchema,
+  403: RefusedSchema,
+  404: RefusedSchema,
+} as const;
+
+export const GetMyListingsResSchema = {
+  200: { type: 'array', items: ListingSchema },
+  401: RefusedSchema,
+  403: RefusedSchema,
+} as const;

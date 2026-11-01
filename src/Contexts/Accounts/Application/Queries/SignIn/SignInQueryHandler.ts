@@ -2,7 +2,7 @@ import { QueryHandler } from '@Architecture/Application';
 import { Exception, IResult, Result } from '@Architecture/Domain';
 import { Email } from '@SharedKernel/Domain';
 
-import { IAccountQueries } from '@Contexts/Accounts/Application/Ports/IAccountQueries';
+import { IAccountQueries } from '@Contexts/Accounts/Domain/Account/Ports/IAccountQueries';
 import { IPasswordHasher } from '@Contexts/Accounts/Application/Ports/IPasswordHasher';
 import { ITokens } from '@Contexts/Accounts/Application/Ports/ITokens';
 

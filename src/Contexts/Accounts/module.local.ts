@@ -30,5 +30,5 @@ export function accountsWiring(database: SqliteDatabase) {
     queries: [new GetMyAccountQueryHandler(accountQueries), new SignInQueryHandler(accountQueries, hasher, tokens)],
   });
 
-  return { module, authenticate: bearerAuthenticator(tokens) };
+  return { module, authenticate: bearerAuthenticator(tokens), accountQueries };
 }
