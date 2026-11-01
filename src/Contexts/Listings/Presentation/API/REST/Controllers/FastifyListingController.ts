@@ -8,6 +8,7 @@ import { ArchiveListingCommandEvent } from '@Contexts/Listings/Application/Comma
 import { DescribeListingCommandEvent } from '@Contexts/Listings/Application/Commands/DescribeListing/DescribeListingCommandEvent';
 import { DraftListingCommandEvent } from '@Contexts/Listings/Application/Commands/DraftListing/DraftListingCommandEvent';
 import { PublishListingCommandEvent } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandEvent';
+import { SetStayLimitsCommandEvent } from '@Contexts/Listings/Application/Commands/SetStayLimits/SetStayLimitsCommandEvent';
 import { SuspendListingCommandEvent } from '@Contexts/Listings/Application/Commands/SuspendListing/SuspendListingCommandEvent';
 import { GetListingQueryHandler } from '@Contexts/Listings/Application/Queries/GetListing/GetListingQueryHandler';
 import { GetMyListingsQueryHandler } from '@Contexts/Listings/Application/Queries/GetMyListings/GetMyListingsQueryHandler';
@@ -39,6 +40,14 @@ export class FastifyListingController {
 
   async suspend(req: FastifyRequest<IdParams>, reply: FastifyReply) {
     return this.accept(reply, SuspendListingCommandEvent.set({ listingId: req.params.id }), req);
+  }
+
+  async setStayLimits(
+    req: FastifyRequest<IdParams & { Body: { minNights: number; maxNights: number } }>,
+    reply: FastifyReply,
+  ) {
+    const { minNights, maxNights } = req.body;
+    return this.accept(reply, SetStayLimitsCommandEvent.set({ listingId: req.params.id, minNights, maxNights }), req);
   }
 
   async archive(req: FastifyRequest<IdParams>, reply: FastifyReply) {

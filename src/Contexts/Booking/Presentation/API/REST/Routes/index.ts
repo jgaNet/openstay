@@ -1,1 +1,2 @@
 export { searchRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/search.routes';
+export { calendarRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/calendar.routes';

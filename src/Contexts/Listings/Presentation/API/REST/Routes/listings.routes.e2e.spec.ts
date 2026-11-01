@@ -98,6 +98,8 @@ describe('listings', () => {
       id,
       hostId: expect.any(String),
       ...LOFT,
+      minNights: 1,
+      maxNights: 365,
       status: 'draft',
     });
   });
@@ -235,5 +237,83 @@ describe('listings', () => {
     const response = await call('GET', '/listings/mine', undefined, newcomer);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual([]);
+  });
+});
+
+describe('stay limits', () => {
+  it('takes any stay from 1 to 365 nights until its host sets them, and shows them on the listing', async () => {
+    const host = await accountWith('eva.limits@example.org', ['host']);
+    const id = await draftListing(host);
+
+    const body = await (await read(id, host)).json();
+    expect([body.minNights, body.maxNights]).toEqual([1, 365]);
+  });
+
+  it('lets its host set the shortest and the longest stay, and shows what it set', async () => {
+    const host = await accountWith('fay.limits@example.org', ['host']);
+    const id = await draftListing(host);
+
+    const done = await command('PUT', `/listings/${id}/stay-limits`, { minNights: 2, maxNights: 14 }, host);
+    expect(done.status).toBe('SUCCESS');
+
+    const body = await (await read(id, host)).json();
+    expect([body.minNights, body.maxNights]).toEqual([2, 14]);
+  });
+
+  it('refuses the limits the domain does not allow, behind the 202, and keeps the ones it had', async () => {
+    const host = await accountWith('gus.limits@example.org', ['host']);
+    const id = await draftListing(host);
+
+    const refusals = await Promise.all([
+      command('PUT', `/listings/${id}/stay-limits`, { minNights: 0, maxNights: 10 }, host),
+      command('PUT', `/listings/${id}/stay-limits`, { minNights: 1, maxNights: 366 }, host),
+      command('PUT', `/listings/${id}/stay-limits`, { minNights: 5, maxNights: 3 }, host),
+    ]);
+    expect(refusals.map(done => done.error?.type)).toEqual([
+      'InvalidMinNights',
+      'InvalidMaxNights',
+      'MinNightsAboveMax',
+    ]);
+
+    const body = await (await read(id, host)).json();
+    expect([body.minNights, body.maxNights]).toEqual([1, 365]);
+  });
+
+  it('answers 400 for limits of the wrong shape, before the domain sees them', async () => {
+    const host = await accountWith('hal.limits@example.org', ['host']);
+    const id = await draftListing(host);
+
+    expect((await call('PUT', `/listings/${id}/stay-limits`, { minNights: '2', maxNights: 14 }, host)).status).toBe(
+      400,
+    );
+    expect((await call('PUT', `/listings/${id}/stay-limits`, { minNights: 2 }, host)).status).toBe(400);
+  });
+
+  it('refuses a stranger to set the limits of a listing anyone can see, and of a draft they cannot see', async () => {
+    const host = await accountWith('ida.limits@example.org', ['host']);
+    const stranger = await accountWith('jon.limits@example.org', ['host']);
+    const published = await draftListing(host);
+    await command('POST', `/listings/${published}/publish`, undefined, host);
+    const draft = await draftListing(host, { title: 'Hidden' });
+
+    const onPublished = await command(
+      'PUT',
+      `/listings/${published}/stay-limits`,
+      { minNights: 2, maxNights: 9 },
+      stranger,
+    );
+    expect(onPublished.error?.type).toBe('NotTheHost');
+
+    const onDraft = await command('PUT', `/listings/${draft}/stay-limits`, { minNights: 2, maxNights: 9 }, stranger);
+    expect(onDraft.error?.type).toBe('NotFound');
+  });
+
+  it('refuses the limits of an archived listing, which changes no more', async () => {
+    const host = await accountWith('kim.limits@example.org', ['host']);
+    const id = await draftListing(host);
+    await command('POST', `/listings/${id}/archive`, undefined, host);
+
+    const done = await command('PUT', `/listings/${id}/stay-limits`, { minNights: 2, maxNights: 9 }, host);
+    expect(done.error?.type).toBe('ListingArchived');
   });
 });

@@ -1,5 +1,6 @@
 import { IResult, Result, ValueObject } from '@Architecture/Domain';
 
+import { DAY_MS, dayOf } from '@Contexts/Booking/Domain/Days';
 import {
   BlankCity,
   DatesNotPaired,
@@ -29,9 +30,6 @@ export interface StaySearchDetails {
   stay?: StayAsked;
 }
 
-const DAY_MS = 86_400_000;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-
 /**
  * What a traveller asks for: a city, the guests (1 when not given), and optionally the nights of a stay. Every rule
  * of a search that makes sense is checked here, once; the value keeps the city without its surrounding spaces.
@@ -53,8 +51,8 @@ export class StaySearch extends ValueObject<StaySearchDetails> {
       return Result.ok(new StaySearch({ city, guests }));
     }
 
-    const inDay = toDay(checkIn);
-    const outDay = toDay(checkOut);
+    const inDay = dayOf(checkIn);
+    const outDay = dayOf(checkOut);
     if (inDay === undefined || outDay === undefined) return Result.fail(new InvalidDate());
 
     const nights = (outDay - inDay) / DAY_MS;
@@ -70,12 +68,4 @@ export class StaySearch extends ValueObject<StaySearchDetails> {
   get details(): StaySearchDetails {
     return this.value;
   }
-}
-
-/** The day a YYYY-MM-DD string names, in milliseconds, or undefined when it names no real day. */
-function toDay(text: string): number | undefined {
-  if (!DATE.test(text)) return undefined;
-  const day = Date.parse(`${text}T00:00:00Z`);
-  if (Number.isNaN(day) || new Date(day).toISOString().slice(0, 10) !== text) return undefined;
-  return day;
 }

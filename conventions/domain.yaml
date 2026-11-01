@@ -123,9 +123,10 @@ relationships:
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port
     why: >-
-      A quote freezes a listing's terms as they are when it is given, and search starts from the published
-      listings of a city. Booking asks for both through a port it owns (ListingTerms), and keeps what it read.
-      Carried by the code since ADR 4, for search; the quote follows with its own feature.
+      A quote freezes a listing's terms as they are when it is given, search starts from the published listings of
+      a city, and a host's calendar needs the host and the stay limits of a listing. Booking asks for each through
+      a port it owns (ListingTerms), and keeps what it read. Carried by the code since ADR 4, for search, and since
+      ADR 5, for the calendar and the stay limits; the quote follows with its own feature.
   - upstream: Booking
     downstream: Notifications
     patterns: [published-language, anti-corruption-layer]

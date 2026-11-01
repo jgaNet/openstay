@@ -36,6 +36,16 @@ export const AcceptedResSchema = {
   400: RefusedSchema,
 } as const;
 
+/** The shortest and the longest stay, as the host gives them: the shape only, the domain says which are allowed. */
+export const StayLimitsBodySchema = {
+  type: 'object',
+  required: ['minNights', 'maxNights'],
+  properties: {
+    minNights: { type: 'integer' },
+    maxNights: { type: 'integer' },
+  },
+} as const;
+
 const ListingItemSchema = {
   type: 'object',
   required: [
@@ -47,6 +57,8 @@ const ListingItemSchema = {
     'nightlyPrice',
     'cleaningFee',
     'cancellationPolicy',
+    'minNights',
+    'maxNights',
     'status',
   ],
   properties: {
@@ -58,6 +70,8 @@ const ListingItemSchema = {
     nightlyPrice: { type: 'number' },
     cleaningFee: { type: 'number' },
     cancellationPolicy: { type: 'string' },
+    minNights: { type: 'number' },
+    maxNights: { type: 'number' },
     status: { type: 'string' },
   },
 } as const;

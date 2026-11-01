@@ -1,6 +1,7 @@
 import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 
 import { ListingDescription, ListingFields } from '@Contexts/Listings/Domain/Listing/ListingDescription';
+import { StayLimits, StayLimitsFields } from '@Contexts/Listings/Domain/Listing/StayLimits';
 import {
   ListingAlreadyPublished,
   ListingArchived,
@@ -14,6 +15,7 @@ import {
   ListingDraftedEvent,
   ListingPublishedEvent,
   ListingSuspendedEvent,
+  StayLimitsSetEvent,
 } from '@Contexts/Listings/Domain/Listing/Events/ListingEvents';
 
 /** What the database holds of a listing, as it was last written. */
@@ -22,6 +24,7 @@ export interface ListingSnapshot {
   hostId: string;
   createdAt: string;
   description: ListingFields;
+  stayLimits: StayLimitsFields;
   status: string;
   firstPublishedAt: string | null;
   version: number;
@@ -32,6 +35,7 @@ interface ListingState {
   hostId: string;
   createdAt: string;
   description: ListingDescription;
+  stayLimits: StayLimits;
   status: ListingStatus;
   firstPublishedAt: string | null;
   version: number;
@@ -43,12 +47,13 @@ interface ListingState {
  * fact of its life; a refusal is a failed Result, and the handler decides what the caller is told.
  *
  * `firstPublishedAt` keeps the moment the listing was first published, which does not move when it is
- * suspended and published again.
+ * suspended and published again. `stayLimits` are the shortest and the longest stay the listing takes.
  */
 export class Listing extends AggregateRoot {
   readonly hostId: string;
   readonly createdAt: string;
   #description: ListingDescription;
+  #stayLimits: StayLimits;
   #status: ListingStatus;
   #firstPublishedAt: string | null;
 
@@ -57,6 +62,7 @@ export class Listing extends AggregateRoot {
     this.hostId = state.hostId;
     this.createdAt = state.createdAt;
     this.#description = state.description;
+    this.#stayLimits = state.stayLimits;
     this.#status = state.status;
     this.#firstPublishedAt = state.firstPublishedAt;
   }
@@ -76,6 +82,7 @@ export class Listing extends AggregateRoot {
       hostId,
       createdAt: at,
       description,
+      stayLimits: StayLimits.defaults(),
       status: ListingStatus.DRAFT,
       firstPublishedAt: null,
       version: 0,
@@ -89,6 +96,9 @@ export class Listing extends AggregateRoot {
     const description = ListingDescription.create(snapshot.description);
     if (description.isFailure()) throw new Error(`Corrupted description of listing ${snapshot.id}`);
 
+    const stayLimits = StayLimits.create(snapshot.stayLimits);
+    if (stayLimits.isFailure()) throw new Error(`Corrupted stay limits of listing ${snapshot.id}`);
+
     if (!isListingStatus(snapshot.status)) throw new Error(`Corrupted status of listing ${snapshot.id}`);
 
     return new Listing({
@@ -96,6 +106,7 @@ export class Listing extends AggregateRoot {
       hostId: snapshot.hostId,
       createdAt: snapshot.createdAt,
       description: description.data,
+      stayLimits: stayLimits.data,
       status: snapshot.status,
       firstPublishedAt: snapshot.firstPublishedAt,
       version: snapshot.version,
@@ -114,6 +125,10 @@ export class Listing extends AggregateRoot {
     return this.#firstPublishedAt;
   }
 
+  get stayLimits(): StayLimitsFields {
+    return this.#stayLimits.details;
+  }
+
   /** Replaces every field of the description, at any time until the listing is archived. */
   describe({ actorId, description }: { actorId: string; description: ListingDescription }): IResult<unknown> {
     const owned = this.ownedBy(actorId);
@@ -123,6 +138,18 @@ export class Listing extends AggregateRoot {
 
     this.#description = description;
     this.record(ListingDescribedEvent.set(this.fact()));
+    return Result.ok();
+  }
+
+  /** Sets the shortest and the longest stay the listing takes, at any time until the listing is archived. */
+  setStayLimits({ actorId, limits }: { actorId: string; limits: StayLimits }): IResult<unknown> {
+    const owned = this.ownedBy(actorId);
+    if (owned.isFailure()) return owned;
+
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingArchived());
+
+    this.#stayLimits = limits;
+    this.record(StayLimitsSetEvent.set({ ...this.fact(), ...limits.details }));
     return Result.ok();
   }
 
@@ -171,6 +198,7 @@ export class Listing extends AggregateRoot {
       hostId: this.hostId,
       createdAt: this.createdAt,
       description: { ...this.#description.details },
+      stayLimits: { ...this.#stayLimits.details },
       status: this.#status,
       firstPublishedAt: this.#firstPublishedAt,
       version: this.version,

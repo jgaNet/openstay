@@ -1,0 +1,44 @@
+import { ExecutionContext } from '@Architecture/Application';
+import { CommandHandler } from '@Architecture/Application/CommandHandler';
+import { IResult, NotFoundException, Result } from '@Architecture/Domain';
+import { requireSignedIn } from '@SharedKernel/Application/Guards';
+
+import { BlockNightsCommandEvent } from '@Contexts/Booking/Application/Commands/BlockNights/BlockNightsCommandEvent';
+import { IListingCalendars } from '@Contexts/Booking/Application/Ports/IListingCalendars';
+import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import { ListingCalendar } from '@Contexts/Booking/Domain/Calendar/ListingCalendar';
+import { NightRange } from '@Contexts/Booking/Domain/Calendar/NightRange';
+
+/**
+ * A host blocks nights of one of their listings: the calendar decides, and only the host of the listing may. A
+ * listing that does not exist is not found; the calendar of a listing is made at its first change.
+ */
+export class BlockNightsCommandHandler extends CommandHandler<BlockNightsCommandEvent> {
+  constructor(
+    private terms: IListingTerms,
+    private calendars: IListingCalendars,
+  ) {
+    super();
+  }
+
+  async execute({ payload }: BlockNightsCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
+    const caller = requireSignedIn(context, 'Booking');
+    if (caller.isFailure()) return caller;
+
+    const listing = await this.terms.findListing(payload.listingId);
+    if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
+
+    const range = NightRange.create({ from: payload.from, to: payload.to });
+    if (range.isFailure()) return range;
+
+    const calendar = (await this.calendars.load(listing.id)) ?? ListingCalendar.create({ listingId: listing.id });
+    const changed = calendar.block({ actorId: caller.data.value, hostId: listing.hostId, range: range.data });
+    if (changed.isFailure()) return changed;
+
+    const saved = await this.calendars.save(calendar);
+    if (saved.isFailure()) return saved;
+    this.publishDomainEvents(calendar, context);
+
+    return Result.ok();
+  }
+}

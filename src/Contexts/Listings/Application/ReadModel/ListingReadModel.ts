@@ -11,5 +11,7 @@ export interface ListingReadModel {
   nightlyPrice: number;
   cleaningFee: number;
   cancellationPolicy: CancellationPolicy;
+  minNights: number;
+  maxNights: number;
   status: ListingStatus;
 }

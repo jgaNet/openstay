@@ -21,6 +21,8 @@ const listing = (id: string): FoundListing => ({
   cleaningFee: 0,
   cancellationPolicy: 'flexible',
   status: 'published',
+  minNights: 1,
+  maxNights: 365,
 });
 
 /** A terms port that answers in the order it is given: the handler must keep it, not sort it. */
@@ -69,6 +71,26 @@ describe('SearchListings', () => {
 
     await handler.execute({ city: 'Lisbon', checkIn: '2026-07-01', checkOut: '2026-07-04' }, context);
     expect(cal.canGiveNights).toHaveBeenCalledWith('a', '2026-07-01', '2026-07-04');
+  });
+
+  it('drops the listings whose stay limits the stay is shorter or longer than, and asks nothing of them', async () => {
+    const short = { ...listing('short'), minNights: 1, maxNights: 2 };
+    const long = { ...listing('long'), minNights: 4, maxNights: 365 };
+    const fits = { ...listing('fits'), minNights: 2, maxNights: 3 };
+    const cal = calendars();
+    const handler = new SearchListingsQueryHandler(terms([short, long, fits]), cal);
+
+    const result = await handler.execute({ city: 'Lisbon', checkIn: '2026-07-01', checkOut: '2026-07-04' }, context);
+    expect(result.data?.map(found => found.id)).toEqual(['fits']);
+    expect(cal.canGiveNights).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the stay limits out of a search without dates, which has no stay to measure', async () => {
+    const tight = { ...listing('tight'), minNights: 5, maxNights: 5 };
+    const handler = new SearchListingsQueryHandler(terms([tight]), calendars());
+
+    const result = await handler.execute({ city: 'Lisbon' }, context);
+    expect(result.data?.map(found => found.id)).toEqual(['tight']);
   });
 
   it.each([

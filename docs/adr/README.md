@@ -9,6 +9,7 @@ why, what it costs, and when to revisit it.
 | [2](0002-accounts-on-sqlite-with-tracked-sign-up.md) | Accounts on SQLite: sign-up tracked, sign-in a token, operations at /v1/operations |
 | [3](0003-listings-asks-accounts-for-hosts-through-a-port.md) | Listings asks Accounts who is a host through a port; a listing is published again and keeps its first publication |
 | [4](0004-search-reads-published-listings-through-a-port.md) | Search asks Listings for the published listings through a port Booking owns, and keeps the order Listings answers |
+| [5](0005-the-host-calendar-in-booking-and-the-stay-limits-in-listings.md) | The host's calendar lives in Booking, one per listing; the stay limits are a term of the listing, read through ListingTerms |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

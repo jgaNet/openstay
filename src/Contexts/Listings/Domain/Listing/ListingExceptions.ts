@@ -82,3 +82,33 @@ export class ListingNotPublished extends Exception {
     super({ service: 'Listings', type: 'ListingNotPublished', message: 'Only a published listing is suspended' });
   }
 }
+
+export class InvalidMinNights extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'InvalidMinNights',
+      message: 'The shortest stay is a whole number of nights, from 1 to 365',
+    });
+  }
+}
+
+export class InvalidMaxNights extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'InvalidMaxNights',
+      message: 'The longest stay is a whole number of nights, from 1 to 365',
+    });
+  }
+}
+
+export class MinNightsAboveMax extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'MinNightsAboveMax',
+      message: 'The shortest stay is not longer than the longest',
+    });
+  }
+}

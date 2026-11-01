@@ -8,6 +8,7 @@ import { CancellationPolicy } from '@Contexts/Listings/Domain/Listing/Cancellati
 import { Listing, ListingSnapshot } from '@Contexts/Listings/Domain/Listing/Listing';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 import { IPublishedListings, PublishedListing } from '@Contexts/Listings/Domain/Ports/IPublishedListings';
+import { ITermsOfListings, TermsOfListing } from '@Contexts/Listings/Domain/Ports/ITermsOfListings';
 
 type ListingRow = {
   id: string;
@@ -19,21 +20,24 @@ type ListingRow = {
   nightly_price: number;
   cleaning_fee: number;
   cancellation_policy: string;
+  min_nights: number;
+  max_nights: number;
   status: string;
   first_published_at: string | null;
   version: number;
 };
 
 const COLUMNS =
-  'id, host_id, created_at, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, first_published_at, version';
+  'id, host_id, created_at, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, min_nights, max_nights, status, first_published_at, version';
 
 /**
  * The listings in the application's database: the write side and the read side of one table. A save over a
  * version another writer has moved past updates no row, and is refused as a concurrency conflict (ADR 8).
  */
-export class SqliteListings implements IListings, IListingQueries, IPublishedListings {
+export class SqliteListings implements IListings, IListingQueries, IPublishedListings, ITermsOfListings {
   constructor(private database: SqliteDatabase) {
-    database.connection.exec(`
+    const connection = database.connection;
+    connection.exec(`
       CREATE TABLE IF NOT EXISTS listings (
         id TEXT PRIMARY KEY,
         host_id TEXT NOT NULL,
@@ -44,12 +48,23 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
         nightly_price INTEGER NOT NULL,
         cleaning_fee INTEGER NOT NULL,
         cancellation_policy TEXT NOT NULL,
+        min_nights INTEGER NOT NULL DEFAULT 1,
+        max_nights INTEGER NOT NULL DEFAULT 365,
         status TEXT NOT NULL,
         first_published_at TEXT,
         version INTEGER NOT NULL
       );
       CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, created_at);
     `);
+
+    // A database made before the stay limits existed takes the limits a listing has until its host sets them.
+    const columns = (connection.prepare('PRAGMA table_info(listings)').all() as { name: string }[]).map(c => c.name);
+    if (!columns.includes('min_nights')) {
+      connection.exec(`
+        ALTER TABLE listings ADD COLUMN min_nights INTEGER NOT NULL DEFAULT 1;
+        ALTER TABLE listings ADD COLUMN max_nights INTEGER NOT NULL DEFAULT 365;
+      `);
+    }
   }
 
   async load(id: string): Promise<Listing | null> {
@@ -60,12 +75,12 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
 
   async save(listing: Listing): Promise<IResult<unknown>> {
     const snapshot = listing.toSnapshot();
-    const { description } = snapshot;
+    const { description, stayLimits } = snapshot;
     const connection = this.database.connection;
 
     if (snapshot.version === 0) {
       connection
-        .prepare(`INSERT INTO listings (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .prepare(`INSERT INTO listings (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
         .run(
           snapshot.id,
           snapshot.hostId,
@@ -76,6 +91,8 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
           description.nightlyPrice,
           description.cleaningFee,
           description.cancellationPolicy,
+          stayLimits.minNights,
+          stayLimits.maxNights,
           snapshot.status,
           snapshot.firstPublishedAt,
           snapshot.version + 1,
@@ -86,7 +103,7 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
     const updated = connection
       .prepare(
         `UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?,
-           cancellation_policy = ?, status = ?, first_published_at = ?, version = ?
+           cancellation_policy = ?, min_nights = ?, max_nights = ?, status = ?, first_published_at = ?, version = ?
          WHERE id = ? AND version = ?`,
       )
       .run(
@@ -96,6 +113,8 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
         description.nightlyPrice,
         description.cleaningFee,
         description.cancellationPolicy,
+        stayLimits.minNights,
+        stayLimits.maxNights,
         snapshot.status,
         snapshot.firstPublishedAt,
         snapshot.version + 1,
@@ -113,6 +132,19 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
     const row = this.database.connection.prepare(`SELECT ${COLUMNS} FROM listings WHERE id = ?`).get(id) as
       ListingRow | undefined;
     return row ? toReadModel(row) : null;
+  }
+
+  async findTerms(id: string): Promise<TermsOfListing | null> {
+    const row = this.database.connection.prepare(`SELECT ${COLUMNS} FROM listings WHERE id = ?`).get(id) as
+      ListingRow | undefined;
+    if (!row) return null;
+    return {
+      id: row.id,
+      hostId: row.host_id,
+      status: row.status as ListingStatus,
+      minNights: row.min_nights,
+      maxNights: row.max_nights,
+    };
   }
 
   async findPublishedInCity(city: string, guests: number): Promise<PublishedListing[]> {
@@ -149,6 +181,7 @@ function toSnapshot(row: ListingRow): ListingSnapshot {
       cleaningFee: row.cleaning_fee,
       cancellationPolicy: row.cancellation_policy,
     },
+    stayLimits: { minNights: row.min_nights, maxNights: row.max_nights },
     status: row.status,
     firstPublishedAt: row.first_published_at,
     version: row.version,
@@ -165,6 +198,8 @@ function toReadModel(row: ListingRow): ListingReadModel {
     nightlyPrice: row.nightly_price,
     cleaningFee: row.cleaning_fee,
     cancellationPolicy: row.cancellation_policy as CancellationPolicy,
+    minNights: row.min_nights,
+    maxNights: row.max_nights,
     status: row.status as ListingStatus,
   };
 }

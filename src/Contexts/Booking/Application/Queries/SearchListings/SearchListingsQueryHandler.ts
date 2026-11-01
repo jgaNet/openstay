@@ -7,8 +7,9 @@ import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms
 import { SearchFields, StaySearch } from '@Contexts/Booking/Domain/Search/StaySearch';
 
 /**
- * Published listings of a city that take the guests and, when dates are given, can give every night of the stay.
- * Anyone may search. The order is the port's (IListingTerms); this handler keeps it and never sorts.
+ * Published listings of a city that take the guests and, when dates are given, can give every night of the stay and
+ * take a stay of its length (its stay limits). Anyone may search. The order is the port's (IListingTerms); this handler
+ * keeps it and never sorts.
  */
 export class SearchListingsQueryHandler extends QueryHandler<IListingTerms, SearchFields, IResult<FoundListing[]>> {
   constructor(
@@ -28,6 +29,7 @@ export class SearchListingsQueryHandler extends QueryHandler<IListingTerms, Sear
 
     const kept: FoundListing[] = [];
     for (const listing of listings) {
+      if (stay.nights < listing.minNights || stay.nights > listing.maxNights) continue;
       if (await this.calendars.canGiveNights(listing.id, stay.checkIn, stay.checkOut)) kept.push(listing);
     }
     return Result.ok(kept);

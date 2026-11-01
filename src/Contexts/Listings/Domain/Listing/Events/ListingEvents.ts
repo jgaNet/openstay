@@ -20,3 +20,11 @@ export class ListingSuspendedEvent extends DomainEvent<ListingFactPayload> {}
 
 /** A listing was archived, from any state; it changes no more. */
 export class ListingArchivedEvent extends DomainEvent<ListingFactPayload> {}
+
+/** A host set the shortest and the longest stay of a listing. */
+export interface StayLimitsSetPayload extends ListingFactPayload {
+  minNights: number;
+  maxNights: number;
+}
+
+export class StayLimitsSetEvent extends DomainEvent<StayLimitsSetPayload> {}

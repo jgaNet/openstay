@@ -1,0 +1,73 @@
+import { ListingCalendar } from '@Contexts/Booking/Domain/Calendar/ListingCalendar';
+import { NightRange } from '@Contexts/Booking/Domain/Calendar/NightRange';
+
+const HOST = 'host-1';
+const range = (from: string, to: string) => NightRange.create({ from, to }).data as NightRange;
+
+describe('ListingCalendar', () => {
+  it('starts with every night free, and generates its own identity', () => {
+    const calendar = ListingCalendar.create({ listingId: 'loft' });
+    expect(calendar.blockedNights).toEqual([]);
+    expect(calendar.version).toBe(0);
+    expect(calendar.toSnapshot().id).toBeTruthy();
+  });
+
+  it('blocks the nights of a range, and records what it blocked', () => {
+    const calendar = ListingCalendar.create({ listingId: 'loft' });
+    const result = calendar.block({ actorId: HOST, hostId: HOST, range: range('2026-07-01', '2026-07-03') });
+
+    expect(result.isSuccess()).toBe(true);
+    expect(calendar.blockedNights).toEqual(['2026-07-01', '2026-07-02']);
+    expect(calendar.pullDomainEvents()).toEqual([
+      expect.objectContaining({
+        name: 'NightsBlockedEvent',
+        payload: { listingId: 'loft', from: '2026-07-01', to: '2026-07-03' },
+      }),
+    ]);
+  });
+
+  it('records nothing when every night of a block was blocked already, and when freeing nights that are free', () => {
+    const calendar = ListingCalendar.create({ listingId: 'loft' });
+    calendar.block({ actorId: HOST, hostId: HOST, range: range('2026-07-01', '2026-07-02') });
+    calendar.pullDomainEvents();
+
+    expect(calendar.block({ actorId: HOST, hostId: HOST, range: range('2026-07-01', '2026-07-02') }).isSuccess()).toBe(
+      true,
+    );
+    expect(
+      calendar.unblock({ actorId: HOST, hostId: HOST, range: range('2026-07-10', '2026-07-12') }).isSuccess(),
+    ).toBe(true);
+    expect(calendar.pullDomainEvents()).toEqual([]);
+  });
+
+  it('frees blocked nights and records it', () => {
+    const calendar = ListingCalendar.create({ listingId: 'loft' });
+    calendar.block({ actorId: HOST, hostId: HOST, range: range('2026-07-01', '2026-07-04') });
+    calendar.pullDomainEvents();
+
+    calendar.unblock({ actorId: HOST, hostId: HOST, range: range('2026-07-02', '2026-07-03') });
+    expect(calendar.blockedNights).toEqual(['2026-07-01', '2026-07-03']);
+    expect(calendar.pullDomainEvents().map(event => event.name)).toEqual(['NightsUnblockedEvent']);
+  });
+
+  it('refuses a block or a free by anyone but the host, and changes nothing', () => {
+    const calendar = ListingCalendar.create({ listingId: 'loft' });
+
+    const blocked = calendar.block({ actorId: 'someone', hostId: HOST, range: range('2026-07-01', '2026-07-02') });
+    expect(blocked.error?.type).toBe('NotTheHostOfListing');
+    expect(calendar.blockedNights).toEqual([]);
+    expect(calendar.pullDomainEvents()).toEqual([]);
+  });
+
+  it('is rebuilt from storage with the nights it held, recording nothing', () => {
+    const calendar = ListingCalendar.fromSnapshot({
+      id: 'c1',
+      listingId: 'loft',
+      blockedNights: ['2026-07-05'],
+      version: 3,
+    });
+    expect(calendar.blockedNights).toEqual(['2026-07-05']);
+    expect(calendar.version).toBe(3);
+    expect(calendar.pullDomainEvents()).toEqual([]);
+  });
+});
