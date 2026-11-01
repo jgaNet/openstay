@@ -19,6 +19,7 @@ import {
   ListingNotYours,
   NotAHost,
 } from '@Contexts/Listings/Domain/Listing/ListingExceptions';
+import { StayLimitsFields } from '@Contexts/Listings/Domain/Listing/StayLimits';
 import {
   ArchiveListingCommandEvent,
   ArchiveListingCommandHandler,
@@ -28,6 +29,8 @@ import {
   DraftListingCommandHandler,
   PublishListingCommandEvent,
   PublishListingCommandHandler,
+  SetStayLimitsCommandEvent,
+  SetStayLimitsCommandHandler,
   SuspendListingCommandEvent,
   SuspendListingCommandHandler,
 } from '@Contexts/Listings/Application/Commands';
@@ -60,6 +63,19 @@ export class ListingController {
     const result = await answerAtOnce(
       this.#module.getCommand(DescribeListingCommandHandler),
       DescribeListingCommandEvent.set({ ...req.body, id: req.params.id }),
+      req.executionContext,
+    );
+    return this.answerNoContent(reply, result);
+  }
+
+  async setStayLimits(req: FastifyRequest<{ Params: { id: string }; Body: StayLimitsFields }>, reply: FastifyReply) {
+    const result = await answerAtOnce(
+      this.#module.getCommand(SetStayLimitsCommandHandler),
+      SetStayLimitsCommandEvent.set({
+        id: req.params.id,
+        minNights: req.body.minNights,
+        maxNights: req.body.maxNights,
+      }),
       req.executionContext,
     );
     return this.answerNoContent(reply, result);

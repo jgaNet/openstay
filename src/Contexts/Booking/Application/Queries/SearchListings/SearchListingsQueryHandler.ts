@@ -1,6 +1,7 @@
 import { QueryHandler } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
 
+import { IListingCalendarQueries } from '@Contexts/Booking/Application/Ports/IListingCalendarQueries';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { FoundListing } from '@Contexts/Booking/Application/ReadModel/FoundListing';
 import { StaySearch, StaySearchFields } from '@Contexts/Booking/Domain/Search/StaySearch';
@@ -10,17 +11,38 @@ import { StaySearch, StaySearchFields } from '@Contexts/Booking/Domain/Search/St
  * date, a stay of no night, fewer than one guest); otherwise it answers the published listings of the city
  * that take the guests, in the order the port states, and never sorts them itself.
  *
- * Nights: a listing that cannot give every night of the stay is not found. No calendar blocks or books a
- * night yet, so every listing can give them all; the calendar's check belongs here, through its own port.
+ * With a stay, a listing is found only when the stay's length is within the listing's stay limits and none of
+ * its nights is blocked by the host (docs/adr/0004-the-calendar-and-the-stay-limits.md). Without a stay there
+ * are no nights to check, so the limits and the calendar do not apply.
  */
 export class SearchListingsQueryHandler extends QueryHandler<IListingTerms, StaySearchFields, IResult<FoundListing[]>> {
+  constructor(
+    listings: IListingTerms,
+    private readonly calendars: IListingCalendarQueries,
+  ) {
+    super(listings);
+  }
+
   async execute(fields: StaySearchFields): Promise<IResult<FoundListing[]>> {
     const search = StaySearch.from(fields);
     if (search.isFailure()) return Result.fail(search.error);
 
-    const listed = await this.queries.publishedIn(search.data.city, search.data.guests);
+    let found = await this.queries.publishedIn(search.data.city, search.data.guests);
+    const stay = search.data.stay;
+    if (stay) {
+      const fits = found.filter(listing => stay.nights >= listing.minNights && stay.nights <= listing.maxNights);
+      const blocked = new Set(
+        await this.calendars.listingsWithBlockedNights(
+          fits.map(listing => listing.id),
+          stay.checkIn,
+          stay.checkOut,
+        ),
+      );
+      found = fits.filter(listing => !blocked.has(listing.id));
+    }
+
     return Result.ok(
-      listed.map(listing => ({
+      found.map(listing => ({
         id: listing.id,
         hostId: listing.hostId,
         title: listing.title,

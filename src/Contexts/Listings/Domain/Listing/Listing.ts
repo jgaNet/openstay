@@ -9,6 +9,7 @@ import {
   ListingNotPublished,
   ListingNotYours,
 } from '@Contexts/Listings/Domain/Listing/ListingExceptions';
+import { StayLimits } from '@Contexts/Listings/Domain/Listing/StayLimits';
 import { seenBy } from '@Contexts/Listings/Domain/Listing/ListingVisibility';
 import {
   ListingArchivedEvent,
@@ -17,10 +18,11 @@ import {
   ListingPublishedEvent,
   ListingSuspendedEvent,
 } from '@Contexts/Listings/Domain/Listing/Events/ListingEvents';
+import { StayLimitsSetEvent } from '@Contexts/Listings/Domain/Listing/Events/StayLimitsSetEvent';
 
 /**
- * A listing: one place a host lets, with its description, its state and the host it belongs to.
- * Only its host changes it, and an archived one changes no more. The first moment it was published
+ * A listing: one place a host lets, with its description, its state, the stay limits it takes and the host it
+ * belongs to. Only its host changes it, and an archived one changes no more. The first moment it was published
  * is kept, whatever happens after, since search orders by it.
  */
 export class Listing extends AggregateRoot {
@@ -29,6 +31,7 @@ export class Listing extends AggregateRoot {
   #description: ListingDescription;
   #status: ListingStatus;
   #firstPublishedAt: Date | undefined;
+  #stayLimits: StayLimits;
 
   private constructor({
     id,
@@ -38,6 +41,7 @@ export class Listing extends AggregateRoot {
     status,
     createdAt,
     firstPublishedAt,
+    stayLimits,
   }: {
     id: Id;
     version: number;
@@ -46,6 +50,7 @@ export class Listing extends AggregateRoot {
     status: ListingStatus;
     createdAt: Date;
     firstPublishedAt: Date | undefined;
+    stayLimits: StayLimits;
   }) {
     super(id, version);
     this.#hostId = hostId;
@@ -53,6 +58,7 @@ export class Listing extends AggregateRoot {
     this.#status = status;
     this.#createdAt = createdAt;
     this.#firstPublishedAt = firstPublishedAt;
+    this.#stayLimits = stayLimits;
   }
 
   /** A new draft: its Id is generated here, its creation is recorded. `at` is the moment it is made. */
@@ -73,6 +79,7 @@ export class Listing extends AggregateRoot {
       status: ListingStatus.DRAFT,
       createdAt: at,
       firstPublishedAt: undefined,
+      stayLimits: StayLimits.defaults(),
     });
     listing.record(ListingDraftedEvent.set({ listingId: listing.id.value, hostId }));
     return listing;
@@ -81,8 +88,9 @@ export class Listing extends AggregateRoot {
   /** Rebuilds a listing from storage. Records nothing; corrupted data is a programming error, so it throws. */
   static fromSnapshot(snapshot: ListingSnapshot): Listing {
     const description = ListingDescription.from(snapshot);
+    const stayLimits = StayLimits.from({ minNights: snapshot.minNights, maxNights: snapshot.maxNights });
     const known: string[] = Object.values(ListingStatus);
-    if (description.isFailure() || !known.includes(snapshot.status)) {
+    if (description.isFailure() || stayLimits.isFailure() || !known.includes(snapshot.status)) {
       throw new Error(`The stored listing ${snapshot.id} is corrupted`);
     }
     return new Listing({
@@ -93,6 +101,7 @@ export class Listing extends AggregateRoot {
       status: snapshot.status,
       createdAt: new Date(snapshot.createdAt),
       firstPublishedAt: snapshot.firstPublishedAt ? new Date(snapshot.firstPublishedAt) : undefined,
+      stayLimits: stayLimits.data,
     });
   }
 
@@ -110,6 +119,8 @@ export class Listing extends AggregateRoot {
       status: this.#status,
       createdAt: this.#createdAt.toISOString(),
       firstPublishedAt: this.#firstPublishedAt?.toISOString() ?? null,
+      minNights: this.#stayLimits.minNights,
+      maxNights: this.#stayLimits.maxNights,
       version: this.version,
     };
   }
@@ -132,6 +143,21 @@ export class Listing extends AggregateRoot {
 
     this.#description = description;
     this.record(ListingDescribedEvent.set(this.fact()));
+    return Result.ok();
+  }
+
+  /** The host sets the shortest and the longest stay the listing takes, at any time until it is archived. */
+  setStayLimits(stayLimits: StayLimits): IResult {
+    if (this.#status === ListingStatus.ARCHIVED) return this.refuseArchived();
+
+    this.#stayLimits = stayLimits;
+    this.record(
+      StayLimitsSetEvent.set({
+        ...this.fact(),
+        minNights: stayLimits.minNights,
+        maxNights: stayLimits.maxNights,
+      }),
+    );
     return Result.ok();
   }
 
@@ -183,6 +209,10 @@ export class Listing extends AggregateRoot {
 
   get status(): ListingStatus {
     return this.#status;
+  }
+
+  get stayLimits(): StayLimits {
+    return this.#stayLimits;
   }
 
   private fact(): { listingId: string; hostId: string } {

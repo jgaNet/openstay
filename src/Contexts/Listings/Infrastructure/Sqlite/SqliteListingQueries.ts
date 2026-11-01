@@ -4,7 +4,9 @@ import {
   IPublishedListingQueries,
   PublishedListing,
 } from '@Contexts/Listings/Domain/Listing/Ports/IPublishedListingQueries';
+import { IListingTermsQueries, ListingTermsRecord } from '@Contexts/Listings/Domain/Listing/Ports/IListingTermsQueries';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
+import { seenBy } from '@Contexts/Listings/Domain/Listing/ListingVisibility';
 
 import type { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
 
@@ -18,12 +20,15 @@ type ViewRow = {
   cleaning_fee: number;
   cancellation_policy: string;
   status: string;
+  min_nights: number;
+  max_nights: number;
 };
 
-const COLUMNS = 'id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status';
+const COLUMNS =
+  'id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, min_nights, max_nights';
 
 /** What screens read of listings, from the reader connection: committed rows only. */
-export class SqliteListingQueries implements IListingQueries, IPublishedListingQueries {
+export class SqliteListingQueries implements IListingQueries, IPublishedListingQueries, IListingTermsQueries {
   constructor(private readonly db: SqliteDatabase) {}
 
   async findView(id: string): Promise<ListingView | undefined> {
@@ -36,6 +41,17 @@ export class SqliteListingQueries implements IListingQueries, IPublishedListingQ
       .prepare(`SELECT ${COLUMNS} FROM listings WHERE host_id = ? ORDER BY created_at DESC, rowid DESC`)
       .all(hostId) as ViewRow[];
     return rows.map(toView);
+  }
+
+  /**
+   * The terms of one listing, when the caller sees it (seenBy, the same rule as the listing's own page): the rule
+   * is asked here, in Listings, so the asking context never copies it.
+   */
+  async visibleTerms(id: string, callerId: string | undefined): Promise<ListingTermsRecord | undefined> {
+    const row = this.db.reader.prepare(`SELECT ${COLUMNS} FROM listings WHERE id = ?`).get(id) as ViewRow | undefined;
+    if (!row) return undefined;
+    const view = toView(row);
+    return seenBy(view, callerId) ? view : undefined;
   }
 
   /**
@@ -70,5 +86,7 @@ function toView(row: ViewRow): ListingView {
     cleaningFee: Number(row.cleaning_fee),
     cancellationPolicy: row.cancellation_policy,
     status: row.status as ListingStatus,
+    minNights: Number(row.min_nights),
+    maxNights: Number(row.max_nights),
   };
 }

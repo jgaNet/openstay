@@ -14,6 +14,8 @@ export interface PublishedListing {
   cleaningFee: number;
   cancellationPolicy: string;
   status: ListingStatus;
+  minNights: number;
+  maxNights: number;
 }
 
 /**

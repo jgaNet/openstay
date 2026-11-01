@@ -3,13 +3,18 @@ import { expect, jest } from '@jest/globals';
 import { EventBus, ExecutionContext } from '@Architecture/Application';
 import { Role } from '@SharedKernel/Domain';
 
+import { IListingCalendarQueries } from '@Contexts/Booking/Application/Ports/IListingCalendarQueries';
 import { IListingTerms, ListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { SearchListingsQueryHandler } from '@Contexts/Booking/Application/Queries/SearchListings/SearchListingsQueryHandler';
 
 const eventBus = { connect: jest.fn(), publish: jest.fn(), subscribe: jest.fn() } as EventBus;
 const context = new ExecutionContext({ traceId: 'trace', eventBus, auth: { subjectId: '', role: Role.GUEST } });
 
-const terms = (id: string, nightlyPrice: number): ListingTerms => ({
+const terms = (
+  id: string,
+  nightlyPrice: number,
+  limits: { minNights?: number; maxNights?: number } = {},
+): ListingTerms => ({
   id,
   hostId: 'host',
   title: `Place ${id}`,
@@ -19,9 +24,11 @@ const terms = (id: string, nightlyPrice: number): ListingTerms => ({
   cleaningFee: 0,
   cancellationPolicy: 'flexible',
   status: 'published',
+  minNights: limits.minNights ?? 1,
+  maxNights: limits.maxNights ?? 365,
 });
 
-/** A double that answers the listings it was given, in the order it was given them, and records the question. */
+/** Listings as a double: it answers the listings it was given, in the order it was given them, and records the question. */
 class ListingTermsDouble implements IListingTerms {
   asked: Array<{ city: string; guests: number }> = [];
   constructor(private readonly answer: ListingTerms[]) {}
@@ -29,14 +36,32 @@ class ListingTermsDouble implements IListingTerms {
     this.asked.push({ city, guests });
     return this.answer;
   }
+  async visibleTo(): Promise<ListingTerms | undefined> {
+    return undefined;
+  }
 }
+
+/** The calendar as a double: the nights each listing has blocked, asked for by the stay's range. */
+class CalendarDouble implements IListingCalendarQueries {
+  asked: Array<{ ids: string[]; from: string; to: string }> = [];
+  constructor(private readonly blocked: Record<string, string[]> = {}) {}
+  async blockedNights(listingId: string, from: string, to: string): Promise<string[]> {
+    return (this.blocked[listingId] ?? []).filter(night => night >= from && night < to);
+  }
+  async listingsWithBlockedNights(listingIds: string[], from: string, to: string): Promise<string[]> {
+    this.asked.push({ ids: listingIds, from, to });
+    return listingIds.filter(id => (this.blocked[id] ?? []).some(night => night >= from && night < to));
+  }
+}
+
+const handlerWith = (port: IListingTerms, calendar = new CalendarDouble()) =>
+  new SearchListingsQueryHandler(port, calendar);
 
 describe('SearchListingsQueryHandler', () => {
   it('refuses a search that makes no sense, without asking the port', async () => {
     const port = new ListingTermsDouble([]);
-    const handler = new SearchListingsQueryHandler(port);
 
-    const result = await handler.handle({ city: 'Lisbon', checkIn: '2027-03-01' }, context);
+    const result = await handlerWith(port).handle({ city: 'Lisbon', checkIn: '2027-03-01' }, context);
 
     expect(result.isFailure()).toBe(true);
     if (result.isFailure()) expect(result.error.type).toBe('StayDatesIncomplete');
@@ -45,9 +70,8 @@ describe('SearchListingsQueryHandler', () => {
 
   it('asks for one guest when none is given, and answers the listings in the order the port gave', async () => {
     const port = new ListingTermsDouble([terms('cheap', 8000), terms('dear', 15000)]);
-    const handler = new SearchListingsQueryHandler(port);
 
-    const result = await handler.handle({ city: 'Lisbon' }, context);
+    const result = await handlerWith(port).handle({ city: 'Lisbon' }, context);
 
     expect(port.asked).toEqual([{ city: 'Lisbon', guests: 1 }]);
     expect(result.isSuccess()).toBe(true);
@@ -56,9 +80,8 @@ describe('SearchListingsQueryHandler', () => {
 
   it('asks for the guests it was given, and answers each listing with its terms and its state', async () => {
     const port = new ListingTermsDouble([terms('a', 9000)]);
-    const handler = new SearchListingsQueryHandler(port);
 
-    const result = await handler.handle(
+    const result = await handlerWith(port).handle(
       { city: 'LISBON', checkIn: '2027-03-01', checkOut: '2027-03-03', guests: 3 },
       context,
     );
@@ -80,8 +103,50 @@ describe('SearchListingsQueryHandler', () => {
   });
 
   it('answers an empty list when no listing is published there', async () => {
-    const handler = new SearchListingsQueryHandler(new ListingTermsDouble([]));
-    const result = await handler.handle({ city: 'Nowhere' }, context);
+    const result = await handlerWith(new ListingTermsDouble([])).handle({ city: 'Nowhere' }, context);
     expect(result.isSuccess() && result.data).toEqual([]);
+  });
+
+  it('does not find a listing for a stay shorter than its minimum, or longer than its maximum', async () => {
+    const port = new ListingTermsDouble([
+      terms('long-only', 9000, { minNights: 3, maxNights: 10 }),
+      terms('short-only', 9000, { minNights: 1, maxNights: 1 }),
+      terms('any', 9000),
+    ]);
+
+    const result = await handlerWith(port).handle(
+      { city: 'Lisbon', checkIn: '2027-03-01', checkOut: '2027-03-03' },
+      context,
+    );
+
+    expect(result.isSuccess() && result.data.map(listing => listing.id)).toEqual(['any']);
+  });
+
+  it('does not find a listing with a blocked night in the stay, and keeps one blocked only after check-out', async () => {
+    const port = new ListingTermsDouble([terms('blocked', 9000), terms('after-checkout', 9000), terms('free', 9000)]);
+    const calendar = new CalendarDouble({
+      blocked: ['2027-03-02'],
+      'after-checkout': ['2027-03-03'],
+    });
+
+    const result = await handlerWith(port, calendar).handle(
+      { city: 'Lisbon', checkIn: '2027-03-01', checkOut: '2027-03-03' },
+      context,
+    );
+
+    expect(calendar.asked).toEqual([
+      { ids: ['blocked', 'after-checkout', 'free'], from: '2027-03-01', to: '2027-03-03' },
+    ]);
+    expect(result.isSuccess() && result.data.map(listing => listing.id)).toEqual(['after-checkout', 'free']);
+  });
+
+  it('applies neither the limits nor the calendar when no stay is searched', async () => {
+    const port = new ListingTermsDouble([terms('tight', 9000, { minNights: 5, maxNights: 6 })]);
+    const calendar = new CalendarDouble({ tight: ['2027-03-02'] });
+
+    const result = await handlerWith(port, calendar).handle({ city: 'Lisbon' }, context);
+
+    expect(calendar.asked).toEqual([]);
+    expect(result.isSuccess() && result.data.map(listing => listing.id)).toEqual(['tight']);
   });
 });

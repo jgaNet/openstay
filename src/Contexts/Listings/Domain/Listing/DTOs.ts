@@ -17,5 +17,7 @@ export interface ListingSnapshot extends DescriptionFields {
   status: ListingStatus;
   createdAt: string;
   firstPublishedAt: string | null;
+  minNights: number;
+  maxNights: number;
   version: number;
 }

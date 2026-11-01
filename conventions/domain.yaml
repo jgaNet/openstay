@@ -80,6 +80,8 @@ contexts:
         meaning: what a stay at a listing would cost and under which conditions, as the listing says today.
       - term: Published
         meaning: the state in which travellers can find and book a listing.
+      - term: Stay limits
+        meaning: the shortest and the longest stay a listing takes, in nights; 1 and 365 until its host sets them.
   - id: Booking
     purpose: >-
       Turning nights into stays: the calendar of each listing, quotes, bookings and requests, their cancellation,

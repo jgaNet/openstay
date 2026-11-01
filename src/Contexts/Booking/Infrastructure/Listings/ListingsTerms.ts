@@ -1,5 +1,9 @@
 import { IListingTerms, ListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
-import { IPublishedListingQueries } from '@Contexts/Listings/Domain/Listing/Ports/IPublishedListingQueries';
+import {
+  IPublishedListingQueries,
+  PublishedListing,
+} from '@Contexts/Listings/Domain/Listing/Ports/IPublishedListingQueries';
+import { IListingTermsQueries, ListingTermsRecord } from '@Contexts/Listings/Domain/Listing/Ports/IListingTermsQueries';
 
 /**
  * Answers Booking's ListingTerms port from Listings' read side, translating into Booking's words. It keeps
@@ -7,20 +11,34 @@ import { IPublishedListingQueries } from '@Contexts/Listings/Domain/Listing/Port
  * stated on the port and proved by ListingsTerms.spec.ts and by Listings' SqliteListingQueries.spec.ts.
  */
 export class ListingsTerms implements IListingTerms {
-  constructor(private readonly listings: IPublishedListingQueries) {}
+  constructor(
+    private readonly published: IPublishedListingQueries,
+    private readonly terms: IListingTermsQueries,
+  ) {}
 
   async publishedIn(city: string, guests: number): Promise<ListingTerms[]> {
-    const listed = await this.listings.publishedIn(city, guests);
-    return listed.map(listing => ({
-      id: listing.id,
-      hostId: listing.hostId,
-      title: listing.title,
-      city: listing.city,
-      capacity: listing.capacity,
-      nightlyPrice: listing.nightlyPrice,
-      cleaningFee: listing.cleaningFee,
-      cancellationPolicy: listing.cancellationPolicy,
-      status: listing.status,
-    }));
+    const listed = await this.published.publishedIn(city, guests);
+    return listed.map(toTerms);
   }
+
+  async visibleTo(listingId: string, callerId: string | undefined): Promise<ListingTerms | undefined> {
+    const found = await this.terms.visibleTerms(listingId, callerId);
+    return found ? toTerms(found) : undefined;
+  }
+}
+
+function toTerms(listing: PublishedListing | ListingTermsRecord): ListingTerms {
+  return {
+    id: listing.id,
+    hostId: listing.hostId,
+    title: listing.title,
+    city: listing.city,
+    capacity: listing.capacity,
+    nightlyPrice: listing.nightlyPrice,
+    cleaningFee: listing.cleaningFee,
+    cancellationPolicy: listing.cancellationPolicy,
+    status: listing.status,
+    minNights: listing.minNights,
+    maxNights: listing.maxNights,
+  };
 }

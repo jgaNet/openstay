@@ -1,5 +1,5 @@
 // The shapes of the bodies, by type and by required fields only: whether a value is allowed (a title's
-// length, a capacity, a policy) is the domain's to refuse, with its own name, not the schema's.
+// length, a capacity, a policy, a stay limit) is the domain's to refuse, with its own name, not the schema's.
 
 const DescriptionProperties = {
   title: { type: 'string' },
@@ -11,6 +11,11 @@ const DescriptionProperties = {
 };
 
 const DescriptionRequired = ['title', 'city', 'capacity', 'nightlyPrice', 'cleaningFee', 'cancellationPolicy'];
+
+const StayLimitProperties = {
+  minNights: { type: 'number' },
+  maxNights: { type: 'number' },
+};
 
 export const DraftBodySchema = {
   type: 'object',
@@ -24,6 +29,12 @@ export const DescribeBodySchema = {
   properties: DescriptionProperties,
 };
 
+export const StayLimitsBodySchema = {
+  type: 'object',
+  required: ['minNights', 'maxNights'],
+  properties: StayLimitProperties,
+};
+
 export const IdResSchema = {
   type: 'object',
   required: ['id'],
@@ -32,11 +43,12 @@ export const IdResSchema = {
 
 export const ListingResSchema = {
   type: 'object',
-  required: ['id', 'hostId', ...DescriptionRequired, 'status'],
+  required: ['id', 'hostId', ...DescriptionRequired, 'status', 'minNights', 'maxNights'],
   properties: {
     id: { type: 'string' },
     hostId: { type: 'string' },
     ...DescriptionProperties,
     status: { type: 'string' },
+    ...StayLimitProperties,
   },
 };

@@ -1,6 +1,6 @@
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 
-/** A listing as a screen reads it: its description, its host and its state. */
+/** A listing as a screen reads it: its description, its host, its stay limits and its state. */
 export interface ListingView {
   id: string;
   hostId: string;
@@ -11,4 +11,6 @@ export interface ListingView {
   cleaningFee: number;
   cancellationPolicy: string;
   status: ListingStatus;
+  minNights: number;
+  maxNights: number;
 }

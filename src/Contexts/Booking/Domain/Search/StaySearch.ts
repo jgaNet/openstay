@@ -1,5 +1,6 @@
 import { IResult, Result, ValueObject } from '@Architecture/Domain';
 
+import { dayOf, nightsBetween } from '@Contexts/Booking/Domain/Day';
 import {
   CityMissing,
   GuestsOutOfRange,
@@ -29,9 +30,6 @@ export interface StaySearchValue {
   guests: number;
 }
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const MS_PER_DAY = 86_400_000;
-
 /**
  * A search for places to stay, valid by construction: a city (not blank, matched whatever its case), an
  * optional stay (both dates or neither; at least one night) and a number of guests (1 when not given).
@@ -57,7 +55,7 @@ export class StaySearch extends ValueObject<StaySearchValue> {
       const checkOut = dayOf(raw.checkOut as string);
       if (!checkOut) return Result.fail(new StayDateInvalid({ date: raw.checkOut as string }));
 
-      const nights = (Date.parse(`${checkOut}T00:00:00Z`) - Date.parse(`${checkIn}T00:00:00Z`)) / MS_PER_DAY;
+      const nights = nightsBetween(checkIn, checkOut);
       if (nights < 1) return Result.fail(new StayHasNoNight({ checkIn, checkOut }));
       stay = { checkIn, checkOut, nights };
     }
@@ -79,12 +77,4 @@ export class StaySearch extends ValueObject<StaySearchValue> {
   get guests(): number {
     return this.value.guests;
   }
-}
-
-/** The day a YYYY-MM-DD string names, when it names a real one; undefined otherwise (2026-02-30 is not a day). */
-function dayOf(text: string): string | undefined {
-  if (!DAY.test(text)) return undefined;
-  const time = Date.parse(`${text}T00:00:00Z`);
-  if (Number.isNaN(time) || new Date(time).toISOString().slice(0, 10) !== text) return undefined;
-  return text;
 }

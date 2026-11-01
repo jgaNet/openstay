@@ -73,7 +73,14 @@ describe('the listings API', () => {
 
     const read = await call(api, 'GET', `/listings/${id}`, undefined, host);
     expect(read.status).toBe(200);
-    expect(read.body).toEqual({ id, hostId: expect.any(String), ...flat, status: 'draft' });
+    expect(read.body).toEqual({
+      id,
+      hostId: expect.any(String),
+      ...flat,
+      status: 'draft',
+      minNights: 1,
+      maxNights: 365,
+    });
 
     expect((await call(api, 'PUT', `/listings/${id}`, { ...flat, title: 'Renamed' }, host)).status).toBe(204);
     expect((await call(api, 'POST', `/listings/${id}/publish`, undefined, host)).status).toBe(204);

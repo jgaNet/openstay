@@ -12,6 +12,8 @@ import {
   DraftListingCommandHandler,
   PublishListingCommandEvent,
   PublishListingCommandHandler,
+  SetStayLimitsCommandEvent,
+  SetStayLimitsCommandHandler,
   SuspendListingCommandEvent,
   SuspendListingCommandHandler,
 } from '@Contexts/Listings/Application/Commands';
@@ -27,6 +29,9 @@ const queries = new SqliteListingQueries(applicationDatabase);
 /** The published listings, as Booking's search reads them: the one read side another context is given (ARCH-WIRING). */
 export const publishedListingQueries = queries;
 
+/** A listing's terms by id, as Booking's calendar and its host check read them, seen only as its rule allows. */
+export const listingTermsQueries = queries;
+
 /** Who is a host is Accounts' fact, asked through Listings' own Hosts port. */
 const hosts = new AccountsHosts(accountRoles);
 
@@ -35,6 +40,7 @@ export const localListingsModule = new Module({
   commands: [
     { event: DraftListingCommandEvent, handlers: [new DraftListingCommandHandler(listings, hosts)] },
     { event: DescribeListingCommandEvent, handlers: [new DescribeListingCommandHandler(listings)] },
+    { event: SetStayLimitsCommandEvent, handlers: [new SetStayLimitsCommandHandler(listings)] },
     { event: PublishListingCommandEvent, handlers: [new PublishListingCommandHandler(listings)] },
     { event: SuspendListingCommandEvent, handlers: [new SuspendListingCommandHandler(listings)] },
     { event: ArchiveListingCommandEvent, handlers: [new ArchiveListingCommandHandler(listings)] },

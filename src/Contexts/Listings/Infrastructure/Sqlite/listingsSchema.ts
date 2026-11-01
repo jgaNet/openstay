@@ -1,4 +1,7 @@
-/** The listings' tables, created with the application's database (Bootstrap/Fastify/database.ts). */
+/**
+ * The listings' tables, created with the application's database (Bootstrap/Fastify/database.ts). The stay limits
+ * are 1 and 365 nights until a host sets its own (docs/adr/0004-the-calendar-and-the-stay-limits.md).
+ */
 export const listingsSchema = `
   CREATE TABLE IF NOT EXISTS listings (
     id TEXT PRIMARY KEY,
@@ -12,6 +15,8 @@ export const listingsSchema = `
     status TEXT NOT NULL,
     created_at TEXT NOT NULL,
     first_published_at TEXT,
+    min_nights INTEGER NOT NULL DEFAULT 1,
+    max_nights INTEGER NOT NULL DEFAULT 365,
     version INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, created_at);

@@ -112,6 +112,8 @@ describe('SqliteListingQueries.publishedIn', () => {
       cleaningFee: 0,
       cancellationPolicy: 'flexible',
       status: 'published',
+      minNights: 1,
+      maxNights: 365,
     });
   });
 });

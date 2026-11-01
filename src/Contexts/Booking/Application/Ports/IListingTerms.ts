@@ -1,6 +1,7 @@
 /**
- * A listing's terms as Booking reads them, in Booking's words: what a stay at it would cost and under which
- * conditions. Booking owns this shape; the adapter that answers it translates from Listings.
+ * A listing's terms as Booking reads them, in Booking's words: what a stay at it would cost, under which
+ * conditions, between which nights, and who hosts it. Booking owns this shape; the adapter that answers it
+ * translates from Listings.
  */
 export interface ListingTerms {
   id: string;
@@ -12,11 +13,13 @@ export interface ListingTerms {
   cleaningFee: number;
   cancellationPolicy: string;
   status: string;
+  minNights: number;
+  maxNights: number;
 }
 
 /**
- * The published listings Booking searches, owned by Booking and answered by an adapter over Listings' read
- * side (docs/adr/0003-search-reads-listings-through-a-port.md).
+ * The listings Booking reads, owned by Booking and answered by an adapter over Listings' read side
+ * (docs/adr/0003-search-reads-listings-through-a-port.md).
  */
 export interface IListingTerms {
   /**
@@ -27,4 +30,10 @@ export interface IListingTerms {
    * The contract test of the adapter proves it.
    */
   publishedIn(city: string, guests: number): Promise<ListingTerms[]>;
+
+  /**
+   * The listing with this id, when the caller sees it: a published one anyone sees; a draft, a suspended or an
+   * archived one only its host. For anyone else it is undefined, as for an id that was never used.
+   */
+  visibleTo(listingId: string, callerId: string | undefined): Promise<ListingTerms | undefined>;
 }

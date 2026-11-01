@@ -8,6 +8,7 @@ import {
   DraftBodySchema,
   IdResSchema,
   ListingResSchema,
+  StayLimitsBodySchema,
 } from '@Contexts/Listings/Presentation/API/REST/Routes/listing.routes.schema';
 
 export const listingRoutes = function (
@@ -39,6 +40,12 @@ export const listingRoutes = function (
     '/:id',
     { schema: { tags: ['listings'], body: DescribeBodySchema } },
     listingController.describe.bind(listingController),
+  );
+
+  fastify.put(
+    '/:id/stay-limits',
+    { schema: { tags: ['listings'], body: StayLimitsBodySchema } },
+    listingController.setStayLimits.bind(listingController),
   );
 
   fastify.post('/:id/publish', {}, listingController.publish.bind(listingController));
