@@ -5,9 +5,12 @@ import { DatabaseSync } from 'node:sqlite';
 /**
  * Runs `work` in one write transaction. The write lock is taken before `work` reads anything, so no other connection, in
  * this process or another one on the same file, can change what `work` checked before it writes. All its writes are
- * kept, or none if it throws.
+ * kept, or none if it throws. Within a transaction already, `work` joins it: the outer one keeps or undoes every write.
  */
 export function transaction<T>(db: DatabaseSync, work: () => T): T {
+  if (db.isTransaction) {
+    return work();
+  }
   db.exec('BEGIN IMMEDIATE');
   try {
     const result = work();
@@ -128,20 +131,26 @@ export function openDatabase(path: string): DatabaseSync {
   `);
   // A database made before a listing column existed gets the column. A listing made before `published_at` keeps a
   // null there, read as `created_at`; one made before the stay limits takes the defaults, 1 and 365 nights; one made
-  // before the tourist tax has none, 0.
-  const listingColumns = new Set(
-    (db.prepare('PRAGMA table_info(listings)').all() as unknown as { name: string }[]).map(column => column.name),
-  );
-  const addedColumns: [name: string, definition: string][] = [
+  // before the tourist tax has none, 0; one made before the booking mode is `instant`, as it always was.
+  const addColumnsMissing = (table: string, addedColumns: [name: string, definition: string][]): void => {
+    const columns = new Set(
+      (db.prepare(`PRAGMA table_info(${table})`).all() as unknown as { name: string }[]).map(column => column.name),
+    );
+    for (const [name, definition] of addedColumns) {
+      if (!columns.has(name)) {
+        db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${definition};`);
+      }
+    }
+  };
+  addColumnsMissing('listings', [
     ['published_at', 'TEXT'],
     ['min_nights', 'INTEGER NOT NULL DEFAULT 1'],
     ['max_nights', 'INTEGER NOT NULL DEFAULT 365'],
     ['tourist_tax', 'INTEGER NOT NULL DEFAULT 0'],
-  ];
-  for (const [name, definition] of addedColumns) {
-    if (!listingColumns.has(name)) {
-      db.exec(`ALTER TABLE listings ADD COLUMN ${name} ${definition};`);
-    }
-  }
+    ['booking_mode', "TEXT NOT NULL DEFAULT 'instant'"],
+  ]);
+  // A booking made before requests existed has no expiry: only a waiting request has one.
+  addColumnsMissing('bookings', [['expires_at', 'TEXT']]);
+  db.exec('CREATE INDEX IF NOT EXISTS bookings_by_expiry ON bookings (status, expires_at);');
   return db;
 }

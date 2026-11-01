@@ -6,6 +6,7 @@ import { isProblem, isRecord, Problem } from '../listings/listing-description';
 import { ownedListing } from '../listings/listings.routes';
 import type { ListingStore } from '../listings/listing-store';
 import type { QuoteStore } from '../quotes/quote-store';
+import type { Booking } from './booking';
 import type { BookingStore } from './booking-store';
 
 const SIGN_IN_REQUIRED: Problem = { status: 401, error: 'a valid bearer token is required' };
@@ -15,6 +16,9 @@ const QUOTE_EXPIRED: Problem = { status: 409, error: 'the quote is no longer val
 const NOT_PUBLISHED: Problem = { status: 409, error: 'the listing is no longer published' };
 const NOT_BOOKABLE: Problem = { status: 409, error: 'one of the nights cannot be booked' };
 const NO_SUCH_BOOKING: Problem = { status: 404, error: 'there is no such booking' };
+const NOT_THE_HOST: Problem = { status: 403, error: 'only the host of the listing can decide on a request' };
+const REQUEST_EXPIRED: Problem = { status: 409, error: 'the request has expired' };
+const NOT_WAITING: Problem = { status: 409, error: 'the booking is not waiting for a decision' };
 const MAX_KEY_LENGTH = 255;
 
 function fail(reply: FastifyReply, problem: Problem) {
@@ -52,13 +56,15 @@ function describeIdempotencyKey(header: unknown): string | undefined | Problem {
 /**
  * Books the stay of `quoteId` for `traveller`, inside a write transaction. A key the traveller already used answers that
  * booking, and makes no new one. Otherwise the quote must be the traveller's and still valid, its listing still
- * published, and each of its nights still free.
+ * published, and each of its nights still free. On a listing in request mode the stay is a request, waiting
+ * `requestTtlSeconds` seconds for its host; otherwise it is confirmed at once.
  */
 function bookFromQuote(
   stores: { quotes: QuoteStore; listings: ListingStore; bookings: BookingStore },
   traveller: Account,
   quoteId: string,
   key: string | undefined,
+  requestTtlSeconds: number,
 ): { id: string } | Problem {
   const { quotes, listings, bookings } = stores;
   if (key !== undefined) {
@@ -82,13 +88,54 @@ function bookFromQuote(
   if (listings.unavailableNights(listing.id, quote.checkIn, quote.checkOut).size > 0) {
     return NOT_BOOKABLE;
   }
-  const id = bookings.create({ quote, travellerId: traveller.id, hostId: listing.hostId, idempotencyKey: key });
+  const requestExpiresAt =
+    listing.bookingMode === 'request' ? new Date(Date.now() + requestTtlSeconds * 1000).toISOString() : undefined;
+  const id = bookings.create({
+    quote,
+    travellerId: traveller.id,
+    hostId: listing.hostId,
+    idempotencyKey: key,
+    requestExpiresAt,
+  });
   return { id };
 }
 
 /**
+ * The host's decision on a request: accepted (confirmed) or declined. Inside a write transaction. Only the host of the
+ * listing decides, and only while the request is waiting: one that has expired, or was decided already, is refused. The
+ * traveller sees the booking but cannot decide on it; anyone else is told there is no such booking.
+ */
+function decideRequest(
+  bookings: BookingStore,
+  account: Account,
+  id: string,
+  decision: 'accept' | 'decline',
+): Booking | Problem {
+  const booking = bookings.find(id);
+  if (!booking || (booking.travellerId !== account.id && booking.hostId !== account.id)) {
+    return NO_SUCH_BOOKING;
+  }
+  if (booking.hostId !== account.id) {
+    return NOT_THE_HOST;
+  }
+  if (booking.status === 'expired') {
+    return REQUEST_EXPIRED;
+  }
+  if (booking.status !== 'requested') {
+    return NOT_WAITING;
+  }
+  if (decision === 'accept') {
+    bookings.confirm(id);
+  } else {
+    bookings.decline(id);
+  }
+  return bookings.find(id) ?? NO_SUCH_BOOKING;
+}
+
+/**
  * Registers the booking routes on `api`, which is already under the API prefix. A booking is seen by its traveller and
- * by the host of its listing, and by nobody else.
+ * by the host of its listing, and by nobody else. A request on a listing in request mode waits `requestTtlSeconds`
+ * seconds for its host to accept or decline it.
  */
 export function registerBookingRoutes(
   api: FastifyInstance,
@@ -96,6 +143,7 @@ export function registerBookingRoutes(
   quotes: QuoteStore,
   listings: ListingStore,
   accounts: AccountStore,
+  requestTtlSeconds: number,
 ): void {
   api.post('/bookings', async (request, reply) => {
     const traveller = accountOf(accounts, request.headers.authorization);
@@ -112,7 +160,7 @@ export function registerBookingRoutes(
     }
     try {
       const outcome = bookings.transaction(() =>
-        bookFromQuote({ quotes, listings, bookings }, traveller, quoteId, key),
+        bookFromQuote({ quotes, listings, bookings }, traveller, quoteId, key, requestTtlSeconds),
       );
       if (isProblem(outcome)) {
         return fail(reply, outcome);
@@ -147,6 +195,21 @@ export function registerBookingRoutes(
     }
     return reply.code(200).send(booking);
   });
+
+  // The host accepts or declines a waiting request. Each answers the booking as it now is.
+  for (const decision of ['accept', 'decline'] as const) {
+    api.post<{ Params: { id: string } }>(`/bookings/:id/${decision}`, async (request, reply) => {
+      const account = accountOf(accounts, request.headers.authorization);
+      if (!account) {
+        return fail(reply, SIGN_IN_REQUIRED);
+      }
+      const outcome = bookings.transaction(() => decideRequest(bookings, account, request.params.id, decision));
+      if (isProblem(outcome)) {
+        return fail(reply, outcome);
+      }
+      return reply.code(200).send(outcome);
+    });
+  }
 
   // The bookings of a listing, for its host only: the same rule as for changing the listing.
   api.get<{ Params: { id: string } }>('/listings/:id/bookings', async (request, reply) => {

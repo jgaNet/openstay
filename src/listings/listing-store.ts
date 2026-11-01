@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
+import { expireRequests } from '../bookings/request-expiry';
 import { transaction } from '../database';
 import type { StayLimits } from './calendar';
-import { CancellationPolicy, Listing, ListingDescription, ListingStatus } from './listing';
+import { BookingMode, CancellationPolicy, Listing, ListingDescription, ListingStatus } from './listing';
 import type { StaySearch } from './listing-search';
 
 interface ListingRow {
@@ -18,6 +19,7 @@ interface ListingRow {
   min_nights: number;
   max_nights: number;
   tourist_tax: number;
+  booking_mode: BookingMode;
 }
 
 function toListing(row: ListingRow): Listing {
@@ -34,6 +36,7 @@ function toListing(row: ListingRow): Listing {
     minNights: row.min_nights,
     maxNights: row.max_nights,
     touristTax: row.tourist_tax,
+    bookingMode: row.booking_mode,
   };
 }
 
@@ -97,6 +100,11 @@ export class ListingStore {
       .run(limits.minNights, limits.maxNights, id);
   }
 
+  /** Records how a stay of the listing is booked. A request already made stays a request. */
+  setBookingMode(id: string, mode: BookingMode): void {
+    this.db.prepare('UPDATE listings SET booking_mode = ? WHERE id = ?').run(mode, id);
+  }
+
   /** Records the tourist tax per guest and per night, in cents. */
   setTouristTax(id: string, perGuestPerNight: number): void {
     this.db.prepare('UPDATE listings SET tourist_tax = ? WHERE id = ?').run(perGuestPerNight, id);
@@ -110,6 +118,7 @@ export class ListingStore {
     const booked = this.db.prepare('SELECT 1 FROM booked_nights WHERE listing_id = ? AND night = ?');
     const insert = this.db.prepare('INSERT OR IGNORE INTO blocked_nights (listing_id, night) VALUES (?, ?)');
     return transaction(this.db, () => {
+      expireRequests(this.db);
       if (nights.some(night => booked.get(id, night) !== undefined)) {
         return false;
       }
@@ -130,6 +139,7 @@ export class ListingStore {
    * traveller.
    */
   unavailableNights(id: string, from: string, to: string): Set<string> {
+    expireRequests(this.db);
     const rows = this.db
       .prepare(
         `SELECT night FROM blocked_nights WHERE listing_id = ? AND night >= ? AND night < ?
@@ -144,9 +154,10 @@ export class ListingStore {
    * The published listings in `city` (whatever its case) with room for `guests`, in the order a search gives them:
    * the lowest nightly price first, then the one published first, then by id. With a `stay`, a listing is left out
    * when one of the stay's nights is blocked or booked, or when the stay is shorter or longer than the listing's stay
-   * limits.
+   * limits. A night of a request that has expired is free.
    */
   searchPublished(city: string, guests: number, stay?: StaySearch): Listing[] {
+    expireRequests(this.db);
     const conditions = ["status = 'published'", 'capacity >= ?', 'fold_case(city) = fold_case(?)'];
     const values: (string | number)[] = [guests, city];
     if (stay !== undefined) {

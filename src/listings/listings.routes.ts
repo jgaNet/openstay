@@ -2,7 +2,14 @@ import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { Account, AccountStore } from '../accounts/account-store';
 import { accountOf } from '../accounts/authentication';
 import { calendarOf, describeNights, describeStayLimits } from './calendar';
-import { describeListing, describeTouristTax, isProblem, isRecord, Problem } from './listing-description';
+import {
+  describeBookingMode,
+  describeListing,
+  describeTouristTax,
+  isProblem,
+  isRecord,
+  Problem,
+} from './listing-description';
 import { isEditable, LifecycleAction, statusAfter } from './listing-lifecycle';
 import { describeSearch } from './listing-search';
 import { Listing } from './listing';
@@ -242,6 +249,21 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
       return fail(reply, perGuestPerNight);
     }
     listings.setTouristTax(found.id, perGuestPerNight);
+    return reply.code(200).send(listings.find(found.id));
+  });
+
+  // The booking mode: `instant` confirms a stay at once, `request` makes it a request the host decides on. It may change
+  // at any time; a request already made stays a request.
+  api.put<{ Params: { id: string } }>('/listings/:id/booking-mode', async (request, reply) => {
+    const found = changeableListing(listings, accounts, request.params.id, request.headers.authorization);
+    if (isProblem(found)) {
+      return fail(reply, found);
+    }
+    const mode = describeBookingMode(request.body);
+    if (isProblem(mode)) {
+      return fail(reply, mode);
+    }
+    listings.setBookingMode(found.id, mode);
     return reply.code(200).send(listings.find(found.id));
   });
 }

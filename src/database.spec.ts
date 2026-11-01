@@ -65,4 +65,37 @@ describe('the database', () => {
     ).toHaveLength(1);
     db.close();
   });
+
+  it('gives a listing made before the booking mode existed the instant mode, and a booking made before requests no expiry', () => {
+    const old = new DatabaseSync(path);
+    old.exec(`
+      CREATE TABLE listings (
+        id TEXT PRIMARY KEY, host_id TEXT NOT NULL, title TEXT NOT NULL, city TEXT NOT NULL,
+        capacity INTEGER NOT NULL, nightly_price INTEGER NOT NULL, cleaning_fee INTEGER NOT NULL,
+        cancellation_policy TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL, published_at TEXT,
+        min_nights INTEGER NOT NULL DEFAULT 1, max_nights INTEGER NOT NULL DEFAULT 365,
+        tourist_tax INTEGER NOT NULL DEFAULT 0
+      );
+      INSERT INTO listings VALUES ('old', 'host', 'Old place', 'Lisbon', 2, 12000, 0, 'flexible', 'published', '2026-01-01T00:00:00.000Z', NULL, 1, 365, 0);
+      CREATE TABLE bookings (
+        id TEXT PRIMARY KEY, quote_id TEXT NOT NULL UNIQUE, listing_id TEXT NOT NULL, traveller_id TEXT NOT NULL,
+        host_id TEXT NOT NULL, check_in TEXT NOT NULL, check_out TEXT NOT NULL, guests INTEGER NOT NULL,
+        lines TEXT NOT NULL, total INTEGER NOT NULL, cancellation_policy TEXT NOT NULL, status TEXT NOT NULL,
+        idempotency_key TEXT, created_at TEXT NOT NULL
+      );
+      INSERT INTO bookings VALUES ('b1', 'q1', 'old', 'traveller', 'host', '2026-02-01', '2026-02-03', 1, '[]', 24000,
+        'flexible', 'confirmed', NULL, '2026-01-02T00:00:00.000Z');
+    `);
+    old.close();
+
+    const db = openDatabase(path);
+    expect(db.prepare("SELECT booking_mode FROM listings WHERE id = 'old'").get()).toEqual({ booking_mode: 'instant' });
+    expect(db.prepare("SELECT status, expires_at FROM bookings WHERE id = 'b1'").get()).toEqual({
+      status: 'confirmed',
+      expires_at: null,
+    });
+    db.close();
+
+    openDatabase(path).close();
+  });
 });

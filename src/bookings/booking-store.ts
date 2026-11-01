@@ -4,7 +4,8 @@ import { transaction } from '../database';
 import { nightsBetween } from '../listings/dates';
 import type { CancellationPolicy } from '../listings/listing';
 import type { Quote, QuoteLine } from '../quotes/quote';
-import type { Booking } from './booking';
+import type { Booking, BookingStatus } from './booking';
+import { expireRequests } from './request-expiry';
 
 interface BookingRow {
   id: string;
@@ -17,19 +18,24 @@ interface BookingRow {
   lines: string;
   total: number;
   cancellation_policy: CancellationPolicy;
-  status: 'confirmed';
+  status: BookingStatus;
+  expires_at: string | null;
 }
 
-/** What a booking is made of: the quote it is made from, who made it, and the key the traveller sent, if any. */
+/**
+ * What a booking is made of: the quote it is made from, who made it, and the key the traveller sent, if any. With
+ * `requestExpiresAt` it is a request, waiting until then for its host; without it, the stay is confirmed at once.
+ */
 export interface NewBooking {
   readonly quote: Quote;
   readonly travellerId: string;
   readonly hostId: string;
   readonly idempotencyKey?: string;
+  readonly requestExpiresAt?: string;
 }
 
 function toBooking(row: BookingRow): Booking {
-  return {
+  const booking: Booking = {
     id: row.id,
     listingId: row.listing_id,
     travellerId: row.traveller_id,
@@ -42,9 +48,14 @@ function toBooking(row: BookingRow): Booking {
     cancellationPolicy: row.cancellation_policy,
     status: row.status,
   };
+  return row.status === 'requested' && row.expires_at !== null ? { ...booking, expiresAt: row.expires_at } : booking;
 }
 
-/** Reads and writes bookings, and the nights they take, in the database. A booking is written once and never changed. */
+/**
+ * Reads and writes bookings, and the nights they take, in the database. A booking is written once; after that only its
+ * status changes, when its request is accepted, declined or expires. Its stay never changes. Every read first expires the
+ * requests whose time has run out.
+ */
 export class BookingStore {
   constructor(private readonly db: DatabaseSync) {}
 
@@ -57,17 +68,19 @@ export class BookingStore {
   }
 
   /**
-   * Keeps the booking and takes each of its nights, and returns its id. Call it inside `transaction`. A night already
-   * booked for the listing makes it throw a unique violation, and then nothing is kept.
+   * Keeps the booking and takes each of its nights, and returns its id. A request takes its nights until it is decided
+   * or expires. Call it inside `transaction`. A night already booked for the listing makes it throw a unique violation,
+   * and then nothing is kept.
    */
   create(booking: NewBooking): string {
+    expireRequests(this.db);
     const id = randomUUID();
     const { quote } = booking;
     this.db
       .prepare(
         `INSERT INTO bookings (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, lines, total,
-                               cancellation_policy, status, idempotency_key, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', ?, ?)`,
+                               cancellation_policy, status, idempotency_key, created_at, expires_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -81,8 +94,10 @@ export class BookingStore {
         JSON.stringify(quote.lines),
         quote.total,
         quote.cancellationPolicy,
+        booking.requestExpiresAt === undefined ? 'confirmed' : 'requested',
         booking.idempotencyKey ?? null,
         new Date().toISOString(),
+        booking.requestExpiresAt ?? null,
       );
     const takeNight = this.db.prepare('INSERT INTO booked_nights (listing_id, night, booking_id) VALUES (?, ?, ?)');
     for (const night of nightsBetween(quote.checkIn, quote.checkOut)) {
@@ -91,13 +106,26 @@ export class BookingStore {
     return id;
   }
 
+  /** Confirms a waiting request: the stay is booked, and keeps its nights. Call it inside `transaction`. */
+  confirm(id: string): void {
+    this.db.prepare("UPDATE bookings SET status = 'confirmed' WHERE id = ?").run(id);
+  }
+
+  /** Declines a waiting request: its nights are free again. Call it inside `transaction`. */
+  decline(id: string): void {
+    this.db.prepare('DELETE FROM booked_nights WHERE booking_id = ?').run(id);
+    this.db.prepare("UPDATE bookings SET status = 'declined' WHERE id = ?").run(id);
+  }
+
   find(id: string): Booking | undefined {
+    expireRequests(this.db);
     const row = this.db.prepare('SELECT * FROM bookings WHERE id = ?').get(id) as BookingRow | undefined;
     return row && toBooking(row);
   }
 
   /** The booking the traveller made with `key`, if there is one. Keys are the traveller's own: another's are not seen. */
   findByIdempotencyKey(travellerId: string, key: string): Booking | undefined {
+    expireRequests(this.db);
     const row = this.db
       .prepare('SELECT * FROM bookings WHERE traveller_id = ? AND idempotency_key = ?')
       .get(travellerId, key) as BookingRow | undefined;
@@ -106,6 +134,7 @@ export class BookingStore {
 
   /** The traveller's bookings, the most recently made first. */
   listByTraveller(travellerId: string): Booking[] {
+    expireRequests(this.db);
     const rows = this.db
       .prepare('SELECT * FROM bookings WHERE traveller_id = ? ORDER BY created_at DESC, rowid DESC')
       .all(travellerId) as unknown as BookingRow[];
@@ -114,6 +143,7 @@ export class BookingStore {
 
   /** The bookings of a listing, the most recently made first. */
   listByListing(listingId: string): Booking[] {
+    expireRequests(this.db);
     const rows = this.db
       .prepare('SELECT * FROM bookings WHERE listing_id = ? ORDER BY created_at DESC, rowid DESC')
       .all(listingId) as unknown as BookingRow[];

@@ -1,4 +1,4 @@
-import { CANCELLATION_POLICIES, CancellationPolicy, ListingDescription } from './listing';
+import { BOOKING_MODES, BookingMode, CANCELLATION_POLICIES, CancellationPolicy, ListingDescription } from './listing';
 
 export const MAX_TITLE_LENGTH = 100;
 export const MAX_CAPACITY = 16;
@@ -20,6 +20,10 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isPolicy(value: string): value is CancellationPolicy {
   return (CANCELLATION_POLICIES as readonly string[]).includes(value);
+}
+
+function isBookingMode(value: string): value is BookingMode {
+  return (BOOKING_MODES as readonly string[]).includes(value);
 }
 
 /**
@@ -92,4 +96,22 @@ export function describeTouristTax(body: unknown): number | Problem {
     return { status: 422, error: 'perGuestPerNight must be a whole number of cents, 0 or more' };
   }
   return perGuestPerNight;
+}
+
+/**
+ * Reads the booking mode from a request body: `instant` or `request`. A value of the wrong JSON type is a 400; a mode
+ * that is neither is a 422.
+ */
+export function describeBookingMode(body: unknown): BookingMode | Problem {
+  if (!isRecord(body)) {
+    return { status: 400, error: 'the body must be a JSON object' };
+  }
+  const { mode } = body;
+  if (typeof mode !== 'string') {
+    return { status: 400, error: 'mode must be a string' };
+  }
+  if (!isBookingMode(mode)) {
+    return { status: 422, error: `the booking mode must be one of: ${BOOKING_MODES.join(', ')}` };
+  }
+  return mode;
 }

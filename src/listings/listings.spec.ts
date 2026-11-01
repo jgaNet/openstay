@@ -107,6 +107,7 @@ describe('listings', () => {
           minNights: 1,
           maxNights: 365,
           touristTax: 0,
+          bookingMode: 'instant',
         },
       });
     });
@@ -191,7 +192,16 @@ describe('listings', () => {
       expect(reply.status).toBe(200);
       expect(await read(id, host.token)).toEqual({
         status: 200,
-        body: { id, hostId: host.id, ...replaced, status: 'draft', minNights: 1, maxNights: 365, touristTax: 0 },
+        body: {
+          id,
+          hostId: host.id,
+          ...replaced,
+          status: 'draft',
+          minNights: 1,
+          maxNights: 365,
+          touristTax: 0,
+          bookingMode: 'instant',
+        },
       });
     });
 
@@ -324,6 +334,7 @@ describe('listings', () => {
         minNights: 1,
         maxNights: 365,
         touristTax: 0,
+        bookingMode: 'instant',
       });
     });
 
@@ -367,6 +378,7 @@ describe('listings', () => {
         minNights: 1,
         maxNights: 365,
         touristTax: 0,
+        bookingMode: 'instant',
       });
     });
   });

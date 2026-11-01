@@ -4,6 +4,10 @@ export type CancellationPolicy = (typeof CANCELLATION_POLICIES)[number];
 export const LISTING_STATUSES = ['draft', 'published', 'suspended', 'archived'] as const;
 export type ListingStatus = (typeof LISTING_STATUSES)[number];
 
+/** `instant`: a stay is confirmed at once. `request`: a stay is requested, and its host accepts or declines it. */
+export const BOOKING_MODES = ['instant', 'request'] as const;
+export type BookingMode = (typeof BOOKING_MODES)[number];
+
 /** What a host says about a place: every field a host sets, and what `PUT` replaces. Money is in cents. */
 export interface ListingDescription {
   readonly title: string;
@@ -23,4 +27,6 @@ export interface Listing extends ListingDescription {
   readonly maxNights: number;
   /** The city's tourist tax per guest and per night, in cents. 0 until the host declares one. */
   readonly touristTax: number;
+  /** How a stay is booked. `instant` until the host says otherwise. */
+  readonly bookingMode: BookingMode;
 }
