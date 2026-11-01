@@ -1,3 +1,6 @@
+import type { Amenity } from './amenities';
+import type { HouseRules } from './house-rules';
+
 export const CANCELLATION_POLICIES = ['flexible', 'moderate', 'strict'] as const;
 export type CancellationPolicy = (typeof CANCELLATION_POLICIES)[number];
 
@@ -29,4 +32,8 @@ export interface Listing extends ListingDescription {
   readonly touristTax: number;
   /** How a stay is booked. `instant` until the host says otherwise. */
   readonly bookingMode: BookingMode;
+  /** The amenities the host declares, in the order of `AMENITIES`. None until declared. */
+  readonly amenities: readonly Amenity[];
+  /** The house rules the host declares. The defaults until declared. */
+  readonly houseRules: HouseRules;
 }

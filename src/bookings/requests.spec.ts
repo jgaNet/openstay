@@ -160,6 +160,7 @@ describe('requests to book', () => {
         lines: quote.lines,
         total: quote.total,
         cancellationPolicy: 'moderate',
+        houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
         status: 'requested',
         expiresAt: expect.any(String),
       });

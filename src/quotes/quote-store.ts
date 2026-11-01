@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
+import type { HouseRules } from '../listings/house-rules';
 import type { CancellationPolicy } from '../listings/listing';
 import type { Quote, QuoteLine } from './quote';
 
@@ -15,6 +16,7 @@ interface QuoteRow {
   total: number;
   cancellation_policy: CancellationPolicy;
   valid_until: string;
+  house_rules: string;
 }
 
 /** A quote as kept, with the account that asked for it. */
@@ -33,8 +35,8 @@ export class QuoteStore {
     this.db
       .prepare(
         `INSERT INTO quotes (id, listing_id, requester_id, check_in, check_out, guests, nights, lines, total,
-                             cancellation_policy, created_at, valid_until)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                             cancellation_policy, created_at, valid_until, house_rules)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -49,6 +51,7 @@ export class QuoteStore {
         quote.cancellationPolicy,
         new Date().toISOString(),
         quote.validUntil,
+        JSON.stringify(quote.houseRules),
       );
     return id;
   }
@@ -71,6 +74,7 @@ export class QuoteStore {
         total: row.total,
         cancellationPolicy: row.cancellation_policy,
         validUntil: row.valid_until,
+        houseRules: JSON.parse(row.house_rules) as HouseRules,
       },
     };
   }

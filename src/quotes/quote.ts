@@ -1,3 +1,4 @@
+import type { HouseRules } from '../listings/house-rules';
 import type { CancellationPolicy } from '../listings/listing';
 
 /** Who a line of a quote is for: the host, an external body such as the city, or the platform. */
@@ -23,4 +24,6 @@ export interface Quote {
   readonly total: number;
   readonly cancellationPolicy: CancellationPolicy;
   readonly validUntil: string;
+  /** The house rules of the listing when the quote was given. */
+  readonly houseRules: HouseRules;
 }

@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { DEFAULT_HOUSE_RULES } from './listings/house-rules';
 
 /**
  * Runs `work` in one write transaction. The write lock is taken before `work` reads anything, so no other connection, in
@@ -171,7 +172,11 @@ export function openDatabase(path: string): DatabaseSync {
     ['max_nights', 'INTEGER NOT NULL DEFAULT 365'],
     ['tourist_tax', 'INTEGER NOT NULL DEFAULT 0'],
     ['booking_mode', "TEXT NOT NULL DEFAULT 'instant'"],
+    ['amenities', "TEXT NOT NULL DEFAULT '[]'"],
+    ['house_rules', `TEXT NOT NULL DEFAULT '${JSON.stringify(DEFAULT_HOUSE_RULES)}'`],
   ]);
+  // A quote and a booking made before house rules existed show the defaults, the rules every listing had then.
+  addColumnsMissing('quotes', [['house_rules', `TEXT NOT NULL DEFAULT '${JSON.stringify(DEFAULT_HOUSE_RULES)}'`]]);
   // A booking made before requests existed has no expiry: only a waiting request has one. One made before cancellations
   // has none of the cancellation columns: only a cancelled booking has them.
   addColumnsMissing('bookings', [
@@ -179,6 +184,7 @@ export function openDatabase(path: string): DatabaseSync {
     ['cancelled_by', 'TEXT'],
     ['cancelled_at', 'TEXT'],
     ['refundable', 'INTEGER'],
+    ['house_rules', `TEXT NOT NULL DEFAULT '${JSON.stringify(DEFAULT_HOUSE_RULES)}'`],
   ]);
   db.exec('CREATE INDEX IF NOT EXISTS bookings_by_expiry ON bookings (status, expires_at);');
   // A booking made before the history existed has one entry, for the state it is in now, so that its history starts

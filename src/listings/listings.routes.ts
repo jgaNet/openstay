@@ -10,6 +10,8 @@ import {
   isRecord,
   Problem,
 } from './listing-description';
+import { describeAmenities } from './amenities';
+import { describeHouseRules } from './house-rules';
 import { isEditable, LifecycleAction, statusAfter } from './listing-lifecycle';
 import { describeSearch } from './listing-search';
 import { Listing } from './listing';
@@ -264,6 +266,35 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
       return fail(reply, mode);
     }
     listings.setBookingMode(found.id, mode);
+    return reply.code(200).send(listings.find(found.id));
+  });
+
+  // The amenities: the host declares the whole set, from the list in `amenities.ts`. It replaces the set declared before;
+  // an empty list declares none.
+  api.put<{ Params: { id: string } }>('/listings/:id/amenities', async (request, reply) => {
+    const found = changeableListing(listings, accounts, request.params.id, request.headers.authorization);
+    if (isProblem(found)) {
+      return fail(reply, found);
+    }
+    const amenities = describeAmenities(request.body);
+    if (isProblem(amenities)) {
+      return fail(reply, amenities);
+    }
+    listings.setAmenities(found.id, amenities);
+    return reply.code(200).send(listings.find(found.id));
+  });
+
+  // The house rules: the host declares all of them at once, and they replace the ones declared before.
+  api.put<{ Params: { id: string } }>('/listings/:id/house-rules', async (request, reply) => {
+    const found = changeableListing(listings, accounts, request.params.id, request.headers.authorization);
+    if (isProblem(found)) {
+      return fail(reply, found);
+    }
+    const rules = describeHouseRules(request.body);
+    if (isProblem(rules)) {
+      return fail(reply, rules);
+    }
+    listings.setHouseRules(found.id, rules);
     return reply.code(200).send(listings.find(found.id));
   });
 }

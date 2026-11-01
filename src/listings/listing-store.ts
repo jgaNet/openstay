@@ -3,6 +3,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import { expireRequests } from '../bookings/request-expiry';
 import { transaction } from '../database';
 import type { StayLimits } from './calendar';
+import { Amenity, AMENITIES } from './amenities';
+import { HouseRules } from './house-rules';
 import { BookingMode, CancellationPolicy, Listing, ListingDescription, ListingStatus } from './listing';
 import type { StaySearch } from './listing-search';
 
@@ -20,6 +22,8 @@ interface ListingRow {
   max_nights: number;
   tourist_tax: number;
   booking_mode: BookingMode;
+  amenities: string;
+  house_rules: string;
 }
 
 function toListing(row: ListingRow): Listing {
@@ -37,6 +41,8 @@ function toListing(row: ListingRow): Listing {
     maxNights: row.max_nights,
     touristTax: row.tourist_tax,
     bookingMode: row.booking_mode,
+    amenities: JSON.parse(row.amenities) as Amenity[],
+    houseRules: JSON.parse(row.house_rules) as HouseRules,
   };
 }
 
@@ -108,6 +114,17 @@ export class ListingStore {
   /** Records the tourist tax per guest and per night, in cents. */
   setTouristTax(id: string, perGuestPerNight: number): void {
     this.db.prepare('UPDATE listings SET tourist_tax = ? WHERE id = ?').run(perGuestPerNight, id);
+  }
+
+  /** Replaces the amenities of a listing. They are kept in the order of `AMENITIES`. */
+  setAmenities(id: string, amenities: readonly Amenity[]): void {
+    const ordered = AMENITIES.filter(amenity => amenities.includes(amenity));
+    this.db.prepare('UPDATE listings SET amenities = ? WHERE id = ?').run(JSON.stringify(ordered), id);
+  }
+
+  /** Replaces the house rules of a listing. */
+  setHouseRules(id: string, rules: HouseRules): void {
+    this.db.prepare('UPDATE listings SET house_rules = ? WHERE id = ?').run(JSON.stringify(rules), id);
   }
 
   /**

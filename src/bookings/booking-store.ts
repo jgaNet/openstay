@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { transaction } from '../database';
 import { nightsBetween } from '../listings/dates';
+import type { HouseRules } from '../listings/house-rules';
 import type { CancellationPolicy } from '../listings/listing';
 import type { Quote, QuoteLine } from '../quotes/quote';
 import type { Booking, BookingStatus, Cancellation, CancelledBy } from './booking';
@@ -25,6 +26,7 @@ interface BookingRow {
   cancelled_by: CancelledBy | null;
   cancelled_at: string | null;
   refundable: number | null;
+  house_rules: string;
 }
 
 /**
@@ -51,6 +53,7 @@ function toBooking(row: BookingRow): Booking {
     lines: JSON.parse(row.lines) as QuoteLine[],
     total: row.total,
     cancellationPolicy: row.cancellation_policy,
+    houseRules: JSON.parse(row.house_rules) as HouseRules,
     status: row.status,
   };
   if (row.status === 'requested' && row.expires_at !== null) {
@@ -97,8 +100,8 @@ export class BookingStore {
     this.db
       .prepare(
         `INSERT INTO bookings (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, lines, total,
-                               cancellation_policy, status, idempotency_key, created_at, expires_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                               cancellation_policy, status, idempotency_key, created_at, expires_at, house_rules)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -116,6 +119,7 @@ export class BookingStore {
         booking.idempotencyKey ?? null,
         createdAt,
         booking.requestExpiresAt ?? null,
+        JSON.stringify(quote.houseRules),
       );
     // A request is made by its traveller; a stay confirmed at once is made by nobody.
     recordChange(this.db, id, isRequest ? 'requested' : 'confirmed', isRequest ? booking.travellerId : null, createdAt);

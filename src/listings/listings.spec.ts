@@ -108,6 +108,8 @@ describe('listings', () => {
           maxNights: 365,
           touristTax: 0,
           bookingMode: 'instant',
+          amenities: [],
+          houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
         },
       });
     });
@@ -201,6 +203,8 @@ describe('listings', () => {
           maxNights: 365,
           touristTax: 0,
           bookingMode: 'instant',
+          amenities: [],
+          houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
         },
       });
     });
@@ -335,6 +339,8 @@ describe('listings', () => {
         maxNights: 365,
         touristTax: 0,
         bookingMode: 'instant',
+        amenities: [],
+        houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
       });
     });
 
@@ -379,6 +385,8 @@ describe('listings', () => {
         maxNights: 365,
         touristTax: 0,
         bookingMode: 'instant',
+        amenities: [],
+        houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
       });
     });
   });

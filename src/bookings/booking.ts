@@ -1,4 +1,5 @@
 import type { CancellationPolicy } from '../listings/listing';
+import type { HouseRules } from '../listings/house-rules';
 import type { QuoteLine } from '../quotes/quote';
 
 /**
@@ -45,6 +46,8 @@ export interface Booking {
   readonly lines: readonly QuoteLine[];
   readonly total: number;
   readonly cancellationPolicy: CancellationPolicy;
+  /** The house rules its quote showed, whatever the listing says afterwards. */
+  readonly houseRules: HouseRules;
   readonly status: BookingStatus;
   /** When a waiting request expires. Only a `requested` booking has it. */
   readonly expiresAt?: string;

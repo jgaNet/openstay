@@ -79,6 +79,7 @@ export function registerQuoteRoutes(
       total,
       cancellationPolicy: listing.cancellationPolicy,
       validUntil,
+      houseRules: listing.houseRules,
     });
     return reply.code(201).send({ id });
   });
