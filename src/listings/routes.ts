@@ -2,11 +2,17 @@ import type { FastifyInstance } from 'fastify';
 import { Accounts } from '../accounts/accounts';
 import { currentAccount, signedInAccount } from '../accounts/authentication';
 import { HttpError } from '../http';
-import { Listings } from './listings';
+import { Listings, parseSearch } from './listings';
 
 export function registerListingRoutes(server: FastifyInstance, accounts: Accounts, listings: Listings): void {
   const signIn = (authorization: string | undefined) =>
     signedInAccount(accounts, authorization, 'sign in to manage listings');
+
+  // Anyone may search, signed in or not, so the Authorization header is not read here.
+  server.get('/listings', async (request, reply) => {
+    const search = parseSearch(request.query as Record<string, unknown>);
+    return reply.code(200).send(listings.search(search));
+  });
 
   server.post('/listings', async (request, reply) => {
     const id = listings.create(signIn(request.headers.authorization), request.body);

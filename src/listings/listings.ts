@@ -107,6 +107,74 @@ function toListing(row: ListingRow): Listing {
   };
 }
 
+/** What a traveller searches for: a city, the stay when one is given, and the number of guests. */
+export interface Search {
+  city: string;
+  /** Both are given together, as `YYYY-MM-DD`; the stay is the nights from `checkIn` up to `checkOut`. */
+  checkIn?: string;
+  checkOut?: string;
+  guests: number;
+}
+
+const DATE_SHAPE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A query-string value given once. Not given is `undefined`; given more than once is `400`. */
+function queryValue(query: Record<string, unknown>, name: string): string | undefined {
+  const value = query[name];
+  if (value === undefined || typeof value === 'string') {
+    return value;
+  }
+  throw new HttpError(400, `${name} must be given once`);
+}
+
+/** A calendar date written `YYYY-MM-DD` that exists. Anything else is `400`. Answers the date's time in milliseconds. */
+function parseDate(value: string, name: string): number {
+  const time = DATE_SHAPE.test(value) ? Date.parse(`${value}T00:00:00Z`) : NaN;
+  if (!Number.isFinite(time) || new Date(time).toISOString().slice(0, 10) !== value) {
+    throw new HttpError(400, `${name} must be a date as YYYY-MM-DD`);
+  }
+  return time;
+}
+
+/**
+ * Checks a search. A search that makes no sense is `400`: no city, a check-in without a check-out or the
+ * reverse, a check-out on or before the check-in, or fewer than one guest. Guests default to 1.
+ */
+export function parseSearch(query: Record<string, unknown>): Search {
+  const city = queryValue(query, 'city');
+  if (city === undefined || city.trim() === '') {
+    throw new HttpError(400, 'city is required');
+  }
+
+  const checkIn = queryValue(query, 'checkIn');
+  const checkOut = queryValue(query, 'checkOut');
+  if ((checkIn === undefined) !== (checkOut === undefined)) {
+    throw new HttpError(400, 'checkIn and checkOut must be given together');
+  }
+  if (checkIn !== undefined && checkOut !== undefined) {
+    if (parseDate(checkOut, 'checkOut') <= parseDate(checkIn, 'checkIn')) {
+      throw new HttpError(400, 'checkOut must be after checkIn: a stay is at least one night');
+    }
+  }
+
+  const guests = queryValue(query, 'guests');
+  if (guests !== undefined && (!/^\d+$/.test(guests) || Number(guests) < 1)) {
+    throw new HttpError(400, 'guests must be a whole number, 1 or more');
+  }
+
+  return {
+    city: city.trim(),
+    checkIn,
+    checkOut,
+    guests: guests === undefined ? 1 : Number(guests),
+  };
+}
+
+/** Cities are compared without their case, and without the spaces around them. */
+function cityKey(city: string): string {
+  return city.trim().normalize('NFC').toLowerCase();
+}
+
 function now(): string {
   return new Date().toISOString();
 }
@@ -197,6 +265,22 @@ export class Listings {
     return this.move(actor, id, 'archive', ['draft', 'published', 'suspended'], 'archived');
   }
 
+  /**
+   * The published listings in the searched city that take the guests, in the order the product states:
+   * the lowest nightly price first, then the listing published first, then by id. Anyone may search.
+   */
+  search(search: Search): Listing[] {
+    const wanted = cityKey(search.city);
+    const rows = this.database
+      .prepare(
+        `SELECT * FROM listings
+          WHERE status = 'published' AND capacity >= ?
+          ORDER BY nightly_price ASC, published_at ASC, id ASC`,
+      )
+      .all(search.guests) as unknown as ListingRow[];
+    return rows.filter(row => cityKey(row.city) === wanted).map(toListing);
+  }
+
   /** The host's own listings, whatever their state, the most recently created first. */
   listMine(actor: Account): Listing[] {
     if (!actor.roles.includes('host')) {
@@ -213,7 +297,10 @@ export class Listings {
     if (!from.includes(listing.status)) {
       throw new HttpError(409, `cannot ${action}: the listing is ${listing.status}`);
     }
-    this.database.prepare('UPDATE listings SET status = ? WHERE id = ?').run(to, id);
+    // Publishing dates the listing; any other move keeps the date of its last publication.
+    this.database
+      .prepare('UPDATE listings SET status = ?, published_at = COALESCE(?, published_at) WHERE id = ?')
+      .run(to, to === 'published' ? now() : null, id);
     return this.find(id)!;
   }
 

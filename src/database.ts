@@ -32,6 +32,9 @@ const MIGRATIONS: readonly string[] = [
      created_at          TEXT NOT NULL
    );
    CREATE INDEX listings_by_host ON listings (host_id, created_at);`,
+  `ALTER TABLE listings ADD COLUMN published_at TEXT;
+   -- Listings published before this migration are dated by when they were created: nothing better is kept.
+   UPDATE listings SET published_at = created_at WHERE status = 'published';`,
 ];
 
 /**

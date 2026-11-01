@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { Application, createApplication } from '../app';
 
 interface Reply {
@@ -461,6 +462,201 @@ describe('listings', () => {
     it('refuses a signed-out caller with 401', async () => {
       await start();
       expect((await request('GET', '/listings/mine')).status).toBe(401);
+    });
+  });
+
+  describe('searching', () => {
+    const search = (query: string, token?: string) => request('GET', `/listings${query}`, { token });
+    const idsOf = (reply: Reply): string[] => reply.body.map((listing: { id: string }) => listing.id);
+
+    /** Creates a listing for `token` and publishes it. */
+    async function publishedId(token: string, overrides: Record<string, unknown> = {}): Promise<string> {
+      const id = await createdId(token, overrides);
+      expect((await request('POST', `/listings/${id}/publish`, { token })).status).toBe(200);
+      return id;
+    }
+
+    /** Lets the clock move on, so that two publications are dated apart. */
+    const later = () => new Promise(resolve => setTimeout(resolve, 5));
+
+    it('finds a published listing in the city as a listing, with the fields a traveller needs', async () => {
+      await start();
+      const token = await host();
+      const id = await publishedId(token, { title: 'Harbour loft' });
+      const reply = await search('?city=Lisbon');
+      expect(reply.status).toBe(200);
+      expect(reply.body).toEqual([
+        { id, hostId: expect.any(String), ...DESCRIPTION, title: 'Harbour loft', status: 'published' },
+      ]);
+      expect(Object.keys(reply.body[0]).sort()).toEqual(
+        [
+          'cancellationPolicy',
+          'capacity',
+          'city',
+          'cleaningFee',
+          'hostId',
+          'id',
+          'nightlyPrice',
+          'status',
+          'title',
+        ].sort(),
+      );
+    });
+
+    it('anyone may search: signed out, signed in as a traveller, or as the host', async () => {
+      await start();
+      const token = await host();
+      const id = await publishedId(token);
+      expect(idsOf(await search('?city=Lisbon'))).toEqual([id]);
+      expect(idsOf(await search('?city=Lisbon', await traveller()))).toEqual([id]);
+      expect(idsOf(await search('?city=Lisbon', token))).toEqual([id]);
+      // A token that proves nothing is not a reason to refuse an anonymous search.
+      expect((await search('?city=Lisbon', 'not-a-real-token')).status).toBe(200);
+    });
+
+    it('never finds a draft, a suspended or an archived listing', async () => {
+      await start();
+      const token = await host();
+      await createdId(token, { city: 'Lisbon' });
+      const suspended = await publishedId(token);
+      await request('POST', `/listings/${suspended}/suspend`, { token });
+      const archived = await publishedId(token);
+      await request('POST', `/listings/${archived}/archive`, { token });
+      const live = await publishedId(token);
+
+      expect(idsOf(await search('?city=Lisbon'))).toEqual([live]);
+    });
+
+    it('finds only the listings in the city asked for', async () => {
+      await start();
+      const token = await host();
+      const lisbon = await publishedId(token, { city: 'Lisbon' });
+      await publishedId(token, { city: 'Porto' });
+      expect(idsOf(await search('?city=Lisbon'))).toEqual([lisbon]);
+      expect(idsOf(await search('?city=Lisb'))).toEqual([]);
+    });
+
+    it('matches the city whatever its case, and without the spaces around it', async () => {
+      await start();
+      const token = await host();
+      const id = await publishedId(token, { city: 'Évora' });
+      for (const city of ['Évora', 'évora', 'ÉVORA', '  évora  ']) {
+        expect(idsOf(await search(`?city=${encodeURIComponent(city)}`))).toEqual([id]);
+      }
+    });
+
+    it('finds a listing that takes at least the guests asked for, and one guest when none are asked for', async () => {
+      await start();
+      const token = await host();
+      const small = await publishedId(token, { capacity: 2 });
+      const large = await publishedId(token, { capacity: 4 });
+
+      expect(new Set(idsOf(await search('?city=Lisbon')))).toEqual(new Set([small, large]));
+      expect(new Set(idsOf(await search('?city=Lisbon&guests=1')))).toEqual(new Set([small, large]));
+      expect(idsOf(await search('?city=Lisbon&guests=3'))).toEqual([large]);
+      // A capacity of exactly the guests counts.
+      expect(idsOf(await search('?city=Lisbon&guests=4'))).toEqual([large]);
+      expect(idsOf(await search('?city=Lisbon&guests=5'))).toEqual([]);
+    });
+
+    it('lists the cheapest nightly price first, whatever the order they were published in', async () => {
+      await start();
+      const token = await host();
+      const dear = await publishedId(token, { nightlyPrice: 15000 });
+      await later();
+      const cheap = await publishedId(token, { nightlyPrice: 9000 });
+      expect(idsOf(await search('?city=Lisbon'))).toEqual([cheap, dear]);
+    });
+
+    it('lists, at the same price, the listing published first, whatever the order they were created in', async () => {
+      await start();
+      const token = await host();
+      const created = await createdId(token);
+      const publishedFirst = await createdId(token);
+      expect((await request('POST', `/listings/${publishedFirst}/publish`, { token })).status).toBe(200);
+      await later();
+      expect((await request('POST', `/listings/${created}/publish`, { token })).status).toBe(200);
+      expect(idsOf(await search('?city=Lisbon'))).toEqual([publishedFirst, created]);
+    });
+
+    it('dates a listing from the latest time it was published', async () => {
+      await start();
+      const token = await host();
+      const first = await publishedId(token);
+      await later();
+      const second = await publishedId(token);
+      await later();
+      await request('POST', `/listings/${first}/suspend`, { token });
+      await request('POST', `/listings/${first}/publish`, { token });
+      expect(idsOf(await search('?city=Lisbon'))).toEqual([second, first]);
+    });
+
+    it('lists listings published at the same moment by id', async () => {
+      await start();
+      const token = await host();
+      const a = await publishedId(token);
+      const b = await publishedId(token);
+      // Two publications in the same millisecond are only reproduced by writing the dates directly.
+      const database = new DatabaseSync(databasePath);
+      database.prepare('UPDATE listings SET published_at = ? WHERE id IN (?, ?)').run('2027-01-01T00:00:00.000Z', a, b);
+      database.close();
+      expect(idsOf(await search('?city=Lisbon'))).toEqual([a, b].sort());
+    });
+
+    it('finds the listings open for the whole stay asked for', async () => {
+      await start();
+      const token = await host();
+      const id = await publishedId(token);
+      expect(idsOf(await search('?city=Lisbon&checkIn=2027-03-01&checkOut=2027-03-05&guests=2'))).toEqual([id]);
+    });
+
+    it('accepts a stay of exactly one night, and a leap day', async () => {
+      await start();
+      const token = await host();
+      await publishedId(token);
+      expect((await search('?city=Lisbon&checkIn=2027-03-01&checkOut=2027-03-02')).status).toBe(200);
+      expect((await search('?city=Lisbon&checkIn=2028-02-28&checkOut=2028-02-29')).status).toBe(200);
+    });
+
+    it('refuses a search with no city, or a blank one, with 400', async () => {
+      await start();
+      expect((await search('')).status).toBe(400);
+      expect((await search('?guests=2')).status).toBe(400);
+      expect((await search('?city=')).status).toBe(400);
+      expect((await search('?city=%20%20')).status).toBe(400);
+    });
+
+    it('refuses a city given twice with 400', async () => {
+      await start();
+      expect((await search('?city=Lisbon&city=Porto')).status).toBe(400);
+    });
+
+    it('refuses a check-in without a check-out, or a check-out without a check-in, with 400', async () => {
+      await start();
+      expect((await search('?city=Lisbon&checkIn=2027-03-01')).status).toBe(400);
+      expect((await search('?city=Lisbon&checkOut=2027-03-05')).status).toBe(400);
+    });
+
+    it('refuses a check-out on or before the check-in, which is not one night, with 400', async () => {
+      await start();
+      expect((await search('?city=Lisbon&checkIn=2027-03-01&checkOut=2027-03-01')).status).toBe(400);
+      expect((await search('?city=Lisbon&checkIn=2027-03-05&checkOut=2027-03-01')).status).toBe(400);
+    });
+
+    it('refuses a date that is not a real YYYY-MM-DD date with 400', async () => {
+      await start();
+      for (const date of ['2027-02-29', '2027-13-01', '2027-03-32', '2027/03/01', '2027-3-1', 'tomorrow', '']) {
+        expect((await search(`?city=Lisbon&checkIn=${date}&checkOut=2027-03-05`)).status).toBe(400);
+        expect((await search(`?city=Lisbon&checkIn=2027-03-01&checkOut=${date}`)).status).toBe(400);
+      }
+    });
+
+    it('refuses fewer than one guest, and a guest count that is not a whole number, with 400', async () => {
+      await start();
+      for (const guests of ['0', '-1', 'two', '1.5', '', '1e2']) {
+        expect((await search(`?city=Lisbon&guests=${guests}`)).status).toBe(400);
+      }
+      expect((await search('?city=Lisbon&guests=1&guests=2')).status).toBe(400);
     });
   });
 
