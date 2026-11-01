@@ -1,3 +1,4 @@
+import { BookingHistoryView } from '@Contexts/Booking/Application/ReadModel/BookingHistoryView';
 import { BookingView } from '@Contexts/Booking/Application/ReadModel/BookingView';
 
 /**
@@ -11,4 +12,6 @@ export interface IBookingQueries {
   forTraveller(travellerId: string, at?: Date): Promise<BookingView[]>;
   /** The bookings of a listing, the most recently made first. */
   forListing(listingId: string, at?: Date): Promise<BookingView[]>;
+  /** The history of the booking with this id, oldest first, with its parties; undefined when there is no such booking. */
+  findHistory(id: string, at?: Date): Promise<BookingHistoryView | undefined>;
 }

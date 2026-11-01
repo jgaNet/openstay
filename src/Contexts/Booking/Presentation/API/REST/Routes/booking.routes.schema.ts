@@ -13,6 +13,19 @@ export const BookingIdResSchema = {
   properties: { id: { type: 'string' } },
 };
 
+export const BookingHistoryResSchema = {
+  type: 'array',
+  items: {
+    type: 'object',
+    required: ['status', 'by', 'at'],
+    properties: {
+      status: { type: 'string', enum: ['requested', 'confirmed', 'declined', 'expired', 'cancelled'] },
+      by: { type: ['string', 'null'] },
+      at: { type: 'string' },
+    },
+  },
+};
+
 export const BookingResSchema = {
   type: 'object',
   required: [
@@ -68,6 +81,11 @@ export const BookingResSchema = {
         amount: { type: 'number' },
         status: { type: 'string', enum: ['owed'] },
       },
+    },
+    contact: {
+      type: 'object',
+      required: ['email'],
+      properties: { email: { type: 'string' } },
     },
   },
 };

@@ -12,6 +12,7 @@ import {
   BookingRequestExpiredEvent,
 } from '@Contexts/Booking/Domain/Booking/Events/BookingEvents';
 import { CancelledBy, refundableAmount } from '@Contexts/Booking/Domain/Booking/Refund';
+import { BookingStep } from '@Contexts/Booking/Domain/Booking/BookingHistory';
 import {
   IdempotencyKeyInvalid,
   ListingNotPublished,
@@ -71,6 +72,8 @@ export interface BookingSnapshot {
   cancelledAt?: string;
   refundable?: number;
   createdAt: string;
+  /** Every change of the booking's state, oldest first, each with who made it (null for nobody) and when. */
+  history: { status: BookingStatus; by: string | null; at: string }[];
   version: number;
 }
 
@@ -100,6 +103,7 @@ export class Booking extends AggregateRoot {
   readonly #idempotencyKey?: string;
   readonly #createdAt: Date;
   readonly #expiresAt?: Date;
+  readonly #history: BookingStep[];
   #cancellation?: BookingCancellation;
   #status: BookingStatus;
 
@@ -119,6 +123,7 @@ export class Booking extends AggregateRoot {
     expiresAt?: Date;
     cancellation?: BookingCancellation;
     createdAt: Date;
+    history: BookingStep[];
   }) {
     super(fields.id, fields.version);
     this.#quoteId = fields.quoteId;
@@ -134,6 +139,7 @@ export class Booking extends AggregateRoot {
     this.#expiresAt = fields.expiresAt;
     this.#cancellation = fields.cancellation;
     this.#createdAt = fields.createdAt;
+    this.#history = fields.history;
   }
 
   /**
@@ -189,6 +195,7 @@ export class Booking extends AggregateRoot {
           ? { by: snapshot.cancelledBy, at: new Date(snapshot.cancelledAt), refundable: snapshot.refundable }
           : undefined,
       createdAt: new Date(snapshot.createdAt),
+      history: snapshot.history.map(step => ({ status: step.status, by: step.by, at: new Date(step.at) })),
     });
   }
 
@@ -212,6 +219,7 @@ export class Booking extends AggregateRoot {
       cancelledAt: this.#cancellation?.at.toISOString(),
       refundable: this.#cancellation?.refundable,
       createdAt: this.#createdAt.toISOString(),
+      history: this.#history.map(step => ({ status: step.status, by: step.by, at: step.at.toISOString() })),
       version: this.version,
     };
   }
@@ -225,6 +233,7 @@ export class Booking extends AggregateRoot {
     if (waiting.isFailure()) return waiting;
 
     this.#status = BookingStatus.CONFIRMED;
+    this.#history.push({ status: BookingStatus.CONFIRMED, by: this.#hostId, at });
     this.record(BookingRequestAcceptedEvent.set(this.facts()));
     return Result.ok();
   }
@@ -235,6 +244,7 @@ export class Booking extends AggregateRoot {
     if (waiting.isFailure()) return waiting;
 
     this.#status = BookingStatus.DECLINED;
+    this.#history.push({ status: BookingStatus.DECLINED, by: this.#hostId, at });
     this.record(BookingDeclinedEvent.set(this.facts()));
     return Result.ok();
   }
@@ -252,6 +262,8 @@ export class Booking extends AggregateRoot {
     }
 
     this.#status = BookingStatus.EXPIRED;
+    // Nobody acted: the request expired at its time, which is the moment the history records.
+    this.#history.push({ status: BookingStatus.EXPIRED, by: null, at: this.#expiresAt ?? at });
     this.record(BookingRequestExpiredEvent.set(this.facts()));
     return Result.ok();
   }
@@ -274,6 +286,11 @@ export class Booking extends AggregateRoot {
     });
     this.#status = BookingStatus.CANCELLED;
     this.#cancellation = { by, at, refundable };
+    this.#history.push({
+      status: BookingStatus.CANCELLED,
+      by: by === CancelledBy.HOST ? this.#hostId : this.#travellerId,
+      at,
+    });
     this.record(BookingCancelledEvent.set({ ...this.facts(), by, refundable }));
     return Result.ok();
   }
@@ -317,6 +334,11 @@ export class Booking extends AggregateRoot {
     return this.#cancellation;
   }
 
+  /** Every change of the booking's state recorded so far, oldest first (docs/adr/0009-the-booking-history-and-contact-details.md). */
+  get history(): BookingStep[] {
+    return this.#history.map(step => ({ ...step }));
+  }
+
   /** A request is accepted or declined only while it waits: an expired one is refused as expired, a decided one as not waiting. */
   private waiting(at: Date): IResult {
     const status = statusAt(this.#status, this.#expiresAt, at);
@@ -357,7 +379,10 @@ export class Booking extends AggregateRoot {
   private static fresh(request: BookingRequest, at: Date, status: BookingStatus, expiresAt: Date | undefined): Booking {
     const { quoteId, listingId, hostId, travellerId, stay, guests, lines, cancellationPolicy, idempotencyKey } =
       request;
+    // A request is made by its traveller; a booking confirmed at once is made by nobody.
+    const madeBy = status === BookingStatus.REQUESTED ? travellerId : null;
     return new Booking({
+      history: [{ status, by: madeBy, at }],
       id: Id.generate(),
       version: 0,
       quoteId,

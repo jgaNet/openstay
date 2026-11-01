@@ -97,6 +97,8 @@ contexts:
         meaning: a stay a traveller asked for, requested or confirmed, keeping the lines and policy of its quote.
       - term: Refundable
         meaning: what a cancellation owes back; never the same thing as refunded.
+      - term: History
+        meaning: every change of a booking's state, in order, each with the account that made it (none for the application) and when.
   - id: Notifications
     purpose: >-
       Telling people what concerns them through an outside service that may refuse or fall silent, until it

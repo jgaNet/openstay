@@ -1,0 +1,15 @@
+import { BookingStatus } from '@Contexts/Booking/Domain/Booking/BookingStatus';
+
+/** One change of a booking's state as a screen reads it: the status it moved to, who made it (null for nobody), and when. */
+export interface BookingStepView {
+  status: BookingStatus;
+  by: string | null;
+  at: string;
+}
+
+/** A booking's history with its parties: the traveller who made it, the host of its listing, and every change, oldest first. */
+export interface BookingHistoryView {
+  travellerId: string;
+  hostId: string;
+  steps: BookingStepView[];
+}

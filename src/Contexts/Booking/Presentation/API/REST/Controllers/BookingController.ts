@@ -22,6 +22,8 @@ import {
   CancelBookingCommandHandler,
 } from '@Contexts/Booking/Application/Commands';
 import {
+  GetBookingHistoryQuery,
+  GetBookingHistoryQueryHandler,
   GetBookingQuery,
   GetBookingQueryHandler,
   GetListingBookingsQuery,
@@ -44,8 +46,8 @@ export interface BookBody {
 /**
  * The bookings' requests. A booking answers at once with its id, or with the refusal, named, in the body. A repeated
  * Idempotency-Key of the same traveller answers the booking it made. The traveller who made a booking and the host of
- * its listing read it; a traveller reads their own, a host a listing's. Only the host accepts or declines a request; the
- * traveller who made a booking or its host cancels it.
+ * its listing read it and its history; a traveller reads their own, a host a listing's. Only the host accepts or declines
+ * a request; the traveller who made a booking or its host cancels it.
  */
 export class BookingController {
   readonly #module: Module;
@@ -101,6 +103,13 @@ export class BookingController {
     const result = await this.#module
       .getQuery(GetBookingQueryHandler)
       .handle({ id: req.params.id } satisfies GetBookingQuery, req.executionContext);
+    return result.isFailure() ? this.refuseQuery(reply, result.error) : result.data;
+  }
+
+  async getBookingHistory(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    const result = await this.#module
+      .getQuery(GetBookingHistoryQueryHandler)
+      .handle({ id: req.params.id } satisfies GetBookingHistoryQuery, req.executionContext);
     return result.isFailure() ? this.refuseQuery(reply, result.error) : result.data;
   }
 

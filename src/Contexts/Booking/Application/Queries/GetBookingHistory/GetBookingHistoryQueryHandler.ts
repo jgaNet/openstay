@@ -1,0 +1,33 @@
+import { ExecutionContext, QueryHandler } from '@Architecture/Application';
+import { IResult, NotFoundException, Result } from '@Architecture/Domain';
+import { requireSignedIn } from '@SharedKernel/Application/Guards';
+
+import { IBookingQueries } from '@Contexts/Booking/Application/Ports/IBookingQueries';
+import { BookingStepView } from '@Contexts/Booking/Application/ReadModel/BookingHistoryView';
+
+/** The booking whose history is asked for, by its id. */
+export interface GetBookingHistoryQuery {
+  id: string;
+}
+
+/**
+ * Every change of a booking's state, oldest first, with who made it and when. The traveller who made the booking and the
+ * host of its listing read it; for anyone else it does not exist (docs/adr/0009-the-booking-history-and-contact-details.md).
+ */
+export class GetBookingHistoryQueryHandler extends QueryHandler<
+  IBookingQueries,
+  GetBookingHistoryQuery,
+  IResult<BookingStepView[]>
+> {
+  async execute({ id }: GetBookingHistoryQuery, context: ExecutionContext): Promise<IResult<BookingStepView[]>> {
+    const caller = requireSignedIn(context, 'Booking');
+    if (caller.isFailure()) return Result.fail(caller.error);
+
+    const history = await this.queries.findHistory(id);
+    const who = caller.data.value;
+    if (!history || (history.travellerId !== who && history.hostId !== who)) {
+      return Result.fail(new NotFoundException('Booking', 'Booking not found', { id }));
+    }
+    return Result.ok(history.steps);
+  }
+}

@@ -3,9 +3,11 @@ import { ConcurrencyConflictException, Id, IResult, Result } from '@Architecture
 import type { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
 
 import { Booking, BookingLine, BookingSnapshot } from '@Contexts/Booking/Domain/Booking/Booking';
+import { BookingStep } from '@Contexts/Booking/Domain/Booking/BookingHistory';
 import { BookingStatus } from '@Contexts/Booking/Domain/Booking/BookingStatus';
 import { CancelledBy } from '@Contexts/Booking/Domain/Booking/Refund';
 import { IBookingRepository } from '@Contexts/Booking/Domain/Booking/Ports/IBookingRepository';
+import { insertSteps, stepsOf } from '@Contexts/Booking/Infrastructure/Sqlite/bookingHistory';
 
 type BookingRow = {
   id: string;
@@ -42,14 +44,14 @@ export class SqliteBookingRepository implements IBookingRepository {
   async findById(id: Id): Promise<Booking | undefined> {
     const row = this.db.writer.prepare(`SELECT ${COLUMNS} FROM bookings WHERE id = ?`).get(id.value) as
       BookingRow | undefined;
-    return row ? Booking.fromSnapshot(toSnapshot(row)) : undefined;
+    return row ? this.rehydrate(row) : undefined;
   }
 
   async findByIdempotencyKey(travellerId: string, key: string): Promise<Booking | undefined> {
     const row = this.db.writer
       .prepare(`SELECT ${COLUMNS} FROM bookings WHERE traveller_id = ? AND idempotency_key = ?`)
       .get(travellerId, key) as BookingRow | undefined;
-    return row ? Booking.fromSnapshot(toSnapshot(row)) : undefined;
+    return row ? this.rehydrate(row) : undefined;
   }
 
   async findRequestsDueBy(at: Date): Promise<Booking[]> {
@@ -58,7 +60,12 @@ export class SqliteBookingRepository implements IBookingRepository {
         `SELECT ${COLUMNS} FROM bookings WHERE status = ? AND expires_at <= ? ORDER BY expires_at ASC, rowid ASC`,
       )
       .all(BookingStatus.REQUESTED, at.toISOString()) as BookingRow[];
-    return rows.map(row => Booking.fromSnapshot(toSnapshot(row)));
+    return rows.map(row => this.rehydrate(row));
+  }
+
+  /** The booking as its row and its history say it stands. */
+  private rehydrate(row: BookingRow): Booking {
+    return Booking.fromSnapshot(toSnapshot(row, stepsOf(this.db.writer, row)));
   }
 
   async save(booking: Booking): Promise<IResult<unknown>> {
@@ -88,6 +95,7 @@ export class SqliteBookingRepository implements IBookingRepository {
             s.expiresAt ?? null,
             s.createdAt,
           );
+        insertSteps(this.db.writer, s.id, s.history);
         return Result.ok();
       }
 
@@ -110,6 +118,7 @@ export class SqliteBookingRepository implements IBookingRepository {
           new ConcurrencyConflictException('Booking', 'The booking changed since it was read', { id: s.id }),
         );
       }
+      insertSteps(this.db.writer, s.id, s.history);
       return Result.ok();
     } catch (error) {
       return Result.fail(error);
@@ -117,7 +126,7 @@ export class SqliteBookingRepository implements IBookingRepository {
   }
 }
 
-function toSnapshot(row: BookingRow): BookingSnapshot {
+function toSnapshot(row: BookingRow, history: BookingStep[]): BookingSnapshot {
   return {
     id: row.id,
     quoteId: row.quote_id,
@@ -137,6 +146,7 @@ function toSnapshot(row: BookingRow): BookingSnapshot {
     cancelledAt: row.cancelled_at ?? undefined,
     refundable: row.refundable === null ? undefined : Number(row.refundable),
     createdAt: row.created_at,
+    history: history.map(step => ({ status: step.status, by: step.by, at: step.at.toISOString() })),
     version: Number(row.version),
   };
 }

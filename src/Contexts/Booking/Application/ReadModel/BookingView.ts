@@ -22,4 +22,6 @@ export interface BookingView {
   expiresAt?: string;
   cancellation?: { by: CancelledBy; at: string; refundable: number };
   refund?: { amount: number; status: RefundStatus };
+  /** The other party's email, once the booking is confirmed (and after, while cancelled); absent before. */
+  contact?: { email: string };
 }

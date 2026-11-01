@@ -4,6 +4,9 @@
  * A request keeps the moment its host's time runs out in `expires_at`; its status changes with its host's decision or its
  * expiry, each at a version of its own (docs/adr/0007-requests-and-the-nights-they-hold.md). A cancelled booking keeps who cancelled it, when, and
  * what is owed back, in `cancelled_by`, `cancelled_at` and `refundable` (docs/adr/0008-cancelling-a-booking.md).
+ * Every change of a booking's state is kept in `booking_history`, one row per step, in the same transaction as the change
+ * (docs/adr/0009-the-booking-history-and-contact-details.md). A booking with no rows there predates the history and reads
+ * from its stored state.
  */
 export const bookingSchema = `
   CREATE TABLE IF NOT EXISTS bookings (
@@ -31,4 +34,12 @@ export const bookingSchema = `
   CREATE INDEX IF NOT EXISTS bookings_by_traveller ON bookings (traveller_id, created_at);
   CREATE INDEX IF NOT EXISTS bookings_by_listing ON bookings (listing_id, created_at);
   CREATE INDEX IF NOT EXISTS bookings_requested_by_expiry ON bookings (status, expires_at);
+  CREATE TABLE IF NOT EXISTS booking_history (
+    booking_id TEXT NOT NULL,
+    seq INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    made_by TEXT,
+    made_at TEXT NOT NULL,
+    PRIMARY KEY (booking_id, seq)
+  );
 `;

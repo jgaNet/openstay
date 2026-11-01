@@ -27,6 +27,9 @@ const passwords = new ScryptPasswordHasher();
 /** What other contexts read of accounts' roles: the answer Listings adapts to its own Hosts port. */
 export const accountRoles = queries;
 
+/** What other contexts read of accounts' contact details: the answer Booking adapts to its own ContactDetails port. */
+export const accountContacts = queries;
+
 export const localAccountsModule = new Module({
   name: 'Accounts',
   commands: [

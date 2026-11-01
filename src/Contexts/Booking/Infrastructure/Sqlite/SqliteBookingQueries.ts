@@ -1,8 +1,11 @@
 import { IBookingQueries } from '@Contexts/Booking/Application/Ports/IBookingQueries';
 import { BookingView } from '@Contexts/Booking/Application/ReadModel/BookingView';
+import { BookingHistoryView } from '@Contexts/Booking/Application/ReadModel/BookingHistoryView';
 import { BookingLine } from '@Contexts/Booking/Domain/Booking/Booking';
+import { historyAt } from '@Contexts/Booking/Domain/Booking/BookingHistory';
 import { BookingStatus, statusAt } from '@Contexts/Booking/Domain/Booking/BookingStatus';
 import { CancelledBy, RefundStatus } from '@Contexts/Booking/Domain/Booking/Refund';
+import { HistoryRow, stepsOf } from '@Contexts/Booking/Infrastructure/Sqlite/bookingHistory';
 
 import type { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
 
@@ -43,6 +46,24 @@ export class SqliteBookingQueries implements IBookingQueries {
 
   async forListing(listingId: string, at: Date = new Date()): Promise<BookingView[]> {
     return this.list(`WHERE listing_id = ?`, listingId, at);
+  }
+
+  async findHistory(id: string, at: Date = new Date()): Promise<BookingHistoryView | undefined> {
+    const row = this.db.reader
+      .prepare(
+        `SELECT id, status, created_at, expires_at, traveller_id, host_id, cancelled_by, cancelled_at
+         FROM bookings WHERE id = ?`,
+      )
+      .get(id) as HistoryRow | undefined;
+    if (!row) return undefined;
+
+    const expiresAt = row.expires_at ? new Date(row.expires_at) : undefined;
+    const steps = historyAt(stepsOf(this.db.reader, row), expiresAt, at);
+    return {
+      travellerId: row.traveller_id,
+      hostId: row.host_id,
+      steps: steps.map(step => ({ status: step.status, by: step.by, at: step.at.toISOString() })),
+    };
   }
 
   private list(where: string, key: string, at: Date): BookingView[] {

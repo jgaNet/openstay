@@ -5,7 +5,7 @@ feature: booking-history
 intent: >-
   The traveller and the host read every change of a booking's state, who made it and when; each sees the other's email once the stay is agreed, and not before.
 
-done: false
+done: true
 
 hotSpots:
   - question: Where does the history live?

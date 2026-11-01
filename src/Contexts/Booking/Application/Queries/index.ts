@@ -5,6 +5,8 @@ export { GetCalendarQueryHandler } from '@Contexts/Booking/Application/Queries/G
 export type { GetCalendarQuery } from '@Contexts/Booking/Application/Queries/GetCalendar/GetCalendarQueryHandler';
 export { GetBookingQueryHandler } from '@Contexts/Booking/Application/Queries/GetBooking/GetBookingQueryHandler';
 export type { GetBookingQuery } from '@Contexts/Booking/Application/Queries/GetBooking/GetBookingQueryHandler';
+export { GetBookingHistoryQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingHistory/GetBookingHistoryQueryHandler';
+export type { GetBookingHistoryQuery } from '@Contexts/Booking/Application/Queries/GetBookingHistory/GetBookingHistoryQueryHandler';
 export { GetMyBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyBookings/GetMyBookingsQueryHandler';
 export { GetListingBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetListingBookings/GetListingBookingsQueryHandler';
 export type { GetListingBookingsQuery } from '@Contexts/Booking/Application/Queries/GetListingBookings/GetListingBookingsQueryHandler';

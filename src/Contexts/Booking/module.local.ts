@@ -20,6 +20,7 @@ import {
 } from '@Contexts/Booking/Application/Commands';
 import { ExpireBookingRequestsSweep } from '@Contexts/Booking/Application/Sweeps/ExpireBookingRequestsSweep';
 import {
+  GetBookingHistoryQueryHandler,
   GetBookingQueryHandler,
   GetCalendarQueryHandler,
   GetListingBookingsQueryHandler,
@@ -31,9 +32,10 @@ import { SqliteBookingQueries } from '@Contexts/Booking/Infrastructure/Sqlite/Sq
 import { SqliteBookingRepository } from '@Contexts/Booking/Infrastructure/Sqlite/SqliteBookingRepository';
 import { ListingsTerms } from '@Contexts/Booking/Infrastructure/Listings/ListingsTerms';
 import { AccountsTravellers } from '@Contexts/Booking/Infrastructure/Accounts/AccountsTravellers';
+import { AccountsContactDetails } from '@Contexts/Booking/Infrastructure/Accounts/AccountsContactDetails';
 import { SqliteQuoteQueries } from '@Contexts/Booking/Infrastructure/Sqlite/SqliteQuoteQueries';
 import { SqliteQuoteRepository } from '@Contexts/Booking/Infrastructure/Sqlite/SqliteQuoteRepository';
-import { accountRoles } from '@Contexts/Accounts/module.local';
+import { accountContacts, accountRoles } from '@Contexts/Accounts/module.local';
 import { quoteTtlSeconds } from '@Bootstrap/Fastify/quoteTtl';
 import { bookingRequestTtlSeconds } from '@Bootstrap/Fastify/bookingRequestTtl';
 import { SqliteListingCalendarQueries } from '@Contexts/Booking/Infrastructure/Sqlite/SqliteListingCalendarQueries';
@@ -49,6 +51,9 @@ const calendarQueries = new SqliteListingCalendarQueries(applicationDatabase);
 
 /** Who is a traveller is Accounts' fact, asked through Booking's own port (docs/adr/0005-quotes-and-the-tourist-tax.md). */
 const travellers = new AccountsTravellers(accountRoles);
+
+/** Each party's email is Accounts' fact, read once a booking is confirmed, through Booking's own ContactDetails port. */
+const contacts = new AccountsContactDetails(accountContacts);
 
 /** Quotes are written once, in the application's database; the quote's validity is read from the environment here. */
 const quotes = new SqliteQuoteRepository(applicationDatabase);
@@ -108,7 +113,8 @@ export const localBookingModule = new Module({
     new SearchListingsQueryHandler(listingTerms, calendarQueries),
     new GetCalendarQueryHandler(listingTerms, calendarQueries),
     new GetQuoteQueryHandler(quoteQueries),
-    new GetBookingQueryHandler(bookingQueries),
+    new GetBookingQueryHandler(bookingQueries, contacts),
+    new GetBookingHistoryQueryHandler(bookingQueries),
     new GetMyBookingsQueryHandler(bookingQueries),
     new GetListingBookingsQueryHandler(listingTerms, bookingQueries),
   ],
