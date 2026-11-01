@@ -49,7 +49,14 @@ describe('listings', () => {
       const response = await get(id, host);
       expect(response.status).toBe(200);
       const me = (await client.request('GET', '/accounts/me', undefined, host)).body;
-      expect(response.body).toEqual({ id, hostId: me.id, ...description, status: 'draft' });
+      expect(response.body).toEqual({
+        id,
+        hostId: me.id,
+        ...description,
+        status: 'draft',
+        minNights: 1,
+        maxNights: 365,
+      });
     });
 
     it('refuses an account that is not a host with 403', async () => {

@@ -42,6 +42,13 @@ const migrations: string[] = [
    UPDATE listings SET published_seq = seq WHERE status <> 'draft';
    CREATE UNIQUE INDEX listings_by_publication ON listings (published_seq);
    CREATE INDEX listings_by_city ON listings (city_key, status, nightly_price);`,
+  `ALTER TABLE listings ADD COLUMN min_nights INTEGER NOT NULL DEFAULT 1;
+   ALTER TABLE listings ADD COLUMN max_nights INTEGER NOT NULL DEFAULT 365;
+   CREATE TABLE blocked_nights (
+     listing_id TEXT NOT NULL REFERENCES listings(id),
+     night TEXT NOT NULL,
+     PRIMARY KEY (listing_id, night)
+   ) WITHOUT ROWID;`,
 ];
 
 /**

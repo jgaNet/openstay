@@ -24,6 +24,9 @@ export interface Listing extends ListingDescription {
   hostId: string;
   cancellationPolicy: CancellationPolicy;
   status: ListingStatus;
+  /** The shortest and the longest stay the listing takes, in nights. */
+  minNights: number;
+  maxNights: number;
 }
 
 export const MAX_TITLE_LENGTH = 100;
@@ -63,10 +66,12 @@ export interface ListingRow {
   cleaning_fee: number;
   cancellation_policy: CancellationPolicy;
   status: ListingStatus;
+  min_nights: number;
+  max_nights: number;
 }
 
 export const LISTING_COLUMNS =
-  'id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status';
+  'id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, min_nights, max_nights';
 
 export const toListing = (row: ListingRow): Listing => ({
   id: row.id,
@@ -78,6 +83,8 @@ export const toListing = (row: ListingRow): Listing => ({
   cleaningFee: row.cleaning_fee,
   cancellationPolicy: row.cancellation_policy,
   status: row.status,
+  minNights: row.min_nights,
+  maxNights: row.max_nights,
 });
 
 function loadListing(db: Database, id: string): Listing | undefined {
@@ -96,7 +103,7 @@ export function findListing(db: Database, id: string, viewerId: string | undefin
 }
 
 /** The listing, if the account is its host; 404 if they may not see it, 403 if they see it but do not own it. */
-function ownListing(db: Database, id: string, accountId: string): Listing {
+export function ownListing(db: Database, id: string, accountId: string): Listing {
   const listing = findListing(db, id, accountId);
   if (listing.hostId !== accountId) throw forbidden('only its host changes a listing');
   return listing;

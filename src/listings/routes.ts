@@ -1,7 +1,7 @@
 import { FastifyInstance, FastifyRequest } from 'fastify';
 import { accountIdOf, requireAccountId } from '../auth';
 import { Database } from '../database';
-import { bodyOf, numberField, stringField } from '../http';
+import { badRequest, bodyOf, numberField, stringField } from '../http';
 import {
   createListing,
   describeListing,
@@ -11,7 +11,8 @@ import {
   listingsOf,
   moveListing,
 } from './listings';
-import { searchListings, searchOf } from './search';
+import { blockNights, calendarOf, NightRange, rangeOf, setStayLimits, unblockNights } from './calendar';
+import { parameter, searchListings, searchOf } from './search';
 
 function descriptionOf(request: FastifyRequest): ListingDescription {
   const body = bodyOf(request);
@@ -23,6 +24,20 @@ function descriptionOf(request: FastifyRequest): ListingDescription {
     cleaningFee: numberField(body, 'cleaningFee'),
     cancellationPolicy: stringField(body, 'cancellationPolicy'),
   };
+}
+
+function bodyRangeOf(request: FastifyRequest): NightRange {
+  const body = bodyOf(request);
+  return rangeOf(stringField(body, 'from'), stringField(body, 'to'));
+}
+
+function queryRangeOf(request: FastifyRequest): NightRange {
+  const query = request.query as Record<string, unknown>;
+  const from = parameter(query, 'from');
+  const to = parameter(query, 'to');
+  if (from === undefined) throw badRequest('from is required');
+  if (to === undefined) throw badRequest('to is required');
+  return rangeOf(from, to);
 }
 
 type WithId = { Params: { id: string } };
@@ -53,5 +68,28 @@ export function listingRoutes(db: Database) {
         return reply.status(204).send();
       });
     }
+
+    app.post<WithId>('/listings/:id/block', async (request, reply) => {
+      const accountId = requireAccountId(db, request);
+      blockNights(db, request.params.id, accountId, bodyRangeOf(request));
+      return reply.status(204).send();
+    });
+
+    app.post<WithId>('/listings/:id/unblock', async (request, reply) => {
+      const accountId = requireAccountId(db, request);
+      unblockNights(db, request.params.id, accountId, bodyRangeOf(request));
+      return reply.status(204).send();
+    });
+
+    app.put<WithId>('/listings/:id/stay-limits', async (request, reply) => {
+      const accountId = requireAccountId(db, request);
+      const body = bodyOf(request);
+      setStayLimits(db, request.params.id, accountId, numberField(body, 'minNights'), numberField(body, 'maxNights'));
+      return reply.status(204).send();
+    });
+
+    app.get<WithId>('/listings/:id/calendar', async request =>
+      calendarOf(db, request.params.id, accountIdOf(db, request), queryRangeOf(request)),
+    );
   };
 }

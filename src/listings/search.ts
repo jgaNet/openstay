@@ -1,4 +1,5 @@
 import { cityKey, Database } from '../database';
+import { isDate } from '../dates';
 import { badRequest } from '../http';
 import { Listing, ListingRow, LISTING_COLUMNS, toListing } from './listings';
 
@@ -14,19 +15,8 @@ export interface Search {
   guests: number;
 }
 
-const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
-
-/** True for a `YYYY-MM-DD` that names a day of the calendar. */
-function isDate(value: string): boolean {
-  const match = DATE.exec(value);
-  if (!match) return false;
-  const [year, month, day] = match.slice(1).map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
-}
-
 /** One query parameter, at most once, or a 400. */
-function parameter(query: Record<string, unknown>, name: string): string | undefined {
+export function parameter(query: Record<string, unknown>, name: string): string | undefined {
   const value = query[name];
   if (value === undefined) return undefined;
   if (typeof value !== 'string') throw badRequest(`${name} must be given once`);
@@ -64,9 +54,14 @@ export function searchOf(query: Record<string, unknown>): Search {
 
 /**
  * Conditions, in SQL over the `listings` row `l` and the parameters `:checkIn` and `:checkOut`, each
- * true when the listing cannot give some night of the stay. Blocked nights and bookings add theirs.
+ * true when the listing cannot take the stay. Bookings add theirs.
  */
-export const STAY_CONFLICTS: string[] = [];
+export const STAY_CONFLICTS: string[] = [
+  // a night of the stay is blocked
+  `EXISTS (SELECT 1 FROM blocked_nights b WHERE b.listing_id = l.id AND b.night >= :checkIn AND b.night < :checkOut)`,
+  // the stay is shorter or longer than the listing takes
+  `CAST(julianday(:checkOut) - julianday(:checkIn) AS INTEGER) NOT BETWEEN l.min_nights AND l.max_nights`,
+];
 
 /**
  * Published listings in the city that take that many guests and can give every night of the stay, in
