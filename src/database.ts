@@ -99,6 +99,13 @@ export function openDatabase(path: string): DatabaseSync {
       at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS booking_history_by_booking ON booking_history (booking_id, seq);
+    -- The published listings an account saved. Saving one already saved keeps its first time.
+    CREATE TABLE IF NOT EXISTS favourites (
+      account_id TEXT NOT NULL REFERENCES accounts(id),
+      listing_id TEXT NOT NULL REFERENCES listings(id),
+      saved_at TEXT NOT NULL,
+      PRIMARY KEY (account_id, listing_id)
+    );
     -- The notice to a booking's host, written with the booking. It is kept until the notification service accepts it.
     CREATE TABLE IF NOT EXISTS notices (
       id TEXT PRIMARY KEY,

@@ -5,6 +5,8 @@ import { accountRoutes } from './accounts/routes';
 import { bookingRoutes } from './bookings/routes';
 import { Bookings, checkBookingRequestTtl, DEFAULT_BOOKING_REQUEST_TTL_SECONDS } from './bookings/bookings';
 import { openDatabase } from './database';
+import { Favourites } from './favourites/favourites';
+import { favouriteRoutes } from './favourites/routes';
 import { Listings } from './listings/listings';
 import { listingRoutes } from './listings/routes';
 import { checkNotifyUrl, Notices } from './notices/notices';
@@ -57,6 +59,7 @@ export async function createApplication({
   const quotes = new Quotes(database, listings, quoteTtlSeconds);
   const notices = new Notices(database, notifyUrl);
   const bookings = new Bookings(database, listings, quotes, notices, bookingRequestTtlSeconds);
+  const favourites = new Favourites(database, listings);
   // Senders finish before the database closes, so no notice is written to a closed database.
   server.addHook('onClose', async () => {
     await notices.stop();
@@ -69,6 +72,7 @@ export async function createApplication({
       await routes.register(listingRoutes, { accounts, listings });
       await routes.register(quoteRoutes, { accounts, quotes });
       await routes.register(bookingRoutes, { accounts, listings, bookings });
+      await routes.register(favouriteRoutes, { accounts, favourites });
     },
     { prefix: `/${apiPrefix}` },
   );
