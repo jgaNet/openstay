@@ -69,6 +69,7 @@ const BookingSchema = {
     total: { type: 'number' },
     cancellationPolicy: { type: 'string' },
     status: { type: 'string' },
+    expiresAt: { type: ['string', 'null'] },
   },
 } as const;
 
@@ -131,6 +132,18 @@ export const bookingRoutes = function (
       },
     },
     controller.listOfListing.bind(controller),
+  );
+
+  fastify.post(
+    '/bookings/:id/accept',
+    { schema: { tags: ['bookings'], params: ParamsSchema, response: AcceptedResSchema } },
+    controller.acceptRequest.bind(controller),
+  );
+
+  fastify.post(
+    '/bookings/:id/decline',
+    { schema: { tags: ['bookings'], params: ParamsSchema, response: AcceptedResSchema } },
+    controller.declineRequest.bind(controller),
   );
 
   done();

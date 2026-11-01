@@ -4,7 +4,7 @@ import { SqliteDatabase } from '@Architecture/Infrastructure/SQLite/SqliteDataba
 import { IBookingQueries } from '@Contexts/Booking/Application/Ports/IBookingQueries';
 import { IBookings } from '@Contexts/Booking/Application/Ports/IBookings';
 import { BookingReadModel } from '@Contexts/Booking/Application/ReadModel/BookingReadModel';
-import { Booking, BookingSnapshot } from '@Contexts/Booking/Domain/Booking/Booking';
+import { Booking, BookingSnapshot, BookingStatus } from '@Contexts/Booking/Domain/Booking/Booking';
 import { QuoteLine } from '@Contexts/Booking/Domain/Quote/Quote';
 
 type BookingRow = {
@@ -20,23 +20,26 @@ type BookingRow = {
   lines: string;
   total: number;
   cancellation_policy: string;
-  status: 'confirmed';
+  status: BookingStatus;
+  expires_at: string | null;
   idempotency_key: string | null;
   created_at: string;
+  version: number;
 };
 
 const COLUMNS = `id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, nights, lines, total,
-  cancellation_policy, status, idempotency_key, created_at`;
+  cancellation_policy, status, expires_at, idempotency_key, created_at, version`;
 
 /**
- * The bookings in the application's database: one row per booking, written once. The most recently made first is the rowid
- * order of a write, which only one transaction at a time makes (SqliteDatabase). A traveller's key is unique per traveller,
- * so a second booking with the same key is a lost race: it is a conflict, and the handler re-reads and answers the first
- * (ADR 7).
+ * The bookings in the application's database: one row per booking, saved over the version it was read at (ADR 8). The most
+ * recently made first is the rowid order of a write, which only one transaction at a time makes (SqliteDatabase). A
+ * traveller's key is unique per traveller, so a second booking with the same key is a lost race: it is a conflict, and the
+ * handler re-reads and answers the first (ADR 7).
  */
 export class SqliteBookings implements IBookings, IBookingQueries {
   constructor(private database: SqliteDatabase) {
-    database.connection.exec(`
+    const connection = database.connection;
+    connection.exec(`
       CREATE TABLE IF NOT EXISTS bookings (
         id TEXT PRIMARY KEY,
         quote_id TEXT NOT NULL,
@@ -51,37 +54,59 @@ export class SqliteBookings implements IBookings, IBookingQueries {
         total INTEGER NOT NULL,
         cancellation_policy TEXT NOT NULL,
         status TEXT NOT NULL,
+        expires_at TEXT,
         idempotency_key TEXT,
         created_at TEXT NOT NULL,
+        version INTEGER NOT NULL DEFAULT 1,
         UNIQUE (traveller_id, idempotency_key)
       );
       CREATE INDEX IF NOT EXISTS bookings_by_traveller ON bookings (traveller_id);
       CREATE INDEX IF NOT EXISTS bookings_by_listing ON bookings (listing_id);
     `);
+
+    // A database made before requests existed holds only confirmed bookings, which have no time to expire (ADR 8).
+    const columns = (connection.prepare('PRAGMA table_info(bookings)').all() as { name: string }[]).map(c => c.name);
+    if (!columns.includes('expires_at')) connection.exec('ALTER TABLE bookings ADD COLUMN expires_at TEXT;');
+    if (!columns.includes('version')) {
+      connection.exec('ALTER TABLE bookings ADD COLUMN version INTEGER NOT NULL DEFAULT 1;');
+    }
   }
 
   async save(booking: Booking): Promise<IResult<unknown>> {
     const s = booking.toSnapshot();
+    const connection = this.database.connection;
     try {
-      this.database.connection
-        .prepare(`INSERT INTO bookings (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-        .run(
-          s.id,
-          s.quoteId,
-          s.listingId,
-          s.travellerId,
-          s.hostId,
-          s.checkIn,
-          s.checkOut,
-          s.guests,
-          s.nights,
-          JSON.stringify(s.lines),
-          s.total,
-          s.cancellationPolicy,
-          s.status,
-          s.idempotencyKey,
-          s.createdAt,
-        );
+      if (s.version === 0) {
+        connection
+          .prepare(`INSERT INTO bookings (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+          .run(
+            s.id,
+            s.quoteId,
+            s.listingId,
+            s.travellerId,
+            s.hostId,
+            s.checkIn,
+            s.checkOut,
+            s.guests,
+            s.nights,
+            JSON.stringify(s.lines),
+            s.total,
+            s.cancellationPolicy,
+            s.status,
+            s.expiresAt,
+            s.idempotencyKey,
+            s.createdAt,
+            s.version + 1,
+          );
+        return Result.ok();
+      }
+
+      const updated = connection
+        .prepare('UPDATE bookings SET status = ?, expires_at = ?, version = ? WHERE id = ? AND version = ?')
+        .run(s.status, s.expiresAt, s.version + 1, s.id, s.version);
+      if (updated.changes === 0) {
+        return Result.fail(new ConcurrencyConflictException('Booking', 'The booking changed since it was read'));
+      }
     } catch (error) {
       // The traveller's key was used by another request that committed first: that is a lost race, not a crash.
       if (error instanceof Error && error.message.includes('UNIQUE constraint failed')) {
@@ -92,11 +117,24 @@ export class SqliteBookings implements IBookings, IBookingQueries {
     return Result.ok();
   }
 
+  async load(id: string): Promise<Booking | null> {
+    const row = this.database.connection.prepare(`SELECT ${COLUMNS} FROM bookings WHERE id = ?`).get(id) as
+      BookingRow | undefined;
+    return row ? Booking.fromSnapshot(toSnapshot(row)) : null;
+  }
+
   async findByIdempotencyKey(travellerId: string, key: string): Promise<Booking | null> {
     const row = this.database.connection
       .prepare(`SELECT ${COLUMNS} FROM bookings WHERE traveller_id = ? AND idempotency_key = ?`)
       .get(travellerId, key) as BookingRow | undefined;
     return row ? Booking.fromSnapshot(toSnapshot(row)) : null;
+  }
+
+  async findRequestsDueBefore(at: string): Promise<Booking[]> {
+    const rows = this.database.connection
+      .prepare(`SELECT ${COLUMNS} FROM bookings WHERE status = 'requested' AND expires_at <= ? ORDER BY expires_at, id`)
+      .all(at) as BookingRow[];
+    return rows.map(row => Booking.fromSnapshot(toSnapshot(row)));
   }
 
   async findById(id: string): Promise<BookingReadModel | null> {
@@ -135,8 +173,10 @@ function toSnapshot(row: BookingRow): BookingSnapshot {
     total: row.total,
     cancellationPolicy: row.cancellation_policy,
     status: row.status,
+    expiresAt: row.expires_at,
     idempotencyKey: row.idempotency_key,
     createdAt: row.created_at,
+    version: row.version,
   };
 }
 
@@ -153,5 +193,6 @@ function toReadModel(row: BookingRow): BookingReadModel {
     total: row.total,
     cancellationPolicy: row.cancellation_policy,
     status: row.status,
+    expiresAt: row.expires_at,
   };
 }

@@ -2,10 +2,14 @@ import { Module } from '@Architecture/Application';
 import { SqliteDatabase } from '@Architecture/Infrastructure/SQLite/SqliteDatabase';
 
 import { accountRoles } from '@Contexts/Accounts/module.local';
+import { AcceptBookingRequestCommandEvent } from '@Contexts/Booking/Application/Commands/AcceptBookingRequest/AcceptBookingRequestCommandEvent';
+import { AcceptBookingRequestCommandHandler } from '@Contexts/Booking/Application/Commands/AcceptBookingRequest/AcceptBookingRequestCommandHandler';
 import { BlockNightsCommandEvent } from '@Contexts/Booking/Application/Commands/BlockNights/BlockNightsCommandEvent';
 import { BlockNightsCommandHandler } from '@Contexts/Booking/Application/Commands/BlockNights/BlockNightsCommandHandler';
 import { BookStayCommandEvent } from '@Contexts/Booking/Application/Commands/BookStay/BookStayCommandEvent';
 import { BookStayCommandHandler } from '@Contexts/Booking/Application/Commands/BookStay/BookStayCommandHandler';
+import { DeclineBookingRequestCommandEvent } from '@Contexts/Booking/Application/Commands/DeclineBookingRequest/DeclineBookingRequestCommandEvent';
+import { DeclineBookingRequestCommandHandler } from '@Contexts/Booking/Application/Commands/DeclineBookingRequest/DeclineBookingRequestCommandHandler';
 import { QuoteStayCommandEvent } from '@Contexts/Booking/Application/Commands/QuoteStay/QuoteStayCommandEvent';
 import { QuoteStayCommandHandler } from '@Contexts/Booking/Application/Commands/QuoteStay/QuoteStayCommandHandler';
 import { UnblockNightsCommandEvent } from '@Contexts/Booking/Application/Commands/UnblockNights/UnblockNightsCommandEvent';
@@ -16,6 +20,7 @@ import { GetListingBookingsQueryHandler } from '@Contexts/Booking/Application/Qu
 import { GetMyBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyBookings/GetMyBookingsQueryHandler';
 import { GetQuoteQueryHandler } from '@Contexts/Booking/Application/Queries/GetQuote/GetQuoteQueryHandler';
 import { SearchListingsQueryHandler } from '@Contexts/Booking/Application/Queries/SearchListings/SearchListingsQueryHandler';
+import { ExpireBookingRequestsSweep } from '@Contexts/Booking/Application/Sweeps/ExpireBookingRequestsSweep';
 import { AccountsTravellers } from '@Contexts/Booking/Infrastructure/AccountsTravellers';
 import { ListingsAsTerms } from '@Contexts/Booking/Infrastructure/ListingsAsTerms';
 import { SqliteBookings } from '@Contexts/Booking/Infrastructure/SqliteBookings';
@@ -30,16 +35,29 @@ const bookings = new SqliteBookings(SqliteDatabase.shared);
 const travellers = new AccountsTravellers(accountRoles);
 
 /**
+ * The sweep that expires the requests nobody decided in time (ADR 8). It is not a command: the composition root runs it on a
+ * timer, in a context of its own, and it is named here because it is the wiring's, not the bootstrap's.
+ */
+export const expireBookingRequests = new ExpireBookingRequestsSweep(bookings, calendars);
+
+/**
  * The Booking context: the search, which asks Listings for the published listings through a port it owns (ListingTerms,
  * ADR 4) and keeps those its calendars allow; the calendar of each listing, which its host blocks and frees (ADR 5); the
  * quotes, which a traveller asks for and reads, asking Accounts whether the caller is a traveller through a port it owns
  * (Travellers, ADR 6); and the bookings, which a traveller books from a quote, the calendar taking its nights in the same
- * transaction (ADR 7).
+ * transaction (ADR 7). A booking in a request listing waits for its host, who accepts or declines it; a request its host
+ * leaves undecided expires (ADR 8).
  *
- * The validity of a quote is a fact of the deployment, so the module is made by the composition root, which reads
- * `QUOTE_TTL_SECONDS` and gives it here.
+ * The validity of a quote and the time a request waits are facts of the deployment, so the module is made by the composition
+ * root, which reads `QUOTE_TTL_SECONDS` and `BOOKING_REQUEST_TTL_SECONDS` and gives them here.
  */
-export function createBookingModule({ quoteTtlSeconds }: { quoteTtlSeconds: number }): Module {
+export function createBookingModule({
+  quoteTtlSeconds,
+  requestTtlSeconds,
+}: {
+  quoteTtlSeconds: number;
+  requestTtlSeconds: number;
+}): Module {
   return new Module({
     name: 'Booking',
     commands: [
@@ -51,7 +69,15 @@ export function createBookingModule({ quoteTtlSeconds }: { quoteTtlSeconds: numb
       },
       {
         event: BookStayCommandEvent,
-        handlers: [new BookStayCommandHandler(listingTerms, calendars, quotes, bookings)],
+        handlers: [new BookStayCommandHandler(listingTerms, calendars, quotes, bookings, requestTtlSeconds)],
+      },
+      {
+        event: AcceptBookingRequestCommandEvent,
+        handlers: [new AcceptBookingRequestCommandHandler(bookings, calendars)],
+      },
+      {
+        event: DeclineBookingRequestCommandEvent,
+        handlers: [new DeclineBookingRequestCommandHandler(bookings, calendars)],
       },
     ],
     queries: [

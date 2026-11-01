@@ -19,3 +19,10 @@ export interface NightsTakenPayload extends NightsFactPayload {
 }
 
 export class NightsTakenEvent extends DomainEvent<NightsTakenPayload> {}
+
+/** A booking gave up the nights it held, because its request was declined or expired: nobody holds them any more (ADR 8). */
+export interface NightsReleasedPayload extends NightsFactPayload {
+  bookingId: string;
+}
+
+export class NightsReleasedEvent extends DomainEvent<NightsReleasedPayload> {}

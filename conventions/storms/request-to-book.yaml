@@ -5,7 +5,7 @@ feature: request-to-book
 intent: >-
   A listing in request mode turns a booking into a request that holds its nights until its host accepts or declines it, or until it expires with nobody acting.
 
-done: false
+done: true
 
 hotSpots:
   - question: Where does the booking mode live?

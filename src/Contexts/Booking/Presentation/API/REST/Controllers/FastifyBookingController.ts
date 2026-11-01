@@ -3,7 +3,9 @@ import { FastifyReply, FastifyRequest } from 'fastify';
 import { Module } from '@Architecture/Application';
 import { CommandEvent, NotAllowedException, NotFoundException } from '@Architecture/Domain';
 
+import { AcceptBookingRequestCommandEvent } from '@Contexts/Booking/Application/Commands/AcceptBookingRequest/AcceptBookingRequestCommandEvent';
 import { BookStayCommandEvent } from '@Contexts/Booking/Application/Commands/BookStay/BookStayCommandEvent';
+import { DeclineBookingRequestCommandEvent } from '@Contexts/Booking/Application/Commands/DeclineBookingRequest/DeclineBookingRequestCommandEvent';
 import { GetBookingQueryHandler } from '@Contexts/Booking/Application/Queries/GetBooking/GetBookingQueryHandler';
 import { GetListingBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetListingBookings/GetListingBookingsQueryHandler';
 import { GetMyBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyBookings/GetMyBookingsQueryHandler';
@@ -26,6 +28,16 @@ export class FastifyBookingController {
     const key = req.headers['idempotency-key'];
     const idempotencyKey = typeof key === 'string' && key !== '' ? key : null;
     return this.accept(reply, BookStayCommandEvent.set({ quoteId: req.body.quoteId, idempotencyKey }), req);
+  }
+
+  /** The host accepts a request: a command answered 202; the booking's status is read at GET /v1/bookings/:id (ADR 8). */
+  async acceptRequest(req: FastifyRequest<IdParams>, reply: FastifyReply) {
+    return this.accept(reply, AcceptBookingRequestCommandEvent.set({ bookingId: req.params.id }), req);
+  }
+
+  /** The host declines a request: a command answered 202, as acceptance is (ADR 8). */
+  async declineRequest(req: FastifyRequest<IdParams>, reply: FastifyReply) {
+    return this.accept(reply, DeclineBookingRequestCommandEvent.set({ bookingId: req.params.id }), req);
   }
 
   async getBooking(req: FastifyRequest<IdParams>, reply: FastifyReply) {

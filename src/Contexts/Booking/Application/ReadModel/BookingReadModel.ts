@@ -1,6 +1,10 @@
+import { BookingStatus, statusShownAt } from '@Contexts/Booking/Domain/Booking/Booking';
 import { QuoteLine } from '@Contexts/Booking/Domain/Quote/Quote';
 
-/** A booking as the traveller and the host read it: its stay, its lines, its total, its policy and its status. */
+/**
+ * A booking as the traveller and the host read it: its stay, its lines, its total, its policy and its status. `expiresAt`
+ * is given only to a request still waiting for its host (ADR 8).
+ */
 export interface BookingReadModel {
   id: string;
   listingId: string;
@@ -12,5 +16,15 @@ export interface BookingReadModel {
   lines: QuoteLine[];
   total: number;
   cancellationPolicy: string;
-  status: 'confirmed';
+  status: BookingStatus;
+  expiresAt: string | null;
+}
+
+/**
+ * The booking as it shows at `at`: a request whose time is up reads as expired, whether or not anyone has expired it yet, and
+ * a booking that is no longer waiting shows no `expiresAt` (ADR 8).
+ */
+export function bookingShownAt(booking: BookingReadModel, at: string): BookingReadModel {
+  const status = statusShownAt(booking, at);
+  return { ...booking, status, expiresAt: status === 'requested' ? booking.expiresAt : null };
 }

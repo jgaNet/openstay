@@ -1,3 +1,4 @@
+import { BookingMode } from '@Contexts/Listings/Domain/Listing/BookingMode';
 import { CancellationPolicy } from '@Contexts/Listings/Domain/Listing/CancellationPolicy';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 
@@ -17,6 +18,8 @@ export interface TermsOfListing {
   touristTax: number;
   minNights: number;
   maxNights: number;
+  /** Whether a booking is confirmed at once, or waits for the host's decision (ADR 8). */
+  bookingMode: BookingMode;
 }
 
 /**

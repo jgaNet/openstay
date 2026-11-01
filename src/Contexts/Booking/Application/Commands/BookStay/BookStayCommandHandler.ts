@@ -8,15 +8,16 @@ import { IBookings } from '@Contexts/Booking/Application/Ports/IBookings';
 import { IListingCalendars } from '@Contexts/Booking/Application/Ports/IListingCalendars';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { IQuotes } from '@Contexts/Booking/Application/Ports/IQuotes';
-import { PUBLISHED_STATUS } from '@Contexts/Booking/Application/ReadModel/ListingTerms';
+import { PUBLISHED_STATUS, REQUEST_MODE } from '@Contexts/Booking/Application/ReadModel/ListingTerms';
 import { Booking } from '@Contexts/Booking/Domain/Booking/Booking';
 import { ListingCalendar } from '@Contexts/Booking/Domain/Calendar/ListingCalendar';
 import { NightRange } from '@Contexts/Booking/Domain/Calendar/NightRange';
 
 /**
  * A traveller books from one of their quotes: the booking decides the quote's rules (the quote is theirs, still valid, the
- * listing still published) and the calendar takes its nights, in the same transaction. The booking's id is the operation's
- * result.
+ * listing still published), and the calendar holds its nights, in the same transaction. In an instant listing the booking is
+ * confirmed at once; in a request listing it is a request, holding its nights until its host decides or its time is up (ADR 8).
+ * The booking's id is the operation's result.
  *
  * The traveller's key is looked up first, on every attempt: a request that lost the race for the nights is run again from
  * a fresh read, finds the booking the other request made with the same key, and answers it (ADR 7).
@@ -27,6 +28,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     private calendars: IListingCalendars,
     private quotes: IQuotes,
     private bookings: IBookings,
+    private requestTtlSeconds: number,
   ) {
     super();
   }
@@ -48,13 +50,18 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     const listing = await this.terms.findListing(quote.listingId);
     if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
 
-    const booking = Booking.confirm({
+    const booking = Booking.book({
       request: {
         travellerId,
         quote,
-        listing: { hostId: listing.hostId, published: listing.status === PUBLISHED_STATUS },
+        listing: {
+          hostId: listing.hostId,
+          published: listing.status === PUBLISHED_STATUS,
+          requiresDecision: listing.bookingMode === REQUEST_MODE,
+        },
         idempotencyKey,
       },
+      requestTtlSeconds: this.requestTtlSeconds,
     });
     if (booking.isFailure()) return booking;
 
@@ -62,7 +69,11 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     if (range.isFailure()) return range;
 
     const calendar = (await this.calendars.load(listing.id)) ?? ListingCalendar.create({ listingId: listing.id });
-    const taken = calendar.take({ bookingId: booking.data._id.value, range: range.data });
+    const taken = calendar.take({
+      bookingId: booking.data._id.value,
+      range: range.data,
+      holdUntil: booking.data.expiresAt,
+    });
     if (taken.isFailure()) return taken;
 
     const savedBooking = await this.bookings.save(booking.data);

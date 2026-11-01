@@ -10,7 +10,7 @@ import { accountRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes';
 import { bearerAuthentication } from '@Contexts/Accounts/Presentation/API/REST/authenticate';
 import { localListingsModule } from '@Contexts/Listings/module.local';
 import { listingRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes';
-import { createBookingModule } from '@Contexts/Booking/module.local';
+import { createBookingModule, expireBookingRequests } from '@Contexts/Booking/module.local';
 import {
   bookingRoutes,
   calendarRoutes,
@@ -41,14 +41,16 @@ export async function createApplication({
     .split(',')
     .filter(Boolean),
   quoteTtlSeconds = quoteTtlFromEnv(process.env.QUOTE_TTL_SECONDS),
+  requestTtlSeconds = requestTtlFromEnv(process.env.BOOKING_REQUEST_TTL_SECONDS),
 }: {
   logger?: Logger;
   apiPrefix?: string;
   port?: number;
   webOrigins?: string[];
   quoteTtlSeconds?: number;
+  requestTtlSeconds?: number;
 } = {}): Promise<FastifyApplication> {
-  const bookingModule = createBookingModule({ quoteTtlSeconds });
+  const bookingModule = createBookingModule({ quoteTtlSeconds, requestTtlSeconds });
   const app = new FastifyApplication({
     logger,
     apiPrefix,
@@ -77,7 +79,32 @@ export async function createApplication({
   // one a request would get, with a unit of work of its own, so that each reaction it delivers
   // runs in a transaction of its own and publishes through the outbox, as after a request.
   relayOutbox(new SqliteOutbox(SqliteDatabase.shared), app.getEventBus(), app.executionContext('startup'));
+
+  // Requests nobody decided expire on their own (ADR 8): a sweep runs every minute, in a context of its own. Its timer is not
+  // kept alive by the process, so a stopped application does not hold it open.
+  const sweep = setInterval(() => {
+    expireBookingRequests.run(app.executionContext('expire-requests')).catch(error => {
+      logger.error('The sweep of the requests waiting for a decision failed', error);
+    });
+  }, REQUEST_SWEEP_MS);
+  sweep.unref();
   return app;
+}
+
+/** How often the requests waiting for a decision are swept for those whose time is up: once a minute (ADR 8). */
+const REQUEST_SWEEP_MS = 60_000;
+
+/**
+ * How long a request waits for its host, in seconds (ADR 8): BOOKING_REQUEST_TTL_SECONDS, 86400 when it is not set. A value
+ * that is not a whole number of seconds from 1 is a deployment error, refused at start rather than given to each request.
+ */
+function requestTtlFromEnv(raw: string | undefined): number {
+  if (raw === undefined || raw === '') return 86400;
+  const seconds = Number(raw);
+  if (!Number.isSafeInteger(seconds) || seconds < 1) {
+    throw new Error(`BOOKING_REQUEST_TTL_SECONDS is a whole number of seconds, 1 or more: got "${raw}"`);
+  }
+  return seconds;
 }
 
 /**

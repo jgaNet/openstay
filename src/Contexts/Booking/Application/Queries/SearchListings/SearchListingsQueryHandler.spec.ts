@@ -70,7 +70,7 @@ describe('SearchListings', () => {
     const handler = new SearchListingsQueryHandler(terms([listing('a')]), cal);
 
     await handler.execute({ city: 'Lisbon', checkIn: '2026-07-01', checkOut: '2026-07-04' }, context);
-    expect(cal.canGiveNights).toHaveBeenCalledWith('a', '2026-07-01', '2026-07-04');
+    expect(cal.canGiveNights).toHaveBeenCalledWith('a', '2026-07-01', '2026-07-04', expect.any(String));
   });
 
   it('drops the listings whose stay limits the stay is shorter or longer than, and asks nothing of them', async () => {

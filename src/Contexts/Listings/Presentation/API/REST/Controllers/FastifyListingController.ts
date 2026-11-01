@@ -9,6 +9,7 @@ import { DeclareTouristTaxCommandEvent } from '@Contexts/Listings/Application/Co
 import { DescribeListingCommandEvent } from '@Contexts/Listings/Application/Commands/DescribeListing/DescribeListingCommandEvent';
 import { DraftListingCommandEvent } from '@Contexts/Listings/Application/Commands/DraftListing/DraftListingCommandEvent';
 import { PublishListingCommandEvent } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandEvent';
+import { SetBookingModeCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingMode/SetBookingModeCommandEvent';
 import { SetStayLimitsCommandEvent } from '@Contexts/Listings/Application/Commands/SetStayLimits/SetStayLimitsCommandEvent';
 import { SuspendListingCommandEvent } from '@Contexts/Listings/Application/Commands/SuspendListing/SuspendListingCommandEvent';
 import { GetListingQueryHandler } from '@Contexts/Listings/Application/Queries/GetListing/GetListingQueryHandler';
@@ -49,6 +50,10 @@ export class FastifyListingController {
   ) {
     const { minNights, maxNights } = req.body;
     return this.accept(reply, SetStayLimitsCommandEvent.set({ listingId: req.params.id, minNights, maxNights }), req);
+  }
+
+  async setBookingMode(req: FastifyRequest<IdParams & { Body: { mode: string } }>, reply: FastifyReply) {
+    return this.accept(reply, SetBookingModeCommandEvent.set({ listingId: req.params.id, mode: req.body.mode }), req);
   }
 
   async declareTouristTax(req: FastifyRequest<IdParams & { Body: { perGuestPerNight: number } }>, reply: FastifyReply) {

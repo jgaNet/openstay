@@ -1,12 +1,39 @@
 import { DomainEvent } from '@Architecture/Domain';
 
-/** A traveller's booking of a quote was confirmed: its nights are taken, at the quote's price and policy (ADR 7). */
-export interface BookingConfirmedPayload {
+/** What a booking's fact carries: the booking, its listing and the two people it concerns. */
+export interface BookingFactPayload {
   bookingId: string;
-  quoteId: string;
   listingId: string;
   travellerId: string;
   hostId: string;
 }
 
+/**
+ * A traveller's booking of a quote was confirmed at once, in an instant listing: its nights are taken, at the quote's price and
+ * policy (ADR 7). Its host hears of it as a new booking, as of a request (ADR 8).
+ */
+export interface BookingConfirmedPayload extends BookingFactPayload {
+  quoteId: string;
+}
+
 export class BookingConfirmedEvent extends DomainEvent<BookingConfirmedPayload> {}
+
+/**
+ * A traveller booked a stay: its nights are taken, and the booking is confirmed at once (an instant listing) or waits for
+ * its host until `expiresAt` (a request, ADR 8). Recorded for every booking, so that its host hears of each new one.
+ */
+export interface BookingRequestedPayload extends BookingFactPayload {
+  quoteId: string;
+  expiresAt: string | null;
+}
+
+export class BookingRequestedEvent extends DomainEvent<BookingRequestedPayload> {}
+
+/** The host accepted a request: the booking is confirmed, and its nights are its own (ADR 8). */
+export class BookingRequestAcceptedEvent extends DomainEvent<BookingFactPayload> {}
+
+/** The host declined a request: the booking is declined, and its nights are free again (ADR 8). */
+export class BookingDeclinedEvent extends DomainEvent<BookingFactPayload> {}
+
+/** A request nobody decided within its time was expired: its nights are free again, and its history says so (ADR 8). */
+export class BookingRequestExpiredEvent extends DomainEvent<BookingFactPayload> {}

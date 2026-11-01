@@ -10,13 +10,14 @@ type CalendarRow = { id: string; listing_id: string; version: number };
 
 /**
  * The calendars in the application's database: one row per listing, its blocked nights (one row per night), and the nights
- * its bookings took with the booking that holds each (ADR 5 and ADR 7). The write side saves whole calendars at the version
- * they were read at (ADR 8); the read side answers which nights are unavailable, and a search asks whether a stay's nights
- * are all free.
+ * its bookings hold, each with the booking that holds it and when that hold ends (ADR 5, ADR 7, ADR 8). The write side saves
+ * whole calendars at the version they were read at (ADR 8); the read side answers which nights are unavailable at a time, and
+ * a search asks whether a stay's nights are all free at that time. A hold with no end (`hold_until` null) is a confirmed booking's.
  */
 export class SqliteCalendars implements IListingCalendars, ICalendars, ICalendarQueries {
   constructor(private database: SqliteDatabase) {
-    database.connection.exec(`
+    const connection = database.connection;
+    connection.exec(`
       CREATE TABLE IF NOT EXISTS listing_calendars (
         id TEXT PRIMARY KEY,
         listing_id TEXT NOT NULL UNIQUE,
@@ -31,9 +32,18 @@ export class SqliteCalendars implements IListingCalendars, ICalendars, ICalendar
         listing_id TEXT NOT NULL,
         night TEXT NOT NULL,
         booking_id TEXT NOT NULL,
+        hold_until TEXT,
         PRIMARY KEY (listing_id, night)
       );
     `);
+
+    // A database made before requests existed holds only confirmed bookings: their nights have no end (ADR 8).
+    const columns = (connection.prepare('PRAGMA table_info(taken_nights)').all() as { name: string }[]).map(
+      c => c.name,
+    );
+    if (!columns.includes('hold_until')) {
+      connection.exec('ALTER TABLE taken_nights ADD COLUMN hold_until TEXT;');
+    }
   }
 
   async load(listingId: string): Promise<ListingCalendar | null> {
@@ -47,13 +57,13 @@ export class SqliteCalendars implements IListingCalendars, ICalendars, ICalendar
       .prepare('SELECT night FROM blocked_nights WHERE listing_id = ? ORDER BY night')
       .all(listingId) as { night: string }[];
     const taken = connection
-      .prepare('SELECT night, booking_id FROM taken_nights WHERE listing_id = ? ORDER BY night')
-      .all(listingId) as { night: string; booking_id: string }[];
+      .prepare('SELECT night, booking_id, hold_until FROM taken_nights WHERE listing_id = ? ORDER BY night')
+      .all(listingId) as { night: string; booking_id: string; hold_until: string | null }[];
     return ListingCalendar.fromSnapshot(
       toSnapshot(
         row,
         blocked.map(night => night.night),
-        taken.map(night => ({ night: night.night, bookingId: night.booking_id })),
+        taken.map(night => ({ night: night.night, bookingId: night.booking_id, holdUntil: night.hold_until })),
       ),
     );
   }
@@ -85,31 +95,37 @@ export class SqliteCalendars implements IListingCalendars, ICalendars, ICalendar
     for (const night of snapshot.blockedNights) insertBlocked.run(snapshot.listingId, night);
 
     connection.prepare('DELETE FROM taken_nights WHERE listing_id = ?').run(snapshot.listingId);
-    const insertTaken = connection.prepare('INSERT INTO taken_nights (listing_id, night, booking_id) VALUES (?, ?, ?)');
-    for (const taken of snapshot.takenNights) insertTaken.run(snapshot.listingId, taken.night, taken.bookingId);
+    const insertTaken = connection.prepare(
+      'INSERT INTO taken_nights (listing_id, night, booking_id, hold_until) VALUES (?, ?, ?, ?)',
+    );
+    for (const taken of snapshot.takenNights) {
+      insertTaken.run(snapshot.listingId, taken.night, taken.bookingId, taken.holdUntil);
+    }
     return Result.ok();
   }
 
-  async canGiveNights(listingId: string, checkIn: string, checkOut: string): Promise<boolean> {
+  async canGiveNights(listingId: string, checkIn: string, checkOut: string, at: string): Promise<boolean> {
     const row = this.database.connection
       .prepare(
         `SELECT
            (SELECT COUNT(*) FROM blocked_nights WHERE listing_id = ? AND night >= ? AND night < ?) +
-           (SELECT COUNT(*) FROM taken_nights WHERE listing_id = ? AND night >= ? AND night < ?) AS unavailable`,
+           (SELECT COUNT(*) FROM taken_nights WHERE listing_id = ? AND night >= ? AND night < ?
+              AND (hold_until IS NULL OR hold_until > ?)) AS unavailable`,
       )
-      .get(listingId, checkIn, checkOut, listingId, checkIn, checkOut) as { unavailable: number };
+      .get(listingId, checkIn, checkOut, listingId, checkIn, checkOut, at) as { unavailable: number };
     return row.unavailable === 0;
   }
 
-  async unavailableBetween(listingId: string, from: string, to: string): Promise<string[]> {
+  async unavailableBetween(listingId: string, from: string, to: string, at: string): Promise<string[]> {
     const rows = this.database.connection
       .prepare(
         `SELECT night FROM blocked_nights WHERE listing_id = ? AND night >= ? AND night < ?
          UNION
          SELECT night FROM taken_nights WHERE listing_id = ? AND night >= ? AND night < ?
+           AND (hold_until IS NULL OR hold_until > ?)
          ORDER BY night`,
       )
-      .all(listingId, from, to, listingId, from, to) as { night: string }[];
+      .all(listingId, from, to, listingId, from, to, at) as { night: string }[];
     return rows.map(row => row.night);
   }
 }

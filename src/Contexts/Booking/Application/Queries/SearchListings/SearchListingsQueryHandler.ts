@@ -27,10 +27,11 @@ export class SearchListingsQueryHandler extends QueryHandler<IListingTerms, Sear
     const listings = await this.queries.findPublished({ city, guests });
     if (!stay) return Result.ok(listings);
 
+    const at = new Date().toISOString();
     const kept: FoundListing[] = [];
     for (const listing of listings) {
       if (stay.nights < listing.minNights || stay.nights > listing.maxNights) continue;
-      if (await this.calendars.canGiveNights(listing.id, stay.checkIn, stay.checkOut)) kept.push(listing);
+      if (await this.calendars.canGiveNights(listing.id, stay.checkIn, stay.checkOut, at)) kept.push(listing);
     }
     return Result.ok(kept);
   }

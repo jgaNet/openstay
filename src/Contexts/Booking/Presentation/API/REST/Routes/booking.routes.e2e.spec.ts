@@ -135,6 +135,7 @@ describe('a booking', () => {
       total: quote.total,
       cancellationPolicy: 'moderate',
       status: 'confirmed',
+      expiresAt: null,
     });
   });
 

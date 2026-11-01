@@ -3,11 +3,11 @@ import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { IBookingQueries } from '@Contexts/Booking/Application/Ports/IBookingQueries';
-import { BookingReadModel } from '@Contexts/Booking/Application/ReadModel/BookingReadModel';
+import { BookingReadModel, bookingShownAt } from '@Contexts/Booking/Application/ReadModel/BookingReadModel';
 
 /**
  * A booking for the traveller who made it and the host of its listing, and for nobody else: anyone else is told it is not
- * found (ADR 7).
+ * found (ADR 7). It shows as it is at this moment: a request whose time is up reads as expired (ADR 8).
  */
 export class GetBookingQueryHandler extends QueryHandler<IBookingQueries, string, IResult<BookingReadModel>> {
   async execute(bookingId: string, context: ExecutionContext): Promise<IResult<BookingReadModel>> {
@@ -19,6 +19,6 @@ export class GetBookingQueryHandler extends QueryHandler<IBookingQueries, string
     if (!booking || (booking.travellerId !== who && booking.hostId !== who)) {
       return Result.fail(new NotFoundException('Booking', 'Booking not found'));
     }
-    return Result.ok(booking);
+    return Result.ok(bookingShownAt(booking, new Date().toISOString()));
   }
 }

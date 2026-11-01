@@ -102,6 +102,7 @@ describe('listings', () => {
       maxNights: 365,
       touristTax: 0,
       status: 'draft',
+      bookingMode: 'instant',
     });
   });
 

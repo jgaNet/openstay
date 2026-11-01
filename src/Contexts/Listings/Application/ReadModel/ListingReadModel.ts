@@ -1,7 +1,8 @@
 import { CancellationPolicy } from '@Contexts/Listings/Domain/Listing/CancellationPolicy';
+import { BookingMode } from '@Contexts/Listings/Domain/Listing/BookingMode';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 
-/** A listing as its host and its travellers read it: the description, its host, its tourist tax and its state. */
+/** A listing as its host and its travellers read it: the description, its host, its tourist tax, its state and how it is booked. */
 export interface ListingReadModel {
   id: string;
   hostId: string;
@@ -15,4 +16,5 @@ export interface ListingReadModel {
   maxNights: number;
   touristTax: number;
   status: ListingStatus;
+  bookingMode: BookingMode;
 }

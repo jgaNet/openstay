@@ -16,6 +16,32 @@ export class QuoteExpired extends Exception {
   }
 }
 
+export class NotTheHostOfBooking extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'NotTheHostOfBooking',
+      message: 'Only the host of the listing decides a request',
+    });
+  }
+}
+
+export class BookingNotWaiting extends Exception {
+  constructor() {
+    super({ service: 'Booking', type: 'BookingNotWaiting', message: 'The booking is not waiting for a decision' });
+  }
+}
+
+export class RequestExpired extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'RequestExpired',
+      message: 'The request has expired: nobody can accept or decline it now',
+    });
+  }
+}
+
 export class ListingNoLongerPublished extends Exception {
   constructor() {
     super({ service: 'Booking', type: 'ListingNoLongerPublished', message: 'The listing is no longer published' });

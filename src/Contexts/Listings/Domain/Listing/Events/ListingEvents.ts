@@ -35,3 +35,10 @@ export interface TouristTaxDeclaredPayload extends ListingFactPayload {
 }
 
 export class TouristTaxDeclaredEvent extends DomainEvent<TouristTaxDeclaredPayload> {}
+
+/** A host set how the bookings of a listing are confirmed: `instant` or `request`. A request already made stays one (ADR 8). */
+export interface BookingModeSetPayload extends ListingFactPayload {
+  mode: string;
+}
+
+export class BookingModeSetEvent extends DomainEvent<BookingModeSetPayload> {}

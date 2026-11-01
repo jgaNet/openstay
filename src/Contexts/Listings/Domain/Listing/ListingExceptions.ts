@@ -122,3 +122,13 @@ export class InvalidTouristTax extends Exception {
     });
   }
 }
+
+export class InvalidBookingMode extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'InvalidBookingMode',
+      message: 'A booking mode is instant or request',
+    });
+  }
+}

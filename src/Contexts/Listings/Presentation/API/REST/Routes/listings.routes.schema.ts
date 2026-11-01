@@ -55,6 +55,15 @@ export const TouristTaxBodySchema = {
   },
 } as const;
 
+/** The booking mode as the host gives it: the shape only, the domain says which values are allowed (ADR 8). */
+export const BookingModeBodySchema = {
+  type: 'object',
+  required: ['mode'],
+  properties: {
+    mode: { type: 'string' },
+  },
+} as const;
+
 const ListingItemSchema = {
   type: 'object',
   required: [
@@ -84,6 +93,7 @@ const ListingItemSchema = {
     maxNights: { type: 'number' },
     touristTax: { type: 'number' },
     status: { type: 'string' },
+    bookingMode: { type: 'string' },
   },
 } as const;
 

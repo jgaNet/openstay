@@ -1,6 +1,9 @@
 /** The status a listing has when travellers can find and book it (Listings' ListingStatus.PUBLISHED). */
 export const PUBLISHED_STATUS = 'published';
 
+/** The booking mode of a listing whose bookings wait for its host's decision (Listings' BookingMode.REQUEST, ADR 8). */
+export const REQUEST_MODE = 'request';
+
 /**
  * A listing's terms as Booking reads them, whatever its state: who hosts it, its state, its stay limits and, for a
  * quote, what a stay at it costs: its capacity, its prices and fees, its tourist tax and its cancellation policy (ADR 6).
@@ -16,4 +19,6 @@ export interface ListingTerms {
   touristTax: number;
   minNights: number;
   maxNights: number;
+  /** `instant`, or `request` (REQUEST_MODE): a booking of it waits for the host's decision (ADR 8). */
+  bookingMode: string;
 }

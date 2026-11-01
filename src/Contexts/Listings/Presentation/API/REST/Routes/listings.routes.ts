@@ -6,6 +6,7 @@ import { FastifyListingController } from '@Contexts/Listings/Presentation/API/RE
 import {
   AcceptedResSchema,
   ListingBodySchema,
+  BookingModeBodySchema,
   StayLimitsBodySchema,
   TouristTaxBodySchema,
   ListingParamsSchema,
@@ -88,6 +89,19 @@ export const listingRoutes = function (
       },
     },
     controller.declareTouristTax.bind(controller),
+  );
+
+  fastify.put(
+    '/:id/booking-mode',
+    {
+      schema: {
+        tags: ['listings'],
+        params: ListingParamsSchema,
+        body: BookingModeBodySchema,
+        response: AcceptedResSchema,
+      },
+    },
+    controller.setBookingMode.bind(controller),
   );
 
   fastify.post(

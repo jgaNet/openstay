@@ -4,14 +4,19 @@ import { NightRange } from '@Contexts/Booking/Domain/Calendar/NightRange';
 import { NightsTaken, NotTheHostOfListing } from '@Contexts/Booking/Domain/Calendar/CalendarExceptions';
 import {
   NightsBlockedEvent,
+  NightsReleasedEvent,
   NightsTakenEvent,
   NightsUnblockedEvent,
 } from '@Contexts/Booking/Domain/Calendar/Events/CalendarEvents';
 
-/** A night a booking took, and the booking that holds it. */
+/**
+ * A night a booking took, the booking that holds it, and when that hold ends. `holdUntil` is null once the booking is
+ * confirmed; a request holds its nights until its time is up, and after that they are free (ADR 7, ADR 8).
+ */
 export interface TakenNight {
   night: string;
   bookingId: string;
+  holdUntil: string | null;
 }
 
 /** What the database holds of a calendar, as it was last written. */
@@ -23,20 +28,27 @@ export interface ListingCalendarSnapshot {
   version: number;
 }
 
+interface Hold {
+  bookingId: string;
+  holdUntil: string | null;
+}
+
 /**
- * The nights of one listing that cannot be booked: the nights its host blocked, and the nights a booking took. A night
- * is free unless it is one of those; a request for a stay is given only if every night of it is free, and the nights it
- * takes are recorded here with the booking that holds them, so no night is ever held twice (ADR 7).
+ * The nights of one listing that cannot be booked: the nights its host blocked, and the nights a booking holds. A night is
+ * free unless it is one of those, and a request's hold ends when the request's time is up (ADR 8). A request for a stay is
+ * given only if every night of it is free, and the nights it takes are recorded here with the booking that holds them, so
+ * no night is ever held twice (ADR 7).
  *
  * Only the host of the listing blocks and frees nights, and the host cannot block a night a booking holds. Blocking a
- * night already blocked, or freeing one that is not, is accepted and changes nothing, and records nothing.
+ * night already blocked, or freeing one that is not, is accepted and changes nothing, and records nothing. The time is a
+ * parameter with a default: the same nights at the same time give the same answer.
  */
 export class ListingCalendar extends AggregateRoot {
   readonly listingId: string;
   #blocked: Set<string>;
-  #taken: Map<string, string>;
+  #taken: Map<string, Hold>;
 
-  private constructor(id: Id, listingId: string, blocked: Set<string>, taken: Map<string, string>, version: number) {
+  private constructor(id: Id, listingId: string, blocked: Set<string>, taken: Map<string, Hold>, version: number) {
     super(id, version);
     this.listingId = listingId;
     this.#blocked = blocked;
@@ -54,7 +66,9 @@ export class ListingCalendar extends AggregateRoot {
       new Id(snapshot.id),
       snapshot.listingId,
       new Set(snapshot.blockedNights),
-      new Map(snapshot.takenNights.map(({ night, bookingId }) => [night, bookingId])),
+      new Map(
+        snapshot.takenNights.map(({ night, bookingId, holdUntil }) => [night, { bookingId, holdUntil }] as const),
+      ),
       snapshot.version,
     );
   }
@@ -64,19 +78,29 @@ export class ListingCalendar extends AggregateRoot {
     return [...this.#blocked].sort();
   }
 
-  /** The nights booking took, in date order, each with the booking that holds it. */
+  /** The nights bookings took, in date order, each with the booking that holds it and when that hold ends. */
   get takenNights(): TakenNight[] {
     return [...this.#taken]
-      .map(([night, bookingId]) => ({ night, bookingId }))
+      .map(([night, hold]) => ({ night, bookingId: hold.bookingId, holdUntil: hold.holdUntil }))
       .sort((a, b) => (a.night < b.night ? -1 : a.night > b.night ? 1 : 0));
   }
 
   /** Blocks each night of the range; records NightsBlocked only if at least one of them was free before. */
-  block({ actorId, hostId, range }: { actorId: string; hostId: string; range: NightRange }): IResult<unknown> {
+  block({
+    actorId,
+    hostId,
+    range,
+    at = new Date().toISOString(),
+  }: {
+    actorId: string;
+    hostId: string;
+    range: NightRange;
+    at?: string;
+  }): IResult<unknown> {
     if (actorId !== hostId) return Result.fail(new NotTheHostOfListing());
 
     const nights = range.nights();
-    if (nights.some(night => this.#taken.has(night))) return Result.fail(new NightsTaken());
+    if (nights.some(night => this.held(night, at))) return Result.fail(new NightsTaken());
     if (nights.every(night => this.#blocked.has(night))) return Result.ok();
 
     nights.forEach(night => this.#blocked.add(night));
@@ -97,19 +121,48 @@ export class ListingCalendar extends AggregateRoot {
   }
 
   /**
-   * Takes each night of the range for a booking. Refused, and nothing taken, when one of the nights is blocked or already
-   * held by another booking: the first booking to take a night holds it, and a second one is refused as NightsTaken.
+   * Takes each night of the range for a booking, until `holdUntil` (null: for good). Refused, and nothing taken, when one of
+   * the nights is blocked or held by a booking whose hold has not ended; a hold that has ended is free, and is taken over.
    * Records NightsTaken with the booking that holds them.
    */
-  take({ bookingId, range }: { bookingId: string; range: NightRange }): IResult<unknown> {
+  take({
+    bookingId,
+    range,
+    holdUntil,
+    at = new Date().toISOString(),
+  }: {
+    bookingId: string;
+    range: NightRange;
+    holdUntil: string | null;
+    at?: string;
+  }): IResult<unknown> {
     const nights = range.nights();
-    if (nights.some(night => this.#blocked.has(night) || this.#taken.has(night))) {
+    if (nights.some(night => this.#blocked.has(night) || this.held(night, at))) {
       return Result.fail(new NightsTaken());
     }
 
-    nights.forEach(night => this.#taken.set(night, bookingId));
+    nights.forEach(night => this.#taken.set(night, { bookingId, holdUntil }));
     this.record(NightsTakenEvent.set({ listingId: this.listingId, ...range.details, bookingId }));
     return Result.ok();
+  }
+
+  /** The booking's request was accepted: the nights it holds are held for good. Records nothing: the nights were already its own. */
+  settle({ bookingId }: { bookingId: string }): void {
+    for (const [night, hold] of this.#taken) {
+      if (hold.bookingId === bookingId) this.#taken.set(night, { bookingId, holdUntil: null });
+    }
+  }
+
+  /**
+   * Frees the nights of the range that this booking holds, and only those: a night another booking took since is not
+   * touched. Records NightsReleased only if the booking held one of them.
+   */
+  release({ bookingId, range }: { bookingId: string; range: NightRange }): void {
+    const released = range.nights().filter(night => this.#taken.get(night)?.bookingId === bookingId);
+    if (released.length === 0) return;
+
+    released.forEach(night => this.#taken.delete(night));
+    this.record(NightsReleasedEvent.set({ listingId: this.listingId, ...range.details, bookingId }));
   }
 
   toSnapshot(): ListingCalendarSnapshot {
@@ -120,5 +173,12 @@ export class ListingCalendar extends AggregateRoot {
       takenNights: this.takenNights,
       version: this.version,
     };
+  }
+
+  /** Whether the night is held at `at`: taken by a booking whose hold has not ended (ADR 8). */
+  private held(night: string, at: string): boolean {
+    const hold = this.#taken.get(night);
+    if (!hold) return false;
+    return hold.holdUntil === null || Date.parse(at) < Date.parse(hold.holdUntil);
   }
 }

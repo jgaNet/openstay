@@ -7,6 +7,7 @@ import { ListingReadModel } from '@Contexts/Listings/Application/ReadModel/Listi
 import { CancellationPolicy } from '@Contexts/Listings/Domain/Listing/CancellationPolicy';
 import { Listing, ListingSnapshot } from '@Contexts/Listings/Domain/Listing/Listing';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
+import { BookingMode } from '@Contexts/Listings/Domain/Listing/BookingMode';
 import { IPublishedListings, PublishedListing } from '@Contexts/Listings/Domain/Ports/IPublishedListings';
 import { ITermsOfListings, TermsOfListing } from '@Contexts/Listings/Domain/Ports/ITermsOfListings';
 
@@ -26,10 +27,11 @@ type ListingRow = {
   status: string;
   first_published_at: string | null;
   version: number;
+  booking_mode: string;
 };
 
 const COLUMNS =
-  'id, host_id, created_at, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, min_nights, max_nights, tourist_tax, status, first_published_at, version';
+  'id, host_id, created_at, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, min_nights, max_nights, tourist_tax, status, first_published_at, version, booking_mode';
 
 /**
  * The listings in the application's database: the write side and the read side of one table. A save over a
@@ -54,7 +56,8 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
         tourist_tax INTEGER NOT NULL DEFAULT 0,
         status TEXT NOT NULL,
         first_published_at TEXT,
-        version INTEGER NOT NULL
+        version INTEGER NOT NULL,
+        booking_mode TEXT NOT NULL DEFAULT 'instant'
       );
       CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, created_at);
     `);
@@ -69,6 +72,10 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
     }
     if (!columns.includes('tourist_tax')) {
       connection.exec('ALTER TABLE listings ADD COLUMN tourist_tax INTEGER NOT NULL DEFAULT 0;');
+    }
+    // A database made before request to book has every listing instant, which is what a listing is until its host says otherwise (ADR 8).
+    if (!columns.includes('booking_mode')) {
+      connection.exec("ALTER TABLE listings ADD COLUMN booking_mode TEXT NOT NULL DEFAULT 'instant';");
     }
   }
 
@@ -85,7 +92,7 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
 
     if (snapshot.version === 0) {
       connection
-        .prepare(`INSERT INTO listings (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .prepare(`INSERT INTO listings (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
         .run(
           snapshot.id,
           snapshot.hostId,
@@ -102,6 +109,7 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
           snapshot.status,
           snapshot.firstPublishedAt,
           snapshot.version + 1,
+          snapshot.bookingMode,
         );
       return Result.ok();
     }
@@ -110,7 +118,7 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
       .prepare(
         `UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?,
            cancellation_policy = ?, min_nights = ?, max_nights = ?, tourist_tax = ?, status = ?,
-           first_published_at = ?, version = ?
+           first_published_at = ?, version = ?, booking_mode = ?
          WHERE id = ? AND version = ?`,
       )
       .run(
@@ -126,6 +134,7 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
         snapshot.status,
         snapshot.firstPublishedAt,
         snapshot.version + 1,
+        snapshot.bookingMode,
         snapshot.id,
         snapshot.version,
       );
@@ -157,6 +166,7 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
       touristTax: row.tourist_tax,
       minNights: row.min_nights,
       maxNights: row.max_nights,
+      bookingMode: row.booking_mode as BookingMode,
     };
   }
 
@@ -197,6 +207,7 @@ function toSnapshot(row: ListingRow): ListingSnapshot {
     stayLimits: { minNights: row.min_nights, maxNights: row.max_nights },
     touristTax: row.tourist_tax,
     status: row.status,
+    bookingMode: row.booking_mode,
     firstPublishedAt: row.first_published_at,
     version: row.version,
   };
@@ -216,5 +227,6 @@ function toReadModel(row: ListingRow): ListingReadModel {
     maxNights: row.max_nights,
     touristTax: row.tourist_tax,
     status: row.status as ListingStatus,
+    bookingMode: row.booking_mode as BookingMode,
   };
 }
