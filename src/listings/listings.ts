@@ -27,6 +27,8 @@ export interface Listing extends ListingDescription {
   /** The shortest and the longest stay the listing takes, in nights. */
   minNights: number;
   maxNights: number;
+  /** The city's tourist tax, per guest and per night, in cents. */
+  touristTax: number;
 }
 
 export const MAX_TITLE_LENGTH = 100;
@@ -68,10 +70,11 @@ export interface ListingRow {
   status: ListingStatus;
   min_nights: number;
   max_nights: number;
+  tourist_tax: number;
 }
 
 export const LISTING_COLUMNS =
-  'id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, min_nights, max_nights';
+  'id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, min_nights, max_nights, tourist_tax';
 
 export const toListing = (row: ListingRow): Listing => ({
   id: row.id,
@@ -85,6 +88,7 @@ export const toListing = (row: ListingRow): Listing => ({
   status: row.status,
   minNights: row.min_nights,
   maxNights: row.max_nights,
+  touristTax: row.tourist_tax,
 });
 
 function loadListing(db: Database, id: string): Listing | undefined {

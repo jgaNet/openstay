@@ -4,6 +4,7 @@ import { accountRoutes } from './accounts/routes';
 import { Database, openDatabase } from './database';
 import { replyWithError } from './http';
 import { listingRoutes } from './listings/routes';
+import { quoteRoutes } from './quotes/routes';
 
 /** The running application: what the server entry point and the tests start and stop. */
 export interface Application {
@@ -18,13 +19,18 @@ export interface Application {
 
 /**
  * Builds the application. Every route is served under `/<apiPrefix>` (`/v1` by default). What it
- * knows is kept in the SQLite file at `databasePath` (`DATABASE_PATH`, by default `openstay.db`).
+ * knows is kept in the SQLite file at `databasePath` (`DATABASE_PATH`, by default `openstay.db`). A quote is
+ * valid for `quoteTtlSeconds` (`QUOTE_TTL_SECONDS`, by default 1800).
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
   port = Number(process.env.PORT || 10000),
   databasePath = process.env.DATABASE_PATH || 'openstay.db',
-}: { apiPrefix?: string; port?: number; databasePath?: string } = {}): Promise<Application> {
+  quoteTtlSeconds = Number(process.env.QUOTE_TTL_SECONDS || 1800),
+}: { apiPrefix?: string; port?: number; databasePath?: string; quoteTtlSeconds?: number } = {}): Promise<Application> {
+  if (!Number.isFinite(quoteTtlSeconds) || quoteTtlSeconds <= 0) {
+    throw new Error('QUOTE_TTL_SECONDS must be a number of seconds above 0');
+  }
   const database = openDatabase(databasePath);
   const server = Fastify();
   server.setErrorHandler(replyWithError);
@@ -33,6 +39,7 @@ export async function createApplication({
     async api => {
       await api.register(accountRoutes(database));
       await api.register(listingRoutes(database));
+      await api.register(quoteRoutes(database, { ttlSeconds: quoteTtlSeconds }));
     },
     { prefix: `/${apiPrefix}` },
   );

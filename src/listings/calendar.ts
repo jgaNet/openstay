@@ -81,6 +81,15 @@ export function setStayLimits(db: Database, id: string, accountId: string, minNi
   db.prepare('UPDATE listings SET min_nights = ?, max_nights = ? WHERE id = ?').run(minNights, maxNights, id);
 }
 
+/** Declares the city's tourist tax, per guest and per night, in cents. */
+export function setTouristTax(db: Database, id: string, accountId: string, perGuestPerNight: number): void {
+  changeableListing(db, id, accountId);
+  if (!Number.isSafeInteger(perGuestPerNight) || perGuestPerNight < 0) {
+    throw unprocessable('perGuestPerNight must be a whole number of cents, 0 or more');
+  }
+  db.prepare('UPDATE listings SET tourist_tax = ? WHERE id = ?').run(perGuestPerNight, id);
+}
+
 export interface CalendarNight {
   date: string;
   available: boolean;

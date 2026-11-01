@@ -44,7 +44,7 @@ describe('search', () => {
   it('finds a published listing in the city, as it is described, to anyone signed in or not', async () => {
     const id = await listing();
     const hostId = (await client.request('GET', '/accounts/me', undefined, host)).body.id;
-    const expected = [{ id, hostId, ...description, status: 'published', minNights: 1, maxNights: 365 }];
+    const expected = [{ id, hostId, ...description, status: 'published', minNights: 1, maxNights: 365, touristTax: 0 }];
     const traveller = await account('traveller@example.com', ['traveller']);
     for (const token of [undefined, traveller, host, 'not-a-token']) {
       const response = await search('city=Amsterdam', token);
