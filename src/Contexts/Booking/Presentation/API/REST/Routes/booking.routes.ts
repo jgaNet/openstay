@@ -72,7 +72,7 @@ const HouseRulesSchema = {
   },
 } as const;
 
-const BookingSchema = {
+export const BookingSchema = {
   type: 'object',
   required: [
     'id',

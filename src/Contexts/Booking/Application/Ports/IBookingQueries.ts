@@ -14,4 +14,11 @@ export interface IBookingQueries {
 
   /** The bookings of a listing, the most recently made first. */
   findByListing(listingId: string): Promise<BookingReadModel[]>;
+
+  /**
+   * The bookings of these listings whose stay shares a night with the range from `from` up to the night before `to`, stored as
+   * requested or confirmed, in this order: check-in date, then listing id, then booking id (ADR 25). None when no listing is
+   * given. Whether a request has run out of time is the query's to read, not the port's: each is given as stored.
+   */
+  findByListingsBetween(listingIds: string[], from: string, to: string): Promise<BookingReadModel[]>;
 }

@@ -46,4 +46,10 @@ export interface ITermsOfListings {
    * it is the asking context's rule.
    */
   findTerms(id: string, nights?: string[]): Promise<TermsOfListing | null>;
+
+  /**
+   * The terms of every listing the host has, whatever its state, in id order, with no night prices: a host's dashboard asks
+   * them one listing at a time for the nights it needs. Who may see them is the asking context's rule.
+   */
+  findOfHost(hostId: string): Promise<TermsOfListing[]>;
 }

@@ -1,7 +1,7 @@
 import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Domain';
 import { SqliteDatabase } from '@Architecture/Infrastructure/SQLite/SqliteDatabase';
 
-import { ICalendarQueries } from '@Contexts/Booking/Application/Ports/ICalendarQueries';
+import { ICalendarQueries, NightCounts } from '@Contexts/Booking/Application/Ports/ICalendarQueries';
 import { ICalendars } from '@Contexts/Booking/Application/Ports/ICalendars';
 import { IListingCalendars } from '@Contexts/Booking/Application/Ports/IListingCalendars';
 import { ListingCalendar, ListingCalendarSnapshot } from '@Contexts/Booking/Domain/Calendar/ListingCalendar';
@@ -127,6 +127,18 @@ export class SqliteCalendars implements IListingCalendars, ICalendars, ICalendar
       )
       .all(listingId, from, to, listingId, from, to, at) as { night: string }[];
     return rows.map(row => row.night);
+  }
+
+  async nightCountsBetween(listingId: string, from: string, to: string): Promise<NightCounts> {
+    const row = this.database.connection
+      .prepare(
+        `SELECT
+           (SELECT COUNT(*) FROM blocked_nights WHERE listing_id = ? AND night >= ? AND night < ?) AS blocked,
+           (SELECT COUNT(*) FROM taken_nights WHERE listing_id = ? AND night >= ? AND night < ?
+              AND hold_until IS NULL) AS confirmed`,
+      )
+      .get(listingId, from, to, listingId, from, to) as { blocked: number; confirmed: number };
+    return { blocked: row.blocked, confirmed: row.confirmed };
   }
 }
 

@@ -249,26 +249,14 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
     const row = this.database.connection.prepare(`SELECT ${COLUMNS} FROM listings WHERE id = ?`).get(id) as
       ListingRow | undefined;
     if (!row) return null;
-    const seasons = SeasonalPrices.create(JSON.parse(row.seasonal_prices) as SeasonFields[]);
-    if (seasons.isFailure()) throw new Error(`Corrupted seasonal prices of listing ${row.id}`);
-    return {
-      id: row.id,
-      hostId: row.host_id,
-      nightPrices: seasons.data.pricesOf(nights, row.nightly_price),
-      status: row.status as ListingStatus,
-      capacity: row.capacity,
-      nightlyPrice: row.nightly_price,
-      cleaningFee: row.cleaning_fee,
-      cancellationPolicy: row.cancellation_policy as CancellationPolicy,
-      touristTax: row.tourist_tax,
-      minNights: row.min_nights,
-      maxNights: row.max_nights,
-      bookingMode: row.booking_mode as BookingMode,
-      houseRules: JSON.parse(row.house_rules) as HouseRulesFields,
-      discounts: JSON.parse(row.discounts) as DiscountsFields,
-      bookingWindow: JSON.parse(row.booking_window) as BookingWindowFields,
-      arrivalDays: JSON.parse(row.arrival_days) as ArrivalDaysFields,
-    };
+    return termsOfRow(row, nights);
+  }
+
+  async findOfHost(hostId: string): Promise<TermsOfListing[]> {
+    const rows = this.database.connection
+      .prepare(`SELECT ${COLUMNS} FROM listings WHERE host_id = ? ORDER BY id`)
+      .all(hostId) as ListingRow[];
+    return rows.map(row => termsOfRow(row, []));
   }
 
   async findPublished(criteria: PublishedCriteria): Promise<PublishedListing[]> {
@@ -302,6 +290,30 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
       .all(hostId) as ListingRow[];
     return rows.map(toReadModel);
   }
+}
+
+/** A listing's terms as another context reads them, with the price of each night asked for (ADR 19). */
+function termsOfRow(row: ListingRow, nights: string[]): TermsOfListing {
+  const seasons = SeasonalPrices.create(JSON.parse(row.seasonal_prices) as SeasonFields[]);
+  if (seasons.isFailure()) throw new Error(`Corrupted seasonal prices of listing ${row.id}`);
+  return {
+    id: row.id,
+    hostId: row.host_id,
+    nightPrices: seasons.data.pricesOf(nights, row.nightly_price),
+    status: row.status as ListingStatus,
+    capacity: row.capacity,
+    nightlyPrice: row.nightly_price,
+    cleaningFee: row.cleaning_fee,
+    cancellationPolicy: row.cancellation_policy as CancellationPolicy,
+    touristTax: row.tourist_tax,
+    minNights: row.min_nights,
+    maxNights: row.max_nights,
+    bookingMode: row.booking_mode as BookingMode,
+    houseRules: JSON.parse(row.house_rules) as HouseRulesFields,
+    discounts: JSON.parse(row.discounts) as DiscountsFields,
+    bookingWindow: JSON.parse(row.booking_window) as BookingWindowFields,
+    arrivalDays: JSON.parse(row.arrival_days) as ArrivalDaysFields,
+  };
 }
 
 function toSnapshot(row: ListingRow): ListingSnapshot {

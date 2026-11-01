@@ -15,6 +15,7 @@ import {
   bookingRoutes,
   holdRoutes,
   calendarRoutes,
+  hostRoutes,
   quoteRoutes,
   searchRoutes,
 } from '@Contexts/Booking/Presentation/API/REST/Routes';
@@ -78,6 +79,7 @@ export async function createApplication({
     .registerRoutes('', quoteRoutes, { bookingModule })
     .registerRoutes('', bookingRoutes, { bookingModule })
     .registerRoutes('', holdRoutes, { bookingModule })
+    .registerRoutes('', hostRoutes, { bookingModule })
     .registerRoutes('/operations', operationRoutes, { operationsModule: localTrackerModule });
 
   await app.startModules();

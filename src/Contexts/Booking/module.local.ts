@@ -25,6 +25,8 @@ import { UnblockNightsCommandHandler } from '@Contexts/Booking/Application/Comma
 import { GetBookingQueryHandler } from '@Contexts/Booking/Application/Queries/GetBooking/GetBookingQueryHandler';
 import { GetBookingHistoryQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingHistory/GetBookingHistoryQueryHandler';
 import { GetCalendarQueryHandler } from '@Contexts/Booking/Application/Queries/GetCalendar/GetCalendarQueryHandler';
+import { GetHostBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetHostBookings/GetHostBookingsQueryHandler';
+import { GetHostOccupancyQueryHandler } from '@Contexts/Booking/Application/Queries/GetHostOccupancy/GetHostOccupancyQueryHandler';
 import { GetListingBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetListingBookings/GetListingBookingsQueryHandler';
 import { GetMyBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyBookings/GetMyBookingsQueryHandler';
 import { GetMyHoldsQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyHolds/GetMyHoldsQueryHandler';
@@ -35,6 +37,7 @@ import { PublishBookingRequestedHandler } from '@Contexts/Booking/Application/Ev
 import { ExpireBookingRequestsSweep } from '@Contexts/Booking/Application/Sweeps/ExpireBookingRequestsSweep';
 import { BookingConfirmedEvent, BookingRequestedEvent } from '@Contexts/Booking/Domain/Booking/Events/BookingEvents';
 import { AccountsContactDetails } from '@Contexts/Booking/Infrastructure/AccountsContactDetails';
+import { AccountsHosts } from '@Contexts/Booking/Infrastructure/AccountsHosts';
 import { AccountsTravellers } from '@Contexts/Booking/Infrastructure/AccountsTravellers';
 import { ListingsAsTerms } from '@Contexts/Booking/Infrastructure/ListingsAsTerms';
 import { SqliteBookings } from '@Contexts/Booking/Infrastructure/SqliteBookings';
@@ -49,6 +52,7 @@ const quotes = new SqliteQuotes(SqliteDatabase.shared);
 const bookings = new SqliteBookings(SqliteDatabase.shared);
 const holds = new SqliteHolds(SqliteDatabase.shared);
 const travellers = new AccountsTravellers(accountRoles);
+const hosts = new AccountsHosts(accountRoles);
 const contactDetails = new AccountsContactDetails(accountContacts);
 
 /**
@@ -130,6 +134,8 @@ export function createBookingModule({
       new GetBookingHistoryQueryHandler(bookings),
       new GetMyBookingsQueryHandler(bookings),
       new GetListingBookingsQueryHandler(listingTerms, bookings),
+      new GetHostBookingsQueryHandler(listingTerms, hosts, bookings),
+      new GetHostOccupancyQueryHandler(listingTerms, hosts, calendars),
       new GetMyHoldsQueryHandler(holds),
     ],
   });

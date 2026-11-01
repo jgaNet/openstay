@@ -6,7 +6,7 @@ import { ListingTerms } from '@Contexts/Booking/Application/ReadModel/ListingTer
 import { UnknownAmenity } from '@Contexts/Booking/Domain/Search/SearchExceptions';
 import { Amenities } from '@Contexts/Listings/Domain/Listing/Amenities';
 import { IPublishedListings } from '@Contexts/Listings/Domain/Ports/IPublishedListings';
-import { ITermsOfListings } from '@Contexts/Listings/Domain/Ports/ITermsOfListings';
+import { ITermsOfListings, TermsOfListing } from '@Contexts/Listings/Domain/Ports/ITermsOfListings';
 
 /**
  * ListingTerms answered from Listings' read ports: the listings come in the order Listings answers them, which is the
@@ -56,24 +56,31 @@ export class ListingsAsTerms implements IListingTerms {
 
   async findListing(id: string, nights: string[] = []): Promise<ListingTerms | null> {
     const row = await this.termsOf.findTerms(id, nights);
-    if (!row) return null;
-    return {
-      id: row.id,
-      hostId: row.hostId,
-      status: row.status,
-      capacity: row.capacity,
-      nightlyPrice: row.nightlyPrice,
-      nightPrices: row.nightPrices.map(night => ({ ...night })),
-      cleaningFee: row.cleaningFee,
-      cancellationPolicy: row.cancellationPolicy,
-      touristTax: row.touristTax,
-      minNights: row.minNights,
-      maxNights: row.maxNights,
-      houseRules: { ...row.houseRules },
-      bookingMode: row.bookingMode,
-      discounts: { ...row.discounts },
-      bookingWindow: { ...row.bookingWindow },
-      arrivalDays: { checkInDays: [...row.arrivalDays.checkInDays], checkOutDays: [...row.arrivalDays.checkOutDays] },
-    };
+    return row ? toTerms(row) : null;
   }
+
+  async findOfHost(hostId: string): Promise<ListingTerms[]> {
+    return (await this.termsOf.findOfHost(hostId)).map(toTerms);
+  }
+}
+
+function toTerms(row: TermsOfListing): ListingTerms {
+  return {
+    id: row.id,
+    hostId: row.hostId,
+    status: row.status,
+    capacity: row.capacity,
+    nightlyPrice: row.nightlyPrice,
+    nightPrices: row.nightPrices.map(night => ({ ...night })),
+    cleaningFee: row.cleaningFee,
+    cancellationPolicy: row.cancellationPolicy,
+    touristTax: row.touristTax,
+    minNights: row.minNights,
+    maxNights: row.maxNights,
+    houseRules: { ...row.houseRules },
+    bookingMode: row.bookingMode,
+    discounts: { ...row.discounts },
+    bookingWindow: { ...row.bookingWindow },
+    arrivalDays: { checkInDays: [...row.arrivalDays.checkInDays], checkOutDays: [...row.arrivalDays.checkOutDays] },
+  };
 }

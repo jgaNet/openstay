@@ -3,3 +3,4 @@ export { calendarRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/c
 export { quoteRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/quote.routes';
 export { bookingRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/booking.routes';
 export { holdRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/hold.routes';
+export { hostRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/host.routes';

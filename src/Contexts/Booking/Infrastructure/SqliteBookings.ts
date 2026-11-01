@@ -254,6 +254,19 @@ export class SqliteBookings implements IBookings, IBookingQueries {
     return rows.map(toReadModel);
   }
 
+  async findByListingsBetween(listingIds: string[], from: string, to: string): Promise<BookingReadModel[]> {
+    if (listingIds.length === 0) return [];
+    // A stay shares a night with the range when it starts before the range ends and ends after the range starts (ADR 25).
+    const marks = listingIds.map(() => '?').join(', ');
+    const rows = this.database.connection
+      .prepare(
+        `SELECT ${COLUMNS} FROM bookings WHERE listing_id IN (${marks}) AND status IN ('requested', 'confirmed')
+           AND check_in < ? AND check_out > ? ORDER BY check_in, listing_id, id`,
+      )
+      .all(...listingIds, to, from) as BookingRow[];
+    return rows.map(toReadModel);
+  }
+
   /** Appends the changes of state a save made, in the order they happened, to the booking's history (ADR 10). */
   private keepChanges(bookingId: string, changes: StatusChange[]): void {
     const insert = this.database.connection.prepare(

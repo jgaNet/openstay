@@ -77,3 +77,9 @@ export class NotTheTravellerOfBooking extends Exception {
     });
   }
 }
+
+export class NotAHost extends Exception {
+  constructor() {
+    super({ service: 'Booking', type: 'NotAHost', message: 'Only a host sees its bookings and occupancy' });
+  }
+}

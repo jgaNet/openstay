@@ -43,4 +43,10 @@ export interface IListingTerms {
    * own price is wanted (ADR 19): the terms carry the price of each, in that order, and none when there are none.
    */
   findListing(id: string, nights?: string[]): Promise<ListingTerms | null>;
+
+  /**
+   * The terms of every listing the host has, whatever its state, in id order: the order a host's occupancy is answered in
+   * (ADR 25). No night prices: a host's dashboard asks the calendar for its nights, not the terms.
+   */
+  findOfHost(hostId: string): Promise<ListingTerms[]>;
 }
