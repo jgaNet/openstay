@@ -62,6 +62,12 @@ export interface QuoteSnapshot {
   validUntil: string;
 }
 
+/** The price of one night, in cents: its season's, or the listing's nightly price (ADR 19). */
+export interface NightPrice {
+  date: string;
+  nightlyPrice: number;
+}
+
 /** The terms of a listing a quote freezes: its prices, its tax, its policy, and what it takes. */
 export interface QuotedTerms {
   id: string;
@@ -69,6 +75,8 @@ export interface QuotedTerms {
   status: string;
   capacity: number;
   nightlyPrice: number;
+  /** The price of the nights where it is not the nightly price, or of every night: a night with no price here costs the nightly price. */
+  nightPrices?: NightPrice[];
   cleaningFee: number;
   cancellationPolicy: string;
   touristTax: number;
@@ -158,8 +166,12 @@ export class Quote extends AggregateRoot {
     if (nights > listing.maxNights) return Result.fail(new StayTooLong());
     if (!nightsFree) return Result.fail(new NightsNotBookable());
 
+    // Each night costs its own price, and the nights line is their sum (ADR 19).
+    const own = new Map((listing.nightPrices ?? []).map(night => [night.date, night.nightlyPrice]));
+    const nightsAmount = range.nights().reduce((sum, night) => sum + (own.get(night) ?? listing.nightlyPrice), 0);
+
     const lines: QuoteLine[] = [
-      { label: 'Nights', for: 'host', amount: nights * listing.nightlyPrice },
+      { label: 'Nights', for: 'host', amount: nightsAmount },
       { label: 'Cleaning fee', for: 'host', amount: listing.cleaningFee },
       { label: 'Tourist tax', for: 'external', amount: guests * nights * listing.touristTax },
       { label: PLATFORM_LINE_LABEL, for: 'platform', amount: 0 },

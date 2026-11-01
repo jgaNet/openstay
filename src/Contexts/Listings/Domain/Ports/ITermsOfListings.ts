@@ -1,6 +1,7 @@
 import { BookingMode } from '@Contexts/Listings/Domain/Listing/BookingMode';
 import { CancellationPolicy } from '@Contexts/Listings/Domain/Listing/CancellationPolicy';
 import { HouseRulesFields } from '@Contexts/Listings/Domain/Listing/HouseRules';
+import { NightPrice } from '@Contexts/Listings/Domain/Listing/SeasonalPrices';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 
 /**
@@ -14,6 +15,8 @@ export interface TermsOfListing {
   status: ListingStatus;
   capacity: number;
   nightlyPrice: number;
+  /** The price of each night asked for, in the order asked: its season's, or the nightly price (ADR 19). */
+  nightPrices: NightPrice[];
   cleaningFee: number;
   cancellationPolicy: CancellationPolicy;
   touristTax: number;
@@ -29,6 +32,9 @@ export interface TermsOfListing {
  * translates the answer through a port it owns (ListingTerms, ADR 4, ADR 5 and ADR 6).
  */
 export interface ITermsOfListings {
-  /** The terms of the listing with this id, or null when none has it. Who may see it is the asking context's rule. */
-  findTerms(id: string): Promise<TermsOfListing | null>;
+  /**
+   * The terms of the listing with this id, or null when none has it, with the price of each of these nights. Who may see
+   * it is the asking context's rule.
+   */
+  findTerms(id: string, nights?: string[]): Promise<TermsOfListing | null>;
 }

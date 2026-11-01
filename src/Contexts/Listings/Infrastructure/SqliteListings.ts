@@ -9,6 +9,7 @@ import { Listing, ListingSnapshot } from '@Contexts/Listings/Domain/Listing/List
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 import { BookingMode } from '@Contexts/Listings/Domain/Listing/BookingMode';
 import { inListOrder } from '@Contexts/Listings/Domain/Listing/Amenities';
+import { SeasonalPrices, SeasonFields } from '@Contexts/Listings/Domain/Listing/SeasonalPrices';
 import { HouseRules, HouseRulesFields } from '@Contexts/Listings/Domain/Listing/HouseRules';
 import {
   IPublishedListings,
@@ -39,10 +40,11 @@ type ListingRow = {
   house_rules: string;
   latitude: number | null;
   longitude: number | null;
+  seasonal_prices: string;
 };
 
 const COLUMNS =
-  'id, host_id, created_at, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, min_nights, max_nights, tourist_tax, status, first_published_at, version, booking_mode, amenities, house_rules, latitude, longitude';
+  'id, host_id, created_at, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, min_nights, max_nights, tourist_tax, status, first_published_at, version, booking_mode, amenities, house_rules, latitude, longitude, seasonal_prices';
 
 /** The house rules a listing has until its host declares them, as the table stores them. */
 const DEFAULT_HOUSE_RULES = JSON.stringify(HouseRules.defaults().details);
@@ -75,7 +77,8 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
         amenities TEXT NOT NULL DEFAULT '[]',
         house_rules TEXT NOT NULL DEFAULT '${DEFAULT_HOUSE_RULES}',
         latitude REAL,
-        longitude REAL
+        longitude REAL,
+        seasonal_prices TEXT NOT NULL DEFAULT '[]'
       );
       CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, created_at);
     `);
@@ -106,6 +109,10 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
     if (!columns.includes('latitude')) {
       connection.exec('ALTER TABLE listings ADD COLUMN latitude REAL; ALTER TABLE listings ADD COLUMN longitude REAL;');
     }
+    // A database made before seasonal prices has none: every night at the listing's nightly price (ADR 19).
+    if (!columns.includes('seasonal_prices')) {
+      connection.exec("ALTER TABLE listings ADD COLUMN seasonal_prices TEXT NOT NULL DEFAULT '[]';");
+    }
   }
 
   async load(id: string): Promise<Listing | null> {
@@ -122,7 +129,7 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
     if (snapshot.version === 0) {
       connection
         .prepare(
-          `INSERT INTO listings (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO listings (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           snapshot.id,
@@ -145,6 +152,7 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
           JSON.stringify(snapshot.houseRules),
           snapshot.location?.latitude ?? null,
           snapshot.location?.longitude ?? null,
+          JSON.stringify(snapshot.seasonalPrices),
         );
       return Result.ok();
     }
@@ -154,7 +162,7 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
         `UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?,
            cancellation_policy = ?, min_nights = ?, max_nights = ?, tourist_tax = ?, status = ?,
            first_published_at = ?, version = ?, booking_mode = ?, amenities = ?, house_rules = ?,
-           latitude = ?, longitude = ?
+           latitude = ?, longitude = ?, seasonal_prices = ?
          WHERE id = ? AND version = ?`,
       )
       .run(
@@ -175,6 +183,7 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
         JSON.stringify(snapshot.houseRules),
         snapshot.location?.latitude ?? null,
         snapshot.location?.longitude ?? null,
+        JSON.stringify(snapshot.seasonalPrices),
         snapshot.id,
         snapshot.version,
       );
@@ -191,13 +200,22 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
     return row ? toReadModel(row) : null;
   }
 
-  async findTerms(id: string): Promise<TermsOfListing | null> {
+  async findSeasons(id: string): Promise<SeasonFields[]> {
+    const row = this.database.connection.prepare('SELECT seasonal_prices FROM listings WHERE id = ?').get(id) as
+      { seasonal_prices: string } | undefined;
+    return row ? (JSON.parse(row.seasonal_prices) as SeasonFields[]) : [];
+  }
+
+  async findTerms(id: string, nights: string[] = []): Promise<TermsOfListing | null> {
     const row = this.database.connection.prepare(`SELECT ${COLUMNS} FROM listings WHERE id = ?`).get(id) as
       ListingRow | undefined;
     if (!row) return null;
+    const seasons = SeasonalPrices.create(JSON.parse(row.seasonal_prices) as SeasonFields[]);
+    if (seasons.isFailure()) throw new Error(`Corrupted seasonal prices of listing ${row.id}`);
     return {
       id: row.id,
       hostId: row.host_id,
+      nightPrices: seasons.data.pricesOf(nights, row.nightly_price),
       status: row.status as ListingStatus,
       capacity: row.capacity,
       nightlyPrice: row.nightly_price,
@@ -265,6 +283,7 @@ function toSnapshot(row: ListingRow): ListingSnapshot {
     bookingMode: row.booking_mode,
     firstPublishedAt: row.first_published_at,
     location: toLocation(row),
+    seasonalPrices: JSON.parse(row.seasonal_prices) as SeasonFields[],
     version: row.version,
   };
 }

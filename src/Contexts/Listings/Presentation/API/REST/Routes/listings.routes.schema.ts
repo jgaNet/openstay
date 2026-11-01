@@ -187,3 +187,41 @@ export const MyListingsResSchema = {
   200: { description: 'Success', type: 'array', items: ListingItemSchema },
   401: RefusedSchema,
 } as const;
+
+/** A season as the host gives it: the shape only; the range, the dates and the price are the domain's to refuse, behind the 202 (API-BODY-SHAPE, ADR 19). */
+export const SeasonalPriceBodySchema = {
+  type: 'object',
+  required: ['from', 'to', 'nightlyPrice'],
+  properties: {
+    from: { type: 'string' },
+    to: { type: 'string' },
+    nightlyPrice: { type: 'number' },
+  },
+} as const;
+
+/** The range a host clears, or a traveller asks the prices of: the shape only. */
+export const SeasonRangeBodySchema = {
+  type: 'object',
+  required: ['from', 'to'],
+  properties: {
+    from: { type: 'string' },
+    to: { type: 'string' },
+  },
+} as const;
+
+export const PricesQuerySchema = SeasonRangeBodySchema;
+
+/** The price of each night of a range, in date order (ADR 19). */
+export const PricesResSchema = {
+  200: {
+    description: 'Success',
+    type: 'array',
+    items: {
+      type: 'object',
+      required: ['date', 'nightlyPrice'],
+      properties: { date: { type: 'string' }, nightlyPrice: { type: 'number' } },
+    },
+  },
+  400: RefusedSchema,
+  404: RefusedSchema,
+} as const;

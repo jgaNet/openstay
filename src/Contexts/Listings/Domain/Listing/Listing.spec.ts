@@ -1,5 +1,6 @@
 import { Listing, ListingSnapshot } from '@Contexts/Listings/Domain/Listing/Listing';
 import { ListingDescription, ListingFields } from '@Contexts/Listings/Domain/Listing/ListingDescription';
+import { NightSpan } from '@Contexts/Listings/Domain/Listing/NightSpan';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 
 const fields: ListingFields = {
@@ -145,5 +146,56 @@ describe('Listing', () => {
     expect(() => Listing.fromSnapshot({ ...snapshot, description: { ...fields, capacity: 99 } })).toThrow(
       'Corrupted description',
     );
+  });
+
+  describe('seasonal prices', () => {
+    const span = (from: string, to: string) => NightSpan.create({ from, to }).data as NightSpan;
+
+    it('are set and cleared by the host, each recorded, and survive a rebuild from storage', () => {
+      const listing = draft();
+      listing.pullDomainEvents();
+
+      expect(
+        listing
+          .setSeasonalPrice({ actorId: HOST, span: span('2099-08-01', '2099-08-10'), nightlyPrice: 20000 })
+          .isSuccess(),
+      ).toBe(true);
+      expect(listing.clearSeasonalPrices({ actorId: HOST, span: span('2099-08-01', '2099-08-03') }).isSuccess()).toBe(
+        true,
+      );
+      expect(listing.seasonalPrices).toEqual([{ from: '2099-08-03', to: '2099-08-10', nightlyPrice: 20000 }]);
+      expect(eventNames(listing)).toEqual(['SeasonalPriceSetEvent', 'SeasonalPricesClearedEvent']);
+      expect(Listing.fromSnapshot(listing.toSnapshot()).seasonalPrices).toEqual(listing.seasonalPrices);
+    });
+
+    it('are refused to anyone but the host, below 100 cents, and on an archived listing', () => {
+      const listing = draft();
+      listing.pullDomainEvents();
+
+      const stranger = listing.setSeasonalPrice({
+        actorId: STRANGER,
+        span: span('2099-08-01', '2099-08-02'),
+        nightlyPrice: 20000,
+      });
+      expect(stranger.error?.type).toBe('NotTheHost');
+      const cheap = listing.setSeasonalPrice({
+        actorId: HOST,
+        span: span('2099-08-01', '2099-08-02'),
+        nightlyPrice: 99,
+      });
+      expect(cheap.error?.type).toBe('InvalidSeasonalPrice');
+      expect(
+        listing.clearSeasonalPrices({ actorId: STRANGER, span: span('2099-08-01', '2099-08-02') }).error?.type,
+      ).toBe('NotTheHost');
+      expect(eventNames(listing)).toEqual([]);
+
+      listing.archive({ actorId: HOST });
+      const archived = listing.setSeasonalPrice({
+        actorId: HOST,
+        span: span('2099-08-01', '2099-08-02'),
+        nightlyPrice: 20000,
+      });
+      expect(archived.error?.type).toBe('ListingArchived');
+    });
   });
 });

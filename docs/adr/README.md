@@ -23,6 +23,7 @@ why, what it costs, and when to revisit it.
 | [16](0016-search-filters-are-asked-of-listings-through-listing-terms.md) | A search's filters are asked of Listings through ListingTerms; the amenity list is refused by Listings' own domain, and an empty filter filters nothing |
 | [17](0017-favourites-are-one-list-per-traveller-in-listings.md) | Favourites are one list per traveller in Listings, saving only a published listing; the list is read through a join with the listings, so it shows each one as it is now |
 | [18](0018-a-listing-is-placed-on-the-map-and-a-search-finds-an-area.md) | A listing is placed on the map by its host, and a search finds the listings inside an area through ListingTerms; a search names a city, an area or both |
+| [19](0019-seasonal-prices-live-on-the-listing-and-a-quote-sums-each-night.md) | Seasonal prices are part of a listing's terms, replaced night by night; ListingTerms answers each night's price and a quote sums them |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

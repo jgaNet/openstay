@@ -1,4 +1,4 @@
-import { HouseRules } from '@Contexts/Booking/Domain/Quote/Quote';
+import { HouseRules, NightPrice } from '@Contexts/Booking/Domain/Quote/Quote';
 
 /** The status a listing has when travellers can find and book it (Listings' ListingStatus.PUBLISHED). */
 export const PUBLISHED_STATUS = 'published';
@@ -16,6 +16,8 @@ export interface ListingTerms {
   status: string;
   capacity: number;
   nightlyPrice: number;
+  /** The price of each night asked for, in the order asked; none when no nights were asked (ADR 19). */
+  nightPrices: NightPrice[];
   cleaningFee: number;
   cancellationPolicy: string;
   touristTax: number;

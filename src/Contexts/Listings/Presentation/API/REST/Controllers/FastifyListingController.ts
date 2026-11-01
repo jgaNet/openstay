@@ -1,7 +1,7 @@
 import { FastifyReply, FastifyRequest } from 'fastify';
 
 import { Module } from '@Architecture/Application';
-import { CommandEvent } from '@Architecture/Domain';
+import { CommandEvent, NotFoundException } from '@Architecture/Domain';
 
 import { ListingFields } from '@Contexts/Listings/Domain/Listing/ListingDescription';
 import { ArchiveListingCommandEvent } from '@Contexts/Listings/Application/Commands/ArchiveListing/ArchiveListingCommandEvent';
@@ -11,6 +11,9 @@ import { DeclareTouristTaxCommandEvent } from '@Contexts/Listings/Application/Co
 import { DescribeListingCommandEvent } from '@Contexts/Listings/Application/Commands/DescribeListing/DescribeListingCommandEvent';
 import { DraftListingCommandEvent } from '@Contexts/Listings/Application/Commands/DraftListing/DraftListingCommandEvent';
 import { LocateListingCommandEvent } from '@Contexts/Listings/Application/Commands/LocateListing/LocateListingCommandEvent';
+import { ClearSeasonalPricesCommandEvent } from '@Contexts/Listings/Application/Commands/ClearSeasonalPrices/ClearSeasonalPricesCommandEvent';
+import { SetSeasonalPriceCommandEvent } from '@Contexts/Listings/Application/Commands/SetSeasonalPrice/SetSeasonalPriceCommandEvent';
+import { GetNightlyPricesQueryHandler } from '@Contexts/Listings/Application/Queries/GetNightlyPrices/GetNightlyPricesQueryHandler';
 import { PublishListingCommandEvent } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandEvent';
 import { SetBookingModeCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingMode/SetBookingModeCommandEvent';
 import { SetStayLimitsCommandEvent } from '@Contexts/Listings/Application/Commands/SetStayLimits/SetStayLimitsCommandEvent';
@@ -61,6 +64,39 @@ export class FastifyListingController {
   async locate(req: FastifyRequest<IdParams & { Body: { latitude: number; longitude: number } }>, reply: FastifyReply) {
     const { latitude, longitude } = req.body;
     return this.accept(reply, LocateListingCommandEvent.set({ listingId: req.params.id, latitude, longitude }), req);
+  }
+
+  async setSeasonalPrice(
+    req: FastifyRequest<IdParams & { Body: { from: string; to: string; nightlyPrice: number } }>,
+    reply: FastifyReply,
+  ) {
+    const { from, to, nightlyPrice } = req.body;
+    return this.accept(
+      reply,
+      SetSeasonalPriceCommandEvent.set({ listingId: req.params.id, from, to, nightlyPrice }),
+      req,
+    );
+  }
+
+  async clearSeasonalPrices(
+    req: FastifyRequest<IdParams & { Body: { from: string; to: string } }>,
+    reply: FastifyReply,
+  ) {
+    const { from, to } = req.body;
+    return this.accept(reply, ClearSeasonalPricesCommandEvent.set({ listingId: req.params.id, from, to }), req);
+  }
+
+  async prices(req: FastifyRequest<IdParams & { Querystring: { from: string; to: string } }>, reply: FastifyReply) {
+    const { from, to } = req.query;
+    const result = await this.#module
+      .getQuery(GetNightlyPricesQueryHandler)
+      .handle({ listingId: req.params.id, from, to }, req.executionContext);
+
+    if (result.isFailure()) {
+      const code = result.error instanceof NotFoundException ? 404 : 400;
+      return reply.code(code).send({ message: result.error.message });
+    }
+    return result.data;
   }
 
   async setBookingMode(req: FastifyRequest<IdParams & { Body: { mode: string } }>, reply: FastifyReply) {

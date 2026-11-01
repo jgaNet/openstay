@@ -198,3 +198,39 @@ export class InvalidLongitude extends Exception {
     });
   }
 }
+
+export class InvalidSeasonDate extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'InvalidSeasonDate',
+      message: 'A season runs between real days, written YYYY-MM-DD',
+    });
+  }
+}
+
+export class NoNightInSeason extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'NoNightInSeason',
+      message: 'A season has at least one night: its end is after its start',
+    });
+  }
+}
+
+export class TooManyNightsInSeason extends Exception {
+  constructor() {
+    super({ service: 'Listings', type: 'TooManyNightsInSeason', message: 'A season has at most 365 nights' });
+  }
+}
+
+export class InvalidSeasonalPrice extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'InvalidSeasonalPrice',
+      message: 'A seasonal price is a whole number of cents, at least 100',
+    });
+  }
+}

@@ -8,6 +8,10 @@ import {
   ListingBodySchema,
   BookingModeBodySchema,
   LocationBodySchema,
+  PricesQuerySchema,
+  PricesResSchema,
+  SeasonalPriceBodySchema,
+  SeasonRangeBodySchema,
   StayLimitsBodySchema,
   TouristTaxBodySchema,
   AmenitiesBodySchema,
@@ -105,6 +109,45 @@ export const listingRoutes = function (
       },
     },
     controller.locate.bind(controller),
+  );
+
+  fastify.post(
+    '/listings/:id/seasonal-prices',
+    {
+      schema: {
+        tags: ['listings'],
+        params: ListingParamsSchema,
+        body: SeasonalPriceBodySchema,
+        response: AcceptedResSchema,
+      },
+    },
+    controller.setSeasonalPrice.bind(controller),
+  );
+
+  fastify.post(
+    '/listings/:id/seasonal-prices/clear',
+    {
+      schema: {
+        tags: ['listings'],
+        params: ListingParamsSchema,
+        body: SeasonRangeBodySchema,
+        response: AcceptedResSchema,
+      },
+    },
+    controller.clearSeasonalPrices.bind(controller),
+  );
+
+  fastify.get(
+    '/listings/:id/prices',
+    {
+      schema: {
+        tags: ['listings'],
+        params: ListingParamsSchema,
+        querystring: PricesQuerySchema,
+        response: PricesResSchema,
+      },
+    },
+    controller.prices.bind(controller),
   );
 
   fastify.put(

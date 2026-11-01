@@ -68,3 +68,20 @@ export interface ListingLocatedPayload extends ListingFactPayload {
 }
 
 export class ListingLocatedEvent extends DomainEvent<ListingLocatedPayload> {}
+
+/** A host priced the nights from `from` up to the night before `to` at `nightlyPrice`, replacing any earlier season on them. */
+export interface SeasonalPriceSetPayload extends ListingFactPayload {
+  from: string;
+  to: string;
+  nightlyPrice: number;
+}
+
+export class SeasonalPriceSetEvent extends DomainEvent<SeasonalPriceSetPayload> {}
+
+/** A host gave the nights from `from` up to the night before `to` back to the listing's nightly price. */
+export interface SeasonalPricesClearedPayload extends ListingFactPayload {
+  from: string;
+  to: string;
+}
+
+export class SeasonalPricesClearedEvent extends DomainEvent<SeasonalPricesClearedPayload> {}

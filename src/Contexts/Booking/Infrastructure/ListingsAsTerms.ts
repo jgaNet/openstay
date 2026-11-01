@@ -52,8 +52,8 @@ export class ListingsAsTerms implements IListingTerms {
     );
   }
 
-  async findListing(id: string): Promise<ListingTerms | null> {
-    const row = await this.termsOf.findTerms(id);
+  async findListing(id: string, nights: string[] = []): Promise<ListingTerms | null> {
+    const row = await this.termsOf.findTerms(id, nights);
     if (!row) return null;
     return {
       id: row.id,
@@ -61,6 +61,7 @@ export class ListingsAsTerms implements IListingTerms {
       status: row.status,
       capacity: row.capacity,
       nightlyPrice: row.nightlyPrice,
+      nightPrices: row.nightPrices.map(night => ({ ...night })),
       cleaningFee: row.cleaningFee,
       cancellationPolicy: row.cancellationPolicy,
       touristTax: row.touristTax,

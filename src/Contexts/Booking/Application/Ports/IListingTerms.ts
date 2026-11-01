@@ -38,6 +38,9 @@ export interface IListingTerms {
    */
   findPublished(search: PublishedSearch): Promise<IResult<FoundListing[]>>;
 
-  /** The terms of the listing with this id, whatever its state, or null when none has it. */
-  findListing(id: string): Promise<ListingTerms | null>;
+  /**
+   * The terms of the listing with this id, whatever its state, or null when none has it. `nights` are the nights whose
+   * own price is wanted (ADR 19): the terms carry the price of each, in that order, and none when there are none.
+   */
+  findListing(id: string, nights?: string[]): Promise<ListingTerms | null>;
 }

@@ -6,6 +6,8 @@ import { TouristTax } from '@Contexts/Listings/Domain/Listing/TouristTax';
 import { Amenities } from '@Contexts/Listings/Domain/Listing/Amenities';
 import { HouseRules, HouseRulesFields } from '@Contexts/Listings/Domain/Listing/HouseRules';
 import { Location, LocationFields } from '@Contexts/Listings/Domain/Listing/Location';
+import { NightSpan } from '@Contexts/Listings/Domain/Listing/NightSpan';
+import { SeasonalPrices, SeasonFields } from '@Contexts/Listings/Domain/Listing/SeasonalPrices';
 import {
   InvalidBookingMode,
   ListingAlreadyPublished,
@@ -25,6 +27,8 @@ import {
   ListingLocatedEvent,
   ListingPublishedEvent,
   ListingSuspendedEvent,
+  SeasonalPriceSetEvent,
+  SeasonalPricesClearedEvent,
   StayLimitsSetEvent,
   TouristTaxDeclaredEvent,
 } from '@Contexts/Listings/Domain/Listing/Events/ListingEvents';
@@ -44,6 +48,8 @@ export interface ListingSnapshot {
   firstPublishedAt: string | null;
   /** Where the host placed the listing, or null until it does. */
   location: LocationFields | null;
+  /** The seasons whose nights are priced apart from the nightly price, in date order. */
+  seasonalPrices: SeasonFields[];
   version: number;
 }
 
@@ -60,6 +66,7 @@ interface ListingState {
   bookingMode: BookingMode;
   firstPublishedAt: string | null;
   location: Location | null;
+  seasonalPrices: SeasonalPrices;
   version: number;
 }
 
@@ -83,6 +90,7 @@ export class Listing extends AggregateRoot {
   #bookingMode: BookingMode;
   #firstPublishedAt: string | null;
   #location: Location | null;
+  #seasonalPrices: SeasonalPrices;
 
   private constructor(state: ListingState) {
     super(state.id, state.version);
@@ -97,6 +105,7 @@ export class Listing extends AggregateRoot {
     this.#bookingMode = state.bookingMode;
     this.#firstPublishedAt = state.firstPublishedAt;
     this.#location = state.location;
+    this.#seasonalPrices = state.seasonalPrices;
   }
 
   /** A host drafts a place: a draft, recorded as drafted. The time is a parameter, so the same input gives the same listing. */
@@ -122,6 +131,7 @@ export class Listing extends AggregateRoot {
       bookingMode: BookingMode.INSTANT,
       firstPublishedAt: null,
       location: null,
+      seasonalPrices: SeasonalPrices.none(),
       version: 0,
     });
     listing.record(ListingDraftedEvent.set({ listingId: listing._id.value, hostId }));
@@ -155,6 +165,9 @@ export class Listing extends AggregateRoot {
       location = placed.data;
     }
 
+    const seasonalPrices = SeasonalPrices.create(snapshot.seasonalPrices);
+    if (seasonalPrices.isFailure()) throw new Error(`Corrupted seasonal prices of listing ${snapshot.id}`);
+
     return new Listing({
       id: new Id(snapshot.id),
       hostId: snapshot.hostId,
@@ -168,6 +181,7 @@ export class Listing extends AggregateRoot {
       bookingMode: snapshot.bookingMode,
       firstPublishedAt: snapshot.firstPublishedAt,
       location,
+      seasonalPrices: seasonalPrices.data,
       version: snapshot.version,
     });
   }
@@ -211,6 +225,49 @@ export class Listing extends AggregateRoot {
   /** The house rules the host declared: nothing allowed and the default times until the host declares them. */
   get houseRules(): HouseRulesFields {
     return this.#houseRules.details;
+  }
+
+  /** The seasons the host priced, in date order: none until the host sets one. */
+  get seasonalPrices(): SeasonFields[] {
+    return this.#seasonalPrices.details;
+  }
+
+  /**
+   * Prices the nights of a span at `nightlyPrice`, at any time until the listing is archived. A later season replaces an
+   * earlier one on the nights they share. Quotes and bookings already given keep their prices (ADR 19).
+   */
+  setSeasonalPrice({
+    actorId,
+    span,
+    nightlyPrice,
+  }: {
+    actorId: string;
+    span: NightSpan;
+    nightlyPrice: number;
+  }): IResult<unknown> {
+    const owned = this.ownedBy(actorId);
+    if (owned.isFailure()) return owned;
+
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingArchived());
+
+    const seasons = this.#seasonalPrices.set(span, nightlyPrice);
+    if (seasons.isFailure()) return seasons;
+
+    this.#seasonalPrices = seasons.data;
+    this.record(SeasonalPriceSetEvent.set({ ...this.fact(), ...span.details, nightlyPrice }));
+    return Result.ok();
+  }
+
+  /** Gives the nights of a span back to the listing's nightly price, at any time until the listing is archived. */
+  clearSeasonalPrices({ actorId, span }: { actorId: string; span: NightSpan }): IResult<unknown> {
+    const owned = this.ownedBy(actorId);
+    if (owned.isFailure()) return owned;
+
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingArchived());
+
+    this.#seasonalPrices = this.#seasonalPrices.clear(span);
+    this.record(SeasonalPricesClearedEvent.set({ ...this.fact(), ...span.details }));
+    return Result.ok();
   }
 
   /** Places the listing on the map, at any time until the listing is archived. A later placing replaces the earlier one. */
@@ -354,6 +411,7 @@ export class Listing extends AggregateRoot {
       bookingMode: this.#bookingMode,
       firstPublishedAt: this.#firstPublishedAt,
       location: this.#location ? { ...this.#location.details } : null,
+      seasonalPrices: this.#seasonalPrices.details,
       version: this.version,
     };
   }

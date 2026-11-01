@@ -158,7 +158,8 @@ relationships:
       for the calendar and the stay limits, and since ADR 6, for the terms a quote freezes, its tourist tax among them.
       A search's filters (the highest price, the amenities, pets) are asked through the same port, which refuses an
       amenity outside Listings' list (ADR 16). A search's area (its four edges, inclusive) is asked through it too, and a
-      listing with no location is never inside one (ADR 18).
+      listing with no location is never inside one (ADR 18). The terms carry the price of each night asked for, a season's
+      or the nightly price, which a quote sums and keeps (ADR 19).
   - upstream: Booking
     downstream: Notifications
     patterns: [published-language, anti-corruption-layer]

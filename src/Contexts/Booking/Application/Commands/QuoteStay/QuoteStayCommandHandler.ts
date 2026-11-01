@@ -32,10 +32,10 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
     if (caller.isFailure()) return caller;
     const travellerId = caller.data.value;
 
-    const listing = await this.terms.findListing(payload.listingId);
-    if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
-
+    // The price of each night comes with the terms (ADR 19); a range that is not one asks for no night's price.
     const range = NightRange.create({ from: payload.checkIn, to: payload.checkOut });
+    const listing = await this.terms.findListing(payload.listingId, range.isFailure() ? [] : range.data.nights());
+    if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
     if (range.isFailure()) return range;
 
     const quote = Quote.create({
