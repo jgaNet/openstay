@@ -18,6 +18,8 @@ const context = new ExecutionContext({ traceId: 'trace', eventBus, auth: { subje
 beforeAll(() => jest.useFakeTimers({ now: new Date('2026-06-20T10:00:00.000Z') }));
 afterAll(() => jest.useRealTimers());
 
+const EVERY_DAY = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+
 const listing = (id: string): FoundListing => ({
   id,
   hostId: 'host',
@@ -31,6 +33,7 @@ const listing = (id: string): FoundListing => ({
   minNights: 1,
   maxNights: 365,
   bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
+  arrivalDays: { checkInDays: EVERY_DAY, checkOutDays: EVERY_DAY },
 });
 
 /** A terms port that answers in the order it is given: the handler must keep it, not sort it. */
@@ -76,6 +79,20 @@ describe('SearchListings', () => {
       context,
     );
     expect(result.data?.map(found => found.id)).toEqual(['wide']);
+  });
+
+  it('does not find a listing whose arrival days do not take the check-in or the check-out, and finds it when they do', async () => {
+    const weekends = { ...listing('weekends'), arrivalDays: { checkInDays: ['saturday'], checkOutDays: ['sunday'] } };
+    const oneEnd = { ...listing('one-end'), arrivalDays: { checkInDays: ['wednesday'], checkOutDays: ['saturday'] } };
+    const midweek = { ...listing('midweek'), arrivalDays: { checkInDays: ['wednesday'], checkOutDays: ['friday'] } };
+    const handler = new SearchListingsQueryHandler(terms([weekends, oneEnd, midweek]), calendars());
+
+    // 1 July 2026 is a Wednesday and 3 July a Friday, in UTC (ADR 22).
+    const result = await handler.execute(
+      { city: 'Lisbon', checkIn: '2026-07-01', checkOut: '2026-07-03', guests: 2 },
+      context,
+    );
+    expect(result.data?.map(found => found.id)).toEqual(['midweek']);
   });
 
   it('asks the port for the filters a search names, and keeps the order it answers', async () => {

@@ -1,5 +1,6 @@
 import { HouseRules, NightPrice, StayDiscounts } from '@Contexts/Booking/Domain/Quote/Quote';
 import { BookingWindowTerms } from '@Contexts/Booking/Domain/Quote/BookingWindow';
+import { ArrivalDaysTerms } from '@Contexts/Booking/Domain/Quote/ArrivalDays';
 
 /** The status a listing has when travellers can find and book it (Listings' ListingStatus.PUBLISHED). */
 export const PUBLISHED_STATUS = 'published';
@@ -32,4 +33,6 @@ export interface ListingTerms {
   discounts: StayDiscounts;
   /** How soon and how far ahead a stay may start, in days: 0 and 365 until the host sets them (ADR 21). */
   bookingWindow: BookingWindowTerms;
+  /** The days of the week a stay may start on and end on: a quote refuses a stay on any other day (ADR 22). */
+  arrivalDays: ArrivalDaysTerms;
 }

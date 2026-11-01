@@ -77,3 +77,23 @@ export class AdvanceTooLong extends Exception {
     });
   }
 }
+
+export class CheckInDayNotAllowed extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'CheckInDayNotAllowed',
+      message: 'The stay starts on a day of the week the listing does not take check-ins on',
+    });
+  }
+}
+
+export class CheckOutDayNotAllowed extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'CheckOutDayNotAllowed',
+      message: 'The stay ends on a day of the week the listing does not take check-outs on',
+    });
+  }
+}

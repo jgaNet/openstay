@@ -2,9 +2,12 @@ import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 
 import { NightRange } from '@Contexts/Booking/Domain/Calendar/NightRange';
 import { BookingWindowTerms, noticeDays } from '@Contexts/Booking/Domain/Quote/BookingWindow';
+import { ArrivalDaysTerms, checkInAllowed, checkOutAllowed } from '@Contexts/Booking/Domain/Quote/ArrivalDays';
 import { StayQuotedEvent } from '@Contexts/Booking/Domain/Quote/Events/QuoteEvents';
 import {
+  CheckInDayNotAllowed,
   CheckInInPast,
+  CheckOutDayNotAllowed,
   HostOfListing,
   AdvanceTooLong,
   InvalidGuests,
@@ -105,6 +108,8 @@ export interface QuotedTerms {
   discounts: StayDiscounts;
   /** How soon and how far ahead a stay may start: a quote refuses a stay outside it (ADR 21). */
   bookingWindow: BookingWindowTerms;
+  /** The days of the week a stay may start on and end on: a quote refuses a stay on any other day (ADR 22). */
+  arrivalDays: ArrivalDaysTerms;
 }
 
 /** The request for a quote, as the handler has gathered its facts: the caller, the listing, the stay and what Accounts and the calendar said. */
@@ -205,6 +210,9 @@ export class Quote extends AggregateRoot {
     const notice = noticeDays(from, at);
     if (notice < listing.bookingWindow.minNoticeDays) return Result.fail(new NoticeTooShort());
     if (notice > listing.bookingWindow.maxAdvanceDays) return Result.fail(new AdvanceTooLong());
+    // The weekday of each date is its weekday in UTC, and the listing's days decide it (ADR 22).
+    if (!checkInAllowed(listing.arrivalDays, from)) return Result.fail(new CheckInDayNotAllowed());
+    if (!checkOutAllowed(listing.arrivalDays, to)) return Result.fail(new CheckOutDayNotAllowed());
 
     const nights = range.nights().length;
     if (nights < listing.minNights) return Result.fail(new StayTooShort());

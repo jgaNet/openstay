@@ -1,6 +1,7 @@
 import { CancellationPolicy } from '@Contexts/Listings/Domain/Listing/CancellationPolicy';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 import { BookingWindowFields } from '@Contexts/Listings/Domain/Listing/BookingWindow';
+import { ArrivalDaysFields } from '@Contexts/Listings/Domain/Listing/ArrivalDays';
 
 /** A published listing as another context reads it: its terms and the moment it was first published. */
 export interface PublishedListing {
@@ -18,6 +19,8 @@ export interface PublishedListing {
   firstPublishedAt: string;
   /** How soon and how far ahead a stay may start, in days: a search for dates keeps the listing only when the check-in is inside it (ADR 21). */
   bookingWindow: BookingWindowFields;
+  /** The days a stay may start on and end on: a search for dates keeps the listing only when both are allowed (ADR 22). */
+  arrivalDays: ArrivalDaysFields;
 }
 
 /**

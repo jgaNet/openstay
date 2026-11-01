@@ -4,6 +4,7 @@ import { DEFAULT_HOUSE_RULES, Quote, QuotedTerms, QuoteLine, QuoteRequest } from
 /** A date a number of nights after 15 November 2026, the day the fixed moment of these tests is 14 days before. */
 const checkOutAfter = (nights: number) => new Date(Date.UTC(2026, 10, 15 + nights)).toISOString().slice(0, 10);
 const AT = '2026-11-01T10:00:00.000Z';
+const ALL_DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 
 function listing(changes: Partial<QuotedTerms> = {}): QuotedTerms {
   return {
@@ -20,6 +21,7 @@ function listing(changes: Partial<QuotedTerms> = {}): QuotedTerms {
     houseRules: { ...DEFAULT_HOUSE_RULES },
     discounts: { weeklyPercent: 10, monthlyPercent: 20 },
     bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
+    arrivalDays: { checkInDays: ALL_DAYS, checkOutDays: ALL_DAYS },
     ...changes,
   };
 }
@@ -113,5 +115,42 @@ describe('Quote booking window', () => {
 
   it('is refused for a stay that starts further ahead than the listing takes', () => {
     expect(refusalOf(listing({ bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 13 } }))).toBe('AdvanceTooLong');
+  });
+});
+
+describe('Quote arrival days', () => {
+  // The stay below starts on Sunday 15 November 2026 and ends on Tuesday 17 November 2026, in UTC (ADR 22).
+  const refusalOf = (terms: QuotedTerms) => {
+    const range = NightRange.create({ from: '2026-11-15', to: checkOutAfter(2) });
+    if (range.isFailure()) throw new Error('the fixture is valid');
+    const quote = Quote.create({
+      request: {
+        travellerId: 'traveller-1',
+        isTraveller: true,
+        listing: terms,
+        range: range.data,
+        guests: 2,
+        nightsFree: true,
+      },
+      ttlSeconds: 1800,
+      at: AT,
+    });
+    return quote.isFailure() ? quote.error.type : 'ok';
+  };
+
+  it('is given for a stay that starts and ends on the days the listing takes', () => {
+    expect(refusalOf(listing({ arrivalDays: { checkInDays: ['sunday'], checkOutDays: ['tuesday'] } }))).toBe('ok');
+  });
+
+  it('is refused for a stay that starts on a day the listing does not take', () => {
+    expect(refusalOf(listing({ arrivalDays: { checkInDays: ['saturday'], checkOutDays: ALL_DAYS } }))).toBe(
+      'CheckInDayNotAllowed',
+    );
+  });
+
+  it('is refused for a stay that ends on a day the listing does not take', () => {
+    expect(refusalOf(listing({ arrivalDays: { checkInDays: ALL_DAYS, checkOutDays: ['monday'] } }))).toBe(
+      'CheckOutDayNotAllowed',
+    );
   });
 });

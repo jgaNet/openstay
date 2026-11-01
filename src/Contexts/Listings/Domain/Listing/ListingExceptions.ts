@@ -274,3 +274,23 @@ export class NoticeAboveAdvance extends Exception {
     });
   }
 }
+
+export class NoArrivalDays extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'NoArrivalDays',
+      message: 'A stay starts and ends on at least one day of the week',
+    });
+  }
+}
+
+export class UnknownArrivalDay extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'UnknownArrivalDay',
+      message: 'An arrival day is a day of the week, from monday to sunday',
+    });
+  }
+}

@@ -4,6 +4,7 @@ import { HouseRulesFields } from '@Contexts/Listings/Domain/Listing/HouseRules';
 import { NightPrice } from '@Contexts/Listings/Domain/Listing/SeasonalPrices';
 import { DiscountsFields } from '@Contexts/Listings/Domain/Listing/Discounts';
 import { BookingWindowFields } from '@Contexts/Listings/Domain/Listing/BookingWindow';
+import { ArrivalDaysFields } from '@Contexts/Listings/Domain/Listing/ArrivalDays';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 
 /**
@@ -31,6 +32,8 @@ export interface TermsOfListing {
   discounts: DiscountsFields;
   /** How soon and how far ahead a stay may start, in days: a quote refuses a stay outside it (ADR 21). */
   bookingWindow: BookingWindowFields;
+  /** The days a stay may start on and end on: a quote refuses a stay on any other day (ADR 22). */
+  arrivalDays: ArrivalDaysFields;
 }
 
 /**

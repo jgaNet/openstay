@@ -7,6 +7,7 @@ import {
   AcceptedResSchema,
   DiscountsBodySchema,
   BookingWindowBodySchema,
+  ArrivalDaysBodySchema,
   ListingBodySchema,
   BookingModeBodySchema,
   LocationBodySchema,
@@ -163,6 +164,19 @@ export const listingRoutes = function (
       },
     },
     controller.setBookingMode.bind(controller),
+  );
+
+  fastify.put(
+    '/listings/:id/arrival-days',
+    {
+      schema: {
+        tags: ['listings'],
+        params: ListingParamsSchema,
+        body: ArrivalDaysBodySchema,
+        response: AcceptedResSchema,
+      },
+    },
+    controller.setArrivalDays.bind(controller),
   );
 
   fastify.put(

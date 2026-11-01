@@ -26,6 +26,7 @@ why, what it costs, and when to revisit it.
 | [19](0019-seasonal-prices-live-on-the-listing-and-a-quote-sums-each-night.md) | Seasonal prices are part of a listing's terms, replaced night by night; ListingTerms answers each night's price and a quote sums them |
 | [20](0020-discounts-are-terms-of-the-listing-and-a-quote-takes-the-longer-stay.md) | Discounts are terms of the listing, weekly and monthly, read through ListingTerms; a quote takes the discount of the stay's length off its nights, as one line for the host |
 | [21](0021-the-booking-window-is-a-term-of-the-listing-and-a-quote-refuses-a-stay-outside-it.md) | The booking window is a term of the listing, read through ListingTerms; a quote and a search refuse a stay with too little or too much notice, judged at the time the quote is given |
+| [22](0022-the-days-a-stay-starts-and-ends-on-are-terms-of-the-listing-and-a-quote-refuses-the-others.md) | The days of the week a stay may start on and end on are terms of the listing, read through ListingTerms; a quote and a search refuse a stay on any other day, in UTC |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

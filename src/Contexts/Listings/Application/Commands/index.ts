@@ -28,3 +28,5 @@ export * from '@Contexts/Listings/Application/Commands/SetDiscounts/SetDiscounts
 export * from '@Contexts/Listings/Application/Commands/SetDiscounts/SetDiscountsCommandHandler';
 export * from '@Contexts/Listings/Application/Commands/SetBookingWindow/SetBookingWindowCommandEvent';
 export * from '@Contexts/Listings/Application/Commands/SetBookingWindow/SetBookingWindowCommandHandler';
+export * from '@Contexts/Listings/Application/Commands/SetArrivalDays/SetArrivalDaysCommandEvent';
+export * from '@Contexts/Listings/Application/Commands/SetArrivalDays/SetArrivalDaysCommandHandler';

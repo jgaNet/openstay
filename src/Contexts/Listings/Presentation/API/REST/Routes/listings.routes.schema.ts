@@ -65,6 +65,16 @@ export const BookingWindowBodySchema = {
   },
 } as const;
 
+/** The arrival days as the host gives them: two lists of day names. Which names are days, and whether a list is empty, is the domain's to refuse, behind the 202 (API-BODY-SHAPE, ADR 22). */
+export const ArrivalDaysBodySchema = {
+  type: 'object',
+  required: ['checkInDays', 'checkOutDays'],
+  properties: {
+    checkInDays: { type: 'array', items: { type: 'string' } },
+    checkOutDays: { type: 'array', items: { type: 'string' } },
+  },
+} as const;
+
 /** The discounts as the host gives them, in whole percentages: the shape only; the range is the domain's to refuse, behind the 202 (API-BODY-SHAPE, ADR 20). */
 export const DiscountsBodySchema = {
   type: 'object',
@@ -158,10 +168,19 @@ const ListingItemSchema = {
     'houseRules',
     'discounts',
     'bookingWindow',
+    'arrivalDays',
     'status',
   ],
   properties: {
     amenities: { type: 'array', items: { type: 'string' } },
+    arrivalDays: {
+      type: 'object',
+      required: ['checkInDays', 'checkOutDays'],
+      properties: {
+        checkInDays: { type: 'array', items: { type: 'string' } },
+        checkOutDays: { type: 'array', items: { type: 'string' } },
+      },
+    },
     discounts: {
       type: 'object',
       required: ['weeklyPercent', 'monthlyPercent'],

@@ -101,3 +101,11 @@ export interface BookingWindowSetPayload extends ListingFactPayload {
 }
 
 export class BookingWindowSetEvent extends DomainEvent<BookingWindowSetPayload> {}
+
+/** A host set the days of the week a stay of a listing may start on and end on (ADR 22). A quote given before keeps its own. */
+export interface ArrivalDaysSetPayload extends ListingFactPayload {
+  checkInDays: string[];
+  checkOutDays: string[];
+}
+
+export class ArrivalDaysSetEvent extends DomainEvent<ArrivalDaysSetPayload> {}

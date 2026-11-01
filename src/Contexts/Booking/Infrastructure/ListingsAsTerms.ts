@@ -49,6 +49,7 @@ export class ListingsAsTerms implements IListingTerms {
         minNights: row.minNights,
         maxNights: row.maxNights,
         bookingWindow: { ...row.bookingWindow },
+        arrivalDays: { checkInDays: [...row.arrivalDays.checkInDays], checkOutDays: [...row.arrivalDays.checkOutDays] },
       })),
     );
   }
@@ -72,6 +73,7 @@ export class ListingsAsTerms implements IListingTerms {
       bookingMode: row.bookingMode,
       discounts: { ...row.discounts },
       bookingWindow: { ...row.bookingWindow },
+      arrivalDays: { checkInDays: [...row.arrivalDays.checkInDays], checkOutDays: [...row.arrivalDays.checkOutDays] },
     };
   }
 }

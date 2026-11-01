@@ -10,6 +10,7 @@ import { DeclareHouseRulesCommandEvent } from '@Contexts/Listings/Application/Co
 import { DeclareTouristTaxCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareTouristTax/DeclareTouristTaxCommandEvent';
 import { SetDiscountsCommandEvent } from '@Contexts/Listings/Application/Commands/SetDiscounts/SetDiscountsCommandEvent';
 import { SetBookingWindowCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingWindow/SetBookingWindowCommandEvent';
+import { SetArrivalDaysCommandEvent } from '@Contexts/Listings/Application/Commands/SetArrivalDays/SetArrivalDaysCommandEvent';
 import { DescribeListingCommandEvent } from '@Contexts/Listings/Application/Commands/DescribeListing/DescribeListingCommandEvent';
 import { DraftListingCommandEvent } from '@Contexts/Listings/Application/Commands/DraftListing/DraftListingCommandEvent';
 import { LocateListingCommandEvent } from '@Contexts/Listings/Application/Commands/LocateListing/LocateListingCommandEvent';
@@ -130,6 +131,18 @@ export class FastifyListingController {
     return this.accept(
       reply,
       SetBookingWindowCommandEvent.set({ listingId: req.params.id, minNoticeDays, maxAdvanceDays }),
+      req,
+    );
+  }
+
+  async setArrivalDays(
+    req: FastifyRequest<IdParams & { Body: { checkInDays: string[]; checkOutDays: string[] } }>,
+    reply: FastifyReply,
+  ) {
+    const { checkInDays, checkOutDays } = req.body;
+    return this.accept(
+      reply,
+      SetArrivalDaysCommandEvent.set({ listingId: req.params.id, checkInDays, checkOutDays }),
       req,
     );
   }

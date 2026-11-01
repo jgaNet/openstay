@@ -10,6 +10,7 @@ import { NightSpan } from '@Contexts/Listings/Domain/Listing/NightSpan';
 import { SeasonalPrices, SeasonFields } from '@Contexts/Listings/Domain/Listing/SeasonalPrices';
 import { Discounts, DiscountsFields } from '@Contexts/Listings/Domain/Listing/Discounts';
 import { BookingWindow, BookingWindowFields } from '@Contexts/Listings/Domain/Listing/BookingWindow';
+import { ArrivalDays, ArrivalDaysFields } from '@Contexts/Listings/Domain/Listing/ArrivalDays';
 import {
   InvalidBookingMode,
   ListingAlreadyPublished,
@@ -22,6 +23,7 @@ import { BookingMode, isBookingMode } from '@Contexts/Listings/Domain/Listing/Bo
 import {
   AmenitiesDeclaredEvent,
   BookingModeSetEvent,
+  ArrivalDaysSetEvent,
   BookingWindowSetEvent,
   DiscountsSetEvent,
   HouseRulesDeclaredEvent,
@@ -58,6 +60,8 @@ export interface ListingSnapshot {
   discounts: DiscountsFields;
   /** How soon and how far ahead a stay may start, in days: 0 and 365 until the host sets them (ADR 21). */
   bookingWindow: BookingWindowFields;
+  /** The days a stay may start on and end on, each a list of weekdays: every day until the host sets them (ADR 22). */
+  arrivalDays: ArrivalDaysFields;
   version: number;
 }
 
@@ -77,6 +81,7 @@ interface ListingState {
   seasonalPrices: SeasonalPrices;
   discounts: Discounts;
   bookingWindow: BookingWindow;
+  arrivalDays: ArrivalDays;
   version: number;
 }
 
@@ -103,6 +108,7 @@ export class Listing extends AggregateRoot {
   #seasonalPrices: SeasonalPrices;
   #discounts: Discounts;
   #bookingWindow: BookingWindow;
+  #arrivalDays: ArrivalDays;
 
   private constructor(state: ListingState) {
     super(state.id, state.version);
@@ -120,6 +126,7 @@ export class Listing extends AggregateRoot {
     this.#seasonalPrices = state.seasonalPrices;
     this.#discounts = state.discounts;
     this.#bookingWindow = state.bookingWindow;
+    this.#arrivalDays = state.arrivalDays;
   }
 
   /** A host drafts a place: a draft, recorded as drafted. The time is a parameter, so the same input gives the same listing. */
@@ -148,6 +155,7 @@ export class Listing extends AggregateRoot {
       seasonalPrices: SeasonalPrices.none(),
       discounts: Discounts.defaults(),
       bookingWindow: BookingWindow.defaults(),
+      arrivalDays: ArrivalDays.defaults(),
       version: 0,
     });
     listing.record(ListingDraftedEvent.set({ listingId: listing._id.value, hostId }));
@@ -190,6 +198,9 @@ export class Listing extends AggregateRoot {
     const bookingWindow = BookingWindow.create(snapshot.bookingWindow);
     if (bookingWindow.isFailure()) throw new Error(`Corrupted booking window of listing ${snapshot.id}`);
 
+    const arrivalDays = ArrivalDays.create(snapshot.arrivalDays);
+    if (arrivalDays.isFailure()) throw new Error(`Corrupted arrival days of listing ${snapshot.id}`);
+
     return new Listing({
       id: new Id(snapshot.id),
       hostId: snapshot.hostId,
@@ -206,6 +217,7 @@ export class Listing extends AggregateRoot {
       seasonalPrices: seasonalPrices.data,
       discounts: discounts.data,
       bookingWindow: bookingWindow.data,
+      arrivalDays: arrivalDays.data,
       version: snapshot.version,
     });
   }
@@ -264,6 +276,26 @@ export class Listing extends AggregateRoot {
   /** The notice a stay needs and how far ahead it may start, in days (ADR 21). */
   get bookingWindow(): BookingWindowFields {
     return this.#bookingWindow.details;
+  }
+
+  /** The days a stay may start on and end on, in the order monday … sunday: every day until the host sets them (ADR 22). */
+  get arrivalDays(): ArrivalDaysFields {
+    return this.#arrivalDays.details;
+  }
+
+  /**
+   * Sets the days a stay may start on and end on, at any time until the listing is archived. A quote given before keeps
+   * the days it was given with (ADR 22).
+   */
+  setArrivalDays({ actorId, arrivalDays }: { actorId: string; arrivalDays: ArrivalDays }): IResult<unknown> {
+    const owned = this.ownedBy(actorId);
+    if (owned.isFailure()) return owned;
+
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingArchived());
+
+    this.#arrivalDays = arrivalDays;
+    this.record(ArrivalDaysSetEvent.set({ ...this.fact(), ...arrivalDays.details }));
+    return Result.ok();
   }
 
   /**
@@ -478,6 +510,11 @@ export class Listing extends AggregateRoot {
       seasonalPrices: this.#seasonalPrices.details,
       discounts: { ...this.#discounts.details },
       bookingWindow: { ...this.#bookingWindow.details },
+      arrivalDays: {
+        ...this.#arrivalDays.details,
+        checkInDays: [...this.#arrivalDays.details.checkInDays],
+        checkOutDays: [...this.#arrivalDays.details.checkOutDays],
+      },
       version: this.version,
     };
   }
