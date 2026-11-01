@@ -17,9 +17,11 @@ import { QuoteStayCommandEvent } from '@Contexts/Booking/Application/Commands/Qu
 import { QuoteStayCommandHandler } from '@Contexts/Booking/Application/Commands/QuoteStay/QuoteStayCommandHandler';
 import { UnblockNightsCommandEvent } from '@Contexts/Booking/Application/Commands/UnblockNights/UnblockNightsCommandEvent';
 import { UnblockNightsCommandHandler } from '@Contexts/Booking/Application/Commands/UnblockNights/UnblockNightsCommandHandler';
+import { IContactDetails } from '@Contexts/Booking/Application/Ports/IContactDetails';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { ITravellers } from '@Contexts/Booking/Application/Ports/ITravellers';
 import { GetBookingQueryHandler } from '@Contexts/Booking/Application/Queries/GetBooking/GetBookingQueryHandler';
+import { GetBookingHistoryQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingHistory/GetBookingHistoryQueryHandler';
 import { GetListingBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetListingBookings/GetListingBookingsQueryHandler';
 import { GetMyBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyBookings/GetMyBookingsQueryHandler';
 import { GetCalendarQueryHandler } from '@Contexts/Booking/Application/Queries/GetCalendar/GetCalendarQueryHandler';
@@ -39,11 +41,14 @@ import { SqliteQuotes } from '@Contexts/Booking/Infrastructure/SqliteQuotes';
  * them, and so do the bookings, which take the nights (ADR 7). A quote is given from the listing's terms as they are then, and is valid for `quoteTtlSeconds` (ADR 6).
  * A booking at a listing in request mode is a request that holds its nights until its host accepts or declines it, or until
  * it expires after `requestTtlSeconds`; the sweep expires those nobody decided (docs/adr/0008-requests-hold-their-nights-until-decided.md).
+ * A booking's history is kept with the booking, and each party reads the other's email through `contacts` once it is
+ * confirmed (docs/adr/0010-a-booking-keeps-its-history-and-reads-contacts-from-accounts.md).
  */
 export function bookingWiring(
   database: SqliteDatabase,
   listingTerms: IListingTerms,
   travellers: ITravellers,
+  contacts: IContactDetails,
   quoteTtlSeconds: number,
   requestTtlSeconds: number,
 ): Module {
@@ -99,7 +104,8 @@ export function bookingWiring(
       new SearchListingsQueryHandler(listingTerms, new CalendarsOfListings(calendars)),
       new GetCalendarQueryHandler(listingTerms, calendars),
       new GetQuoteQueryHandler(new SqliteQuoteQueries(database)),
-      new GetBookingQueryHandler(bookingQueries),
+      new GetBookingQueryHandler(bookingQueries, contacts),
+      new GetBookingHistoryQueryHandler(bookingQueries),
       new GetMyBookingsQueryHandler(bookingQueries),
       new GetListingBookingsQueryHandler(bookingQueries, listingTerms),
     ],

@@ -39,4 +39,21 @@ export interface BookingView {
   cancellation?: CancellationView;
   /** Only a cancelled booking has one: what is owed back, and that it is owed, not refunded. */
   refund?: { amount: number; status: RefundStatus };
+  /** Only a booking confirmed, or cancelled once confirmed, has one: the other party's email, read from Accounts. */
+  contact?: { email: string };
+}
+
+/** One change of a booking's state as its history shows it: where it became, who made it (null for nobody), and when. */
+export interface BookingHistoryEntry {
+  status: BookingStatus;
+  by: string | null;
+  at: string;
+}
+
+/** A booking's history with the parties that may read it. */
+export interface BookingHistoryView {
+  travellerId: string;
+  hostId: string;
+  /** Oldest first. */
+  entries: BookingHistoryEntry[];
 }

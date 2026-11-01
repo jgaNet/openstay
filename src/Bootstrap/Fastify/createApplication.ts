@@ -19,6 +19,7 @@ import { bookingRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/bo
 import { calendarRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/calendar.routes';
 import { quoteRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/quotes.routes';
 import { AccountsTravellers } from '@Contexts/Booking/Infrastructure/AccountsTravellers';
+import { AccountsContactDetails } from '@Contexts/Booking/Infrastructure/AccountsContactDetails';
 
 import { ExpireBookingRequestsCommandEvent } from '@Contexts/Booking/Application/Commands/ExpireBookingRequests/ExpireBookingRequestsCommandEvent';
 
@@ -68,6 +69,7 @@ export async function createApplication({
     database,
     new ListingsTerms(listings.listingQueries),
     new AccountsTravellers(accounts.accountQueries),
+    new AccountsContactDetails(accounts.accountQueries),
     quoteTtlSeconds,
     requestTtlSeconds,
   );

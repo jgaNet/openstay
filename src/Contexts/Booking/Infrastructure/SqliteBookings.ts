@@ -1,7 +1,7 @@
 import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Domain';
 import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
 
-import { Booking, BookingSnapshot } from '@Contexts/Booking/Domain/Booking/Booking';
+import { Booking, BookingChange, BookingSnapshot } from '@Contexts/Booking/Domain/Booking/Booking';
 import { BookingStatus } from '@Contexts/Booking/Domain/Booking/BookingReadModels';
 import { IBookingRepository } from '@Contexts/Booking/Domain/Booking/Ports/IBookingRepository';
 import { QuoteLine } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
@@ -48,6 +48,45 @@ const CANCELLATION_COLUMNS = `
 /** The sweep looks for the requests still waiting, by when they expire: an index on the two. */
 const WAITING_INDEX = `CREATE INDEX IF NOT EXISTS bookings_waiting ON bookings (status, expires_at);`;
 
+/**
+ * Every change of a booking's state, with the account that made it (null for nobody) and when, in the order it happened
+ * (the rowid). Written with the booking, in the same transaction. A read model of the booking's own facts (ADR 10).
+ */
+export const HISTORY_SCHEMA = `
+  CREATE TABLE IF NOT EXISTS booking_history (
+    booking_id TEXT NOT NULL,
+    status TEXT NOT NULL,
+    by_account TEXT,
+    at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS booking_history_by_booking ON booking_history (booking_id);
+`;
+
+/**
+ * The history came after the bookings: each booking made before it gets one entry, the state it was in, with the account
+ * the store knew acted (the traveller who requested, the host who declined, the one who cancelled) and the time it knew
+ * (when it expired, when it was cancelled, otherwise when it was made). A confirmed booking's acting account is not known
+ * and is null. Run once, when the table is first created.
+ */
+const HISTORY_BACKFILL = `
+  INSERT INTO booking_history (booking_id, status, by_account, at)
+  SELECT
+    id,
+    status,
+    CASE
+      WHEN status = 'requested' THEN traveller_id
+      WHEN status = 'declined' THEN host_id
+      WHEN status = 'cancelled' THEN CASE WHEN cancelled_by = 'host' THEN host_id ELSE traveller_id END
+      ELSE NULL
+    END,
+    CASE
+      WHEN status = 'expired' AND expires_at IS NOT NULL THEN expires_at
+      WHEN status = 'cancelled' AND cancelled_at IS NOT NULL THEN cancelled_at
+      ELSE made_at
+    END
+  FROM bookings;
+`;
+
 export type BookingRow = {
   id: string;
   listing_id: string;
@@ -81,6 +120,11 @@ export class SqliteBookings implements IBookingRepository {
     if (!columns.includes('status')) connection.exec(STATUS_COLUMNS);
     if (!columns.includes('cancelled_by')) connection.exec(CANCELLATION_COLUMNS);
     connection.exec(WAITING_INDEX);
+    const hadHistory = connection
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'booking_history'")
+      .get();
+    connection.exec(HISTORY_SCHEMA);
+    if (!hadHistory) connection.exec(HISTORY_BACKFILL);
   }
 
   async findById(id: string): Promise<Booking | null> {
@@ -141,6 +185,7 @@ export class SqliteBookings implements IBookingRepository {
         }
         throw error;
       }
+      this.#writeChanges(s.id, booking.changes());
       return Result.ok();
     }
 
@@ -161,7 +206,15 @@ export class SqliteBookings implements IBookingRepository {
         booking.version,
       );
     if (changes === 0) return conflict('The booking changed since it was read');
+    this.#writeChanges(s.id, booking.changes());
     return Result.ok();
+  }
+
+  #writeChanges(bookingId: string, changes: BookingChange[]) {
+    const insert = this.database.connection.prepare(
+      'INSERT INTO booking_history (booking_id, status, by_account, at) VALUES (?, ?, ?, ?)',
+    );
+    for (const change of changes) insert.run(bookingId, change.status, change.by, change.at);
   }
 }
 

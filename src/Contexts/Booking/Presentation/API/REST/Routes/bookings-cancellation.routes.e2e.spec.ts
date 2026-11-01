@@ -106,7 +106,10 @@ describe('A cancellation', () => {
       refund: { amount: 32000, status: 'owed' },
     });
     expect(typeof (seen.body.cancellation as { at: string }).at).toBe('string');
-    expect((await read(`/bookings/${bookingId}`, host)).body).toEqual(seen.body);
+    expect((await read(`/bookings/${bookingId}`, host)).body).toEqual({
+      ...seen.body,
+      contact: { email: 'traveller-cancel-1@example.com' },
+    });
 
     // The nights are free again: another traveller books them.
     expect((await book(another, await quote(another, id))).status).toBe('SUCCESS');

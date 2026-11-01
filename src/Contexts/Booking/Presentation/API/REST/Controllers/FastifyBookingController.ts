@@ -8,6 +8,7 @@ import { BookStayCommandEvent } from '@Contexts/Booking/Application/Commands/Boo
 import { CancelBookingCommandEvent } from '@Contexts/Booking/Application/Commands/CancelBooking/CancelBookingCommandEvent';
 import { DeclineBookingRequestCommandEvent } from '@Contexts/Booking/Application/Commands/DeclineBookingRequest/DeclineBookingRequestCommandEvent';
 import { GetBookingQueryHandler } from '@Contexts/Booking/Application/Queries/GetBooking/GetBookingQueryHandler';
+import { GetBookingHistoryQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingHistory/GetBookingHistoryQueryHandler';
 import { GetListingBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetListingBookings/GetListingBookingsQueryHandler';
 import { GetMyBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyBookings/GetMyBookingsQueryHandler';
 
@@ -72,6 +73,16 @@ export class FastifyBookingController {
 
     const result = await this.#module
       .getQuery(GetBookingQueryHandler)
+      .handle({ bookingId: req.params.id }, req.executionContext);
+    return this.#answer(result, reply);
+  }
+
+  /** The traveller who made the booking and its listing's host read its history, oldest first; to anyone else it is a 404. */
+  async getHistory(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const result = await this.#module
+      .getQuery(GetBookingHistoryQueryHandler)
       .handle({ bookingId: req.params.id }, req.executionContext);
     return this.#answer(result, reply);
   }

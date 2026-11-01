@@ -121,7 +121,10 @@ describe('A booking', () => {
     });
     expect(seen.body).toHaveProperty('travellerId');
     expect(seen.body).toHaveProperty('hostId');
-    expect((await read(`/bookings/${bookingId}`, host)).body).toEqual(seen.body);
+    expect((await read(`/bookings/${bookingId}`, host)).body).toEqual({
+      ...(seen.body as object),
+      contact: { email: 'traveller-book-1@example.com' },
+    });
     expect((await read(`/bookings/${bookingId}`, someoneElse)).status).toBe(404);
     expect((await read(`/bookings/${bookingId}`)).status).toBe(401);
   });

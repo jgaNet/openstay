@@ -43,6 +43,16 @@ export interface Cancellation {
   refundable: number;
 }
 
+/**
+ * One change of a booking's state, as its history keeps it: where it became, the account that made it (null when nobody
+ * acted: a booking confirmed at once, or a request that ran out), and when it happened, an ISO instant.
+ */
+export interface BookingChange {
+  status: BookingStatus;
+  by: string | null;
+  at: string;
+}
+
 export interface BookingSnapshot {
   id: string;
   listingId: string;
@@ -80,6 +90,8 @@ export function statusAt(status: BookingStatus, expiresAt: string | null, at: Da
  */
 export class Booking extends AggregateRoot {
   #snapshot: Omit<BookingSnapshot, 'id' | 'version'>;
+  /** The changes of state made since the booking was read or made, in the order they happened. */
+  #changes: BookingChange[] = [];
 
   private constructor(id: Id, snapshot: Omit<BookingSnapshot, 'id' | 'version'>, version: number) {
     super(id, version);
@@ -143,6 +155,11 @@ export class Booking extends AggregateRoot {
       checkIn: quote.stay.checkIn,
       checkOut: quote.stay.checkOut,
     };
+    booking.#changes.push({
+      status,
+      by: requested ? traveller.value : null,
+      at: at.toISOString(),
+    });
     if (expiresAt) {
       booking.record(BookingRequestedEvent.set({ ...stay, expiresAt: expiresAt.toISOString() }));
     } else {
@@ -186,6 +203,7 @@ export class Booking extends AggregateRoot {
     if (waiting.isFailure()) return waiting;
 
     this.#snapshot = { ...this.#snapshot, status: 'confirmed', expiresAt: null };
+    this.#changes.push({ status: 'confirmed', by: by.value, at: at.toISOString() });
     this.record(BookingRequestAcceptedEvent.set({ bookingId: this._id.value, listingId: this.listingId }));
     return Result.ok();
   }
@@ -196,6 +214,7 @@ export class Booking extends AggregateRoot {
     if (waiting.isFailure()) return waiting;
 
     this.#snapshot = { ...this.#snapshot, status: 'declined', expiresAt: null };
+    this.#changes.push({ status: 'declined', by: by.value, at: at.toISOString() });
     this.record(BookingDeclinedEvent.set({ bookingId: this._id.value, listingId: this.listingId }));
     return Result.ok();
   }
@@ -224,6 +243,7 @@ export class Booking extends AggregateRoot {
       status: 'cancelled',
       cancellation: { by: who, at: at.toISOString(), refundable },
     };
+    this.#changes.push({ status: 'cancelled', by: by.value, at: at.toISOString() });
     this.record(
       BookingCancelledEvent.set({
         bookingId: this._id.value,
@@ -241,8 +261,15 @@ export class Booking extends AggregateRoot {
     if (this.statusAt(at) !== 'expired') return Result.fail(new RequestNotExpired());
 
     this.#snapshot = { ...this.#snapshot, status: 'expired' };
+    // The request ran out at its expiry, whenever the sweep got to it: that is when the change happened.
+    this.#changes.push({ status: 'expired', by: null, at: this.#snapshot.expiresAt as string });
     this.record(BookingRequestExpiredEvent.set({ bookingId: this._id.value, listingId: this.listingId }));
     return Result.ok();
+  }
+
+  /** The changes of state made since the booking was read or made, oldest first, for its history. */
+  changes(): BookingChange[] {
+    return this.#changes.map(change => ({ ...change }));
   }
 
   toSnapshot(): BookingSnapshot {

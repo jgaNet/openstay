@@ -52,6 +52,13 @@ const LineSchema = {
   },
 } as const;
 
+const ContactSchema = {
+  type: 'object',
+  required: ['email'],
+  properties: { email: { type: 'string', description: "The other party's email" } },
+  description: "Only a booking confirmed, or cancelled once confirmed, has one: the other party's email",
+} as const;
+
 const BookingSchema = {
   type: 'object',
   required: [
@@ -99,7 +106,24 @@ const BookingSchema = {
       },
       description: 'Only a cancelled booking has one',
     },
+    contact: ContactSchema,
   },
+} as const;
+
+const HistoryEntrySchema = {
+  type: 'object',
+  required: ['status', 'by', 'at'],
+  properties: {
+    status: { type: 'string', enum: ['requested', 'confirmed', 'declined', 'expired', 'cancelled'] },
+    by: { type: ['string', 'null'], description: 'The account that made the change, or null when nobody did' },
+    at: { type: 'string', description: 'When the change happened, an ISO instant' },
+  },
+} as const;
+
+export const GetBookingHistoryResSchema = {
+  200: { type: 'array', items: HistoryEntrySchema, description: 'Oldest first' },
+  401: RefusedSchema,
+  404: { ...RefusedSchema, description: 'No booking the caller may read has that id' },
 } as const;
 
 export const GetBookingResSchema = {

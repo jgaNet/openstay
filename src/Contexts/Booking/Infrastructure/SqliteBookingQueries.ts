@@ -1,8 +1,13 @@
 import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
 
 import { statusAt } from '@Contexts/Booking/Domain/Booking/Booking';
-import { BookingView } from '@Contexts/Booking/Domain/Booking/BookingReadModels';
+import {
+  BookingHistoryEntry,
+  BookingHistoryView,
+  BookingView,
+} from '@Contexts/Booking/Domain/Booking/BookingReadModels';
 import { IBookingQueries } from '@Contexts/Booking/Domain/Booking/Ports/IBookingQueries';
+import { BookingStatus } from '@Contexts/Booking/Domain/Booking/BookingReadModels';
 import { QuoteLine, totalOf } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
 
 import { BookingRow } from './SqliteBookings';
@@ -15,6 +20,29 @@ export class SqliteBookingQueries implements IBookingQueries {
     const row = this.database.connection.prepare('SELECT * FROM bookings WHERE id = ?').get(id) as
       BookingRow | undefined;
     return row ? toView(row) : null;
+  }
+
+  /**
+   * The history as stored, with one more entry when a request ran out and nobody has recorded it yet: the sweep records
+   * the expiry later, but the booking reads as expired from its moment (ADR 8), so its history says so from that moment too.
+   */
+  async findHistory(id: string): Promise<BookingHistoryView | null> {
+    const { connection } = this.database;
+    const row = connection.prepare('SELECT * FROM bookings WHERE id = ?').get(id) as BookingRow | undefined;
+    if (!row) return null;
+
+    const rows = connection
+      .prepare('SELECT status, by_account, at FROM booking_history WHERE booking_id = ? ORDER BY rowid ASC')
+      .all(id) as { status: BookingStatus; by_account: string | null; at: string }[];
+    const entries: BookingHistoryEntry[] = rows.map(entry => ({
+      status: entry.status,
+      by: entry.by_account,
+      at: entry.at,
+    }));
+    if (row.status === 'requested' && statusAt(row.status, row.expires_at, new Date()) === 'expired') {
+      entries.push({ status: 'expired', by: null, at: row.expires_at as string });
+    }
+    return { travellerId: row.traveller_id, hostId: row.host_id, entries };
   }
 
   async findByTraveller(travellerId: string): Promise<BookingView[]> {
