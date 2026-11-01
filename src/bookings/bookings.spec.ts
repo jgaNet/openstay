@@ -88,6 +88,7 @@ describe('bookings', () => {
           total: 40500,
           cancellationPolicy: 'moderate',
           status: 'confirmed',
+          contact: { email: 'host@example.com' },
         },
       });
     });
@@ -349,7 +350,8 @@ describe('bookings', () => {
       const response = await ofListing(id);
       expect(response.status).toBe(200);
       expect(response.body.map((booking: { id: string }) => booking.id)).toEqual([b, a]);
-      expect(response.body[1]).toEqual((await read(a)).body);
+      // The host reads it as the traveller does, but with the traveller's email to contact.
+      expect(response.body[1]).toEqual((await read(a, host)).body);
     });
 
     it('does not list a listing’s bookings for anyone but its host', async () => {

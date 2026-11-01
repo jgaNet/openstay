@@ -201,13 +201,15 @@ describe('cancelling a booking', () => {
       const listingId = await listing();
       const id = await booked(listingId);
       const cancelled = (await cancel(id, host)).body;
-      expect((await client.request('GET', '/bookings/mine', undefined, traveller)).body).toEqual([cancelled]);
+      // Each reads it the same, but with the other party's email to contact.
+      const asTraveller = { ...cancelled, contact: { email: 'host@example.com' } };
+      expect((await client.request('GET', '/bookings/mine', undefined, traveller)).body).toEqual([asTraveller]);
       expect((await client.request('GET', `/listings/${listingId}/bookings`, undefined, host)).body).toEqual([
         cancelled,
       ]);
       await client.close();
       client = await startTestApplication(database.path);
-      expect((await read(id)).body).toEqual(cancelled);
+      expect((await read(id)).body).toEqual(asTraveller);
       await client.close();
       database.remove();
       await start();

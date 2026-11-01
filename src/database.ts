@@ -96,6 +96,24 @@ const migrations: string[] = [
   `ALTER TABLE bookings ADD COLUMN cancelled_by TEXT;
    ALTER TABLE bookings ADD COLUMN cancelled_at TEXT;
    ALTER TABLE bookings ADD COLUMN refundable INTEGER;`,
+  // A booking's history. Bookings made before it have one entry: the state they were in, by whom it can be told.
+  `CREATE TABLE booking_events (
+     seq INTEGER PRIMARY KEY AUTOINCREMENT,
+     booking_id TEXT NOT NULL REFERENCES bookings(id),
+     status TEXT NOT NULL,
+     by_account_id TEXT REFERENCES accounts(id),
+     at TEXT NOT NULL
+   );
+   CREATE INDEX booking_events_by_booking ON booking_events (booking_id, seq);
+   INSERT INTO booking_events (booking_id, status, by_account_id, at)
+     SELECT id, status,
+       CASE status
+         WHEN 'requested' THEN traveller_id
+         WHEN 'declined' THEN host_id
+         WHEN 'cancelled' THEN CASE cancelled_by WHEN 'traveller' THEN traveller_id WHEN 'host' THEN host_id END
+       END,
+       CASE WHEN status = 'cancelled' AND cancelled_at IS NOT NULL THEN cancelled_at ELSE created_at END
+     FROM bookings ORDER BY seq;`,
 ];
 
 /** Now, in SQL, as `Date.toISOString()` writes it, so it compares with the times kept as text. */

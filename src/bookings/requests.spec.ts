@@ -205,7 +205,9 @@ describe('requests to book', () => {
       expect(accepted.status).toBe(200);
       expect(accepted.body.status).toBe('confirmed');
       expect(accepted.body.expiresAt).toBeUndefined();
-      expect((await read(bookingId)).body).toEqual(accepted.body);
+      // The host who accepted reads the traveller's email; the traveller reads the host's.
+      expect((await read(bookingId, host)).body).toEqual(accepted.body);
+      expect((await read(bookingId)).body).toEqual({ ...accepted.body, contact: { email: 'host@example.com' } });
       expect((await askQuote(id, 10, 3, otherTraveller)).status).toBe(409);
       expect((await block(id)).status).toBe(409);
       expect(await found(id)).toBe(false);

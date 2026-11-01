@@ -51,6 +51,24 @@ export interface Booking {
   cancellation?: { by: Canceller; at: string; refundable: number };
   /** Once cancelled: what is owed back. Nothing is paid through OpenStay yet, so it is only ever owed. */
   refund?: { amount: number; status: 'owed' };
+  /** Once confirmed (and still once cancelled): the other party's email, for the one reading it. */
+  contact?: { email: string } | null;
+}
+
+/** One change of a booking's state: to what, by which account (or nobody), and when. */
+export interface BookingEvent {
+  status: BookingStatus;
+  by: string | null;
+  at: string;
+}
+
+function recordEvent(db: Database, bookingId: string, status: BookingStatus, by: string | null, at: Date) {
+  db.prepare('INSERT INTO booking_events (booking_id, status, by_account_id, at) VALUES (?, ?, ?, ?)').run(
+    bookingId,
+    status,
+    by,
+    at.toISOString(),
+  );
 }
 
 /** The longest `Idempotency-Key` taken. */
@@ -159,6 +177,8 @@ export function bookQuote(
       'INSERT INTO booked_nights (listing_id, night, booking_id, held_until) VALUES (?, ?, ?, ?)',
     );
     for (const date of nightsOf(quote.check_in, quote.check_out)) night.run(quote.listing_id, date, id, expiresAt);
+    // A request is made by its traveller; a booking confirmed at once is confirmed by nobody.
+    recordEvent(db, id, requested ? 'requested' : 'confirmed', requested ? travellerId : null, now);
     return { id, created: true };
   }
 }
@@ -245,9 +265,11 @@ export function decideRequest(
     if (decision === 'accept') {
       db.prepare(`UPDATE bookings SET status = 'confirmed', expires_at = NULL WHERE id = ?`).run(id);
       db.prepare('UPDATE booked_nights SET held_until = NULL WHERE booking_id = ?').run(id);
+      recordEvent(db, id, 'confirmed', accountId, now);
     } else {
       db.prepare(`UPDATE bookings SET status = 'declined', expires_at = NULL WHERE id = ?`).run(id);
       db.prepare('DELETE FROM booked_nights WHERE booking_id = ?').run(id);
+      recordEvent(db, id, 'declined', accountId, now);
     }
     return findBooking(db, id, accountId, now);
   });
@@ -271,15 +293,48 @@ export function cancelBooking(db: Database, id: string, accountId: string, now =
       `UPDATE bookings SET status = 'cancelled', cancelled_by = ?, cancelled_at = ?, refundable = ? WHERE id = ?`,
     ).run(by, now.toISOString(), refundable, id);
     db.prepare('DELETE FROM booked_nights WHERE booking_id = ?').run(id);
+    recordEvent(db, id, 'cancelled', accountId, now);
     return findBooking(db, id, accountId, now);
   });
 }
 
-/** The booking, for its traveller and the listing's host; to anyone else it does not exist (404). */
-export function findBooking(db: Database, id: string, accountId: string, now = new Date()): Booking {
+/**
+ * The booking as `viewerId` sees it: once it has been confirmed (it is confirmed, or cancelled, which only a
+ * confirmed booking can be), with the other party's email; a request, declined or expired, without.
+ */
+function withContact(db: Database, booking: Booking, viewerId: string): Booking {
+  if (booking.status !== 'confirmed' && booking.status !== 'cancelled') return booking;
+  const otherId = viewerId === booking.travellerId ? booking.hostId : booking.travellerId;
+  const row = db.prepare('SELECT email FROM accounts WHERE id = ?').get(otherId) as { email: string } | undefined;
+  return row ? { ...booking, contact: { email: row.email } } : booking;
+}
+
+function bookingRowFor(db: Database, id: string, accountId: string): BookingRow {
   const row = db.prepare(`SELECT ${BOOKING_COLUMNS} FROM bookings WHERE id = ?`).get(id) as BookingRow | undefined;
   if (!row || (row.traveller_id !== accountId && row.host_id !== accountId)) throw notFound();
-  return toBooking(row, now);
+  return row;
+}
+
+/** The booking, for its traveller and the listing's host; to anyone else it does not exist (404). */
+export function findBooking(db: Database, id: string, accountId: string, now = new Date()): Booking {
+  return withContact(db, toBooking(bookingRowFor(db, id, accountId), now), accountId);
+}
+
+/**
+ * Every change of the booking's state, the oldest first, for its traveller and the listing's host; to anyone
+ * else it does not exist (404). A request whose time has passed ends with `expired`, by nobody, at that time.
+ */
+export function bookingHistory(db: Database, id: string, accountId: string, now = new Date()): BookingEvent[] {
+  const row = bookingRowFor(db, id, accountId);
+  const events = (
+    db
+      .prepare('SELECT status, by_account_id, at FROM booking_events WHERE booking_id = ? ORDER BY seq')
+      .all(id) as unknown as { status: BookingStatus; by_account_id: string | null; at: string }[]
+  ).map(event => ({ status: event.status, by: event.by_account_id, at: event.at }));
+  if (statusOf(row, now) === 'expired' && row.expires_at !== null) {
+    events.push({ status: 'expired', by: null, at: row.expires_at });
+  }
+  return events;
 }
 
 /** The traveller's bookings, the most recently made first. */
@@ -287,7 +342,7 @@ export function bookingsOf(db: Database, travellerId: string): Booking[] {
   const rows = db
     .prepare(`SELECT ${BOOKING_COLUMNS} FROM bookings WHERE traveller_id = ? ORDER BY seq DESC`)
     .all(travellerId) as unknown as BookingRow[];
-  return rows.map(row => toBooking(row));
+  return rows.map(row => withContact(db, toBooking(row), travellerId));
 }
 
 /** The listing's bookings, for its host, the most recently made first. */
@@ -296,5 +351,5 @@ export function bookingsOfListing(db: Database, listingId: string, accountId: st
   const rows = db
     .prepare(`SELECT ${BOOKING_COLUMNS} FROM bookings WHERE listing_id = ? ORDER BY seq DESC`)
     .all(listingId) as unknown as BookingRow[];
-  return rows.map(row => toBooking(row));
+  return rows.map(row => withContact(db, toBooking(row), accountId));
 }

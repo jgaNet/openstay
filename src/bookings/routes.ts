@@ -3,6 +3,7 @@ import { requireAccountId } from '../auth';
 import { Database } from '../database';
 import { bodyOf, stringField } from '../http';
 import {
+  bookingHistory,
   bookingsOf,
   bookingsOfListing,
   bookQuote,
@@ -28,6 +29,10 @@ export function bookingRoutes(db: Database, { requestTtlSeconds }: { requestTtlS
 
     app.get<WithId>('/bookings/:id', async request =>
       findBooking(db, request.params.id, requireAccountId(db, request)),
+    );
+
+    app.get<WithId>('/bookings/:id/history', async request =>
+      bookingHistory(db, request.params.id, requireAccountId(db, request)),
     );
 
     app.post<WithId>('/bookings/:id/accept', async request =>
