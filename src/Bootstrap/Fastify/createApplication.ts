@@ -15,7 +15,7 @@ import {
   quoteRoutes,
   searchRoutes,
 } from '@Contexts/Booking/Presentation/API/REST/Routes';
-import { localNotificationsModule } from '@Contexts/Notifications/module.local';
+import { localNotificationsModule, notifying, sendDueNotices } from '@Contexts/Notifications/module.local';
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
 
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
@@ -81,5 +81,8 @@ export async function createApplication({
   const sweepSeconds =
     Number(process.env.BOOKING_REQUEST_SWEEP_SECONDS) > 0 ? Number(process.env.BOOKING_REQUEST_SWEEP_SECONDS) : 60;
   app.every(sweepSeconds, 'booking-request-sweep', context => sweepExpiredBookingRequests(context));
+  // Each new booking and request owes its host a notice, sent until the service accepts it (storm
+  // notify-the-host, ADR 9): what is due is sent every quarter of a second, when NOTIFY_URL is set.
+  if (notifying) app.every(0.25, 'notice-sender', context => sendDueNotices(context));
   return app;
 }

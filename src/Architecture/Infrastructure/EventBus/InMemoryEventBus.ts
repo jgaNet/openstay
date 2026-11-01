@@ -26,6 +26,8 @@ export class InMemoryEventBus implements EventBus {
   /** Per subscription, the ids of the messages it handled: the inbox. */
   #delivered: Map<number, Set<string>> = new Map();
   #subscriptions = 0;
+  /** Per message being emitted, the reactions its subscribers started: what `handled` waits for. */
+  #handling = new WeakMap<object, Promise<unknown>[]>();
 
   constructor({ eventEmitter }: { eventEmitter: IEventEmitter }) {
     this.#eventEmitter = eventEmitter;
@@ -59,7 +61,12 @@ export class InMemoryEventBus implements EventBus {
       },
     };
 
+    const reactions: Promise<unknown>[] = [];
+    this.#handling.set(operation, reactions);
     this.#eventEmitter.emit(event.name, operation);
+    this.#handling.delete(operation);
+    // With no subscriber there is nothing to wait for: the message is handled once it is emitted.
+    if (reactions.length > 0) operation.handled = Promise.allSettled(reactions);
 
     return operation;
   }
@@ -75,9 +82,10 @@ export class InMemoryEventBus implements EventBus {
         operation.sent();
         return;
       }
-      void eventHandler.handle(operation).then(done => {
+      const reaction = eventHandler.handle(operation).then(done => {
         if (done.status !== OperationStatus.ERROR) inbox.add(operation.id);
       });
+      this.#handling.get(operation)?.push(reaction);
     });
   }
 }

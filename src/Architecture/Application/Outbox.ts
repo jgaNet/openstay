@@ -35,9 +35,15 @@ export interface Outbox {
   markPublished(id: string): void;
 }
 
+/** The entries handed to the bus whose reactions have not all ended: not handed again meanwhile. */
+const relaying = new Set<string>();
+
 /**
  * Publishes every pending entry through the bus, with the entry's id as the message's id, and
- * marks it published once the bus has it. A publication that throws leaves the entry pending,
+ * marks it published once the bus has it — once its subscribers' reactions have ended, when the
+ * bus says when that is (`IOperation.handled`, ADR 9): a crash before a reaction commits leaves the
+ * entry pending, and the fact is published again on the next relay instead of being lost. An entry
+ * whose reactions are still running is not handed to the bus a second time by another relay. A publication that throws leaves the entry pending,
  * for the next relay, and the relay goes on with the next entry: one fact that cannot go out
  * does not hold the others. The context's relay after each commit and the bootstrap's at start
  * are the two callers.
@@ -45,9 +51,23 @@ export interface Outbox {
 export function relayOutbox(outbox: Outbox, eventBus: EventBus, context: ExecutionContext): OutboxEntry[] {
   const published: OutboxEntry[] = [];
   for (const entry of outbox.pending()) {
+    if (relaying.has(entry.id)) continue;
     try {
-      eventBus.publish(entry.event, context, entry.id);
-      outbox.markPublished(entry.id);
+      // A bus that says nothing of its reactions (a spec's mock) has the entry acknowledged at once.
+      const handled = eventBus.publish(entry.event, context, entry.id)?.handled;
+      if (handled) {
+        relaying.add(entry.id);
+        void handled
+          .then(() => outbox.markPublished(entry.id))
+          .catch(error =>
+            context.logger?.error(`Outbox entry ${entry.id} (${entry.event.name}) stays pending`, error, {
+              traceId: context.traceId,
+            }),
+          )
+          .finally(() => relaying.delete(entry.id));
+      } else {
+        outbox.markPublished(entry.id);
+      }
       published.push(entry);
     } catch (error) {
       context.logger?.error(`Outbox entry ${entry.id} (${entry.event.name}) stays pending`, error, {

@@ -22,6 +22,8 @@ import {
   UnblockNightsCommandEvent,
   UnblockNightsCommandHandler,
 } from '@Contexts/Booking/Application/Commands';
+import { BookingConfirmedHandler, BookingRequestedHandler } from '@Contexts/Booking/Application/Events';
+import { BookingConfirmedEvent, BookingRequestedEvent } from '@Contexts/Booking/Domain/Booking/Events/BookingEvents';
 import {
   GetBookingHistoryQueryHandler,
   GetBookingQueryHandler,
@@ -89,6 +91,12 @@ export const localBookingModule = new Module({
       event: ExpireBookingRequestCommandEvent,
       handlers: [new ExpireBookingRequestCommandHandler(bookings, listingCalendars)],
     },
+  ],
+  // A new booking and a new request are told to other contexts in Booking's public words (ADR 9); an
+  // accepted request is not: its host already knows of it.
+  domainEvents: [
+    { event: BookingConfirmedEvent, handlers: [new BookingConfirmedHandler()] },
+    { event: BookingRequestedEvent, handlers: [new BookingRequestedHandler()] },
   ],
   queries: [
     new SearchListingsQueryHandler(terms, calendars),
