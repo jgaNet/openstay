@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { Refusal } from '../errors';
+import type { Search } from './search';
 
 export const CANCELLATION_POLICIES = ['flexible', 'moderate', 'strict'] as const;
 export type CancellationPolicy = (typeof CANCELLATION_POLICIES)[number];
@@ -60,6 +61,11 @@ export function checkDescription(input: DescriptionInput): Description {
   return { title, city, capacity, nightlyPrice, cleaningFee, cancellationPolicy };
 }
 
+/** The form a city is compared in: trimmed, composed, and in lower case, so a search matches whatever the case. */
+export function cityKey(city: string): string {
+  return city.trim().normalize('NFC').toLowerCase();
+}
+
 interface Row {
   id: string;
   host_id: string;
@@ -99,14 +105,15 @@ export class Listings {
     const id = randomUUID();
     this.database
       .prepare(
-        `INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)`,
+        `INSERT INTO listings (id, host_id, title, city, city_key, capacity, nightly_price, cleaning_fee, cancellation_policy, status, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)`,
       )
       .run(
         id,
         hostId,
         description.title,
         description.city,
+        cityKey(description.city),
         description.capacity,
         description.nightlyPrice,
         description.cleaningFee,
@@ -130,12 +137,13 @@ export class Listings {
     const description = checkDescription(input);
     this.database
       .prepare(
-        `UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ?
+        `UPDATE listings SET title = ?, city = ?, city_key = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ?
           WHERE id = ?`,
       )
       .run(
         description.title,
         description.city,
+        cityKey(description.city),
         description.capacity,
         description.nightlyPrice,
         description.cleaningFee,
@@ -168,12 +176,30 @@ export class Listings {
     return rows.map(toListing);
   }
 
+  /**
+   * The published listings in the searched city that take the guests, in the order a search gives them:
+   * the lowest nightly price first, then the listing published first, then by id. The same for everyone.
+   */
+  search(search: Search): Listing[] {
+    const rows = this.database
+      .prepare(
+        `SELECT * FROM listings WHERE status = 'published' AND city_key = ? AND capacity >= ?
+         ORDER BY nightly_price ASC, published_at ASC, id ASC`,
+      )
+      .all(cityKey(search.city), search.guests) as unknown as Row[];
+    return rows.map(toListing);
+  }
+
   private move(id: string, hostId: string, from: ListingStatus[], to: ListingStatus): Listing {
     const listing = this.owned(id, hostId);
     if (!from.includes(listing.status)) {
       throw new Refusal(409, `the listing cannot be ${to} from ${listing.status}`);
     }
-    this.database.prepare('UPDATE listings SET status = ? WHERE id = ?').run(to, id);
+    // The first time a listing is published is kept: a listing published again after a suspension keeps its place.
+    const publishedAt = to === 'published' ? new Date().toISOString() : null;
+    this.database
+      .prepare('UPDATE listings SET status = ?, published_at = COALESCE(published_at, ?) WHERE id = ?')
+      .run(to, publishedAt, id);
     return { ...listing, status: to };
   }
 

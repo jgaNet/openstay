@@ -3,6 +3,7 @@ import { Accounts } from '../accounts/accounts';
 import { optionalAccount, requireAccount, requireRole } from '../accounts/routes';
 import { answerErrors } from '../errors';
 import { DescriptionInput, Listings } from './listings';
+import { parseSearch, SearchQuery } from './search';
 
 const descriptionSchema = {
   type: 'object',
@@ -38,6 +39,11 @@ export async function listingRoutes(
       return reply.code(201).send({ id });
     },
   );
+
+  // Anyone may search, signed in or not; a search that makes no sense is refused with a 400 by `parseSearch`.
+  app.get<{ Querystring: SearchQuery }>('/listings', async (request, reply) => {
+    return reply.code(200).send(listings.search(parseSearch(request.query)));
+  });
 
   app.get('/listings/mine', { preValidation: host }, async (request, reply) => {
     return reply.code(200).send(listings.mine(request.account!.id));

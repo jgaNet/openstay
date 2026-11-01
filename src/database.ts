@@ -1,4 +1,13 @@
 import { DatabaseSync } from 'node:sqlite';
+import { cityKey } from './listings/listings';
+
+/** Adds a column a database written before it was introduced does not have yet. */
+function addColumnIfMissing(database: DatabaseSync, table: string, column: string, definition: string) {
+  const columns = database.prepare(`PRAGMA table_info(${table})`).all() as unknown as { name: string }[];
+  if (!columns.some(existing => existing.name === column)) {
+    database.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition};`);
+  }
+}
 
 /**
  * Opens the SQLite database at `path` (or `:memory:`) and makes sure its tables exist. Every write
@@ -35,5 +44,17 @@ export function openDatabase(path: string): DatabaseSync {
       created_at TEXT NOT NULL
     );
   `);
+  // The columns a search reads: the city as it is compared, and when a listing was first published.
+  addColumnIfMissing(database, 'listings', 'city_key', 'TEXT');
+  addColumnIfMissing(database, 'listings', 'published_at', 'TEXT');
+  const unkeyed = database.prepare('SELECT id, city FROM listings WHERE city_key IS NULL').all() as unknown as {
+    id: string;
+    city: string;
+  }[];
+  const keep = database.prepare('UPDATE listings SET city_key = ? WHERE id = ?');
+  for (const row of unkeyed) {
+    keep.run(cityKey(row.city), row.id);
+  }
+  database.exec(`UPDATE listings SET published_at = created_at WHERE status = 'published' AND published_at IS NULL;`);
   return database;
 }
