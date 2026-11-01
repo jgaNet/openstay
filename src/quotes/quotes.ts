@@ -121,7 +121,7 @@ export class Quotes {
         `the listing takes stays from ${listing.minNights} to ${listing.maxNights} nights, not ${nights}`,
       );
     }
-    if (this.listings.hasBlockedNight(listing.id, range)) {
+    if (this.listings.hasUnavailableNight(listing.id, range)) {
       throw new Refusal(409, 'one of the nights cannot be booked');
     }
 

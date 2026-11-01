@@ -1,0 +1,181 @@
+import { randomUUID } from 'node:crypto';
+import type { DatabaseSync } from 'node:sqlite';
+import { nightsOf } from '../listings/calendar';
+import { CancellationPolicy, Listings } from '../listings/listings';
+import { Refusal } from '../errors';
+import { Quotes, QuoteLine } from '../quotes/quotes';
+import { inTransaction } from '../transactions';
+
+export const BOOKING_STATUSES = ['confirmed'] as const;
+export type BookingStatus = (typeof BOOKING_STATUSES)[number];
+
+/** The longest `Idempotency-Key` a booking takes. */
+export const MAX_IDEMPOTENCY_KEY_LENGTH = 255;
+
+/** A booking as its traveller and its host read it. The lines, total and policy are those of the quote it came from. */
+export interface Booking {
+  id: string;
+  listingId: string;
+  travellerId: string;
+  hostId: string;
+  checkIn: string;
+  checkOut: string;
+  guests: number;
+  lines: QuoteLine[];
+  total: number;
+  cancellationPolicy: CancellationPolicy;
+  status: BookingStatus;
+}
+
+/** The answer to a booking: its id, and whether this request made it (`false` when an earlier one with the same key did). */
+export interface BookingResult {
+  id: string;
+  created: boolean;
+}
+
+interface Row {
+  id: string;
+  listing_id: string;
+  traveller_id: string;
+  host_id: string;
+  check_in: string;
+  check_out: string;
+  guests: number;
+  lines: string;
+  total: number;
+  cancellation_policy: CancellationPolicy;
+  status: BookingStatus;
+}
+
+function toBooking(row: Row): Booking {
+  return {
+    id: row.id,
+    listingId: row.listing_id,
+    travellerId: row.traveller_id,
+    hostId: row.host_id,
+    checkIn: row.check_in,
+    checkOut: row.check_out,
+    guests: row.guests,
+    lines: JSON.parse(row.lines) as QuoteLine[],
+    total: row.total,
+    cancellationPolicy: row.cancellation_policy,
+    status: row.status,
+  };
+}
+
+/** Checks an `Idempotency-Key` header: 1 to `MAX_IDEMPOTENCY_KEY_LENGTH` characters once trimmed. Returns the key trimmed. */
+export function checkIdempotencyKey(key: string): string {
+  const trimmed = key.trim();
+  if (trimmed.length === 0 || trimmed.length > MAX_IDEMPOTENCY_KEY_LENGTH) {
+    throw new Refusal(400, `the Idempotency-Key is from 1 to ${MAX_IDEMPOTENCY_KEY_LENGTH} characters`);
+  }
+  return trimmed;
+}
+
+/**
+ * The bookings the application keeps, in the database it was given. A booking is made from a quote of its traveller's
+ * and confirmed at once, or refused. Every night is written in the same transaction as the booking, under a primary key
+ * on the listing and the night, so one night can never be booked twice, whichever server asks.
+ */
+export class Bookings {
+  constructor(
+    private readonly database: DatabaseSync,
+    private readonly listings: Listings,
+    private readonly quotes: Quotes,
+  ) {}
+
+  /**
+   * Books the stay of a quote the traveller asked for. Refused when the quote is someone else's (a 404, as for any
+   * quote), no longer valid, for a listing that is not published, or when one of its nights is blocked or booked.
+   *
+   * With an `idempotencyKey`, a traveller who sends a key they already booked with gets that booking's id back and no
+   * new booking is made. The check and the booking share one transaction, so two requests with the same key cannot
+   * both make a booking.
+   */
+  create(travellerId: string, quoteId: string, idempotencyKey?: string): BookingResult {
+    return inTransaction(
+      this.database,
+      () => {
+        if (idempotencyKey !== undefined) {
+          const earlier = this.database
+            .prepare('SELECT id FROM bookings WHERE traveller_id = ? AND idempotency_key = ?')
+            .get(travellerId, idempotencyKey) as unknown as { id: string } | undefined;
+          if (earlier) {
+            return { id: earlier.id, created: false };
+          }
+        }
+
+        const quote = this.quotes.get(quoteId, travellerId);
+        if (Date.parse(quote.validUntil) <= Date.now()) {
+          throw new Refusal(409, 'the quote is no longer valid');
+        }
+        const listing = this.listings.find(quote.listingId);
+        if (listing?.status !== 'published') {
+          throw new Refusal(409, 'the listing is not published');
+        }
+        const range = { from: quote.checkIn, to: quote.checkOut };
+        if (this.listings.hasUnavailableNight(listing.id, range)) {
+          throw new Refusal(409, 'one of the nights is no longer available');
+        }
+
+        const id = randomUUID();
+        this.database
+          .prepare(
+            `INSERT INTO bookings (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, lines,
+                                   total, cancellation_policy, status, idempotency_key, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', ?, ?)`,
+          )
+          .run(
+            id,
+            quote.id,
+            listing.id,
+            travellerId,
+            listing.hostId,
+            quote.checkIn,
+            quote.checkOut,
+            quote.guests,
+            JSON.stringify(quote.lines),
+            quote.total,
+            quote.cancellationPolicy,
+            idempotencyKey ?? null,
+            new Date().toISOString(),
+          );
+        const bookNight = this.database.prepare(
+          'INSERT INTO booked_nights (listing_id, night, booking_id) VALUES (?, ?, ?)',
+        );
+        for (const night of nightsOf(range)) {
+          bookNight.run(listing.id, night, id);
+        }
+        return { id, created: true };
+      },
+      'IMMEDIATE',
+    );
+  }
+
+  /** The booking, when `viewerId` is its traveller or its host. Anyone else, or an unknown id, gets a 404. */
+  get(id: string, viewerId: string): Booking {
+    const row = this.database
+      .prepare('SELECT * FROM bookings WHERE id = ? AND (traveller_id = ? OR host_id = ?)')
+      .get(id, viewerId, viewerId) as unknown as Row | undefined;
+    if (!row) {
+      throw new Refusal(404, 'there is no such booking');
+    }
+    return toBooking(row);
+  }
+
+  /** The traveller's own bookings, the most recently made first. */
+  mine(travellerId: string): Booking[] {
+    const rows = this.database
+      .prepare('SELECT * FROM bookings WHERE traveller_id = ? ORDER BY created_at DESC, rowid DESC')
+      .all(travellerId) as unknown as Row[];
+    return rows.map(toBooking);
+  }
+
+  /** The bookings of a listing, the most recently made first. The caller checks the host owns the listing. */
+  ofListing(listingId: string): Booking[] {
+    const rows = this.database
+      .prepare('SELECT * FROM bookings WHERE listing_id = ? ORDER BY created_at DESC, rowid DESC')
+      .all(listingId) as unknown as Row[];
+    return rows.map(toBooking);
+  }
+}

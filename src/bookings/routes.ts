@@ -1,0 +1,54 @@
+import type { FastifyInstance } from 'fastify';
+import { Accounts } from '../accounts/accounts';
+import { requireAccount } from '../accounts/routes';
+import { answerErrors, Refusal } from '../errors';
+import { Listings } from '../listings/listings';
+import { checkIdempotencyKey, Bookings } from './bookings';
+
+const bookingSchema = {
+  type: 'object',
+  required: ['quoteId'],
+  properties: { quoteId: { type: 'string' } },
+} as const;
+
+/**
+ * The booking routes. Anyone signed in may book from their own quote, and reads the bookings they made or host;
+ * a host reads the bookings of a listing they own.
+ */
+export async function bookingRoutes(
+  app: FastifyInstance,
+  { accounts, listings, bookings }: { accounts: Accounts; listings: Listings; bookings: Bookings },
+) {
+  app.setErrorHandler(answerErrors);
+
+  const signedIn = requireAccount(accounts);
+
+  app.post<{ Body: { quoteId: string } }>(
+    '/bookings',
+    { schema: { body: bookingSchema }, preValidation: signedIn },
+    async (request, reply) => {
+      const header = request.headers['idempotency-key'];
+      if (Array.isArray(header)) {
+        throw new Refusal(400, 'the Idempotency-Key is given once');
+      }
+      const key = header === undefined ? undefined : checkIdempotencyKey(header);
+      const { id, created } = bookings.create(request.account!.id, request.body.quoteId, key);
+      // A booking made before with the same key answers 200; a booking made now answers 201.
+      return reply.code(created ? 201 : 200).send({ id });
+    },
+  );
+
+  app.get('/bookings/mine', { preValidation: signedIn }, async (request, reply) => {
+    return reply.code(200).send(bookings.mine(request.account!.id));
+  });
+
+  app.get<{ Params: { id: string } }>('/bookings/:id', { preValidation: signedIn }, async (request, reply) => {
+    return reply.code(200).send(bookings.get(request.params.id, request.account!.id));
+  });
+
+  app.get<{ Params: { id: string } }>('/listings/:id/bookings', { preValidation: signedIn }, async (request, reply) => {
+    const hostId = request.account!.id;
+    listings.owned(request.params.id, hostId);
+    return reply.code(200).send(bookings.ofListing(request.params.id));
+  });
+}

@@ -15,6 +15,8 @@ function addColumnIfMissing(database: DatabaseSync, table: string, column: strin
  */
 export function openDatabase(path: string): DatabaseSync {
   const database = new DatabaseSync(path);
+  // Several servers may share the file: a server that finds it locked waits up to 5 seconds rather than failing.
+  database.exec('PRAGMA busy_timeout = 5000;');
   database.exec('PRAGMA journal_mode = WAL;');
   database.exec('PRAGMA foreign_keys = ON;');
   database.exec(`
@@ -62,6 +64,34 @@ export function openDatabase(path: string): DatabaseSync {
       created_at TEXT NOT NULL,
       valid_until TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS bookings (
+      id TEXT PRIMARY KEY,
+      quote_id TEXT NOT NULL REFERENCES quotes(id),
+      listing_id TEXT NOT NULL REFERENCES listings(id),
+      traveller_id TEXT NOT NULL REFERENCES accounts(id),
+      host_id TEXT NOT NULL REFERENCES accounts(id),
+      check_in TEXT NOT NULL,
+      check_out TEXT NOT NULL,
+      guests INTEGER NOT NULL,
+      lines TEXT NOT NULL,
+      total INTEGER NOT NULL,
+      cancellation_policy TEXT NOT NULL,
+      status TEXT NOT NULL,
+      idempotency_key TEXT,
+      created_at TEXT NOT NULL,
+      UNIQUE (traveller_id, idempotency_key)
+    );
+    CREATE TABLE IF NOT EXISTS booked_nights (
+      listing_id TEXT NOT NULL REFERENCES listings(id),
+      night TEXT NOT NULL,
+      booking_id TEXT NOT NULL REFERENCES bookings(id),
+      PRIMARY KEY (listing_id, night)
+    );
+    -- The nights a traveller cannot book: the host has blocked them, or a booking has taken them.
+    CREATE VIEW IF NOT EXISTS unavailable_nights AS
+      SELECT listing_id, night FROM blocked_nights
+      UNION
+      SELECT listing_id, night FROM booked_nights;
   `);
   // The columns a search reads: the city as it is compared, and when a listing was first published.
   addColumnIfMissing(database, 'listings', 'city_key', 'TEXT');
