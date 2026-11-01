@@ -50,7 +50,8 @@ export const BookingResSchema = {
     },
     total: { type: 'number' },
     cancellationPolicy: { type: 'string' },
-    status: { type: 'string', enum: ['confirmed'] },
+    status: { type: 'string', enum: ['requested', 'confirmed', 'declined', 'expired'] },
+    expiresAt: { type: 'string' },
   },
 };
 

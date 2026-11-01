@@ -81,6 +81,7 @@ describe('the listings API', () => {
       minNights: 1,
       maxNights: 365,
       touristTax: 0,
+      bookingMode: 'instant',
     });
 
     expect((await call(api, 'PUT', `/listings/${id}`, { ...flat, title: 'Renamed' }, host)).status).toBe(204);

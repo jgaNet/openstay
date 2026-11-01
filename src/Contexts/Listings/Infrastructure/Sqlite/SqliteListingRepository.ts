@@ -21,6 +21,7 @@ type ListingRow = {
   min_nights: number;
   max_nights: number;
   tourist_tax: number;
+  booking_mode: string;
   version: number;
 };
 
@@ -50,14 +51,15 @@ export class SqliteListingRepository implements IListingRepository {
       snapshot.minNights,
       snapshot.maxNights,
       snapshot.touristTax,
+      snapshot.bookingMode,
     ];
     try {
       if (version === 0) {
         this.db.writer
           .prepare(
             `INSERT INTO listings (host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy,
-               status, created_at, first_published_at, min_nights, max_nights, tourist_tax, id, version)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+               status, created_at, first_published_at, min_nights, max_nights, tourist_tax, booking_mode, id, version)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
           .run(...values, id, 1);
         return Result.ok();
@@ -67,7 +69,7 @@ export class SqliteListingRepository implements IListingRepository {
         .prepare(
           `UPDATE listings SET host_id = ?, title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?,
              cancellation_policy = ?, status = ?, created_at = ?, first_published_at = ?, min_nights = ?,
-             max_nights = ?, tourist_tax = ?, version = ?
+             max_nights = ?, tourist_tax = ?, booking_mode = ?, version = ?
            WHERE id = ? AND version = ?`,
         )
         .run(...values, version + 1, id, version);
@@ -100,6 +102,7 @@ function toSnapshot(row: ListingRow): ListingSnapshot {
     minNights: Number(row.min_nights),
     maxNights: Number(row.max_nights),
     touristTax: Number(row.tourist_tax),
+    bookingMode: row.booking_mode,
     version: Number(row.version),
   };
 }

@@ -16,6 +16,8 @@ export interface ListingTerms {
   minNights: number;
   maxNights: number;
   touristTax: number;
+  /** How the listing confirms bookings: `instant`, at once, or `request`, when its host decides. */
+  bookingMode: string;
 }
 
 /**

@@ -1,12 +1,26 @@
 import { DomainEvent } from '@Architecture/Domain';
 
-/** A traveller's booking was confirmed: its nights are taken, and it keeps the lines and policy of its quote. */
-export class BookingConfirmedEvent extends DomainEvent<{
+/** The facts of one booking, as every booking event names them: its id, its listing, its host, its traveller and its stay. */
+export interface BookingFacts {
   bookingId: string;
-  quoteId: string;
   listingId: string;
   hostId: string;
   travellerId: string;
   checkIn: string;
   checkOut: string;
-}> {}
+}
+
+/** A traveller's booking was confirmed at once: its nights are taken, and it keeps the lines and policy of its quote. */
+export class BookingConfirmedEvent extends DomainEvent<BookingFacts & { quoteId: string }> {}
+
+/** A traveller asked to book a listing in request mode: the nights are held until the host decides, or until `expiresAt`. */
+export class BookingRequestedEvent extends DomainEvent<BookingFacts & { quoteId: string; expiresAt: string }> {}
+
+/** A host accepted a request: the booking is confirmed. It is a fact of its own, not a confirmation made at once. */
+export class BookingRequestAcceptedEvent extends DomainEvent<BookingFacts> {}
+
+/** A host declined a request: its nights are released. */
+export class BookingDeclinedEvent extends DomainEvent<BookingFacts> {}
+
+/** A request passed its time without a decision: its nights are released, and the expiry is recorded. */
+export class BookingRequestExpiredEvent extends DomainEvent<BookingFacts> {}

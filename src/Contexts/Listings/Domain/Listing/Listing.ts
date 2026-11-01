@@ -11,6 +11,7 @@ import {
 } from '@Contexts/Listings/Domain/Listing/ListingExceptions';
 import { StayLimits } from '@Contexts/Listings/Domain/Listing/StayLimits';
 import { TouristTax } from '@Contexts/Listings/Domain/Listing/TouristTax';
+import { BookingMode } from '@Contexts/Listings/Domain/Listing/BookingMode';
 import { seenBy } from '@Contexts/Listings/Domain/Listing/ListingVisibility';
 import {
   ListingArchivedEvent,
@@ -19,13 +20,14 @@ import {
   ListingPublishedEvent,
   ListingSuspendedEvent,
 } from '@Contexts/Listings/Domain/Listing/Events/ListingEvents';
+import { BookingModeSetEvent } from '@Contexts/Listings/Domain/Listing/Events/BookingModeSetEvent';
 import { StayLimitsSetEvent } from '@Contexts/Listings/Domain/Listing/Events/StayLimitsSetEvent';
 import { TouristTaxDeclaredEvent } from '@Contexts/Listings/Domain/Listing/Events/TouristTaxDeclaredEvent';
 
 /**
- * A listing: one place a host lets, with its description, its state, the stay limits it takes and the host it
- * belongs to. Only its host changes it, and an archived one changes no more. The first moment it was published
- * is kept, whatever happens after, since search orders by it.
+ * A listing: one place a host lets, with its description, its state, the stay limits it takes, how its bookings are
+ * confirmed and the host it belongs to. Only its host changes it, and an archived one changes no more. The first
+ * moment it was published is kept, whatever happens after, since search orders by it.
  */
 export class Listing extends AggregateRoot {
   readonly #hostId: string;
@@ -35,6 +37,7 @@ export class Listing extends AggregateRoot {
   #firstPublishedAt: Date | undefined;
   #stayLimits: StayLimits;
   #touristTax: TouristTax;
+  #bookingMode: BookingMode;
 
   private constructor({
     id,
@@ -46,6 +49,7 @@ export class Listing extends AggregateRoot {
     firstPublishedAt,
     stayLimits,
     touristTax,
+    bookingMode,
   }: {
     id: Id;
     version: number;
@@ -56,6 +60,7 @@ export class Listing extends AggregateRoot {
     firstPublishedAt: Date | undefined;
     stayLimits: StayLimits;
     touristTax: TouristTax;
+    bookingMode: BookingMode;
   }) {
     super(id, version);
     this.#hostId = hostId;
@@ -65,6 +70,7 @@ export class Listing extends AggregateRoot {
     this.#firstPublishedAt = firstPublishedAt;
     this.#stayLimits = stayLimits;
     this.#touristTax = touristTax;
+    this.#bookingMode = bookingMode;
   }
 
   /** A new draft: its Id is generated here, its creation is recorded. `at` is the moment it is made. */
@@ -87,6 +93,7 @@ export class Listing extends AggregateRoot {
       firstPublishedAt: undefined,
       stayLimits: StayLimits.defaults(),
       touristTax: TouristTax.none(),
+      bookingMode: BookingMode.instant(),
     });
     listing.record(ListingDraftedEvent.set({ listingId: listing.id.value, hostId }));
     return listing;
@@ -97,11 +104,13 @@ export class Listing extends AggregateRoot {
     const description = ListingDescription.from(snapshot);
     const stayLimits = StayLimits.from({ minNights: snapshot.minNights, maxNights: snapshot.maxNights });
     const touristTax = TouristTax.from({ perGuestPerNight: snapshot.touristTax });
+    const bookingMode = BookingMode.from(snapshot.bookingMode);
     const known: string[] = Object.values(ListingStatus);
     if (
       description.isFailure() ||
       stayLimits.isFailure() ||
       touristTax.isFailure() ||
+      bookingMode.isFailure() ||
       !known.includes(snapshot.status)
     ) {
       throw new Error(`The stored listing ${snapshot.id} is corrupted`);
@@ -116,6 +125,7 @@ export class Listing extends AggregateRoot {
       firstPublishedAt: snapshot.firstPublishedAt ? new Date(snapshot.firstPublishedAt) : undefined,
       stayLimits: stayLimits.data,
       touristTax: touristTax.data,
+      bookingMode: bookingMode.data,
     });
   }
 
@@ -136,6 +146,7 @@ export class Listing extends AggregateRoot {
       minNights: this.#stayLimits.minNights,
       maxNights: this.#stayLimits.maxNights,
       touristTax: this.#touristTax.perGuestPerNight,
+      bookingMode: this.#bookingMode.mode,
       version: this.version,
     };
   }
@@ -173,6 +184,18 @@ export class Listing extends AggregateRoot {
         maxNights: stayLimits.maxNights,
       }),
     );
+    return Result.ok();
+  }
+
+  /**
+   * The host chooses how the listing's bookings are confirmed, at any time until it is archived. Only bookings made
+   * from now on read it: a request already made stays a request.
+   */
+  setBookingMode(bookingMode: BookingMode): IResult {
+    if (this.#status === ListingStatus.ARCHIVED) return this.refuseArchived();
+
+    this.#bookingMode = bookingMode;
+    this.record(BookingModeSetEvent.set({ ...this.fact(), mode: bookingMode.mode }));
     return Result.ok();
   }
 
@@ -241,6 +264,10 @@ export class Listing extends AggregateRoot {
 
   get touristTax(): TouristTax {
     return this.#touristTax;
+  }
+
+  get bookingMode(): BookingMode {
+    return this.#bookingMode;
   }
 
   private fact(): { listingId: string; hostId: string } {

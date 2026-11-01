@@ -115,6 +115,7 @@ describe('SqliteListingQueries.publishedIn', () => {
       minNights: 1,
       maxNights: 365,
       touristTax: 0,
+      bookingMode: 'instant',
     });
   });
 });

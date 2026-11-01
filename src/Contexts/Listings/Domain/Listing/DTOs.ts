@@ -20,5 +20,6 @@ export interface ListingSnapshot extends DescriptionFields {
   minNights: number;
   maxNights: number;
   touristTax: number;
+  bookingMode: string;
   version: number;
 }

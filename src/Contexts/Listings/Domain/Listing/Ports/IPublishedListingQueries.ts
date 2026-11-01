@@ -17,6 +17,7 @@ export interface PublishedListing {
   minNights: number;
   maxNights: number;
   touristTax: number;
+  bookingMode: string;
 }
 
 /**

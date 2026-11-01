@@ -1,4 +1,7 @@
-/** The calendars' tables, created with the application's database (Bootstrap/Fastify/database.ts). */
+/**
+ * The calendars' tables, created with the application's database (Bootstrap/Fastify/database.ts). A night held by a
+ * request keeps the moment its hold ends in `held_until`; a confirmed booking's night has none (NULL).
+ */
 export const calendarSchema = `
   CREATE TABLE IF NOT EXISTS listing_calendars (
     id TEXT PRIMARY KEY,
@@ -14,6 +17,7 @@ export const calendarSchema = `
     listing_id TEXT NOT NULL,
     night TEXT NOT NULL,
     booking_id TEXT NOT NULL,
+    held_until TEXT,
     PRIMARY KEY (listing_id, night)
   );
 `;

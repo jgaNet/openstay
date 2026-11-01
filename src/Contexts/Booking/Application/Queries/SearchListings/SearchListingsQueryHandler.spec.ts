@@ -27,6 +27,7 @@ const terms = (
   minNights: limits.minNights ?? 1,
   maxNights: limits.maxNights ?? 365,
   touristTax: 0,
+  bookingMode: 'instant',
 });
 
 /** Listings as a double: it answers the listings it was given, in the order it was given them, and records the question. */

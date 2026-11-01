@@ -14,6 +14,8 @@ import {
   DraftListingCommandHandler,
   PublishListingCommandEvent,
   PublishListingCommandHandler,
+  SetBookingModeCommandEvent,
+  SetBookingModeCommandHandler,
   SetStayLimitsCommandEvent,
   SetStayLimitsCommandHandler,
   SuspendListingCommandEvent,
@@ -42,6 +44,7 @@ export const localListingsModule = new Module({
   commands: [
     { event: DraftListingCommandEvent, handlers: [new DraftListingCommandHandler(listings, hosts)] },
     { event: DescribeListingCommandEvent, handlers: [new DescribeListingCommandHandler(listings)] },
+    { event: SetBookingModeCommandEvent, handlers: [new SetBookingModeCommandHandler(listings)] },
     { event: SetStayLimitsCommandEvent, handlers: [new SetStayLimitsCommandHandler(listings)] },
     { event: DeclareTouristTaxCommandEvent, handlers: [new DeclareTouristTaxCommandHandler(listings)] },
     { event: PublishListingCommandEvent, handlers: [new PublishListingCommandHandler(listings)] },

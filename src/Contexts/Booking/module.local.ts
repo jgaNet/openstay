@@ -3,15 +3,20 @@ import { Module } from '@Architecture/Application';
 import { applicationDatabase } from '@Bootstrap/Fastify/database';
 
 import {
+  AcceptBookingRequestCommandEvent,
+  AcceptBookingRequestCommandHandler,
   BlockNightsCommandEvent,
   BlockNightsCommandHandler,
   BookStayCommandEvent,
   BookStayCommandHandler,
+  DeclineBookingRequestCommandEvent,
+  DeclineBookingRequestCommandHandler,
   QuoteStayCommandEvent,
   QuoteStayCommandHandler,
   UnblockNightsCommandEvent,
   UnblockNightsCommandHandler,
 } from '@Contexts/Booking/Application/Commands';
+import { ExpireBookingRequestsSweep } from '@Contexts/Booking/Application/Sweeps/ExpireBookingRequestsSweep';
 import {
   GetBookingQueryHandler,
   GetCalendarQueryHandler,
@@ -28,6 +33,7 @@ import { SqliteQuoteQueries } from '@Contexts/Booking/Infrastructure/Sqlite/Sqli
 import { SqliteQuoteRepository } from '@Contexts/Booking/Infrastructure/Sqlite/SqliteQuoteRepository';
 import { accountRoles } from '@Contexts/Accounts/module.local';
 import { quoteTtlSeconds } from '@Bootstrap/Fastify/quoteTtl';
+import { bookingRequestTtlSeconds } from '@Bootstrap/Fastify/bookingRequestTtl';
 import { SqliteListingCalendarQueries } from '@Contexts/Booking/Infrastructure/Sqlite/SqliteListingCalendarQueries';
 import { SqliteListingCalendarRepository } from '@Contexts/Booking/Infrastructure/Sqlite/SqliteListingCalendarRepository';
 import { listingTermsQueries, publishedListingQueries } from '@Contexts/Listings/module.local';
@@ -51,8 +57,15 @@ const bookings = new SqliteBookingRepository(applicationDatabase);
 const bookingQueries = new SqliteBookingQueries(applicationDatabase);
 
 /**
+ * The sweep that records the expiry of requests nobody decided. It is not a command: the composition root runs it on a
+ * timer, and a request already reads as expired at its time (docs/adr/0007-requests-and-the-nights-they-hold.md).
+ */
+export const bookingRequestSweep = new ExpireBookingRequestsSweep(bookings, calendars);
+
+/**
  * The Booking context, declared by the strategic session before the first feature (conventions/domain.yaml).
- * The calendar of each listing is its first aggregate; requests and bookings will take nights of it later.
+ * The calendar of each listing is its first aggregate; a booking takes its nights, and a request holds them until its host
+ * decides or it expires.
  */
 export const localBookingModule = new Module({
   name: 'Booking',
@@ -65,7 +78,24 @@ export const localBookingModule = new Module({
     },
     {
       event: BookStayCommandEvent,
-      handlers: [new BookStayCommandHandler(listingTerms, travellers, quoteQueries, calendars, bookings)],
+      handlers: [
+        new BookStayCommandHandler(
+          listingTerms,
+          travellers,
+          quoteQueries,
+          calendars,
+          bookings,
+          bookingRequestTtlSeconds(),
+        ),
+      ],
+    },
+    {
+      event: AcceptBookingRequestCommandEvent,
+      handlers: [new AcceptBookingRequestCommandHandler(bookings)],
+    },
+    {
+      event: DeclineBookingRequestCommandEvent,
+      handlers: [new DeclineBookingRequestCommandHandler(bookings, calendars)],
     },
   ],
   queries: [

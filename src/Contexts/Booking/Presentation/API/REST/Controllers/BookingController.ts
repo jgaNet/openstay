@@ -1,10 +1,24 @@
 import { FastifyReply, FastifyRequest } from 'fastify';
 
 import { Module } from '@Architecture/Application';
-import { Exception, NotAllowedException, NotFoundException, UnknownException } from '@Architecture/Domain';
+import {
+  ConcurrencyConflictException,
+  Exception,
+  IResult,
+  NotAllowedException,
+  NotFoundException,
+  UnknownException,
+} from '@Architecture/Domain';
 import { answerAtOnce } from '@Architecture/Presentation/answerAtOnce';
 
-import { BookStayCommandEvent, BookStayCommandHandler } from '@Contexts/Booking/Application/Commands';
+import {
+  AcceptBookingRequestCommandEvent,
+  AcceptBookingRequestCommandHandler,
+  BookStayCommandEvent,
+  BookStayCommandHandler,
+  DeclineBookingRequestCommandEvent,
+  DeclineBookingRequestCommandHandler,
+} from '@Contexts/Booking/Application/Commands';
 import {
   GetBookingQuery,
   GetBookingQueryHandler,
@@ -14,6 +28,7 @@ import {
 } from '@Contexts/Booking/Application/Queries';
 import { NotATraveller } from '@Contexts/Booking/Domain/Quote/QuoteExceptions';
 import { NotTheHost } from '@Contexts/Booking/Domain/ListingCalendar/CalendarExceptions';
+import { RequestExpired, RequestNotWaiting } from '@Contexts/Booking/Domain/Booking/BookingExceptions';
 
 /** The body of a booking request: the quote it is made from. */
 export interface BookBody {
@@ -23,7 +38,7 @@ export interface BookBody {
 /**
  * The bookings' requests. A booking answers at once with its id, or with the refusal, named, in the body. A repeated
  * Idempotency-Key of the same traveller answers the booking it made. The traveller who made a booking and the host of
- * its listing read it; a traveller reads their own, a host a listing's.
+ * its listing read it; a traveller reads their own, a host a listing's. Only the host accepts or declines a request.
  */
 export class BookingController {
   readonly #module: Module;
@@ -48,6 +63,24 @@ export class BookingController {
     return result.data;
   }
 
+  async accept(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    const result = await answerAtOnce(
+      this.#module.getCommand(AcceptBookingRequestCommandHandler),
+      AcceptBookingRequestCommandEvent.set({ id: req.params.id }),
+      req.executionContext,
+    );
+    return this.answerNoContent(reply, result);
+  }
+
+  async decline(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    const result = await answerAtOnce(
+      this.#module.getCommand(DeclineBookingRequestCommandHandler),
+      DeclineBookingRequestCommandEvent.set({ id: req.params.id }),
+      req.executionContext,
+    );
+    return this.answerNoContent(reply, result);
+  }
+
   async getBooking(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
     const result = await this.#module
       .getQuery(GetBookingQueryHandler)
@@ -67,11 +100,23 @@ export class BookingController {
     return result.isFailure() ? this.refuseQuery(reply, result.error) : result.data;
   }
 
+  private answerNoContent(reply: FastifyReply, result: IResult<unknown>) {
+    if (result.isFailure()) return this.refuse(reply, result.error);
+    reply.code(204);
+    return undefined;
+  }
+
   private refuse(reply: FastifyReply, error: Exception) {
     if (error instanceof NotAllowedException) reply.code(401);
     else if (error instanceof NotFoundException) reply.code(404);
-    else if (error instanceof NotATraveller) reply.code(403);
-    else if (error instanceof UnknownException) reply.code(500);
+    else if (error instanceof NotATraveller || error instanceof NotTheHost) reply.code(403);
+    else if (
+      error instanceof RequestExpired ||
+      error instanceof RequestNotWaiting ||
+      error instanceof ConcurrencyConflictException
+    ) {
+      reply.code(409);
+    } else if (error instanceof UnknownException) reply.code(500);
     else reply.code(422);
 
     return { message: error.message };

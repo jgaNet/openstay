@@ -37,3 +37,39 @@ export class IdempotencyKeyInvalid extends Exception {
     });
   }
 }
+
+/** A booking is accepted or declined only while it waits for its host's decision. */
+export class RequestNotWaiting extends Exception {
+  constructor({ bookingId, status }: { bookingId: string; status: string }) {
+    super({
+      service: SERVICE,
+      type: 'RequestNotWaiting',
+      message: 'Only a request waiting for its host can be accepted or declined',
+      context: { bookingId, status },
+    });
+  }
+}
+
+/** A request its host did not decide in time has expired: it cannot be accepted or declined any more. */
+export class RequestExpired extends Exception {
+  constructor({ bookingId, expiresAt }: { bookingId: string; expiresAt?: string }) {
+    super({
+      service: SERVICE,
+      type: 'RequestExpired',
+      message: 'A request its host did not decide in time has expired',
+      context: { bookingId, expiresAt },
+    });
+  }
+}
+
+/** A request expires only once its time has passed. */
+export class RequestNotExpired extends Exception {
+  constructor({ bookingId }: { bookingId: string }) {
+    super({
+      service: SERVICE,
+      type: 'RequestNotExpired',
+      message: 'A request expires only once its time has passed',
+      context: { bookingId },
+    });
+  }
+}

@@ -8,3 +8,6 @@ export class NightsUnblockedEvent extends DomainEvent<{ listingId: string; night
 
 /** A booking took nights of a listing. Only the nights of the stay are named, all of them free until then. */
 export class NightsTakenEvent extends DomainEvent<{ listingId: string; bookingId: string; nights: string[] }> {}
+
+/** A booking's nights were released: declined, or expired. Only the nights that booking still held are named. */
+export class NightsReleasedEvent extends DomainEvent<{ listingId: string; bookingId: string; nights: string[] }> {}

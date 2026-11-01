@@ -1,6 +1,7 @@
 import { IBookingQueries } from '@Contexts/Booking/Application/Ports/IBookingQueries';
 import { BookingView } from '@Contexts/Booking/Application/ReadModel/BookingView';
 import { BookingLine } from '@Contexts/Booking/Domain/Booking/Booking';
+import { BookingStatus, statusAt } from '@Contexts/Booking/Domain/Booking/BookingStatus';
 
 import type { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
 
@@ -15,37 +16,43 @@ type BookingViewRow = {
   lines: string;
   total: number;
   cancellation_policy: string;
+  status: string;
+  expires_at: string | null;
 };
 
-const COLUMNS = `id, listing_id, traveller_id, host_id, check_in, check_out, guests, lines, total, cancellation_policy`;
+const COLUMNS = `id, listing_id, traveller_id, host_id, check_in, check_out, guests, lines, total, cancellation_policy,
+  status, expires_at`;
 
 /** Bookings as a screen reads them, from the reader connection: committed rows only. Most recent first where listed. */
 export class SqliteBookingQueries implements IBookingQueries {
   constructor(private readonly db: SqliteDatabase) {}
 
-  async findView(id: string): Promise<BookingView | undefined> {
+  async findView(id: string, at: Date = new Date()): Promise<BookingView | undefined> {
     const row = this.db.reader.prepare(`SELECT ${COLUMNS} FROM bookings WHERE id = ?`).get(id) as
       BookingViewRow | undefined;
-    return row ? toView(row) : undefined;
+    return row ? toView(row, at) : undefined;
   }
 
-  async forTraveller(travellerId: string): Promise<BookingView[]> {
-    return this.list(`WHERE traveller_id = ?`, travellerId);
+  async forTraveller(travellerId: string, at: Date = new Date()): Promise<BookingView[]> {
+    return this.list(`WHERE traveller_id = ?`, travellerId, at);
   }
 
-  async forListing(listingId: string): Promise<BookingView[]> {
-    return this.list(`WHERE listing_id = ?`, listingId);
+  async forListing(listingId: string, at: Date = new Date()): Promise<BookingView[]> {
+    return this.list(`WHERE listing_id = ?`, listingId, at);
   }
 
-  private list(where: string, key: string): BookingView[] {
+  private list(where: string, key: string, at: Date): BookingView[] {
     const rows = this.db.reader
       .prepare(`SELECT ${COLUMNS} FROM bookings ${where} ORDER BY created_at DESC, rowid DESC`)
       .all(key) as BookingViewRow[];
-    return rows.map(toView);
+    return rows.map(row => toView(row, at));
   }
 }
 
-function toView(row: BookingViewRow): BookingView {
+/** The status is read as of `at`: a request past its time reads as expired, and only a waiting request says when it ends. */
+function toView(row: BookingViewRow, at: Date): BookingView {
+  const expiresAt = row.expires_at ? new Date(row.expires_at) : undefined;
+  const status = statusAt(row.status as BookingStatus, expiresAt, at);
   return {
     id: row.id,
     listingId: row.listing_id,
@@ -57,6 +64,7 @@ function toView(row: BookingViewRow): BookingView {
     lines: JSON.parse(row.lines) as BookingLine[],
     total: Number(row.total),
     cancellationPolicy: row.cancellation_policy,
-    status: 'confirmed',
+    status,
+    ...(status === BookingStatus.REQUESTED && row.expires_at ? { expiresAt: row.expires_at } : {}),
   };
 }

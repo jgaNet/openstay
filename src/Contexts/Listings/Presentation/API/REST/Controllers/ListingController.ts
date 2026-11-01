@@ -32,6 +32,8 @@ import {
   DraftListingCommandHandler,
   PublishListingCommandEvent,
   PublishListingCommandHandler,
+  SetBookingModeCommandEvent,
+  SetBookingModeCommandHandler,
   SetStayLimitsCommandEvent,
   SetStayLimitsCommandHandler,
   SuspendListingCommandEvent,
@@ -79,6 +81,15 @@ export class ListingController {
         minNights: req.body.minNights,
         maxNights: req.body.maxNights,
       }),
+      req.executionContext,
+    );
+    return this.answerNoContent(reply, result);
+  }
+
+  async setBookingMode(req: FastifyRequest<{ Params: { id: string }; Body: { mode: string } }>, reply: FastifyReply) {
+    const result = await answerAtOnce(
+      this.#module.getCommand(SetBookingModeCommandHandler),
+      SetBookingModeCommandEvent.set({ id: req.params.id, mode: req.body.mode }),
       req.executionContext,
     );
     return this.answerNoContent(reply, result);

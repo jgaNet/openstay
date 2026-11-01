@@ -23,6 +23,10 @@ export const bookingRoutes = function (
     bookingController.book.bind(bookingController),
   );
 
+  fastify.post('/bookings/:id/accept', {}, bookingController.accept.bind(bookingController));
+
+  fastify.post('/bookings/:id/decline', {}, bookingController.decline.bind(bookingController));
+
   fastify.get(
     '/bookings/mine',
     { schema: { tags: ['booking'], response: { 200: BookingListResSchema } } },

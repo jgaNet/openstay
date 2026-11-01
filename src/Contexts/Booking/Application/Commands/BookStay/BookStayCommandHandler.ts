@@ -17,13 +17,17 @@ import { NotATraveller } from '@Contexts/Booking/Domain/Quote/QuoteExceptions';
 /** The status a listing carries when it can be found and booked, as Listings states it. */
 const PUBLISHED = 'published';
 
+/** The booking mode of a listing whose bookings wait for its host's decision, as Listings states it. */
+const REQUEST_MODE = 'request';
+
 /**
  * A traveller books from a quote of theirs. A repeated key of the same traveller answers the booking it made, and
  * records nothing. Otherwise the caller must be a traveller; the quote must be theirs (for anyone else it does not
  * exist); the listing must still be published; the quote must still be valid; and every night of its stay must still
- * be free in the listing's calendar. The calendar and the booking are written in one transaction: the calendar's
- * version refuses a second writer, and the base handler re-decides the booking from a fresh read, so a night taken
- * in between is refused, not booked twice.
+ * be free in the listing's calendar. A listing in request mode makes a request that holds those nights until its host
+ * decides or until it expires; any other listing confirms the booking at once. The calendar and the booking are written
+ * in one transaction: the calendar's version refuses a second writer, and the base handler re-decides the booking from a
+ * fresh read, so a night taken in between is refused, not booked twice.
  */
 export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent> {
   constructor(
@@ -32,6 +36,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     private readonly quotes: IQuoteQueries,
     private readonly calendars: IListingCalendarRepository,
     private readonly bookings: IBookingRepository,
+    private readonly requestTtlSeconds: number,
   ) {
     super();
   }
@@ -60,7 +65,8 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     const stay = NightRange.from({ from: quote.checkIn, to: quote.checkOut });
     if (stay.isFailure()) return stay;
 
-    const booking = Booking.confirm({
+    const at = new Date();
+    const request = {
       quoteId,
       listingId: quote.listingId,
       hostId: listing.hostId,
@@ -72,12 +78,17 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
       quoteValidUntil: new Date(quote.validUntil),
       listingPublished: listing.status === PUBLISHED,
       idempotencyKey,
-    });
+      at,
+    };
+    const booking =
+      listing.bookingMode === REQUEST_MODE
+        ? Booking.request({ ...request, ttlSeconds: this.requestTtlSeconds })
+        : Booking.confirm(request);
     if (booking.isFailure()) return booking;
 
     const calendar =
       (await this.calendars.findByListing(quote.listingId)) ?? ListingCalendar.create({ listingId: quote.listingId });
-    const taken = calendar.takeNights(booking.data.id.value, stay.data);
+    const taken = calendar.takeNights(booking.data.id.value, stay.data, at, booking.data.expiresAt);
     if (taken.isFailure()) return taken;
 
     const savedCalendar = await this.calendars.save(calendar);

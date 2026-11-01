@@ -14,4 +14,5 @@ export interface ListingView {
   minNights: number;
   maxNights: number;
   touristTax: number;
+  bookingMode: string;
 }

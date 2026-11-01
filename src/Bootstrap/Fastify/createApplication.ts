@@ -7,7 +7,7 @@ import { accountRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes';
 import { authenticateBearer } from '@Contexts/Accounts/Presentation/API/REST/authenticate';
 import { localListingsModule } from '@Contexts/Listings/module.local';
 import { listingRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes';
-import { localBookingModule } from '@Contexts/Booking/module.local';
+import { bookingRequestSweep, localBookingModule } from '@Contexts/Booking/module.local';
 import {
   bookingRoutes,
   calendarRoutes,
@@ -19,6 +19,9 @@ import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes'
 
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { applicationDatabase, newUnitOfWork } from '@Bootstrap/Fastify/database';
+
+/** How often the sweep of booking requests runs, in seconds. It writes history only; the reads already expire requests at their time. */
+const BOOKING_REQUEST_SWEEP_SECONDS = 60;
 
 /**
  * The composition root an application starts from (ADR 27): `clean-ddd create` gives it as
@@ -70,5 +73,15 @@ export async function createApplication({
   // What a previous run made durable and did not publish goes out now (ADR 24): the outbox is in the
   // database, so an event stored before a stop, whichever context made it, is relayed here.
   relayOutbox(applicationDatabase.outbox, app.getEventBus(), app.executionContext('startup'));
+
+  // Requests nobody decided are expired on a timer, in a transaction each (ADR 7): the sweep only writes their history,
+  // since a request already reads as expired at its time. The timer does not keep the process alive, and stops with it.
+  const sweep = setInterval(() => {
+    bookingRequestSweep
+      .run(app.executionContext('booking-request-sweep'))
+      .catch(error => logger.error('The sweep of booking requests failed', error));
+  }, BOOKING_REQUEST_SWEEP_SECONDS * 1000);
+  sweep.unref();
+  app.fastify.addHook('onClose', async () => clearInterval(sweep));
   return app;
 }

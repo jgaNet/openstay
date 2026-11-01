@@ -8,6 +8,7 @@ import {
   DraftBodySchema,
   IdResSchema,
   ListingResSchema,
+  BookingModeBodySchema,
   StayLimitsBodySchema,
   TouristTaxBodySchema,
 } from '@Contexts/Listings/Presentation/API/REST/Routes/listing.routes.schema';
@@ -47,6 +48,12 @@ export const listingRoutes = function (
     '/:id/stay-limits',
     { schema: { tags: ['listings'], body: StayLimitsBodySchema } },
     listingController.setStayLimits.bind(listingController),
+  );
+
+  fastify.put(
+    '/:id/booking-mode',
+    { schema: { tags: ['listings'], body: BookingModeBodySchema } },
+    listingController.setBookingMode.bind(listingController),
   );
 
   fastify.put(

@@ -1,6 +1,8 @@
 /**
  * The bookings' table, created with the application's database. A traveller's Idempotency-Key is unique among that
  * traveller's bookings: a repeated key answers the booking it made (docs/adr/0006-booking-and-the-nights-it-takes.md).
+ * A request keeps the moment its host's time runs out in `expires_at`; its status changes with its host's decision or its
+ * expiry, each at a version of its own (docs/adr/0007-requests-and-the-nights-they-hold.md).
  */
 export const bookingSchema = `
   CREATE TABLE IF NOT EXISTS bookings (
@@ -17,9 +19,12 @@ export const bookingSchema = `
     cancellation_policy TEXT NOT NULL,
     idempotency_key TEXT,
     status TEXT NOT NULL,
+    expires_at TEXT,
     created_at TEXT NOT NULL,
+    version INTEGER NOT NULL,
     UNIQUE (traveller_id, idempotency_key)
   );
   CREATE INDEX IF NOT EXISTS bookings_by_traveller ON bookings (traveller_id, created_at);
   CREATE INDEX IF NOT EXISTS bookings_by_listing ON bookings (listing_id, created_at);
+  CREATE INDEX IF NOT EXISTS bookings_requested_by_expiry ON bookings (status, expires_at);
 `;

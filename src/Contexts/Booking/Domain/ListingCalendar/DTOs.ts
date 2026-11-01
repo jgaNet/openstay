@@ -1,7 +1,11 @@
-/** A night taken by a booking: its night as YYYY-MM-DD, and the booking that took it. */
+/**
+ * A night taken by a booking: its night as YYYY-MM-DD, the booking that took it, and, for a night held by a request, the
+ * moment the hold ends (ISO 8601). A confirmed booking's night has no end.
+ */
 export interface TakenNight {
   night: string;
   bookingId: string;
+  heldUntil?: string;
 }
 
 /**
