@@ -1,21 +1,17 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { AccountStore } from '../accounts/account-store';
 import { accountOf } from '../accounts/authentication';
-import { dayOfWeekOf } from '../listings/arrival-days';
-import { startsInWindow } from '../listings/booking-window';
 import { todayUtc } from '../listings/dates';
 import { Problem, isProblem } from '../listings/listing-description';
 import type { ListingStore } from '../listings/listing-store';
 import { describeQuoteRequest } from './quote-request';
-import { nightPrices } from '../listings/seasonal-prices';
-import { priceStay } from './quote-pricing';
 import type { QuoteStore } from './quote-store';
+import { priceFor, refuseStay } from './stay-terms';
 
 const SIGN_IN_REQUIRED: Problem = { status: 401, error: 'a valid bearer token is required' };
 const NOT_FOUND: Problem = { status: 404, error: 'there is no such listing' };
 const OWN_LISTING: Problem = { status: 403, error: 'the host of a listing cannot ask for a quote on it' };
 const NO_SUCH_QUOTE: Problem = { status: 404, error: 'there is no such quote' };
-const NOT_BOOKABLE: Problem = { status: 409, error: 'one of the nights cannot be booked' };
 
 function fail(reply: FastifyReply, problem: Problem) {
   return reply.code(problem.status).send({ error: problem.error });
@@ -53,54 +49,25 @@ export function registerQuoteRoutes(
       return fail(reply, NOT_FOUND);
     }
     const { range, guests } = asked;
-    const nights = range.nights.length;
-    if (guests > listing.capacity) {
-      return fail(reply, { status: 422, error: `the listing takes at most ${listing.capacity} guests` });
-    }
-    const today = todayUtc();
-    if (range.from < today) {
-      return fail(reply, { status: 422, error: 'the check-in cannot be before today' });
-    }
-    if (nights < listing.minNights || nights > listing.maxNights) {
-      return fail(reply, {
-        status: 422,
-        error: `the listing takes stays of ${listing.minNights} to ${listing.maxNights} nights`,
-      });
-    }
-    if (!startsInWindow(listing.bookingWindow, range.from, today)) {
-      const { minNoticeDays, maxAdvanceDays } = listing.bookingWindow;
-      return fail(reply, {
-        status: 422,
-        error: `the listing takes stays that start from ${minNoticeDays} to ${maxAdvanceDays} days from today`,
-      });
-    }
-    const { arrivalDays } = listing;
-    if (!arrivalDays.checkInDays.includes(dayOfWeekOf(range.from))) {
-      return fail(reply, {
-        status: 422,
-        error: `the listing takes stays that start on ${arrivalDays.checkInDays.join(', ')}`,
-      });
-    }
-    if (!arrivalDays.checkOutDays.includes(dayOfWeekOf(range.to))) {
-      return fail(reply, {
-        status: 422,
-        error: `the listing takes stays that end on ${arrivalDays.checkOutDays.join(', ')}`,
-      });
-    }
-    if (listings.unavailableNights(listing.id, range.from, range.to).size > 0) {
-      return fail(reply, NOT_BOOKABLE);
+    const refusal = refuseStay(
+      listing,
+      range,
+      guests,
+      todayUtc(),
+      listings.unavailableNights(listing.id, range.from, range.to),
+    );
+    if (refusal) {
+      return fail(reply, refusal);
     }
 
-    // Each night costs its own price: its season's, or the listing's nightly price where no season covers it.
-    const seasons = listings.seasonalPricesOf(listing.id, range.from, range.to);
-    const { lines, total } = priceStay(listing, nightPrices(range.nights, listing.nightlyPrice, seasons), guests);
+    const { lines, total } = priceFor(listings, listing, range, guests);
     const validUntil = new Date(Date.now() + quoteTtlSeconds * 1000).toISOString();
     const id = quotes.create(account.id, {
       listingId: listing.id,
       checkIn: range.from,
       checkOut: range.to,
       guests,
-      nights,
+      nights: range.nights.length,
       lines,
       total,
       cancellationPolicy: listing.cancellationPolicy,

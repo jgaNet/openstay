@@ -31,9 +31,10 @@ export interface Refund {
 }
 
 /**
- * A stay that is booked, or requested. It keeps what its quote showed: the lines, the total and the cancellation policy,
- * whatever the listing says afterwards. A waiting request also says when it expires; a cancelled booking says how it was
- * cancelled and what is owed back.
+ * A stay that is booked, or requested. It keeps what its quote showed: the cancellation policy and the house rules,
+ * whatever the listing says afterwards. Its dates, lines and total are those of its quote, or of the new dates its
+ * traveller changed them to, priced at the listing's terms then. A waiting request also says when it expires; a
+ * cancelled booking says how it was cancelled and what is owed back.
  */
 export interface Booking {
   readonly id: string;

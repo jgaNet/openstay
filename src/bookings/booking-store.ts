@@ -70,10 +70,10 @@ function toBooking(row: BookingRow): Booking {
 }
 
 /**
- * Reads and writes bookings, and the nights they take, in the database. A booking is written once; after that only its
- * status changes, when its request is accepted, declined, expires or its stay is cancelled. Its stay never changes. Each
- * change of status is also kept in the booking's history, in the same transaction. Every read first expires the requests
- * whose time has run out.
+ * Reads and writes bookings, and the nights they take, in the database. A booking is written once; after that its status
+ * changes, when its request is accepted, declined, expires or its stay is cancelled, and its stay changes when its
+ * traveller changes its dates. Each change is also kept in the booking's history, in the same transaction. Every read
+ * first expires the requests whose time has run out.
  */
 export class BookingStore {
   constructor(private readonly db: DatabaseSync) {}
@@ -147,6 +147,27 @@ export class BookingStore {
     this.db.prepare('DELETE FROM booked_nights WHERE booking_id = ?').run(id);
     this.db.prepare("UPDATE bookings SET status = 'declined' WHERE id = ?").run(id);
     recordChange(this.db, id, 'declined', by, new Date().toISOString());
+  }
+
+  /**
+   * Moves a confirmed booking to the stay `stay` by `by`: the nights it held and no longer keeps are free, the nights of
+   * the new stay are its own, and its dates, lines and total are the new stay's. Its status does not change. Call it
+   * inside `transaction`: a night another booking holds makes it throw a unique violation, and then nothing is kept.
+   */
+  changeDates(
+    id: string,
+    stay: { listingId: string; checkIn: string; checkOut: string; lines: readonly QuoteLine[]; total: number },
+    by: string,
+  ): void {
+    this.db.prepare('DELETE FROM booked_nights WHERE booking_id = ?').run(id);
+    this.db
+      .prepare('UPDATE bookings SET check_in = ?, check_out = ?, lines = ?, total = ? WHERE id = ?')
+      .run(stay.checkIn, stay.checkOut, JSON.stringify(stay.lines), stay.total, id);
+    const takeNight = this.db.prepare('INSERT INTO booked_nights (listing_id, night, booking_id) VALUES (?, ?, ?)');
+    for (const night of nightsBetween(stay.checkIn, stay.checkOut)) {
+      takeNight.run(stay.listingId, night, id);
+    }
+    recordChange(this.db, id, 'changed', by, new Date().toISOString());
   }
 
   /**

@@ -1,0 +1,73 @@
+import { dayOfWeekOf } from '../listings/arrival-days';
+import { startsInWindow } from '../listings/booking-window';
+import type { NightRange } from '../listings/calendar';
+import type { Listing } from '../listings/listing';
+import type { ListingStore } from '../listings/listing-store';
+import type { Problem } from '../listings/listing-description';
+import { nightPrices } from '../listings/seasonal-prices';
+import { priceStay } from './quote-pricing';
+import type { QuoteLine } from './quote';
+
+export const NOT_BOOKABLE: Problem = { status: 409, error: 'one of the nights cannot be booked' };
+
+/**
+ * What a stay of `range` for `guests` guests at `listing` is refused for, on the day `today`, given the nights that cannot
+ * be booked (`unavailable`): the guests, the check-in day, the stay's length, the booking window, the arrival and the
+ * departure days, and the nights. Undefined when the stay is one the listing takes.
+ */
+export function refuseStay(
+  listing: Listing,
+  range: NightRange,
+  guests: number,
+  today: string,
+  unavailable: ReadonlySet<string>,
+): Problem | undefined {
+  const nights = range.nights.length;
+  if (guests > listing.capacity) {
+    return { status: 422, error: `the listing takes at most ${listing.capacity} guests` };
+  }
+  if (range.from < today) {
+    return { status: 422, error: 'the check-in cannot be before today' };
+  }
+  if (nights < listing.minNights || nights > listing.maxNights) {
+    return {
+      status: 422,
+      error: `the listing takes stays of ${listing.minNights} to ${listing.maxNights} nights`,
+    };
+  }
+  if (!startsInWindow(listing.bookingWindow, range.from, today)) {
+    const { minNoticeDays, maxAdvanceDays } = listing.bookingWindow;
+    return {
+      status: 422,
+      error: `the listing takes stays that start from ${minNoticeDays} to ${maxAdvanceDays} days from today`,
+    };
+  }
+  const { arrivalDays } = listing;
+  if (!arrivalDays.checkInDays.includes(dayOfWeekOf(range.from))) {
+    return {
+      status: 422,
+      error: `the listing takes stays that start on ${arrivalDays.checkInDays.join(', ')}`,
+    };
+  }
+  if (!arrivalDays.checkOutDays.includes(dayOfWeekOf(range.to))) {
+    return {
+      status: 422,
+      error: `the listing takes stays that end on ${arrivalDays.checkOutDays.join(', ')}`,
+    };
+  }
+  return unavailable.size > 0 ? NOT_BOOKABLE : undefined;
+}
+
+/**
+ * The lines and total of a stay of `range` for `guests` guests, at the listing's terms as they are now. Each night costs
+ * its own price: its season's, or the listing's nightly price where no season covers it.
+ */
+export function priceFor(
+  listings: ListingStore,
+  listing: Listing,
+  range: NightRange,
+  guests: number,
+): { lines: QuoteLine[]; total: number } {
+  const seasons = listings.seasonalPricesOf(listing.id, range.from, range.to);
+  return priceStay(listing, nightPrices(range.nights, listing.nightlyPrice, seasons), guests);
+}

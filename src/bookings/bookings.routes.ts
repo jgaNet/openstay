@@ -2,11 +2,13 @@ import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { Account, AccountStore } from '../accounts/account-store';
 import { accountOf } from '../accounts/authentication';
 import { isUniqueViolation } from '../database';
-import { todayUtc } from '../listings/dates';
+import { nightsBetween, todayUtc } from '../listings/dates';
+import { describeNights, type NightRange } from '../listings/calendar';
 import { isProblem, isRecord, Problem } from '../listings/listing-description';
 import { ownedListing } from '../listings/listings.routes';
 import type { ListingStore } from '../listings/listing-store';
 import type { QuoteStore } from '../quotes/quote-store';
+import { NOT_BOOKABLE, priceFor, refuseStay } from '../quotes/stay-terms';
 import type { NoticeSender } from '../notices/notice-sender';
 import { refundableAmount } from './cancellation';
 import { contactFor, type Contact } from './contact';
@@ -18,12 +20,13 @@ const BODY_IS_NOT_OBJECT: Problem = { status: 400, error: 'the body must be a JS
 const NO_SUCH_QUOTE: Problem = { status: 404, error: 'there is no such quote' };
 const QUOTE_EXPIRED: Problem = { status: 409, error: 'the quote is no longer valid' };
 const NOT_PUBLISHED: Problem = { status: 409, error: 'the listing is no longer published' };
-const NOT_BOOKABLE: Problem = { status: 409, error: 'one of the nights cannot be booked' };
 const NO_SUCH_BOOKING: Problem = { status: 404, error: 'there is no such booking' };
 const NOT_THE_HOST: Problem = { status: 403, error: 'only the host of the listing can decide on a request' };
+const NOT_THE_TRAVELLER: Problem = { status: 403, error: 'only the traveller of the booking can change its dates' };
 const REQUEST_EXPIRED: Problem = { status: 409, error: 'the request has expired' };
 const NOT_WAITING: Problem = { status: 409, error: 'the booking is not waiting for a decision' };
 const NOT_CONFIRMED: Problem = { status: 409, error: 'only a confirmed booking can be cancelled' };
+const NOT_CONFIRMED_FOR_DATES: Problem = { status: 409, error: 'only a confirmed booking can have its dates changed' };
 const ALREADY_CANCELLED: Problem = { status: 409, error: 'the booking is already cancelled' };
 const MAX_KEY_LENGTH = 255;
 
@@ -171,6 +174,63 @@ function cancelBooking(bookings: BookingStore, account: Account, id: string): Bo
   return bookings.find(id) ?? NO_SUCH_BOOKING;
 }
 
+/** The new dates of a booking: a body with a `checkIn` and a `checkOut`, read as a range of nights. */
+function describeDateChange(body: unknown): NightRange | Problem {
+  if (!isRecord(body)) {
+    return BODY_IS_NOT_OBJECT;
+  }
+  return describeNights(body.checkIn, body.checkOut);
+}
+
+/**
+ * Changes the dates of a confirmed booking, inside a write transaction. Only its traveller may: the host or the other
+ * parties are refused, and anyone else is told there is no such booking. The new stay must be one a quote for its dates
+ * would be given: the same refusals apply, the booking's own nights aside, which it keeps and does not count as taken.
+ * It is priced at the listing's terms today, and its lines and total replace the booking's. The cancellation policy and
+ * the house rules stay the booking's own, and the host is not told again: the booking is the same booking.
+ */
+function changeBookingDates(
+  stores: { bookings: BookingStore; listings: ListingStore },
+  account: Account,
+  id: string,
+  body: unknown,
+): Booking | Problem {
+  const { bookings, listings } = stores;
+  const booking = bookings.find(id);
+  if (!booking || !isParty(booking, account)) {
+    return NO_SUCH_BOOKING;
+  }
+  if (booking.travellerId !== account.id) {
+    return NOT_THE_TRAVELLER;
+  }
+  const range = describeDateChange(body);
+  if (isProblem(range)) {
+    return range;
+  }
+  if (booking.status !== 'confirmed') {
+    return NOT_CONFIRMED_FOR_DATES;
+  }
+  const listing = listings.find(booking.listingId);
+  if (!listing || listing.status !== 'published') {
+    return NOT_PUBLISHED;
+  }
+  const ownNights = new Set(nightsBetween(booking.checkIn, booking.checkOut));
+  const taken = new Set(
+    [...listings.unavailableNights(listing.id, range.from, range.to)].filter(n => !ownNights.has(n)),
+  );
+  const refusal = refuseStay(listing, range, booking.guests, todayUtc(), taken);
+  if (refusal) {
+    return refusal;
+  }
+  const { lines, total } = priceFor(listings, listing, range, booking.guests);
+  bookings.changeDates(
+    id,
+    { listingId: listing.id, checkIn: range.from, checkOut: range.to, lines, total },
+    account.id,
+  );
+  return bookings.find(id) ?? NO_SUCH_BOOKING;
+}
+
 /**
  * Registers the booking routes on `api`, which is already under the API prefix. A booking is seen by its traveller and
  * by the host of its listing, and by nobody else. A request on a listing in request mode waits `requestTtlSeconds`
@@ -278,6 +338,29 @@ export function registerBookingRoutes(
       return fail(reply, outcome);
     }
     return reply.code(200).send(seenBy(outcome, account, accounts));
+  });
+
+  // The traveller changes the dates of a confirmed booking. The answer is the booking as it now is. A night another
+  // booking took first is refused, as it is for a new booking.
+  api.post<{ Params: { id: string } }>('/bookings/:id/change-dates', async (request, reply) => {
+    const account = accountOf(accounts, request.headers.authorization);
+    if (!account) {
+      return fail(reply, SIGN_IN_REQUIRED);
+    }
+    try {
+      const outcome = bookings.transaction(() =>
+        changeBookingDates({ bookings, listings }, account, request.params.id, request.body),
+      );
+      if (isProblem(outcome)) {
+        return fail(reply, outcome);
+      }
+      return reply.code(200).send(seenBy(outcome, account, accounts));
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        return fail(reply, NOT_BOOKABLE);
+      }
+      throw error;
+    }
   });
 
   // The bookings of a listing, for its host only: the same rule as for changing the listing.

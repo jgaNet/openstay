@@ -2,17 +2,23 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { BookingStatus } from './booking';
 
 /**
- * One change of a booking's state: the status it became, the account that made the change (`null` when nobody did, as
- * for an expiry, or a stay confirmed at once), and when it was made.
+ * What a change in a history says: the status a booking became, or `changed`, whose dates were changed by its traveller
+ * and which leaves its status as it was.
+ */
+export type HistoryStatus = BookingStatus | 'changed';
+
+/**
+ * One change of a booking's state: what it became, the account that made the change (`null` when nobody did, as for an
+ * expiry, or a stay confirmed at once), and when it was made.
  */
 export interface HistoryEntry {
-  readonly status: BookingStatus;
+  readonly status: HistoryStatus;
   readonly by: string | null;
   readonly at: string;
 }
 
 interface HistoryRow {
-  status: BookingStatus;
+  status: HistoryStatus;
   by_account_id: string | null;
   at: string;
 }
@@ -24,7 +30,7 @@ interface HistoryRow {
 export function recordChange(
   db: DatabaseSync,
   bookingId: string,
-  status: BookingStatus,
+  status: HistoryStatus,
   by: string | null,
   at: string,
 ): void {
