@@ -232,3 +232,27 @@ export class InvalidLongitude extends Exception {
     });
   }
 }
+
+/** A range of nights is from a day to a later one, at least 1 night and at most 365 nights. */
+export class InvalidNightRange extends Exception {
+  constructor(from: unknown, to: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidNightRange',
+      message: 'A range of nights is from a day to a later one, 1 to 365 nights',
+      context: { from, to },
+    });
+  }
+}
+
+/** A seasonal nightly price is a whole number of cents, at least 100, as the listing's nightly price is. */
+export class InvalidSeasonalNightlyPrice extends Exception {
+  constructor(nightlyPrice: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidSeasonalNightlyPrice',
+      message: 'A seasonal nightly price is a whole number of cents, at least 100',
+      context: { nightlyPrice },
+    });
+  }
+}

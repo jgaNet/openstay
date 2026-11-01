@@ -3,6 +3,7 @@ import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDataba
 
 import { Listing, ListingSnapshot } from '@Contexts/Listings/Domain/Listing/Listing';
 import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/IListingRepository';
+import { PricedNight } from '@Contexts/Listings/Domain/Listing/SeasonalPrices';
 
 /** `seq` is the order the listings were created in: the host's list reads it newest first. */
 export const LISTINGS_SCHEMA = `
@@ -33,6 +34,12 @@ export const LISTINGS_SCHEMA = `
     version INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, seq);
+  CREATE TABLE IF NOT EXISTS listing_seasonal_prices (
+    listing_id TEXT NOT NULL REFERENCES listings (id),
+    night TEXT NOT NULL,
+    nightly_price INTEGER NOT NULL,
+    PRIMARY KEY (listing_id, night)
+  );
 `;
 
 /** The stay limits came after the first listings: a database made before them gets the unset limits, 1 and 365. */
@@ -107,8 +114,16 @@ export class SqliteListings implements IListingRepository {
   }
 
   async findById(id: string): Promise<Listing | null> {
-    const row = this.database.connection.prepare('SELECT * FROM listings WHERE id = ?').get(id) as Row | undefined;
-    return row ? Listing.fromSnapshot(toSnapshot(row)) : null;
+    const { connection } = this.database;
+    const row = connection.prepare('SELECT * FROM listings WHERE id = ?').get(id) as Row | undefined;
+    if (!row) return null;
+    const seasonal = connection
+      .prepare('SELECT night, nightly_price FROM listing_seasonal_prices WHERE listing_id = ? ORDER BY night')
+      .all(id) as { night: string; nightly_price: number }[];
+    return Listing.fromSnapshot({
+      ...toSnapshot(row),
+      seasonalPrices: seasonal.map(each => ({ night: each.night, nightlyPrice: each.nightly_price })),
+    });
   }
 
   async save(listing: Listing): Promise<IResult<undefined>> {
@@ -140,6 +155,7 @@ export class SqliteListings implements IListingRepository {
           ...locationColumns(s.location),
           1,
         );
+      writeSeasonalPrices(connection, s.id, s.seasonalPrices, { replace: false });
       return Result.ok();
     }
 
@@ -173,11 +189,29 @@ export class SqliteListings implements IListingRepository {
         new ConcurrencyConflictException('Listings', 'The listing changed since it was read', { id: s.id }),
       );
     }
+    writeSeasonalPrices(connection, s.id, s.seasonalPrices, { replace: true });
     return Result.ok();
   }
 }
 
-function toSnapshot(row: Row): ListingSnapshot {
+/**
+ * The priced nights of a listing, one row each. Saved with the listing and in the same unit of work: a save that
+ * the version check refuses writes none of them. A listing already stored has its rows replaced by the ones it holds.
+ */
+function writeSeasonalPrices(
+  connection: SqliteDatabase['connection'],
+  listingId: string,
+  nights: PricedNight[],
+  { replace }: { replace: boolean },
+): void {
+  if (replace) connection.prepare('DELETE FROM listing_seasonal_prices WHERE listing_id = ?').run(listingId);
+  const insert = connection.prepare(
+    'INSERT INTO listing_seasonal_prices (listing_id, night, nightly_price) VALUES (?, ?, ?)',
+  );
+  for (const each of nights) insert.run(listingId, each.night, each.nightlyPrice);
+}
+
+function toSnapshot(row: Row): Omit<ListingSnapshot, 'seasonalPrices'> {
   return {
     id: row.id,
     hostId: row.host_id,

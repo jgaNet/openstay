@@ -25,6 +25,7 @@ function listing(id: string, overrides: Partial<ListingTerms> = {}): ListingTerm
     touristTax: 0,
     houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
     bookingMode: 'instant',
+    nightlyPrices: [],
     ...overrides,
   };
 }

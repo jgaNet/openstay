@@ -1,4 +1,10 @@
-import { ListingTerms, IListingTerms, SearchPlace } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import {
+  ListingTerms,
+  IListingTerms,
+  NightPrice,
+  NightSpan,
+  SearchPlace,
+} from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { SearchFilters } from '@Contexts/Booking/Domain/Search/Search';
 import { ListingView } from '@Contexts/Listings/Domain/Listing/ListingReadModels';
 import { IListingQueries } from '@Contexts/Listings/Domain/Listing/Ports/IListingQueries';
@@ -16,16 +22,18 @@ export class ListingsTerms implements IListingTerms {
       amenities: filters.amenities,
       petsAllowed: filters.pets,
     });
-    return listings.map(toTerms);
+    return listings.map(listing => toTerms(listing, []));
   }
 
-  async findById(listingId: string): Promise<ListingTerms | null> {
+  async findById(listingId: string, span?: NightSpan): Promise<ListingTerms | null> {
     const listing = await this.listings.findView(listingId);
-    return listing ? toTerms(listing) : null;
+    if (!listing) return null;
+    const prices = span ? await this.listings.findNightlyPrices(listingId, span.from, span.to) : [];
+    return toTerms(listing, prices ?? []);
   }
 }
 
-function toTerms(listing: ListingView): ListingTerms {
+function toTerms(listing: ListingView, nightlyPrices: NightPrice[]): ListingTerms {
   return {
     id: listing.id,
     hostId: listing.hostId,
@@ -41,5 +49,6 @@ function toTerms(listing: ListingView): ListingTerms {
     touristTax: listing.touristTax,
     bookingMode: listing.bookingMode,
     houseRules: { ...listing.houseRules },
+    nightlyPrices: nightlyPrices.map(each => ({ date: each.date, nightlyPrice: each.nightlyPrice })),
   };
 }

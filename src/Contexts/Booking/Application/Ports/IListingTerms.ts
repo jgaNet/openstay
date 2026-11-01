@@ -7,6 +7,18 @@ export interface SearchPlace {
   area: SearchArea | null;
 }
 
+/** The price of one night, YYYY-MM-DD, in cents: a season's price for it, or the listing's nightly price where none prices it. */
+export interface NightPrice {
+  date: string;
+  nightlyPrice: number;
+}
+
+/** A range of nights a caller asks the prices of: from the first night up to the day after the last (not included). */
+export interface NightSpan {
+  from: string;
+  to: string;
+}
+
 /** A listing as Booking reads it: what a traveller reads of it, and what Booking decides with. Booking's own words, not Listings' aggregate. */
 export interface ListingTerms {
   id: string;
@@ -27,6 +39,8 @@ export interface ListingTerms {
   bookingMode: string;
   /** The house rules the listing states: a quote freezes them as they are when it is given. */
   houseRules: HouseRules;
+  /** The price of each night of the span asked of `findById`, in date order; empty when no span is asked, as for a search. */
+  nightlyPrices: NightPrice[];
 }
 
 /**
@@ -41,8 +55,12 @@ export interface ListingTerms {
  * `findById` answers the listing with that id in whatever state it is, or null when there is none. A quote reads the
  * listing's terms through it, and freezes them: the terms are plain values the quote keeps, not a reference (ADR 6).
  * A booking reads the listing's booking mode through it the same way, and keeps what it decided.
+ *
+ * `findById` with a span also answers the price of each night of it (ADR 18): a season's price where one prices the
+ * night, the listing's nightly price where none does, in date order. A quote reads them to price each night of its stay,
+ * and freezes them with the rest of the terms. Without a span the answer carries no nightly prices.
  */
 export interface IListingTerms {
   findPublished(place: SearchPlace, guests: number, filters: SearchFilters): Promise<ListingTerms[]>;
-  findById(listingId: string): Promise<ListingTerms | null>;
+  findById(listingId: string, span?: NightSpan): Promise<ListingTerms | null>;
 }

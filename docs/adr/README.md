@@ -22,6 +22,7 @@ why, what it costs, and when to revisit it.
 | [15](0015-search-filters-narrow-the-port-and-the-amenities-are-shared-vocabulary.md) | A search's filters narrow the port's answer, and the amenities are shared vocabulary in the shared kernel |
 | [16](0016-listings-mounts-its-routes-from-the-root.md) | Listings mounts its routes from the root, with full paths, as Booking does, so that favourites are read at `/favourites` |
 | [17](0017-a-listing-is-placed-and-a-search-takes-an-area-the-port-answers-the-box.md) | A listing is placed by its host, and a search takes an area: the port answers the candidates in the box |
+| [18](0018-a-season-prices-each-night-and-a-quote-reads-the-nights-through-the-terms-port.md) | A season prices each night, and a quote reads the price of each night through the terms port |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

@@ -199,3 +199,43 @@ describe('The house rules of a quote and of a booking', () => {
     expect((await read(fresh, traveller)).body).toMatchObject({ houseRules: changed });
   });
 });
+
+/** The amount of the nights line of a quote as read over HTTP. */
+const nightsLine = (body: Record<string, unknown>) =>
+  (body.lines as { label: string; amount: number }[]).find(line => line.label === 'Nights')?.amount;
+
+describe('A quote under seasonal prices', () => {
+  it('prices each night at its own price, and a quote given before a season keeps the price it showed', async () => {
+    const host = await account('host-quote-season@example.com', ['host']);
+    const traveller = await account('traveller-quote-season@example.com', ['traveller']);
+    const id = await listing(host);
+
+    const before = (await ask(traveller, id)).result!.id;
+    expect(nightsLine((await read(before, traveller)).body)).toBe(30000);
+
+    expect(
+      (
+        await command(
+          'POST',
+          `/listings/${id}/seasonal-prices`,
+          { from: '2027-03-03', to: '2027-03-05', nightlyPrice: 20000 },
+          host,
+        )
+      ).status,
+    ).toBe('SUCCESS');
+
+    // 2 March at 10000, then 3 and 4 March at 20000: the nights line is the sum of the three.
+    const after = (await ask(traveller, id)).result!.id;
+    expect(nightsLine((await read(after, traveller)).body)).toBe(50000);
+    expect((await read(after, traveller)).body).toMatchObject({
+      total: 52000,
+      lines: [
+        { label: 'Nights', for: 'host', amount: 50000 },
+        { label: 'Cleaning fee', for: 'host', amount: 2000 },
+        { label: 'Tourist tax', for: 'external', amount: 0 },
+        { label: 'Platform share', for: 'platform', amount: 0 },
+      ],
+    });
+    expect(nightsLine((await read(before, traveller)).body)).toBe(30000);
+  });
+});

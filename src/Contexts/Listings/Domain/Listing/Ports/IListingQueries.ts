@@ -1,6 +1,6 @@
 import { AmenityName } from '@SharedKernel/Domain/Amenities';
 
-import { ListingView } from '@Contexts/Listings/Domain/Listing/ListingReadModels';
+import { ListingView, NightlyPrice } from '@Contexts/Listings/Domain/Listing/ListingReadModels';
 
 /**
  * What a search narrows the published listings by. Each filter only removes listings: a highest nightly price
@@ -42,4 +42,10 @@ export interface IListingQueries {
    * place remove listings and never reorder them.
    */
   findPublished(place: ListingPlace, guests: number, filters: ListingFilters): Promise<ListingView[]>;
+  /**
+   * The price of each night from `from` up to `to` (not included), in date order: the season's price where a season
+   * prices the night, the listing's nightly price where none does. `null` when there is no listing with that id. The
+   * range is the caller's to have checked (a day to a later one).
+   */
+  findNightlyPrices(listingId: string, from: string, to: string): Promise<NightlyPrice[] | null>;
 }

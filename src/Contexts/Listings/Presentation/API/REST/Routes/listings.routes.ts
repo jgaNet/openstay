@@ -12,6 +12,10 @@ import {
   SetBookingModeBodySchema,
   LocateListingBodySchema,
   SetStayLimitsBodySchema,
+  SetSeasonalPriceBodySchema,
+  ClearSeasonalPricesBodySchema,
+  GetNightlyPricesQuerySchema,
+  GetNightlyPricesResSchema,
   DraftListingBodySchema,
   DraftListingResSchema,
   GetListingResSchema,
@@ -41,6 +45,18 @@ export const listingRoutes = function (
     '/listings/:id/stay-limits',
     { schema: { tags: ['listings'], body: SetStayLimitsBodySchema, response: ActionResSchema } },
     controller.setStayLimits.bind(controller),
+  );
+
+  fastify.post(
+    '/listings/:id/seasonal-prices',
+    { schema: { tags: ['listings'], body: SetSeasonalPriceBodySchema, response: ActionResSchema } },
+    controller.setSeasonalPrice.bind(controller),
+  );
+
+  fastify.post(
+    '/listings/:id/seasonal-prices/clear',
+    { schema: { tags: ['listings'], body: ClearSeasonalPricesBodySchema, response: ActionResSchema } },
+    controller.clearSeasonalPrices.bind(controller),
   );
 
   fastify.put(
@@ -107,6 +123,12 @@ export const listingRoutes = function (
     '/listings/mine',
     { schema: { tags: ['listings'], response: GetMyListingsResSchema } },
     controller.getMine.bind(controller),
+  );
+
+  fastify.get(
+    '/listings/:id/prices',
+    { schema: { tags: ['listings'], querystring: GetNightlyPricesQuerySchema, response: GetNightlyPricesResSchema } },
+    controller.nightlyPrices.bind(controller),
   );
 
   fastify.get(

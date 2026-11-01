@@ -15,6 +15,12 @@ import {
 import { HouseRules, QuoteLine } from './QuoteReadModels';
 import { QuoteStay } from './QuoteStay';
 
+/** The price of one night of a stay, YYYY-MM-DD, in cents: what the listing takes for it when the quote is given. */
+export interface QuotedNight {
+  date: string;
+  nightlyPrice: number;
+}
+
 /** The terms of a listing a quote freezes: plain values Booking reads through its port, and nothing else of the listing. */
 export interface QuotedListing {
   id: string;
@@ -30,6 +36,8 @@ export interface QuotedListing {
   touristTax: number;
   /** The house rules as the listing states them today; the quote keeps the copy it is given with. */
   houseRules: HouseRules;
+  /** The price of each night of the stay, as the listing states them today: the quote sums them into its nights line. */
+  nightlyPrices: QuotedNight[];
 }
 
 export interface QuoteSnapshot {
@@ -112,8 +120,15 @@ export class Quote extends AggregateRoot {
     if (nights > listing.maxNights) return Result.fail(new StayLongerThanListingTakes(nights, listing.maxNights));
     if (!nightsFree) return Result.fail(new NightNotBookable());
 
+    const priceOf = new Map(listing.nightlyPrices.map(each => [each.date, each.nightlyPrice]));
+    const nightsAmount = stay.nightList.reduce((sum, night) => {
+      const price = priceOf.get(night);
+      if (price === undefined) throw new Error(`The terms of listing ${listing.id} do not price the night ${night}`);
+      return sum + price;
+    }, 0);
+
     const lines: QuoteLine[] = [
-      { label: 'Nights', for: 'host', amount: nights * listing.nightlyPrice },
+      { label: 'Nights', for: 'host', amount: nightsAmount },
       { label: 'Cleaning fee', for: 'host', amount: listing.cleaningFee },
       { label: 'Tourist tax', for: 'external', amount: stay.guests * nights * listing.touristTax },
       { label: 'Platform share', for: 'platform', amount: 0 },

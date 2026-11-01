@@ -21,10 +21,14 @@ import {
   ListingLocatedEvent,
   ListingPublishedEvent,
   ListingSuspendedEvent,
+  SeasonalPriceSetEvent,
+  SeasonalPricesClearedEvent,
   StayLimitsSetEvent,
   TouristTaxDeclaredEvent,
 } from './ListingEvents';
 import { ListingStatus } from './ListingStatus';
+import { NightRange } from './NightRange';
+import { PricedNight, Season, SeasonalPrices } from './SeasonalPrices';
 import { StayLimits } from './StayLimits';
 import { TouristTax } from './TouristTax';
 
@@ -59,6 +63,8 @@ export interface ListingSnapshot {
   };
   /** Where the listing is on the map, in degrees; `null` until its host places it. */
   location: { latitude: number; longitude: number } | null;
+  /** The nights the host priced differently from the nightly price, one price each; none until the host sets a season. */
+  seasonalPrices: PricedNight[];
   /** As stored: validated by `fromSnapshot`, never trusted. */
   version: number;
 }
@@ -79,6 +85,7 @@ export class Listing extends AggregateRoot {
   #amenities: Amenities;
   #houseRules: HouseRules;
   #location: Location | null;
+  #seasonalPrices: SeasonalPrices;
 
   private constructor(
     id: Id,
@@ -92,6 +99,7 @@ export class Listing extends AggregateRoot {
     amenities: Amenities,
     houseRules: HouseRules,
     location: Location | null,
+    seasonalPrices: SeasonalPrices,
     version: number,
   ) {
     super(id, version);
@@ -105,6 +113,7 @@ export class Listing extends AggregateRoot {
     this.#amenities = amenities;
     this.#houseRules = houseRules;
     this.#location = location;
+    this.#seasonalPrices = seasonalPrices;
   }
 
   /** A new listing is a draft. It records that a host drafted it. */
@@ -121,6 +130,7 @@ export class Listing extends AggregateRoot {
       Amenities.unset(),
       HouseRules.unset(),
       null,
+      SeasonalPrices.unset(),
       0,
     );
     listing.record(ListingDraftedEvent.set({ listingId: listing._id.value, hostId: hostId.value }));
@@ -159,6 +169,8 @@ export class Listing extends AggregateRoot {
     const location = snapshot.location ? Location.create(snapshot.location) : null;
     if (location && location.isFailure()) throw new Error(`Listing ${snapshot.id} holds an invalid location`);
 
+    const seasonalPrices = SeasonalPrices.fromNights(snapshot.seasonalPrices);
+
     return new Listing(
       new Id(snapshot.id),
       new Id(snapshot.hostId),
@@ -171,6 +183,7 @@ export class Listing extends AggregateRoot {
       amenities.data,
       houseRules.data,
       location ? location.data : null,
+      seasonalPrices,
       snapshot.version,
     );
   }
@@ -213,6 +226,10 @@ export class Listing extends AggregateRoot {
 
   get location(): Location | null {
     return this.#location;
+  }
+
+  get seasonalPrices(): SeasonalPrices {
+    return this.#seasonalPrices;
   }
 
   /** The host places the listing on the map, or moves it, at any time until the listing is archived. */
@@ -298,6 +315,31 @@ export class Listing extends AggregateRoot {
     return Result.ok();
   }
 
+  /**
+   * The host sets a nightly price for a range of nights, at any time until the listing is archived. Each night of the
+   * range takes the price, whatever price it had before: a later season replaces an earlier one on the nights they share.
+   */
+  setSeasonalPrice(by: Id, season: Season): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+
+    this.#seasonalPrices = this.#seasonalPrices.set(season);
+    this.record(SeasonalPriceSetEvent.set({ listingId: this._id.value }));
+    return Result.ok();
+  }
+
+  /** The host clears a range of nights, at any time until the listing is archived: those nights go back to the nightly price. */
+  clearSeasonalPrices(by: Id, range: NightRange): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+
+    this.#seasonalPrices = this.#seasonalPrices.clear(range);
+    this.record(SeasonalPricesClearedEvent.set({ listingId: this._id.value }));
+    return Result.ok();
+  }
+
   /** A draft or a suspended listing becomes bookable. Publishing again keeps the first moment it was published. */
   publish(by: Id, at: Date = new Date()): IResult<undefined> {
     const owned = this.ownedBy(by);
@@ -354,6 +396,7 @@ export class Listing extends AggregateRoot {
       amenities: this.#amenities.names,
       houseRules: { ...this.#houseRules.value },
       location: this.#location ? { ...this.#location.value } : null,
+      seasonalPrices: this.#seasonalPrices.nights,
       version: this.version,
     };
   }

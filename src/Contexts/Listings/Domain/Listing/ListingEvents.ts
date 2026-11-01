@@ -32,3 +32,9 @@ export class HouseRulesDeclaredEvent extends DomainEvent<{ listingId: string }> 
 
 /** A host placed a listing on the map, or moved it: the place is the one the listing has from then on. */
 export class ListingLocatedEvent extends DomainEvent<{ listingId: string }> {}
+
+/** A host set a nightly price for a range of nights: those nights take it, replacing the price they had. */
+export class SeasonalPriceSetEvent extends DomainEvent<{ listingId: string }> {}
+
+/** A host cleared a range of nights: they go back to the listing's nightly price. */
+export class SeasonalPricesClearedEvent extends DomainEvent<{ listingId: string }> {}

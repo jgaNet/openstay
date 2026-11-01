@@ -3,9 +3,11 @@ import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDataba
 import { AMENITIES, AmenityName } from '@SharedKernel/Domain/Amenities';
 
 import { IListingQueries, ListingFilters, ListingPlace } from '@Contexts/Listings/Domain/Listing/Ports/IListingQueries';
-import { ListingView } from '@Contexts/Listings/Domain/Listing/ListingReadModels';
+import { ListingView, NightlyPrice } from '@Contexts/Listings/Domain/Listing/ListingReadModels';
 import { CancellationPolicy } from '@Contexts/Listings/Domain/Listing/ListingDescription';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
+import { nightsBetween } from '@Contexts/Listings/Domain/Listing/Night';
+import { SeasonalPrices } from '@Contexts/Listings/Domain/Listing/SeasonalPrices';
 
 type Row = {
   id: string;
@@ -38,6 +40,22 @@ export class SqliteListingQueries implements IListingQueries {
   async findView(id: string): Promise<ListingView | null> {
     const row = this.database.connection.prepare('SELECT * FROM listings WHERE id = ?').get(id) as Row | undefined;
     return row ? toView(row) : null;
+  }
+
+  async findNightlyPrices(listingId: string, from: string, to: string): Promise<NightlyPrice[] | null> {
+    const { connection } = this.database;
+    const listing = connection.prepare('SELECT nightly_price FROM listings WHERE id = ?').get(listingId) as
+      { nightly_price: number } | undefined;
+    if (!listing) return null;
+    const priced = connection
+      .prepare(
+        'SELECT night, nightly_price FROM listing_seasonal_prices WHERE listing_id = ? AND night >= ? AND night < ?',
+      )
+      .all(listingId, from, to) as { night: string; nightly_price: number }[];
+    const seasons = SeasonalPrices.fromNights(
+      priced.map(each => ({ night: each.night, nightlyPrice: each.nightly_price })),
+    );
+    return seasons.pricesOf(nightsBetween(from, to), listing.nightly_price);
   }
 
   async findByHost(hostId: string): Promise<ListingView[]> {

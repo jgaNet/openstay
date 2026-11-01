@@ -34,3 +34,11 @@ export interface HouseRulesView {
   checkInFrom: string;
   checkOutBefore: string;
 }
+
+/** The price of one night of a listing: the season's price for it, or the listing's nightly price when no season prices it. */
+export interface NightlyPrice {
+  /** The night, YYYY-MM-DD. */
+  date: string;
+  /** The price of the night, in cents. */
+  nightlyPrice: number;
+}

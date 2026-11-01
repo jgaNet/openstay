@@ -37,7 +37,10 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
 
     if (!(await this.travellers.isTraveller(by.data.value))) return Result.fail(new NotATraveller());
 
-    const listing = await this.listings.findById(payload.listingId);
+    const listing = await this.listings.findById(payload.listingId, {
+      from: stay.data.checkIn,
+      to: stay.data.checkOut,
+    });
     if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
 
     const calendar = await this.calendars.findByListing(payload.listingId);

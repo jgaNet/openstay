@@ -287,3 +287,109 @@ describe('PUT /v1/listings/{id}/location, and a search by an area', () => {
     });
   });
 });
+
+describe('Seasonal prices: POST /v1/listings/{id}/seasonal-prices, its clear, and GET /v1/listings/{id}/prices', () => {
+  const nightly = (date: string, nightlyPrice: number) => ({ date, nightlyPrice });
+
+  it('a host sets a season, and anyone who sees the listing reads each night of a range at its price, in date order', async () => {
+    const host = await accountWith('host.season@example.com', ['host']);
+    const id = ((await command('POST', '/listings', flat, host)).result as { id: string }).id;
+    await command('POST', `/listings/${id}/publish`, undefined, host);
+
+    expect(
+      (
+        await command(
+          'POST',
+          `/listings/${id}/seasonal-prices`,
+          { from: '2027-08-02', to: '2027-08-04', nightlyPrice: 20000 },
+          host,
+        )
+      ).status,
+    ).toBe('SUCCESS');
+
+    const read = await request('GET', `/listings/${id}/prices?from=2027-08-01&to=2027-08-05`);
+    expect(read.status).toBe(200);
+    expect(await read.json()).toEqual([
+      nightly('2027-08-01', flat.nightlyPrice),
+      nightly('2027-08-02', 20000),
+      nightly('2027-08-03', 20000),
+      nightly('2027-08-04', flat.nightlyPrice),
+    ]);
+  });
+
+  it('a later season replaces an earlier one on the nights they share, and a clear gives nights back to the nightly price', async () => {
+    const host = await accountWith('host.season.replace@example.com', ['host']);
+    const id = ((await command('POST', '/listings', flat, host)).result as { id: string }).id;
+    await command('POST', `/listings/${id}/publish`, undefined, host);
+    await command(
+      'POST',
+      `/listings/${id}/seasonal-prices`,
+      { from: '2027-08-01', to: '2027-08-04', nightlyPrice: 20000 },
+      host,
+    );
+    await command(
+      'POST',
+      `/listings/${id}/seasonal-prices`,
+      { from: '2027-08-03', to: '2027-08-05', nightlyPrice: 30000 },
+      host,
+    );
+
+    expect(await (await request('GET', `/listings/${id}/prices?from=2027-08-01&to=2027-08-05`)).json()).toEqual([
+      nightly('2027-08-01', 20000),
+      nightly('2027-08-02', 20000),
+      nightly('2027-08-03', 30000),
+      nightly('2027-08-04', 30000),
+    ]);
+
+    expect(
+      (await command('POST', `/listings/${id}/seasonal-prices/clear`, { from: '2027-08-02', to: '2027-08-04' }, host))
+        .status,
+    ).toBe('SUCCESS');
+    expect(await (await request('GET', `/listings/${id}/prices?from=2027-08-01&to=2027-08-05`)).json()).toEqual([
+      nightly('2027-08-01', 20000),
+      nightly('2027-08-02', flat.nightlyPrice),
+      nightly('2027-08-03', flat.nightlyPrice),
+      nightly('2027-08-04', 30000),
+    ]);
+  });
+
+  it('only the host sets or clears seasons, and an unpublished listing is read by its host alone', async () => {
+    const host = await accountWith('host.season.owner@example.com', ['host']);
+    const stranger = await accountWith('stranger.season@example.com', ['host']);
+    const id = ((await command('POST', '/listings', flat, host)).result as { id: string }).id;
+    const body = { from: '2027-08-01', to: '2027-08-03', nightlyPrice: 20000 };
+
+    expect((await command('POST', `/listings/${id}/seasonal-prices`, body, stranger)).status).toBe('ERROR');
+    expect((await command('POST', `/listings/${id}/seasonal-prices/clear`, body, stranger)).status).toBe('ERROR');
+    expect((await request('POST', `/listings/${id}/seasonal-prices`, body)).status).toBe(401);
+
+    const prices = `/listings/${id}/prices?from=2027-08-01&to=2027-08-03`;
+    expect((await request('GET', prices, undefined, host)).status).toBe(200);
+    expect((await request('GET', prices, undefined, stranger)).status).toBe(404);
+    expect((await request('GET', prices)).status).toBe(404);
+  });
+
+  it('refuses a season that is not 1 to 365 nights or a price under 100 cents as the operation error, a bad shape with 400, and a range the read refuses with 400', async () => {
+    const host = await accountWith('host.season.values@example.com', ['host']);
+    const id = ((await command('POST', '/listings', flat, host)).result as { id: string }).id;
+    await command('POST', `/listings/${id}/publish`, undefined, host);
+
+    for (const body of [
+      { from: '2027-08-03', to: '2027-08-03', nightlyPrice: 20000 },
+      { from: '2027-08-05', to: '2027-08-03', nightlyPrice: 20000 },
+      { from: '2027-08-01', to: '2028-08-03', nightlyPrice: 20000 },
+      { from: '2027-02-30', to: '2027-03-02', nightlyPrice: 20000 },
+      { from: '2027-08-01', to: '2027-08-03', nightlyPrice: 99 },
+    ]) {
+      expect((await command('POST', `/listings/${id}/seasonal-prices`, body, host)).status).toBe('ERROR');
+    }
+    expect(
+      (await request('POST', `/listings/${id}/seasonal-prices`, { from: '2027-08-01', to: '2027-08-03' }, host)).status,
+    ).toBe(400);
+
+    const bad = await request('GET', `/listings/${id}/prices?from=2027-08-03&to=2027-08-03`);
+    expect(bad.status).toBe(400);
+    expect((await bad.json()) as { message: string }).toMatchObject({ message: expect.stringContaining('nights') });
+    expect(await (await request('GET', `/listings/${id}/prices?from=2027-08-01&to=2027-08-03`)).json()).toHaveLength(2);
+  });
+});

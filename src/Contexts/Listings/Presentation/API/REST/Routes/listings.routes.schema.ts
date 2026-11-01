@@ -29,6 +29,31 @@ export const SetStayLimitsBodySchema = {
   properties: { minNights: { type: 'number' }, maxNights: { type: 'number' } },
 } as const;
 
+/** The shape only: a day is text, and the range and the price are the domain's to refuse, as the operation's error. */
+const NightRangeProperties = {
+  from: { type: 'string' },
+  to: { type: 'string' },
+} as const;
+
+export const SetSeasonalPriceBodySchema = {
+  type: 'object',
+  required: ['from', 'to', 'nightlyPrice'],
+  properties: { ...NightRangeProperties, nightlyPrice: { type: 'number' } },
+} as const;
+
+export const ClearSeasonalPricesBodySchema = {
+  type: 'object',
+  required: ['from', 'to'],
+  properties: NightRangeProperties,
+} as const;
+
+/** The shape only: a day is text; a range the domain refuses is a 400 that names the rule, for a read. */
+export const GetNightlyPricesQuerySchema = {
+  type: 'object',
+  required: ['from', 'to'],
+  properties: NightRangeProperties,
+} as const;
+
 /** The shape only: the latitude and the longitude are numbers of degrees, which is the domain's to refuse when out of range. */
 export const LocateListingBodySchema = {
   type: 'object',
@@ -139,6 +164,20 @@ export const ActionResSchema = {
 export const GetListingResSchema = {
   200: ListingSchema,
   403: RefusedSchema,
+  404: RefusedSchema,
+} as const;
+
+/** The price of each night of the range, in date order: a day and the price of that night in cents. */
+export const GetNightlyPricesResSchema = {
+  200: {
+    type: 'array',
+    items: {
+      type: 'object',
+      required: ['date', 'nightlyPrice'],
+      properties: { date: { type: 'string' }, nightlyPrice: { type: 'number' } },
+    },
+  },
+  400: RefusedSchema,
   404: RefusedSchema,
 } as const;
 

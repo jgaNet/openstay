@@ -2,10 +2,13 @@ import { Id } from '@Architecture/Domain';
 
 import { Quote, QuotedListing } from './Quote';
 import { QuoteStay } from './QuoteStay';
+import { nightsFrom } from '@Contexts/Booking/Domain/Night';
 
 const at = new Date('2027-03-01T10:00:00Z');
 const traveller = new Id('traveller-1');
 
+/** The price of each night of 2027, where the stays of these specs fall, at the listing's nightly price. */
+const nightlyPrices = nightsFrom(new Date('2027-01-01T00:00:00Z'), 365).map(date => ({ date, nightlyPrice: 10000 }));
 const listing: QuotedListing = {
   id: 'listing-1',
   hostId: 'host-1',
@@ -18,6 +21,7 @@ const listing: QuotedListing = {
   maxNights: 30,
   touristTax: 500,
   houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
+  nightlyPrices,
 };
 
 const stay = (checkIn = '2027-03-02', checkOut = '2027-03-05', guests = 2): QuoteStay =>
@@ -49,6 +53,22 @@ describe('Quote', () => {
     ]);
     expect(quote.lines.reduce((sum, line) => sum + line.amount, 0)).toBe(35000);
     expect(quote.cancellationPolicy).toBe('flexible');
+  });
+
+  it('names the nights line as the sum of each night of the stay at its own price', () => {
+    const priced = give({
+      nightlyPrices: [
+        { date: '2027-03-02', nightlyPrice: 10000 },
+        { date: '2027-03-03', nightlyPrice: 15000 },
+        { date: '2027-03-04', nightlyPrice: 20000 },
+      ],
+    }).data as Quote;
+
+    expect(priced.lines[0]).toEqual({ label: 'Nights', for: 'host', amount: 45000 });
+  });
+
+  it('is refused to be given from terms that do not price one of its nights', () => {
+    expect(() => give({ nightlyPrices: [{ date: '2027-03-02', nightlyPrice: 10000 }] })).toThrow(/2027-03-03/);
   });
 
   it('is valid for its validity from the moment it is given, and records that it was given', () => {

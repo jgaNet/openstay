@@ -28,12 +28,17 @@ import { LocateListingCommandEvent } from '@Contexts/Listings/Application/Comman
 import { LocateListingCommandHandler } from '@Contexts/Listings/Application/Commands/LocateListing/LocateListingCommandHandler';
 import { SetStayLimitsCommandEvent } from '@Contexts/Listings/Application/Commands/SetStayLimits/SetStayLimitsCommandEvent';
 import { SetStayLimitsCommandHandler } from '@Contexts/Listings/Application/Commands/SetStayLimits/SetStayLimitsCommandHandler';
+import { SetSeasonalPriceCommandEvent } from '@Contexts/Listings/Application/Commands/SetSeasonalPrice/SetSeasonalPriceCommandEvent';
+import { SetSeasonalPriceCommandHandler } from '@Contexts/Listings/Application/Commands/SetSeasonalPrice/SetSeasonalPriceCommandHandler';
+import { ClearSeasonalPricesCommandEvent } from '@Contexts/Listings/Application/Commands/ClearSeasonalPrices/ClearSeasonalPricesCommandEvent';
+import { ClearSeasonalPricesCommandHandler } from '@Contexts/Listings/Application/Commands/ClearSeasonalPrices/ClearSeasonalPricesCommandHandler';
 import { SuspendListingCommandEvent } from '@Contexts/Listings/Application/Commands/SuspendListing/SuspendListingCommandEvent';
 import { SuspendListingCommandHandler } from '@Contexts/Listings/Application/Commands/SuspendListing/SuspendListingCommandHandler';
 import { IHosts } from '@Contexts/Listings/Application/Ports/IHosts';
 import { IListingQueries } from '@Contexts/Listings/Domain/Listing/Ports/IListingQueries';
 import { GetListingQueryHandler } from '@Contexts/Listings/Application/Queries/GetListing/GetListingQueryHandler';
 import { GetMyListingsQueryHandler } from '@Contexts/Listings/Application/Queries/GetMyListings/GetMyListingsQueryHandler';
+import { GetNightlyPricesQueryHandler } from '@Contexts/Listings/Application/Queries/GetNightlyPrices/GetNightlyPricesQueryHandler';
 import { SqliteListingQueries } from '@Contexts/Listings/Infrastructure/SqliteListingQueries';
 import { SqliteListings } from '@Contexts/Listings/Infrastructure/SqliteListings';
 
@@ -59,6 +64,8 @@ export function listingsWiring(
       { event: PublishListingCommandEvent, handlers: [new PublishListingCommandHandler(listings)] },
       { event: SuspendListingCommandEvent, handlers: [new SuspendListingCommandHandler(listings)] },
       { event: SetStayLimitsCommandEvent, handlers: [new SetStayLimitsCommandHandler(listings)] },
+      { event: SetSeasonalPriceCommandEvent, handlers: [new SetSeasonalPriceCommandHandler(listings)] },
+      { event: ClearSeasonalPricesCommandEvent, handlers: [new ClearSeasonalPricesCommandHandler(listings)] },
       { event: DeclareTouristTaxCommandEvent, handlers: [new DeclareTouristTaxCommandHandler(listings)] },
       { event: SetBookingModeCommandEvent, handlers: [new SetBookingModeCommandHandler(listings)] },
       { event: DeclareAmenitiesCommandEvent, handlers: [new DeclareAmenitiesCommandHandler(listings)] },
@@ -72,6 +79,7 @@ export function listingsWiring(
       new GetListingQueryHandler(listingQueries),
       new GetMyListingsQueryHandler(listingQueries),
       new GetMyFavouritesQueryHandler(favouriteQueries),
+      new GetNightlyPricesQueryHandler(listingQueries),
     ],
   });
   return { module, listingQueries };
