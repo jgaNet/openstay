@@ -6,11 +6,9 @@ import { Problem, isProblem } from '../listings/listing-description';
 import type { ListingStore } from '../listings/listing-store';
 import { describeQuoteRequest } from './quote-request';
 import type { QuoteStore } from './quote-store';
-import { priceFor, refuseStay } from './stay-terms';
+import { listingForStay, priceFor, refuseStay } from './stay-terms';
 
 const SIGN_IN_REQUIRED: Problem = { status: 401, error: 'a valid bearer token is required' };
-const NOT_FOUND: Problem = { status: 404, error: 'there is no such listing' };
-const OWN_LISTING: Problem = { status: 403, error: 'the host of a listing cannot ask for a quote on it' };
 const NO_SUCH_QUOTE: Problem = { status: 404, error: 'there is no such quote' };
 
 function fail(reply: FastifyReply, problem: Problem) {
@@ -37,16 +35,9 @@ export function registerQuoteRoutes(
     if (isProblem(asked)) {
       return fail(reply, asked);
     }
-    const listing = listings.find(asked.listingId);
-    if (!listing) {
-      return fail(reply, NOT_FOUND);
-    }
-    if (listing.hostId === account.id) {
-      return fail(reply, OWN_LISTING);
-    }
-    // An unpublished listing is no listing to anyone but its host, as it is for the listing routes.
-    if (listing.status !== 'published') {
-      return fail(reply, NOT_FOUND);
+    const listing = listingForStay(listings, asked.listingId, account);
+    if (isProblem(listing)) {
+      return fail(reply, listing);
     }
     const { range, guests } = asked;
     const refusal = refuseStay(
@@ -54,7 +45,7 @@ export function registerQuoteRoutes(
       range,
       guests,
       todayUtc(),
-      listings.unavailableNights(listing.id, range.from, range.to),
+      listings.unavailableNights(listing.id, range.from, range.to, account.id),
     );
     if (refusal) {
       return fail(reply, refusal);

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { expireRequests } from '../bookings/request-expiry';
 import { transaction } from '../database';
+import { expireHolds, heldNightsOf, isNightHeld } from '../holds/hold-store';
 import type { StayLimits } from './calendar';
 import { todayUtc } from './dates';
 import { type ArrivalDays, type DayOfWeek, dayOfWeekOf } from './arrival-days';
@@ -177,21 +178,24 @@ export class ListingStore {
   }
 
   /**
-   * Blocks each of `nights` (dates written `YYYY-MM-DD`). A night already blocked stays blocked. A night that is booked
-   * cannot be blocked: then nothing is blocked and this answers false.
+   * Blocks each of `nights` (dates written `YYYY-MM-DD`). A night already blocked stays blocked. A night that is booked, or
+   * held by a traveller, cannot be blocked: then nothing is blocked, and this answers which of the two it is.
    */
-  blockNights(id: string, nights: readonly string[]): boolean {
+  blockNights(id: string, nights: readonly string[]): 'blocked' | 'booked' | 'held' {
     const booked = this.db.prepare('SELECT 1 FROM booked_nights WHERE listing_id = ? AND night = ?');
     const insert = this.db.prepare('INSERT OR IGNORE INTO blocked_nights (listing_id, night) VALUES (?, ?)');
     return transaction(this.db, () => {
       expireRequests(this.db);
       if (nights.some(night => booked.get(id, night) !== undefined)) {
-        return false;
+        return 'booked';
+      }
+      if (nights.some(night => isNightHeld(this.db, id, night))) {
+        return 'held';
       }
       for (const night of nights) {
         insert.run(id, night);
       }
-      return true;
+      return 'blocked';
     });
   }
 
@@ -229,10 +233,11 @@ export class ListingStore {
   }
 
   /**
-   * The nights from `from` up to the night before `to` that cannot be booked: blocked by the host, or booked by a
-   * traveller.
+   * The nights from `from` up to the night before `to` that cannot be booked: blocked by the host, booked by a traveller,
+   * or held by a traveller. The holds of `viewerId` do not count: a hold does not take nights for the traveller who holds
+   * them. Without a `viewerId`, every running hold counts.
    */
-  unavailableNights(id: string, from: string, to: string): Set<string> {
+  unavailableNights(id: string, from: string, to: string, viewerId?: string): Set<string> {
     expireRequests(this.db);
     const rows = this.db
       .prepare(
@@ -241,14 +246,18 @@ export class ListingStore {
          SELECT night FROM booked_nights WHERE listing_id = ? AND night >= ? AND night < ?`,
       )
       .all(id, from, to, id, from, to) as unknown as { night: string }[];
-    return new Set(rows.map(row => row.night));
+    const unavailable = new Set(rows.map(row => row.night));
+    for (const night of heldNightsOf(this.db, id, from, to, viewerId)) {
+      unavailable.add(night);
+    }
+    return unavailable;
   }
 
   /**
    * The published listings with room for `guests`, in the city (whatever its case) when the search gives one, and in the
    * area when it gives one, in the order a search gives them:
    * the lowest nightly price first, then the one published first, then by id. With a `stay`, a listing is left out
-   * when one of the stay's nights is blocked or booked, when the stay is shorter or longer than the listing's stay
+   * when one of the stay's nights is blocked, booked or held, when the stay is shorter or longer than the listing's stay
    * limits, when the check-in is less notice or further ahead than the listing's booking window allows, counted from
    * today, or when the check-in or the check-out falls on a day of the week the listing does not allow for it. A night of
    * a request that has expired is free. The filters leave out more: a listing whose nightly price is
@@ -256,6 +265,7 @@ export class ListingStore {
    */
   searchPublished(search: ListingSearch): Listing[] {
     expireRequests(this.db);
+    expireHolds(this.db);
     const { city, area, guests, stay, maxPrice, amenities, pets } = search;
     const today = todayUtc();
     const conditions = ["status = 'published'", 'capacity >= ?'];
@@ -277,6 +287,8 @@ export class ListingStore {
            WHERE blocked_nights.listing_id = listings.id AND blocked_nights.night >= ? AND blocked_nights.night < ?)`,
         `NOT EXISTS (SELECT 1 FROM booked_nights
            WHERE booked_nights.listing_id = listings.id AND booked_nights.night >= ? AND booked_nights.night < ?)`,
+        `NOT EXISTS (SELECT 1 FROM holds
+           WHERE holds.listing_id = listings.id AND holds.check_in < ? AND holds.check_out > ?)`,
         // The check-in is no earlier than today plus the notice, and no later than today plus the most days ahead.
         "date(?, '+' || min_notice_days || ' days') <= ?",
         "? <= date(?, '+' || max_advance_days || ' days')",
@@ -291,6 +303,8 @@ export class ListingStore {
         stay.checkOut,
         stay.checkIn,
         stay.checkOut,
+        stay.checkOut,
+        stay.checkIn,
         today,
         stay.checkIn,
         stay.checkIn,

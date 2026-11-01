@@ -9,6 +9,7 @@ import { ownedListing } from '../listings/listings.routes';
 import type { ListingStore } from '../listings/listing-store';
 import type { QuoteStore } from '../quotes/quote-store';
 import { NOT_BOOKABLE, priceFor, refuseStay } from '../quotes/stay-terms';
+import type { HoldStore } from '../holds/hold-store';
 import type { NoticeSender } from '../notices/notice-sender';
 import { refundableAmount } from './cancellation';
 import { contactFor, type Contact } from './contact';
@@ -76,17 +77,18 @@ function describeIdempotencyKey(header: unknown): string | undefined | Problem {
 /**
  * Books the stay of `quoteId` for `traveller`, inside a write transaction. A key the traveller already used answers that
  * booking, and makes no new one. Otherwise the quote must be the traveller's and still valid, its listing still
- * published, and each of its nights still free. On a listing in request mode the stay is a request, waiting
- * `requestTtlSeconds` seconds for its host; otherwise it is confirmed at once.
+ * published, and each of its nights still free: not booked or blocked, and not held by another traveller. On a listing in
+ * request mode the stay is a request, waiting `requestTtlSeconds` seconds for its host; otherwise it is confirmed at once.
+ * The traveller's own holds that share a night with the stay are used up.
  */
 function bookFromQuote(
-  stores: { quotes: QuoteStore; listings: ListingStore; bookings: BookingStore },
+  stores: { quotes: QuoteStore; listings: ListingStore; bookings: BookingStore; holds: HoldStore },
   traveller: Account,
   quoteId: string,
   key: string | undefined,
   requestTtlSeconds: number,
 ): { id: string } | Problem {
-  const { quotes, listings, bookings } = stores;
+  const { quotes, listings, bookings, holds } = stores;
   if (key !== undefined) {
     const earlier = bookings.findByIdempotencyKey(traveller.id, key);
     if (earlier) {
@@ -105,7 +107,7 @@ function bookFromQuote(
   if (!listing || listing.status !== 'published') {
     return NOT_PUBLISHED;
   }
-  if (listings.unavailableNights(listing.id, quote.checkIn, quote.checkOut).size > 0) {
+  if (listings.unavailableNights(listing.id, quote.checkIn, quote.checkOut, traveller.id).size > 0) {
     return NOT_BOOKABLE;
   }
   const requestExpiresAt =
@@ -117,6 +119,7 @@ function bookFromQuote(
     idempotencyKey: key,
     requestExpiresAt,
   });
+  holds.useUp(traveller.id, listing.id, quote.checkIn, quote.checkOut);
   return { id };
 }
 
@@ -190,12 +193,12 @@ function describeDateChange(body: unknown): NightRange | Problem {
  * the house rules stay the booking's own, and the host is not told again: the booking is the same booking.
  */
 function changeBookingDates(
-  stores: { bookings: BookingStore; listings: ListingStore },
+  stores: { bookings: BookingStore; listings: ListingStore; holds: HoldStore },
   account: Account,
   id: string,
   body: unknown,
 ): Booking | Problem {
-  const { bookings, listings } = stores;
+  const { bookings, listings, holds } = stores;
   const booking = bookings.find(id);
   if (!booking || !isParty(booking, account)) {
     return NO_SUCH_BOOKING;
@@ -216,7 +219,7 @@ function changeBookingDates(
   }
   const ownNights = new Set(nightsBetween(booking.checkIn, booking.checkOut));
   const taken = new Set(
-    [...listings.unavailableNights(listing.id, range.from, range.to)].filter(n => !ownNights.has(n)),
+    [...listings.unavailableNights(listing.id, range.from, range.to, account.id)].filter(n => !ownNights.has(n)),
   );
   const refusal = refuseStay(listing, range, booking.guests, todayUtc(), taken);
   if (refusal) {
@@ -228,6 +231,7 @@ function changeBookingDates(
     { listingId: listing.id, checkIn: range.from, checkOut: range.to, lines, total },
     account.id,
   );
+  holds.useUp(account.id, listing.id, range.from, range.to);
   return bookings.find(id) ?? NO_SUCH_BOOKING;
 }
 
@@ -241,6 +245,7 @@ export function registerBookingRoutes(
   bookings: BookingStore,
   quotes: QuoteStore,
   listings: ListingStore,
+  holds: HoldStore,
   accounts: AccountStore,
   requestTtlSeconds: number,
   notices: NoticeSender,
@@ -260,7 +265,7 @@ export function registerBookingRoutes(
     }
     try {
       const outcome = bookings.transaction(() =>
-        bookFromQuote({ quotes, listings, bookings }, traveller, quoteId, key, requestTtlSeconds),
+        bookFromQuote({ quotes, listings, bookings, holds }, traveller, quoteId, key, requestTtlSeconds),
       );
       if (isProblem(outcome)) {
         return fail(reply, outcome);
@@ -349,7 +354,7 @@ export function registerBookingRoutes(
     }
     try {
       const outcome = bookings.transaction(() =>
-        changeBookingDates({ bookings, listings }, account, request.params.id, request.body),
+        changeBookingDates({ bookings, listings, holds }, account, request.params.id, request.body),
       );
       if (isProblem(outcome)) {
         return fail(reply, outcome);

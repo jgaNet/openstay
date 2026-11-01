@@ -7,6 +7,8 @@ import { registerBookingRoutes } from './bookings/bookings.routes';
 import { openDatabase } from './database';
 import { FavouriteStore } from './favourites/favourite-store';
 import { registerFavouriteRoutes } from './favourites/favourites.routes';
+import { HoldStore } from './holds/hold-store';
+import { registerHoldRoutes } from './holds/holds.routes';
 import { NoticeSender } from './notices/notice-sender';
 import { NoticeStore } from './notices/notice-store';
 import { ListingStore } from './listings/listing-store';
@@ -39,6 +41,7 @@ export interface Application {
  * is valid for `quoteTtlSeconds` seconds (`QUOTE_TTL_SECONDS`, or 1800). A request waits for its host for
  * `bookingRequestTtlSeconds` seconds (`BOOKING_REQUEST_TTL_SECONDS`, or 86400). Each new booking tells its host through
  * the notification service at `notifyUrl` (`NOTIFY_URL`), until the service accepts it; without one, nothing is sent.
+ * A hold keeps its nights for `holdTtlSeconds` seconds (`HOLD_TTL_SECONDS`, or 900).
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
@@ -47,6 +50,7 @@ export async function createApplication({
   quoteTtlSeconds = Number(process.env.QUOTE_TTL_SECONDS || 1800),
   bookingRequestTtlSeconds = Number(process.env.BOOKING_REQUEST_TTL_SECONDS || 86400),
   notifyUrl = process.env.NOTIFY_URL || undefined,
+  holdTtlSeconds = Number(process.env.HOLD_TTL_SECONDS || 900),
 }: {
   apiPrefix?: string;
   port?: number;
@@ -54,6 +58,7 @@ export async function createApplication({
   quoteTtlSeconds?: number;
   bookingRequestTtlSeconds?: number;
   notifyUrl?: string;
+  holdTtlSeconds?: number;
 } = {}): Promise<Application> {
   if (!Number.isInteger(quoteTtlSeconds) || quoteTtlSeconds < 1) {
     throw new Error(`QUOTE_TTL_SECONDS must be a whole number of seconds, at least 1 (got ${quoteTtlSeconds})`);
@@ -62,6 +67,9 @@ export async function createApplication({
     throw new Error(
       `BOOKING_REQUEST_TTL_SECONDS must be a whole number of seconds, at least 1 (got ${bookingRequestTtlSeconds})`,
     );
+  }
+  if (!Number.isInteger(holdTtlSeconds) || holdTtlSeconds < 1) {
+    throw new Error(`HOLD_TTL_SECONDS must be a whole number of seconds, at least 1 (got ${holdTtlSeconds})`);
   }
   if (notifyUrl !== undefined && !isHttpUrl(notifyUrl)) {
     throw new Error(`NOTIFY_URL must be an http or https URL (got ${notifyUrl})`);
@@ -72,6 +80,7 @@ export async function createApplication({
   const quotes = new QuoteStore(db);
   const bookings = new BookingStore(db);
   const favourites = new FavouriteStore(db);
+  const holds = new HoldStore(db);
   const notices = new NoticeSender(new NoticeStore(db), notifyUrl);
 
   const server = Fastify();
@@ -86,8 +95,9 @@ export async function createApplication({
       registerAccountRoutes(api, accounts);
       registerListingRoutes(api, listings, accounts);
       registerQuoteRoutes(api, quotes, listings, accounts, quoteTtlSeconds);
-      registerBookingRoutes(api, bookings, quotes, listings, accounts, bookingRequestTtlSeconds, notices);
+      registerBookingRoutes(api, bookings, quotes, listings, holds, accounts, bookingRequestTtlSeconds, notices);
       registerFavouriteRoutes(api, favourites, listings, accounts);
+      registerHoldRoutes(api, holds, listings, accounts, holdTtlSeconds);
     },
     { prefix: `/${apiPrefix}` },
   );

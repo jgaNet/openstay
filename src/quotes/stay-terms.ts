@@ -1,3 +1,4 @@
+import type { Account } from '../accounts/account-store';
 import { dayOfWeekOf } from '../listings/arrival-days';
 import { startsInWindow } from '../listings/booking-window';
 import type { NightRange } from '../listings/calendar';
@@ -9,6 +10,27 @@ import { priceStay } from './quote-pricing';
 import type { QuoteLine } from './quote';
 
 export const NOT_BOOKABLE: Problem = { status: 409, error: 'one of the nights cannot be booked' };
+const NOT_FOUND: Problem = { status: 404, error: 'there is no such listing' };
+const OWN_LISTING: Problem = { status: 403, error: 'the host of a listing cannot ask for a quote on it' };
+
+/**
+ * The listing a stay is asked for at, by `account`: the listing itself, or a refusal. A listing that does not exist, or
+ * one not published (which its host may see, but no one else), is no listing to the account (404). The host of a listing
+ * asks for no stay at it (403).
+ */
+export function listingForStay(listings: ListingStore, listingId: string, account: Account): Listing | Problem {
+  const listing = listings.find(listingId);
+  if (!listing) {
+    return NOT_FOUND;
+  }
+  if (listing.hostId === account.id) {
+    return OWN_LISTING;
+  }
+  if (listing.status !== 'published') {
+    return NOT_FOUND;
+  }
+  return listing;
+}
 
 /**
  * What a stay of `range` for `guests` guests at `listing` is refused for, on the day `today`, given the nights that cannot

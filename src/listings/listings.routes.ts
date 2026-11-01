@@ -31,6 +31,7 @@ const NOT_THE_HOST: Problem = { status: 403, error: 'only the host of the listin
 const ARCHIVED: Problem = { status: 409, error: 'an archived listing cannot be changed' };
 const BODY_IS_NOT_OBJECT: Problem = { status: 400, error: 'the body must be a JSON object' };
 const NIGHT_BOOKED: Problem = { status: 409, error: 'a booked night cannot be blocked' };
+const NIGHT_HELD: Problem = { status: 409, error: 'a held night cannot be blocked' };
 
 function fail(reply: FastifyReply, problem: Problem) {
   return reply.code(problem.status).send({ error: problem.error });
@@ -136,7 +137,7 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
     return reply.code(200).send(listing);
   });
 
-  // Anyone who can see the listing reads its calendar: a night is available unless it is blocked or booked.
+  // Anyone who can see the listing reads its calendar: a night is available unless it is blocked, booked or held.
   api.get<{ Params: { id: string }; Querystring: Record<string, unknown> }>(
     '/listings/:id/calendar',
     async (request, reply) => {
@@ -197,7 +198,7 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
   }
 
   // Blocking and freeing take the same range: from `from`, up to the night before `to`. Freeing a night not blocked
-  // changes nothing, and both answer 204 with no body. A booked night cannot be blocked: then no night is, and 409.
+  // changes nothing, and both answer 204 with no body. A booked or held night cannot be blocked: then no night is, and 409.
   api.post<{ Params: { id: string } }>('/listings/:id/block', async (request, reply) => {
     const found = changeableListing(listings, accounts, request.params.id, request.headers.authorization);
     if (isProblem(found)) {
@@ -210,8 +211,9 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
     if (isProblem(range)) {
       return fail(reply, range);
     }
-    if (!listings.blockNights(found.id, range.nights)) {
-      return fail(reply, NIGHT_BOOKED);
+    const outcome = listings.blockNights(found.id, range.nights);
+    if (outcome !== 'blocked') {
+      return fail(reply, outcome === 'booked' ? NIGHT_BOOKED : NIGHT_HELD);
     }
     return reply.code(204).send();
   });

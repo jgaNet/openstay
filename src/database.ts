@@ -169,6 +169,21 @@ export function openDatabase(path: string): DatabaseSync {
       saved_at TEXT NOT NULL,
       PRIMARY KEY (account_id, listing_id)
     );
+    -- A hold: the nights from check_in up to the night before check_out that a traveller holds while deciding, for
+    -- guests guests, until expires_at. It is ended by its traveller's release, by a booking of theirs that shares a
+    -- night with it, or by its time passing; then the row is gone and its nights are free.
+    CREATE TABLE IF NOT EXISTS holds (
+      id TEXT PRIMARY KEY,
+      listing_id TEXT NOT NULL REFERENCES listings(id),
+      traveller_id TEXT NOT NULL REFERENCES accounts(id),
+      check_in TEXT NOT NULL,
+      check_out TEXT NOT NULL,
+      guests INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS holds_by_listing ON holds (listing_id, check_in);
+    CREATE INDEX IF NOT EXISTS holds_by_traveller ON holds (traveller_id, created_at);
   `);
   // A database made before a listing column existed gets the column. A listing made before `published_at` keeps a
   // null there, read as `created_at`; one made before the stay limits takes the defaults, 1 and 365 nights; one made
