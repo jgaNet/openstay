@@ -1,4 +1,5 @@
 import { BookingHistoryView } from '@Contexts/Booking/Application/ReadModel/BookingHistoryView';
+import { BookingConditionsView } from '@Contexts/Booking/Application/ReadModel/BookingConditionsView';
 import { BookingView } from '@Contexts/Booking/Application/ReadModel/BookingView';
 
 /**
@@ -21,4 +22,6 @@ export interface IBookingQueries {
   forHostedListings(listingIds: string[], from: string, to: string, at?: Date): Promise<BookingView[]>;
   /** The history of the booking with this id, oldest first, with its parties; undefined when there is no such booking. */
   findHistory(id: string, at?: Date): Promise<BookingHistoryView | undefined>;
+  /** The conditions of the booking with this id, every version oldest first, with its parties; undefined when there is no such booking. */
+  findConditions(id: string): Promise<BookingConditionsView | undefined>;
 }

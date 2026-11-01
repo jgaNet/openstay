@@ -1,11 +1,13 @@
 import { IBookingQueries } from '@Contexts/Booking/Application/Ports/IBookingQueries';
 import { BookingView } from '@Contexts/Booking/Application/ReadModel/BookingView';
 import { BookingHistoryView } from '@Contexts/Booking/Application/ReadModel/BookingHistoryView';
+import { BookingConditionsView } from '@Contexts/Booking/Application/ReadModel/BookingConditionsView';
 import { BookingLine } from '@Contexts/Booking/Domain/Booking/Booking';
 import { historyAt } from '@Contexts/Booking/Domain/Booking/BookingHistory';
 import { BookingStatus, statusAt } from '@Contexts/Booking/Domain/Booking/BookingStatus';
 import { CancelledBy, RefundStatus } from '@Contexts/Booking/Domain/Booking/Refund';
 import { HistoryRow, stepsOf } from '@Contexts/Booking/Infrastructure/Sqlite/bookingHistory';
+import { ConditionsRow, conditionsOf } from '@Contexts/Booking/Infrastructure/Sqlite/bookingConditions';
 
 import type { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
 
@@ -90,6 +92,30 @@ export class SqliteBookingQueries implements IBookingQueries {
       travellerId: row.traveller_id,
       hostId: row.host_id,
       steps: steps.map(step => ({ status: step.status, by: step.by, at: step.at.toISOString() })),
+    };
+  }
+
+  async findConditions(id: string): Promise<BookingConditionsView | undefined> {
+    const row = this.db.reader.prepare(`SELECT ${COLUMNS}, created_at FROM bookings WHERE id = ?`).get(id) as
+      (BookingViewRow & ConditionsRow) | undefined;
+    if (!row) return undefined;
+
+    return {
+      listingId: row.listing_id,
+      travellerId: row.traveller_id,
+      hostId: row.host_id,
+      versions: conditionsOf(this.db.reader, row).map((version, index) => ({
+        version: index + 1,
+        since: version.since,
+        by: version.by,
+        checkIn: version.checkIn,
+        checkOut: version.checkOut,
+        guests: version.guests,
+        lines: version.lines,
+        total: version.lines.reduce((sum, line) => sum + line.amount, 0),
+        cancellationPolicy: version.cancellationPolicy,
+        houseRules: version.houseRules,
+      })),
     };
   }
 

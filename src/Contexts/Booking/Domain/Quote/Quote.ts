@@ -183,6 +183,14 @@ export class Quote extends AggregateRoot {
   }
 }
 
+/**
+ * Whether a quote that stops being valid at `validUntil` is still valid at `at`: it is valid until that moment, and not
+ * from it on. A quote's validity is judged here whether it is booked or read (docs/adr/0026-the-conditions-as-they-were-accepted.md).
+ */
+export function isValidAt(validUntil: Date, at: Date): boolean {
+  return at.getTime() < validUntil.getTime();
+}
+
 /** What a stay is priced and refused with: the listing, the stay, its guests, the listing's terms and the nights not free. */
 export interface StayRequest {
   listingId: string;

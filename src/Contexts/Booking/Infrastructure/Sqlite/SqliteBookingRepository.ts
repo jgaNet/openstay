@@ -8,6 +8,8 @@ import { BookingStatus } from '@Contexts/Booking/Domain/Booking/BookingStatus';
 import { CancelledBy } from '@Contexts/Booking/Domain/Booking/Refund';
 import { IBookingRepository } from '@Contexts/Booking/Domain/Booking/Ports/IBookingRepository';
 import { insertSteps, stepsOf } from '@Contexts/Booking/Infrastructure/Sqlite/bookingHistory';
+import { conditionsOf, insertConditions } from '@Contexts/Booking/Infrastructure/Sqlite/bookingConditions';
+import { ConditionsVersionSnapshot } from '@Contexts/Booking/Domain/Booking/ConditionsVersion';
 
 type BookingRow = {
   id: string;
@@ -37,7 +39,8 @@ type BookingRow = {
 };
 
 const COLUMNS = `id, quote_id, listing_id, host_id, traveller_id, check_in, check_out, guests, lines, total,
-  cancellation_policy, idempotency_key, status, expires_at, cancelled_by, cancelled_at, refundable, created_at, version`;
+  cancellation_policy, house_pets, house_smoking, house_events, house_check_in_from, house_check_out_before,
+  idempotency_key, status, expires_at, cancelled_by, cancelled_at, refundable, created_at, version`;
 
 /**
  * Bookings in the application's database. A booking is added once and then changed by its host's decision or its expiry;
@@ -70,7 +73,7 @@ export class SqliteBookingRepository implements IBookingRepository {
 
   /** The booking as its row and its history say it stands. */
   private rehydrate(row: BookingRow): Booking {
-    return Booking.fromSnapshot(toSnapshot(row, stepsOf(this.db.writer, row)));
+    return Booking.fromSnapshot(toSnapshot(row, stepsOf(this.db.writer, row), conditionsOf(this.db.writer, row)));
   }
 
   async save(booking: Booking): Promise<IResult<unknown>> {
@@ -107,6 +110,7 @@ export class SqliteBookingRepository implements IBookingRepository {
             s.createdAt,
           );
         insertSteps(this.db.writer, s.id, s.history);
+        insertConditions(this.db.writer, s.id, s.conditions);
         return Result.ok();
       }
 
@@ -135,6 +139,7 @@ export class SqliteBookingRepository implements IBookingRepository {
         );
       }
       insertSteps(this.db.writer, s.id, s.history);
+      insertConditions(this.db.writer, s.id, s.conditions);
       return Result.ok();
     } catch (error) {
       return Result.fail(error);
@@ -142,7 +147,7 @@ export class SqliteBookingRepository implements IBookingRepository {
   }
 }
 
-function toSnapshot(row: BookingRow, history: BookingStep[]): BookingSnapshot {
+function toSnapshot(row: BookingRow, history: BookingStep[], conditions: ConditionsVersionSnapshot[]): BookingSnapshot {
   return {
     id: row.id,
     quoteId: row.quote_id,
@@ -170,6 +175,7 @@ function toSnapshot(row: BookingRow, history: BookingStep[]): BookingSnapshot {
     refundable: row.refundable === null ? undefined : Number(row.refundable),
     createdAt: row.created_at,
     history: history.map(step => ({ status: step.status, by: step.by, at: step.at.toISOString() })),
+    conditions,
     version: Number(row.version),
   };
 }

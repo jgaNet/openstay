@@ -4,7 +4,7 @@ import { Module } from '@Architecture/Application';
 import { Exception, NotAllowedException, NotFoundException, UnknownException } from '@Architecture/Domain';
 import { answerAtOnce } from '@Architecture/Presentation/answerAtOnce';
 
-import { GetQuoteQuery, GetQuoteQueryHandler } from '@Contexts/Booking/Application/Queries';
+import { GetMyQuotesQueryHandler, GetQuoteQuery, GetQuoteQueryHandler } from '@Contexts/Booking/Application/Queries';
 import { QuoteStayCommandEvent, QuoteStayCommandHandler } from '@Contexts/Booking/Application/Commands';
 import { NotATraveller, QuoteOwnListing } from '@Contexts/Booking/Domain/Quote/QuoteExceptions';
 
@@ -18,7 +18,7 @@ export interface QuoteBody {
 
 /**
  * The quote's requests. Asking for a quote answers at once with its id, or with the refusal, named, in the body.
- * A quote is read by the traveller it was given to, and by nobody else.
+ * A quote is read by the traveller it was given to, and by nobody else; a traveller lists their own quotes.
  */
 export class QuoteController {
   readonly #module: Module;
@@ -48,6 +48,11 @@ export class QuoteController {
     const result = await this.#module
       .getQuery(GetQuoteQueryHandler)
       .handle({ id: req.params.id } satisfies GetQuoteQuery, req.executionContext);
+    return result.isFailure() ? this.refuseQuery(reply, result.error) : result.data;
+  }
+
+  async getMine(req: FastifyRequest, reply: FastifyReply) {
+    const result = await this.#module.getQuery(GetMyQuotesQueryHandler).handle(undefined, req.executionContext);
     return result.isFailure() ? this.refuseQuery(reply, result.error) : result.data;
   }
 

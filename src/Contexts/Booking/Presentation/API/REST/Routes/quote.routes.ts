@@ -4,6 +4,7 @@ import { Module } from '@Architecture/Application';
 
 import { QuoteController } from '@Contexts/Booking/Presentation/API/REST/Controllers/QuoteController';
 import {
+  MyQuotesResSchema,
   QuoteBodySchema,
   QuoteIdResSchema,
   QuoteResSchema,
@@ -20,6 +21,12 @@ export const quoteRoutes = function (
     '/quotes',
     { schema: { tags: ['booking'], body: QuoteBodySchema, response: { 201: QuoteIdResSchema } } },
     quoteController.quote.bind(quoteController),
+  );
+
+  fastify.get(
+    '/quotes/mine',
+    { schema: { tags: ['booking'], response: { 200: MyQuotesResSchema } } },
+    quoteController.getMine.bind(quoteController),
   );
 
   fastify.get(

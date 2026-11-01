@@ -20,6 +20,24 @@ export const QuoteIdResSchema = {
   properties: { id: { type: 'string' } },
 };
 
+export const MyQuotesResSchema = {
+  type: 'array',
+  items: {
+    type: 'object',
+    required: ['id', 'listingId', 'checkIn', 'checkOut', 'guests', 'total', 'validUntil', 'valid'],
+    properties: {
+      id: { type: 'string' },
+      listingId: { type: 'string' },
+      checkIn: { type: 'string' },
+      checkOut: { type: 'string' },
+      guests: { type: 'number' },
+      total: { type: 'number' },
+      validUntil: { type: 'string' },
+      valid: { type: 'boolean' },
+    },
+  },
+};
+
 export const QuoteResSchema = {
   type: 'object',
   required: [

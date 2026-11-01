@@ -1,6 +1,7 @@
 import { IQuoteQueries } from '@Contexts/Booking/Application/Ports/IQuoteQueries';
 import { QuoteView } from '@Contexts/Booking/Application/ReadModel/QuoteView';
-import { QuoteLine } from '@Contexts/Booking/Domain/Quote/Quote';
+import { TravellerQuoteView } from '@Contexts/Booking/Application/ReadModel/TravellerQuoteView';
+import { isValidAt, QuoteLine } from '@Contexts/Booking/Domain/Quote/Quote';
 
 import type { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
 
@@ -23,9 +24,38 @@ type QuoteRow = {
   valid_until: string;
 };
 
+type TravellerQuoteRow = {
+  id: string;
+  listing_id: string;
+  check_in: string;
+  check_out: string;
+  guests: number;
+  total: number;
+  valid_until: string;
+};
+
 /** Quotes as a screen reads them, from the reader connection: committed rows only. */
 export class SqliteQuoteQueries implements IQuoteQueries {
   constructor(private readonly db: SqliteDatabase) {}
+
+  async forTraveller(travellerId: string, at: Date = new Date()): Promise<TravellerQuoteView[]> {
+    const rows = this.db.reader
+      .prepare(
+        `SELECT id, listing_id, check_in, check_out, guests, total, valid_until FROM quotes
+         WHERE traveller_id = ? ORDER BY created_at DESC, rowid DESC`,
+      )
+      .all(travellerId) as TravellerQuoteRow[];
+    return rows.map(row => ({
+      id: row.id,
+      listingId: row.listing_id,
+      checkIn: row.check_in,
+      checkOut: row.check_out,
+      guests: Number(row.guests),
+      total: Number(row.total),
+      validUntil: row.valid_until,
+      valid: isValidAt(new Date(row.valid_until), at),
+    }));
+  }
 
   async findView(id: string): Promise<QuoteView | undefined> {
     const row = this.db.reader

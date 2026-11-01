@@ -6,6 +6,7 @@ import { BookingController } from '@Contexts/Booking/Presentation/API/REST/Contr
 import {
   BookBodySchema,
   BookingHistoryResSchema,
+  BookingConditionsResSchema,
   BookingIdResSchema,
   ChangeDatesBodySchema,
   BookingListResSchema,
@@ -53,6 +54,12 @@ export const bookingRoutes = function (
     '/bookings/:id/history',
     { schema: { tags: ['booking'], response: { 200: BookingHistoryResSchema } } },
     bookingController.getBookingHistory.bind(bookingController),
+  );
+
+  fastify.get(
+    '/bookings/:id/conditions',
+    { schema: { tags: ['booking'], response: { 200: BookingConditionsResSchema } } },
+    bookingController.getBookingConditions.bind(bookingController),
   );
 
   fastify.get(

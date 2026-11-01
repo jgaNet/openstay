@@ -6,7 +6,8 @@
  * what is owed back, in `cancelled_by`, `cancelled_at` and `refundable` (docs/adr/0008-cancelling-a-booking.md).
  * Every change of a booking's state is kept in `booking_history`, one row per step, in the same transaction as the change
  * (docs/adr/0009-the-booking-history-and-contact-details.md). A booking with no rows there predates the history and reads
- * from its stored state.
+ * from its stored state. Every version of the conditions a booking was under is kept in `booking_conditions`, one row per
+ * version, written with the booking and never changed (docs/adr/0026-the-conditions-as-they-were-accepted.md).
  */
 export const bookingSchema = `
   CREATE TABLE IF NOT EXISTS bookings (
@@ -46,5 +47,22 @@ export const bookingSchema = `
     made_by TEXT,
     made_at TEXT NOT NULL,
     PRIMARY KEY (booking_id, seq)
+  );
+  CREATE TABLE IF NOT EXISTS booking_conditions (
+    booking_id TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    since TEXT NOT NULL,
+    made_by TEXT NOT NULL,
+    check_in TEXT NOT NULL,
+    check_out TEXT NOT NULL,
+    guests INTEGER NOT NULL,
+    lines TEXT NOT NULL,
+    cancellation_policy TEXT NOT NULL,
+    house_pets INTEGER NOT NULL DEFAULT 0,
+    house_smoking INTEGER NOT NULL DEFAULT 0,
+    house_events INTEGER NOT NULL DEFAULT 0,
+    house_check_in_from TEXT NOT NULL DEFAULT '15:00',
+    house_check_out_before TEXT NOT NULL DEFAULT '11:00',
+    PRIMARY KEY (booking_id, version)
   );
 `;

@@ -34,6 +34,49 @@ export const BookingHistoryResSchema = {
   },
 };
 
+/** The versions of a booking's conditions, oldest first: each with when it began, who brought it in, and what it was. */
+export const BookingConditionsResSchema = {
+  type: 'array',
+  items: {
+    type: 'object',
+    required: [
+      'version',
+      'since',
+      'by',
+      'checkIn',
+      'checkOut',
+      'guests',
+      'lines',
+      'total',
+      'cancellationPolicy',
+      'houseRules',
+    ],
+    properties: {
+      version: { type: 'number' },
+      since: { type: 'string' },
+      by: { type: 'string' },
+      checkIn: { type: 'string' },
+      checkOut: { type: 'string' },
+      guests: { type: 'number' },
+      lines: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['label', 'for', 'amount'],
+          properties: {
+            label: { type: 'string' },
+            for: { type: 'string', enum: ['host', 'external', 'platform'] },
+            amount: { type: 'number' },
+          },
+        },
+      },
+      total: { type: 'number' },
+      cancellationPolicy: { type: 'string' },
+      houseRules: HouseRulesSchema,
+    },
+  },
+};
+
 export const BookingResSchema = {
   type: 'object',
   required: [

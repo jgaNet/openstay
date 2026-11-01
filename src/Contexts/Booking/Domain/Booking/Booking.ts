@@ -14,7 +14,9 @@ import {
 } from '@Contexts/Booking/Domain/Booking/Events/BookingEvents';
 import { CancelledBy, refundableAmount } from '@Contexts/Booking/Domain/Booking/Refund';
 import { BookingStep, CHANGED, HistoryStatus } from '@Contexts/Booking/Domain/Booking/BookingHistory';
+import { ConditionsVersion, ConditionsVersionSnapshot } from '@Contexts/Booking/Domain/Booking/ConditionsVersion';
 import { HouseRules } from '@Contexts/Booking/Domain/HouseRules';
+import { isValidAt } from '@Contexts/Booking/Domain/Quote/Quote';
 import {
   IdempotencyKeyInvalid,
   ListingNotPublished,
@@ -79,6 +81,8 @@ export interface BookingSnapshot {
   createdAt: string;
   /** Every change of the booking's state, oldest first, each with who made it (null for nobody) and when. */
   history: { status: HistoryStatus; by: string | null; at: string }[];
+  /** Every version of the conditions the booking was under, oldest first; the first is the booking's own. */
+  conditions: ConditionsVersionSnapshot[];
   version: number;
 }
 
@@ -110,6 +114,7 @@ export class Booking extends AggregateRoot {
   readonly #createdAt: Date;
   readonly #expiresAt?: Date;
   readonly #history: BookingStep[];
+  readonly #conditions: ConditionsVersion[];
   #cancellation?: BookingCancellation;
   #status: BookingStatus;
 
@@ -131,6 +136,7 @@ export class Booking extends AggregateRoot {
     cancellation?: BookingCancellation;
     createdAt: Date;
     history: BookingStep[];
+    conditions: ConditionsVersion[];
   }) {
     super(fields.id, fields.version);
     this.#quoteId = fields.quoteId;
@@ -148,6 +154,7 @@ export class Booking extends AggregateRoot {
     this.#cancellation = fields.cancellation;
     this.#createdAt = fields.createdAt;
     this.#history = fields.history;
+    this.#conditions = fields.conditions;
   }
 
   /**
@@ -205,6 +212,19 @@ export class Booking extends AggregateRoot {
           : undefined,
       createdAt: new Date(snapshot.createdAt),
       history: snapshot.history.map(step => ({ status: step.status, by: step.by, at: new Date(step.at) })),
+      conditions: snapshot.conditions.map(version => {
+        const stay = NightRange.from({ from: version.checkIn, to: version.checkOut });
+        if (stay.isFailure()) throw stay.error;
+        return {
+          since: new Date(version.since),
+          by: version.by,
+          stay: stay.data,
+          guests: version.guests,
+          lines: version.lines.map(line => ({ ...line })),
+          cancellationPolicy: version.cancellationPolicy,
+          houseRules: { ...version.houseRules },
+        };
+      }),
     });
   }
 
@@ -230,6 +250,16 @@ export class Booking extends AggregateRoot {
       refundable: this.#cancellation?.refundable,
       createdAt: this.#createdAt.toISOString(),
       history: this.#history.map(step => ({ status: step.status, by: step.by, at: step.at.toISOString() })),
+      conditions: this.#conditions.map(version => ({
+        since: version.since.toISOString(),
+        by: version.by,
+        checkIn: version.stay.from,
+        checkOut: version.stay.to,
+        guests: version.guests,
+        lines: version.lines.map(line => ({ ...line })),
+        cancellationPolicy: version.cancellationPolicy,
+        houseRules: { ...version.houseRules },
+      })),
       version: this.version,
     };
   }
@@ -330,6 +360,7 @@ export class Booking extends AggregateRoot {
     this.#stay = stay;
     this.#lines = lines.map(line => ({ ...line }));
     this.#history.push({ status: CHANGED, by: this.#travellerId, at });
+    this.#conditions.push(this.currentConditions(at, this.#travellerId));
     this.record(
       BookingDatesChangedEvent.set({
         ...this.facts(),
@@ -388,6 +419,28 @@ export class Booking extends AggregateRoot {
     return this.#history.map(step => ({ ...step }));
   }
 
+  /** Every version of the conditions the booking was under, oldest first; the first is the booking's own (docs/adr/0026). */
+  get conditions(): ConditionsVersion[] {
+    return this.#conditions.map(version => ({
+      ...version,
+      lines: version.lines.map(line => ({ ...line })),
+      houseRules: { ...version.houseRules },
+    }));
+  }
+
+  /** The conditions the booking is under now, as a version of its own: the stay, its lines and its terms as they stand. */
+  private currentConditions(since: Date, by: string): ConditionsVersion {
+    return {
+      since,
+      by,
+      stay: this.#stay,
+      guests: this.#guests,
+      lines: this.#lines.map(line => ({ ...line })),
+      cancellationPolicy: this.#cancellationPolicy,
+      houseRules: { ...this.#houseRules },
+    };
+  }
+
   /** A request is accepted or declined only while it waits: an expired one is refused as expired, a decided one as not waiting. */
   private waiting(at: Date): IResult {
     const status = statusAt(this.#status, this.#expiresAt, at);
@@ -419,7 +472,7 @@ export class Booking extends AggregateRoot {
     if (idempotencyKey !== undefined && !isUsableKey(idempotencyKey)) {
       return Result.fail(new IdempotencyKeyInvalid({ length: idempotencyKey.length }));
     }
-    if (at.getTime() >= quoteValidUntil.getTime()) {
+    if (!isValidAt(quoteValidUntil, at)) {
       return Result.fail(new QuoteExpired({ quoteId, validUntil: quoteValidUntil.toISOString() }));
     }
     return Result.ok();
@@ -440,8 +493,9 @@ export class Booking extends AggregateRoot {
     } = request;
     // A request is made by its traveller; a booking confirmed at once is made by nobody.
     const madeBy = status === BookingStatus.REQUESTED ? travellerId : null;
-    return new Booking({
+    const booking = new Booking({
       history: [{ status, by: madeBy, at }],
+      conditions: [],
       id: Id.generate(),
       version: 0,
       quoteId,
@@ -458,6 +512,9 @@ export class Booking extends AggregateRoot {
       expiresAt,
       createdAt: at,
     });
+    // The first version of the conditions is the booking's own, brought in by its traveller when it is made.
+    booking.#conditions.push(booking.currentConditions(at, travellerId));
+    return booking;
   }
 }
 
