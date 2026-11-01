@@ -5,6 +5,7 @@ import { dayOf, todayAsDay } from '../dates';
 import { requireNumber, requireObject, requireString } from '../fields';
 import { HttpError } from '../http';
 import { CancellationPolicy, Listings } from '../listings/listings';
+import { weekdayOf } from '../listings/arrival-days';
 import { HouseRules, houseRulesOf } from '../listings/house-rules';
 import { discountOf } from '../listings/discounts';
 import { secondsFromEnvironment } from '../seconds';
@@ -130,8 +131,9 @@ export class Quotes {
    * Gives a quote to a signed-in account for a listing, a stay and a number of guests, and returns its id.
    * A stay that gets a discount (see `discountOf`) has it as a line of its own.
    * A listing the account cannot see is `404`, as it is everywhere else; a host asking about their own listing
-   * is `403`. Then: a stay the listing does not take, guests it does not take, or a stay that starts with less notice
-   * or further ahead than its booking window allows, is `422`; a stay with a night blocked is `409`.
+   * is `403`. Then: a stay the listing does not take, guests it does not take, a stay that starts with less notice
+   * or further ahead than its booking window allows, or a stay that starts or ends on a day the listing does not allow,
+   * is `422`; a stay with a night blocked is `409`.
    */
   create(actor: Account, body: unknown): string {
     const today = todayAsDay();
@@ -158,6 +160,12 @@ export class Quotes {
         422,
         `the listing takes stays starting at most ${listing.bookingWindow.maxAdvanceDays} days ahead`,
       );
+    }
+    if (!listing.arrivalDays.checkInDays.includes(weekdayOf(dayOf(request.checkIn)!))) {
+      throw new HttpError(422, `the listing takes stays starting on ${listing.arrivalDays.checkInDays.join(', ')}`);
+    }
+    if (!listing.arrivalDays.checkOutDays.includes(weekdayOf(dayOf(request.checkOut)!))) {
+      throw new HttpError(422, `the listing takes stays ending on ${listing.arrivalDays.checkOutDays.join(', ')}`);
     }
     if (this.listings.hasUnavailableNight(listing.id, request.checkIn, request.checkOut)) {
       throw new HttpError(409, 'one of the nights cannot be booked');

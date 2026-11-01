@@ -100,6 +100,11 @@ export function registerListingRoutes(server: FastifyInstance, accounts: Account
     return reply.code(200).send(listings.setBookingWindow(signIn(request.headers.authorization), id, request.body));
   });
 
+  server.put('/listings/:id/arrival-days', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    return reply.code(200).send(listings.setArrivalDays(signIn(request.headers.authorization), id, request.body));
+  });
+
   server.put('/listings/:id/house-rules', async (request, reply) => {
     const { id } = request.params as { id: string };
     return reply.code(200).send(listings.setHouseRules(signIn(request.headers.authorization), id, request.body));

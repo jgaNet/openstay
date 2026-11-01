@@ -280,6 +280,15 @@ export const MIGRATIONS: readonly string[] = [
    -- its host sets them: no notice, and a stay may start up to 365 days ahead.
    ALTER TABLE listings ADD COLUMN min_notice_days INTEGER NOT NULL DEFAULT 0 CHECK (min_notice_days BETWEEN 0 AND 30);
    ALTER TABLE listings ADD COLUMN max_advance_days INTEGER NOT NULL DEFAULT 365 CHECK (max_advance_days BETWEEN 1 AND 730);`,
+  `-- A host sets the days of the week a stay may start on (\`check_in_days_json\`) and end on (\`check_out_days_json\`), each
+   -- a JSON list of day names from monday to sunday, never empty. Every day is allowed until the host sets them, which is
+   -- what every listing had before this migration.
+   ALTER TABLE listings ADD COLUMN check_in_days_json TEXT NOT NULL
+     DEFAULT '["monday","tuesday","wednesday","thursday","friday","saturday","sunday"]'
+     CHECK (json_valid(check_in_days_json) AND json_array_length(check_in_days_json) > 0);
+   ALTER TABLE listings ADD COLUMN check_out_days_json TEXT NOT NULL
+     DEFAULT '["monday","tuesday","wednesday","thursday","friday","saturday","sunday"]'
+     CHECK (json_valid(check_out_days_json) AND json_array_length(check_out_days_json) > 0);`,
 ];
 
 /**

@@ -12,6 +12,7 @@ import { HouseRules, houseRulesOf, parseHouseRules } from './house-rules';
 import { Discounts, parseDiscounts } from './discounts';
 import { Area, Location, parseArea, parseLocation } from './location';
 import { BookingWindow, parseBookingWindow } from './booking-window';
+import { ArrivalDays, arrivalDaysOf, parseArrivalDays, weekdayOf } from './arrival-days';
 
 export const CANCELLATION_POLICIES = ['flexible', 'moderate', 'strict'] as const;
 export type CancellationPolicy = (typeof CANCELLATION_POLICIES)[number];
@@ -55,6 +56,8 @@ export interface Listing {
   discounts: Discounts;
   /** How much notice a stay needs and how far ahead it may start, in days. See `BookingWindow`. */
   bookingWindow: BookingWindow;
+  /** The days of the week a stay may start on and end on. Every day, both ways, until the host sets them. */
+  arrivalDays: ArrivalDays;
 }
 
 /**
@@ -158,6 +161,8 @@ interface ListingRow {
   monthly_percent: number;
   min_notice_days: number;
   max_advance_days: number;
+  check_in_days_json: string;
+  check_out_days_json: string;
 }
 
 function toListing(row: ListingRow): Listing {
@@ -181,6 +186,7 @@ function toListing(row: ListingRow): Listing {
       row.latitude === null || row.longitude === null ? null : { latitude: row.latitude, longitude: row.longitude },
     discounts: { weeklyPercent: row.weekly_percent, monthlyPercent: row.monthly_percent },
     bookingWindow: { minNoticeDays: row.min_notice_days, maxAdvanceDays: row.max_advance_days },
+    arrivalDays: arrivalDaysOf(row.check_in_days_json, row.check_out_days_json),
   };
 }
 
@@ -561,6 +567,20 @@ export class Listings {
     return this.find(id)!;
   }
 
+  /**
+   * Sets the days of the week a stay may start on and end on. Only its host may, and not once it is archived.
+   * A stay already quoted or booked keeps what it was given. Answers the listing.
+   */
+  setArrivalDays(actor: Account, id: string, body: unknown): Listing {
+    const listing = this.forChange(id, actor);
+    const days = parseArrivalDays(body);
+    this.refuseIfArchived(listing, 'change its arrival days');
+    this.database
+      .prepare('UPDATE listings SET check_in_days_json = ?, check_out_days_json = ? WHERE id = ?')
+      .run(JSON.stringify(days.checkInDays), JSON.stringify(days.checkOutDays), id);
+    return this.find(id)!;
+  }
+
   /** Whether any night from `from` up to `to` (not itself a night) is blocked for the listing. */
   hasBlockedNight(id: string, from: string, to: string): boolean {
     return (
@@ -644,9 +664,9 @@ export class Listings {
    * the product states:
    * the lowest nightly price first, then the listing published first, then by id. Anyone may search.
    * With a stay, a listing is left out when a night of the stay is blocked or booked, when the stay is shorter or longer
-   * than the listing takes, or when the stay starts with less notice or further ahead than the listing's booking
-   * window. The filters only leave listings out: a highest price, every amenity asked for, and pets when they are asked
-   * for. The order is the same whatever the filters.
+   * than the listing takes, when the stay starts with less notice or further ahead than the listing's booking window,
+   * or when the stay starts or ends on a day the listing does not allow. The filters only leave listings out: a highest
+   * price, every amenity asked for, and pets when they are asked for. The order is the same whatever the filters.
    */
   search(search: Search): Listing[] {
     const wanted = search.city === undefined ? undefined : cityKey(search.city);
@@ -686,6 +706,12 @@ export class Listings {
       const daysAhead = dayOf(from)! - todayAsDay();
       conditions.push('min_notice_days <= ?', 'max_advance_days >= ?');
       values.push(daysAhead, daysAhead);
+      // The days of the week the stay starts and ends on, as the listing's arrival days name them.
+      conditions.push(
+        'EXISTS (SELECT 1 FROM json_each(listings.check_in_days_json) AS allowed WHERE allowed.value = ?)',
+        'EXISTS (SELECT 1 FROM json_each(listings.check_out_days_json) AS allowed WHERE allowed.value = ?)',
+      );
+      values.push(weekdayOf(dayOf(from)!), weekdayOf(dayOf(to)!));
     }
     const rows = this.database
       .prepare(

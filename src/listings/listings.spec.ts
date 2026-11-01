@@ -31,6 +31,8 @@ const UNDECLARED_HOUSE_RULES = {
 
 /** The discounts of a listing no host has set them for. */
 const UNDECLARED_DISCOUNTS = { weeklyPercent: 0, monthlyPercent: 0 };
+const EVERY_DAY = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+const UNDECLARED_ARRIVAL_DAYS = { checkInDays: EVERY_DAY, checkOutDays: EVERY_DAY };
 
 describe('listings', () => {
   let folder: string;
@@ -131,6 +133,7 @@ describe('listings', () => {
           location: null,
           discounts: UNDECLARED_DISCOUNTS,
           bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
+          arrivalDays: UNDECLARED_ARRIVAL_DAYS,
         },
       });
     });
@@ -257,6 +260,7 @@ describe('listings', () => {
         location: null,
         discounts: UNDECLARED_DISCOUNTS,
         bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
+        arrivalDays: UNDECLARED_ARRIVAL_DAYS,
       });
       expect((await read(id, token)).body).toMatchObject(replaced);
     });
@@ -493,6 +497,7 @@ describe('listings', () => {
         location: null,
         discounts: UNDECLARED_DISCOUNTS,
         bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
+        arrivalDays: UNDECLARED_ARRIVAL_DAYS,
       });
     });
 
@@ -550,6 +555,7 @@ describe('listings', () => {
           location: null,
           discounts: UNDECLARED_DISCOUNTS,
           bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
+          arrivalDays: UNDECLARED_ARRIVAL_DAYS,
         },
       ]);
       expect(Object.keys(reply.body[0]).sort()).toEqual(
@@ -572,6 +578,7 @@ describe('listings', () => {
           'location',
           'discounts',
           'bookingWindow',
+          'arrivalDays',
         ].sort(),
       );
     });
