@@ -299,6 +299,7 @@ export class Listings {
   /**
    * The published listings in the searched city that take the guests, in the order a search gives them:
    * the lowest nightly price first, then the listing published first, then by id. The same for everyone.
+   * The filters of the search only remove listings from these, so the order of what remains does not change.
    */
   search(search: Search): Listing[] {
     // A search with a stay leaves out a listing whose stay limits the stay breaks, or that blocks one of its nights.
@@ -307,6 +308,12 @@ export class Listings {
       search.checkIn === undefined || search.checkOut === undefined
         ? undefined
         : { from: search.checkIn, to: search.checkOut, nights: nightsBetween(search.checkIn, search.checkOut) };
+    // The filters: a listing above the highest price is left out; a listing must have every amenity named; and
+    // pets, when asked for, must be allowed. A filter that is not given leaves out none.
+    const maxPrice = search.maxPrice ?? null;
+    const amenityClauses = search.amenities
+      .map(() => 'AND EXISTS (SELECT 1 FROM json_each(listings.amenities) WHERE json_each.value = ?)')
+      .join('\n            ');
     const rows = this.database
       .prepare(
         `SELECT * FROM listings
@@ -315,6 +322,9 @@ export class Listings {
                  AND NOT EXISTS (SELECT 1 FROM unavailable_nights
                                   WHERE unavailable_nights.listing_id = listings.id
                                     AND unavailable_nights.night >= ? AND unavailable_nights.night < ?)))
+            AND (? IS NULL OR nightly_price <= ?)
+            AND (? = 0 OR json_extract(listings.house_rules, '$.pets') = 1)
+            ${amenityClauses}
           ORDER BY nightly_price ASC, published_at ASC, id ASC`,
       )
       .all(
@@ -325,6 +335,10 @@ export class Listings {
         stay?.nights ?? null,
         stay?.from ?? null,
         stay?.to ?? null,
+        maxPrice,
+        maxPrice,
+        search.pets ? 1 : 0,
+        ...search.amenities,
       ) as unknown as Row[];
     return rows.map(toListing);
   }
