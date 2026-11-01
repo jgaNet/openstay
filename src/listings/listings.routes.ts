@@ -3,6 +3,7 @@ import type { Account, AccountStore } from '../accounts/account-store';
 import { accountOf } from '../accounts/authentication';
 import { calendarOf, describeNights, describeStayLimits } from './calendar';
 import { describeBookingWindow } from './booking-window';
+import { describeArrivalDays } from './arrival-days';
 import {
   describeBookingMode,
   describeListing,
@@ -382,6 +383,21 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
       return fail(reply, window);
     }
     listings.setBookingWindow(found.id, window);
+    return reply.code(200).send(listings.find(found.id));
+  });
+
+  // The arrival days: the host declares the days a stay may start on and the days it may end on, both at once, and they
+  // replace the ones declared before. A quote for a stay on another day is refused, and a search leaves it out.
+  api.put<{ Params: { id: string } }>('/listings/:id/arrival-days', async (request, reply) => {
+    const found = changeableListing(listings, accounts, request.params.id, request.headers.authorization);
+    if (isProblem(found)) {
+      return fail(reply, found);
+    }
+    const days = describeArrivalDays(request.body);
+    if (isProblem(days)) {
+      return fail(reply, days);
+    }
+    listings.setArrivalDays(found.id, days);
     return reply.code(200).send(listings.find(found.id));
   });
 

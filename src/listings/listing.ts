@@ -1,4 +1,5 @@
 import type { Amenity } from './amenities';
+import type { ArrivalDays } from './arrival-days';
 import type { BookingWindow } from './booking-window';
 import type { Discounts } from './discounts';
 import type { HouseRules } from './house-rules';
@@ -43,6 +44,8 @@ export interface Listing extends ListingDescription {
   readonly discounts: Discounts;
   /** How soon and how far ahead a stay may start. Notice 0 and 365 days ahead until the host sets them. */
   readonly bookingWindow: BookingWindow;
+  /** The days a stay may start on and end on. Every day of the week until the host sets them. */
+  readonly arrivalDays: ArrivalDays;
   /** Where the listing is, placed by its host. `null` until placed: such a listing is never found by an area. */
   readonly location: Location | null;
 }

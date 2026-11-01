@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { AccountStore } from '../accounts/account-store';
 import { accountOf } from '../accounts/authentication';
+import { dayOfWeekOf } from '../listings/arrival-days';
 import { startsInWindow } from '../listings/booking-window';
 import { todayUtc } from '../listings/dates';
 import { Problem, isProblem } from '../listings/listing-description';
@@ -71,6 +72,19 @@ export function registerQuoteRoutes(
       return fail(reply, {
         status: 422,
         error: `the listing takes stays that start from ${minNoticeDays} to ${maxAdvanceDays} days from today`,
+      });
+    }
+    const { arrivalDays } = listing;
+    if (!arrivalDays.checkInDays.includes(dayOfWeekOf(range.from))) {
+      return fail(reply, {
+        status: 422,
+        error: `the listing takes stays that start on ${arrivalDays.checkInDays.join(', ')}`,
+      });
+    }
+    if (!arrivalDays.checkOutDays.includes(dayOfWeekOf(range.to))) {
+      return fail(reply, {
+        status: 422,
+        error: `the listing takes stays that end on ${arrivalDays.checkOutDays.join(', ')}`,
       });
     }
     if (listings.unavailableNights(listing.id, range.from, range.to).size > 0) {

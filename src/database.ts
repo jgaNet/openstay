@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { DAYS_OF_WEEK } from './listings/arrival-days';
 import { DEFAULT_HOUSE_RULES } from './listings/house-rules';
 
 /**
@@ -199,6 +200,9 @@ export function openDatabase(path: string): DatabaseSync {
     // A listing made before its booking window has no notice to give and takes a stay up to a year ahead.
     ['min_notice_days', 'INTEGER NOT NULL DEFAULT 0'],
     ['max_advance_days', 'INTEGER NOT NULL DEFAULT 365'],
+    // A listing made before its arrival days has every day of the week for both: a stay may start and end on any day.
+    ['check_in_days', `TEXT NOT NULL DEFAULT '${JSON.stringify(DAYS_OF_WEEK)}'`],
+    ['check_out_days', `TEXT NOT NULL DEFAULT '${JSON.stringify(DAYS_OF_WEEK)}'`],
   ]);
   // A quote and a booking made before house rules existed show the defaults, the rules every listing had then.
   addColumnsMissing('quotes', [['house_rules', `TEXT NOT NULL DEFAULT '${JSON.stringify(DEFAULT_HOUSE_RULES)}'`]]);
