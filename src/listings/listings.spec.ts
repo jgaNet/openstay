@@ -130,6 +130,7 @@ describe('listings', () => {
           houseRules: UNDECLARED_HOUSE_RULES,
           location: null,
           discounts: UNDECLARED_DISCOUNTS,
+          bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
         },
       });
     });
@@ -255,6 +256,7 @@ describe('listings', () => {
         houseRules: UNDECLARED_HOUSE_RULES,
         location: null,
         discounts: UNDECLARED_DISCOUNTS,
+        bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
       });
       expect((await read(id, token)).body).toMatchObject(replaced);
     });
@@ -490,6 +492,7 @@ describe('listings', () => {
         houseRules: UNDECLARED_HOUSE_RULES,
         location: null,
         discounts: UNDECLARED_DISCOUNTS,
+        bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
       });
     });
 
@@ -546,6 +549,7 @@ describe('listings', () => {
           houseRules: UNDECLARED_HOUSE_RULES,
           location: null,
           discounts: UNDECLARED_DISCOUNTS,
+          bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
         },
       ]);
       expect(Object.keys(reply.body[0]).sort()).toEqual(
@@ -567,6 +571,7 @@ describe('listings', () => {
           'touristTax',
           'location',
           'discounts',
+          'bookingWindow',
         ].sort(),
       );
     });

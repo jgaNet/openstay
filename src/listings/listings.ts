@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Account } from '../accounts/accounts';
-import { dayOf } from '../dates';
+import { dayOf, todayAsDay } from '../dates';
 import { queryValue, requireNumber, requireObject, requireString } from '../fields';
 import { releaseExpiredRequests } from '../bookings/expiry';
 import { HttpError } from '../http';
@@ -11,6 +11,7 @@ import { parseSeason, PriceNight } from './seasonal-prices';
 import { HouseRules, houseRulesOf, parseHouseRules } from './house-rules';
 import { Discounts, parseDiscounts } from './discounts';
 import { Area, Location, parseArea, parseLocation } from './location';
+import { BookingWindow, parseBookingWindow } from './booking-window';
 
 export const CANCELLATION_POLICIES = ['flexible', 'moderate', 'strict'] as const;
 export type CancellationPolicy = (typeof CANCELLATION_POLICIES)[number];
@@ -52,6 +53,8 @@ export interface Listing {
   location: Location | null;
   /** The weekly and the monthly discount for a longer stay, each a percentage from 0 to 50. Both 0 until set. */
   discounts: Discounts;
+  /** How much notice a stay needs and how far ahead it may start, in days. See `BookingWindow`. */
+  bookingWindow: BookingWindow;
 }
 
 /**
@@ -153,6 +156,8 @@ interface ListingRow {
   longitude: number | null;
   weekly_percent: number;
   monthly_percent: number;
+  min_notice_days: number;
+  max_advance_days: number;
 }
 
 function toListing(row: ListingRow): Listing {
@@ -175,6 +180,7 @@ function toListing(row: ListingRow): Listing {
     location:
       row.latitude === null || row.longitude === null ? null : { latitude: row.latitude, longitude: row.longitude },
     discounts: { weeklyPercent: row.weekly_percent, monthlyPercent: row.monthly_percent },
+    bookingWindow: { minNoticeDays: row.min_notice_days, maxAdvanceDays: row.max_advance_days },
   };
 }
 
@@ -541,6 +547,20 @@ export class Listings {
     return this.find(id)!;
   }
 
+  /**
+   * Sets how much notice a stay needs and how far ahead it may start. Only its host may, and not once it is archived.
+   * A stay already quoted or booked keeps what it was given. Answers the listing.
+   */
+  setBookingWindow(actor: Account, id: string, body: unknown): Listing {
+    const listing = this.forChange(id, actor);
+    const window = parseBookingWindow(body);
+    this.refuseIfArchived(listing, 'change its booking window');
+    this.database
+      .prepare('UPDATE listings SET min_notice_days = ?, max_advance_days = ? WHERE id = ?')
+      .run(window.minNoticeDays, window.maxAdvanceDays, id);
+    return this.find(id)!;
+  }
+
   /** Whether any night from `from` up to `to` (not itself a night) is blocked for the listing. */
   hasBlockedNight(id: string, from: string, to: string): boolean {
     return (
@@ -623,9 +643,10 @@ export class Listings {
    * The published listings in the searched city (or, with an area, inside the box) that take the guests, in the order
    * the product states:
    * the lowest nightly price first, then the listing published first, then by id. Anyone may search.
-   * With a stay, a listing is left out when a night of the stay is blocked or booked, or the stay is shorter or longer
-   * than the listing takes. The filters only leave listings out: a highest price, every amenity asked for, and pets
-   * when they are asked for. The order is the same whatever the filters.
+   * With a stay, a listing is left out when a night of the stay is blocked or booked, when the stay is shorter or longer
+   * than the listing takes, or when the stay starts with less notice or further ahead than the listing's booking
+   * window. The filters only leave listings out: a highest price, every amenity asked for, and pets when they are asked
+   * for. The order is the same whatever the filters.
    */
   search(search: Search): Listing[] {
     const wanted = search.city === undefined ? undefined : cityKey(search.city);
@@ -661,6 +682,10 @@ export class Listings {
         'NOT EXISTS (SELECT 1 FROM booked_nights AS booked WHERE booked.listing_id = listings.id AND booked.night >= ? AND booked.night < ?)',
       );
       values.push(from, to);
+      // The window is counted from today to the check-in, in days, as a quote counts it.
+      const daysAhead = dayOf(from)! - todayAsDay();
+      conditions.push('min_notice_days <= ?', 'max_advance_days >= ?');
+      values.push(daysAhead, daysAhead);
     }
     const rows = this.database
       .prepare(

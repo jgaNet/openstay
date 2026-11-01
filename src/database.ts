@@ -275,6 +275,11 @@ export const MIGRATIONS: readonly string[] = [
    -- the host sets them, which is what every listing had before this migration: no discount.
    ALTER TABLE listings ADD COLUMN weekly_percent INTEGER NOT NULL DEFAULT 0 CHECK (weekly_percent BETWEEN 0 AND 50);
    ALTER TABLE listings ADD COLUMN monthly_percent INTEGER NOT NULL DEFAULT 0 CHECK (monthly_percent BETWEEN 0 AND 50);`,
+  `-- A host sets how many days of notice a stay needs (\`min_notice_days\`, 0 to 30) and how many days ahead it may start
+   -- (\`max_advance_days\`, 1 to 730). Days are counted from today to the check-in date, in UTC. A listing has these until
+   -- its host sets them: no notice, and a stay may start up to 365 days ahead.
+   ALTER TABLE listings ADD COLUMN min_notice_days INTEGER NOT NULL DEFAULT 0 CHECK (min_notice_days BETWEEN 0 AND 30);
+   ALTER TABLE listings ADD COLUMN max_advance_days INTEGER NOT NULL DEFAULT 365 CHECK (max_advance_days BETWEEN 1 AND 730);`,
 ];
 
 /**

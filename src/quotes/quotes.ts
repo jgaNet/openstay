@@ -130,11 +130,12 @@ export class Quotes {
    * Gives a quote to a signed-in account for a listing, a stay and a number of guests, and returns its id.
    * A stay that gets a discount (see `discountOf`) has it as a line of its own.
    * A listing the account cannot see is `404`, as it is everywhere else; a host asking about their own listing
-   * is `403`. Then: a stay the listing does not take, or guests it does not take, is `422`; a stay with a
-   * night blocked is `409`.
+   * is `403`. Then: a stay the listing does not take, guests it does not take, or a stay that starts with less notice
+   * or further ahead than its booking window allows, is `422`; a stay with a night blocked is `409`.
    */
   create(actor: Account, body: unknown): string {
-    const request = parseQuoteRequest(body, todayAsDay());
+    const today = todayAsDay();
+    const request = parseQuoteRequest(body, today);
     const listing = this.listings.findVisible(request.listingId, actor);
     if (listing === undefined) {
       throw new HttpError(404, 'no such listing');
@@ -147,6 +148,16 @@ export class Quotes {
     }
     if (request.nights < listing.minNights || request.nights > listing.maxNights) {
       throw new HttpError(422, `the listing takes stays of ${listing.minNights} to ${listing.maxNights} nights`);
+    }
+    const daysAhead = dayOf(request.checkIn)! - today;
+    if (daysAhead < listing.bookingWindow.minNoticeDays) {
+      throw new HttpError(422, `the listing needs ${listing.bookingWindow.minNoticeDays} days of notice before a stay`);
+    }
+    if (daysAhead > listing.bookingWindow.maxAdvanceDays) {
+      throw new HttpError(
+        422,
+        `the listing takes stays starting at most ${listing.bookingWindow.maxAdvanceDays} days ahead`,
+      );
     }
     if (this.listings.hasUnavailableNight(listing.id, request.checkIn, request.checkOut)) {
       throw new HttpError(409, 'one of the nights cannot be booked');
