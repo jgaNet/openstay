@@ -16,6 +16,7 @@ why, what it costs, and when to revisit it.
 | [9](0009-a-cancelled-booking-says-what-is-owed-under-its-policy.md) | A confirmed booking is cancelled by its traveller or its host, once; it says what is owed back under the policy it was made with, and nothing is refunded yet |
 | [10](0010-a-booking-keeps-its-history-and-shares-contacts-once-confirmed.md) | A booking keeps each change of its state with who made it and when, and its two parties read each other's email once it was confirmed |
 | [11](0011-a-host-is-told-of-each-booking-through-an-outside-service-until-it-accepts.md) | Notifications owes each host a notice of each new booking and request from Booking's integration events, and sends it until the outside service accepts it, once |
+| [12](0012-the-relay-acknowledges-once-reactions-committed.md) | The outbox relay acknowledges an entry once its reactions have committed |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link
