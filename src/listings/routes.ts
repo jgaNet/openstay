@@ -18,6 +18,12 @@ const stayLimitsSchema = {
   properties: { minNights: { type: 'integer' }, maxNights: { type: 'integer' } },
 } as const;
 
+const bookingModeSchema = {
+  type: 'object',
+  required: ['mode'],
+  properties: { mode: { type: 'string' } },
+} as const;
+
 const touristTaxSchema = {
   type: 'object',
   required: ['perGuestPerNight'],
@@ -125,6 +131,15 @@ export async function listingRoutes(
       return reply
         .code(200)
         .send(listings.setStayLimits(request.params.id, request.account!.id, { minNights, maxNights }));
+    },
+  );
+
+  // How a listing is booked: at once (`instant`, the default) or as a request the host decides (`request`).
+  app.put<{ Params: { id: string }; Body: { mode: string } }>(
+    '/listings/:id/booking-mode',
+    { schema: { body: bookingModeSchema }, preValidation: signedIn },
+    async (request, reply) => {
+      return reply.code(200).send(listings.setBookingMode(request.params.id, request.account!.id, request.body.mode));
     },
   );
 

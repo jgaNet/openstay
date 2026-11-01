@@ -3,7 +3,7 @@ import Fastify, { FastifyInstance } from 'fastify';
 import { Accounts } from './accounts/accounts';
 import { accountRoutes } from './accounts/routes';
 import { bookingRoutes } from './bookings/routes';
-import { Bookings } from './bookings/bookings';
+import { Bookings, checkBookingRequestTtl, DEFAULT_BOOKING_REQUEST_TTL_SECONDS } from './bookings/bookings';
 import { openDatabase } from './database';
 import { Listings } from './listings/listings';
 import { listingRoutes } from './listings/routes';
@@ -23,22 +23,26 @@ export interface Application {
 /**
  * Builds the application. Every route is served under `/<apiPrefix>` (`/v1` by default). What the
  * application keeps is stored in the SQLite file at `databasePath` (`DATABASE_PATH` by default). A quote
- * stays valid for `quoteTtlSeconds` (`QUOTE_TTL_SECONDS` by default, 1800).
+ * stays valid for `quoteTtlSeconds` (`QUOTE_TTL_SECONDS` by default, 1800). A booking request waits for its host for
+ * `bookingRequestTtlSeconds` (`BOOKING_REQUEST_TTL_SECONDS` by default, 86400) before it expires.
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
   port = Number(process.env.PORT || 10000),
   databasePath = process.env.DATABASE_PATH || 'openstay.db',
   quoteTtlSeconds = Number(process.env.QUOTE_TTL_SECONDS || DEFAULT_QUOTE_TTL_SECONDS),
+  bookingRequestTtlSeconds = Number(process.env.BOOKING_REQUEST_TTL_SECONDS || DEFAULT_BOOKING_REQUEST_TTL_SECONDS),
 }: {
   apiPrefix?: string;
   port?: number;
   databasePath?: string;
   quoteTtlSeconds?: number;
+  bookingRequestTtlSeconds?: number;
 } = {}): Promise<Application> {
   // Body fields keep their JSON types: a number sent where a string is due is refused, not converted.
   const server = Fastify({ ajv: { customOptions: { coerceTypes: false } } });
   checkQuoteTtl(quoteTtlSeconds);
+  checkBookingRequestTtl(bookingRequestTtlSeconds);
   const database = openDatabase(databasePath);
   server.addHook('onClose', async () => {
     database.close();
@@ -47,7 +51,7 @@ export async function createApplication({
   const accounts = new Accounts(database);
   const listings = new Listings(database);
   const quotes = new Quotes(database, listings, quoteTtlSeconds);
-  const bookings = new Bookings(database, listings, quotes);
+  const bookings = new Bookings(database, listings, quotes, bookingRequestTtlSeconds);
   await server.register(cors);
   await server.register(
     async routes => {

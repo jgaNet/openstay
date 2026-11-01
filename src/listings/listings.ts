@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
+import { expireRequests } from '../bookings/expiry';
 import { nightsBetween } from '../dates';
 import { Refusal } from '../errors';
 import { inTransaction } from '../transactions';
@@ -11,6 +12,10 @@ export type CancellationPolicy = (typeof CANCELLATION_POLICIES)[number];
 
 export const LISTING_STATUSES = ['draft', 'published', 'suspended', 'archived'] as const;
 export type ListingStatus = (typeof LISTING_STATUSES)[number];
+
+/** `instant` books a stay at once; `request` makes a request the host accepts or declines. */
+export const BOOKING_MODES = ['instant', 'request'] as const;
+export type BookingMode = (typeof BOOKING_MODES)[number];
 
 /** What a host says about a place. Money is in cents. */
 export interface Description {
@@ -31,6 +36,7 @@ export interface Listing extends Description, StayLimits {
   status: ListingStatus;
   /** The city's tourist tax per guest and per night, in cents. */
   touristTax: number;
+  bookingMode: BookingMode;
 }
 
 const MAX_TITLE_LENGTH = 100;
@@ -85,6 +91,7 @@ interface Row {
   min_nights: number;
   max_nights: number;
   tourist_tax: number;
+  booking_mode: BookingMode;
 }
 
 function toListing(row: Row): Listing {
@@ -101,6 +108,7 @@ function toListing(row: Row): Listing {
     minNights: row.min_nights,
     maxNights: row.max_nights,
     touristTax: row.tourist_tax,
+    bookingMode: row.booking_mode,
   };
 }
 
@@ -226,6 +234,17 @@ export class Listings {
     return row !== undefined;
   }
 
+  /** Sets how a listing its host owns is booked. Each booking takes the mode of the listing when it is made. */
+  setBookingMode(id: string, hostId: string, mode: string): Listing {
+    const listing = this.changeable(id, hostId);
+    const bookingMode = BOOKING_MODES.find(known => known === mode);
+    if (bookingMode === undefined) {
+      throw new Refusal(422, `the booking mode is one of ${BOOKING_MODES.join(', ')}`);
+    }
+    this.database.prepare('UPDATE listings SET booking_mode = ? WHERE id = ?').run(bookingMode, id);
+    return { ...listing, bookingMode };
+  }
+
   /** Makes a draft or suspended listing bookable. */
   publish(id: string, hostId: string): Listing {
     return this.move(id, hostId, ['draft', 'suspended'], 'published');
@@ -290,9 +309,11 @@ export class Listings {
     inTransaction(
       this.database,
       () => {
-        // A booked night stays booked: a block that would cover one changes nothing at all.
+        // A booked night stays booked, and a night a request holds stays held: a block that would cover one changes
+        // nothing at all. A request whose time has passed holds nothing, so it is ended first.
+        expireRequests(this.database, Date.now());
         if (change === 'block' && this.hasBookedNight(id, range)) {
-          throw new Refusal(409, 'a booked night cannot be blocked');
+          throw new Refusal(409, 'a booked or requested night cannot be blocked');
         }
         const statement =
           change === 'block'
@@ -306,7 +327,7 @@ export class Listings {
     );
   }
 
-  /** Whether one of the nights of a range is booked on the listing. */
+  /** Whether one of the nights of a range is booked, or held by a request, on the listing. Expired requests must be ended first. */
   private hasBookedNight(id: string, range: NightRange): boolean {
     const row = this.database
       .prepare('SELECT 1 AS found FROM booked_nights WHERE listing_id = ? AND night >= ? AND night < ? LIMIT 1')

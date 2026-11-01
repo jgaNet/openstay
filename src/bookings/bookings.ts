@@ -5,14 +5,33 @@ import { CancellationPolicy, Listings } from '../listings/listings';
 import { Refusal } from '../errors';
 import { Quotes, QuoteLine } from '../quotes/quotes';
 import { inTransaction } from '../transactions';
+import { expireRequests } from './expiry';
 
-export const BOOKING_STATUSES = ['confirmed'] as const;
+/**
+ * `requested` waits for the host to accept or decline; `confirmed` is a stay the host accepted, or booked at once;
+ * `declined` is a request the host refused; `expired` is a request the host did not decide in time.
+ */
+export const BOOKING_STATUSES = ['requested', 'confirmed', 'declined', 'expired'] as const;
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
 /** The longest `Idempotency-Key` a booking takes. */
 export const MAX_IDEMPOTENCY_KEY_LENGTH = 255;
 
-/** A booking as its traveller and its host read it. The lines, total and policy are those of the quote it came from. */
+/** The seconds a request waits for its host's decision until the application says otherwise: a day. */
+export const DEFAULT_BOOKING_REQUEST_TTL_SECONDS = 86_400;
+
+/** Checks how long a request waits for its host: a whole number of seconds, at least 1. Returns it. */
+export function checkBookingRequestTtl(seconds: number): number {
+  if (!Number.isSafeInteger(seconds) || seconds < 1) {
+    throw new Error('BOOKING_REQUEST_TTL_SECONDS is a whole number of seconds, at least 1');
+  }
+  return seconds;
+}
+
+/**
+ * A booking as its traveller and its host read it. The lines, total and policy are those of the quote it came from.
+ * `expiresAt` is set only while the booking is a request waiting for its host's decision.
+ */
 export interface Booking {
   id: string;
   listingId: string;
@@ -25,6 +44,7 @@ export interface Booking {
   total: number;
   cancellationPolicy: CancellationPolicy;
   status: BookingStatus;
+  expiresAt?: string;
 }
 
 /** The answer to a booking: its id, and whether this request made it (`false` when an earlier one with the same key did). */
@@ -45,9 +65,19 @@ interface Row {
   total: number;
   cancellation_policy: CancellationPolicy;
   status: BookingStatus;
+  expires_at: string | null;
 }
 
-function toBooking(row: Row): Booking {
+/** The status a booking reads as at `now`: a request whose time has passed reads as expired, whether or not it was ended yet. */
+function statusAt(row: Row, now: number): BookingStatus {
+  if (row.status === 'requested' && Date.parse(row.expires_at ?? '') <= now) {
+    return 'expired';
+  }
+  return row.status;
+}
+
+function toBooking(row: Row, now: number): Booking {
+  const status = statusAt(row, now);
   return {
     id: row.id,
     listingId: row.listing_id,
@@ -59,7 +89,8 @@ function toBooking(row: Row): Booking {
     lines: JSON.parse(row.lines) as QuoteLine[],
     total: row.total,
     cancellationPolicy: row.cancellation_policy,
-    status: row.status,
+    status,
+    ...(status === 'requested' ? { expiresAt: row.expires_at ?? undefined } : {}),
   };
 }
 
@@ -73,20 +104,24 @@ export function checkIdempotencyKey(key: string): string {
 }
 
 /**
- * The bookings the application keeps, in the database it was given. A booking is made from a quote of its traveller's
- * and confirmed at once, or refused. Every night is written in the same transaction as the booking, under a primary key
- * on the listing and the night, so one night can never be booked twice, whichever server asks.
+ * The bookings the application keeps, in the database it was given. A booking is made from a quote of its traveller's:
+ * on a listing that books at once it is confirmed; on a listing in `request` mode it is a request, which holds its
+ * nights until the host accepts it (confirmed), declines it (declined), or the time for a decision passes (expired).
+ * Every held night is written in the same transaction as the booking, under a primary key on the listing and the
+ * night, so one night can never be held twice, whichever server asks.
  */
 export class Bookings {
   constructor(
     private readonly database: DatabaseSync,
     private readonly listings: Listings,
     private readonly quotes: Quotes,
+    private readonly requestTtlSeconds: number = DEFAULT_BOOKING_REQUEST_TTL_SECONDS,
   ) {}
 
   /**
    * Books the stay of a quote the traveller asked for. Refused when the quote is someone else's (a 404, as for any
-   * quote), no longer valid, for a listing that is not published, or when one of its nights is blocked or booked.
+   * quote), no longer valid, for a listing that is not published, or when one of its nights is blocked, booked or
+   * requested. The booking is confirmed at once, or made a request when the listing is in `request` mode.
    *
    * With an `idempotencyKey`, a traveller who sends a key they already booked with gets that booking's id back and no
    * new booking is made. The check and the booking share one transaction, so two requests with the same key cannot
@@ -96,6 +131,8 @@ export class Bookings {
     return inTransaction(
       this.database,
       () => {
+        const now = Date.now();
+        expireRequests(this.database, now);
         if (idempotencyKey !== undefined) {
           const earlier = this.database
             .prepare('SELECT id FROM bookings WHERE traveller_id = ? AND idempotency_key = ?')
@@ -106,7 +143,7 @@ export class Bookings {
         }
 
         const quote = this.quotes.get(quoteId, travellerId);
-        if (Date.parse(quote.validUntil) <= Date.now()) {
+        if (Date.parse(quote.validUntil) <= now) {
           throw new Refusal(409, 'the quote is no longer valid');
         }
         const listing = this.listings.find(quote.listingId);
@@ -119,11 +156,13 @@ export class Bookings {
         }
 
         const id = randomUUID();
+        const requested = listing.bookingMode === 'request';
+        const expiresAt = requested ? new Date(now + this.requestTtlSeconds * 1000).toISOString() : null;
         this.database
           .prepare(
             `INSERT INTO bookings (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, lines,
-                                   total, cancellation_policy, status, idempotency_key, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', ?, ?)`,
+                                   total, cancellation_policy, status, idempotency_key, created_at, expires_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
           .run(
             id,
@@ -137,19 +176,37 @@ export class Bookings {
             JSON.stringify(quote.lines),
             quote.total,
             quote.cancellationPolicy,
+            requested ? 'requested' : 'confirmed',
             idempotencyKey ?? null,
-            new Date().toISOString(),
+            new Date(now).toISOString(),
+            expiresAt,
           );
-        const bookNight = this.database.prepare(
+        const holdNight = this.database.prepare(
           'INSERT INTO booked_nights (listing_id, night, booking_id) VALUES (?, ?, ?)',
         );
         for (const night of nightsOf(range)) {
-          bookNight.run(listing.id, night, id);
+          holdNight.run(listing.id, night, id);
         }
         return { id, created: true };
       },
       'IMMEDIATE',
     );
+  }
+
+  /**
+   * The host accepts a request waiting for a decision: the booking becomes confirmed and keeps its nights. Only the
+   * host of the listing decides. Refused (409) when the request has expired or is no longer waiting.
+   */
+  accept(id: string, hostId: string): Booking {
+    return this.decide(id, hostId, 'confirmed');
+  }
+
+  /**
+   * The host declines a request waiting for a decision: the booking becomes declined and its nights are free again.
+   * Only the host of the listing decides. Refused (409) when the request has expired or is no longer waiting.
+   */
+  decline(id: string, hostId: string): Booking {
+    return this.decide(id, hostId, 'declined');
   }
 
   /** The booking, when `viewerId` is its traveller or its host. Anyone else, or an unknown id, gets a 404. */
@@ -160,7 +217,7 @@ export class Bookings {
     if (!row) {
       throw new Refusal(404, 'there is no such booking');
     }
-    return toBooking(row);
+    return toBooking(row, Date.now());
   }
 
   /** The traveller's own bookings, the most recently made first. */
@@ -168,7 +225,8 @@ export class Bookings {
     const rows = this.database
       .prepare('SELECT * FROM bookings WHERE traveller_id = ? ORDER BY created_at DESC, rowid DESC')
       .all(travellerId) as unknown as Row[];
-    return rows.map(toBooking);
+    const now = Date.now();
+    return rows.map(row => toBooking(row, now));
   }
 
   /** The bookings of a listing, the most recently made first. The caller checks the host owns the listing. */
@@ -176,6 +234,44 @@ export class Bookings {
     const rows = this.database
       .prepare('SELECT * FROM bookings WHERE listing_id = ? ORDER BY created_at DESC, rowid DESC')
       .all(listingId) as unknown as Row[];
-    return rows.map(toBooking);
+    const now = Date.now();
+    return rows.map(row => toBooking(row, now));
+  }
+
+  /**
+   * Gives a request its host's decision. Refused for anyone who may not see the booking (404), for a viewer who is its
+   * traveller rather than its host (403), and for a booking that is not waiting: one already decided, or expired.
+   * Declining frees the nights the request held.
+   */
+  private decide(id: string, hostId: string, outcome: 'confirmed' | 'declined'): Booking {
+    inTransaction(
+      this.database,
+      () => {
+        const now = Date.now();
+        expireRequests(this.database, now);
+        const row = this.database
+          .prepare('SELECT * FROM bookings WHERE id = ? AND (traveller_id = ? OR host_id = ?)')
+          .get(id, hostId, hostId) as unknown as Row | undefined;
+        if (!row) {
+          throw new Refusal(404, 'there is no such booking');
+        }
+        if (row.host_id !== hostId) {
+          throw new Refusal(403, 'only the host of a listing decides its requests');
+        }
+        const status = statusAt(row, now);
+        if (status === 'expired') {
+          throw new Refusal(409, 'the request has expired');
+        }
+        if (status !== 'requested') {
+          throw new Refusal(409, 'the booking is not waiting for a decision');
+        }
+        this.database.prepare('UPDATE bookings SET status = ?, expires_at = NULL WHERE id = ?').run(outcome, id);
+        if (outcome === 'declined') {
+          this.database.prepare('DELETE FROM booked_nights WHERE booking_id = ?').run(id);
+        }
+      },
+      'IMMEDIATE',
+    );
+    return this.get(id, hostId);
   }
 }

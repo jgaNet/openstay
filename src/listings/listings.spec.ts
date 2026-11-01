@@ -16,6 +16,8 @@ const DESCRIPTION = {
 const DEFAULT_STAY = { minNights: 1, maxNights: 365 };
 /** The tourist tax a listing has until its host declares one. */
 const DEFAULT_TAX = { touristTax: 0 };
+/** The booking mode a listing has until its host sets one: it books at once. */
+const DEFAULT_MODE = { bookingMode: 'instant' };
 
 interface Listing {
   id: string;
@@ -30,6 +32,7 @@ interface Listing {
   minNights: number;
   maxNights: number;
   touristTax: number;
+  bookingMode: string;
 }
 
 interface Account {
@@ -130,6 +133,7 @@ describe('creating a listing', () => {
       ...DESCRIPTION,
       ...DEFAULT_STAY,
       ...DEFAULT_TAX,
+      ...DEFAULT_MODE,
       status: 'draft',
     });
   });
@@ -253,6 +257,7 @@ describe('changing a listing', () => {
         ...replacement,
         ...DEFAULT_STAY,
         ...DEFAULT_TAX,
+        ...DEFAULT_MODE,
         status,
       });
     },
@@ -509,6 +514,7 @@ describe('what the application keeps', () => {
       ...DESCRIPTION,
       ...DEFAULT_STAY,
       ...DEFAULT_TAX,
+      ...DEFAULT_MODE,
       status: 'suspended',
     });
   });

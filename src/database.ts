@@ -87,11 +87,6 @@ export function openDatabase(path: string): DatabaseSync {
       booking_id TEXT NOT NULL REFERENCES bookings(id),
       PRIMARY KEY (listing_id, night)
     );
-    -- The nights a traveller cannot book: the host has blocked them, or a booking has taken them.
-    CREATE VIEW IF NOT EXISTS unavailable_nights AS
-      SELECT listing_id, night FROM blocked_nights
-      UNION
-      SELECT listing_id, night FROM booked_nights;
   `);
   // The columns a search reads: the city as it is compared, and when a listing was first published.
   addColumnIfMissing(database, 'listings', 'city_key', 'TEXT');
@@ -101,6 +96,22 @@ export function openDatabase(path: string): DatabaseSync {
   addColumnIfMissing(database, 'listings', 'max_nights', 'INTEGER NOT NULL DEFAULT 365');
   // The city's tourist tax per guest and per night, in cents: 0 until the host declares one.
   addColumnIfMissing(database, 'listings', 'tourist_tax', 'INTEGER NOT NULL DEFAULT 0');
+  // A request waits for its host until its expiry time, and a booking's mode is kept on the listing.
+  addColumnIfMissing(database, 'bookings', 'expires_at', 'TEXT');
+  addColumnIfMissing(database, 'listings', 'booking_mode', "TEXT NOT NULL DEFAULT 'instant'");
+
+  // The nights a traveller cannot book: the host has blocked them, a confirmed booking has taken them, or a request
+  // still waiting for the host holds them until its time passes. Recreated each time, so a database written before
+  // requests existed reads the same rule.
+  database.exec(`
+    DROP VIEW IF EXISTS unavailable_nights;
+    CREATE VIEW unavailable_nights AS
+      SELECT listing_id, night FROM blocked_nights
+      UNION
+      SELECT b.listing_id, b.night FROM booked_nights b JOIN bookings k ON k.id = b.booking_id
+       WHERE k.status = 'confirmed'
+          OR (k.status = 'requested' AND k.expires_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
+  `);
   const unkeyed = database.prepare('SELECT id, city FROM listings WHERE city_key IS NULL').all() as unknown as {
     id: string;
     city: string;
