@@ -86,6 +86,14 @@ export function openDatabase(path: string): DatabaseSync {
       max_nights INTEGER NOT NULL DEFAULT 365
     );
     CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, created_at);
+    -- An organisation a host runs listings through. A listing belongs to one at most, set when it is moved into it.
+    CREATE TABLE IF NOT EXISTS organisations (
+      id TEXT PRIMARY KEY,
+      owner_id TEXT NOT NULL REFERENCES accounts(id),
+      name TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS organisations_by_owner ON organisations (owner_id, created_at);
     CREATE TABLE IF NOT EXISTS blocked_nights (
       listing_id TEXT NOT NULL REFERENCES listings(id),
       night TEXT NOT NULL,
@@ -219,6 +227,8 @@ export function openDatabase(path: string): DatabaseSync {
     // A listing made before its arrival days has every day of the week for both: a stay may start and end on any day.
     ['check_in_days', `TEXT NOT NULL DEFAULT '${JSON.stringify(DAYS_OF_WEEK)}'`],
     ['check_out_days', `TEXT NOT NULL DEFAULT '${JSON.stringify(DAYS_OF_WEEK)}'`],
+    // A listing made before organisations belongs to none: the column is null until the host moves it into one.
+    ['organisation_id', 'TEXT REFERENCES organisations(id)'],
   ]);
   // A quote and a booking made before house rules existed show the defaults, the rules every listing had then.
   addColumnsMissing('quotes', [['house_rules', `TEXT NOT NULL DEFAULT '${JSON.stringify(DEFAULT_HOUSE_RULES)}'`]]);

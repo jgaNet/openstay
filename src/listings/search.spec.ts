@@ -129,6 +129,7 @@ describe('searching listings', () => {
             checkOutDays: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'],
           },
           location: null,
+          organisationId: null,
         },
       ]);
       expect((await send('GET', '/listings?city=Lisbon', undefined, traveller.token)).body).toEqual(reply.body);

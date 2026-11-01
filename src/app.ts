@@ -10,6 +10,8 @@ import { registerFavouriteRoutes } from './favourites/favourites.routes';
 import { HoldStore } from './holds/hold-store';
 import { registerHoldRoutes } from './holds/holds.routes';
 import { registerHostRoutes } from './hosts/hosts.routes';
+import { OrganisationStore } from './organisations/organisation-store';
+import { registerOrganisationRoutes } from './organisations/organisations.routes';
 import { NoticeSender } from './notices/notice-sender';
 import { NoticeStore } from './notices/notice-store';
 import { ListingStore } from './listings/listing-store';
@@ -82,6 +84,7 @@ export async function createApplication({
   const bookings = new BookingStore(db);
   const favourites = new FavouriteStore(db);
   const holds = new HoldStore(db);
+  const organisations = new OrganisationStore(db);
   const notices = new NoticeSender(new NoticeStore(db), notifyUrl);
 
   const server = Fastify();
@@ -100,6 +103,7 @@ export async function createApplication({
       registerFavouriteRoutes(api, favourites, listings, accounts);
       registerHoldRoutes(api, holds, listings, accounts, holdTtlSeconds);
       registerHostRoutes(api, bookings, listings, accounts);
+      registerOrganisationRoutes(api, organisations, listings, accounts);
     },
     { prefix: `/${apiPrefix}` },
   );

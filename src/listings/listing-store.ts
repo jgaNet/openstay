@@ -38,6 +38,7 @@ interface ListingRow {
   check_out_days: string;
   latitude: number | null;
   longitude: number | null;
+  organisation_id: string | null;
 }
 
 function toListing(row: ListingRow): Listing {
@@ -65,6 +66,7 @@ function toListing(row: ListingRow): Listing {
     },
     location:
       row.latitude === null || row.longitude === null ? null : { latitude: row.latitude, longitude: row.longitude },
+    organisationId: row.organisation_id,
   };
 }
 

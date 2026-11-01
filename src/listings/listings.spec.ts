@@ -117,6 +117,7 @@ describe('listings', () => {
             checkOutDays: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'],
           },
           location: null,
+          organisationId: null,
         },
       });
     });
@@ -219,6 +220,7 @@ describe('listings', () => {
             checkOutDays: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'],
           },
           location: null,
+          organisationId: null,
         },
       });
     });
@@ -362,6 +364,7 @@ describe('listings', () => {
           checkOutDays: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'],
         },
         location: null,
+        organisationId: null,
       });
     });
 
@@ -415,6 +418,7 @@ describe('listings', () => {
           checkOutDays: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'],
         },
         location: null,
+        organisationId: null,
       });
     });
   });

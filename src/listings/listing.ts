@@ -48,4 +48,6 @@ export interface Listing extends ListingDescription {
   readonly arrivalDays: ArrivalDays;
   /** Where the listing is, placed by its host. `null` until placed: such a listing is never found by an area. */
   readonly location: Location | null;
+  /** The organisation the listing was moved into, `null` while it is none. A listing belongs to one at most. */
+  readonly organisationId: string | null;
 }
