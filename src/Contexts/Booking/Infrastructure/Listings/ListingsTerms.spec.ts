@@ -1,6 +1,7 @@
 import {
   IPublishedListingQueries,
   PublishedListing,
+  PublishedListingFilters,
 } from '@Contexts/Listings/Domain/Listing/Ports/IPublishedListingQueries';
 import { IListingTermsQueries, ListingTermsRecord } from '@Contexts/Listings/Domain/Listing/Ports/IListingTermsQueries';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
@@ -26,10 +27,10 @@ const listing = (id: string, nightlyPrice: number): PublishedListing => ({
 
 /** Listings' read side as a double: it answers the listings it holds, in the order it holds them. */
 class PublishedListingsDouble implements IPublishedListingQueries {
-  asked: Array<{ city: string; guests: number }> = [];
+  asked: Array<{ city: string; guests: number; filters: PublishedListingFilters }> = [];
   constructor(private readonly held: PublishedListing[]) {}
-  async publishedIn(city: string, guests: number): Promise<PublishedListing[]> {
-    this.asked.push({ city, guests });
+  async publishedIn(city: string, guests: number, filters: PublishedListingFilters): Promise<PublishedListing[]> {
+    this.asked.push({ city, guests, filters });
     return this.held;
   }
 }
@@ -46,21 +47,23 @@ class TermsDouble implements IListingTermsQueries {
 
 const noTerms = new TermsDouble(undefined);
 
+const NO_FILTERS: PublishedListingFilters = { amenities: [], pets: false };
+
 describe('ListingsTerms', () => {
   it('keeps the order the read side gives, and adds and drops no listing', async () => {
     const held = [listing('first', 6000), listing('second', 6000), listing('third', 9500)];
     const terms = new ListingsTerms(new PublishedListingsDouble(held), noTerms);
 
-    const answer = await terms.publishedIn('Porto', 2);
+    const answer = await terms.publishedIn('Porto', 2, NO_FILTERS);
 
     expect(answer.map(each => each.id)).toEqual(['first', 'second', 'third']);
   });
 
   it("asks the read side for the city and the guests as they are, and answers in Booking's words", async () => {
     const read = new PublishedListingsDouble([listing('only', 7000)]);
-    const answer = await new ListingsTerms(read, noTerms).publishedIn('PORTO', 2);
+    const answer = await new ListingsTerms(read, noTerms).publishedIn('PORTO', 2, NO_FILTERS);
 
-    expect(read.asked).toEqual([{ city: 'PORTO', guests: 2 }]);
+    expect(read.asked).toEqual([{ city: 'PORTO', guests: 2, filters: NO_FILTERS }]);
     expect(answer).toEqual([
       {
         id: 'only',
@@ -81,8 +84,20 @@ describe('ListingsTerms', () => {
     ]);
   });
 
+  it('hands the filters to the read side as they are, and keeps what it answers', async () => {
+    const read = new PublishedListingsDouble([listing('kept', 4000)]);
+    const filters = { maxNightlyPrice: 5000, amenities: ['pool' as const], pets: true };
+
+    const answer = await new ListingsTerms(read, noTerms).publishedIn('Porto', 2, filters);
+
+    expect(read.asked).toEqual([{ city: 'Porto', guests: 2, filters }]);
+    expect(answer.map(each => each.id)).toEqual(['kept']);
+  });
+
   it('answers nothing when the read side holds nothing', async () => {
-    expect(await new ListingsTerms(new PublishedListingsDouble([]), noTerms).publishedIn('Porto', 1)).toEqual([]);
+    expect(
+      await new ListingsTerms(new PublishedListingsDouble([]), noTerms).publishedIn('Porto', 1, NO_FILTERS),
+    ).toEqual([]);
   });
 
   it('answers a listing by id as the caller may see it, and nothing when Listings hides it', async () => {

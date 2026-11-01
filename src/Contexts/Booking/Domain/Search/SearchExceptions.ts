@@ -55,3 +55,39 @@ export class GuestsOutOfRange extends Exception {
     });
   }
 }
+
+/** A highest nightly price is a whole number of cents, from 0 up. */
+export class MaxPriceInvalid extends Exception {
+  constructor({ maxPrice }: { maxPrice: string }) {
+    super({
+      service: SERVICE,
+      type: 'MaxPriceInvalid',
+      message: 'A highest nightly price is a whole number of cents, from 0 up',
+      context: { maxPrice },
+    });
+  }
+}
+
+/** A search names amenities of the list the application offers, separated by commas. */
+export class AmenityFilterUnknown extends Exception {
+  constructor({ amenity }: { amenity: string }) {
+    super({
+      service: SERVICE,
+      type: 'AmenityFilterUnknown',
+      message: 'A search names amenities of the list the application offers, separated by commas',
+      context: { amenity },
+    });
+  }
+}
+
+/** Whether pets are asked for is `true` or `false`; absent, nothing is filtered. */
+export class PetsFilterInvalid extends Exception {
+  constructor({ pets }: { pets: string }) {
+    super({
+      service: SERVICE,
+      type: 'PetsFilterInvalid',
+      message: 'Pets is true, to keep the listings that allow pets, or false, or absent',
+      context: { pets },
+    });
+  }
+}

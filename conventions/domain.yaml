@@ -123,6 +123,8 @@ contexts:
         meaning: nights a traveller keeps from everyone else for a little while, until released, used or past its time.
       - term: Conditions
         meaning: what a booking was accepted under, in versions; the first when it is made, one more with each change of its dates.
+      - term: Filter
+        meaning: a narrowing a search asks for (a highest nightly price, amenities, pets); it only removes listings and never changes their order.
   - id: Notifications
     purpose: >-
       Telling people what concerns them through an outside service that may refuse or fall silent, until it
@@ -153,7 +155,8 @@ relationships:
     mechanism: owned-port
     why: >-
       A quote freezes a listing's terms as they are when it is given, and search starts from the published
-      listings of a city. Booking asks for both through a port it owns (ListingTerms), and keeps what it read.
+      listings of a city. Booking asks for both through a port it owns (ListingTerms), and keeps what it read. The
+      search's filters (a highest price, amenities, pets) are asked through the same port (docs/adr/0013-search-filters-narrow-the-listings-at-the-port.md).
   - upstream: Booking
     downstream: Notifications
     patterns: [published-language, anti-corruption-layer]

@@ -1,4 +1,4 @@
-import { IListingTerms, ListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import { IListingTerms, ListingFilters, ListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import {
   IPublishedListingQueries,
   PublishedListing,
@@ -16,8 +16,8 @@ export class ListingsTerms implements IListingTerms {
     private readonly terms: IListingTermsQueries,
   ) {}
 
-  async publishedIn(city: string, guests: number): Promise<ListingTerms[]> {
-    const listed = await this.published.publishedIn(city, guests);
+  async publishedIn(city: string, guests: number, filters: ListingFilters): Promise<ListingTerms[]> {
+    const listed = await this.published.publishedIn(city, guests, { ...filters, amenities: [...filters.amenities] });
     return listed.map(toTerms);
   }
 

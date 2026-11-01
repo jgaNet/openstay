@@ -4,7 +4,7 @@ import { EventBus, ExecutionContext } from '@Architecture/Application';
 import { Role } from '@SharedKernel/Domain';
 
 import { IListingCalendarQueries } from '@Contexts/Booking/Application/Ports/IListingCalendarQueries';
-import { IListingTerms, ListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import { IListingTerms, ListingFilters, ListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { SearchListingsQueryHandler } from '@Contexts/Booking/Application/Queries/SearchListings/SearchListingsQueryHandler';
 
 const eventBus = { connect: jest.fn(), publish: jest.fn(), subscribe: jest.fn() } as EventBus;
@@ -32,11 +32,13 @@ const terms = (
 });
 
 /** Listings as a double: it answers the listings it was given, in the order it was given them, and records the question. */
+const NO_FILTERS: ListingFilters = { amenities: [], pets: false };
+
 class ListingTermsDouble implements IListingTerms {
-  asked: Array<{ city: string; guests: number }> = [];
+  asked: Array<{ city: string; guests: number; filters: ListingFilters }> = [];
   constructor(private readonly answer: ListingTerms[]) {}
-  async publishedIn(city: string, guests: number): Promise<ListingTerms[]> {
-    this.asked.push({ city, guests });
+  async publishedIn(city: string, guests: number, filters: ListingFilters): Promise<ListingTerms[]> {
+    this.asked.push({ city, guests, filters });
     return this.answer;
   }
   async visibleTo(): Promise<ListingTerms | undefined> {
@@ -76,7 +78,7 @@ describe('SearchListingsQueryHandler', () => {
 
     const result = await handlerWith(port).handle({ city: 'Lisbon' }, context);
 
-    expect(port.asked).toEqual([{ city: 'Lisbon', guests: 1 }]);
+    expect(port.asked).toEqual([{ city: 'Lisbon', guests: 1, filters: NO_FILTERS }]);
     expect(result.isSuccess()).toBe(true);
     if (result.isSuccess()) expect(result.data.map(listing => listing.id)).toEqual(['cheap', 'dear']);
   });
@@ -89,7 +91,7 @@ describe('SearchListingsQueryHandler', () => {
       context,
     );
 
-    expect(port.asked).toEqual([{ city: 'LISBON', guests: 3 }]);
+    expect(port.asked).toEqual([{ city: 'LISBON', guests: 3, filters: NO_FILTERS }]);
     expect(result.isSuccess() && result.data).toEqual([
       {
         id: 'a',
@@ -151,5 +153,29 @@ describe('SearchListingsQueryHandler', () => {
 
     expect(calendar.asked).toEqual([]);
     expect(result.isSuccess() && result.data.map(listing => listing.id)).toEqual(['tight']);
+  });
+
+  it('asks the port for the filters it was given, and answers what the port answers, in its order', async () => {
+    const port = new ListingTermsDouble([terms('cheap', 8000), terms('dear', 9000)]);
+
+    const result = await handlerWith(port).handle(
+      { city: 'Lisbon', maxPrice: '9000', amenities: 'wifi,kitchen', pets: 'true' },
+      context,
+    );
+
+    expect(port.asked).toEqual([
+      { city: 'Lisbon', guests: 1, filters: { maxNightlyPrice: 9000, amenities: ['wifi', 'kitchen'], pets: true } },
+    ]);
+    expect(result.isSuccess() && result.data.map(listing => listing.id)).toEqual(['cheap', 'dear']);
+  });
+
+  it('refuses a filter that makes no sense, with the rule, without asking the port', async () => {
+    const port = new ListingTermsDouble([terms('a', 9000)]);
+
+    const result = await handlerWith(port).handle({ city: 'Lisbon', maxPrice: '-1' }, context);
+
+    expect(result.isFailure()).toBe(true);
+    if (result.isFailure()) expect(result.error.type).toBe('MaxPriceInvalid');
+    expect(port.asked).toEqual([]);
   });
 });

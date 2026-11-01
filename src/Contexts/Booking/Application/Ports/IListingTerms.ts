@@ -1,3 +1,5 @@
+import { AmenityName } from '@SharedKernel/Domain';
+
 import { HouseRules } from '@Contexts/Booking/Domain/HouseRules';
 
 /**
@@ -25,18 +27,32 @@ export interface ListingTerms {
 }
 
 /**
+ * What a search narrows the listings by, in Booking's words. Each listing that does not pass it is left out; the
+ * ones that pass keep their order. Nothing here sorts or adds a listing.
+ */
+export interface ListingFilters {
+  /** The highest nightly price, in cents: a listing above it is left out. Absent, no price is a limit. */
+  maxNightlyPrice?: number;
+  /** Each of these, a listing must have. Empty, none is required. */
+  amenities: readonly AmenityName[];
+  /** When true, a listing must allow pets. */
+  pets: boolean;
+}
+
+/**
  * The listings Booking reads, owned by Booking and answered by an adapter over Listings' read side
  * (docs/adr/0003-search-reads-listings-through-a-port.md).
  */
 export interface IListingTerms {
   /**
-   * The published listings of this city, matched whatever its case, that take at least this many guests.
+   * The published listings of this city, matched whatever its case, that take at least this many guests and pass
+   * the filters (docs/adr/0013-search-filters-narrow-the-listings-at-the-port.md).
    *
    * ORDER — part of the answer, the same for everyone and never bought: the lowest nightly price first; then
    * the listing published first; then by id. Whoever answers keeps this order, and the caller never sorts.
    * The contract test of the adapter proves it.
    */
-  publishedIn(city: string, guests: number): Promise<ListingTerms[]>;
+  publishedIn(city: string, guests: number, filters: ListingFilters): Promise<ListingTerms[]>;
 
   /**
    * The listing with this id, when the caller sees it: a published one anyone sees; a draft, a suspended or an

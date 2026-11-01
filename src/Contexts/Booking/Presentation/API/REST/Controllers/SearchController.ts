@@ -11,6 +11,9 @@ export interface SearchQueryString {
   checkIn?: string;
   checkOut?: string;
   guests?: string;
+  maxPrice?: string;
+  amenities?: string;
+  pets?: string;
 }
 
 /**
@@ -25,10 +28,19 @@ export class SearchController {
   }
 
   async search(req: FastifyRequest<{ Querystring: SearchQueryString }>, reply: FastifyReply) {
-    const { city, checkIn, checkOut, guests } = req.query;
+    const { city, checkIn, checkOut, guests, maxPrice, amenities, pets } = req.query;
     const result = await this.#module.getQuery(SearchListingsQueryHandler).handle(
-      // A guest count that is not a number is read as NaN and refused by the domain, like any other.
-      { city, checkIn, checkOut, guests: guests === undefined ? undefined : Number(guests) },
+      // A guest count that is not a number is read as NaN and refused by the domain, like any other. The filters
+      // stay text: the domain reads them and refuses what makes no sense.
+      {
+        city,
+        checkIn,
+        checkOut,
+        guests: guests === undefined ? undefined : Number(guests),
+        maxPrice,
+        amenities,
+        pets,
+      },
       req.executionContext,
     );
     if (result.isFailure()) return this.refuse(reply, result.error);

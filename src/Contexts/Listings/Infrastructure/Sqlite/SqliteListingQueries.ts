@@ -3,6 +3,7 @@ import { ListingView } from '@Contexts/Listings/Application/ReadModel/ListingVie
 import {
   IPublishedListingQueries,
   PublishedListing,
+  PublishedListingFilters,
 } from '@Contexts/Listings/Domain/Listing/Ports/IPublishedListingQueries';
 import { IListingTermsQueries, ListingTermsRecord } from '@Contexts/Listings/Domain/Listing/Ports/IListingTermsQueries';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
@@ -64,19 +65,30 @@ export class SqliteListingQueries implements IListingQueries, IPublishedListingQ
   }
 
   /**
-   * The order is kept by the query itself (the lowest price, then the first publication, then the id), and
-   * the city is folded in code: SQLite folds only ASCII case, and a city is written in any alphabet.
+   * The order is kept by the query itself (the lowest price, then the first publication, then the id). The price
+   * and the pets are filtered by the query; the city is folded in code, since SQLite folds only ASCII case and a
+   * city is written in any alphabet; the amenities are read from each listing's list, which is kept in code too.
    */
-  async publishedIn(city: string, guests: number): Promise<PublishedListing[]> {
+  async publishedIn(city: string, guests: number, filters: PublishedListingFilters): Promise<PublishedListing[]> {
     const wanted = foldCase(city);
+    const clauses = ['status = ?', 'capacity >= ?'];
+    const values: Array<string | number> = [ListingStatus.PUBLISHED, guests];
+    if (filters.maxNightlyPrice !== undefined) {
+      clauses.push('nightly_price <= ?');
+      values.push(filters.maxNightlyPrice);
+    }
+    if (filters.pets) clauses.push('house_pets = 1');
     const rows = this.db.reader
       .prepare(
         `SELECT ${COLUMNS} FROM listings
-         WHERE status = ? AND capacity >= ?
+         WHERE ${clauses.join(' AND ')}
          ORDER BY nightly_price ASC, first_published_at ASC, id ASC`,
       )
-      .all(ListingStatus.PUBLISHED, guests) as ViewRow[];
-    return rows.filter(row => foldCase(row.city) === wanted).map(toView);
+      .all(...values) as ViewRow[];
+    return rows
+      .filter(row => foldCase(row.city) === wanted)
+      .map(toView)
+      .filter(listing => filters.amenities.every(name => listing.amenities.includes(name)));
   }
 }
 

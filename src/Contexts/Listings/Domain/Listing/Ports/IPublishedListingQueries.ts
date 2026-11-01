@@ -1,4 +1,6 @@
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
+import { AmenityName } from '@SharedKernel/Domain';
+
 import { HouseRulesFields } from '@Contexts/Listings/Domain/Listing/HouseRules';
 
 /**
@@ -23,15 +25,27 @@ export interface PublishedListing {
 }
 
 /**
+ * What a caller narrows the published listings by. A listing that does not pass it is left out; the order is kept.
+ */
+export interface PublishedListingFilters {
+  /** The highest nightly price, in cents. Absent, no price is a limit. */
+  maxNightlyPrice?: number;
+  /** Each of these, a listing must have. Empty, none is required. */
+  amenities: readonly AmenityName[];
+  /** When true, a listing must allow pets (its house rules). */
+  pets: boolean;
+}
+
+/**
  * The read side Booking's search is answered from (docs/adr/0003-search-reads-listings-through-a-port.md).
  * It lives in Listings' Domain because Infrastructure of another context may read a context's Domain and
  * not its Application; the adapter over it sits in Booking's Infrastructure.
  */
 export interface IPublishedListingQueries {
   /**
-   * The published listings of this city that take at least this many guests, in this order: the lowest
-   * nightly price first, then the one published first, then by id. The city is matched whatever its case.
-   * The order is part of the answer: a caller relies on it and never sorts.
+   * The published listings of this city that take at least this many guests and pass the filters, in this
+   * order: the lowest nightly price first, then the one published first, then by id. The city is matched whatever
+   * its case. The order is part of the answer: a caller relies on it and never sorts.
    */
-  publishedIn(city: string, guests: number): Promise<PublishedListing[]>;
+  publishedIn(city: string, guests: number, filters: PublishedListingFilters): Promise<PublishedListing[]>;
 }

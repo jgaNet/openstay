@@ -1,6 +1,7 @@
 // The shapes of the query and the answer, by type and by the fields a search may name. Every query value is
 // text on the wire; whether a value is allowed (a city, a real day, a stay of at least one night, a number of
-// guests of 1 or more) is the domain's to refuse, with its own name, not the schema's.
+// guests of 1 or more, a highest price in cents, amenities of the list, pets true or false) is the domain's to
+// refuse, with its own name, not the schema's.
 
 export const SearchQuerySchema = {
   type: 'object',
@@ -9,6 +10,9 @@ export const SearchQuerySchema = {
     checkIn: { type: 'string' },
     checkOut: { type: 'string' },
     guests: { type: 'string' },
+    maxPrice: { type: 'string' },
+    amenities: { type: 'string' },
+    pets: { type: 'string' },
   },
 };
 

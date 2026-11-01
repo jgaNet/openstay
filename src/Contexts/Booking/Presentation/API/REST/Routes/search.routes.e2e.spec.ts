@@ -163,4 +163,41 @@ describe('the search API', () => {
     expect(stay.status).toBe(200);
     expect(stay.body.map((each: { id: string }) => each.id)).toEqual([listing]);
   });
+
+  it('narrows the search by a highest price, amenities and pets, and keeps the order', async () => {
+    const api = await boot();
+    const token = await hostToken(api);
+    const plain = await publish(api, token, { nightlyPrice: 8000 });
+    const pool = await publish(api, token, { nightlyPrice: 9000 });
+    const dear = await publish(api, token, { nightlyPrice: 15000 });
+    const rules = { pets: true, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' };
+    expect((await call(api, 'PUT', `/listings/${pool}/amenities`, { amenities: ['pool', 'wifi'] }, token)).status).toBe(
+      204,
+    );
+    expect((await call(api, 'PUT', `/listings/${dear}/amenities`, { amenities: ['pool'] }, token)).status).toBe(204);
+    expect((await call(api, 'PUT', `/listings/${pool}/house-rules`, rules, token)).status).toBe(204);
+
+    const found = async (filters: string) => {
+      const response = await call(api, 'GET', `/listings?city=Lisbon${filters}`);
+      expect(response.status).toBe(200);
+      return response.body.map((listing: { id: string }) => listing.id);
+    };
+
+    expect(await found('')).toEqual([plain, pool, dear]);
+    expect(await found('&maxPrice=9000')).toEqual([plain, pool]);
+    expect(await found('&amenities=pool')).toEqual([pool, dear]);
+    expect(await found('&amenities=pool,wifi')).toEqual([pool]);
+    expect(await found('&pets=true')).toEqual([pool]);
+    expect(await found('&pets=false')).toEqual([plain, pool, dear]);
+  });
+
+  it('answers 400 for a filter that makes no sense, and names the rule', async () => {
+    const api = await boot();
+
+    for (const filter of ['maxPrice=-1', 'maxPrice=cheap', 'amenities=sauna', 'amenities=wifi,', 'pets=yes']) {
+      const refused = await call(api, 'GET', `/listings?city=Lisbon&${filter}`);
+      expect(refused.status).toBe(400);
+      expect(refused.body.message).toEqual(expect.any(String));
+    }
+  });
 });

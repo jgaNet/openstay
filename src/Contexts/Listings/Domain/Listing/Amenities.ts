@@ -1,20 +1,7 @@
 import { IResult, Result, ValueObject } from '@Architecture/Domain';
+import { AMENITIES, AmenityName } from '@SharedKernel/Domain';
 
 import { AmenityRepeated, AmenityUnknown } from '@Contexts/Listings/Domain/Listing/AmenitiesExceptions';
-
-/** The amenities a host may declare, in the order the product lists them. Nothing else is one. */
-export const AMENITIES = [
-  'wifi',
-  'kitchen',
-  'parking',
-  'washer',
-  'air-conditioning',
-  'heating',
-  'pool',
-  'workspace',
-] as const;
-
-export type AmenityName = (typeof AMENITIES)[number];
 
 export interface AmenitiesFields {
   names: AmenityName[];
