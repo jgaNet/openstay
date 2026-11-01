@@ -44,6 +44,12 @@ export function registerBookingRoutes(server: FastifyInstance, accounts: Account
     return reply.code(200).send(bookings.read(actor, id));
   });
 
+  server.get('/bookings/:id/history', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const actor = signIn(request.headers.authorization, 'sign in to read a booking’s history');
+    return reply.code(200).send(bookings.history(actor, id));
+  });
+
   server.get('/listings/:id/bookings', async (request, reply) => {
     const { id } = request.params as { id: string };
     const actor = signIn(request.headers.authorization, 'sign in to see a listing’s bookings');

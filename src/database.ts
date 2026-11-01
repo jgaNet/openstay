@@ -195,6 +195,32 @@ export const MIGRATIONS: readonly string[] = [
      SELECT listing_id, night, booking_id FROM booked_nights_kept;
    DROP TABLE booked_nights_kept;
    CREATE INDEX booked_nights_by_booking ON booked_nights (booking_id);`,
+  `-- Every change of a booking's state is kept, in the order it happened (\`seq\`): the \`status\` it changed to, the
+   -- account that made the change (\`by_account_id\`, null when nobody did: an instant booking, an expiry) and \`at\`.
+   -- Bookings made before this migration get one entry: the state they were in. Only what the booking row keeps is
+   -- known of them: who requested, declined or cancelled it, and when a cancellation happened. Otherwise the entry is
+   -- dated by when the booking was made, and a confirmed booking's \`by_account_id\` is null whether or not it was accepted.
+   CREATE TABLE booking_history (
+     seq           INTEGER PRIMARY KEY,
+     booking_id    TEXT NOT NULL REFERENCES bookings (id),
+     status        TEXT NOT NULL CHECK (status IN ('requested', 'confirmed', 'declined', 'expired', 'cancelled')),
+     by_account_id TEXT REFERENCES accounts (id),
+     at            TEXT NOT NULL
+   );
+   CREATE INDEX booking_history_by_booking ON booking_history (booking_id, seq);
+   INSERT INTO booking_history (booking_id, status, by_account_id, at)
+     SELECT id,
+            status,
+            CASE
+              WHEN status = 'requested' THEN traveller_id
+              WHEN status = 'declined' THEN host_id
+              WHEN status = 'cancelled' AND cancelled_by = 'traveller' THEN traveller_id
+              WHEN status = 'cancelled' THEN host_id
+              ELSE NULL
+            END,
+            CASE WHEN status = 'cancelled' THEN cancelled_at ELSE created_at END
+       FROM bookings
+      ORDER BY created_at, rowid;`,
 ];
 
 /**

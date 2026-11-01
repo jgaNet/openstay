@@ -147,4 +147,80 @@ describe('the database', () => {
       refundable: 18000,
     });
   });
+
+  it('gives each booking of a file made before booking history one entry, the state it was in, and keeps it once when the file is opened again', () => {
+    const path = join(folder, 'before-history.db');
+    // The schema as it stood before booking history: the first nine migrations, then one booking in each state.
+    const before = new DatabaseSync(path);
+    for (const migration of MIGRATIONS.slice(0, 9)) {
+      before.exec(migration);
+    }
+    before.exec(`
+      PRAGMA user_version = 9;
+      INSERT INTO accounts VALUES ('host', 'host@example.com', 'x', '["host"]', '2026-01-01T00:00:00.000Z');
+      INSERT INTO accounts VALUES ('guest', 'guest@example.com', 'x', '["traveller"]', '2026-01-01T00:00:00.000Z');
+      INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy,
+                            status, created_at, published_at)
+        VALUES ('loft', 'host', 'Loft', 'Lisbon', 2, 9000, 0, 'flexible', 'published',
+                '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z');
+      INSERT INTO quotes VALUES ('quote', 'loft', 'guest', '2027-01-10', '2027-01-12', 2, 2, '[]', 18000, 'flexible',
+                                 '2027-01-01T00:30:00.000Z', '2027-01-01T00:00:00.000Z');
+      INSERT INTO bookings (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, nights,
+                            lines_json, total, cancellation_policy, status, expires_at, created_at)
+        VALUES ('asked', 'quote', 'loft', 'guest', 'host', '2027-01-10', '2027-01-12', 2, 2, '[]', 18000, 'flexible',
+                'requested', '2027-01-02T00:00:00.000Z', '2027-01-01T00:00:00.000Z');
+      INSERT INTO bookings (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, nights,
+                            lines_json, total, cancellation_policy, status, created_at)
+        VALUES ('declined', 'quote', 'loft', 'guest', 'host', '2027-01-10', '2027-01-12', 2, 2, '[]', 18000, 'flexible',
+                'declined', '2027-01-01T00:00:01.000Z');
+      INSERT INTO bookings (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, nights,
+                            lines_json, total, cancellation_policy, status, created_at)
+        VALUES ('instant', 'quote', 'loft', 'guest', 'host', '2027-01-10', '2027-01-12', 2, 2, '[]', 18000, 'flexible',
+                'confirmed', '2027-01-01T00:00:02.000Z');
+      INSERT INTO bookings (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, nights,
+                            lines_json, total, cancellation_policy, status, created_at, cancelled_by, cancelled_at, refundable)
+        VALUES ('cancelled-by-host', 'quote', 'loft', 'guest', 'host', '2027-01-10', '2027-01-12', 2, 2, '[]', 18000,
+                'flexible', 'cancelled', '2027-01-01T00:00:03.000Z', 'host', '2027-01-05T10:00:00.000Z', 18000);
+      INSERT INTO bookings (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, nights,
+                            lines_json, total, cancellation_policy, status, created_at)
+        VALUES ('lapsed', 'quote', 'loft', 'guest', 'host', '2027-01-10', '2027-01-12', 2, 2, '[]', 18000, 'flexible',
+                'expired', '2027-01-01T00:00:04.000Z');
+      INSERT INTO bookings (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, nights,
+                            lines_json, total, cancellation_policy, status, created_at, cancelled_by, cancelled_at, refundable)
+        VALUES ('cancelled-by-traveller', 'quote', 'loft', 'guest', 'host', '2027-01-10', '2027-01-12', 2, 2, '[]',
+                18000, 'flexible', 'cancelled', '2027-01-01T00:00:05.000Z', 'traveller', '2027-01-06T10:00:00.000Z', 0);
+    `);
+    before.close();
+
+    const read = () => {
+      const database = openDatabase(path);
+      try {
+        return database.prepare('SELECT booking_id, status, by_account_id, at FROM booking_history ORDER BY seq').all();
+      } finally {
+        database.close();
+      }
+    };
+    const history = read();
+    const again = read();
+
+    expect(history).toEqual([
+      { booking_id: 'asked', status: 'requested', by_account_id: 'guest', at: '2027-01-01T00:00:00.000Z' },
+      { booking_id: 'declined', status: 'declined', by_account_id: 'host', at: '2027-01-01T00:00:01.000Z' },
+      { booking_id: 'instant', status: 'confirmed', by_account_id: null, at: '2027-01-01T00:00:02.000Z' },
+      {
+        booking_id: 'cancelled-by-host',
+        status: 'cancelled',
+        by_account_id: 'host',
+        at: '2027-01-05T10:00:00.000Z',
+      },
+      { booking_id: 'lapsed', status: 'expired', by_account_id: null, at: '2027-01-01T00:00:04.000Z' },
+      {
+        booking_id: 'cancelled-by-traveller',
+        status: 'cancelled',
+        by_account_id: 'guest',
+        at: '2027-01-06T10:00:00.000Z',
+      },
+    ]);
+    expect(again).toEqual(history);
+  });
 });

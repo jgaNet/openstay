@@ -10,6 +10,7 @@ import { QuoteLine, Quotes } from '../quotes/quotes';
 import { secondsFromEnvironment } from '../seconds';
 import { Cancellation, CancelledBy, Refund, refundableOf } from './cancellation';
 import { releaseExpiredRequests } from './expiry';
+import { BookingEvent, readBookingHistory, recordBookingEvent } from './history';
 
 const MAX_IDEMPOTENCY_KEY_LENGTH = 255;
 
@@ -52,6 +53,11 @@ export interface Booking {
   cancellation?: Cancellation;
   /** The refund of a cancelled booking: what is owed back, which is never paid through the platform yet. */
   refund?: Refund;
+  /**
+   * The other party's email, for the one who reads the booking: the host's, for its traveller, and the traveller's, for
+   * its host. Only a booking that was confirmed has it, so a request that was declined or expired never shows it.
+   */
+  contact?: { email: string };
 }
 
 /**
@@ -88,13 +94,26 @@ interface BookingRow {
   cancelled_by: CancelledBy | null;
   cancelled_at: string | null;
   refundable: number | null;
+  traveller_email: string;
+  host_email: string;
 }
 
-/** The booking as it stands at `at` (an ISO time): a waiting request whose time has passed reads as expired. */
-function toBooking(row: BookingRow, at: string): Booking {
+/** Each booking with the emails of its two parties, which the contact of a confirmed booking shows. */
+const BOOKING_ROWS = `SELECT b.*, traveller.email AS traveller_email, host.email AS host_email
+   FROM bookings AS b
+   JOIN accounts AS traveller ON traveller.id = b.traveller_id
+   JOIN accounts AS host ON host.id = b.host_id`;
+
+/**
+ * The booking as it stands at `at` (an ISO time), read by `viewer`: a waiting request whose time has passed reads as
+ * expired. A confirmed booking, cancelled or not, gives the viewer the other party's email.
+ */
+function toBooking(row: BookingRow, at: string, viewer: Account): Booking {
   const lapsed = row.status === 'requested' && row.expires_at !== null && row.expires_at <= at;
   const status = lapsed ? 'expired' : row.status;
   const cancelled = row.status === 'cancelled';
+  const confirmed = status === 'confirmed' || status === 'cancelled';
+  const counterpartEmail = viewer.id === row.traveller_id ? row.host_email : row.traveller_email;
   return {
     id: row.id,
     listingId: row.listing_id,
@@ -114,6 +133,7 @@ function toBooking(row: BookingRow, at: string): Booking {
           refund: { amount: row.refundable!, status: 'owed' as const },
         }
       : {}),
+    ...(confirmed ? { contact: { email: counterpartEmail } } : {}),
   };
 }
 
@@ -168,6 +188,7 @@ export class Bookings {
       }
 
       const id = randomUUID();
+      const created = now();
       const requested = listing.bookingMode === 'request';
       const expiresAt = requested ? new Date(Date.now() + this.requestTtlSeconds * 1000).toISOString() : null;
       this.database
@@ -193,7 +214,7 @@ export class Bookings {
           requested ? 'requested' : 'confirmed',
           expiresAt,
           idempotencyKey ?? null,
-          now(),
+          created,
         );
       const holdNight = this.database.prepare(
         'INSERT INTO booked_nights (listing_id, night, booking_id) VALUES (?, ?, ?)',
@@ -208,6 +229,12 @@ export class Bookings {
         }
         throw error;
       }
+      // A request starts as the traveller's change; a booking confirmed at once has no one who made it.
+      recordBookingEvent(
+        this.database,
+        id,
+        requested ? { status: 'requested', by: actor.id, at: created } : { status: 'confirmed', by: null, at: created },
+      );
       return id;
     });
   }
@@ -218,7 +245,22 @@ export class Bookings {
     if (row === undefined) {
       throw new HttpError(404, 'no such booking');
     }
-    return toBooking(row, now());
+    return toBooking(row, now(), actor);
+  }
+
+  /**
+   * The history of a booking, the oldest change first: each state it went to, who made the change (`null` when nobody
+   * did) and when. The traveller and the host read it; anyone else is `404`. A waiting request whose time has passed is
+   * expired first, so its history shows the expiry too.
+   */
+  history(actor: Account, id: string): BookingEvent[] {
+    return this.inTransaction(() => {
+      releaseExpiredRequests(this.database, new Date());
+      if (this.visibleRow(actor, id) === undefined) {
+        throw new HttpError(404, 'no such booking');
+      }
+      return readBookingHistory(this.database, id);
+    });
   }
 
   /**
@@ -273,16 +315,17 @@ export class Bookings {
           `UPDATE bookings SET status = 'cancelled', cancelled_by = ?, cancelled_at = ?, refundable = ? WHERE id = ?`,
         )
         .run(by, at.toISOString(), refundable, id);
-      return toBooking(this.visibleRow(actor, id)!, at.toISOString());
+      recordBookingEvent(this.database, id, { status: 'cancelled', by: actor.id, at: at.toISOString() });
+      return toBooking(this.visibleRow(actor, id)!, at.toISOString(), actor);
     });
   }
 
   /** The traveller's own bookings, the most recently made first. */
   listMine(actor: Account): Booking[] {
     const rows = this.database
-      .prepare('SELECT * FROM bookings WHERE traveller_id = ? ORDER BY created_at DESC, rowid DESC')
+      .prepare(`${BOOKING_ROWS} WHERE b.traveller_id = ? ORDER BY b.created_at DESC, b.rowid DESC`)
       .all(actor.id) as unknown as BookingRow[];
-    return rows.map(row => toBooking(row, now()));
+    return rows.map(row => toBooking(row, now(), actor));
   }
 
   /**
@@ -298,15 +341,15 @@ export class Bookings {
       throw new HttpError(403, 'only its host can see its bookings');
     }
     const rows = this.database
-      .prepare('SELECT * FROM bookings WHERE listing_id = ? ORDER BY created_at DESC, rowid DESC')
+      .prepare(`${BOOKING_ROWS} WHERE b.listing_id = ? ORDER BY b.created_at DESC, b.rowid DESC`)
       .all(listingId) as unknown as BookingRow[];
-    return rows.map(row => toBooking(row, now()));
+    return rows.map(row => toBooking(row, now(), actor));
   }
 
   /** The booking a signed-in account may see: its traveller's or its host's. Anything else is not visible. */
   private visibleRow(actor: Account, id: string): BookingRow | undefined {
     return this.database
-      .prepare('SELECT * FROM bookings WHERE id = ? AND (traveller_id = ? OR host_id = ?)')
+      .prepare(`${BOOKING_ROWS} WHERE b.id = ? AND (b.traveller_id = ? OR b.host_id = ?)`)
       .get(id, actor.id, actor.id) as unknown as BookingRow | undefined;
   }
 
@@ -336,7 +379,12 @@ export class Bookings {
         this.database.prepare('DELETE FROM booked_nights WHERE booking_id = ?').run(id);
         this.database.prepare(`UPDATE bookings SET status = 'declined', expires_at = NULL WHERE id = ?`).run(id);
       }
-      return toBooking(this.visibleRow(actor, id)!, at.toISOString());
+      recordBookingEvent(this.database, id, {
+        status: decision === 'accept' ? 'confirmed' : 'declined',
+        by: actor.id,
+        at: at.toISOString(),
+      });
+      return toBooking(this.visibleRow(actor, id)!, at.toISOString(), actor);
     });
   }
 

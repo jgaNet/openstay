@@ -175,6 +175,7 @@ describe('booking a quote', () => {
         total: quote.total,
         cancellationPolicy: 'moderate',
         status: 'confirmed',
+        contact: { email: expect.any(String) },
       });
       expect(read.body.lines).toEqual([
         { label: 'Nights', for: 'host', amount: 36000 },
