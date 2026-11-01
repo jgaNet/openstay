@@ -31,6 +31,8 @@ type Row = {
   check_out_before: string;
   latitude: number | null;
   longitude: number | null;
+  weekly_discount_percent: number;
+  monthly_discount_percent: number;
 };
 
 /** The listings' read models, read from the table the aggregates are saved to. Created by SqliteListings. */
@@ -117,6 +119,7 @@ function toView(row: Row): ListingView {
     },
     location:
       row.latitude === null || row.longitude === null ? null : { latitude: row.latitude, longitude: row.longitude },
+    discounts: { weeklyPercent: row.weekly_discount_percent, monthlyPercent: row.monthly_discount_percent },
   };
 }
 

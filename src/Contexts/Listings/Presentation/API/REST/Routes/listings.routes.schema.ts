@@ -54,6 +54,13 @@ export const GetNightlyPricesQuerySchema = {
   properties: NightRangeProperties,
 } as const;
 
+/** The shape only: each discount is a whole percentage, which is the domain's to refuse when it is out of 0 to 50. */
+export const SetDiscountsBodySchema = {
+  type: 'object',
+  required: ['weeklyPercent', 'monthlyPercent'],
+  properties: { weeklyPercent: { type: 'number' }, monthlyPercent: { type: 'number' } },
+} as const;
+
 /** The shape only: the latitude and the longitude are numbers of degrees, which is the domain's to refuse when out of range. */
 export const LocateListingBodySchema = {
   type: 'object',
@@ -126,6 +133,13 @@ const LocationSchema = {
   properties: { latitude: { type: 'number' }, longitude: { type: 'number' } },
 } as const;
 
+/** The weekly and the monthly discounts a listing shows, each a whole percentage: 0 until its host sets them. */
+const DiscountsSchema = {
+  type: 'object',
+  required: ['weeklyPercent', 'monthlyPercent'],
+  properties: { weeklyPercent: { type: 'number' }, monthlyPercent: { type: 'number' } },
+} as const;
+
 const ListingProperties = {
   id: { type: 'string' },
   hostId: { type: 'string' },
@@ -143,6 +157,7 @@ const ListingProperties = {
   amenities: { type: 'array', items: { type: 'string' } },
   houseRules: HouseRulesSchema,
   location: LocationSchema,
+  discounts: DiscountsSchema,
 } as const;
 
 const ListingSchema = {

@@ -14,6 +14,7 @@ import {
   SetStayLimitsBodySchema,
   SetSeasonalPriceBodySchema,
   ClearSeasonalPricesBodySchema,
+  SetDiscountsBodySchema,
   GetNightlyPricesQuerySchema,
   GetNightlyPricesResSchema,
   DraftListingBodySchema,
@@ -57,6 +58,12 @@ export const listingRoutes = function (
     '/listings/:id/seasonal-prices/clear',
     { schema: { tags: ['listings'], body: ClearSeasonalPricesBodySchema, response: ActionResSchema } },
     controller.clearSeasonalPrices.bind(controller),
+  );
+
+  fastify.put(
+    '/listings/:id/discounts',
+    { schema: { tags: ['listings'], body: SetDiscountsBodySchema, response: ActionResSchema } },
+    controller.setDiscounts.bind(controller),
   );
 
   fastify.put(

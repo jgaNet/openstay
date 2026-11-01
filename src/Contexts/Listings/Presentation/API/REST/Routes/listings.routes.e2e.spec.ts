@@ -393,3 +393,43 @@ describe('Seasonal prices: POST /v1/listings/{id}/seasonal-prices, its clear, an
     expect(await (await request('GET', `/listings/${id}/prices?from=2027-08-01&to=2027-08-03`)).json()).toHaveLength(2);
   });
 });
+
+describe('PUT /v1/listings/{id}/discounts, and the discounts GET /v1/listings/{id} reads', () => {
+  it('is none until a host sets them; the host sets a weekly and a monthly discount, which read back on the listing', async () => {
+    const host = await accountWith('host.discounts@example.com', ['host']);
+    const id = ((await command('POST', '/listings', flat, host)).result as { id: string }).id;
+    await command('POST', `/listings/${id}/publish`, undefined, host);
+
+    const before = (await (await request('GET', `/listings/${id}`)).json()) as { discounts: unknown };
+    expect(before.discounts).toEqual({ weeklyPercent: 0, monthlyPercent: 0 });
+
+    expect(
+      (await command('PUT', `/listings/${id}/discounts`, { weeklyPercent: 10, monthlyPercent: 25 }, host)).status,
+    ).toBe('SUCCESS');
+
+    const after = (await (await request('GET', `/listings/${id}`)).json()) as { discounts: unknown };
+    expect(after.discounts).toEqual({ weeklyPercent: 10, monthlyPercent: 25 });
+  });
+
+  it('refuses a percentage outside 0 to 50 as the operation error, a body that is not whole numbers with 400, and a stranger', async () => {
+    const host = await accountWith('host.discounts.values@example.com', ['host']);
+    const stranger = await accountWith('stranger.discounts@example.com', ['host']);
+    const id = ((await command('POST', '/listings', flat, host)).result as { id: string }).id;
+    await command('POST', `/listings/${id}/publish`, undefined, host);
+
+    for (const body of [
+      { weeklyPercent: 51, monthlyPercent: 0 },
+      { weeklyPercent: 0, monthlyPercent: -1 },
+      { weeklyPercent: 12.5, monthlyPercent: 0 },
+    ]) {
+      expect((await command('PUT', `/listings/${id}/discounts`, body, host)).status).toBe('ERROR');
+    }
+    expect(
+      (await command('PUT', `/listings/${id}/discounts`, { weeklyPercent: 10, monthlyPercent: 10 }, stranger)).status,
+    ).toBe('ERROR');
+    expect((await request('PUT', `/listings/${id}/discounts`, { weeklyPercent: 10 }, host)).status).toBe(400);
+
+    const read = (await (await request('GET', `/listings/${id}`)).json()) as { discounts: unknown };
+    expect(read.discounts).toEqual({ weeklyPercent: 0, monthlyPercent: 0 });
+  });
+});

@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: discounts
 intent: A host gives a discount on longer stays, weekly and monthly; a quote shows the one that applies as a line of its own.
-done: false
+done: true
 hotSpots:
 - question: Who decides which discount applies?
   decision: 'The quote, in Booking: monthly from 28 nights, else weekly from 7, on the nights only, its amount rounded down

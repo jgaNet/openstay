@@ -14,6 +14,7 @@ import {
 } from './QuoteExceptions';
 import { HouseRules, QuoteLine } from './QuoteReadModels';
 import { QuoteStay } from './QuoteStay';
+import { stayDiscountLine, StayDiscounts } from './StayDiscount';
 
 /** The price of one night of a stay, YYYY-MM-DD, in cents: what the listing takes for it when the quote is given. */
 export interface QuotedNight {
@@ -38,6 +39,8 @@ export interface QuotedListing {
   houseRules: HouseRules;
   /** The price of each night of the stay, as the listing states them today: the quote sums them into its nights line. */
   nightlyPrices: QuotedNight[];
+  /** The weekly and the monthly discounts as the listing states them today: the quote computes the one that applies. */
+  discounts: StayDiscounts;
 }
 
 export interface QuoteSnapshot {
@@ -127,8 +130,10 @@ export class Quote extends AggregateRoot {
       return sum + price;
     }, 0);
 
+    const discount = stayDiscountLine(nights, nightsAmount, listing.discounts);
     const lines: QuoteLine[] = [
       { label: 'Nights', for: 'host', amount: nightsAmount },
+      ...(discount ? [discount] : []),
       { label: 'Cleaning fee', for: 'host', amount: listing.cleaningFee },
       { label: 'Tourist tax', for: 'external', amount: stay.guests * nights * listing.touristTax },
       { label: 'Platform share', for: 'platform', amount: 0 },

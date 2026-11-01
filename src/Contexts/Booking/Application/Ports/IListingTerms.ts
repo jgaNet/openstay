@@ -39,6 +39,8 @@ export interface ListingTerms {
   bookingMode: string;
   /** The house rules the listing states: a quote freezes them as they are when it is given. */
   houseRules: HouseRules;
+  /** The weekly and the monthly discounts, each a whole percentage; 0 and 0 until the host sets them. */
+  discounts: { weeklyPercent: number; monthlyPercent: number };
   /** The price of each night of the span asked of `findById`, in date order; empty when no span is asked, as for a search. */
   nightlyPrices: NightPrice[];
 }
@@ -59,6 +61,9 @@ export interface ListingTerms {
  * `findById` with a span also answers the price of each night of it (ADR 18): a season's price where one prices the
  * night, the listing's nightly price where none does, in date order. A quote reads them to price each night of its stay,
  * and freezes them with the rest of the terms. Without a span the answer carries no nightly prices.
+ *
+ * Every answer carries the listing's discounts (ADR 19): the percentages the host declared, which a quote reads and
+ * freezes; which discount a stay takes is Booking's, decided by the quote.
  */
 export interface IListingTerms {
   findPublished(place: SearchPlace, guests: number, filters: SearchFilters): Promise<ListingTerms[]>;

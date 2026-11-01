@@ -21,6 +21,7 @@ const listing: QuotedListing = {
   maxNights: 30,
   touristTax: 500,
   houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
+  discounts: { weeklyPercent: 0, monthlyPercent: 0 },
   nightlyPrices,
 };
 
@@ -152,5 +153,38 @@ describe('QuoteStay', () => {
   it('counts its nights, from the check-in up to the check-out', () => {
     expect(stay('2027-03-02', '2027-03-05').nights).toBe(3);
     expect(stay('2027-03-02', '2027-03-05').nightList).toEqual(['2027-03-02', '2027-03-03', '2027-03-04']);
+  });
+});
+
+describe('Quote discounts', () => {
+  const sevenNights = stay('2027-03-02', '2027-03-09');
+  const twentyEightNights = stay('2027-03-02', '2027-03-30');
+  const discounted = { weeklyPercent: 10, monthlyPercent: 20 };
+
+  it('adds the discount that applies as a named line for the host, after the nights, and the total is the sum', () => {
+    const quote = give({ discounts: discounted }, { stay: sevenNights }).data as Quote;
+
+    expect(quote.lines).toEqual([
+      { label: 'Nights', for: 'host', amount: 70000 },
+      { label: 'Weekly discount', for: 'host', amount: -7000 },
+      { label: 'Cleaning fee', for: 'host', amount: 2000 },
+      { label: 'Tourist tax', for: 'external', amount: 2 * 7 * 500 },
+      { label: 'Platform share', for: 'platform', amount: 0 },
+    ]);
+    expect(quote.lines.reduce((sum, line) => sum + line.amount, 0)).toBe(70000 - 7000 + 2000 + 7000);
+  });
+
+  it('applies the monthly discount to a 28-night stay, and leaves the cleaning fee and the tourist tax alone', () => {
+    const quote = give({ discounts: discounted }, { stay: twentyEightNights }).data as Quote;
+
+    expect(quote.lines[1]).toEqual({ label: 'Monthly discount', for: 'host', amount: -56000 });
+    expect(quote.lines.find(line => line.label === 'Cleaning fee')?.amount).toBe(2000);
+    expect(quote.lines.find(line => line.label === 'Tourist tax')?.amount).toBe(2 * 28 * 500);
+  });
+
+  it('has no discount line for a stay shorter than 7 nights', () => {
+    const quote = give({ discounts: discounted }).data as Quote;
+
+    expect(quote.lines.map(line => line.label)).toEqual(['Nights', 'Cleaning fee', 'Tourist tax', 'Platform share']);
   });
 });

@@ -256,3 +256,15 @@ export class InvalidSeasonalNightlyPrice extends Exception {
     });
   }
 }
+
+/** A discount is a whole percentage from 0 to 50, for the weekly stay and for the monthly one. */
+export class InvalidDiscountPercent extends Exception {
+  constructor(which: 'weeklyPercent' | 'monthlyPercent', value: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidDiscountPercent',
+      message: 'A discount is a whole percentage from 0 to 50',
+      context: { [which]: value },
+    });
+  }
+}

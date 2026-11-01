@@ -239,3 +239,52 @@ describe('A quote under seasonal prices', () => {
     expect(nightsLine((await read(before, traveller)).body)).toBe(30000);
   });
 });
+
+describe('A quote under the discounts of a host', () => {
+  it('takes the weekly discount from 7 nights and the monthly one from 28 instead, on the nights only; a quote given before keeps what it showed', async () => {
+    const host = await account('host-quote-discounts@example.com', ['host']);
+    const traveller = await account('traveller-quote-discounts@example.com', ['traveller']);
+    const id = await listing(host);
+
+    const before = (await ask(traveller, id, '2027-03-02', '2027-03-09')).result!.id;
+    expect((await read(before, traveller)).body).toMatchObject({ total: 72000 });
+
+    expect(
+      (await command('PUT', `/listings/${id}/discounts`, { weeklyPercent: 10, monthlyPercent: 25 }, host)).status,
+    ).toBe('SUCCESS');
+
+    // 7 nights at 10000: 10 % of 70000 is a line of −7000 for the host, after the nights; the fee is not discounted.
+    const weekly = (await ask(traveller, id, '2027-03-02', '2027-03-09')).result!.id;
+    expect((await read(weekly, traveller)).body).toMatchObject({
+      total: 65000,
+      lines: [
+        { label: 'Nights', for: 'host', amount: 70000 },
+        { label: 'Weekly discount', for: 'host', amount: -7000 },
+        { label: 'Cleaning fee', for: 'host', amount: 2000 },
+        { label: 'Tourist tax', for: 'external', amount: 0 },
+        { label: 'Platform share', for: 'platform', amount: 0 },
+      ],
+    });
+
+    // 28 nights: the monthly discount, 25 % of 280000, instead of the weekly one.
+    const monthly = (await ask(traveller, id, '2027-03-02', '2027-03-30')).result!.id;
+    expect((await read(monthly, traveller)).body).toMatchObject({
+      lines: [
+        { label: 'Nights', for: 'host', amount: 280000 },
+        { label: 'Monthly discount', for: 'host', amount: -70000 },
+        { label: 'Cleaning fee', for: 'host', amount: 2000 },
+        { label: 'Tourist tax', for: 'external', amount: 0 },
+        { label: 'Platform share', for: 'platform', amount: 0 },
+      ],
+    });
+
+    // The quote given before the discounts keeps no discount line.
+    expect((await read(before, traveller)).body).toMatchObject({ total: 72000 });
+    expect(((await read(before, traveller)).body.lines as { label: string }[]).map(line => line.label)).toEqual([
+      'Nights',
+      'Cleaning fee',
+      'Tourist tax',
+      'Platform share',
+    ]);
+  });
+});

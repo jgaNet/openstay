@@ -38,3 +38,6 @@ export class SeasonalPriceSetEvent extends DomainEvent<{ listingId: string }> {}
 
 /** A host cleared a range of nights: they go back to the listing's nightly price. */
 export class SeasonalPricesClearedEvent extends DomainEvent<{ listingId: string }> {}
+
+/** A host set the weekly and the monthly discounts of a listing: the ones a quote given from now on computes from. */
+export class DiscountsSetEvent extends DomainEvent<{ listingId: string }> {}

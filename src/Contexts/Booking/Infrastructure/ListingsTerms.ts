@@ -49,6 +49,7 @@ function toTerms(listing: ListingView, nightlyPrices: NightPrice[]): ListingTerm
     touristTax: listing.touristTax,
     bookingMode: listing.bookingMode,
     houseRules: { ...listing.houseRules },
+    discounts: { weeklyPercent: listing.discounts.weeklyPercent, monthlyPercent: listing.discounts.monthlyPercent },
     nightlyPrices: nightlyPrices.map(each => ({ date: each.date, nightlyPrice: each.nightlyPrice })),
   };
 }

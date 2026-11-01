@@ -9,6 +9,7 @@ import {
 } from './ListingExceptions';
 import { Amenities } from './Amenities';
 import { BookingMode } from './BookingMode';
+import { Discounts } from './Discounts';
 import { HouseRules } from './HouseRules';
 import { Location } from './Location';
 import {
@@ -20,6 +21,7 @@ import {
   ListingDraftedEvent,
   ListingLocatedEvent,
   ListingPublishedEvent,
+  DiscountsSetEvent,
   ListingSuspendedEvent,
   SeasonalPriceSetEvent,
   SeasonalPricesClearedEvent,
@@ -65,6 +67,8 @@ export interface ListingSnapshot {
   location: { latitude: number; longitude: number } | null;
   /** The nights the host priced differently from the nightly price, one price each; none until the host sets a season. */
   seasonalPrices: PricedNight[];
+  /** The weekly and the monthly discounts, each a whole percentage; 0 and 0 until the host sets them. */
+  discounts: { weeklyPercent: number; monthlyPercent: number };
   /** As stored: validated by `fromSnapshot`, never trusted. */
   version: number;
 }
@@ -86,6 +90,7 @@ export class Listing extends AggregateRoot {
   #houseRules: HouseRules;
   #location: Location | null;
   #seasonalPrices: SeasonalPrices;
+  #discounts: Discounts;
 
   private constructor(
     id: Id,
@@ -100,9 +105,11 @@ export class Listing extends AggregateRoot {
     houseRules: HouseRules,
     location: Location | null,
     seasonalPrices: SeasonalPrices,
+    discounts: Discounts,
     version: number,
   ) {
     super(id, version);
+    this.#discounts = discounts;
     this.#hostId = hostId;
     this.#description = description;
     this.#status = status;
@@ -131,6 +138,7 @@ export class Listing extends AggregateRoot {
       HouseRules.unset(),
       null,
       SeasonalPrices.unset(),
+      Discounts.unset(),
       0,
     );
     listing.record(ListingDraftedEvent.set({ listingId: listing._id.value, hostId: hostId.value }));
@@ -171,6 +179,9 @@ export class Listing extends AggregateRoot {
 
     const seasonalPrices = SeasonalPrices.fromNights(snapshot.seasonalPrices);
 
+    const discounts = Discounts.create(snapshot.discounts);
+    if (discounts.isFailure()) throw new Error(`Listing ${snapshot.id} holds invalid discounts`);
+
     return new Listing(
       new Id(snapshot.id),
       new Id(snapshot.hostId),
@@ -184,6 +195,7 @@ export class Listing extends AggregateRoot {
       houseRules.data,
       location ? location.data : null,
       seasonalPrices,
+      discounts.data,
       snapshot.version,
     );
   }
@@ -230,6 +242,10 @@ export class Listing extends AggregateRoot {
 
   get seasonalPrices(): SeasonalPrices {
     return this.#seasonalPrices;
+  }
+
+  get discounts(): Discounts {
+    return this.#discounts;
   }
 
   /** The host places the listing on the map, or moves it, at any time until the listing is archived. */
@@ -329,6 +345,20 @@ export class Listing extends AggregateRoot {
     return Result.ok();
   }
 
+  /**
+   * The host sets the weekly and the monthly discounts, at any time until the listing is archived. A quote given before
+   * keeps the discount it showed, and so does a booking made from it.
+   */
+  setDiscounts(by: Id, discounts: Discounts): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+
+    this.#discounts = discounts;
+    this.record(DiscountsSetEvent.set({ listingId: this._id.value }));
+    return Result.ok();
+  }
+
   /** The host clears a range of nights, at any time until the listing is archived: those nights go back to the nightly price. */
   clearSeasonalPrices(by: Id, range: NightRange): IResult<undefined> {
     const owned = this.ownedBy(by);
@@ -397,6 +427,10 @@ export class Listing extends AggregateRoot {
       houseRules: { ...this.#houseRules.value },
       location: this.#location ? { ...this.#location.value } : null,
       seasonalPrices: this.#seasonalPrices.nights,
+      discounts: {
+        weeklyPercent: this.#discounts.value.weeklyPercent,
+        monthlyPercent: this.#discounts.value.monthlyPercent,
+      },
       version: this.version,
     };
   }

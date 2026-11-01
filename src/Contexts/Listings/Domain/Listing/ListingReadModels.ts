@@ -24,6 +24,8 @@ export interface ListingView {
   houseRules: HouseRulesView;
   /** Where the listing is on the map, in degrees; `null` until its host places it. */
   location: { latitude: number; longitude: number } | null;
+  /** The weekly and the monthly discounts, each a whole percentage; 0 and 0 until its host sets them. */
+  discounts: { weeklyPercent: number; monthlyPercent: number };
 }
 
 /** The house rules as a screen reads them: what is allowed, and the times of arrival and departure, as HH:MM. */
