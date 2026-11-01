@@ -40,6 +40,7 @@ export class SqliteDeliveries implements IDeliveries {
         version INTEGER NOT NULL DEFAULT 1
       );
       CREATE INDEX IF NOT EXISTS deliveries_owed ON deliveries (next_attempt_at) WHERE accepted_at IS NULL;
+      CREATE UNIQUE INDEX IF NOT EXISTS deliveries_one_per_booking ON deliveries (booking_id);
     `);
   }
 
@@ -74,6 +75,13 @@ export class SqliteDeliveries implements IDeliveries {
       return Result.fail(new ConcurrencyConflictException('Delivery', 'The notice changed since it was read'));
     }
     return Result.ok();
+  }
+
+  async hasNoticeFor(bookingId: string): Promise<boolean> {
+    return (
+      this.database.connection.prepare(`SELECT 1 FROM deliveries WHERE booking_id = ? LIMIT 1`).get(bookingId) !==
+      undefined
+    );
   }
 
   async findDueBefore(at: string): Promise<Delivery[]> {

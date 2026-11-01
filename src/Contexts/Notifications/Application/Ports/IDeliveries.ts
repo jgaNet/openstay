@@ -10,6 +10,9 @@ export interface IDeliveries {
   /** Stores a new delivery, or saves one over the version it was read at; refused as a concurrency conflict otherwise. */
   save(delivery: Delivery): Promise<IResult<unknown>>;
 
+  /** Whether a notice is already owed for this booking: a booking owes its host one notice, whatever asks again. */
+  hasNoticeFor(bookingId: string): Promise<boolean>;
+
   /** The notices not yet accepted whose next attempt is due at `at`, the earliest first. */
   findDueBefore(at: string): Promise<Delivery[]>;
 }
