@@ -12,3 +12,5 @@ export * from '@Contexts/Booking/Application/Commands/DeclineBookingRequest/Decl
 export * from '@Contexts/Booking/Application/Commands/DeclineBookingRequest/DeclineBookingRequestCommandHandler';
 export * from '@Contexts/Booking/Application/Commands/ExpireBookingRequest/ExpireBookingRequestCommandEvent';
 export * from '@Contexts/Booking/Application/Commands/ExpireBookingRequest/ExpireBookingRequestCommandHandler';
+export * from '@Contexts/Booking/Application/Commands/CancelBooking/CancelBookingCommandEvent';
+export * from '@Contexts/Booking/Application/Commands/CancelBooking/CancelBookingCommandHandler';

@@ -1,6 +1,6 @@
 import { SqliteDataSource } from '@Architecture/Infrastructure/DataSources/SqliteDataSource';
 
-import { BookingSnapshot } from '@Contexts/Booking/Domain/Booking/Booking';
+import { BookingSnapshot, Cancellation, Refund } from '@Contexts/Booking/Domain/Booking/Booking';
 import { BookingView } from '@Contexts/Booking/Domain/Booking/Ports/IBookingQueries';
 
 export type BookingRow = {
@@ -19,6 +19,10 @@ export type BookingRow = {
   booked_at: string;
   expires_at: string | null;
   idempotency_key: string | null;
+  cancelled_by: string | null;
+  cancelled_at: string | null;
+  refundable: number | null;
+  refund_status: string | null;
   version: number;
 };
 
@@ -45,6 +49,10 @@ export function bookingsTable(source: SqliteDataSource): SqliteDataSource {
     booked_at TEXT NOT NULL,
     expires_at TEXT,
     idempotency_key TEXT,
+    cancelled_by TEXT,
+    cancelled_at TEXT,
+    refundable INTEGER,
+    refund_status TEXT,
     version INTEGER NOT NULL,
     UNIQUE (traveller_id, idempotency_key)
   )`);
@@ -52,6 +60,17 @@ export function bookingsTable(source: SqliteDataSource): SqliteDataSource {
   const columns = source.database.prepare('PRAGMA table_info(bookings)').all() as { name: string }[];
   if (!columns.some(({ name }) => name === 'expires_at')) {
     source.database.exec('ALTER TABLE bookings ADD COLUMN expires_at TEXT');
+  }
+  // A file written before cancellations: no booking it holds was cancelled.
+  for (const [column, type] of [
+    ['cancelled_by', 'TEXT'],
+    ['cancelled_at', 'TEXT'],
+    ['refundable', 'INTEGER'],
+    ['refund_status', 'TEXT'],
+  ]) {
+    if (!columns.some(({ name }) => name === column)) {
+      source.database.exec(`ALTER TABLE bookings ADD COLUMN ${column} ${type}`);
+    }
   }
   source.database.exec('CREATE INDEX IF NOT EXISTS bookings_waiting ON bookings (status, expires_at)');
   source.database.exec('CREATE INDEX IF NOT EXISTS bookings_by_traveller ON bookings (traveller_id, booked_at)');
@@ -75,13 +94,18 @@ export function toSnapshot(row: BookingRow): BookingSnapshot {
     bookedAt: row.booked_at,
     expiresAt: row.expires_at,
     idempotencyKey: row.idempotency_key,
+    cancellation: row.cancelled_by
+      ? { by: row.cancelled_by as Cancellation['by'], at: row.cancelled_at!, refundable: row.refundable! }
+      : null,
+    refund: row.refund_status ? { amount: row.refundable!, status: row.refund_status as Refund['status'] } : null,
     version: row.version,
   };
 }
 
 /**
  * The booking as a screen reads it at that time: a request whose time has passed reads as expired
- * whether or not the sweep has written it down yet, and only a request still waiting shows `expiresAt`.
+ * whether or not the sweep has written it down yet, and only a request still waiting shows `expiresAt`;
+ * only a cancelled booking shows its `cancellation` and its `refund`.
  */
 export function toView(row: BookingRow, now: Date): BookingView {
   const waiting = row.status === 'requested' && !!row.expires_at && now.toISOString() < row.expires_at;
@@ -99,5 +123,11 @@ export function toView(row: BookingRow, now: Date): BookingView {
     cancellationPolicy: row.cancellation_policy,
     status,
     ...(waiting ? { expiresAt: row.expires_at! } : {}),
+    ...(row.cancelled_by
+      ? {
+          cancellation: { by: row.cancelled_by, at: row.cancelled_at!, refundable: row.refundable! },
+          refund: { amount: row.refundable!, status: row.refund_status! },
+        }
+      : {}),
   };
 }

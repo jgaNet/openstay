@@ -59,3 +59,19 @@ export class BookingRequestExpiredEvent extends DomainEvent<{
   travellerId: string;
   expiredAt: string;
 }> {}
+
+/**
+ * Its traveller or its host cancelled a confirmed booking: `refundable` cents of its `total` are owed back
+ * under the policy it was made with (storm cancel-a-booking); its nights are free again.
+ */
+export class BookingCancelledEvent extends DomainEvent<{
+  bookingId: string;
+  listingId: string;
+  hostId: string;
+  travellerId: string;
+  cancelledBy: 'traveller' | 'host';
+  cancelledAt: string;
+  cancellationPolicy: string;
+  total: number;
+  refundable: number;
+}> {}

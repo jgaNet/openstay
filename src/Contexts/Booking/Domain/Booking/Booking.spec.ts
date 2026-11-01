@@ -2,18 +2,22 @@ import { Id } from '@Architecture/Domain';
 
 import { Booking } from '@Contexts/Booking/Domain/Booking/Booking';
 import {
+  BookingNotConfirmed,
   ListingNotPublished,
+  NotABookingParty,
   NotTheBookingHost,
   QuoteExpired,
   RequestExpired,
   RequestNotWaiting,
 } from '@Contexts/Booking/Domain/Booking/BookingExceptions';
 import {
+  BookingCancelledEvent,
   BookingConfirmedEvent,
   BookingRequestAcceptedEvent,
   BookingRequestedEvent,
   BookingRequestExpiredEvent,
 } from '@Contexts/Booking/Domain/Booking/Events/BookingEvents';
+import { refundableOf } from '@Contexts/Booking/Domain/Booking/Refundable';
 import { StayBooking } from '@Contexts/Booking/Domain/Booking/StayBooking';
 import { NightsReleasedEvent, NightsTakenEvent } from '@Contexts/Booking/Domain/Calendar/Events/CalendarEvents';
 import { ListingCalendar } from '@Contexts/Booking/Domain/Calendar/ListingCalendar';
@@ -193,6 +197,84 @@ describe('Booking', () => {
       expect(booking.status).toBe('expired');
       expect(booking.pullDomainEvents()[1]).toBeInstanceOf(BookingRequestExpiredEvent);
       expect(Booking.fromSnapshot(booking.toSnapshot()).status).toBe('expired');
+    });
+  });
+
+  describe('cancelled', () => {
+    // Moderate, checking in on 2026-06-01: host lines 20000 + 2500, tourist tax 400, platform 0.
+    const at = (date: string) => new Date(`${date}T23:30:00Z`);
+
+    it('by its traveller, owes the tax and the share of the host lines its policy gives, by days before check-in', () => {
+      const cases: [string, number][] = [
+        ['2026-05-27', 400 + 22500],
+        ['2026-05-28', 400 + 11250],
+        ['2026-05-31', 400 + 11250],
+        ['2026-06-01', 400],
+        ['2026-06-02', 400],
+      ];
+      for (const [date, refundable] of cases) {
+        const booking = book(ListingCalendar.open('listing')).data!;
+        booking.pullDomainEvents();
+        expect(booking.cancel(traveller, at(date)).isSuccess()).toBe(true);
+        expect(booking.status).toBe('cancelled');
+        expect(booking.cancellation).toEqual({ by: 'traveller', at: at(date).toISOString(), refundable });
+        expect(booking.refund).toEqual({ amount: refundable, status: 'owed' });
+        const [event] = booking.pullDomainEvents();
+        expect(event).toBeInstanceOf(BookingCancelledEvent);
+        expect(event.payload).toMatchObject({ cancelledBy: 'traveller', refundable, total: 22900 });
+      }
+    });
+
+    it('by its host, owes everything, whenever it is', () => {
+      const booking = book().data!;
+      expect(booking.cancel(host, at('2026-06-01')).isSuccess()).toBe(true);
+      expect(booking.cancellation).toMatchObject({ by: 'host', refundable: 22900 });
+      expect(booking.refund).toEqual({ amount: 22900, status: 'owed' });
+    });
+
+    it('is refused to anyone else, for a booking not confirmed, and a second time', () => {
+      const booking = book().data!;
+      expect(booking.cancel(Id.generate(), now).error).toBeInstanceOf(NotABookingParty);
+      expect(booking.cancel(traveller, now).isSuccess()).toBe(true);
+      expect(booking.cancel(host, now).error).toBeInstanceOf(BookingNotConfirmed);
+      listing.bookingMode = 'request';
+      const requested = book().data!;
+      listing.bookingMode = 'instant';
+      expect(requested.cancel(traveller, now).error).toBeInstanceOf(BookingNotConfirmed);
+    });
+
+    it('round-trips through its snapshot, and keeps the policy it was made under', () => {
+      const booking = book().data!;
+      booking.cancel(traveller, at('2026-05-30'));
+      const rebuilt = Booking.fromSnapshot(booking.toSnapshot());
+      expect(rebuilt.status).toBe('cancelled');
+      expect(rebuilt.cancellationPolicy).toBe('moderate');
+      expect(rebuilt.refund).toEqual({ amount: 11650, status: 'owed' });
+      expect(rebuilt.pullDomainEvents()).toEqual([]);
+      expect(() => Booking.fromSnapshot({ ...booking.toSnapshot(), refund: null })).toThrow();
+    });
+  });
+
+  describe('what is refundable', () => {
+    const lines = [
+      { label: 'Nights', for: 'host' as const, amount: 10001 },
+      { label: 'Cleaning fee', for: 'host' as const, amount: 2000 },
+      { label: 'Tourist tax', for: 'external' as const, amount: 300 },
+      { label: 'Platform fee', for: 'platform' as const, amount: 0 },
+    ];
+    const refundable = (policy: string, today: string, by: 'traveller' | 'host' = 'traveller') =>
+      refundableOf({ lines, policy, by, checkIn: '2026-06-10', now: new Date(`${today}T12:00:00Z`) });
+
+    it('follows the policy: a half is rounded down to the cent, the tax is always refunded', () => {
+      expect(refundable('flexible', '2026-06-09')).toBe(12301);
+      expect(refundable('flexible', '2026-06-10')).toBe(300);
+      expect(refundable('moderate', '2026-06-05')).toBe(12301);
+      expect(refundable('moderate', '2026-06-06')).toBe(300 + 6000);
+      expect(refundable('moderate', '2026-06-09')).toBe(300 + 6000);
+      expect(refundable('moderate', '2026-06-10')).toBe(300);
+      expect(refundable('strict', '2026-06-03')).toBe(300 + 6000);
+      expect(refundable('strict', '2026-06-04')).toBe(300);
+      expect(refundable('strict', '2026-06-11', 'host')).toBe(12301);
     });
   });
 });

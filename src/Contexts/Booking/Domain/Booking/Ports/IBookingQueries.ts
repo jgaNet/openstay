@@ -12,10 +12,17 @@ export interface BookingView {
   lines: QuoteLine[];
   total: number;
   cancellationPolicy: string;
-  /** `confirmed`, `requested`, `declined` or `expired`: a request past its time reads as expired at once. */
+  /**
+   * `confirmed`, `requested`, `declined`, `expired` or `cancelled`: a request past its time reads as
+   * expired at once.
+   */
   status: string;
   /** When a request still waiting is expired; only a waiting request has one. */
   expiresAt?: string;
+  /** Who cancelled a cancelled booking (`traveller` or `host`), when, and what is refundable, in cents. */
+  cancellation?: { by: string; at: string; refundable: number };
+  /** What is owed back of a cancelled booking: its `status` is `owed`, never `refunded`, until payments. */
+  refund?: { amount: number; status: string };
 }
 
 export interface IBookingQueries {

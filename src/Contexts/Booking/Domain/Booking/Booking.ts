@@ -1,13 +1,16 @@
 import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 
 import {
+  BookingNotConfirmed,
   ListingNotPublished,
+  NotABookingParty,
   NotTheBookingHost,
   QuoteExpired,
   RequestExpired,
   RequestNotWaiting,
 } from '@Contexts/Booking/Domain/Booking/BookingExceptions';
 import {
+  BookingCancelledEvent,
   BookingConfirmedEvent,
   BookingDeclinedEvent,
   BookingRequestAcceptedEvent,
@@ -17,8 +20,9 @@ import {
 import { Quote } from '@Contexts/Booking/Domain/Quote/Quote';
 import { QUOTE_LINE_FOR, QuoteLine } from '@Contexts/Booking/Domain/Quote/QuoteLine';
 import { Stay } from '@Contexts/Booking/Domain/Search/Stay';
+import { CancelledBy, refundableOf } from '@Contexts/Booking/Domain/Booking/Refundable';
 
-export const BOOKING_STATUSES = ['confirmed', 'requested', 'declined', 'expired'] as const;
+export const BOOKING_STATUSES = ['confirmed', 'requested', 'declined', 'expired', 'cancelled'] as const;
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 export const BOOKING_MODES = ['instant', 'request'] as const;
 export type BookingMode = (typeof BOOKING_MODES)[number];
@@ -40,7 +44,27 @@ export interface BookingSnapshot {
   /** When a request is expired if its host has not decided it; null for a booking confirmed at once. */
   expiresAt: string | null;
   idempotencyKey: string | null;
+  /** Who cancelled a cancelled booking, when, and what is refundable of it; null for any other. */
+  cancellation: Cancellation | null;
+  /** What is owed back of a cancelled booking; `refunded` only a payment will reach. Null for any other. */
+  refund: Refund | null;
   version: number;
+}
+
+/** Who cancelled a booking, when, and what is refundable of it, in cents. */
+export interface Cancellation {
+  by: CancelledBy;
+  at: string;
+  refundable: number;
+}
+
+/**
+ * What is owed back of a cancelled booking (storm hot spot: not a payment, a state of the booking). It
+ * is `owed`; `refunded` is a different thing, which only a payment will reach.
+ */
+export interface Refund {
+  amount: number;
+  status: 'owed' | 'refunded';
 }
 
 /** The listing a booking is made at, as Booking reads it when the stay is booked. */
@@ -73,6 +97,8 @@ export class Booking extends AggregateRoot {
     readonly bookedAt: Date,
     readonly expiresAt: Date | null,
     readonly idempotencyKey: string | null,
+    private _cancellation: Cancellation | null,
+    private _refund: Refund | null,
     version: number,
   ) {
     super(id, version);
@@ -92,6 +118,51 @@ export class Booking extends AggregateRoot {
 
   get status(): BookingStatus {
     return this._status;
+  }
+
+  get cancellation(): Cancellation | null {
+    return this._cancellation ? { ...this._cancellation } : null;
+  }
+
+  get refund(): Refund | null {
+    return this._refund ? { ...this._refund } : null;
+  }
+
+  /**
+   * Its traveller or its listing's host cancels a confirmed booking, once: the cancellation says what is
+   * refundable under the policy the booking was made with, and that much is owed back — nothing was paid,
+   * so nothing is refunded. Its nights are the calendar's to free, in the same transaction. The time is a
+   * parameter; the days before the check-in count from its date, in UTC.
+   */
+  cancel(by: Id, now: Date = new Date()): IResult<void> {
+    const who: CancelledBy | null =
+      by.value === this.travellerId.value ? 'traveller' : by.value === this.hostId ? 'host' : null;
+    if (!who) return Result.fail(new NotABookingParty(this._id.value));
+    if (this._status !== 'confirmed') return Result.fail(new BookingNotConfirmed(this._id.value, this._status));
+    const refundable = refundableOf({
+      lines: this._lines,
+      policy: this.cancellationPolicy,
+      by: who,
+      checkIn: this.stay.value.checkIn,
+      now,
+    });
+    this._status = 'cancelled';
+    this._cancellation = { by: who, at: now.toISOString(), refundable };
+    this._refund = { amount: refundable, status: 'owed' };
+    this.record(
+      BookingCancelledEvent.set({
+        bookingId: this._id.value,
+        listingId: this.listingId,
+        hostId: this.hostId,
+        travellerId: this.travellerId.value,
+        cancelledBy: who,
+        cancelledAt: this._cancellation.at,
+        cancellationPolicy: this.cancellationPolicy,
+        total: this.total,
+        refundable,
+      }),
+    );
+    return Result.ok();
   }
 
   /** A request still waiting for its host at that time; one whose time has passed is expired, acted on or not. */
@@ -201,6 +272,8 @@ export class Booking extends AggregateRoot {
       now,
       requested ? new Date(now.getTime() + requestTtlSeconds * 1000) : null,
       idempotencyKey || null,
+      null,
+      null,
       0,
     );
     const made = {
@@ -237,6 +310,10 @@ export class Booking extends AggregateRoot {
       !s.listingId ||
       !BOOKING_STATUSES.includes(s.status) ||
       (s.status === 'requested' && !s.expiresAt) ||
+      (s.status === 'cancelled') !== !!s.cancellation ||
+      (s.status === 'cancelled') !== !!s.refund ||
+      (s.cancellation && !['traveller', 'host'].includes(s.cancellation.by)) ||
+      (s.refund && !['owed', 'refunded'].includes(s.refund.status)) ||
       !Number.isInteger(s.guests)
     ) {
       throw new Error(`Corrupted booking snapshot ${s.id}`);
@@ -255,6 +332,8 @@ export class Booking extends AggregateRoot {
       new Date(s.bookedAt),
       s.expiresAt ? new Date(s.expiresAt) : null,
       s.idempotencyKey,
+      s.cancellation ? { ...s.cancellation } : null,
+      s.refund ? { ...s.refund } : null,
       s.version,
     );
   }
@@ -274,6 +353,8 @@ export class Booking extends AggregateRoot {
       bookedAt: this.bookedAt.toISOString(),
       expiresAt: this.expiresAt?.toISOString() ?? null,
       idempotencyKey: this.idempotencyKey,
+      cancellation: this.cancellation,
+      refund: this.refund,
       version: this.version,
     };
   }

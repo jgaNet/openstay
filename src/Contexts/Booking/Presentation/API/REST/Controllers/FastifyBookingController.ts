@@ -6,6 +6,7 @@ import { Module } from '@Architecture/Application';
 import {
   AcceptBookingRequestCommandEvent,
   BookStayCommandEvent,
+  CancelBookingCommandEvent,
   DeclineBookingRequestCommandEvent,
 } from '@Contexts/Booking/Application/Commands';
 import {
@@ -43,6 +44,16 @@ export class FastifyBookingController {
   /** `202 { operationId }`: the host declines a request; a refusal is the operation's ERROR, named by its rule. */
   async declineRequest(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
     const command = DeclineBookingRequestCommandEvent.set({ bookingId: req.params.id });
+    const operation = req.executionContext.eventBus.publish(command, req.executionContext);
+    return reply.code(202).send({ operationId: operation.id });
+  }
+
+  /**
+   * `202 { operationId }`: its traveller or its host cancels a confirmed booking; a refusal is the
+   * operation's ERROR, named by its rule.
+   */
+  async cancelBooking(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    const command = CancelBookingCommandEvent.set({ bookingId: req.params.id });
     const operation = req.executionContext.eventBus.publish(command, req.executionContext);
     return reply.code(202).send({ operationId: operation.id });
   }

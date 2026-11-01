@@ -47,8 +47,20 @@ export class SqliteBookingRepository implements IBookingRepository {
     if (stored) {
       SqliteUnitOfWork.write(this.source, database => {
         const changes = database
-          .prepare('UPDATE bookings SET status = ?, version = ? WHERE id = ? AND version = ?')
-          .run(s.status, s.version + 1, s.id, s.version).changes;
+          .prepare(
+            `UPDATE bookings SET status = ?, cancelled_by = ?, cancelled_at = ?, refundable = ?, refund_status = ?,
+               version = ? WHERE id = ? AND version = ?`,
+          )
+          .run(
+            s.status,
+            s.cancellation?.by ?? null,
+            s.cancellation?.at ?? null,
+            s.cancellation?.refundable ?? null,
+            s.refund?.status ?? null,
+            s.version + 1,
+            s.id,
+            s.version,
+          ).changes;
         if (changes !== 1) throw new Error(`Booking ${s.id} changed since it was read`);
       });
       return Result.ok();

@@ -37,6 +37,11 @@ const BookingSchema = {
     cancellationPolicy: { type: 'string' },
     status: { type: 'string' },
     expiresAt: { type: 'string' },
+    cancellation: {
+      type: 'object',
+      properties: { by: { type: 'string' }, at: { type: 'string' }, refundable: { type: 'number' } },
+    },
+    refund: { type: 'object', properties: { amount: { type: 'number' }, status: { type: 'string' } } },
   },
 } as const;
 
