@@ -8,6 +8,7 @@ import { HouseRules, HouseRulesFields } from '@Contexts/Listings/Domain/Listing/
 import { Location, LocationFields } from '@Contexts/Listings/Domain/Listing/Location';
 import { NightSpan } from '@Contexts/Listings/Domain/Listing/NightSpan';
 import { SeasonalPrices, SeasonFields } from '@Contexts/Listings/Domain/Listing/SeasonalPrices';
+import { Discounts, DiscountsFields } from '@Contexts/Listings/Domain/Listing/Discounts';
 import {
   InvalidBookingMode,
   ListingAlreadyPublished,
@@ -20,6 +21,7 @@ import { BookingMode, isBookingMode } from '@Contexts/Listings/Domain/Listing/Bo
 import {
   AmenitiesDeclaredEvent,
   BookingModeSetEvent,
+  DiscountsSetEvent,
   HouseRulesDeclaredEvent,
   ListingArchivedEvent,
   ListingDescribedEvent,
@@ -50,6 +52,8 @@ export interface ListingSnapshot {
   location: LocationFields | null;
   /** The seasons whose nights are priced apart from the nightly price, in date order. */
   seasonalPrices: SeasonFields[];
+  /** The weekly and the monthly discount, in whole percentages: both 0 until the host sets them (ADR 20). */
+  discounts: DiscountsFields;
   version: number;
 }
 
@@ -67,6 +71,7 @@ interface ListingState {
   firstPublishedAt: string | null;
   location: Location | null;
   seasonalPrices: SeasonalPrices;
+  discounts: Discounts;
   version: number;
 }
 
@@ -91,6 +96,7 @@ export class Listing extends AggregateRoot {
   #firstPublishedAt: string | null;
   #location: Location | null;
   #seasonalPrices: SeasonalPrices;
+  #discounts: Discounts;
 
   private constructor(state: ListingState) {
     super(state.id, state.version);
@@ -106,6 +112,7 @@ export class Listing extends AggregateRoot {
     this.#firstPublishedAt = state.firstPublishedAt;
     this.#location = state.location;
     this.#seasonalPrices = state.seasonalPrices;
+    this.#discounts = state.discounts;
   }
 
   /** A host drafts a place: a draft, recorded as drafted. The time is a parameter, so the same input gives the same listing. */
@@ -132,6 +139,7 @@ export class Listing extends AggregateRoot {
       firstPublishedAt: null,
       location: null,
       seasonalPrices: SeasonalPrices.none(),
+      discounts: Discounts.defaults(),
       version: 0,
     });
     listing.record(ListingDraftedEvent.set({ listingId: listing._id.value, hostId }));
@@ -168,6 +176,9 @@ export class Listing extends AggregateRoot {
     const seasonalPrices = SeasonalPrices.create(snapshot.seasonalPrices);
     if (seasonalPrices.isFailure()) throw new Error(`Corrupted seasonal prices of listing ${snapshot.id}`);
 
+    const discounts = Discounts.create(snapshot.discounts);
+    if (discounts.isFailure()) throw new Error(`Corrupted discounts of listing ${snapshot.id}`);
+
     return new Listing({
       id: new Id(snapshot.id),
       hostId: snapshot.hostId,
@@ -182,6 +193,7 @@ export class Listing extends AggregateRoot {
       firstPublishedAt: snapshot.firstPublishedAt,
       location,
       seasonalPrices: seasonalPrices.data,
+      discounts: discounts.data,
       version: snapshot.version,
     });
   }
@@ -230,6 +242,26 @@ export class Listing extends AggregateRoot {
   /** The seasons the host priced, in date order: none until the host sets one. */
   get seasonalPrices(): SeasonFields[] {
     return this.#seasonalPrices.details;
+  }
+
+  /** The weekly and the monthly discount of the listing, in whole percentages: both 0 until the host sets them (ADR 20). */
+  get discounts(): DiscountsFields {
+    return this.#discounts.details;
+  }
+
+  /**
+   * Sets the weekly and the monthly discount, at any time until the listing is archived. A quote given before keeps the
+   * discount it was given with (ADR 20).
+   */
+  setDiscounts({ actorId, discounts }: { actorId: string; discounts: Discounts }): IResult<unknown> {
+    const owned = this.ownedBy(actorId);
+    if (owned.isFailure()) return owned;
+
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingArchived());
+
+    this.#discounts = discounts;
+    this.record(DiscountsSetEvent.set({ ...this.fact(), ...discounts.details }));
+    return Result.ok();
   }
 
   /**
@@ -412,6 +444,7 @@ export class Listing extends AggregateRoot {
       firstPublishedAt: this.#firstPublishedAt,
       location: this.#location ? { ...this.#location.details } : null,
       seasonalPrices: this.#seasonalPrices.details,
+      discounts: { ...this.#discounts.details },
       version: this.version,
     };
   }

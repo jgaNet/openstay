@@ -8,6 +8,7 @@ import { ArchiveListingCommandEvent } from '@Contexts/Listings/Application/Comma
 import { DeclareAmenitiesCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareAmenities/DeclareAmenitiesCommandEvent';
 import { DeclareHouseRulesCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareHouseRules/DeclareHouseRulesCommandEvent';
 import { DeclareTouristTaxCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareTouristTax/DeclareTouristTaxCommandEvent';
+import { SetDiscountsCommandEvent } from '@Contexts/Listings/Application/Commands/SetDiscounts/SetDiscountsCommandEvent';
 import { DescribeListingCommandEvent } from '@Contexts/Listings/Application/Commands/DescribeListing/DescribeListingCommandEvent';
 import { DraftListingCommandEvent } from '@Contexts/Listings/Application/Commands/DraftListing/DraftListingCommandEvent';
 import { LocateListingCommandEvent } from '@Contexts/Listings/Application/Commands/LocateListing/LocateListingCommandEvent';
@@ -106,6 +107,18 @@ export class FastifyListingController {
   async declareTouristTax(req: FastifyRequest<IdParams & { Body: { perGuestPerNight: number } }>, reply: FastifyReply) {
     const { perGuestPerNight } = req.body;
     return this.accept(reply, DeclareTouristTaxCommandEvent.set({ listingId: req.params.id, perGuestPerNight }), req);
+  }
+
+  async setDiscounts(
+    req: FastifyRequest<IdParams & { Body: { weeklyPercent: number; monthlyPercent: number } }>,
+    reply: FastifyReply,
+  ) {
+    const { weeklyPercent, monthlyPercent } = req.body;
+    return this.accept(
+      reply,
+      SetDiscountsCommandEvent.set({ listingId: req.params.id, weeklyPercent, monthlyPercent }),
+      req,
+    );
   }
 
   async declareAmenities(req: FastifyRequest<IdParams & { Body: { amenities: string[] } }>, reply: FastifyReply) {

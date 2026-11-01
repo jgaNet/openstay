@@ -103,6 +103,7 @@ describe('listings', () => {
       touristTax: 0,
       amenities: [],
       houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
+      discounts: { weeklyPercent: 0, monthlyPercent: 0 },
       status: 'draft',
       bookingMode: 'instant',
       location: null,

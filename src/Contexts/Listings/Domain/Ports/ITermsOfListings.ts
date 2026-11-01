@@ -2,6 +2,7 @@ import { BookingMode } from '@Contexts/Listings/Domain/Listing/BookingMode';
 import { CancellationPolicy } from '@Contexts/Listings/Domain/Listing/CancellationPolicy';
 import { HouseRulesFields } from '@Contexts/Listings/Domain/Listing/HouseRules';
 import { NightPrice } from '@Contexts/Listings/Domain/Listing/SeasonalPrices';
+import { DiscountsFields } from '@Contexts/Listings/Domain/Listing/Discounts';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 
 /**
@@ -25,6 +26,8 @@ export interface TermsOfListing {
   houseRules: HouseRulesFields;
   /** Whether a booking is confirmed at once, or waits for the host's decision (ADR 8). */
   bookingMode: BookingMode;
+  /** The weekly and the monthly discount, in whole percentages: a quote takes off the nights of a longer stay (ADR 20). */
+  discounts: DiscountsFields;
 }
 
 /**

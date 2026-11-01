@@ -85,3 +85,11 @@ export interface SeasonalPricesClearedPayload extends ListingFactPayload {
 }
 
 export class SeasonalPricesClearedEvent extends DomainEvent<SeasonalPricesClearedPayload> {}
+
+/** A host set the discounts of a listing: the weekly and the monthly percentage, each 0 until set. A quote given before keeps its own (ADR 20). */
+export interface DiscountsSetPayload extends ListingFactPayload {
+  weeklyPercent: number;
+  monthlyPercent: number;
+}
+
+export class DiscountsSetEvent extends DomainEvent<DiscountsSetPayload> {}

@@ -234,3 +234,13 @@ export class InvalidSeasonalPrice extends Exception {
     });
   }
 }
+
+export class InvalidDiscount extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'InvalidDiscount',
+      message: 'A discount is a whole percentage from 0 to 50, for the weekly and for the monthly stay',
+    });
+  }
+}

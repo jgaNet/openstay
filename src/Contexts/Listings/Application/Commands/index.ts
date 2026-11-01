@@ -24,3 +24,5 @@ export * from '@Contexts/Listings/Application/Commands/SetSeasonalPrice/SetSeaso
 export * from '@Contexts/Listings/Application/Commands/SetSeasonalPrice/SetSeasonalPriceCommandHandler';
 export * from '@Contexts/Listings/Application/Commands/ClearSeasonalPrices/ClearSeasonalPricesCommandEvent';
 export * from '@Contexts/Listings/Application/Commands/ClearSeasonalPrices/ClearSeasonalPricesCommandHandler';
+export * from '@Contexts/Listings/Application/Commands/SetDiscounts/SetDiscountsCommandEvent';
+export * from '@Contexts/Listings/Application/Commands/SetDiscounts/SetDiscountsCommandHandler';

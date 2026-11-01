@@ -68,6 +68,21 @@ export interface NightPrice {
   nightlyPrice: number;
 }
 
+/** The discounts a listing gives on longer stays, in whole percentages: the weekly and the monthly one (ADR 20). */
+export interface StayDiscounts {
+  weeklyPercent: number;
+  monthlyPercent: number;
+}
+
+/** A stay of at least this many nights gets the weekly discount (ADR 20). */
+export const WEEKLY_DISCOUNT_FROM_NIGHTS = 7;
+
+/** A stay of at least this many nights gets the monthly discount instead of the weekly one (ADR 20). */
+export const MONTHLY_DISCOUNT_FROM_NIGHTS = 28;
+
+export const WEEKLY_DISCOUNT_LABEL = 'Weekly discount';
+export const MONTHLY_DISCOUNT_LABEL = 'Monthly discount';
+
 /** The terms of a listing a quote freezes: its prices, its tax, its policy, and what it takes. */
 export interface QuotedTerms {
   id: string;
@@ -83,6 +98,8 @@ export interface QuotedTerms {
   minNights: number;
   maxNights: number;
   houseRules: HouseRules;
+  /** The weekly and the monthly discount of the listing: a quote takes off the nights of a longer stay (ADR 20). */
+  discounts: StayDiscounts;
 }
 
 /** The request for a quote, as the handler has gathered its facts: the caller, the listing, the stay and what Accounts and the calendar said. */
@@ -97,6 +114,25 @@ export interface QuoteRequest {
 
 /** The platform's line is always named, and is always zero: OpenStay takes no commission. */
 export const PLATFORM_LINE_LABEL = 'Platform share';
+
+/**
+ * The discount a stay takes off its nights, as a line of its own for the host, or no line. A stay of 28 nights or more
+ * takes the monthly discount instead of the weekly one, a stay of 7 nights or more the weekly one, and a shorter stay
+ * none; a discount of 0 percent is no discount. It applies to the nights only, and its amount is rounded down to the
+ * cent before it is made negative: 10 % of 70 007 cents is −7 000 (ADR 20).
+ */
+function discountLines(nights: number, nightsAmount: number, discounts: StayDiscounts): QuoteLine[] {
+  const monthly = nights >= MONTHLY_DISCOUNT_FROM_NIGHTS;
+  const percent = monthly
+    ? discounts.monthlyPercent
+    : nights >= WEEKLY_DISCOUNT_FROM_NIGHTS
+      ? discounts.weeklyPercent
+      : 0;
+  if (percent === 0) return [];
+
+  const label = monthly ? MONTHLY_DISCOUNT_LABEL : WEEKLY_DISCOUNT_LABEL;
+  return [{ label, for: 'host', amount: -Math.floor((nightsAmount * percent) / 100) }];
+}
 
 /**
  * What a stay would cost, line by line, given to one traveller and frozen when it is given: a quote never changes, so a
@@ -172,6 +208,7 @@ export class Quote extends AggregateRoot {
 
     const lines: QuoteLine[] = [
       { label: 'Nights', for: 'host', amount: nightsAmount },
+      ...discountLines(nights, nightsAmount, listing.discounts),
       { label: 'Cleaning fee', for: 'host', amount: listing.cleaningFee },
       { label: 'Tourist tax', for: 'external', amount: guests * nights * listing.touristTax },
       { label: PLATFORM_LINE_LABEL, for: 'platform', amount: 0 },

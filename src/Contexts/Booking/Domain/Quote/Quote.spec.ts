@@ -1,0 +1,83 @@
+import { NightRange } from '@Contexts/Booking/Domain/Calendar/NightRange';
+import { DEFAULT_HOUSE_RULES, Quote, QuotedTerms, QuoteLine, QuoteRequest } from '@Contexts/Booking/Domain/Quote/Quote';
+
+/** A date a number of nights after 1 March 2099: the check-in is in the future, whatever the day the tests run. */
+const checkOutAfter = (nights: number) => new Date(Date.UTC(2099, 2, 1 + nights)).toISOString().slice(0, 10);
+const AT = '2026-11-01T10:00:00.000Z';
+
+function listing(changes: Partial<QuotedTerms> = {}): QuotedTerms {
+  return {
+    id: 'loft-1',
+    hostId: 'host-1',
+    status: 'published',
+    capacity: 4,
+    nightlyPrice: 10000,
+    cleaningFee: 3000,
+    cancellationPolicy: 'moderate',
+    touristTax: 0,
+    minNights: 1,
+    maxNights: 365,
+    houseRules: { ...DEFAULT_HOUSE_RULES },
+    discounts: { weeklyPercent: 10, monthlyPercent: 20 },
+    ...changes,
+  };
+}
+
+function quoteOf(nights: number, terms: QuotedTerms): QuoteLine[] {
+  const range = NightRange.create({ from: '2099-03-01', to: checkOutAfter(nights) });
+  if (range.isFailure()) throw new Error('the fixture is valid');
+  const request: QuoteRequest = {
+    travellerId: 'traveller-1',
+    isTraveller: true,
+    listing: terms,
+    range: range.data,
+    guests: 2,
+    nightsFree: true,
+  };
+  const quote = Quote.create({ request, ttlSeconds: 1800, at: AT });
+  if (quote.isFailure()) throw new Error(`the quote is given: ${quote.error.type}`);
+  return quote.data.lines;
+}
+
+const discountOf = (lines: QuoteLine[]) => lines.find(line => line.label.endsWith('discount'));
+
+describe('Quote discounts', () => {
+  it('take nothing off a stay shorter than 7 nights', () => {
+    expect(discountOf(quoteOf(6, listing()))).toBeUndefined();
+  });
+
+  it('take the weekly discount off the nights of a stay of 7 nights or more, as a line of its own, for the host', () => {
+    const lines = quoteOf(7, listing());
+    expect(lines).toEqual([
+      { label: 'Nights', for: 'host', amount: 70000 },
+      { label: 'Weekly discount', for: 'host', amount: -7000 },
+      { label: 'Cleaning fee', for: 'host', amount: 3000 },
+      { label: 'Tourist tax', for: 'external', amount: 0 },
+      { label: 'Platform share', for: 'platform', amount: 0 },
+    ]);
+  });
+
+  it('take the monthly discount instead of the weekly one from 28 nights', () => {
+    const lines = quoteOf(28, listing());
+    expect(discountOf(lines)).toEqual({ label: 'Monthly discount', for: 'host', amount: -56000 });
+    expect(lines.filter(line => line.label.includes('discount'))).toHaveLength(1);
+  });
+
+  it('round the discount down to the cent before it is made negative', () => {
+    // 7 nights at 10 001 cents is 70 007 cents: 10 % of it is 7 000.7, a line of −7 000.
+    const lines = quoteOf(7, listing({ nightlyPrice: 10001 }));
+    expect(discountOf(lines)?.amount).toBe(-7000);
+  });
+
+  it('apply to the nights only, and a total is the sum of the lines', () => {
+    const lines = quoteOf(7, listing({ cleaningFee: 5000, touristTax: 300 }));
+    const total = lines.reduce((sum, line) => sum + line.amount, 0);
+    expect(total).toBe(70000 - 7000 + 5000 + 7 * 2 * 300);
+    expect(lines.find(line => line.label === 'Cleaning fee')?.amount).toBe(5000);
+  });
+
+  it('take no line when the discount that applies is 0 percent', () => {
+    expect(discountOf(quoteOf(7, listing({ discounts: { weeklyPercent: 0, monthlyPercent: 20 } })))).toBeUndefined();
+    expect(discountOf(quoteOf(28, listing({ discounts: { weeklyPercent: 10, monthlyPercent: 0 } })))).toBeUndefined();
+  });
+});

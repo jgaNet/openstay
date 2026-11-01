@@ -55,6 +55,16 @@ export const TouristTaxBodySchema = {
   },
 } as const;
 
+/** The discounts as the host gives them, in whole percentages: the shape only; the range is the domain's to refuse, behind the 202 (API-BODY-SHAPE, ADR 20). */
+export const DiscountsBodySchema = {
+  type: 'object',
+  required: ['weeklyPercent', 'monthlyPercent'],
+  properties: {
+    weeklyPercent: { type: 'number' },
+    monthlyPercent: { type: 'number' },
+  },
+} as const;
+
 /** The place of a listing as the host gives it, in degrees: the shape only; the range is the domain's to refuse, behind the 202 (API-BODY-SHAPE, ADR 18). */
 export const LocationBodySchema = {
   type: 'object',
@@ -136,10 +146,16 @@ const ListingItemSchema = {
     'touristTax',
     'amenities',
     'houseRules',
+    'discounts',
     'status',
   ],
   properties: {
     amenities: { type: 'array', items: { type: 'string' } },
+    discounts: {
+      type: 'object',
+      required: ['weeklyPercent', 'monthlyPercent'],
+      properties: { weeklyPercent: { type: 'number' }, monthlyPercent: { type: 'number' } },
+    },
     houseRules: HouseRulesSchema,
     id: { type: 'string' },
     hostId: { type: 'string' },

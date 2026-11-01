@@ -24,6 +24,7 @@ why, what it costs, and when to revisit it.
 | [17](0017-favourites-are-one-list-per-traveller-in-listings.md) | Favourites are one list per traveller in Listings, saving only a published listing; the list is read through a join with the listings, so it shows each one as it is now |
 | [18](0018-a-listing-is-placed-on-the-map-and-a-search-finds-an-area.md) | A listing is placed on the map by its host, and a search finds the listings inside an area through ListingTerms; a search names a city, an area or both |
 | [19](0019-seasonal-prices-live-on-the-listing-and-a-quote-sums-each-night.md) | Seasonal prices are part of a listing's terms, replaced night by night; ListingTerms answers each night's price and a quote sums them |
+| [20](0020-discounts-are-terms-of-the-listing-and-a-quote-takes-the-longer-stay.md) | Discounts are terms of the listing, weekly and monthly, read through ListingTerms; a quote takes the discount of the stay's length off its nights, as one line for the host |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

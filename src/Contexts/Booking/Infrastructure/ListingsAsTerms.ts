@@ -69,6 +69,7 @@ export class ListingsAsTerms implements IListingTerms {
       maxNights: row.maxNights,
       houseRules: { ...row.houseRules },
       bookingMode: row.bookingMode,
+      discounts: { ...row.discounts },
     };
   }
 }
