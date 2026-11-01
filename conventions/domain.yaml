@@ -134,8 +134,8 @@ relationships:
     downstream: Notifications
     patterns: [published-language, anti-corruption-layer]
     mechanism: integration-event
-    planned: true
     why: >-
       A host must hear of each new booking and request at once, through a service that may fail. Booking says
-      what happened in its public words; Notifications owes the notice and delivers it, which keeps an unreliable
-      outside system out of the core's transactions.
+      what happened in its public words, BookingConfirmed and BookingRequested in the shared kernel, and nothing
+      else: Notifications owes the notice from them, keeps it durable, and delivers it, which keeps an unreliable
+      outside system out of the core's transactions. Carried by the code since ADR 11.

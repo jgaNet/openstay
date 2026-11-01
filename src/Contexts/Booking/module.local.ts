@@ -23,7 +23,10 @@ import { GetListingBookingsQueryHandler } from '@Contexts/Booking/Application/Qu
 import { GetMyBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyBookings/GetMyBookingsQueryHandler';
 import { GetQuoteQueryHandler } from '@Contexts/Booking/Application/Queries/GetQuote/GetQuoteQueryHandler';
 import { SearchListingsQueryHandler } from '@Contexts/Booking/Application/Queries/SearchListings/SearchListingsQueryHandler';
+import { PublishBookingConfirmedHandler } from '@Contexts/Booking/Application/Events/PublishBookingConfirmedHandler';
+import { PublishBookingRequestedHandler } from '@Contexts/Booking/Application/Events/PublishBookingRequestedHandler';
 import { ExpireBookingRequestsSweep } from '@Contexts/Booking/Application/Sweeps/ExpireBookingRequestsSweep';
+import { BookingConfirmedEvent, BookingRequestedEvent } from '@Contexts/Booking/Domain/Booking/Events/BookingEvents';
 import { AccountsContactDetails } from '@Contexts/Booking/Infrastructure/AccountsContactDetails';
 import { AccountsTravellers } from '@Contexts/Booking/Infrastructure/AccountsTravellers';
 import { ListingsAsTerms } from '@Contexts/Booking/Infrastructure/ListingsAsTerms';
@@ -89,6 +92,11 @@ export function createBookingModule({
         event: CancelBookingCommandEvent,
         handlers: [new CancelBookingCommandHandler(bookings, calendars)],
       },
+    ],
+    // What each new booking tells the other contexts, once it is durable: the host hears of it through Notifications (ADR 11).
+    domainEvents: [
+      { event: BookingConfirmedEvent, handlers: [new PublishBookingConfirmedHandler()] },
+      { event: BookingRequestedEvent, handlers: [new PublishBookingRequestedHandler()] },
     ],
     queries: [
       new SearchListingsQueryHandler(listingTerms, calendars),

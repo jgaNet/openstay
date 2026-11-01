@@ -17,7 +17,7 @@ import {
   quoteRoutes,
   searchRoutes,
 } from '@Contexts/Booking/Presentation/API/REST/Routes';
-import { localNotificationsModule } from '@Contexts/Notifications/module.local';
+import { createNoticeSender, createNotificationsModule } from '@Contexts/Notifications/module.local';
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
 
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
@@ -42,6 +42,7 @@ export async function createApplication({
     .filter(Boolean),
   quoteTtlSeconds = quoteTtlFromEnv(process.env.QUOTE_TTL_SECONDS),
   requestTtlSeconds = requestTtlFromEnv(process.env.BOOKING_REQUEST_TTL_SECONDS),
+  notifyUrl = notifyUrlFromEnv(process.env.NOTIFY_URL),
 }: {
   logger?: Logger;
   apiPrefix?: string;
@@ -49,6 +50,7 @@ export async function createApplication({
   webOrigins?: string[];
   quoteTtlSeconds?: number;
   requestTtlSeconds?: number;
+  notifyUrl?: string;
 } = {}): Promise<FastifyApplication> {
   const bookingModule = createBookingModule({ quoteTtlSeconds, requestTtlSeconds });
   const app = new FastifyApplication({
@@ -64,7 +66,7 @@ export async function createApplication({
     .registerModule(localAccountsModule)
     .registerModule(localListingsModule)
     .registerModule(bookingModule)
-    .registerModule(localNotificationsModule)
+    .registerModule(createNotificationsModule({ notifyUrl }))
     .registerRoutes('/accounts', accountRoutes, { accountsModule: localAccountsModule })
     .registerRoutes('/listings', listingRoutes, { listingsModule: localListingsModule })
     .registerRoutes('', searchRoutes, { bookingModule })
@@ -88,11 +90,52 @@ export async function createApplication({
     });
   }, REQUEST_SWEEP_MS);
   sweep.unref();
+
+  // While a notification service is configured, the notices owed to hosts are sent, and sent again until accepted (ADR 11). A run
+  // that is still waiting on the service is not overlapped by the next tick, so one notice is never sent twice at once.
+  if (notifyUrl !== undefined) {
+    const sender = createNoticeSender(notifyUrl);
+    let sending = false;
+    const send = setInterval(() => {
+      if (sending) return;
+      sending = true;
+      sender
+        .run(app.executionContext('send-notices'))
+        .catch(error => {
+          logger.error('The sending of the notices owed to hosts failed', error);
+        })
+        .finally(() => {
+          sending = false;
+        });
+    }, NOTICE_SENDER_MS);
+    send.unref();
+  }
   return app;
 }
 
 /** How often the requests waiting for a decision are swept for those whose time is up: once a minute (ADR 8). */
 const REQUEST_SWEEP_MS = 60_000;
+
+/**
+ * How often the notices owed are looked at for their next attempt, in milliseconds (ADR 11). A quarter second keeps a first retry
+ * within a second of the failure that owed it, and a later one within five seconds of the attempt before it.
+ */
+const NOTICE_SENDER_MS = 250;
+
+/**
+ * The URL of the outside notification service, NOTIFY_URL (ADR 11). Unset or empty, no service is configured and nothing is sent.
+ * A value that is not an absolute http or https URL is a deployment error, refused at start rather than given to each notice.
+ */
+function notifyUrlFromEnv(raw: string | undefined): string | undefined {
+  if (raw === undefined || raw === '') return undefined;
+  try {
+    const url = new URL(raw);
+    if (url.protocol === 'http:' || url.protocol === 'https:') return raw;
+  } catch {
+    // refused below, with the value named
+  }
+  throw new Error(`NOTIFY_URL is an absolute http or https URL: got "${raw}"`);
+}
 
 /**
  * How long a request waits for its host, in seconds (ADR 8): BOOKING_REQUEST_TTL_SECONDS, 86400 when it is not set. A value
