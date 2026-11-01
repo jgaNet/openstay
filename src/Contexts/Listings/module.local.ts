@@ -24,6 +24,9 @@ import { AccountsHosts } from '@Contexts/Listings/Infrastructure/Accounts/Accoun
 const listings = new SqliteListingRepository(applicationDatabase);
 const queries = new SqliteListingQueries(applicationDatabase);
 
+/** The published listings, as Booking's search reads them: the one read side another context is given (ARCH-WIRING). */
+export const publishedListingQueries = queries;
+
 /** Who is a host is Accounts' fact, asked through Listings' own Hosts port. */
 const hosts = new AccountsHosts(accountRoles);
 

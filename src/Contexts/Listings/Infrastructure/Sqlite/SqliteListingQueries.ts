@@ -1,5 +1,9 @@
 import { IListingQueries } from '@Contexts/Listings/Application/Ports/IListingQueries';
 import { ListingView } from '@Contexts/Listings/Application/ReadModel/ListingView';
+import {
+  IPublishedListingQueries,
+  PublishedListing,
+} from '@Contexts/Listings/Domain/Listing/Ports/IPublishedListingQueries';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 
 import type { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
@@ -19,7 +23,7 @@ type ViewRow = {
 const COLUMNS = 'id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status';
 
 /** What screens read of listings, from the reader connection: committed rows only. */
-export class SqliteListingQueries implements IListingQueries {
+export class SqliteListingQueries implements IListingQueries, IPublishedListingQueries {
   constructor(private readonly db: SqliteDatabase) {}
 
   async findView(id: string): Promise<ListingView | undefined> {
@@ -33,6 +37,26 @@ export class SqliteListingQueries implements IListingQueries {
       .all(hostId) as ViewRow[];
     return rows.map(toView);
   }
+
+  /**
+   * The order is kept by the query itself (the lowest price, then the first publication, then the id), and
+   * the city is folded in code: SQLite folds only ASCII case, and a city is written in any alphabet.
+   */
+  async publishedIn(city: string, guests: number): Promise<PublishedListing[]> {
+    const wanted = foldCase(city);
+    const rows = this.db.reader
+      .prepare(
+        `SELECT ${COLUMNS} FROM listings
+         WHERE status = ? AND capacity >= ?
+         ORDER BY nightly_price ASC, first_published_at ASC, id ASC`,
+      )
+      .all(ListingStatus.PUBLISHED, guests) as ViewRow[];
+    return rows.filter(row => foldCase(row.city) === wanted).map(toView);
+  }
+}
+
+function foldCase(text: string): string {
+  return text.normalize('NFC').toLocaleLowerCase('en-US');
 }
 
 function toView(row: ViewRow): ListingView {

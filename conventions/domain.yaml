@@ -122,7 +122,6 @@ relationships:
     downstream: Booking
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port
-    planned: true
     why: >-
       A quote freezes a listing's terms as they are when it is given, and search starts from the published
       listings of a city. Booking asks for both through a port it owns (ListingTerms), and keeps what it read.

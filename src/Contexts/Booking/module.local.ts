@@ -1,7 +1,17 @@
 import { Module } from '@Architecture/Application';
 
+import { SearchListingsQueryHandler } from '@Contexts/Booking/Application/Queries';
+import { ListingsTerms } from '@Contexts/Booking/Infrastructure/Listings/ListingsTerms';
+import { publishedListingQueries } from '@Contexts/Listings/module.local';
+
+/** Booking reads published listings through its own port, answered from Listings' read side (ADR 3). */
+const listingTerms = new ListingsTerms(publishedListingQueries);
+
 /**
  * The Booking context, declared by the strategic session before the first feature (conventions/domain.yaml).
- * It has no command, query or reaction yet: the features that need it bring them.
+ * Search is its first query; the calendar and the bookings bring the rest.
  */
-export const localBookingModule = new Module({ name: 'Booking' });
+export const localBookingModule = new Module({
+  name: 'Booking',
+  queries: [new SearchListingsQueryHandler(listingTerms)],
+});

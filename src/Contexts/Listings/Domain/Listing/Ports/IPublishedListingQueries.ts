@@ -1,0 +1,31 @@
+import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
+
+/**
+ * A published listing as another context reads it, in Listings' own words: its terms and its state, and
+ * nothing that would let the reader change it.
+ */
+export interface PublishedListing {
+  id: string;
+  hostId: string;
+  title: string;
+  city: string;
+  capacity: number;
+  nightlyPrice: number;
+  cleaningFee: number;
+  cancellationPolicy: string;
+  status: ListingStatus;
+}
+
+/**
+ * The read side Booking's search is answered from (docs/adr/0003-search-reads-listings-through-a-port.md).
+ * It lives in Listings' Domain because Infrastructure of another context may read a context's Domain and
+ * not its Application; the adapter over it sits in Booking's Infrastructure.
+ */
+export interface IPublishedListingQueries {
+  /**
+   * The published listings of this city that take at least this many guests, in this order: the lowest
+   * nightly price first, then the one published first, then by id. The city is matched whatever its case.
+   * The order is part of the answer: a caller relies on it and never sorts.
+   */
+  publishedIn(city: string, guests: number): Promise<PublishedListing[]>;
+}
