@@ -1,14 +1,20 @@
-import { Module } from '@Architecture/Application';
+import { ExecutionContext, Module } from '@Architecture/Application';
 import { SqliteDataSource } from '@Architecture/Infrastructure/DataSources/SqliteDataSource';
 
 import { accountQueries } from '@Contexts/Accounts/module.local';
 import { listingQueries } from '@Contexts/Listings/module.local';
 
 import {
+  AcceptBookingRequestCommandEvent,
+  AcceptBookingRequestCommandHandler,
   BlockNightsCommandEvent,
   BlockNightsCommandHandler,
   BookStayCommandEvent,
   BookStayCommandHandler,
+  DeclineBookingRequestCommandEvent,
+  DeclineBookingRequestCommandHandler,
+  ExpireBookingRequestCommandEvent,
+  ExpireBookingRequestCommandHandler,
   QuoteStayCommandEvent,
   QuoteStayCommandHandler,
   UnblockNightsCommandEvent,
@@ -42,6 +48,10 @@ const quotes = new SqliteQuoteRepository(database);
 const quoteQueries = new SqliteQuoteQueries(database);
 const bookings = new SqliteBookingRepository(database);
 const bookingQueries = new SqliteBookingQueries(database);
+// How long a host has to decide a request, in seconds (storm request-to-book):
+// BOOKING_REQUEST_TTL_SECONDS, 86400 when it is not set.
+const requestTtlSeconds =
+  Number(process.env.BOOKING_REQUEST_TTL_SECONDS) > 0 ? Number(process.env.BOOKING_REQUEST_TTL_SECONDS) : 86400;
 // How long a quote is valid, in seconds (storm quote): QUOTE_TTL_SECONDS, 1800 when it is not set.
 const quoteTtlSeconds = Number(process.env.QUOTE_TTL_SECONDS) > 0 ? Number(process.env.QUOTE_TTL_SECONDS) : 1800;
 
@@ -56,7 +66,19 @@ export const localBookingModule = new Module({
     },
     {
       event: BookStayCommandEvent,
-      handlers: [new BookStayCommandHandler(bookings, quotes, listingCalendars, terms)],
+      handlers: [new BookStayCommandHandler(bookings, quotes, listingCalendars, terms, requestTtlSeconds)],
+    },
+    {
+      event: AcceptBookingRequestCommandEvent,
+      handlers: [new AcceptBookingRequestCommandHandler(bookings, listingCalendars)],
+    },
+    {
+      event: DeclineBookingRequestCommandEvent,
+      handlers: [new DeclineBookingRequestCommandHandler(bookings, listingCalendars)],
+    },
+    {
+      event: ExpireBookingRequestCommandEvent,
+      handlers: [new ExpireBookingRequestCommandHandler(bookings, listingCalendars)],
     },
   ],
   queries: [
@@ -68,3 +90,14 @@ export const localBookingModule = new Module({
     new GetListingBookingsQueryHandler(bookingQueries, terms),
   ],
 });
+
+/**
+ * The sweep (storm hot spot): every request whose time has passed and that is still written as waiting
+ * is expired by nobody, one command each, in a transaction of its own. The composition root runs it on
+ * a schedule, in a context with no caller; a request read before the sweep already reads as expired.
+ */
+export async function sweepExpiredBookingRequests(context: ExecutionContext, now: Date = new Date()): Promise<void> {
+  for (const request of await bookings.requestsExpiredAt(now)) {
+    context.eventBus.publish(ExpireBookingRequestCommandEvent.set({ bookingId: request._id.value }), context);
+  }
+}

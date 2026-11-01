@@ -43,6 +43,7 @@ const ListingSchema = {
     minNights: { type: 'number' },
     maxNights: { type: 'number' },
     touristTax: { type: 'number' },
+    bookingMode: { type: 'string' },
   },
 } as const;
 
@@ -71,4 +72,13 @@ export const GetListingResSchema = {
 export const GetMyListingsResSchema = {
   200: { type: 'array', items: ListingSchema },
   401: RefusedSchema,
+} as const;
+
+/** Its shape only: whether the mode is `instant` or `request` is the listing's to say (UnknownBookingMode). */
+export const BookingModeBodySchema = {
+  type: 'object',
+  required: ['mode'],
+  properties: {
+    mode: { type: 'string' },
+  },
 } as const;

@@ -1,6 +1,7 @@
 import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 
 import { LISTING_STATUSES, ListingSnapshot, ListingStatus } from '@Contexts/Listings/Domain/Listing/DTOs';
+import { BookingMode } from '@Contexts/Listings/Domain/Listing/BookingMode';
 import { ListingDescription, ListingDescriptionValue } from '@Contexts/Listings/Domain/Listing/ListingDescription';
 import {
   CannotPublish,
@@ -11,6 +12,7 @@ import {
 import { StayLimits } from '@Contexts/Listings/Domain/Listing/StayLimits';
 import { TouristTax } from '@Contexts/Listings/Domain/Listing/TouristTax';
 import {
+  BookingModeSetEvent,
   ListingArchivedEvent,
   ListingDescribedEvent,
   ListingDraftedEvent,
@@ -38,6 +40,7 @@ export class Listing extends AggregateRoot {
     private _firstPublishedAt: Date | null,
     private _stayLimits: StayLimits,
     private _touristTax: TouristTax,
+    private _bookingMode: BookingMode,
     version: number,
   ) {
     super(id, version);
@@ -63,6 +66,10 @@ export class Listing extends AggregateRoot {
     return this._touristTax;
   }
 
+  get bookingMode(): BookingMode {
+    return this._bookingMode;
+  }
+
   static draft({
     hostId,
     description,
@@ -79,7 +86,20 @@ export class Listing extends AggregateRoot {
     if (limits.isFailure()) return limits;
     const tax = TouristTax.create(TouristTax.NONE.touristTax);
     if (tax.isFailure()) return tax;
-    const listing = new Listing(Id.generate(), hostId, valid.data, 'draft', now, null, limits.data, tax.data, 0);
+    const mode = BookingMode.create(BookingMode.DEFAULT.bookingMode);
+    if (mode.isFailure()) return mode;
+    const listing = new Listing(
+      Id.generate(),
+      hostId,
+      valid.data,
+      'draft',
+      now,
+      null,
+      limits.data,
+      tax.data,
+      mode.data,
+      0,
+    );
     listing.record(
       ListingDraftedEvent.set({
         listingId: listing._id.value,
@@ -161,6 +181,21 @@ export class Listing extends AggregateRoot {
     return Result.ok();
   }
 
+  /**
+   * How the listing is booked, `instant` or `request`, in any state but archived; setting the same mode
+   * again is a fact too. A request already made stays a request: Booking reads the mode when it is booked.
+   */
+  setBookingMode(mode: unknown, by: Id): IResult<void> {
+    const changeable = this.changeableBy(by);
+    if (changeable.isFailure()) return changeable;
+    const valid = BookingMode.create(mode);
+    if (valid.isFailure()) return valid;
+
+    this._bookingMode = valid.data;
+    this.record(BookingModeSetEvent.set({ listingId: this._id.value, mode: valid.data.value.bookingMode }));
+    return Result.ok();
+  }
+
   /** Any listing not archived yet is archived. */
   archive(by: Id): IResult<void> {
     const changeable = this.changeableBy(by);
@@ -181,7 +216,9 @@ export class Listing extends AggregateRoot {
     const description = ListingDescription.create(snapshot);
     const limits = StayLimits.create(snapshot);
     const tax = TouristTax.create(snapshot.touristTax);
+    const mode = BookingMode.create(snapshot.bookingMode);
     if (
+      mode.isFailure() ||
       description.isFailure() ||
       limits.isFailure() ||
       tax.isFailure() ||
@@ -199,6 +236,7 @@ export class Listing extends AggregateRoot {
       snapshot.firstPublishedAt ? new Date(snapshot.firstPublishedAt) : null,
       limits.data,
       tax.data,
+      mode.data,
       snapshot.version,
     );
   }
@@ -210,6 +248,7 @@ export class Listing extends AggregateRoot {
       ...this._description.value,
       ...this._stayLimits.value,
       ...this._touristTax.value,
+      ...this._bookingMode.value,
       status: this._status,
       draftedAt: this.draftedAt.toISOString(),
       firstPublishedAt: this._firstPublishedAt?.toISOString() ?? null,

@@ -36,6 +36,7 @@ const BookingSchema = {
     total: { type: 'number' },
     cancellationPolicy: { type: 'string' },
     status: { type: 'string' },
+    expiresAt: { type: 'string' },
   },
 } as const;
 

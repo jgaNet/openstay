@@ -14,7 +14,8 @@ type ListingRule =
   | 'CannotSuspend'
   | 'InvalidStayLimits'
   | 'MinNightsAboveMaxNights'
-  | 'InvalidTouristTax';
+  | 'InvalidTouristTax'
+  | 'UnknownBookingMode';
 
 /** Every refusal of the Listing aggregate, one `type` per rule. */
 export class ListingException extends Exception {
@@ -106,5 +107,11 @@ export class MinNightsAboveMaxNights extends ListingException {
 export class InvalidTouristTax extends ListingException {
   constructor(perGuestPerNight: unknown) {
     super('InvalidTouristTax', 'A tourist tax is a whole number of cents, 0 or more', { perGuestPerNight });
+  }
+}
+
+export class UnknownBookingMode extends ListingException {
+  constructor(mode: unknown) {
+    super('UnknownBookingMode', 'A booking mode is instant or request', { mode });
   }
 }

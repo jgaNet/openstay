@@ -11,6 +11,7 @@ why, what it costs, and when to revisit it.
 | [4](0004-booking-asks-listings-for-terms.md) | Booking answers a search, asking Listings for terms through a port it owns |
 | [5](0005-a-quote-is-its-own-aggregate.md) | A quote is Booking's own aggregate; Booking asks Accounts who is a traveller |
 | [6](0006-a-booking-takes-its-nights-from-the-calendar.md) | A booking is its own aggregate; the calendar takes its nights in the same transaction |
+| [7](0007-a-request-holds-its-nights-until-it-is-decided-or-expires.md) | A request holds its nights until it is decided or expires; a sweep writes the expiry down |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

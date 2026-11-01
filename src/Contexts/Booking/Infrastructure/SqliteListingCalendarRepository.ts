@@ -22,15 +22,15 @@ export class SqliteListingCalendarRepository implements IListingCalendarReposito
       .get(listingId) as { id: string; version: number } | undefined;
     if (!row) return null;
     const nights = this.source.database
-      .prepare('SELECT night, reason, booking_id FROM calendar_nights WHERE listing_id = ? ORDER BY night')
-      .all(listingId) as { night: string; reason: string; booking_id: string | null }[];
+      .prepare('SELECT night, reason, booking_id, held_until FROM calendar_nights WHERE listing_id = ? ORDER BY night')
+      .all(listingId) as { night: string; reason: string; booking_id: string | null; held_until: string | null }[];
     return ListingCalendar.fromSnapshot({
       id: row.id,
       listingId,
       blocked: nights.filter(({ reason }) => reason === 'blocked').map(({ night }) => night),
       booked: nights
         .filter(({ reason }) => reason === 'booked')
-        .map(({ night, booking_id }) => ({ night, bookingId: booking_id ?? '' })),
+        .map(({ night, booking_id, held_until }) => ({ night, bookingId: booking_id ?? '', heldUntil: held_until })),
       version: row.version,
     });
   }
@@ -58,10 +58,12 @@ export class SqliteListingCalendarRepository implements IListingCalendarReposito
       if (changes !== 1) throw new Error(`The calendar of listing ${s.listingId} changed since it was read`);
       database.prepare('DELETE FROM calendar_nights WHERE listing_id = ?').run(s.listingId);
       const insert = database.prepare(
-        'INSERT INTO calendar_nights (listing_id, night, reason, booking_id) VALUES (?, ?, ?, ?)',
+        'INSERT INTO calendar_nights (listing_id, night, reason, booking_id, held_until) VALUES (?, ?, ?, ?, ?)',
       );
-      for (const night of s.blocked) insert.run(s.listingId, night, 'blocked', null);
-      for (const { night, bookingId } of s.booked) insert.run(s.listingId, night, 'booked', bookingId);
+      for (const night of s.blocked) insert.run(s.listingId, night, 'blocked', null, null);
+      for (const { night, bookingId, heldUntil } of s.booked) {
+        insert.run(s.listingId, night, 'booked', bookingId, heldUntil);
+      }
     });
     return Result.ok();
   }

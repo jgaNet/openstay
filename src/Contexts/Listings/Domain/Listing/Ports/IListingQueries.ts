@@ -1,3 +1,4 @@
+import { BookingModeName } from '@Contexts/Listings/Domain/Listing/BookingMode';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/DTOs';
 import { CancellationPolicy } from '@Contexts/Listings/Domain/Listing/ListingDescription';
 
@@ -16,6 +17,8 @@ export interface ListingView {
   maxNights: number;
   /** The city's tourist tax, per guest and per night, in cents; 0 until declared. */
   touristTax: number;
+  /** How it is booked: `instant`, confirmed at once, or `request`, which its host decides; `instant` until set. */
+  bookingMode: BookingModeName;
 }
 
 export interface IListingQueries {

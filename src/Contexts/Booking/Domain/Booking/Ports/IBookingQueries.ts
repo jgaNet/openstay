@@ -12,7 +12,10 @@ export interface BookingView {
   lines: QuoteLine[];
   total: number;
   cancellationPolicy: string;
+  /** `confirmed`, `requested`, `declined` or `expired`: a request past its time reads as expired at once. */
   status: string;
+  /** When a request still waiting is expired; only a waiting request has one. */
+  expiresAt?: string;
 }
 
 export interface IBookingQueries {

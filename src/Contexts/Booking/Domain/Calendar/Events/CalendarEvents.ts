@@ -22,3 +22,10 @@ export class NightsTakenEvent extends DomainEvent<{
   bookingId: string;
   nights: string[];
 }> {}
+
+/** The nights a request held are free again: its host declined it, or nobody decided it in time. */
+export class NightsReleasedEvent extends DomainEvent<{
+  listingId: string;
+  bookingId: string;
+  nights: string[];
+}> {}

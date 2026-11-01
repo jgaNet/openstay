@@ -1,10 +1,21 @@
 import { Id } from '@Architecture/Domain';
 
 import { Booking } from '@Contexts/Booking/Domain/Booking/Booking';
-import { ListingNotPublished, QuoteExpired } from '@Contexts/Booking/Domain/Booking/BookingExceptions';
-import { BookingConfirmedEvent } from '@Contexts/Booking/Domain/Booking/Events/BookingEvents';
+import {
+  ListingNotPublished,
+  NotTheBookingHost,
+  QuoteExpired,
+  RequestExpired,
+  RequestNotWaiting,
+} from '@Contexts/Booking/Domain/Booking/BookingExceptions';
+import {
+  BookingConfirmedEvent,
+  BookingRequestAcceptedEvent,
+  BookingRequestedEvent,
+  BookingRequestExpiredEvent,
+} from '@Contexts/Booking/Domain/Booking/Events/BookingEvents';
 import { StayBooking } from '@Contexts/Booking/Domain/Booking/StayBooking';
-import { NightsTakenEvent } from '@Contexts/Booking/Domain/Calendar/Events/CalendarEvents';
+import { NightsReleasedEvent, NightsTakenEvent } from '@Contexts/Booking/Domain/Calendar/Events/CalendarEvents';
 import { ListingCalendar } from '@Contexts/Booking/Domain/Calendar/ListingCalendar';
 import { NightsBooked } from '@Contexts/Booking/Domain/Calendar/CalendarExceptions';
 import { Quote } from '@Contexts/Booking/Domain/Quote/Quote';
@@ -26,6 +37,7 @@ describe('Booking', () => {
     cleaningFee: 2500,
     touristTax: 100,
     cancellationPolicy: 'moderate',
+    bookingMode: 'instant' as 'instant' | 'request',
   };
   const quoteOf = (by = traveller) =>
     Quote.give({
@@ -38,7 +50,15 @@ describe('Booking', () => {
       now,
     }).data!;
   const book = (calendar = ListingCalendar.open('listing'), at = now, by = traveller, quote = quoteOf()) =>
-    new StayBooking().book({ traveller: by, quote, listing, calendar, now: at, idempotencyKey: 'key' });
+    new StayBooking().book({
+      traveller: by,
+      quote,
+      listing,
+      calendar,
+      now: at,
+      idempotencyKey: 'key',
+      requestTtlSeconds: 86400,
+    });
 
   it('is confirmed with everything its quote showed, and the calendar takes its nights for it', () => {
     const quote = quoteOf();
@@ -59,8 +79,8 @@ describe('Booking', () => {
     const [confirmed] = booking.pullDomainEvents();
     expect(confirmed).toBeInstanceOf(BookingConfirmedEvent);
     expect(calendar.booked).toEqual([
-      { night: '2026-06-01', bookingId: booking._id.value },
-      { night: '2026-06-02', bookingId: booking._id.value },
+      { night: '2026-06-01', bookingId: booking._id.value, heldUntil: null },
+      { night: '2026-06-02', bookingId: booking._id.value, heldUntil: null },
     ]);
     const [taken] = calendar.pullDomainEvents();
     expect(taken).toBeInstanceOf(NightsTakenEvent);
@@ -73,7 +93,12 @@ describe('Booking', () => {
 
   it('is refused once the quote is no longer valid, for a listing no longer published, for someone else', () => {
     expect(book(undefined, new Date(now.getTime() + 1801 * 1000)).error).toBeInstanceOf(QuoteExpired);
-    const suspended = Booking.confirm({ quote: quoteOf(), listing: { ...listing, status: 'suspended' }, now });
+    const suspended = Booking.book({
+      quote: quoteOf(),
+      listing: { ...listing, status: 'suspended' },
+      requestTtlSeconds: 86400,
+      now,
+    });
     expect(suspended.error).toBeInstanceOf(ListingNotPublished);
     expect(book(undefined, now, Id.generate()).error?.type).toBe('NotFound');
   });
@@ -101,5 +126,73 @@ describe('Booking', () => {
     const calendar = ListingCalendar.open('listing');
     calendar.take(['2026-06-01'], booking._id.value);
     expect(ListingCalendar.fromSnapshot(calendar.toSnapshot()).booked).toEqual(calendar.booked);
+  });
+
+  describe('at a listing booked on request', () => {
+    const later = (seconds: number) => new Date(now.getTime() + seconds * 1000);
+    const request = (calendar = ListingCalendar.open('listing')) =>
+      new StayBooking().book({
+        traveller,
+        quote: quoteOf(),
+        listing: { ...listing, bookingMode: 'request' },
+        calendar,
+        now,
+        requestTtlSeconds: 86400,
+      }).data!;
+
+    it('is a request that holds its nights until it expires', () => {
+      const calendar = ListingCalendar.open('listing');
+      const booking = request(calendar);
+      expect(booking.status).toBe('requested');
+      expect(booking.expiresAt).toEqual(later(86400));
+      expect(booking.pullDomainEvents()[0]).toBeInstanceOf(BookingRequestedEvent);
+      expect(book(calendar).error).toBeInstanceOf(NightsNotAvailable);
+      expect(calendar.block({ from: '2026-06-01', to: '2026-06-02' }, host, host, now).error).toBeInstanceOf(
+        NightsBooked,
+      );
+      // Past its time, the nights are free again, whether or not anyone wrote it down.
+      expect(calendar.take(booking.nights, 'another', { now: later(86400) }).isSuccess()).toBe(true);
+    });
+
+    it('is accepted or declined by its host only, and only while it waits', () => {
+      const booking = request();
+      expect(booking.accept(traveller, now).error).toBeInstanceOf(NotTheBookingHost);
+      expect(booking.accept(host, later(86400)).error).toBeInstanceOf(RequestExpired);
+      expect(booking.accept(host, now).isSuccess()).toBe(true);
+      expect(booking.status).toBe('confirmed');
+      expect(booking.pullDomainEvents().map(event => event.constructor)).toEqual([
+        BookingRequestedEvent,
+        BookingRequestAcceptedEvent,
+      ]);
+      expect(booking.decline(host, now).error).toBeInstanceOf(RequestNotWaiting);
+
+      const declined = request();
+      expect(declined.decline(host, now).isSuccess()).toBe(true);
+      expect(declined.status).toBe('declined');
+    });
+
+    it('frees its nights when declined or expired, and keeps them when accepted', () => {
+      const calendar = ListingCalendar.open('listing');
+      const booking = request(calendar);
+      calendar.pullDomainEvents();
+      expect(calendar.keep(booking.nights, booking._id.value).isSuccess()).toBe(true);
+      expect(calendar.booked.every(({ heldUntil }) => heldUntil === null)).toBe(true);
+
+      const other = ListingCalendar.open('listing');
+      const declined = request(other);
+      other.pullDomainEvents();
+      other.release(declined._id.value);
+      expect(other.booked).toEqual([]);
+      expect(other.pullDomainEvents()[0]).toBeInstanceOf(NightsReleasedEvent);
+    });
+
+    it('is expired by nobody once its time has passed, and not before', () => {
+      const booking = request();
+      expect(booking.expire(later(10)).error).toBeInstanceOf(RequestNotWaiting);
+      expect(booking.expire(later(86400)).isSuccess()).toBe(true);
+      expect(booking.status).toBe('expired');
+      expect(booking.pullDomainEvents()[1]).toBeInstanceOf(BookingRequestExpiredEvent);
+      expect(Booking.fromSnapshot(booking.toSnapshot()).status).toBe('expired');
+    });
   });
 });

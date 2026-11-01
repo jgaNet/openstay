@@ -7,9 +7,9 @@ import { IBookingRepository } from '@Contexts/Booking/Domain/Booking/Ports/IBook
 import { BookingRow, bookingsTable, toSnapshot } from '@Contexts/Booking/Infrastructure/SqliteBookingStore';
 
 /**
- * The bookings in SQLite (ADR 2). A booking is written once: a save joins the unit of work's
- * transaction — the one its calendar is saved in — and an INSERT the keys refuse throws at commit,
- * so neither is stored.
+ * The bookings in SQLite (ADR 2). A save joins the unit of work's transaction — the one its calendar
+ * is saved in — and an INSERT the keys refuse, or an UPDATE ... WHERE version = ? that changes no row,
+ * throws at commit, so neither is stored.
  */
 export class SqliteBookingRepository implements IBookingRepository {
   constructor(private readonly source: SqliteDataSource) {
@@ -23,18 +23,42 @@ export class SqliteBookingRepository implements IBookingRepository {
     return row ? Booking.fromSnapshot(toSnapshot(row)) : null;
   }
 
+  async findById(id: string): Promise<Booking | null> {
+    const row = this.source.database.prepare('SELECT * FROM bookings WHERE id = ?').get(id) as BookingRow | undefined;
+    return row ? Booking.fromSnapshot(toSnapshot(row)) : null;
+  }
+
+  async requestsExpiredAt(now: Date): Promise<Booking[]> {
+    const rows = this.source.database
+      .prepare("SELECT * FROM bookings WHERE status = 'requested' AND expires_at <= ? ORDER BY expires_at, seq")
+      .all(now.toISOString()) as BookingRow[];
+    return rows.map(row => Booking.fromSnapshot(toSnapshot(row)));
+  }
+
   async save(booking: Booking): Promise<IResult<void>> {
     const s = booking.toSnapshot();
-    const stored = this.source.database.prepare('SELECT version FROM bookings WHERE id = ?').get(s.id);
-    if (stored || s.version !== 0) {
-      return Result.fail(new ConcurrencyConflictException('Booking', 'A booking is written once', { id: s.id }));
+    const stored = this.source.database.prepare('SELECT version FROM bookings WHERE id = ?').get(s.id) as
+      { version: number } | undefined;
+    if ((stored?.version ?? 0) !== s.version) {
+      return Result.fail(
+        new ConcurrencyConflictException('Booking', 'The booking changed since it was read', { id: s.id }),
+      );
+    }
+    if (stored) {
+      SqliteUnitOfWork.write(this.source, database => {
+        const changes = database
+          .prepare('UPDATE bookings SET status = ?, version = ? WHERE id = ? AND version = ?')
+          .run(s.status, s.version + 1, s.id, s.version).changes;
+        if (changes !== 1) throw new Error(`Booking ${s.id} changed since it was read`);
+      });
+      return Result.ok();
     }
     SqliteUnitOfWork.write(this.source, database => {
       database
         .prepare(
           `INSERT INTO bookings (id, quote_id, traveller_id, host_id, listing_id, check_in, check_out, guests,
-             lines, total, cancellation_policy, status, booked_at, idempotency_key, version)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             lines, total, cancellation_policy, status, booked_at, expires_at, idempotency_key, version)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           s.id,
@@ -50,6 +74,7 @@ export class SqliteBookingRepository implements IBookingRepository {
           s.cancellationPolicy,
           s.status,
           s.bookedAt,
+          s.expiresAt,
           s.idempotencyKey,
           s.version + 1,
         );

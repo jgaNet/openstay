@@ -46,6 +46,7 @@ export class FastifyApplication extends Application {
   readonly apiPrefix: string;
   readonly port: number;
   readonly #unitOfWork: () => UnitOfWork;
+  readonly #timers: NodeJS.Timeout[] = [];
 
   constructor({
     logger,
@@ -160,7 +161,23 @@ export class FastifyApplication extends Application {
     this.logger.info(`Listening on ${this.address}`);
   }
 
+  /**
+   * Runs `task` every `seconds`, in a context of its own each time, with no caller — the way work no
+   * request asks for runs (a sweep); stopped with the application.
+   */
+  every(seconds: number, name: string, task: (context: ExecutionContext) => Promise<void>): this {
+    const timer = setInterval(() => {
+      task(this.executionContext(`${name}-${Date.now()}`)).catch(error =>
+        this.logger.error(`${name} failed`, error, { traceId: name }),
+      );
+    }, seconds * 1000);
+    timer.unref();
+    this.#timers.push(timer);
+    return this;
+  }
+
   async stop(): Promise<void> {
+    this.#timers.forEach(timer => clearInterval(timer));
     await this.fastify.close();
   }
 

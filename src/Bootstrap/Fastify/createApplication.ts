@@ -8,7 +8,7 @@ import { authenticate, authentication, localAccountsModule } from '@Contexts/Acc
 import { accountRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes';
 import { localListingsModule } from '@Contexts/Listings/module.local';
 import { listingRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes';
-import { localBookingModule } from '@Contexts/Booking/module.local';
+import { localBookingModule, sweepExpiredBookingRequests } from '@Contexts/Booking/module.local';
 import {
   bookingRoutes,
   calendarRoutes,
@@ -76,5 +76,10 @@ export async function createApplication({
   // runs in a transaction of its own and publishes through the outbox, as after a request.
   const startup = app.executionContext('startup');
   relayOutbox(startup.unitOfWork!.outbox, app.getEventBus(), startup);
+  // A request nobody decided in time is written down as expired by nobody (storm request-to-book):
+  // every BOOKING_REQUEST_SWEEP_SECONDS, 60 when it is not set. It reads as expired before that.
+  const sweepSeconds =
+    Number(process.env.BOOKING_REQUEST_SWEEP_SECONDS) > 0 ? Number(process.env.BOOKING_REQUEST_SWEEP_SECONDS) : 60;
+  app.every(sweepSeconds, 'booking-request-sweep', context => sweepExpiredBookingRequests(context));
   return app;
 }

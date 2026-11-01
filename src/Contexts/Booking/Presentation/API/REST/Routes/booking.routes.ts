@@ -25,6 +25,16 @@ export const bookingRoutes = function (
     { schema: { tags, body: BookBodySchema, response: BookCommandResSchema } },
     controller.bookStay.bind(controller),
   );
+  fastify.post(
+    '/bookings/:id/accept',
+    { schema: { tags, params: BookingParamsSchema, response: BookCommandResSchema } },
+    controller.acceptRequest.bind(controller),
+  );
+  fastify.post(
+    '/bookings/:id/decline',
+    { schema: { tags, params: BookingParamsSchema, response: BookCommandResSchema } },
+    controller.declineRequest.bind(controller),
+  );
   fastify.get(
     '/bookings/mine',
     { schema: { tags, response: ListBookingsResSchema } },

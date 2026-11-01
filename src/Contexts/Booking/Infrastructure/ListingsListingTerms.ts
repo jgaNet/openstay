@@ -34,5 +34,6 @@ function toTerms(listing: ListingView): ListingTerms {
     minNights: listing.minNights,
     maxNights: listing.maxNights,
     touristTax: listing.touristTax,
+    bookingMode: listing.bookingMode,
   };
 }

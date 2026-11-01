@@ -3,7 +3,11 @@ import { FastifyReply, FastifyRequest } from 'fastify';
 import { Exception, IResult, NotAllowedException, NotFoundException } from '@Architecture/Domain';
 import { Module } from '@Architecture/Application';
 
-import { BookStayCommandEvent } from '@Contexts/Booking/Application/Commands';
+import {
+  AcceptBookingRequestCommandEvent,
+  BookStayCommandEvent,
+  DeclineBookingRequestCommandEvent,
+} from '@Contexts/Booking/Application/Commands';
 import {
   GetBookingQueryHandler,
   GetListingBookingsQueryHandler,
@@ -25,6 +29,20 @@ export class FastifyBookingController {
     const header = req.headers['idempotency-key'];
     const idempotencyKey = (Array.isArray(header) ? header[0] : header) || undefined;
     const command = BookStayCommandEvent.set({ quoteId: req.body.quoteId, idempotencyKey });
+    const operation = req.executionContext.eventBus.publish(command, req.executionContext);
+    return reply.code(202).send({ operationId: operation.id });
+  }
+
+  /** `202 { operationId }`: the host accepts a request; a refusal is the operation's ERROR, named by its rule. */
+  async acceptRequest(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    const command = AcceptBookingRequestCommandEvent.set({ bookingId: req.params.id });
+    const operation = req.executionContext.eventBus.publish(command, req.executionContext);
+    return reply.code(202).send({ operationId: operation.id });
+  }
+
+  /** `202 { operationId }`: the host declines a request; a refusal is the operation's ERROR, named by its rule. */
+  async declineRequest(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    const command = DeclineBookingRequestCommandEvent.set({ bookingId: req.params.id });
     const operation = req.executionContext.eventBus.publish(command, req.executionContext);
     return reply.code(202).send({ operationId: operation.id });
   }

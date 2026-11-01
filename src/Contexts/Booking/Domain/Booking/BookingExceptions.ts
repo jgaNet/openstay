@@ -1,6 +1,7 @@
 import { Exception } from '@Architecture/Domain';
 
-type BookingRule = 'QuoteExpired' | 'ListingNotPublished';
+type BookingRule =
+  'QuoteExpired' | 'ListingNotPublished' | 'NotTheBookingHost' | 'RequestNotWaiting' | 'RequestExpired';
 
 /** Every refusal of a booking, one `type` per rule; a night taken since the quote is the calendar's. */
 export class BookingException extends Exception {
@@ -18,5 +19,23 @@ export class QuoteExpired extends BookingException {
 export class ListingNotPublished extends BookingException {
   constructor(listingId: string) {
     super('ListingNotPublished', 'Only a published listing is booked', { listingId });
+  }
+}
+
+export class NotTheBookingHost extends BookingException {
+  constructor(bookingId: string) {
+    super('NotTheBookingHost', "Only the listing's host decides a request", { bookingId });
+  }
+}
+
+export class RequestNotWaiting extends BookingException {
+  constructor(bookingId: string, status: string) {
+    super('RequestNotWaiting', 'Only a request still waiting for its host is decided', { bookingId, status });
+  }
+}
+
+export class RequestExpired extends BookingException {
+  constructor(bookingId: string, expiresAt: string) {
+    super('RequestExpired', 'A request its host did not decide in time is expired', { bookingId, expiresAt });
   }
 }

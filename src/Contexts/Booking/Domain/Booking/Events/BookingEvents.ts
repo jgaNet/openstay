@@ -16,3 +16,46 @@ export class BookingConfirmedEvent extends DomainEvent<{
   total: number;
   cancellationPolicy: string;
 }> {}
+
+/** A traveller asked to book a stay at a listing booked on request; its host decides before `expiresAt`. */
+export class BookingRequestedEvent extends DomainEvent<{
+  bookingId: string;
+  quoteId: string;
+  travellerId: string;
+  hostId: string;
+  listingId: string;
+  checkIn: string;
+  checkOut: string;
+  guests: number;
+  lines: QuoteLine[];
+  total: number;
+  cancellationPolicy: string;
+  expiresAt: string;
+}> {}
+
+/** The host accepted a request: the booking is confirmed. A fact of its own, not a booking confirmed at once. */
+export class BookingRequestAcceptedEvent extends DomainEvent<{
+  bookingId: string;
+  listingId: string;
+  hostId: string;
+  travellerId: string;
+  acceptedAt: string;
+}> {}
+
+/** The host declined a request; its nights are free again. */
+export class BookingDeclinedEvent extends DomainEvent<{
+  bookingId: string;
+  listingId: string;
+  hostId: string;
+  travellerId: string;
+  declinedAt: string;
+}> {}
+
+/** Nobody decided a request in time: it expired at `expiredAt`, and its nights are free again. */
+export class BookingRequestExpiredEvent extends DomainEvent<{
+  bookingId: string;
+  listingId: string;
+  hostId: string;
+  travellerId: string;
+  expiredAt: string;
+}> {}

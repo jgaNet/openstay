@@ -13,6 +13,8 @@ export interface ListingTerms {
   maxNights: number;
   /** The city's tourist tax, per guest and per night, in cents; 0 until its host declares one. */
   touristTax: number;
+  /** How it is booked now: `instant`, confirmed at once, or `request`, which its host decides. */
+  bookingMode: 'instant' | 'request';
 }
 
 /**

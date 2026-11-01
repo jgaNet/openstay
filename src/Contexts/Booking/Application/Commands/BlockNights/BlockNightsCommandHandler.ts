@@ -15,6 +15,7 @@ export class BlockNightsCommandHandler extends CommandHandler<BlockNightsCommand
   constructor(
     private readonly calendars: IListingCalendarRepository,
     private readonly listings: IListingTerms,
+    private readonly now: () => Date = () => new Date(),
   ) {
     super();
   }
@@ -27,7 +28,12 @@ export class BlockNightsCommandHandler extends CommandHandler<BlockNightsCommand
     if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found', payload));
 
     const calendar = (await this.calendars.findByListing(listing.id)) ?? ListingCalendar.open(listing.id);
-    const changed = calendar.block({ from: payload.from, to: payload.to }, caller.data, new Id(listing.hostId));
+    const changed = calendar.block(
+      { from: payload.from, to: payload.to },
+      caller.data,
+      new Id(listing.hostId),
+      this.now(),
+    );
     if (changed.isFailure()) return changed;
 
     const saved = await this.calendars.save(calendar);

@@ -12,3 +12,5 @@ export * from '@Contexts/Listings/Application/Commands/SetStayLimits/SetStayLimi
 export * from '@Contexts/Listings/Application/Commands/SetStayLimits/SetStayLimitsCommandHandler';
 export * from '@Contexts/Listings/Application/Commands/DeclareTouristTax/DeclareTouristTaxCommandEvent';
 export * from '@Contexts/Listings/Application/Commands/DeclareTouristTax/DeclareTouristTaxCommandHandler';
+export * from '@Contexts/Listings/Application/Commands/SetBookingMode/SetBookingModeCommandEvent';
+export * from '@Contexts/Listings/Application/Commands/SetBookingMode/SetBookingModeCommandHandler';

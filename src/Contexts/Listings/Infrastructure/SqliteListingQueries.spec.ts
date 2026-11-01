@@ -58,6 +58,7 @@ describe('the published listings of a city', () => {
       minNights: 1,
       maxNights: 365,
       touristTax: 0,
+      bookingMode: 'instant',
     });
     expect(await queries.findPublishedIn('Madrid', 1)).toEqual([]);
   });

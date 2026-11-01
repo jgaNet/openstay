@@ -10,6 +10,7 @@ import {
   DraftListingCommandEvent,
   ListingDescriptionPayload,
   PublishListingCommandEvent,
+  SetBookingModeCommandEvent,
   SetStayLimitsCommandEvent,
   SuspendListingCommandEvent,
 } from '@Contexts/Listings/Application/Commands';
@@ -60,6 +61,10 @@ export class FastifyListingController {
   async declareTouristTax(req: FastifyRequest<ById & { Body: { perGuestPerNight: number } }>, reply: FastifyReply) {
     const { perGuestPerNight } = req.body;
     return this.send(reply, req, DeclareTouristTaxCommandEvent.set({ listingId: req.params.id, perGuestPerNight }));
+  }
+
+  async setBookingMode(req: FastifyRequest<ById & { Body: { mode: string } }>, reply: FastifyReply) {
+    return this.send(reply, req, SetBookingModeCommandEvent.set({ listingId: req.params.id, mode: req.body.mode }));
   }
 
   async getListing(req: FastifyRequest<ById>, reply: FastifyReply) {

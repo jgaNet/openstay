@@ -11,7 +11,8 @@ import { IListingTerms } from '@Contexts/Booking/Domain/Search/Ports/IListingTer
 import { BookStayCommandEvent } from '@Contexts/Booking/Application/Commands/BookStay/BookStayCommandEvent';
 
 /**
- * A signed-in traveller books from their quote; the booking's id is the operation's result. A key this
+ * A signed-in traveller books from their quote — confirmed at once, or a request at a listing booked
+ * on request, which holds its nights until its host decides or it expires; the booking's id is the operation's result. A key this
  * traveller already booked with answers that booking and records nothing (storm hot spot). The booking
  * and the calendar that took its nights are saved in one transaction: of two travellers who read the
  * same calendar, the second loses on its version, is re-decided from a fresh read by the base handler,
@@ -23,6 +24,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     private readonly quotes: IQuoteRepository,
     private readonly calendars: IListingCalendarRepository,
     private readonly listings: IListingTerms,
+    private readonly requestTtlSeconds: number,
     private readonly now: () => Date = () => new Date(),
   ) {
     super();
@@ -49,6 +51,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
       quote,
       listing,
       calendar,
+      requestTtlSeconds: this.requestTtlSeconds,
       idempotencyKey: key,
       now: this.now(),
     });
