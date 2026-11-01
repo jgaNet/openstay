@@ -107,10 +107,9 @@ relationships:
     downstream: Listings
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port
-    planned: true
     why: >-
       Only a host creates and changes a listing, and only Accounts knows who is a host. Listings asks in its own
-      words, through a port it owns (Hosts).
+      words, through a port it owns (Hosts). Decided in ADR 3.
   - upstream: Accounts
     downstream: Booking
     patterns: [customer-supplier, anti-corruption-layer]

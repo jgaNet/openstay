@@ -16,6 +16,9 @@ const database = SqliteDataSource.open(process.env.DATABASE_PATH || ':memory:');
 const accounts = new SqliteAccountRepository(database);
 const hasher = new ScryptPasswordHasher();
 
+/** Accounts' read model, which another context adapts behind a port it owns (Listings' Hosts, ADR 3). */
+export const accountQueries = new SqliteAccountQueries(database);
+
 /** Signing in, and who a bearer token says is calling: not a command, not a query (the storm's hot spot). */
 export const authentication = new Authentication(accounts, hasher, new HmacTokens(database));
 
@@ -29,5 +32,5 @@ export async function authenticate(request: FastifyRequest): Promise<void> {
 export const localAccountsModule = new Module({
   name: 'Accounts',
   commands: [{ event: SignUpCommandEvent, handlers: [new SignUpCommandHandler(accounts, hasher)] }],
-  queries: [new GetMyAccountQueryHandler(new SqliteAccountQueries(database))],
+  queries: [new GetMyAccountQueryHandler(accountQueries)],
 });

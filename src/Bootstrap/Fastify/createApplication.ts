@@ -7,6 +7,7 @@ import { localTrackerModule, trackedEventBus } from '@Contexts/Tracker/module.lo
 import { authenticate, authentication, localAccountsModule } from '@Contexts/Accounts/module.local';
 import { accountRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes';
 import { localListingsModule } from '@Contexts/Listings/module.local';
+import { listingRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes';
 import { localBookingModule } from '@Contexts/Booking/module.local';
 import { localNotificationsModule } from '@Contexts/Notifications/module.local';
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
@@ -52,7 +53,8 @@ export async function createApplication({
     .registerRoutes('/tracker/operations', operationRoutes, { operationsModule: localTrackerModule })
     // The product's API follows an operation at `/v1/operations/:id`; the same routes, both places.
     .registerRoutes('/operations', operationRoutes, { operationsModule: localTrackerModule })
-    .registerRoutes('/accounts', accountRoutes, { accountsModule: localAccountsModule, authentication });
+    .registerRoutes('/accounts', accountRoutes, { accountsModule: localAccountsModule, authentication })
+    .registerRoutes('/listings', listingRoutes, { listingsModule: localListingsModule });
 
   await app.startModules();
   // What a previous run made durable and did not publish goes out now (ADR 24): nothing, with

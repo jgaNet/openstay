@@ -7,6 +7,7 @@ why, what it costs, and when to revisit it.
 |---|---|
 | [1](0001-four-contexts-for-the-pilot.md) | Four contexts for the pilot, and how they relate |
 | [2](0002-one-sqlite-file-and-its-unit-of-work.md) | One SQLite file, and a unit of work that stores at commit |
+| [3](0003-listings-asks-accounts-who-is-a-host.md) | Listings asks Accounts who is a host, through a port it owns |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

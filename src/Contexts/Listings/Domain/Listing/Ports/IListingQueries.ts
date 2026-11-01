@@ -1,0 +1,22 @@
+import { ListingStatus } from '@Contexts/Listings/Domain/Listing/DTOs';
+import { CancellationPolicy } from '@Contexts/Listings/Domain/Listing/ListingDescription';
+
+/** A listing as a screen reads it. */
+export interface ListingView {
+  id: string;
+  hostId: string;
+  title: string;
+  city: string;
+  capacity: number;
+  nightlyPrice: number;
+  cleaningFee: number;
+  cancellationPolicy: CancellationPolicy;
+  status: ListingStatus;
+}
+
+export interface IListingQueries {
+  /** The listing, whatever its state, or null; who may see it is the query handler's rule. */
+  findListing(id: string): Promise<ListingView | null>;
+  /** The host's listings, whatever their state, the most recently created first. */
+  findByHost(hostId: string): Promise<ListingView[]>;
+}
