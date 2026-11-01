@@ -360,6 +360,11 @@ describe('who may set and clear a season', () => {
 });
 
 describe('the price of a quote', () => {
+  /**
+   * The month the nights of these quotes fall in: the month of the day 40 days from now, so every stay starts inside the
+   * listing's booking window, which takes stays up to a year ahead, and no earlier than today.
+   */
+  const MONTH = new Date(Date.now() + 40 * 86_400_000).toISOString().slice(0, 8);
   async function quote(app: Application, asker: Account, id: string, checkIn: string, checkOut: string) {
     return send(app, 'POST', '/quotes', { listingId: id, checkIn, checkOut, guests: 2 }, asker.token);
   }
@@ -369,9 +374,9 @@ describe('the price of a quote', () => {
     const owner = await host(app);
     const guest = await traveller(app);
     const id = await published(app, owner);
-    await setSeason(app, id, { from: '2031-08-02', to: '2031-08-04', nightlyPrice: 20000 }, owner.token);
+    await setSeason(app, id, { from: `${MONTH}02`, to: `${MONTH}04`, nightlyPrice: 20000 }, owner.token);
 
-    const response = await quote(app, guest, id, '2031-08-01', '2031-08-05');
+    const response = await quote(app, guest, id, `${MONTH}01`, `${MONTH}05`);
     expect(response.status).toBe(201);
     const { id: quoteId } = (await response.json()) as { id: string };
     const read = (await (await send(app, 'GET', `/quotes/${quoteId}`, undefined, guest.token)).json()) as {
@@ -392,8 +397,8 @@ describe('the price of a quote', () => {
     const guest = await traveller(app);
     const id = await published(app, owner);
 
-    const { id: quoteId } = (await (await quote(app, guest, id, '2031-08-01', '2031-08-03')).json()) as { id: string };
-    await setSeason(app, id, { from: '2031-08-01', to: '2031-08-03', nightlyPrice: 50000 }, owner.token);
+    const { id: quoteId } = (await (await quote(app, guest, id, `${MONTH}01`, `${MONTH}03`)).json()) as { id: string };
+    await setSeason(app, id, { from: `${MONTH}01`, to: `${MONTH}03`, nightlyPrice: 50000 }, owner.token);
 
     const read = (await (await send(app, 'GET', `/quotes/${quoteId}`, undefined, guest.token)).json()) as {
       lines: { label: string; amount: number }[];
@@ -406,10 +411,10 @@ describe('the price of a quote', () => {
     const owner = await host(app);
     const guest = await traveller(app);
     const id = await published(app, owner);
-    await setSeason(app, id, { from: '2031-08-01', to: '2031-08-03', nightlyPrice: 50000 }, owner.token);
-    await clearSeason(app, id, { from: '2031-08-01', to: '2031-08-03' }, owner.token);
+    await setSeason(app, id, { from: `${MONTH}01`, to: `${MONTH}03`, nightlyPrice: 50000 }, owner.token);
+    await clearSeason(app, id, { from: `${MONTH}01`, to: `${MONTH}03` }, owner.token);
 
-    const { id: quoteId } = (await (await quote(app, guest, id, '2031-08-01', '2031-08-03')).json()) as { id: string };
+    const { id: quoteId } = (await (await quote(app, guest, id, `${MONTH}01`, `${MONTH}03`)).json()) as { id: string };
     const read = (await (await send(app, 'GET', `/quotes/${quoteId}`, undefined, guest.token)).json()) as {
       lines: { label: string; amount: number }[];
     };

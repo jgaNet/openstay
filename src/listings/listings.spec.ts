@@ -20,6 +20,8 @@ const DEFAULT_TAX = { touristTax: 0 };
 const DEFAULT_DISCOUNTS = { discounts: { weeklyPercent: 0, monthlyPercent: 0 } };
 /** The booking mode a listing has until its host sets one: it books at once. */
 const DEFAULT_MODE = { bookingMode: 'instant' };
+/** The booking window a listing has until its host sets one: no notice, and up to a year ahead. */
+const DEFAULT_WINDOW = { bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 } };
 /** What a listing reads until its host declares it: no amenities, the default house rules, and no location. */
 const DEFAULT_RULES = {
   amenities: [],
@@ -144,6 +146,7 @@ describe('creating a listing', () => {
       ...DEFAULT_DISCOUNTS,
       ...DEFAULT_MODE,
       ...DEFAULT_RULES,
+      ...DEFAULT_WINDOW,
       status: 'draft',
     });
   });
@@ -270,6 +273,7 @@ describe('changing a listing', () => {
         ...DEFAULT_DISCOUNTS,
         ...DEFAULT_MODE,
         ...DEFAULT_RULES,
+        ...DEFAULT_WINDOW,
         status,
       });
     },
@@ -529,6 +533,7 @@ describe('what the application keeps', () => {
       ...DEFAULT_DISCOUNTS,
       ...DEFAULT_MODE,
       ...DEFAULT_RULES,
+      ...DEFAULT_WINDOW,
       status: 'suspended',
     });
   });

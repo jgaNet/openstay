@@ -148,6 +148,9 @@ export function openDatabase(path: string): DatabaseSync {
   // given under the defaults, since no listing had declared any.
   addColumnIfMissing(database, 'quotes', 'house_rules', `TEXT NOT NULL DEFAULT '${DEFAULT_HOUSE_RULES_JSON}'`);
   addColumnIfMissing(database, 'bookings', 'house_rules', `TEXT NOT NULL DEFAULT '${DEFAULT_HOUSE_RULES_JSON}'`);
+  // How much notice a stay needs and how far ahead it may start, in days from today: 0 and 365 until the host sets them.
+  addColumnIfMissing(database, 'listings', 'min_notice_days', 'INTEGER NOT NULL DEFAULT 0');
+  addColumnIfMissing(database, 'listings', 'max_advance_days', 'INTEGER NOT NULL DEFAULT 365');
   // Where a listing is, in degrees: both NULL until its host places it. A search by area reads them.
   addColumnIfMissing(database, 'listings', 'latitude', 'REAL');
   addColumnIfMissing(database, 'listings', 'longitude', 'REAL');

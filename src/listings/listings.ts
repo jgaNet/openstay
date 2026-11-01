@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { expireRequests } from '../bookings/expiry';
-import { nightsBetween } from '../dates';
+import { daysFromToday, dayOf, nightsBetween } from '../dates';
 import { Refusal } from '../errors';
 import { inTransaction } from '../transactions';
 import { Amenity, checkAmenities } from './amenities';
+import { BookingWindow, checkBookingWindow } from './booking-window';
 import { CalendarDay, checkRange, checkStayLimits, NightRange, nightsOf, StayLimits } from './calendar';
 import { checkHouseRules, HouseRules } from './house-rules';
 import { checkLocation, Location } from './location';
@@ -64,6 +65,8 @@ export interface Listing extends Description, StayLimits {
   houseRules: HouseRules;
   /** Where the listing is, placed by its host; `null` until it is placed. */
   location: Location | null;
+  /** How much notice a stay needs and how far ahead it may start; the defaults until the host sets them. */
+  bookingWindow: BookingWindow;
 }
 
 const MAX_TITLE_LENGTH = 100;
@@ -127,6 +130,8 @@ interface Row {
   house_rules: string;
   latitude: number | null;
   longitude: number | null;
+  min_notice_days: number;
+  max_advance_days: number;
 }
 
 function toListing(row: Row): Listing {
@@ -149,6 +154,7 @@ function toListing(row: Row): Listing {
     houseRules: JSON.parse(row.house_rules) as HouseRules,
     location:
       row.latitude === null || row.longitude === null ? null : { latitude: row.latitude, longitude: row.longitude },
+    bookingWindow: { minNoticeDays: row.min_notice_days, maxAdvanceDays: row.max_advance_days },
   };
 }
 
@@ -254,6 +260,19 @@ export class Listings {
       .prepare('UPDATE listings SET min_nights = ?, max_nights = ? WHERE id = ?')
       .run(limits.minNights, limits.maxNights, id);
     return { ...listing, ...limits };
+  }
+
+  /**
+   * Sets the notice and the advance of a listing its host owns: the fewest days from today a stay may start, and the most.
+   * Refused (422) when either is out of range or the notice is longer than the advance; nothing is changed then.
+   */
+  setBookingWindow(id: string, hostId: string, input: BookingWindow): Listing {
+    const listing = this.changeable(id, hostId);
+    const bookingWindow = checkBookingWindow(input);
+    this.database
+      .prepare('UPDATE listings SET min_notice_days = ?, max_advance_days = ? WHERE id = ?')
+      .run(bookingWindow.minNoticeDays, bookingWindow.maxAdvanceDays, id);
+    return { ...listing, bookingWindow };
   }
 
   /** Sets the tourist tax per guest and per night, in cents, on a listing its host owns. 0 means no tax. */
@@ -424,12 +443,18 @@ export class Listings {
    * The filters of the search only remove listings from these, so the order of what remains does not change.
    */
   search(search: Search): Listing[] {
-    // A search with a stay leaves out a listing whose stay limits the stay breaks, or that blocks one of its nights.
-    // A search without dates has no stay, so it leaves out none for these reasons.
+    // A search with a stay leaves out a listing whose stay limits the stay breaks, that blocks one of its nights, or
+    // whose booking window the stay starts outside of. A search without dates has no stay, so it leaves out none for
+    // these reasons.
     const stay =
       search.checkIn === undefined || search.checkOut === undefined
         ? undefined
-        : { from: search.checkIn, to: search.checkOut, nights: nightsBetween(search.checkIn, search.checkOut) };
+        : {
+            from: search.checkIn,
+            to: search.checkOut,
+            nights: nightsBetween(search.checkIn, search.checkOut),
+            days: daysFromToday(dayOf(search.checkIn) ?? NaN),
+          };
     // The filters: a listing above the highest price is left out; a listing must have every amenity named; and
     // pets, when asked for, must be allowed. A filter that is not given leaves out none.
     const maxPrice = search.maxPrice ?? null;
@@ -449,6 +474,7 @@ export class Listings {
                  AND NOT EXISTS (SELECT 1 FROM unavailable_nights
                                   WHERE unavailable_nights.listing_id = listings.id
                                     AND unavailable_nights.night >= ? AND unavailable_nights.night < ?)))
+            AND (? IS NULL OR (min_notice_days <= ? AND max_advance_days >= ?))
             AND (? IS NULL OR nightly_price <= ?)
             AND (? = 0 OR json_extract(listings.house_rules, '$.pets') = 1)
             ${amenityClauses}
@@ -468,6 +494,9 @@ export class Listings {
         stay?.nights ?? null,
         stay?.from ?? null,
         stay?.to ?? null,
+        stay?.days ?? null,
+        stay?.days ?? null,
+        stay?.days ?? null,
         maxPrice,
         maxPrice,
         search.pets ? 1 : 0,

@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import { DAY_MS, dayOf, nightsBetween } from '../dates';
+import { DAY_MS, dayOf, daysFromToday, nightsBetween } from '../dates';
 import { Refusal } from '../errors';
+import { inBookingWindow } from '../listings/booking-window';
 import { checkRange } from '../listings/calendar';
 import { HouseRules } from '../listings/house-rules';
 import { CancellationPolicy, Listing, Listings } from '../listings/listings';
@@ -132,8 +133,9 @@ export class Quotes {
 
   /**
    * Makes a quote for a traveller and answers its id. Refused when the listing is not published, the traveller
-   * hosts it, the guests are more than it takes, the check-in is before today, one of the nights is blocked, or
-   * the stay is outside the listing's stay limits. A listing the traveller may not see is a 404, as it is elsewhere.
+   * hosts it, the guests are more than it takes, the check-in is before today, one of the nights is blocked, the
+   * stay is outside the listing's stay limits, or it starts with less notice or further ahead than its booking window
+   * takes. A listing the traveller may not see is a 404, as it is elsewhere.
    */
   create(travellerId: string, input: QuoteInput): string {
     const range = checkRange({ from: input.checkIn, to: input.checkOut }, 422);
@@ -154,6 +156,14 @@ export class Quotes {
     const today = Math.floor(Date.now() / DAY_MS) * DAY_MS;
     if ((dayOf(range.from) ?? NaN) < today) {
       throw new Refusal(422, 'the check-in is before today');
+    }
+    const days = daysFromToday(dayOf(range.from) ?? NaN);
+    const { minNoticeDays, maxAdvanceDays } = listing.bookingWindow;
+    if (!inBookingWindow(listing.bookingWindow, days)) {
+      throw new Refusal(
+        422,
+        `the listing takes stays starting from ${minNoticeDays} to ${maxAdvanceDays} days from today, not ${days}`,
+      );
     }
     const nights = nightsBetween(range.from, range.to);
     if (nights < listing.minNights || nights > listing.maxNights) {

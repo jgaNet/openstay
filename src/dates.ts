@@ -24,3 +24,9 @@ export function dateText(time: number): string {
 export function nightsBetween(from: string, to: string): number {
   return ((dayOf(to) ?? NaN) - (dayOf(from) ?? NaN)) / DAY_MS;
 }
+
+/** The number of whole UTC days from today to the UTC midnight `time`: 0 for today, negative for a day already past. */
+export function daysFromToday(time: number, now: number = Date.now()): number {
+  const today = Math.floor(now / DAY_MS) * DAY_MS;
+  return (time - today) / DAY_MS;
+}

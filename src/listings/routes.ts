@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { Accounts } from '../accounts/accounts';
 import { optionalAccount, requireAccount, requireRole } from '../accounts/routes';
 import { answerErrors } from '../errors';
+import { BookingWindow } from './booking-window';
 import { NightRange, StayLimits } from './calendar';
 import { HouseRules } from './house-rules';
 import { Discounts, DescriptionInput, Listings, SeasonalPriceInput } from './listings';
@@ -17,6 +18,12 @@ const stayLimitsSchema = {
   type: 'object',
   required: ['minNights', 'maxNights'],
   properties: { minNights: { type: 'integer' }, maxNights: { type: 'integer' } },
+} as const;
+
+const bookingWindowSchema = {
+  type: 'object',
+  required: ['minNoticeDays', 'maxAdvanceDays'],
+  properties: { minNoticeDays: { type: 'integer' }, maxAdvanceDays: { type: 'integer' } },
 } as const;
 
 const bookingModeSchema = {
@@ -169,6 +176,18 @@ export async function listingRoutes(
       return reply
         .code(200)
         .send(listings.setStayLimits(request.params.id, request.account!.id, { minNights, maxNights }));
+    },
+  );
+
+  // How much notice a stay needs and how far ahead it may start: a host declares both at once, in whole days.
+  app.put<{ Params: { id: string }; Body: BookingWindow }>(
+    '/listings/:id/booking-window',
+    { schema: { body: bookingWindowSchema }, preValidation: signedIn },
+    async (request, reply) => {
+      const { minNoticeDays, maxAdvanceDays } = request.body;
+      return reply
+        .code(200)
+        .send(listings.setBookingWindow(request.params.id, request.account!.id, { minNoticeDays, maxAdvanceDays }));
     },
   );
 
