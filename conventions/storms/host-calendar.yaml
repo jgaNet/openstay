@@ -5,7 +5,7 @@ feature: host-calendar
 intent: >-
   A host blocks and frees nights and sets the shortest and longest stay; anyone who can see the listing reads its calendar; search keeps to both.
 
-done: false
+done: true
 
 hotSpots:
   - question: Where do blocked nights live?
