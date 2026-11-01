@@ -6,6 +6,7 @@ import { TAKEN_NIGHTS, UNBLOCKABLE_NIGHTS } from '../listings/calendar';
 import { BookingMode, CancellationPolicy, ownListing } from '../listings/listings';
 import { STAY_CONFLICTS } from '../listings/search';
 import { QuoteLine } from '../quotes/quotes';
+import { Canceller, refundableAmount } from './refunds';
 
 /**
  * A night of `booked_nights` holds while its booking is confirmed (`held_until` is NULL) or its request
@@ -26,8 +27,11 @@ UNBLOCKABLE_NIGHTS.push(
   `EXISTS (SELECT 1 FROM booked_nights bn WHERE bn.listing_id = :listing AND bn.night = :night AND ${HOLDS('bn')})`,
 );
 
-/** `requested` waits for the host, who makes it `confirmed` or `declined`, or it becomes `expired`. */
-export type BookingStatus = 'confirmed' | 'requested' | 'declined' | 'expired';
+/**
+ * `requested` waits for the host, who makes it `confirmed` or `declined`, or it becomes `expired`;
+ * a `confirmed` booking may become `cancelled`.
+ */
+export type BookingStatus = 'confirmed' | 'requested' | 'declined' | 'expired' | 'cancelled';
 
 export interface Booking {
   id: string;
@@ -43,6 +47,10 @@ export interface Booking {
   status: BookingStatus;
   /** While a request waits: when it expires. */
   expiresAt?: string;
+  /** Once cancelled: who cancelled it, when, and what is refundable. */
+  cancellation?: { by: Canceller; at: string; refundable: number };
+  /** Once cancelled: what is owed back. Nothing is paid through OpenStay yet, so it is only ever owed. */
+  refund?: { amount: number; status: 'owed' };
 }
 
 /** The longest `Idempotency-Key` taken. */
@@ -168,10 +176,13 @@ interface BookingRow {
   cancellation_policy: CancellationPolicy;
   status: BookingStatus;
   expires_at: string | null;
+  cancelled_by: Canceller | null;
+  cancelled_at: string | null;
+  refundable: number | null;
 }
 
-const BOOKING_COLUMNS =
-  'id, listing_id, traveller_id, host_id, check_in, check_out, guests, lines, total, cancellation_policy, status, expires_at';
+const BOOKING_COLUMNS = `id, listing_id, traveller_id, host_id, check_in, check_out, guests, lines, total, cancellation_policy,
+  status, expires_at, cancelled_by, cancelled_at, refundable`;
 
 /** A request whose time has passed reads as expired, whatever is kept. */
 function statusOf(row: BookingRow, now: Date): BookingStatus {
@@ -194,6 +205,12 @@ const toBooking = (row: BookingRow, now = new Date()): Booking => ({
   cancellationPolicy: row.cancellation_policy,
   status: statusOf(row, now),
   ...(statusOf(row, now) === 'requested' && row.expires_at !== null ? { expiresAt: row.expires_at } : {}),
+  ...(row.status === 'cancelled' && row.cancelled_by !== null && row.cancelled_at !== null && row.refundable !== null
+    ? {
+        cancellation: { by: row.cancelled_by, at: row.cancelled_at, refundable: row.refundable },
+        refund: { amount: row.refundable, status: 'owed' as const },
+      }
+    : {}),
 });
 
 function inTransaction<T>(db: Database, work: () => T): T {
@@ -232,6 +249,28 @@ export function decideRequest(
       db.prepare(`UPDATE bookings SET status = 'declined', expires_at = NULL WHERE id = ?`).run(id);
       db.prepare('DELETE FROM booked_nights WHERE booking_id = ?').run(id);
     }
+    return findBooking(db, id, accountId, now);
+  });
+}
+
+/**
+ * The booking's traveller or the listing's host cancels a confirmed booking, once: what is refundable
+ * is kept with it, owed back, and its nights are free again. To anyone else the booking does not exist
+ * (404); a booking not confirmed, or whose stay is over, is refused with 409.
+ */
+export function cancelBooking(db: Database, id: string, accountId: string, now = new Date()): Booking {
+  return inTransaction(db, () => {
+    const booking = findBooking(db, id, accountId, now);
+    // findBooking answers only the traveller and the host.
+    const by: Canceller = booking.travellerId === accountId ? 'traveller' : 'host';
+    if (booking.status !== 'confirmed') throw conflict(`a booking that is ${booking.status} is not to be cancelled`);
+    const today = now.toISOString().slice(0, 10);
+    if (booking.checkOut <= today) throw conflict('the stay is over');
+    const refundable = refundableAmount(booking, by, today);
+    db.prepare(
+      `UPDATE bookings SET status = 'cancelled', cancelled_by = ?, cancelled_at = ?, refundable = ? WHERE id = ?`,
+    ).run(by, now.toISOString(), refundable, id);
+    db.prepare('DELETE FROM booked_nights WHERE booking_id = ?').run(id);
     return findBooking(db, id, accountId, now);
   });
 }

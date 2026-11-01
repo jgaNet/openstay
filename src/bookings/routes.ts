@@ -2,7 +2,15 @@ import { FastifyInstance } from 'fastify';
 import { requireAccountId } from '../auth';
 import { Database } from '../database';
 import { bodyOf, stringField } from '../http';
-import { bookingsOf, bookingsOfListing, bookQuote, decideRequest, findBooking, idempotencyKeyOf } from './bookings';
+import {
+  bookingsOf,
+  bookingsOfListing,
+  bookQuote,
+  cancelBooking,
+  decideRequest,
+  findBooking,
+  idempotencyKeyOf,
+} from './bookings';
 
 type WithId = { Params: { id: string } };
 
@@ -28,6 +36,10 @@ export function bookingRoutes(db: Database, { requestTtlSeconds }: { requestTtlS
 
     app.post<WithId>('/bookings/:id/decline', async request =>
       decideRequest(db, request.params.id, requireAccountId(db, request), 'decline'),
+    );
+
+    app.post<WithId>('/bookings/:id/cancel', async request =>
+      cancelBooking(db, request.params.id, requireAccountId(db, request)),
     );
 
     app.get<WithId>('/listings/:id/bookings', async request =>

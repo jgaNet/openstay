@@ -93,6 +93,9 @@ const migrations: string[] = [
   `ALTER TABLE listings ADD COLUMN booking_mode TEXT NOT NULL DEFAULT 'instant';
    ALTER TABLE bookings ADD COLUMN expires_at TEXT;
    ALTER TABLE booked_nights ADD COLUMN held_until TEXT;`,
+  `ALTER TABLE bookings ADD COLUMN cancelled_by TEXT;
+   ALTER TABLE bookings ADD COLUMN cancelled_at TEXT;
+   ALTER TABLE bookings ADD COLUMN refundable INTEGER;`,
 ];
 
 /** Now, in SQL, as `Date.toISOString()` writes it, so it compares with the times kept as text. */
