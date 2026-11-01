@@ -22,6 +22,7 @@ import {
 import { ListingNotSaveable } from '@Contexts/Listings/Domain/Favourites/FavouriteExceptions';
 import { StayLimitsFields } from '@Contexts/Listings/Domain/Listing/StayLimits';
 import { TouristTaxFields } from '@Contexts/Listings/Domain/Listing/TouristTax';
+import { DiscountsFields } from '@Contexts/Listings/Domain/Listing/Discounts';
 import { HouseRulesFields } from '@Contexts/Listings/Domain/Listing/HouseRules';
 import {
   ArchiveListingCommandEvent,
@@ -33,6 +34,8 @@ import {
   DescribeListingCommandEvent,
   DeclareTouristTaxCommandEvent,
   DeclareTouristTaxCommandHandler,
+  SetDiscountsCommandEvent,
+  SetDiscountsCommandHandler,
   DescribeListingCommandHandler,
   DraftListingCommandEvent,
   DraftListingCommandHandler,
@@ -168,6 +171,19 @@ export class ListingController {
     const result = await answerAtOnce(
       this.#module.getCommand(SetBookingModeCommandHandler),
       SetBookingModeCommandEvent.set({ id: req.params.id, mode: req.body.mode }),
+      req.executionContext,
+    );
+    return this.answerNoContent(reply, result);
+  }
+
+  async setDiscounts(req: FastifyRequest<{ Params: { id: string }; Body: DiscountsFields }>, reply: FastifyReply) {
+    const result = await answerAtOnce(
+      this.#module.getCommand(SetDiscountsCommandHandler),
+      SetDiscountsCommandEvent.set({
+        id: req.params.id,
+        weeklyPercent: req.body.weeklyPercent,
+        monthlyPercent: req.body.monthlyPercent,
+      }),
       req.executionContext,
     );
     return this.answerNoContent(reply, result);

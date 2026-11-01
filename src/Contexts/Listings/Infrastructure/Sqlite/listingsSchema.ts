@@ -27,6 +27,8 @@ export const listingsSchema = `
     house_check_out_before TEXT NOT NULL DEFAULT '11:00',
     latitude REAL,
     longitude REAL,
+    weekly_discount INTEGER NOT NULL DEFAULT 0,
+    monthly_discount INTEGER NOT NULL DEFAULT 0,
     version INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, created_at);

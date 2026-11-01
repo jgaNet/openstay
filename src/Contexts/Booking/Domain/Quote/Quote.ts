@@ -28,6 +28,18 @@ export interface NightPrice {
   nightlyPrice: number;
 }
 
+/** The discounts of a listing, each a whole percentage of the nights: for a weekly stay and for a monthly one. */
+export interface StayDiscounts {
+  weeklyPercent: number;
+  monthlyPercent: number;
+}
+
+/** A stay of this many nights or more takes the weekly discount. */
+export const WEEKLY_STAY_NIGHTS = 7;
+
+/** A stay of this many nights or more takes the monthly discount instead of the weekly one. */
+export const MONTHLY_STAY_NIGHTS = 28;
+
 /** The terms of the listing a quote reads: plain values, as Booking's port gives them. */
 export interface QuoteTerms {
   published: boolean;
@@ -40,6 +52,8 @@ export interface QuoteTerms {
   minNights: number;
   maxNights: number;
   houseRules: HouseRules;
+  /** The discounts of the listing as it states them now: the stay takes the one that applies to its length. */
+  discounts: StayDiscounts;
 }
 
 /** What a quote is asked with. `at` is the moment it is given; `blockedNights` are the nights of the stay not free. */
@@ -113,7 +127,8 @@ export class Quote extends AggregateRoot {
   /**
    * Gives a quote, if the stay can be given: the listing is published, the guests fit, the stay starts today or
    * later, it is as long as the listing takes and no night of it is taken. Its Id is generated here, and its
-   * creation is recorded. The lines are the nights, the cleaning fee, the tourist tax and the platform's share.
+   * creation is recorded. The lines are the nights, the discount that applies to them when there is one, the cleaning
+   * fee, the tourist tax and the platform's share.
    */
   static create({ at = new Date(), ...request }: QuoteRequest): IResult<Quote> {
     const { listingId, travellerId, stay, guests, terms, blockedNights, ttlSeconds } = request;
@@ -142,8 +157,10 @@ export class Quote extends AggregateRoot {
       return total + price;
     }, 0);
 
+    const discount = discountLine(nights, nightsAmount, terms.discounts);
     const lines: QuoteLine[] = [
       { label: 'Nights', for: 'host', amount: nightsAmount },
+      ...(discount ? [discount] : []),
       { label: 'Cleaning fee', for: 'host', amount: terms.cleaningFee },
       { label: 'Tourist tax', for: 'external', amount: guests * nights * terms.touristTax },
       { label: 'OpenStay share', for: 'platform', amount: 0 },
@@ -193,4 +210,19 @@ export class Quote extends AggregateRoot {
       validUntil: this.#validUntil.toISOString(),
     };
   }
+}
+
+/**
+ * The line of the discount that applies to a stay, or none. A stay of 28 nights or more takes the monthly discount
+ * instead of the weekly one; one of 7 nights or more the weekly one; a shorter stay none. The discount is on the nights
+ * only, never on the cleaning fee or the tourist tax. Its amount is rounded down to the cent before it is made
+ * negative, so 10 % of 70 007 cents is −7 000. A discount of zero percent is no discount, so it has no line.
+ */
+function discountLine(nights: number, nightsAmount: number, discounts: StayDiscounts): QuoteLine | undefined {
+  const monthly = nights >= MONTHLY_STAY_NIGHTS;
+  const percent = monthly ? discounts.monthlyPercent : nights >= WEEKLY_STAY_NIGHTS ? discounts.weeklyPercent : 0;
+  if (percent === 0) return undefined;
+  // `0 - x` rather than `-x`: a discount of nothing is zero, never negative zero.
+  const amount = 0 - Math.floor((nightsAmount * percent) / 100);
+  return { label: monthly ? 'Monthly discount' : 'Weekly discount', for: 'host', amount };
 }

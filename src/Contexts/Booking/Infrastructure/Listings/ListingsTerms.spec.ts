@@ -24,6 +24,7 @@ const listing = (id: string, nightlyPrice: number): PublishedListing => ({
   maxNights: 30,
   touristTax: 150,
   bookingMode: 'request',
+  discounts: { weeklyPercent: 10, monthlyPercent: 20 },
 });
 
 /** Listings' read side as a double: it answers the listings it holds, in the order it holds them. */
@@ -93,6 +94,7 @@ describe('ListingsTerms', () => {
         touristTax: 150,
         bookingMode: 'request',
         houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
+        discounts: { weeklyPercent: 10, monthlyPercent: 20 },
       },
     ]);
   });

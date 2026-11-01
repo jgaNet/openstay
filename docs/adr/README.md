@@ -20,6 +20,7 @@ why, what it costs, and when to revisit it.
 | [14](0014-favourites-one-list-per-traveller.md) | Favourites: one list per traveller, a domain rule between two aggregates, and the routes at the root |
 | [15](0015-map-search-a-place-and-an-area.md) | Map search: a place on the listing, an area on the search, the city optional |
 | [16](0016-seasonal-prices-on-the-listing.md) | Seasonal prices: the seasons live on the listing, and a quote reads each night's price through the terms |
+| [17](0017-discounts-on-the-listing-and-the-quote-decides.md) | Discounts for longer stays: the listing states the percentages, and a quote decides which one applies |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

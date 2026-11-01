@@ -1,5 +1,6 @@
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 import { HouseRulesFields } from '@Contexts/Listings/Domain/Listing/HouseRules';
+import { DiscountsFields } from '@Contexts/Listings/Domain/Listing/Discounts';
 
 /** A listing as a screen reads it: its description, its host, its stay limits and its state. */
 export interface ListingView {
@@ -21,4 +22,6 @@ export interface ListingView {
   houseRules: HouseRulesFields;
   /** Where the listing is on the map, or null until its host places it. */
   location: { latitude: number; longitude: number } | null;
+  /** The discounts for a weekly and for a monthly stay, each a whole percentage from 0 to 50. */
+  discounts: DiscountsFields;
 }

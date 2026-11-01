@@ -1,6 +1,7 @@
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 import { HouseRulesFields } from '@Contexts/Listings/Domain/Listing/HouseRules';
 import { NightSpanFields } from '@Contexts/Listings/Domain/Listing/NightSpan';
+import { DiscountsFields } from '@Contexts/Listings/Domain/Listing/Discounts';
 import { NightlyPrice } from '@Contexts/Listings/Domain/Listing/Season';
 
 /**
@@ -22,6 +23,7 @@ export interface ListingTermsRecord {
   touristTax: number;
   bookingMode: string;
   houseRules: HouseRulesFields;
+  discounts: DiscountsFields;
 }
 
 /**

@@ -2,6 +2,7 @@ import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 import { AmenityName } from '@SharedKernel/Domain';
 
 import { HouseRulesFields } from '@Contexts/Listings/Domain/Listing/HouseRules';
+import { DiscountsFields } from '@Contexts/Listings/Domain/Listing/Discounts';
 
 /**
  * A published listing as another context reads it, in Listings' own words: its terms and its state, and
@@ -22,6 +23,7 @@ export interface PublishedListing {
   touristTax: number;
   bookingMode: string;
   houseRules: HouseRulesFields;
+  discounts: DiscountsFields;
 }
 
 /**

@@ -26,6 +26,8 @@ import {
   SetSeasonalPriceCommandHandler,
   ClearSeasonalPricesCommandEvent,
   ClearSeasonalPricesCommandHandler,
+  SetDiscountsCommandEvent,
+  SetDiscountsCommandHandler,
   SuspendListingCommandEvent,
   SuspendListingCommandHandler,
 } from '@Contexts/Listings/Application/Commands';
@@ -75,6 +77,7 @@ export const localListingsModule = new Module({
     { event: SetStayLimitsCommandEvent, handlers: [new SetStayLimitsCommandHandler(listings)] },
     { event: SetSeasonalPriceCommandEvent, handlers: [new SetSeasonalPriceCommandHandler(listings)] },
     { event: ClearSeasonalPricesCommandEvent, handlers: [new ClearSeasonalPricesCommandHandler(listings)] },
+    { event: SetDiscountsCommandEvent, handlers: [new SetDiscountsCommandHandler(listings)] },
     { event: LocateListingCommandEvent, handlers: [new LocateListingCommandHandler(listings)] },
     { event: DeclareTouristTaxCommandEvent, handlers: [new DeclareTouristTaxCommandHandler(listings)] },
     { event: DeclareAmenitiesCommandEvent, handlers: [new DeclareAmenitiesCommandHandler(listings)] },

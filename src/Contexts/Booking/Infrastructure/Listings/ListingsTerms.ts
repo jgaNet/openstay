@@ -58,5 +58,6 @@ function toTerms(listing: PublishedListing | ListingTermsRecord): ListingTerms {
     touristTax: listing.touristTax,
     houseRules: { ...listing.houseRules },
     bookingMode: listing.bookingMode,
+    discounts: { ...listing.discounts },
   };
 }

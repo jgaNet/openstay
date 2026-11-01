@@ -47,6 +47,13 @@ export const BookingModeBodySchema = {
   properties: { mode: { type: 'string' } },
 };
 
+// Discounts: each a whole percentage of the nights. Whether a percentage is from 0 to 50 is the domain's to say.
+export const DiscountsBodySchema = {
+  type: 'object',
+  required: ['weeklyPercent', 'monthlyPercent'],
+  properties: { weeklyPercent: { type: 'number' }, monthlyPercent: { type: 'number' } },
+};
+
 export const TouristTaxBodySchema = {
   type: 'object',
   required: ['perGuestPerNight'],
@@ -93,6 +100,7 @@ export const ListingResSchema = {
     'minNights',
     'maxNights',
     'touristTax',
+    'discounts',
     'bookingMode',
     'amenities',
     'houseRules',
@@ -105,6 +113,11 @@ export const ListingResSchema = {
     status: { type: 'string' },
     ...StayLimitProperties,
     touristTax: { type: 'number' },
+    discounts: {
+      type: 'object',
+      required: ['weeklyPercent', 'monthlyPercent'],
+      properties: { weeklyPercent: { type: 'number' }, monthlyPercent: { type: 'number' } },
+    },
     bookingMode: { type: 'string', enum: ['instant', 'request'] },
     amenities: { type: 'array', items: { type: 'string' } },
     houseRules: HouseRulesResSchema,

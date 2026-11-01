@@ -243,4 +243,32 @@ describe('the quotes API', () => {
     const kept = await call(api, 'GET', `/quotes/${asked.body.id}`, undefined, traveller);
     expect(kept.body.total).toBe(40000 + 2500);
   });
+
+  it('a host sets the discounts of longer stays: a stay of 7 nights shows the weekly one as a line of its own, and a quote given before a change keeps it', async () => {
+    const api = await boot();
+    const host = await tokenFor(api, 'discount-host@example.test', ['host']);
+    const traveller = await tokenFor(api, 'discount-traveller@example.test', ['traveller']);
+    const id = await listing(api, host);
+    await call(api, 'PUT', `/listings/${id}/discounts`, { weeklyPercent: 10, monthlyPercent: 20 }, host);
+
+    const week = await quoteStay(api, traveller, id, { checkIn: '2030-06-01', checkOut: '2030-06-08', guests: 2 });
+    expect(week.status).toBe(201);
+    const kept = await call(api, 'GET', `/quotes/${week.body.id}`, undefined, traveller);
+    expect(kept.body.lines).toEqual([
+      { label: 'Nights', for: 'host', amount: 70000 },
+      { label: 'Weekly discount', for: 'host', amount: -7000 },
+      { label: 'Cleaning fee', for: 'host', amount: 2500 },
+      { label: 'Tourist tax', for: 'external', amount: 0 },
+      { label: 'OpenStay share', for: 'platform', amount: 0 },
+    ]);
+    expect(kept.body.total).toBe(65500);
+
+    const short = await quoteStay(api, traveller, id);
+    const shortRead = await call(api, 'GET', `/quotes/${short.body.id}`, undefined, traveller);
+    expect(shortRead.body.lines.map((line: { label: string }) => line.label)).not.toContain('Weekly discount');
+
+    await call(api, 'PUT', `/listings/${id}/discounts`, { weeklyPercent: 0, monthlyPercent: 0 }, host);
+    const after = await call(api, 'GET', `/quotes/${week.body.id}`, undefined, traveller);
+    expect(after.body.lines).toEqual(kept.body.lines);
+  });
 });

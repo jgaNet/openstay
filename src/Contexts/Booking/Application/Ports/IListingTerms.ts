@@ -1,7 +1,7 @@
 import { AmenityName } from '@SharedKernel/Domain';
 
 import { HouseRules } from '@Contexts/Booking/Domain/HouseRules';
-import { NightPrice } from '@Contexts/Booking/Domain/Quote/Quote';
+import { NightPrice, StayDiscounts } from '@Contexts/Booking/Domain/Quote/Quote';
 
 /**
  * A listing's terms as Booking reads them, in Booking's words: what a stay at it would cost, under which
@@ -25,6 +25,8 @@ export interface ListingTerms {
   houseRules: HouseRules;
   /** How the listing confirms bookings: `instant`, at once, or `request`, when its host decides. */
   bookingMode: string;
+  /** The weekly and the monthly discount as the listing states them now: a quote copies them when it is given. */
+  discounts: StayDiscounts;
 }
 
 /**

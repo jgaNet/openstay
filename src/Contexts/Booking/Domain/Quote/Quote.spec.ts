@@ -18,6 +18,7 @@ const terms = (overrides: Partial<QuoteTerms> = {}): QuoteTerms => ({
   houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
   minNights: 1,
   maxNights: 30,
+  discounts: { weeklyPercent: 0, monthlyPercent: 0 },
   ...overrides,
 });
 
@@ -119,5 +120,73 @@ describe('Quote', () => {
     });
     const quote = quoteOf({ terms: priced }).data!;
     expect(quote.toSnapshot().lines[0]).toEqual({ label: 'Nights', for: 'host', amount: 31000 });
+  });
+
+  describe('the discounts for a longer stay', () => {
+    /** A stay of `nights` nights from 2030-06-01. */
+    const stayOf = (nights: number) => {
+      const to = new Date(Date.UTC(2030, 5, 1) + nights * 86_400_000).toISOString().slice(0, 10);
+      return NightRange.from({ from: '2030-06-01', to }).data!;
+    };
+    const discountOf = (snapshot: ReturnType<NonNullable<ReturnType<typeof quoteOf>['data']>['toSnapshot']>) =>
+      snapshot.lines.filter(line => line.label.endsWith('discount'));
+
+    it('gives the weekly discount from 7 nights, on the nights only, as a negative line of its own', () => {
+      const quote = quoteOf({
+        stay: stayOf(7),
+        terms: terms({ discounts: { weeklyPercent: 10, monthlyPercent: 0 } }),
+      }).data!;
+      const snapshot = quote.toSnapshot();
+
+      expect(snapshot.lines).toEqual([
+        { label: 'Nights', for: 'host', amount: 70000 },
+        { label: 'Weekly discount', for: 'host', amount: -7000 },
+        { label: 'Cleaning fee', for: 'host', amount: 2500 },
+        { label: 'Tourist tax', for: 'external', amount: 2 * 7 * 200 },
+        { label: 'OpenStay share', for: 'platform', amount: 0 },
+      ]);
+      expect(snapshot.total).toBe(70000 - 7000 + 2500 + 2800);
+    });
+
+    it('rounds the discount down to the cent before it is made negative: 10 % of 70 007 cents is −7 000', () => {
+      const quote = quoteOf({
+        stay: stayOf(7),
+        terms: terms({
+          nightlyPrices: [
+            ...Array.from({ length: 6 }, (_, i) => ({ night: `2030-06-0${i + 1}`, nightlyPrice: 10000 })),
+            {
+              night: '2030-06-07',
+              nightlyPrice: 10007,
+            },
+          ],
+          discounts: { weeklyPercent: 10, monthlyPercent: 0 },
+        }),
+      }).data!;
+      expect(discountOf(quote.toSnapshot())).toEqual([{ label: 'Weekly discount', for: 'host', amount: -7000 }]);
+    });
+
+    it('gives no discount to a stay shorter than 7 nights', () => {
+      const quote = quoteOf({
+        stay: stayOf(6),
+        terms: terms({ discounts: { weeklyPercent: 10, monthlyPercent: 20 } }),
+      }).data!;
+      expect(discountOf(quote.toSnapshot())).toEqual([]);
+    });
+
+    it('gives the monthly discount instead of the weekly one from 28 nights', () => {
+      const quote = quoteOf({
+        stay: stayOf(28),
+        terms: terms({ discounts: { weeklyPercent: 10, monthlyPercent: 20 } }),
+      }).data!;
+      expect(discountOf(quote.toSnapshot())).toEqual([{ label: 'Monthly discount', for: 'host', amount: -56000 }]);
+    });
+
+    it('gives no discount from 28 nights when the monthly one is zero, even if the weekly one is set', () => {
+      const quote = quoteOf({
+        stay: stayOf(28),
+        terms: terms({ discounts: { weeklyPercent: 10, monthlyPercent: 0 } }),
+      }).data!;
+      expect(discountOf(quote.toSnapshot())).toEqual([]);
+    });
   });
 });
