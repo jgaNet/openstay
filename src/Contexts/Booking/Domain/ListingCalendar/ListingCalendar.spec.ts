@@ -47,6 +47,7 @@ describe('ListingCalendar', () => {
       id: 'calendar-1',
       listingId: 'listing-1',
       blockedNights: ['2027-03-01'],
+      takenNights: [{ night: '2027-03-05', bookingId: 'booking-1' }],
       version: 4,
     });
 
@@ -54,7 +55,23 @@ describe('ListingCalendar', () => {
       id: 'calendar-1',
       listingId: 'listing-1',
       blockedNights: ['2027-03-01'],
+      takenNights: [{ night: '2027-03-05', bookingId: 'booking-1' }],
       version: 4,
     });
+  });
+
+  it('refuses to take a night the host blocked, and to take a night twice; a booked night cannot be blocked', () => {
+    const calendar = ListingCalendar.create({ listingId: 'listing-1' });
+    calendar.blockNights(range('2027-03-01', '2027-03-02'));
+    expect(calendar.takeNights('booking-1', range('2027-03-01', '2027-03-03')).isFailure()).toBe(true);
+    expect(calendar.toSnapshot().takenNights).toEqual([]);
+
+    expect(calendar.takeNights('booking-1', range('2027-03-02', '2027-03-04')).isFailure()).toBe(false);
+    expect(calendar.takeNights('booking-2', range('2027-03-03', '2027-03-04')).isFailure()).toBe(true);
+    expect(calendar.blockNights(range('2027-03-03', '2027-03-04')).isFailure()).toBe(true);
+    expect(calendar.toSnapshot().takenNights).toEqual([
+      { night: '2027-03-02', bookingId: 'booking-1' },
+      { night: '2027-03-03', bookingId: 'booking-1' },
+    ]);
   });
 });

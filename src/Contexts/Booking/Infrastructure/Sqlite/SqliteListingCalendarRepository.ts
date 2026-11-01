@@ -9,7 +9,7 @@ type CalendarRow = { id: string; version: number };
 
 /**
  * Calendars in the application's database. The version check is the write itself (UPDATE ... WHERE version = ?),
- * and a second calendar for the same listing is refused by the table's unique key, as a conflict.
+ * and a second calendar for the same listing, or a night taken twice, is refused by a unique key, as a conflict.
  */
 export class SqliteListingCalendarRepository implements IListingCalendarRepository {
   constructor(private readonly db: SqliteDatabase) {}
@@ -20,13 +20,17 @@ export class SqliteListingCalendarRepository implements IListingCalendarReposito
       .get(listingId) as CalendarRow | undefined;
     if (!row) return undefined;
 
-    const nights = this.db.writer
+    const blocked = this.db.writer
       .prepare('SELECT night FROM blocked_nights WHERE listing_id = ? ORDER BY night')
       .all(listingId) as Array<{ night: string }>;
+    const taken = this.db.writer
+      .prepare('SELECT night, booking_id FROM taken_nights WHERE listing_id = ? ORDER BY night')
+      .all(listingId) as Array<{ night: string; booking_id: string }>;
     return ListingCalendar.fromSnapshot({
       id: row.id,
       listingId,
-      blockedNights: nights.map(row => row.night),
+      blockedNights: blocked.map(row => row.night),
+      takenNights: taken.map(row => ({ night: row.night, bookingId: row.booking_id })),
       version: Number(row.version),
     });
   }
@@ -47,8 +51,14 @@ export class SqliteListingCalendarRepository implements IListingCalendarReposito
       }
 
       this.db.writer.prepare('DELETE FROM blocked_nights WHERE listing_id = ?').run(listingId);
-      const insert = this.db.writer.prepare('INSERT INTO blocked_nights (listing_id, night) VALUES (?, ?)');
-      for (const night of snapshot.blockedNights) insert.run(listingId, night);
+      const insertBlocked = this.db.writer.prepare('INSERT INTO blocked_nights (listing_id, night) VALUES (?, ?)');
+      for (const night of snapshot.blockedNights) insertBlocked.run(listingId, night);
+
+      this.db.writer.prepare('DELETE FROM taken_nights WHERE listing_id = ?').run(listingId);
+      const insertTaken = this.db.writer.prepare(
+        'INSERT INTO taken_nights (listing_id, night, booking_id) VALUES (?, ?, ?)',
+      );
+      for (const taken of snapshot.takenNights) insertTaken.run(listingId, taken.night, taken.bookingId);
       return Result.ok();
     } catch (error) {
       if (String(error).includes('UNIQUE')) return conflict(listingId);

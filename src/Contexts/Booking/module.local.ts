@@ -5,16 +5,23 @@ import { applicationDatabase } from '@Bootstrap/Fastify/database';
 import {
   BlockNightsCommandEvent,
   BlockNightsCommandHandler,
+  BookStayCommandEvent,
+  BookStayCommandHandler,
   QuoteStayCommandEvent,
   QuoteStayCommandHandler,
   UnblockNightsCommandEvent,
   UnblockNightsCommandHandler,
 } from '@Contexts/Booking/Application/Commands';
 import {
+  GetBookingQueryHandler,
   GetCalendarQueryHandler,
+  GetListingBookingsQueryHandler,
+  GetMyBookingsQueryHandler,
   GetQuoteQueryHandler,
   SearchListingsQueryHandler,
 } from '@Contexts/Booking/Application/Queries';
+import { SqliteBookingQueries } from '@Contexts/Booking/Infrastructure/Sqlite/SqliteBookingQueries';
+import { SqliteBookingRepository } from '@Contexts/Booking/Infrastructure/Sqlite/SqliteBookingRepository';
 import { ListingsTerms } from '@Contexts/Booking/Infrastructure/Listings/ListingsTerms';
 import { AccountsTravellers } from '@Contexts/Booking/Infrastructure/Accounts/AccountsTravellers';
 import { SqliteQuoteQueries } from '@Contexts/Booking/Infrastructure/Sqlite/SqliteQuoteQueries';
@@ -39,6 +46,10 @@ const travellers = new AccountsTravellers(accountRoles);
 const quotes = new SqliteQuoteRepository(applicationDatabase);
 const quoteQueries = new SqliteQuoteQueries(applicationDatabase);
 
+/** Bookings are written once, in the application's database, in the same transaction as the nights they take. */
+const bookings = new SqliteBookingRepository(applicationDatabase);
+const bookingQueries = new SqliteBookingQueries(applicationDatabase);
+
 /**
  * The Booking context, declared by the strategic session before the first feature (conventions/domain.yaml).
  * The calendar of each listing is its first aggregate; requests and bookings will take nights of it later.
@@ -52,10 +63,17 @@ export const localBookingModule = new Module({
       event: QuoteStayCommandEvent,
       handlers: [new QuoteStayCommandHandler(listingTerms, travellers, calendarQueries, quotes, quoteTtlSeconds())],
     },
+    {
+      event: BookStayCommandEvent,
+      handlers: [new BookStayCommandHandler(listingTerms, travellers, quoteQueries, calendars, bookings)],
+    },
   ],
   queries: [
     new SearchListingsQueryHandler(listingTerms, calendarQueries),
     new GetCalendarQueryHandler(listingTerms, calendarQueries),
     new GetQuoteQueryHandler(quoteQueries),
+    new GetBookingQueryHandler(bookingQueries),
+    new GetMyBookingsQueryHandler(bookingQueries),
+    new GetListingBookingsQueryHandler(listingTerms, bookingQueries),
   ],
 });

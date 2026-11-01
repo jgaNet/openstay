@@ -1,8 +1,8 @@
-/** What Booking's search and calendar read of the nights, answered from the read side. Read models only. */
+/** What Booking's search, calendar and quotes read of the nights that cannot be booked, from the read side. Read models only. */
 export interface IListingCalendarQueries {
-  /** The nights of this listing blocked from `from` up to the night before `to`, in date order. */
+  /** The nights of this listing blocked or taken by a booking, from `from` up to the night before `to`, in date order. */
   blockedNights(listingId: string, from: string, to: string): Promise<string[]>;
 
-  /** Those of these listings that have at least one night blocked from `from` up to the night before `to`. */
+  /** Those of these listings that have at least one night blocked or taken from `from` up to the night before `to`. */
   listingsWithBlockedNights(listingIds: string[], from: string, to: string): Promise<string[]>;
 }

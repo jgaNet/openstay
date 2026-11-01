@@ -10,4 +10,10 @@ export const calendarSchema = `
     night TEXT NOT NULL,
     PRIMARY KEY (listing_id, night)
   );
+  CREATE TABLE IF NOT EXISTS taken_nights (
+    listing_id TEXT NOT NULL,
+    night TEXT NOT NULL,
+    booking_id TEXT NOT NULL,
+    PRIMARY KEY (listing_id, night)
+  );
 `;

@@ -49,3 +49,39 @@ export class NotTheHost extends Exception {
     });
   }
 }
+
+/** A night the host blocked cannot be booked. */
+export class NightBlocked extends Exception {
+  constructor({ night }: { night: string }) {
+    super({
+      service: SERVICE,
+      type: 'NightBlocked',
+      message: 'A night the host blocked cannot be booked',
+      context: { night },
+    });
+  }
+}
+
+/** A night a booking already took cannot be booked again. */
+export class NightTaken extends Exception {
+  constructor({ night }: { night: string }) {
+    super({
+      service: SERVICE,
+      type: 'NightTaken',
+      message: 'A night already booked cannot be booked again',
+      context: { night },
+    });
+  }
+}
+
+/** A night a booking took cannot be blocked by its host. */
+export class NightIsBooked extends Exception {
+  constructor({ night }: { night: string }) {
+    super({
+      service: SERVICE,
+      type: 'NightIsBooked',
+      message: 'A night already booked cannot be blocked',
+      context: { night },
+    });
+  }
+}
