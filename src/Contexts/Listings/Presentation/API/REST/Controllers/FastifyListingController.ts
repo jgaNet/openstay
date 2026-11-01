@@ -14,6 +14,9 @@ import { PublishListingCommandEvent } from '@Contexts/Listings/Application/Comma
 import { SetBookingModeCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingMode/SetBookingModeCommandEvent';
 import { SetStayLimitsCommandEvent } from '@Contexts/Listings/Application/Commands/SetStayLimits/SetStayLimitsCommandEvent';
 import { SuspendListingCommandEvent } from '@Contexts/Listings/Application/Commands/SuspendListing/SuspendListingCommandEvent';
+import { FavouriteListingCommandEvent } from '@Contexts/Listings/Application/Commands/FavouriteListing/FavouriteListingCommandEvent';
+import { UnfavouriteListingCommandEvent } from '@Contexts/Listings/Application/Commands/UnfavouriteListing/UnfavouriteListingCommandEvent';
+import { GetMyFavouritesQueryHandler } from '@Contexts/Listings/Application/Queries/GetMyFavourites/GetMyFavouritesQueryHandler';
 import { GetListingQueryHandler } from '@Contexts/Listings/Application/Queries/GetListing/GetListingQueryHandler';
 import { GetMyListingsQueryHandler } from '@Contexts/Listings/Application/Queries/GetMyListings/GetMyListingsQueryHandler';
 
@@ -92,6 +95,25 @@ export class FastifyListingController {
       }),
       req,
     );
+  }
+
+  async favourite(req: FastifyRequest<IdParams>, reply: FastifyReply) {
+    return this.accept(reply, FavouriteListingCommandEvent.set({ listingId: req.params.id }), req);
+  }
+
+  async unfavourite(req: FastifyRequest<IdParams>, reply: FastifyReply) {
+    return this.accept(reply, UnfavouriteListingCommandEvent.set({ listingId: req.params.id }), req);
+  }
+
+  async favourites(req: FastifyRequest, reply: FastifyReply) {
+    if (!req.executionContext.auth.subjectId) {
+      return reply.code(401).send({ message: 'Authentication required' });
+    }
+
+    const result = await this.#module.getQuery(GetMyFavouritesQueryHandler).handle(undefined, req.executionContext);
+
+    if (result.isFailure()) return reply.code(401).send({ message: result.error.message });
+    return result.data;
   }
 
   async archive(req: FastifyRequest<IdParams>, reply: FastifyReply) {

@@ -21,6 +21,7 @@ why, what it costs, and when to revisit it.
 | [14](0014-a-booking-owes-its-host-one-notice.md) | A booking owes its host one notice, however often the fact arrives |
 | [15](0015-amenities-and-house-rules-are-terms-of-the-listing-kept-as-accepted.md) | Amenities and house rules are terms of the listing; a quote copies them through ListingTerms and a booking copies them from its quote |
 | [16](0016-search-filters-are-asked-of-listings-through-listing-terms.md) | A search's filters are asked of Listings through ListingTerms; the amenity list is refused by Listings' own domain, and an empty filter filters nothing |
+| [17](0017-favourites-are-one-list-per-traveller-in-listings.md) | Favourites are one list per traveller in Listings, saving only a published listing; the list is read through a join with the listings, so it shows each one as it is now |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

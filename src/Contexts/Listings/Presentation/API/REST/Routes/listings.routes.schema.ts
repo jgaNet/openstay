@@ -140,6 +140,26 @@ export const ListingResSchema = {
   404: RefusedSchema,
 } as const;
 
+/** The favourites of the signed-in traveller, the most recently saved first: a listing's state is shown, even when it is no longer published. */
+export const FavouritesResSchema = {
+  200: {
+    description: 'Success',
+    type: 'array',
+    items: {
+      type: 'object',
+      required: ['id', 'title', 'city', 'nightlyPrice', 'status'],
+      properties: {
+        id: { type: 'string' },
+        title: { type: 'string' },
+        city: { type: 'string' },
+        nightlyPrice: { type: 'number' },
+        status: { type: 'string' },
+      },
+    },
+  },
+  401: RefusedSchema,
+} as const;
+
 export const MyListingsResSchema = {
   200: { description: 'Success', type: 'array', items: ListingItemSchema },
   401: RefusedSchema,

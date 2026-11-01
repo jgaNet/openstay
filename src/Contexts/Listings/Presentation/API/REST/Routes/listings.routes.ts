@@ -16,7 +16,7 @@ import {
   MyListingsResSchema,
 } from '@Contexts/Listings/Presentation/API/REST/Routes/listings.routes.schema';
 
-/** The listings under /v1/listings: changes are commands answered 202, reads are queries answered at once. */
+/** The listings under /v1/listings: changes are commands answered 202, reads are queries answered at once. Paths are whole, as Booking's are. */
 export const listingRoutes = function (
   fastify: FastifyInstance,
   { listingsModule }: { listingsModule: Module },
@@ -25,25 +25,25 @@ export const listingRoutes = function (
   const controller = new FastifyListingController({ module: listingsModule });
 
   fastify.post(
-    '/',
+    '/listings',
     { schema: { tags: ['listings'], body: ListingBodySchema, response: AcceptedResSchema } },
     controller.draft.bind(controller),
   );
 
   fastify.get(
-    '/mine',
+    '/listings/mine',
     { schema: { tags: ['listings'], response: MyListingsResSchema } },
     controller.mine.bind(controller),
   );
 
   fastify.get(
-    '/:id',
+    '/listings/:id',
     { schema: { tags: ['listings'], params: ListingParamsSchema, response: ListingResSchema } },
     controller.get.bind(controller),
   );
 
   fastify.put(
-    '/:id',
+    '/listings/:id',
     {
       schema: {
         tags: ['listings'],
@@ -56,19 +56,19 @@ export const listingRoutes = function (
   );
 
   fastify.post(
-    '/:id/publish',
+    '/listings/:id/publish',
     { schema: { tags: ['listings'], params: ListingParamsSchema, response: AcceptedResSchema } },
     controller.publish.bind(controller),
   );
 
   fastify.post(
-    '/:id/suspend',
+    '/listings/:id/suspend',
     { schema: { tags: ['listings'], params: ListingParamsSchema, response: AcceptedResSchema } },
     controller.suspend.bind(controller),
   );
 
   fastify.put(
-    '/:id/stay-limits',
+    '/listings/:id/stay-limits',
     {
       schema: {
         tags: ['listings'],
@@ -81,7 +81,7 @@ export const listingRoutes = function (
   );
 
   fastify.put(
-    '/:id/tourist-tax',
+    '/listings/:id/tourist-tax',
     {
       schema: {
         tags: ['listings'],
@@ -94,7 +94,7 @@ export const listingRoutes = function (
   );
 
   fastify.put(
-    '/:id/booking-mode',
+    '/listings/:id/booking-mode',
     {
       schema: {
         tags: ['listings'],
@@ -107,7 +107,7 @@ export const listingRoutes = function (
   );
 
   fastify.put(
-    '/:id/amenities',
+    '/listings/:id/amenities',
     {
       schema: {
         tags: ['listings'],
@@ -120,7 +120,7 @@ export const listingRoutes = function (
   );
 
   fastify.put(
-    '/:id/house-rules',
+    '/listings/:id/house-rules',
     {
       schema: {
         tags: ['listings'],
@@ -133,7 +133,19 @@ export const listingRoutes = function (
   );
 
   fastify.post(
-    '/:id/archive',
+    '/listings/:id/favourite',
+    { schema: { tags: ['listings'], params: ListingParamsSchema, response: AcceptedResSchema } },
+    controller.favourite.bind(controller),
+  );
+
+  fastify.post(
+    '/listings/:id/unfavourite',
+    { schema: { tags: ['listings'], params: ListingParamsSchema, response: AcceptedResSchema } },
+    controller.unfavourite.bind(controller),
+  );
+
+  fastify.post(
+    '/listings/:id/archive',
     { schema: { tags: ['listings'], params: ListingParamsSchema, response: AcceptedResSchema } },
     controller.archive.bind(controller),
   );

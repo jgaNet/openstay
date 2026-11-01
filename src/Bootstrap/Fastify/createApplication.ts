@@ -9,7 +9,7 @@ import { localAccountsModule, sessionTokens } from '@Contexts/Accounts/module.lo
 import { accountRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes';
 import { bearerAuthentication } from '@Contexts/Accounts/Presentation/API/REST/authenticate';
 import { localListingsModule } from '@Contexts/Listings/module.local';
-import { listingRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes';
+import { favouriteRoutes, listingRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes';
 import { createBookingModule, expireBookingRequests } from '@Contexts/Booking/module.local';
 import {
   bookingRoutes,
@@ -68,7 +68,8 @@ export async function createApplication({
     .registerModule(bookingModule)
     .registerModule(createNotificationsModule({ notifyUrl }))
     .registerRoutes('/accounts', accountRoutes, { accountsModule: localAccountsModule })
-    .registerRoutes('/listings', listingRoutes, { listingsModule: localListingsModule })
+    .registerRoutes('', listingRoutes, { listingsModule: localListingsModule })
+    .registerRoutes('', favouriteRoutes, { listingsModule: localListingsModule })
     .registerRoutes('', searchRoutes, { bookingModule })
     .registerRoutes('', calendarRoutes, { bookingModule })
     .registerRoutes('', quoteRoutes, { bookingModule })

@@ -22,15 +22,23 @@ import { SetStayLimitsCommandEvent } from '@Contexts/Listings/Application/Comman
 import { SetStayLimitsCommandHandler } from '@Contexts/Listings/Application/Commands/SetStayLimits/SetStayLimitsCommandHandler';
 import { SuspendListingCommandEvent } from '@Contexts/Listings/Application/Commands/SuspendListing/SuspendListingCommandEvent';
 import { SuspendListingCommandHandler } from '@Contexts/Listings/Application/Commands/SuspendListing/SuspendListingCommandHandler';
+import { FavouriteListingCommandEvent } from '@Contexts/Listings/Application/Commands/FavouriteListing/FavouriteListingCommandEvent';
+import { FavouriteListingCommandHandler } from '@Contexts/Listings/Application/Commands/FavouriteListing/FavouriteListingCommandHandler';
+import { UnfavouriteListingCommandEvent } from '@Contexts/Listings/Application/Commands/UnfavouriteListing/UnfavouriteListingCommandEvent';
+import { UnfavouriteListingCommandHandler } from '@Contexts/Listings/Application/Commands/UnfavouriteListing/UnfavouriteListingCommandHandler';
+import { GetMyFavouritesQueryHandler } from '@Contexts/Listings/Application/Queries/GetMyFavourites/GetMyFavouritesQueryHandler';
 import { GetListingQueryHandler } from '@Contexts/Listings/Application/Queries/GetListing/GetListingQueryHandler';
 import { GetMyListingsQueryHandler } from '@Contexts/Listings/Application/Queries/GetMyListings/GetMyListingsQueryHandler';
 import { AccountsHosts } from '@Contexts/Listings/Infrastructure/AccountsHosts';
 import { SqliteListings } from '@Contexts/Listings/Infrastructure/SqliteListings';
+import { SqliteFavourites } from '@Contexts/Listings/Infrastructure/SqliteFavourites';
 import { IPublishedListings } from '@Contexts/Listings/Domain/Ports/IPublishedListings';
 import { ITermsOfListings } from '@Contexts/Listings/Domain/Ports/ITermsOfListings';
 
 const listings = new SqliteListings(SqliteDatabase.shared);
 const hosts = new AccountsHosts(accountRoles);
+// The favourites are in the same database as the listings they point at, so the list is read through a join (ADR 17).
+const favourites = new SqliteFavourites(SqliteDatabase.shared);
 
 /** What Booking's search reads of the published listings, in Listings' own words (ADR 4). */
 export const publishedListings: IPublishedListings = listings;
@@ -52,6 +60,12 @@ export const localListingsModule = new Module({
     { event: DeclareAmenitiesCommandEvent, handlers: [new DeclareAmenitiesCommandHandler(listings)] },
     { event: DeclareHouseRulesCommandEvent, handlers: [new DeclareHouseRulesCommandHandler(listings)] },
     { event: SetBookingModeCommandEvent, handlers: [new SetBookingModeCommandHandler(listings)] },
+    { event: FavouriteListingCommandEvent, handlers: [new FavouriteListingCommandHandler(listings, favourites)] },
+    { event: UnfavouriteListingCommandEvent, handlers: [new UnfavouriteListingCommandHandler(favourites)] },
   ],
-  queries: [new GetListingQueryHandler(listings), new GetMyListingsQueryHandler(listings)],
+  queries: [
+    new GetListingQueryHandler(listings),
+    new GetMyListingsQueryHandler(listings),
+    new GetMyFavouritesQueryHandler(favourites),
+  ],
 });
