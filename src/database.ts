@@ -22,6 +22,18 @@ export function openDatabase(path: string): DatabaseSync {
       account_id TEXT NOT NULL REFERENCES accounts(id),
       created_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS listings (
+      id TEXT PRIMARY KEY,
+      host_id TEXT NOT NULL REFERENCES accounts(id),
+      title TEXT NOT NULL,
+      city TEXT NOT NULL,
+      capacity INTEGER NOT NULL,
+      nightly_price INTEGER NOT NULL,
+      cleaning_fee INTEGER NOT NULL,
+      cancellation_policy TEXT NOT NULL,
+      status TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
   `);
   return database;
 }

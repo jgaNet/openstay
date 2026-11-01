@@ -1,24 +1,45 @@
-import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { Account, Accounts, NewAccount, Refusal } from './accounts';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { answerErrors } from '../errors';
+import { Account, Accounts, NewAccount, Role } from './accounts';
 
 declare module 'fastify' {
   interface FastifyRequest {
-    /** The signed-in account, set by `requireAccount` on the routes that need one. */
+    /** The signed-in account, set by `requireAccount` (or `optionalAccount`) on the routes that use one. */
     account?: Account;
   }
 }
 
 const BEARER = /^Bearer\s+(\S+)\s*$/i;
 
+function accountOf(request: FastifyRequest, accounts: Accounts): Account | undefined {
+  const match = BEARER.exec(request.headers.authorization ?? '');
+  return match ? accounts.accountForToken(match[1]) : undefined;
+}
+
 /** Lets a request through only when it carries a token that proves an account; otherwise answers `401`. */
 export function requireAccount(accounts: Accounts) {
   return async (request: FastifyRequest, reply: FastifyReply) => {
-    const match = BEARER.exec(request.headers.authorization ?? '');
-    const account = match ? accounts.accountForToken(match[1]) : undefined;
+    const account = accountOf(request, accounts);
     if (!account) {
       return reply.code(401).send({ message: 'sign in first' });
     }
     request.account = account;
+  };
+}
+
+/** Sets `request.account` when the token proves an account, and lets the request through either way. */
+export function optionalAccount(accounts: Accounts) {
+  return async (request: FastifyRequest) => {
+    request.account = accountOf(request, accounts);
+  };
+}
+
+/** Lets a request through only when the signed-in account has the role; otherwise answers `403`. Put after `requireAccount`. */
+export function requireRole(role: Role) {
+  return async (request: FastifyRequest, reply: FastifyReply) => {
+    if (!request.account?.roles.includes(role)) {
+      return reply.code(403).send({ message: `only a ${role} can do this` });
+    }
   };
 }
 
@@ -30,18 +51,7 @@ const credentials = {
 
 /** The account routes: sign-up, sign-in, and reading one's own account. */
 export async function accountRoutes(app: FastifyInstance, { accounts }: { accounts: Accounts }) {
-  app.setErrorHandler((error: FastifyError | Refusal, _request, reply) => {
-    if (error instanceof Refusal) {
-      return reply.code(error.statusCode).send({ message: error.message });
-    }
-    // Fastify's own errors carry their status: a body missing a field is a 400.
-    const statusCode = (error as FastifyError).statusCode ?? 500;
-    if (statusCode >= 500) {
-      app.log.error(error);
-      return reply.code(500).send({ message: 'something went wrong' });
-    }
-    return reply.code(statusCode).send({ message: error.message });
-  });
+  app.setErrorHandler(answerErrors);
 
   app.post<{ Body: NewAccount }>(
     '/accounts',

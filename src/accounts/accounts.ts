@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
+import { Refusal } from '../errors';
 import { hashPassword, verifyPassword } from './passwords';
 
 export const ROLES = ['traveller', 'host'] as const;
@@ -15,16 +16,6 @@ export interface NewAccount {
   email: string;
   password: string;
   roles: string[];
-}
-
-/** A refused request whose answer is known: the HTTP status and a message for the caller. */
-export class Refusal extends Error {
-  constructor(
-    readonly statusCode: 409 | 422,
-    message: string,
-  ) {
-    super(message);
-  }
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

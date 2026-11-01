@@ -1,0 +1,197 @@
+import { randomUUID } from 'node:crypto';
+import type { DatabaseSync } from 'node:sqlite';
+import { Refusal } from '../errors';
+
+export const CANCELLATION_POLICIES = ['flexible', 'moderate', 'strict'] as const;
+export type CancellationPolicy = (typeof CANCELLATION_POLICIES)[number];
+
+export const LISTING_STATUSES = ['draft', 'published', 'suspended', 'archived'] as const;
+export type ListingStatus = (typeof LISTING_STATUSES)[number];
+
+/** What a host says about a place. Money is in cents. */
+export interface Description {
+  title: string;
+  city: string;
+  capacity: number;
+  nightlyPrice: number;
+  cleaningFee: number;
+  cancellationPolicy: CancellationPolicy;
+}
+
+/** A description as sent by a host, before its policy is checked against the known ones. */
+export type DescriptionInput = Omit<Description, 'cancellationPolicy'> & { cancellationPolicy: string };
+
+export interface Listing extends Description {
+  id: string;
+  hostId: string;
+  status: ListingStatus;
+}
+
+const MAX_TITLE_LENGTH = 100;
+const MIN_CAPACITY = 1;
+const MAX_CAPACITY = 16;
+const MIN_NIGHTLY_PRICE = 100;
+const MIN_CLEANING_FEE = 0;
+
+/** Checks a description. Returns it with the title and city trimmed. */
+export function checkDescription(input: DescriptionInput): Description {
+  const title = input.title.trim();
+  if (title.length === 0 || [...title].length > MAX_TITLE_LENGTH) {
+    throw new Refusal(422, `the title has from 1 to ${MAX_TITLE_LENGTH} characters`);
+  }
+  const city = input.city.trim();
+  if (city.length === 0) {
+    throw new Refusal(422, 'the city is needed');
+  }
+  const { capacity, nightlyPrice, cleaningFee } = input;
+  if (!Number.isSafeInteger(capacity) || capacity < MIN_CAPACITY || capacity > MAX_CAPACITY) {
+    throw new Refusal(422, `the capacity is from ${MIN_CAPACITY} to ${MAX_CAPACITY} guests`);
+  }
+  if (!Number.isSafeInteger(nightlyPrice) || nightlyPrice < MIN_NIGHTLY_PRICE) {
+    throw new Refusal(422, `the nightly price is at least ${MIN_NIGHTLY_PRICE} cents`);
+  }
+  if (!Number.isSafeInteger(cleaningFee) || cleaningFee < MIN_CLEANING_FEE) {
+    throw new Refusal(422, 'the cleaning fee is 0 cents or more');
+  }
+  const cancellationPolicy = CANCELLATION_POLICIES.find(policy => policy === input.cancellationPolicy);
+  if (cancellationPolicy === undefined) {
+    throw new Refusal(422, `the cancellation policy is one of ${CANCELLATION_POLICIES.join(', ')}`);
+  }
+  return { title, city, capacity, nightlyPrice, cleaningFee, cancellationPolicy };
+}
+
+interface Row {
+  id: string;
+  host_id: string;
+  title: string;
+  city: string;
+  capacity: number;
+  nightly_price: number;
+  cleaning_fee: number;
+  cancellation_policy: CancellationPolicy;
+  status: ListingStatus;
+}
+
+function toListing(row: Row): Listing {
+  return {
+    id: row.id,
+    hostId: row.host_id,
+    title: row.title,
+    city: row.city,
+    capacity: row.capacity,
+    nightlyPrice: row.nightly_price,
+    cleaningFee: row.cleaning_fee,
+    cancellationPolicy: row.cancellation_policy,
+    status: row.status,
+  };
+}
+
+/**
+ * The listings the application keeps, in the database it was given. Only a host changes a listing;
+ * anyone sees a published one, and the host alone sees the others.
+ */
+export class Listings {
+  constructor(private readonly database: DatabaseSync) {}
+
+  /** Creates a draft listing for the host and returns its id. */
+  create(hostId: string, input: DescriptionInput): string {
+    const description = checkDescription(input);
+    const id = randomUUID();
+    this.database
+      .prepare(
+        `INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)`,
+      )
+      .run(
+        id,
+        hostId,
+        description.title,
+        description.city,
+        description.capacity,
+        description.nightlyPrice,
+        description.cleaningFee,
+        description.cancellationPolicy,
+        new Date().toISOString(),
+      );
+    return id;
+  }
+
+  /** The listing, when `viewerId` may see it. Throws a 404 when it does not exist or is hidden from the viewer. */
+  get(id: string, viewerId?: string): Listing {
+    return this.seen(id, viewerId);
+  }
+
+  /** Replaces the description of a listing its host owns, until it is archived. */
+  update(id: string, hostId: string, input: DescriptionInput): Listing {
+    const listing = this.owned(id, hostId);
+    if (listing.status === 'archived') {
+      throw new Refusal(409, 'an archived listing cannot be changed');
+    }
+    const description = checkDescription(input);
+    this.database
+      .prepare(
+        `UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ?
+          WHERE id = ?`,
+      )
+      .run(
+        description.title,
+        description.city,
+        description.capacity,
+        description.nightlyPrice,
+        description.cleaningFee,
+        description.cancellationPolicy,
+        id,
+      );
+    return { ...listing, ...description };
+  }
+
+  /** Makes a draft or suspended listing bookable. */
+  publish(id: string, hostId: string): Listing {
+    return this.move(id, hostId, ['draft', 'suspended'], 'published');
+  }
+
+  /** Stops a published listing from being booked, until its host publishes it again. */
+  suspend(id: string, hostId: string): Listing {
+    return this.move(id, hostId, ['published'], 'suspended');
+  }
+
+  /** Archives a listing from any state it can be archived from; an archived listing changes no more. */
+  archive(id: string, hostId: string): Listing {
+    return this.move(id, hostId, ['draft', 'published', 'suspended'], 'archived');
+  }
+
+  /** The host's own listings, whatever their status, the most recently created first. */
+  mine(hostId: string): Listing[] {
+    const rows = this.database
+      .prepare('SELECT * FROM listings WHERE host_id = ? ORDER BY created_at DESC, rowid DESC')
+      .all(hostId) as unknown as Row[];
+    return rows.map(toListing);
+  }
+
+  private move(id: string, hostId: string, from: ListingStatus[], to: ListingStatus): Listing {
+    const listing = this.owned(id, hostId);
+    if (!from.includes(listing.status)) {
+      throw new Refusal(409, `the listing cannot be ${to} from ${listing.status}`);
+    }
+    this.database.prepare('UPDATE listings SET status = ? WHERE id = ?').run(to, id);
+    return { ...listing, status: to };
+  }
+
+  /** The listing, when the host owns it. A listing the host cannot see is a 404; one only another host may see is a 403. */
+  private owned(id: string, hostId: string): Listing {
+    const listing = this.seen(id, hostId);
+    if (listing.hostId !== hostId) {
+      throw new Refusal(403, 'only the host of a listing can change it');
+    }
+    return listing;
+  }
+
+  private seen(id: string, viewerId: string | undefined): Listing {
+    const row = this.database.prepare('SELECT * FROM listings WHERE id = ?').get(id) as unknown as Row | undefined;
+    const listing = row && toListing(row);
+    if (!listing || (listing.status !== 'published' && listing.hostId !== viewerId)) {
+      throw new Refusal(404, 'there is no such listing');
+    }
+    return listing;
+  }
+}
