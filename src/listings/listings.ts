@@ -3,11 +3,16 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Account } from '../accounts/accounts';
 import { dayOf } from '../dates';
 import { queryValue, requireNumber, requireObject, requireString } from '../fields';
+import { releaseExpiredRequests } from '../bookings/expiry';
 import { HttpError } from '../http';
 import { CalendarNight, NightRange, nightsOf, parseCalendarRange, parseNightRange, parseStayLimits } from './calendar';
 
 export const CANCELLATION_POLICIES = ['flexible', 'moderate', 'strict'] as const;
 export type CancellationPolicy = (typeof CANCELLATION_POLICIES)[number];
+
+/** `instant` books a stay at once; `request` makes a request the host accepts or declines. */
+export const BOOKING_MODES = ['instant', 'request'] as const;
+export type BookingMode = (typeof BOOKING_MODES)[number];
 
 export const LISTING_STATUSES = ['draft', 'published', 'suspended', 'archived'] as const;
 export type ListingStatus = (typeof LISTING_STATUSES)[number];
@@ -32,6 +37,20 @@ export interface Listing {
   maxNights: number;
   /** The city's tourist tax per guest and per night, in cents. 0 until the host declares one. */
   touristTax: number;
+  /** How a stay is booked: at once, or on the host's answer. `instant` until the host says otherwise. */
+  bookingMode: BookingMode;
+}
+
+/**
+ * The booking mode a host sets: `mode` in the body, one of `BOOKING_MODES`. A missing or mistyped field is `400`;
+ * a mode not allowed is `422`.
+ */
+export function parseBookingMode(body: unknown): BookingMode {
+  const mode = requireString(requireObject(body), 'mode');
+  if (!(BOOKING_MODES as readonly string[]).includes(mode)) {
+    throw new HttpError(422, `mode must be one of ${BOOKING_MODES.join(', ')}`);
+  }
+  return mode as BookingMode;
 }
 
 /**
@@ -114,6 +133,7 @@ interface ListingRow {
   min_nights: number;
   max_nights: number;
   tourist_tax: number;
+  booking_mode: BookingMode;
 }
 
 function toListing(row: ListingRow): Listing {
@@ -130,6 +150,7 @@ function toListing(row: ListingRow): Listing {
     minNights: row.min_nights,
     maxNights: row.max_nights,
     touristTax: row.tourist_tax,
+    bookingMode: row.booking_mode,
   };
 }
 
@@ -332,6 +353,18 @@ export class Listings {
     return this.find(id)!;
   }
 
+  /**
+   * Sets how the listing is booked. Only its host may, and not once it is archived. A request already made stays
+   * a request whatever the mode becomes. Answers the listing.
+   */
+  setBookingMode(actor: Account, id: string, body: unknown): Listing {
+    const listing = this.forChange(id, actor);
+    const mode = parseBookingMode(body);
+    this.refuseIfArchived(listing, 'change its booking mode');
+    this.database.prepare('UPDATE listings SET booking_mode = ? WHERE id = ?').run(mode, id);
+    return this.find(id)!;
+  }
+
   /** Sets the tourist tax per guest and per night. Only its host may, and not once it is archived. */
   setTouristTax(actor: Account, id: string, body: unknown): Listing {
     const listing = this.forChange(id, actor);
@@ -350,8 +383,12 @@ export class Listings {
     );
   }
 
-  /** Whether any night from `from` up to `to` (not itself a night) is held by a booking. */
+  /**
+   * Whether any night from `from` up to `to` (not itself a night) is held by a booking, a waiting request included.
+   * The nights of requests that have lapsed are released first, so they are not counted.
+   */
   hasBookedNight(id: string, from: string, to: string): boolean {
+    releaseExpiredRequests(this.database);
     return (
       this.database
         .prepare('SELECT 1 FROM booked_nights WHERE listing_id = ? AND night >= ? AND night < ? LIMIT 1')
@@ -373,6 +410,7 @@ export class Listings {
       throw new HttpError(404, 'no such listing');
     }
     const range = parseCalendarRange(query);
+    releaseExpiredRequests(this.database);
     const unavailable = new Set(
       (
         this.database
@@ -395,6 +433,7 @@ export class Listings {
    */
   search(search: Search): Listing[] {
     const wanted = cityKey(search.city);
+    releaseExpiredRequests(this.database);
     const conditions = ["status = 'published'", 'capacity >= ?'];
     const values: (string | number)[] = [search.guests];
     if (search.stay !== undefined) {

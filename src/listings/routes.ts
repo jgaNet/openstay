@@ -70,6 +70,11 @@ export function registerListingRoutes(server: FastifyInstance, accounts: Account
     return reply.code(200).send(listings.setStayLimits(signIn(request.headers.authorization), id, request.body));
   });
 
+  server.put('/listings/:id/booking-mode', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    return reply.code(200).send(listings.setBookingMode(signIn(request.headers.authorization), id, request.body));
+  });
+
   server.put('/listings/:id/tourist-tax', async (request, reply) => {
     const { id } = request.params as { id: string };
     return reply.code(200).send(listings.setTouristTax(signIn(request.headers.authorization), id, request.body));

@@ -5,6 +5,7 @@ import { dayOf } from '../dates';
 import { requireNumber, requireObject, requireString } from '../fields';
 import { HttpError } from '../http';
 import { CancellationPolicy, Listings } from '../listings/listings';
+import { secondsFromEnvironment } from '../seconds';
 
 export const DEFAULT_QUOTE_TTL_SECONDS = 1800;
 
@@ -13,13 +14,7 @@ export const DEFAULT_QUOTE_TTL_SECONDS = 1800;
  * not a whole number of seconds, 1 or more, stops the application from starting.
  */
 export function quoteTtlFromEnvironment(value: string | undefined): number {
-  if (value === undefined || value === '') {
-    return DEFAULT_QUOTE_TTL_SECONDS;
-  }
-  if (!/^\d+$/.test(value) || Number(value) < 1) {
-    throw new Error('QUOTE_TTL_SECONDS must be a whole number of seconds, 1 or more');
-  }
-  return Number(value);
+  return secondsFromEnvironment('QUOTE_TTL_SECONDS', value, DEFAULT_QUOTE_TTL_SECONDS);
 }
 
 /** Who a line of a quote is for. The platform takes nothing: its one line is always 0. */

@@ -113,6 +113,7 @@ describe('listings', () => {
           minNights: 1,
           maxNights: 365,
           touristTax: 0,
+          bookingMode: 'instant',
         },
       });
     });
@@ -233,6 +234,7 @@ describe('listings', () => {
         minNights: 1,
         maxNights: 365,
         touristTax: 0,
+        bookingMode: 'instant',
       });
       expect((await read(id, token)).body).toMatchObject(replaced);
     });
@@ -463,6 +465,7 @@ describe('listings', () => {
         minNights: 1,
         maxNights: 365,
         touristTax: 0,
+        bookingMode: 'instant',
       });
     });
 
@@ -514,11 +517,13 @@ describe('listings', () => {
           minNights: 1,
           maxNights: 365,
           touristTax: 0,
+          bookingMode: 'instant',
         },
       ]);
       expect(Object.keys(reply.body[0]).sort()).toEqual(
         [
           'cancellationPolicy',
+          'bookingMode',
           'capacity',
           'city',
           'cleaningFee',

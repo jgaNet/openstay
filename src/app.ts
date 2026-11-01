@@ -2,7 +2,7 @@ import cors from '@fastify/cors';
 import Fastify, { FastifyInstance } from 'fastify';
 import { Accounts } from './accounts/accounts';
 import { registerAccountRoutes } from './accounts/routes';
-import { Bookings } from './bookings/bookings';
+import { Bookings, bookingRequestTtlFromEnvironment } from './bookings/bookings';
 import { registerBookingRoutes } from './bookings/routes';
 import { openDatabase } from './database';
 import { useErrorHandler } from './http';
@@ -24,24 +24,27 @@ export interface Application {
 /**
  * Builds the application. Every route is served under `/<apiPrefix>` (`/v1` by default). What the
  * application keeps is in the SQLite file at `databasePath` (`DATABASE_PATH`, `data/openstay.db` by default).
- * A quote is valid for `quoteTtlSeconds` (`QUOTE_TTL_SECONDS`, 1800 by default).
+ * A quote is valid for `quoteTtlSeconds` (`QUOTE_TTL_SECONDS`, 1800 by default). A booking request waits for its host
+ * for `bookingRequestTtlSeconds` (`BOOKING_REQUEST_TTL_SECONDS`, 86400 by default).
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
   port = Number(process.env.PORT || 10000),
   databasePath = process.env.DATABASE_PATH || 'data/openstay.db',
   quoteTtlSeconds = quoteTtlFromEnvironment(process.env.QUOTE_TTL_SECONDS),
+  bookingRequestTtlSeconds = bookingRequestTtlFromEnvironment(process.env.BOOKING_REQUEST_TTL_SECONDS),
 }: {
   apiPrefix?: string;
   port?: number;
   databasePath?: string;
   quoteTtlSeconds?: number;
+  bookingRequestTtlSeconds?: number;
 } = {}): Promise<Application> {
   const database = openDatabase(databasePath);
   const accounts = new Accounts(database);
   const listings = new Listings(database);
   const quotes = new Quotes(database, listings, quoteTtlSeconds);
-  const bookings = new Bookings(database, listings, quotes);
+  const bookings = new Bookings(database, listings, quotes, bookingRequestTtlSeconds);
 
   const server = Fastify();
   await server.register(cors);

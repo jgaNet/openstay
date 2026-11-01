@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
  * Each migration brings the schema one version further; `PRAGMA user_version` records how far a
  * file has been brought. A new feature that needs a table appends a migration here.
  */
-const MIGRATIONS: readonly string[] = [
+export const MIGRATIONS: readonly string[] = [
   `CREATE TABLE accounts (
      id            TEXT PRIMARY KEY,
      email         TEXT NOT NULL UNIQUE,
@@ -92,6 +92,55 @@ const MIGRATIONS: readonly string[] = [
      PRIMARY KEY (listing_id, night)
    );
    CREATE INDEX booked_nights_by_booking ON booked_nights (booking_id);`,
+  `-- A listing is booked at once (\`instant\`) or on request (\`request\`). Listings are instant until their host says so.
+   ALTER TABLE listings ADD COLUMN booking_mode TEXT NOT NULL DEFAULT 'instant' CHECK (booking_mode IN ('instant', 'request'));
+   -- A booking's status now says where it stands. A waiting request holds its nights until \`expires_at\`, and has
+   -- no expiry once decided. SQLite cannot change a CHECK in place, so bookings are rebuilt under their own name:
+   -- they are copied aside first, and booked_nights, which refers to them, is rebuilt too.
+   CREATE TABLE booked_nights_kept AS SELECT listing_id, night, booking_id FROM booked_nights;
+   DROP TABLE booked_nights;
+   CREATE TABLE bookings_kept AS SELECT * FROM bookings;
+   DROP TABLE bookings;
+   CREATE TABLE bookings (
+     id                  TEXT PRIMARY KEY,
+     quote_id            TEXT NOT NULL REFERENCES quotes (id),
+     listing_id          TEXT NOT NULL REFERENCES listings (id),
+     traveller_id        TEXT NOT NULL REFERENCES accounts (id),
+     host_id             TEXT NOT NULL REFERENCES accounts (id),
+     check_in            TEXT NOT NULL,
+     check_out           TEXT NOT NULL,
+     guests              INTEGER NOT NULL,
+     nights              INTEGER NOT NULL,
+     lines_json          TEXT NOT NULL,
+     total               INTEGER NOT NULL,
+     cancellation_policy TEXT NOT NULL,
+     status              TEXT NOT NULL CHECK (status IN ('requested', 'confirmed', 'declined', 'expired')),
+     expires_at          TEXT,
+     idempotency_key     TEXT,
+     created_at          TEXT NOT NULL,
+     UNIQUE (traveller_id, idempotency_key),
+     CHECK ((status = 'requested') = (expires_at IS NOT NULL))
+   );
+   INSERT INTO bookings
+     (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, nights, lines_json, total,
+      cancellation_policy, status, expires_at, idempotency_key, created_at)
+     SELECT id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, nights, lines_json, total,
+            cancellation_policy, status, NULL, idempotency_key, created_at
+       FROM bookings_kept;
+   DROP TABLE bookings_kept;
+   CREATE INDEX bookings_by_traveller ON bookings (traveller_id, created_at);
+   CREATE INDEX bookings_by_listing ON bookings (listing_id, created_at);
+   CREATE INDEX bookings_waiting ON bookings (expires_at) WHERE status = 'requested';
+   CREATE TABLE booked_nights (
+     listing_id TEXT NOT NULL REFERENCES listings (id),
+     night      TEXT NOT NULL,
+     booking_id TEXT NOT NULL REFERENCES bookings (id),
+     PRIMARY KEY (listing_id, night)
+   );
+   INSERT INTO booked_nights (listing_id, night, booking_id)
+     SELECT listing_id, night, booking_id FROM booked_nights_kept;
+   DROP TABLE booked_nights_kept;
+   CREATE INDEX booked_nights_by_booking ON booked_nights (booking_id);`,
 ];
 
 /**
@@ -104,7 +153,8 @@ export function openDatabase(path: string): DatabaseSync {
   }
   const database = new DatabaseSync(path);
   database.exec('PRAGMA journal_mode = WAL;');
-  database.exec('PRAGMA foreign_keys = ON;');
+  // A migration may rebuild a table, which SQLite does with foreign key checks off. They are turned on again below.
+  database.exec('PRAGMA foreign_keys = OFF;');
   // Several servers may share the file: a writer waits for another's transaction rather than failing at once.
   database.exec('PRAGMA busy_timeout = 5000;');
 
@@ -123,5 +173,6 @@ export function openDatabase(path: string): DatabaseSync {
       throw error;
     }
   });
+  database.exec('PRAGMA foreign_keys = ON;');
   return database;
 }
