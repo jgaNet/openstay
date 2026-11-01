@@ -1,0 +1,18 @@
+import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
+import { SqliteUnitOfWork } from '@Architecture/Infrastructure/Sqlite/SqliteUnitOfWork';
+
+import { accountsSchema } from '@Contexts/Accounts/Infrastructure/Sqlite/accountsSchema';
+import { listingsSchema } from '@Contexts/Listings/Infrastructure/Sqlite/listingsSchema';
+
+/**
+ * The application's one database (docs/adr/0002-one-database-for-the-application.md): every context's
+ * tables are created with it, so a request's unit of work writes to all of them in one transaction,
+ * and the outbox of every context's events is the one table. DATABASE_PATH names the file.
+ */
+export const applicationDatabase = new SqliteDatabase(
+  () => process.env.DATABASE_PATH || 'data/openstay.sqlite',
+  [accountsSchema, listingsSchema],
+);
+
+/** A unit of work for one request, over the application's database. */
+export const newUnitOfWork = () => new SqliteUnitOfWork(applicationDatabase);

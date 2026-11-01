@@ -6,6 +6,7 @@ why, what it costs, and when to revisit it.
 | # | Decision |
 |---|---|
 | [1](0001-four-contexts-for-the-pilot.md) | Four contexts for the pilot, and how they relate |
+| [2](0002-one-database-for-the-application.md) | One database for the application, and how Listings asks about hosts |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

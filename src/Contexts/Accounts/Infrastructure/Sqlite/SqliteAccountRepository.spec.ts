@@ -9,7 +9,9 @@ import { Account } from '@Contexts/Accounts/Domain/Account/Account';
 import { AccountRoles } from '@Contexts/Accounts/Domain/Account/AccountRoles';
 import { SqliteAccountRepository } from '@Contexts/Accounts/Infrastructure/Sqlite/SqliteAccountRepository';
 import { SqliteAccountQueries } from '@Contexts/Accounts/Infrastructure/Sqlite/SqliteAccountQueries';
-import { SqliteDatabase } from '@Contexts/Accounts/Infrastructure/Sqlite/SqliteDatabase';
+import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
+import { accountsSchema } from '@Contexts/Accounts/Infrastructure/Sqlite/accountsSchema';
+import { accountTokenSecret } from '@Contexts/Accounts/Infrastructure/Crypto/accountTokenSecret';
 
 const ok = <T>(result: IResult<T>): T => {
   if (result.isFailure()) throw new Error(`Expected a success, got ${result.error.type}`);
@@ -31,7 +33,7 @@ describe('SqliteAccountRepository', () => {
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'openstay-accounts-'));
     path = join(dir, 'openstay.sqlite');
-    db = new SqliteDatabase(() => path);
+    db = new SqliteDatabase(() => path, [accountsSchema]);
     db.open();
   });
 
@@ -77,10 +79,10 @@ describe('SqliteAccountRepository', () => {
     const repository = new SqliteAccountRepository(db);
     const account = newAccount('cy@example.com');
     await repository.save(account);
-    const secret = db.tokenSecret();
+    const secret = accountTokenSecret(db);
     db.close();
 
-    const reopened = new SqliteDatabase(() => path);
+    const reopened = new SqliteDatabase(() => path, [accountsSchema]);
     reopened.open();
     try {
       const found = await new SqliteAccountRepository(reopened).findByEmail(ok(Email.create('cy@example.com')));
@@ -90,10 +92,10 @@ describe('SqliteAccountRepository', () => {
         email: 'cy@example.com',
         roles: ['traveller'],
       });
-      expect(reopened.tokenSecret()).toBe(secret);
+      expect(accountTokenSecret(reopened)).toBe(secret);
     } finally {
       reopened.close();
     }
-    db = new SqliteDatabase(() => path);
+    db = new SqliteDatabase(() => path, [accountsSchema]);
   });
 });

@@ -5,7 +5,7 @@ import { Account } from '@Contexts/Accounts/Domain/Account/Account';
 import { EmailAlreadyUsed } from '@Contexts/Accounts/Domain/Account/AccountExceptions';
 import { IAccountRepository } from '@Contexts/Accounts/Domain/Account/Ports/IAccountRepository';
 
-import type { SqliteDatabase } from '@Contexts/Accounts/Infrastructure/Sqlite/SqliteDatabase';
+import type { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
 
 type AccountRow = { id: string; email: string; password_hash: string; roles: string; version: number };
 

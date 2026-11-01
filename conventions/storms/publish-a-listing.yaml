@@ -5,7 +5,7 @@ feature: publish-a-listing
 intent: >-
   A host describes a place as a draft, publishes it, suspends it, publishes it again or archives it; a published listing is seen by anyone, any other by its host only.
 
-done: false
+done: true
 
 hotSpots:
   - question: How does Listings know an account is a host?

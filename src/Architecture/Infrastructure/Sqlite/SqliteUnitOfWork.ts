@@ -1,9 +1,9 @@
 import { Outbox, UnitOfWork } from '@Architecture/Application';
 
-import type { SqliteDatabase } from '@Contexts/Accounts/Infrastructure/Sqlite/SqliteDatabase';
+import type { SqliteDatabase } from './SqliteDatabase';
 
 /**
- * A transaction over the accounts' database. Beginning one takes the writer's lock and opens
+ * A transaction over the application's database. Beginning one takes the writer's lock and opens
  * BEGIN IMMEDIATE; commit and rollback end it and give the lock back. The outbox is the database's,
  * so the facts a transaction stores commit or roll back with its writes.
  */

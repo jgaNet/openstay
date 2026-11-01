@@ -1,0 +1,18 @@
+/** The listings' tables, created with the application's database (Bootstrap/Fastify/database.ts). */
+export const listingsSchema = `
+  CREATE TABLE IF NOT EXISTS listings (
+    id TEXT PRIMARY KEY,
+    host_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    city TEXT NOT NULL,
+    capacity INTEGER NOT NULL,
+    nightly_price INTEGER NOT NULL,
+    cleaning_fee INTEGER NOT NULL,
+    cancellation_policy TEXT NOT NULL,
+    status TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    first_published_at TEXT,
+    version INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, created_at);
+`;

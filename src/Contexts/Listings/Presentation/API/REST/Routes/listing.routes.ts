@@ -1,0 +1,51 @@
+import { FastifyInstance } from 'fastify';
+
+import { Module } from '@Architecture/Application';
+
+import { ListingController } from '@Contexts/Listings/Presentation/API/REST/Controllers/ListingController';
+import {
+  DescribeBodySchema,
+  DraftBodySchema,
+  IdResSchema,
+  ListingResSchema,
+} from '@Contexts/Listings/Presentation/API/REST/Routes/listing.routes.schema';
+
+export const listingRoutes = function (
+  fastify: FastifyInstance,
+  { listingsModule }: { listingsModule: Module },
+  done: () => void,
+) {
+  const listingController = new ListingController({ module: listingsModule });
+
+  fastify.post(
+    '/',
+    { schema: { tags: ['listings'], body: DraftBodySchema, response: { 201: IdResSchema } } },
+    listingController.draft.bind(listingController),
+  );
+
+  fastify.get(
+    '/mine',
+    { schema: { tags: ['listings'], response: { 200: { type: 'array', items: ListingResSchema } } } },
+    listingController.mine.bind(listingController),
+  );
+
+  fastify.get(
+    '/:id',
+    { schema: { tags: ['listings'], response: { 200: ListingResSchema } } },
+    listingController.get.bind(listingController),
+  );
+
+  fastify.put(
+    '/:id',
+    { schema: { tags: ['listings'], body: DescribeBodySchema } },
+    listingController.describe.bind(listingController),
+  );
+
+  fastify.post('/:id/publish', {}, listingController.publish.bind(listingController));
+
+  fastify.post('/:id/suspend', {}, listingController.suspend.bind(listingController));
+
+  fastify.post('/:id/archive', {}, listingController.archive.bind(listingController));
+
+  done();
+};

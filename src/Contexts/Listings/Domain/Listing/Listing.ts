@@ -1,0 +1,195 @@
+import { AggregateRoot, Id, IResult, NotFoundException, Result } from '@Architecture/Domain';
+
+import { ListingSnapshot } from '@Contexts/Listings/Domain/Listing/DTOs';
+import { ListingDescription } from '@Contexts/Listings/Domain/Listing/ListingDescription';
+import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
+import {
+  ListingAlreadyPublished,
+  ListingIsArchived,
+  ListingNotPublished,
+  ListingNotYours,
+} from '@Contexts/Listings/Domain/Listing/ListingExceptions';
+import { seenBy } from '@Contexts/Listings/Domain/Listing/ListingVisibility';
+import {
+  ListingArchivedEvent,
+  ListingDescribedEvent,
+  ListingDraftedEvent,
+  ListingPublishedEvent,
+  ListingSuspendedEvent,
+} from '@Contexts/Listings/Domain/Listing/Events/ListingEvents';
+
+/**
+ * A listing: one place a host lets, with its description, its state and the host it belongs to.
+ * Only its host changes it, and an archived one changes no more. The first moment it was published
+ * is kept, whatever happens after, since search orders by it.
+ */
+export class Listing extends AggregateRoot {
+  readonly #hostId: string;
+  readonly #createdAt: Date;
+  #description: ListingDescription;
+  #status: ListingStatus;
+  #firstPublishedAt: Date | undefined;
+
+  private constructor({
+    id,
+    version,
+    hostId,
+    description,
+    status,
+    createdAt,
+    firstPublishedAt,
+  }: {
+    id: Id;
+    version: number;
+    hostId: string;
+    description: ListingDescription;
+    status: ListingStatus;
+    createdAt: Date;
+    firstPublishedAt: Date | undefined;
+  }) {
+    super(id, version);
+    this.#hostId = hostId;
+    this.#description = description;
+    this.#status = status;
+    this.#createdAt = createdAt;
+    this.#firstPublishedAt = firstPublishedAt;
+  }
+
+  /** A new draft: its Id is generated here, its creation is recorded. `at` is the moment it is made. */
+  static create({
+    hostId,
+    description,
+    at = new Date(),
+  }: {
+    hostId: string;
+    description: ListingDescription;
+    at?: Date;
+  }): Listing {
+    const listing = new Listing({
+      id: Id.generate(),
+      version: 0,
+      hostId,
+      description,
+      status: ListingStatus.DRAFT,
+      createdAt: at,
+      firstPublishedAt: undefined,
+    });
+    listing.record(ListingDraftedEvent.set({ listingId: listing.id.value, hostId }));
+    return listing;
+  }
+
+  /** Rebuilds a listing from storage. Records nothing; corrupted data is a programming error, so it throws. */
+  static fromSnapshot(snapshot: ListingSnapshot): Listing {
+    const description = ListingDescription.from(snapshot);
+    const known: string[] = Object.values(ListingStatus);
+    if (description.isFailure() || !known.includes(snapshot.status)) {
+      throw new Error(`The stored listing ${snapshot.id} is corrupted`);
+    }
+    return new Listing({
+      id: new Id(snapshot.id),
+      version: snapshot.version,
+      hostId: snapshot.hostId,
+      description: description.data,
+      status: snapshot.status,
+      createdAt: new Date(snapshot.createdAt),
+      firstPublishedAt: snapshot.firstPublishedAt ? new Date(snapshot.firstPublishedAt) : undefined,
+    });
+  }
+
+  toSnapshot(): ListingSnapshot {
+    const { title, city, capacity, nightlyPrice, cleaningFee, cancellationPolicy } = this.#description.value;
+    return {
+      id: this.id.value,
+      hostId: this.#hostId,
+      title,
+      city,
+      capacity,
+      nightlyPrice,
+      cleaningFee,
+      cancellationPolicy,
+      status: this.#status,
+      createdAt: this.#createdAt.toISOString(),
+      firstPublishedAt: this.#firstPublishedAt?.toISOString() ?? null,
+      version: this.version,
+    };
+  }
+
+  /**
+   * Only its host changes a listing. A caller who does not see it at all is told it does not exist;
+   * one who sees it but is not its host is refused as not theirs.
+   */
+  authorize(callerId: string): IResult {
+    if (!seenBy({ hostId: this.#hostId, status: this.#status }, callerId)) {
+      return Result.fail(new NotFoundException('Listings', 'Listing not found', { id: this.id.value }));
+    }
+    if (callerId !== this.#hostId) return Result.fail(new ListingNotYours({ listingId: this.id.value }));
+    return Result.ok();
+  }
+
+  /** Replaces the description, at any time until the listing is archived. */
+  describe(description: ListingDescription): IResult {
+    if (this.#status === ListingStatus.ARCHIVED) return this.refuseArchived();
+
+    this.#description = description;
+    this.record(ListingDescribedEvent.set(this.fact()));
+    return Result.ok();
+  }
+
+  /** A draft, or a suspended listing, is published: it can be found and booked. `at` is the moment it is. */
+  publish(at: Date = new Date()): IResult {
+    if (this.#status === ListingStatus.ARCHIVED) return this.refuseArchived();
+    if (this.#status === ListingStatus.PUBLISHED) {
+      return Result.fail(new ListingAlreadyPublished({ listingId: this.id.value }));
+    }
+
+    this.#status = ListingStatus.PUBLISHED;
+    this.#firstPublishedAt ??= at;
+    this.record(ListingPublishedEvent.set(this.fact()));
+    return Result.ok();
+  }
+
+  /** A published listing is suspended: nobody books it until it is published again. */
+  suspend(): IResult {
+    if (this.#status === ListingStatus.ARCHIVED) return this.refuseArchived();
+    if (this.#status !== ListingStatus.PUBLISHED) {
+      return Result.fail(new ListingNotPublished({ listingId: this.id.value }));
+    }
+
+    this.#status = ListingStatus.SUSPENDED;
+    this.record(ListingSuspendedEvent.set(this.fact()));
+    return Result.ok();
+  }
+
+  /** A listing is archived from any state, once. */
+  archive(): IResult {
+    if (this.#status === ListingStatus.ARCHIVED) return this.refuseArchived();
+
+    this.#status = ListingStatus.ARCHIVED;
+    this.record(ListingArchivedEvent.set(this.fact()));
+    return Result.ok();
+  }
+
+  get id(): Id {
+    return this._id;
+  }
+
+  get hostId(): string {
+    return this.#hostId;
+  }
+
+  get description(): ListingDescription {
+    return this.#description;
+  }
+
+  get status(): ListingStatus {
+    return this.#status;
+  }
+
+  private fact(): { listingId: string; hostId: string } {
+    return { listingId: this.id.value, hostId: this.#hostId };
+  }
+
+  private refuseArchived(): IResult {
+    return Result.fail(new ListingIsArchived({ listingId: this.id.value }));
+  }
+}

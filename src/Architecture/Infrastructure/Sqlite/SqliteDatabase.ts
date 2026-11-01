@@ -1,13 +1,14 @@
-import { randomBytes } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-import { SqliteOutbox } from '@Contexts/Accounts/Infrastructure/Sqlite/SqliteOutbox';
+import { SqliteOutbox } from '@Architecture/Infrastructure/Sqlite/SqliteOutbox';
 
 /**
- * The accounts' database: one SQLite file (DATABASE_PATH names it), holding the accounts, the outbox
- * of their events, and a few settings such as the key tokens are signed with.
+ * The application's database (docs/adr/0002-one-database-for-the-application.md): one SQLite file
+ * (DATABASE_PATH names it), holding the tables each context gives as its schema, the outbox of the
+ * domain events, and a settings table of key values. The file knows no table of any context: a
+ * context's tables are its schema, passed in when the database is made.
  *
  * One connection, the writer, carries every write, and a transaction holds a lock on it: a
  * request's transaction is never open on the connection while another request's runs, since an
@@ -23,11 +24,14 @@ export class SqliteDatabase {
   #tail: Promise<void> = Promise.resolve();
   #held = false;
 
-  constructor(private readonly path: () => string) {
+  constructor(
+    private readonly path: () => string,
+    private readonly schemas: readonly string[],
+  ) {
     this.outbox = new SqliteOutbox(this);
   }
 
-  /** Opens the file, creates its tables, and makes the token key if there is none yet. Idempotent. */
+  /** Opens the file, creates every context's tables, and the outbox's and the settings'. Idempotent. */
   open(): void {
     if (this.#writer) return;
 
@@ -39,13 +43,7 @@ export class SqliteDatabase {
       PRAGMA journal_mode = WAL;
       PRAGMA synchronous = FULL;
       PRAGMA busy_timeout = 5000;
-      CREATE TABLE IF NOT EXISTS accounts (
-        id TEXT PRIMARY KEY,
-        email TEXT NOT NULL UNIQUE,
-        password_hash TEXT NOT NULL,
-        roles TEXT NOT NULL,
-        version INTEGER NOT NULL
-      );
+      ${this.schemas.join('\n')}
       CREATE TABLE IF NOT EXISTS outbox (
         seq INTEGER PRIMARY KEY AUTOINCREMENT,
         id TEXT NOT NULL UNIQUE,
@@ -58,12 +56,6 @@ export class SqliteDatabase {
       );
     `);
     this.#writer = writer;
-
-    if (!writer.prepare('SELECT value FROM settings WHERE key = ?').get('token-secret')) {
-      writer
-        .prepare('INSERT INTO settings (key, value) VALUES (?, ?)')
-        .run('token-secret', randomBytes(32).toString('hex'));
-    }
   }
 
   /** The writer connection. Use it inside a transaction, or for a write the outbox makes. */
@@ -79,12 +71,15 @@ export class SqliteDatabase {
     return this.#reader;
   }
 
-  /** The key tokens are signed with: stored once, so a restart keeps every token valid. */
-  tokenSecret(): string {
-    const row = this.writer.prepare('SELECT value FROM settings WHERE key = ?').get('token-secret') as
+  /** The value stored under this key; when there is none, `make()` is stored and returned, once. */
+  setting(key: string, make: () => string): string {
+    const row = this.writer.prepare('SELECT value FROM settings WHERE key = ?').get(key) as
       { value: string } | undefined;
-    if (!row) throw new Error('The token secret is missing: the database was not opened');
-    return row.value;
+    if (row) return row.value;
+
+    const value = make();
+    this.writer.prepare('INSERT INTO settings (key, value) VALUES (?, ?)').run(key, value);
+    return value;
   }
 
   /** Waits for its turn on the writer, and resolves to the function that gives the turn back. */

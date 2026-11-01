@@ -17,7 +17,7 @@ import {
   SignUpCommandHandler,
 } from '@Contexts/Accounts/Application/Commands';
 import { GetMyAccountQueryHandler } from '@Contexts/Accounts/Application/Queries';
-import { answerAtOnce } from '@Contexts/Accounts/Presentation/API/REST/Controllers/answerAtOnce';
+import { answerAtOnce } from '@Architecture/Presentation/answerAtOnce';
 
 /** The accounts' requests. Each answers at once: a refusal is the Result's error, mapped to its status here. */
 export class AccountController {

@@ -1,7 +1,40 @@
 import { Module } from '@Architecture/Application';
 
-/**
- * The Listings context, declared by the strategic session before the first feature (conventions/domain.yaml).
- * It has no command, query or reaction yet: the features that need it bring them.
- */
-export const localListingsModule = new Module({ name: 'Listings' });
+import { applicationDatabase } from '@Bootstrap/Fastify/database';
+
+import { accountRoles } from '@Contexts/Accounts/module.local';
+import {
+  ArchiveListingCommandEvent,
+  ArchiveListingCommandHandler,
+  DescribeListingCommandEvent,
+  DescribeListingCommandHandler,
+  DraftListingCommandEvent,
+  DraftListingCommandHandler,
+  PublishListingCommandEvent,
+  PublishListingCommandHandler,
+  SuspendListingCommandEvent,
+  SuspendListingCommandHandler,
+} from '@Contexts/Listings/Application/Commands';
+import { GetListingQueryHandler, GetMyListingsQueryHandler } from '@Contexts/Listings/Application/Queries';
+import { SqliteListingRepository } from '@Contexts/Listings/Infrastructure/Sqlite/SqliteListingRepository';
+import { SqliteListingQueries } from '@Contexts/Listings/Infrastructure/Sqlite/SqliteListingQueries';
+import { AccountsHosts } from '@Contexts/Listings/Infrastructure/Accounts/AccountsHosts';
+
+/** The listings' repository and read side, over the application's database. */
+const listings = new SqliteListingRepository(applicationDatabase);
+const queries = new SqliteListingQueries(applicationDatabase);
+
+/** Who is a host is Accounts' fact, asked through Listings' own Hosts port. */
+const hosts = new AccountsHosts(accountRoles);
+
+export const localListingsModule = new Module({
+  name: 'Listings',
+  commands: [
+    { event: DraftListingCommandEvent, handlers: [new DraftListingCommandHandler(listings, hosts)] },
+    { event: DescribeListingCommandEvent, handlers: [new DescribeListingCommandHandler(listings)] },
+    { event: PublishListingCommandEvent, handlers: [new PublishListingCommandHandler(listings)] },
+    { event: SuspendListingCommandEvent, handlers: [new SuspendListingCommandHandler(listings)] },
+    { event: ArchiveListingCommandEvent, handlers: [new ArchiveListingCommandHandler(listings)] },
+  ],
+  queries: [new GetListingQueryHandler(queries), new GetMyListingsQueryHandler(queries)],
+});

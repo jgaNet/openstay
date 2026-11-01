@@ -3,10 +3,10 @@ import { v4 as uuidv4 } from 'uuid';
 import { Event } from '@Architecture/Domain';
 import { Outbox, OutboxEntry } from '@Architecture/Application';
 
-import type { SqliteDatabase } from '@Contexts/Accounts/Infrastructure/Sqlite/SqliteDatabase';
+import type { SqliteDatabase } from './SqliteDatabase';
 
 /**
- * The transactional outbox over the accounts' database (ADR 24): an event is a row, written in the
+ * The transactional outbox over the application's database (ADR 24): an event is a row, written in the
  * transaction of the state it describes, so a rollback drops it and a commit keeps it until it is
  * published.
  */

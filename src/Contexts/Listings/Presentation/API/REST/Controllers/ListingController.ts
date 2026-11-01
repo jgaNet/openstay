@@ -1,0 +1,129 @@
+import { FastifyReply, FastifyRequest } from 'fastify';
+
+import { Module } from '@Architecture/Application';
+import {
+  ConcurrencyConflictException,
+  Exception,
+  IResult,
+  NotAllowedException,
+  NotFoundException,
+  UnknownException,
+} from '@Architecture/Domain';
+import { answerAtOnce } from '@Architecture/Presentation/answerAtOnce';
+
+import { DescriptionFields } from '@Contexts/Listings/Domain/Listing/DTOs';
+import {
+  ListingAlreadyPublished,
+  ListingIsArchived,
+  ListingNotPublished,
+  ListingNotYours,
+  NotAHost,
+} from '@Contexts/Listings/Domain/Listing/ListingExceptions';
+import {
+  ArchiveListingCommandEvent,
+  ArchiveListingCommandHandler,
+  DescribeListingCommandEvent,
+  DescribeListingCommandHandler,
+  DraftListingCommandEvent,
+  DraftListingCommandHandler,
+  PublishListingCommandEvent,
+  PublishListingCommandHandler,
+  SuspendListingCommandEvent,
+  SuspendListingCommandHandler,
+} from '@Contexts/Listings/Application/Commands';
+import { GetListingQueryHandler, GetMyListingsQueryHandler } from '@Contexts/Listings/Application/Queries';
+
+/**
+ * The listings' requests. Each command answers at once: a refusal is the Result's error, mapped to its
+ * status here, and a refusal's own name is in the body. Only a signed-in caller changes a listing.
+ */
+export class ListingController {
+  readonly #module: Module;
+
+  constructor({ module }: { module: Module }) {
+    this.#module = module;
+  }
+
+  async draft(req: FastifyRequest<{ Body: DescriptionFields }>, reply: FastifyReply) {
+    const result = await answerAtOnce(
+      this.#module.getCommand(DraftListingCommandHandler),
+      DraftListingCommandEvent.set(req.body),
+      req.executionContext,
+    );
+    if (result.isFailure()) return this.refuse(reply, result.error);
+
+    reply.code(201);
+    return result.data;
+  }
+
+  async describe(req: FastifyRequest<{ Params: { id: string }; Body: DescriptionFields }>, reply: FastifyReply) {
+    const result = await answerAtOnce(
+      this.#module.getCommand(DescribeListingCommandHandler),
+      DescribeListingCommandEvent.set({ ...req.body, id: req.params.id }),
+      req.executionContext,
+    );
+    return this.answerNoContent(reply, result);
+  }
+
+  async publish(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    const result = await answerAtOnce(
+      this.#module.getCommand(PublishListingCommandHandler),
+      PublishListingCommandEvent.set({ id: req.params.id }),
+      req.executionContext,
+    );
+    return this.answerNoContent(reply, result);
+  }
+
+  async suspend(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    const result = await answerAtOnce(
+      this.#module.getCommand(SuspendListingCommandHandler),
+      SuspendListingCommandEvent.set({ id: req.params.id }),
+      req.executionContext,
+    );
+    return this.answerNoContent(reply, result);
+  }
+
+  async archive(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    const result = await answerAtOnce(
+      this.#module.getCommand(ArchiveListingCommandHandler),
+      ArchiveListingCommandEvent.set({ id: req.params.id }),
+      req.executionContext,
+    );
+    return this.answerNoContent(reply, result);
+  }
+
+  async get(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    const result = await this.#module
+      .getQuery(GetListingQueryHandler)
+      .handle({ id: req.params.id }, req.executionContext);
+    return result.isFailure() ? this.refuse(reply, result.error) : result.data;
+  }
+
+  async mine(req: FastifyRequest, reply: FastifyReply) {
+    const result = await this.#module.getQuery(GetMyListingsQueryHandler).handle(undefined, req.executionContext);
+    return result.isFailure() ? this.refuse(reply, result.error) : result.data;
+  }
+
+  private answerNoContent(reply: FastifyReply, result: IResult<unknown>) {
+    if (result.isFailure()) return this.refuse(reply, result.error);
+    reply.code(204);
+    return undefined;
+  }
+
+  private refuse(reply: FastifyReply, error: Exception) {
+    if (error instanceof NotAllowedException) reply.code(401);
+    else if (error instanceof NotFoundException) reply.code(404);
+    else if (error instanceof NotAHost || error instanceof ListingNotYours) reply.code(403);
+    else if (
+      error instanceof ListingIsArchived ||
+      error instanceof ListingAlreadyPublished ||
+      error instanceof ListingNotPublished ||
+      error instanceof ConcurrencyConflictException
+    ) {
+      reply.code(409);
+    } else if (error instanceof UnknownException) reply.code(500);
+    else reply.code(422);
+
+    return { message: error.message };
+  }
+}
