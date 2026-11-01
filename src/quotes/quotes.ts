@@ -1,0 +1,203 @@
+import { randomUUID } from 'node:crypto';
+import type { DatabaseSync } from 'node:sqlite';
+import type { Account } from '../accounts/accounts';
+import { dayOf } from '../dates';
+import { requireNumber, requireObject, requireString } from '../fields';
+import { HttpError } from '../http';
+import { CancellationPolicy, Listings } from '../listings/listings';
+
+export const DEFAULT_QUOTE_TTL_SECONDS = 1800;
+
+/**
+ * How long a quote is valid, from `QUOTE_TTL_SECONDS`. Unset or empty is the default. Anything else that is
+ * not a whole number of seconds, 1 or more, stops the application from starting.
+ */
+export function quoteTtlFromEnvironment(value: string | undefined): number {
+  if (value === undefined || value === '') {
+    return DEFAULT_QUOTE_TTL_SECONDS;
+  }
+  if (!/^\d+$/.test(value) || Number(value) < 1) {
+    throw new Error('QUOTE_TTL_SECONDS must be a whole number of seconds, 1 or more');
+  }
+  return Number(value);
+}
+
+/** Who a line of a quote is for. The platform takes nothing: its one line is always 0. */
+export type QuoteLineFor = 'host' | 'external' | 'platform';
+
+/** One named amount of a quote, in cents, for whom it is. */
+export interface QuoteLine {
+  label: string;
+  for: QuoteLineFor;
+  amount: number;
+}
+
+/** A quote as the API answers it. Once given it never changes. */
+export interface Quote {
+  id: string;
+  listingId: string;
+  checkIn: string;
+  checkOut: string;
+  guests: number;
+  nights: number;
+  lines: QuoteLine[];
+  total: number;
+  cancellationPolicy: CancellationPolicy;
+  validUntil: string;
+}
+
+interface QuoteRequest {
+  listingId: string;
+  checkIn: string;
+  checkOut: string;
+  guests: number;
+  nights: number;
+}
+
+/** The day, as a count of days since 1970-01-01, of a date that must be real. Anything else is `422`. */
+function dayFrom(value: string, field: string): number {
+  const day = dayOf(value);
+  if (day === undefined) {
+    throw new HttpError(422, `${field} must be a date as YYYY-MM-DD`);
+  }
+  return day;
+}
+
+/** Today, as a day, in UTC: the day the server's dates are kept in. */
+function todayAsDay(): number {
+  return dayOf(new Date().toISOString().slice(0, 10))!;
+}
+
+/**
+ * Checks a request for a quote. A missing or mistyped field is `400`; a value not allowed is `422`.
+ * The stay must start today or later and be at least one night. The listing's own limits are checked later.
+ */
+export function parseQuoteRequest(body: unknown, today: number): QuoteRequest {
+  const fields = requireObject(body);
+  const listingId = requireString(fields, 'listingId');
+  const checkIn = requireString(fields, 'checkIn');
+  const checkOut = requireString(fields, 'checkOut');
+  const guests = requireNumber(fields, 'guests');
+
+  const checkInDay = dayFrom(checkIn, 'checkIn');
+  const checkOutDay = dayFrom(checkOut, 'checkOut');
+  if (checkInDay < today) {
+    throw new HttpError(422, 'checkIn must not be before today');
+  }
+  const nights = checkOutDay - checkInDay;
+  if (nights < 1) {
+    throw new HttpError(422, 'checkOut must be after checkIn: a stay is at least one night');
+  }
+  if (!Number.isInteger(guests) || guests < 1) {
+    throw new HttpError(422, 'guests must be a whole number, 1 or more');
+  }
+  return { listingId, checkIn, checkOut, guests, nights };
+}
+
+interface QuoteRow {
+  id: string;
+  listing_id: string;
+  check_in: string;
+  check_out: string;
+  guests: number;
+  nights: number;
+  lines_json: string;
+  total: number;
+  cancellation_policy: CancellationPolicy;
+  valid_until: string;
+}
+
+function toQuote(row: QuoteRow): Quote {
+  return {
+    id: row.id,
+    listingId: row.listing_id,
+    checkIn: row.check_in,
+    checkOut: row.check_out,
+    guests: row.guests,
+    nights: row.nights,
+    lines: JSON.parse(row.lines_json) as QuoteLine[],
+    total: row.total,
+    cancellationPolicy: row.cancellation_policy,
+    validUntil: row.valid_until,
+  };
+}
+
+/** The quotes the application has given. Each is kept whole, so a later change to its listing does not reach it. */
+export class Quotes {
+  constructor(
+    private readonly database: DatabaseSync,
+    private readonly listings: Listings,
+    private readonly ttlSeconds: number,
+  ) {}
+
+  /**
+   * Gives a quote to a signed-in account for a listing, a stay and a number of guests, and returns its id.
+   * A listing the account cannot see is `404`, as it is everywhere else; a host asking about their own listing
+   * is `403`. Then: a stay the listing does not take, or guests it does not take, is `422`; a stay with a
+   * night blocked is `409`.
+   */
+  create(actor: Account, body: unknown): string {
+    const request = parseQuoteRequest(body, todayAsDay());
+    const listing = this.listings.findVisible(request.listingId, actor);
+    if (listing === undefined) {
+      throw new HttpError(404, 'no such listing');
+    }
+    if (listing.hostId === actor.id) {
+      throw new HttpError(403, 'a host cannot ask for a quote on their own listing');
+    }
+    if (request.guests > listing.capacity) {
+      throw new HttpError(422, `the listing takes ${listing.capacity} guests at most`);
+    }
+    if (request.nights < listing.minNights || request.nights > listing.maxNights) {
+      throw new HttpError(422, `the listing takes stays of ${listing.minNights} to ${listing.maxNights} nights`);
+    }
+    if (this.listings.hasBlockedNight(listing.id, request.checkIn, request.checkOut)) {
+      throw new HttpError(409, 'one of the nights cannot be booked');
+    }
+
+    const lines: QuoteLine[] = [
+      { label: 'Nights', for: 'host', amount: request.nights * listing.nightlyPrice },
+      { label: 'Cleaning fee', for: 'host', amount: listing.cleaningFee },
+      { label: 'Tourist tax', for: 'external', amount: request.guests * request.nights * listing.touristTax },
+      { label: 'Platform share', for: 'platform', amount: 0 },
+    ];
+    const total = lines.reduce((sum, line) => sum + line.amount, 0);
+    const createdAt = Date.now();
+    const validUntil = new Date(createdAt + this.ttlSeconds * 1000).toISOString();
+
+    const id = randomUUID();
+    this.database
+      .prepare(
+        `INSERT INTO quotes
+           (id, listing_id, viewer_id, check_in, check_out, guests, nights, lines_json, total,
+            cancellation_policy, valid_until, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        id,
+        listing.id,
+        actor.id,
+        request.checkIn,
+        request.checkOut,
+        request.guests,
+        request.nights,
+        JSON.stringify(lines),
+        total,
+        listing.cancellationPolicy,
+        validUntil,
+        new Date(createdAt).toISOString(),
+      );
+    return id;
+  }
+
+  /** The quote as it was given. Only the traveller who asked for it may read it: anyone else is `404`. */
+  read(actor: Account, id: string): Quote {
+    const row = this.database
+      .prepare('SELECT * FROM quotes WHERE id = ? AND viewer_id = ?')
+      .get(id, actor.id) as unknown as QuoteRow | undefined;
+    if (row === undefined) {
+      throw new HttpError(404, 'no such quote');
+    }
+    return toQuote(row);
+  }
+}

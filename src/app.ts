@@ -6,6 +6,8 @@ import { openDatabase } from './database';
 import { useErrorHandler } from './http';
 import { Listings } from './listings/listings';
 import { registerListingRoutes } from './listings/routes';
+import { Quotes, quoteTtlFromEnvironment } from './quotes/quotes';
+import { registerQuoteRoutes } from './quotes/routes';
 
 /** The running application: what the server entry point and the tests start and stop. */
 export interface Application {
@@ -20,15 +22,23 @@ export interface Application {
 /**
  * Builds the application. Every route is served under `/<apiPrefix>` (`/v1` by default). What the
  * application keeps is in the SQLite file at `databasePath` (`DATABASE_PATH`, `data/openstay.db` by default).
+ * A quote is valid for `quoteTtlSeconds` (`QUOTE_TTL_SECONDS`, 1800 by default).
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
   port = Number(process.env.PORT || 10000),
   databasePath = process.env.DATABASE_PATH || 'data/openstay.db',
-}: { apiPrefix?: string; port?: number; databasePath?: string } = {}): Promise<Application> {
+  quoteTtlSeconds = quoteTtlFromEnvironment(process.env.QUOTE_TTL_SECONDS),
+}: {
+  apiPrefix?: string;
+  port?: number;
+  databasePath?: string;
+  quoteTtlSeconds?: number;
+} = {}): Promise<Application> {
   const database = openDatabase(databasePath);
   const accounts = new Accounts(database);
   const listings = new Listings(database);
+  const quotes = new Quotes(database, listings, quoteTtlSeconds);
 
   const server = Fastify();
   await server.register(cors);
@@ -37,6 +47,7 @@ export async function createApplication({
       useErrorHandler(instance);
       registerAccountRoutes(instance, accounts);
       registerListingRoutes(instance, accounts, listings);
+      registerQuoteRoutes(instance, accounts, quotes);
     },
     { prefix: `/${apiPrefix}` },
   );

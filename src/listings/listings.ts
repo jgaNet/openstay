@@ -30,6 +30,21 @@ export interface Listing {
   /** The shortest and the longest stay the listing takes, in nights. */
   minNights: number;
   maxNights: number;
+  /** The city's tourist tax per guest and per night, in cents. 0 until the host declares one. */
+  touristTax: number;
+}
+
+/**
+ * The tourist tax a host declares: `perGuestPerNight` in the body, a whole number of cents, 0 or more.
+ * A missing or mistyped field is `400`; a value not allowed is `422`.
+ */
+export function parseTouristTax(body: unknown): number {
+  const fields = requireObject(body);
+  const perGuestPerNight = requireNumber(fields, 'perGuestPerNight');
+  if (!Number.isInteger(perGuestPerNight) || perGuestPerNight < 0) {
+    throw new HttpError(422, 'perGuestPerNight must be a whole number of cents, 0 or more');
+  }
+  return perGuestPerNight;
 }
 
 /** What a host says about a listing: every field a host may replace. */
@@ -98,6 +113,7 @@ interface ListingRow {
   status: ListingStatus;
   min_nights: number;
   max_nights: number;
+  tourist_tax: number;
 }
 
 function toListing(row: ListingRow): Listing {
@@ -113,6 +129,7 @@ function toListing(row: ListingRow): Listing {
     status: row.status,
     minNights: row.min_nights,
     maxNights: row.max_nights,
+    touristTax: row.tourist_tax,
   };
 }
 
@@ -309,6 +326,24 @@ export class Listings {
       .prepare('UPDATE listings SET min_nights = ?, max_nights = ? WHERE id = ?')
       .run(limits.minNights, limits.maxNights, id);
     return this.find(id)!;
+  }
+
+  /** Sets the tourist tax per guest and per night. Only its host may, and not once it is archived. */
+  setTouristTax(actor: Account, id: string, body: unknown): Listing {
+    const listing = this.forChange(id, actor);
+    const perGuestPerNight = parseTouristTax(body);
+    this.refuseIfArchived(listing, 'change its tourist tax');
+    this.database.prepare('UPDATE listings SET tourist_tax = ? WHERE id = ?').run(perGuestPerNight, id);
+    return this.find(id)!;
+  }
+
+  /** Whether any night from `from` up to `to` (not itself a night) is blocked for the listing. */
+  hasBlockedNight(id: string, from: string, to: string): boolean {
+    return (
+      this.database
+        .prepare('SELECT 1 FROM blocked_nights WHERE listing_id = ? AND night >= ? AND night < ? LIMIT 1')
+        .get(id, from, to) !== undefined
+    );
   }
 
   /**

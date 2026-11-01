@@ -112,6 +112,7 @@ describe('listings', () => {
           status: 'draft',
           minNights: 1,
           maxNights: 365,
+          touristTax: 0,
         },
       });
     });
@@ -231,6 +232,7 @@ describe('listings', () => {
         status: 'draft',
         minNights: 1,
         maxNights: 365,
+        touristTax: 0,
       });
       expect((await read(id, token)).body).toMatchObject(replaced);
     });
@@ -460,6 +462,7 @@ describe('listings', () => {
         status: 'archived',
         minNights: 1,
         maxNights: 365,
+        touristTax: 0,
       });
     });
 
@@ -510,6 +513,7 @@ describe('listings', () => {
           status: 'published',
           minNights: 1,
           maxNights: 365,
+          touristTax: 0,
         },
       ]);
       expect(Object.keys(reply.body[0]).sort()).toEqual(
@@ -525,6 +529,7 @@ describe('listings', () => {
           'nightlyPrice',
           'status',
           'title',
+          'touristTax',
         ].sort(),
       );
     });
@@ -683,6 +688,95 @@ describe('listings', () => {
         expect((await search(`?city=Lisbon&guests=${guests}`)).status).toBe(400);
       }
       expect((await search('?city=Lisbon&guests=1&guests=2')).status).toBe(400);
+    });
+  });
+
+  describe('the tourist tax', () => {
+    const setTax = (id: string, token: string | undefined, body: unknown) =>
+      request('PUT', `/listings/${id}/tourist-tax`, { token, body });
+
+    it('is 0 until the host declares one', async () => {
+      await start();
+      const token = await host();
+      const id = await createdId(token);
+      expect((await read(id, token)).body.touristTax).toBe(0);
+    });
+
+    it('is declared by the host per guest and per night, in cents, and the listing shows it', async () => {
+      await start();
+      const token = await host();
+      const id = await createdId(token);
+      const declared = await setTax(id, token, { perGuestPerNight: 350 });
+      expect(declared.status).toBe(200);
+      expect(declared.body).toMatchObject({ id, touristTax: 350 });
+      expect((await read(id, token)).body.touristTax).toBe(350);
+    });
+
+    it('can be declared again, including as 0', async () => {
+      await start();
+      const token = await host();
+      const id = await createdId(token);
+      await setTax(id, token, { perGuestPerNight: 350 });
+      expect((await setTax(id, token, { perGuestPerNight: 0 })).body.touristTax).toBe(0);
+      expect((await read(id, token)).body.touristTax).toBe(0);
+    });
+
+    it('is kept when the host changes the description of the listing', async () => {
+      await start();
+      const token = await host();
+      const id = await createdId(token);
+      await setTax(id, token, { perGuestPerNight: 200 });
+      await request('PUT', `/listings/${id}`, { token, body: { ...DESCRIPTION, title: 'Renamed' } });
+      expect((await read(id, token)).body).toMatchObject({ title: 'Renamed', touristTax: 200 });
+    });
+
+    it('refuses a body with no value, or one that is not a number, with 400', async () => {
+      await start();
+      const token = await host();
+      const id = await createdId(token);
+      for (const body of [{}, { perGuestPerNight: '300' }, { perGuestPerNight: null }, ['300']]) {
+        expect((await setTax(id, token, body)).status).toBe(400);
+      }
+    });
+
+    it('refuses a value that is negative or not a whole number of cents, with 422', async () => {
+      await start();
+      const token = await host();
+      const id = await createdId(token);
+      for (const perGuestPerNight of [-1, 2.5]) {
+        expect((await setTax(id, token, { perGuestPerNight })).status).toBe(422);
+      }
+      expect((await read(id, token)).body.touristTax).toBe(0);
+    });
+
+    it('is changed only by the host of the listing: a traveller or another host is 403, no sign-in is 401', async () => {
+      await start();
+      const token = await host();
+      const id = await createdId(token);
+      // Published, so that others can see the listing and are refused for not being its host, not hidden from it.
+      await request('POST', `/listings/${id}/publish`, { token });
+      expect((await setTax(id, await traveller(), { perGuestPerNight: 100 })).status).toBe(403);
+      expect((await setTax(id, await host(), { perGuestPerNight: 100 })).status).toBe(403);
+      expect((await setTax(id, undefined, { perGuestPerNight: 100 })).status).toBe(401);
+      expect((await read(id, token)).body.touristTax).toBe(0);
+    });
+
+    it('answers 404 for a listing that does not exist, or that another host cannot see', async () => {
+      await start();
+      const token = await host();
+      const draft = await createdId(token);
+      expect((await setTax('no-such-listing', token, { perGuestPerNight: 100 })).status).toBe(404);
+      expect((await setTax(draft, await host(), { perGuestPerNight: 100 })).status).toBe(404);
+    });
+
+    it('is not changed once the listing is archived: 409, and the tax stays as it was', async () => {
+      await start();
+      const token = await host();
+      const id = await createdId(token);
+      await setTax(id, token, { perGuestPerNight: 150 });
+      await request('POST', `/listings/${id}/archive`, { token });
+      expect((await setTax(id, token, { perGuestPerNight: 900 })).status).toBe(409);
+      expect((await read(id, token)).body.touristTax).toBe(150);
     });
   });
 

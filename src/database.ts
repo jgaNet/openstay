@@ -43,6 +43,24 @@ const MIGRATIONS: readonly string[] = [
      night      TEXT NOT NULL,
      PRIMARY KEY (listing_id, night)
    );`,
+  `-- The city's tourist tax per guest and per night, in cents. 0 until the host declares one.
+   ALTER TABLE listings ADD COLUMN tourist_tax INTEGER NOT NULL DEFAULT 0 CHECK (tourist_tax >= 0);`,
+  `-- A quote is kept as it was given: its lines, total and policy are written once and never changed.
+   -- \`lines_json\` holds the lines in order, as { label, for, amount }.
+   CREATE TABLE quotes (
+     id                  TEXT PRIMARY KEY,
+     listing_id          TEXT NOT NULL REFERENCES listings (id),
+     viewer_id           TEXT NOT NULL REFERENCES accounts (id),
+     check_in            TEXT NOT NULL,
+     check_out           TEXT NOT NULL,
+     guests              INTEGER NOT NULL,
+     nights              INTEGER NOT NULL,
+     lines_json          TEXT NOT NULL,
+     total               INTEGER NOT NULL,
+     cancellation_policy TEXT NOT NULL,
+     valid_until         TEXT NOT NULL,
+     created_at          TEXT NOT NULL
+   );`,
 ];
 
 /**

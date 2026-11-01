@@ -1,0 +1,18 @@
+import type { FastifyInstance } from 'fastify';
+import { Accounts } from '../accounts/accounts';
+import { signedInAccount } from '../accounts/authentication';
+import { Quotes } from './quotes';
+
+export function registerQuoteRoutes(server: FastifyInstance, accounts: Accounts, quotes: Quotes): void {
+  server.post('/quotes', async (request, reply) => {
+    const actor = signedInAccount(accounts, request.headers.authorization, 'sign in to ask for a quote');
+    const id = quotes.create(actor, request.body);
+    return reply.code(201).send({ id });
+  });
+
+  server.get('/quotes/:id', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const actor = signedInAccount(accounts, request.headers.authorization, 'sign in to read a quote');
+    return reply.code(200).send(quotes.read(actor, id));
+  });
+}
