@@ -143,6 +143,7 @@ describe('bookings', () => {
         total: quote.total,
         cancellationPolicy: 'moderate',
         status: 'confirmed',
+        contact: { email: 'host@example.com' },
       });
     });
 

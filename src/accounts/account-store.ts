@@ -53,6 +53,11 @@ export class AccountStore {
     return id;
   }
 
+  findById(id: string): Account | undefined {
+    const row = this.db.prepare('SELECT * FROM accounts WHERE id = ?').get(id) as AccountRow | undefined;
+    return row && toAccount(row);
+  }
+
   findByEmail(email: string): Account | undefined {
     const row = this.db.prepare('SELECT * FROM accounts WHERE email = ?').get(email) as AccountRow | undefined;
     return row && toAccount(row);

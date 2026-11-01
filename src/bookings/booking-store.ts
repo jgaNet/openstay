@@ -5,6 +5,7 @@ import { nightsBetween } from '../listings/dates';
 import type { CancellationPolicy } from '../listings/listing';
 import type { Quote, QuoteLine } from '../quotes/quote';
 import type { Booking, BookingStatus, Cancellation, CancelledBy } from './booking';
+import { historyOf, type HistoryEntry, recordChange } from './booking-history';
 import { expireRequests } from './request-expiry';
 
 interface BookingRow {
@@ -66,8 +67,9 @@ function toBooking(row: BookingRow): Booking {
 
 /**
  * Reads and writes bookings, and the nights they take, in the database. A booking is written once; after that only its
- * status changes, when its request is accepted, declined or expires. Its stay never changes. Every read first expires the
- * requests whose time has run out.
+ * status changes, when its request is accepted, declined, expires or its stay is cancelled. Its stay never changes. Each
+ * change of status is also kept in the booking's history, in the same transaction. Every read first expires the requests
+ * whose time has run out.
  */
 export class BookingStore {
   constructor(private readonly db: DatabaseSync) {}
@@ -89,6 +91,8 @@ export class BookingStore {
     expireRequests(this.db);
     const id = randomUUID();
     const { quote } = booking;
+    const createdAt = new Date().toISOString();
+    const isRequest = booking.requestExpiresAt !== undefined;
     this.db
       .prepare(
         `INSERT INTO bookings (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, lines, total,
@@ -107,11 +111,13 @@ export class BookingStore {
         JSON.stringify(quote.lines),
         quote.total,
         quote.cancellationPolicy,
-        booking.requestExpiresAt === undefined ? 'confirmed' : 'requested',
+        isRequest ? 'requested' : 'confirmed',
         booking.idempotencyKey ?? null,
-        new Date().toISOString(),
+        createdAt,
         booking.requestExpiresAt ?? null,
       );
+    // A request is made by its traveller; a stay confirmed at once is made by nobody.
+    recordChange(this.db, id, isRequest ? 'requested' : 'confirmed', isRequest ? booking.travellerId : null, createdAt);
     const takeNight = this.db.prepare('INSERT INTO booked_nights (listing_id, night, booking_id) VALUES (?, ?, ?)');
     for (const night of nightsBetween(quote.checkIn, quote.checkOut)) {
       takeNight.run(quote.listingId, night, id);
@@ -119,34 +125,43 @@ export class BookingStore {
     return id;
   }
 
-  /** Confirms a waiting request: the stay is booked, and keeps its nights. Call it inside `transaction`. */
-  confirm(id: string): void {
+  /** Confirms a waiting request, made by `by`: the stay is booked, and keeps its nights. Call it inside `transaction`. */
+  confirm(id: string, by: string): void {
     this.db.prepare("UPDATE bookings SET status = 'confirmed' WHERE id = ?").run(id);
+    recordChange(this.db, id, 'confirmed', by, new Date().toISOString());
   }
 
-  /** Declines a waiting request: its nights are free again. Call it inside `transaction`. */
-  decline(id: string): void {
+  /** Declines a waiting request, made by `by`: its nights are free again. Call it inside `transaction`. */
+  decline(id: string, by: string): void {
     this.db.prepare('DELETE FROM booked_nights WHERE booking_id = ?').run(id);
     this.db.prepare("UPDATE bookings SET status = 'declined' WHERE id = ?").run(id);
+    recordChange(this.db, id, 'declined', by, new Date().toISOString());
   }
 
   /**
-   * Cancels a confirmed booking: its nights are free again, and the cancellation, with what is owed back, is kept. Call
-   * it inside `transaction`.
+   * Cancels a confirmed booking, made by `by`: its nights are free again, and the cancellation, with what is owed back, is
+   * kept. Call it inside `transaction`.
    */
-  cancel(id: string, cancellation: Cancellation): void {
+  cancel(id: string, cancellation: Cancellation, by: string): void {
     this.db.prepare('DELETE FROM booked_nights WHERE booking_id = ?').run(id);
     this.db
       .prepare(
         "UPDATE bookings SET status = 'cancelled', cancelled_by = ?, cancelled_at = ?, refundable = ? WHERE id = ?",
       )
       .run(cancellation.by, cancellation.at, cancellation.refundable, id);
+    recordChange(this.db, id, 'cancelled', by, cancellation.at);
   }
 
   find(id: string): Booking | undefined {
     expireRequests(this.db);
     const row = this.db.prepare('SELECT * FROM bookings WHERE id = ?').get(id) as BookingRow | undefined;
     return row && toBooking(row);
+  }
+
+  /** The changes of a booking's state, the oldest first. */
+  history(id: string): HistoryEntry[] {
+    expireRequests(this.db);
+    return historyOf(this.db, id);
   }
 
   /** The booking the traveller made with `key`, if there is one. Keys are the traveller's own: another's are not seen. */

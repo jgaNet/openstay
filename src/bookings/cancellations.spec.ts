@@ -154,11 +154,11 @@ describe('cancelling a booking', () => {
       expect(at).toBeLessThanOrEqual(Date.now());
     });
 
-    it('reads back the cancelled booking the same, for the traveller and for the host', async () => {
+    it('reads back the cancelled booking the same, for the traveller and for the host, each with the other’s contact', async () => {
       const id = await bookStay(await listingWith());
       const cancelled = (await cancel(id)).body;
-      expect((await read(id)).body).toEqual(cancelled);
-      expect((await read(id, host)).body).toEqual(cancelled);
+      expect((await read(id)).body).toEqual({ ...cancelled, contact: { email: 'host@example.com' } });
+      expect((await read(id, host)).body).toEqual({ ...cancelled, contact: { email: 'traveller@example.com' } });
     });
 
     it('shows the cancelled booking in the traveller’s own list, with its status', async () => {

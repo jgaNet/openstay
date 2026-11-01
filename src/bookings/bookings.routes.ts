@@ -8,6 +8,7 @@ import { ownedListing } from '../listings/listings.routes';
 import type { ListingStore } from '../listings/listing-store';
 import type { QuoteStore } from '../quotes/quote-store';
 import { refundableAmount } from './cancellation';
+import { contactFor, type Contact } from './contact';
 import type { Booking, CancelledBy } from './booking';
 import type { BookingStore } from './booking-store';
 
@@ -27,6 +28,17 @@ const MAX_KEY_LENGTH = 255;
 
 function fail(reply: FastifyReply, problem: Problem) {
   return reply.code(problem.status).send({ error: problem.error });
+}
+
+/** Whether `account` is one of the two parties to the booking: its traveller or the host of its listing. */
+function isParty(booking: Booking, account: Account): boolean {
+  return booking.travellerId === account.id || booking.hostId === account.id;
+}
+
+/** The booking as `account` sees it: with the other party's contact, once the stay is agreed. */
+function seenBy(booking: Booking, account: Account, accounts: AccountStore): Booking & { contact?: Contact } {
+  const contact = contactFor(booking, account, accounts);
+  return contact === undefined ? booking : { ...booking, contact };
 }
 
 /** The quote a booking request names: a body with a `quoteId` string. */
@@ -116,7 +128,7 @@ function decideRequest(
   decision: 'accept' | 'decline',
 ): Booking | Problem {
   const booking = bookings.find(id);
-  if (!booking || (booking.travellerId !== account.id && booking.hostId !== account.id)) {
+  if (!booking || !isParty(booking, account)) {
     return NO_SUCH_BOOKING;
   }
   if (booking.hostId !== account.id) {
@@ -129,9 +141,9 @@ function decideRequest(
     return NOT_WAITING;
   }
   if (decision === 'accept') {
-    bookings.confirm(id);
+    bookings.confirm(id, account.id);
   } else {
-    bookings.decline(id);
+    bookings.decline(id, account.id);
   }
   return bookings.find(id) ?? NO_SUCH_BOOKING;
 }
@@ -143,7 +155,7 @@ function decideRequest(
  */
 function cancelBooking(bookings: BookingStore, account: Account, id: string): Booking | Problem {
   const booking = bookings.find(id);
-  if (!booking || (booking.travellerId !== account.id && booking.hostId !== account.id)) {
+  if (!booking || !isParty(booking, account)) {
     return NO_SUCH_BOOKING;
   }
   if (booking.status === 'cancelled') {
@@ -154,7 +166,7 @@ function cancelBooking(bookings: BookingStore, account: Account, id: string): Bo
   }
   const by: CancelledBy = booking.hostId === account.id ? 'host' : 'traveller';
   const refundable = refundableAmount(booking, by, todayUtc());
-  bookings.cancel(id, { by, at: new Date().toISOString(), refundable });
+  bookings.cancel(id, { by, at: new Date().toISOString(), refundable }, account.id);
   return bookings.find(id) ?? NO_SUCH_BOOKING;
 }
 
@@ -216,10 +228,24 @@ export function registerBookingRoutes(
       return fail(reply, SIGN_IN_REQUIRED);
     }
     const booking = bookings.find(request.params.id);
-    if (!booking || (booking.travellerId !== account.id && booking.hostId !== account.id)) {
+    if (!booking || !isParty(booking, account)) {
       return fail(reply, NO_SUCH_BOOKING);
     }
-    return reply.code(200).send(booking);
+    return reply.code(200).send(seenBy(booking, account, accounts));
+  });
+
+  // The changes of a booking's state, the oldest first. Its traveller and its host read them; anyone else is told there
+  // is no such booking.
+  api.get<{ Params: { id: string } }>('/bookings/:id/history', async (request, reply) => {
+    const account = accountOf(accounts, request.headers.authorization);
+    if (!account) {
+      return fail(reply, SIGN_IN_REQUIRED);
+    }
+    const booking = bookings.find(request.params.id);
+    if (!booking || !isParty(booking, account)) {
+      return fail(reply, NO_SUCH_BOOKING);
+    }
+    return reply.code(200).send(bookings.history(booking.id));
   });
 
   // The host accepts or declines a waiting request. Each answers the booking as it now is.
@@ -233,7 +259,7 @@ export function registerBookingRoutes(
       if (isProblem(outcome)) {
         return fail(reply, outcome);
       }
-      return reply.code(200).send(outcome);
+      return reply.code(200).send(seenBy(outcome, account, accounts));
     });
   }
 
@@ -247,7 +273,7 @@ export function registerBookingRoutes(
     if (isProblem(outcome)) {
       return fail(reply, outcome);
     }
-    return reply.code(200).send(outcome);
+    return reply.code(200).send(seenBy(outcome, account, accounts));
   });
 
   // The bookings of a listing, for its host only: the same rule as for changing the listing.

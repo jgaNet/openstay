@@ -128,6 +128,15 @@ export function openDatabase(path: string): DatabaseSync {
       booking_id TEXT NOT NULL REFERENCES bookings(id),
       PRIMARY KEY (listing_id, night)
     );
+    -- Every change of a booking's state, in the order it was made: seq is what orders them.
+    CREATE TABLE IF NOT EXISTS booking_history (
+      seq INTEGER PRIMARY KEY AUTOINCREMENT,
+      booking_id TEXT NOT NULL REFERENCES bookings(id),
+      status TEXT NOT NULL,
+      by_account_id TEXT REFERENCES accounts(id),
+      at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS booking_history_by_booking ON booking_history (booking_id, seq);
   `);
   // A database made before a listing column existed gets the column. A listing made before `published_at` keeps a
   // null there, read as `created_at`; one made before the stay limits takes the defaults, 1 and 365 nights; one made
@@ -158,5 +167,28 @@ export function openDatabase(path: string): DatabaseSync {
     ['refundable', 'INTEGER'],
   ]);
   db.exec('CREATE INDEX IF NOT EXISTS bookings_by_expiry ON bookings (status, expires_at);');
+  // A booking made before the history existed has one entry, for the state it is in now, so that its history starts
+  // there. The entry's account is worked out from what the booking records: a request was made by its traveller, a
+  // request declined by its host, a request accepted is the one with an expiry (a stay confirmed at once has none), a
+  // cancellation was made by the party that cancelled. An expiry was made by nobody, at its expiry. The time of a
+  // decline is not recorded, so the request's time stands in for it. Only a booking with no history gets one.
+  db.exec(`
+    INSERT INTO booking_history (booking_id, status, by_account_id, at)
+    SELECT id, status,
+      CASE status
+        WHEN 'requested' THEN traveller_id
+        WHEN 'declined' THEN host_id
+        WHEN 'confirmed' THEN CASE WHEN expires_at IS NULL THEN NULL ELSE host_id END
+        WHEN 'cancelled' THEN CASE WHEN cancelled_by = 'host' THEN host_id ELSE traveller_id END
+        ELSE NULL
+      END,
+      CASE status
+        WHEN 'expired' THEN COALESCE(expires_at, created_at)
+        WHEN 'cancelled' THEN COALESCE(cancelled_at, created_at)
+        ELSE created_at
+      END
+    FROM bookings
+    WHERE NOT EXISTS (SELECT 1 FROM booking_history WHERE booking_history.booking_id = bookings.id);
+  `);
   return db;
 }
