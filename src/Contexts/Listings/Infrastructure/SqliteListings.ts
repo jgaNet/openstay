@@ -7,6 +7,7 @@ import { ListingReadModel } from '@Contexts/Listings/Application/ReadModel/Listi
 import { CancellationPolicy } from '@Contexts/Listings/Domain/Listing/CancellationPolicy';
 import { Listing, ListingSnapshot } from '@Contexts/Listings/Domain/Listing/Listing';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
+import { IPublishedListings, PublishedListing } from '@Contexts/Listings/Domain/Ports/IPublishedListings';
 
 type ListingRow = {
   id: string;
@@ -30,7 +31,7 @@ const COLUMNS =
  * The listings in the application's database: the write side and the read side of one table. A save over a
  * version another writer has moved past updates no row, and is refused as a concurrency conflict (ADR 8).
  */
-export class SqliteListings implements IListings, IListingQueries {
+export class SqliteListings implements IListings, IListingQueries, IPublishedListings {
   constructor(private database: SqliteDatabase) {
     database.connection.exec(`
       CREATE TABLE IF NOT EXISTS listings (
@@ -112,6 +113,19 @@ export class SqliteListings implements IListings, IListingQueries {
     const row = this.database.connection.prepare(`SELECT ${COLUMNS} FROM listings WHERE id = ?`).get(id) as
       ListingRow | undefined;
     return row ? toReadModel(row) : null;
+  }
+
+  async findPublishedInCity(city: string, guests: number): Promise<PublishedListing[]> {
+    const rows = this.database.connection
+      .prepare(
+        `SELECT ${COLUMNS} FROM listings WHERE status = ? AND capacity >= ?
+         ORDER BY nightly_price ASC, first_published_at ASC, id ASC`,
+      )
+      .all(ListingStatus.PUBLISHED, guests) as ListingRow[];
+    const wanted = city.toLowerCase();
+    return rows
+      .filter(row => row.city.toLowerCase() === wanted)
+      .map(row => ({ ...toReadModel(row), firstPublishedAt: row.first_published_at as string }));
   }
 
   async findByHost(hostId: string): Promise<ListingReadModel[]> {

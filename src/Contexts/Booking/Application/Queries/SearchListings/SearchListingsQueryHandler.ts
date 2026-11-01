@@ -1,0 +1,35 @@
+import { ExecutionContext, QueryHandler } from '@Architecture/Application';
+import { IResult, Result } from '@Architecture/Domain';
+
+import { FoundListing } from '@Contexts/Booking/Application/ReadModel/FoundListing';
+import { ICalendars } from '@Contexts/Booking/Application/Ports/ICalendars';
+import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import { SearchFields, StaySearch } from '@Contexts/Booking/Domain/Search/StaySearch';
+
+/**
+ * Published listings of a city that take the guests and, when dates are given, can give every night of the stay.
+ * Anyone may search. The order is the port's (IListingTerms); this handler keeps it and never sorts.
+ */
+export class SearchListingsQueryHandler extends QueryHandler<IListingTerms, SearchFields, IResult<FoundListing[]>> {
+  constructor(
+    terms: IListingTerms,
+    private calendars: ICalendars,
+  ) {
+    super(terms);
+  }
+
+  async execute(fields: SearchFields, _context: ExecutionContext): Promise<IResult<FoundListing[]>> {
+    const search = StaySearch.create(fields);
+    if (search.isFailure()) return Result.fail(search.error);
+
+    const { city, guests, stay } = search.data.details;
+    const listings = await this.queries.findPublished({ city, guests });
+    if (!stay) return Result.ok(listings);
+
+    const kept: FoundListing[] = [];
+    for (const listing of listings) {
+      if (await this.calendars.canGiveNights(listing.id, stay.checkIn, stay.checkOut)) kept.push(listing);
+    }
+    return Result.ok(kept);
+  }
+}

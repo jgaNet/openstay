@@ -16,9 +16,13 @@ import { GetListingQueryHandler } from '@Contexts/Listings/Application/Queries/G
 import { GetMyListingsQueryHandler } from '@Contexts/Listings/Application/Queries/GetMyListings/GetMyListingsQueryHandler';
 import { AccountsHosts } from '@Contexts/Listings/Infrastructure/AccountsHosts';
 import { SqliteListings } from '@Contexts/Listings/Infrastructure/SqliteListings';
+import { IPublishedListings } from '@Contexts/Listings/Domain/Ports/IPublishedListings';
 
 const listings = new SqliteListings(SqliteDatabase.shared);
 const hosts = new AccountsHosts(accountRoles);
+
+/** What Booking's search reads of the published listings, in Listings' own words (ADR 4). */
+export const publishedListings: IPublishedListings = listings;
 
 /** The Listings context: its commands, its queries, and the port it asks Accounts through (ADR 3). */
 export const localListingsModule = new Module({
