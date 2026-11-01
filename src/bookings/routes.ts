@@ -2,6 +2,7 @@ import { FastifyInstance } from 'fastify';
 import { requireAccountId } from '../auth';
 import { Database } from '../database';
 import { bodyOf, stringField } from '../http';
+import { NoticeSender } from '../notifications/notices';
 import {
   bookingHistory,
   bookingsOf,
@@ -15,13 +16,21 @@ import {
 
 type WithId = { Params: { id: string } };
 
-export function bookingRoutes(db: Database, { requestTtlSeconds }: { requestTtlSeconds: number }) {
+export function bookingRoutes(
+  db: Database,
+  { requestTtlSeconds, notices }: { requestTtlSeconds: number; notices?: NoticeSender },
+) {
   return async (app: FastifyInstance) => {
     app.post('/bookings', async (request, reply) => {
       const travellerId = requireAccountId(db, request);
       const idempotencyKey = idempotencyKeyOf(request.headers['idempotency-key']);
       const quoteId = stringField(bodyOf(request), 'quoteId');
-      const { id, created } = bookQuote(db, travellerId, quoteId, { idempotencyKey, requestTtlSeconds });
+      const { id, created } = bookQuote(db, travellerId, quoteId, {
+        idempotencyKey,
+        requestTtlSeconds,
+        notify: notices !== undefined,
+      });
+      if (created) notices?.wake();
       return reply.status(created ? 201 : 200).send({ id });
     });
 

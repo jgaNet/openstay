@@ -5,6 +5,7 @@ import { bookingRoutes } from './bookings/routes';
 import { Database, openDatabase } from './database';
 import { replyWithError } from './http';
 import { listingRoutes } from './listings/routes';
+import { NoticeSender } from './notifications/notices';
 import { quoteRoutes } from './quotes/routes';
 
 /** The running application: what the server entry point and the tests start and stop. */
@@ -22,7 +23,8 @@ export interface Application {
  * Builds the application. Every route is served under `/<apiPrefix>` (`/v1` by default). What it
  * knows is kept in the SQLite file at `databasePath` (`DATABASE_PATH`, by default `openstay.db`). A quote is
  * valid for `quoteTtlSeconds` (`QUOTE_TTL_SECONDS`, by default 1800). A request to book waits for its host
- * `bookingRequestTtlSeconds` (`BOOKING_REQUEST_TTL_SECONDS`, by default 86400).
+ * `bookingRequestTtlSeconds` (`BOOKING_REQUEST_TTL_SECONDS`, by default 86400). With `notifyUrl` (`NOTIFY_URL`),
+ * every new booking or request is recorded with a notice to its host, posted there until it is accepted.
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
@@ -30,12 +32,14 @@ export async function createApplication({
   databasePath = process.env.DATABASE_PATH || 'openstay.db',
   quoteTtlSeconds = Number(process.env.QUOTE_TTL_SECONDS || 1800),
   bookingRequestTtlSeconds = Number(process.env.BOOKING_REQUEST_TTL_SECONDS || 86400),
+  notifyUrl = process.env.NOTIFY_URL || undefined,
 }: {
   apiPrefix?: string;
   port?: number;
   databasePath?: string;
   quoteTtlSeconds?: number;
   bookingRequestTtlSeconds?: number;
+  notifyUrl?: string;
 } = {}): Promise<Application> {
   if (!Number.isFinite(quoteTtlSeconds) || quoteTtlSeconds <= 0) {
     throw new Error('QUOTE_TTL_SECONDS must be a number of seconds above 0');
@@ -43,7 +47,9 @@ export async function createApplication({
   if (!Number.isFinite(bookingRequestTtlSeconds) || bookingRequestTtlSeconds <= 0) {
     throw new Error('BOOKING_REQUEST_TTL_SECONDS must be a number of seconds above 0');
   }
+  if (notifyUrl !== undefined && !URL.canParse(notifyUrl)) throw new Error('NOTIFY_URL must be a URL');
   const database = openDatabase(databasePath);
+  const notices = notifyUrl === undefined ? undefined : new NoticeSender(database, notifyUrl);
   const server = Fastify();
   server.setErrorHandler(replyWithError);
   await server.register(cors);
@@ -52,7 +58,7 @@ export async function createApplication({
       await api.register(accountRoutes(database));
       await api.register(listingRoutes(database));
       await api.register(quoteRoutes(database, { ttlSeconds: quoteTtlSeconds }));
-      await api.register(bookingRoutes(database, { requestTtlSeconds: bookingRequestTtlSeconds }));
+      await api.register(bookingRoutes(database, { requestTtlSeconds: bookingRequestTtlSeconds, notices }));
     },
     { prefix: `/${apiPrefix}` },
   );
@@ -67,9 +73,11 @@ export async function createApplication({
     },
     async start(listenOn = port) {
       address = await server.listen({ port: listenOn, host: '127.0.0.1' });
+      notices?.start();
     },
     async stop() {
       await server.close();
+      await notices?.stop();
       if (database.isOpen) database.close();
     },
   };

@@ -23,7 +23,7 @@ export interface TestClient {
 /** Starts the application on a fresh database, and a client for its API. */
 export async function startTestApplication(
   databasePath?: string,
-  options: { quoteTtlSeconds?: number; bookingRequestTtlSeconds?: number } = {},
+  options: { quoteTtlSeconds?: number; bookingRequestTtlSeconds?: number; notifyUrl?: string } = {},
 ): Promise<TestClient> {
   const database = databasePath ? undefined : temporaryDatabase();
   const app = await createApplication({ databasePath: databasePath ?? database!.path, ...options });
@@ -60,10 +60,14 @@ export function freePort(): Promise<number> {
 }
 
 /** Starts the real server entry point in its own process, as `yarn start` does, and waits until it listens. */
-export async function startServer(databasePath: string, port: number): Promise<ChildProcessWithoutNullStreams> {
+export async function startServer(
+  databasePath: string,
+  port: number,
+  env: Record<string, string> = {},
+): Promise<ChildProcessWithoutNullStreams> {
   const child = spawn(process.execPath, ['--import', 'tsx', 'src/server.ts'], {
     cwd: process.cwd(),
-    env: { ...process.env, PORT: String(port), DATABASE_PATH: databasePath },
+    env: { ...process.env, PORT: String(port), DATABASE_PATH: databasePath, ...env },
     stdio: ['pipe', 'pipe', 'pipe'],
   });
   let errors = '';

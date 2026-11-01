@@ -161,10 +161,10 @@ describe('a booking’s history and contact', () => {
         (db.prepare('SELECT created_at FROM bookings WHERE id = ?').get(id) as { created_at: string }).created_at;
       await client.close();
 
-      // Back to the schema before histories were kept.
+      // Back to the schema before histories were kept (and notices, which came after).
       let db = openDatabase(database.path);
       const { user_version: version } = db.prepare('PRAGMA user_version').get() as { user_version: number };
-      db.exec(`DROP TABLE booking_events; PRAGMA user_version = ${version - 1};`);
+      db.exec(`DROP TABLE notices; DROP TABLE booking_events; PRAGMA user_version = ${version - 2};`);
       db.close();
 
       client = await startTestApplication(database.path);

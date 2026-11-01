@@ -114,6 +114,18 @@ const migrations: string[] = [
        END,
        CASE WHEN status = 'cancelled' AND cancelled_at IS NOT NULL THEN cancelled_at ELSE created_at END
      FROM bookings ORDER BY seq;`,
+  // Notices to hosts, kept with the booking they tell of until the notification service accepts them.
+  `CREATE TABLE notices (
+     id TEXT PRIMARY KEY,
+     booking_id TEXT NOT NULL UNIQUE REFERENCES bookings(id),
+     kind TEXT NOT NULL,
+     host_id TEXT NOT NULL REFERENCES accounts(id),
+     created_at TEXT NOT NULL,
+     accepted_at TEXT,
+     attempts INTEGER NOT NULL DEFAULT 0,
+     next_attempt_at INTEGER NOT NULL
+   );
+   CREATE INDEX notices_due ON notices (next_attempt_at) WHERE accepted_at IS NULL;`,
 ];
 
 /** Now, in SQL, as `Date.toISOString()` writes it, so it compares with the times kept as text. */

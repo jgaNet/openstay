@@ -5,6 +5,7 @@ import { badRequest, conflict, forbidden, notFound } from '../http';
 import { TAKEN_NIGHTS, UNBLOCKABLE_NIGHTS } from '../listings/calendar';
 import { BookingMode, CancellationPolicy, ownListing } from '../listings/listings';
 import { STAY_CONFLICTS } from '../listings/search';
+import { recordNotice } from '../notifications/notices';
 import { QuoteLine } from '../quotes/quotes';
 import { Canceller, refundableAmount } from './refunds';
 
@@ -108,7 +109,7 @@ function bookingWithKey(db: Database, travellerId: string, key: string): string 
  * Books the stay of the traveller's quote, keeping what the quote showed: confirmed at once if the
  * listing books instantly, else requested, holding its nights for `requestTtlSeconds`. Answers
  * the booking's id and whether it was made now: a key the traveller already booked with makes no new
- * booking and answers that one.
+ * booking and answers that one. With `notify`, a new booking is recorded with its notice to the host.
  *
  * Everything is checked and written in one write transaction, which SQLite serializes across every
  * connection to the file, and each night is a row whose key is the listing and the night: however
@@ -122,7 +123,8 @@ export function bookQuote(
     idempotencyKey,
     requestTtlSeconds,
     now = new Date(),
-  }: { idempotencyKey?: string; requestTtlSeconds: number; now?: Date },
+    notify = false,
+  }: { idempotencyKey?: string; requestTtlSeconds: number; now?: Date; notify?: boolean },
 ): { id: string; created: boolean } {
   return inTransaction(db, book);
 
@@ -179,6 +181,7 @@ export function bookQuote(
     for (const date of nightsOf(quote.check_in, quote.check_out)) night.run(quote.listing_id, date, id, expiresAt);
     // A request is made by its traveller; a booking confirmed at once is confirmed by nobody.
     recordEvent(db, id, requested ? 'requested' : 'confirmed', requested ? travellerId : null, now);
+    if (notify) recordNotice(db, id, listing.host_id, requested ? 'booking-requested' : 'booking-confirmed', now);
     return { id, created: true };
   }
 }
