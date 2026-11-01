@@ -1,5 +1,9 @@
 import { DatabaseSync } from 'node:sqlite';
+import { DEFAULT_HOUSE_RULES } from './listings/house-rules';
 import { cityKey } from './listings/listings';
+
+/** The house rules as a column holds them until a host declares some: the defaults, as JSON (which has no quote marks). */
+const DEFAULT_HOUSE_RULES_JSON = JSON.stringify(DEFAULT_HOUSE_RULES);
 
 /** Adds a column a database written before it was introduced does not have yet. */
 function addColumnIfMissing(database: DatabaseSync, table: string, column: string, definition: string) {
@@ -120,6 +124,13 @@ export function openDatabase(path: string): DatabaseSync {
   addColumnIfMissing(database, 'bookings', 'cancelled_by', 'TEXT');
   addColumnIfMissing(database, 'bookings', 'cancelled_at', 'TEXT');
   addColumnIfMissing(database, 'bookings', 'refundable', 'INTEGER');
+  // A listing's amenities (a JSON list, none until declared) and house rules (JSON, the defaults until declared).
+  addColumnIfMissing(database, 'listings', 'amenities', "TEXT NOT NULL DEFAULT '[]'");
+  addColumnIfMissing(database, 'listings', 'house_rules', `TEXT NOT NULL DEFAULT '${DEFAULT_HOUSE_RULES_JSON}'`);
+  // The house rules a quote was given with, and that a booking keeps from its quote. Rows written before this were
+  // given under the defaults, since no listing had declared any.
+  addColumnIfMissing(database, 'quotes', 'house_rules', `TEXT NOT NULL DEFAULT '${DEFAULT_HOUSE_RULES_JSON}'`);
+  addColumnIfMissing(database, 'bookings', 'house_rules', `TEXT NOT NULL DEFAULT '${DEFAULT_HOUSE_RULES_JSON}'`);
 
   // A booking written before its history was kept gets one entry, the state it was in: by its traveller when it is a
   // request, by its host when declined, by whoever cancelled it, and by nobody otherwise. Its time is the one stored

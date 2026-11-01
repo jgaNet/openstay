@@ -142,6 +142,7 @@ describe('asking for a quote', () => {
       lines: quote.lines,
       total: quote.total,
       cancellationPolicy: 'moderate',
+      houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
       validUntil: quote.validUntil,
     });
   });

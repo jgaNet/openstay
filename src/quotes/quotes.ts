@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { DAY_MS, dayOf, nightsBetween } from '../dates';
 import { Refusal } from '../errors';
 import { checkRange } from '../listings/calendar';
+import { HouseRules } from '../listings/house-rules';
 import { CancellationPolicy, Listing, Listings } from '../listings/listings';
 
 /** Who a line of a quote is for: the host, an external body such as the city, or the platform. */
@@ -24,7 +25,10 @@ export interface QuoteInput {
   guests: number;
 }
 
-/** A quote as its traveller reads it. The lines and the total are as they were when it was made. */
+/**
+ * A quote as its traveller reads it. The lines, the total and the house rules (with the arrival and departure times)
+ * are as they were when it was made.
+ */
 export interface Quote {
   id: string;
   listingId: string;
@@ -35,6 +39,7 @@ export interface Quote {
   lines: QuoteLine[];
   total: number;
   cancellationPolicy: CancellationPolicy;
+  houseRules: HouseRules;
   validUntil: string;
 }
 
@@ -60,6 +65,7 @@ interface Row {
   lines: string;
   total: number;
   cancellation_policy: CancellationPolicy;
+  house_rules: string;
   valid_until: string;
 }
 
@@ -131,8 +137,8 @@ export class Quotes {
     this.database
       .prepare(
         `INSERT INTO quotes (id, traveller_id, listing_id, check_in, check_out, guests, nights, lines, total,
-                             cancellation_policy, created_at, valid_until)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                             cancellation_policy, house_rules, created_at, valid_until)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -145,6 +151,7 @@ export class Quotes {
         JSON.stringify(lines),
         total,
         listing.cancellationPolicy,
+        JSON.stringify(listing.houseRules),
         new Date(now).toISOString(),
         new Date(now + this.ttlSeconds * 1000).toISOString(),
       );
@@ -169,6 +176,7 @@ export class Quotes {
       lines: JSON.parse(row.lines) as QuoteLine[],
       total: row.total,
       cancellationPolicy: row.cancellation_policy,
+      houseRules: JSON.parse(row.house_rules) as HouseRules,
       validUntil: row.valid_until,
     };
   }

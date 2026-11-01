@@ -18,6 +18,10 @@ const DEFAULT_STAY = { minNights: 1, maxNights: 365 };
 const DEFAULT_TAX = { touristTax: 0 };
 /** The booking mode a listing has until its host sets one: it books at once. */
 const DEFAULT_MODE = { bookingMode: 'instant' };
+const DEFAULT_RULES = {
+  amenities: [],
+  houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
+};
 
 interface Listing {
   id: string;
@@ -134,6 +138,7 @@ describe('creating a listing', () => {
       ...DEFAULT_STAY,
       ...DEFAULT_TAX,
       ...DEFAULT_MODE,
+      ...DEFAULT_RULES,
       status: 'draft',
     });
   });
@@ -258,6 +263,7 @@ describe('changing a listing', () => {
         ...DEFAULT_STAY,
         ...DEFAULT_TAX,
         ...DEFAULT_MODE,
+        ...DEFAULT_RULES,
         status,
       });
     },
@@ -515,6 +521,7 @@ describe('what the application keeps', () => {
       ...DEFAULT_STAY,
       ...DEFAULT_TAX,
       ...DEFAULT_MODE,
+      ...DEFAULT_RULES,
       status: 'suspended',
     });
   });

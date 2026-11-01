@@ -185,6 +185,7 @@ describe('booking from a quote', () => {
       lines: quote.lines,
       total: quote.total,
       cancellationPolicy: 'moderate',
+      houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
       status: 'confirmed',
       // The traveller reads the host's email, once the stay is confirmed.
       contact: { email: 'host@example.com' },

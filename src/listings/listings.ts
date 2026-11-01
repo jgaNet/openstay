@@ -4,7 +4,9 @@ import { expireRequests } from '../bookings/expiry';
 import { nightsBetween } from '../dates';
 import { Refusal } from '../errors';
 import { inTransaction } from '../transactions';
+import { Amenity, checkAmenities } from './amenities';
 import { CalendarDay, checkRange, checkStayLimits, NightRange, nightsOf, StayLimits } from './calendar';
+import { checkHouseRules, HouseRules } from './house-rules';
 import type { Search } from './search';
 
 export const CANCELLATION_POLICIES = ['flexible', 'moderate', 'strict'] as const;
@@ -37,6 +39,9 @@ export interface Listing extends Description, StayLimits {
   /** The city's tourist tax per guest and per night, in cents. */
   touristTax: number;
   bookingMode: BookingMode;
+  /** The amenities the host declared, in the order of `AMENITIES`; none until declared. */
+  amenities: Amenity[];
+  houseRules: HouseRules;
 }
 
 const MAX_TITLE_LENGTH = 100;
@@ -92,6 +97,8 @@ interface Row {
   max_nights: number;
   tourist_tax: number;
   booking_mode: BookingMode;
+  amenities: string;
+  house_rules: string;
 }
 
 function toListing(row: Row): Listing {
@@ -109,6 +116,8 @@ function toListing(row: Row): Listing {
     maxNights: row.max_nights,
     touristTax: row.tourist_tax,
     bookingMode: row.booking_mode,
+    amenities: JSON.parse(row.amenities) as Amenity[],
+    houseRules: JSON.parse(row.house_rules) as HouseRules,
   };
 }
 
@@ -243,6 +252,25 @@ export class Listings {
     }
     this.database.prepare('UPDATE listings SET booking_mode = ? WHERE id = ?').run(bookingMode, id);
     return { ...listing, bookingMode };
+  }
+
+  /**
+   * Replaces the amenities of a listing its host owns with the set given: none of the earlier ones is kept. Refused
+   * (422) for an amenity outside `AMENITIES` or one named twice. The set may be empty, which declares none.
+   */
+  setAmenities(id: string, hostId: string, amenities: string[]): Listing {
+    const listing = this.changeable(id, hostId);
+    const declared = checkAmenities(amenities);
+    this.database.prepare('UPDATE listings SET amenities = ? WHERE id = ?').run(JSON.stringify(declared), id);
+    return { ...listing, amenities: declared };
+  }
+
+  /** Replaces the house rules of a listing its host owns: pets, smoking, events, and the arrival and departure times. */
+  setHouseRules(id: string, hostId: string, input: HouseRules): Listing {
+    const listing = this.changeable(id, hostId);
+    const houseRules = checkHouseRules(input);
+    this.database.prepare('UPDATE listings SET house_rules = ? WHERE id = ?').run(JSON.stringify(houseRules), id);
+    return { ...listing, houseRules };
   }
 
   /** Makes a draft or suspended listing bookable. */

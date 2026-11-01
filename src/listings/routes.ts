@@ -3,6 +3,7 @@ import { Accounts } from '../accounts/accounts';
 import { optionalAccount, requireAccount, requireRole } from '../accounts/routes';
 import { answerErrors } from '../errors';
 import { NightRange, StayLimits } from './calendar';
+import { HouseRules } from './house-rules';
 import { DescriptionInput, Listings } from './listings';
 import { parseSearch, SearchQuery } from './search';
 
@@ -28,6 +29,24 @@ const touristTaxSchema = {
   type: 'object',
   required: ['perGuestPerNight'],
   properties: { perGuestPerNight: { type: 'integer' } },
+} as const;
+
+const amenitiesSchema = {
+  type: 'object',
+  required: ['amenities'],
+  properties: { amenities: { type: 'array', items: { type: 'string' } } },
+} as const;
+
+const houseRulesSchema = {
+  type: 'object',
+  required: ['pets', 'smoking', 'events', 'checkInFrom', 'checkOutBefore'],
+  properties: {
+    pets: { type: 'boolean' },
+    smoking: { type: 'boolean' },
+    events: { type: 'boolean' },
+    checkInFrom: { type: 'string' },
+    checkOutBefore: { type: 'string' },
+  },
 } as const;
 
 const descriptionSchema = {
@@ -151,6 +170,35 @@ export async function listingRoutes(
       return reply
         .code(200)
         .send(listings.setTouristTax(request.params.id, request.account!.id, request.body.perGuestPerNight));
+    },
+  );
+
+  // What a listing offers: the host declares the whole set at once, from the amenities the application knows.
+  app.put<{ Params: { id: string }; Body: { amenities: string[] } }>(
+    '/listings/:id/amenities',
+    { schema: { body: amenitiesSchema }, preValidation: signedIn },
+    async (request, reply) => {
+      return reply
+        .code(200)
+        .send(listings.setAmenities(request.params.id, request.account!.id, request.body.amenities));
+    },
+  );
+
+  // What a stay allows and when it starts and ends: the host declares all of it at once.
+  app.put<{ Params: { id: string }; Body: HouseRules }>(
+    '/listings/:id/house-rules',
+    { schema: { body: houseRulesSchema }, preValidation: signedIn },
+    async (request, reply) => {
+      const { pets, smoking, events, checkInFrom, checkOutBefore } = request.body;
+      return reply.code(200).send(
+        listings.setHouseRules(request.params.id, request.account!.id, {
+          pets,
+          smoking,
+          events,
+          checkInFrom,
+          checkOutBefore,
+        }),
+      );
     },
   );
 

@@ -4,6 +4,7 @@ import { DAY_MS, dayOf } from '../dates';
 import { nightsOf } from '../listings/calendar';
 import { CancellationPolicy, Listings } from '../listings/listings';
 import { Refusal } from '../errors';
+import { HouseRules } from '../listings/house-rules';
 import { Notice, Notices } from '../notices/notices';
 import { Quotes, QuoteLine } from '../quotes/quotes';
 import { inTransaction } from '../transactions';
@@ -34,8 +35,8 @@ export function checkBookingRequestTtl(seconds: number): number {
 }
 
 /**
- * A booking as its traveller and its host read it. The lines, total and policy are those of the quote it came from.
- * `expiresAt` is set only while the booking is a request waiting for its host's decision. A cancelled booking also
+ * A booking as its traveller and its host read it. The lines, total, policy and house rules are those of the quote it
+ * came from. `expiresAt` is set only while the booking is a request waiting for its host's decision. A cancelled booking also
  * says who cancelled it, when, and what it owes back; `refund.status` is `owed` because nothing is paid through the
  * application yet, so nothing is ever refunded. `contact` is the other party's email, set once the booking has been
  * confirmed (a cancelled booking was confirmed first), and absent before that.
@@ -51,6 +52,7 @@ export interface Booking {
   lines: QuoteLine[];
   total: number;
   cancellationPolicy: CancellationPolicy;
+  houseRules: HouseRules;
   status: BookingStatus;
   expiresAt?: string;
   cancellation?: { by: Canceller; at: string; refundable: number };
@@ -80,6 +82,7 @@ interface Row {
   lines: string;
   total: number;
   cancellation_policy: CancellationPolicy;
+  house_rules: string;
   status: BookingStatus;
   expires_at: string | null;
   cancelled_by: Canceller | null;
@@ -110,6 +113,7 @@ function toBooking(row: Row, now: number): Booking {
     lines: JSON.parse(row.lines) as QuoteLine[],
     total: row.total,
     cancellationPolicy: row.cancellation_policy,
+    houseRules: JSON.parse(row.house_rules) as HouseRules,
     status,
     ...(status === 'requested' ? { expiresAt: row.expires_at ?? undefined } : {}),
     ...(cancelled
@@ -189,8 +193,8 @@ export class Bookings {
         this.database
           .prepare(
             `INSERT INTO bookings (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, lines,
-                                   total, cancellation_policy, status, idempotency_key, created_at, expires_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                                   total, cancellation_policy, house_rules, status, idempotency_key, created_at, expires_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
           .run(
             id,
@@ -204,6 +208,8 @@ export class Bookings {
             JSON.stringify(quote.lines),
             quote.total,
             quote.cancellationPolicy,
+            // The house rules of the quote, not of the listing: the booking keeps what its traveller accepted.
+            JSON.stringify(quote.houseRules),
             requested ? 'requested' : 'confirmed',
             idempotencyKey ?? null,
             new Date(now).toISOString(),
