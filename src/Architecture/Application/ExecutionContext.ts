@@ -55,6 +55,12 @@ export interface UnitOfWork {
    * a reaction runs in (ADR 30). With a database, another transaction from the same pool.
    */
   another(): UnitOfWork;
+  /**
+   * Runs the work of a transaction so that the adapters it calls can find this unit of work
+   * (ADR 2): a store whose writes must wait for the commit, as SQLite's do, joins it there. A unit
+   * of work that needs nothing of the kind, as the in-memory one, does not define it.
+   */
+  run?<T>(work: () => Promise<T>): Promise<T>;
 }
 
 /**
@@ -230,7 +236,8 @@ export class ExecutionContext {
 
     let result: IResult<T>;
     try {
-      result = await fn();
+      const unitOfWork = this.#unitOfWork;
+      result = await (unitOfWork.run ? unitOfWork.run(fn) : fn());
     } catch (error) {
       result = failed(error);
     }

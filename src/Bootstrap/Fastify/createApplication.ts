@@ -1,9 +1,11 @@
 import { Logger, relayOutbox } from '@Architecture/Application';
 import { ConsoleLogger } from '@Architecture/Infrastructure/Logging/ConsoleLogger';
-import { InMemoryOutbox } from '@Architecture/Infrastructure/Outbox/InMemoryOutbox';
+import { SqliteDataSource } from '@Architecture/Infrastructure/DataSources/SqliteDataSource';
+import { SqliteUnitOfWork } from '@Architecture/Infrastructure/UnitOfWork/SqliteUnitOfWork';
 
 import { localTrackerModule, trackedEventBus } from '@Contexts/Tracker/module.local';
-import { localAccountsModule } from '@Contexts/Accounts/module.local';
+import { authenticate, authentication, localAccountsModule } from '@Contexts/Accounts/module.local';
+import { accountRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes';
 import { localListingsModule } from '@Contexts/Listings/module.local';
 import { localBookingModule } from '@Contexts/Booking/module.local';
 import { localNotificationsModule } from '@Contexts/Notifications/module.local';
@@ -30,20 +32,34 @@ export async function createApplication({
     .split(',')
     .filter(Boolean),
 }: { logger?: Logger; apiPrefix?: string; port?: number; webOrigins?: string[] } = {}): Promise<FastifyApplication> {
-  const app = new FastifyApplication({ logger, apiPrefix, port, webOrigins })
+  // What the application knows is kept in one SQLite file (ADR 2); each request's unit of work
+  // stores its writes and its facts there in one transaction.
+  const database = SqliteDataSource.open(process.env.DATABASE_PATH || ':memory:');
+  const app = new FastifyApplication({
+    logger,
+    apiPrefix,
+    port,
+    webOrigins,
+    authenticate,
+    unitOfWork: () => new SqliteUnitOfWork(database),
+  })
     .setEventBus(trackedEventBus)
     .registerModule(localTrackerModule)
     .registerModule(localAccountsModule)
     .registerModule(localListingsModule)
     .registerModule(localBookingModule)
     .registerModule(localNotificationsModule)
-    .registerRoutes('/tracker/operations', operationRoutes, { operationsModule: localTrackerModule });
+    .registerRoutes('/tracker/operations', operationRoutes, { operationsModule: localTrackerModule })
+    // The product's API follows an operation at `/v1/operations/:id`; the same routes, both places.
+    .registerRoutes('/operations', operationRoutes, { operationsModule: localTrackerModule })
+    .registerRoutes('/accounts', accountRoutes, { accountsModule: localAccountsModule, authentication });
 
   await app.startModules();
   // What a previous run made durable and did not publish goes out now (ADR 24): nothing, with
-  // an in-memory outbox, and the line is where a store's outbox would be relayed. The context is
+  // a fresh database, and the facts a crash kept from being published otherwise. The context is
   // one a request would get, with a unit of work of its own, so that each reaction it delivers
   // runs in a transaction of its own and publishes through the outbox, as after a request.
-  relayOutbox(InMemoryOutbox.shared, app.getEventBus(), app.executionContext('startup'));
+  const startup = app.executionContext('startup');
+  relayOutbox(startup.unitOfWork!.outbox, app.getEventBus(), startup);
   return app;
 }
