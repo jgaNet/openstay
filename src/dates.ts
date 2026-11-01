@@ -16,6 +16,11 @@ export function dayOf(value: string): number | undefined {
   return time / DAY_MS;
 }
 
+/** The day `at` falls on in UTC, as a count of days since 1970-01-01: the day the server's dates are kept in. */
+export function todayAsDay(at: Date = new Date()): number {
+  return dayOf(at.toISOString().slice(0, 10))!;
+}
+
 /** The `count` dates from `first` on, one per day, as `YYYY-MM-DD`, in date order. `first` must be a real date. */
 export function datesFrom(first: string, count: number): string[] {
   const start = Date.parse(`${first}T00:00:00Z`);

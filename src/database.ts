@@ -141,6 +141,60 @@ export const MIGRATIONS: readonly string[] = [
      SELECT listing_id, night, booking_id FROM booked_nights_kept;
    DROP TABLE booked_nights_kept;
    CREATE INDEX booked_nights_by_booking ON booked_nights (booking_id);`,
+  `-- A confirmed booking can be cancelled. A cancelled booking keeps who cancelled it (\`cancelled_by\`), when
+   -- (\`cancelled_at\`) and what is owed back (\`refundable\`, in cents); all three are set together, and only then.
+   -- Its nights are freed when it is cancelled, so booked_nights is rebuilt with bookings, as in the migration before.
+   CREATE TABLE booked_nights_kept AS SELECT listing_id, night, booking_id FROM booked_nights;
+   DROP TABLE booked_nights;
+   CREATE TABLE bookings_kept AS SELECT * FROM bookings;
+   DROP TABLE bookings;
+   CREATE TABLE bookings (
+     id                  TEXT PRIMARY KEY,
+     quote_id            TEXT NOT NULL REFERENCES quotes (id),
+     listing_id          TEXT NOT NULL REFERENCES listings (id),
+     traveller_id        TEXT NOT NULL REFERENCES accounts (id),
+     host_id             TEXT NOT NULL REFERENCES accounts (id),
+     check_in            TEXT NOT NULL,
+     check_out           TEXT NOT NULL,
+     guests              INTEGER NOT NULL,
+     nights              INTEGER NOT NULL,
+     lines_json          TEXT NOT NULL,
+     total               INTEGER NOT NULL,
+     cancellation_policy TEXT NOT NULL,
+     status              TEXT NOT NULL CHECK (status IN ('requested', 'confirmed', 'declined', 'expired', 'cancelled')),
+     expires_at          TEXT,
+     idempotency_key     TEXT,
+     created_at          TEXT NOT NULL,
+     cancelled_by        TEXT CHECK (cancelled_by IN ('traveller', 'host')),
+     cancelled_at        TEXT,
+     refundable          INTEGER CHECK (refundable >= 0),
+     UNIQUE (traveller_id, idempotency_key),
+     CHECK ((status = 'requested') = (expires_at IS NOT NULL)),
+     CHECK (
+       (status = 'cancelled' AND cancelled_by IS NOT NULL AND cancelled_at IS NOT NULL AND refundable IS NOT NULL)
+       OR (status <> 'cancelled' AND cancelled_by IS NULL AND cancelled_at IS NULL AND refundable IS NULL)
+     )
+   );
+   INSERT INTO bookings
+     (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, nights, lines_json, total,
+      cancellation_policy, status, expires_at, idempotency_key, created_at)
+     SELECT id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, nights, lines_json, total,
+            cancellation_policy, status, expires_at, idempotency_key, created_at
+       FROM bookings_kept;
+   DROP TABLE bookings_kept;
+   CREATE INDEX bookings_by_traveller ON bookings (traveller_id, created_at);
+   CREATE INDEX bookings_by_listing ON bookings (listing_id, created_at);
+   CREATE INDEX bookings_waiting ON bookings (expires_at) WHERE status = 'requested';
+   CREATE TABLE booked_nights (
+     listing_id TEXT NOT NULL REFERENCES listings (id),
+     night      TEXT NOT NULL,
+     booking_id TEXT NOT NULL REFERENCES bookings (id),
+     PRIMARY KEY (listing_id, night)
+   );
+   INSERT INTO booked_nights (listing_id, night, booking_id)
+     SELECT listing_id, night, booking_id FROM booked_nights_kept;
+   DROP TABLE booked_nights_kept;
+   CREATE INDEX booked_nights_by_booking ON booked_nights (booking_id);`,
 ];
 
 /**

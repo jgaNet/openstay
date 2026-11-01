@@ -1,12 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Account } from '../accounts/accounts';
+import { dayOf, todayAsDay } from '../dates';
 import { nightsOf } from '../listings/calendar';
 import { requireObject, requireString } from '../fields';
 import { HttpError } from '../http';
 import { CancellationPolicy, Listings } from '../listings/listings';
 import { QuoteLine, Quotes } from '../quotes/quotes';
 import { secondsFromEnvironment } from '../seconds';
+import { Cancellation, CancelledBy, Refund, refundableOf } from './cancellation';
 import { releaseExpiredRequests } from './expiry';
 
 const MAX_IDEMPOTENCY_KEY_LENGTH = 255;
@@ -23,9 +25,10 @@ export function bookingRequestTtlFromEnvironment(value: string | undefined): num
 
 /**
  * Where a booking stands. `requested` is a stay waiting for its host; `confirmed` and `declined` are what the host
- * decided; `expired` is a request the host did not decide in time.
+ * decided; `expired` is a request the host did not decide in time; `cancelled` is a confirmed booking cancelled
+ * by its traveller or its host.
  */
-export type BookingStatus = 'requested' | 'confirmed' | 'declined' | 'expired';
+export type BookingStatus = 'requested' | 'confirmed' | 'declined' | 'expired' | 'cancelled';
 
 /** SQLite's error code for a primary key clash: a night already held by a booking. */
 const SQLITE_CONSTRAINT_PRIMARYKEY = 1555;
@@ -45,6 +48,10 @@ export interface Booking {
   status: BookingStatus;
   /** When a waiting request lapses. Only a request its host has not decided has it. */
   expiresAt?: string;
+  /** Who cancelled the booking, when, and what is owed back. Only a cancelled booking has it. */
+  cancellation?: Cancellation;
+  /** The refund of a cancelled booking: what is owed back, which is never paid through the platform yet. */
+  refund?: Refund;
 }
 
 /**
@@ -78,12 +85,16 @@ interface BookingRow {
   cancellation_policy: CancellationPolicy;
   status: BookingStatus;
   expires_at: string | null;
+  cancelled_by: CancelledBy | null;
+  cancelled_at: string | null;
+  refundable: number | null;
 }
 
 /** The booking as it stands at `at` (an ISO time): a waiting request whose time has passed reads as expired. */
 function toBooking(row: BookingRow, at: string): Booking {
   const lapsed = row.status === 'requested' && row.expires_at !== null && row.expires_at <= at;
   const status = lapsed ? 'expired' : row.status;
+  const cancelled = row.status === 'cancelled';
   return {
     id: row.id,
     listingId: row.listing_id,
@@ -97,6 +108,12 @@ function toBooking(row: BookingRow, at: string): Booking {
     cancellationPolicy: row.cancellation_policy,
     status,
     ...(status === 'requested' ? { expiresAt: row.expires_at! } : {}),
+    ...(cancelled
+      ? {
+          cancellation: { by: row.cancelled_by!, at: row.cancelled_at!, refundable: row.refundable! },
+          refund: { amount: row.refundable!, status: 'owed' as const },
+        }
+      : {}),
   };
 }
 
@@ -219,6 +236,45 @@ export class Bookings {
    */
   decline(actor: Account, id: string): Booking {
     return this.decide(actor, id, 'decline');
+  }
+
+  /**
+   * Cancels a confirmed booking, by its traveller or its host, and returns the booking. Its nights are free again.
+   * What is owed back is set now and kept: the tourist tax in full, and of the host's lines what the booking's
+   * policy allows for the days from today to check-in, or everything when the host cancels (see `refundableOf`).
+   * Anyone who cannot see the booking is `404`; a booking that is not confirmed, or already cancelled, is `409`.
+   */
+  cancel(actor: Account, id: string): Booking {
+    return this.inTransaction(() => {
+      const at = new Date();
+      const row = this.visibleRow(actor, id);
+      if (row === undefined) {
+        throw new HttpError(404, 'no such booking');
+      }
+      if (row.status !== 'confirmed') {
+        throw new HttpError(
+          409,
+          row.status === 'cancelled'
+            ? 'the booking is already cancelled'
+            : `the booking is ${row.status}, not confirmed`,
+        );
+      }
+      const by: CancelledBy = row.traveller_id === actor.id ? 'traveller' : 'host';
+      const refundable = refundableOf({
+        lines: JSON.parse(row.lines_json) as QuoteLine[],
+        policy: row.cancellation_policy,
+        by,
+        daysBeforeCheckIn: dayOf(row.check_in)! - todayAsDay(at),
+      });
+
+      this.database.prepare('DELETE FROM booked_nights WHERE booking_id = ?').run(id);
+      this.database
+        .prepare(
+          `UPDATE bookings SET status = 'cancelled', cancelled_by = ?, cancelled_at = ?, refundable = ? WHERE id = ?`,
+        )
+        .run(by, at.toISOString(), refundable, id);
+      return toBooking(this.visibleRow(actor, id)!, at.toISOString());
+    });
   }
 
   /** The traveller's own bookings, the most recently made first. */

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Account } from '../accounts/accounts';
-import { dayOf } from '../dates';
+import { dayOf, todayAsDay } from '../dates';
 import { requireNumber, requireObject, requireString } from '../fields';
 import { HttpError } from '../http';
 import { CancellationPolicy, Listings } from '../listings/listings';
@@ -56,11 +56,6 @@ function dayFrom(value: string, field: string): number {
     throw new HttpError(422, `${field} must be a date as YYYY-MM-DD`);
   }
   return day;
-}
-
-/** Today, as a day, in UTC: the day the server's dates are kept in. */
-function todayAsDay(): number {
-  return dayOf(new Date().toISOString().slice(0, 10))!;
 }
 
 /**
