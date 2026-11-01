@@ -1,9 +1,10 @@
-import { BookingStatus, statusShownAt } from '@Contexts/Booking/Domain/Booking/Booking';
+import { BookingStatus, Cancellation, Refund, statusShownAt } from '@Contexts/Booking/Domain/Booking/Booking';
 import { QuoteLine } from '@Contexts/Booking/Domain/Quote/Quote';
 
 /**
  * A booking as the traveller and the host read it: its stay, its lines, its total, its policy and its status. `expiresAt`
- * is given only to a request still waiting for its host (ADR 8).
+ * is given only to a request still waiting for its host (ADR 8). `cancellation` and `refund` are given only to a cancelled
+ * booking: what the cancellation records, and what it says is owed back, which nothing has paid yet (ADR 9).
  */
 export interface BookingReadModel {
   id: string;
@@ -18,6 +19,8 @@ export interface BookingReadModel {
   cancellationPolicy: string;
   status: BookingStatus;
   expiresAt: string | null;
+  cancellation?: Cancellation;
+  refund?: Refund;
 }
 
 /**

@@ -47,3 +47,23 @@ export class ListingNoLongerPublished extends Exception {
     super({ service: 'Booking', type: 'ListingNoLongerPublished', message: 'The listing is no longer published' });
   }
 }
+
+export class NotPartyToBooking extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'NotPartyToBooking',
+      message: 'Only the traveller who made the booking, or its host, cancels it',
+    });
+  }
+}
+
+export class BookingNotConfirmed extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'BookingNotConfirmed',
+      message: 'Only a confirmed booking can be cancelled, and only once',
+    });
+  }
+}

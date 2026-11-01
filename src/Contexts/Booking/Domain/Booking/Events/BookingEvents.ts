@@ -1,4 +1,5 @@
 import { DomainEvent } from '@Architecture/Domain';
+import { CancelledBy } from '@Contexts/Booking/Domain/Booking/Refund';
 
 /** What a booking's fact carries: the booking, its listing and the two people it concerns. */
 export interface BookingFactPayload {
@@ -37,3 +38,15 @@ export class BookingDeclinedEvent extends DomainEvent<BookingFactPayload> {}
 
 /** A request nobody decided within its time was expired: its nights are free again, and its history says so (ADR 8). */
 export class BookingRequestExpiredEvent extends DomainEvent<BookingFactPayload> {}
+
+/**
+ * A confirmed booking was cancelled, by its traveller or its host, at `at`; `refundable` is what the cancellation says is owed
+ * back, in cents. Nothing is paid here: the refund is owed, not refunded (ADR 9).
+ */
+export interface BookingCancelledPayload extends BookingFactPayload {
+  by: CancelledBy;
+  at: string;
+  refundable: number;
+}
+
+export class BookingCancelledEvent extends DomainEvent<BookingCancelledPayload> {}

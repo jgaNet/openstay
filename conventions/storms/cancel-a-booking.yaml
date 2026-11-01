@@ -5,7 +5,7 @@ feature: cancel-a-booking
 intent: >-
   The traveller or the host cancels a confirmed booking; the cancellation says what is refundable under the policy the booking was made with, and the refund stays owed, apart from any refund.
 
-done: false
+done: true
 
 hotSpots:
   - question: Who computes what is refundable?

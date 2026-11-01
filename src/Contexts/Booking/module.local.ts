@@ -8,6 +8,8 @@ import { BlockNightsCommandEvent } from '@Contexts/Booking/Application/Commands/
 import { BlockNightsCommandHandler } from '@Contexts/Booking/Application/Commands/BlockNights/BlockNightsCommandHandler';
 import { BookStayCommandEvent } from '@Contexts/Booking/Application/Commands/BookStay/BookStayCommandEvent';
 import { BookStayCommandHandler } from '@Contexts/Booking/Application/Commands/BookStay/BookStayCommandHandler';
+import { CancelBookingCommandEvent } from '@Contexts/Booking/Application/Commands/CancelBooking/CancelBookingCommandEvent';
+import { CancelBookingCommandHandler } from '@Contexts/Booking/Application/Commands/CancelBooking/CancelBookingCommandHandler';
 import { DeclineBookingRequestCommandEvent } from '@Contexts/Booking/Application/Commands/DeclineBookingRequest/DeclineBookingRequestCommandEvent';
 import { DeclineBookingRequestCommandHandler } from '@Contexts/Booking/Application/Commands/DeclineBookingRequest/DeclineBookingRequestCommandHandler';
 import { QuoteStayCommandEvent } from '@Contexts/Booking/Application/Commands/QuoteStay/QuoteStayCommandEvent';
@@ -78,6 +80,10 @@ export function createBookingModule({
       {
         event: DeclineBookingRequestCommandEvent,
         handlers: [new DeclineBookingRequestCommandHandler(bookings, calendars)],
+      },
+      {
+        event: CancelBookingCommandEvent,
+        handlers: [new CancelBookingCommandHandler(bookings, calendars)],
       },
     ],
     queries: [

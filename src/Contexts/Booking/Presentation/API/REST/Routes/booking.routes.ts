@@ -70,6 +70,23 @@ const BookingSchema = {
     cancellationPolicy: { type: 'string' },
     status: { type: 'string' },
     expiresAt: { type: ['string', 'null'] },
+    cancellation: {
+      type: 'object',
+      description: 'Given only to a cancelled booking: who cancelled it, when, and what is refundable',
+      properties: {
+        by: { type: 'string' },
+        at: { type: 'string' },
+        refundable: { type: 'number' },
+      },
+    },
+    refund: {
+      type: 'object',
+      description: 'Given only to a cancelled booking: what is owed back; its status is owed, nothing is paid yet',
+      properties: {
+        amount: { type: 'number' },
+        status: { type: 'string' },
+      },
+    },
   },
 } as const;
 
@@ -144,6 +161,12 @@ export const bookingRoutes = function (
     '/bookings/:id/decline',
     { schema: { tags: ['bookings'], params: ParamsSchema, response: AcceptedResSchema } },
     controller.declineRequest.bind(controller),
+  );
+
+  fastify.post(
+    '/bookings/:id/cancel',
+    { schema: { tags: ['bookings'], params: ParamsSchema, response: AcceptedResSchema } },
+    controller.cancel.bind(controller),
   );
 
   done();

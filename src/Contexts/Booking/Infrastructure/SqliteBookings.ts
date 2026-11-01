@@ -4,7 +4,14 @@ import { SqliteDatabase } from '@Architecture/Infrastructure/SQLite/SqliteDataba
 import { IBookingQueries } from '@Contexts/Booking/Application/Ports/IBookingQueries';
 import { IBookings } from '@Contexts/Booking/Application/Ports/IBookings';
 import { BookingReadModel } from '@Contexts/Booking/Application/ReadModel/BookingReadModel';
-import { Booking, BookingSnapshot, BookingStatus } from '@Contexts/Booking/Domain/Booking/Booking';
+import {
+  Booking,
+  BookingSnapshot,
+  BookingStatus,
+  Cancellation,
+  Refund,
+} from '@Contexts/Booking/Domain/Booking/Booking';
+import { CancelledBy } from '@Contexts/Booking/Domain/Booking/Refund';
 import { QuoteLine } from '@Contexts/Booking/Domain/Quote/Quote';
 
 type BookingRow = {
@@ -22,13 +29,18 @@ type BookingRow = {
   cancellation_policy: string;
   status: BookingStatus;
   expires_at: string | null;
+  cancelled_by: CancelledBy | null;
+  cancelled_at: string | null;
+  refundable: number | null;
+  refund_owed: number;
   idempotency_key: string | null;
   created_at: string;
   version: number;
 };
 
 const COLUMNS = `id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, nights, lines, total,
-  cancellation_policy, status, expires_at, idempotency_key, created_at, version`;
+  cancellation_policy, status, expires_at, cancelled_by, cancelled_at, refundable, refund_owed, idempotency_key,
+  created_at, version`;
 
 /**
  * The bookings in the application's database: one row per booking, saved over the version it was read at (ADR 8). The most
@@ -55,6 +67,10 @@ export class SqliteBookings implements IBookings, IBookingQueries {
         cancellation_policy TEXT NOT NULL,
         status TEXT NOT NULL,
         expires_at TEXT,
+        cancelled_by TEXT,
+        cancelled_at TEXT,
+        refundable INTEGER,
+        refund_owed INTEGER NOT NULL DEFAULT 0,
         idempotency_key TEXT,
         created_at TEXT NOT NULL,
         version INTEGER NOT NULL DEFAULT 1,
@@ -64,11 +80,18 @@ export class SqliteBookings implements IBookings, IBookingQueries {
       CREATE INDEX IF NOT EXISTS bookings_by_listing ON bookings (listing_id);
     `);
 
-    // A database made before requests existed holds only confirmed bookings, which have no time to expire (ADR 8).
+    // A database made before requests and cancellations existed holds only confirmed bookings, which have no time to expire
+    // and no cancellation (ADR 8, ADR 9).
     const columns = (connection.prepare('PRAGMA table_info(bookings)').all() as { name: string }[]).map(c => c.name);
     if (!columns.includes('expires_at')) connection.exec('ALTER TABLE bookings ADD COLUMN expires_at TEXT;');
     if (!columns.includes('version')) {
       connection.exec('ALTER TABLE bookings ADD COLUMN version INTEGER NOT NULL DEFAULT 1;');
+    }
+    if (!columns.includes('cancelled_by')) connection.exec('ALTER TABLE bookings ADD COLUMN cancelled_by TEXT;');
+    if (!columns.includes('cancelled_at')) connection.exec('ALTER TABLE bookings ADD COLUMN cancelled_at TEXT;');
+    if (!columns.includes('refundable')) connection.exec('ALTER TABLE bookings ADD COLUMN refundable INTEGER;');
+    if (!columns.includes('refund_owed')) {
+      connection.exec('ALTER TABLE bookings ADD COLUMN refund_owed INTEGER NOT NULL DEFAULT 0;');
     }
   }
 
@@ -78,7 +101,7 @@ export class SqliteBookings implements IBookings, IBookingQueries {
     try {
       if (s.version === 0) {
         connection
-          .prepare(`INSERT INTO bookings (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+          .prepare(`INSERT INTO bookings (${COLUMNS}) VALUES (${Array(21).fill('?').join(', ')})`)
           .run(
             s.id,
             s.quoteId,
@@ -94,6 +117,10 @@ export class SqliteBookings implements IBookings, IBookingQueries {
             s.cancellationPolicy,
             s.status,
             s.expiresAt,
+            s.cancellation?.by ?? null,
+            s.cancellation?.at ?? null,
+            s.cancellation?.refundable ?? null,
+            s.refundOwed ? 1 : 0,
             s.idempotencyKey,
             s.createdAt,
             s.version + 1,
@@ -102,8 +129,21 @@ export class SqliteBookings implements IBookings, IBookingQueries {
       }
 
       const updated = connection
-        .prepare('UPDATE bookings SET status = ?, expires_at = ?, version = ? WHERE id = ? AND version = ?')
-        .run(s.status, s.expiresAt, s.version + 1, s.id, s.version);
+        .prepare(
+          `UPDATE bookings SET status = ?, expires_at = ?, cancelled_by = ?, cancelled_at = ?, refundable = ?,
+            refund_owed = ?, version = ? WHERE id = ? AND version = ?`,
+        )
+        .run(
+          s.status,
+          s.expiresAt,
+          s.cancellation?.by ?? null,
+          s.cancellation?.at ?? null,
+          s.cancellation?.refundable ?? null,
+          s.refundOwed ? 1 : 0,
+          s.version + 1,
+          s.id,
+          s.version,
+        );
       if (updated.changes === 0) {
         return Result.fail(new ConcurrencyConflictException('Booking', 'The booking changed since it was read'));
       }
@@ -174,6 +214,8 @@ function toSnapshot(row: BookingRow): BookingSnapshot {
     cancellationPolicy: row.cancellation_policy,
     status: row.status,
     expiresAt: row.expires_at,
+    cancellation: cancellationOf(row),
+    refundOwed: row.refund_owed === 1,
     idempotencyKey: row.idempotency_key,
     createdAt: row.created_at,
     version: row.version,
@@ -181,6 +223,10 @@ function toSnapshot(row: BookingRow): BookingSnapshot {
 }
 
 function toReadModel(row: BookingRow): BookingReadModel {
+  const cancellation = cancellationOf(row);
+  // Only a cancelled booking carries its cancellation and its refund; the others read as they did before cancellations (ADR 9).
+  const refund: Refund | undefined =
+    cancellation && row.refund_owed === 1 ? { amount: cancellation.refundable, status: 'owed' } : undefined;
   return {
     id: row.id,
     listingId: row.listing_id,
@@ -194,5 +240,12 @@ function toReadModel(row: BookingRow): BookingReadModel {
     cancellationPolicy: row.cancellation_policy,
     status: row.status,
     expiresAt: row.expires_at,
+    ...(cancellation && refund ? { cancellation, refund } : {}),
   };
+}
+
+/** What the row records of a cancellation, or null while the booking was not cancelled (ADR 9). */
+function cancellationOf(row: BookingRow): Cancellation | null {
+  if (row.cancelled_by === null || row.cancelled_at === null || row.refundable === null) return null;
+  return { by: row.cancelled_by, at: row.cancelled_at, refundable: row.refundable };
 }

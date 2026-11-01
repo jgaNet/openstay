@@ -5,6 +5,7 @@ import { CommandEvent, NotAllowedException, NotFoundException } from '@Architect
 
 import { AcceptBookingRequestCommandEvent } from '@Contexts/Booking/Application/Commands/AcceptBookingRequest/AcceptBookingRequestCommandEvent';
 import { BookStayCommandEvent } from '@Contexts/Booking/Application/Commands/BookStay/BookStayCommandEvent';
+import { CancelBookingCommandEvent } from '@Contexts/Booking/Application/Commands/CancelBooking/CancelBookingCommandEvent';
 import { DeclineBookingRequestCommandEvent } from '@Contexts/Booking/Application/Commands/DeclineBookingRequest/DeclineBookingRequestCommandEvent';
 import { GetBookingQueryHandler } from '@Contexts/Booking/Application/Queries/GetBooking/GetBookingQueryHandler';
 import { GetListingBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetListingBookings/GetListingBookingsQueryHandler';
@@ -38,6 +39,11 @@ export class FastifyBookingController {
   /** The host declines a request: a command answered 202, as acceptance is (ADR 8). */
   async declineRequest(req: FastifyRequest<IdParams>, reply: FastifyReply) {
     return this.accept(reply, DeclineBookingRequestCommandEvent.set({ bookingId: req.params.id }), req);
+  }
+
+  /** The traveller or the host cancels a confirmed booking: a command answered 202; the refund is read at GET /v1/bookings/:id (ADR 9). */
+  async cancel(req: FastifyRequest<IdParams>, reply: FastifyReply) {
+    return this.accept(reply, CancelBookingCommandEvent.set({ bookingId: req.params.id }), req);
   }
 
   async getBooking(req: FastifyRequest<IdParams>, reply: FastifyReply) {
