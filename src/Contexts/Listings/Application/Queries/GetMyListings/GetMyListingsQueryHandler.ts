@@ -2,8 +2,8 @@ import { ExecutionContext, QueryHandler } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
-import { IListingQueries } from '@Contexts/Listings/Application/Ports/IListingQueries';
-import { ListingView } from '@Contexts/Listings/Application/ReadModel/ListingViews';
+import { IListingQueries } from '@Contexts/Listings/Domain/Listing/Ports/IListingQueries';
+import { ListingView } from '@Contexts/Listings/Domain/Listing/ListingReadModels';
 
 /** The signed-in host's own listings, in every state. Nobody else's are ever read here. */
 export class GetMyListingsQueryHandler extends QueryHandler<IListingQueries, void, IResult<ListingView[]>> {

@@ -1,0 +1,50 @@
+/**
+ * The search's query string is checked for its shape only: each parameter is text when it is given. Which
+ * searches make sense (a city, dates given in pairs, a stay of a night, a number of guests of 1 or more) is the
+ * domain's to refuse, as a 400 that names the rule.
+ */
+export const SearchQuerySchema = {
+  type: 'object',
+  properties: {
+    city: { type: 'string' },
+    checkIn: { type: 'string' },
+    checkOut: { type: 'string' },
+    guests: { type: 'string' },
+  },
+} as const;
+
+const RefusedSchema = {
+  type: 'object',
+  properties: { message: { type: 'string' } },
+} as const;
+
+const ListingSchema = {
+  type: 'object',
+  required: [
+    'id',
+    'hostId',
+    'title',
+    'city',
+    'capacity',
+    'nightlyPrice',
+    'cleaningFee',
+    'cancellationPolicy',
+    'status',
+  ],
+  properties: {
+    id: { type: 'string' },
+    hostId: { type: 'string' },
+    title: { type: 'string' },
+    city: { type: 'string' },
+    capacity: { type: 'number' },
+    nightlyPrice: { type: 'number' },
+    cleaningFee: { type: 'number' },
+    cancellationPolicy: { type: 'string', enum: ['flexible', 'moderate', 'strict'] },
+    status: { type: 'string', enum: ['draft', 'published', 'suspended', 'archived'] },
+  },
+} as const;
+
+export const SearchListingsResSchema = {
+  200: { type: 'array', items: ListingSchema, description: 'The listings found, in the order the search states' },
+  400: { ...RefusedSchema, description: 'A search that makes no sense; the message names the rule it broke' },
+} as const;

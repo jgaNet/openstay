@@ -1,0 +1,41 @@
+import { QueryHandler, ExecutionContext } from '@Architecture/Application';
+import { IResult, Result } from '@Architecture/Domain';
+
+import { IListingCalendars } from '@Contexts/Booking/Application/Ports/IListingCalendars';
+import { IListingTerms, ListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import { Search } from '@Contexts/Booking/Domain/Search/Search';
+
+/** What a traveller gave: the raw values of the search, validated by Search. */
+export type SearchListingsQuery = { city?: unknown; checkIn?: unknown; checkOut?: unknown; guests?: unknown };
+
+/**
+ * The published listings of a city that take the guests and can give every night of the stay, in the order
+ * the port states. A search that makes no sense is a refusal. It keeps the port's order: it never sorts.
+ */
+export class SearchListingsQueryHandler extends QueryHandler<
+  IListingTerms,
+  SearchListingsQuery,
+  IResult<ListingTerms[]>
+> {
+  constructor(
+    listings: IListingTerms,
+    private readonly calendars: IListingCalendars,
+  ) {
+    super(listings);
+  }
+
+  async execute(query: SearchListingsQuery, _: ExecutionContext): Promise<IResult<ListingTerms[]>> {
+    const search = Search.create(query);
+    if (search.isFailure()) return Result.fail(search.error);
+
+    const { city, guests, stay } = search.data.value;
+    const listings = await this.queries.findPublishedInCity(city, guests);
+    if (!stay) return Result.ok(listings);
+
+    const free: ListingTerms[] = [];
+    for (const listing of listings) {
+      if (await this.calendars.canGiveEveryNight(listing.id, stay)) free.push(listing);
+    }
+    return Result.ok(free);
+  }
+}

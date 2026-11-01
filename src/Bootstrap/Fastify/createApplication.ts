@@ -7,12 +7,14 @@ import { SqliteUnitOfWork } from '@Architecture/Infrastructure/Sqlite/SqliteUnit
 import { trackerWiring } from '@Contexts/Tracker/module.local';
 import { accountsWiring } from '@Contexts/Accounts/module.local';
 import { listingsWiring } from '@Contexts/Listings/module.local';
-import { localBookingModule } from '@Contexts/Booking/module.local';
+import { bookingWiring } from '@Contexts/Booking/module.local';
 import { localNotificationsModule } from '@Contexts/Notifications/module.local';
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
 import { accountRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/accounts.routes';
 import { AccountsHosts } from '@Contexts/Listings/Infrastructure/AccountsHosts';
 import { listingRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes/listings.routes';
+import { ListingsTerms } from '@Contexts/Booking/Infrastructure/ListingsTerms';
+import { searchRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/search.routes';
 
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 
@@ -23,6 +25,7 @@ import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
  *
  * The Tracker is what a command's `202 { operationId }` is followed at, Accounts is who may sign in and be
  * read, and Listings is the places hosts let, which asks Accounts whether an account is a host (ADR 3).
+ * Booking searches the listings, asking Listings for their terms through a port it owns (ADR 4).
  * A new context is wired here as those are: its module after the others, its routes under its own prefix.
  */
 export async function createApplication({
@@ -44,6 +47,7 @@ export async function createApplication({
   const tracker = trackerWiring(database);
   const accounts = accountsWiring(database);
   const listings = listingsWiring(database, new AccountsHosts(accounts.accountQueries));
+  const booking = bookingWiring(new ListingsTerms(listings.listingQueries));
 
   const app = new FastifyApplication({
     logger,
@@ -56,12 +60,13 @@ export async function createApplication({
     .setEventBus(tracker.eventBus)
     .registerModule(tracker.module)
     .registerModule(accounts.module)
-    .registerModule(listings)
-    .registerModule(localBookingModule)
+    .registerModule(listings.module)
+    .registerModule(booking)
     .registerModule(localNotificationsModule)
     .registerRoutes('/operations', operationRoutes, { operationsModule: tracker.module })
     .registerRoutes('/accounts', accountRoutes, { accountsModule: accounts.module })
-    .registerRoutes('/listings', listingRoutes, { listingsModule: listings });
+    .registerRoutes('/listings', listingRoutes, { listingsModule: listings.module })
+    .registerRoutes('/listings', searchRoutes, { bookingModule: booking });
 
   // The file is closed when the server stops, so that a new application can open it again.
   app.fastify.addHook('onClose', async () => database.close());

@@ -12,6 +12,7 @@ import { PublishListingCommandHandler } from '@Contexts/Listings/Application/Com
 import { SuspendListingCommandEvent } from '@Contexts/Listings/Application/Commands/SuspendListing/SuspendListingCommandEvent';
 import { SuspendListingCommandHandler } from '@Contexts/Listings/Application/Commands/SuspendListing/SuspendListingCommandHandler';
 import { IHosts } from '@Contexts/Listings/Application/Ports/IHosts';
+import { IListingQueries } from '@Contexts/Listings/Domain/Listing/Ports/IListingQueries';
 import { GetListingQueryHandler } from '@Contexts/Listings/Application/Queries/GetListing/GetListingQueryHandler';
 import { GetMyListingsQueryHandler } from '@Contexts/Listings/Application/Queries/GetMyListings/GetMyListingsQueryHandler';
 import { SqliteListingQueries } from '@Contexts/Listings/Infrastructure/SqliteListingQueries';
@@ -19,13 +20,17 @@ import { SqliteListings } from '@Contexts/Listings/Infrastructure/SqliteListings
 
 /**
  * The Listings context, wired to the database the application keeps its state in. `hosts` answers whether
- * an account is a host: the composition root gives the adapter over Accounts' read model (ADR 3).
+ * an account is a host: the composition root gives the adapter over Accounts' read model (ADR 3). It returns
+ * the module and the read model, which the composition root gives to Booking's search (ADR 4).
  */
-export function listingsWiring(database: SqliteDatabase, hosts: IHosts): Module {
+export function listingsWiring(
+  database: SqliteDatabase,
+  hosts: IHosts,
+): { module: Module; listingQueries: IListingQueries } {
   const listings = new SqliteListings(database);
   const listingQueries = new SqliteListingQueries(database);
 
-  return new Module({
+  const module = new Module({
     name: 'Listings',
     commands: [
       { event: DraftListingCommandEvent, handlers: [new DraftListingCommandHandler(listings, hosts)] },
@@ -36,4 +41,5 @@ export function listingsWiring(database: SqliteDatabase, hosts: IHosts): Module 
     ],
     queries: [new GetListingQueryHandler(listingQueries), new GetMyListingsQueryHandler(listingQueries)],
   });
+  return { module, listingQueries };
 }

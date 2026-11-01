@@ -1,7 +1,7 @@
 import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
 
-import { IListingQueries } from '@Contexts/Listings/Application/Ports/IListingQueries';
-import { ListingView } from '@Contexts/Listings/Application/ReadModel/ListingViews';
+import { IListingQueries } from '@Contexts/Listings/Domain/Listing/Ports/IListingQueries';
+import { ListingView } from '@Contexts/Listings/Domain/Listing/ListingReadModels';
 import { CancellationPolicy } from '@Contexts/Listings/Domain/Listing/ListingDescription';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 
@@ -31,6 +31,20 @@ export class SqliteListingQueries implements IListingQueries {
       .prepare('SELECT * FROM listings WHERE host_id = ? ORDER BY seq DESC')
       .all(hostId) as Row[];
     return rows.map(toView);
+  }
+
+  async findPublishedInCity(city: string, guests: number): Promise<ListingView[]> {
+    // The order is the port's: cheapest first, then first published, then id. The city is matched in
+    // JavaScript so that its case folds beyond ASCII, which SQLite's lower() does not.
+    const rows = this.database.connection
+      .prepare(
+        `SELECT * FROM listings
+          WHERE status = 'published' AND capacity >= ?
+          ORDER BY nightly_price ASC, first_published_at ASC, id ASC`,
+      )
+      .all(guests) as Row[];
+    const wanted = city.toLowerCase();
+    return rows.map(toView).filter(listing => listing.city.toLowerCase() === wanted);
   }
 }
 

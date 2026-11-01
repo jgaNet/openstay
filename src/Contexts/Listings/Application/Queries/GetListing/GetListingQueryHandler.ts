@@ -1,8 +1,8 @@
 import { QueryHandler, ExecutionContext } from '@Architecture/Application';
 import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 
-import { IListingQueries } from '@Contexts/Listings/Application/Ports/IListingQueries';
-import { ListingView } from '@Contexts/Listings/Application/ReadModel/ListingViews';
+import { IListingQueries } from '@Contexts/Listings/Domain/Listing/Ports/IListingQueries';
+import { ListingView } from '@Contexts/Listings/Domain/Listing/ListingReadModels';
 import { canBeSeenBy } from '@Contexts/Listings/Domain/Listing/ListingVisibility';
 
 /**
