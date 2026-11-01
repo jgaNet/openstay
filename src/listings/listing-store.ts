@@ -16,6 +16,7 @@ interface ListingRow {
   status: ListingStatus;
   min_nights: number;
   max_nights: number;
+  tourist_tax: number;
 }
 
 function toListing(row: ListingRow): Listing {
@@ -31,6 +32,7 @@ function toListing(row: ListingRow): Listing {
     status: row.status,
     minNights: row.min_nights,
     maxNights: row.max_nights,
+    touristTax: row.tourist_tax,
   };
 }
 
@@ -92,6 +94,11 @@ export class ListingStore {
     this.db
       .prepare('UPDATE listings SET min_nights = ?, max_nights = ? WHERE id = ?')
       .run(limits.minNights, limits.maxNights, id);
+  }
+
+  /** Records the tourist tax per guest and per night, in cents. */
+  setTouristTax(id: string, perGuestPerNight: number): void {
+    this.db.prepare('UPDATE listings SET tourist_tax = ? WHERE id = ?').run(perGuestPerNight, id);
   }
 
   /** Blocks each of `nights` (dates written `YYYY-MM-DD`). A night already blocked stays blocked. */

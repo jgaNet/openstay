@@ -75,3 +75,21 @@ export function describeListing(body: unknown): ListingDescription | Problem {
     cancellationPolicy,
   };
 }
+
+/**
+ * Reads the tourist tax from a request body: the amount per guest and per night, in cents. A value of the wrong JSON
+ * type is a 400; an amount that is not a whole number of cents, 0 or more, is a 422.
+ */
+export function describeTouristTax(body: unknown): number | Problem {
+  if (!isRecord(body)) {
+    return { status: 400, error: 'the body must be a JSON object' };
+  }
+  const { perGuestPerNight } = body;
+  if (typeof perGuestPerNight !== 'number') {
+    return { status: 400, error: 'perGuestPerNight must be a number of cents' };
+  }
+  if (!Number.isInteger(perGuestPerNight) || perGuestPerNight < 0) {
+    return { status: 422, error: 'perGuestPerNight must be a whole number of cents, 0 or more' };
+  }
+  return perGuestPerNight;
+}

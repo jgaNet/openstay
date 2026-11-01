@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { Account, AccountStore } from '../accounts/account-store';
 import { accountOf } from '../accounts/authentication';
 import { calendarOf, describeNights, describeStayLimits } from './calendar';
-import { describeListing, isProblem, isRecord, Problem } from './listing-description';
+import { describeListing, describeTouristTax, isProblem, isRecord, Problem } from './listing-description';
 import { isEditable, LifecycleAction, statusAfter } from './listing-lifecycle';
 import { describeSearch } from './listing-search';
 import { Listing } from './listing';
@@ -225,6 +225,20 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
       return fail(reply, limits);
     }
     listings.setStayLimits(found.id, limits);
+    return reply.code(200).send(listings.find(found.id));
+  });
+
+  // The city's tourist tax: the host declares it, and a quote names it as an external fee. Replaces the amount.
+  api.put<{ Params: { id: string } }>('/listings/:id/tourist-tax', async (request, reply) => {
+    const found = changeableListing(listings, accounts, request.params.id, request.headers.authorization);
+    if (isProblem(found)) {
+      return fail(reply, found);
+    }
+    const perGuestPerNight = describeTouristTax(request.body);
+    if (isProblem(perGuestPerNight)) {
+      return fail(reply, perGuestPerNight);
+    }
+    listings.setTouristTax(found.id, perGuestPerNight);
     return reply.code(200).send(listings.find(found.id));
   });
 }

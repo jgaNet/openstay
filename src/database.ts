@@ -51,9 +51,24 @@ export function openDatabase(path: string): DatabaseSync {
       night TEXT NOT NULL,
       PRIMARY KEY (listing_id, night)
     );
+    CREATE TABLE IF NOT EXISTS quotes (
+      id TEXT PRIMARY KEY,
+      listing_id TEXT NOT NULL REFERENCES listings(id),
+      requester_id TEXT NOT NULL REFERENCES accounts(id),
+      check_in TEXT NOT NULL,
+      check_out TEXT NOT NULL,
+      guests INTEGER NOT NULL,
+      nights INTEGER NOT NULL,
+      lines TEXT NOT NULL,
+      total INTEGER NOT NULL,
+      cancellation_policy TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      valid_until TEXT NOT NULL
+    );
   `);
   // A database made before a listing column existed gets the column. A listing made before `published_at` keeps a
-  // null there, read as `created_at`; one made before the stay limits takes the defaults, 1 and 365 nights.
+  // null there, read as `created_at`; one made before the stay limits takes the defaults, 1 and 365 nights; one made
+  // before the tourist tax has none, 0.
   const listingColumns = new Set(
     (db.prepare('PRAGMA table_info(listings)').all() as unknown as { name: string }[]).map(column => column.name),
   );
@@ -61,6 +76,7 @@ export function openDatabase(path: string): DatabaseSync {
     ['published_at', 'TEXT'],
     ['min_nights', 'INTEGER NOT NULL DEFAULT 1'],
     ['max_nights', 'INTEGER NOT NULL DEFAULT 365'],
+    ['tourist_tax', 'INTEGER NOT NULL DEFAULT 0'],
   ];
   for (const [name, definition] of addedColumns) {
     if (!listingColumns.has(name)) {

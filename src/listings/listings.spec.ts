@@ -99,7 +99,15 @@ describe('listings', () => {
 
       expect(await read(created.body.id, host.token)).toEqual({
         status: 200,
-        body: { id: created.body.id, hostId: host.id, ...description, status: 'draft', minNights: 1, maxNights: 365 },
+        body: {
+          id: created.body.id,
+          hostId: host.id,
+          ...description,
+          status: 'draft',
+          minNights: 1,
+          maxNights: 365,
+          touristTax: 0,
+        },
       });
     });
 
@@ -183,7 +191,7 @@ describe('listings', () => {
       expect(reply.status).toBe(200);
       expect(await read(id, host.token)).toEqual({
         status: 200,
-        body: { id, hostId: host.id, ...replaced, status: 'draft', minNights: 1, maxNights: 365 },
+        body: { id, hostId: host.id, ...replaced, status: 'draft', minNights: 1, maxNights: 365, touristTax: 0 },
       });
     });
 
@@ -315,6 +323,7 @@ describe('listings', () => {
         status: 'archived',
         minNights: 1,
         maxNights: 365,
+        touristTax: 0,
       });
     });
 
@@ -357,6 +366,7 @@ describe('listings', () => {
         status: 'published',
         minNights: 1,
         maxNights: 365,
+        touristTax: 0,
       });
     });
   });

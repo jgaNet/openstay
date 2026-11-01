@@ -103,7 +103,7 @@ describe('searching listings', () => {
       const reply = await send('GET', '/listings?city=Lisbon');
       expect(reply.status).toBe(200);
       expect(reply.body).toEqual([
-        { id, hostId: host.id, ...description, status: 'published', minNights: 1, maxNights: 365 },
+        { id, hostId: host.id, ...description, status: 'published', minNights: 1, maxNights: 365, touristTax: 0 },
       ]);
       expect((await send('GET', '/listings?city=Lisbon', undefined, traveller.token)).body).toEqual(reply.body);
     });
