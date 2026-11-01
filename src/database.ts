@@ -165,7 +165,7 @@ export function openDatabase(path: string): DatabaseSync {
       booking_id TEXT NOT NULL REFERENCES bookings(id),
       version INTEGER NOT NULL,
       since TEXT NOT NULL,
-      by_account_id TEXT NOT NULL REFERENCES accounts(id),
+      by_account_id TEXT NOT NULL,
       check_in TEXT NOT NULL,
       check_out TEXT NOT NULL,
       guests INTEGER NOT NULL,

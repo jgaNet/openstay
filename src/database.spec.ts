@@ -121,6 +121,10 @@ describe('the database', () => {
     expect(
       db.prepare("SELECT status, cancelled_by, cancelled_at, refundable FROM bookings WHERE id = 'b2'").get(),
     ).toEqual({ status: 'confirmed', cancelled_by: null, cancelled_at: null, refundable: null });
+    // Its conditions start with one version, as it stands, brought by its traveller when it was made.
+    expect(
+      db.prepare("SELECT version, since, by_account_id, total FROM booking_conditions WHERE booking_id = 'b2'").all(),
+    ).toEqual([{ version: 1, since: '2026-01-02T00:00:00.000Z', by_account_id: 'traveller', total: 24000 }]);
     db.close();
   });
 });
