@@ -149,8 +149,14 @@ export function openDatabase(path: string): DatabaseSync {
     ['tourist_tax', 'INTEGER NOT NULL DEFAULT 0'],
     ['booking_mode', "TEXT NOT NULL DEFAULT 'instant'"],
   ]);
-  // A booking made before requests existed has no expiry: only a waiting request has one.
-  addColumnsMissing('bookings', [['expires_at', 'TEXT']]);
+  // A booking made before requests existed has no expiry: only a waiting request has one. One made before cancellations
+  // has none of the cancellation columns: only a cancelled booking has them.
+  addColumnsMissing('bookings', [
+    ['expires_at', 'TEXT'],
+    ['cancelled_by', 'TEXT'],
+    ['cancelled_at', 'TEXT'],
+    ['refundable', 'INTEGER'],
+  ]);
   db.exec('CREATE INDEX IF NOT EXISTS bookings_by_expiry ON bookings (status, expires_at);');
   return db;
 }

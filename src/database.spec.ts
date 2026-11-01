@@ -98,4 +98,29 @@ describe('the database', () => {
 
     openDatabase(path).close();
   });
+
+  it('gives a booking made before cancellations existed no cancellation, and keeps it confirmed', () => {
+    const old = new DatabaseSync(path);
+    old.exec(`
+      CREATE TABLE bookings (
+        id TEXT PRIMARY KEY, quote_id TEXT NOT NULL UNIQUE, listing_id TEXT NOT NULL, traveller_id TEXT NOT NULL,
+        host_id TEXT NOT NULL, check_in TEXT NOT NULL, check_out TEXT NOT NULL, guests INTEGER NOT NULL,
+        lines TEXT NOT NULL, total INTEGER NOT NULL, cancellation_policy TEXT NOT NULL, status TEXT NOT NULL,
+        idempotency_key TEXT, created_at TEXT NOT NULL, expires_at TEXT
+      );
+      INSERT INTO bookings VALUES ('b2', 'q2', 'old', 'traveller', 'host', '2026-02-01', '2026-02-03', 1, '[]', 24000,
+        'flexible', 'confirmed', NULL, '2026-01-02T00:00:00.000Z', NULL);
+    `);
+    old.close();
+
+    const db = openDatabase(path);
+    const columns = (db.prepare('PRAGMA table_info(bookings)').all() as unknown as { name: string }[]).map(
+      column => column.name,
+    );
+    expect(columns).toEqual(expect.arrayContaining(['cancelled_by', 'cancelled_at', 'refundable']));
+    expect(
+      db.prepare("SELECT status, cancelled_by, cancelled_at, refundable FROM bookings WHERE id = 'b2'").get(),
+    ).toEqual({ status: 'confirmed', cancelled_by: null, cancelled_at: null, refundable: null });
+    db.close();
+  });
 });

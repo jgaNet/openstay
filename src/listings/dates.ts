@@ -10,6 +10,16 @@ export function parseDate(value: string): number | undefined {
   return Number.isNaN(time) || new Date(time).toISOString().slice(0, 10) !== value ? undefined : time;
 }
 
+/** Today's date in UTC, written `YYYY-MM-DD`. */
+export function todayUtc(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+/** The whole days from the date `from` to the date `to`: negative when `to` is the earlier one. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
+}
+
 /** The nights from the date `from` up to the night before `to`, each written `YYYY-MM-DD`, in date order. */
 export function nightsBetween(from: string, to: string): string[] {
   const nights: string[] = [];

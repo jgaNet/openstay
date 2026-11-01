@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { AccountStore } from '../accounts/account-store';
 import { accountOf } from '../accounts/authentication';
+import { todayUtc } from '../listings/dates';
 import { Problem, isProblem } from '../listings/listing-description';
 import type { ListingStore } from '../listings/listing-store';
 import { describeQuoteRequest } from './quote-request';
@@ -15,11 +16,6 @@ const NOT_BOOKABLE: Problem = { status: 409, error: 'one of the nights cannot be
 
 function fail(reply: FastifyReply, problem: Problem) {
   return reply.code(problem.status).send({ error: problem.error });
-}
-
-/** Today's date, as the `YYYY-MM-DD` the stays are written in. */
-function todayUtc(): string {
-  return new Date().toISOString().slice(0, 10);
 }
 
 /**

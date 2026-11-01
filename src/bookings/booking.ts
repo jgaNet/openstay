@@ -4,14 +4,35 @@ import type { QuoteLine } from '../quotes/quote';
 /**
  * `requested`: a request waiting for its host, holding its nights until it is decided or expires. `confirmed`: the stay
  * is booked. `declined`: the host said no, and the nights are free. `expired`: no decision came in time, and the nights
- * are free.
+ * are free. `cancelled`: a confirmed stay that was cancelled, and its nights are free.
  */
-export const BOOKING_STATUSES = ['requested', 'confirmed', 'declined', 'expired'] as const;
+export const BOOKING_STATUSES = ['requested', 'confirmed', 'declined', 'expired', 'cancelled'] as const;
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
+
+/** Who cancelled a booking: the traveller who made it, or the host of its listing. */
+export const CANCELLED_BY = ['traveller', 'host'] as const;
+export type CancelledBy = (typeof CANCELLED_BY)[number];
+
+/** When a booking was cancelled, by whom, and how much of what was paid for it is owed back. */
+export interface Cancellation {
+  readonly by: CancelledBy;
+  readonly at: string;
+  readonly refundable: number;
+}
+
+/**
+ * What is owed back after a cancellation, in cents. It is `owed` and never `refunded`: nothing is paid through OpenStay
+ * yet, so nothing is refunded.
+ */
+export interface Refund {
+  readonly amount: number;
+  readonly status: 'owed';
+}
 
 /**
  * A stay that is booked, or requested. It keeps what its quote showed: the lines, the total and the cancellation policy,
- * whatever the listing says afterwards. A waiting request also says when it expires.
+ * whatever the listing says afterwards. A waiting request also says when it expires; a cancelled booking says how it was
+ * cancelled and what is owed back.
  */
 export interface Booking {
   readonly id: string;
@@ -27,4 +48,8 @@ export interface Booking {
   readonly status: BookingStatus;
   /** When a waiting request expires. Only a `requested` booking has it. */
   readonly expiresAt?: string;
+  /** Only a `cancelled` booking has it. */
+  readonly cancellation?: Cancellation;
+  /** Only a `cancelled` booking has it. */
+  readonly refund?: Refund;
 }

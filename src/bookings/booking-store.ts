@@ -4,7 +4,7 @@ import { transaction } from '../database';
 import { nightsBetween } from '../listings/dates';
 import type { CancellationPolicy } from '../listings/listing';
 import type { Quote, QuoteLine } from '../quotes/quote';
-import type { Booking, BookingStatus } from './booking';
+import type { Booking, BookingStatus, Cancellation, CancelledBy } from './booking';
 import { expireRequests } from './request-expiry';
 
 interface BookingRow {
@@ -20,6 +20,9 @@ interface BookingRow {
   cancellation_policy: CancellationPolicy;
   status: BookingStatus;
   expires_at: string | null;
+  cancelled_by: CancelledBy | null;
+  cancelled_at: string | null;
+  refundable: number | null;
 }
 
 /**
@@ -48,7 +51,17 @@ function toBooking(row: BookingRow): Booking {
     cancellationPolicy: row.cancellation_policy,
     status: row.status,
   };
-  return row.status === 'requested' && row.expires_at !== null ? { ...booking, expiresAt: row.expires_at } : booking;
+  if (row.status === 'requested' && row.expires_at !== null) {
+    return { ...booking, expiresAt: row.expires_at };
+  }
+  if (row.status === 'cancelled' && row.cancelled_by !== null && row.cancelled_at !== null && row.refundable !== null) {
+    return {
+      ...booking,
+      cancellation: { by: row.cancelled_by, at: row.cancelled_at, refundable: row.refundable },
+      refund: { amount: row.refundable, status: 'owed' },
+    };
+  }
+  return booking;
 }
 
 /**
@@ -115,6 +128,19 @@ export class BookingStore {
   decline(id: string): void {
     this.db.prepare('DELETE FROM booked_nights WHERE booking_id = ?').run(id);
     this.db.prepare("UPDATE bookings SET status = 'declined' WHERE id = ?").run(id);
+  }
+
+  /**
+   * Cancels a confirmed booking: its nights are free again, and the cancellation, with what is owed back, is kept. Call
+   * it inside `transaction`.
+   */
+  cancel(id: string, cancellation: Cancellation): void {
+    this.db.prepare('DELETE FROM booked_nights WHERE booking_id = ?').run(id);
+    this.db
+      .prepare(
+        "UPDATE bookings SET status = 'cancelled', cancelled_by = ?, cancelled_at = ?, refundable = ? WHERE id = ?",
+      )
+      .run(cancellation.by, cancellation.at, cancellation.refundable, id);
   }
 
   find(id: string): Booking | undefined {

@@ -2,11 +2,13 @@ import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { Account, AccountStore } from '../accounts/account-store';
 import { accountOf } from '../accounts/authentication';
 import { isUniqueViolation } from '../database';
+import { todayUtc } from '../listings/dates';
 import { isProblem, isRecord, Problem } from '../listings/listing-description';
 import { ownedListing } from '../listings/listings.routes';
 import type { ListingStore } from '../listings/listing-store';
 import type { QuoteStore } from '../quotes/quote-store';
-import type { Booking } from './booking';
+import { refundableAmount } from './cancellation';
+import type { Booking, CancelledBy } from './booking';
 import type { BookingStore } from './booking-store';
 
 const SIGN_IN_REQUIRED: Problem = { status: 401, error: 'a valid bearer token is required' };
@@ -19,6 +21,8 @@ const NO_SUCH_BOOKING: Problem = { status: 404, error: 'there is no such booking
 const NOT_THE_HOST: Problem = { status: 403, error: 'only the host of the listing can decide on a request' };
 const REQUEST_EXPIRED: Problem = { status: 409, error: 'the request has expired' };
 const NOT_WAITING: Problem = { status: 409, error: 'the booking is not waiting for a decision' };
+const NOT_CONFIRMED: Problem = { status: 409, error: 'only a confirmed booking can be cancelled' };
+const ALREADY_CANCELLED: Problem = { status: 409, error: 'the booking is already cancelled' };
 const MAX_KEY_LENGTH = 255;
 
 function fail(reply: FastifyReply, problem: Problem) {
@@ -133,9 +137,31 @@ function decideRequest(
 }
 
 /**
+ * Cancels a confirmed booking, inside a write transaction. Its traveller or the host of its listing may cancel it, and
+ * anyone else is told there is no such booking. It is cancelled once: one already cancelled, or not confirmed (a waiting,
+ * declined or expired request), is refused. What is owed back is worked out from today, and its nights are free again.
+ */
+function cancelBooking(bookings: BookingStore, account: Account, id: string): Booking | Problem {
+  const booking = bookings.find(id);
+  if (!booking || (booking.travellerId !== account.id && booking.hostId !== account.id)) {
+    return NO_SUCH_BOOKING;
+  }
+  if (booking.status === 'cancelled') {
+    return ALREADY_CANCELLED;
+  }
+  if (booking.status !== 'confirmed') {
+    return NOT_CONFIRMED;
+  }
+  const by: CancelledBy = booking.hostId === account.id ? 'host' : 'traveller';
+  const refundable = refundableAmount(booking, by, todayUtc());
+  bookings.cancel(id, { by, at: new Date().toISOString(), refundable });
+  return bookings.find(id) ?? NO_SUCH_BOOKING;
+}
+
+/**
  * Registers the booking routes on `api`, which is already under the API prefix. A booking is seen by its traveller and
  * by the host of its listing, and by nobody else. A request on a listing in request mode waits `requestTtlSeconds`
- * seconds for its host to accept or decline it.
+ * seconds for its host to accept or decline it. Either of them may cancel a confirmed booking, once.
  */
 export function registerBookingRoutes(
   api: FastifyInstance,
@@ -210,6 +236,19 @@ export function registerBookingRoutes(
       return reply.code(200).send(outcome);
     });
   }
+
+  // The traveller or the host cancels a confirmed booking. The answer is the booking as it now is.
+  api.post<{ Params: { id: string } }>('/bookings/:id/cancel', async (request, reply) => {
+    const account = accountOf(accounts, request.headers.authorization);
+    if (!account) {
+      return fail(reply, SIGN_IN_REQUIRED);
+    }
+    const outcome = bookings.transaction(() => cancelBooking(bookings, account, request.params.id));
+    if (isProblem(outcome)) {
+      return fail(reply, outcome);
+    }
+    return reply.code(200).send(outcome);
+  });
 
   // The bookings of a listing, for its host only: the same rule as for changing the listing.
   api.get<{ Params: { id: string } }>('/listings/:id/bookings', async (request, reply) => {
