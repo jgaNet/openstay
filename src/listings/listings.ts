@@ -61,6 +61,8 @@ export interface Listing {
   bookingWindow: BookingWindow;
   /** The days of the week a stay may start on and end on. Every day, both ways, until the host sets them. */
   arrivalDays: ArrivalDays;
+  /** The organisation the listing belongs to, or `null` when it belongs to none. See `Organisations`. */
+  organisationId: string | null;
 }
 
 /**
@@ -166,6 +168,7 @@ interface ListingRow {
   max_advance_days: number;
   check_in_days_json: string;
   check_out_days_json: string;
+  organisation_id: string | null;
 }
 
 function toListing(row: ListingRow): Listing {
@@ -190,6 +193,7 @@ function toListing(row: ListingRow): Listing {
     discounts: { weeklyPercent: row.weekly_percent, monthlyPercent: row.monthly_percent },
     bookingWindow: { minNoticeDays: row.min_notice_days, maxAdvanceDays: row.max_advance_days },
     arrivalDays: arrivalDaysOf(row.check_in_days_json, row.check_out_days_json),
+    organisationId: row.organisation_id,
   };
 }
 

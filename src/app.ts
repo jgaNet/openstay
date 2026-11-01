@@ -15,6 +15,8 @@ import { registerHostRoutes } from './hosts/routes';
 import { Listings } from './listings/listings';
 import { registerListingRoutes } from './listings/routes';
 import { Notices, notifyUrlFromEnvironment } from './notices/notices';
+import { Organisations } from './organisations/organisations';
+import { registerOrganisationRoutes } from './organisations/routes';
 import { Quotes, quoteTtlFromEnvironment } from './quotes/quotes';
 import { registerQuoteRoutes } from './quotes/routes';
 
@@ -63,6 +65,7 @@ export async function createApplication({
   const favourites = new Favourites(database, listings);
   const holds = new Holds(database, listings, holdTtlSeconds);
   const dashboard = new Dashboard(database);
+  const organisations = new Organisations(database, listings);
 
   const server = Fastify();
   await server.register(cors);
@@ -76,6 +79,7 @@ export async function createApplication({
       registerFavouriteRoutes(instance, accounts, favourites);
       registerHoldRoutes(instance, accounts, holds);
       registerHostRoutes(instance, accounts, bookings, dashboard, listings);
+      registerOrganisationRoutes(instance, accounts, organisations);
     },
     { prefix: `/${apiPrefix}` },
   );

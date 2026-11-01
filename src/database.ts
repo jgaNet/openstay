@@ -327,6 +327,18 @@ export const MIGRATIONS: readonly string[] = [
      PRIMARY KEY (listing_id, night)
    );
    CREATE INDEX held_nights_by_hold ON held_nights (hold_id);`,
+  `-- A professional host lets its places as a company: an organisation is owned by the host who created it (\`owner_id\`), and
+   -- has a name of 1 to 100 characters. A listing belongs to one organisation at most (\`organisation_id\`, null until its
+   -- host moves it there). No listing was in an organisation before this migration.
+   CREATE TABLE organisations (
+     id         TEXT PRIMARY KEY,
+     owner_id   TEXT NOT NULL REFERENCES accounts (id),
+     name       TEXT NOT NULL,
+     created_at TEXT NOT NULL
+   );
+   CREATE INDEX organisations_by_owner ON organisations (owner_id, created_at);
+   ALTER TABLE listings ADD COLUMN organisation_id TEXT REFERENCES organisations (id);
+   CREATE INDEX listings_by_organisation ON listings (organisation_id);`,
 ];
 
 /**
