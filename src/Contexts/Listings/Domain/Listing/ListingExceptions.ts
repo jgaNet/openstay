@@ -208,3 +208,27 @@ export class InvalidTime extends Exception {
     });
   }
 }
+
+/** The latitude of a listing's place is a number of degrees from −90 to 90. */
+export class InvalidLatitude extends Exception {
+  constructor(latitude: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidLatitude',
+      message: 'The latitude is a number of degrees, from -90 to 90',
+      context: { latitude },
+    });
+  }
+}
+
+/** The longitude of a listing's place is a number of degrees from −180 to 180. */
+export class InvalidLongitude extends Exception {
+  constructor(longitude: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidLongitude',
+      message: 'The longitude is a number of degrees, from -180 to 180',
+      context: { longitude },
+    });
+  }
+}

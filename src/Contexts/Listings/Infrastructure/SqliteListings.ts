@@ -28,6 +28,8 @@ export const LISTINGS_SCHEMA = `
     events INTEGER NOT NULL DEFAULT 0,
     check_in_from TEXT NOT NULL DEFAULT '15:00',
     check_out_before TEXT NOT NULL DEFAULT '11:00',
+    latitude REAL,
+    longitude REAL,
     version INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, seq);
@@ -44,6 +46,12 @@ const TOURIST_TAX_COLUMN = `ALTER TABLE listings ADD COLUMN tourist_tax INTEGER 
 
 /** The booking mode came last: a database made before it gets `instant`, the mode every listing has until its host sets one. */
 const BOOKING_MODE_COLUMN = `ALTER TABLE listings ADD COLUMN booking_mode TEXT NOT NULL DEFAULT 'instant';`;
+
+/** The location came after the house rules: a database made before it gets no place, `NULL`, until its host places the listing. */
+const LOCATION_COLUMNS = `
+  ALTER TABLE listings ADD COLUMN latitude REAL;
+  ALTER TABLE listings ADD COLUMN longitude REAL;
+`;
 
 /** The amenities and the house rules came last: a database made before them gets none, and the unset rules: 15:00 and 11:00. */
 const AMENITIES_AND_HOUSE_RULES_COLUMNS = `
@@ -76,6 +84,8 @@ type Row = {
   events: number;
   check_in_from: string;
   check_out_before: string;
+  latitude: number | null;
+  longitude: number | null;
   version: number;
 };
 
@@ -93,6 +103,7 @@ export class SqliteListings implements IListingRepository {
     if (!columns.includes('tourist_tax')) connection.exec(TOURIST_TAX_COLUMN);
     if (!columns.includes('booking_mode')) connection.exec(BOOKING_MODE_COLUMN);
     if (!columns.includes('amenities_json')) connection.exec(AMENITIES_AND_HOUSE_RULES_COLUMNS);
+    if (!columns.includes('latitude')) connection.exec(LOCATION_COLUMNS);
   }
 
   async findById(id: string): Promise<Listing | null> {
@@ -107,7 +118,7 @@ export class SqliteListings implements IListingRepository {
     if (listing.version === 0) {
       connection
         .prepare(
-          'INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, first_published_at, min_nights, max_nights, tourist_tax, booking_mode, amenities_json, pets, smoking, events, check_in_from, check_out_before, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          'INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, first_published_at, min_nights, max_nights, tourist_tax, booking_mode, amenities_json, pets, smoking, events, check_in_from, check_out_before, latitude, longitude, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         )
         .run(
           s.id,
@@ -126,6 +137,7 @@ export class SqliteListings implements IListingRepository {
           s.bookingMode,
           JSON.stringify(s.amenities),
           ...houseRulesColumns(s.houseRules),
+          ...locationColumns(s.location),
           1,
         );
       return Result.ok();
@@ -133,7 +145,7 @@ export class SqliteListings implements IListingRepository {
 
     const { changes } = connection
       .prepare(
-        'UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ?, status = ?, first_published_at = ?, min_nights = ?, max_nights = ?, tourist_tax = ?, booking_mode = ?, amenities_json = ?, pets = ?, smoking = ?, events = ?, check_in_from = ?, check_out_before = ?, version = ? WHERE id = ? AND version = ?',
+        'UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ?, status = ?, first_published_at = ?, min_nights = ?, max_nights = ?, tourist_tax = ?, booking_mode = ?, amenities_json = ?, pets = ?, smoking = ?, events = ?, check_in_from = ?, check_out_before = ?, latitude = ?, longitude = ?, version = ? WHERE id = ? AND version = ?',
       )
       .run(
         s.title,
@@ -150,6 +162,7 @@ export class SqliteListings implements IListingRepository {
         s.bookingMode,
         JSON.stringify(s.amenities),
         ...houseRulesColumns(s.houseRules),
+        ...locationColumns(s.location),
         listing.version + 1,
         s.id,
         listing.version,
@@ -188,8 +201,15 @@ function toSnapshot(row: Row): ListingSnapshot {
       checkInFrom: row.check_in_from,
       checkOutBefore: row.check_out_before,
     },
+    location:
+      row.latitude === null || row.longitude === null ? null : { latitude: row.latitude, longitude: row.longitude },
     version: row.version,
   };
+}
+
+/** The place as the two columns that keep it: both `NULL` until the host places the listing. */
+function locationColumns(location: ListingSnapshot['location']): [number | null, number | null] {
+  return location ? [location.latitude, location.longitude] : [null, null];
 }
 
 /** The house rules as the five columns that keep them, flags as 0 or 1. */

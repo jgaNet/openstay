@@ -10,6 +10,7 @@ import {
   DeclareTouristTaxBodySchema,
   DescribeListingBodySchema,
   SetBookingModeBodySchema,
+  LocateListingBodySchema,
   SetStayLimitsBodySchema,
   DraftListingBodySchema,
   DraftListingResSchema,
@@ -40,6 +41,12 @@ export const listingRoutes = function (
     '/listings/:id/stay-limits',
     { schema: { tags: ['listings'], body: SetStayLimitsBodySchema, response: ActionResSchema } },
     controller.setStayLimits.bind(controller),
+  );
+
+  fastify.put(
+    '/listings/:id/location',
+    { schema: { tags: ['listings'], body: LocateListingBodySchema, response: ActionResSchema } },
+    controller.locate.bind(controller),
   );
 
   fastify.put(

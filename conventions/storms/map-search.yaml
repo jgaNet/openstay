@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: map-search
 intent: A host places a listing on the map, and a traveller searches an area instead of, or as well as, a city.
-done: false
+done: true
 hotSpots:
 - question: Where is the place, and where is the area?
   decision: The place is a Location value object on the listing (ListingLocated); the area is a parameter of the search Booking

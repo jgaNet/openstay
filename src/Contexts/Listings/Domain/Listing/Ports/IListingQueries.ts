@@ -12,6 +12,23 @@ export interface ListingFilters {
   petsAllowed: boolean;
 }
 
+/**
+ * A box of the map, in degrees: its southern and northern latitudes and its western and eastern longitudes. Its
+ * edges are inside it: a listing placed on an edge is in the box.
+ */
+export interface ListingArea {
+  south: number;
+  west: number;
+  north: number;
+  east: number;
+}
+
+/** Where a search looks: a city (whatever its case), an area of the map, or both. Each one given narrows the search. */
+export interface ListingPlace {
+  city: string | null;
+  area: ListingArea | null;
+}
+
 /** The listings as read models, for the screens and for other contexts that ask. Never an aggregate. */
 export interface IListingQueries {
   /** The listing with this id, in whatever state it is, or null when there is none. */
@@ -19,9 +36,10 @@ export interface IListingQueries {
   /** The host's listings in every state, the most recently created first. */
   findByHost(hostId: string): Promise<ListingView[]>;
   /**
-   * The published listings of a city (whatever its case) that take that many guests and pass the filters, in the
-   * stated order: the lowest nightly price first, then the listing first published, then by id. The same for everyone.
-   * The filters remove listings and never reorder them.
+   * The published listings of the place (a city, whatever its case, and an area, its edges inclusive; a listing with
+   * no location is never in an area) that take that many guests and pass the filters, in the stated order: the lowest
+   * nightly price first, then the listing first published, then by id. The same for everyone. The filters and the
+   * place remove listings and never reorder them.
    */
-  findPublishedInCity(city: string, guests: number, filters: ListingFilters): Promise<ListingView[]>;
+  findPublished(place: ListingPlace, guests: number, filters: ListingFilters): Promise<ListingView[]>;
 }

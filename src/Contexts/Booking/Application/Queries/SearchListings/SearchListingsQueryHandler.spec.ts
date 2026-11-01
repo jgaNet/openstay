@@ -1,7 +1,7 @@
 import { ExecutionContext } from '@Architecture/Application';
 
 import { IListingCalendars } from '@Contexts/Booking/Application/Ports/IListingCalendars';
-import { IListingTerms, ListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import { IListingTerms, ListingTerms, SearchPlace } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { SearchFilters, Stay } from '@Contexts/Booking/Domain/Search/Search';
 import { SearchListingsQueryHandler } from './SearchListingsQueryHandler';
 
@@ -31,10 +31,10 @@ function listing(id: string, overrides: Partial<ListingTerms> = {}): ListingTerm
 
 /** Answers in the order it is given, as the port's contract says Listings answers: the handler must not reorder it. */
 class FakeListingTerms implements IListingTerms {
-  asked: { city: string; guests: number; filters: SearchFilters }[] = [];
+  asked: { place: SearchPlace; guests: number; filters: SearchFilters }[] = [];
   constructor(private readonly answer: ListingTerms[]) {}
-  async findPublishedInCity(city: string, guests: number, filters: SearchFilters): Promise<ListingTerms[]> {
-    this.asked.push({ city, guests, filters });
+  async findPublished(place: SearchPlace, guests: number, filters: SearchFilters): Promise<ListingTerms[]> {
+    this.asked.push({ place, guests, filters });
     return this.answer;
   }
   async findById(id: string): Promise<ListingTerms | null> {
@@ -55,7 +55,7 @@ describe('SearchListingsQueryHandler', () => {
   it('asks the port for the city and the guests, defaulting to one guest', async () => {
     const terms = new FakeListingTerms([]);
     await new SearchListingsQueryHandler(terms, new FakeCalendars()).handle({ city: 'Lisbon' }, context);
-    expect(terms.asked).toEqual([{ city: 'Lisbon', guests: 1, filters: NO_FILTERS }]);
+    expect(terms.asked).toEqual([{ place: { city: 'Lisbon', area: null }, guests: 1, filters: NO_FILTERS }]);
   });
 
   it('keeps the order the port gives, even when the listings are not in id order', async () => {
@@ -110,7 +110,11 @@ describe('SearchListingsQueryHandler', () => {
       context,
     );
     expect(terms.asked).toEqual([
-      { city: 'Lisbon', guests: 1, filters: { maxPrice: 12000, amenities: ['pool'], pets: true } },
+      {
+        place: { city: 'Lisbon', area: null },
+        guests: 1,
+        filters: { maxPrice: 12000, amenities: ['pool'], pets: true },
+      },
     ]);
     if (result.isFailure()) throw new Error('expected a result');
     expect(result.data.map(each => each.id)).toEqual(['c', 'a']);

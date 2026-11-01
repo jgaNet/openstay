@@ -29,6 +29,13 @@ export const SetStayLimitsBodySchema = {
   properties: { minNights: { type: 'number' }, maxNights: { type: 'number' } },
 } as const;
 
+/** The shape only: the latitude and the longitude are numbers of degrees, which is the domain's to refuse when out of range. */
+export const LocateListingBodySchema = {
+  type: 'object',
+  required: ['latitude', 'longitude'],
+  properties: { latitude: { type: 'number' }, longitude: { type: 'number' } },
+} as const;
+
 /** The shape only: the amount is a whole number of cents, 0 or more, which is the domain's to refuse. */
 export const DeclareTouristTaxBodySchema = {
   type: 'object',
@@ -87,6 +94,13 @@ export const HouseRulesSchema = {
   },
 } as const;
 
+/** Where the listing is on the map, in degrees: `null` until its host places it. */
+const LocationSchema = {
+  type: ['object', 'null'],
+  required: ['latitude', 'longitude'],
+  properties: { latitude: { type: 'number' }, longitude: { type: 'number' } },
+} as const;
+
 const ListingProperties = {
   id: { type: 'string' },
   hostId: { type: 'string' },
@@ -103,6 +117,7 @@ const ListingProperties = {
   bookingMode: { type: 'string' },
   amenities: { type: 'array', items: { type: 'string' } },
   houseRules: HouseRulesSchema,
+  location: LocationSchema,
 } as const;
 
 const ListingSchema = {

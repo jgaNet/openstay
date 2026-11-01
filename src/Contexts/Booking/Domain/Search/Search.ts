@@ -2,14 +2,19 @@ import { IResult, Result, ValueObject } from '@Architecture/Domain';
 import { AMENITIES, AmenityName } from '@SharedKernel/Domain/Amenities';
 
 import {
+  AreaEdgesPartial,
   DatesNotPaired,
+  InvalidCoordinate,
   InvalidDate,
   InvalidGuests,
   InvalidMaxPrice,
   InvalidPets,
   NoNight,
   SearchNeedsCity,
+  SearchNeedsCityOrArea,
+  SouthAboveNorth,
   UnknownFilterAmenity,
+  WestEastOfEast,
 } from './SearchExceptions';
 import { DAY_MS, parseDay } from '@Contexts/Booking/Domain/Night';
 
@@ -31,22 +36,46 @@ export interface SearchFilters {
   pets: boolean;
 }
 
-/** What a traveller asks for: a city, a stay if one is given, the guests (1 when none is given) and the filters. */
+/**
+ * A box of the map, in degrees: its southern and northern latitudes and its western and eastern longitudes. Its
+ * edges are inside it.
+ */
+export interface SearchArea {
+  south: number;
+  west: number;
+  north: number;
+  east: number;
+}
+
+/**
+ * What a traveller asks for: a city, an area, or both, a stay if one is given, the guests (1 when none is given) and
+ * the filters. The city is `null` when the search names none; the area is `null` when it names none.
+ */
 export interface SearchDetails {
-  city: string;
+  city: string | null;
+  area: SearchArea | null;
   stay: Stay | null;
   guests: number;
   filters: SearchFilters;
 }
 
+const LATITUDE_MAX = 90;
+const LONGITUDE_MAX = 180;
+
 /**
- * A search that makes sense, validated as a whole. The city is trimmed and matched by the search whatever its
- * case; the dates are both given or neither, and at least one night apart; the guests are at least 1; the highest
- * price is a whole number of cents, 0 or more; each amenity named is on the list, and the pets flag is true or false.
+ * A search that makes sense, validated as a whole. The city, if given, is trimmed and matched by the search whatever
+ * its case; the area, if given, has all four edges, each a number of degrees in range, the south not above the north
+ * and the west not east of the east; a search names a city, an area, or both. The dates are both given or neither, and
+ * at least one night apart; the guests are at least 1; the highest price is a whole number of cents, 0 or more; each
+ * amenity named is on the list, and the pets flag is true or false.
  */
 export class Search extends ValueObject<SearchDetails> {
   static create(raw: {
     city?: unknown;
+    south?: unknown;
+    west?: unknown;
+    north?: unknown;
+    east?: unknown;
     checkIn?: unknown;
     checkOut?: unknown;
     guests?: unknown;
@@ -54,8 +83,12 @@ export class Search extends ValueObject<SearchDetails> {
     amenities?: unknown;
     pets?: unknown;
   }): IResult<Search> {
-    const city = typeof raw.city === 'string' ? raw.city.trim() : '';
-    if (!city) return Result.fail(new SearchNeedsCity(raw.city));
+    const city = parseCity(raw.city);
+    if (city.isFailure()) return city;
+
+    const area = parseArea(raw);
+    if (area.isFailure()) return area;
+    if (city.data === null && area.data === null) return Result.fail(new SearchNeedsCityOrArea());
 
     const stay = parseStay(raw.checkIn, raw.checkOut);
     if (stay.isFailure()) return stay;
@@ -66,12 +99,21 @@ export class Search extends ValueObject<SearchDetails> {
     const filters = parseFilters(raw);
     if (filters.isFailure()) return Result.fail(filters.error);
 
-    return Result.ok(new Search({ city, stay: stay.data, guests: guests as number, filters: filters.data }));
+    return Result.ok(
+      new Search({
+        city: city.data,
+        area: area.data,
+        stay: stay.data,
+        guests: guests as number,
+        filters: filters.data,
+      }),
+    );
   }
 
   protected equalsValue(a: SearchDetails, b: SearchDetails): boolean {
     return (
       a.city === b.city &&
+      (a.area === null || b.area === null ? a.area === b.area : sameArea(a.area, b.area)) &&
       a.guests === b.guests &&
       (a.stay === null || b.stay === null
         ? a.stay === b.stay
@@ -83,6 +125,52 @@ export class Search extends ValueObject<SearchDetails> {
       a.filters.amenities.every((name, i) => name === b.filters.amenities[i])
     );
   }
+}
+
+/** Not given: no city. Given: a city, trimmed; a blank one is refused. */
+function parseCity(raw: unknown): IResult<string | null> {
+  if (raw === undefined) return Result.ok(null);
+  const city = typeof raw === 'string' ? raw.trim() : '';
+  if (!city) return Result.fail(new SearchNeedsCity(raw));
+  return Result.ok(city);
+}
+
+/**
+ * Not given: no area. Given: all four edges, or none; each a number of degrees in range, as text from a query or as a
+ * number; the south is not above the north, and the west is not east of the east.
+ */
+function parseArea(raw: {
+  south?: unknown;
+  west?: unknown;
+  north?: unknown;
+  east?: unknown;
+}): IResult<SearchArea | null> {
+  const edges = [raw.south, raw.west, raw.north, raw.east];
+  if (edges.every(edge => edge === undefined)) return Result.ok(null);
+  if (edges.some(edge => edge === undefined)) return Result.fail(new AreaEdgesPartial(raw));
+
+  const south = parseDegrees(raw.south, LATITUDE_MAX);
+  if (south === null) return Result.fail(new InvalidCoordinate('south', raw.south));
+  const north = parseDegrees(raw.north, LATITUDE_MAX);
+  if (north === null) return Result.fail(new InvalidCoordinate('north', raw.north));
+  const west = parseDegrees(raw.west, LONGITUDE_MAX);
+  if (west === null) return Result.fail(new InvalidCoordinate('west', raw.west));
+  const east = parseDegrees(raw.east, LONGITUDE_MAX);
+  if (east === null) return Result.fail(new InvalidCoordinate('east', raw.east));
+
+  if (south > north) return Result.fail(new SouthAboveNorth(south, north));
+  if (west > east) return Result.fail(new WestEastOfEast(west, east));
+  return Result.ok({ south, west, north, east });
+}
+
+/** A number of degrees from minus the limit to the limit, as a number or as text; anything else is `null`. */
+function parseDegrees(raw: unknown, limit: number): number | null {
+  const value = typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : NaN;
+  return Number.isFinite(value) && Math.abs(value) <= limit ? value : null;
+}
+
+function sameArea(a: SearchArea, b: SearchArea): boolean {
+  return a.south === b.south && a.west === b.west && a.north === b.north && a.east === b.east;
 }
 
 function parseFilters(raw: { maxPrice?: unknown; amenities?: unknown; pets?: unknown }): IResult<SearchFilters> {

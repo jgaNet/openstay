@@ -1,4 +1,4 @@
-import { ListingTerms, IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import { ListingTerms, IListingTerms, SearchPlace } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { SearchFilters } from '@Contexts/Booking/Domain/Search/Search';
 import { ListingView } from '@Contexts/Listings/Domain/Listing/ListingReadModels';
 import { IListingQueries } from '@Contexts/Listings/Domain/Listing/Ports/IListingQueries';
@@ -10,8 +10,8 @@ import { IListingQueries } from '@Contexts/Listings/Domain/Listing/Ports/IListin
 export class ListingsTerms implements IListingTerms {
   constructor(private readonly listings: IListingQueries) {}
 
-  async findPublishedInCity(city: string, guests: number, filters: SearchFilters): Promise<ListingTerms[]> {
-    const listings = await this.listings.findPublishedInCity(city, guests, {
+  async findPublished(place: SearchPlace, guests: number, filters: SearchFilters): Promise<ListingTerms[]> {
+    const listings = await this.listings.findPublished(place, guests, {
       maxNightlyPrice: filters.maxPrice,
       amenities: filters.amenities,
       petsAllowed: filters.pets,

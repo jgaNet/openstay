@@ -7,6 +7,7 @@ describe('Search', () => {
     if (search.isFailure()) return;
     expect(search.data.value).toEqual({
       city: 'Lisbon',
+      area: null,
       stay: null,
       guests: 1,
       filters: { maxPrice: null, amenities: [], pets: false },

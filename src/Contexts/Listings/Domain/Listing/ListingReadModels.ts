@@ -22,6 +22,8 @@ export interface ListingView {
   /** The amenities the listing offers, in the order of the fixed list of amenities; none until declared. */
   amenities: string[];
   houseRules: HouseRulesView;
+  /** Where the listing is on the map, in degrees; `null` until its host places it. */
+  location: { latitude: number; longitude: number } | null;
 }
 
 /** The house rules as a screen reads them: what is allowed, and the times of arrival and departure, as HH:MM. */

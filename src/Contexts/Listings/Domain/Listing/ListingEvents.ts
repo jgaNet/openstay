@@ -29,3 +29,6 @@ export class AmenitiesDeclaredEvent extends DomainEvent<{ listingId: string }> {
 
 /** A host declared the house rules of a listing: pets, smoking and events, and the times of arrival and departure. */
 export class HouseRulesDeclaredEvent extends DomainEvent<{ listingId: string }> {}
+
+/** A host placed a listing on the map, or moved it: the place is the one the listing has from then on. */
+export class ListingLocatedEvent extends DomainEvent<{ listingId: string }> {}

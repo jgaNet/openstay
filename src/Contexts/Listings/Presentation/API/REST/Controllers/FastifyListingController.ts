@@ -12,6 +12,7 @@ import { FavouriteListingCommandEvent } from '@Contexts/Listings/Application/Com
 import { UnfavouriteListingCommandEvent } from '@Contexts/Listings/Application/Commands/UnfavouriteListing/UnfavouriteListingCommandEvent';
 import { SetBookingModeCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingMode/SetBookingModeCommandEvent';
 import { PublishListingCommandEvent } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandEvent';
+import { LocateListingCommandEvent } from '@Contexts/Listings/Application/Commands/LocateListing/LocateListingCommandEvent';
 import { SetStayLimitsCommandEvent } from '@Contexts/Listings/Application/Commands/SetStayLimits/SetStayLimitsCommandEvent';
 import { SuspendListingCommandEvent } from '@Contexts/Listings/Application/Commands/SuspendListing/SuspendListingCommandEvent';
 import { GetListingQueryHandler } from '@Contexts/Listings/Application/Queries/GetListing/GetListingQueryHandler';
@@ -49,6 +50,20 @@ export class FastifyListingController {
 
     const operation = req.executionContext.eventBus.publish(
       DescribeListingCommandEvent.set({ ...req.body, listingId: req.params.id }),
+      req.executionContext,
+    );
+    return reply.code(202).send({ operationId: operation.id });
+  }
+
+  /** Accepted at once: the place is checked by the domain when the operation runs; a latitude or a longitude out of range is its error. */
+  async locate(
+    req: FastifyRequest<{ Params: { id: string }; Body: { latitude: number; longitude: number } }>,
+    reply: FastifyReply,
+  ) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const operation = req.executionContext.eventBus.publish(
+      LocateListingCommandEvent.set({ listingId: req.params.id, ...req.body }),
       req.executionContext,
     );
     return reply.code(202).send({ operationId: operation.id });

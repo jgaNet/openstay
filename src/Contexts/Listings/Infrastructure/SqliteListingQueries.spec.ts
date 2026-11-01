@@ -6,7 +6,8 @@ import { Amenities } from '@Contexts/Listings/Domain/Listing/Amenities';
 import { Listing } from '@Contexts/Listings/Domain/Listing/Listing';
 import { ListingDescription } from '@Contexts/Listings/Domain/Listing/ListingDescription';
 import { HouseRules } from '@Contexts/Listings/Domain/Listing/HouseRules';
-import { ListingFilters } from '@Contexts/Listings/Domain/Listing/Ports/IListingQueries';
+import { Location } from '@Contexts/Listings/Domain/Listing/Location';
+import { ListingArea, ListingFilters } from '@Contexts/Listings/Domain/Listing/Ports/IListingQueries';
 import { SqliteListingQueries } from './SqliteListingQueries';
 import { SqliteListings } from './SqliteListings';
 
@@ -51,6 +52,7 @@ async function save(
     nightlyPrice?: number;
     amenities?: AmenityName[];
     pets?: boolean;
+    location?: { latitude: number; longitude: number };
   } = {},
 ): Promise<string> {
   const listing = Listing.create({ hostId: host, description: description(options) });
@@ -70,12 +72,17 @@ async function save(
     if (rules.isFailure()) throw new Error('the house rules are invalid');
     listing.declareHouseRules(host, rules.data);
   }
+  if (options.location) {
+    const place = Location.create(options.location);
+    if (place.isFailure()) throw new Error('the location is invalid');
+    listing.locate(host, place.data);
+  }
   if (!options.draft) listing.publish(host, options.at);
   await listings.save(listing);
   return listing.toSnapshot().id;
 }
 
-describe('SqliteListingQueries.findPublishedInCity', () => {
+describe('SqliteListingQueries.findPublished', () => {
   it('orders by the cheapest nightly price, then the first publication, then id', async () => {
     const host = Id.generate();
     const late = new Date('2027-01-05T10:00:00Z');
@@ -85,7 +92,7 @@ describe('SqliteListingQueries.findPublishedInCity', () => {
     const cheapEarlyA = await save(host, { nightlyPrice: 9000, at: early });
     const cheapEarlyB = await save(host, { nightlyPrice: 9000, at: early });
 
-    const found = await queries.findPublishedInCity('Lisbon', 1, NO_FILTERS);
+    const found = await queries.findPublished({ city: 'Lisbon', area: null }, 1, NO_FILTERS);
 
     const tie = [cheapEarlyA, cheapEarlyB].sort();
     expect(found.map(each => each.id)).toEqual([...tie, cheapLate, dear]);
@@ -104,7 +111,7 @@ describe('SqliteListingQueries.findPublishedInCity', () => {
     archived.archive(host);
     await listings.save(archived);
 
-    const found = await queries.findPublishedInCity('Lisbon', 1, NO_FILTERS);
+    const found = await queries.findPublished({ city: 'Lisbon', area: null }, 1, NO_FILTERS);
 
     expect(found.map(each => each.id)).toEqual([published]);
   });
@@ -114,7 +121,7 @@ describe('SqliteListingQueries.findPublishedInCity', () => {
     const lisbon = await save(host, { city: 'Lisbon' });
     await save(host, { city: 'Porto' });
 
-    const found = await queries.findPublishedInCity('LISBON', 1, NO_FILTERS);
+    const found = await queries.findPublished({ city: 'LISBON', area: null }, 1, NO_FILTERS);
 
     expect(found.map(each => each.id)).toEqual([lisbon]);
   });
@@ -124,10 +131,12 @@ describe('SqliteListingQueries.findPublishedInCity', () => {
     const small = await save(host, { capacity: 2 });
     const large = await save(host, { capacity: 4 });
 
-    expect((await queries.findPublishedInCity('Lisbon', 3, NO_FILTERS)).map(each => each.id)).toEqual([large]);
-    expect((await queries.findPublishedInCity('Lisbon', 2, NO_FILTERS)).map(each => each.id).sort()).toEqual(
-      [small, large].sort(),
-    );
+    expect((await queries.findPublished({ city: 'Lisbon', area: null }, 3, NO_FILTERS)).map(each => each.id)).toEqual([
+      large,
+    ]);
+    expect(
+      (await queries.findPublished({ city: 'Lisbon', area: null }, 2, NO_FILTERS)).map(each => each.id).sort(),
+    ).toEqual([small, large].sort());
   });
 
   it('keeps only the listings at or under the highest nightly price, and keeps their order', async () => {
@@ -137,7 +146,10 @@ describe('SqliteListingQueries.findPublishedInCity', () => {
     const exact = await save(host, { nightlyPrice: 12000, at });
     await save(host, { nightlyPrice: 12001, at });
 
-    const found = await queries.findPublishedInCity('Lisbon', 1, { ...NO_FILTERS, maxNightlyPrice: 12000 });
+    const found = await queries.findPublished({ city: 'Lisbon', area: null }, 1, {
+      ...NO_FILTERS,
+      maxNightlyPrice: 12000,
+    });
 
     expect(found.map(each => each.id)).toEqual([cheap, exact]);
   });
@@ -149,7 +161,7 @@ describe('SqliteListingQueries.findPublishedInCity', () => {
     await save(host, { amenities: ['wifi'], at });
     const bothAndMore = await save(host, { amenities: ['kitchen', 'pool', 'wifi'], at });
 
-    const found = await queries.findPublishedInCity('Lisbon', 1, {
+    const found = await queries.findPublished({ city: 'Lisbon', area: null }, 1, {
       ...NO_FILTERS,
       amenities: ['wifi', 'pool'],
     });
@@ -165,9 +177,11 @@ describe('SqliteListingQueries.findPublishedInCity', () => {
     await save(host, { pets: false, at });
 
     expect(
-      (await queries.findPublishedInCity('Lisbon', 1, { ...NO_FILTERS, petsAllowed: true })).map(each => each.id),
+      (await queries.findPublished({ city: 'Lisbon', area: null }, 1, { ...NO_FILTERS, petsAllowed: true })).map(
+        each => each.id,
+      ),
     ).toEqual([withPets]);
-    expect((await queries.findPublishedInCity('Lisbon', 1, NO_FILTERS)).length).toBe(2);
+    expect((await queries.findPublished({ city: 'Lisbon', area: null }, 1, NO_FILTERS)).length).toBe(2);
   });
 
   it('applies the filters together, and keeps the order they leave', async () => {
@@ -179,12 +193,47 @@ describe('SqliteListingQueries.findPublishedInCity', () => {
     await save(host, { nightlyPrice: 9000, amenities: ['pool'], pets: false, at: early });
     await save(host, { nightlyPrice: 15000, amenities: ['pool'], pets: true, at: early });
 
-    const found = await queries.findPublishedInCity('Lisbon', 1, {
+    const found = await queries.findPublished({ city: 'Lisbon', area: null }, 1, {
       maxNightlyPrice: 9000,
       amenities: ['pool'],
       petsAllowed: true,
     });
 
     expect(found.map(each => each.id)).toEqual([dearEarlier, dearLater]);
+  });
+});
+
+describe('SqliteListingQueries.findPublished by an area', () => {
+  const BOX: ListingArea = { south: 38.7, west: -9.2, north: 38.8, east: -9.1 };
+
+  it('finds the published listings placed inside the box, its edges included, and never one with no location', async () => {
+    const host = Id.generate();
+    const inside = await save(host, { location: { latitude: 38.75, longitude: -9.15 } });
+    const onEdge = await save(host, { location: { latitude: 38.8, longitude: -9.2 } });
+    await save(host, { location: { latitude: 39, longitude: -9.15 } });
+    await save(host, {});
+
+    const found = await queries.findPublished({ city: null, area: BOX }, 1, NO_FILTERS);
+
+    expect(found.map(each => each.id).sort()).toEqual([inside, onEdge].sort());
+  });
+
+  it('narrows by the city too, when a city is given with the area', async () => {
+    const host = Id.generate();
+    const lisbon = await save(host, { city: 'Lisbon', location: { latitude: 38.75, longitude: -9.15 } });
+    await save(host, { city: 'Sintra', location: { latitude: 38.75, longitude: -9.15 } });
+
+    const found = await queries.findPublished({ city: 'lisbon', area: BOX }, 1, NO_FILTERS);
+
+    expect(found.map(each => each.id)).toEqual([lisbon]);
+  });
+
+  it("answers the listing's place as its read model, and null for a listing not yet placed", async () => {
+    const host = Id.generate();
+    const placed = await save(host, { location: { latitude: 38.75, longitude: -9.15 } });
+    const unplaced = await save(host, {});
+
+    expect((await queries.findView(placed))?.location).toEqual({ latitude: 38.75, longitude: -9.15 });
+    expect((await queries.findView(unplaced))?.location).toBeNull();
   });
 });

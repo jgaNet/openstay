@@ -1,5 +1,11 @@
 import { HouseRules } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
-import { SearchFilters } from '@Contexts/Booking/Domain/Search/Search';
+import { SearchArea, SearchFilters } from '@Contexts/Booking/Domain/Search/Search';
+
+/** Where a search looks: a city (trimmed, whatever its case), an area of the map (its edges inclusive), or both. */
+export interface SearchPlace {
+  city: string | null;
+  area: SearchArea | null;
+}
 
 /** A listing as Booking reads it: what a traveller reads of it, and what Booking decides with. Booking's own words, not Listings' aggregate. */
 export interface ListingTerms {
@@ -26,8 +32,8 @@ export interface ListingTerms {
 /**
  * The listings Booking reads, asked of Listings through this port, which Booking owns (ADR 4, ADR 5).
  *
- * Contracts: `findPublishedInCity` answers the published listings of the city, whatever its case, that take that
- * many guests and pass the filters (a highest nightly price, every amenity named, pets when asked; ADR 15), in the
+ * Contracts: `findPublished` answers the published listings of the place (a city, whatever its case, and an area, its
+ * edges inclusive, where a listing with no location is never in an area) that take that many guests and pass the filters (a highest nightly price, every amenity named, pets when asked; ADR 15), in the
  * stated order, the same for everyone — the lowest nightly price first, then the listing first published, then by
  * id. The filters remove listings and never reorder them. The order is kept by the answer, not by the caller: the
  * search never sorts what the port returns, and the contract test of the adapter holds it to this order.
@@ -37,6 +43,6 @@ export interface ListingTerms {
  * A booking reads the listing's booking mode through it the same way, and keeps what it decided.
  */
 export interface IListingTerms {
-  findPublishedInCity(city: string, guests: number, filters: SearchFilters): Promise<ListingTerms[]>;
+  findPublished(place: SearchPlace, guests: number, filters: SearchFilters): Promise<ListingTerms[]>;
   findById(listingId: string): Promise<ListingTerms | null>;
 }

@@ -10,6 +10,7 @@ import {
 import { Amenities } from './Amenities';
 import { BookingMode } from './BookingMode';
 import { HouseRules } from './HouseRules';
+import { Location } from './Location';
 import {
   AmenitiesDeclaredEvent,
   BookingModeSetEvent,
@@ -17,6 +18,7 @@ import {
   ListingArchivedEvent,
   ListingDescribedEvent,
   ListingDraftedEvent,
+  ListingLocatedEvent,
   ListingPublishedEvent,
   ListingSuspendedEvent,
   StayLimitsSetEvent,
@@ -55,6 +57,8 @@ export interface ListingSnapshot {
     checkInFrom: string;
     checkOutBefore: string;
   };
+  /** Where the listing is on the map, in degrees; `null` until its host places it. */
+  location: { latitude: number; longitude: number } | null;
   /** As stored: validated by `fromSnapshot`, never trusted. */
   version: number;
 }
@@ -74,6 +78,7 @@ export class Listing extends AggregateRoot {
   #bookingMode: BookingMode;
   #amenities: Amenities;
   #houseRules: HouseRules;
+  #location: Location | null;
 
   private constructor(
     id: Id,
@@ -86,6 +91,7 @@ export class Listing extends AggregateRoot {
     bookingMode: BookingMode,
     amenities: Amenities,
     houseRules: HouseRules,
+    location: Location | null,
     version: number,
   ) {
     super(id, version);
@@ -98,6 +104,7 @@ export class Listing extends AggregateRoot {
     this.#bookingMode = bookingMode;
     this.#amenities = amenities;
     this.#houseRules = houseRules;
+    this.#location = location;
   }
 
   /** A new listing is a draft. It records that a host drafted it. */
@@ -113,6 +120,7 @@ export class Listing extends AggregateRoot {
       BookingMode.unset(),
       Amenities.unset(),
       HouseRules.unset(),
+      null,
       0,
     );
     listing.record(ListingDraftedEvent.set({ listingId: listing._id.value, hostId: hostId.value }));
@@ -148,6 +156,9 @@ export class Listing extends AggregateRoot {
     const houseRules = HouseRules.create(snapshot.houseRules);
     if (houseRules.isFailure()) throw new Error(`Listing ${snapshot.id} holds invalid house rules`);
 
+    const location = snapshot.location ? Location.create(snapshot.location) : null;
+    if (location && location.isFailure()) throw new Error(`Listing ${snapshot.id} holds an invalid location`);
+
     return new Listing(
       new Id(snapshot.id),
       new Id(snapshot.hostId),
@@ -159,6 +170,7 @@ export class Listing extends AggregateRoot {
       bookingMode.data,
       amenities.data,
       houseRules.data,
+      location ? location.data : null,
       snapshot.version,
     );
   }
@@ -197,6 +209,21 @@ export class Listing extends AggregateRoot {
 
   get houseRules(): HouseRules {
     return this.#houseRules;
+  }
+
+  get location(): Location | null {
+    return this.#location;
+  }
+
+  /** The host places the listing on the map, or moves it, at any time until the listing is archived. */
+  locate(by: Id, location: Location): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+
+    this.#location = location;
+    this.record(ListingLocatedEvent.set({ listingId: this._id.value }));
+    return Result.ok();
   }
 
   /** The host replaces the description, at any time until the listing is archived. */
@@ -326,6 +353,7 @@ export class Listing extends AggregateRoot {
       bookingMode: this.#bookingMode.name,
       amenities: this.#amenities.names,
       houseRules: { ...this.#houseRules.value },
+      location: this.#location ? { ...this.#location.value } : null,
       version: this.version,
     };
   }

@@ -229,3 +229,61 @@ describe('PUT /v1/listings/{id}/amenities and /house-rules', () => {
     expect((await command('PUT', `/listings/${id}/house-rules`, { ...rules, pets: false }, host)).status).toBe('ERROR');
   });
 });
+
+describe('PUT /v1/listings/{id}/location, and a search by an area', () => {
+  it('a host places the listing on the map; its location reads back, and is null until it is placed', async () => {
+    const host = await accountWith('host.location@example.com', ['host']);
+    const id = ((await command('POST', '/listings', flat, host)).result as { id: string }).id;
+
+    expect(await viewOf(id, host)).toMatchObject({ location: null });
+
+    expect((await command('PUT', `/listings/${id}/location`, { latitude: 38.72, longitude: -9.14 }, host)).status).toBe(
+      'SUCCESS',
+    );
+    expect(await viewOf(id, host)).toMatchObject({ location: { latitude: 38.72, longitude: -9.14 } });
+  });
+
+  it('refuses a latitude out of range as the operation error, a body that is not numbers with 400, and a stranger', async () => {
+    const host = await accountWith('host.location.refuse@example.com', ['host']);
+    const stranger = await accountWith('stranger.location@example.com', ['host']);
+    const id = ((await command('POST', '/listings', flat, host)).result as { id: string }).id;
+
+    expect((await command('PUT', `/listings/${id}/location`, { latitude: 91, longitude: 0 }, host)).status).toBe(
+      'ERROR',
+    );
+    expect((await command('PUT', `/listings/${id}/location`, { latitude: 0, longitude: 0 }, stranger)).status).toBe(
+      'ERROR',
+    );
+    expect((await request('PUT', `/listings/${id}/location`, { latitude: '38.7', longitude: 0 }, host)).status).toBe(
+      400,
+    );
+    expect(await viewOf(id, host)).toMatchObject({ location: null });
+  });
+
+  it('finds the published listings inside an area with no city given, and leaves out the ones outside or not placed', async () => {
+    const host = await accountWith('host.area@example.com', ['host']);
+    const inside = ((await command('POST', '/listings', { ...flat, title: 'Inside' }, host)).result as { id: string })
+      .id;
+    const outside = ((await command('POST', '/listings', { ...flat, title: 'Outside' }, host)).result as { id: string })
+      .id;
+    const unplaced = (
+      (await command('POST', '/listings', { ...flat, title: 'Unplaced' }, host)).result as { id: string }
+    ).id;
+    await command('PUT', `/listings/${inside}/location`, { latitude: 38.75, longitude: -9.15 }, host);
+    await command('PUT', `/listings/${outside}/location`, { latitude: 41.15, longitude: -8.61 }, host);
+    for (const id of [inside, outside, unplaced]) await command('POST', `/listings/${id}/publish`, undefined, host);
+
+    const found = await request('GET', '/listings?south=38.7&west=-9.2&north=38.8&east=-9.1');
+    expect(found.status).toBe(200);
+    const ids = ((await found.json()) as { id: string }[]).map(each => each.id);
+    expect(ids).toContain(inside);
+    expect(ids).not.toContain(outside);
+    expect(ids).not.toContain(unplaced);
+
+    const refused = await request('GET', '/listings?south=39&west=-9.2&north=38&east=-9.1');
+    expect(refused.status).toBe(400);
+    expect((await refused.json()) as { message: string }).toMatchObject({
+      message: expect.stringContaining('south'),
+    });
+  });
+});

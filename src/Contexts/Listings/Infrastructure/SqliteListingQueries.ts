@@ -2,7 +2,7 @@ import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDataba
 
 import { AMENITIES, AmenityName } from '@SharedKernel/Domain/Amenities';
 
-import { IListingQueries, ListingFilters } from '@Contexts/Listings/Domain/Listing/Ports/IListingQueries';
+import { IListingQueries, ListingFilters, ListingPlace } from '@Contexts/Listings/Domain/Listing/Ports/IListingQueries';
 import { ListingView } from '@Contexts/Listings/Domain/Listing/ListingReadModels';
 import { CancellationPolicy } from '@Contexts/Listings/Domain/Listing/ListingDescription';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
@@ -27,6 +27,8 @@ type Row = {
   events: number;
   check_in_from: string;
   check_out_before: string;
+  latitude: number | null;
+  longitude: number | null;
 };
 
 /** The listings' read models, read from the table the aggregates are saved to. Created by SqliteListings. */
@@ -45,25 +47,29 @@ export class SqliteListingQueries implements IListingQueries {
     return rows.map(toView);
   }
 
-  async findPublishedInCity(city: string, guests: number, filters: ListingFilters): Promise<ListingView[]> {
+  async findPublished(place: ListingPlace, guests: number, filters: ListingFilters): Promise<ListingView[]> {
     // The order is the port's: cheapest first, then first published, then id. The city and the amenities are
     // matched in JavaScript so that the city's case folds beyond ASCII, which SQLite's lower() does not, and the
-    // amenities are read from their JSON column. The price and the pets are filtered in SQL. Filters only remove.
+    // amenities are read from their JSON column. The price, the pets and the area are filtered in SQL, where the
+    // columns are; a NULL place never satisfies the area's BETWEEN, so a listing with no location is never in one.
+    // Filters only remove.
     const params: number[] = [guests];
     const priceClause = filters.maxNightlyPrice === null ? '' : 'AND nightly_price <= ?';
     if (filters.maxNightlyPrice !== null) params.push(filters.maxNightlyPrice);
     const petsClause = filters.petsAllowed ? 'AND pets = 1' : '';
+    const areaClause = place.area ? 'AND latitude BETWEEN ? AND ? AND longitude BETWEEN ? AND ?' : '';
+    if (place.area) params.push(place.area.south, place.area.north, place.area.west, place.area.east);
     const rows = this.database.connection
       .prepare(
         `SELECT * FROM listings
-          WHERE status = 'published' AND capacity >= ? ${priceClause} ${petsClause}
+          WHERE status = 'published' AND capacity >= ? ${priceClause} ${petsClause} ${areaClause}
           ORDER BY nightly_price ASC, first_published_at ASC, id ASC`,
       )
       .all(...params) as Row[];
-    const wanted = city.toLowerCase();
+    const wanted = place.city === null ? null : place.city.toLowerCase();
     return rows
       .map(toView)
-      .filter(listing => listing.city.toLowerCase() === wanted)
+      .filter(listing => wanted === null || listing.city.toLowerCase() === wanted)
       .filter(listing => filters.amenities.every(name => listing.amenities.includes(name)));
   }
 }
@@ -91,6 +97,8 @@ function toView(row: Row): ListingView {
       checkInFrom: row.check_in_from,
       checkOutBefore: row.check_out_before,
     },
+    location:
+      row.latitude === null || row.longitude === null ? null : { latitude: row.latitude, longitude: row.longitude },
   };
 }
 

@@ -7,6 +7,66 @@ export class SearchNeedsCity extends Exception {
   }
 }
 
+/** A search names a city, an area of the map, or both: one that names neither is refused. */
+export class SearchNeedsCityOrArea extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'SearchNeedsCityOrArea',
+      message: 'A search names a city, an area of the map, or both',
+      context: {},
+    });
+  }
+}
+
+/** An area has all four edges or none: a box with some of them and not all is refused. */
+export class AreaEdgesPartial extends Exception {
+  constructor(edges: unknown) {
+    super({
+      service: 'Booking',
+      type: 'AreaEdgesPartial',
+      message: 'An area has all four edges, south, west, north and east, or none',
+      context: { edges },
+    });
+  }
+}
+
+/** An edge of an area is a number of degrees: a latitude from -90 to 90, or a longitude from -180 to 180. */
+export class InvalidCoordinate extends Exception {
+  constructor(edge: 'south' | 'west' | 'north' | 'east', value: unknown) {
+    super({
+      service: 'Booking',
+      type: 'InvalidCoordinate',
+      message: 'An edge of an area is a number of degrees: a latitude from -90 to 90, a longitude from -180 to 180',
+      context: { [edge]: value },
+    });
+  }
+}
+
+/** The south of an area is not above its north. */
+export class SouthAboveNorth extends Exception {
+  constructor(south: number, north: number) {
+    super({
+      service: 'Booking',
+      type: 'SouthAboveNorth',
+      message: 'The south of an area is not above its north',
+      context: { south, north },
+    });
+  }
+}
+
+/** The west of an area is not east of its east. */
+export class WestEastOfEast extends Exception {
+  constructor(west: number, east: number) {
+    super({
+      service: 'Booking',
+      type: 'WestEastOfEast',
+      message: 'The west of an area is not east of its east',
+      context: { west, east },
+    });
+  }
+}
+
 export class DatesNotPaired extends Exception {
   constructor(checkIn: unknown, checkOut: unknown) {
     super({
