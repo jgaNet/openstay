@@ -38,6 +38,13 @@ const STATUS_COLUMNS = `
   ALTER TABLE bookings ADD COLUMN expires_at TEXT;
 `;
 
+/** The cancellation came last: a booking made before it has none, and is not cancelled. */
+const CANCELLATION_COLUMNS = `
+  ALTER TABLE bookings ADD COLUMN cancelled_by TEXT;
+  ALTER TABLE bookings ADD COLUMN cancelled_at TEXT;
+  ALTER TABLE bookings ADD COLUMN refundable INTEGER;
+`;
+
 /** The sweep looks for the requests still waiting, by when they expire: an index on the two. */
 const WAITING_INDEX = `CREATE INDEX IF NOT EXISTS bookings_waiting ON bookings (status, expires_at);`;
 
@@ -55,6 +62,9 @@ export type BookingRow = {
   made_at: string;
   status: BookingStatus;
   expires_at: string | null;
+  cancelled_by: 'traveller' | 'host' | null;
+  cancelled_at: string | null;
+  refundable: number | null;
   version: number;
 };
 
@@ -69,6 +79,7 @@ export class SqliteBookings implements IBookingRepository {
     connection.exec(BOOKINGS_SCHEMA);
     const columns = (connection.prepare('PRAGMA table_info(bookings)').all() as { name: string }[]).map(c => c.name);
     if (!columns.includes('status')) connection.exec(STATUS_COLUMNS);
+    if (!columns.includes('cancelled_by')) connection.exec(CANCELLATION_COLUMNS);
     connection.exec(WAITING_INDEX);
   }
 
@@ -134,8 +145,21 @@ export class SqliteBookings implements IBookingRepository {
     }
 
     const { changes } = connection
-      .prepare('UPDATE bookings SET status = ?, expires_at = ?, version = ? WHERE id = ? AND version = ?')
-      .run(s.status, s.expiresAt, booking.version + 1, s.id, booking.version);
+      .prepare(
+        `UPDATE bookings
+            SET status = ?, expires_at = ?, cancelled_by = ?, cancelled_at = ?, refundable = ?, version = ?
+          WHERE id = ? AND version = ?`,
+      )
+      .run(
+        s.status,
+        s.expiresAt,
+        s.cancellation?.by ?? null,
+        s.cancellation?.at ?? null,
+        s.cancellation?.refundable ?? null,
+        booking.version + 1,
+        s.id,
+        booking.version,
+      );
     if (changes === 0) return conflict('The booking changed since it was read');
     return Result.ok();
   }
@@ -156,6 +180,10 @@ function toSnapshot(row: BookingRow): BookingSnapshot {
     madeAt: row.made_at,
     status: row.status,
     expiresAt: row.expires_at,
+    cancellation:
+      row.cancelled_by === null || row.cancelled_at === null || row.refundable === null
+        ? null
+        : { by: row.cancelled_by, at: row.cancelled_at, refundable: row.refundable },
     version: row.version,
   };
 }

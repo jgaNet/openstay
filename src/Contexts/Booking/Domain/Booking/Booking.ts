@@ -4,6 +4,7 @@ import { Quote } from '@Contexts/Booking/Domain/Quote/Quote';
 import { QuoteLine, totalOf } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
 
 import {
+  BookingCancelledEvent,
   BookingConfirmedEvent,
   BookingDeclinedEvent,
   BookingRequestAcceptedEvent,
@@ -11,8 +12,10 @@ import {
   BookingRequestExpiredEvent,
 } from './BookingEvents';
 import {
+  BookingNotConfirmed,
   BookingNotRequested,
   ListingNoLongerPublished,
+  NotABookingParty,
   NotTheBookingHost,
   QuoteExpired,
   QuoteNotTheTravellers,
@@ -21,6 +24,7 @@ import {
 } from './BookingExceptions';
 import { BookingStatus } from './BookingReadModels';
 import { IdempotencyKey } from './IdempotencyKey';
+import { CancelledBy, refundableOf } from './Refund';
 
 /** What a booking needs of the listing as it is when it is made: plain values, read through Booking's port. */
 export interface BookedListing {
@@ -29,6 +33,14 @@ export interface BookedListing {
   status: string;
   /** `instant`, or `request` when the stay waits for the host to accept or decline it. */
   bookingMode: string;
+}
+
+/** How a confirmed booking was cancelled: by whom, when, and what it owes back, in cents. */
+export interface Cancellation {
+  by: CancelledBy;
+  /** When it was cancelled, an ISO instant. */
+  at: string;
+  refundable: number;
 }
 
 export interface BookingSnapshot {
@@ -49,6 +61,8 @@ export interface BookingSnapshot {
   status: BookingStatus;
   /** When a request waiting for its host expires, an ISO instant; null for any other booking. */
   expiresAt: string | null;
+  /** Set once a confirmed booking is cancelled; null for any other booking. */
+  cancellation: Cancellation | null;
   version: number;
 }
 
@@ -117,6 +131,7 @@ export class Booking extends AggregateRoot {
         madeAt: at.toISOString(),
         status,
         expiresAt: expiresAt ? expiresAt.toISOString() : null,
+        cancellation: null,
       },
       0,
     );
@@ -185,6 +200,41 @@ export class Booking extends AggregateRoot {
     return Result.ok();
   }
 
+  /**
+   * A confirmed booking is cancelled, by the traveller who made it or the host of its listing, and once only. What is
+   * refundable is decided here, from the booking's own policy and lines, who cancels, and the days before check-in
+   * counted from `at`; the refund is owed, never paid. Records `BookingCancelled`; its nights are freed by the calendar,
+   * in the same transaction.
+   */
+  cancel(by: Id, at: Date = new Date()): IResult<undefined> {
+    const who: CancelledBy | null =
+      this.#snapshot.hostId === by.value ? 'host' : this.#snapshot.travellerId === by.value ? 'traveller' : null;
+    if (who === null) return Result.fail(new NotABookingParty());
+    if (this.#snapshot.status !== 'confirmed') return Result.fail(new BookingNotConfirmed(this.#snapshot.status));
+
+    const refundable = refundableOf({
+      by: who,
+      policy: this.#snapshot.cancellationPolicy,
+      checkIn: this.#snapshot.checkIn,
+      lines: this.#snapshot.lines,
+      at,
+    });
+    this.#snapshot = {
+      ...this.#snapshot,
+      status: 'cancelled',
+      cancellation: { by: who, at: at.toISOString(), refundable },
+    };
+    this.record(
+      BookingCancelledEvent.set({
+        bookingId: this._id.value,
+        listingId: this.listingId,
+        by: who,
+        refundable,
+      }),
+    );
+    return Result.ok();
+  }
+
   /** The sweep expires a request whose time has passed without a decision. Nobody asks for it, so it names no one. */
   expire(at: Date = new Date()): IResult<undefined> {
     if (this.#snapshot.status !== 'requested') return Result.fail(new BookingNotRequested(this.#snapshot.status));
@@ -200,6 +250,7 @@ export class Booking extends AggregateRoot {
       id: this._id.value,
       ...this.#snapshot,
       lines: this.#snapshot.lines.map(line => ({ ...line })),
+      cancellation: this.#snapshot.cancellation ? { ...this.#snapshot.cancellation } : null,
       version: this.version,
     };
   }

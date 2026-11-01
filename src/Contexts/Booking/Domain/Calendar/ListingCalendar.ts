@@ -154,12 +154,12 @@ export class ListingCalendar extends AggregateRoot {
 
   /**
    * The nights a request held are freed: it was declined, or it expired. Only a hold is released; a confirmed booking's
-   * nights are never freed. Records that they were freed, and returns whether any night was: a release that frees
-   * nothing records nothing.
+   * nights are never freed, unless `kept` says the booking was cancelled, the one case where a taken night is released.
+   * Records that they were freed, and returns whether any night was: a release that frees nothing records nothing.
    */
-  release(bookingId: Id): boolean {
+  release(bookingId: Id, { kept = false }: { kept?: boolean } = {}): boolean {
     const freed = [...this.#booked]
-      .filter(([, taken]) => taken.bookingId === bookingId.value && taken.heldUntil !== null)
+      .filter(([, taken]) => taken.bookingId === bookingId.value && (kept || taken.heldUntil !== null))
       .map(([night]) => night)
       .sort();
     if (freed.length === 0) return false;

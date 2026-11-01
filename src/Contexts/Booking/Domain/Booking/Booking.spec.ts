@@ -5,7 +5,14 @@ import { QuoteStay } from '@Contexts/Booking/Domain/Quote/QuoteStay';
 
 import { Booking, BookedListing } from './Booking';
 import { IdempotencyKey } from './IdempotencyKey';
-import { BookingNotRequested, NotTheBookingHost, RequestExpired, RequestNotExpired } from './BookingExceptions';
+import {
+  BookingNotConfirmed,
+  BookingNotRequested,
+  NotABookingParty,
+  NotTheBookingHost,
+  RequestExpired,
+  RequestNotExpired,
+} from './BookingExceptions';
 
 const quotedAt = new Date('2027-03-01T10:00:00Z');
 const traveller = new Id('traveller-1');
@@ -157,5 +164,61 @@ describe('Booking', () => {
     expect(IdempotencyKey.from('x'.repeat(256)).isFailure()).toBe(true);
     expect(IdempotencyKey.from(7).isFailure()).toBe(true);
     expect(IdempotencyKey.from('x'.repeat(255)).isSuccess()).toBe(true);
+  });
+});
+
+describe('A confirmed booking is cancelled once, by its traveller or its host', () => {
+  const stranger = new Id('stranger-1');
+  // The stay is 3 nights; the cancellation of 2027-03-01 is 1 day before check-in on 2027-03-02.
+  const confirmed = () => made(instant);
+
+  it('is cancelled by its traveller, who is told what is refundable, and records it', () => {
+    const booking = confirmed();
+    booking.pullDomainEvents();
+    expect(booking.cancel(traveller, at).isSuccess()).toBe(true);
+
+    expect(booking.toSnapshot()).toMatchObject({
+      status: 'cancelled',
+      cancellation: { by: 'traveller', at: at.toISOString(), refundable: 35000 },
+    });
+    expect(booking.statusAt(new Date('2027-06-01T00:00:00Z'))).toBe('cancelled');
+    expect(booking.pullDomainEvents().map(event => event.constructor.name)).toEqual(['BookingCancelledEvent']);
+  });
+
+  it('is cancelled by the host of its listing, and everything is refundable', () => {
+    const booking = confirmed();
+    expect(booking.cancel(host, at).isSuccess()).toBe(true);
+    expect(booking.toSnapshot().cancellation).toEqual({
+      by: 'host',
+      at: at.toISOString(),
+      refundable: 35000,
+    });
+  });
+
+  it('is refused for anyone who is neither its traveller nor its host', () => {
+    const booking = confirmed();
+    expect(booking.cancel(stranger, at).error).toBeInstanceOf(NotABookingParty);
+    expect(booking.toSnapshot().status).toBe('confirmed');
+  });
+
+  it('is cancelled once only: a second cancellation is refused and changes nothing', () => {
+    const booking = confirmed();
+    booking.cancel(traveller, at);
+    const once = booking.toSnapshot();
+    expect(booking.cancel(host, at).error).toBeInstanceOf(BookingNotConfirmed);
+    expect(booking.toSnapshot()).toEqual(once);
+  });
+
+  it('is refused for a request still waiting for its host', () => {
+    const request = made(onRequest);
+    expect(request.cancel(traveller, at).error).toBeInstanceOf(BookingNotConfirmed);
+  });
+
+  it('keeps the cancellation it was stored with, and records nothing when rebuilt', () => {
+    const booking = confirmed();
+    booking.cancel(traveller, at);
+    const rebuilt = Booking.fromSnapshot({ ...booking.toSnapshot(), version: 2 });
+    expect(rebuilt.pullDomainEvents()).toEqual([]);
+    expect(rebuilt.toSnapshot().cancellation).toEqual(booking.toSnapshot().cancellation);
   });
 });

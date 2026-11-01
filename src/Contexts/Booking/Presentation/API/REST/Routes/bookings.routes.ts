@@ -6,12 +6,13 @@ import { FastifyBookingController } from '@Contexts/Booking/Presentation/API/RES
 import {
   BookStayBodySchema,
   BookStayResSchema,
+  CancelBookingResSchema,
   DecideBookingRequestResSchema,
   GetBookingResSchema,
   ListBookingsResSchema,
 } from '@Contexts/Booking/Presentation/API/REST/Routes/bookings.routes.schema';
 
-/** Mounted at the root: a traveller books from a quote, the host accepts or declines a request, and the traveller and the host read the bookings, at the paths below. */
+/** Mounted at the root: a traveller books from a quote, the host accepts or declines a request, either party cancels a confirmed booking, and the traveller and the host read the bookings, at the paths below. */
 export const bookingRoutes = function (
   fastify: FastifyInstance,
   { bookingModule }: { bookingModule: Module },
@@ -35,6 +36,12 @@ export const bookingRoutes = function (
     '/bookings/:id/decline',
     { schema: { tags: ['bookings'], response: DecideBookingRequestResSchema } },
     controller.decline.bind(controller),
+  );
+
+  fastify.post(
+    '/bookings/:id/cancel',
+    { schema: { tags: ['bookings'], response: CancelBookingResSchema } },
+    controller.cancel.bind(controller),
   );
 
   fastify.get(

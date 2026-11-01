@@ -51,5 +51,11 @@ function toView(row: BookingRow, at: Date = new Date()): BookingView {
     cancellationPolicy: row.cancellation_policy,
     status,
     ...(status === 'requested' && row.expires_at ? { expiresAt: row.expires_at } : {}),
+    ...(status === 'cancelled' && row.cancelled_by && row.cancelled_at && row.refundable !== null
+      ? {
+          cancellation: { by: row.cancelled_by, at: row.cancelled_at, refundable: row.refundable },
+          refund: { amount: row.refundable, status: 'owed' as const },
+        }
+      : {}),
   };
 }

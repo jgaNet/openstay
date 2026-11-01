@@ -91,3 +91,26 @@ export class RequestNotExpired extends Exception {
     });
   }
 }
+
+/** A booking is cancelled by the traveller who made it, or by the host of its listing, and by nobody else. */
+export class NotABookingParty extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'NotABookingParty',
+      message: 'Only the traveller who made a booking, or the host of its listing, cancels it',
+    });
+  }
+}
+
+/** Only a confirmed booking is cancelled, and only once: this one is not confirmed any more. */
+export class BookingNotConfirmed extends Exception {
+  constructor(status: string) {
+    super({
+      service: 'Booking',
+      type: 'BookingNotConfirmed',
+      message: 'Only a confirmed booking is cancelled, and only once',
+      context: { status },
+    });
+  }
+}

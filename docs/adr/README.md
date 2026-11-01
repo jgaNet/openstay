@@ -13,6 +13,7 @@ why, what it costs, and when to revisit it.
 | [6](0006-booking-quotes-from-frozen-terms-and-asks-accounts-who-travels.md) | Booking gives a quote from the listing's terms as they are then, and asks Accounts whether the caller is a traveller through a port it owns; the tourist tax is a term of the listing |
 | [7](0007-a-booking-is-its-own-aggregate-and-the-calendar-keeps-which-booking-took-which-night.md) | A booking is its own aggregate; the calendar keeps which booking took which night; the booking and the nights are one transaction |
 | [8](0008-requests-hold-their-nights-until-decided.md) | A request holds its nights until its host decides or its time runs out; the calendar frees them by time, and a sweep records the expiry |
+| [9](0009-a-confirmed-booking-is-cancelled-once-and-what-it-owes-is-owed-not-refunded.md) | A confirmed booking is cancelled once, by its traveller or its host; the booking decides what is owed back, the calendar frees its nights, and a refund stays owed until payments exist |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

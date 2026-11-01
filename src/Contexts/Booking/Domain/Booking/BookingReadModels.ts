@@ -2,9 +2,23 @@ import { QuoteLine } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
 
 /**
  * Where a booking is. `requested` is a request waiting for its host; `confirmed` is a stay that is kept; `declined` is a
- * request its host declined; `expired` is a request nobody decided in time. A request past its time reads as `expired`.
+ * request its host declined; `expired` is a request nobody decided in time; `cancelled` is a confirmed stay cancelled
+ * by its traveller or its host. A request past its time reads as `expired`.
  */
-export type BookingStatus = 'requested' | 'confirmed' | 'declined' | 'expired';
+export type BookingStatus = 'requested' | 'confirmed' | 'declined' | 'expired' | 'cancelled';
+
+/**
+ * What a cancellation owes back. Only `owed` exists: nothing is paid through OpenStay yet, so nothing is refunded, and
+ * a refund becomes `refunded` only when a payment reaches it.
+ */
+export type RefundStatus = 'owed';
+
+/** A cancelled booking: who cancelled it, when, and what the cancellation says is refundable, in cents. */
+export interface CancellationView {
+  by: 'traveller' | 'host';
+  at: string;
+  refundable: number;
+}
 
 /** A booking as a screen reads it: the stay, and the lines and policy it was booked with, kept as the quote showed them. */
 export interface BookingView {
@@ -21,4 +35,8 @@ export interface BookingView {
   status: BookingStatus;
   /** Only a request waiting for its host has one: the moment it expires if nobody decides. */
   expiresAt?: string;
+  /** Only a cancelled booking has one: who cancelled it, when, and what is refundable. */
+  cancellation?: CancellationView;
+  /** Only a cancelled booking has one: what is owed back, and that it is owed, not refunded. */
+  refund?: { amount: number; status: RefundStatus };
 }
