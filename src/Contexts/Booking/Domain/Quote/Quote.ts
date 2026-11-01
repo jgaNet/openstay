@@ -10,6 +10,7 @@ import {
   StayLengthOutOfLimits,
 } from '@Contexts/Booking/Domain/Quote/QuoteExceptions';
 import { StayQuotedEvent } from '@Contexts/Booking/Domain/Quote/Events/QuoteEvents';
+import { HouseRules } from '@Contexts/Booking/Domain/HouseRules';
 
 /** Whom a line of the quote is for: the host, the city (external) or the platform. */
 export type QuotedFor = 'host' | 'external' | 'platform';
@@ -31,6 +32,7 @@ export interface QuoteTerms {
   cancellationPolicy: string;
   minNights: number;
   maxNights: number;
+  houseRules: HouseRules;
 }
 
 /** What a quote is asked with. `at` is the moment it is given; `blockedNights` are the nights of the stay not free. */
@@ -57,6 +59,7 @@ export interface QuoteSnapshot {
   lines: QuoteLine[];
   total: number;
   cancellationPolicy: string;
+  houseRules: HouseRules;
   createdAt: string;
   validUntil: string;
 }
@@ -72,6 +75,7 @@ export class Quote extends AggregateRoot {
   readonly #guests: number;
   readonly #lines: QuoteLine[];
   readonly #cancellationPolicy: string;
+  readonly #houseRules: HouseRules;
   readonly #createdAt: Date;
   readonly #validUntil: Date;
 
@@ -83,6 +87,7 @@ export class Quote extends AggregateRoot {
     guests: number;
     lines: QuoteLine[];
     cancellationPolicy: string;
+    houseRules: HouseRules;
     createdAt: Date;
     validUntil: Date;
   }) {
@@ -93,6 +98,7 @@ export class Quote extends AggregateRoot {
     this.#guests = fields.guests;
     this.#lines = fields.lines;
     this.#cancellationPolicy = fields.cancellationPolicy;
+    this.#houseRules = fields.houseRules;
     this.#createdAt = fields.createdAt;
     this.#validUntil = fields.validUntil;
   }
@@ -134,6 +140,7 @@ export class Quote extends AggregateRoot {
       guests,
       lines,
       cancellationPolicy: terms.cancellationPolicy,
+      houseRules: { ...terms.houseRules },
       createdAt: at,
       validUntil: new Date(at.getTime() + ttlSeconds * 1000),
     });
@@ -165,6 +172,7 @@ export class Quote extends AggregateRoot {
       lines: this.#lines.map(line => ({ ...line })),
       total: this.#lines.reduce((sum, line) => sum + line.amount, 0),
       cancellationPolicy: this.#cancellationPolicy,
+      houseRules: { ...this.#houseRules },
       createdAt: this.#createdAt.toISOString(),
       validUntil: this.#validUntil.toISOString(),
     };

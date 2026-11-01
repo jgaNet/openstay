@@ -1,3 +1,5 @@
+import { HouseRules } from '@Contexts/Booking/Domain/HouseRules';
+
 /**
  * A listing's terms as Booking reads them, in Booking's words: what a stay at it would cost, under which
  * conditions, between which nights, and who hosts it. Booking owns this shape; the adapter that answers it
@@ -16,6 +18,8 @@ export interface ListingTerms {
   minNights: number;
   maxNights: number;
   touristTax: number;
+  /** The house rules as the listing states them now: a quote copies them when it is given. */
+  houseRules: HouseRules;
   /** How the listing confirms bookings: `instant`, at once, or `request`, when its host decides. */
   bookingMode: string;
 }

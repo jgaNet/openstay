@@ -47,6 +47,30 @@ export const TouristTaxBodySchema = {
   properties: { perGuestPerNight: { type: 'number' } },
 };
 
+export const AmenitiesBodySchema = {
+  type: 'object',
+  required: ['amenities'],
+  properties: { amenities: { type: 'array', items: { type: 'string' } } },
+};
+
+export const HouseRulesBodySchema = {
+  type: 'object',
+  required: ['pets', 'smoking', 'events', 'checkInFrom', 'checkOutBefore'],
+  properties: {
+    pets: { type: 'boolean' },
+    smoking: { type: 'boolean' },
+    events: { type: 'boolean' },
+    checkInFrom: { type: 'string' },
+    checkOutBefore: { type: 'string' },
+  },
+};
+
+export const HouseRulesResSchema = {
+  type: 'object',
+  required: ['pets', 'smoking', 'events', 'checkInFrom', 'checkOutBefore'],
+  properties: HouseRulesBodySchema.properties,
+};
+
 export const IdResSchema = {
   type: 'object',
   required: ['id'],
@@ -55,7 +79,18 @@ export const IdResSchema = {
 
 export const ListingResSchema = {
   type: 'object',
-  required: ['id', 'hostId', ...DescriptionRequired, 'status', 'minNights', 'maxNights', 'touristTax', 'bookingMode'],
+  required: [
+    'id',
+    'hostId',
+    ...DescriptionRequired,
+    'status',
+    'minNights',
+    'maxNights',
+    'touristTax',
+    'bookingMode',
+    'amenities',
+    'houseRules',
+  ],
   properties: {
     id: { type: 'string' },
     hostId: { type: 'string' },
@@ -64,5 +99,7 @@ export const ListingResSchema = {
     ...StayLimitProperties,
     touristTax: { type: 'number' },
     bookingMode: { type: 'string', enum: ['instant', 'request'] },
+    amenities: { type: 'array', items: { type: 'string' } },
+    houseRules: HouseRulesResSchema,
   },
 };

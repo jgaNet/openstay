@@ -21,9 +21,14 @@ import {
 } from '@Contexts/Listings/Domain/Listing/ListingExceptions';
 import { StayLimitsFields } from '@Contexts/Listings/Domain/Listing/StayLimits';
 import { TouristTaxFields } from '@Contexts/Listings/Domain/Listing/TouristTax';
+import { HouseRulesFields } from '@Contexts/Listings/Domain/Listing/HouseRules';
 import {
   ArchiveListingCommandEvent,
   ArchiveListingCommandHandler,
+  DeclareAmenitiesCommandEvent,
+  DeclareAmenitiesCommandHandler,
+  DeclareHouseRulesCommandEvent,
+  DeclareHouseRulesCommandHandler,
   DescribeListingCommandEvent,
   DeclareTouristTaxCommandEvent,
   DeclareTouristTaxCommandHandler,
@@ -102,6 +107,31 @@ export class ListingController {
     const result = await answerAtOnce(
       this.#module.getCommand(DeclareTouristTaxCommandHandler),
       DeclareTouristTaxCommandEvent.set({ id: req.params.id, perGuestPerNight: req.body.perGuestPerNight }),
+      req.executionContext,
+    );
+    return this.answerNoContent(reply, result);
+  }
+
+  async declareAmenities(
+    req: FastifyRequest<{ Params: { id: string }; Body: { amenities: string[] } }>,
+    reply: FastifyReply,
+  ) {
+    const result = await answerAtOnce(
+      this.#module.getCommand(DeclareAmenitiesCommandHandler),
+      DeclareAmenitiesCommandEvent.set({ id: req.params.id, amenities: req.body.amenities }),
+      req.executionContext,
+    );
+    return this.answerNoContent(reply, result);
+  }
+
+  async declareHouseRules(
+    req: FastifyRequest<{ Params: { id: string }; Body: HouseRulesFields }>,
+    reply: FastifyReply,
+  ) {
+    const { pets, smoking, events, checkInFrom, checkOutBefore } = req.body;
+    const result = await answerAtOnce(
+      this.#module.getCommand(DeclareHouseRulesCommandHandler),
+      DeclareHouseRulesCommandEvent.set({ id: req.params.id, pets, smoking, events, checkInFrom, checkOutBefore }),
       req.executionContext,
     );
     return this.answerNoContent(reply, result);

@@ -7,6 +7,7 @@ import {
 import { IListingTermsQueries, ListingTermsRecord } from '@Contexts/Listings/Domain/Listing/Ports/IListingTermsQueries';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 import { seenBy } from '@Contexts/Listings/Domain/Listing/ListingVisibility';
+import { inCatalogueOrder } from '@Contexts/Listings/Domain/Listing/Amenities';
 
 import type { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
 
@@ -24,10 +25,16 @@ type ViewRow = {
   max_nights: number;
   tourist_tax: number;
   booking_mode: string;
+  amenities: string;
+  house_pets: number;
+  house_smoking: number;
+  house_events: number;
+  house_check_in_from: string;
+  house_check_out_before: string;
 };
 
 const COLUMNS =
-  'id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, min_nights, max_nights, tourist_tax, booking_mode';
+  'id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, min_nights, max_nights, tourist_tax, booking_mode, amenities, house_pets, house_smoking, house_events, house_check_in_from, house_check_out_before';
 
 /** What screens read of listings, from the reader connection: committed rows only. */
 export class SqliteListingQueries implements IListingQueries, IPublishedListingQueries, IListingTermsQueries {
@@ -92,5 +99,13 @@ function toView(row: ViewRow): ListingView {
     maxNights: Number(row.max_nights),
     touristTax: Number(row.tourist_tax),
     bookingMode: row.booking_mode,
+    amenities: inCatalogueOrder(JSON.parse(row.amenities) as string[]),
+    houseRules: {
+      pets: Number(row.house_pets) === 1,
+      smoking: Number(row.house_smoking) === 1,
+      events: Number(row.house_events) === 1,
+      checkInFrom: row.house_check_in_from,
+      checkOutBefore: row.house_check_out_before,
+    },
   };
 }

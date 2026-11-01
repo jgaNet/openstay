@@ -82,6 +82,8 @@ describe('the listings API', () => {
       maxNights: 365,
       touristTax: 0,
       bookingMode: 'instant',
+      amenities: [],
+      houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
     });
 
     expect((await call(api, 'PUT', `/listings/${id}`, { ...flat, title: 'Renamed' }, host)).status).toBe(204);
@@ -93,6 +95,45 @@ describe('the listings API', () => {
     const archived = await call(api, 'GET', `/listings/${id}`, undefined, host);
     expect(archived.body).toMatchObject({ title: 'Renamed', status: 'archived' });
     expect((await call(api, 'PUT', `/listings/${id}`, flat, host)).status).toBe(409);
+  });
+
+  it('lets a host declare the amenities and the house rules of a listing, and answers them as declared', async () => {
+    const api = await boot();
+    const host = await signUpAndIn(api, 'host@example.com', ['host']);
+    const other = await signUpAndIn(api, 'other-host@example.com', ['host']);
+    const id = (await call(api, 'POST', '/listings', flat, host)).body.id;
+    const rules = { pets: true, smoking: false, events: false, checkInFrom: '14:00', checkOutBefore: '10:30' };
+
+    expect(
+      (await call(api, 'PUT', `/listings/${id}/amenities`, { amenities: ['pool', 'wifi', 'kitchen'] }, host)).status,
+    ).toBe(204);
+    expect((await call(api, 'PUT', `/listings/${id}/house-rules`, rules, host)).status).toBe(204);
+
+    const read = await call(api, 'GET', `/listings/${id}`, undefined, host);
+    expect(read.body).toMatchObject({ amenities: ['wifi', 'kitchen', 'pool'], houseRules: rules });
+
+    expect((await call(api, 'PUT', `/listings/${id}/amenities`, { amenities: [] }, host)).status).toBe(204);
+    expect((await call(api, 'GET', `/listings/${id}`, undefined, host)).body.amenities).toEqual([]);
+
+    const unknown = await call(api, 'PUT', `/listings/${id}/amenities`, { amenities: ['sauna'] }, host);
+    expect(unknown.status).toBe(422);
+    expect(unknown.body.message).toBe('An amenity is one of the list the application offers');
+    expect((await call(api, 'PUT', `/listings/${id}/amenities`, { amenities: ['wifi', 'wifi'] }, host)).status).toBe(
+      422,
+    );
+    expect(
+      (await call(api, 'PUT', `/listings/${id}/house-rules`, { ...rules, checkInFrom: '25:00' }, host)).status,
+    ).toBe(422);
+    expect(
+      (await call(api, 'PUT', `/listings/${id}/house-rules`, { ...rules, checkOutBefore: 'noon' }, host)).status,
+    ).toBe(422);
+    expect((await call(api, 'PUT', `/listings/${id}/house-rules`, { ...rules, pets: 'yes' }, host)).status).toBe(400);
+
+    expect((await call(api, 'POST', `/listings/${id}/publish`, undefined, host)).status).toBe(204);
+    expect((await call(api, 'PUT', `/listings/${id}/amenities`, { amenities: ['wifi'] }, other)).status).toBe(403);
+
+    expect((await call(api, 'POST', `/listings/${id}/archive`, undefined, host)).status).toBe(204);
+    expect((await call(api, 'PUT', `/listings/${id}/house-rules`, rules, host)).status).toBe(409);
   });
 
   it('refuses an account that is not a host, and an invalid description with the rule that refused it', async () => {

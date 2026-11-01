@@ -1,4 +1,5 @@
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
+import { HouseRulesFields } from '@Contexts/Listings/Domain/Listing/HouseRules';
 
 /** The fields a host describes a listing with, as the request sent them: whether each is allowed is the value object's to say. */
 export interface DescriptionFields {
@@ -21,5 +22,7 @@ export interface ListingSnapshot extends DescriptionFields {
   maxNights: number;
   touristTax: number;
   bookingMode: string;
+  amenities: string[];
+  houseRules: HouseRulesFields;
   version: number;
 }

@@ -1,3 +1,5 @@
+import { HouseRulesSchema } from '@Contexts/Booking/Presentation/API/REST/Routes/houseRules.schema';
+
 // The shapes of the body and the answers, by type and by required fields only: whether a quote may be booked, or a key
 // is usable, is the domain's to refuse, with its own name, not the schema's.
 
@@ -39,6 +41,7 @@ export const BookingResSchema = {
     'lines',
     'total',
     'cancellationPolicy',
+    'houseRules',
     'status',
   ],
   properties: {
@@ -63,6 +66,7 @@ export const BookingResSchema = {
     },
     total: { type: 'number' },
     cancellationPolicy: { type: 'string' },
+    houseRules: HouseRulesSchema,
     status: { type: 'string', enum: ['requested', 'confirmed', 'declined', 'expired', 'cancelled'] },
     expiresAt: { type: 'string' },
     cancellation: {

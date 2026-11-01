@@ -15,8 +15,9 @@ export class SqliteQuoteRepository implements IQuoteRepository {
       this.db.writer
         .prepare(
           `INSERT INTO quotes (id, listing_id, traveller_id, check_in, check_out, guests, nights, lines, total,
-             cancellation_policy, created_at, valid_until)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             cancellation_policy, house_pets, house_smoking, house_events, house_check_in_from, house_check_out_before,
+             created_at, valid_until)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           s.id,
@@ -29,6 +30,11 @@ export class SqliteQuoteRepository implements IQuoteRepository {
           JSON.stringify(s.lines),
           s.total,
           s.cancellationPolicy,
+          s.houseRules.pets ? 1 : 0,
+          s.houseRules.smoking ? 1 : 0,
+          s.houseRules.events ? 1 : 0,
+          s.houseRules.checkInFrom,
+          s.houseRules.checkOutBefore,
           s.createdAt,
           s.validUntil,
         );

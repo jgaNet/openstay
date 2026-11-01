@@ -21,6 +21,11 @@ type BookingRow = {
   lines: string;
   total: number;
   cancellation_policy: string;
+  house_pets: number;
+  house_smoking: number;
+  house_events: number;
+  house_check_in_from: string;
+  house_check_out_before: string;
   idempotency_key: string | null;
   status: string;
   expires_at: string | null;
@@ -75,8 +80,9 @@ export class SqliteBookingRepository implements IBookingRepository {
         this.db.writer
           .prepare(
             `INSERT INTO bookings (id, quote_id, listing_id, host_id, traveller_id, check_in, check_out, guests, lines,
-               total, cancellation_policy, idempotency_key, status, expires_at, created_at, version)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+               total, cancellation_policy, house_pets, house_smoking, house_events, house_check_in_from,
+               house_check_out_before, idempotency_key, status, expires_at, created_at, version)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
           )
           .run(
             s.id,
@@ -90,6 +96,11 @@ export class SqliteBookingRepository implements IBookingRepository {
             JSON.stringify(s.lines),
             s.total,
             s.cancellationPolicy,
+            s.houseRules.pets ? 1 : 0,
+            s.houseRules.smoking ? 1 : 0,
+            s.houseRules.events ? 1 : 0,
+            s.houseRules.checkInFrom,
+            s.houseRules.checkOutBefore,
             s.idempotencyKey ?? null,
             s.status,
             s.expiresAt ?? null,
@@ -139,6 +150,13 @@ function toSnapshot(row: BookingRow, history: BookingStep[]): BookingSnapshot {
     lines: JSON.parse(row.lines) as BookingLine[],
     total: Number(row.total),
     cancellationPolicy: row.cancellation_policy,
+    houseRules: {
+      pets: Number(row.house_pets) === 1,
+      smoking: Number(row.house_smoking) === 1,
+      events: Number(row.house_events) === 1,
+      checkInFrom: row.house_check_in_from,
+      checkOutBefore: row.house_check_out_before,
+    },
     idempotencyKey: row.idempotency_key ?? undefined,
     status: row.status as BookingStatus,
     expiresAt: row.expires_at ?? undefined,

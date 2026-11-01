@@ -16,6 +16,7 @@ const listing = (id: string, nightlyPrice: number): PublishedListing => ({
   nightlyPrice,
   cleaningFee: 500,
   cancellationPolicy: 'strict',
+  houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
   status: ListingStatus.PUBLISHED,
   minNights: 2,
   maxNights: 30,
@@ -75,6 +76,7 @@ describe('ListingsTerms', () => {
         maxNights: 30,
         touristTax: 150,
         bookingMode: 'request',
+        houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
       },
     ]);
   });

@@ -13,6 +13,7 @@ import {
 } from '@Contexts/Booking/Domain/Booking/Events/BookingEvents';
 import { CancelledBy, refundableAmount } from '@Contexts/Booking/Domain/Booking/Refund';
 import { BookingStep } from '@Contexts/Booking/Domain/Booking/BookingHistory';
+import { HouseRules } from '@Contexts/Booking/Domain/HouseRules';
 import {
   IdempotencyKeyInvalid,
   ListingNotPublished,
@@ -40,6 +41,7 @@ export interface BookingRequest {
   guests: number;
   lines: BookingLine[];
   cancellationPolicy: string;
+  houseRules: HouseRules;
   quoteValidUntil: Date;
   listingPublished: boolean;
   idempotencyKey?: string;
@@ -65,6 +67,7 @@ export interface BookingSnapshot {
   lines: BookingLine[];
   total: number;
   cancellationPolicy: string;
+  houseRules: HouseRules;
   idempotencyKey?: string;
   status: BookingStatus;
   expiresAt?: string;
@@ -100,6 +103,7 @@ export class Booking extends AggregateRoot {
   readonly #guests: number;
   readonly #lines: BookingLine[];
   readonly #cancellationPolicy: string;
+  readonly #houseRules: HouseRules;
   readonly #idempotencyKey?: string;
   readonly #createdAt: Date;
   readonly #expiresAt?: Date;
@@ -118,6 +122,7 @@ export class Booking extends AggregateRoot {
     guests: number;
     lines: BookingLine[];
     cancellationPolicy: string;
+    houseRules: HouseRules;
     idempotencyKey?: string;
     status: BookingStatus;
     expiresAt?: Date;
@@ -134,6 +139,7 @@ export class Booking extends AggregateRoot {
     this.#guests = fields.guests;
     this.#lines = fields.lines;
     this.#cancellationPolicy = fields.cancellationPolicy;
+    this.#houseRules = fields.houseRules;
     this.#idempotencyKey = fields.idempotencyKey;
     this.#status = fields.status;
     this.#expiresAt = fields.expiresAt;
@@ -187,6 +193,7 @@ export class Booking extends AggregateRoot {
       guests: snapshot.guests,
       lines: snapshot.lines,
       cancellationPolicy: snapshot.cancellationPolicy,
+      houseRules: { ...snapshot.houseRules },
       idempotencyKey: snapshot.idempotencyKey,
       status: snapshot.status,
       expiresAt: snapshot.expiresAt ? new Date(snapshot.expiresAt) : undefined,
@@ -212,6 +219,7 @@ export class Booking extends AggregateRoot {
       lines: this.#lines.map(line => ({ ...line })),
       total: this.#lines.reduce((sum, line) => sum + line.amount, 0),
       cancellationPolicy: this.#cancellationPolicy,
+      houseRules: { ...this.#houseRules },
       idempotencyKey: this.#idempotencyKey,
       status: this.#status,
       expiresAt: this.#expiresAt?.toISOString(),
@@ -377,8 +385,18 @@ export class Booking extends AggregateRoot {
   }
 
   private static fresh(request: BookingRequest, at: Date, status: BookingStatus, expiresAt: Date | undefined): Booking {
-    const { quoteId, listingId, hostId, travellerId, stay, guests, lines, cancellationPolicy, idempotencyKey } =
-      request;
+    const {
+      quoteId,
+      listingId,
+      hostId,
+      travellerId,
+      stay,
+      guests,
+      lines,
+      cancellationPolicy,
+      houseRules,
+      idempotencyKey,
+    } = request;
     // A request is made by its traveller; a booking confirmed at once is made by nobody.
     const madeBy = status === BookingStatus.REQUESTED ? travellerId : null;
     return new Booking({
@@ -393,6 +411,7 @@ export class Booking extends AggregateRoot {
       guests,
       lines: lines.map(line => ({ ...line })),
       cancellationPolicy,
+      houseRules: { ...houseRules },
       idempotencyKey,
       status,
       expiresAt,

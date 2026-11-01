@@ -1,4 +1,5 @@
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
+import { HouseRulesFields } from '@Contexts/Listings/Domain/Listing/HouseRules';
 
 /**
  * A published listing as another context reads it, in Listings' own words: its terms and its state, and
@@ -18,6 +19,7 @@ export interface PublishedListing {
   maxNights: number;
   touristTax: number;
   bookingMode: string;
+  houseRules: HouseRulesFields;
 }
 
 /**

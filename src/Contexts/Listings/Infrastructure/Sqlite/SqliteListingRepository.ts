@@ -22,6 +22,12 @@ type ListingRow = {
   max_nights: number;
   tourist_tax: number;
   booking_mode: string;
+  amenities: string;
+  house_pets: number;
+  house_smoking: number;
+  house_events: number;
+  house_check_in_from: string;
+  house_check_out_before: string;
   version: number;
 };
 
@@ -52,14 +58,21 @@ export class SqliteListingRepository implements IListingRepository {
       snapshot.maxNights,
       snapshot.touristTax,
       snapshot.bookingMode,
+      JSON.stringify(snapshot.amenities),
+      snapshot.houseRules.pets ? 1 : 0,
+      snapshot.houseRules.smoking ? 1 : 0,
+      snapshot.houseRules.events ? 1 : 0,
+      snapshot.houseRules.checkInFrom,
+      snapshot.houseRules.checkOutBefore,
     ];
     try {
       if (version === 0) {
         this.db.writer
           .prepare(
             `INSERT INTO listings (host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy,
-               status, created_at, first_published_at, min_nights, max_nights, tourist_tax, booking_mode, id, version)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+               status, created_at, first_published_at, min_nights, max_nights, tourist_tax, booking_mode, amenities,
+               house_pets, house_smoking, house_events, house_check_in_from, house_check_out_before, id, version)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
           .run(...values, id, 1);
         return Result.ok();
@@ -69,7 +82,8 @@ export class SqliteListingRepository implements IListingRepository {
         .prepare(
           `UPDATE listings SET host_id = ?, title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?,
              cancellation_policy = ?, status = ?, created_at = ?, first_published_at = ?, min_nights = ?,
-             max_nights = ?, tourist_tax = ?, booking_mode = ?, version = ?
+             max_nights = ?, tourist_tax = ?, booking_mode = ?, amenities = ?, house_pets = ?, house_smoking = ?,
+             house_events = ?, house_check_in_from = ?, house_check_out_before = ?, version = ?
            WHERE id = ? AND version = ?`,
         )
         .run(...values, version + 1, id, version);
@@ -103,6 +117,14 @@ function toSnapshot(row: ListingRow): ListingSnapshot {
     maxNights: Number(row.max_nights),
     touristTax: Number(row.tourist_tax),
     bookingMode: row.booking_mode,
+    amenities: JSON.parse(row.amenities) as string[],
+    houseRules: {
+      pets: Number(row.house_pets) === 1,
+      smoking: Number(row.house_smoking) === 1,
+      events: Number(row.house_events) === 1,
+      checkInFrom: row.house_check_in_from,
+      checkOutBefore: row.house_check_out_before,
+    },
     version: Number(row.version),
   };
 }

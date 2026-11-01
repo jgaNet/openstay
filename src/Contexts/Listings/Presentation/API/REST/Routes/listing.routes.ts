@@ -4,11 +4,13 @@ import { Module } from '@Architecture/Application';
 
 import { ListingController } from '@Contexts/Listings/Presentation/API/REST/Controllers/ListingController';
 import {
+  AmenitiesBodySchema,
   DescribeBodySchema,
   DraftBodySchema,
   IdResSchema,
   ListingResSchema,
   BookingModeBodySchema,
+  HouseRulesBodySchema,
   StayLimitsBodySchema,
   TouristTaxBodySchema,
 } from '@Contexts/Listings/Presentation/API/REST/Routes/listing.routes.schema';
@@ -60,6 +62,18 @@ export const listingRoutes = function (
     '/:id/tourist-tax',
     { schema: { tags: ['listings'], body: TouristTaxBodySchema } },
     listingController.declareTouristTax.bind(listingController),
+  );
+
+  fastify.put(
+    '/:id/amenities',
+    { schema: { tags: ['listings'], body: AmenitiesBodySchema } },
+    listingController.declareAmenities.bind(listingController),
+  );
+
+  fastify.put(
+    '/:id/house-rules',
+    { schema: { tags: ['listings'], body: HouseRulesBodySchema } },
+    listingController.declareHouseRules.bind(listingController),
   );
 
   fastify.post('/:id/publish', {}, listingController.publish.bind(listingController));

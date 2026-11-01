@@ -20,6 +20,11 @@ type BookingViewRow = {
   lines: string;
   total: number;
   cancellation_policy: string;
+  house_pets: number;
+  house_smoking: number;
+  house_events: number;
+  house_check_in_from: string;
+  house_check_out_before: string;
   status: string;
   expires_at: string | null;
   cancelled_by: string | null;
@@ -28,6 +33,7 @@ type BookingViewRow = {
 };
 
 const COLUMNS = `id, listing_id, traveller_id, host_id, check_in, check_out, guests, lines, total, cancellation_policy,
+  house_pets, house_smoking, house_events, house_check_in_from, house_check_out_before,
   status, expires_at, cancelled_by, cancelled_at, refundable`;
 
 /** Bookings as a screen reads them, from the reader connection: committed rows only. Most recent first where listed. */
@@ -89,6 +95,13 @@ function toView(row: BookingViewRow, at: Date): BookingView {
     lines: JSON.parse(row.lines) as BookingLine[],
     total: Number(row.total),
     cancellationPolicy: row.cancellation_policy,
+    houseRules: {
+      pets: Number(row.house_pets) === 1,
+      smoking: Number(row.house_smoking) === 1,
+      events: Number(row.house_events) === 1,
+      checkInFrom: row.house_check_in_from,
+      checkOutBefore: row.house_check_out_before,
+    },
     status,
     ...(status === BookingStatus.REQUESTED && row.expires_at ? { expiresAt: row.expires_at } : {}),
     ...(status === BookingStatus.CANCELLED ? cancellationOf(row) : {}),

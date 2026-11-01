@@ -8,6 +8,7 @@ const terms = (overrides: Partial<QuoteTerms> = {}): QuoteTerms => ({
   cleaningFee: 2500,
   touristTax: 200,
   cancellationPolicy: 'moderate',
+  houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
   minNights: 1,
   maxNights: 30,
   ...overrides,

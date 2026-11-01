@@ -15,6 +15,11 @@ type QuoteRow = {
   lines: string;
   total: number;
   cancellation_policy: string;
+  house_pets: number;
+  house_smoking: number;
+  house_events: number;
+  house_check_in_from: string;
+  house_check_out_before: string;
   valid_until: string;
 };
 
@@ -26,7 +31,8 @@ export class SqliteQuoteQueries implements IQuoteQueries {
     const row = this.db.reader
       .prepare(
         `SELECT id, listing_id, traveller_id, check_in, check_out, guests, nights, lines, total,
-           cancellation_policy, valid_until
+           cancellation_policy, house_pets, house_smoking, house_events, house_check_in_from, house_check_out_before,
+           valid_until
          FROM quotes WHERE id = ?`,
       )
       .get(id) as QuoteRow | undefined;
@@ -46,6 +52,13 @@ function toView(row: QuoteRow): QuoteView {
     lines: JSON.parse(row.lines) as QuoteLine[],
     total: Number(row.total),
     cancellationPolicy: row.cancellation_policy,
+    houseRules: {
+      pets: Number(row.house_pets) === 1,
+      smoking: Number(row.house_smoking) === 1,
+      events: Number(row.house_events) === 1,
+      checkInFrom: row.house_check_in_from,
+      checkOutBefore: row.house_check_out_before,
+    },
     validUntil: row.valid_until,
   };
 }

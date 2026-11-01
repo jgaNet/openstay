@@ -126,6 +126,28 @@ describe('the bookings API', () => {
     expect(read.body.hostId).toBeDefined();
   });
 
+  it('a quote and the booking made from it keep the house rules as they were when the quote was given', async () => {
+    const api = await boot();
+    const host = await tokenFor(api, 'rules-kept-host@example.test', ['host']);
+    const traveller = await tokenFor(api, 'rules-kept-traveller@example.test', ['traveller']);
+    const id = await listing(api, host);
+    const accepted = { pets: true, smoking: false, events: true, checkInFrom: '14:00', checkOutBefore: '10:00' };
+    expect((await call(api, 'PUT', `/listings/${id}/house-rules`, accepted, host)).status).toBe(204);
+
+    const quoteId = await quoteFor(api, traveller, id);
+    expect((await call(api, 'GET', `/quotes/${quoteId}`, undefined, traveller)).body.houseRules).toEqual(accepted);
+
+    const changed = { pets: false, smoking: true, events: false, checkInFrom: '16:00', checkOutBefore: '12:00' };
+    expect((await call(api, 'PUT', `/listings/${id}/house-rules`, changed, host)).status).toBe(204);
+    expect((await call(api, 'GET', `/listings/${id}`, undefined, host)).body.houseRules).toEqual(changed);
+
+    const booked = await book(api, traveller, quoteId);
+    expect(booked.status).toBe(201);
+    const read = await call(api, 'GET', `/bookings/${booked.body.id}`, undefined, traveller);
+    expect(read.body.houseRules).toEqual(accepted);
+    expect((await call(api, 'GET', `/quotes/${quoteId}`, undefined, traveller)).body.houseRules).toEqual(accepted);
+  });
+
   it('a booked night is taken: the calendar shows it unavailable, search does not find it, no quote is given, and the host cannot block it', async () => {
     const api = await boot();
     const host = await tokenFor(api, 'taken-host@example.test', ['host']);

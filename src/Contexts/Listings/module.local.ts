@@ -5,6 +5,10 @@ import { applicationDatabase } from '@Bootstrap/Fastify/database';
 import { accountRoles } from '@Contexts/Accounts/module.local';
 import {
   ArchiveListingCommandEvent,
+  DeclareAmenitiesCommandEvent,
+  DeclareAmenitiesCommandHandler,
+  DeclareHouseRulesCommandEvent,
+  DeclareHouseRulesCommandHandler,
   ArchiveListingCommandHandler,
   DeclareTouristTaxCommandEvent,
   DeclareTouristTaxCommandHandler,
@@ -47,6 +51,8 @@ export const localListingsModule = new Module({
     { event: SetBookingModeCommandEvent, handlers: [new SetBookingModeCommandHandler(listings)] },
     { event: SetStayLimitsCommandEvent, handlers: [new SetStayLimitsCommandHandler(listings)] },
     { event: DeclareTouristTaxCommandEvent, handlers: [new DeclareTouristTaxCommandHandler(listings)] },
+    { event: DeclareAmenitiesCommandEvent, handlers: [new DeclareAmenitiesCommandHandler(listings)] },
+    { event: DeclareHouseRulesCommandEvent, handlers: [new DeclareHouseRulesCommandHandler(listings)] },
     { event: PublishListingCommandEvent, handlers: [new PublishListingCommandHandler(listings)] },
     { event: SuspendListingCommandEvent, handlers: [new SuspendListingCommandHandler(listings)] },
     { event: ArchiveListingCommandEvent, handlers: [new ArchiveListingCommandHandler(listings)] },

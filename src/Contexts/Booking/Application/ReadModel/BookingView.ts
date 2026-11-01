@@ -1,6 +1,7 @@
 import { BookingLine } from '@Contexts/Booking/Domain/Booking/Booking';
 import { BookingStatus } from '@Contexts/Booking/Domain/Booking/BookingStatus';
 import { CancelledBy, RefundStatus } from '@Contexts/Booking/Domain/Booking/Refund';
+import { HouseRules } from '@Contexts/Booking/Domain/HouseRules';
 
 /**
  * A booking as a screen reads it: what the quote showed, and its status as of the moment it is read. A request that
@@ -18,6 +19,8 @@ export interface BookingView {
   lines: BookingLine[];
   total: number;
   cancellationPolicy: string;
+  /** The house rules the quote showed, as the traveller accepted them. */
+  houseRules: HouseRules;
   status: BookingStatus;
   expiresAt?: string;
   cancellation?: { by: CancelledBy; at: string; refundable: number };

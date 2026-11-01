@@ -1,4 +1,5 @@
 import { QuoteLine } from '@Contexts/Booking/Domain/Quote/Quote';
+import { HouseRules } from '@Contexts/Booking/Domain/HouseRules';
 
 /** A quote as a screen reads it. The traveller it was given to is kept to decide who may read it, never shown. */
 export interface QuoteView {
@@ -12,5 +13,6 @@ export interface QuoteView {
   lines: QuoteLine[];
   total: number;
   cancellationPolicy: string;
+  houseRules: HouseRules;
   validUntil: string;
 }

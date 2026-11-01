@@ -23,6 +23,7 @@ const terms = (
   nightlyPrice,
   cleaningFee: 0,
   cancellationPolicy: 'flexible',
+  houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
   status: 'published',
   minNights: limits.minNights ?? 1,
   maxNights: limits.maxNights ?? 365,

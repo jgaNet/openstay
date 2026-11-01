@@ -75,6 +75,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
       guests: quote.guests,
       lines: quote.lines,
       cancellationPolicy: quote.cancellationPolicy,
+      houseRules: quote.houseRules,
       quoteValidUntil: new Date(quote.validUntil),
       listingPublished: listing.status === PUBLISHED,
       idempotencyKey,
