@@ -30,4 +30,11 @@ export const listingsSchema = `
     version INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, created_at);
+  CREATE TABLE IF NOT EXISTS listing_seasons (
+    listing_id TEXT NOT NULL,
+    from_night TEXT NOT NULL,
+    to_night TEXT NOT NULL,
+    nightly_price INTEGER NOT NULL,
+    PRIMARY KEY (listing_id, from_night)
+  );
 `;

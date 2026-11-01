@@ -1,6 +1,7 @@
 import { AmenityName } from '@SharedKernel/Domain';
 
 import { HouseRules } from '@Contexts/Booking/Domain/HouseRules';
+import { NightPrice } from '@Contexts/Booking/Domain/Quote/Quote';
 
 /**
  * A listing's terms as Booking reads them, in Booking's words: what a stay at it would cost, under which
@@ -70,4 +71,16 @@ export interface IListingTerms {
    * archived one only its host. For anyone else it is undefined, as for an id that was never used.
    */
   visibleTo(listingId: string, callerId: string | undefined): Promise<ListingTerms | undefined>;
+
+  /**
+   * The price of each night of the range from `from` up to the night before `to`, in date order, when the caller sees
+   * the listing (the rule of visibleTo). A night a season covers is priced by that season; any other night by the
+   * listing's nightly price. Undefined for anyone who does not see the listing.
+   */
+  visibleNightlyPrices(
+    listingId: string,
+    callerId: string | undefined,
+    from: string,
+    to: string,
+  ): Promise<NightPrice[] | undefined>;
 }

@@ -208,4 +208,39 @@ describe('the quotes API', () => {
     expect(read.body.lines.find((line: { label: string }) => line.label === 'Tourist tax').amount).toBe(1200);
     expect(read.body.total).toBe(30000 + 2500 + 1200);
   });
+
+  it('prices a stay night by night: a season the host sets is what the quote charges its nights, and a quote keeps its price when the season is cleared', async () => {
+    const api = await boot();
+    const host = await tokenFor(api, 'season-host@example.test', ['host']);
+    const traveller = await tokenFor(api, 'season-traveller@example.test', ['traveller']);
+    const id = await listing(api, host);
+
+    const set = { from: '2030-06-02', to: '2030-06-04', nightlyPrice: 15000 };
+    expect((await call(api, 'POST', `/listings/${id}/seasonal-prices`, set, host)).status).toBe(204);
+
+    const prices = await call(api, 'GET', `/listings/${id}/prices?from=2030-06-01&to=2030-06-04`, undefined, traveller);
+    expect(prices.body).toEqual([
+      { date: '2030-06-01', nightlyPrice: 10000 },
+      { date: '2030-06-02', nightlyPrice: 15000 },
+      { date: '2030-06-03', nightlyPrice: 15000 },
+    ]);
+
+    const asked = await quoteStay(api, traveller, id);
+    const read = await call(api, 'GET', `/quotes/${asked.body.id}`, undefined, traveller);
+    expect(read.body.lines.find((line: { label: string }) => line.label === 'Nights').amount).toBe(40000);
+    expect(read.body.total).toBe(40000 + 2500);
+
+    expect((await call(api, 'POST', `/listings/${id}/seasonal-prices/clear`, set, host)).status).toBe(204);
+    const cleared = await call(
+      api,
+      'GET',
+      `/listings/${id}/prices?from=2030-06-01&to=2030-06-04`,
+      undefined,
+      traveller,
+    );
+    expect(cleared.body.map((night: { nightlyPrice: number }) => night.nightlyPrice)).toEqual([10000, 10000, 10000]);
+
+    const kept = await call(api, 'GET', `/quotes/${asked.body.id}`, undefined, traveller);
+    expect(kept.body.total).toBe(40000 + 2500);
+  });
 });

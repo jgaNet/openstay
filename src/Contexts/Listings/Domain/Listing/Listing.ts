@@ -29,6 +29,12 @@ import { Amenities } from '@Contexts/Listings/Domain/Listing/Amenities';
 import { HouseRules, HouseRulesFields } from '@Contexts/Listings/Domain/Listing/HouseRules';
 import { Location } from '@Contexts/Listings/Domain/Listing/Location';
 import { ListingLocatedEvent } from '@Contexts/Listings/Domain/Listing/Events/ListingLocatedEvent';
+import { NightSpan } from '@Contexts/Listings/Domain/Listing/NightSpan';
+import { Season, withSeason, withoutNights } from '@Contexts/Listings/Domain/Listing/Season';
+import {
+  SeasonalPriceSetEvent,
+  SeasonalPricesClearedEvent,
+} from '@Contexts/Listings/Domain/Listing/Events/SeasonalPriceEvents';
 
 /**
  * A listing: one place a host lets, with its description, its state, the stay limits it takes, how its bookings are
@@ -47,6 +53,7 @@ export class Listing extends AggregateRoot {
   #amenities: Amenities;
   #houseRules: HouseRules;
   #location: Location | undefined;
+  #seasons: Season[];
 
   private constructor({
     id,
@@ -62,6 +69,7 @@ export class Listing extends AggregateRoot {
     amenities,
     houseRules,
     location,
+    seasons,
   }: {
     id: Id;
     version: number;
@@ -76,6 +84,7 @@ export class Listing extends AggregateRoot {
     amenities: Amenities;
     houseRules: HouseRules;
     location: Location | undefined;
+    seasons: Season[];
   }) {
     super(id, version);
     this.#hostId = hostId;
@@ -89,6 +98,7 @@ export class Listing extends AggregateRoot {
     this.#amenities = amenities;
     this.#houseRules = houseRules;
     this.#location = location;
+    this.#seasons = seasons;
   }
 
   /** A new draft: its Id is generated here, its creation is recorded. `at` is the moment it is made. */
@@ -115,6 +125,7 @@ export class Listing extends AggregateRoot {
       amenities: Amenities.none(),
       houseRules: HouseRules.defaults(),
       location: undefined,
+      seasons: [],
     });
     listing.record(ListingDraftedEvent.set({ listingId: listing.id.value, hostId }));
     return listing;
@@ -128,6 +139,7 @@ export class Listing extends AggregateRoot {
     const bookingMode = BookingMode.from(snapshot.bookingMode);
     const amenities = Amenities.from(snapshot.amenities);
     const houseRules = HouseRules.from(snapshot.houseRules);
+    const seasons = snapshot.seasons.map(season => Season.from(season));
     // A listing is placed by both of its coordinates, or by neither: one of them alone is corrupted data.
     const location =
       snapshot.latitude === null && snapshot.longitude === null
@@ -141,6 +153,7 @@ export class Listing extends AggregateRoot {
       bookingMode.isFailure() ||
       amenities.isFailure() ||
       houseRules.isFailure() ||
+      seasons.some(season => season.isFailure()) ||
       location?.isFailure() ||
       !known.includes(snapshot.status)
     ) {
@@ -160,6 +173,7 @@ export class Listing extends AggregateRoot {
       amenities: amenities.data,
       houseRules: houseRules.data,
       location: location?.data,
+      seasons: seasons.flatMap(season => (season.isFailure() ? [] : [season.data])),
     });
   }
 
@@ -185,6 +199,11 @@ export class Listing extends AggregateRoot {
       houseRules: this.#houseRules.fields,
       latitude: this.#location?.latitude ?? null,
       longitude: this.#location?.longitude ?? null,
+      seasons: this.#seasons.map(season => ({
+        from: season.from,
+        to: season.to,
+        nightlyPrice: season.nightlyPrice,
+      })),
       version: this.version,
     };
   }
@@ -222,6 +241,34 @@ export class Listing extends AggregateRoot {
         maxNights: stayLimits.maxNights,
       }),
     );
+    return Result.ok();
+  }
+
+  /**
+   * The host sets a nightly price for a range of nights, at any time until the listing is archived. A later season
+   * replaces an earlier one on the nights they share; a quote given from now on reads it.
+   */
+  setSeasonalPrice(season: Season): IResult {
+    if (this.#status === ListingStatus.ARCHIVED) return this.refuseArchived();
+
+    this.#seasons = withSeason(this.#seasons, season);
+    this.record(
+      SeasonalPriceSetEvent.set({
+        ...this.fact(),
+        from: season.from,
+        to: season.to,
+        nightlyPrice: season.nightlyPrice,
+      }),
+    );
+    return Result.ok();
+  }
+
+  /** The host clears a range of nights: those nights go back to the listing's nightly price, until it is archived. */
+  clearSeasonalPrices(span: NightSpan): IResult {
+    if (this.#status === ListingStatus.ARCHIVED) return this.refuseArchived();
+
+    this.#seasons = withoutNights(this.#seasons, span);
+    this.record(SeasonalPricesClearedEvent.set({ ...this.fact(), from: span.from, to: span.to }));
     return Result.ok();
   }
 
@@ -339,6 +386,11 @@ export class Listing extends AggregateRoot {
   /** Where the listing is on the map, or undefined until its host places it. */
   get location(): Location | undefined {
     return this.#location;
+  }
+
+  /** The seasons of the listing, in date order: a range of nights, each with its own nightly price. */
+  get seasons(): readonly Season[] {
+    return this.#seasons;
   }
 
   get stayLimits(): StayLimits {

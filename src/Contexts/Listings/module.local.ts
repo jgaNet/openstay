@@ -22,6 +22,10 @@ import {
   SetBookingModeCommandHandler,
   SetStayLimitsCommandEvent,
   SetStayLimitsCommandHandler,
+  SetSeasonalPriceCommandEvent,
+  SetSeasonalPriceCommandHandler,
+  ClearSeasonalPricesCommandEvent,
+  ClearSeasonalPricesCommandHandler,
   SuspendListingCommandEvent,
   SuspendListingCommandHandler,
 } from '@Contexts/Listings/Application/Commands';
@@ -37,6 +41,7 @@ import {
   GetListingQueryHandler,
   GetMyFavouritesQueryHandler,
   GetMyListingsQueryHandler,
+  GetNightlyPricesQueryHandler,
 } from '@Contexts/Listings/Application/Queries';
 import { SqliteListingRepository } from '@Contexts/Listings/Infrastructure/Sqlite/SqliteListingRepository';
 import { SqliteListingQueries } from '@Contexts/Listings/Infrastructure/Sqlite/SqliteListingQueries';
@@ -68,6 +73,8 @@ export const localListingsModule = new Module({
     { event: DescribeListingCommandEvent, handlers: [new DescribeListingCommandHandler(listings)] },
     { event: SetBookingModeCommandEvent, handlers: [new SetBookingModeCommandHandler(listings)] },
     { event: SetStayLimitsCommandEvent, handlers: [new SetStayLimitsCommandHandler(listings)] },
+    { event: SetSeasonalPriceCommandEvent, handlers: [new SetSeasonalPriceCommandHandler(listings)] },
+    { event: ClearSeasonalPricesCommandEvent, handlers: [new ClearSeasonalPricesCommandHandler(listings)] },
     { event: LocateListingCommandEvent, handlers: [new LocateListingCommandHandler(listings)] },
     { event: DeclareTouristTaxCommandEvent, handlers: [new DeclareTouristTaxCommandHandler(listings)] },
     { event: DeclareAmenitiesCommandEvent, handlers: [new DeclareAmenitiesCommandHandler(listings)] },
@@ -82,5 +89,6 @@ export const localListingsModule = new Module({
     new GetListingQueryHandler(queries),
     new GetMyListingsQueryHandler(queries),
     new GetMyFavouritesQueryHandler(favouriteQueries),
+    new GetNightlyPricesQueryHandler(queries),
   ],
 });

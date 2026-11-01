@@ -42,6 +42,10 @@ import {
   SetBookingModeCommandHandler,
   SetStayLimitsCommandEvent,
   SetStayLimitsCommandHandler,
+  SetSeasonalPriceCommandEvent,
+  SetSeasonalPriceCommandHandler,
+  ClearSeasonalPricesCommandEvent,
+  ClearSeasonalPricesCommandHandler,
   LocateListingCommandEvent,
   LocateListingCommandHandler,
   SuspendListingCommandEvent,
@@ -57,6 +61,7 @@ import {
   GetListingQueryHandler,
   GetMyFavouritesQueryHandler,
   GetMyListingsQueryHandler,
+  GetNightlyPricesQueryHandler,
 } from '@Contexts/Listings/Application/Queries';
 
 /**
@@ -102,6 +107,45 @@ export class ListingController {
       req.executionContext,
     );
     return this.answerNoContent(reply, result);
+  }
+
+  async setSeasonalPrice(
+    req: FastifyRequest<{ Params: { id: string }; Body: { from: string; to: string; nightlyPrice: number } }>,
+    reply: FastifyReply,
+  ) {
+    const result = await answerAtOnce(
+      this.#module.getCommand(SetSeasonalPriceCommandHandler),
+      SetSeasonalPriceCommandEvent.set({
+        id: req.params.id,
+        from: req.body.from,
+        to: req.body.to,
+        nightlyPrice: req.body.nightlyPrice,
+      }),
+      req.executionContext,
+    );
+    return this.answerNoContent(reply, result);
+  }
+
+  async clearSeasonalPrices(
+    req: FastifyRequest<{ Params: { id: string }; Body: { from: string; to: string } }>,
+    reply: FastifyReply,
+  ) {
+    const result = await answerAtOnce(
+      this.#module.getCommand(ClearSeasonalPricesCommandHandler),
+      ClearSeasonalPricesCommandEvent.set({ id: req.params.id, from: req.body.from, to: req.body.to }),
+      req.executionContext,
+    );
+    return this.answerNoContent(reply, result);
+  }
+
+  async nightlyPrices(
+    req: FastifyRequest<{ Params: { id: string }; Querystring: { from: string; to: string } }>,
+    reply: FastifyReply,
+  ) {
+    const result = await this.#module
+      .getQuery(GetNightlyPricesQueryHandler)
+      .handle({ id: req.params.id, from: req.query.from, to: req.query.to }, req.executionContext);
+    return result.isFailure() ? this.refuse(reply, result.error) : result.data;
   }
 
   async locate(

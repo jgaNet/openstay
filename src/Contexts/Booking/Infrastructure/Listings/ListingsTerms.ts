@@ -1,4 +1,5 @@
 import { IListingTerms, ListingFilters, ListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import { NightPrice } from '@Contexts/Booking/Domain/Quote/Quote';
 import {
   IPublishedListingQueries,
   PublishedListing,
@@ -28,6 +29,16 @@ export class ListingsTerms implements IListingTerms {
   async visibleTo(listingId: string, callerId: string | undefined): Promise<ListingTerms | undefined> {
     const found = await this.terms.visibleTerms(listingId, callerId);
     return found ? toTerms(found) : undefined;
+  }
+
+  async visibleNightlyPrices(
+    listingId: string,
+    callerId: string | undefined,
+    from: string,
+    to: string,
+  ): Promise<NightPrice[] | undefined> {
+    const prices = await this.terms.visibleNightlyPrices(listingId, callerId, { from, to });
+    return prices?.map(price => ({ night: price.date, nightlyPrice: price.nightlyPrice }));
   }
 }
 

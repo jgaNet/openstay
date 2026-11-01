@@ -115,3 +115,28 @@ export const ListingResSchema = {
     },
   },
 };
+
+// Seasonal prices: a range of nights and, for a season, its nightly price. Whether a day or a price is allowed is the domain's to say.
+export const SeasonalPriceBodySchema = {
+  type: 'object',
+  required: ['from', 'to', 'nightlyPrice'],
+  properties: { from: { type: 'string' }, to: { type: 'string' }, nightlyPrice: { type: 'number' } },
+};
+
+export const ClearSeasonalPricesBodySchema = {
+  type: 'object',
+  required: ['from', 'to'],
+  properties: { from: { type: 'string' }, to: { type: 'string' } },
+};
+
+export const NightlyPricesQuerySchema = {
+  type: 'object',
+  required: ['from', 'to'],
+  properties: { from: { type: 'string' }, to: { type: 'string' } },
+};
+
+export const NightlyPriceResSchema = {
+  type: 'object',
+  required: ['date', 'nightlyPrice'],
+  properties: { date: { type: 'string' }, nightlyPrice: { type: 'number' } },
+};

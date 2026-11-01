@@ -22,11 +22,18 @@ export interface QuoteLine {
   amount: number;
 }
 
+/** The price of one night of a stay, in cents, as the listing's terms give it. */
+export interface NightPrice {
+  night: string;
+  nightlyPrice: number;
+}
+
 /** The terms of the listing a quote reads: plain values, as Booking's port gives them. */
 export interface QuoteTerms {
   published: boolean;
   capacity: number;
-  nightlyPrice: number;
+  /** The price of each night of the stay, in date order: the listing's, or the season's that covers the night. */
+  nightlyPrices: NightPrice[];
   cleaningFee: number;
   touristTax: number;
   cancellationPolicy: string;
@@ -126,8 +133,17 @@ export class Quote extends AggregateRoot {
     const unavailable = stay.nights.find(night => blocked.has(night));
     if (unavailable !== undefined) return Result.fail(new NightUnavailable({ night: unavailable }));
 
+    // Each night is charged its own price. The terms give one price per night of the stay; a night without one is a
+    // broken read by the adapter, a programming error, not a refusal the traveller could act on.
+    const priceOf = new Map(terms.nightlyPrices.map(price => [price.night, price.nightlyPrice]));
+    const nightsAmount = stay.nights.reduce((total, night) => {
+      const price = priceOf.get(night);
+      if (price === undefined) throw new Error(`The price of the night ${night} was not read`);
+      return total + price;
+    }, 0);
+
     const lines: QuoteLine[] = [
-      { label: 'Nights', for: 'host', amount: nights * terms.nightlyPrice },
+      { label: 'Nights', for: 'host', amount: nightsAmount },
       { label: 'Cleaning fee', for: 'host', amount: terms.cleaningFee },
       { label: 'Tourist tax', for: 'external', amount: guests * nights * terms.touristTax },
       { label: 'OpenStay share', for: 'platform', amount: 0 },

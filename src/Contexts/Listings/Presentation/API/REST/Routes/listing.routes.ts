@@ -14,6 +14,10 @@ import {
   LocationBodySchema,
   StayLimitsBodySchema,
   TouristTaxBodySchema,
+  SeasonalPriceBodySchema,
+  ClearSeasonalPricesBodySchema,
+  NightlyPricesQuerySchema,
+  NightlyPriceResSchema,
 } from '@Contexts/Listings/Presentation/API/REST/Routes/listing.routes.schema';
 
 /** The listings' routes, with their full paths, mounted at the root like every other context's (the paths are the API). */
@@ -52,6 +56,30 @@ export const listingRoutes = function (
     '/listings/:id/stay-limits',
     { schema: { tags: ['listings'], body: StayLimitsBodySchema } },
     listingController.setStayLimits.bind(listingController),
+  );
+
+  fastify.post(
+    '/listings/:id/seasonal-prices',
+    { schema: { tags: ['listings'], body: SeasonalPriceBodySchema } },
+    listingController.setSeasonalPrice.bind(listingController),
+  );
+
+  fastify.post(
+    '/listings/:id/seasonal-prices/clear',
+    { schema: { tags: ['listings'], body: ClearSeasonalPricesBodySchema } },
+    listingController.clearSeasonalPrices.bind(listingController),
+  );
+
+  fastify.get(
+    '/listings/:id/prices',
+    {
+      schema: {
+        tags: ['listings'],
+        querystring: NightlyPricesQuerySchema,
+        response: { 200: { type: 'array', items: NightlyPriceResSchema } },
+      },
+    },
+    listingController.nightlyPrices.bind(listingController),
   );
 
   fastify.put(

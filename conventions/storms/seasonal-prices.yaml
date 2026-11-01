@@ -3,7 +3,7 @@ schemaVersion: 1
 feature: seasonal-prices
 intent: A host prices ranges of nights differently from the listing's nightly price; a quote prices each night by its own
   price, and what was quoted or booked keeps its prices.
-done: false
+done: true
 hotSpots:
 - question: Where do the seasons live?
   decision: 'On the Listing, as part of its terms: a later season replaces an earlier one on the nights they share, an invariant

@@ -44,6 +44,9 @@ class ListingTermsDouble implements IListingTerms {
   async visibleTo(): Promise<ListingTerms | undefined> {
     return undefined;
   }
+  async visibleNightlyPrices(): Promise<undefined> {
+    return undefined;
+  }
 }
 
 /** The calendar as a double: the nights each listing has blocked, asked for by the stay's range. */

@@ -1,5 +1,7 @@
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 import { HouseRulesFields } from '@Contexts/Listings/Domain/Listing/HouseRules';
+import { NightSpanFields } from '@Contexts/Listings/Domain/Listing/NightSpan';
+import { NightlyPrice } from '@Contexts/Listings/Domain/Listing/Season';
 
 /**
  * A listing's terms as another context reads them, in Listings' own words: what a stay at it costs, under which
@@ -33,4 +35,14 @@ export interface IListingTermsQueries {
    * suspended or an archived one only its host (seenBy). For anyone else it is undefined, as for an id never used.
    */
   visibleTerms(id: string, callerId: string | undefined): Promise<ListingTermsRecord | undefined>;
+
+  /**
+   * The price of each night of a range, in date order, when the caller sees the listing (the rule of visibleTerms):
+   * a night a season covers is priced by that season, any other by the listing's nightly price. Undefined otherwise.
+   */
+  visibleNightlyPrices(
+    id: string,
+    callerId: string | undefined,
+    span: NightSpanFields,
+  ): Promise<NightlyPrice[] | undefined>;
 }

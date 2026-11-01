@@ -9,6 +9,9 @@ import { IListingTermsQueries, ListingTermsRecord } from '@Contexts/Listings/Dom
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 import { seenBy } from '@Contexts/Listings/Domain/Listing/ListingVisibility';
 import { inCatalogueOrder } from '@Contexts/Listings/Domain/Listing/Amenities';
+import { NightlyPriceView } from '@Contexts/Listings/Application/ReadModel/NightlyPriceView';
+import { NightSpan, NightSpanFields } from '@Contexts/Listings/Domain/Listing/NightSpan';
+import { NightlyPrice, nightlyPricesOf, SeasonFields } from '@Contexts/Listings/Domain/Listing/Season';
 
 import type { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
 
@@ -35,6 +38,16 @@ type ViewRow = {
   latitude: number | null;
   longitude: number | null;
 };
+
+type SeasonRow = {
+  from_night: string;
+  to_night: string;
+  nightly_price: number;
+};
+
+function toSeason(row: SeasonRow): SeasonFields {
+  return { from: row.from_night, to: row.to_night, nightlyPrice: Number(row.nightly_price) };
+}
 
 const COLUMNS =
   'id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, min_nights, max_nights, tourist_tax, booking_mode, amenities, house_pets, house_smoking, house_events, house_check_in_from, house_check_out_before, latitude, longitude';
@@ -64,6 +77,46 @@ export class SqliteListingQueries implements IListingQueries, IPublishedListingQ
     if (!row) return undefined;
     const view = toView(row);
     return seenBy(view, callerId) ? view : undefined;
+  }
+
+  /** The nightly price of each night of a range, for a caller who sees the listing (see IListingQueries). */
+  async nightlyPrices(
+    id: string,
+    callerId: string | undefined,
+    span: NightSpanFields,
+  ): Promise<NightlyPriceView[] | undefined> {
+    return this.pricesVisibleTo(id, callerId, span);
+  }
+
+  /** The price of each night of a range, for a caller who sees the listing (see IListingTermsQueries). */
+  async visibleNightlyPrices(
+    id: string,
+    callerId: string | undefined,
+    span: NightSpanFields,
+  ): Promise<NightlyPrice[] | undefined> {
+    return this.pricesVisibleTo(id, callerId, span);
+  }
+
+  /**
+   * The nights of the range priced from the listing's nightly price and the seasons that cover them. The seasons are
+   * read only for the range, and the seen rule is the one of visibleTerms. A range that is not valid is a programming
+   * error here: the callers name ranges they have already checked.
+   */
+  private pricesVisibleTo(id: string, callerId: string | undefined, span: NightSpanFields): NightlyPrice[] | undefined {
+    const row = this.db.reader.prepare(`SELECT ${COLUMNS} FROM listings WHERE id = ?`).get(id) as ViewRow | undefined;
+    if (!row) return undefined;
+    const view = toView(row);
+    if (!seenBy(view, callerId)) return undefined;
+
+    const range = NightSpan.from(span);
+    if (range.isFailure()) throw new Error(`The range of nights ${span.from} to ${span.to} was not checked`);
+    const seasons = this.db.reader
+      .prepare(
+        `SELECT from_night, to_night, nightly_price FROM listing_seasons
+         WHERE listing_id = ? AND from_night < ? AND to_night > ? ORDER BY from_night`,
+      )
+      .all(id, range.data.to, range.data.from) as SeasonRow[];
+    return nightlyPricesOf(view.nightlyPrice, seasons.map(toSeason), range.data);
   }
 
   /**

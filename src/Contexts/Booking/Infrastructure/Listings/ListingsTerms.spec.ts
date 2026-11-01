@@ -5,6 +5,7 @@ import {
 } from '@Contexts/Listings/Domain/Listing/Ports/IPublishedListingQueries';
 import { IListingTermsQueries, ListingTermsRecord } from '@Contexts/Listings/Domain/Listing/Ports/IListingTermsQueries';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
+import { NightlyPrice } from '@Contexts/Listings/Domain/Listing/Season';
 
 import { ListingsTerms } from '@Contexts/Booking/Infrastructure/Listings/ListingsTerms';
 
@@ -38,10 +39,22 @@ class PublishedListingsDouble implements IPublishedListingQueries {
 /** Listings' terms by id as a double: it answers the listing it holds, when the caller is asked to see it. */
 class TermsDouble implements IListingTermsQueries {
   asked: Array<{ id: string; callerId: string | undefined }> = [];
-  constructor(private readonly held: ListingTermsRecord | undefined) {}
+  askedNights: Array<{ id: string; callerId: string | undefined; from: string; to: string }> = [];
+  constructor(
+    private readonly held: ListingTermsRecord | undefined,
+    private readonly nights: NightlyPrice[] | undefined = undefined,
+  ) {}
   async visibleTerms(id: string, callerId: string | undefined): Promise<ListingTermsRecord | undefined> {
     this.asked.push({ id, callerId });
     return this.held;
+  }
+  async visibleNightlyPrices(
+    id: string,
+    callerId: string | undefined,
+    span: { from: string; to: string },
+  ): Promise<NightlyPrice[] | undefined> {
+    this.askedNights.push({ id, callerId, from: span.from, to: span.to });
+    return this.nights;
   }
 }
 
@@ -110,5 +123,38 @@ describe('ListingsTerms', () => {
     expect(
       await new ListingsTerms(new PublishedListingsDouble([]), noTerms).visibleTo('gone', undefined),
     ).toBeUndefined();
+  });
+});
+
+describe('ListingsTerms nightly prices', () => {
+  it('answers the price of each night of the range as the read side gives it, and asks for the range as it was given', async () => {
+    const nights = [
+      { date: '2030-06-01', nightlyPrice: 9000 },
+      { date: '2030-06-02', nightlyPrice: 7000 },
+    ];
+    const terms = new TermsDouble(undefined, nights);
+    const answer = await new ListingsTerms(new PublishedListingsDouble([]), terms).visibleNightlyPrices(
+      'listing-1',
+      'traveller-1',
+      '2030-06-01',
+      '2030-06-03',
+    );
+    expect(answer).toEqual([
+      { night: '2030-06-01', nightlyPrice: 9000 },
+      { night: '2030-06-02', nightlyPrice: 7000 },
+    ]);
+    expect(terms.askedNights).toEqual([
+      { id: 'listing-1', callerId: 'traveller-1', from: '2030-06-01', to: '2030-06-03' },
+    ]);
+  });
+
+  it('answers undefined when the listing is not seen', async () => {
+    const answer = await new ListingsTerms(new PublishedListingsDouble([]), noTerms).visibleNightlyPrices(
+      'gone',
+      undefined,
+      '2030-06-01',
+      '2030-06-02',
+    );
+    expect(answer).toBeUndefined();
   });
 });

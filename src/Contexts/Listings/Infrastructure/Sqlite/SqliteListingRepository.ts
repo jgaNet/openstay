@@ -3,6 +3,7 @@ import { ConcurrencyConflictException, Id, IResult, Result } from '@Architecture
 import { Listing } from '@Contexts/Listings/Domain/Listing/Listing';
 import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/IListingRepository';
 import { ListingSnapshot } from '@Contexts/Listings/Domain/Listing/DTOs';
+import { SeasonFields } from '@Contexts/Listings/Domain/Listing/Season';
 
 import type { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
 
@@ -39,7 +40,30 @@ export class SqliteListingRepository implements IListingRepository {
 
   async findById(id: Id): Promise<Listing | undefined> {
     const row = this.db.writer.prepare('SELECT * FROM listings WHERE id = ?').get(id.value) as ListingRow | undefined;
-    return row ? Listing.fromSnapshot(toSnapshot(row)) : undefined;
+    return row ? Listing.fromSnapshot(toSnapshot(row, this.seasonsOf(id.value))) : undefined;
+  }
+
+  /** The seasons of a listing, read in date order: its own rows, the listing's state and its seasons saved together. */
+  private seasonsOf(listingId: string): SeasonFields[] {
+    const rows = this.db.writer
+      .prepare(
+        'SELECT from_night, to_night, nightly_price FROM listing_seasons WHERE listing_id = ? ORDER BY from_night',
+      )
+      .all(listingId) as SeasonRow[];
+    return rows.map(row => ({
+      from: row.from_night,
+      to: row.to_night,
+      nightlyPrice: Number(row.nightly_price),
+    }));
+  }
+
+  /** A listing's seasons are replaced whole, as the aggregate holds them, in the transaction of its save. */
+  private replaceSeasons(listingId: string, seasons: SeasonFields[]): void {
+    this.db.writer.prepare('DELETE FROM listing_seasons WHERE listing_id = ?').run(listingId);
+    const insert = this.db.writer.prepare(
+      'INSERT INTO listing_seasons (listing_id, from_night, to_night, nightly_price) VALUES (?, ?, ?, ?)',
+    );
+    for (const season of seasons) insert.run(listingId, season.from, season.to, season.nightlyPrice);
   }
 
   async save(listing: Listing): Promise<IResult<unknown>> {
@@ -80,6 +104,7 @@ export class SqliteListingRepository implements IListingRepository {
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
           .run(...values, id, 1);
+        this.replaceSeasons(id, snapshot.seasons);
         return Result.ok();
       }
 
@@ -98,6 +123,7 @@ export class SqliteListingRepository implements IListingRepository {
           new ConcurrencyConflictException('Listings', 'The listing changed since it was read', { id }),
         );
       }
+      this.replaceSeasons(id, snapshot.seasons);
       return Result.ok();
     } catch (error) {
       return Result.fail(error);
@@ -105,8 +131,14 @@ export class SqliteListingRepository implements IListingRepository {
   }
 }
 
-/** A stored row as the snapshot the aggregate is rebuilt from. */
-function toSnapshot(row: ListingRow): ListingSnapshot {
+type SeasonRow = {
+  from_night: string;
+  to_night: string;
+  nightly_price: number;
+};
+
+/** A stored row as the snapshot the aggregate is rebuilt from, with the seasons read for it. */
+function toSnapshot(row: ListingRow, seasons: SeasonFields[]): ListingSnapshot {
   return {
     id: row.id,
     hostId: row.host_id,
@@ -133,6 +165,7 @@ function toSnapshot(row: ListingRow): ListingSnapshot {
     },
     latitude: row.latitude === null ? null : Number(row.latitude),
     longitude: row.longitude === null ? null : Number(row.longitude),
+    seasons,
     version: Number(row.version),
   };
 }

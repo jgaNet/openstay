@@ -46,6 +46,14 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
     if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found', { id: listingId }));
     if (listing.hostId === travellerId) return Result.fail(new QuoteOwnListing({ listingId }));
 
+    const nightlyPrices = await this.listings.visibleNightlyPrices(
+      listingId,
+      travellerId,
+      stay.data.from,
+      stay.data.to,
+    );
+    if (!nightlyPrices) return Result.fail(new NotFoundException('Booking', 'Listing not found', { id: listingId }));
+
     const blockedNights = await this.calendars.blockedNights(listingId, stay.data.from, stay.data.to);
     const quote = Quote.create({
       listingId,
@@ -55,7 +63,7 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
       terms: {
         published: listing.status === PUBLISHED,
         capacity: listing.capacity,
-        nightlyPrice: listing.nightlyPrice,
+        nightlyPrices,
         cleaningFee: listing.cleaningFee,
         touristTax: listing.touristTax,
         cancellationPolicy: listing.cancellationPolicy,

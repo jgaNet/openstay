@@ -1,10 +1,17 @@
 import { NightRange } from '@Contexts/Booking/Domain/ListingCalendar/NightRange';
 import { Quote, QuoteTerms } from '@Contexts/Booking/Domain/Quote/Quote';
 
+/** The price of every night from 2030-05-01 to the end of 2030: the default terms of each stay these tests give. */
+const everyNight = (nightlyPrice: number) =>
+  Array.from({ length: 245 }, (_, index) => ({
+    night: new Date(Date.UTC(2030, 4, 1) + index * 86_400_000).toISOString().slice(0, 10),
+    nightlyPrice,
+  }));
+
 const terms = (overrides: Partial<QuoteTerms> = {}): QuoteTerms => ({
   published: true,
   capacity: 4,
-  nightlyPrice: 10000,
+  nightlyPrices: everyNight(10000),
   cleaningFee: 2500,
   touristTax: 200,
   cancellationPolicy: 'moderate',
@@ -98,7 +105,19 @@ describe('Quote', () => {
   it('does not change after it is given: a later change to the terms does not reach it', () => {
     const terms1 = terms();
     const quote = quoteOf({ terms: terms1 }).data!;
-    terms1.nightlyPrice = 99999;
+    terms1.nightlyPrices = everyNight(99999);
     expect(quote.toSnapshot().lines[0].amount).toBe(30000);
+  });
+
+  it('charges each night its own price: the nights line is the sum of the prices of the nights', () => {
+    const priced = terms({
+      nightlyPrices: [
+        { night: '2030-06-01', nightlyPrice: 10000 },
+        { night: '2030-06-02', nightlyPrice: 12000 },
+        { night: '2030-06-03', nightlyPrice: 9000 },
+      ],
+    });
+    const quote = quoteOf({ terms: priced }).data!;
+    expect(quote.toSnapshot().lines[0]).toEqual({ label: 'Nights', for: 'host', amount: 31000 });
   });
 });
