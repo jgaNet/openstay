@@ -11,7 +11,7 @@ import Fastify, {
 import fastifyCors from '@fastify/cors';
 
 import { Role } from '@SharedKernel/Domain';
-import { Application, ExecutionContext, Logger } from '@Architecture/Application';
+import { Application, ExecutionContext, Logger, UnitOfWork } from '@Architecture/Application';
 import { formatOf } from '@Architecture/Presentation/Format';
 import { InMemoryUnitOfWork } from '@Architecture/Infrastructure/UnitOfWork/InMemoryUnitOfWork';
 
@@ -27,9 +27,11 @@ export interface FastifyApplicationOptions {
   webOrigins?: string[];
   /**
    * Says who is calling, by setting `request.auth`; the context that owns accounts provides it.
-   * Without one, every caller is anonymous.
+   * Without one, every caller is anonymous. It may refuse the request instead: a status and a message.
    */
-  authenticate?(request: FastifyRequest): Promise<void>;
+  authenticate?(request: FastifyRequest): Promise<{ status: number; message: string } | void>;
+  /** A unit of work for each request and each reaction: the application's database, or memory for a test. */
+  unitOfWork?: () => UnitOfWork;
 }
 
 /**
@@ -43,18 +45,30 @@ export class FastifyApplication extends Application {
   readonly logger: Logger;
   readonly apiPrefix: string;
   readonly port: number;
+  readonly #newUnitOfWork: () => UnitOfWork;
 
-  constructor({ logger, apiPrefix, port = 0, webOrigins = [], authenticate }: FastifyApplicationOptions) {
+  constructor({
+    logger,
+    apiPrefix,
+    port = 0,
+    webOrigins = [],
+    authenticate,
+    unitOfWork = () => new InMemoryUnitOfWork(),
+  }: FastifyApplicationOptions) {
     super();
     this.logger = logger;
     this.apiPrefix = apiPrefix;
     this.port = port;
-    this.fastify = Fastify({ logger: false });
+    this.#newUnitOfWork = unitOfWork;
+    // A body is checked for its shape only: a number sent where a string is due is a 400, not a string.
+    this.fastify = Fastify({ logger: false, ajv: { customOptions: { coerceTypes: false } } });
 
-    // Anonymous until the authentication says otherwise; without one, anonymous throughout.
-    this.fastify.addHook('onRequest', async request => {
+    // Anonymous until the authentication says otherwise; without one, anonymous throughout. A caller the
+    // authentication refuses gets its answer here, before any route runs.
+    this.fastify.addHook('onRequest', async (request, reply) => {
       request.auth = ANONYMOUS;
-      await authenticate?.(request);
+      const refusal = await authenticate?.(request);
+      if (refusal) return reply.code(refusal.status).send({ message: refusal.message });
     });
 
     // One execution context per request: its trace, its caller, and its own unit of work.
@@ -137,7 +151,7 @@ export class FastifyApplication extends Application {
       traceId,
       auth,
       eventBus: this.getEventBus(),
-      unitOfWork: new InMemoryUnitOfWork(),
+      unitOfWork: this.#newUnitOfWork(),
       logger: this.logger,
     });
   }
