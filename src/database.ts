@@ -87,6 +87,14 @@ export function openDatabase(path: string): DatabaseSync {
       booking_id TEXT NOT NULL REFERENCES bookings(id),
       PRIMARY KEY (listing_id, night)
     );
+    CREATE TABLE IF NOT EXISTS booking_history (
+      seq INTEGER PRIMARY KEY AUTOINCREMENT,
+      booking_id TEXT NOT NULL REFERENCES bookings(id),
+      status TEXT NOT NULL,
+      by_account TEXT,
+      at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS booking_history_by_booking ON booking_history (booking_id, seq);
   `);
   // The columns a search reads: the city as it is compared, and when a listing was first published.
   addColumnIfMissing(database, 'listings', 'city_key', 'TEXT');
@@ -103,6 +111,26 @@ export function openDatabase(path: string): DatabaseSync {
   addColumnIfMissing(database, 'bookings', 'cancelled_by', 'TEXT');
   addColumnIfMissing(database, 'bookings', 'cancelled_at', 'TEXT');
   addColumnIfMissing(database, 'bookings', 'refundable', 'INTEGER');
+
+  // A booking written before its history was kept gets one entry, the state it was in: by its traveller when it is a
+  // request, by its host when declined, by whoever cancelled it, and by nobody otherwise. Its time is the one stored
+  // with that state, or when it was made when no other is kept.
+  database.exec(`
+    INSERT INTO booking_history (booking_id, status, by_account, at)
+    SELECT b.id, b.status,
+           CASE b.status
+             WHEN 'requested' THEN b.traveller_id
+             WHEN 'declined' THEN b.host_id
+             WHEN 'cancelled' THEN CASE b.cancelled_by WHEN 'traveller' THEN b.traveller_id WHEN 'host' THEN b.host_id END
+           END,
+           CASE b.status
+             WHEN 'cancelled' THEN COALESCE(b.cancelled_at, b.created_at)
+             WHEN 'expired' THEN COALESCE(b.expires_at, b.created_at)
+             ELSE b.created_at
+           END
+      FROM bookings b
+     WHERE NOT EXISTS (SELECT 1 FROM booking_history h WHERE h.booking_id = b.id);
+  `);
 
   // The nights a traveller cannot book: the host has blocked them, a confirmed booking has taken them, or a request
   // still waiting for the host holds them until its time passes. Recreated each time, so a database written before

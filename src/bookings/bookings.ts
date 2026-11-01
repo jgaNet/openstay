@@ -8,6 +8,7 @@ import { Quotes, QuoteLine } from '../quotes/quotes';
 import { inTransaction } from '../transactions';
 import { Canceller, refundableOf } from './cancellation';
 import { expireRequests } from './expiry';
+import { historyOf, HistoryEntry, recordStatus } from './history';
 
 /**
  * `requested` waits for the host to accept or decline; `confirmed` is a stay the host accepted, or booked at once;
@@ -35,7 +36,8 @@ export function checkBookingRequestTtl(seconds: number): number {
  * A booking as its traveller and its host read it. The lines, total and policy are those of the quote it came from.
  * `expiresAt` is set only while the booking is a request waiting for its host's decision. A cancelled booking also
  * says who cancelled it, when, and what it owes back; `refund.status` is `owed` because nothing is paid through the
- * application yet, so nothing is ever refunded.
+ * application yet, so nothing is ever refunded. `contact` is the other party's email, set once the booking has been
+ * confirmed (a cancelled booking was confirmed first), and absent before that.
  */
 export interface Booking {
   id: string;
@@ -52,6 +54,7 @@ export interface Booking {
   expiresAt?: string;
   cancellation?: { by: Canceller; at: string; refundable: number };
   refund?: { amount: number; status: 'owed' };
+  contact?: { email: string };
 }
 
 /** The answer to a booking: its id, and whether this request made it (`false` when an earlier one with the same key did). */
@@ -205,6 +208,14 @@ export class Bookings {
         for (const night of nightsOf(range)) {
           holdNight.run(listing.id, night, id);
         }
+        // A request is made by its traveller; a booking confirmed at once is made by nobody.
+        recordStatus(
+          this.database,
+          id,
+          requested ? 'requested' : 'confirmed',
+          requested ? travellerId : null,
+          new Date(now).toISOString(),
+        );
         return { id, created: true };
       },
       'IMMEDIATE',
@@ -267,6 +278,7 @@ export class Bookings {
           )
           .run(by, new Date(now).toISOString(), refundable, id);
         this.database.prepare('DELETE FROM booked_nights WHERE booking_id = ?').run(id);
+        recordStatus(this.database, id, 'cancelled', viewerId, new Date(now).toISOString());
       },
       'IMMEDIATE',
     );
@@ -281,7 +293,37 @@ export class Bookings {
     if (!row) {
       throw new Refusal(404, 'there is no such booking');
     }
-    return toBooking(row, Date.now());
+    const booking = toBooking(row, Date.now());
+    // Only a confirmed booking, or one cancelled after it was confirmed, shows the other party's email.
+    if (booking.status !== 'confirmed' && booking.status !== 'cancelled') {
+      return booking;
+    }
+    const otherId = viewerId === row.traveller_id ? row.host_id : row.traveller_id;
+    const other = this.database.prepare('SELECT email FROM accounts WHERE id = ?').get(otherId) as
+      { email: string } | undefined;
+    return other ? { ...booking, contact: { email: other.email } } : booking;
+  }
+
+  /**
+   * The history of a booking: every change of its state, the oldest first, each with the account that made it (`null`
+   * when nobody did) and when. Only its traveller and its host read it; anyone else, or an unknown id, gets a 404. A
+   * request whose time has passed is ended first, so its expiry is in the history.
+   */
+  history(id: string, viewerId: string): HistoryEntry[] {
+    return inTransaction(
+      this.database,
+      () => {
+        expireRequests(this.database, Date.now());
+        const visible = this.database
+          .prepare('SELECT id FROM bookings WHERE id = ? AND (traveller_id = ? OR host_id = ?)')
+          .get(id, viewerId, viewerId);
+        if (!visible) {
+          throw new Refusal(404, 'there is no such booking');
+        }
+        return historyOf(this.database, id);
+      },
+      'IMMEDIATE',
+    );
   }
 
   /** The traveller's own bookings, the most recently made first. */
@@ -330,6 +372,7 @@ export class Bookings {
           throw new Refusal(409, 'the booking is not waiting for a decision');
         }
         this.database.prepare('UPDATE bookings SET status = ?, expires_at = NULL WHERE id = ?').run(outcome, id);
+        recordStatus(this.database, id, outcome, hostId, new Date(now).toISOString());
         if (outcome === 'declined') {
           this.database.prepare('DELETE FROM booked_nights WHERE booking_id = ?').run(id);
         }

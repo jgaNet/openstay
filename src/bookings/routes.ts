@@ -47,6 +47,11 @@ export async function bookingRoutes(
     return reply.code(200).send(bookings.get(request.params.id, request.account!.id));
   });
 
+  // The history of a booking, oldest change first: who made each change, and when. Its traveller and its host read it.
+  app.get<{ Params: { id: string } }>('/bookings/:id/history', { preValidation: signedIn }, async (request, reply) => {
+    return reply.code(200).send(bookings.history(request.params.id, request.account!.id));
+  });
+
   // A host decides a request: accepting confirms the stay, declining frees its nights. Each answers the booking as it now stands.
   app.post<{ Params: { id: string } }>('/bookings/:id/accept', { preValidation: signedIn }, async (request, reply) => {
     return reply.code(200).send(bookings.accept(request.params.id, request.account!.id));
