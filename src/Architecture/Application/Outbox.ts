@@ -44,9 +44,10 @@ const inDelivery = new Set<string>();
 
 /**
  * Publishes every pending entry through the bus, with the entry's id as the message's id, and
- * marks it published once its subscribers have finished with it (ADR 11): a reaction that
- * committed, or that failed and was rolled back. Until then the entry stays in the outbox, so a
- * crash while a reaction runs delays the fact to the next relay instead of losing it. A
+ * marks it published once every subscriber's reaction has committed (ADR 11, ADR 13). Until then
+ * the entry stays in the outbox, so a crash while a reaction runs delays the fact to the next relay
+ * instead of losing it; an entry whose reaction failed stays pending too, and the next relay hands
+ * it only to the subscriber that failed (the inbox skips the others). A
  * publication that throws leaves the entry pending, and the relay goes on with the next entry:
  * one fact that cannot go out does not hold the others. The context's relay after each commit
  * and the bootstrap's at start are the two callers.
@@ -62,9 +63,11 @@ export async function relayOutbox(
     inDelivery.add(entry.id);
     try {
       const operation = eventBus.publish(entry.event, context, entry.id);
-      await operation.settled;
-      outbox.markPublished(entry.id);
-      published.push(entry);
+      const everyOne = await operation.settled;
+      if (everyOne !== false) {
+        outbox.markPublished(entry.id);
+        published.push(entry);
+      }
     } catch (error) {
       context.logger?.error(`Outbox entry ${entry.id} (${entry.event.name}) stays pending`, error, {
         traceId: context.traceId,

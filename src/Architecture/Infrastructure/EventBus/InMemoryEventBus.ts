@@ -26,7 +26,7 @@ export class InMemoryEventBus implements EventBus {
   /** Per subscription, the ids of the messages it handled: the inbox. */
   #delivered: Map<number, Set<string>> = new Map();
   /** Per published operation, the reactions it is waiting on (see `settled`). */
-  #handling = new WeakMap<object, Promise<void>[]>();
+  #handling = new WeakMap<object, Promise<boolean>[]>();
   #subscriptions = 0;
 
   constructor({ eventEmitter }: { eventEmitter: IEventEmitter }) {
@@ -62,10 +62,10 @@ export class InMemoryEventBus implements EventBus {
     };
 
     // Each subscriber that takes the message adds its reaction here, synchronously, during the emit.
-    const handling: Promise<void>[] = [];
+    const handling: Promise<boolean>[] = [];
     this.#handling.set(operation, handling);
     this.#eventEmitter.emit(event.name, operation);
-    operation.settled = Promise.all(handling).then(() => undefined);
+    operation.settled = Promise.all(handling).then(each => each.every(Boolean));
 
     return operation;
   }
@@ -80,15 +80,25 @@ export class InMemoryEventBus implements EventBus {
       const handling = this.#handling.get(operation);
       if (inbox.has(operation.id)) {
         operation.sent();
-        handling?.push(Promise.resolve());
+        handling?.push(Promise.resolve(true));
         return;
       }
-      // A handler reports its own failure on the operation; the bus only waits for it to be done.
-      const finished = eventHandler.handle(operation).then(
-        done => {
-          if (done.status !== OperationStatus.ERROR) inbox.add(operation.id);
+      // Each subscriber's own verdict (ADR 13): the operation is one for every subscriber, so its
+      // status says how the last of them ended, not how this one did. A delivery is the operation,
+      // with `failed` noting that this subscriber failed.
+      let succeeded = true;
+      const delivery: IOperation<Event<T>> = Object.assign(Object.create(operation) as IOperation<Event<T>>, {
+        failed: (error: unknown) => {
+          succeeded = false;
+          return operation.failed(error);
         },
-        () => undefined,
+      });
+      const finished = eventHandler.handle(delivery).then(
+        () => {
+          if (succeeded) inbox.add(operation.id);
+          return succeeded;
+        },
+        () => false,
       );
       handling?.push(finished);
     });

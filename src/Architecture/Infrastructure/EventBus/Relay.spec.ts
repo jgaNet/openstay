@@ -1,7 +1,7 @@
 import { EventEmitter } from 'events';
 import { expect } from '@jest/globals';
 
-import { DomainEvent, Result } from '@Architecture/Domain';
+import { DomainEvent, NotFoundException, Result } from '@Architecture/Domain';
 import { EventHandler, ExecutionContext, relayOutbox } from '@Architecture/Application';
 import { InMemoryOutbox } from '@Architecture/Infrastructure/Outbox/InMemoryOutbox';
 import { InMemoryEventBus } from './InMemoryEventBus';
@@ -14,10 +14,12 @@ class Gated extends EventHandler<Stored> {
   private release!: () => void;
   private gate = new Promise<void>(resolve => (this.release = resolve));
 
+  failing = false;
+
   async execute() {
     this.handled++;
     await this.gate;
-    return Result.ok();
+    return this.failing ? Result.fail(new NotFoundException('Test', 'the service refused')) : Result.ok();
   }
 
   finish() {
@@ -28,7 +30,7 @@ class Gated extends EventHandler<Stored> {
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
 /**
- * ADR 11: the outbox keeps a fact until its reaction has finished. The relay used to delete the entry as soon as the bus had
+ * ADR 11 and ADR 13: the outbox keeps a fact until its reaction has finished. The relay used to delete the entry as soon as the bus had
  * taken the message, while the reaction had not yet begun its transaction, so a crash in between lost the fact.
  */
 describe('relayOutbox', () => {
@@ -71,6 +73,26 @@ describe('relayOutbox', () => {
     reaction.finish();
     await Promise.all([first, second]);
     expect(outbox.pending()).toHaveLength(0);
+  });
+
+  it('keeps a fact whose reaction failed pending, and hands it again to that subscriber only', async () => {
+    const told = new Gated();
+    const refused = new Gated();
+    const both = new InMemoryEventBus({ eventEmitter: new EventEmitter() });
+    await both.subscribe(Stored.name, told);
+    await both.subscribe(Stored.name, refused);
+    told.finish();
+    refused.finish();
+    outbox.append([Stored.set({ n: 3 })]);
+
+    refused.failing = true;
+    await relayOutbox(outbox, both, context);
+    expect(outbox.pending()).toHaveLength(1);
+
+    refused.failing = false;
+    await relayOutbox(outbox, both, context);
+    expect(outbox.pending()).toHaveLength(0);
+    expect([told.handled, refused.handled]).toEqual([1, 2]);
   });
 
   it('drops a fact that nobody subscribed to once it is relayed', async () => {
