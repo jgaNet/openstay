@@ -1,0 +1,84 @@
+import { EventEmitter } from 'events';
+import { expect } from '@jest/globals';
+
+import { DomainEvent, Result } from '@Architecture/Domain';
+import { EventHandler, ExecutionContext, relayOutbox } from '@Architecture/Application';
+import { InMemoryOutbox } from '@Architecture/Infrastructure/Outbox/InMemoryOutbox';
+import { InMemoryEventBus } from './InMemoryEventBus';
+
+class Stored extends DomainEvent<{ n: number }> {}
+
+/** A reaction that runs until the test lets it finish, and counts how many times it was handed the fact. */
+class Gated extends EventHandler<Stored> {
+  handled = 0;
+  private release!: () => void;
+  private gate = new Promise<void>(resolve => (this.release = resolve));
+
+  async execute() {
+    this.handled++;
+    await this.gate;
+    return Result.ok();
+  }
+
+  finish() {
+    this.release();
+  }
+}
+
+const settle = () => new Promise(resolve => setImmediate(resolve));
+
+/**
+ * ADR 11: the outbox keeps a fact until its reaction has finished. The relay used to delete the entry as soon as the bus had
+ * taken the message, while the reaction had not yet begun its transaction, so a crash in between lost the fact.
+ */
+describe('relayOutbox', () => {
+  let outbox: InMemoryOutbox;
+  let bus: InMemoryEventBus;
+  let reaction: Gated;
+  let context: ExecutionContext;
+
+  beforeEach(async () => {
+    outbox = new InMemoryOutbox();
+    bus = new InMemoryEventBus({ eventEmitter: new EventEmitter() });
+    reaction = new Gated();
+    await bus.subscribe(Stored.name, reaction);
+    context = new ExecutionContext({ traceId: 'relay', auth: {}, eventBus: bus });
+  });
+
+  it('keeps the fact pending while its reaction runs, and marks it published once the reaction has finished', async () => {
+    outbox.append([Stored.set({ n: 1 })]);
+
+    const relay = relayOutbox(outbox, bus, context);
+    await settle();
+    expect(reaction.handled).toBe(1);
+    expect(outbox.pending()).toHaveLength(1);
+
+    reaction.finish();
+    await relay;
+    expect(outbox.pending()).toHaveLength(0);
+  });
+
+  it('does not hand a fact to its reaction a second time while the first delivery is still running', async () => {
+    outbox.append([Stored.set({ n: 1 })]);
+
+    const first = relayOutbox(outbox, bus, context);
+    await settle();
+    // Another commit relays what is pending while the reaction is still running: the entry is in flight, not new.
+    const second = relayOutbox(outbox, bus, context);
+    await settle();
+    expect(reaction.handled).toBe(1);
+
+    reaction.finish();
+    await Promise.all([first, second]);
+    expect(outbox.pending()).toHaveLength(0);
+  });
+
+  it('drops a fact that nobody subscribed to once it is relayed', async () => {
+    const alone = new InMemoryEventBus({ eventEmitter: new EventEmitter() });
+    outbox.append([Stored.set({ n: 2 })]);
+
+    await relayOutbox(outbox, alone, context);
+    expect(outbox.pending()).toHaveLength(0);
+    expect(reaction.handled).toBe(0);
+  });
+});

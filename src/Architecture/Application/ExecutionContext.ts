@@ -152,7 +152,7 @@ export class ExecutionContext {
       if (outermost && result.isSuccess()) {
         const callbacks = this.#afterCommit;
         this.#afterCommit = [];
-        this.relay();
+        await this.relay();
         callbacks.forEach(callback => callback());
       }
 
@@ -176,15 +176,18 @@ export class ExecutionContext {
   beforeCommit(step: () => void): void {
     if (!this.#inTransaction) {
       step();
-      this.relay();
+      void this.relay();
       return;
     }
     this.#beforeCommit.push(step);
   }
 
-  /** Publishes what the unit of work's outbox holds, with each entry's id as the message's (ADR 24). */
-  private relay(): void {
-    if (this.#unitOfWork) relayOutbox(this.#unitOfWork.outbox, this.#eventBus, this);
+  /**
+   * Publishes what the unit of work's outbox holds, with each entry's id as the message's (ADR 24),
+   * and returns once the subscribers have finished with each of them (ADR 11).
+   */
+  private async relay(): Promise<void> {
+    if (this.#unitOfWork) await relayOutbox(this.#unitOfWork.outbox, this.#eventBus, this);
   }
 
   /**

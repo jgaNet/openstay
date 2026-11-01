@@ -5,7 +5,11 @@ import { EventBus } from '@Architecture/Application/EventBus';
 import { ExecutionContext, UnitOfWork } from '@Architecture/Application/ExecutionContext';
 import { InMemoryOutbox } from '@Architecture/Infrastructure/Outbox/InMemoryOutbox';
 
-const eventBus = { connect: jest.fn(), publish: jest.fn(), subscribe: jest.fn() } as EventBus;
+const eventBus = {
+  connect: jest.fn(),
+  publish: jest.fn(() => ({ settled: Promise.resolve() })),
+  subscribe: jest.fn(),
+} as unknown as EventBus;
 
 class FakeUnitOfWork implements UnitOfWork {
   active = false;
@@ -57,7 +61,7 @@ describe('ExecutionContext.afterCommit', () => {
     const context = contextWith(unitOfWork);
     jest.mocked(eventBus.publish).mockImplementation(() => {
       unitOfWork.log.push('publish');
-      return undefined as never;
+      return { settled: Promise.resolve() } as never;
     });
 
     await context.withTransaction(async () => {

@@ -25,6 +25,8 @@ export class InMemoryEventBus implements EventBus {
   #eventEmitter: IEventEmitter;
   /** Per subscription, the ids of the messages it handled: the inbox. */
   #delivered: Map<number, Set<string>> = new Map();
+  /** Per published operation, the reactions it is waiting on (see `settled`). */
+  #handling = new WeakMap<object, Promise<void>[]>();
   #subscriptions = 0;
 
   constructor({ eventEmitter }: { eventEmitter: IEventEmitter }) {
@@ -59,7 +61,11 @@ export class InMemoryEventBus implements EventBus {
       },
     };
 
+    // Each subscriber that takes the message adds its reaction here, synchronously, during the emit.
+    const handling: Promise<void>[] = [];
+    this.#handling.set(operation, handling);
     this.#eventEmitter.emit(event.name, operation);
+    operation.settled = Promise.all(handling).then(() => undefined);
 
     return operation;
   }
@@ -71,13 +77,20 @@ export class InMemoryEventBus implements EventBus {
     // The channel is the event's name: what arrives on it is that event, which the emitter cannot know.
     this.#eventEmitter.addListener(channel, emitted => {
       const operation = emitted as IOperation<Event<T>>;
+      const handling = this.#handling.get(operation);
       if (inbox.has(operation.id)) {
         operation.sent();
+        handling?.push(Promise.resolve());
         return;
       }
-      void eventHandler.handle(operation).then(done => {
-        if (done.status !== OperationStatus.ERROR) inbox.add(operation.id);
-      });
+      // A handler reports its own failure on the operation; the bus only waits for it to be done.
+      const finished = eventHandler.handle(operation).then(
+        done => {
+          if (done.status !== OperationStatus.ERROR) inbox.add(operation.id);
+        },
+        () => undefined,
+      );
+      handling?.push(finished);
     });
   }
 }

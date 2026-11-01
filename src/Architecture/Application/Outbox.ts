@@ -36,23 +36,41 @@ export interface Outbox {
 }
 
 /**
- * Publishes every pending entry through the bus, with the entry's id as the message's id, and
- * marks it published once the bus has it. A publication that throws leaves the entry pending,
- * for the next relay, and the relay goes on with the next entry: one fact that cannot go out
- * does not hold the others. The context's relay after each commit and the bootstrap's at start
- * are the two callers.
+ * The entries this process is delivering right now. A reaction's own commit relays what is pending,
+ * and a fact still being handled is pending until it is: without this, that relay would hand the
+ * same entry to its subscribers a second time.
  */
-export function relayOutbox(outbox: Outbox, eventBus: EventBus, context: ExecutionContext): OutboxEntry[] {
+const inDelivery = new Set<string>();
+
+/**
+ * Publishes every pending entry through the bus, with the entry's id as the message's id, and
+ * marks it published once its subscribers have finished with it (ADR 11): a reaction that
+ * committed, or that failed and was rolled back. Until then the entry stays in the outbox, so a
+ * crash while a reaction runs delays the fact to the next relay instead of losing it. A
+ * publication that throws leaves the entry pending, and the relay goes on with the next entry:
+ * one fact that cannot go out does not hold the others. The context's relay after each commit
+ * and the bootstrap's at start are the two callers.
+ */
+export async function relayOutbox(
+  outbox: Outbox,
+  eventBus: EventBus,
+  context: ExecutionContext,
+): Promise<OutboxEntry[]> {
   const published: OutboxEntry[] = [];
   for (const entry of outbox.pending()) {
+    if (inDelivery.has(entry.id)) continue;
+    inDelivery.add(entry.id);
     try {
-      eventBus.publish(entry.event, context, entry.id);
+      const operation = eventBus.publish(entry.event, context, entry.id);
+      await operation.settled;
       outbox.markPublished(entry.id);
       published.push(entry);
     } catch (error) {
       context.logger?.error(`Outbox entry ${entry.id} (${entry.event.name}) stays pending`, error, {
         traceId: context.traceId,
       });
+    } finally {
+      inDelivery.delete(entry.id);
     }
   }
   return published;

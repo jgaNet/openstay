@@ -1,7 +1,41 @@
 import { Module } from '@Architecture/Application';
+import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
+import {
+  BookingConfirmedIntegrationEvent,
+  BookingRequestedIntegrationEvent,
+} from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
+
+import { BookingConfirmedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingConfirmedIntegrationEventHandler';
+import { BookingRequestedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingRequestedIntegrationEventHandler';
+import { NoticeDelivery } from '@Contexts/Notifications/Application/NoticeDelivery';
+import { NoticeOwing } from '@Contexts/Notifications/Domain/Notice/NoticeOwing';
+import { HttpNoticeService } from '@Contexts/Notifications/Infrastructure/HttpNoticeService';
+import { SqliteNotices } from '@Contexts/Notifications/Infrastructure/SqliteNotices';
 
 /**
- * The Notifications context, declared by the strategic session before the first feature (conventions/domain.yaml).
- * It has no command, query or reaction yet: the features that need it bring them.
+ * The Notifications context, wired to the database and to the outside notification service at `notifyUrl`. It is only wired
+ * when there is a service: without one nothing is owed, nothing is stored and nothing is sent. Every new booking and every
+ * new request owes its host one notice, from the facts Booking publishes; `delivery` offers the owed notices to the service
+ * until it accepts them, and the composition root runs it on a timer (docs/adr/0012-a-booking-owes-its-host-one-notice-sent-until-accepted.md).
  */
-export const localNotificationsModule = new Module({ name: 'Notifications' });
+export function notificationsWiring(database: SqliteDatabase, notifyUrl: string) {
+  const notices = new SqliteNotices(database);
+  const owing = new NoticeOwing(notices);
+
+  const module = new Module({
+    name: 'Notifications',
+    integrationEvents: [
+      {
+        event: BookingConfirmedIntegrationEvent,
+        handlers: [new BookingConfirmedIntegrationEventHandler(owing)],
+      },
+      {
+        event: BookingRequestedIntegrationEvent,
+        handlers: [new BookingRequestedIntegrationEventHandler(owing)],
+      },
+    ],
+  });
+
+  const delivery = new NoticeDelivery(notices, new HttpNoticeService(notifyUrl));
+  return { module, delivery };
+}

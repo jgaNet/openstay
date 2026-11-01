@@ -19,4 +19,11 @@ export interface IOperation<T extends IEvent<unknown>, S extends OperationStatus
   failed: (error: unknown) => IOperation<T>;
   success: (value?: unknown) => IOperation<T>;
   sent: () => IOperation<T>;
+  /**
+   * Resolves once every subscriber has finished with the message, its reaction committed or failed
+   * (ADR 11). The outbox relay waits for it before it marks the entry published, so a crash while a
+   * reaction runs leaves the fact pending, to be delivered again. Absent when nothing was subscribed
+   * to it by a bus that tracks completion.
+   */
+  settled?: Promise<void>;
 }

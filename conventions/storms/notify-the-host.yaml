@@ -5,7 +5,7 @@ feature: notify-the-host
 intent: >-
   Each new booking and each new request owes its host one notice, delivered to an outside service until it is accepted, whatever crashes in between.
 
-done: false
+done: true
 
 hotSpots:
   - question: Who notifies the host?

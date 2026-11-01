@@ -87,6 +87,7 @@ describe('CommandHandler.handle()', () => {
     unitOfWork = new RecordingUnitOfWork();
     publish = jest.fn(() => {
       unitOfWork.log.push('publish');
+      return { settled: Promise.resolve() };
     });
     eventBus = { connect: jest.fn(), publish, subscribe: jest.fn() } as unknown as EventBus;
   });

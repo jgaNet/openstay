@@ -15,6 +15,8 @@ why, what it costs, and when to revisit it.
 | [8](0008-requests-hold-their-nights-until-decided.md) | A request holds its nights until its host decides or its time runs out; the calendar frees them by time, and a sweep records the expiry |
 | [9](0009-a-confirmed-booking-is-cancelled-once-and-what-it-owes-is-owed-not-refunded.md) | A confirmed booking is cancelled once, by its traveller or its host; the booking decides what is owed back, the calendar frees its nights, and a refund stays owed until payments exist |
 | [10](0010-a-booking-keeps-its-history-and-reads-contacts-from-accounts.md) | A booking keeps its history, written with it and with who made each change; each party reads the other's email from Accounts through a port Booking owns, once the booking is confirmed |
+| [11](0011-a-relay-marks-a-fact-published-once-its-reactions-have-finished.md) | The outbox relay keeps an entry pending until its subscribers have finished with it, so a crash during a reaction loses no fact |
+| [12](0012-a-booking-owes-its-host-one-notice-sent-until-accepted.md) | A booking owes its host one notice, from the facts Booking publishes; the notice is offered to an outside service until it accepts it, under one id, and nothing is sent without a service |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

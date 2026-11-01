@@ -8,7 +8,7 @@ import { trackerWiring } from '@Contexts/Tracker/module.local';
 import { accountsWiring } from '@Contexts/Accounts/module.local';
 import { listingsWiring } from '@Contexts/Listings/module.local';
 import { bookingWiring } from '@Contexts/Booking/module.local';
-import { localNotificationsModule } from '@Contexts/Notifications/module.local';
+import { notificationsWiring } from '@Contexts/Notifications/module.local';
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
 import { accountRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/accounts.routes';
 import { AccountsHosts } from '@Contexts/Listings/Infrastructure/AccountsHosts';
@@ -27,6 +27,9 @@ import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 
 /** How often the sweep looks for requests whose time has passed. Each run is an operation of its own, sent by nobody. */
 const BOOKING_REQUEST_SWEEP_MS = 60_000;
+
+/** How often the notices the outside service has not accepted are offered to it again (a retry comes within a second of a failure). */
+const NOTICE_DELIVERY_MS = 1_000;
 
 /**
  * The composition root an application starts from (ADR 27): every context is wired here to the one
@@ -52,6 +55,7 @@ export async function createApplication({
   databasePath = ':memory:',
   quoteTtlSeconds = Number(process.env.QUOTE_TTL_SECONDS || 1800),
   requestTtlSeconds = Number(process.env.BOOKING_REQUEST_TTL_SECONDS || 86400),
+  notifyUrl = process.env.NOTIFY_URL || undefined,
 }: {
   logger?: Logger;
   apiPrefix?: string;
@@ -60,6 +64,7 @@ export async function createApplication({
   databasePath?: string;
   quoteTtlSeconds?: number;
   requestTtlSeconds?: number;
+  notifyUrl?: string;
 } = {}): Promise<FastifyApplication> {
   const database = new SqliteDatabase(databasePath);
   const tracker = trackerWiring(database);
@@ -73,6 +78,8 @@ export async function createApplication({
     quoteTtlSeconds,
     requestTtlSeconds,
   );
+  // Without an outside notification service there is no Notifications context: nothing is owed, stored or sent.
+  const notifications = notifyUrl ? notificationsWiring(database, notifyUrl) : undefined;
 
   const app = new FastifyApplication({
     logger,
@@ -87,7 +94,6 @@ export async function createApplication({
     .registerModule(accounts.module)
     .registerModule(listings.module)
     .registerModule(booking)
-    .registerModule(localNotificationsModule)
     .registerRoutes('/operations', operationRoutes, { operationsModule: tracker.module })
     .registerRoutes('/accounts', accountRoutes, { accountsModule: accounts.module })
     .registerRoutes('/listings', listingRoutes, { listingsModule: listings.module })
@@ -104,6 +110,25 @@ export async function createApplication({
   sweep.unref();
   app.fastify.addHook('onClose', async () => clearInterval(sweep));
 
+  // The scheduled sender offers the owed notices to the outside service, one round per tick. A round that is still
+  // running is not doubled: a notice is offered again only after its attempt has ended (docs/adr/0012-a-booking-owes-its-host-one-notice-sent-until-accepted.md).
+  if (notifications) {
+    app.registerModule(notifications.module);
+    let delivering = false;
+    const deliver = setInterval(() => {
+      if (delivering) return;
+      delivering = true;
+      notifications.delivery
+        .deliverOwed(app.executionContext('notices'))
+        .catch(error => logger.error('Notices could not be delivered', error))
+        .finally(() => {
+          delivering = false;
+        });
+    }, NOTICE_DELIVERY_MS);
+    deliver.unref();
+    app.fastify.addHook('onClose', async () => clearInterval(deliver));
+  }
+
   // The file is closed when the server stops, so that a new application can open it again.
   app.fastify.addHook('onClose', async () => database.close());
 
@@ -111,6 +136,6 @@ export async function createApplication({
   // What a previous run made durable and did not publish goes out now (ADR 24): the entries the
   // database holds as pending. The context is one a request would get, with a unit of work of its
   // own, so that each reaction it delivers runs in a transaction of its own.
-  relayOutbox(new SqliteOutbox(database), app.getEventBus(), app.executionContext('startup'));
+  await relayOutbox(new SqliteOutbox(database), app.getEventBus(), app.executionContext('startup'));
   return app;
 }

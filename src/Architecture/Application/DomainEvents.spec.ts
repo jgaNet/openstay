@@ -15,7 +15,11 @@ class Greeter extends AggregateRoot {
   }
 }
 
-const eventBus = { connect: jest.fn(), publish: jest.fn(), subscribe: jest.fn() } as EventBus;
+const eventBus = {
+  connect: jest.fn(),
+  publish: jest.fn(() => ({ settled: Promise.resolve() })),
+  subscribe: jest.fn(),
+} as unknown as EventBus;
 const published = () => jest.mocked(eventBus.publish).mock.calls.map(([event]) => event.payload);
 
 let outbox: InMemoryOutbox;
@@ -29,6 +33,8 @@ const context = () =>
 
 beforeEach(() => {
   jest.resetAllMocks();
+  // A bus hands back the operation of each message; the subscriber has finished with it at once.
+  jest.mocked(eventBus.publish).mockImplementation(() => ({ settled: Promise.resolve() }) as never);
   outbox = new InMemoryOutbox();
 });
 
@@ -94,7 +100,7 @@ describe('publishDomainEvents', () => {
     const delivered: unknown[] = [];
     jest.mocked(eventBus.publish).mockImplementation(event => {
       delivered.push(event.payload);
-      return undefined as never;
+      return { settled: Promise.resolve() } as never;
     });
     jest.mocked(eventBus.publish).mockImplementationOnce(() => {
       throw new Error('the bus is down');
@@ -118,7 +124,7 @@ describe('publishDomainEvents', () => {
     expect(outbox.pending()).toEqual([]);
   });
 
-  it('stores and publishes at once outside any transaction: a reaction, after the command that set it off committed', () => {
+  it('stores and publishes at once outside any transaction: a reaction, after the command that set it off committed', async () => {
     const greeter = new Greeter(new Id('g'));
     const ctx = context();
 
@@ -126,6 +132,8 @@ describe('publishDomainEvents', () => {
     publishDomainEvents(greeter, ctx);
 
     expect(published()).toEqual([{ name: 'alice' }]);
+    // The entry leaves the outbox once its reaction has finished (ADR 11): the bus has finished with it at the next turn.
+    await new Promise(resolve => setImmediate(resolve));
     expect(outbox.pending()).toEqual([]);
     expect(greeter.pullDomainEvents()).toEqual([]);
   });

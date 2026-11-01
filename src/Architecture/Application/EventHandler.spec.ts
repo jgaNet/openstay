@@ -26,7 +26,11 @@ class OnGreeted extends EventHandler<Greeted> {
   }
 }
 
-const eventBus = { connect: jest.fn(), publish: jest.fn(), subscribe: jest.fn() } as EventBus;
+const eventBus = {
+  connect: jest.fn(),
+  publish: jest.fn(() => ({ settled: Promise.resolve() })),
+  subscribe: jest.fn(),
+} as unknown as EventBus;
 const operationFor = (payload: Greeted['payload']) =>
   new InMemoryEventBus({ eventEmitter: new EventEmitter() }).publish(
     Greeted.set(payload),
@@ -85,7 +89,7 @@ describe('a reaction', () => {
     const store = new InMemoryDataSource<string>();
     const outbox = new InMemoryOutbox();
     const unitOfWork = new InMemoryUnitOfWork([store, outbox.store], outbox);
-    const published = jest.fn();
+    const published = jest.fn<(...args: unknown[]) => unknown>(() => ({ settled: Promise.resolve() }));
     const bus = { connect: jest.fn(), publish: published, subscribe: jest.fn() } as unknown as EventBus;
     const operation = (payload: Greeted['payload']) =>
       new InMemoryEventBus({ eventEmitter: new EventEmitter() }).publish(

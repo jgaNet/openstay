@@ -20,6 +20,9 @@ import { UnblockNightsCommandHandler } from '@Contexts/Booking/Application/Comma
 import { IContactDetails } from '@Contexts/Booking/Application/Ports/IContactDetails';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { ITravellers } from '@Contexts/Booking/Application/Ports/ITravellers';
+import { BookingConfirmedHandler } from '@Contexts/Booking/Application/Events/BookingConfirmedHandler';
+import { BookingRequestedHandler } from '@Contexts/Booking/Application/Events/BookingRequestedHandler';
+import { BookingConfirmedEvent, BookingRequestedEvent } from '@Contexts/Booking/Domain/Booking/BookingEvents';
 import { GetBookingQueryHandler } from '@Contexts/Booking/Application/Queries/GetBooking/GetBookingQueryHandler';
 import { GetBookingHistoryQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingHistory/GetBookingHistoryQueryHandler';
 import { GetListingBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetListingBookings/GetListingBookingsQueryHandler';
@@ -43,6 +46,8 @@ import { SqliteQuotes } from '@Contexts/Booking/Infrastructure/SqliteQuotes';
  * it expires after `requestTtlSeconds`; the sweep expires those nobody decided (docs/adr/0008-requests-hold-their-nights-until-decided.md).
  * A booking's history is kept with the booking, and each party reads the other's email through `contacts` once it is
  * confirmed (docs/adr/0010-a-booking-keeps-its-history-and-reads-contacts-from-accounts.md).
+ * A new confirmed stay or request is announced to the other contexts in Booking's own words, as an integration event; the
+ * Notifications context tells the host of it (docs/adr/0012-a-booking-owes-its-host-one-notice-sent-until-accepted.md).
  */
 export function bookingWiring(
   database: SqliteDatabase,
@@ -98,6 +103,16 @@ export function bookingWiring(
       {
         event: ExpireBookingRequestsCommandEvent,
         handlers: [new ExpireBookingRequestsCommandHandler(bookings, calendars)],
+      },
+    ],
+    domainEvents: [
+      {
+        event: BookingConfirmedEvent,
+        handlers: [new BookingConfirmedHandler()],
+      },
+      {
+        event: BookingRequestedEvent,
+        handlers: [new BookingRequestedHandler()],
       },
     ],
     queries: [
