@@ -3,6 +3,8 @@ import Fastify, { FastifyInstance } from 'fastify';
 import { AccountStore } from './accounts/account-store';
 import { registerAccountRoutes } from './accounts/accounts.routes';
 import { openDatabase } from './database';
+import { ListingStore } from './listings/listing-store';
+import { registerListingRoutes } from './listings/listings.routes';
 
 /** The running application: what the server entry point and the tests start and stop. */
 export interface Application {
@@ -25,6 +27,7 @@ export async function createApplication({
 }: { apiPrefix?: string; port?: number; databasePath?: string } = {}): Promise<Application> {
   const db = openDatabase(databasePath);
   const accounts = new AccountStore(db);
+  const listings = new ListingStore(db);
 
   const server = Fastify();
   server.addHook('onClose', async () => {
@@ -34,6 +37,7 @@ export async function createApplication({
   await server.register(
     async api => {
       registerAccountRoutes(api, accounts);
+      registerListingRoutes(api, listings, accounts);
     },
     { prefix: `/${apiPrefix}` },
   );

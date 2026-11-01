@@ -1,0 +1,21 @@
+export const CANCELLATION_POLICIES = ['flexible', 'moderate', 'strict'] as const;
+export type CancellationPolicy = (typeof CANCELLATION_POLICIES)[number];
+
+export const LISTING_STATUSES = ['draft', 'published', 'suspended', 'archived'] as const;
+export type ListingStatus = (typeof LISTING_STATUSES)[number];
+
+/** What a host says about a place: every field a host sets, and what `PUT` replaces. Money is in cents. */
+export interface ListingDescription {
+  readonly title: string;
+  readonly city: string;
+  readonly capacity: number;
+  readonly nightlyPrice: number;
+  readonly cleaningFee: number;
+  readonly cancellationPolicy: CancellationPolicy;
+}
+
+export interface Listing extends ListingDescription {
+  readonly id: string;
+  readonly hostId: string;
+  readonly status: ListingStatus;
+}

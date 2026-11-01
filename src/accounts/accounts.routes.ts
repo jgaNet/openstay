@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { AccountStore, EmailTakenError, ROLES, Role } from './account-store';
+import { accountOf } from './authentication';
 import { hashPassword, verifyPassword } from './password';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -11,10 +12,6 @@ const UNUSABLE_HASH = hashPassword(randomUUID());
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function bearerToken(header: string | undefined): string | undefined {
-  return /^bearer\s+(\S+)$/i.exec(header ?? '')?.[1];
 }
 
 function isRole(value: string): value is Role {
@@ -77,8 +74,7 @@ export function registerAccountRoutes(api: FastifyInstance, store: AccountStore)
   });
 
   api.get('/accounts/me', async (request, reply) => {
-    const token = bearerToken(request.headers.authorization);
-    const account = token && store.findByToken(token);
+    const account = accountOf(store, request.headers.authorization);
     if (!account) {
       return reply.code(401).send({ error: 'a valid bearer token is required' });
     }
