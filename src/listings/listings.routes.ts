@@ -14,6 +14,7 @@ import { describeAmenities } from './amenities';
 import { describeHouseRules } from './house-rules';
 import { isEditable, LifecycleAction, statusAfter } from './listing-lifecycle';
 import { describeSearch } from './listing-search';
+import { describeLocation } from './location';
 import { Listing } from './listing';
 import { ListingStore } from './listing-store';
 
@@ -281,6 +282,20 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
       return fail(reply, amenities);
     }
     listings.setAmenities(found.id, amenities);
+    return reply.code(200).send(listings.find(found.id));
+  });
+
+  // The location: the host places the listing by its latitude and longitude, in degrees. It replaces the place before.
+  api.put<{ Params: { id: string } }>('/listings/:id/location', async (request, reply) => {
+    const found = changeableListing(listings, accounts, request.params.id, request.headers.authorization);
+    if (isProblem(found)) {
+      return fail(reply, found);
+    }
+    const location = describeLocation(request.body);
+    if (isProblem(location)) {
+      return fail(reply, location);
+    }
+    listings.setLocation(found.id, location);
     return reply.code(200).send(listings.find(found.id));
   });
 

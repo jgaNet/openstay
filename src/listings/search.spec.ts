@@ -114,6 +114,7 @@ describe('searching listings', () => {
           bookingMode: 'instant',
           amenities: [],
           houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
+          location: null,
         },
       ]);
       expect((await send('GET', '/listings?city=Lisbon', undefined, traveller.token)).body).toEqual(reply.body);
@@ -371,6 +372,123 @@ describe('searching listings', () => {
       expect((await send('GET', '/listings?city=Lisbon&maxPrice=1&maxPrice=2')).status).toBe(400);
       expect((await send('GET', '/listings?city=Lisbon&amenities=wifi&amenities=pool')).status).toBe(400);
       expect((await send('GET', '/listings?city=Lisbon&pets=true&pets=true')).status).toBe(400);
+    });
+  });
+
+  describe('the area', () => {
+    /** The host places a listing on the map. */
+    const place = (id: string, latitude: number, longitude: number) =>
+      send('PUT', `/listings/${id}/location`, { latitude, longitude }, host.token);
+
+    /** A search for the box, written as the query string. */
+    const inBox = (south: number, west: number, north: number, east: number, rest = '') =>
+      `?south=${south}&west=${west}&north=${north}&east=${east}${rest}`;
+
+    it('finds the published listings placed inside the box, its edges included', async () => {
+      const inside = await listing({ city: 'Lisbon' });
+      await place(inside, 38.7, -9.15);
+      const corner = await listing({ city: 'Porto' });
+      await place(corner, 38.5, -9.5);
+      const outside = await listing({ city: 'Faro' });
+      await place(outside, 38.9, -9.15);
+      expect((await found(inBox(38.5, -9.5, 38.8, -9.1))).sort()).toEqual([inside, corner].sort());
+    });
+
+    it('finds by an area alone, with no city, in any city', async () => {
+      const lisbon = await listing({ city: 'Lisbon' });
+      await place(lisbon, 38.7, -9.15);
+      const porto = await listing({ city: 'Porto' });
+      await place(porto, 41.15, -8.61);
+      expect(await found(inBox(38, -10, 39, -9))).toEqual([lisbon]);
+      expect((await found(inBox(-90, -180, 90, 180))).sort()).toEqual([lisbon, porto].sort());
+    });
+
+    it('finds the listings in the area that are also in the city when both are given', async () => {
+      const lisbon = await listing({ city: 'Lisbon' });
+      await place(lisbon, 38.7, -9.15);
+      const porto = await listing({ city: 'Porto' });
+      await place(porto, 38.7, -9.15);
+      expect(await found(inBox(38, -10, 39, -9, '&city=Lisbon'))).toEqual([lisbon]);
+      expect(await found(inBox(38, -10, 39, -9, '&city=Faro'))).toEqual([]);
+    });
+
+    it('never finds a listing with no location, even by a box that covers the whole world', async () => {
+      await listing({});
+      expect(await found(inBox(-90, -180, 90, 180))).toEqual([]);
+    });
+
+    it('finds a box whose south and north are the same latitude, or whose west and east are', async () => {
+      const id = await listing({});
+      await place(id, 38.7, -9.15);
+      expect(await found(inBox(38.7, -10, 38.7, -9))).toEqual([id]);
+      expect(await found(inBox(38, -9.15, 39, -9.15))).toEqual([id]);
+    });
+
+    it('leaves out a listing that is not published, and one placed outside the box', async () => {
+      const suspended = await listing({}, 'suspended');
+      await place(suspended, 38.7, -9.15);
+      const draftPlaced = await listing({}, 'draft');
+      await place(draftPlaced, 38.7, -9.15);
+      expect(await found(inBox(38, -10, 39, -9))).toEqual([]);
+    });
+
+    it('keeps the order of the search, and applies the filters, the stay and the guests with the area', async () => {
+      const dear = await listing({ nightlyPrice: 15000, capacity: 2 });
+      await place(dear, 38.7, -9.15);
+      const cheap = await listing({ nightlyPrice: 9000, capacity: 2 });
+      await place(cheap, 38.8, -9.2);
+      const tooSmall = await listing({ nightlyPrice: 8000, capacity: 1 });
+      await place(tooSmall, 38.7, -9.1);
+      await setAmenities(cheap, ['wifi']);
+      await setAmenities(dear, ['wifi']);
+      expect(await found(inBox(38, -10, 39, -9, '&guests=2&amenities=wifi&maxPrice=20000'))).toEqual([cheap, dear]);
+      expect(await found(inBox(38, -10, 39, -9, '&maxPrice=10000'))).toEqual([tooSmall, cheap]);
+      expect(await found(inBox(38, -10, 39, -9, '&checkIn=2026-07-01&checkOut=2026-07-03'))).toEqual([
+        tooSmall,
+        cheap,
+        dear,
+      ]);
+    });
+
+    /** The host declares the amenities of a listing. */
+    const setAmenities = (id: string, amenities: string[]) =>
+      send('PUT', `/listings/${id}/amenities`, { amenities }, host.token);
+
+    it('is refused with 400 when only some of the four edges are given', async () => {
+      await listing({});
+      expect((await send('GET', '/listings?city=Lisbon&south=38&north=39&west=-10')).status).toBe(400);
+      expect((await send('GET', '/listings?south=38&north=39&west=-10')).status).toBe(400);
+      expect((await send('GET', '/listings?south=38')).status).toBe(400);
+    });
+
+    it('is refused with 400 when there is neither a city nor an area', async () => {
+      await listing({});
+      expect((await send('GET', '/listings?guests=2')).status).toBe(400);
+    });
+
+    it('is refused with 400 when an edge is not a number, or is given more than once', async () => {
+      for (const south of ['', 'north', '38,5', '1e1', '--1', '38 ', 'NaN', 'Infinity']) {
+        expect((await send('GET', `/listings${inBox(0, 0, 0, 0).replace('south=0', `south=${south}`)}`)).status).toBe(
+          400,
+        );
+      }
+      expect((await send('GET', `/listings${inBox(38, -10, 39, -9)}&south=38`)).status).toBe(400);
+    });
+
+    it('is refused with 400 when a latitude is out of -90 to 90, or a longitude out of -180 to 180', async () => {
+      expect((await send('GET', `/listings${inBox(-90.5, -10, 39, -9)}`)).status).toBe(400);
+      expect((await send('GET', `/listings${inBox(38, -10, 90.5, -9)}`)).status).toBe(400);
+      expect((await send('GET', `/listings${inBox(38, -180.5, 39, -9)}`)).status).toBe(400);
+      expect((await send('GET', `/listings${inBox(38, -10, 39, 181)}`)).status).toBe(400);
+    });
+
+    it('is refused with 400 when the south is above the north, or the west is east of the east', async () => {
+      expect((await send('GET', `/listings${inBox(39, -10, 38, -9)}`)).status).toBe(400);
+      expect((await send('GET', `/listings${inBox(38, -9, 39, -10)}`)).status).toBe(400);
+    });
+
+    it('accepts the edges of the ranges themselves', async () => {
+      expect((await send('GET', `/listings${inBox(-90, -180, 90, 180)}`)).status).toBe(200);
     });
   });
 });

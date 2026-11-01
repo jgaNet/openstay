@@ -4,6 +4,7 @@ import { expireRequests } from '../bookings/request-expiry';
 import { transaction } from '../database';
 import type { StayLimits } from './calendar';
 import { Amenity, AMENITIES } from './amenities';
+import type { Location } from './location';
 import { HouseRules } from './house-rules';
 import { BookingMode, CancellationPolicy, Listing, ListingDescription, ListingStatus } from './listing';
 import type { ListingSearch } from './listing-search';
@@ -24,6 +25,8 @@ interface ListingRow {
   booking_mode: BookingMode;
   amenities: string;
   house_rules: string;
+  latitude: number | null;
+  longitude: number | null;
 }
 
 function toListing(row: ListingRow): Listing {
@@ -43,6 +46,8 @@ function toListing(row: ListingRow): Listing {
     bookingMode: row.booking_mode,
     amenities: JSON.parse(row.amenities) as Amenity[],
     houseRules: JSON.parse(row.house_rules) as HouseRules,
+    location:
+      row.latitude === null || row.longitude === null ? null : { latitude: row.latitude, longitude: row.longitude },
   };
 }
 
@@ -122,6 +127,13 @@ export class ListingStore {
     this.db.prepare('UPDATE listings SET amenities = ? WHERE id = ?').run(JSON.stringify(ordered), id);
   }
 
+  /** Records where a listing is. It is placed again, and the place it had before is gone. */
+  setLocation(id: string, location: Location): void {
+    this.db
+      .prepare('UPDATE listings SET latitude = ?, longitude = ? WHERE id = ?')
+      .run(location.latitude, location.longitude, id);
+  }
+
   /** Replaces the house rules of a listing. */
   setHouseRules(id: string, rules: HouseRules): void {
     this.db.prepare('UPDATE listings SET house_rules = ? WHERE id = ?').run(JSON.stringify(rules), id);
@@ -168,7 +180,8 @@ export class ListingStore {
   }
 
   /**
-   * The published listings in `city` (whatever its case) with room for `guests`, in the order a search gives them:
+   * The published listings with room for `guests`, in the city (whatever its case) when the search gives one, and in the
+   * area when it gives one, in the order a search gives them:
    * the lowest nightly price first, then the one published first, then by id. With a `stay`, a listing is left out
    * when one of the stay's nights is blocked or booked, or when the stay is shorter or longer than the listing's stay
    * limits. A night of a request that has expired is free. The filters leave out more: a listing whose nightly price is
@@ -176,9 +189,18 @@ export class ListingStore {
    */
   searchPublished(search: ListingSearch): Listing[] {
     expireRequests(this.db);
-    const { city, guests, stay, maxPrice, amenities, pets } = search;
-    const conditions = ["status = 'published'", 'capacity >= ?', 'fold_case(city) = fold_case(?)'];
-    const values: (string | number)[] = [guests, city];
+    const { city, area, guests, stay, maxPrice, amenities, pets } = search;
+    const conditions = ["status = 'published'", 'capacity >= ?'];
+    const values: (string | number)[] = [guests];
+    if (city !== undefined) {
+      conditions.push('fold_case(city) = fold_case(?)');
+      values.push(city);
+    }
+    if (area !== undefined) {
+      // A listing with no location has null coordinates, which no comparison holds for: an area never finds it.
+      conditions.push('latitude BETWEEN ? AND ?', 'longitude BETWEEN ? AND ?');
+      values.push(area.south, area.north, area.west, area.east);
+    }
     if (stay !== undefined) {
       conditions.push(
         'min_nights <= ?',

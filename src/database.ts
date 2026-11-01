@@ -182,6 +182,9 @@ export function openDatabase(path: string): DatabaseSync {
     ['booking_mode', "TEXT NOT NULL DEFAULT 'instant'"],
     ['amenities', "TEXT NOT NULL DEFAULT '[]'"],
     ['house_rules', `TEXT NOT NULL DEFAULT '${JSON.stringify(DEFAULT_HOUSE_RULES)}'`],
+    // A listing made before its location was placed has none: both coordinates stay null until the host places it.
+    ['latitude', 'REAL'],
+    ['longitude', 'REAL'],
   ]);
   // A quote and a booking made before house rules existed show the defaults, the rules every listing had then.
   addColumnsMissing('quotes', [['house_rules', `TEXT NOT NULL DEFAULT '${JSON.stringify(DEFAULT_HOUSE_RULES)}'`]]);

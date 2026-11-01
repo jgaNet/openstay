@@ -1,5 +1,6 @@
 import type { Amenity } from './amenities';
 import type { HouseRules } from './house-rules';
+import type { Location } from './location';
 
 export const CANCELLATION_POLICIES = ['flexible', 'moderate', 'strict'] as const;
 export type CancellationPolicy = (typeof CANCELLATION_POLICIES)[number];
@@ -36,4 +37,6 @@ export interface Listing extends ListingDescription {
   readonly amenities: readonly Amenity[];
   /** The house rules the host declares. The defaults until declared. */
   readonly houseRules: HouseRules;
+  /** Where the listing is, placed by its host. `null` until placed: such a listing is never found by an area. */
+  readonly location: Location | null;
 }

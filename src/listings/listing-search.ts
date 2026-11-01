@@ -1,6 +1,7 @@
 import { Amenity, isAmenity } from './amenities';
+import { Area, describeArea } from './area';
 import { DAY_MS, parseDate } from './dates';
-import type { Problem } from './listing-description';
+import { isProblem, Problem } from './listing-description';
 
 /** A stay asked for: the check-in and check-out dates, and the nights between them. */
 export interface StaySearch {
@@ -10,12 +11,15 @@ export interface StaySearch {
 }
 
 /**
- * What a search asks for: a city, a number of guests, and a stay when the search gives one. The filters only leave
- * listings out: `maxPrice` is the highest nightly price in cents, `amenities` are the ones every listing must have, and
- * `pets` keeps only the listings that allow pets.
+ * What a search asks for: a city or an area on the map (or both), a number of guests, and a stay when the search gives
+ * one. The filters only leave listings out: `maxPrice` is the highest nightly price in cents, `amenities` are the ones
+ * every listing must have, and `pets` keeps only the listings that allow pets.
  */
 export interface ListingSearch {
-  readonly city: string;
+  /** The city, trimmed. Absent when the search is by area alone. */
+  readonly city?: string;
+  /** The box on the map a listing must be placed in. Absent when the search is by city alone. */
+  readonly area?: Area;
   readonly guests: number;
   readonly stay?: StaySearch;
   readonly maxPrice?: number;
@@ -29,11 +33,11 @@ function isGiven(value: unknown): value is string | undefined {
 }
 
 /**
- * Reads a search from the query string. A search that makes no sense is a 400: no city, a stay with only one of its
- * dates, a check-out that is not after the check-in, a malformed date, fewer than one guest, a highest price that is
- * not a whole number of cents from 0 up, an amenity that is not one of `AMENITIES` (or an empty one in the list), or
- * `pets` other than `true` or `false`. A stay is then used to leave out the listings whose nights are blocked or whose
- * stay limits the stay breaks.
+ * Reads a search from the query string. A search that makes no sense is a 400: neither a city nor an area, a stay with
+ * only one of its dates, a check-out that is not after the check-in, a malformed date, fewer than one guest, a highest
+ * price that is not a whole number of cents from 0 up, an amenity that is not one of `AMENITIES` (or an empty one in
+ * the list), `pets` other than `true` or `false`, or an area that is malformed (see `describeArea`). A stay is then
+ * used to leave out the listings whose nights are blocked or whose stay limits the stay breaks.
  */
 export function describeSearch(query: Record<string, unknown>): ListingSearch | Problem {
   const bad = (error: string): Problem => ({ status: 400, error });
@@ -50,8 +54,15 @@ export function describeSearch(query: Record<string, unknown>): ListingSearch | 
   ) {
     return bad('city, checkIn, checkOut, guests, maxPrice, amenities and pets may each be given once');
   }
-  if (typeof city !== 'string' || city.trim() === '') {
-    return bad('a search needs a city');
+  const area = describeArea(query);
+  if (isProblem(area)) {
+    return area;
+  }
+  if (city === undefined && area === undefined) {
+    return bad('a search needs a city, an area, or both');
+  }
+  if (city !== undefined && city.trim() === '') {
+    return bad('a search needs a city, an area, or both');
   }
   if ((checkIn === undefined) !== (checkOut === undefined)) {
     return bad('a stay needs both a checkIn and a checkOut, or neither');
@@ -108,7 +119,8 @@ export function describeSearch(query: Record<string, unknown>): ListingSearch | 
   }
 
   return {
-    city: city.trim(),
+    ...(city === undefined ? {} : { city: city.trim() }),
+    ...(area === undefined ? {} : { area }),
     guests: count,
     ...(stay === undefined ? {} : { stay }),
     ...(maxNightlyPrice === undefined ? {} : { maxPrice: maxNightlyPrice }),
