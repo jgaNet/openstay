@@ -277,4 +277,48 @@ describe('Booking', () => {
       expect(refundable('strict', '2026-06-11', 'host')).toBe(12301);
     });
   });
+
+  describe('its changes of state (storm booking-history)', () => {
+    const later = new Date(now.getTime() + 3600 * 1000);
+    const request = () =>
+      new StayBooking().book({
+        traveller,
+        quote: quoteOf(),
+        listing: { ...listing, bookingMode: 'request' },
+        calendar: ListingCalendar.open('listing'),
+        now,
+        requestTtlSeconds: 86400,
+      }).data!;
+
+    it('starts a booking confirmed at once with one change, made by nobody', () => {
+      expect(book().data!.changes).toEqual([{ status: 'confirmed', by: null, at: now.toISOString() }]);
+    });
+
+    it('starts a request by its traveller, and adds who decided, cancelled or let it expire, in order', () => {
+      const accepted = request();
+      accepted.accept(host, later);
+      accepted.cancel(traveller, later);
+      expect(accepted.changes).toEqual([
+        { status: 'requested', by: traveller.value, at: now.toISOString() },
+        { status: 'confirmed', by: host.value, at: later.toISOString() },
+        { status: 'cancelled', by: traveller.value, at: later.toISOString() },
+      ]);
+      const declined = request();
+      declined.decline(host, later);
+      expect(declined.changes.map(({ status, by }) => [status, by])).toEqual([
+        ['requested', traveller.value],
+        ['declined', host.value],
+      ]);
+      const expired = request();
+      expired.expire(new Date(now.getTime() + 2 * 86400 * 1000));
+      expect(expired.changes[1]).toEqual({ status: 'expired', by: null, at: expired.expiresAt!.toISOString() });
+    });
+
+    it('has none when rebuilt, and none from a refused behaviour', () => {
+      const rebuilt = Booking.fromSnapshot(book().data!.toSnapshot());
+      expect(rebuilt.changes).toEqual([]);
+      rebuilt.cancel(Id.generate(), later);
+      expect(rebuilt.changes).toEqual([]);
+    });
+  });
 });

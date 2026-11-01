@@ -4,3 +4,4 @@ export * from '@Contexts/Booking/Application/Queries/GetQuote/GetQuoteQueryHandl
 export * from '@Contexts/Booking/Application/Queries/GetBooking/GetBookingQueryHandler';
 export * from '@Contexts/Booking/Application/Queries/GetMyBookings/GetMyBookingsQueryHandler';
 export * from '@Contexts/Booking/Application/Queries/GetListingBookings/GetListingBookingsQueryHandler';
+export * from '@Contexts/Booking/Application/Queries/GetBookingHistory/GetBookingHistoryQueryHandler';

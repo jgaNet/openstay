@@ -67,6 +67,23 @@ export interface Refund {
   status: 'owed' | 'refunded';
 }
 
+/**
+ * One change of a booking's state (storm booking-history): what it became, the account that made it —
+ * null when nobody acted (a request that expired, a booking the application confirmed at once) — and when.
+ */
+export interface StatusChange {
+  status: BookingStatus;
+  by: string | null;
+  at: string;
+}
+
+/**
+ * The states in which each party sees the other's email (storm booking-history): once the stay was agreed.
+ * A cancelled booking was confirmed before (only a confirmed booking is cancelled); a request, waiting,
+ * declined or expired, never shows it.
+ */
+export const CONTACT_SHOWN_IN: readonly string[] = ['confirmed', 'cancelled'];
+
 /** The listing a booking is made at, as Booking reads it when the stay is booked. */
 export interface BookableListing {
   id: string;
@@ -83,6 +100,8 @@ export interface BookableListing {
  * same request sent again answers it instead of booking twice.
  */
 export class Booking extends AggregateRoot {
+  #changes: StatusChange[] = [];
+
   private constructor(
     id: Id,
     readonly quoteId: string,
@@ -120,6 +139,19 @@ export class Booking extends AggregateRoot {
     return this._status;
   }
 
+  /**
+   * The changes of its state made since it was read, the oldest first: the repository writes them with
+   * the state, in the same transaction, into the booking's history (a read model). Rebuilt, it has none.
+   */
+  get changes(): StatusChange[] {
+    return this.#changes.map(change => ({ ...change }));
+  }
+
+  private changed(status: BookingStatus, by: string | null, at: Date): void {
+    this._status = status;
+    this.#changes.push({ status, by, at: at.toISOString() });
+  }
+
   get cancellation(): Cancellation | null {
     return this._cancellation ? { ...this._cancellation } : null;
   }
@@ -146,7 +178,7 @@ export class Booking extends AggregateRoot {
       checkIn: this.stay.value.checkIn,
       now,
     });
-    this._status = 'cancelled';
+    this.changed('cancelled', by.value, now);
     this._cancellation = { by: who, at: now.toISOString(), refundable };
     this._refund = { amount: refundable, status: 'owed' };
     this.record(
@@ -174,7 +206,7 @@ export class Booking extends AggregateRoot {
   accept(by: Id, now: Date = new Date()): IResult<void> {
     const decidable = this.decidableBy(by, now);
     if (decidable.isFailure()) return decidable;
-    this._status = 'confirmed';
+    this.changed('confirmed', by.value, now);
     this.record(
       BookingRequestAcceptedEvent.set({
         bookingId: this._id.value,
@@ -191,7 +223,7 @@ export class Booking extends AggregateRoot {
   decline(by: Id, now: Date = new Date()): IResult<void> {
     const decidable = this.decidableBy(by, now);
     if (decidable.isFailure()) return decidable;
-    this._status = 'declined';
+    this.changed('declined', by.value, now);
     this.record(
       BookingDeclinedEvent.set({
         bookingId: this._id.value,
@@ -212,7 +244,7 @@ export class Booking extends AggregateRoot {
   expire(now: Date = new Date()): IResult<void> {
     if (this._status !== 'requested') return Result.fail(new RequestNotWaiting(this._id.value, this._status));
     if (this.isWaitingAt(now)) return Result.fail(new RequestNotWaiting(this._id.value, 'requested'));
-    this._status = 'expired';
+    this.changed('expired', null, this.expiresAt!);
     this.record(
       BookingRequestExpiredEvent.set({
         bookingId: this._id.value,
@@ -288,6 +320,12 @@ export class Booking extends AggregateRoot {
       total: booking.total,
       cancellationPolicy: booking.cancellationPolicy,
     };
+    // A request is made by its traveller; a booking confirmed at once, by nobody: the application did.
+    booking.#changes.push({
+      status: booking._status,
+      by: requested ? booking.travellerId.value : null,
+      at: now.toISOString(),
+    });
     if (requested) {
       booking.record(BookingRequestedEvent.set({ ...made, expiresAt: booking.expiresAt!.toISOString() }));
     } else {

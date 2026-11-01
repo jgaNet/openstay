@@ -78,6 +78,44 @@ export function bookingsTable(source: SqliteDataSource): SqliteDataSource {
   return source;
 }
 
+/**
+ * The `booking_history` table (storm booking-history): one row per change of a booking's state, written
+ * by the repository with the state, in the same transaction; `seq` keeps the order they happened in.
+ * A booking made before the history was kept gets one row, from the state it is in: by the party who
+ * made it that state when the row says who (the traveller of a request, the host of a request confirmed
+ * or declined, whoever cancelled), by nobody otherwise; at the time the row says it happened, or the
+ * time it was booked when it does not.
+ */
+export function bookingHistoryTable(source: SqliteDataSource): SqliteDataSource {
+  bookingsTable(source);
+  source.database.exec(`CREATE TABLE IF NOT EXISTS booking_history (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    booking_id TEXT NOT NULL,
+    status TEXT NOT NULL,
+    by_account TEXT,
+    at TEXT NOT NULL
+  )`);
+  source.database.exec('CREATE INDEX IF NOT EXISTS booking_history_by_booking ON booking_history (booking_id, seq)');
+  source.database.exec(`INSERT INTO booking_history (booking_id, status, by_account, at)
+    SELECT id, status,
+      CASE status
+        WHEN 'requested' THEN traveller_id
+        WHEN 'declined' THEN host_id
+        WHEN 'confirmed' THEN CASE WHEN expires_at IS NULL THEN NULL ELSE host_id END
+        WHEN 'cancelled' THEN CASE cancelled_by WHEN 'traveller' THEN traveller_id ELSE host_id END
+        ELSE NULL
+      END,
+      CASE status
+        WHEN 'cancelled' THEN COALESCE(cancelled_at, booked_at)
+        WHEN 'expired' THEN COALESCE(expires_at, booked_at)
+        ELSE booked_at
+      END
+    FROM bookings
+    WHERE NOT EXISTS (SELECT 1 FROM booking_history h WHERE h.booking_id = bookings.id)
+    ORDER BY seq`);
+  return source;
+}
+
 export function toSnapshot(row: BookingRow): BookingSnapshot {
   return {
     id: row.id,

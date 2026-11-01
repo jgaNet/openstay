@@ -4,16 +4,17 @@ import { SqliteUnitOfWork } from '@Architecture/Infrastructure/UnitOfWork/Sqlite
 
 import { Booking } from '@Contexts/Booking/Domain/Booking/Booking';
 import { IBookingRepository } from '@Contexts/Booking/Domain/Booking/Ports/IBookingRepository';
-import { BookingRow, bookingsTable, toSnapshot } from '@Contexts/Booking/Infrastructure/SqliteBookingStore';
+import { BookingRow, bookingHistoryTable, toSnapshot } from '@Contexts/Booking/Infrastructure/SqliteBookingStore';
 
 /**
  * The bookings in SQLite (ADR 2). A save joins the unit of work's transaction — the one its calendar
  * is saved in — and an INSERT the keys refuse, or an UPDATE ... WHERE version = ? that changes no row,
- * throws at commit, so neither is stored.
+ * throws at commit, so neither is stored. The changes of its state since it was read are appended to
+ * its history in the same transaction, so the history never says what the state does not.
  */
 export class SqliteBookingRepository implements IBookingRepository {
   constructor(private readonly source: SqliteDataSource) {
-    bookingsTable(source);
+    bookingHistoryTable(source);
   }
 
   async findByIdempotencyKey(travellerId: string, key: string): Promise<Booking | null> {
@@ -37,6 +38,14 @@ export class SqliteBookingRepository implements IBookingRepository {
 
   async save(booking: Booking): Promise<IResult<void>> {
     const s = booking.toSnapshot();
+    const changes = booking.changes;
+    const writeHistory = () =>
+      SqliteUnitOfWork.write(this.source, database => {
+        const insert = database.prepare(
+          'INSERT INTO booking_history (booking_id, status, by_account, at) VALUES (?, ?, ?, ?)',
+        );
+        for (const { status, by, at } of changes) insert.run(s.id, status, by, at);
+      });
     const stored = this.source.database.prepare('SELECT version FROM bookings WHERE id = ?').get(s.id) as
       { version: number } | undefined;
     if ((stored?.version ?? 0) !== s.version) {
@@ -63,6 +72,7 @@ export class SqliteBookingRepository implements IBookingRepository {
           ).changes;
         if (changes !== 1) throw new Error(`Booking ${s.id} changed since it was read`);
       });
+      writeHistory();
       return Result.ok();
     }
     SqliteUnitOfWork.write(this.source, database => {
@@ -91,6 +101,7 @@ export class SqliteBookingRepository implements IBookingRepository {
           s.version + 1,
         );
     });
+    writeHistory();
     return Result.ok();
   }
 }

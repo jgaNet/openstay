@@ -23,6 +23,7 @@ import {
   UnblockNightsCommandHandler,
 } from '@Contexts/Booking/Application/Commands';
 import {
+  GetBookingHistoryQueryHandler,
   GetBookingQueryHandler,
   GetCalendarQueryHandler,
   GetListingBookingsQueryHandler,
@@ -30,6 +31,7 @@ import {
   GetQuoteQueryHandler,
   SearchListingsQueryHandler,
 } from '@Contexts/Booking/Application/Queries';
+import { AccountsContactDetails } from '@Contexts/Booking/Infrastructure/AccountsContactDetails';
 import { AccountsTravellers } from '@Contexts/Booking/Infrastructure/AccountsTravellers';
 import { SqliteBookingQueries } from '@Contexts/Booking/Infrastructure/SqliteBookingQueries';
 import { SqliteBookingRepository } from '@Contexts/Booking/Infrastructure/SqliteBookingRepository';
@@ -40,12 +42,13 @@ import { SqliteQuoteQueries } from '@Contexts/Booking/Infrastructure/SqliteQuote
 import { SqliteQuoteRepository } from '@Contexts/Booking/Infrastructure/SqliteQuoteRepository';
 
 // The calendars are kept in the application's SQLite file (ADR 2); what a listing is and offers,
-// Listings says (ADR 4); who is a traveller, Accounts says (ADR 5).
+// Listings says (ADR 4); who is a traveller (ADR 5) and how a party is reached (ADR 8), Accounts says.
 const database = SqliteDataSource.open(process.env.DATABASE_PATH || ':memory:');
 const terms = new ListingsListingTerms(listingQueries);
 const calendars = new SqliteCalendars(database);
 const listingCalendars = new SqliteListingCalendarRepository(database);
 const travellers = new AccountsTravellers(accountQueries);
+const contacts = new AccountsContactDetails(accountQueries);
 const quotes = new SqliteQuoteRepository(database);
 const quoteQueries = new SqliteQuoteQueries(database);
 const bookings = new SqliteBookingRepository(database);
@@ -91,7 +94,8 @@ export const localBookingModule = new Module({
     new SearchListingsQueryHandler(terms, calendars),
     new GetCalendarQueryHandler(terms, calendars),
     new GetQuoteQueryHandler(quoteQueries),
-    new GetBookingQueryHandler(bookingQueries),
+    new GetBookingQueryHandler(bookingQueries, contacts),
+    new GetBookingHistoryQueryHandler(bookingQueries),
     new GetMyBookingsQueryHandler(bookingQueries),
     new GetListingBookingsQueryHandler(bookingQueries, terms),
   ],

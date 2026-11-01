@@ -117,7 +117,7 @@ relationships:
     why: >-
       Booking needs to know who is a traveller, and to show each party the other one's email once a stay is
       confirmed; both facts are Accounts'. Booking asks through ports it owns (Travellers, ContactDetails).
-      Travellers is decided in ADR 5; ContactDetails comes with the booking.
+      Travellers is decided in ADR 5, ContactDetails in ADR 8.
   - upstream: Listings
     downstream: Booking
     patterns: [customer-supplier, anti-corruption-layer]

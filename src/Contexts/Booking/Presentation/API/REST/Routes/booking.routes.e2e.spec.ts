@@ -113,6 +113,7 @@ describe('a booking', () => {
       total: quoted.total,
       cancellationPolicy: 'strict',
       status: 'confirmed',
+      contact: { email: 'booking-host@example.com' },
     });
     expect((await read(`/bookings/${id}`, host)).status).toBe(200);
     expect((await read(`/bookings/${id}`, other)).status).toBe(404);

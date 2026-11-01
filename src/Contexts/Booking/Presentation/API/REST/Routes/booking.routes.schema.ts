@@ -42,6 +42,7 @@ const BookingSchema = {
       properties: { by: { type: 'string' }, at: { type: 'string' }, refundable: { type: 'number' } },
     },
     refund: { type: 'object', properties: { amount: { type: 'number' }, status: { type: 'string' } } },
+    contact: { type: ['object', 'null'], properties: { email: { type: 'string' } } },
   },
 } as const;
 
@@ -51,6 +52,18 @@ export const BookCommandResSchema = {
 } as const;
 
 export const GetBookingResSchema = { 200: BookingSchema, 401: RefusedSchema, 404: RefusedSchema } as const;
+
+export const GetBookingHistoryResSchema = {
+  200: {
+    type: 'array',
+    items: {
+      type: 'object',
+      properties: { status: { type: 'string' }, by: { type: ['string', 'null'] }, at: { type: 'string' } },
+    },
+  },
+  401: RefusedSchema,
+  404: RefusedSchema,
+} as const;
 
 export const ListBookingsResSchema = {
   200: { type: 'array', items: BookingSchema },

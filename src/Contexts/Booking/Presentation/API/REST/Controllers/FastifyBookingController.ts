@@ -10,6 +10,7 @@ import {
   DeclineBookingRequestCommandEvent,
 } from '@Contexts/Booking/Application/Commands';
 import {
+  GetBookingHistoryQueryHandler,
   GetBookingQueryHandler,
   GetListingBookingsQueryHandler,
   GetMyBookingsQueryHandler,
@@ -61,6 +62,12 @@ export class FastifyBookingController {
   /** `200` the booking, to its traveller and its host; `404` to anyone else; `401` without a sign-in. */
   async getBooking(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
     const result = await this.#module.getQuery(GetBookingQueryHandler).handle(req.params, req.executionContext);
+    return this.answer(reply, result);
+  }
+
+  /** `200` the booking's changes of state, the oldest first, to its traveller and its host; `404` to anyone else. */
+  async getBookingHistory(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    const result = await this.#module.getQuery(GetBookingHistoryQueryHandler).handle(req.params, req.executionContext);
     return this.answer(reply, result);
   }
 
