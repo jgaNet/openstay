@@ -6,7 +6,7 @@ import { queryValue, requireNumber, requireObject, requireString } from '../fiel
 import { releaseExpiredRequests } from '../bookings/expiry';
 import { HttpError } from '../http';
 import { CalendarNight, NightRange, nightsOf, parseCalendarRange, parseNightRange, parseStayLimits } from './calendar';
-import { Amenity, parseAmenities } from './amenities';
+import { AMENITIES, Amenity, parseAmenities } from './amenities';
 import { HouseRules, houseRulesOf, parseHouseRules } from './house-rules';
 
 export const CANCELLATION_POLICIES = ['flexible', 'moderate', 'strict'] as const;
@@ -164,12 +164,18 @@ function toListing(row: ListingRow): Listing {
   };
 }
 
-/** What a traveller searches for: a city, the stay when one is given, and the number of guests. */
+/** What a traveller searches for: a city, the stay when one is given, the number of guests, and the filters. */
 export interface Search {
   city: string;
   /** The stay searched for: the nights from its `from` (check-in) up to its `to` (check-out). */
   stay?: NightRange;
   guests: number;
+  /** The highest nightly price, in cents, a listing may have. Absent: no limit. */
+  maxPrice?: number;
+  /** The amenities a listing must have, every one of them, in the order of `AMENITIES`. Empty: none is required. */
+  amenities: Amenity[];
+  /** Whether only the listings that allow pets are found. */
+  pets: boolean;
 }
 
 /** A query-string date that must be a real date. Anything else is `400`, named after its parameter. */
@@ -181,9 +187,41 @@ function searchDay(value: string, name: string): number {
   return day;
 }
 
+/** The highest nightly price, a whole number of cents from 0 up. Anything else is `400`. */
+function searchMaxPrice(value: string): number {
+  if (!/^\d+$/.test(value)) {
+    throw new HttpError(400, 'maxPrice must be a whole number of cents, 0 or more');
+  }
+  return Number(value);
+}
+
+/** The amenities a search asks for: names from `AMENITIES` separated by commas. Any other name is `400`. */
+function searchAmenities(value: string): Amenity[] {
+  const named = new Set<string>();
+  for (const item of value.split(',')) {
+    if (!(AMENITIES as readonly string[]).includes(item)) {
+      throw new HttpError(400, `amenities must be among ${AMENITIES.join(', ')}, separated by commas; ${item} is not`);
+    }
+    named.add(item);
+  }
+  return AMENITIES.filter(amenity => named.has(amenity));
+}
+
+/** Whether to find only the listings that allow pets: `true`, or `false` (or absent) to filter nothing. */
+function searchPets(value: string | undefined): boolean {
+  if (value === undefined || value === 'false') {
+    return false;
+  }
+  if (value === 'true') {
+    return true;
+  }
+  throw new HttpError(400, 'pets must be true or false');
+}
+
 /**
  * Checks a search. A search that makes no sense is `400`: no city, a check-in without a check-out or the
- * reverse, a check-out on or before the check-in, or fewer than one guest. Guests default to 1.
+ * reverse, a check-out on or before the check-in, fewer than one guest, a highest price below 0 or not in whole
+ * cents, an amenity outside `AMENITIES`, or a pets flag that is neither true nor false. Guests default to 1.
  */
 export function parseSearch(query: Record<string, unknown>): Search {
   const city = queryValue(query, 'city');
@@ -210,10 +248,17 @@ export function parseSearch(query: Record<string, unknown>): Search {
     throw new HttpError(400, 'guests must be a whole number, 1 or more');
   }
 
+  const maxPrice = queryValue(query, 'maxPrice');
+  const amenities = queryValue(query, 'amenities');
+  const pets = queryValue(query, 'pets');
+
   return {
     city: city.trim(),
     stay,
     guests: guests === undefined ? 1 : Number(guests),
+    maxPrice: maxPrice === undefined ? undefined : searchMaxPrice(maxPrice),
+    amenities: amenities === undefined ? [] : searchAmenities(amenities),
+    pets: searchPets(pets),
   };
 }
 
@@ -463,13 +508,25 @@ export class Listings {
    * The published listings in the searched city that take the guests, in the order the product states:
    * the lowest nightly price first, then the listing published first, then by id. Anyone may search.
    * With a stay, a listing is left out when a night of the stay is blocked or booked, or the stay is shorter or longer
-   * than the listing takes.
+   * than the listing takes. The filters only leave listings out: a highest price, every amenity asked for, and pets
+   * when they are asked for. The order is the same whatever the filters.
    */
   search(search: Search): Listing[] {
     const wanted = cityKey(search.city);
     releaseExpiredRequests(this.database);
     const conditions = ["status = 'published'", 'capacity >= ?'];
     const values: (string | number)[] = [search.guests];
+    if (search.maxPrice !== undefined) {
+      conditions.push('nightly_price <= ?');
+      values.push(search.maxPrice);
+    }
+    if (search.pets) {
+      conditions.push("json_extract(house_rules_json, '$.pets') = 1");
+    }
+    for (const amenity of search.amenities) {
+      conditions.push('EXISTS (SELECT 1 FROM json_each(listings.amenities_json) AS offered WHERE offered.value = ?)');
+      values.push(amenity);
+    }
     if (search.stay !== undefined) {
       const { from, to, nights } = search.stay;
       conditions.push('min_nights <= ?', 'max_nights >= ?');
