@@ -289,6 +289,10 @@ export class Listings {
     const listing = this.forChange(id, actor);
     const range = parseNightRange(body);
     this.refuseIfArchived(listing, 'change its calendar');
+    // A range with a booked night is refused whole: a booked night cannot be blocked.
+    if (this.hasBookedNight(id, range.from, range.to)) {
+      throw new HttpError(409, 'cannot block: one of the nights is booked');
+    }
     // One statement, so a range is blocked whole or not at all.
     this.database
       .prepare(
@@ -346,6 +350,20 @@ export class Listings {
     );
   }
 
+  /** Whether any night from `from` up to `to` (not itself a night) is held by a booking. */
+  hasBookedNight(id: string, from: string, to: string): boolean {
+    return (
+      this.database
+        .prepare('SELECT 1 FROM booked_nights WHERE listing_id = ? AND night >= ? AND night < ? LIMIT 1')
+        .get(id, from, to) !== undefined
+    );
+  }
+
+  /** Whether any night from `from` up to `to` cannot be booked: it is blocked by the host, or already booked. */
+  hasUnavailableNight(id: string, from: string, to: string): boolean {
+    return this.hasBlockedNight(id, from, to) || this.hasBookedNight(id, from, to);
+  }
+
   /**
    * The calendar of a listing for a range of nights: each night, in date order, and whether it can be booked.
    * Anyone who can see the listing reads it; a listing they cannot see is `404`.
@@ -355,20 +373,24 @@ export class Listings {
       throw new HttpError(404, 'no such listing');
     }
     const range = parseCalendarRange(query);
-    const blocked = new Set(
+    const unavailable = new Set(
       (
         this.database
-          .prepare('SELECT night FROM blocked_nights WHERE listing_id = ? AND night >= ? AND night < ?')
-          .all(id, range.from, range.to) as { night: string }[]
+          .prepare(
+            `SELECT night FROM blocked_nights WHERE listing_id = ? AND night >= ? AND night < ?
+             UNION
+             SELECT night FROM booked_nights WHERE listing_id = ? AND night >= ? AND night < ?`,
+          )
+          .all(id, range.from, range.to, id, range.from, range.to) as { night: string }[]
       ).map(row => row.night),
     );
-    return nightsOf(range).map(date => ({ date, available: !blocked.has(date) }));
+    return nightsOf(range).map(date => ({ date, available: !unavailable.has(date) }));
   }
 
   /**
    * The published listings in the searched city that take the guests, in the order the product states:
    * the lowest nightly price first, then the listing published first, then by id. Anyone may search.
-   * With a stay, a listing is left out when a night of the stay is blocked, or the stay is shorter or longer
+   * With a stay, a listing is left out when a night of the stay is blocked or booked, or the stay is shorter or longer
    * than the listing takes.
    */
   search(search: Search): Listing[] {
@@ -381,6 +403,10 @@ export class Listings {
       values.push(nights, nights);
       conditions.push(
         'NOT EXISTS (SELECT 1 FROM blocked_nights AS blocked WHERE blocked.listing_id = listings.id AND blocked.night >= ? AND blocked.night < ?)',
+      );
+      values.push(from, to);
+      conditions.push(
+        'NOT EXISTS (SELECT 1 FROM booked_nights AS booked WHERE booked.listing_id = listings.id AND booked.night >= ? AND booked.night < ?)',
       );
       values.push(from, to);
     }
@@ -439,7 +465,8 @@ export class Listings {
     }
   }
 
-  private find(id: string): Listing | undefined {
+  /** The listing as it is kept, whatever its state, or `undefined` when there is no such listing. */
+  find(id: string): Listing | undefined {
     const row = this.database.prepare('SELECT * FROM listings WHERE id = ?').get(id) as unknown as
       ListingRow | undefined;
     return row === undefined ? undefined : toListing(row);

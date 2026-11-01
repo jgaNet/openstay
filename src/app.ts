@@ -2,6 +2,8 @@ import cors from '@fastify/cors';
 import Fastify, { FastifyInstance } from 'fastify';
 import { Accounts } from './accounts/accounts';
 import { registerAccountRoutes } from './accounts/routes';
+import { Bookings } from './bookings/bookings';
+import { registerBookingRoutes } from './bookings/routes';
 import { openDatabase } from './database';
 import { useErrorHandler } from './http';
 import { Listings } from './listings/listings';
@@ -39,6 +41,7 @@ export async function createApplication({
   const accounts = new Accounts(database);
   const listings = new Listings(database);
   const quotes = new Quotes(database, listings, quoteTtlSeconds);
+  const bookings = new Bookings(database, listings, quotes);
 
   const server = Fastify();
   await server.register(cors);
@@ -48,6 +51,7 @@ export async function createApplication({
       registerAccountRoutes(instance, accounts);
       registerListingRoutes(instance, accounts, listings);
       registerQuoteRoutes(instance, accounts, quotes);
+      registerBookingRoutes(instance, accounts, bookings);
     },
     { prefix: `/${apiPrefix}` },
   );

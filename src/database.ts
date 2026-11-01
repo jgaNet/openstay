@@ -61,6 +61,37 @@ const MIGRATIONS: readonly string[] = [
      valid_until         TEXT NOT NULL,
      created_at          TEXT NOT NULL
    );`,
+  `-- A booking keeps what its quote showed: \`lines_json\` as in the quote, its total and policy.
+   -- \`idempotency_key\` is the key a traveller sent with the request, if any: one key makes one booking per traveller.
+   CREATE TABLE bookings (
+     id                  TEXT PRIMARY KEY,
+     quote_id            TEXT NOT NULL REFERENCES quotes (id),
+     listing_id          TEXT NOT NULL REFERENCES listings (id),
+     traveller_id        TEXT NOT NULL REFERENCES accounts (id),
+     host_id             TEXT NOT NULL REFERENCES accounts (id),
+     check_in            TEXT NOT NULL,
+     check_out           TEXT NOT NULL,
+     guests              INTEGER NOT NULL,
+     nights              INTEGER NOT NULL,
+     lines_json          TEXT NOT NULL,
+     total               INTEGER NOT NULL,
+     cancellation_policy TEXT NOT NULL,
+     status              TEXT NOT NULL CHECK (status IN ('confirmed')),
+     idempotency_key     TEXT,
+     created_at          TEXT NOT NULL,
+     UNIQUE (traveller_id, idempotency_key)
+   );
+   CREATE INDEX bookings_by_traveller ON bookings (traveller_id, created_at);
+   CREATE INDEX bookings_by_listing ON bookings (listing_id, created_at);
+   -- A night is in this table while a booking holds it. A listing has each night at most once, so no two
+   -- bookings ever hold the same night, whichever connection or server writes them.
+   CREATE TABLE booked_nights (
+     listing_id TEXT NOT NULL REFERENCES listings (id),
+     night      TEXT NOT NULL,
+     booking_id TEXT NOT NULL REFERENCES bookings (id),
+     PRIMARY KEY (listing_id, night)
+   );
+   CREATE INDEX booked_nights_by_booking ON booked_nights (booking_id);`,
 ];
 
 /**
@@ -74,6 +105,8 @@ export function openDatabase(path: string): DatabaseSync {
   const database = new DatabaseSync(path);
   database.exec('PRAGMA journal_mode = WAL;');
   database.exec('PRAGMA foreign_keys = ON;');
+  // Several servers may share the file: a writer waits for another's transaction rather than failing at once.
+  database.exec('PRAGMA busy_timeout = 5000;');
 
   const { user_version: version } = database.prepare('PRAGMA user_version').get() as { user_version: number };
   MIGRATIONS.forEach((migration, index) => {

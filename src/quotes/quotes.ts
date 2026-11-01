@@ -151,7 +151,7 @@ export class Quotes {
     if (request.nights < listing.minNights || request.nights > listing.maxNights) {
       throw new HttpError(422, `the listing takes stays of ${listing.minNights} to ${listing.maxNights} nights`);
     }
-    if (this.listings.hasBlockedNight(listing.id, request.checkIn, request.checkOut)) {
+    if (this.listings.hasUnavailableNight(listing.id, request.checkIn, request.checkOut)) {
       throw new HttpError(409, 'one of the nights cannot be booked');
     }
 

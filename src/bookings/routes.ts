@@ -1,0 +1,34 @@
+import type { FastifyInstance } from 'fastify';
+import { Accounts } from '../accounts/accounts';
+import { signedInAccount } from '../accounts/authentication';
+import { Bookings, idempotencyKeyFrom } from './bookings';
+
+export function registerBookingRoutes(server: FastifyInstance, accounts: Accounts, bookings: Bookings): void {
+  const signIn = (authorization: string | undefined, message: string) =>
+    signedInAccount(accounts, authorization, message);
+
+  server.post('/bookings', async (request, reply) => {
+    const actor = signIn(request.headers.authorization, 'sign in to book a stay');
+    const key = idempotencyKeyFrom(request.headers['idempotency-key']);
+    const id = bookings.create(actor, request.body, key);
+    return reply.code(201).send({ id });
+  });
+
+  // Registered before `/bookings/:id`, so `mine` is never taken for an id.
+  server.get('/bookings/mine', async (request, reply) => {
+    const actor = signIn(request.headers.authorization, 'sign in to see your bookings');
+    return reply.code(200).send(bookings.listMine(actor));
+  });
+
+  server.get('/bookings/:id', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const actor = signIn(request.headers.authorization, 'sign in to read a booking');
+    return reply.code(200).send(bookings.read(actor, id));
+  });
+
+  server.get('/listings/:id/bookings', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const actor = signIn(request.headers.authorization, 'sign in to see a listing’s bookings');
+    return reply.code(200).send(bookings.listForListing(actor, id));
+  });
+}
