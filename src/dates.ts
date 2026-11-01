@@ -24,3 +24,9 @@ export function nights(from: string, to: string): string[] {
 }
 
 export const iso = (time: number) => new Date(time).toISOString();
+
+/** The days of the week, from Monday, as the API names them. */
+export const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+
+/** The day of the week of `date`, in UTC, as an index into WEEKDAYS. */
+export const weekday = (date: string) => (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;

@@ -4,12 +4,9 @@ import { daysBetween, isDate, iso, today } from './dates';
 import { all, Database, one, Row, run, transaction } from './db';
 import { bodyOf, Caller, forbidden, integer, notAllowed, notFound, signedIn, string } from './http';
 import { DEFAULT_HOUSE_RULES, findListing, HouseRules, houseRulesOf, takenNights } from './listings';
+import { assessStay, Line } from './stays';
 
-export interface Line {
-  label: string;
-  for: 'host' | 'external' | 'platform';
-  amount: number;
-}
+export type { Line } from './stays';
 
 export interface Settings {
   quoteTtlSeconds: number;
@@ -124,28 +121,8 @@ export function bookingRoutes(app: FastifyInstance, db: Database, settings: Sett
     const checkOut = string(body, 'checkOut');
     const guests = integer(body, 'guests');
     if (!isDate(checkIn) || !isDate(checkOut)) throw notAllowed('invalid-date');
-    if (checkOut <= checkIn) throw notAllowed('no-night');
-    if (guests < 1) throw notAllowed('invalid-guests');
     const now = Date.now();
-    if (checkIn < today(now)) throw notAllowed('check-in-in-the-past');
-    const listing = findListing(db, listingId);
-    if (!listing || (listing.status !== 'published' && listing.host_id !== caller.id)) throw notFound();
-    if (listing.host_id === caller.id) throw notAllowed('own-listing');
-    if (listing.status !== 'published') throw notAllowed('listing-not-published');
-    if (guests > Number(listing.capacity)) throw notAllowed('too-many-guests');
-    const nights = daysBetween(checkIn, checkOut);
-    if (nights < Number(listing.min_nights) || nights > Number(listing.max_nights)) throw notAllowed('stay-length');
-    if (takenNights(db, listingId, checkIn, checkOut, now).size > 0) throw notAllowed('nights-taken');
-    const lines: Line[] = [
-      { label: 'Nights', for: 'host', amount: nights * Number(listing.nightly_price) },
-      { label: 'Cleaning fee', for: 'host', amount: Number(listing.cleaning_fee) },
-      {
-        label: 'Tourist tax, collected for the city',
-        for: 'external',
-        amount: guests * nights * Number(listing.tourist_tax),
-      },
-      { label: "OpenStay's share", for: 'platform', amount: 0 },
-    ];
+    const { listing, nights, lines, total } = assessStay(db, caller, { listingId, checkIn, checkOut, guests }, { now });
     const id = randomUUID();
     transaction(db, () =>
       run(
@@ -160,7 +137,7 @@ export function bookingRoutes(app: FastifyInstance, db: Database, settings: Sett
         guests,
         nights,
         JSON.stringify(lines),
-        lines.reduce((total, line) => total + line.amount, 0),
+        total,
         String(listing.cancellation_policy),
         now + settings.quoteTtlSeconds * 1000,
         now,

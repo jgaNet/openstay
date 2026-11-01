@@ -103,6 +103,12 @@ CREATE TABLE IF NOT EXISTS favourites (
   saved_at INTEGER NOT NULL,
   PRIMARY KEY (account_id, listing_id)
 );
+CREATE TABLE IF NOT EXISTS seasonal_prices (
+  listing_id TEXT NOT NULL,
+  night TEXT NOT NULL,
+  nightly_price INTEGER NOT NULL,
+  PRIMARY KEY (listing_id, night)
+) WITHOUT ROWID;
 `;
 
 /**
@@ -122,6 +128,15 @@ const columns: [table: string, column: string, definition: string][] = [
   // request 14: a location
   ['listings', 'latitude', 'REAL'],
   ['listings', 'longitude', 'REAL'],
+  // request 16: discounts for longer stays
+  ['listings', 'weekly_percent', 'INTEGER NOT NULL DEFAULT 0'],
+  ['listings', 'monthly_percent', 'INTEGER NOT NULL DEFAULT 0'],
+  // request 17: the booking window
+  ['listings', 'min_notice_days', 'INTEGER NOT NULL DEFAULT 0'],
+  ['listings', 'max_advance_days', 'INTEGER NOT NULL DEFAULT 365'],
+  // request 18: arrival and departure days, a bit per day from Monday (127: every day)
+  ['listings', 'check_in_days', 'INTEGER NOT NULL DEFAULT 127'],
+  ['listings', 'check_out_days', 'INTEGER NOT NULL DEFAULT 127'],
 ];
 
 function migrate(db: Database) {

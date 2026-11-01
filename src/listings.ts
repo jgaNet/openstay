@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { FastifyInstance, FastifyRequest } from 'fastify';
-import { daysBetween, isDate, nights } from './dates';
+import { daysBetween, isDate, nights, today, weekday, WEEKDAYS } from './dates';
 import { all, Database, one, Row, run, transaction } from './db';
 import {
   Body,
@@ -80,11 +80,50 @@ export function present(row: Row) {
       row.latitude === null || row.latitude === undefined
         ? null
         : { latitude: Number(row.latitude), longitude: Number(row.longitude) },
+    discounts: { weeklyPercent: row.weekly_percent, monthlyPercent: row.monthly_percent },
+    bookingWindow: { minNoticeDays: row.min_notice_days, maxAdvanceDays: row.max_advance_days },
+    arrivalDays: { checkInDays: daysOf(Number(row.check_in_days)), checkOutDays: daysOf(Number(row.check_out_days)) },
   };
 }
 
-/** The nights in [from, to) that cannot be booked: blocked by the host, or held by a booking. */
-export function takenNights(db: Database, listingId: string, from: string, to: string, now = Date.now()): Set<string> {
+/** Days of the week are kept as a bit each, from Monday. */
+const dayBits = (names: string[]) => names.reduce((bits, name) => bits | (1 << WEEKDAYS.indexOf(name)), 0);
+const daysOf = (bits: number) => WEEKDAYS.filter((_, index) => (bits & (1 << index)) !== 0);
+/** Whether the listing lets a stay start (`check_in_days`) or end (`check_out_days`) on `date`. */
+export const allowsDay = (listing: Row, column: 'check_in_days' | 'check_out_days', date: string) =>
+  (Number(listing[column]) & (1 << weekday(date))) !== 0;
+
+/** The price of each night in [from, to): its season's (request 15), or the listing's nightly price. */
+export function nightPrices(
+  db: Database,
+  listing: Row,
+  from: string,
+  to: string,
+): { date: string; nightlyPrice: number }[] {
+  const seasons = new Map<string, number>();
+  for (const row of all(
+    db,
+    'SELECT night, nightly_price FROM seasonal_prices WHERE listing_id = ? AND night >= ? AND night < ?',
+    String(listing.id),
+    from,
+    to,
+  ))
+    seasons.set(String(row.night), Number(row.nightly_price));
+  return nights(from, to).map(date => ({ date, nightlyPrice: seasons.get(date) ?? Number(listing.nightly_price) }));
+}
+
+/**
+ * The nights in [from, to) that cannot be booked: blocked by the host, or held by a booking.
+ * `exceptBooking` is a booking whose nights are not counted (one whose dates change).
+ */
+export function takenNights(
+  db: Database,
+  listingId: string,
+  from: string,
+  to: string,
+  now = Date.now(),
+  { exceptBooking }: { viewer?: string; exceptBooking?: string } = {},
+): Set<string> {
   const taken = new Set<string>();
   for (const row of all(
     db,
@@ -96,11 +135,13 @@ export function takenNights(db: Database, listingId: string, from: string, to: s
     taken.add(String(row.night));
   for (const row of all(
     db,
-    `SELECT check_in, check_out FROM bookings WHERE listing_id = ? AND check_in < ? AND check_out > ? AND ${HOLDS}`,
+    `SELECT check_in, check_out FROM bookings WHERE listing_id = ? AND check_in < ? AND check_out > ? AND ${HOLDS}
+       AND id != ?`,
     listingId,
     to,
     from,
     now,
+    exceptBooking ?? '',
   ))
     for (const night of nights(String(row.check_in), String(row.check_out)))
       if (night >= from && night < to) taken.add(night);
@@ -109,12 +150,14 @@ export function takenNights(db: Database, listingId: string, from: string, to: s
 
 export const findListing = (db: Database, id: string) => one(db, 'SELECT * FROM listings WHERE id = ?', id);
 
-const visibleTo = (listing: Row, caller?: Caller) => listing.status === 'published' || listing.host_id === caller?.id;
+/** Whether the caller may see the listing: anyone a published one, its host any. */
+export const visibleTo = (_db: Database, listing: Row, caller?: Caller) =>
+  listing.status === 'published' || listing.host_id === caller?.id;
 
 /** The listing, when the caller may see it; a 404 otherwise. */
 function visibleListing(db: Database, id: string, caller?: Caller): Row {
   const listing = findListing(db, id);
-  if (!listing || !visibleTo(listing, caller)) throw notFound();
+  if (!listing || !visibleTo(db, listing, caller)) throw notFound();
   return listing;
 }
 
@@ -160,6 +203,14 @@ function query(request: FastifyRequest) {
   return request.query as Record<string, string | undefined>;
 }
 
+/** The range of nights a read asks for (`from` to the night before `to`); a range that makes no sense is a 400. */
+export function readRange(request: FastifyRequest) {
+  const { from, to } = query(request);
+  if (!isDate(from) || !isDate(to) || to <= from || daysBetween(from, to) > 10 * MAX_RANGE)
+    throw new Refused(400, 'invalid-range');
+  return { from, to };
+}
+
 const COORDINATE = /^-?\d+(\.\d+)?$/;
 
 /**
@@ -175,6 +226,14 @@ function areaOf(rest: Record<string, string | undefined>) {
   if ([west, east].some(longitude => longitude < -180 || longitude > 180)) throw new Refused(400, 'invalid-area');
   if (south > north || west > east) throw new Refused(400, 'invalid-area');
   return { south, west, north, east };
+}
+
+/** Sets a season on the nights in [from, to): a later season replaces an earlier one on the nights they share. */
+export function setSeason(db: Database, listingId: string, from: string, to: string, nightlyPrice: number) {
+  const insert = db.prepare(
+    'INSERT OR REPLACE INTO seasonal_prices (listing_id, night, nightly_price) VALUES (?, ?, ?)',
+  );
+  for (const night of nights(from, to)) insert.run(listingId, night, nightlyPrice);
 }
 
 export function listingRoutes(app: FastifyInstance, db: Database) {
@@ -386,7 +445,7 @@ export function listingRoutes(app: FastifyInstance, db: Database) {
     transaction(db, () => {
       // Only a published listing is saved: a draft, or one that does not exist, cannot be.
       const listing = findListing(db, id);
-      if (!listing || !visibleTo(listing, caller)) throw notFound();
+      if (!listing || !visibleTo(db, listing, caller)) throw notFound();
       if (listing.status !== 'published') throw notAllowed('listing-not-published');
       run(
         db,
@@ -422,6 +481,99 @@ export function listingRoutes(app: FastifyInstance, db: Database) {
     }));
   });
 
+  app.post('/listings/:id/seasonal-prices', async (request, reply) => {
+    const body = bodyOf(request);
+    const { from, to } = range(body);
+    const nightlyPrice = integer(body, 'nightlyPrice');
+    if (nightlyPrice < 100) throw notAllowed('invalid-nightly-price');
+    change(request, listing => {
+      changeable(listing);
+      setSeason(db, String(listing.id), from, to, nightlyPrice);
+    });
+    return reply.code(204).send();
+  });
+
+  app.post('/listings/:id/seasonal-prices/clear', async (request, reply) => {
+    const { from, to } = range(bodyOf(request));
+    change(request, listing => {
+      changeable(listing);
+      run(
+        db,
+        'DELETE FROM seasonal_prices WHERE listing_id = ? AND night >= ? AND night < ?',
+        String(listing.id),
+        from,
+        to,
+      );
+    });
+    return reply.code(204).send();
+  });
+
+  app.get('/listings/:id/prices', async request => {
+    const { id } = request.params as { id: string };
+    const listing = visibleListing(db, id, maybeSignedIn(db, request));
+    const { from, to } = readRange(request);
+    return nightPrices(db, listing, from, to);
+  });
+
+  app.put('/listings/:id/discounts', async (request, reply) => {
+    const body = bodyOf(request);
+    const weeklyPercent = integer(body, 'weeklyPercent');
+    const monthlyPercent = integer(body, 'monthlyPercent');
+    if ([weeklyPercent, monthlyPercent].some(percent => percent < 0 || percent > 50))
+      throw notAllowed('invalid-discount');
+    change(request, listing => {
+      changeable(listing);
+      run(
+        db,
+        'UPDATE listings SET weekly_percent = ?, monthly_percent = ? WHERE id = ?',
+        weeklyPercent,
+        monthlyPercent,
+        String(listing.id),
+      );
+    });
+    return reply.code(204).send();
+  });
+
+  app.put('/listings/:id/booking-window', async (request, reply) => {
+    const body = bodyOf(request);
+    const minNoticeDays = integer(body, 'minNoticeDays');
+    const maxAdvanceDays = integer(body, 'maxAdvanceDays');
+    if (minNoticeDays < 0 || minNoticeDays > 30 || maxAdvanceDays < 1 || maxAdvanceDays > 730)
+      throw notAllowed('invalid-booking-window');
+    change(request, listing => {
+      changeable(listing);
+      run(
+        db,
+        'UPDATE listings SET min_notice_days = ?, max_advance_days = ? WHERE id = ?',
+        minNoticeDays,
+        maxAdvanceDays,
+        String(listing.id),
+      );
+    });
+    return reply.code(204).send();
+  });
+
+  app.put('/listings/:id/arrival-days', async (request, reply) => {
+    const body = bodyOf(request);
+    const checkInDays = strings(body, 'checkInDays');
+    const checkOutDays = strings(body, 'checkOutDays');
+    for (const days of [checkInDays, checkOutDays]) {
+      if (days.length === 0) throw notAllowed('no-day');
+      if (days.some(name => !WEEKDAYS.includes(name))) throw notAllowed('unknown-day');
+    }
+    change(request, listing => {
+      changeable(listing);
+      run(
+        db,
+        'UPDATE listings SET check_in_days = ?, check_out_days = ? WHERE id = ?',
+        dayBits(checkInDays),
+        dayBits(checkOutDays),
+        String(listing.id),
+      );
+    });
+    return reply.code(204).send();
+  });
+
   app.get('/listings/mine', async request => {
     const caller = signedIn(db, request);
     return all(db, 'SELECT * FROM listings WHERE host_id = ? ORDER BY created_at DESC, rowid DESC', caller.id).map(
@@ -437,9 +589,7 @@ export function listingRoutes(app: FastifyInstance, db: Database) {
   app.get('/listings/:id/calendar', async request => {
     const { id } = request.params as { id: string };
     const listing = visibleListing(db, id, maybeSignedIn(db, request));
-    const { from, to } = query(request);
-    if (!isDate(from) || !isDate(to) || to <= from || daysBetween(from, to) > 10 * MAX_RANGE)
-      throw new Refused(400, 'invalid-range');
+    const { from, to } = readRange(request);
     const taken = takenNights(db, String(listing.id), from, to);
     return nights(from, to).map(date => ({ date, available: !taken.has(date) }));
   });
@@ -482,6 +632,13 @@ export function listingRoutes(app: FastifyInstance, db: Database) {
     if (pets === 'true') where.push('l.pets = 1');
     if (dated) {
       const length = daysBetween(checkIn!, checkOut!);
+      const notice = daysBetween(today(), checkIn!);
+      where.push(
+        `l.min_notice_days <= ? AND l.max_advance_days >= ?`,
+        '(l.check_in_days & ?) != 0',
+        '(l.check_out_days & ?) != 0',
+      );
+      params.push(notice, notice, 1 << weekday(checkIn!), 1 << weekday(checkOut!));
       where.push(`l.min_nights <= ? AND l.max_nights >= ?
         AND NOT EXISTS (SELECT 1 FROM blocked_nights b WHERE b.listing_id = l.id AND b.night >= ? AND b.night < ?)
         AND NOT EXISTS (SELECT 1 FROM bookings k WHERE k.listing_id = l.id AND k.check_in < ? AND k.check_out > ?
