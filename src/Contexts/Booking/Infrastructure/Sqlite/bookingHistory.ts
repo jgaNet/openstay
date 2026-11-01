@@ -1,6 +1,11 @@
 import type { DatabaseSync } from 'node:sqlite';
 
-import { BookingStep, storedStateHistory, StoredState } from '@Contexts/Booking/Domain/Booking/BookingHistory';
+import {
+  BookingStep,
+  HistoryStatus,
+  storedStateHistory,
+  StoredState,
+} from '@Contexts/Booking/Domain/Booking/BookingHistory';
 import { BookingStatus } from '@Contexts/Booking/Domain/Booking/BookingStatus';
 import { CancelledBy } from '@Contexts/Booking/Domain/Booking/Refund';
 
@@ -35,7 +40,7 @@ export function stepsOf(connection: DatabaseSync, row: HistoryRow): BookingStep[
   if (rows.length === 0) return storedStateHistory(storedStateOf(row));
 
   return rows.map(step => ({
-    status: step.status as BookingStatus,
+    status: step.status as HistoryStatus,
     by: step.made_by,
     at: new Date(step.made_at),
   }));

@@ -146,6 +146,46 @@ export class ListingCalendar extends AggregateRoot {
     return Result.ok();
   }
 
+  /**
+   * A confirmed booking moves to a new stay, as one write: the nights it held and the new stay does not keep are freed
+   * (NightsReleased, naming only them), and the nights of the new stay it did not hold are taken (NightsTaken, naming only
+   * them). The nights it keeps stay its own, whatever the calendar says of them. The new nights are checked as
+   * `takeNights` checks them: a night the host blocked, or one another booking holds at `at`, refuses the change, named by
+   * its first such night, and nothing is changed.
+   */
+  changeNights(bookingId: string, stay: NightRange, at: Date = new Date()): IResult {
+    const keeps = new Set(stay.nights);
+    const freed = [...this.#taken]
+      .filter(([night, taking]) => taking.bookingId === bookingId && !keeps.has(night))
+      .map(([night]) => night);
+    const added = stay.nights.filter(night => this.#taken.get(night)?.bookingId !== bookingId);
+
+    const blocked = added.find(night => this.#blocked.has(night));
+    if (blocked !== undefined) return Result.fail(new NightBlocked({ night: blocked }));
+    const taken = added.find(night => this.holds(night, at));
+    if (taken !== undefined) return Result.fail(new NightTaken({ night: taken }));
+
+    if (freed.length > 0) {
+      freed.forEach(night => this.#taken.delete(night));
+      this.record(NightsReleasedEvent.set({ listingId: this.#listingId, bookingId, nights: freed }));
+    }
+    if (added.length > 0) {
+      added.forEach(night => this.#taken.set(night, { bookingId }));
+      this.record(NightsTakenEvent.set({ listingId: this.#listingId, bookingId, nights: added }));
+    }
+    return Result.ok();
+  }
+
+  /**
+   * The nights of the range that a stay of this booking could not take at `at`: blocked by the host, or held by another
+   * booking. The nights this booking holds are not among them, so a booking may move to a stay that overlaps its own.
+   */
+  unavailableFor(bookingId: string, stay: NightRange, at: Date = new Date()): string[] {
+    return stay.nights.filter(
+      night => this.#blocked.has(night) || (this.#taken.get(night)?.bookingId !== bookingId && this.holds(night, at)),
+    );
+  }
+
   get id(): Id {
     return this._id;
   }

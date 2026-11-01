@@ -9,6 +9,12 @@ export const BookBodySchema = {
   properties: { quoteId: { type: 'string' } },
 };
 
+export const ChangeDatesBodySchema = {
+  type: 'object',
+  required: ['checkIn', 'checkOut'],
+  properties: { checkIn: { type: 'string' }, checkOut: { type: 'string' } },
+};
+
 export const BookingIdResSchema = {
   type: 'object',
   required: ['id'],
@@ -21,7 +27,7 @@ export const BookingHistoryResSchema = {
     type: 'object',
     required: ['status', 'by', 'at'],
     properties: {
-      status: { type: 'string', enum: ['requested', 'confirmed', 'declined', 'expired', 'cancelled'] },
+      status: { type: 'string', enum: ['requested', 'confirmed', 'declined', 'expired', 'cancelled', 'changed'] },
       by: { type: ['string', 'null'] },
       at: { type: 'string' },
     },

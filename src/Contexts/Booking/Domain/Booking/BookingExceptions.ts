@@ -85,3 +85,27 @@ export class BookingNotCancellable extends Exception {
     });
   }
 }
+
+/** A booking's dates change only while it is confirmed: a request waiting for its host, or a cancelled booking, does not. */
+export class BookingNotChangeable extends Exception {
+  constructor({ bookingId, status }: { bookingId: string; status: string }) {
+    super({
+      service: SERVICE,
+      type: 'BookingNotChangeable',
+      message: 'Only a confirmed booking can change its dates',
+      context: { bookingId, status },
+    });
+  }
+}
+
+/** Only the traveller who made a booking changes its dates. */
+export class NotTheTraveller extends Exception {
+  constructor({ bookingId }: { bookingId: string }) {
+    super({
+      service: SERVICE,
+      type: 'NotTheTraveller',
+      message: 'Only the traveller who made the booking can change its dates',
+      context: { bookingId },
+    });
+  }
+}

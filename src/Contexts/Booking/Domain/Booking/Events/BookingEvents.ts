@@ -27,5 +27,13 @@ export class BookingDeclinedEvent extends DomainEvent<BookingFacts> {}
 /** A request passed its time without a decision: its nights are released, and the expiry is recorded. */
 export class BookingRequestExpiredEvent extends DomainEvent<BookingFacts> {}
 
+/**
+ * A confirmed booking's dates were changed by its traveller: its stay and lines are the new ones, and its nights are the
+ * ones the calendar took. The host is not told again: this is no integration event.
+ */
+export class BookingDatesChangedEvent extends DomainEvent<
+  BookingFacts & { previousCheckIn: string; previousCheckOut: string }
+> {}
+
 /** A confirmed booking was cancelled, once, by its traveller or its host: its nights are released, and what is owed back is recorded. */
 export class BookingCancelledEvent extends DomainEvent<BookingFacts & { by: CancelledBy; refundable: number }> {}

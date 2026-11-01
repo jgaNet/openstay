@@ -112,10 +112,15 @@ export class SqliteBookingRepository implements IBookingRepository {
 
       const { changes } = this.db.writer
         .prepare(
-          `UPDATE bookings SET status = ?, cancelled_by = ?, cancelled_at = ?, refundable = ?, version = ?
+          `UPDATE bookings SET check_in = ?, check_out = ?, lines = ?, total = ?, status = ?, cancelled_by = ?,
+             cancelled_at = ?, refundable = ?, version = ?
            WHERE id = ? AND version = ?`,
         )
         .run(
+          s.checkIn,
+          s.checkOut,
+          JSON.stringify(s.lines),
+          s.total,
           s.status,
           s.cancelledBy ?? null,
           s.cancelledAt ?? null,

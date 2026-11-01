@@ -12,3 +12,5 @@ export { DeclineBookingRequestCommandEvent } from '@Contexts/Booking/Application
 export { DeclineBookingRequestCommandHandler } from '@Contexts/Booking/Application/Commands/DeclineBookingRequest/DeclineBookingRequestCommandHandler';
 export { CancelBookingCommandEvent } from '@Contexts/Booking/Application/Commands/CancelBooking/CancelBookingCommandEvent';
 export { CancelBookingCommandHandler } from '@Contexts/Booking/Application/Commands/CancelBooking/CancelBookingCommandHandler';
+export { ChangeBookingDatesCommandEvent } from '@Contexts/Booking/Application/Commands/ChangeBookingDates/ChangeBookingDatesCommandEvent';
+export { ChangeBookingDatesCommandHandler } from '@Contexts/Booking/Application/Commands/ChangeBookingDates/ChangeBookingDatesCommandHandler';

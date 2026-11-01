@@ -7,6 +7,7 @@ import {
   BookBodySchema,
   BookingHistoryResSchema,
   BookingIdResSchema,
+  ChangeDatesBodySchema,
   BookingListResSchema,
   BookingResSchema,
 } from '@Contexts/Booking/Presentation/API/REST/Routes/booking.routes.schema';
@@ -29,6 +30,12 @@ export const bookingRoutes = function (
   fastify.post('/bookings/:id/decline', {}, bookingController.decline.bind(bookingController));
 
   fastify.post('/bookings/:id/cancel', {}, bookingController.cancel.bind(bookingController));
+
+  fastify.post(
+    '/bookings/:id/change-dates',
+    { schema: { tags: ['booking'], body: ChangeDatesBodySchema } },
+    bookingController.changeDates.bind(bookingController),
+  );
 
   fastify.get(
     '/bookings/mine',

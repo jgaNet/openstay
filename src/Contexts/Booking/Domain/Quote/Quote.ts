@@ -66,15 +66,9 @@ export interface QuoteTerms {
 }
 
 /** What a quote is asked with. `at` is the moment it is given; `blockedNights` are the nights of the stay not free. */
-export interface QuoteRequest {
-  listingId: string;
+export interface QuoteRequest extends StayRequest {
   travellerId: string;
-  stay: NightRange;
-  guests: number;
-  terms: QuoteTerms;
-  blockedNights: string[];
   ttlSeconds: number;
-  at?: Date;
 }
 
 /** A quote as it is stored: plain values, and the moment it stops being valid. */
@@ -134,72 +128,21 @@ export class Quote extends AggregateRoot {
   }
 
   /**
-   * Gives a quote, if the stay can be given: the listing is published, the guests fit, the stay starts today or
-   * later, it starts within the listing's booking window, it is as long as the listing takes and no night of it is taken. Its Id is generated here, and its
-   * creation is recorded. The lines are the nights, the discount that applies to them when there is one, the cleaning
-   * fee, the tourist tax and the platform's share.
+   * Gives a quote, if the stay can be given (`priceStay` says which stays can be given and what they cost). Its Id is
+   * generated here, and its creation is recorded. Its validity runs from `at` for `ttlSeconds`.
    */
   static create({ at = new Date(), ...request }: QuoteRequest): IResult<Quote> {
     const { listingId, travellerId, stay, guests, terms, blockedNights, ttlSeconds } = request;
-    if (!terms.published) return Result.fail(new QuoteListingNotPublished({ listingId }));
-    if (!Number.isInteger(guests) || guests < 1) return Result.fail(new GuestsInvalid({ guests }));
-    if (guests > terms.capacity) return Result.fail(new GuestsOverCapacity({ guests, capacity: terms.capacity }));
+    const lines = priceStay({ listingId, stay, guests, terms, blockedNights, at });
+    if (lines.isFailure()) return lines;
 
-    const today = at.toISOString().slice(0, 10);
-    if (stay.from < today) return Result.fail(new CheckInInPast({ checkIn: stay.from, today }));
-
-    const notice = noticeOf(stay.from, today);
-    if (!withinBookingWindow(terms.bookingWindow, notice)) {
-      return Result.fail(
-        new StayOutsideBookingWindow({
-          checkIn: stay.from,
-          notice,
-          minNoticeDays: terms.bookingWindow.minNoticeDays,
-          maxAdvanceDays: terms.bookingWindow.maxAdvanceDays,
-        }),
-      );
-    }
-
-    if (!checkInAllowed(terms.arrivalDays, stay.from)) {
-      return Result.fail(new CheckInDayNotAllowed({ checkIn: stay.from, weekday: weekdayOf(stay.from) }));
-    }
-    if (!checkOutAllowed(terms.arrivalDays, stay.to)) {
-      return Result.fail(new CheckOutDayNotAllowed({ checkOut: stay.to, weekday: weekdayOf(stay.to) }));
-    }
-
-    const nights = stay.nights.length;
-    if (nights < terms.minNights || nights > terms.maxNights) {
-      return Result.fail(new StayLengthOutOfLimits({ nights, minNights: terms.minNights, maxNights: terms.maxNights }));
-    }
-
-    const blocked = new Set(blockedNights);
-    const unavailable = stay.nights.find(night => blocked.has(night));
-    if (unavailable !== undefined) return Result.fail(new NightUnavailable({ night: unavailable }));
-
-    // Each night is charged its own price. The terms give one price per night of the stay; a night without one is a
-    // broken read by the adapter, a programming error, not a refusal the traveller could act on.
-    const priceOf = new Map(terms.nightlyPrices.map(price => [price.night, price.nightlyPrice]));
-    const nightsAmount = stay.nights.reduce((total, night) => {
-      const price = priceOf.get(night);
-      if (price === undefined) throw new Error(`The price of the night ${night} was not read`);
-      return total + price;
-    }, 0);
-
-    const discount = discountLine(nights, nightsAmount, terms.discounts);
-    const lines: QuoteLine[] = [
-      { label: 'Nights', for: 'host', amount: nightsAmount },
-      ...(discount ? [discount] : []),
-      { label: 'Cleaning fee', for: 'host', amount: terms.cleaningFee },
-      { label: 'Tourist tax', for: 'external', amount: guests * nights * terms.touristTax },
-      { label: 'OpenStay share', for: 'platform', amount: 0 },
-    ];
     const quote = new Quote({
       id: Id.generate(),
       listingId,
       travellerId,
       stay,
       guests,
-      lines,
+      lines: lines.data,
       cancellationPolicy: terms.cancellationPolicy,
       houseRules: { ...terms.houseRules },
       createdAt: at,
@@ -238,6 +181,86 @@ export class Quote extends AggregateRoot {
       validUntil: this.#validUntil.toISOString(),
     };
   }
+}
+
+/** What a stay is priced and refused with: the listing, the stay, its guests, the listing's terms and the nights not free. */
+export interface StayRequest {
+  listingId: string;
+  stay: NightRange;
+  guests: number;
+  terms: QuoteTerms;
+  blockedNights: string[];
+  /** The moment the stay is priced; the booking window and the check-in day are judged at it. Now, when absent. */
+  at?: Date;
+}
+
+/**
+ * What a stay would cost, line by line, if the stay can be given: the listing is published, the guests fit, the stay
+ * starts today or later and within the listing's booking window, its check-in and check-out days are allowed, it is as
+ * long as the listing takes, and no night of it is blocked or taken. A quote gives it, and a booking that changes its
+ * dates is priced by the same rules. The lines are the nights, the discount that applies to them when there is one, the
+ * cleaning fee, the tourist tax and the platform's share.
+ */
+export function priceStay({
+  listingId,
+  stay,
+  guests,
+  terms,
+  blockedNights,
+  at = new Date(),
+}: StayRequest): IResult<QuoteLine[]> {
+  if (!terms.published) return Result.fail(new QuoteListingNotPublished({ listingId }));
+  if (!Number.isInteger(guests) || guests < 1) return Result.fail(new GuestsInvalid({ guests }));
+  if (guests > terms.capacity) return Result.fail(new GuestsOverCapacity({ guests, capacity: terms.capacity }));
+
+  const today = at.toISOString().slice(0, 10);
+  if (stay.from < today) return Result.fail(new CheckInInPast({ checkIn: stay.from, today }));
+
+  const notice = noticeOf(stay.from, today);
+  if (!withinBookingWindow(terms.bookingWindow, notice)) {
+    return Result.fail(
+      new StayOutsideBookingWindow({
+        checkIn: stay.from,
+        notice,
+        minNoticeDays: terms.bookingWindow.minNoticeDays,
+        maxAdvanceDays: terms.bookingWindow.maxAdvanceDays,
+      }),
+    );
+  }
+
+  if (!checkInAllowed(terms.arrivalDays, stay.from)) {
+    return Result.fail(new CheckInDayNotAllowed({ checkIn: stay.from, weekday: weekdayOf(stay.from) }));
+  }
+  if (!checkOutAllowed(terms.arrivalDays, stay.to)) {
+    return Result.fail(new CheckOutDayNotAllowed({ checkOut: stay.to, weekday: weekdayOf(stay.to) }));
+  }
+
+  const nights = stay.nights.length;
+  if (nights < terms.minNights || nights > terms.maxNights) {
+    return Result.fail(new StayLengthOutOfLimits({ nights, minNights: terms.minNights, maxNights: terms.maxNights }));
+  }
+
+  const blocked = new Set(blockedNights);
+  const unavailable = stay.nights.find(night => blocked.has(night));
+  if (unavailable !== undefined) return Result.fail(new NightUnavailable({ night: unavailable }));
+
+  // Each night is charged its own price. The terms give one price per night of the stay; a night without one is a
+  // broken read by the adapter, a programming error, not a refusal the traveller could act on.
+  const priceOf = new Map(terms.nightlyPrices.map(price => [price.night, price.nightlyPrice]));
+  const nightsAmount = stay.nights.reduce((total, night) => {
+    const price = priceOf.get(night);
+    if (price === undefined) throw new Error(`The price of the night ${night} was not read`);
+    return total + price;
+  }, 0);
+
+  const discount = discountLine(nights, nightsAmount, terms.discounts);
+  return Result.ok([
+    { label: 'Nights', for: 'host', amount: nightsAmount },
+    ...(discount ? [discount] : []),
+    { label: 'Cleaning fee', for: 'host', amount: terms.cleaningFee },
+    { label: 'Tourist tax', for: 'external', amount: guests * nights * terms.touristTax },
+    { label: 'OpenStay share', for: 'platform', amount: 0 },
+  ]);
 }
 
 /**

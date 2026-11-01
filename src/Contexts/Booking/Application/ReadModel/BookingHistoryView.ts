@@ -1,8 +1,8 @@
-import { BookingStatus } from '@Contexts/Booking/Domain/Booking/BookingStatus';
+import { HistoryStatus } from '@Contexts/Booking/Domain/Booking/BookingHistory';
 
 /** One change of a booking's state as a screen reads it: the status it moved to, who made it (null for nobody), and when. */
 export interface BookingStepView {
-  status: BookingStatus;
+  status: HistoryStatus;
   by: string | null;
   at: string;
 }

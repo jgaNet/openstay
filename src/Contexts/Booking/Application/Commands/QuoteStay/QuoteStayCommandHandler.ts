@@ -6,13 +6,11 @@ import { IListingCalendarQueries } from '@Contexts/Booking/Application/Ports/ILi
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { ITravellers } from '@Contexts/Booking/Application/Ports/ITravellers';
 import { QuoteStayCommandEvent } from '@Contexts/Booking/Application/Commands/QuoteStay/QuoteStayCommandEvent';
+import { termsOfStay } from '@Contexts/Booking/Application/Commands/termsOfStay';
 import { NightRange } from '@Contexts/Booking/Domain/ListingCalendar/NightRange';
 import { Quote } from '@Contexts/Booking/Domain/Quote/Quote';
 import { IQuoteRepository } from '@Contexts/Booking/Domain/Quote/Ports/IQuoteRepository';
 import { NotATraveller, QuoteOwnListing } from '@Contexts/Booking/Domain/Quote/QuoteExceptions';
-
-/** The status a listing carries when it can be found and booked, as Listings states it. */
-const PUBLISHED = 'published';
 
 /**
  * A traveller asks for a quote of a stay. The caller must be a traveller; the listing must be one the caller sees (a
@@ -60,20 +58,7 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
       travellerId,
       stay: stay.data,
       guests,
-      terms: {
-        published: listing.status === PUBLISHED,
-        capacity: listing.capacity,
-        nightlyPrices,
-        cleaningFee: listing.cleaningFee,
-        touristTax: listing.touristTax,
-        cancellationPolicy: listing.cancellationPolicy,
-        minNights: listing.minNights,
-        maxNights: listing.maxNights,
-        houseRules: listing.houseRules,
-        discounts: listing.discounts,
-        bookingWindow: listing.bookingWindow,
-        arrivalDays: listing.arrivalDays,
-      },
+      terms: termsOfStay(listing, nightlyPrices),
       blockedNights,
       ttlSeconds: this.ttlSeconds,
     });

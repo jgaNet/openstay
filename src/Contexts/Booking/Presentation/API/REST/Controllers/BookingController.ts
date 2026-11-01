@@ -20,6 +20,8 @@ import {
   DeclineBookingRequestCommandHandler,
   CancelBookingCommandEvent,
   CancelBookingCommandHandler,
+  ChangeBookingDatesCommandEvent,
+  ChangeBookingDatesCommandHandler,
 } from '@Contexts/Booking/Application/Commands';
 import {
   GetBookingHistoryQuery,
@@ -34,6 +36,8 @@ import { NotATraveller } from '@Contexts/Booking/Domain/Quote/QuoteExceptions';
 import { NotTheHost } from '@Contexts/Booking/Domain/ListingCalendar/CalendarExceptions';
 import {
   BookingNotCancellable,
+  BookingNotChangeable,
+  NotTheTraveller,
   RequestExpired,
   RequestNotWaiting,
 } from '@Contexts/Booking/Domain/Booking/BookingExceptions';
@@ -41,6 +45,12 @@ import {
 /** The body of a booking request: the quote it is made from. */
 export interface BookBody {
   quoteId: string;
+}
+
+/** The body of a change of dates: the new check-in and check-out days, as YYYY-MM-DD. */
+export interface ChangeDatesBody {
+  checkIn: string;
+  checkOut: string;
 }
 
 /**
@@ -99,6 +109,15 @@ export class BookingController {
     return this.answerNoContent(reply, result);
   }
 
+  async changeDates(req: FastifyRequest<{ Params: { id: string }; Body: ChangeDatesBody }>, reply: FastifyReply) {
+    const result = await answerAtOnce(
+      this.#module.getCommand(ChangeBookingDatesCommandHandler),
+      ChangeBookingDatesCommandEvent.set({ id: req.params.id, checkIn: req.body.checkIn, checkOut: req.body.checkOut }),
+      req.executionContext,
+    );
+    return this.answerNoContent(reply, result);
+  }
+
   async getBooking(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
     const result = await this.#module
       .getQuery(GetBookingQueryHandler)
@@ -134,11 +153,13 @@ export class BookingController {
   private refuse(reply: FastifyReply, error: Exception) {
     if (error instanceof NotAllowedException) reply.code(401);
     else if (error instanceof NotFoundException) reply.code(404);
-    else if (error instanceof NotATraveller || error instanceof NotTheHost) reply.code(403);
-    else if (
+    else if (error instanceof NotATraveller || error instanceof NotTheHost || error instanceof NotTheTraveller) {
+      reply.code(403);
+    } else if (
       error instanceof RequestExpired ||
       error instanceof RequestNotWaiting ||
       error instanceof BookingNotCancellable ||
+      error instanceof BookingNotChangeable ||
       error instanceof ConcurrencyConflictException
     ) {
       reply.code(409);

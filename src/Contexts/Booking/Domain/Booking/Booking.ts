@@ -10,9 +10,10 @@ import {
   BookingRequestAcceptedEvent,
   BookingRequestedEvent,
   BookingRequestExpiredEvent,
+  BookingDatesChangedEvent,
 } from '@Contexts/Booking/Domain/Booking/Events/BookingEvents';
 import { CancelledBy, refundableAmount } from '@Contexts/Booking/Domain/Booking/Refund';
-import { BookingStep } from '@Contexts/Booking/Domain/Booking/BookingHistory';
+import { BookingStep, CHANGED, HistoryStatus } from '@Contexts/Booking/Domain/Booking/BookingHistory';
 import { HouseRules } from '@Contexts/Booking/Domain/HouseRules';
 import {
   IdempotencyKeyInvalid,
@@ -22,6 +23,7 @@ import {
   RequestExpired,
   RequestNotExpired,
   RequestNotWaiting,
+  BookingNotChangeable,
 } from '@Contexts/Booking/Domain/Booking/BookingExceptions';
 
 /** One named amount of a booking, as the quote showed it: whom it is for and how much, in cents. */
@@ -76,7 +78,7 @@ export interface BookingSnapshot {
   refundable?: number;
   createdAt: string;
   /** Every change of the booking's state, oldest first, each with who made it (null for nobody) and when. */
-  history: { status: BookingStatus; by: string | null; at: string }[];
+  history: { status: HistoryStatus; by: string | null; at: string }[];
   version: number;
 }
 
@@ -99,9 +101,9 @@ export class Booking extends AggregateRoot {
   readonly #listingId: string;
   readonly #hostId: string;
   readonly #travellerId: string;
-  readonly #stay: NightRange;
+  #stay: NightRange;
   readonly #guests: number;
-  readonly #lines: BookingLine[];
+  #lines: BookingLine[];
   readonly #cancellationPolicy: string;
   readonly #houseRules: HouseRules;
   readonly #idempotencyKey?: string;
@@ -303,6 +305,41 @@ export class Booking extends AggregateRoot {
     return Result.ok();
   }
 
+  /**
+   * Whether the dates of this booking may change at all: only a confirmed one may. The traveller asks, and the terms of the
+   * new stay are read, only after this has passed.
+   */
+  canChangeDates(): IResult {
+    if (this.#status !== BookingStatus.CONFIRMED) {
+      return Result.fail(new BookingNotChangeable({ bookingId: this.id.value, status: this.#status }));
+    }
+    return Result.ok();
+  }
+
+  /**
+   * Moves a confirmed booking to a new stay, priced by the caller as a quote for it would be: the stay and the lines are
+   * replaced, and the cancellation policy and the house rules stay its own. The booking stays confirmed, and records a
+   * `changed` step of its history, made by its traveller, and `BookingDatesChanged`. Its nights are changed by the
+   * listing's calendar in the same write.
+   */
+  changeDates({ stay, lines }: { stay: NightRange; lines: BookingLine[] }, at: Date = new Date()): IResult {
+    const changeable = this.canChangeDates();
+    if (changeable.isFailure()) return changeable;
+
+    const previous = this.#stay;
+    this.#stay = stay;
+    this.#lines = lines.map(line => ({ ...line }));
+    this.#history.push({ status: CHANGED, by: this.#travellerId, at });
+    this.record(
+      BookingDatesChangedEvent.set({
+        ...this.facts(),
+        previousCheckIn: previous.from,
+        previousCheckOut: previous.to,
+      }),
+    );
+    return Result.ok();
+  }
+
   /** The status this booking reads as at `at`: a request past its time is expired, whether or not that is recorded. */
   statusAt(at: Date = new Date()): BookingStatus {
     return statusAt(this.#status, this.#expiresAt, at);
@@ -326,6 +363,10 @@ export class Booking extends AggregateRoot {
 
   get stay(): NightRange {
     return this.#stay;
+  }
+
+  get guests(): number {
+    return this.#guests;
   }
 
   /** The status as it is recorded, which a request past its time may still read as waiting until it is expired. */

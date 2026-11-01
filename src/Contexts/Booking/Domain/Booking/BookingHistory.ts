@@ -2,11 +2,20 @@ import { BookingStatus, statusAt } from '@Contexts/Booking/Domain/Booking/Bookin
 import { CancelledBy } from '@Contexts/Booking/Domain/Booking/Refund';
 
 /**
+ * The step a booking's history records when its dates change while it stays confirmed: its status does not change, so a
+ * changed booking can still be cancelled (docs/adr/0020-changing-a-booking-dates.md).
+ */
+export const CHANGED = 'changed';
+
+/** What a history step says: the status a booking moved to, or `changed`. */
+export type HistoryStatus = BookingStatus | typeof CHANGED;
+
+/**
  * One change of a booking's state: the status it moved to, the account that made the change (null when nobody did, as
  * for a booking confirmed at once or a request expired with nobody acting), and the moment it was made.
  */
 export interface BookingStep {
-  status: BookingStatus;
+  status: HistoryStatus;
   by: string | null;
   at: Date;
 }
