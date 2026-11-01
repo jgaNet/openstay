@@ -146,6 +146,14 @@ export class ListingCalendar extends AggregateRoot {
     return Result.ok();
   }
 
+  /**
+   * Whether every night of the range can be taken at `at`: none is blocked, and none is held by a booking whose hold has not
+   * ended (ADR 7, ADR 8). Records nothing; the same answer `take` gives, asked before it (ADR 23).
+   */
+  free({ range, at }: { range: NightRange; at: string }): boolean {
+    return range.nights().every(night => !this.#blocked.has(night) && !this.held(night, at));
+  }
+
   /** The booking's request was accepted: the nights it holds are held for good. Records nothing: the nights were already its own. */
   settle({ bookingId }: { bookingId: string }): void {
     for (const [night, hold] of this.#taken) {

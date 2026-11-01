@@ -50,3 +50,15 @@ export interface BookingCancelledPayload extends BookingFactPayload {
 }
 
 export class BookingCancelledEvent extends DomainEvent<BookingCancelledPayload> {}
+
+/**
+ * The traveller of a confirmed booking moved its dates: the stay, its lines and its total are the new ones (ADR 23). Nobody is
+ * told: the host is not notified again, the booking being the same booking (request 19).
+ */
+export interface BookingDatesChangedPayload extends BookingFactPayload {
+  checkIn: string;
+  checkOut: string;
+  total: number;
+}
+
+export class BookingDatesChangedEvent extends DomainEvent<BookingDatesChangedPayload> {}

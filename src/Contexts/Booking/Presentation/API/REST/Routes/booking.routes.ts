@@ -16,6 +16,13 @@ const BookBodySchema = {
   properties: { quoteId: { type: 'string' } },
 } as const;
 
+/** The shapes only: the dates are strings, and whether they are a stay the listing gives is the domain's to refuse behind the 202. */
+const ChangeDatesBodySchema = {
+  type: 'object',
+  required: ['checkIn', 'checkOut'],
+  properties: { checkIn: { type: 'string' }, checkOut: { type: 'string' } },
+} as const;
+
 const ParamsSchema = {
   type: 'object',
   required: ['id'],
@@ -214,6 +221,19 @@ export const bookingRoutes = function (
     '/bookings/:id/cancel',
     { schema: { tags: ['bookings'], params: ParamsSchema, response: AcceptedResSchema } },
     controller.cancel.bind(controller),
+  );
+
+  fastify.post(
+    '/bookings/:id/change-dates',
+    {
+      schema: {
+        tags: ['bookings'],
+        params: ParamsSchema,
+        body: ChangeDatesBodySchema,
+        response: AcceptedResSchema,
+      },
+    },
+    controller.changeDates.bind(controller),
   );
 
   done();

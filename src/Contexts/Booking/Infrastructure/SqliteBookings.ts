@@ -10,6 +10,7 @@ import {
   BookingSnapshot,
   BookingStatus,
   Cancellation,
+  HistoryStatus,
   Refund,
   StatusChange,
 } from '@Contexts/Booking/Domain/Booking/Booking';
@@ -41,7 +42,7 @@ type BookingRow = {
   version: number;
 };
 
-type HistoryRow = { status: BookingStatus; by_account: string | null; at: string };
+type HistoryRow = { status: HistoryStatus; by_account: string | null; at: string };
 
 const COLUMNS = `id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, nights, lines, total,
   cancellation_policy, status, expires_at, cancelled_by, cancelled_at, refundable, refund_owed, idempotency_key,
@@ -172,10 +173,15 @@ export class SqliteBookings implements IBookings, IBookingQueries {
       } else {
         const updated = connection
           .prepare(
-            `UPDATE bookings SET status = ?, expires_at = ?, cancelled_by = ?, cancelled_at = ?, refundable = ?,
-              refund_owed = ?, version = ? WHERE id = ? AND version = ?`,
+            `UPDATE bookings SET check_in = ?, check_out = ?, nights = ?, lines = ?, total = ?, status = ?, expires_at = ?,
+              cancelled_by = ?, cancelled_at = ?, refundable = ?, refund_owed = ?, version = ? WHERE id = ? AND version = ?`,
           )
           .run(
+            s.checkIn,
+            s.checkOut,
+            s.nights,
+            JSON.stringify(s.lines),
+            s.total,
             s.status,
             s.expiresAt,
             s.cancellation?.by ?? null,

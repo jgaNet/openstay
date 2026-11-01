@@ -63,7 +63,17 @@ export class BookingNotConfirmed extends Exception {
     super({
       service: 'Booking',
       type: 'BookingNotConfirmed',
-      message: 'Only a confirmed booking can be cancelled, and only once',
+      message: 'Only a confirmed booking can be cancelled or have its dates changed, and a cancelled one is neither',
+    });
+  }
+}
+
+export class NotTheTravellerOfBooking extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'NotTheTravellerOfBooking',
+      message: 'Only the traveller who made the booking changes its dates',
     });
   }
 }

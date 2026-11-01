@@ -3,6 +3,7 @@ import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 import {
   BookingCancelledEvent,
   BookingConfirmedEvent,
+  BookingDatesChangedEvent,
   BookingDeclinedEvent,
   BookingFactPayload,
   BookingRequestAcceptedEvent,
@@ -15,6 +16,7 @@ import {
   ListingNoLongerPublished,
   NotPartyToBooking,
   NotTheHostOfBooking,
+  NotTheTravellerOfBooking,
   NotYourQuote,
   QuoteExpired,
   RequestExpired,
@@ -28,6 +30,9 @@ import { HouseRules, Quote, QuoteLine } from '@Contexts/Booking/Domain/Quote/Quo
  * its traveller or its host cancelled, once (ADR 9).
  */
 export type BookingStatus = 'requested' | 'confirmed' | 'declined' | 'expired' | 'cancelled';
+
+/** A step of a booking's history: a status it changed to, or `changed`, its dates moved by its traveller (ADR 23). */
+export type HistoryStatus = BookingStatus | 'changed';
 
 /** What a cancellation records: who cancelled, when, and what it says is owed back, in cents (ADR 9). */
 export interface Cancellation {
@@ -94,7 +99,7 @@ export function statusShownAt(
  * (`null` when nobody did: a booking confirmed at once, or a request that expired), and when it happened.
  */
 export interface StatusChange {
-  status: BookingStatus;
+  status: HistoryStatus;
   by: string | null;
   at: string;
 }
@@ -121,13 +126,14 @@ export class Booking extends AggregateRoot {
   readonly listingId: string;
   readonly travellerId: string;
   readonly hostId: string;
-  readonly checkIn: string;
-  readonly checkOut: string;
   readonly guests: number;
-  readonly nights: number;
-  readonly lines: QuoteLine[];
-  readonly total: number;
   readonly cancellationPolicy: string;
+  /** The stay, its lines and its total: a traveller may move them, once confirmed (ADR 23). */
+  #checkIn: string;
+  #checkOut: string;
+  #nights: number;
+  #lines: QuoteLine[];
+  #total: number;
   /** The house rules the quote showed: a booking keeps them whatever the listing says afterwards (ADR 15). */
   readonly houseRules: HouseRules;
   readonly idempotencyKey: string | null;
@@ -145,12 +151,12 @@ export class Booking extends AggregateRoot {
     this.listingId = state.listingId;
     this.travellerId = state.travellerId;
     this.hostId = state.hostId;
-    this.checkIn = state.checkIn;
-    this.checkOut = state.checkOut;
+    this.#checkIn = state.checkIn;
+    this.#checkOut = state.checkOut;
     this.guests = state.guests;
-    this.nights = state.nights;
-    this.lines = state.lines;
-    this.total = state.total;
+    this.#nights = state.nights;
+    this.#lines = state.lines;
+    this.#total = state.total;
     this.cancellationPolicy = state.cancellationPolicy;
     this.houseRules = state.houseRules;
     this.idempotencyKey = state.idempotencyKey;
@@ -230,6 +236,26 @@ export class Booking extends AggregateRoot {
     return this.#status;
   }
 
+  get checkIn(): string {
+    return this.#checkIn;
+  }
+
+  get checkOut(): string {
+    return this.#checkOut;
+  }
+
+  get nights(): number {
+    return this.#nights;
+  }
+
+  get lines(): QuoteLine[] {
+    return this.#lines;
+  }
+
+  get total(): number {
+    return this.#total;
+  }
+
   /** When a request waiting for its host stops waiting; null once the booking is decided, or was never a request. */
   get expiresAt(): string | null {
     return this.#expiresAt;
@@ -269,6 +295,41 @@ export class Booking extends AggregateRoot {
     this.#refundOwed = true;
     this.changeTo('cancelled', actorId, at);
     this.record(BookingCancelledEvent.set({ ...this.fact(), by, at, refundable }));
+    return Result.ok();
+  }
+
+  /**
+   * The traveller moves a confirmed booking to the stay of `quote`, which the handler priced as a quote for those dates would be
+   * (ADR 23). The stay, its lines and its total are replaced; its cancellation policy and house rules stay its own. The calendar
+   * holds the nights, in the same transaction. Records BookingDatesChanged and a `changed` step in its history, by the traveller;
+   * the host is not told again, since the booking is the same booking.
+   */
+  changeDates({
+    actorId,
+    quote,
+    at = new Date().toISOString(),
+  }: {
+    actorId: string;
+    quote: Quote;
+    at?: string;
+  }): IResult<unknown> {
+    if (actorId !== this.travellerId) return Result.fail(new NotTheTravellerOfBooking());
+    if (this.#status !== 'confirmed') return Result.fail(new BookingNotConfirmed());
+
+    this.#checkIn = quote.checkIn;
+    this.#checkOut = quote.checkOut;
+    this.#nights = quote.nights;
+    this.#lines = quote.lines.map(line => ({ ...line }));
+    this.#total = quote.total;
+    this.changeTo('changed', actorId, at);
+    this.record(
+      BookingDatesChangedEvent.set({
+        ...this.fact(),
+        checkIn: quote.checkIn,
+        checkOut: quote.checkOut,
+        total: quote.total,
+      }),
+    );
     return Result.ok();
   }
 
@@ -356,7 +417,7 @@ export class Booking extends AggregateRoot {
   }
 
   /** Keeps the change of state the behaviour made, with the account that made it and when (ADR 10). */
-  private changeTo(status: BookingStatus, by: string | null, at: string): void {
+  private changeTo(status: HistoryStatus, by: string | null, at: string): void {
     this.#changes.push({ status, by, at });
   }
 

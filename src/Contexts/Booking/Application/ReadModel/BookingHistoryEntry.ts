@@ -1,11 +1,11 @@
-import { BookingStatus, statusShownAt } from '@Contexts/Booking/Domain/Booking/Booking';
+import { BookingStatus, HistoryStatus, statusShownAt } from '@Contexts/Booking/Domain/Booking/Booking';
 
 /**
  * One change of a booking's state as the traveller and the host read it (ADR 10): the status it changed to, the account that made
  * the change (`null` when nobody did) and when. The history is read oldest first, in the order the changes happened.
  */
 export interface BookingHistoryEntry {
-  status: BookingStatus;
+  status: HistoryStatus;
   by: string | null;
   at: string;
 }

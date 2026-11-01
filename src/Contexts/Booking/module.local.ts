@@ -10,6 +10,8 @@ import { BookStayCommandEvent } from '@Contexts/Booking/Application/Commands/Boo
 import { BookStayCommandHandler } from '@Contexts/Booking/Application/Commands/BookStay/BookStayCommandHandler';
 import { CancelBookingCommandEvent } from '@Contexts/Booking/Application/Commands/CancelBooking/CancelBookingCommandEvent';
 import { CancelBookingCommandHandler } from '@Contexts/Booking/Application/Commands/CancelBooking/CancelBookingCommandHandler';
+import { ChangeBookingDatesCommandEvent } from '@Contexts/Booking/Application/Commands/ChangeBookingDates/ChangeBookingDatesCommandEvent';
+import { ChangeBookingDatesCommandHandler } from '@Contexts/Booking/Application/Commands/ChangeBookingDates/ChangeBookingDatesCommandHandler';
 import { DeclineBookingRequestCommandEvent } from '@Contexts/Booking/Application/Commands/DeclineBookingRequest/DeclineBookingRequestCommandEvent';
 import { DeclineBookingRequestCommandHandler } from '@Contexts/Booking/Application/Commands/DeclineBookingRequest/DeclineBookingRequestCommandHandler';
 import { QuoteStayCommandEvent } from '@Contexts/Booking/Application/Commands/QuoteStay/QuoteStayCommandEvent';
@@ -91,6 +93,12 @@ export function createBookingModule({
       {
         event: CancelBookingCommandEvent,
         handlers: [new CancelBookingCommandHandler(bookings, calendars)],
+      },
+      {
+        event: ChangeBookingDatesCommandEvent,
+        handlers: [
+          new ChangeBookingDatesCommandHandler(listingTerms, calendars, travellers, bookings, quoteTtlSeconds),
+        ],
       },
     ],
     // What each new booking tells the other contexts, once it is durable: the host hears of it through Notifications (ADR 11).

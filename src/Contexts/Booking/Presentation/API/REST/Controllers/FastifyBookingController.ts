@@ -6,6 +6,7 @@ import { CommandEvent, NotAllowedException, NotFoundException } from '@Architect
 import { AcceptBookingRequestCommandEvent } from '@Contexts/Booking/Application/Commands/AcceptBookingRequest/AcceptBookingRequestCommandEvent';
 import { BookStayCommandEvent } from '@Contexts/Booking/Application/Commands/BookStay/BookStayCommandEvent';
 import { CancelBookingCommandEvent } from '@Contexts/Booking/Application/Commands/CancelBooking/CancelBookingCommandEvent';
+import { ChangeBookingDatesCommandEvent } from '@Contexts/Booking/Application/Commands/ChangeBookingDates/ChangeBookingDatesCommandEvent';
 import { DeclineBookingRequestCommandEvent } from '@Contexts/Booking/Application/Commands/DeclineBookingRequest/DeclineBookingRequestCommandEvent';
 import { GetBookingQueryHandler } from '@Contexts/Booking/Application/Queries/GetBooking/GetBookingQueryHandler';
 import { GetBookingHistoryQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingHistory/GetBookingHistoryQueryHandler';
@@ -14,6 +15,7 @@ import { GetMyBookingsQueryHandler } from '@Contexts/Booking/Application/Queries
 
 type IdParams = { Params: { id: string } };
 type BookBody = { Body: { quoteId: string } };
+type ChangeDatesBody = IdParams & { Body: { checkIn: string; checkOut: string } };
 
 /**
  * The bookings' HTTP face: booking is a command answered 202 with its operation id (the booking's id is its result); the
@@ -45,6 +47,13 @@ export class FastifyBookingController {
   /** The traveller or the host cancels a confirmed booking: a command answered 202; the refund is read at GET /v1/bookings/:id (ADR 9). */
   async cancel(req: FastifyRequest<IdParams>, reply: FastifyReply) {
     return this.accept(reply, CancelBookingCommandEvent.set({ bookingId: req.params.id }), req);
+  }
+
+  /** The traveller moves a confirmed booking to new dates: a command answered 202; the new stay is read at GET /v1/bookings/:id (ADR 23). */
+  async changeDates(req: FastifyRequest<ChangeDatesBody>, reply: FastifyReply) {
+    const { id } = req.params;
+    const { checkIn, checkOut } = req.body;
+    return this.accept(reply, ChangeBookingDatesCommandEvent.set({ bookingId: id, checkIn, checkOut }), req);
   }
 
   async getBooking(req: FastifyRequest<IdParams>, reply: FastifyReply) {

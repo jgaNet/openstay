@@ -3,7 +3,7 @@ schemaVersion: 1
 feature: change-dates
 intent: A traveller moves a confirmed booking to other dates; it is priced again at today's terms, keeps its policy and rules,
   and frees the nights it no longer needs.
-done: false
+done: true
 hotSpots:
 - question: One transaction or two?
   decision: 'One, as booking (S5): the ListingCalendar releases the old nights and takes the new ones, the Booking replaces
