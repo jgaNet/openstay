@@ -163,6 +163,34 @@ export class ListingStore {
     this.db.prepare('DELETE FROM blocked_nights WHERE listing_id = ? AND night >= ? AND night < ?').run(id, from, to);
   }
 
+  /** Sets the nightly price of each of `nights`, in cents, replacing the price a night had from an earlier season. */
+  setSeasonalPrices(id: string, nights: readonly string[], nightlyPrice: number): void {
+    const upsert = this.db.prepare(
+      `INSERT INTO seasonal_prices (listing_id, night, nightly_price) VALUES (?, ?, ?)
+       ON CONFLICT (listing_id, night) DO UPDATE SET nightly_price = excluded.nightly_price`,
+    );
+    transaction(this.db, () => {
+      for (const night of nights) {
+        upsert.run(id, night, nightlyPrice);
+      }
+    });
+  }
+
+  /** Clears the seasons of the nights from `from` up to the night before `to`: those nights cost the nightly price again. */
+  clearSeasonalPrices(id: string, from: string, to: string): void {
+    this.db.prepare('DELETE FROM seasonal_prices WHERE listing_id = ? AND night >= ? AND night < ?').run(id, from, to);
+  }
+
+  /** The nightly price of each night from `from` up to the night before `to` that a season covers, by night. */
+  seasonalPricesOf(id: string, from: string, to: string): Map<string, number> {
+    const rows = this.db
+      .prepare(
+        'SELECT night, nightly_price FROM seasonal_prices WHERE listing_id = ? AND night >= ? AND night < ? ORDER BY night',
+      )
+      .all(id, from, to) as unknown as { night: string; nightly_price: number }[];
+    return new Map(rows.map(row => [row.night, row.nightly_price]));
+  }
+
   /**
    * The nights from `from` up to the night before `to` that cannot be booked: blocked by the host, or booked by a
    * traveller.

@@ -5,6 +5,7 @@ import { todayUtc } from '../listings/dates';
 import { Problem, isProblem } from '../listings/listing-description';
 import type { ListingStore } from '../listings/listing-store';
 import { describeQuoteRequest } from './quote-request';
+import { nightPrices } from '../listings/seasonal-prices';
 import { priceStay } from './quote-pricing';
 import type { QuoteStore } from './quote-store';
 
@@ -67,7 +68,9 @@ export function registerQuoteRoutes(
       return fail(reply, NOT_BOOKABLE);
     }
 
-    const { lines, total } = priceStay(listing, nights, guests);
+    // Each night costs its own price: its season's, or the listing's nightly price where no season covers it.
+    const seasons = listings.seasonalPricesOf(listing.id, range.from, range.to);
+    const { lines, total } = priceStay(listing, nightPrices(range.nights, listing.nightlyPrice, seasons), guests);
     const validUntil = new Date(Date.now() + quoteTtlSeconds * 1000).toISOString();
     const id = quotes.create(account.id, {
       listingId: listing.id,

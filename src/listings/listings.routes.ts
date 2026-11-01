@@ -14,6 +14,7 @@ import { describeAmenities } from './amenities';
 import { describeHouseRules } from './house-rules';
 import { isEditable, LifecycleAction, statusAfter } from './listing-lifecycle';
 import { describeSearch } from './listing-search';
+import { describeSeason, nightPrices } from './seasonal-prices';
 import { describeLocation } from './location';
 import { Listing } from './listing';
 import { ListingStore } from './listing-store';
@@ -227,6 +228,59 @@ export function registerListingRoutes(api: FastifyInstance, listings: ListingSto
     listings.unblockNights(found.id, range.from, range.to);
     return reply.code(204).send();
   });
+
+  // Seasons: the host sets a nightly price for a range of nights, and a later season replaces an earlier one on the nights
+  // they share. Clearing a range sets its nights back to the listing's nightly price. Both answer 204 with no body.
+  api.post<{ Params: { id: string } }>('/listings/:id/seasonal-prices', async (request, reply) => {
+    const found = changeableListing(listings, accounts, request.params.id, request.headers.authorization);
+    if (isProblem(found)) {
+      return fail(reply, found);
+    }
+    const season = describeSeason(request.body);
+    if (isProblem(season)) {
+      return fail(reply, season);
+    }
+    listings.setSeasonalPrices(found.id, season.range.nights, season.nightlyPrice);
+    return reply.code(204).send();
+  });
+
+  api.post<{ Params: { id: string } }>('/listings/:id/seasonal-prices/clear', async (request, reply) => {
+    const found = changeableListing(listings, accounts, request.params.id, request.headers.authorization);
+    if (isProblem(found)) {
+      return fail(reply, found);
+    }
+    if (!isRecord(request.body)) {
+      return fail(reply, BODY_IS_NOT_OBJECT);
+    }
+    const range = describeNights(request.body.from, request.body.to);
+    if (isProblem(range)) {
+      return fail(reply, range);
+    }
+    listings.clearSeasonalPrices(found.id, range.from, range.to);
+    return reply.code(204).send();
+  });
+
+  // Anyone who can see the listing reads the price of each night of a range: its season's, or the nightly price.
+  api.get<{ Params: { id: string }; Querystring: Record<string, unknown> }>(
+    '/listings/:id/prices',
+    async (request, reply) => {
+      const viewer = viewerOf(accounts, request.headers.authorization);
+      if (isProblem(viewer)) {
+        return fail(reply, viewer);
+      }
+      const listing = listings.find(request.params.id);
+      if (!listing || !canSee(listing, viewer)) {
+        return fail(reply, NOT_FOUND);
+      }
+      const range = describeNights(request.query.from, request.query.to);
+      if (isProblem(range)) {
+        return fail(reply, range);
+      }
+      const seasons = listings.seasonalPricesOf(listing.id, range.from, range.to);
+      const prices = nightPrices(range.nights, listing.nightlyPrice, seasons);
+      return reply.code(200).send(range.nights.map((date, index) => ({ date, nightlyPrice: prices[index] })));
+    },
+  );
 
   api.put<{ Params: { id: string } }>('/listings/:id/stay-limits', async (request, reply) => {
     const found = changeableListing(listings, accounts, request.params.id, request.headers.authorization);

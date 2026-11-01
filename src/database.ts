@@ -152,6 +152,14 @@ export function openDatabase(path: string): DatabaseSync {
       accepted_at TEXT
     );
     CREATE INDEX IF NOT EXISTS notices_unaccepted ON notices (seq) WHERE accepted_at IS NULL;
+    -- A season: the nightly price of one night of a listing when a host set one. A night with no row costs the listing's
+    -- nightly price. A later season replaces the price of a night it shares with an earlier one.
+    CREATE TABLE IF NOT EXISTS seasonal_prices (
+      listing_id TEXT NOT NULL REFERENCES listings(id),
+      night TEXT NOT NULL,
+      nightly_price INTEGER NOT NULL,
+      PRIMARY KEY (listing_id, night)
+    );
     -- The listings an account saved. Saving one already saved changes nothing, so it keeps its first saved_at; the order
     -- of the list is by saved_at, then by rowid, which is the order the rows were inserted in.
     CREATE TABLE IF NOT EXISTS favourites (
