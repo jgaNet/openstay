@@ -52,6 +52,19 @@ const HistoryEntrySchema = {
   },
 } as const;
 
+const HouseRulesSchema = {
+  type: 'object',
+  description: 'The house rules the quote showed when this booking was made, kept as they were',
+  required: ['pets', 'smoking', 'events', 'checkInFrom', 'checkOutBefore'],
+  properties: {
+    pets: { type: 'boolean' },
+    smoking: { type: 'boolean' },
+    events: { type: 'boolean' },
+    checkInFrom: { type: 'string' },
+    checkOutBefore: { type: 'string' },
+  },
+} as const;
+
 const BookingSchema = {
   type: 'object',
   required: [
@@ -65,6 +78,7 @@ const BookingSchema = {
     'lines',
     'total',
     'cancellationPolicy',
+    'houseRules',
     'status',
   ],
   properties: {
@@ -78,6 +92,7 @@ const BookingSchema = {
     lines: { type: 'array', items: BookingLineSchema },
     total: { type: 'number' },
     cancellationPolicy: { type: 'string' },
+    houseRules: HouseRulesSchema,
     status: { type: 'string' },
     expiresAt: { type: ['string', 'null'] },
     cancellation: {

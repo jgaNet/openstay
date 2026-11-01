@@ -42,3 +42,21 @@ export interface BookingModeSetPayload extends ListingFactPayload {
 }
 
 export class BookingModeSetEvent extends DomainEvent<BookingModeSetPayload> {}
+
+/** A host declared the amenities of a listing: the whole set, in the order given. An empty set is none. */
+export interface AmenitiesDeclaredPayload extends ListingFactPayload {
+  amenities: string[];
+}
+
+export class AmenitiesDeclaredEvent extends DomainEvent<AmenitiesDeclaredPayload> {}
+
+/** A host declared the house rules of a listing: pets, smoking and events, and the times guests arrive and leave. */
+export interface HouseRulesDeclaredPayload extends ListingFactPayload {
+  pets: boolean;
+  smoking: boolean;
+  events: boolean;
+  checkInFrom: string;
+  checkOutBefore: string;
+}
+
+export class HouseRulesDeclaredEvent extends DomainEvent<HouseRulesDeclaredPayload> {}

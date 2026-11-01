@@ -4,7 +4,7 @@ import { SqliteDatabase } from '@Architecture/Infrastructure/SQLite/SqliteDataba
 import { IQuoteQueries } from '@Contexts/Booking/Application/Ports/IQuoteQueries';
 import { IQuotes } from '@Contexts/Booking/Application/Ports/IQuotes';
 import { QuoteReadModel } from '@Contexts/Booking/Application/ReadModel/QuoteReadModel';
-import { Quote, QuoteLine, QuoteSnapshot } from '@Contexts/Booking/Domain/Quote/Quote';
+import { DEFAULT_HOUSE_RULES, HouseRules, Quote, QuoteLine, QuoteSnapshot } from '@Contexts/Booking/Domain/Quote/Quote';
 
 type QuoteRow = {
   id: string;
@@ -17,6 +17,7 @@ type QuoteRow = {
   lines: string;
   total: number;
   cancellation_policy: string;
+  house_rules: string;
   created_at: string;
   valid_until: string;
 };
@@ -39,10 +40,21 @@ export class SqliteQuotes implements IQuotes, IQuoteQueries {
         lines TEXT NOT NULL,
         total INTEGER NOT NULL,
         cancellation_policy TEXT NOT NULL,
+        house_rules TEXT NOT NULL DEFAULT '${JSON.stringify(DEFAULT_HOUSE_RULES)}',
         created_at TEXT NOT NULL,
         valid_until TEXT NOT NULL
       );
     `);
+
+    // A quote made before house rules existed was given to a listing with none declared: the rules it has until its host declares them.
+    const columns = (database.connection.prepare('PRAGMA table_info(quotes)').all() as { name: string }[]).map(
+      c => c.name,
+    );
+    if (!columns.includes('house_rules')) {
+      database.connection.exec(
+        `ALTER TABLE quotes ADD COLUMN house_rules TEXT NOT NULL DEFAULT '${JSON.stringify(DEFAULT_HOUSE_RULES)}';`,
+      );
+    }
   }
 
   async save(quote: Quote): Promise<IResult<unknown>> {
@@ -50,8 +62,8 @@ export class SqliteQuotes implements IQuotes, IQuoteQueries {
     this.database.connection
       .prepare(
         `INSERT INTO quotes (id, traveller_id, listing_id, check_in, check_out, guests, nights, lines, total,
-           cancellation_policy, created_at, valid_until)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           cancellation_policy, house_rules, created_at, valid_until)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         s.id,
@@ -64,6 +76,7 @@ export class SqliteQuotes implements IQuotes, IQuoteQueries {
         JSON.stringify(s.lines),
         s.total,
         s.cancellationPolicy,
+        JSON.stringify(s.houseRules),
         s.createdAt,
         s.validUntil,
       );
@@ -90,6 +103,7 @@ export class SqliteQuotes implements IQuotes, IQuoteQueries {
       lines: JSON.parse(row.lines) as QuoteLine[],
       total: row.total,
       cancellationPolicy: row.cancellation_policy,
+      houseRules: JSON.parse(row.house_rules) as HouseRules,
       validUntil: row.valid_until,
     };
   }
@@ -98,7 +112,7 @@ export class SqliteQuotes implements IQuotes, IQuoteQueries {
     const row = this.database.connection
       .prepare(
         `SELECT id, traveller_id, listing_id, check_in, check_out, guests, nights, lines, total,
-           cancellation_policy, created_at, valid_until
+           cancellation_policy, house_rules, created_at, valid_until
          FROM quotes WHERE id = ?`,
       )
       .get(id) as QuoteRow | undefined;
@@ -118,6 +132,7 @@ function toSnapshot(row: QuoteRow): QuoteSnapshot {
     lines: JSON.parse(row.lines) as QuoteLine[],
     total: row.total,
     cancellationPolicy: row.cancellation_policy,
+    houseRules: JSON.parse(row.house_rules) as HouseRules,
     createdAt: row.created_at,
     validUntil: row.valid_until,
   };

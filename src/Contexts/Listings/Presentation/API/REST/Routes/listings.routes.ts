@@ -9,6 +9,8 @@ import {
   BookingModeBodySchema,
   StayLimitsBodySchema,
   TouristTaxBodySchema,
+  AmenitiesBodySchema,
+  HouseRulesBodySchema,
   ListingParamsSchema,
   ListingResSchema,
   MyListingsResSchema,
@@ -102,6 +104,32 @@ export const listingRoutes = function (
       },
     },
     controller.setBookingMode.bind(controller),
+  );
+
+  fastify.put(
+    '/:id/amenities',
+    {
+      schema: {
+        tags: ['listings'],
+        params: ListingParamsSchema,
+        body: AmenitiesBodySchema,
+        response: AcceptedResSchema,
+      },
+    },
+    controller.declareAmenities.bind(controller),
+  );
+
+  fastify.put(
+    '/:id/house-rules',
+    {
+      schema: {
+        tags: ['listings'],
+        params: ListingParamsSchema,
+        body: HouseRulesBodySchema,
+        response: AcceptedResSchema,
+      },
+    },
+    controller.declareHouseRules.bind(controller),
   );
 
   fastify.post(

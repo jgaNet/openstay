@@ -23,6 +23,7 @@ function confirmed(overrides: Partial<BookingSnapshot> = {}): Booking {
     ],
     total: 28000,
     cancellationPolicy: 'moderate',
+    houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
     status: 'confirmed',
     expiresAt: null,
     cancellation: null,

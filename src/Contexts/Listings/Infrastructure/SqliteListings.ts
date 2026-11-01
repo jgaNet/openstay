@@ -8,6 +8,8 @@ import { CancellationPolicy } from '@Contexts/Listings/Domain/Listing/Cancellati
 import { Listing, ListingSnapshot } from '@Contexts/Listings/Domain/Listing/Listing';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 import { BookingMode } from '@Contexts/Listings/Domain/Listing/BookingMode';
+import { inListOrder } from '@Contexts/Listings/Domain/Listing/Amenities';
+import { HouseRules, HouseRulesFields } from '@Contexts/Listings/Domain/Listing/HouseRules';
 import { IPublishedListings, PublishedListing } from '@Contexts/Listings/Domain/Ports/IPublishedListings';
 import { ITermsOfListings, TermsOfListing } from '@Contexts/Listings/Domain/Ports/ITermsOfListings';
 
@@ -28,10 +30,15 @@ type ListingRow = {
   first_published_at: string | null;
   version: number;
   booking_mode: string;
+  amenities: string;
+  house_rules: string;
 };
 
 const COLUMNS =
-  'id, host_id, created_at, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, min_nights, max_nights, tourist_tax, status, first_published_at, version, booking_mode';
+  'id, host_id, created_at, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, min_nights, max_nights, tourist_tax, status, first_published_at, version, booking_mode, amenities, house_rules';
+
+/** The house rules a listing has until its host declares them, as the table stores them. */
+const DEFAULT_HOUSE_RULES = JSON.stringify(HouseRules.defaults().details);
 
 /**
  * The listings in the application's database: the write side and the read side of one table. A save over a
@@ -57,7 +64,9 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
         status TEXT NOT NULL,
         first_published_at TEXT,
         version INTEGER NOT NULL,
-        booking_mode TEXT NOT NULL DEFAULT 'instant'
+        booking_mode TEXT NOT NULL DEFAULT 'instant',
+        amenities TEXT NOT NULL DEFAULT '[]',
+        house_rules TEXT NOT NULL DEFAULT '${DEFAULT_HOUSE_RULES}'
       );
       CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, created_at);
     `);
@@ -77,6 +86,13 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
     if (!columns.includes('booking_mode')) {
       connection.exec("ALTER TABLE listings ADD COLUMN booking_mode TEXT NOT NULL DEFAULT 'instant';");
     }
+    // A database made before amenities and house rules has none of either: what a listing has until its host declares them.
+    if (!columns.includes('amenities')) {
+      connection.exec("ALTER TABLE listings ADD COLUMN amenities TEXT NOT NULL DEFAULT '[]';");
+    }
+    if (!columns.includes('house_rules')) {
+      connection.exec(`ALTER TABLE listings ADD COLUMN house_rules TEXT NOT NULL DEFAULT '${DEFAULT_HOUSE_RULES}';`);
+    }
   }
 
   async load(id: string): Promise<Listing | null> {
@@ -92,7 +108,7 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
 
     if (snapshot.version === 0) {
       connection
-        .prepare(`INSERT INTO listings (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .prepare(`INSERT INTO listings (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
         .run(
           snapshot.id,
           snapshot.hostId,
@@ -110,6 +126,8 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
           snapshot.firstPublishedAt,
           snapshot.version + 1,
           snapshot.bookingMode,
+          JSON.stringify(snapshot.amenities),
+          JSON.stringify(snapshot.houseRules),
         );
       return Result.ok();
     }
@@ -118,7 +136,7 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
       .prepare(
         `UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?,
            cancellation_policy = ?, min_nights = ?, max_nights = ?, tourist_tax = ?, status = ?,
-           first_published_at = ?, version = ?, booking_mode = ?
+           first_published_at = ?, version = ?, booking_mode = ?, amenities = ?, house_rules = ?
          WHERE id = ? AND version = ?`,
       )
       .run(
@@ -135,6 +153,8 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
         snapshot.firstPublishedAt,
         snapshot.version + 1,
         snapshot.bookingMode,
+        JSON.stringify(snapshot.amenities),
+        JSON.stringify(snapshot.houseRules),
         snapshot.id,
         snapshot.version,
       );
@@ -167,6 +187,7 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
       minNights: row.min_nights,
       maxNights: row.max_nights,
       bookingMode: row.booking_mode as BookingMode,
+      houseRules: JSON.parse(row.house_rules) as HouseRulesFields,
     };
   }
 
@@ -206,6 +227,8 @@ function toSnapshot(row: ListingRow): ListingSnapshot {
     },
     stayLimits: { minNights: row.min_nights, maxNights: row.max_nights },
     touristTax: row.tourist_tax,
+    amenities: JSON.parse(row.amenities) as string[],
+    houseRules: JSON.parse(row.house_rules) as HouseRulesFields,
     status: row.status,
     bookingMode: row.booking_mode,
     firstPublishedAt: row.first_published_at,
@@ -226,6 +249,8 @@ function toReadModel(row: ListingRow): ListingReadModel {
     minNights: row.min_nights,
     maxNights: row.max_nights,
     touristTax: row.tourist_tax,
+    amenities: inListOrder(JSON.parse(row.amenities) as string[]),
+    houseRules: JSON.parse(row.house_rules) as HouseRulesFields,
     status: row.status as ListingStatus,
     bookingMode: row.booking_mode as BookingMode,
   };

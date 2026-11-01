@@ -3,6 +3,8 @@ import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 import { ListingDescription, ListingFields } from '@Contexts/Listings/Domain/Listing/ListingDescription';
 import { StayLimits, StayLimitsFields } from '@Contexts/Listings/Domain/Listing/StayLimits';
 import { TouristTax } from '@Contexts/Listings/Domain/Listing/TouristTax';
+import { Amenities } from '@Contexts/Listings/Domain/Listing/Amenities';
+import { HouseRules, HouseRulesFields } from '@Contexts/Listings/Domain/Listing/HouseRules';
 import {
   InvalidBookingMode,
   ListingAlreadyPublished,
@@ -13,7 +15,9 @@ import {
 import { isListingStatus, ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 import { BookingMode, isBookingMode } from '@Contexts/Listings/Domain/Listing/BookingMode';
 import {
+  AmenitiesDeclaredEvent,
   BookingModeSetEvent,
+  HouseRulesDeclaredEvent,
   ListingArchivedEvent,
   ListingDescribedEvent,
   ListingDraftedEvent,
@@ -31,6 +35,8 @@ export interface ListingSnapshot {
   description: ListingFields;
   stayLimits: StayLimitsFields;
   touristTax: number;
+  amenities: string[];
+  houseRules: HouseRulesFields;
   status: string;
   bookingMode: string;
   firstPublishedAt: string | null;
@@ -44,6 +50,8 @@ interface ListingState {
   description: ListingDescription;
   stayLimits: StayLimits;
   touristTax: TouristTax;
+  amenities: Amenities;
+  houseRules: HouseRules;
   status: ListingStatus;
   bookingMode: BookingMode;
   firstPublishedAt: string | null;
@@ -64,6 +72,8 @@ export class Listing extends AggregateRoot {
   #description: ListingDescription;
   #stayLimits: StayLimits;
   #touristTax: TouristTax;
+  #amenities: Amenities;
+  #houseRules: HouseRules;
   #status: ListingStatus;
   #bookingMode: BookingMode;
   #firstPublishedAt: string | null;
@@ -75,6 +85,8 @@ export class Listing extends AggregateRoot {
     this.#description = state.description;
     this.#stayLimits = state.stayLimits;
     this.#touristTax = state.touristTax;
+    this.#amenities = state.amenities;
+    this.#houseRules = state.houseRules;
     this.#status = state.status;
     this.#bookingMode = state.bookingMode;
     this.#firstPublishedAt = state.firstPublishedAt;
@@ -97,6 +109,8 @@ export class Listing extends AggregateRoot {
       description,
       stayLimits: StayLimits.defaults(),
       touristTax: TouristTax.defaults(),
+      amenities: Amenities.defaults(),
+      houseRules: HouseRules.defaults(),
       status: ListingStatus.DRAFT,
       bookingMode: BookingMode.INSTANT,
       firstPublishedAt: null,
@@ -117,6 +131,12 @@ export class Listing extends AggregateRoot {
     const touristTax = TouristTax.create({ perGuestPerNight: snapshot.touristTax });
     if (touristTax.isFailure()) throw new Error(`Corrupted tourist tax of listing ${snapshot.id}`);
 
+    const amenities = Amenities.create({ amenities: snapshot.amenities });
+    if (amenities.isFailure()) throw new Error(`Corrupted amenities of listing ${snapshot.id}`);
+
+    const houseRules = HouseRules.create(snapshot.houseRules);
+    if (houseRules.isFailure()) throw new Error(`Corrupted house rules of listing ${snapshot.id}`);
+
     if (!isListingStatus(snapshot.status)) throw new Error(`Corrupted status of listing ${snapshot.id}`);
     if (!isBookingMode(snapshot.bookingMode)) throw new Error(`Corrupted booking mode of listing ${snapshot.id}`);
 
@@ -127,6 +147,8 @@ export class Listing extends AggregateRoot {
       description: description.data,
       stayLimits: stayLimits.data,
       touristTax: touristTax.data,
+      amenities: amenities.data,
+      houseRules: houseRules.data,
       status: snapshot.status,
       bookingMode: snapshot.bookingMode,
       firstPublishedAt: snapshot.firstPublishedAt,
@@ -158,6 +180,16 @@ export class Listing extends AggregateRoot {
   /** The city's tourist tax per guest and per night, in cents: 0 until the host declares it. */
   get touristTax(): number {
     return this.#touristTax.details.perGuestPerNight;
+  }
+
+  /** The amenities the host declared, in the order given: none until the host declares them. */
+  get amenities(): string[] {
+    return this.#amenities.details.amenities;
+  }
+
+  /** The house rules the host declared: nothing allowed and the default times until the host declares them. */
+  get houseRules(): HouseRulesFields {
+    return this.#houseRules.details;
   }
 
   /** Replaces every field of the description, at any time until the listing is archived. */
@@ -212,6 +244,30 @@ export class Listing extends AggregateRoot {
     return Result.ok();
   }
 
+  /** Replaces the whole set of amenities of the listing, at any time until the listing is archived. */
+  declareAmenities({ actorId, amenities }: { actorId: string; amenities: Amenities }): IResult<unknown> {
+    const owned = this.ownedBy(actorId);
+    if (owned.isFailure()) return owned;
+
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingArchived());
+
+    this.#amenities = amenities;
+    this.record(AmenitiesDeclaredEvent.set({ ...this.fact(), amenities: amenities.details.amenities }));
+    return Result.ok();
+  }
+
+  /** Declares the house rules of the listing, at any time until the listing is archived. A quote given before keeps its own (ADR 15). */
+  declareHouseRules({ actorId, rules }: { actorId: string; rules: HouseRules }): IResult<unknown> {
+    const owned = this.ownedBy(actorId);
+    if (owned.isFailure()) return owned;
+
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingArchived());
+
+    this.#houseRules = rules;
+    this.record(HouseRulesDeclaredEvent.set({ ...this.fact(), ...rules.details }));
+    return Result.ok();
+  }
+
   /** A draft, or a suspended listing, becomes published: travellers can find and book it. */
   publish({ actorId, at = new Date().toISOString() }: { actorId: string; at?: string }): IResult<unknown> {
     const owned = this.ownedBy(actorId);
@@ -259,6 +315,8 @@ export class Listing extends AggregateRoot {
       description: { ...this.#description.details },
       stayLimits: { ...this.#stayLimits.details },
       touristTax: this.#touristTax.details.perGuestPerNight,
+      amenities: [...this.#amenities.details.amenities],
+      houseRules: { ...this.#houseRules.details },
       status: this.#status,
       bookingMode: this.#bookingMode,
       firstPublishedAt: this.#firstPublishedAt,

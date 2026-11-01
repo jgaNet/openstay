@@ -5,6 +5,8 @@ import { CommandEvent } from '@Architecture/Domain';
 
 import { ListingFields } from '@Contexts/Listings/Domain/Listing/ListingDescription';
 import { ArchiveListingCommandEvent } from '@Contexts/Listings/Application/Commands/ArchiveListing/ArchiveListingCommandEvent';
+import { DeclareAmenitiesCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareAmenities/DeclareAmenitiesCommandEvent';
+import { DeclareHouseRulesCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareHouseRules/DeclareHouseRulesCommandEvent';
 import { DeclareTouristTaxCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareTouristTax/DeclareTouristTaxCommandEvent';
 import { DescribeListingCommandEvent } from '@Contexts/Listings/Application/Commands/DescribeListing/DescribeListingCommandEvent';
 import { DraftListingCommandEvent } from '@Contexts/Listings/Application/Commands/DraftListing/DraftListingCommandEvent';
@@ -59,6 +61,37 @@ export class FastifyListingController {
   async declareTouristTax(req: FastifyRequest<IdParams & { Body: { perGuestPerNight: number } }>, reply: FastifyReply) {
     const { perGuestPerNight } = req.body;
     return this.accept(reply, DeclareTouristTaxCommandEvent.set({ listingId: req.params.id, perGuestPerNight }), req);
+  }
+
+  async declareAmenities(req: FastifyRequest<IdParams & { Body: { amenities: string[] } }>, reply: FastifyReply) {
+    return this.accept(
+      reply,
+      DeclareAmenitiesCommandEvent.set({ listingId: req.params.id, amenities: req.body.amenities }),
+      req,
+    );
+  }
+
+  async declareHouseRules(
+    req: FastifyRequest<
+      IdParams & {
+        Body: { pets: boolean; smoking: boolean; events: boolean; checkInFrom: string; checkOutBefore: string };
+      }
+    >,
+    reply: FastifyReply,
+  ) {
+    const { pets, smoking, events, checkInFrom, checkOutBefore } = req.body;
+    return this.accept(
+      reply,
+      DeclareHouseRulesCommandEvent.set({
+        listingId: req.params.id,
+        pets,
+        smoking,
+        events,
+        checkInFrom,
+        checkOutBefore,
+      }),
+      req,
+    );
   }
 
   async archive(req: FastifyRequest<IdParams>, reply: FastifyReply) {

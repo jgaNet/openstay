@@ -20,7 +20,7 @@ import {
   RequestExpired,
 } from '@Contexts/Booking/Domain/Booking/BookingExceptions';
 import { CancelledBy, refundableOf } from '@Contexts/Booking/Domain/Booking/Refund';
-import { Quote, QuoteLine } from '@Contexts/Booking/Domain/Quote/Quote';
+import { HouseRules, Quote, QuoteLine } from '@Contexts/Booking/Domain/Quote/Quote';
 
 /**
  * Where a booking is. `confirmed`: booked at once, or accepted by its host. `requested`: waiting for its host until its
@@ -56,6 +56,7 @@ export interface BookingSnapshot {
   lines: QuoteLine[];
   total: number;
   cancellationPolicy: string;
+  houseRules: HouseRules;
   status: BookingStatus;
   expiresAt: string | null;
   cancellation: Cancellation | null;
@@ -127,6 +128,8 @@ export class Booking extends AggregateRoot {
   readonly lines: QuoteLine[];
   readonly total: number;
   readonly cancellationPolicy: string;
+  /** The house rules the quote showed: a booking keeps them whatever the listing says afterwards (ADR 15). */
+  readonly houseRules: HouseRules;
   readonly idempotencyKey: string | null;
   readonly createdAt: string;
   #status: BookingStatus;
@@ -149,6 +152,7 @@ export class Booking extends AggregateRoot {
     this.lines = state.lines;
     this.total = state.total;
     this.cancellationPolicy = state.cancellationPolicy;
+    this.houseRules = state.houseRules;
     this.idempotencyKey = state.idempotencyKey;
     this.createdAt = state.createdAt;
     this.#status = state.status;
@@ -193,6 +197,7 @@ export class Booking extends AggregateRoot {
       lines: quote.lines.map(line => ({ ...line })),
       total: quote.total,
       cancellationPolicy: quote.cancellationPolicy,
+      houseRules: { ...quote.houseRules },
       status: waits ? 'requested' : 'confirmed',
       expiresAt: waits ? new Date(Date.parse(at) + requestTtlSeconds * 1000).toISOString() : null,
       cancellation: null,
@@ -331,6 +336,7 @@ export class Booking extends AggregateRoot {
       lines: this.lines.map(line => ({ ...line })),
       total: this.total,
       cancellationPolicy: this.cancellationPolicy,
+      houseRules: { ...this.houseRules },
       status: this.#status,
       expiresAt: this.#expiresAt,
       cancellation: this.cancellation,

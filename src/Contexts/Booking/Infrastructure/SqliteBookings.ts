@@ -14,7 +14,7 @@ import {
   StatusChange,
 } from '@Contexts/Booking/Domain/Booking/Booking';
 import { CancelledBy } from '@Contexts/Booking/Domain/Booking/Refund';
-import { QuoteLine } from '@Contexts/Booking/Domain/Quote/Quote';
+import { DEFAULT_HOUSE_RULES, HouseRules, QuoteLine } from '@Contexts/Booking/Domain/Quote/Quote';
 
 type BookingRow = {
   id: string;
@@ -29,6 +29,7 @@ type BookingRow = {
   lines: string;
   total: number;
   cancellation_policy: string;
+  house_rules: string;
   status: BookingStatus;
   expires_at: string | null;
   cancelled_by: CancelledBy | null;
@@ -44,7 +45,7 @@ type HistoryRow = { status: BookingStatus; by_account: string | null; at: string
 
 const COLUMNS = `id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, nights, lines, total,
   cancellation_policy, status, expires_at, cancelled_by, cancelled_at, refundable, refund_owed, idempotency_key,
-  created_at, version`;
+  created_at, version, house_rules`;
 
 /**
  * The bookings in the application's database: one row per booking, saved over the version it was read at (ADR 8), and one row per
@@ -78,6 +79,7 @@ export class SqliteBookings implements IBookings, IBookingQueries {
         idempotency_key TEXT,
         created_at TEXT NOT NULL,
         version INTEGER NOT NULL DEFAULT 1,
+        house_rules TEXT NOT NULL DEFAULT '${JSON.stringify(DEFAULT_HOUSE_RULES)}',
         UNIQUE (traveller_id, idempotency_key)
       );
       CREATE INDEX IF NOT EXISTS bookings_by_traveller ON bookings (traveller_id);
@@ -104,6 +106,12 @@ export class SqliteBookings implements IBookings, IBookingQueries {
     if (!columns.includes('refundable')) connection.exec('ALTER TABLE bookings ADD COLUMN refundable INTEGER;');
     if (!columns.includes('refund_owed')) {
       connection.exec('ALTER TABLE bookings ADD COLUMN refund_owed INTEGER NOT NULL DEFAULT 0;');
+    }
+    // A booking made before house rules existed was made under the rules a listing has until its host declares them (ADR 15).
+    if (!columns.includes('house_rules')) {
+      connection.exec(
+        `ALTER TABLE bookings ADD COLUMN house_rules TEXT NOT NULL DEFAULT '${JSON.stringify(DEFAULT_HOUSE_RULES)}';`,
+      );
     }
 
     // A booking made before its history was kept has no history: it gets one entry, the state it is in now, so that its history
@@ -136,7 +144,7 @@ export class SqliteBookings implements IBookings, IBookingQueries {
     try {
       if (s.version === 0) {
         connection
-          .prepare(`INSERT INTO bookings (${COLUMNS}) VALUES (${Array(21).fill('?').join(', ')})`)
+          .prepare(`INSERT INTO bookings (${COLUMNS}) VALUES (${Array(22).fill('?').join(', ')})`)
           .run(
             s.id,
             s.quoteId,
@@ -159,6 +167,7 @@ export class SqliteBookings implements IBookings, IBookingQueries {
             s.idempotencyKey,
             s.createdAt,
             s.version + 1,
+            JSON.stringify(s.houseRules),
           );
       } else {
         const updated = connection
@@ -264,6 +273,7 @@ function toSnapshot(row: BookingRow): BookingSnapshot {
     lines: JSON.parse(row.lines) as QuoteLine[],
     total: row.total,
     cancellationPolicy: row.cancellation_policy,
+    houseRules: JSON.parse(row.house_rules) as HouseRules,
     status: row.status,
     expiresAt: row.expires_at,
     cancellation: cancellationOf(row),
@@ -290,6 +300,7 @@ function toReadModel(row: BookingRow): BookingReadModel {
     lines: JSON.parse(row.lines) as QuoteLine[],
     total: row.total,
     cancellationPolicy: row.cancellation_policy,
+    houseRules: JSON.parse(row.house_rules) as HouseRules,
     status: row.status,
     expiresAt: row.expires_at,
     ...(cancellation && refund ? { cancellation, refund } : {}),

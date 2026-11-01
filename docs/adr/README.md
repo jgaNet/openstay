@@ -19,6 +19,7 @@ why, what it costs, and when to revisit it.
 | [12](0012-the-relay-acknowledges-once-reactions-committed.md) | The outbox relay acknowledges an entry once its reactions have committed |
 | [13](0013-the-j3-session-no-new-context.md) | The second series of features needs no new context |
 | [14](0014-a-booking-owes-its-host-one-notice.md) | A booking owes its host one notice, however often the fact arrives |
+| [15](0015-amenities-and-house-rules-are-terms-of-the-listing-kept-as-accepted.md) | Amenities and house rules are terms of the listing; a quote copies them through ListingTerms and a booking copies them from its quote |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

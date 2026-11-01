@@ -1,3 +1,5 @@
+import { HouseRules } from '@Contexts/Booking/Domain/Quote/Quote';
+
 /** The status a listing has when travellers can find and book it (Listings' ListingStatus.PUBLISHED). */
 export const PUBLISHED_STATUS = 'published';
 
@@ -19,6 +21,8 @@ export interface ListingTerms {
   touristTax: number;
   minNights: number;
   maxNights: number;
+  /** The house rules a quote freezes, as the listing states them (ADR 15). */
+  houseRules: HouseRules;
   /** `instant`, or `request` (REQUEST_MODE): a booking of it waits for the host's decision (ADR 8). */
   bookingMode: string;
 }

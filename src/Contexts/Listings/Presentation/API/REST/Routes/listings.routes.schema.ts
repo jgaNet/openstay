@@ -64,6 +64,40 @@ export const BookingModeBodySchema = {
   },
 } as const;
 
+/** The amenities as the host gives them: a list of names. Which names are allowed, and whether one is named twice, is the domain's to refuse (API-BODY-SHAPE). */
+export const AmenitiesBodySchema = {
+  type: 'object',
+  required: ['amenities'],
+  properties: {
+    amenities: { type: 'array', items: { type: 'string' } },
+  },
+} as const;
+
+/** The house rules as the host gives them: the shape only; the times and their range are the domain's to refuse (API-BODY-SHAPE). */
+export const HouseRulesBodySchema = {
+  type: 'object',
+  required: ['pets', 'smoking', 'events', 'checkInFrom', 'checkOutBefore'],
+  properties: {
+    pets: { type: 'boolean' },
+    smoking: { type: 'boolean' },
+    events: { type: 'boolean' },
+    checkInFrom: { type: 'string' },
+    checkOutBefore: { type: 'string' },
+  },
+} as const;
+
+const HouseRulesSchema = {
+  type: 'object',
+  required: ['pets', 'smoking', 'events', 'checkInFrom', 'checkOutBefore'],
+  properties: {
+    pets: { type: 'boolean' },
+    smoking: { type: 'boolean' },
+    events: { type: 'boolean' },
+    checkInFrom: { type: 'string' },
+    checkOutBefore: { type: 'string' },
+  },
+} as const;
+
 const ListingItemSchema = {
   type: 'object',
   required: [
@@ -78,9 +112,13 @@ const ListingItemSchema = {
     'minNights',
     'maxNights',
     'touristTax',
+    'amenities',
+    'houseRules',
     'status',
   ],
   properties: {
+    amenities: { type: 'array', items: { type: 'string' } },
+    houseRules: HouseRulesSchema,
     id: { type: 'string' },
     hostId: { type: 'string' },
     title: { type: 'string' },

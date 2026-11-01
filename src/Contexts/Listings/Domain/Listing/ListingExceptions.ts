@@ -132,3 +132,49 @@ export class InvalidBookingMode extends Exception {
     });
   }
 }
+
+export class InvalidAmenity extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'InvalidAmenity',
+      message: 'An amenity is one of wifi, kitchen, parking, washer, air-conditioning, heating, pool or workspace',
+    });
+  }
+}
+
+export class RepeatedAmenity extends Exception {
+  constructor() {
+    super({ service: 'Listings', type: 'RepeatedAmenity', message: 'An amenity is named once' });
+  }
+}
+
+export class InvalidHouseRule extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'InvalidHouseRule',
+      message: 'Pets, smoking and events are each allowed or not',
+    });
+  }
+}
+
+export class InvalidCheckInTime extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'InvalidCheckInTime',
+      message: 'A check-in time is HH:MM, from 00:00 to 23:59',
+    });
+  }
+}
+
+export class InvalidCheckOutTime extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'InvalidCheckOutTime',
+      message: 'A check-out time is HH:MM, from 00:00 to 23:59',
+    });
+  }
+}

@@ -1,5 +1,5 @@
 import { BookingStatus, Cancellation, Refund, statusShownAt } from '@Contexts/Booking/Domain/Booking/Booking';
-import { QuoteLine } from '@Contexts/Booking/Domain/Quote/Quote';
+import { HouseRules, QuoteLine } from '@Contexts/Booking/Domain/Quote/Quote';
 
 /**
  * A booking as the traveller and the host read it: its stay, its lines, its total, its policy and its status. `expiresAt`
@@ -17,6 +17,7 @@ export interface BookingReadModel {
   lines: QuoteLine[];
   total: number;
   cancellationPolicy: string;
+  houseRules: HouseRules;
   status: BookingStatus;
   expiresAt: string | null;
   cancellation?: Cancellation;

@@ -24,6 +24,27 @@ export interface QuoteLine {
   amount: number;
 }
 
+/**
+ * The house rules a listing gave when a quote was given, and a booking keeps: whether pets, smoking and events are allowed,
+ * and the times guests arrive from and leave before, each `HH:MM` (ADR 15).
+ */
+export interface HouseRules {
+  pets: boolean;
+  smoking: boolean;
+  events: boolean;
+  checkInFrom: string;
+  checkOutBefore: string;
+}
+
+/** The house rules a listing has until its host declares them: nothing allowed, arrival from 15:00, departure before 11:00. */
+export const DEFAULT_HOUSE_RULES: HouseRules = {
+  pets: false,
+  smoking: false,
+  events: false,
+  checkInFrom: '15:00',
+  checkOutBefore: '11:00',
+};
+
 /** What the database holds of a quote: written once, never changed. */
 export interface QuoteSnapshot {
   id: string;
@@ -36,6 +57,7 @@ export interface QuoteSnapshot {
   lines: QuoteLine[];
   total: number;
   cancellationPolicy: string;
+  houseRules: HouseRules;
   createdAt: string;
   validUntil: string;
 }
@@ -52,6 +74,7 @@ export interface QuotedTerms {
   touristTax: number;
   minNights: number;
   maxNights: number;
+  houseRules: HouseRules;
 }
 
 /** The request for a quote, as the handler has gathered its facts: the caller, the listing, the stay and what Accounts and the calendar said. */
@@ -86,6 +109,7 @@ export class Quote extends AggregateRoot {
   readonly lines: QuoteLine[];
   readonly total: number;
   readonly cancellationPolicy: string;
+  readonly houseRules: HouseRules;
   readonly createdAt: string;
   readonly validUntil: string;
 
@@ -100,6 +124,7 @@ export class Quote extends AggregateRoot {
     this.lines = state.lines;
     this.total = state.total;
     this.cancellationPolicy = state.cancellationPolicy;
+    this.houseRules = state.houseRules;
     this.createdAt = state.createdAt;
     this.validUntil = state.validUntil;
   }
@@ -153,6 +178,7 @@ export class Quote extends AggregateRoot {
       lines,
       total,
       cancellationPolicy: listing.cancellationPolicy,
+      houseRules: { ...listing.houseRules },
       createdAt: at,
       validUntil: new Date(Date.parse(at) + ttlSeconds * 1000).toISOString(),
     });
@@ -177,6 +203,7 @@ export class Quote extends AggregateRoot {
       lines: this.lines.map(line => ({ ...line })),
       total: this.total,
       cancellationPolicy: this.cancellationPolicy,
+      houseRules: { ...this.houseRules },
       createdAt: this.createdAt,
       validUntil: this.validUntil,
     };

@@ -45,6 +45,7 @@ export class ListingsAsTerms implements IListingTerms {
       touristTax: row.touristTax,
       minNights: row.minNights,
       maxNights: row.maxNights,
+      houseRules: { ...row.houseRules },
       bookingMode: row.bookingMode,
     };
   }

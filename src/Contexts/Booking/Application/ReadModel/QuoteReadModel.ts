@@ -1,4 +1,4 @@
-import { QuoteLine } from '@Contexts/Booking/Domain/Quote/Quote';
+import { HouseRules, QuoteLine } from '@Contexts/Booking/Domain/Quote/Quote';
 
 /** A quote as its traveller reads it: its stay, its lines, its total, its policy and when it stops being valid. */
 export interface QuoteReadModel {
@@ -12,5 +12,6 @@ export interface QuoteReadModel {
   lines: QuoteLine[];
   total: number;
   cancellationPolicy: string;
+  houseRules: HouseRules;
   validUntil: string;
 }

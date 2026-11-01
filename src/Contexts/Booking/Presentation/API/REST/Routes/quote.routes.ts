@@ -47,6 +47,19 @@ const QuoteLineSchema = {
   },
 } as const;
 
+const HouseRulesSchema = {
+  type: 'object',
+  description: 'The house rules the listing stated when this quote was given, kept as they were',
+  required: ['pets', 'smoking', 'events', 'checkInFrom', 'checkOutBefore'],
+  properties: {
+    pets: { type: 'boolean' },
+    smoking: { type: 'boolean' },
+    events: { type: 'boolean' },
+    checkInFrom: { type: 'string' },
+    checkOutBefore: { type: 'string' },
+  },
+} as const;
+
 const QuoteResSchema = {
   200: {
     description: 'Success',
@@ -61,6 +74,7 @@ const QuoteResSchema = {
       'lines',
       'total',
       'cancellationPolicy',
+      'houseRules',
       'validUntil',
     ],
     properties: {
@@ -73,6 +87,7 @@ const QuoteResSchema = {
       lines: { type: 'array', items: QuoteLineSchema },
       total: { type: 'number' },
       cancellationPolicy: { type: 'string' },
+      houseRules: HouseRulesSchema,
       validUntil: { type: 'string' },
     },
   },

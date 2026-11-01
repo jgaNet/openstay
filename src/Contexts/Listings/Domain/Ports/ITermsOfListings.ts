@@ -1,11 +1,12 @@
 import { BookingMode } from '@Contexts/Listings/Domain/Listing/BookingMode';
 import { CancellationPolicy } from '@Contexts/Listings/Domain/Listing/CancellationPolicy';
+import { HouseRulesFields } from '@Contexts/Listings/Domain/Listing/HouseRules';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 
 /**
  * A listing as another context reads its terms: who hosts it, where it is in its life, what a stay at it costs and
- * under which conditions (its prices, fees, tourist tax and cancellation policy), and the shortest and the longest
- * stay it takes. Whatever its state, a draft included, so that its host can keep a calendar before publishing.
+ * under which conditions (its prices, fees, tourist tax and cancellation policy), the shortest and the longest
+ * stay it takes, and the house rules a guest accepts (ADR 15). Whatever its state, a draft included, so that its host can keep a calendar before publishing.
  */
 export interface TermsOfListing {
   id: string;
@@ -18,6 +19,7 @@ export interface TermsOfListing {
   touristTax: number;
   minNights: number;
   maxNights: number;
+  houseRules: HouseRulesFields;
   /** Whether a booking is confirmed at once, or waits for the host's decision (ADR 8). */
   bookingMode: BookingMode;
 }
