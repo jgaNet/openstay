@@ -27,6 +27,7 @@ why, what it costs, and when to revisit it.
 | [21](0021-holds-and-the-nights-they-hold.md) | Holds and the nights they hold: a hold is an aggregate of Booking, its nights are the calendar's, and a traveller's own hold is theirs to book |
 | [22](0022-the-host-dashboard.md) | The host's dashboard: queries in Booking, the host's listings through ListingTerms, who is a host through a Hosts port |
 | [23](0023-bulk-calendar-changes.md) | Changing several calendars at once: one command, one transaction over the listings named, all or nothing |
+| [24](0024-organisations-and-the-listings-they-hold.md) | Organisations live in Accounts; the listings an organisation holds reach Accounts as an integration event |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

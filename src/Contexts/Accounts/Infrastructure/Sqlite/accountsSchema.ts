@@ -7,4 +7,17 @@ export const accountsSchema = `
     roles TEXT NOT NULL,
     version INTEGER NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS organisations (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    owner_id TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    version INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS organisations_by_owner ON organisations (owner_id, created_at);
+  CREATE TABLE IF NOT EXISTS organisation_listings (
+    listing_id TEXT PRIMARY KEY,
+    organisation_id TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS organisation_listings_by_organisation ON organisation_listings (organisation_id);
 `;

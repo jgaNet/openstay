@@ -19,7 +19,7 @@ export const accountRoutes = function (
   const accountController = new AccountController({ module: accountsModule });
 
   fastify.post(
-    '/',
+    '/accounts',
     {
       schema: {
         tags: ['accounts'],
@@ -31,7 +31,7 @@ export const accountRoutes = function (
   );
 
   fastify.post(
-    '/login',
+    '/accounts/login',
     {
       schema: {
         tags: ['accounts'],
@@ -43,7 +43,7 @@ export const accountRoutes = function (
   );
 
   fastify.get(
-    '/me',
+    '/accounts/me',
     {
       schema: {
         tags: ['accounts'],

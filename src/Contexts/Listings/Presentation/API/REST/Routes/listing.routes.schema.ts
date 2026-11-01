@@ -126,10 +126,12 @@ export const ListingResSchema = {
     'amenities',
     'houseRules',
     'location',
+    'organisationId',
   ],
   properties: {
     id: { type: 'string' },
     hostId: { type: 'string' },
+    organisationId: { type: ['string', 'null'] },
     ...DescriptionProperties,
     status: { type: 'string' },
     ...StayLimitProperties,

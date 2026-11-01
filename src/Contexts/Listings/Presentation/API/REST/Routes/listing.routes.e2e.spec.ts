@@ -77,6 +77,7 @@ describe('the listings API', () => {
       id,
       hostId: expect.any(String),
       ...flat,
+      organisationId: null,
       status: 'draft',
       minNights: 1,
       maxNights: 365,

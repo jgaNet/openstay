@@ -37,6 +37,7 @@ type ListingRow = {
   booking_window_max_advance: number;
   arrival_check_in_days: string;
   arrival_check_out_days: string;
+  organisation_id: string | null;
   version: number;
 };
 
@@ -104,6 +105,7 @@ export class SqliteListingRepository implements IListingRepository {
       snapshot.bookingWindow.maxAdvanceDays,
       JSON.stringify(snapshot.arrivalDays.checkInDays),
       JSON.stringify(snapshot.arrivalDays.checkOutDays),
+      snapshot.organisationId,
     ];
     try {
       if (version === 0) {
@@ -113,8 +115,8 @@ export class SqliteListingRepository implements IListingRepository {
                status, created_at, first_published_at, min_nights, max_nights, tourist_tax, booking_mode, amenities,
                house_pets, house_smoking, house_events, house_check_in_from, house_check_out_before, latitude,
                longitude, weekly_discount, monthly_discount, booking_window_min_notice, booking_window_max_advance,
-               arrival_check_in_days, arrival_check_out_days, id, version)
-             VALUES (${Array(30).fill('?').join(', ')})`,
+               arrival_check_in_days, arrival_check_out_days, organisation_id, id, version)
+             VALUES (${Array(31).fill('?').join(', ')})`,
           )
           .run(...values, id, 1);
         this.replaceSeasons(id, snapshot.seasons);
@@ -128,7 +130,7 @@ export class SqliteListingRepository implements IListingRepository {
              max_nights = ?, tourist_tax = ?, booking_mode = ?, amenities = ?, house_pets = ?, house_smoking = ?,
              house_events = ?, house_check_in_from = ?, house_check_out_before = ?, latitude = ?, longitude = ?,
              weekly_discount = ?, monthly_discount = ?, booking_window_min_notice = ?,
-             booking_window_max_advance = ?, arrival_check_in_days = ?, arrival_check_out_days = ?, version = ?
+             booking_window_max_advance = ?, arrival_check_in_days = ?, arrival_check_out_days = ?, organisation_id = ?, version = ?
            WHERE id = ? AND version = ?`,
         )
         .run(...values, version + 1, id, version);
@@ -156,6 +158,7 @@ function toSnapshot(row: ListingRow, seasons: SeasonFields[]): ListingSnapshot {
   return {
     id: row.id,
     hostId: row.host_id,
+    organisationId: row.organisation_id,
     title: row.title,
     city: row.city,
     capacity: Number(row.capacity),

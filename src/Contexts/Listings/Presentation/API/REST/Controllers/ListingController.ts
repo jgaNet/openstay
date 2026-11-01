@@ -61,6 +61,8 @@ import {
   LocateListingCommandHandler,
   SuspendListingCommandEvent,
   SuspendListingCommandHandler,
+  MoveListingToOrganisationCommandEvent,
+  MoveListingToOrganisationCommandHandler,
 } from '@Contexts/Listings/Application/Commands';
 import {
   FavouriteListingCommandEvent,
@@ -305,6 +307,19 @@ export class ListingController {
     const result = await answerAtOnce(
       this.#module.getCommand(ArchiveListingCommandHandler),
       ArchiveListingCommandEvent.set({ id: req.params.id }),
+      req.executionContext,
+    );
+    return this.answerNoContent(reply, result);
+  }
+
+  /** A host moves one of their listings into an organisation they own; a listing already in one is refused. */
+  async moveToOrganisation(
+    req: FastifyRequest<{ Params: { id: string }; Body: { organisationId: string } }>,
+    reply: FastifyReply,
+  ) {
+    const result = await answerAtOnce(
+      this.#module.getCommand(MoveListingToOrganisationCommandHandler),
+      MoveListingToOrganisationCommandEvent.set({ id: req.params.id, organisationId: req.body.organisationId }),
       req.executionContext,
     );
     return this.answerNoContent(reply, result);

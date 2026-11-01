@@ -33,6 +33,7 @@ export const listingsSchema = `
     booking_window_max_advance INTEGER NOT NULL DEFAULT 365,
     arrival_check_in_days TEXT NOT NULL DEFAULT '["monday","tuesday","wednesday","thursday","friday","saturday","sunday"]',
     arrival_check_out_days TEXT NOT NULL DEFAULT '["monday","tuesday","wednesday","thursday","friday","saturday","sunday"]',
+    organisation_id TEXT,
     version INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, created_at);

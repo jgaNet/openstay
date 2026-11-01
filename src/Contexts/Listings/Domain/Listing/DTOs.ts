@@ -21,6 +21,8 @@ export interface ListingSnapshot extends DescriptionFields {
   hostId: string;
   status: ListingStatus;
   createdAt: string;
+  /** The organisation the listing belongs to, or null while its host keeps it alone. */
+  organisationId: string | null;
   firstPublishedAt: string | null;
   minNights: number;
   maxNights: number;

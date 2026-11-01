@@ -146,5 +146,16 @@ export const listingRoutes = function (
 
   fastify.post('/listings/:id/archive', {}, listingController.archive.bind(listingController));
 
+  fastify.post(
+    '/listings/:id/move-to-organisation',
+    {
+      schema: {
+        tags: ['listings'],
+        body: { type: 'object', required: ['organisationId'], properties: { organisationId: { type: 'string' } } },
+      },
+    },
+    listingController.moveToOrganisation.bind(listingController),
+  );
+
   done();
 };

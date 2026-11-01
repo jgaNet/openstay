@@ -8,7 +8,20 @@ import {
   SignUpCommandEvent,
   SignUpCommandHandler,
 } from '@Contexts/Accounts/Application/Commands';
-import { GetMyAccountQueryHandler } from '@Contexts/Accounts/Application/Queries';
+import {
+  CreateOrganisationCommandEvent,
+  CreateOrganisationCommandHandler,
+} from '@Contexts/Accounts/Application/Commands';
+import {
+  GetMyAccountQueryHandler,
+  GetMyOrganisationsQueryHandler,
+  GetOrganisationQueryHandler,
+} from '@Contexts/Accounts/Application/Queries';
+import { ListingMovedToOrganisationIntegrationEventHandler } from '@Contexts/Accounts/Application/Events/ListingMovedToOrganisationIntegrationEventHandler';
+import { ListingMovedToOrganisationIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ListingsIntegrationEvents';
+import { SqliteOrganisationRepository } from '@Contexts/Accounts/Infrastructure/Sqlite/SqliteOrganisationRepository';
+import { RolesOrganisationHosts } from '@Contexts/Accounts/Infrastructure/Roles/RolesOrganisationHosts';
+import { SqliteOrganisationQueries } from '@Contexts/Accounts/Infrastructure/Sqlite/SqliteOrganisationQueries';
 import { SqliteAccountRepository } from '@Contexts/Accounts/Infrastructure/Sqlite/SqliteAccountRepository';
 import { SqliteAccountQueries } from '@Contexts/Accounts/Infrastructure/Sqlite/SqliteAccountQueries';
 import { ScryptPasswordHasher } from '@Contexts/Accounts/Infrastructure/Crypto/ScryptPasswordHasher';
@@ -24,6 +37,13 @@ const accounts = new SqliteAccountRepository(applicationDatabase);
 const queries = new SqliteAccountQueries(applicationDatabase);
 const passwords = new ScryptPasswordHasher();
 
+/** An organisation, and the read side over the same database: its owner and the listings it holds. */
+const organisations = new SqliteOrganisationRepository(applicationDatabase);
+const organisationQueries = new SqliteOrganisationQueries(applicationDatabase);
+
+/** Who owns an organisation: what Listings adapts to its own Collaborators port. */
+export const organisationOwners = organisationQueries;
+
 /** What other contexts read of accounts' roles: the answer Listings adapts to its own Hosts port. */
 export const accountRoles = queries;
 
@@ -35,6 +55,20 @@ export const localAccountsModule = new Module({
   commands: [
     { event: SignUpCommandEvent, handlers: [new SignUpCommandHandler(accounts, passwords)] },
     { event: SignInCommandEvent, handlers: [new SignInCommandHandler(accounts, passwords, accountTokens)] },
+    {
+      event: CreateOrganisationCommandEvent,
+      handlers: [new CreateOrganisationCommandHandler(organisations, new RolesOrganisationHosts(queries))],
+    },
   ],
-  queries: [new GetMyAccountQueryHandler(queries)],
+  queries: [
+    new GetMyAccountQueryHandler(queries),
+    new GetOrganisationQueryHandler(organisationQueries),
+    new GetMyOrganisationsQueryHandler(organisationQueries),
+  ],
+  integrationEvents: [
+    {
+      event: ListingMovedToOrganisationIntegrationEvent,
+      handlers: [new ListingMovedToOrganisationIntegrationEventHandler(organisations)],
+    },
+  ],
 });

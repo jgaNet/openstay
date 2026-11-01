@@ -115,6 +115,7 @@ describe('SqliteListingQueries.publishedIn', () => {
     expect(found).toEqual({
       id: 'one',
       hostId: 'host',
+      organisationId: null,
       title: 'A place',
       city: 'Lisbon',
       capacity: 3,

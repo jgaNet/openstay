@@ -2,7 +2,13 @@ import { Module } from '@Architecture/Application';
 
 import { applicationDatabase } from '@Bootstrap/Fastify/database';
 
-import { accountRoles } from '@Contexts/Accounts/module.local';
+import { accountRoles, organisationOwners } from '@Contexts/Accounts/module.local';
+import { ListingMovedToOrganisationEvent } from '@Contexts/Listings/Domain/Listing/Events/OrganisationEvents';
+import { ListingMovedToOrganisationHandler } from '@Contexts/Listings/Application/Events/ListingMovedToOrganisationHandler';
+import {
+  MoveListingToOrganisationCommandEvent,
+  MoveListingToOrganisationCommandHandler,
+} from '@Contexts/Listings/Application/Commands';
 import {
   ArchiveListingCommandEvent,
   DeclareAmenitiesCommandEvent,
@@ -56,6 +62,7 @@ import { SqliteListingQueries } from '@Contexts/Listings/Infrastructure/Sqlite/S
 import { SqliteFavouritesRepository } from '@Contexts/Listings/Infrastructure/Sqlite/SqliteFavouritesRepository';
 import { SqliteFavouriteQueries } from '@Contexts/Listings/Infrastructure/Sqlite/SqliteFavouriteQueries';
 import { AccountsHosts } from '@Contexts/Listings/Infrastructure/Accounts/AccountsHosts';
+import { AccountsCollaborators } from '@Contexts/Listings/Infrastructure/Accounts/AccountsCollaborators';
 
 /** The listings' repository and read side, over the application's database. */
 const listings = new SqliteListingRepository(applicationDatabase);
@@ -73,6 +80,9 @@ export const listingTermsQueries = queries;
 
 /** Who is a host is Accounts' fact, asked through Listings' own Hosts port. */
 const hosts = new AccountsHosts(accountRoles);
+
+/** Who owns an organisation is Accounts' fact, asked through Listings' own Collaborators port. */
+const collaborators = new AccountsCollaborators(organisationOwners);
 
 export const localListingsModule = new Module({
   name: 'Listings',
@@ -96,10 +106,15 @@ export const localListingsModule = new Module({
     { event: DeclareHouseRulesCommandEvent, handlers: [new DeclareHouseRulesCommandHandler(listings)] },
     { event: PublishListingCommandEvent, handlers: [new PublishListingCommandHandler(listings)] },
     { event: SuspendListingCommandEvent, handlers: [new SuspendListingCommandHandler(listings)] },
+    {
+      event: MoveListingToOrganisationCommandEvent,
+      handlers: [new MoveListingToOrganisationCommandHandler(listings, collaborators)],
+    },
     { event: ArchiveListingCommandEvent, handlers: [new ArchiveListingCommandHandler(listings)] },
     { event: FavouriteListingCommandEvent, handlers: [new FavouriteListingCommandHandler(listings, favourites)] },
     { event: UnfavouriteListingCommandEvent, handlers: [new UnfavouriteListingCommandHandler(favourites)] },
   ],
+  domainEvents: [{ event: ListingMovedToOrganisationEvent, handlers: [new ListingMovedToOrganisationHandler()] }],
   queries: [
     new GetListingQueryHandler(queries),
     new GetMyListingsQueryHandler(queries),

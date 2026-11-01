@@ -123,3 +123,27 @@ export class ListingNotPublished extends Exception {
     });
   }
 }
+
+/** A listing belongs to one organisation at most: one already in an organisation is not moved again. */
+export class ListingAlreadyInOrganisation extends Exception {
+  constructor({ listingId, organisationId }: { listingId: string; organisationId: string }) {
+    super({
+      service: SERVICE,
+      type: 'ListingAlreadyInOrganisation',
+      message: 'The listing already belongs to an organisation',
+      context: { listingId, organisationId },
+    });
+  }
+}
+
+/** Only the owner of an organisation moves listings into it. */
+export class NotTheOwnerOfOrganisation extends Exception {
+  constructor({ organisationId }: { organisationId: string }) {
+    super({
+      service: SERVICE,
+      type: 'NotTheOwnerOfOrganisation',
+      message: 'Only the owner of an organisation moves listings into it',
+      context: { organisationId },
+    });
+  }
+}

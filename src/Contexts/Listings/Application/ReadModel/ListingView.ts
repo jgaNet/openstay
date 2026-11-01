@@ -29,4 +29,6 @@ export interface ListingView {
   /** How soon a stay may start (the notice) and how far ahead (the advance), in days. */
   bookingWindow: BookingWindowFields;
   arrivalDays: ArrivalDaysFields;
+  /** The organisation the listing belongs to, or null while its host keeps it alone. */
+  organisationId: string | null;
 }

@@ -140,8 +140,9 @@ relationships:
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port
     why: >-
-      Only a host creates and changes a listing, and only Accounts knows who is a host. Listings asks in its own
-      words, through a port it owns (Hosts), answered from Accounts' read model (docs/adr/0002-one-database-for-the-application.md).
+      Only a host creates and changes a listing, and only Accounts knows who is a host, and who owns an organisation.
+      Listings asks in its own words, through ports it owns (Hosts, Collaborators), answered from Accounts' read model
+      (docs/adr/0002-one-database-for-the-application.md; the organisation's owner, docs/adr/0024-organisations-and-the-listings-they-hold.md).
   - upstream: Accounts
     downstream: Booking
     patterns: [customer-supplier, anti-corruption-layer]
@@ -165,3 +166,11 @@ relationships:
       A host must hear of each new booking and request at once, through a service that may fail. Booking says
       what happened in its public words; Notifications owes the notice and delivers it, which keeps an unreliable
       outside system out of the core's transactions.
+  - upstream: Listings
+    downstream: Accounts
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    why: >-
+      An organisation holds the listings its owner moved into it, and those are Listings' fact. Listings publishes
+      ListingMovedToOrganisation in the published language, and Accounts keeps the listings each organisation holds from
+      it, in a read model of its own, without importing Listings (docs/adr/0024-organisations-and-the-listings-they-hold.md).

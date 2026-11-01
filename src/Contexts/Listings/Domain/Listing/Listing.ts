@@ -5,6 +5,7 @@ import { ListingDescription } from '@Contexts/Listings/Domain/Listing/ListingDes
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 import {
   ListingAlreadyPublished,
+  ListingAlreadyInOrganisation,
   ListingIsArchived,
   ListingNotPublished,
   ListingNotYours,
@@ -37,6 +38,7 @@ import { Location } from '@Contexts/Listings/Domain/Listing/Location';
 import { ListingLocatedEvent } from '@Contexts/Listings/Domain/Listing/Events/ListingLocatedEvent';
 import { NightSpan } from '@Contexts/Listings/Domain/Listing/NightSpan';
 import { Season, withSeason, withoutNights } from '@Contexts/Listings/Domain/Listing/Season';
+import { ListingMovedToOrganisationEvent } from '@Contexts/Listings/Domain/Listing/Events/OrganisationEvents';
 import {
   SeasonalPriceSetEvent,
   SeasonalPricesClearedEvent,
@@ -63,6 +65,7 @@ export class Listing extends AggregateRoot {
   #discounts: Discounts;
   #bookingWindow: BookingWindow;
   #arrivalDays: ArrivalDays;
+  #organisationId: string | undefined;
 
   private constructor({
     id,
@@ -82,6 +85,7 @@ export class Listing extends AggregateRoot {
     discounts,
     bookingWindow,
     arrivalDays,
+    organisationId,
   }: {
     id: Id;
     version: number;
@@ -100,6 +104,7 @@ export class Listing extends AggregateRoot {
     discounts: Discounts;
     bookingWindow: BookingWindow;
     arrivalDays: ArrivalDays;
+    organisationId: string | undefined;
   }) {
     super(id, version);
     this.#hostId = hostId;
@@ -117,6 +122,7 @@ export class Listing extends AggregateRoot {
     this.#discounts = discounts;
     this.#bookingWindow = bookingWindow;
     this.#arrivalDays = arrivalDays;
+    this.#organisationId = organisationId;
   }
 
   /** A new draft: its Id is generated here, its creation is recorded. `at` is the moment it is made. */
@@ -147,6 +153,7 @@ export class Listing extends AggregateRoot {
       discounts: Discounts.none(),
       bookingWindow: BookingWindow.defaults(),
       arrivalDays: ArrivalDays.defaults(),
+      organisationId: undefined,
     });
     listing.record(ListingDraftedEvent.set({ listingId: listing.id.value, hostId }));
     return listing;
@@ -204,6 +211,7 @@ export class Listing extends AggregateRoot {
       discounts: discounts.data,
       bookingWindow: bookingWindow.data,
       arrivalDays: arrivalDays.data,
+      organisationId: snapshot.organisationId ?? undefined,
     });
   }
 
@@ -243,6 +251,7 @@ export class Listing extends AggregateRoot {
         checkInDays: this.#arrivalDays.checkInDays,
         checkOutDays: this.#arrivalDays.checkOutDays,
       },
+      organisationId: this.#organisationId ?? null,
       version: this.version,
     };
   }
@@ -256,6 +265,23 @@ export class Listing extends AggregateRoot {
       return Result.fail(new NotFoundException('Listings', 'Listing not found', { id: this.id.value }));
     }
     if (callerId !== this.#hostId) return Result.fail(new ListingNotYours({ listingId: this.id.value }));
+    return Result.ok();
+  }
+
+  /**
+   * The host moves the listing into an organisation of which they are the owner, at any time until it is archived. A
+   * listing belongs to one organisation at most: one already in an organisation is refused, and it stays its host's.
+   */
+  moveToOrganisation(organisationId: string): IResult {
+    if (this.#status === ListingStatus.ARCHIVED) return this.refuseArchived();
+    if (this.#organisationId !== undefined) {
+      return Result.fail(
+        new ListingAlreadyInOrganisation({ listingId: this.id.value, organisationId: this.#organisationId }),
+      );
+    }
+
+    this.#organisationId = organisationId;
+    this.record(ListingMovedToOrganisationEvent.set({ ...this.fact(), organisationId }));
     return Result.ok();
   }
 

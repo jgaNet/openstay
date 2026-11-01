@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: organisations
 intent: A host creates an organisation and moves the listings they host into it.
-done: false
+done: true
 hotSpots:
 - question: Where do organisations live?
   decision: 'In Accounts (T2): an organisation is a set of accounts and what each may do. Accounts'' language gains Organisation,

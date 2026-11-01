@@ -4,6 +4,7 @@ import { ConsoleLogger } from '@Architecture/Infrastructure/Logging/ConsoleLogge
 import { localTrackerModule, trackedEventBus } from '@Contexts/Tracker/module.local';
 import { accountTokens, localAccountsModule } from '@Contexts/Accounts/module.local';
 import { accountRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes';
+import { organisationRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/organisation.routes';
 import { authenticateBearer } from '@Contexts/Accounts/Presentation/API/REST/authenticate';
 import { localListingsModule } from '@Contexts/Listings/module.local';
 import { favouriteRoutes, listingRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes';
@@ -65,7 +66,8 @@ export async function createApplication({
     .registerModule(localBookingModule)
     .registerModule(localNotificationsModule)
     .registerRoutes('/tracker/operations', operationRoutes, { operationsModule: localTrackerModule })
-    .registerRoutes('/accounts', accountRoutes, { accountsModule: localAccountsModule })
+    .registerRoutes('/', accountRoutes, { accountsModule: localAccountsModule })
+    .registerRoutes('/', organisationRoutes, { accountsModule: localAccountsModule })
     .registerRoutes('/', listingRoutes, { listingsModule: localListingsModule })
     .registerRoutes('/', favouriteRoutes, { listingsModule: localListingsModule })
     .registerRoutes('/', searchRoutes, { bookingModule: localBookingModule })
