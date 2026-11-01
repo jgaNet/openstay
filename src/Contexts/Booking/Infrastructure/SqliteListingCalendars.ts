@@ -16,6 +16,12 @@ export const CALENDARS_SCHEMA = `
     night TEXT NOT NULL,
     PRIMARY KEY (listing_id, night)
   );
+  CREATE TABLE IF NOT EXISTS booked_nights (
+    listing_id TEXT NOT NULL,
+    night TEXT NOT NULL,
+    booking_id TEXT NOT NULL,
+    PRIMARY KEY (listing_id, night)
+  );
 `;
 
 type Row = { id: string; listing_id: string; host_id: string; version: number };
@@ -38,11 +44,15 @@ export class SqliteListingCalendars implements IListingCalendarRepository {
     const nights = connection
       .prepare('SELECT night FROM blocked_nights WHERE listing_id = ? ORDER BY night')
       .all(listingId) as { night: string }[];
+    const booked = connection
+      .prepare('SELECT night, booking_id FROM booked_nights WHERE listing_id = ? ORDER BY night')
+      .all(listingId) as { night: string; booking_id: string }[];
     return ListingCalendar.fromSnapshot({
       id: row.id,
       listingId: row.listing_id,
       hostId: row.host_id,
       blockedNights: nights.map(each => each.night),
+      bookedNights: booked.map(each => ({ night: each.night, bookingId: each.booking_id })),
       version: row.version,
     });
   }
@@ -77,6 +87,25 @@ export class SqliteListingCalendars implements IListingCalendarRepository {
     connection.prepare('DELETE FROM blocked_nights WHERE listing_id = ?').run(s.listingId);
     const insert = connection.prepare('INSERT INTO blocked_nights (listing_id, night) VALUES (?, ?)');
     for (const night of s.blockedNights) insert.run(s.listingId, night);
+
+    // A night taken is never freed: only the nights this calendar did not read are written. The row is unique, so a
+    // night another writer took meanwhile is a conflict even where the version check could not see it.
+    const stored = new Set(
+      (
+        connection.prepare('SELECT night FROM booked_nights WHERE listing_id = ?').all(s.listingId) as {
+          night: string;
+        }[]
+      ).map(each => each.night),
+    );
+    const take = connection.prepare('INSERT INTO booked_nights (listing_id, night, booking_id) VALUES (?, ?, ?)');
+    for (const { night, bookingId } of s.bookedNights.filter(each => !stored.has(each.night))) {
+      try {
+        take.run(s.listingId, night, bookingId);
+      } catch (error) {
+        if (error instanceof Error && /UNIQUE constraint failed/.test(error.message)) return conflict();
+        throw error;
+      }
+    }
     return Result.ok();
   }
 }

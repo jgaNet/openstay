@@ -70,4 +70,51 @@ describe('ListingCalendar', () => {
     expect(rebuilt.givesEveryNight(['2027-03-02'])).toBe(false);
     expect(rebuilt.pullDomainEvents()).toEqual([]);
   });
+
+  describe('taking the nights of a booking', () => {
+    const booking = Id.generate();
+    const stay = ['2027-03-01', '2027-03-02', '2027-03-03'];
+
+    it('takes every night, records it, and gives them no more', () => {
+      const cal = calendar();
+
+      expect(cal.take(booking, stay).isSuccess()).toBe(true);
+
+      expect(cal.givesEveryNight(['2027-03-02'])).toBe(false);
+      expect(cal.givesEveryNight(['2027-03-04'])).toBe(true);
+      expect(cal.availability(['2027-03-03', '2027-03-04']).map(night => night.available)).toEqual([false, true]);
+      expect(cal.pullDomainEvents().map(event => event.constructor.name)).toEqual(['NightsTakenEvent']);
+    });
+
+    it('refuses the whole stay when one night is taken or blocked, and takes nothing', () => {
+      const cal = calendar();
+      cal.take(booking, stay);
+      cal.pullDomainEvents();
+
+      expect(cal.take(Id.generate(), ['2027-03-03', '2027-03-04']).isFailure()).toBe(true);
+      expect(cal.givesEveryNight(['2027-03-04'])).toBe(true);
+
+      cal.block(host, range('2027-03-10', '2027-03-11'));
+      expect(cal.take(Id.generate(), ['2027-03-09', '2027-03-10']).isFailure()).toBe(true);
+      expect(cal.pullDomainEvents().map(event => event.constructor.name)).toEqual(['NightsBlockedEvent']);
+    });
+
+    it('refuses the host a block over a booked night', () => {
+      const cal = calendar();
+      cal.take(booking, stay);
+
+      expect(cal.block(host, range('2027-03-03', '2027-03-05')).isFailure()).toBe(true);
+      expect(cal.block(host, range('2027-03-04', '2027-03-05')).isSuccess()).toBe(true);
+    });
+
+    it('is rebuilt with its booked nights', () => {
+      const cal = calendar();
+      cal.take(booking, stay);
+
+      const rebuilt = ListingCalendar.fromSnapshot({ ...cal.toSnapshot(), version: 1 });
+
+      expect(rebuilt.givesEveryNight(['2027-03-01'])).toBe(false);
+      expect(rebuilt.toSnapshot().bookedNights).toHaveLength(3);
+    });
+  });
 });

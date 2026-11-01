@@ -1,0 +1,65 @@
+import { FastifyReply, FastifyRequest } from 'fastify';
+
+import { Module } from '@Architecture/Application';
+import { IResult } from '@Architecture/Domain';
+
+import { BookStayCommandEvent } from '@Contexts/Booking/Application/Commands/BookStay/BookStayCommandEvent';
+import { GetBookingQueryHandler } from '@Contexts/Booking/Application/Queries/GetBooking/GetBookingQueryHandler';
+import { GetListingBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetListingBookings/GetListingBookingsQueryHandler';
+import { GetMyBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyBookings/GetMyBookingsQueryHandler';
+
+export class FastifyBookingController {
+  #module: Module;
+
+  constructor({ module }: { module: Module }) {
+    this.#module = module;
+  }
+
+  /**
+   * Accepted at once; the booking's id is the operation's result. The `Idempotency-Key` header, when sent, goes with
+   * the command as it came: whether it is a key is the domain's to say. A caller nobody signed in is a 401.
+   */
+  async book(req: FastifyRequest<{ Body: { quoteId: string } }>, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const key = req.headers['idempotency-key'];
+    const operation = req.executionContext.eventBus.publish(
+      BookStayCommandEvent.set({ quoteId: req.body.quoteId, idempotencyKey: Array.isArray(key) ? key.join(',') : key }),
+      req.executionContext,
+    );
+    return reply.code(202).send({ operationId: operation.id });
+  }
+
+  /** The traveller who made the booking and its listing's host read it; to anyone else it is a 404. */
+  async getBooking(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const result = await this.#module
+      .getQuery(GetBookingQueryHandler)
+      .handle({ bookingId: req.params.id }, req.executionContext);
+    return this.#answer(result, reply);
+  }
+
+  async mine(req: FastifyRequest, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const result = await this.#module.getQuery(GetMyBookingsQueryHandler).handle(undefined, req.executionContext);
+    return this.#answer(result, reply);
+  }
+
+  async ofListing(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const result = await this.#module
+      .getQuery(GetListingBookingsQueryHandler)
+      .handle({ listingId: req.params.id }, req.executionContext);
+    return this.#answer(result, reply);
+  }
+
+  #answer<T>(result: IResult<T>, reply: FastifyReply) {
+    if (result.isFailure()) {
+      return reply.code(result.error.type === 'NotFound' ? 404 : 403).send({ message: result.error.message });
+    }
+    return result.data;
+  }
+}

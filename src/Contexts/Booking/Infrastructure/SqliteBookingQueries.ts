@@ -1,0 +1,51 @@
+import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
+
+import { BookingView } from '@Contexts/Booking/Domain/Booking/BookingReadModels';
+import { IBookingQueries } from '@Contexts/Booking/Domain/Booking/Ports/IBookingQueries';
+import { QuoteLine, totalOf } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
+
+import { BookingRow } from './SqliteBookings';
+
+/** The bookings' read models, read from the table the bookings are written to. Created by SqliteBookings. */
+export class SqliteBookingQueries implements IBookingQueries {
+  constructor(private readonly database: SqliteDatabase) {}
+
+  async findView(id: string): Promise<BookingView | null> {
+    const row = this.database.connection.prepare('SELECT * FROM bookings WHERE id = ?').get(id) as
+      BookingRow | undefined;
+    return row ? toView(row) : null;
+  }
+
+  async findByTraveller(travellerId: string): Promise<BookingView[]> {
+    return this.list('traveller_id', travellerId);
+  }
+
+  async findByListing(listingId: string): Promise<BookingView[]> {
+    return this.list('listing_id', listingId);
+  }
+
+  /** The most recently made first; two made at one instant, the one stored later first. */
+  private list(column: 'traveller_id' | 'listing_id', value: string): BookingView[] {
+    const rows = this.database.connection
+      .prepare(`SELECT * FROM bookings WHERE ${column} = ? ORDER BY made_at DESC, rowid DESC`)
+      .all(value) as BookingRow[];
+    return rows.map(toView);
+  }
+}
+
+function toView(row: BookingRow): BookingView {
+  const lines = JSON.parse(row.lines_json) as QuoteLine[];
+  return {
+    id: row.id,
+    listingId: row.listing_id,
+    travellerId: row.traveller_id,
+    hostId: row.host_id,
+    checkIn: row.check_in,
+    checkOut: row.check_out,
+    guests: row.guests,
+    lines,
+    total: totalOf(lines),
+    cancellationPolicy: row.cancellation_policy,
+    status: 'confirmed',
+  };
+}

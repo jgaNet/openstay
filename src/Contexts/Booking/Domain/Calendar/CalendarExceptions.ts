@@ -19,3 +19,25 @@ export class NotTheListingHost extends Exception {
     super({ service: 'Booking', type: 'NotTheListingHost', message: 'Only the host of a listing blocks its nights' });
   }
 }
+
+/** A night of the stay is blocked by the host or already taken by another booking: the nights are not taken. */
+export class NightsNotAvailable extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'NightsNotAvailable',
+      message: 'A night of the stay is no longer available',
+    });
+  }
+}
+
+/** A host does not block a night a traveller has booked. */
+export class NightsAlreadyBooked extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'NightsAlreadyBooked',
+      message: 'A night of the range is booked, and a booked night cannot be blocked',
+    });
+  }
+}

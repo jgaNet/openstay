@@ -15,6 +15,7 @@ import { AccountsHosts } from '@Contexts/Listings/Infrastructure/AccountsHosts';
 import { listingRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes/listings.routes';
 import { ListingsTerms } from '@Contexts/Booking/Infrastructure/ListingsTerms';
 import { searchRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/search.routes';
+import { bookingRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/bookings.routes';
 import { calendarRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/calendar.routes';
 import { quoteRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/quotes.routes';
 import { AccountsTravellers } from '@Contexts/Booking/Infrastructure/AccountsTravellers';
@@ -80,7 +81,8 @@ export async function createApplication({
     .registerRoutes('/listings', listingRoutes, { listingsModule: listings.module })
     .registerRoutes('/', searchRoutes, { bookingModule: booking })
     .registerRoutes('/', calendarRoutes, { bookingModule: booking })
-    .registerRoutes('/', quoteRoutes, { bookingModule: booking });
+    .registerRoutes('/', quoteRoutes, { bookingModule: booking })
+    .registerRoutes('/', bookingRoutes, { bookingModule: booking });
 
   // The file is closed when the server stops, so that a new application can open it again.
   app.fastify.addHook('onClose', async () => database.close());

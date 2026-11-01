@@ -1,0 +1,46 @@
+import { FastifyInstance } from 'fastify';
+
+import { Module } from '@Architecture/Application';
+
+import { FastifyBookingController } from '@Contexts/Booking/Presentation/API/REST/Controllers/FastifyBookingController';
+import {
+  BookStayBodySchema,
+  BookStayResSchema,
+  GetBookingResSchema,
+  ListBookingsResSchema,
+} from '@Contexts/Booking/Presentation/API/REST/Routes/bookings.routes.schema';
+
+/** Mounted at the root: a traveller books from a quote, and the traveller and the host read the bookings, at the paths below. */
+export const bookingRoutes = function (
+  fastify: FastifyInstance,
+  { bookingModule }: { bookingModule: Module },
+  done: () => void,
+) {
+  const controller = new FastifyBookingController({ module: bookingModule });
+
+  fastify.post(
+    '/bookings',
+    { schema: { tags: ['bookings'], body: BookStayBodySchema, response: BookStayResSchema } },
+    controller.book.bind(controller),
+  );
+
+  fastify.get(
+    '/bookings/mine',
+    { schema: { tags: ['bookings'], response: ListBookingsResSchema } },
+    controller.mine.bind(controller),
+  );
+
+  fastify.get(
+    '/bookings/:id',
+    { schema: { tags: ['bookings'], response: GetBookingResSchema } },
+    controller.getBooking.bind(controller),
+  );
+
+  fastify.get(
+    '/listings/:id/bookings',
+    { schema: { tags: ['listings'], response: ListBookingsResSchema } },
+    controller.ofListing.bind(controller),
+  );
+
+  done();
+};
