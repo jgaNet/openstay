@@ -10,6 +10,7 @@ import {
   ListingNotYours,
 } from '@Contexts/Listings/Domain/Listing/ListingExceptions';
 import { StayLimits } from '@Contexts/Listings/Domain/Listing/StayLimits';
+import { TouristTax } from '@Contexts/Listings/Domain/Listing/TouristTax';
 import { seenBy } from '@Contexts/Listings/Domain/Listing/ListingVisibility';
 import {
   ListingArchivedEvent,
@@ -19,6 +20,7 @@ import {
   ListingSuspendedEvent,
 } from '@Contexts/Listings/Domain/Listing/Events/ListingEvents';
 import { StayLimitsSetEvent } from '@Contexts/Listings/Domain/Listing/Events/StayLimitsSetEvent';
+import { TouristTaxDeclaredEvent } from '@Contexts/Listings/Domain/Listing/Events/TouristTaxDeclaredEvent';
 
 /**
  * A listing: one place a host lets, with its description, its state, the stay limits it takes and the host it
@@ -32,6 +34,7 @@ export class Listing extends AggregateRoot {
   #status: ListingStatus;
   #firstPublishedAt: Date | undefined;
   #stayLimits: StayLimits;
+  #touristTax: TouristTax;
 
   private constructor({
     id,
@@ -42,6 +45,7 @@ export class Listing extends AggregateRoot {
     createdAt,
     firstPublishedAt,
     stayLimits,
+    touristTax,
   }: {
     id: Id;
     version: number;
@@ -51,6 +55,7 @@ export class Listing extends AggregateRoot {
     createdAt: Date;
     firstPublishedAt: Date | undefined;
     stayLimits: StayLimits;
+    touristTax: TouristTax;
   }) {
     super(id, version);
     this.#hostId = hostId;
@@ -59,6 +64,7 @@ export class Listing extends AggregateRoot {
     this.#createdAt = createdAt;
     this.#firstPublishedAt = firstPublishedAt;
     this.#stayLimits = stayLimits;
+    this.#touristTax = touristTax;
   }
 
   /** A new draft: its Id is generated here, its creation is recorded. `at` is the moment it is made. */
@@ -80,6 +86,7 @@ export class Listing extends AggregateRoot {
       createdAt: at,
       firstPublishedAt: undefined,
       stayLimits: StayLimits.defaults(),
+      touristTax: TouristTax.none(),
     });
     listing.record(ListingDraftedEvent.set({ listingId: listing.id.value, hostId }));
     return listing;
@@ -89,8 +96,14 @@ export class Listing extends AggregateRoot {
   static fromSnapshot(snapshot: ListingSnapshot): Listing {
     const description = ListingDescription.from(snapshot);
     const stayLimits = StayLimits.from({ minNights: snapshot.minNights, maxNights: snapshot.maxNights });
+    const touristTax = TouristTax.from({ perGuestPerNight: snapshot.touristTax });
     const known: string[] = Object.values(ListingStatus);
-    if (description.isFailure() || stayLimits.isFailure() || !known.includes(snapshot.status)) {
+    if (
+      description.isFailure() ||
+      stayLimits.isFailure() ||
+      touristTax.isFailure() ||
+      !known.includes(snapshot.status)
+    ) {
       throw new Error(`The stored listing ${snapshot.id} is corrupted`);
     }
     return new Listing({
@@ -102,6 +115,7 @@ export class Listing extends AggregateRoot {
       createdAt: new Date(snapshot.createdAt),
       firstPublishedAt: snapshot.firstPublishedAt ? new Date(snapshot.firstPublishedAt) : undefined,
       stayLimits: stayLimits.data,
+      touristTax: touristTax.data,
     });
   }
 
@@ -121,6 +135,7 @@ export class Listing extends AggregateRoot {
       firstPublishedAt: this.#firstPublishedAt?.toISOString() ?? null,
       minNights: this.#stayLimits.minNights,
       maxNights: this.#stayLimits.maxNights,
+      touristTax: this.#touristTax.perGuestPerNight,
       version: this.version,
     };
   }
@@ -158,6 +173,15 @@ export class Listing extends AggregateRoot {
         maxNights: stayLimits.maxNights,
       }),
     );
+    return Result.ok();
+  }
+
+  /** The host declares the tourist tax per guest and per night, at any time until the listing is archived. */
+  declareTouristTax(touristTax: TouristTax): IResult {
+    if (this.#status === ListingStatus.ARCHIVED) return this.refuseArchived();
+
+    this.#touristTax = touristTax;
+    this.record(TouristTaxDeclaredEvent.set({ ...this.fact(), perGuestPerNight: touristTax.perGuestPerNight }));
     return Result.ok();
   }
 
@@ -213,6 +237,10 @@ export class Listing extends AggregateRoot {
 
   get stayLimits(): StayLimits {
     return this.#stayLimits;
+  }
+
+  get touristTax(): TouristTax {
+    return this.#touristTax;
   }
 
   private fact(): { listingId: string; hostId: string } {

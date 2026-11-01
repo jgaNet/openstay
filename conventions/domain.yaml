@@ -82,6 +82,8 @@ contexts:
         meaning: the state in which travellers can find and book a listing.
       - term: Stay limits
         meaning: the shortest and the longest stay a listing takes, in nights; 1 and 365 until its host sets them.
+      - term: Tourist tax
+        meaning: the tax the city asks per guest and per night, in cents, collected for the city and not for the host; zero until declared.
   - id: Booking
     purpose: >-
       Turning nights into stays: the calendar of each listing, quotes, bookings and requests, their cancellation,
@@ -116,7 +118,6 @@ relationships:
     downstream: Booking
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port
-    planned: true
     why: >-
       Booking needs to know who is a traveller, and to show each party the other one's email once a stay is
       confirmed; both facts are Accounts'. Booking asks through ports it owns (Travellers, ContactDetails).

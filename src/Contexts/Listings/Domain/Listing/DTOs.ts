@@ -19,5 +19,6 @@ export interface ListingSnapshot extends DescriptionFields {
   firstPublishedAt: string | null;
   minNights: number;
   maxNights: number;
+  touristTax: number;
   version: number;
 }

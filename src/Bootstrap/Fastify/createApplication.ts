@@ -8,7 +8,7 @@ import { authenticateBearer } from '@Contexts/Accounts/Presentation/API/REST/aut
 import { localListingsModule } from '@Contexts/Listings/module.local';
 import { listingRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes';
 import { localBookingModule } from '@Contexts/Booking/module.local';
-import { calendarRoutes, searchRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes';
+import { calendarRoutes, quoteRoutes, searchRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes';
 import { localNotificationsModule } from '@Contexts/Notifications/module.local';
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
 
@@ -54,8 +54,9 @@ export async function createApplication({
     .registerRoutes('/tracker/operations', operationRoutes, { operationsModule: localTrackerModule })
     .registerRoutes('/accounts', accountRoutes, { accountsModule: localAccountsModule })
     .registerRoutes('/listings', listingRoutes, { listingsModule: localListingsModule })
-    .registerRoutes('/listings', searchRoutes, { bookingModule: localBookingModule })
-    .registerRoutes('/listings', calendarRoutes, { bookingModule: localBookingModule });
+    .registerRoutes('/', searchRoutes, { bookingModule: localBookingModule })
+    .registerRoutes('/', calendarRoutes, { bookingModule: localBookingModule })
+    .registerRoutes('/', quoteRoutes, { bookingModule: localBookingModule });
 
   app.fastify.addHook('onClose', async () => applicationDatabase.close());
 

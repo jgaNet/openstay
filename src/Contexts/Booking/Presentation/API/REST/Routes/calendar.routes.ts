@@ -17,19 +17,19 @@ export const calendarRoutes = function (
   const calendarController = new CalendarController({ module: bookingModule });
 
   fastify.post(
-    '/:id/block',
+    '/listings/:id/block',
     { schema: { tags: ['booking'], body: NightsBodySchema } },
     calendarController.block.bind(calendarController),
   );
 
   fastify.post(
-    '/:id/unblock',
+    '/listings/:id/unblock',
     { schema: { tags: ['booking'], body: NightsBodySchema } },
     calendarController.unblock.bind(calendarController),
   );
 
   fastify.get(
-    '/:id/calendar',
+    '/listings/:id/calendar',
     { schema: { tags: ['booking'], querystring: CalendarQuerySchema, response: { 200: CalendarResSchema } } },
     calendarController.calendar.bind(calendarController),
   );

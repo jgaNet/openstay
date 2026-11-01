@@ -1,0 +1,51 @@
+import { IQuoteQueries } from '@Contexts/Booking/Application/Ports/IQuoteQueries';
+import { QuoteView } from '@Contexts/Booking/Application/ReadModel/QuoteView';
+import { QuoteLine } from '@Contexts/Booking/Domain/Quote/Quote';
+
+import type { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
+
+type QuoteRow = {
+  id: string;
+  listing_id: string;
+  traveller_id: string;
+  check_in: string;
+  check_out: string;
+  guests: number;
+  nights: number;
+  lines: string;
+  total: number;
+  cancellation_policy: string;
+  valid_until: string;
+};
+
+/** Quotes as a screen reads them, from the reader connection: committed rows only. */
+export class SqliteQuoteQueries implements IQuoteQueries {
+  constructor(private readonly db: SqliteDatabase) {}
+
+  async findView(id: string): Promise<QuoteView | undefined> {
+    const row = this.db.reader
+      .prepare(
+        `SELECT id, listing_id, traveller_id, check_in, check_out, guests, nights, lines, total,
+           cancellation_policy, valid_until
+         FROM quotes WHERE id = ?`,
+      )
+      .get(id) as QuoteRow | undefined;
+    return row ? toView(row) : undefined;
+  }
+}
+
+function toView(row: QuoteRow): QuoteView {
+  return {
+    id: row.id,
+    listingId: row.listing_id,
+    travellerId: row.traveller_id,
+    checkIn: row.check_in,
+    checkOut: row.check_out,
+    guests: Number(row.guests),
+    nights: Number(row.nights),
+    lines: JSON.parse(row.lines) as QuoteLine[],
+    total: Number(row.total),
+    cancellationPolicy: row.cancellation_policy,
+    validUntil: row.valid_until,
+  };
+}

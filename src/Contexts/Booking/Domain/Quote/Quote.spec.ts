@@ -1,0 +1,103 @@
+import { NightRange } from '@Contexts/Booking/Domain/ListingCalendar/NightRange';
+import { Quote, QuoteTerms } from '@Contexts/Booking/Domain/Quote/Quote';
+
+const terms = (overrides: Partial<QuoteTerms> = {}): QuoteTerms => ({
+  published: true,
+  capacity: 4,
+  nightlyPrice: 10000,
+  cleaningFee: 2500,
+  touristTax: 200,
+  cancellationPolicy: 'moderate',
+  minNights: 1,
+  maxNights: 30,
+  ...overrides,
+});
+
+/** A stay from 2030-06-01 up to 2030-06-04: three nights. The clock is the day before, so the stay is not in the past. */
+const stay = NightRange.from({ from: '2030-06-01', to: '2030-06-04' });
+const at = new Date('2030-05-31T10:00:00Z');
+
+const quoteOf = (overrides: Partial<Parameters<typeof Quote.create>[0]> = {}) => {
+  const result = Quote.create({
+    listingId: 'listing-1',
+    travellerId: 'traveller-1',
+    stay: stay.data!,
+    guests: 2,
+    terms: terms(),
+    blockedNights: [],
+    ttlSeconds: 1800,
+    at,
+    ...overrides,
+  });
+  return result;
+};
+
+describe('Quote', () => {
+  it('names every euro line by line, with the platform share at zero, and totals them', () => {
+    const quote = quoteOf();
+    expect(quote.isFailure()).toBe(false);
+    const snapshot = quote.data!.toSnapshot();
+
+    expect(snapshot.lines).toEqual([
+      { label: 'Nights', for: 'host', amount: 30000 },
+      { label: 'Cleaning fee', for: 'host', amount: 2500 },
+      { label: 'Tourist tax', for: 'external', amount: 2 * 3 * 200 },
+      { label: 'OpenStay share', for: 'platform', amount: 0 },
+    ]);
+    expect(snapshot.total).toBe(30000 + 2500 + 1200);
+    expect(snapshot.nights).toBe(3);
+  });
+
+  it('is valid for the time given, from the moment it is given', () => {
+    const snapshot = quoteOf({ ttlSeconds: 1800 }).data!.toSnapshot();
+    expect(snapshot.validUntil).toBe('2030-05-31T10:30:00.000Z');
+  });
+
+  it('records the creation of the quote, with its id and the traveller', () => {
+    const quote = quoteOf().data!;
+    expect(quote.id.value).toBeTruthy();
+    expect(quote.listingId).toBe('listing-1');
+    expect(quote.travellerId).toBe('traveller-1');
+  });
+
+  it('is refused for a listing that is not published', () => {
+    expect(quoteOf({ terms: terms({ published: false }) }).error?.type).toBe('QuoteListingNotPublished');
+  });
+
+  it('is refused for a number of guests that is not a whole number of one or more', () => {
+    expect(quoteOf({ guests: 0 }).error?.type).toBe('GuestsInvalid');
+    expect(quoteOf({ guests: 1.5 }).error?.type).toBe('GuestsInvalid');
+  });
+
+  it('is refused for more guests than the listing takes', () => {
+    expect(quoteOf({ guests: 5 }).error?.type).toBe('GuestsOverCapacity');
+  });
+
+  it('is refused for a check-in before today', () => {
+    const past = NightRange.from({ from: '2030-05-30', to: '2030-06-01' }).data!;
+    expect(quoteOf({ stay: past }).error?.type).toBe('CheckInInPast');
+  });
+
+  it('is refused for a stay shorter or longer than the listing takes', () => {
+    expect(quoteOf({ terms: terms({ minNights: 4 }) }).error?.type).toBe('StayLengthOutOfLimits');
+    expect(quoteOf({ terms: terms({ maxNights: 2 }) }).error?.type).toBe('StayLengthOutOfLimits');
+  });
+
+  it('is refused when one of the nights cannot be booked, and names the night', () => {
+    const refused = quoteOf({ blockedNights: ['2030-06-02'] });
+    expect(refused.error?.type).toBe('NightUnavailable');
+    expect(refused.error?.context).toEqual({ night: '2030-06-02' });
+  });
+
+  it('keeps the tourist tax at zero when the host has declared none', () => {
+    const snapshot = quoteOf({ terms: terms({ touristTax: 0 }) }).data!.toSnapshot();
+    expect(snapshot.lines.find(line => line.label === 'Tourist tax')?.amount).toBe(0);
+  });
+
+  it('does not change after it is given: a later change to the terms does not reach it', () => {
+    const terms1 = terms();
+    const quote = quoteOf({ terms: terms1 }).data!;
+    terms1.nightlyPrice = 99999;
+    expect(quote.toSnapshot().lines[0].amount).toBe(30000);
+  });
+});

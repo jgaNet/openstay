@@ -16,6 +16,7 @@ export interface ListingTermsRecord {
   status: ListingStatus;
   minNights: number;
   maxNights: number;
+  touristTax: number;
 }
 
 /**

@@ -114,6 +114,7 @@ describe('SqliteListingQueries.publishedIn', () => {
       status: 'published',
       minNights: 1,
       maxNights: 365,
+      touristTax: 0,
     });
   });
 });

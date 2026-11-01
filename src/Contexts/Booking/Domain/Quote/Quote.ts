@@ -1,0 +1,172 @@
+import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
+
+import { NightRange } from '@Contexts/Booking/Domain/ListingCalendar/NightRange';
+import {
+  CheckInInPast,
+  GuestsInvalid,
+  GuestsOverCapacity,
+  NightUnavailable,
+  QuoteListingNotPublished,
+  StayLengthOutOfLimits,
+} from '@Contexts/Booking/Domain/Quote/QuoteExceptions';
+import { StayQuotedEvent } from '@Contexts/Booking/Domain/Quote/Events/QuoteEvents';
+
+/** Whom a line of the quote is for: the host, the city (external) or the platform. */
+export type QuotedFor = 'host' | 'external' | 'platform';
+
+/** One named amount of a quote, in cents. */
+export interface QuoteLine {
+  label: string;
+  for: QuotedFor;
+  amount: number;
+}
+
+/** The terms of the listing a quote reads: plain values, as Booking's port gives them. */
+export interface QuoteTerms {
+  published: boolean;
+  capacity: number;
+  nightlyPrice: number;
+  cleaningFee: number;
+  touristTax: number;
+  cancellationPolicy: string;
+  minNights: number;
+  maxNights: number;
+}
+
+/** What a quote is asked with. `at` is the moment it is given; `blockedNights` are the nights of the stay not free. */
+export interface QuoteRequest {
+  listingId: string;
+  travellerId: string;
+  stay: NightRange;
+  guests: number;
+  terms: QuoteTerms;
+  blockedNights: string[];
+  ttlSeconds: number;
+  at?: Date;
+}
+
+/** A quote as it is stored: plain values, and the moment it stops being valid. */
+export interface QuoteSnapshot {
+  id: string;
+  listingId: string;
+  travellerId: string;
+  checkIn: string;
+  checkOut: string;
+  guests: number;
+  nights: number;
+  lines: QuoteLine[];
+  total: number;
+  cancellationPolicy: string;
+  createdAt: string;
+  validUntil: string;
+}
+
+/**
+ * What a stay would cost, line by line, frozen when it is given and valid for a while. It is not a booking: a quote
+ * never booked is not a booking that never happened. It is never changed, so the terms it read stay as they were.
+ */
+export class Quote extends AggregateRoot {
+  readonly #listingId: string;
+  readonly #travellerId: string;
+  readonly #stay: NightRange;
+  readonly #guests: number;
+  readonly #lines: QuoteLine[];
+  readonly #cancellationPolicy: string;
+  readonly #createdAt: Date;
+  readonly #validUntil: Date;
+
+  private constructor(fields: {
+    id: Id;
+    listingId: string;
+    travellerId: string;
+    stay: NightRange;
+    guests: number;
+    lines: QuoteLine[];
+    cancellationPolicy: string;
+    createdAt: Date;
+    validUntil: Date;
+  }) {
+    super(fields.id, 0);
+    this.#listingId = fields.listingId;
+    this.#travellerId = fields.travellerId;
+    this.#stay = fields.stay;
+    this.#guests = fields.guests;
+    this.#lines = fields.lines;
+    this.#cancellationPolicy = fields.cancellationPolicy;
+    this.#createdAt = fields.createdAt;
+    this.#validUntil = fields.validUntil;
+  }
+
+  /**
+   * Gives a quote, if the stay can be given: the listing is published, the guests fit, the stay starts today or
+   * later, it is as long as the listing takes and no night of it is taken. Its Id is generated here, and its
+   * creation is recorded. The lines are the nights, the cleaning fee, the tourist tax and the platform's share.
+   */
+  static create({ at = new Date(), ...request }: QuoteRequest): IResult<Quote> {
+    const { listingId, travellerId, stay, guests, terms, blockedNights, ttlSeconds } = request;
+    if (!terms.published) return Result.fail(new QuoteListingNotPublished({ listingId }));
+    if (!Number.isInteger(guests) || guests < 1) return Result.fail(new GuestsInvalid({ guests }));
+    if (guests > terms.capacity) return Result.fail(new GuestsOverCapacity({ guests, capacity: terms.capacity }));
+
+    const today = at.toISOString().slice(0, 10);
+    if (stay.from < today) return Result.fail(new CheckInInPast({ checkIn: stay.from, today }));
+
+    const nights = stay.nights.length;
+    if (nights < terms.minNights || nights > terms.maxNights) {
+      return Result.fail(new StayLengthOutOfLimits({ nights, minNights: terms.minNights, maxNights: terms.maxNights }));
+    }
+
+    const blocked = new Set(blockedNights);
+    const unavailable = stay.nights.find(night => blocked.has(night));
+    if (unavailable !== undefined) return Result.fail(new NightUnavailable({ night: unavailable }));
+
+    const lines: QuoteLine[] = [
+      { label: 'Nights', for: 'host', amount: nights * terms.nightlyPrice },
+      { label: 'Cleaning fee', for: 'host', amount: terms.cleaningFee },
+      { label: 'Tourist tax', for: 'external', amount: guests * nights * terms.touristTax },
+      { label: 'OpenStay share', for: 'platform', amount: 0 },
+    ];
+    const quote = new Quote({
+      id: Id.generate(),
+      listingId,
+      travellerId,
+      stay,
+      guests,
+      lines,
+      cancellationPolicy: terms.cancellationPolicy,
+      createdAt: at,
+      validUntil: new Date(at.getTime() + ttlSeconds * 1000),
+    });
+    quote.record(StayQuotedEvent.set({ quoteId: quote.id.value, listingId, travellerId }));
+    return Result.ok(quote);
+  }
+
+  get id(): Id {
+    return this._id;
+  }
+
+  get listingId(): string {
+    return this.#listingId;
+  }
+
+  get travellerId(): string {
+    return this.#travellerId;
+  }
+
+  toSnapshot(): QuoteSnapshot {
+    return {
+      id: this.id.value,
+      listingId: this.#listingId,
+      travellerId: this.#travellerId,
+      checkIn: this.#stay.from,
+      checkOut: this.#stay.to,
+      guests: this.#guests,
+      nights: this.#stay.nights.length,
+      lines: this.#lines.map(line => ({ ...line })),
+      total: this.#lines.reduce((sum, line) => sum + line.amount, 0),
+      cancellationPolicy: this.#cancellationPolicy,
+      createdAt: this.#createdAt.toISOString(),
+      validUntil: this.#validUntil.toISOString(),
+    };
+  }
+}

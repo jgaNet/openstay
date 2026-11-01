@@ -6,6 +6,8 @@ import { accountRoles } from '@Contexts/Accounts/module.local';
 import {
   ArchiveListingCommandEvent,
   ArchiveListingCommandHandler,
+  DeclareTouristTaxCommandEvent,
+  DeclareTouristTaxCommandHandler,
   DescribeListingCommandEvent,
   DescribeListingCommandHandler,
   DraftListingCommandEvent,
@@ -41,6 +43,7 @@ export const localListingsModule = new Module({
     { event: DraftListingCommandEvent, handlers: [new DraftListingCommandHandler(listings, hosts)] },
     { event: DescribeListingCommandEvent, handlers: [new DescribeListingCommandHandler(listings)] },
     { event: SetStayLimitsCommandEvent, handlers: [new SetStayLimitsCommandHandler(listings)] },
+    { event: DeclareTouristTaxCommandEvent, handlers: [new DeclareTouristTaxCommandHandler(listings)] },
     { event: PublishListingCommandEvent, handlers: [new PublishListingCommandHandler(listings)] },
     { event: SuspendListingCommandEvent, handlers: [new SuspendListingCommandHandler(listings)] },
     { event: ArchiveListingCommandEvent, handlers: [new ArchiveListingCommandHandler(listings)] },

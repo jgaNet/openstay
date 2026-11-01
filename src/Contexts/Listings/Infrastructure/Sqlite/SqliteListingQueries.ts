@@ -22,10 +22,11 @@ type ViewRow = {
   status: string;
   min_nights: number;
   max_nights: number;
+  tourist_tax: number;
 };
 
 const COLUMNS =
-  'id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, min_nights, max_nights';
+  'id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, min_nights, max_nights, tourist_tax';
 
 /** What screens read of listings, from the reader connection: committed rows only. */
 export class SqliteListingQueries implements IListingQueries, IPublishedListingQueries, IListingTermsQueries {
@@ -88,5 +89,6 @@ function toView(row: ViewRow): ListingView {
     status: row.status as ListingStatus,
     minNights: Number(row.min_nights),
     maxNights: Number(row.max_nights),
+    touristTax: Number(row.tourist_tax),
   };
 }

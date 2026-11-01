@@ -9,6 +9,7 @@ why, what it costs, and when to revisit it.
 | [2](0002-one-database-for-the-application.md) | One database for the application, and how Listings asks about hosts |
 | [3](0003-search-reads-listings-through-a-port.md) | Search reads the published listings through a port Booking owns |
 | [4](0004-the-calendar-and-the-stay-limits.md) | The calendar and the stay limits: where they live, and how search keeps to them |
+| [5](0005-quotes-and-the-tourist-tax.md) | Quotes and the tourist tax: where they live, and how a traveller's quote is frozen |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

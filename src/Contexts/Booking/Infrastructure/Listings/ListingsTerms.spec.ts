@@ -19,6 +19,7 @@ const listing = (id: string, nightlyPrice: number): PublishedListing => ({
   status: ListingStatus.PUBLISHED,
   minNights: 2,
   maxNights: 30,
+  touristTax: 150,
 });
 
 /** Listings' read side as a double: it answers the listings it holds, in the order it holds them. */
@@ -71,6 +72,7 @@ describe('ListingsTerms', () => {
         status: 'published',
         minNights: 2,
         maxNights: 30,
+        touristTax: 150,
       },
     ]);
   });

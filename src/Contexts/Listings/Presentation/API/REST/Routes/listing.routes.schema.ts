@@ -35,6 +35,12 @@ export const StayLimitsBodySchema = {
   properties: StayLimitProperties,
 };
 
+export const TouristTaxBodySchema = {
+  type: 'object',
+  required: ['perGuestPerNight'],
+  properties: { perGuestPerNight: { type: 'number' } },
+};
+
 export const IdResSchema = {
   type: 'object',
   required: ['id'],
@@ -43,12 +49,13 @@ export const IdResSchema = {
 
 export const ListingResSchema = {
   type: 'object',
-  required: ['id', 'hostId', ...DescriptionRequired, 'status', 'minNights', 'maxNights'],
+  required: ['id', 'hostId', ...DescriptionRequired, 'status', 'minNights', 'maxNights', 'touristTax'],
   properties: {
     id: { type: 'string' },
     hostId: { type: 'string' },
     ...DescriptionProperties,
     status: { type: 'string' },
     ...StayLimitProperties,
+    touristTax: { type: 'number' },
   },
 };

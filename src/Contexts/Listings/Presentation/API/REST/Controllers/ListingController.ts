@@ -20,10 +20,13 @@ import {
   NotAHost,
 } from '@Contexts/Listings/Domain/Listing/ListingExceptions';
 import { StayLimitsFields } from '@Contexts/Listings/Domain/Listing/StayLimits';
+import { TouristTaxFields } from '@Contexts/Listings/Domain/Listing/TouristTax';
 import {
   ArchiveListingCommandEvent,
   ArchiveListingCommandHandler,
   DescribeListingCommandEvent,
+  DeclareTouristTaxCommandEvent,
+  DeclareTouristTaxCommandHandler,
   DescribeListingCommandHandler,
   DraftListingCommandEvent,
   DraftListingCommandHandler,
@@ -76,6 +79,18 @@ export class ListingController {
         minNights: req.body.minNights,
         maxNights: req.body.maxNights,
       }),
+      req.executionContext,
+    );
+    return this.answerNoContent(reply, result);
+  }
+
+  async declareTouristTax(
+    req: FastifyRequest<{ Params: { id: string }; Body: TouristTaxFields }>,
+    reply: FastifyReply,
+  ) {
+    const result = await answerAtOnce(
+      this.#module.getCommand(DeclareTouristTaxCommandHandler),
+      DeclareTouristTaxCommandEvent.set({ id: req.params.id, perGuestPerNight: req.body.perGuestPerNight }),
       req.executionContext,
     );
     return this.answerNoContent(reply, result);

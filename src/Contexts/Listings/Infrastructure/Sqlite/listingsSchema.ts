@@ -17,6 +17,7 @@ export const listingsSchema = `
     first_published_at TEXT,
     min_nights INTEGER NOT NULL DEFAULT 1,
     max_nights INTEGER NOT NULL DEFAULT 365,
+    tourist_tax INTEGER NOT NULL DEFAULT 0,
     version INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, created_at);

@@ -80,6 +80,7 @@ describe('the listings API', () => {
       status: 'draft',
       minNights: 1,
       maxNights: 365,
+      touristTax: 0,
     });
 
     expect((await call(api, 'PUT', `/listings/${id}`, { ...flat, title: 'Renamed' }, host)).status).toBe(204);
