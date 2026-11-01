@@ -21,6 +21,7 @@ import {
   AmenitiesBodySchema,
   HouseRulesBodySchema,
   ListingParamsSchema,
+  MoveToOrganisationBodySchema,
   ListingResSchema,
   MyListingsResSchema,
 } from '@Contexts/Listings/Presentation/API/REST/Routes/listings.routes.schema';
@@ -113,6 +114,19 @@ export const listingRoutes = function (
       },
     },
     controller.locate.bind(controller),
+  );
+
+  fastify.post(
+    '/listings/:id/move-to-organisation',
+    {
+      schema: {
+        tags: ['listings'],
+        params: ListingParamsSchema,
+        body: MoveToOrganisationBodySchema,
+        response: AcceptedResSchema,
+      },
+    },
+    controller.moveToOrganisation.bind(controller),
   );
 
   fastify.post(

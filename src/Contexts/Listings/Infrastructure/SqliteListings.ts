@@ -47,10 +47,11 @@ type ListingRow = {
   discounts: string;
   booking_window: string;
   arrival_days: string;
+  organisation_id: string | null;
 };
 
 const COLUMNS =
-  'id, host_id, created_at, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, min_nights, max_nights, tourist_tax, status, first_published_at, version, booking_mode, amenities, house_rules, latitude, longitude, seasonal_prices, discounts, booking_window, arrival_days';
+  'id, host_id, created_at, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, min_nights, max_nights, tourist_tax, status, first_published_at, version, booking_mode, amenities, house_rules, latitude, longitude, seasonal_prices, discounts, booking_window, arrival_days, organisation_id';
 
 /** The house rules a listing has until its host declares them, as the table stores them. */
 const DEFAULT_HOUSE_RULES = JSON.stringify(HouseRules.defaults().details);
@@ -145,6 +146,10 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
     if (!columns.includes('arrival_days')) {
       connection.exec(`ALTER TABLE listings ADD COLUMN arrival_days TEXT NOT NULL DEFAULT '${DEFAULT_ARRIVAL_DAYS}';`);
     }
+    // A database made before a listing could be moved into an organisation has none: a listing in no organisation (ADR 27).
+    if (!columns.includes('organisation_id')) {
+      connection.exec('ALTER TABLE listings ADD COLUMN organisation_id TEXT;');
+    }
   }
 
   async load(id: string): Promise<Listing | null> {
@@ -161,7 +166,7 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
     if (snapshot.version === 0) {
       connection
         .prepare(
-          `INSERT INTO listings (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO listings (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           snapshot.id,
@@ -188,6 +193,7 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
           JSON.stringify(snapshot.discounts),
           JSON.stringify(snapshot.bookingWindow),
           JSON.stringify(snapshot.arrivalDays),
+          snapshot.organisationId,
         );
       return Result.ok();
     }
@@ -198,7 +204,7 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
            cancellation_policy = ?, min_nights = ?, max_nights = ?, tourist_tax = ?, status = ?,
            first_published_at = ?, version = ?, booking_mode = ?, amenities = ?, house_rules = ?,
            latitude = ?, longitude = ?, seasonal_prices = ?, discounts = ?,
-           booking_window = ?, arrival_days = ?
+           booking_window = ?, arrival_days = ?, organisation_id = ?
          WHERE id = ? AND version = ?`,
       )
       .run(
@@ -223,6 +229,7 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
         JSON.stringify(snapshot.discounts),
         JSON.stringify(snapshot.bookingWindow),
         JSON.stringify(snapshot.arrivalDays),
+        snapshot.organisationId,
         snapshot.id,
         snapshot.version,
       );
@@ -341,6 +348,7 @@ function toSnapshot(row: ListingRow): ListingSnapshot {
     discounts: JSON.parse(row.discounts) as DiscountsFields,
     bookingWindow: JSON.parse(row.booking_window) as BookingWindowFields,
     arrivalDays: JSON.parse(row.arrival_days) as ArrivalDaysFields,
+    organisationId: row.organisation_id,
     version: row.version,
   };
 }
@@ -366,6 +374,7 @@ function toReadModel(row: ListingRow): ListingReadModel {
     status: row.status as ListingStatus,
     bookingMode: row.booking_mode as BookingMode,
     location: toLocation(row),
+    organisationId: row.organisation_id,
   };
 }
 

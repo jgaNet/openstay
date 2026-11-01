@@ -14,6 +14,7 @@ import { SetArrivalDaysCommandEvent } from '@Contexts/Listings/Application/Comma
 import { DescribeListingCommandEvent } from '@Contexts/Listings/Application/Commands/DescribeListing/DescribeListingCommandEvent';
 import { DraftListingCommandEvent } from '@Contexts/Listings/Application/Commands/DraftListing/DraftListingCommandEvent';
 import { LocateListingCommandEvent } from '@Contexts/Listings/Application/Commands/LocateListing/LocateListingCommandEvent';
+import { MoveListingToOrganisationCommandEvent } from '@Contexts/Listings/Application/Commands/MoveListingToOrganisation/MoveListingToOrganisationCommandEvent';
 import { ClearSeasonalPricesCommandEvent } from '@Contexts/Listings/Application/Commands/ClearSeasonalPrices/ClearSeasonalPricesCommandEvent';
 import { SetSeasonalPriceInListingsCommandEvent } from '@Contexts/Listings/Application/Commands/SetSeasonalPriceInListings/SetSeasonalPriceInListingsCommandEvent';
 import { SetSeasonalPriceCommandEvent } from '@Contexts/Listings/Application/Commands/SetSeasonalPrice/SetSeasonalPriceCommandEvent';
@@ -68,6 +69,15 @@ export class FastifyListingController {
   async locate(req: FastifyRequest<IdParams & { Body: { latitude: number; longitude: number } }>, reply: FastifyReply) {
     const { latitude, longitude } = req.body;
     return this.accept(reply, LocateListingCommandEvent.set({ listingId: req.params.id, latitude, longitude }), req);
+  }
+
+  async moveToOrganisation(req: FastifyRequest<IdParams & { Body: { organisationId: string } }>, reply: FastifyReply) {
+    const { organisationId } = req.body;
+    return this.accept(
+      reply,
+      MoveListingToOrganisationCommandEvent.set({ listingId: req.params.id, organisationId }),
+      req,
+    );
   }
 
   async setSeasonalPrice(

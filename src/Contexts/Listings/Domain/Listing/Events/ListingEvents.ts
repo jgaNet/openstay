@@ -109,3 +109,10 @@ export interface ArrivalDaysSetPayload extends ListingFactPayload {
 }
 
 export class ArrivalDaysSetEvent extends DomainEvent<ArrivalDaysSetPayload> {}
+
+/** A host moved a listing into an organisation: a listing is in one at most, and stays its host's listing (ADR 27). */
+export interface ListingMovedToOrganisationPayload extends ListingFactPayload {
+  organisationId: string;
+}
+
+export class ListingMovedToOrganisationEvent extends DomainEvent<ListingMovedToOrganisationPayload> {}

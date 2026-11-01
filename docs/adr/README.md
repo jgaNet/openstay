@@ -30,6 +30,7 @@ why, what it costs, and when to revisit it.
 | [23](0023-a-traveller-moves-a-confirmed-booking-to-other-dates-in-one-transaction.md) | A traveller moves a confirmed booking to other dates in one transaction, priced by the quote rules for those dates; the nights it held are its own, the host is not told again, and the history records a `changed` step |
 | [24](0024-a-traveller-holds-nights-for-a-time-in-the-calendar-and-a-booking-uses-them-up.md) | A traveller holds the nights of a stay for a time, taken in the calendar under the hold's id and free once its time passes; a booking of theirs uses the hold up, and three running holds at most per traveller |
 | [25](0025-a-host-reads-the-bookings-and-occupancy-of-all-their-listings-through-ports.md) | A host reads the bookings of all their listings over a range of nights, and each listing's occupancy, through ports Booking owns: the listings through ListingTerms, the host check through Accounts' roles |
+| [27](0027-an-organisation-is-held-in-accounts-and-its-listings-move-by-listings-alone.md) | An organisation is an Accounts aggregate; Listings moves a listing into one, asking Accounts who owns it through a port, and Accounts keeps the listing ids from Listings' integration event |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

@@ -304,3 +304,23 @@ export class NoListingNamed extends Exception {
     });
   }
 }
+
+export class ListingAlreadyInOrganisation extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'ListingAlreadyInOrganisation',
+      message: 'A listing belongs to one organisation at most',
+    });
+  }
+}
+
+export class NotTheOrganisationOwner extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'NotTheOrganisationOwner',
+      message: 'Only the owner of an organisation moves a listing into it',
+    });
+  }
+}

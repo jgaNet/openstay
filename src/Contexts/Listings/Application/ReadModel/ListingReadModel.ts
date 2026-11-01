@@ -32,4 +32,6 @@ export interface ListingReadModel {
   bookingMode: BookingMode;
   /** Where the host placed the listing, or null until it does. */
   location: LocationFields | null;
+  /** The organisation the listing is in, or null while it is in none (ADR 27). */
+  organisationId: string | null;
 }

@@ -6,7 +6,7 @@ import { SqliteUnitOfWork } from '@Architecture/Infrastructure/SQLite/SqliteUnit
 
 import { localTrackerModule, trackedEventBus } from '@Contexts/Tracker/module.local';
 import { localAccountsModule, sessionTokens } from '@Contexts/Accounts/module.local';
-import { accountRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes';
+import { accountRoutes, organisationRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes';
 import { bearerAuthentication } from '@Contexts/Accounts/Presentation/API/REST/authenticate';
 import { localListingsModule } from '@Contexts/Listings/module.local';
 import { favouriteRoutes, listingRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes';
@@ -71,7 +71,8 @@ export async function createApplication({
     .registerModule(localListingsModule)
     .registerModule(bookingModule)
     .registerModule(createNotificationsModule({ notifyUrl }))
-    .registerRoutes('/accounts', accountRoutes, { accountsModule: localAccountsModule })
+    .registerRoutes('', accountRoutes, { accountsModule: localAccountsModule })
+    .registerRoutes('', organisationRoutes, { accountsModule: localAccountsModule })
     .registerRoutes('', listingRoutes, { listingsModule: localListingsModule })
     .registerRoutes('', favouriteRoutes, { listingsModule: localListingsModule })
     .registerRoutes('', searchRoutes, { bookingModule })

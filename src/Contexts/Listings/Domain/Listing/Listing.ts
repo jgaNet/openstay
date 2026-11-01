@@ -13,6 +13,7 @@ import { BookingWindow, BookingWindowFields } from '@Contexts/Listings/Domain/Li
 import { ArrivalDays, ArrivalDaysFields } from '@Contexts/Listings/Domain/Listing/ArrivalDays';
 import {
   InvalidBookingMode,
+  ListingAlreadyInOrganisation,
   ListingAlreadyPublished,
   ListingArchived,
   ListingNotPublished,
@@ -31,6 +32,7 @@ import {
   ListingDescribedEvent,
   ListingDraftedEvent,
   ListingLocatedEvent,
+  ListingMovedToOrganisationEvent,
   ListingPublishedEvent,
   ListingSuspendedEvent,
   SeasonalPriceSetEvent,
@@ -62,6 +64,8 @@ export interface ListingSnapshot {
   bookingWindow: BookingWindowFields;
   /** The days a stay may start on and end on, each a list of weekdays: every day until the host sets them (ADR 22). */
   arrivalDays: ArrivalDaysFields;
+  /** The organisation the listing was moved into, or null while it is in none (ADR 27). */
+  organisationId: string | null;
   version: number;
 }
 
@@ -82,6 +86,7 @@ interface ListingState {
   discounts: Discounts;
   bookingWindow: BookingWindow;
   arrivalDays: ArrivalDays;
+  organisationId: string | null;
   version: number;
 }
 
@@ -109,6 +114,7 @@ export class Listing extends AggregateRoot {
   #discounts: Discounts;
   #bookingWindow: BookingWindow;
   #arrivalDays: ArrivalDays;
+  #organisationId: string | null;
 
   private constructor(state: ListingState) {
     super(state.id, state.version);
@@ -127,6 +133,7 @@ export class Listing extends AggregateRoot {
     this.#discounts = state.discounts;
     this.#bookingWindow = state.bookingWindow;
     this.#arrivalDays = state.arrivalDays;
+    this.#organisationId = state.organisationId;
   }
 
   /** A host drafts a place: a draft, recorded as drafted. The time is a parameter, so the same input gives the same listing. */
@@ -156,6 +163,7 @@ export class Listing extends AggregateRoot {
       discounts: Discounts.defaults(),
       bookingWindow: BookingWindow.defaults(),
       arrivalDays: ArrivalDays.defaults(),
+      organisationId: null,
       version: 0,
     });
     listing.record(ListingDraftedEvent.set({ listingId: listing._id.value, hostId }));
@@ -218,6 +226,7 @@ export class Listing extends AggregateRoot {
       discounts: discounts.data,
       bookingWindow: bookingWindow.data,
       arrivalDays: arrivalDays.data,
+      organisationId: snapshot.organisationId,
       version: snapshot.version,
     });
   }
@@ -279,6 +288,11 @@ export class Listing extends AggregateRoot {
   }
 
   /** The days a stay may start on and end on, in the order monday … sunday: every day until the host sets them (ADR 22). */
+  /** The organisation this listing is in, or null while it is in none. */
+  get organisationId(): string | null {
+    return this.#organisationId;
+  }
+
   get arrivalDays(): ArrivalDaysFields {
     return this.#arrivalDays.details;
   }
@@ -493,6 +507,22 @@ export class Listing extends AggregateRoot {
     return Result.ok();
   }
 
+  /**
+   * Moves the listing into an organisation, once: a listing already in one is refused, and so is one that is archived. Only its
+   * host moves it. The handler asks Accounts that the caller owns the organisation before this decides the move (ADR 27).
+   */
+  moveToOrganisation({ actorId, organisationId }: { actorId: string; organisationId: string }): IResult<unknown> {
+    const owned = this.ownedBy(actorId);
+    if (owned.isFailure()) return owned;
+
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingArchived());
+    if (this.#organisationId !== null) return Result.fail(new ListingAlreadyInOrganisation());
+
+    this.#organisationId = organisationId;
+    this.record(ListingMovedToOrganisationEvent.set({ ...this.fact(), organisationId }));
+    return Result.ok();
+  }
+
   toSnapshot(): ListingSnapshot {
     return {
       id: this._id.value,
@@ -515,6 +545,7 @@ export class Listing extends AggregateRoot {
         checkInDays: [...this.#arrivalDays.details.checkInDays],
         checkOutDays: [...this.#arrivalDays.details.checkOutDays],
       },
+      organisationId: this.#organisationId,
       version: this.version,
     };
   }

@@ -86,6 +86,13 @@ export const DiscountsBodySchema = {
 } as const;
 
 /** The place of a listing as the host gives it, in degrees: the shape only; the range is the domain's to refuse, behind the 202 (API-BODY-SHAPE, ADR 18). */
+/** The organisation a host moves a listing into: its id, the shape only; whether the caller owns it is the domain's to decide, behind the 202 (API-BODY-SHAPE, ADR 27). */
+export const MoveToOrganisationBodySchema = {
+  type: 'object',
+  required: ['organisationId'],
+  properties: { organisationId: { type: 'string' } },
+} as const;
+
 export const LocationBodySchema = {
   type: 'object',
   required: ['latitude', 'longitude'],
@@ -194,6 +201,7 @@ const ListingItemSchema = {
     houseRules: HouseRulesSchema,
     id: { type: 'string' },
     hostId: { type: 'string' },
+    organisationId: { type: ['string', 'null'] },
     title: { type: 'string' },
     city: { type: 'string' },
     capacity: { type: 'number' },

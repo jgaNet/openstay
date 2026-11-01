@@ -98,6 +98,7 @@ describe('listings', () => {
       id,
       hostId: expect.any(String),
       ...LOFT,
+      organisationId: null,
       minNights: 1,
       maxNights: 365,
       touristTax: 0,

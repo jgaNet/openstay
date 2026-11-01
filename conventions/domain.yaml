@@ -139,7 +139,18 @@ relationships:
     mechanism: owned-port
     why: >-
       Only a host creates and changes a listing, and only Accounts knows who is a host. Listings asks in its own
-      words, through a port it owns (Hosts). Carried by the code since ADR 3.
+      words, through a port it owns (Hosts). Carried by the code since ADR 3. A listing moves into an organisation
+      only for its owner, and only Accounts knows who owns one: Listings asks through a second port it owns
+      (Collaborators), answered by an adapter over Accounts' owner port. Carried by the code since ADR 27.
+  - upstream: Listings
+    downstream: Accounts
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    why: >-
+      An organisation shows the listings it holds, and a listing's move into one is Listings' fact. Listings says
+      it in its public words, ListingMovedToOrganisation in the shared kernel, and Accounts keeps the list it reads
+      from it, so neither context reads the other's tables and Accounts never asks Listings anything. Carried by
+      the code since ADR 27.
   - upstream: Accounts
     downstream: Booking
     patterns: [customer-supplier, anti-corruption-layer]

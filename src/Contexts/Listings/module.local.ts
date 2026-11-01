@@ -1,7 +1,7 @@
 import { Module } from '@Architecture/Application';
 import { SqliteDatabase } from '@Architecture/Infrastructure/SQLite/SqliteDatabase';
 
-import { accountRoles } from '@Contexts/Accounts/module.local';
+import { accountRoles, organisationOwners } from '@Contexts/Accounts/module.local';
 import { ArchiveListingCommandEvent } from '@Contexts/Listings/Application/Commands/ArchiveListing/ArchiveListingCommandEvent';
 import { ArchiveListingCommandHandler } from '@Contexts/Listings/Application/Commands/ArchiveListing/ArchiveListingCommandHandler';
 import { LocateListingCommandEvent } from '@Contexts/Listings/Application/Commands/LocateListing/LocateListingCommandEvent';
@@ -45,6 +45,11 @@ import { ClearSeasonalPricesCommandEvent } from '@Contexts/Listings/Application/
 import { ClearSeasonalPricesCommandHandler } from '@Contexts/Listings/Application/Commands/ClearSeasonalPrices/ClearSeasonalPricesCommandHandler';
 import { GetNightlyPricesQueryHandler } from '@Contexts/Listings/Application/Queries/GetNightlyPrices/GetNightlyPricesQueryHandler';
 import { AccountsHosts } from '@Contexts/Listings/Infrastructure/AccountsHosts';
+import { AccountsCollaborators } from '@Contexts/Listings/Infrastructure/AccountsCollaborators';
+import { MoveListingToOrganisationCommandEvent } from '@Contexts/Listings/Application/Commands/MoveListingToOrganisation/MoveListingToOrganisationCommandEvent';
+import { MoveListingToOrganisationCommandHandler } from '@Contexts/Listings/Application/Commands/MoveListingToOrganisation/MoveListingToOrganisationCommandHandler';
+import { PublishListingMovedToOrganisationHandler } from '@Contexts/Listings/Application/Events/PublishListingMovedToOrganisationHandler';
+import { ListingMovedToOrganisationEvent } from '@Contexts/Listings/Domain/Listing/Events/ListingEvents';
 import { SqliteListings } from '@Contexts/Listings/Infrastructure/SqliteListings';
 import { SqliteFavourites } from '@Contexts/Listings/Infrastructure/SqliteFavourites';
 import { IPublishedListings } from '@Contexts/Listings/Domain/Ports/IPublishedListings';
@@ -52,6 +57,8 @@ import { ITermsOfListings } from '@Contexts/Listings/Domain/Ports/ITermsOfListin
 
 const listings = new SqliteListings(SqliteDatabase.shared);
 const hosts = new AccountsHosts(accountRoles);
+// Whether a caller owns the organisation a listing moves into: Accounts says, through the port Listings owns (ADR 27).
+const collaborators = new AccountsCollaborators(organisationOwners);
 // The favourites are in the same database as the listings they point at, so the list is read through a join (ADR 17).
 const favourites = new SqliteFavourites(SqliteDatabase.shared);
 
@@ -87,6 +94,13 @@ export const localListingsModule = new Module({
     { event: SetArrivalDaysCommandEvent, handlers: [new SetArrivalDaysCommandHandler(listings)] },
     { event: FavouriteListingCommandEvent, handlers: [new FavouriteListingCommandHandler(listings, favourites)] },
     { event: UnfavouriteListingCommandEvent, handlers: [new UnfavouriteListingCommandHandler(favourites)] },
+    {
+      event: MoveListingToOrganisationCommandEvent,
+      handlers: [new MoveListingToOrganisationCommandHandler(listings, collaborators)],
+    },
+  ],
+  domainEvents: [
+    { event: ListingMovedToOrganisationEvent, handlers: [new PublishListingMovedToOrganisationHandler()] },
   ],
   queries: [
     new GetListingQueryHandler(listings),

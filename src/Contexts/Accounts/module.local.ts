@@ -1,18 +1,27 @@
 import { Module } from '@Architecture/Application';
 import { SqliteDatabase } from '@Architecture/Infrastructure/SQLite/SqliteDatabase';
+import { ListingMovedToOrganisationIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ListingIntegrationEvents';
 
 import { SignUpCommandEvent } from '@Contexts/Accounts/Application/Commands/SignUp/SignUpCommandEvent';
 import { SignUpCommandHandler } from '@Contexts/Accounts/Application/Commands/SignUp/SignUpCommandHandler';
+import { CreateOrganisationCommandEvent } from '@Contexts/Accounts/Application/Commands/CreateOrganisation/CreateOrganisationCommandEvent';
+import { CreateOrganisationCommandHandler } from '@Contexts/Accounts/Application/Commands/CreateOrganisation/CreateOrganisationCommandHandler';
 import { GetMyAccountQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyAccount/GetMyAccountQueryHandler';
 import { SignInQueryHandler } from '@Contexts/Accounts/Application/Queries/SignIn/SignInQueryHandler';
+import { GetOrganisationQueryHandler } from '@Contexts/Accounts/Application/Queries/GetOrganisation/GetOrganisationQueryHandler';
+import { GetMyOrganisationsQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyOrganisations/GetMyOrganisationsQueryHandler';
+import { RecordListingInOrganisationHandler } from '@Contexts/Accounts/Application/Events/RecordListingInOrganisationHandler';
 import { ScryptPasswordHasher } from '@Contexts/Accounts/Infrastructure/ScryptPasswordHasher';
 import { SignedSessionTokens } from '@Contexts/Accounts/Infrastructure/SignedSessionTokens';
 import { SqliteAccounts } from '@Contexts/Accounts/Infrastructure/SqliteAccounts';
+import { SqliteOrganisations } from '@Contexts/Accounts/Infrastructure/SqliteOrganisations';
 import { IAccountContacts } from '@Contexts/Accounts/Domain/Ports/IAccountContacts';
 import { IAccountRoles } from '@Contexts/Accounts/Domain/Ports/IAccountRoles';
+import { IOrganisationOwners } from '@Contexts/Accounts/Domain/Ports/IOrganisationOwners';
 
 const database = SqliteDatabase.shared;
 const accounts = new SqliteAccounts(database);
+const organisations = new SqliteOrganisations(database);
 const passwordHasher = new ScryptPasswordHasher();
 
 /** The key that signs the tokens: made once and kept in the database, so a token outlives a restart. */
@@ -24,6 +33,9 @@ export const accountRoles: IAccountRoles = accounts;
 /** What another context reads of an account's contact details: the email its owner signed up with (ADR 10). */
 export const accountContacts: IAccountContacts = accounts;
 
+/** Who owns an organisation: the read port Listings asks through, to decide a move into one (ADR 27). */
+export const organisationOwners: IOrganisationOwners = organisations;
+
 export const localAccountsModule = new Module({
   name: 'Accounts',
   commands: [
@@ -31,6 +43,21 @@ export const localAccountsModule = new Module({
       event: SignUpCommandEvent,
       handlers: [new SignUpCommandHandler(accounts, passwordHasher)],
     },
+    {
+      event: CreateOrganisationCommandEvent,
+      handlers: [new CreateOrganisationCommandHandler(organisations)],
+    },
   ],
-  queries: [new GetMyAccountQueryHandler(accounts), new SignInQueryHandler(accounts, passwordHasher, sessionTokens)],
+  queries: [
+    new GetMyAccountQueryHandler(accounts),
+    new SignInQueryHandler(accounts, passwordHasher, sessionTokens),
+    new GetOrganisationQueryHandler(organisations),
+    new GetMyOrganisationsQueryHandler(organisations),
+  ],
+  integrationEvents: [
+    {
+      event: ListingMovedToOrganisationIntegrationEvent,
+      handlers: [new RecordListingInOrganisationHandler(organisations)],
+    },
+  ],
 });
