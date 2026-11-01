@@ -4,3 +4,5 @@ export * from '@Contexts/Booking/Application/Commands/UnblockNights/UnblockNight
 export * from '@Contexts/Booking/Application/Commands/UnblockNights/UnblockNightsCommandHandler';
 export * from '@Contexts/Booking/Application/Commands/QuoteStay/QuoteStayCommandEvent';
 export * from '@Contexts/Booking/Application/Commands/QuoteStay/QuoteStayCommandHandler';
+export * from '@Contexts/Booking/Application/Commands/BookStay/BookStayCommandEvent';
+export * from '@Contexts/Booking/Application/Commands/BookStay/BookStayCommandHandler';

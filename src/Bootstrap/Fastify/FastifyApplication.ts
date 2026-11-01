@@ -101,6 +101,7 @@ export class FastifyApplication extends Application {
         allowedHeaders: [
           'authorization',
           'content-type',
+          'idempotency-key',
           'hx-request',
           'hx-target',
           'hx-trigger',

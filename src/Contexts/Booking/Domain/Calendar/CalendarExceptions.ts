@@ -1,6 +1,6 @@
 import { Exception } from '@Architecture/Domain';
 
-type CalendarRule = 'EmptyRange' | 'RangeTooLong' | 'NotTheListingHost';
+type CalendarRule = 'EmptyRange' | 'RangeTooLong' | 'NotTheListingHost' | 'NightsBooked';
 
 /** Every refusal of a listing's calendar, one `type` per rule. */
 export class CalendarException extends Exception {
@@ -24,5 +24,11 @@ export class RangeTooLong extends CalendarException {
 export class NotTheListingHost extends CalendarException {
   constructor(listingId: string) {
     super('NotTheListingHost', "Only its host changes a listing's calendar", { listingId });
+  }
+}
+
+export class NightsBooked extends CalendarException {
+  constructor(listingId: string, nights: string[]) {
+    super('NightsBooked', 'A host does not block a night a booking took', { listingId, nights });
   }
 }

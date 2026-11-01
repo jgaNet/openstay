@@ -9,7 +9,12 @@ import { accountRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes';
 import { localListingsModule } from '@Contexts/Listings/module.local';
 import { listingRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes';
 import { localBookingModule } from '@Contexts/Booking/module.local';
-import { calendarRoutes, quoteRoutes, searchRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes';
+import {
+  bookingRoutes,
+  calendarRoutes,
+  quoteRoutes,
+  searchRoutes,
+} from '@Contexts/Booking/Presentation/API/REST/Routes';
 import { localNotificationsModule } from '@Contexts/Notifications/module.local';
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
 
@@ -61,7 +66,8 @@ export async function createApplication({
     // (storm host-calendar), and a quote is Booking's own (storm quote).
     .registerRoutes('/', searchRoutes, { bookingModule: localBookingModule })
     .registerRoutes('/', calendarRoutes, { bookingModule: localBookingModule })
-    .registerRoutes('/', quoteRoutes, { bookingModule: localBookingModule });
+    .registerRoutes('/', quoteRoutes, { bookingModule: localBookingModule })
+    .registerRoutes('/', bookingRoutes, { bookingModule: localBookingModule });
 
   await app.startModules();
   // What a previous run made durable and did not publish goes out now (ADR 24): nothing, with

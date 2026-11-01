@@ -15,3 +15,10 @@ export class NightsUnblockedEvent extends DomainEvent<{
   to: string;
   nights: string[];
 }> {}
+
+/** A booking took these nights of the listing: nobody else can book them, and its host cannot block them. */
+export class NightsTakenEvent extends DomainEvent<{
+  listingId: string;
+  bookingId: string;
+  nights: string[];
+}> {}
