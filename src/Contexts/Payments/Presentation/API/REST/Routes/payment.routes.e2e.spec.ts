@@ -101,9 +101,14 @@ describe('paying a booking over the API', () => {
   };
 
   /** A provider webhook, signed as the provider signs it: HMAC-SHA256 of `<t>.<body>`. */
-  const webhook = async (api: string, type: string, data: Record<string, unknown>) => {
+  const webhook = async (
+    api: string,
+    type: string,
+    data: Record<string, unknown>,
+    eventId: string = `evt_${type}_${Math.random()}`,
+  ) => {
     const raw = JSON.stringify({
-      id: `evt_${type}_${Math.random()}`,
+      id: eventId,
       type,
       created: Math.floor(Date.now() / 1000),
       data,
@@ -290,6 +295,94 @@ describe('paying a booking over the API', () => {
       status: 'paid',
       amount: due.body.total,
       fee: 317,
+    });
+  });
+
+  it('a webhook the provider sends again, with the same event id, changes nothing; a word that comes late does not undo a success', async () => {
+    const api = await boot();
+    const host = await tokenFor(api, 'twice-host@example.test', ['host']);
+    const traveller = await tokenFor(api, 'twice-traveller@example.test', ['traveller']);
+    const id = await listing(api, host);
+    const bookingId = (await bookStay(api, traveller, id, 40, 42)).body.id as string;
+    const due = await readPayment(api, traveller, bookingId);
+    const paid = await call(api, 'POST', `/bookings/${bookingId}/pay`, undefined, traveller);
+    const providerPaymentId = paid.body.paymentId as string;
+    const actionUrl = 'https://bank.test/authenticate/twice';
+
+    const asked = { id: providerPaymentId, status: 'requires_action', actionUrl };
+    expect((await webhook(api, 'payment.requires_action', asked, 'evt_asked_1')).status).toBe(200);
+    expect((await webhook(api, 'payment.requires_action', asked, 'evt_asked_1')).status).toBe(200);
+
+    const succeeded = { id: providerPaymentId, status: 'succeeded', fee: 317 };
+    expect((await webhook(api, 'payment.succeeded', succeeded, 'evt_succeeded_1')).status).toBe(200);
+    // Delivered again, as after a crash that came after the change: the same event, so the same answer and no change.
+    expect((await webhook(api, 'payment.succeeded', succeeded, 'evt_succeeded_1')).status).toBe(200);
+    // The request for action arrives after the success, with an id of its own: it is a word about a payment that moved past it.
+    expect((await webhook(api, 'payment.requires_action', asked, 'evt_asked_late')).status).toBe(200);
+    // A failure that arrives after the success changes nothing either.
+    const failed = { id: providerPaymentId, status: 'failed', reason: 'card declined' };
+    expect((await webhook(api, 'payment.failed', failed, 'evt_failed_late')).status).toBe(200);
+
+    expect((await call(api, 'GET', `/bookings/${bookingId}`, undefined, traveller)).body.payment).toEqual({
+      status: 'paid',
+      amount: due.body.total,
+      fee: 317,
+    });
+  });
+
+  it('a webhook delivered again after a newer payment is under way does not start over: the newer payment stays under way', async () => {
+    const api = await boot();
+    const host = await tokenFor(api, 'redo-host@example.test', ['host']);
+    const traveller = await tokenFor(api, 'redo-traveller@example.test', ['traveller']);
+    const id = await listing(api, host);
+    const bookingId = (await bookStay(api, traveller, id, 40, 42)).body.id as string;
+    await readPayment(api, traveller, bookingId);
+    const first = await call(api, 'POST', `/bookings/${bookingId}/pay`, undefined, traveller);
+    const failed = { id: first.body.paymentId, status: 'failed', reason: 'card declined' };
+    expect((await webhook(api, 'payment.failed', failed, 'evt_failed_first')).status).toBe(200);
+    const second = await call(api, 'POST', `/bookings/${bookingId}/pay`, undefined, traveller);
+
+    expect((await webhook(api, 'payment.failed', failed, 'evt_failed_first')).status).toBe(200);
+
+    expect((await call(api, 'GET', `/bookings/${bookingId}`, undefined, traveller)).body.payment).toMatchObject({
+      status: 'pending',
+    });
+    expect((await call(api, 'POST', `/bookings/${bookingId}/pay`, undefined, traveller)).body.paymentId).toBe(
+      second.body.paymentId,
+    );
+    expect(payments).toHaveLength(2);
+  });
+
+  it('a webhook about a payment nobody here knows is answered 2xx and changes nothing; a forged one is refused with 400 and changes nothing', async () => {
+    const api = await boot();
+    const host = await tokenFor(api, 'unknown-host@example.test', ['host']);
+    const traveller = await tokenFor(api, 'unknown-traveller@example.test', ['traveller']);
+    const id = await listing(api, host);
+    const bookingId = (await bookStay(api, traveller, id, 40, 42)).body.id as string;
+    await readPayment(api, traveller, bookingId);
+    const paid = await call(api, 'POST', `/bookings/${bookingId}/pay`, undefined, traveller);
+
+    expect(
+      (await webhook(api, 'payment.succeeded', { id: 'pay_of_another_platform', status: 'succeeded', fee: 1 })).status,
+    ).toBe(200);
+
+    const raw = JSON.stringify({
+      id: 'evt_forged',
+      type: 'payment.succeeded',
+      created: Math.floor(Date.now() / 1000),
+      data: { id: paid.body.paymentId, status: 'succeeded', fee: 1 },
+    });
+    const t = Math.floor(Date.now() / 1000);
+    const forged = createHmac('sha256', 'not-the-secret').update(`${t}.${raw}`).digest('hex');
+    const refused = await fetch(`${api}/payments/webhook`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'provider-signature': `t=${t},v1=${forged}` },
+      body: raw,
+    });
+    expect(refused.status).toBe(400);
+
+    expect((await call(api, 'GET', `/bookings/${bookingId}`, undefined, traveller)).body.payment).toMatchObject({
+      status: 'pending',
     });
   });
 

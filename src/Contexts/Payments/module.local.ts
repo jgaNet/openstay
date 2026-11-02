@@ -24,6 +24,7 @@ import { AccountsHosts } from '@Contexts/Payments/Infrastructure/Accounts/Accoun
 import { HttpPaymentProvider } from '@Contexts/Payments/Infrastructure/Http/HttpPaymentProvider';
 import { SqlitePaymentQueries } from '@Contexts/Payments/Infrastructure/Sqlite/SqlitePaymentQueries';
 import { SqlitePaymentRepository } from '@Contexts/Payments/Infrastructure/Sqlite/SqlitePaymentRepository';
+import { SqliteProviderEvents } from '@Contexts/Payments/Infrastructure/Sqlite/SqliteProviderEvents';
 import { SqlitePayoutAccountQueries } from '@Contexts/Payments/Infrastructure/Sqlite/SqlitePayoutAccountQueries';
 import { SqlitePayoutAccountRepository } from '@Contexts/Payments/Infrastructure/Sqlite/SqlitePayoutAccountRepository';
 
@@ -33,6 +34,9 @@ const payoutAccountQueries = new SqlitePayoutAccountQueries(applicationDatabase)
 
 /** Payments are written once, in the application's database, with the booking's total as it was confirmed. */
 const payments = new SqlitePaymentRepository(applicationDatabase);
+
+/** The provider's events applied so far, by id: a delivery of one already heard changes nothing (docs/adr/0031-webhooks-as-they-come.md). */
+const providerEvents = new SqliteProviderEvents(applicationDatabase);
 
 /** What Booking reads of a booking's payment, answered from committed rows (docs/adr/0029-paying-a-booking.md). */
 export const paymentQueries = new SqlitePaymentQueries(applicationDatabase);
@@ -57,11 +61,11 @@ export const localPaymentsModule = new Module({
     },
     {
       event: ApplyProviderEventEventCommandEvent,
-      handlers: [new ApplyProviderEventCommandHandler(payoutAccounts)],
+      handlers: [new ApplyProviderEventCommandHandler(payoutAccounts, providerEvents)],
     },
     {
       event: ApplyProviderPaymentEventEventCommandEvent,
-      handlers: [new ApplyProviderPaymentEventCommandHandler(payments)],
+      handlers: [new ApplyProviderPaymentEventCommandHandler(payments, providerEvents)],
     },
     {
       event: PayBookingCommandEvent,

@@ -2,6 +2,7 @@ import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
 
 import { ApplyProviderPaymentEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderPaymentEvent/ApplyProviderPaymentEventEventCommandEvent';
+import { IProviderEvents } from '@Contexts/Payments/Application/Ports/IProviderEvents';
 import { IPaymentRepository } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentRepository';
 import { Payment } from '@Contexts/Payments/Domain/Payment/Payment';
 
@@ -11,9 +12,16 @@ import { Payment } from '@Contexts/Payments/Domain/Payment/Payment';
  * the provider's fee; and `payment.failed` makes it due again, when it is the payment under way. Any other event, a payment
  * nobody here knows and a body that does not say what it must are ignored, not refused: the provider is told it was
  * handled, and sends nothing again.
+ *
+ * Each event is applied once (docs/adr/0031-webhooks-as-they-come.md): its id is recorded in the transaction that applies
+ * it, so a delivery of an event already heard changes nothing. A payment nobody knows records nothing, so that a delivery
+ * after the payment is opened can still be applied.
  */
 export class ApplyProviderPaymentEventCommandHandler extends CommandHandler<ApplyProviderPaymentEventEventCommandEvent> {
-  constructor(private readonly payments: IPaymentRepository) {
+  constructor(
+    private readonly payments: IPaymentRepository,
+    private readonly events: IProviderEvents,
+  ) {
     super();
   }
 
@@ -21,8 +29,8 @@ export class ApplyProviderPaymentEventCommandHandler extends CommandHandler<Appl
     event: ApplyProviderPaymentEventEventCommandEvent,
     context: ExecutionContext,
   ): Promise<IResult<unknown>> {
-    const { type, data } = event.payload;
-    if (typeof data !== 'object' || data === null) return Result.ok();
+    const { id: eventId, type, data } = event.payload;
+    if (typeof eventId !== 'string' || typeof data !== 'object' || data === null) return Result.ok();
 
     const { id, fee, reason, actionUrl } = data as {
       id?: unknown;
@@ -37,6 +45,8 @@ export class ApplyProviderPaymentEventCommandHandler extends CommandHandler<Appl
 
     const payment = await this.payments.findByProviderPayment(id);
     if (!payment) return Result.ok();
+
+    if (!(await this.events.recordOnce(eventId, type))) return Result.ok();
 
     const told: IResult = this.tell(payment, { type, id, fee, reason, actionUrl });
     return this.keep(payment, told, context);

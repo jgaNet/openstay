@@ -34,6 +34,7 @@ why, what it costs, and when to revisit it.
 | [28](0028-payout-accounts-and-the-provider-port.md) | Payout accounts, the provider behind a port Payments owns, and the webhook's signature |
 | [29](0029-paying-a-booking.md) | Paying a booking: the payment due from the confirmation, the provider's word alone, and the paid fact Booking keeps |
 | [30](0030-strong-authentication.md) | Strong authentication: a payment the traveller must act on at the provider, with its action url kept and answered |
+| [31](0031-webhooks-as-they-come.md) | Webhooks, as they come: each applied event recorded by its id, in the transaction that applies it |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link
