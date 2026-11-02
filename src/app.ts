@@ -23,6 +23,7 @@ import { PayoutAccounts } from './payments/payout-accounts';
 import { BookingPayments, checkPaymentTtl, DEFAULT_PAYMENT_TTL_SECONDS } from './payments/booking-payments';
 import { paymentWebhookRoutes, payoutAccountRoutes } from './payments/routes';
 import { Refunds } from './payments/refunds';
+import { refundRoutes } from './payments/refund-routes';
 import { WebhookEvents } from './payments/webhook-events';
 import { lapseUnpaid } from './bookings/expiry';
 import { inTransaction } from './transactions';
@@ -148,6 +149,12 @@ export async function createApplication({
       await routes.register(hostRoutes, { accounts, listings, dashboard });
       await routes.register(organisationRoutes, { accounts, organisations });
       await routes.register(payoutAccountRoutes, { accounts, payoutAccounts, provider });
+      await routes.register(refundRoutes, {
+        accounts,
+        bookings,
+        refunds,
+        afterChange: () => jobs.nudge(),
+      });
       await routes.register(paymentWebhookRoutes, {
         payoutAccounts,
         bookingPayments,

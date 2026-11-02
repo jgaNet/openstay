@@ -16,7 +16,23 @@ export interface ProviderRefundEvent {
 /** A refund's status as a booking reads it: `owed` (not yet asked), `pending` (asked, not yet said succeeded), or `refunded`. */
 export type BookingRefundStatus = 'owed' | 'pending' | 'refunded';
 
-/** The payment rows `send` works from: a payment that succeeded, its booking's state, and what was already refunded of it. */
+/** A refund's status as its readers list it: `pending` (asked, not yet said succeeded), `refunded`, or `failed` (said so by the provider). */
+export type ListedRefundStatus = 'pending' | 'refunded' | 'failed';
+
+/**
+ * A refund as a booking's readers see it: its amount in cents, its reason (`null` for the refund a cancellation or a lapse
+ * makes), the account that refunded (`null` for that same automatic refund), its status, and when it was made.
+ */
+export interface RefundRead {
+  id: string;
+  amount: number;
+  reason: string | null;
+  by: string | null;
+  status: ListedRefundStatus;
+  at: string;
+}
+
+/** The payment rows `send` works from: a payment that succeeded, its booking's state, and what was already refunded of it automatically. */
 interface PaidRow {
   id: string;
   booking_id: string;
@@ -29,11 +45,20 @@ interface PaidRow {
 /**
  * What is still to refund of a paid payment, in cents. A payment of a lapsed booking is refunded in full. A payment of a
  * cancelled booking is refunded what the cancellation left refundable, or what was paid if less. Either way, what was already
- * refunded is taken off, so the total never exceeds what was paid.
+ * refunded automatically is taken off. A refund a host gave (see `hostRefund`) is on top of this, and never takes it off.
  */
 function stillOwed(row: PaidRow): number {
-  const due = row.booking_status === 'lapsed' ? row.amount : Math.min(row.refundable ?? 0, row.amount);
-  return due - row.refunded;
+  return dueOf(row.booking_status, row.amount, row.refundable) - row.refunded;
+}
+
+/**
+ * What a payment of a booking owes back by the cancellation or the lapse, in cents: all of it for a lapsed booking; for a
+ * cancelled one, its refundable amount or what was paid if less; nothing for any other booking.
+ */
+function dueOf(status: string, paid: number, refundable: number | null): number {
+  if (status === 'lapsed') return paid;
+  if (status === 'cancelled') return Math.min(refundable ?? 0, paid);
+  return 0;
 }
 
 /** The amount refunded so far for a booking: the refunds the provider said succeeded. */
@@ -47,8 +72,9 @@ export function refundedOf(database: DatabaseSync, bookingId: string): number {
 /**
  * What a cancelled booking's refund reads, as `{ amount, status }`. A booking with no succeeded payment has nothing to refund
  * through the application: it is `owed` the refundable amount, as the cancellation left it. A paid one is owed its refundable
- * amount, or what was paid if less. It reads `refunded` only once the refunds of that amount have succeeded at the provider,
- * `pending` while a refund is asked for or under way, and `owed` otherwise (a zero amount is owed nothing, and sends nothing).
+ * amount, or what was paid if less. It reads `refunded` only once the automatic refunds of that amount have succeeded at the
+ * provider, `pending` while one is asked for or under way, and `owed` otherwise (a zero amount is owed nothing, and sends nothing).
+ * A refund a host gave is not this refund, and does not count towards it.
  */
 export function refundStateOf(
   database: DatabaseSync,
@@ -67,23 +93,43 @@ export function refundStateOf(
   if (amount === 0) {
     return { amount, status: 'owed' };
   }
-  if (refundedOf(database, bookingId) >= amount) {
+  const automatic = database
+    .prepare(
+      "SELECT COALESCE(SUM(amount), 0) AS total FROM refunds WHERE booking_id = ? AND by_account IS NULL AND status = 'succeeded'",
+    )
+    .get(bookingId) as unknown as { total: number };
+  if (automatic.total >= amount) {
     return { amount, status: 'refunded' };
   }
   const live = database
-    .prepare("SELECT 1 FROM refunds WHERE booking_id = ? AND status IN ('opening', 'pending')")
+    .prepare("SELECT 1 FROM refunds WHERE booking_id = ? AND by_account IS NULL AND status IN ('opening', 'pending')")
     .get(bookingId);
   return { amount, status: live === undefined ? 'owed' : 'pending' };
 }
 
+/** The status of a stored refund as its readers list it: opening and pending both read as `pending`. */
+function listedStatusOf(status: RefundStatus): ListedRefundStatus {
+  if (status === 'succeeded') return 'refunded';
+  if (status === 'failed') return 'failed';
+  return 'pending';
+}
+
 /**
- * The refunds of paid bookings that were lapsed or cancelled. A payment that succeeds for a lapsed booking is refunded in full;
- * a paid booking that is cancelled is refunded its refundable amount, or what was paid if less (see `stillOwed`). `send` opens a
- * refund, of what is still owed, for each such payment that has no live refund (one opening or pending), and asks the provider
- * for every refund not yet answered. A request the provider refuses leaves its refund opening, and the next `send` asks again
- * with the same key, so the provider makes one refund however many times it is asked. A refund the provider reports failed
- * leaves its payment without a live refund, so the next `send` asks again, for a new refund. A refund the provider reports
- * succeeded counts towards what was refunded, so nothing is refunded twice.
+ * The refunds of paid bookings. Two kinds are kept, in the same table. An automatic one (no `by`) is made for a payment of a
+ * booking that was lapsed or cancelled: a payment that succeeds for a lapsed booking is refunded in full; a paid booking that is
+ * cancelled is refunded its refundable amount, or what was paid if less (see `stillOwed`). A host's one (`by` set, see
+ * `hostRefund`) is an amount the host chose, for any booking.
+ *
+ * `send` opens an automatic refund, of what is still owed, for each such payment that has no live automatic refund (one opening
+ * or pending), and asks the provider for every refund not yet answered, of either kind. A request the provider refuses leaves
+ * its refund opening, and the next `send` asks again with the same key, so the provider makes one refund however many times it is
+ * asked. A refund the provider reports failed leaves an automatic refund's payment without a live one, so the next `send` asks
+ * again, for a new refund; a host's failed refund is asked again at once, as a new refund of the same amount, reason and account.
+ * A refund the provider reports succeeded counts towards what was refunded, so nothing is refunded twice.
+ *
+ * All the refunds of a booking together never exceed what was paid. `hostRefund` checks this with what the booking's
+ * cancellation or lapse still owes back counted in (see `committed`), so a host's refund never takes money the automatic one
+ * is owed.
  */
 export class Refunds {
   constructor(
@@ -103,28 +149,30 @@ export class Refunds {
           .prepare(
             `SELECT p.id, p.booking_id, p.amount, b.status AS booking_status, b.refundable,
                     (SELECT COALESCE(SUM(r.amount), 0) FROM refunds r
-                      WHERE r.payment_id = p.id AND r.status = 'succeeded') AS refunded
+                      WHERE r.payment_id = p.id AND r.status = 'succeeded' AND r.by_account IS NULL) AS refunded
                FROM payments p JOIN bookings b ON b.id = p.booking_id
               WHERE p.status = 'succeeded' AND b.status IN ('lapsed', 'cancelled')
-                AND NOT EXISTS (SELECT 1 FROM refunds r WHERE r.payment_id = p.id AND r.status IN ('opening', 'pending'))
+                AND NOT EXISTS (SELECT 1 FROM refunds r
+                                 WHERE r.payment_id = p.id AND r.by_account IS NULL AND r.status IN ('opening', 'pending'))
               ORDER BY p.rowid`,
           )
           .all() as unknown as PaidRow[];
         const open = this.database.prepare(
-          'INSERT INTO refunds (id, payment_id, booking_id, provider_id, amount, status, created_at) VALUES (?, ?, ?, NULL, ?, ?, ?)',
+          `INSERT INTO refunds (id, payment_id, booking_id, provider_id, amount, reason, by_account, status, created_at)
+           VALUES (?, ?, ?, NULL, ?, NULL, NULL, 'opening', ?)`,
         );
         const at = new Date().toISOString();
         for (const payment of paid) {
           const amount = stillOwed(payment);
           if (amount > 0) {
-            open.run(randomUUID(), payment.id, payment.booking_id, amount, 'opening', at);
+            open.run(randomUUID(), payment.id, payment.booking_id, amount, at);
           }
         }
         return this.database
           .prepare(
             `SELECT r.id, r.booking_id, r.amount, p.provider_id AS payment_provider_id
                FROM refunds r JOIN payments p ON p.id = r.payment_id
-              WHERE r.status = 'opening' ORDER BY r.created_at, r.id`,
+              WHERE r.status = 'opening' ORDER BY r.created_at, r.rowid`,
           )
           .all() as unknown as {
           id: string;
@@ -153,16 +201,126 @@ export class Refunds {
   }
 
   /**
+   * Opens a refund of `amount` cents of a booking's paid payment, given by `accountId` (a host or a manager of the listing) with
+   * `reason`. It is refused (409) when the refunds of the booking would come to more than was paid, this one included; a booking
+   * with nothing paid is refused the same way. The check and the insert are one immediate transaction, so of two refunds made at
+   * the same moment that together would exceed what was paid, the second is refused. Answers the refund's id. `send` asks the
+   * provider for it.
+   */
+  hostRefund(bookingId: string, amount: number, reason: string, accountId: string): string {
+    return inTransaction(
+      this.database,
+      () => {
+        const payment = this.database
+          .prepare("SELECT id, amount FROM payments WHERE booking_id = ? AND status = 'succeeded'")
+          .get(bookingId) as unknown as { id: string; amount: number } | undefined;
+        if (payment === undefined || this.committed(bookingId, payment) + amount > payment.amount) {
+          throw new Refusal(409, 'the refunds of the booking would come to more than was paid');
+        }
+        const id = randomUUID();
+        this.database
+          .prepare(
+            `INSERT INTO refunds (id, payment_id, booking_id, provider_id, amount, reason, by_account, status, created_at)
+             VALUES (?, ?, ?, NULL, ?, ?, ?, 'opening', ?)`,
+          )
+          .run(id, payment.id, bookingId, amount, reason, accountId, new Date().toISOString());
+        return id;
+      },
+      'IMMEDIATE',
+    );
+  }
+
+  /**
+   * What the refunds of a paid payment already commit, in cents: the host's refunds not failed, and the automatic ones not
+   * failed or what the cancellation or lapse still owes, whichever is more. The automatic ones still owed are not made yet,
+   * but they are money the booking has promised back, so a host's refund may not take it.
+   */
+  private committed(bookingId: string, payment: { id: string; amount: number }): number {
+    const booking = this.database
+      .prepare('SELECT status, refundable FROM bookings WHERE id = ?')
+      .get(bookingId) as unknown as { status: string; refundable: number | null };
+    const taken = this.database
+      .prepare(
+        `SELECT COALESCE(SUM(CASE WHEN by_account IS NULL THEN amount ELSE 0 END), 0) AS automatic,
+                COALESCE(SUM(CASE WHEN by_account IS NULL THEN 0 ELSE amount END), 0) AS hosts
+           FROM refunds WHERE payment_id = ? AND status <> 'failed'`,
+      )
+      .get(payment.id) as unknown as { automatic: number; hosts: number };
+    const due = dueOf(booking.status, payment.amount, booking.refundable);
+    return taken.hosts + Math.max(taken.automatic, due);
+  }
+
+  /** The refunds of a booking, oldest first, as its readers see them (see `RefundRead`). */
+  listOf(bookingId: string): RefundRead[] {
+    const rows = this.database
+      .prepare(
+        `SELECT id, amount, reason, by_account, status, created_at FROM refunds
+          WHERE booking_id = ? ORDER BY created_at, rowid`,
+      )
+      .all(bookingId) as unknown as {
+      id: string;
+      amount: number;
+      reason: string | null;
+      by_account: string | null;
+      status: RefundStatus;
+      created_at: string;
+    }[];
+    return rows.map(row => ({
+      id: row.id,
+      amount: row.amount,
+      reason: row.reason,
+      by: row.by_account,
+      status: listedStatusOf(row.status),
+      at: row.created_at,
+    }));
+  }
+
+  /**
    * Applies the provider's report of a refund: `succeeded`, or `failed`. It reaches the refund it is about, a live one of the
    * payment the event names (by the provider's id, or still without one): a refund not held, or no longer live, changes nothing.
+   * A host's refund reported failed is asked again: a new refund of the same amount, reason and account is opened in the same
+   * transaction, so what the booking's refunds come to does not change while it waits to be asked.
    */
   applyReport(report: ProviderRefundEvent, outcome: 'succeeded' | 'failed'): void {
-    this.database
-      .prepare(
-        `UPDATE refunds SET status = ?, provider_id = ?
-          WHERE status IN ('opening', 'pending') AND (provider_id IS NULL OR provider_id = ?)
-            AND payment_id = (SELECT id FROM payments WHERE provider_id = ?)`,
-      )
-      .run(outcome, report.id, report.id, report.payment);
+    inTransaction(
+      this.database,
+      () => {
+        const held = this.database
+          .prepare(
+            `SELECT id, payment_id, booking_id, amount, reason, by_account FROM refunds
+              WHERE status IN ('opening', 'pending') AND (provider_id IS NULL OR provider_id = ?)
+                AND payment_id = (SELECT id FROM payments WHERE provider_id = ?)`,
+          )
+          .all(report.id, report.payment) as unknown as {
+          id: string;
+          payment_id: string;
+          booking_id: string;
+          amount: number;
+          reason: string | null;
+          by_account: string | null;
+        }[];
+        const settle = this.database.prepare('UPDATE refunds SET status = ?, provider_id = ? WHERE id = ?');
+        const reopen = this.database.prepare(
+          `INSERT INTO refunds (id, payment_id, booking_id, provider_id, amount, reason, by_account, status, created_at)
+           VALUES (?, ?, ?, NULL, ?, ?, ?, 'opening', ?)`,
+        );
+        const at = new Date().toISOString();
+        for (const refund of held) {
+          settle.run(outcome, report.id, refund.id);
+          if (outcome === 'failed' && refund.by_account !== null) {
+            reopen.run(
+              randomUUID(),
+              refund.payment_id,
+              refund.booking_id,
+              refund.amount,
+              refund.reason,
+              refund.by_account,
+              at,
+            );
+          }
+        }
+      },
+      'IMMEDIATE',
+    );
   }
 }

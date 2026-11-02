@@ -434,7 +434,7 @@ export class Bookings {
   }
 
   /** The booking row, when `viewerId` may see it (see `get`). Anyone else, or an unknown id, gets a 404. */
-  private visible(id: string, viewerId: string): Row {
+  visible(id: string, viewerId: string): Row {
     const row = this.database.prepare('SELECT * FROM bookings WHERE id = ?').get(id) as unknown as Row | undefined;
     if (!row || (row.traveller_id !== viewerId && this.listings.standingOn(row.listing_id, viewerId) === undefined)) {
       throw new Refusal(404, 'there is no such booking');
@@ -446,7 +446,7 @@ export class Bookings {
    * Whether `viewerId` decides the requests of a booking, and cancels it as its host: the host of its listing or a manager
    * of the listing's organisation. A traveller decides nothing of its own booking, even when it manages the listing.
    */
-  private decides(row: Row, viewerId: string): boolean {
+  decides(row: Row, viewerId: string): boolean {
     if (row.traveller_id === viewerId) {
       return false;
     }

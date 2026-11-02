@@ -212,9 +212,10 @@ export function openDatabase(path: string, paymentTtlSeconds = DEFAULT_PAYMENT_T
       type TEXT NOT NULL,
       received_at TEXT NOT NULL
     );
-    -- A refund of the whole of a payment made after its booking lapsed, asked of the provider with the booking as its
-    -- reference. Its status is opening (not yet answered with its id), pending (under way at the provider), succeeded or
-    -- failed. A payment has at most one live refund (opening, pending or succeeded); a failed one leaves the way to ask again.
+    -- A refund of a payment, asked of the provider with the booking as its reference. Its status is opening (not yet answered
+    -- with its id), pending (under way at the provider), succeeded or failed. An automatic refund (by_account NULL) is the one a
+    -- lapse or a cancellation makes: a payment has at most one live automatic refund (opening or pending), and a failed one
+    -- leaves the way to ask again. A host's refund (by_account set, with its reason) is one the host chose, of any paid booking.
     CREATE TABLE IF NOT EXISTS refunds (
       id TEXT PRIMARY KEY,
       payment_id TEXT NOT NULL REFERENCES payments(id),
@@ -225,6 +226,7 @@ export function openDatabase(path: string, paymentTtlSeconds = DEFAULT_PAYMENT_T
       created_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS refunds_by_payment ON refunds (payment_id);
+    CREATE INDEX IF NOT EXISTS refunds_by_booking ON refunds (booking_id, created_at);
     -- Dropped and made again, so a database made before requires_action was a status keeps the same rule as a new one.
     DROP INDEX IF EXISTS payments_one_live_per_booking;
     CREATE UNIQUE INDEX payments_one_live_per_booking ON payments (booking_id)
@@ -232,6 +234,9 @@ export function openDatabase(path: string, paymentTtlSeconds = DEFAULT_PAYMENT_T
   `);
   // The address where the traveller acts when the provider asks for strong authentication (requires_action).
   addColumnIfMissing(database, 'payments', 'action_url', 'TEXT');
+  // A host's refund says why it is given, and which account gave it. Both NULL for an automatic refund (a lapse's or a cancellation's).
+  addColumnIfMissing(database, 'refunds', 'reason', 'TEXT');
+  addColumnIfMissing(database, 'refunds', 'by_account', 'TEXT REFERENCES accounts(id)');
   // The columns a search reads: the city as it is compared, and when a listing was first published.
   addColumnIfMissing(database, 'listings', 'city_key', 'TEXT');
   addColumnIfMissing(database, 'listings', 'published_at', 'TEXT');
