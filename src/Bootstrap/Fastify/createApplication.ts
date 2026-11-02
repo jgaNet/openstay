@@ -18,8 +18,13 @@ import {
   searchRoutes,
 } from '@Contexts/Booking/Presentation/API/REST/Routes';
 import { localNotificationsModule, noticeSender } from '@Contexts/Notifications/module.local';
-import { localPaymentsModule, owedRefundsSweep } from '@Contexts/Payments/module.local';
-import { paymentRoutes, payoutAccountRoutes, webhookRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes';
+import { localPaymentsModule, owedRefundsSweep, payoutsSweep } from '@Contexts/Payments/module.local';
+import {
+  paymentRoutes,
+  payoutAccountRoutes,
+  payoutRoutes,
+  webhookRoutes,
+} from '@Contexts/Payments/Presentation/API/REST/Routes';
 import { localPricingModule } from '@Contexts/Pricing/module.local';
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
 
@@ -80,6 +85,7 @@ export async function createApplication({
     .registerRoutes('/', holdRoutes, { bookingModule: localBookingModule })
     .registerRoutes('/', hostRoutes, { bookingModule: localBookingModule })
     .registerRoutes('/', payoutAccountRoutes, { paymentsModule: localPaymentsModule })
+    .registerRoutes('/', payoutRoutes, { paymentsModule: localPaymentsModule })
     .registerRoutes('/', paymentRoutes, { paymentsModule: localPaymentsModule })
     .registerRoutes('/', webhookRoutes, { paymentsModule: localPaymentsModule });
 
@@ -104,6 +110,7 @@ export async function createApplication({
       ['sweep of booking requests', () => bookingRequestSweep.run(jobContext)],
       ['sweep of unpaid bookings', () => unpaidBookingsSweep.run(jobContext)],
       ['sweep of owed refunds', () => owedRefundsSweep.run(jobContext)],
+      ['sweep of payouts', () => payoutsSweep.run(jobContext)],
     ];
     (async () => {
       for (const [what, sweep] of sweeps) {

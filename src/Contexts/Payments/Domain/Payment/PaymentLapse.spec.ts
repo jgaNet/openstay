@@ -4,6 +4,8 @@ const underWay = (): Payment => {
   const payment = Payment.due({
     bookingId: 'booking-1',
     listingId: 'listing-1',
+    hostId: 'host-1',
+    checkIn: '2030-01-01',
     travellerId: 'traveller-1',
     amount: 23300,
   });

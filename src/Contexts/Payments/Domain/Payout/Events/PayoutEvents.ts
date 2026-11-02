@@ -1,0 +1,16 @@
+import { DomainEvent } from '@Architecture/Domain';
+
+/** The facts of one payout, as every event of it names them: the booking it pays for, the host, the amount in cents. */
+export interface PayoutFacts {
+  payoutId: string;
+  bookingId: string;
+  hostId: string;
+  amount: number;
+  providerPayoutId: string;
+}
+
+/** The provider took the payout: it is pending until the provider says it was paid. */
+export class PayoutRequestedEvent extends DomainEvent<PayoutFacts> {}
+
+/** The provider said the payout was paid: the host has the money. */
+export class PayoutPaidEvent extends DomainEvent<PayoutFacts> {}

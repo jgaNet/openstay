@@ -127,6 +127,16 @@ export class PayoutAccount extends AggregateRoot {
     return this.#hostId;
   }
 
+  /** The provider's id for the account, as the payouts name it. */
+  get providerAccountId(): string {
+    return this.#providerAccountId;
+  }
+
+  /** Whether the provider says the account is enabled: only then is its host paid. */
+  isEnabled(): boolean {
+    return this.#status === PayoutAccountStatus.ENABLED;
+  }
+
   private facts() {
     return {
       payoutAccountId: this.id.value,

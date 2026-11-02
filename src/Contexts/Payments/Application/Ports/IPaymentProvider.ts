@@ -17,6 +17,11 @@ export interface AskedRefund {
   providerRefundId: string;
 }
 
+/** The payout the provider took: its id there. */
+export interface AskedPayout {
+  providerPayoutId: string;
+}
+
 /**
  * The payment provider, as Payments needs it and in Payments' words. The provider is the only one who knows what
  * happened to money; what it answers is proposed to the domain, never taken as decided. A provider that is not
@@ -45,6 +50,19 @@ export interface IPaymentProvider {
     reference: string;
     idempotencyKey: string;
   }): Promise<IResult<AskedRefund>>;
+
+  /**
+   * Asks the provider to pay `amount` (in cents) to the host's payout `account`, with `reference` as the booking it pays for. It
+   * answers the payout's id there; the payout is pending until the provider says it was paid. The same `idempotencyKey` sent
+   * again gives the first answer again, so that asking twice pays once. An account the provider has not enabled is refused: a
+   * failed result, and the payout stays owed until it is asked again (docs/adr/0035-payouts-once-per-booking.md).
+   */
+  payOut(args: {
+    account: string;
+    amount: number;
+    reference: string;
+    idempotencyKey: string;
+  }): Promise<IResult<AskedPayout>>;
 
   startPayment(args: { amount: number; reference: string; idempotencyKey: string }): Promise<IResult<StartedPayment>>;
 }

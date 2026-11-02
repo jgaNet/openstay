@@ -15,6 +15,8 @@ type Row = {
   id: string;
   booking_id: string;
   listing_id: string;
+  host_id: string;
+  check_in: string;
   traveller_id: string;
   amount: number;
   status: PaymentStatus;
@@ -37,7 +39,7 @@ type RefundRow = {
 };
 
 const COLUMNS =
-  'id, booking_id, listing_id, traveller_id, amount, status, provider_payment_id, pay_url, action_url, fee, version';
+  'id, booking_id, listing_id, host_id, check_in, traveller_id, amount, status, provider_payment_id, pay_url, action_url, fee, version';
 
 const REFUND_COLUMNS = 'id, amount, reason, by_account, state, provider_refund_id, attempts, at';
 
@@ -56,6 +58,17 @@ export class SqlitePaymentRepository implements IPaymentRepository {
     return this.one('provider_payment_id', providerPaymentId);
   }
 
+  async findPaidCheckedInBy(day: string): Promise<Payment[]> {
+    const rows = this.db.writer
+      .prepare(
+        `SELECT ${COLUMNS} FROM payments
+         WHERE status = ? AND check_in <= ? AND NOT EXISTS (SELECT 1 FROM payouts p WHERE p.booking_id = payments.booking_id)
+         ORDER BY rowid ASC`,
+      )
+      .all(PaymentStatus.PAID, day) as Row[];
+    return rows.map(row => this.toPayment(row));
+  }
+
   async findRefundsOwed(): Promise<Payment[]> {
     const rows = this.db.writer
       .prepare(
@@ -70,11 +83,13 @@ export class SqlitePaymentRepository implements IPaymentRepository {
     try {
       if (s.version === 0) {
         this.db.writer
-          .prepare(`INSERT INTO payments (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+          .prepare(`INSERT INTO payments (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
           .run(
             s.id,
             s.bookingId,
             s.listingId,
+            s.hostId,
+            s.checkIn,
             s.travellerId,
             s.amount,
             s.status,
@@ -140,6 +155,8 @@ function toSnapshot(row: Row, refunds: RefundRow[]): PaymentSnapshot {
     id: row.id,
     bookingId: row.booking_id,
     listingId: row.listing_id,
+    hostId: row.host_id,
+    checkIn: row.check_in,
     travellerId: row.traveller_id,
     amount: Number(row.amount),
     status: row.status,

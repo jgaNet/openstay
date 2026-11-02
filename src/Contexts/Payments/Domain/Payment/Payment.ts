@@ -71,12 +71,23 @@ export interface RefundOwed {
   attempt: number;
 }
 
+/** What a payment owes its booking's host once it is settled: the booking, the host and the amount in cents. */
+export interface PayoutDue {
+  bookingId: string;
+  hostId: string;
+  amount: number;
+}
+
 /** A payment as it is stored: plain values. `fee` is 0 until the provider says the payment succeeded. */
 export interface PaymentSnapshot {
   id: string;
   bookingId: string;
   /** The listing the booking is for: who acts for it (its host, its organisation's managers) is Listings' fact. */
   listingId: string;
+  /** The host the booking is for: who is paid for it (docs/adr/0035-payouts-once-per-booking.md). */
+  hostId: string;
+  /** The booking's check-in, as its date (YYYY-MM-DD): its host is paid once that day has begun, in UTC. */
+  checkIn: string;
   travellerId: string;
   amount: number;
   status: PaymentStatus;
@@ -112,6 +123,8 @@ export interface UnderWay {
 export class Payment extends AggregateRoot {
   readonly #bookingId: string;
   readonly #listingId: string;
+  readonly #hostId: string;
+  readonly #checkIn: string;
   readonly #travellerId: string;
   readonly #amount: number;
   #status: PaymentStatus;
@@ -126,6 +139,8 @@ export class Payment extends AggregateRoot {
     version: number;
     bookingId: string;
     listingId: string;
+    hostId: string;
+    checkIn: string;
     travellerId: string;
     amount: number;
     status: PaymentStatus;
@@ -138,6 +153,8 @@ export class Payment extends AggregateRoot {
     super(fields.id, fields.version);
     this.#bookingId = fields.bookingId;
     this.#listingId = fields.listingId;
+    this.#hostId = fields.hostId;
+    this.#checkIn = fields.checkIn;
     this.#travellerId = fields.travellerId;
     this.#amount = fields.amount;
     this.#status = fields.status;
@@ -152,11 +169,15 @@ export class Payment extends AggregateRoot {
   static due({
     bookingId,
     listingId,
+    hostId,
+    checkIn,
     travellerId,
     amount,
   }: {
     bookingId: string;
     listingId: string;
+    hostId: string;
+    checkIn: string;
     travellerId: string;
     amount: number;
   }): Payment {
@@ -165,6 +186,8 @@ export class Payment extends AggregateRoot {
       version: 0,
       bookingId,
       listingId,
+      hostId,
+      checkIn,
       travellerId,
       amount,
       status: PaymentStatus.DUE,
@@ -185,6 +208,8 @@ export class Payment extends AggregateRoot {
       version: snapshot.version,
       bookingId: snapshot.bookingId,
       listingId: snapshot.listingId,
+      hostId: snapshot.hostId,
+      checkIn: snapshot.checkIn,
       travellerId: snapshot.travellerId,
       amount: snapshot.amount,
       status: snapshot.status,
@@ -201,6 +226,8 @@ export class Payment extends AggregateRoot {
       id: this.id.value,
       bookingId: this.#bookingId,
       listingId: this.#listingId,
+      hostId: this.#hostId,
+      checkIn: this.#checkIn,
       travellerId: this.#travellerId,
       amount: this.#amount,
       status: this.#status,
@@ -384,6 +411,23 @@ export class Payment extends AggregateRoot {
       }),
     );
     return Result.ok(refund.id);
+  }
+
+  /**
+   * What the host is owed for this payment at `at` (docs/adr/0035-payouts-once-per-booking.md), or undefined while it is not:
+   * the booking is paid, its check-in has begun in UTC, and no refund of it is still owed or pending, so that what is paid out
+   * is what remains once every refund is settled. The amount is what was paid, less the provider's fee, less what was refunded;
+   * nothing is owed for an amount of zero or less.
+   */
+  payoutFor(at: Date): PayoutDue | undefined {
+    if (this.#status !== PaymentStatus.PAID) return undefined;
+    if (this.#checkIn > at.toISOString().slice(0, 10)) return undefined;
+    if (this.#refunds.some(refund => refund.state === RefundState.OWED || refund.state === RefundState.PENDING)) {
+      return undefined;
+    }
+
+    const amount = this.#amount - this.#fee - this.refunded;
+    return amount > 0 ? { bookingId: this.#bookingId, hostId: this.#hostId, amount } : undefined;
   }
 
   /** What the provider is asked to give back, one refund at a time: every refund owed, oldest first. */

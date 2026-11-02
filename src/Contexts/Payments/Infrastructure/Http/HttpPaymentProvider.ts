@@ -1,6 +1,7 @@
 import { IResult, Result } from '@Architecture/Domain';
 
 import {
+  AskedPayout,
   AskedRefund,
   IPaymentProvider,
   OpenedAccount,
@@ -68,6 +69,25 @@ export class HttpPaymentProvider implements IPaymentProvider {
     const { id } = body.data as { id?: unknown };
     if (typeof id !== 'string') return Result.fail(new PaymentProviderUnavailable('the provider gave no refund'));
     return Result.ok({ providerRefundId: id });
+  }
+
+  async payOut({
+    account,
+    amount,
+    reference,
+    idempotencyKey,
+  }: {
+    account: string;
+    amount: number;
+    reference: string;
+    idempotencyKey: string;
+  }): Promise<IResult<AskedPayout>> {
+    const body = await this.post('/payouts', { account, amount, reference }, idempotencyKey);
+    if (body.isFailure()) return body;
+
+    const { id } = body.data as { id?: unknown };
+    if (typeof id !== 'string') return Result.fail(new PaymentProviderUnavailable('the provider gave no payout'));
+    return Result.ok({ providerPayoutId: id });
   }
 
   /** Sends one call to the provider and answers its body, or the refusal when it is not configured or did not answer 2xx. */

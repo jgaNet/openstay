@@ -1,7 +1,14 @@
 import { Payment, PaymentStatus, RefundState } from '@Contexts/Payments/Domain/Payment/Payment';
 
 const paid = (amount = 20000): Payment => {
-  const payment = Payment.due({ bookingId: 'booking-1', listingId: 'listing-1', travellerId: 'traveller-1', amount });
+  const payment = Payment.due({
+    bookingId: 'booking-1',
+    listingId: 'listing-1',
+    hostId: 'host-1',
+    checkIn: '2030-01-01',
+    travellerId: 'traveller-1',
+    amount,
+  });
   payment.start({ providerPaymentId: 'pay_1', payUrl: 'https://provider.test/pay/pay_1' });
   payment.providerSucceeded({ providerPaymentId: 'pay_1', fee: 300 });
   return payment;
@@ -97,6 +104,8 @@ describe('the refund of a cancelled booking', () => {
     const payment = Payment.due({
       bookingId: 'booking-1',
       listingId: 'listing-1',
+      hostId: 'host-1',
+      checkIn: '2030-01-01',
       travellerId: 'traveller-1',
       amount: 20000,
     });
@@ -174,6 +183,8 @@ describe('the host refunds a paid booking', () => {
     const due = Payment.due({
       bookingId: 'booking-1',
       listingId: 'listing-1',
+      hostId: 'host-1',
+      checkIn: '2030-01-01',
       travellerId: 'traveller-1',
       amount: 20000,
     });
@@ -182,6 +193,8 @@ describe('the host refunds a paid booking', () => {
     const lapsed = Payment.due({
       bookingId: 'booking-2',
       listingId: 'listing-1',
+      hostId: 'host-1',
+      checkIn: '2030-01-01',
       travellerId: 'traveller-1',
       amount: 20000,
     });

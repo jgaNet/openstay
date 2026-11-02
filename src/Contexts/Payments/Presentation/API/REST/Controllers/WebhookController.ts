@@ -8,6 +8,8 @@ import {
   ApplyProviderEventCommandHandler,
   ApplyProviderPaymentEventEventCommandEvent,
   ApplyProviderPaymentEventCommandHandler,
+  ApplyProviderPayoutEventCommandHandler,
+  ApplyProviderPayoutEventEventCommandEvent,
 } from '@Contexts/Payments/Application/Commands';
 import { isFromProvider } from '@Contexts/Payments/Presentation/API/REST/providerSignature';
 
@@ -41,20 +43,28 @@ export class WebhookController {
     }
 
     const payload = { id: body.id, type: body.type, created: body.created, data: body.data };
-    const isPayment =
-      typeof body.type === 'string' && (body.type.startsWith('payment.') || body.type.startsWith('refund.'));
-    // A payment's events, and its refunds', go to the command that records payments; every other event to the payout accounts' one.
+    const type = typeof body.type === 'string' ? body.type : '';
+    const isPayment = type.startsWith('payment.') || type.startsWith('refund.');
+    const isPayout = type.startsWith('payout.');
+    // A payment's events, and its refunds', go to the command that records payments; a payout's to the one that records payouts;
+    // every other event to the payout accounts' one.
     const result = isPayment
       ? await answerAtOnce(
           this.#module.getCommand(ApplyProviderPaymentEventCommandHandler),
           ApplyProviderPaymentEventEventCommandEvent.set(payload),
           req.executionContext,
         )
-      : await answerAtOnce(
-          this.#module.getCommand(ApplyProviderEventCommandHandler),
-          ApplyProviderEventEventCommandEvent.set(payload),
-          req.executionContext,
-        );
+      : isPayout
+        ? await answerAtOnce(
+            this.#module.getCommand(ApplyProviderPayoutEventCommandHandler),
+            ApplyProviderPayoutEventEventCommandEvent.set(payload),
+            req.executionContext,
+          )
+        : await answerAtOnce(
+            this.#module.getCommand(ApplyProviderEventCommandHandler),
+            ApplyProviderEventEventCommandEvent.set(payload),
+            req.executionContext,
+          );
     if (result.isFailure()) {
       reply.code(500);
       return { message: result.error.message };

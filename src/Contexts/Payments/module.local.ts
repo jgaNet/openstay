@@ -8,6 +8,8 @@ import {
   ApplyProviderEventCommandHandler,
   ApplyProviderPaymentEventEventCommandEvent,
   ApplyProviderPaymentEventCommandHandler,
+  ApplyProviderPayoutEventCommandHandler,
+  ApplyProviderPayoutEventEventCommandEvent,
   OpenPayoutAccountCommandEvent,
   OpenPayoutAccountCommandHandler,
   PayBookingCommandEvent,
@@ -21,8 +23,13 @@ import {
   BookingLapsedIntegrationEventHandler,
   PaymentSucceededHandler,
 } from '@Contexts/Payments/Application/Events';
-import { GetBookingRefundsQueryHandler, GetPayoutAccountQueryHandler } from '@Contexts/Payments/Application/Queries';
+import {
+  GetBookingRefundsQueryHandler,
+  GetMyPayoutsQueryHandler,
+  GetPayoutAccountQueryHandler,
+} from '@Contexts/Payments/Application/Queries';
 import { AskOwedRefundsSweep } from '@Contexts/Payments/Application/Sweeps/AskOwedRefundsSweep';
+import { AskPayoutsSweep } from '@Contexts/Payments/Application/Sweeps/AskPayoutsSweep';
 import {
   BookingCancelledIntegrationEvent,
   BookingConfirmedIntegrationEvent,
@@ -38,6 +45,8 @@ import { SqlitePaymentRepository } from '@Contexts/Payments/Infrastructure/Sqlit
 import { SqliteProviderEvents } from '@Contexts/Payments/Infrastructure/Sqlite/SqliteProviderEvents';
 import { SqlitePayoutAccountQueries } from '@Contexts/Payments/Infrastructure/Sqlite/SqlitePayoutAccountQueries';
 import { SqlitePayoutAccountRepository } from '@Contexts/Payments/Infrastructure/Sqlite/SqlitePayoutAccountRepository';
+import { SqlitePayoutQueries } from '@Contexts/Payments/Infrastructure/Sqlite/SqlitePayoutQueries';
+import { SqlitePayoutRepository } from '@Contexts/Payments/Infrastructure/Sqlite/SqlitePayoutRepository';
 
 /** Payout accounts are written once, in the application's database. */
 const payoutAccounts = new SqlitePayoutAccountRepository(applicationDatabase);
@@ -61,6 +70,10 @@ const hosts = new AccountsHosts(accountRoles);
  */
 const listingActors = new ListingsActors(listingTermsQueries, organisationMembers);
 
+/** Payouts are written once per booking, in the application's database; what a host reads of them is answered from committed rows. */
+const payouts = new SqlitePayoutRepository(applicationDatabase);
+const payoutQueries = new SqlitePayoutQueries(applicationDatabase);
+
 /** The one payment provider, at PAYMENT_PROVIDER_URL; read when it is asked, so a server without one starts. */
 const provider = new HttpPaymentProvider();
 
@@ -69,6 +82,12 @@ const provider = new HttpPaymentProvider();
  * runs it on the jobs' timer (docs/adr/0032-unpaid-bookings-lapse.md).
  */
 export const owedRefundsSweep = new AskOwedRefundsSweep(payments, provider);
+
+/**
+ * The sweep that pays the hosts: one payout per paid booking whose check-in has begun, once the host's account is enabled, asked
+ * of the provider until it takes it (docs/adr/0035-payouts-once-per-booking.md). Like the refunds' sweep, it runs on the jobs' timer.
+ */
+export const payoutsSweep = new AskPayoutsSweep(payments, payouts, payoutAccounts, provider);
 
 /**
  * The Payments context, declared by the J4 session (conventions/domain.yaml, ADR 27). It believes the provider, and
@@ -89,6 +108,10 @@ export const localPaymentsModule = new Module({
     {
       event: ApplyProviderPaymentEventEventCommandEvent,
       handlers: [new ApplyProviderPaymentEventCommandHandler(payments, providerEvents)],
+    },
+    {
+      event: ApplyProviderPayoutEventEventCommandEvent,
+      handlers: [new ApplyProviderPayoutEventCommandHandler(payouts, providerEvents)],
     },
     {
       event: PayBookingCommandEvent,
@@ -117,5 +140,6 @@ export const localPaymentsModule = new Module({
   queries: [
     new GetPayoutAccountQueryHandler(payoutAccountQueries, hosts),
     new GetBookingRefundsQueryHandler(paymentQueries, listingActors),
+    new GetMyPayoutsQueryHandler(payoutQueries),
   ],
 });

@@ -1,0 +1,97 @@
+import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Domain';
+
+import type { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
+
+import { Payout, PayoutSnapshot, PayoutStatus } from '@Contexts/Payments/Domain/Payout/Payout';
+import { IPayoutRepository } from '@Contexts/Payments/Domain/Payout/Ports/IPayoutRepository';
+
+type Row = {
+  id: string;
+  booking_id: string;
+  host_id: string;
+  provider_account_id: string;
+  amount: number;
+  status: PayoutStatus;
+  provider_payout_id: string | null;
+  attempts: number;
+  at: string;
+  version: number;
+};
+
+const COLUMNS =
+  'id, booking_id, host_id, provider_account_id, amount, status, provider_payout_id, attempts, at, version';
+
+/**
+ * Payouts in the application's database. A payout is added once per booking (its booking id is unique, so a second is a
+ * conflict), and changed with `UPDATE ... WHERE version = ?`, so a save on a stale version is a conflict too.
+ */
+export class SqlitePayoutRepository implements IPayoutRepository {
+  constructor(private readonly db: SqliteDatabase) {}
+
+  async findByBooking(bookingId: string): Promise<Payout | undefined> {
+    const row = this.db.writer.prepare(`SELECT ${COLUMNS} FROM payouts WHERE booking_id = ?`).get(bookingId) as
+      Row | undefined;
+    return row ? Payout.fromSnapshot(toSnapshot(row)) : undefined;
+  }
+
+  async findOwed(): Promise<Payout[]> {
+    const rows = this.db.writer
+      .prepare(`SELECT ${COLUMNS} FROM payouts WHERE status = ? ORDER BY rowid ASC`)
+      .all(PayoutStatus.OWED) as Row[];
+    return rows.map(row => Payout.fromSnapshot(toSnapshot(row)));
+  }
+
+  async save(payout: Payout): Promise<IResult<unknown>> {
+    const s = payout.toSnapshot();
+    try {
+      if (s.version === 0) {
+        this.db.writer
+          .prepare(`INSERT INTO payouts (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+          .run(
+            s.id,
+            s.bookingId,
+            s.hostId,
+            s.providerAccountId,
+            s.amount,
+            s.status,
+            s.providerPayoutId,
+            s.attempts,
+            s.at,
+            1,
+          );
+      } else {
+        const { changes } = this.db.writer
+          .prepare(
+            'UPDATE payouts SET status = ?, provider_payout_id = ?, attempts = ?, version = ? WHERE id = ? AND version = ?',
+          )
+          .run(s.status, s.providerPayoutId, s.attempts, s.version + 1, s.id, s.version);
+        if (Number(changes) === 0) return conflict(s.id);
+      }
+      return Result.ok();
+    } catch (error) {
+      if (String(error).includes('UNIQUE')) return conflict(s.id);
+      return Result.fail(error);
+    }
+  }
+}
+
+function toSnapshot(row: Row): PayoutSnapshot {
+  return {
+    id: row.id,
+    bookingId: row.booking_id,
+    hostId: row.host_id,
+    providerAccountId: row.provider_account_id,
+    amount: Number(row.amount),
+    status: row.status,
+    providerPayoutId: row.provider_payout_id,
+    attempts: Number(row.attempts),
+    at: row.at,
+    version: Number(row.version),
+  };
+}
+
+function conflict(payoutId: string): IResult<unknown> {
+  return Result.fail(
+    new ConcurrencyConflictException('Payments', 'The payout changed since it was read', { payoutId }),
+  );
+}

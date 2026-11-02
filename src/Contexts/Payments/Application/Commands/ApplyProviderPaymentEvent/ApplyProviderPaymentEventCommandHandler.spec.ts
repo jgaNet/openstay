@@ -15,6 +15,8 @@ const underWay = () =>
     id: 'a1e6f0c4-8f5d-4b8e-9d7a-2c1f3e4b5a60',
     bookingId: 'booking-1',
     listingId: 'listing-1',
+    hostId: 'host-1',
+    checkIn: '2030-01-01',
     travellerId: 'traveller-1',
     amount: 20000,
     status: PaymentStatus.PENDING,
@@ -37,6 +39,7 @@ describe('ApplyProviderPaymentEventCommandHandler', () => {
       findByBooking: jest.fn(async () => undefined),
       findByProviderPayment: jest.fn(async () => payment),
       findRefundsOwed: jest.fn(async () => []),
+      findPaidCheckedInBy: jest.fn(async () => []),
       save: jest.fn(async (p: Payment) => {
         saved.push(p);
         return Result.ok();

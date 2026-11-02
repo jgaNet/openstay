@@ -13,6 +13,11 @@ export interface IPaymentRepository {
   findByProviderPayment(providerPaymentId: string): Promise<Payment | undefined>;
   /** The payments whose refund is owed, whole, and not yet asked of the provider. */
   findRefundsOwed(): Promise<Payment[]>;
+  /**
+   * The paid payments whose booking's check-in has begun by `day` (a UTC date, YYYY-MM-DD) and that have no payout yet: what the
+   * payouts sweep looks at (docs/adr/0035-payouts-once-per-booking.md).
+   */
+  findPaidCheckedInBy(day: string): Promise<Payment[]>;
   /** Stores the payment: added at its first save, then changed at the version + 1. A stale version is a ConcurrencyConflict. */
   save(payment: Payment): Promise<IResult<unknown>>;
 }
