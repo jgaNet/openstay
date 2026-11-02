@@ -4,7 +4,11 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { PayBookingCommandEvent } from '@Contexts/Payments/Application/Commands/PayBooking/PayBookingCommandEvent';
 import { IPaymentProvider } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
-import { BookingAlreadyPaid, BookingLapsed } from '@Contexts/Payments/Domain/Payment/PaymentExceptions';
+import {
+  BookingAlreadyPaid,
+  BookingLapsed,
+  PaymentDeclaredDirectly,
+} from '@Contexts/Payments/Domain/Payment/PaymentExceptions';
 import { IPaymentRepository } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentRepository';
 
 /**
@@ -22,7 +26,8 @@ export interface PaymentStarted {
  * does not exist. A payment under way, or waiting for the traveller's action, is given back as it is, so asking again never
  * makes a second one; a paid booking is refused, and so is one that lapsed. Otherwise the provider is asked for a payment of the total, with the
  * booking as the reference, and the idempotency key names the payment's version, so that two asks at once get the one
- * payment, and a new attempt after a failed one gets a new payment.
+ * payment, and a new attempt after a failed one gets a new payment. A payment the host declared paid is refused before the
+ * provider is asked: it is not paid through the provider.
  */
 export class PayBookingCommandHandler extends CommandHandler<PayBookingCommandEvent> {
   constructor(
@@ -43,6 +48,7 @@ export class PayBookingCommandHandler extends CommandHandler<PayBookingCommandEv
     }
     if (payment.isPaid()) return Result.fail(new BookingAlreadyPaid({ bookingId }));
     if (payment.isLapsed()) return Result.fail(new BookingLapsed({ bookingId }));
+    if (payment.isDeclared()) return Result.fail(new PaymentDeclaredDirectly({ bookingId }));
 
     const underWay = payment.underWay();
     if (underWay) return Result.ok(underWay);

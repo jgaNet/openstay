@@ -27,6 +27,12 @@ export class PaymentSucceededEvent extends DomainEvent<
   PaymentFacts & { providerPaymentId: string; fee: number; hostId: string; at: string }
 > {}
 
+/**
+ * The host declared the payment paid directly (cash, or a transfer they arranged): the booking is paid as far as OpenStay knows,
+ * and it is never verified (docs/adr/0038-direct-payment-declared-by-the-host.md).
+ */
+export class PaymentDeclaredEvent extends DomainEvent<PaymentFacts> {}
+
 /** The provider said the payment failed: it is due again, and the traveller may pay with a new one. */
 export class PaymentFailedEvent extends DomainEvent<PaymentFacts & { providerPaymentId: string; reason: string }> {}
 

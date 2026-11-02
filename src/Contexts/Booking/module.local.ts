@@ -30,6 +30,7 @@ import {
   BookingCancelledHandler,
   BookingConfirmedHandler,
   BookingLapsedHandler,
+  BookingDeclaredPaidIntegrationEventHandler,
   BookingPaidIntegrationEventHandler,
   BookingRequestAcceptedHandler,
   BookingRequestedHandler,
@@ -76,7 +77,10 @@ import {
   BookingRequestAcceptedEvent,
   BookingRequestedEvent,
 } from '@Contexts/Booking/Domain/Booking/Events/BookingEvents';
-import { BookingPaidIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/PaymentsIntegrationEvents';
+import {
+  BookingDeclaredPaidIntegrationEvent,
+  BookingPaidIntegrationEvent,
+} from '@SharedKernel/Application/IntegrationEvents/PaymentsIntegrationEvents';
 import { paymentQueries } from '@Contexts/Payments/module.local';
 import { PaymentsPaymentStatus } from '@Contexts/Booking/Infrastructure/Payments/PaymentsPaymentStatus';
 import { listingTermsQueries, publishedListingQueries } from '@Contexts/Listings/module.local';
@@ -214,6 +218,10 @@ export const localBookingModule = new Module({
   ],
   integrationEvents: [
     { event: BookingPaidIntegrationEvent, handlers: [new BookingPaidIntegrationEventHandler(bookings)] },
+    {
+      event: BookingDeclaredPaidIntegrationEvent,
+      handlers: [new BookingDeclaredPaidIntegrationEventHandler(bookings)],
+    },
   ],
   queries: [
     new SearchListingsQueryHandler(listingTerms, calendarQueries),

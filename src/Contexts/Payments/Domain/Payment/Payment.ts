@@ -1,6 +1,7 @@
 import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 
 import {
+  PaymentDeclaredEvent,
   PaymentDueEvent,
   PaymentFailedEvent,
   PaymentFacts,
@@ -24,6 +25,8 @@ import {
 /**
  * Where a payment stands: due until paid; under way with the provider; waiting for the traveller's action at the provider
  * (strong authentication); paid; or lapsed, because its booking lapsed before it was paid. Only the provider's word makes it paid.
+ * Declared is the host's word that it was paid directly (cash, or a transfer they arranged): never verified, never through the
+ * provider, and no payout (docs/adr/0038-direct-payment-declared-by-the-host.md).
  */
 export const PaymentStatus = {
   DUE: 'due',
@@ -31,6 +34,7 @@ export const PaymentStatus = {
   REQUIRES_ACTION: 'requires_action',
   PAID: 'paid',
   LAPSED: 'lapsed',
+  DECLARED: 'declared',
 } as const;
 export type PaymentStatus = (typeof PaymentStatus)[keyof typeof PaymentStatus];
 
@@ -250,6 +254,25 @@ export class Payment extends AggregateRoot {
     return this.#status === PaymentStatus.PAID;
   }
 
+  /** Whether the host declared this payment paid directly: it is not paid through the provider, and OpenStay cannot verify it. */
+  isDeclared(): boolean {
+    return this.#status === PaymentStatus.DECLARED;
+  }
+
+  /**
+   * The host (or a manager of the listing's organisation) declares the booking's payment paid directly, in cash or by a transfer
+   * they arranged. Only a payment still due can be declared; once it is, it is declared, never verified: OpenStay has no proof
+   * of it. A declared payment is not paid through the provider, gives no payout, and owes no refund through the provider
+   * (docs/adr/0038-direct-payment-declared-by-the-host.md).
+   */
+  declareDirectly(): IResult {
+    if (this.#status !== PaymentStatus.DUE) return Result.fail(new PaymentNotDue({ bookingId: this.#bookingId }));
+
+    this.#status = PaymentStatus.DECLARED;
+    this.record(PaymentDeclaredEvent.set(this.facts()));
+    return Result.ok();
+  }
+
   /**
    * The payment under way, when one is: the provider's payment and its url, which asking again gives back, with the url of
    * the traveller's action while the provider waits for it.
@@ -349,10 +372,11 @@ export class Payment extends AggregateRoot {
   /**
    * The booking lapsed unpaid. A payment not paid lapses with it: the provider may still take the one under way, and what it
    * takes is then owed back. A payment already paid, whose word reached Payments before the lapse did, is owed back at once.
-   * A payment that lapsed already is left as it is.
+   * A payment that lapsed already is left as it is. A declared payment does not lapse: its booking is paid, as far as OpenStay
+   * knows, and the lapse is Booking's rule (docs/adr/0038-direct-payment-declared-by-the-host.md).
    */
   lapse({ at = new Date() }: { at?: Date } = {}): IResult {
-    if (this.#status === PaymentStatus.LAPSED) return Result.ok();
+    if (this.#status === PaymentStatus.LAPSED || this.#status === PaymentStatus.DECLARED) return Result.ok();
     if (this.#status === PaymentStatus.PAID) {
       const owed = this.owe({ amount: this.#amount, reason: LAPSED_REASON, at });
       if (owed) this.record(RefundOwedEvent.set(owed));
@@ -369,7 +393,8 @@ export class Payment extends AggregateRoot {
    * The booking was cancelled, and `refundable` is what its cancellation owes back, in cents. A payment that was paid owes the
    * traveller that, or what is left of what was paid when less (`RefundOwed`); an amount of zero owes nothing. A payment not
    * paid is not to be paid any more: it lapses, so that what the provider takes of it afterwards is owed back whole, and nothing
-   * is owed meanwhile. A payment already owing its cancellation is left as it is.
+   * is owed meanwhile. A payment already owing its cancellation is left as it is. A declared payment owes nothing through the
+   * provider: it is not paid through it, and stays declared.
    */
   cancel({ refundable, at = new Date() }: { refundable: number; at?: Date }): IResult {
     if (this.#status === PaymentStatus.PAID) {

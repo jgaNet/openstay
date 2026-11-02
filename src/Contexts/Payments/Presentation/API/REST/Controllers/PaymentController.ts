@@ -5,6 +5,8 @@ import { Exception, NotAllowedException, NotFoundException, UnknownException } f
 import { answerAtOnce } from '@Architecture/Presentation/answerAtOnce';
 
 import {
+  DeclarePaidDirectlyCommandEvent,
+  DeclarePaidDirectlyCommandHandler,
   PayBookingCommandEvent,
   PayBookingCommandHandler,
   RefundBookingCommandEvent,
@@ -34,6 +36,22 @@ export class PaymentController {
       req.executionContext,
     );
     return result.isFailure() ? this.refuse(reply, result.error) : result.data;
+  }
+
+  /**
+   * A host, or a manager of the listing's organisation, declares the booking's payment paid directly: nothing is answered but the
+   * outcome, as for the host's other commands (docs/adr/0038-direct-payment-declared-by-the-host.md).
+   */
+  async declarePaid(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    const result = await answerAtOnce(
+      this.#module.getCommand(DeclarePaidDirectlyCommandHandler),
+      DeclarePaidDirectlyCommandEvent.set({ id: req.params.id }),
+      req.executionContext,
+    );
+    if (result.isFailure()) return this.refuse(reply, result.error);
+
+    reply.code(204);
+    return undefined;
   }
 
   /** A host, or a manager of the listing's organisation, refunds the booking: the refund's id is answered at once. */

@@ -26,6 +26,18 @@ export class PaymentNotDue extends Exception {
   }
 }
 
+/** A payment the host declared paid is not paid through the provider: there is nothing for the traveller to pay. */
+export class PaymentDeclaredDirectly extends Exception {
+  constructor({ bookingId }: { bookingId: string }) {
+    super({
+      service: SERVICE,
+      type: 'PaymentDeclaredDirectly',
+      message: 'The host declared this booking paid directly: it is not paid through the provider',
+      context: { bookingId },
+    });
+  }
+}
+
 /** A booking that lapsed is not paid any more: the nights are free again, and a payment would be refunded. */
 export class BookingLapsed extends Exception {
   constructor({ bookingId }: { bookingId: string }) {

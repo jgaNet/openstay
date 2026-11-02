@@ -12,6 +12,7 @@ export class PaymentsPaymentStatus implements IPaymentStatus {
     const status = payment.status;
     const refund = refundOf(payment.refund);
     const money = {
+      verified: status === 'paid',
       amount: payment.amount,
       fee: payment.fee,
       refunded: payment.refunded,
@@ -20,7 +21,7 @@ export class PaymentsPaymentStatus implements IPaymentStatus {
     if (status === 'requires_action' && payment.actionUrl !== null) {
       return { status, ...money, actionUrl: payment.actionUrl };
     }
-    return { status: status === 'paid' || status === 'pending' ? status : 'due', ...money };
+    return { status: status === 'paid' || status === 'pending' || status === 'declared' ? status : 'due', ...money };
   }
 }
 

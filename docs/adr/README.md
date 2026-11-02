@@ -41,6 +41,7 @@ why, what it costs, and when to revisit it.
 | [35](0035-payouts-once-per-booking.md) | Payouts: one per booking, opened after the check-in once the host's account is enabled, asked of the provider until it takes it |
 | [36](0036-failed-payouts-give-way.md) | Failed payouts give way to a new payout; a disabled account holds what is due |
 | [37](0037-the-host-statement.md) | The host statement: a ledger written by each fact the provider confirmed, ordered by the provider's moment |
+| [38](0038-direct-payment-declared-by-the-host.md) | Direct payment declared by the host: a state of the payment that is never verified, paid through no provider, and paid out and refunded through none |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

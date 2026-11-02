@@ -29,7 +29,9 @@ export interface BookingView {
   refund?: { amount: number; status: RefundStatus };
   /** The booking's payment: null for a request still waiting, which owes nothing yet (docs/adr/0029-paying-a-booking.md). */
   payment?: {
-    status: 'due' | 'pending' | 'requires_action' | 'paid';
+    status: 'due' | 'pending' | 'requires_action' | 'paid' | 'declared';
+    /** Whether the provider said the payment succeeded; false for one the host declared paid (docs/adr/0038-direct-payment-declared-by-the-host.md). */
+    verified: boolean;
     amount: number;
     fee: number;
     /** What has been refunded of it so far, in cents. */

@@ -10,6 +10,8 @@ import {
   ApplyProviderPaymentEventCommandHandler,
   ApplyProviderPayoutEventCommandHandler,
   ApplyProviderPayoutEventEventCommandEvent,
+  DeclarePaidDirectlyCommandEvent,
+  DeclarePaidDirectlyCommandHandler,
   OpenPayoutAccountCommandEvent,
   OpenPayoutAccountCommandHandler,
   PayBookingCommandEvent,
@@ -21,6 +23,7 @@ import {
   BookingCancelledIntegrationEventHandler,
   BookingConfirmedIntegrationEventHandler,
   BookingLapsedIntegrationEventHandler,
+  PaymentDeclaredHandler,
   PaymentStatementHandler,
   PaymentSucceededHandler,
   PayoutStatementHandler,
@@ -39,7 +42,11 @@ import {
   BookingConfirmedIntegrationEvent,
   BookingLapsedIntegrationEvent,
 } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
-import { PaymentSucceededEvent, RefundSucceededEvent } from '@Contexts/Payments/Domain/Payment/Events/PaymentEvents';
+import {
+  PaymentDeclaredEvent,
+  PaymentSucceededEvent,
+  RefundSucceededEvent,
+} from '@Contexts/Payments/Domain/Payment/Events/PaymentEvents';
 import { PayoutPaidEvent } from '@Contexts/Payments/Domain/Payout/Events/PayoutEvents';
 import { AccountsHosts } from '@Contexts/Payments/Infrastructure/Accounts/AccountsHosts';
 import { ListingsActors } from '@Contexts/Payments/Infrastructure/Listings/ListingsActors';
@@ -132,6 +139,10 @@ export const localPaymentsModule = new Module({
       handlers: [new PayBookingCommandHandler(payments, provider)],
     },
     {
+      event: DeclarePaidDirectlyCommandEvent,
+      handlers: [new DeclarePaidDirectlyCommandHandler(payments, listingActors)],
+    },
+    {
       event: RefundBookingCommandEvent,
       handlers: [new RefundBookingCommandHandler(payments, listingActors)],
     },
@@ -141,6 +152,7 @@ export const localPaymentsModule = new Module({
       event: PaymentSucceededEvent,
       handlers: [new PaymentSucceededHandler(), new PaymentStatementHandler(statementLedger)],
     },
+    { event: PaymentDeclaredEvent, handlers: [new PaymentDeclaredHandler()] },
     { event: RefundSucceededEvent, handlers: [new RefundStatementHandler(statementLedger)] },
     { event: PayoutPaidEvent, handlers: [new PayoutStatementHandler(statementLedger)] },
   ],

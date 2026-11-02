@@ -182,6 +182,7 @@ describe('paying a booking over the API', () => {
     expect(due.body.payment).toEqual({
       dueBy: expect.any(String),
       status: 'due',
+      verified: false,
       amount: due.body.total,
       fee: 0,
       refunded: 0,
@@ -202,6 +203,7 @@ describe('paying a booking over the API', () => {
     expect((await call(api, 'GET', `/bookings/${bookingId}`, undefined, traveller)).body.payment).toEqual({
       dueBy: expect.any(String),
       status: 'pending',
+      verified: false,
       amount: due.body.total,
       fee: 0,
       refunded: 0,
@@ -230,7 +232,7 @@ describe('paying a booking over the API', () => {
     const read = await call(api, 'GET', `/bookings/${bookingId}`, undefined, traveller);
     expect(read.body).toMatchObject({
       status: 'confirmed',
-      payment: { status: 'paid', amount: due.body.total, fee: 317, refunded: 0 },
+      payment: { status: 'paid', verified: true, amount: due.body.total, fee: 317, refunded: 0 },
     });
     expect((await call(api, 'POST', `/bookings/${bookingId}/pay`, undefined, traveller)).status).toBe(409);
 
@@ -287,6 +289,7 @@ describe('paying a booking over the API', () => {
     expect(waiting.body.payment).toEqual({
       dueBy: expect.any(String),
       status: 'requires_action',
+      verified: false,
       amount: due.body.total,
       fee: 0,
       refunded: 0,
@@ -310,6 +313,7 @@ describe('paying a booking over the API', () => {
     expect((await call(api, 'GET', `/bookings/${bookingId}`, undefined, traveller)).body.payment).toEqual({
       dueBy: expect.any(String),
       status: 'paid',
+      verified: true,
       amount: due.body.total,
       fee: 317,
       refunded: 0,
@@ -344,6 +348,7 @@ describe('paying a booking over the API', () => {
     expect((await call(api, 'GET', `/bookings/${bookingId}`, undefined, traveller)).body.payment).toEqual({
       dueBy: expect.any(String),
       status: 'paid',
+      verified: true,
       amount: due.body.total,
       fee: 317,
       refunded: 0,
@@ -424,6 +429,7 @@ describe('paying a booking over the API', () => {
     expect(due.body.payment).toEqual({
       dueBy: expect.any(String),
       status: 'due',
+      verified: false,
       amount: due.body.total,
       fee: 0,
       refunded: 0,
@@ -585,5 +591,40 @@ describe('paying a booking over the API', () => {
     const listed = await call(api, 'GET', `/bookings/${bookingId}/refunds`, undefined, traveller);
     expect(listed.body).toHaveLength(1);
     expect(listed.body[0].amount).toBe(total - 1000);
+  });
+
+  it('a host declares a due payment paid directly: it is never verified, never paid through the provider, and the booking stays confirmed', async () => {
+    const api = await boot();
+    const host = await tokenFor(api, 'direct-host@example.test', ['host']);
+    const traveller = await tokenFor(api, 'direct-traveller@example.test', ['traveller']);
+    const stranger = await tokenFor(api, 'direct-stranger@example.test', ['traveller']);
+    const id = await listing(api, host);
+    const bookingId = (await bookStay(api, traveller, id, 50, 52)).body.id as string;
+    const due = await readPayment(api, traveller, bookingId);
+    expect(due.body.payment.status).toBe('due');
+
+    expect((await call(api, 'POST', `/bookings/${bookingId}/declare-paid`)).status).toBe(401);
+    expect((await call(api, 'POST', `/bookings/${bookingId}/declare-paid`, undefined, traveller)).status).toBe(403);
+    expect((await call(api, 'POST', `/bookings/${bookingId}/declare-paid`, undefined, stranger)).status).toBe(404);
+
+    expect((await call(api, 'POST', `/bookings/${bookingId}/declare-paid`, undefined, host)).status).toBe(204);
+
+    const read = await call(api, 'GET', `/bookings/${bookingId}`, undefined, traveller);
+    expect(read.body.status).toBe('confirmed');
+    expect(read.body.payment).toEqual({
+      dueBy: expect.any(String),
+      status: 'declared',
+      verified: false,
+      amount: due.body.total,
+      fee: 0,
+      refunded: 0,
+    });
+
+    expect((await call(api, 'POST', `/bookings/${bookingId}/declare-paid`, undefined, host)).status).toBe(409);
+    expect((await call(api, 'POST', `/bookings/${bookingId}/pay`, undefined, traveller)).status).toBe(409);
+    expect(payments).toEqual([]);
+    expect(
+      (await call(api, 'POST', `/bookings/${bookingId}/refunds`, { amount: 100, reason: 'Late' }, host)).status,
+    ).toBe(409);
   });
 });

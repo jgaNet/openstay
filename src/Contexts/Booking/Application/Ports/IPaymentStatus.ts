@@ -1,5 +1,5 @@
 /** Where a booking's payment stands: due until paid, under way with the provider, waiting for the traveller's action, or paid. */
-export type BookingPaymentStatus = 'due' | 'pending' | 'requires_action' | 'paid';
+export type BookingPaymentStatus = 'due' | 'pending' | 'requires_action' | 'paid' | 'declared';
 
 /**
  * A booking's payment, as Booking shows it: its status, what it is for, and the fee the provider charged once paid, in cents.
@@ -7,6 +7,8 @@ export type BookingPaymentStatus = 'due' | 'pending' | 'requires_action' | 'paid
  */
 export interface BookingPayment {
   status: BookingPaymentStatus;
+  /** Whether the provider said the payment succeeded. A payment declared paid by its host is never verified. */
+  verified: boolean;
   amount: number;
   fee: number;
   /** What the provider refunded so far, in cents. */

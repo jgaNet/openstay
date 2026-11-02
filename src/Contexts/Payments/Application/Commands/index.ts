@@ -6,6 +6,8 @@ export { ApplyProviderPaymentEventEventCommandEvent } from '@Contexts/Payments/A
 export { ApplyProviderPaymentEventCommandHandler } from '@Contexts/Payments/Application/Commands/ApplyProviderPaymentEvent/ApplyProviderPaymentEventCommandHandler';
 export { ApplyProviderPayoutEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderPayoutEvent/ApplyProviderPayoutEventEventCommandEvent';
 export { ApplyProviderPayoutEventCommandHandler } from '@Contexts/Payments/Application/Commands/ApplyProviderPayoutEvent/ApplyProviderPayoutEventCommandHandler';
+export { DeclarePaidDirectlyCommandEvent } from '@Contexts/Payments/Application/Commands/DeclarePaidDirectly/DeclarePaidDirectlyCommandEvent';
+export { DeclarePaidDirectlyCommandHandler } from '@Contexts/Payments/Application/Commands/DeclarePaidDirectly/DeclarePaidDirectlyCommandHandler';
 export { PayBookingCommandEvent } from '@Contexts/Payments/Application/Commands/PayBooking/PayBookingCommandEvent';
 export { PayBookingCommandHandler } from '@Contexts/Payments/Application/Commands/PayBooking/PayBookingCommandHandler';
 export { RefundBookingCommandEvent } from '@Contexts/Payments/Application/Commands/RefundBooking/RefundBookingCommandEvent';

@@ -24,6 +24,8 @@ export const paymentRoutes = function (
     controller.pay.bind(controller),
   );
 
+  fastify.post('/bookings/:id/declare-paid', {}, controller.declarePaid.bind(controller));
+
   fastify.post(
     '/bookings/:id/refunds',
     {
