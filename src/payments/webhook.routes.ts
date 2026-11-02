@@ -61,7 +61,9 @@ function readEvent(
  *
  * An event is handled once: its id is recorded in the same transaction as its change, so a delivery of it again, whether
  * the provider repeats it or it arrives after a crash while it was handled, changes nothing. The payment moves forward
- * only (see the payment store), so events that arrive out of order cannot undo one another.
+ * only (see the payment store), so events that arrive out of order cannot undo one another. Before a change is made,
+ * `settle` brings the bookings up to date with the time, so a payment that arrives after its booking's deadline finds the
+ * booking lapsed, and is refunded.
  */
 export async function registerPaymentWebhookRoutes(
   api: FastifyInstance,
@@ -69,6 +71,7 @@ export async function registerPaymentWebhookRoutes(
   payments: PaymentStore,
   events: WebhookEventStore,
   secret: string | undefined,
+  settle: () => void,
 ): Promise<void> {
   await api.register(async webhooks => {
     // The body is kept as it was sent, since the signature is over those exact bytes, whatever its content type: the
@@ -105,6 +108,7 @@ export async function registerPaymentWebhookRoutes(
           return;
         }
         if (reading.kind === 'change') {
+          settle();
           reading.change();
         }
       });

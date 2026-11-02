@@ -218,7 +218,7 @@ describe('paying a booking', () => {
     const id = await confirmedBooking();
     const booking = (await read(id)).body;
 
-    expect(booking.payment).toEqual({ status: 'due', amount: booking.total, fee: 0 });
+    expect(booking.payment).toEqual({ status: 'due', amount: booking.total, fee: 0, dueBy: expect.any(String) });
   });
 
   it('owes nothing for a request waiting for its host, and is due once the host accepts it', async () => {
@@ -240,7 +240,7 @@ describe('paying a booking', () => {
     expect(paid.body).toEqual({ paymentId: 'pay_1', payUrl: 'https://pay.provider.example/pay_1' });
     expect(provider?.calls).toHaveLength(1);
     expect(provider?.calls[0].body).toEqual({ amount: total, reference: id });
-    expect(await paymentOf(id)).toEqual({ status: 'pending', amount: total, fee: 0 });
+    expect(await paymentOf(id)).toEqual({ status: 'pending', amount: total, fee: 0, dueBy: expect.any(String) });
   });
 
   it('gives the same payment to an ask made while a payment is under way, and asks the provider once', async () => {
@@ -456,6 +456,7 @@ describe('paying a booking', () => {
         amount: booking.total,
         fee: 0,
         actionUrl: actionPage(paid.body.paymentId),
+        dueBy: expect.any(String),
       });
       expect(booking.status).toBe('confirmed');
       expect((await read(id, host.token)).body.payment.status).toBe('requires_action');
@@ -509,7 +510,12 @@ describe('paying a booking', () => {
       const first = await pay(id);
 
       expect((await pay(id)).body).toEqual({ paymentId: first.body.paymentId, payUrl: first.body.payUrl });
-      expect(await paymentOf(id)).toEqual({ status: 'pending', amount: (await read(id)).body.total, fee: 0 });
+      expect(await paymentOf(id)).toEqual({
+        status: 'pending',
+        amount: (await read(id)).body.total,
+        fee: 0,
+        dueBy: expect.any(String),
+      });
     });
 
     it('takes the page the provider gives with its latest requires_action', async () => {

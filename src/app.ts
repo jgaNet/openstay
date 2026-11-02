@@ -11,6 +11,9 @@ import { WebhookEventStore } from './payments/webhook-events';
 import { PaymentStore } from './payments/payment-store';
 import { registerPayoutAccountRoutes } from './payments/payout-accounts.routes';
 import { registerPaymentWebhookRoutes } from './payments/webhook.routes';
+import { refundLatePayments } from './payments/late-payments';
+import { RefundStore } from './payments/refund-store';
+import { JobRunner } from './jobs/job-runner';
 import { FavouriteStore } from './favourites/favourite-store';
 import { registerFavouriteRoutes } from './favourites/favourites.routes';
 import { HoldStore } from './holds/hold-store';
@@ -42,6 +45,8 @@ export interface Application {
   readonly address: string;
   start(port?: number): Promise<void>;
   stop(): Promise<void>;
+  /** Runs the jobs now, once, and resolves when they are done. */
+  runJobs(): Promise<void>;
 }
 
 /**
@@ -54,7 +59,9 @@ export interface Application {
  * provider at `paymentProviderUrl` (`PAYMENT_PROVIDER_URL`), with the key `paymentProviderKey` (`PAYMENT_PROVIDER_KEY`,
  * required with a URL). Without a URL the application starts, and what needs the provider is refused. The provider's
  * webhooks at `/payments/webhook` are checked with `paymentWebhookSecret` (`PAYMENT_WEBHOOK_SECRET`); without one, none
- * is accepted.
+ * is accepted. A confirmed booking is paid within `paymentTtlSeconds` seconds of its confirmation (`PAYMENT_TTL_SECONDS`,
+ * or 3600), or it lapses. Work nobody asks for (lapses, and refunds of late payments) runs at once when the server starts
+ * and then every `jobsIntervalSeconds` seconds (`JOBS_INTERVAL_SECONDS`, or 60); `Application.runJobs` runs it now.
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
@@ -67,6 +74,8 @@ export async function createApplication({
   paymentProviderUrl = process.env.PAYMENT_PROVIDER_URL || undefined,
   paymentProviderKey = process.env.PAYMENT_PROVIDER_KEY || undefined,
   paymentWebhookSecret = process.env.PAYMENT_WEBHOOK_SECRET || undefined,
+  paymentTtlSeconds = Number(process.env.PAYMENT_TTL_SECONDS || 3600),
+  jobsIntervalSeconds = Number(process.env.JOBS_INTERVAL_SECONDS || 60),
 }: {
   apiPrefix?: string;
   port?: number;
@@ -78,6 +87,8 @@ export async function createApplication({
   paymentProviderUrl?: string;
   paymentProviderKey?: string;
   paymentWebhookSecret?: string;
+  paymentTtlSeconds?: number;
+  jobsIntervalSeconds?: number;
 } = {}): Promise<Application> {
   if (!Number.isInteger(quoteTtlSeconds) || quoteTtlSeconds < 1) {
     throw new Error(`QUOTE_TTL_SECONDS must be a whole number of seconds, at least 1 (got ${quoteTtlSeconds})`);
@@ -90,6 +101,12 @@ export async function createApplication({
   if (!Number.isInteger(holdTtlSeconds) || holdTtlSeconds < 1) {
     throw new Error(`HOLD_TTL_SECONDS must be a whole number of seconds, at least 1 (got ${holdTtlSeconds})`);
   }
+  if (!Number.isInteger(paymentTtlSeconds) || paymentTtlSeconds < 1) {
+    throw new Error(`PAYMENT_TTL_SECONDS must be a whole number of seconds, at least 1 (got ${paymentTtlSeconds})`);
+  }
+  if (!Number.isInteger(jobsIntervalSeconds) || jobsIntervalSeconds < 1) {
+    throw new Error(`JOBS_INTERVAL_SECONDS must be a whole number of seconds, at least 1 (got ${jobsIntervalSeconds})`);
+  }
   if (notifyUrl !== undefined && !isHttpUrl(notifyUrl)) {
     throw new Error(`NOTIFY_URL must be an http or https URL (got ${notifyUrl})`);
   }
@@ -101,9 +118,9 @@ export async function createApplication({
   }
   const db = openDatabase(databasePath);
   const accounts = new AccountStore(db);
-  const listings = new ListingStore(db);
+  const listings = new ListingStore(db, paymentTtlSeconds);
   const quotes = new QuoteStore(db);
-  const bookings = new BookingStore(db);
+  const bookings = new BookingStore(db, paymentTtlSeconds);
   const favourites = new FavouriteStore(db);
   const holds = new HoldStore(db);
   const organisations = new OrganisationStore(db);
@@ -111,14 +128,22 @@ export async function createApplication({
   const payouts = new PayoutAccountStore(db);
   const payments = new PaymentStore(db);
   const webhookEvents = new WebhookEventStore(db);
+  const refunds = new RefundStore(db);
   const provider =
     paymentProviderUrl === undefined || paymentProviderKey === undefined
       ? undefined
       : new PaymentProvider(paymentProviderUrl, paymentProviderKey);
+  const jobs = new JobRunner(
+    [() => bookings.settle(), ...(provider === undefined ? [] : [() => refundLatePayments(refunds, provider)])],
+    jobsIntervalSeconds * 1000,
+    error => process.stderr.write(`a job failed: ${error instanceof Error ? error.message : String(error)}\n`),
+  );
 
   const server = Fastify();
   server.addHook('onClose', async () => {
-    // The sender stops first: a notice accepted as it stops is marked before the database closes.
+    // The jobs stop first, so that none is running when the database closes; then the sender, so that a notice accepted
+    // as it stops is marked before it does.
+    await jobs.stop();
     await notices.stop();
     db.close();
   });
@@ -146,7 +171,9 @@ export async function createApplication({
       registerHostRoutes(api, bookings, listings, accounts, payments);
       registerOrganisationRoutes(api, organisations, listings, accounts);
       registerPayoutAccountRoutes(api, payouts, provider, accounts);
-      await registerPaymentWebhookRoutes(api, payouts, payments, webhookEvents, paymentWebhookSecret);
+      await registerPaymentWebhookRoutes(api, payouts, payments, webhookEvents, paymentWebhookSecret, () =>
+        bookings.settle(),
+      );
     },
     { prefix: `/${apiPrefix}` },
   );
@@ -162,9 +189,13 @@ export async function createApplication({
       address = await server.listen({ port: listenOn, host: '127.0.0.1' });
       // Notices a stop left unaccepted are sent again now.
       notices.wake();
+      jobs.start();
     },
     async stop() {
       await server.close();
+    },
+    runJobs() {
+      return jobs.run();
     },
   };
 }

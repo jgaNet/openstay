@@ -248,6 +248,16 @@ export function openDatabase(path: string): DatabaseSync {
     );
     ${paymentsTable('payments')}
     CREATE INDEX IF NOT EXISTS payments_by_booking ON payments (booking_id);
+    -- A refund of a payment the provider took after its booking lapsed: the whole payment, asked of the provider once and
+    -- kept once it accepts the ask. A payment has at most one.
+    CREATE TABLE IF NOT EXISTS refunds (
+      id TEXT PRIMARY KEY,
+      payment_id TEXT NOT NULL UNIQUE REFERENCES payments(id),
+      booking_id TEXT NOT NULL REFERENCES bookings(id),
+      amount INTEGER NOT NULL,
+      status TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
     -- A webhook event the payment provider sent, by its id, once it was handled. Its change is made in the same
     -- transaction that records it, so a delivery of an event already here changes nothing.
     CREATE TABLE IF NOT EXISTS webhook_events (
@@ -325,8 +335,11 @@ export function openDatabase(path: string): DatabaseSync {
     ['cancelled_at', 'TEXT'],
     ['refundable', 'INTEGER'],
     ['house_rules', `TEXT NOT NULL DEFAULT '${JSON.stringify(DEFAULT_HOUSE_RULES)}'`],
+    // The time a booking was confirmed, from which its payment deadline counts: only a confirmed booking has one.
+    ['confirmed_at', 'TEXT'],
   ]);
   db.exec('CREATE INDEX IF NOT EXISTS bookings_by_expiry ON bookings (status, expires_at);');
+  db.exec('CREATE INDEX IF NOT EXISTS bookings_by_confirmation ON bookings (status, confirmed_at);');
   // A booking made before the history existed has one entry, for the state it is in now, so that its history starts
   // there. The entry's account is worked out from what the booking records: a request was made by its traveller, a
   // request declined by its host, a request accepted is the one with an expiry (a stay confirmed at once has none), a
@@ -349,6 +362,14 @@ export function openDatabase(path: string): DatabaseSync {
       END
     FROM bookings
     WHERE NOT EXISTS (SELECT 1 FROM booking_history WHERE booking_history.booking_id = bookings.id);
+  `);
+  // A booking confirmed before its confirmation time was kept has it from its history: the time of its confirmed entry.
+  db.exec(`
+    UPDATE bookings SET confirmed_at = (
+      SELECT booking_history.at FROM booking_history
+      WHERE booking_history.booking_id = bookings.id AND booking_history.status = 'confirmed'
+      ORDER BY booking_history.seq LIMIT 1)
+    WHERE confirmed_at IS NULL;
   `);
   // A booking made before the conditions were kept has one version, its conditions as they are now, since it was made.
   db.exec(`

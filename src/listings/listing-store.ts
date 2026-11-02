@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import { expireRequests } from '../bookings/request-expiry';
+import { settleBookings } from '../bookings/lapse';
 import { transaction } from '../database';
 import { expireHolds, heldNightsOf, isNightHeld } from '../holds/hold-store';
 import type { StayLimits } from './calendar';
@@ -72,7 +72,10 @@ function toListing(row: ListingRow): Listing {
 
 /** Reads and writes listings in the database. A new listing is a draft. */
 export class ListingStore {
-  constructor(private readonly db: DatabaseSync) {}
+  constructor(
+    private readonly db: DatabaseSync,
+    private readonly paymentTtlSeconds: number,
+  ) {}
 
   /**
    * Runs `work` in one write transaction, so that what it checks about the listings and their nights is still true when it
@@ -196,7 +199,7 @@ export class ListingStore {
     const booked = this.db.prepare('SELECT 1 FROM booked_nights WHERE listing_id = ? AND night = ?');
     const insert = this.db.prepare('INSERT OR IGNORE INTO blocked_nights (listing_id, night) VALUES (?, ?)');
     return transaction(this.db, () => {
-      expireRequests(this.db);
+      settleBookings(this.db, this.paymentTtlSeconds);
       if (ids.some(id => nights.some(night => booked.get(id, night) !== undefined))) {
         return 'booked';
       }
@@ -288,7 +291,7 @@ export class ListingStore {
    * them. Without a `viewerId`, every running hold counts.
    */
   unavailableNights(id: string, from: string, to: string, viewerId?: string): Set<string> {
-    expireRequests(this.db);
+    settleBookings(this.db, this.paymentTtlSeconds);
     const rows = this.db
       .prepare(
         `SELECT night FROM blocked_nights WHERE listing_id = ? AND night >= ? AND night < ?
@@ -314,7 +317,7 @@ export class ListingStore {
    * above `maxPrice`, one that lacks any of the `amenities`, and, when `pets` is asked, one that does not allow pets.
    */
   searchPublished(search: ListingSearch): Listing[] {
-    expireRequests(this.db);
+    settleBookings(this.db, this.paymentTtlSeconds);
     expireHolds(this.db);
     const { city, area, guests, stay, maxPrice, amenities, pets } = search;
     const today = todayUtc();

@@ -69,7 +69,7 @@ export function registerHostRoutes(
       return fail(reply, range);
     }
     const found = bookings.listForHost(account.id, range.from, range.to);
-    return reply.code(200).send(found.map(booking => seenBy(booking, account, accounts, payments)));
+    return reply.code(200).send(found.map(booking => seenBy(booking, account, accounts, payments, bookings)));
   });
 
   // Each listing the host hosts, whatever its status, by id: how many of the range's nights it could be booked, how many

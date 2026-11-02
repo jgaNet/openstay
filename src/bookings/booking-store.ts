@@ -9,7 +9,7 @@ import type { Booking, BookingStatus, Cancellation, CancelledBy } from './bookin
 import { conditionsOf, recordConditions, type Conditions } from './booking-conditions';
 import { historyOf, type HistoryEntry, recordChange } from './booking-history';
 import { recordNotice } from '../notices/notice-store';
-import { expireRequests } from './request-expiry';
+import { dueByOf, settleBookings } from './lapse';
 
 interface BookingRow {
   id: string;
@@ -28,6 +28,7 @@ interface BookingRow {
   cancelled_at: string | null;
   refundable: number | null;
   house_rules: string;
+  confirmed_at: string | null;
 }
 
 /**
@@ -72,12 +73,34 @@ function toBooking(row: BookingRow): Booking {
 
 /**
  * Reads and writes bookings, and the nights they take, in the database. A booking is written once; after that its status
- * changes, when its request is accepted, declined, expires or its stay is cancelled, and its stay changes when its
- * traveller changes its dates. Each change is also kept in the booking's history, in the same transaction. Every read
- * first expires the requests whose time has run out.
+ * changes, when its request is accepted, declined, expires, its stay is cancelled or it lapses unpaid, and its stay changes
+ * when its traveller changes its dates. Each change is also kept in the booking's history, in the same transaction. Every
+ * read first settles the bookings with the time (see `settleBookings`), with `paymentTtlSeconds` the time a confirmed
+ * booking has to be paid in.
  */
 export class BookingStore {
-  constructor(private readonly db: DatabaseSync) {}
+  constructor(
+    private readonly db: DatabaseSync,
+    private readonly paymentTtlSeconds: number,
+  ) {}
+
+  /** Brings the bookings up to date with the time: expires the requests and lapses the unpaid bookings that are due. */
+  settle(): void {
+    settleBookings(this.db, this.paymentTtlSeconds);
+  }
+
+  /**
+   * The time the booking owes its payment by, when it is confirmed or lapsed: `PAYMENT_TTL_SECONDS` after its confirmation.
+   * Undefined for any other booking.
+   */
+  dueBy(booking: Booking): string | undefined {
+    if (booking.status !== 'confirmed' && booking.status !== 'lapsed') {
+      return undefined;
+    }
+    const row = this.db.prepare('SELECT confirmed_at FROM bookings WHERE id = ?').get(booking.id) as
+      { confirmed_at: string | null } | undefined;
+    return row?.confirmed_at == null ? undefined : dueByOf(row.confirmed_at, this.paymentTtlSeconds);
+  }
 
   /**
    * Runs `work` in one write transaction, so that what `work` checks about the nights, the listing and the keys is still
@@ -93,7 +116,7 @@ export class BookingStore {
    * and then nothing is kept.
    */
   create(booking: NewBooking): string {
-    expireRequests(this.db);
+    this.settle();
     const id = randomUUID();
     const { quote } = booking;
     const createdAt = new Date().toISOString();
@@ -101,8 +124,8 @@ export class BookingStore {
     this.db
       .prepare(
         `INSERT INTO bookings (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, lines, total,
-                               cancellation_policy, status, idempotency_key, created_at, expires_at, house_rules)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                               cancellation_policy, status, idempotency_key, created_at, expires_at, house_rules, confirmed_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -121,6 +144,8 @@ export class BookingStore {
         createdAt,
         booking.requestExpiresAt ?? null,
         JSON.stringify(quote.houseRules),
+        // A stay confirmed at once is confirmed when it is made; a request is confirmed when its host accepts it.
+        isRequest ? null : createdAt,
       );
     // A request is made by its traveller; a stay confirmed at once is made by nobody.
     recordChange(this.db, id, isRequest ? 'requested' : 'confirmed', isRequest ? booking.travellerId : null, createdAt);
@@ -138,10 +163,14 @@ export class BookingStore {
     return id;
   }
 
-  /** Confirms a waiting request, made by `by`: the stay is booked, and keeps its nights. Call it inside `transaction`. */
+  /**
+   * Confirms a waiting request, made by `by`: the stay is booked, and keeps its nights. Its payment deadline counts from
+   * now. Call it inside `transaction`.
+   */
   confirm(id: string, by: string): void {
-    this.db.prepare("UPDATE bookings SET status = 'confirmed' WHERE id = ?").run(id);
-    recordChange(this.db, id, 'confirmed', by, new Date().toISOString());
+    const at = new Date().toISOString();
+    this.db.prepare("UPDATE bookings SET status = 'confirmed', confirmed_at = ? WHERE id = ?").run(at, id);
+    recordChange(this.db, id, 'confirmed', by, at);
   }
 
   /** Declines a waiting request, made by `by`: its nights are free again. Call it inside `transaction`. */
@@ -189,14 +218,14 @@ export class BookingStore {
   }
 
   find(id: string): Booking | undefined {
-    expireRequests(this.db);
+    this.settle();
     const row = this.db.prepare('SELECT * FROM bookings WHERE id = ?').get(id) as BookingRow | undefined;
     return row && toBooking(row);
   }
 
   /** The changes of a booking's state, the oldest first. */
   history(id: string): HistoryEntry[] {
-    expireRequests(this.db);
+    this.settle();
     return historyOf(this.db, id);
   }
 
@@ -207,7 +236,7 @@ export class BookingStore {
 
   /** The booking the traveller made with `key`, if there is one. Keys are the traveller's own: another's are not seen. */
   findByIdempotencyKey(travellerId: string, key: string): Booking | undefined {
-    expireRequests(this.db);
+    this.settle();
     const row = this.db
       .prepare('SELECT * FROM bookings WHERE traveller_id = ? AND idempotency_key = ?')
       .get(travellerId, key) as BookingRow | undefined;
@@ -216,7 +245,7 @@ export class BookingStore {
 
   /** The traveller's bookings, the most recently made first. */
   listByTraveller(travellerId: string): Booking[] {
-    expireRequests(this.db);
+    this.settle();
     const rows = this.db
       .prepare('SELECT * FROM bookings WHERE traveller_id = ? ORDER BY created_at DESC, rowid DESC')
       .all(travellerId) as unknown as BookingRow[];
@@ -229,7 +258,7 @@ export class BookingStore {
    * are left out, as their nights are free.
    */
   listForHost(hostId: string, from: string, to: string): Booking[] {
-    expireRequests(this.db);
+    this.settle();
     const rows = this.db
       .prepare(
         `SELECT * FROM bookings
@@ -242,7 +271,7 @@ export class BookingStore {
 
   /** The bookings of a listing, the most recently made first. */
   listByListing(listingId: string): Booking[] {
-    expireRequests(this.db);
+    this.settle();
     const rows = this.db
       .prepare('SELECT * FROM bookings WHERE listing_id = ? ORDER BY created_at DESC, rowid DESC')
       .all(listingId) as unknown as BookingRow[];

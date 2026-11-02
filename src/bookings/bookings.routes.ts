@@ -105,16 +105,17 @@ function bookingSeenBy(
 
 /**
  * The booking as `account` sees it: with the other party's contact, once the stay is agreed, and its payment, which is
- * `null` while a request still waits for its host.
+ * `null` while a request still waits for its host, and with the deadline it owes its payment by.
  */
 export function seenBy(
   booking: Booking,
   account: Account,
   accounts: AccountStore,
   payments: PaymentStore,
+  bookings: BookingStore,
 ): Booking & { contact?: Contact; payment: BookingPayment | null } {
   const contact = contactFor(booking, account, accounts);
-  const payment = bookingPaymentOf(booking, payments.forBooking(booking.id));
+  const payment = bookingPaymentOf(booking, payments.forBooking(booking.id), bookings.dueBy(booking));
   return contact === undefined ? { ...booking, payment } : { ...booking, contact, payment };
 }
 
@@ -410,7 +411,7 @@ export function registerBookingRoutes(
     if (!booking) {
       return fail(reply, NO_SUCH_BOOKING);
     }
-    return reply.code(200).send(seenBy(booking, account, accounts, payments));
+    return reply.code(200).send(seenBy(booking, account, accounts, payments, bookings));
   });
 
   // The changes of a booking's state, the oldest first. Its traveller and its host read them; anyone else is told there
@@ -453,7 +454,7 @@ export function registerBookingRoutes(
       if (isProblem(outcome)) {
         return fail(reply, outcome);
       }
-      return reply.code(200).send(seenBy(outcome, account, accounts, payments));
+      return reply.code(200).send(seenBy(outcome, account, accounts, payments, bookings));
     });
   }
 
@@ -469,7 +470,7 @@ export function registerBookingRoutes(
     if (isProblem(outcome)) {
       return fail(reply, outcome);
     }
-    return reply.code(200).send(seenBy(outcome, account, accounts, payments));
+    return reply.code(200).send(seenBy(outcome, account, accounts, payments, bookings));
   });
 
   // The traveller changes the dates of a confirmed booking. The answer is the booking as it now is. A night another
@@ -491,7 +492,7 @@ export function registerBookingRoutes(
       if (isProblem(outcome)) {
         return fail(reply, outcome);
       }
-      return reply.code(200).send(seenBy(outcome, account, accounts, payments));
+      return reply.code(200).send(seenBy(outcome, account, accounts, payments, bookings));
     } catch (error) {
       if (isUniqueViolation(error)) {
         return fail(reply, NOT_BOOKABLE);

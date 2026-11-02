@@ -5,9 +5,10 @@ import type { QuoteLine } from '../quotes/quote';
 /**
  * `requested`: a request waiting for its host, holding its nights until it is decided or expires. `confirmed`: the stay
  * is booked. `declined`: the host said no, and the nights are free. `expired`: no decision came in time, and the nights
- * are free. `cancelled`: a confirmed stay that was cancelled, and its nights are free.
+ * are free. `cancelled`: a confirmed stay that was cancelled, and its nights are free. `lapsed`: a confirmed stay that was
+ * not paid by its payment deadline, and its nights are free.
  */
-export const BOOKING_STATUSES = ['requested', 'confirmed', 'declined', 'expired', 'cancelled'] as const;
+export const BOOKING_STATUSES = ['requested', 'confirmed', 'declined', 'expired', 'cancelled', 'lapsed'] as const;
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
 /** Who cancelled a booking: the traveller who made it, or the host of its listing. */
