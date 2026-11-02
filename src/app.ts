@@ -7,6 +7,7 @@ import { registerBookingRoutes } from './bookings/bookings.routes';
 import { openDatabase } from './database';
 import { PaymentProvider } from './payments/payment-provider';
 import { PayoutAccountStore } from './payments/payout-account-store';
+import { WebhookEventStore } from './payments/webhook-events';
 import { PaymentStore } from './payments/payment-store';
 import { registerPayoutAccountRoutes } from './payments/payout-accounts.routes';
 import { registerPaymentWebhookRoutes } from './payments/webhook.routes';
@@ -109,6 +110,7 @@ export async function createApplication({
   const notices = new NoticeSender(new NoticeStore(db), notifyUrl);
   const payouts = new PayoutAccountStore(db);
   const payments = new PaymentStore(db);
+  const webhookEvents = new WebhookEventStore(db);
   const provider =
     paymentProviderUrl === undefined || paymentProviderKey === undefined
       ? undefined
@@ -144,7 +146,7 @@ export async function createApplication({
       registerHostRoutes(api, bookings, listings, accounts, payments);
       registerOrganisationRoutes(api, organisations, listings, accounts);
       registerPayoutAccountRoutes(api, payouts, provider, accounts);
-      await registerPaymentWebhookRoutes(api, payouts, payments, paymentWebhookSecret);
+      await registerPaymentWebhookRoutes(api, payouts, payments, webhookEvents, paymentWebhookSecret);
     },
     { prefix: `/${apiPrefix}` },
   );

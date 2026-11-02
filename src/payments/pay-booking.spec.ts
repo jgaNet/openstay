@@ -100,9 +100,10 @@ function signed(body: string, secret = SECRET, timestamp = Math.floor(Date.now()
   return { 'content-type': 'application/json', 'provider-signature': `t=${timestamp},v1=${signature}` };
 }
 
-/** A webhook event of `type` about `data`, as the provider sends it. */
+let eventCount = 0;
+/** A webhook event of `type` about `data`, as the provider sends it: a new event each time, with its own id. */
 const event = (type: string, data: unknown): string =>
-  JSON.stringify({ id: `evt_${type}`, type, created: Math.floor(Date.now() / 1000), data });
+  JSON.stringify({ id: `evt_${++eventCount}`, type, created: Math.floor(Date.now() / 1000), data });
 
 /** Sends a request to `on`, the server it is addressed to, and reads its JSON answer. */
 async function call(on: Application, method: string, path: string, body?: unknown, token?: string): Promise<Reply> {
@@ -564,5 +565,122 @@ describe('paying a booking', () => {
       const body = event('payment.requires_action', { actionUrl: actionPage('pay_x') });
       expect((await deliver(body)).status).toBe(400);
     });
+  });
+});
+
+describe('webhooks as they come', () => {
+  let app: Application;
+  let provider: ProviderDouble | undefined;
+  let host: Signed;
+  let traveller: Signed;
+
+  async function setUp(): Promise<void> {
+    provider = await startProvider();
+    app = await createApplication({
+      databasePath: ':memory:',
+      paymentProviderUrl: provider.url,
+      paymentProviderKey: 'sk_test_provider',
+      paymentWebhookSecret: SECRET,
+    });
+    await app.start(0);
+    host = await signInAt(app, 'host@example.com', ['host']);
+    traveller = await signInAt(app, 'traveller@example.com', ['traveller']);
+  }
+
+  afterEach(async () => {
+    await app?.stop();
+    await provider?.close();
+    provider = undefined;
+  });
+
+  const send = (method: string, path: string, body?: unknown, token?: string) => call(app, method, path, body, token);
+  const read = (id: string) => send('GET', `/bookings/${id}`, undefined, traveller.token);
+  const paymentOf = async (id: string) => (await read(id)).body.payment;
+
+  /** A confirmed booking of the traveller's, which the traveller may pay. */
+  async function confirmedBooking(): Promise<string> {
+    const id = (await send('POST', '/listings', description, host.token)).body.id;
+    await send('PUT', `/listings/${id}/booking-mode`, { mode: 'instant' }, host.token);
+    await send('POST', `/listings/${id}/publish`, undefined, host.token);
+    const quote = await send(
+      'POST',
+      '/quotes',
+      { listingId: id, checkIn: dayFromToday(10), checkOut: dayFromToday(13), guests: 1 },
+      traveller.token,
+    );
+    return (await send('POST', '/bookings', { quoteId: quote.body.id }, traveller.token)).body.id;
+  }
+
+  /** Posts `body` to the provider's webhook, signed as the provider signs it, and answers the status. */
+  async function deliver(body: string): Promise<number> {
+    const response = await fetch(`${app.address}/${app.apiPrefix}/payments/webhook`, {
+      method: 'POST',
+      headers: signed(body),
+      body,
+    });
+    return response.status;
+  }
+
+  const actionPage = (paymentId: string, page: string) => `https://bank.example/${page}/${paymentId}`;
+
+  it('does not undo a payment that requires action at a later page when an earlier event is delivered again', async () => {
+    await setUp();
+    const id = await confirmedBooking();
+    const paymentId = (await send('POST', `/bookings/${id}/pay`, undefined, traveller.token)).body.paymentId;
+    const first = event('payment.requires_action', { id: paymentId, actionUrl: actionPage(paymentId, 'first') });
+    const second = event('payment.requires_action', { id: paymentId, actionUrl: actionPage(paymentId, 'second') });
+
+    expect(await deliver(first)).toBe(204);
+    expect(await deliver(second)).toBe(204);
+    expect(await deliver(first)).toBe(204);
+
+    expect((await paymentOf(id)).actionUrl).toBe(actionPage(paymentId, 'second'));
+  });
+
+  it('keeps a payment that succeeded paid when its requires_action arrives after the success, and when it is delivered again', async () => {
+    await setUp();
+    const id = await confirmedBooking();
+    const paymentId = (await send('POST', `/bookings/${id}/pay`, undefined, traveller.token)).body.paymentId;
+    const succeeded = event('payment.succeeded', {
+      id: paymentId,
+      amount: 38500,
+      reference: 'booking',
+      status: 'succeeded',
+      fee: 300,
+    });
+    const late = event('payment.requires_action', { id: paymentId, actionUrl: actionPage(paymentId, 'late') });
+
+    expect(await deliver(succeeded)).toBe(204);
+    expect(await deliver(late)).toBe(204);
+    expect(await deliver(succeeded)).toBe(204);
+
+    expect(await paymentOf(id)).toEqual({ status: 'paid', amount: (await read(id)).body.total, fee: 300 });
+  });
+
+  it('keeps a payment that failed due, when its requires_action arrives after the failure', async () => {
+    await setUp();
+    const id = await confirmedBooking();
+    const paymentId = (await send('POST', `/bookings/${id}/pay`, undefined, traveller.token)).body.paymentId;
+
+    expect(await deliver(event('payment.failed', { id: paymentId, status: 'failed', reason: 'declined' }))).toBe(204);
+    expect(
+      await deliver(event('payment.requires_action', { id: paymentId, actionUrl: actionPage(paymentId, 'x') })),
+    ).toBe(204);
+
+    expect((await paymentOf(id)).status).toBe('due');
+  });
+
+  it('refuses a payment event with no id of its own, and changes nothing', async () => {
+    await setUp();
+    const id = await confirmedBooking();
+    const paymentId = (await send('POST', `/bookings/${id}/pay`, undefined, traveller.token)).body.paymentId;
+    const noId = JSON.stringify({
+      type: 'payment.succeeded',
+      created: Math.floor(Date.now() / 1000),
+      data: { id: paymentId, status: 'succeeded', fee: 300 },
+    });
+
+    expect(await deliver(noId)).toBe(400);
+    expect((await paymentOf(id)).status).toBe('pending');
   });
 });

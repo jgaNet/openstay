@@ -248,6 +248,13 @@ export function openDatabase(path: string): DatabaseSync {
     );
     ${paymentsTable('payments')}
     CREATE INDEX IF NOT EXISTS payments_by_booking ON payments (booking_id);
+    -- A webhook event the payment provider sent, by its id, once it was handled. Its change is made in the same
+    -- transaction that records it, so a delivery of an event already here changes nothing.
+    CREATE TABLE IF NOT EXISTS webhook_events (
+      id TEXT PRIMARY KEY,
+      type TEXT NOT NULL,
+      received_at TEXT NOT NULL
+    );
   `);
   // A payments table made before strong authentication refuses the status `requires_action`, and its check cannot be
   // changed in place: it is made again with the check and the action column, and its rows are copied across. Foreign keys

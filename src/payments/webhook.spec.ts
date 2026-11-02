@@ -50,9 +50,10 @@ function signed(body: string, secret = SECRET, timestamp = Math.floor(Date.now()
   return { 'content-type': 'application/json', 'provider-signature': `t=${timestamp},v1=${signature}` };
 }
 
+let eventCount = 0;
 const accountUpdated = (accountId: string, status: string): string =>
   JSON.stringify({
-    id: 'evt_account',
+    id: `evt_account_${++eventCount}`,
     type: 'account.updated',
     created: Math.floor(Date.now() / 1000),
     data: { id: accountId, reference: 'host', status },
@@ -194,6 +195,27 @@ describe('the payment provider webhook', () => {
     const pending = accountUpdated('acct_1', 'pending');
     expect((await webhook(pending, signed(pending))).status).toBe(204);
     expect(await statusOfPayout()).toBe('enabled');
+  });
+
+  it('does not undo an account enabled by a provider when its earlier enabling is delivered again', async () => {
+    await setUp();
+    const enabled = accountUpdated('acct_1', 'enabled');
+    const disabled = accountUpdated('acct_1', 'disabled');
+
+    expect((await webhook(enabled, signed(enabled))).status).toBe(204);
+    expect((await webhook(disabled, signed(disabled))).status).toBe(204);
+    expect((await webhook(enabled, signed(enabled))).status).toBe(204);
+    expect(await statusOfPayout()).toBe('disabled');
+  });
+
+  it('refuses a webhook that names no event, whatever it says, and changes nothing', async () => {
+    await setUp();
+    const noId = JSON.stringify({ type: 'account.updated', data: { id: 'acct_1', status: 'enabled' } });
+    const notAnEvent = JSON.stringify(['account.updated']);
+
+    expect((await webhook(noId, signed(noId))).status).toBe(400);
+    expect((await webhook(notAnEvent, signed(notAnEvent))).status).toBe(400);
+    expect(await statusOfPayout()).toBe('pending');
   });
 
   it('refuses a valid signature on a body that is not JSON', async () => {

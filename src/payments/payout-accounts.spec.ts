@@ -136,9 +136,10 @@ describe('payout accounts', () => {
   }
 
   /** The provider says an account changed status, by a signed webhook. */
+  let eventCount = 0;
   async function providerSays(accountId: string, status: string): Promise<Reply> {
     const body = JSON.stringify({
-      id: 'evt_1',
+      id: `evt_account_${++eventCount}`,
       type: 'account.updated',
       created: Math.floor(Date.now() / 1000),
       data: { id: accountId, status },
