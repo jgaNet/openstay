@@ -28,6 +28,8 @@ export class StandInProvider {
   refusedPayouts = 0;
   failWith: number | undefined;
   paymentStatus = 'requires_payment';
+  /** The transactions the provider lists for each day, as `YYYY-MM-DD`; a day not set lists none. */
+  readonly transactionsByDate = new Map<string, unknown[]>();
   private readonly answers = new Map<string, { status: number; body: unknown }>();
   private accountsOpened = 0;
   private paymentsOpened = 0;
@@ -48,6 +50,13 @@ export class StandInProvider {
       });
       if (this.failWith !== undefined) {
         response.writeHead(this.failWith).end();
+        return;
+      }
+      if (request.method === 'GET' && request.url?.startsWith('/transactions')) {
+        const date = new URL(request.url, 'http://provider.test').searchParams.get('date') ?? '';
+        response
+          .writeHead(200, { 'content-type': 'application/json' })
+          .end(JSON.stringify(this.transactionsByDate.get(date) ?? []));
         return;
       }
       if (request.url === '/refunds' && this.refusedRefunds > 0) {
@@ -107,6 +116,11 @@ export class StandInProvider {
   /** The requests the provider was sent to refund payments. */
   refunds(): SentRequest[] {
     return this.sent.filter(request => request.path === '/refunds');
+  }
+
+  /** The requests the provider was sent to list the transactions of a day. */
+  transactionRequests(): SentRequest[] {
+    return this.sent.filter(request => request.method === 'GET' && request.path?.startsWith('/transactions'));
   }
 
   /** The requests the provider was sent to pay out accounts. */

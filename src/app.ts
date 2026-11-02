@@ -2,6 +2,9 @@ import cors from '@fastify/cors';
 import Fastify, { FastifyInstance } from 'fastify';
 import { Accounts } from './accounts/accounts';
 import { registerAccountRoutes } from './accounts/routes';
+import { administratorsFromEnvironment } from './admin/administrators';
+import { Reconciliations } from './admin/reconciliation';
+import { registerAdminRoutes } from './admin/routes';
 import { Bookings, bookingRequestTtlFromEnvironment } from './bookings/bookings';
 import { paymentTtlFromEnvironment } from './bookings/lapse';
 import { registerBookingRoutes } from './bookings/routes';
@@ -61,6 +64,8 @@ export interface Application {
  * OpenStay: that payment reads `declared` and is never verified, so it does not lapse and is not paid, refunded or paid out. A host is paid what its paid bookings earned, through the provider, once its
  * payout account is enabled and a booking's check-in has begun. The work nobody asks for runs every `jobsIntervalSeconds`
  * (`JOBS_INTERVAL_SECONDS`, 60 by default), and asks for the refunds still owed and the payouts still due.
+ * The administrators are the accounts whose emails are in `ADMIN_EMAILS`, a comma-separated list. Only they may reconcile a day's
+ * movements of money against the provider's transactions of that day.
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
@@ -75,6 +80,7 @@ export async function createApplication({
   paymentProviderUrl = process.env.PAYMENT_PROVIDER_URL,
   paymentProviderKey = process.env.PAYMENT_PROVIDER_KEY,
   paymentWebhookSecret = process.env.PAYMENT_WEBHOOK_SECRET,
+  adminEmails = process.env.ADMIN_EMAILS,
 }: {
   apiPrefix?: string;
   port?: number;
@@ -88,9 +94,11 @@ export async function createApplication({
   paymentProviderUrl?: string;
   paymentProviderKey?: string;
   paymentWebhookSecret?: string;
+  adminEmails?: string;
 } = {}): Promise<Application> {
   const notifyService = notifyUrlFromEnvironment(notifyUrl);
   const provider = paymentProviderFromEnvironment(paymentProviderUrl, paymentProviderKey);
+  const administrators = administratorsFromEnvironment(adminEmails);
   const webhookSecret =
     paymentWebhookSecret === undefined || paymentWebhookSecret === '' ? undefined : paymentWebhookSecret;
   const database = openDatabase(databasePath);
@@ -110,6 +118,7 @@ export async function createApplication({
   const payouts = new Payouts(database, provider);
   const webhookEvents = new WebhookEvents(database, [payoutAccounts, bookingPayments, refunds, payouts]);
   const jobs = new Jobs(database, refunds, payouts, jobsIntervalSeconds);
+  const reconciliations = new Reconciliations(database, provider, administrators);
 
   const server = Fastify();
   await server.register(cors);
@@ -124,6 +133,7 @@ export async function createApplication({
       registerHoldRoutes(instance, accounts, holds);
       registerHostRoutes(instance, accounts, bookings, dashboard, listings, statement);
       registerOrganisationRoutes(instance, accounts, organisations);
+      registerAdminRoutes(instance, accounts, reconciliations);
       await registerPaymentRoutes(
         instance,
         accounts,

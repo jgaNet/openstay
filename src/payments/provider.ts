@@ -57,6 +57,21 @@ export interface ProviderPayout {
 /** The provider's answer to a request for a payout: see `PaymentProvider.createPayout`. */
 export type PayoutAnswer = { kind: 'accepted'; payout: ProviderPayout } | { kind: 'refused' } | { kind: 'unanswered' };
 
+/** The kinds of transaction the provider lists: a payment, the provider's fee for it, a refund, a payout, and a dispute. */
+export const TRANSACTION_TYPES = ['charge', 'fee', 'refund', 'payout', 'dispute'] as const;
+export type TransactionType = (typeof TRANSACTION_TYPES)[number];
+
+/**
+ * A transaction the provider lists for a day: its id, its type, its amount in cents (money in positive, money out negative),
+ * and the reference it is for.
+ */
+export interface ProviderTransaction {
+  id: string;
+  type: TransactionType;
+  amount: number;
+  reference: string;
+}
+
 /** What a request to the provider was answered with: the body of an answer that succeeded, or the reason there was none. */
 type Reply = { kind: 'answered'; answer: unknown } | { kind: 'refused' } | { kind: 'unanswered' };
 
@@ -134,6 +149,33 @@ export class PaymentProvider {
   }
 
   /**
+   * The transactions the provider lists for `date`, a `YYYY-MM-DD` day, in the order it gives them. An answer that is not a list
+   * of transactions, or no answer in time, or a failed one, is a provider that did not answer: the request is refused with `502`.
+   */
+  async listTransactions(date: string): Promise<ProviderTransaction[]> {
+    let response: Response;
+    try {
+      response = await fetch(`${this.baseUrl}/transactions?${new URLSearchParams({ date })}`, {
+        headers: { authorization: `Bearer ${this.key}` },
+        signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+      });
+    } catch {
+      throw providerUnavailable();
+    }
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined);
+      throw providerUnavailable();
+    }
+    let answer: unknown;
+    try {
+      answer = await response.json();
+    } catch {
+      throw providerUnavailable();
+    }
+    return parseTransactions(answer);
+  }
+
+  /**
    * One `POST`, classified: `answered` with the body when the provider answered with success, `refused` for a client error
    * (4xx), and `unanswered` for no answer in time, a server error (which may come after the provider acted), or a body that
    * is not JSON.
@@ -188,6 +230,27 @@ export class PaymentProvider {
       signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
     });
   }
+}
+
+/** The transactions the provider answered with: a list, each with an id, a type the provider gives, an integer amount and a reference. */
+function parseTransactions(answer: unknown): ProviderTransaction[] {
+  if (!Array.isArray(answer)) {
+    throw providerUnavailable();
+  }
+  return answer.map(item => {
+    const fields = typeof item === 'object' && item !== null ? (item as Record<string, unknown>) : {};
+    const { id, type, amount, reference } = fields;
+    if (
+      typeof id !== 'string' ||
+      !(TRANSACTION_TYPES as readonly unknown[]).includes(type) ||
+      typeof amount !== 'number' ||
+      !Number.isSafeInteger(amount) ||
+      typeof reference !== 'string'
+    ) {
+      throw providerUnavailable();
+    }
+    return { id, type: type as TransactionType, amount, reference };
+  });
 }
 
 /** The refund the provider answered with, if it is the one asked for and has a status the provider gives a refund. */
