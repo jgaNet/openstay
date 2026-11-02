@@ -15,6 +15,7 @@ import { PublishListingCommandEvent } from '@Contexts/Listings/Application/Comma
 import { LocateListingCommandEvent } from '@Contexts/Listings/Application/Commands/LocateListing/LocateListingCommandEvent';
 import { SetStayLimitsCommandEvent } from '@Contexts/Listings/Application/Commands/SetStayLimits/SetStayLimitsCommandEvent';
 import { SetSeasonalPriceCommandEvent } from '@Contexts/Listings/Application/Commands/SetSeasonalPrice/SetSeasonalPriceCommandEvent';
+import { SetSeasonalPriceInListingsCommandEvent } from '@Contexts/Listings/Application/Commands/SetSeasonalPriceInListings/SetSeasonalPriceInListingsCommandEvent';
 import { ClearSeasonalPricesCommandEvent } from '@Contexts/Listings/Application/Commands/ClearSeasonalPrices/ClearSeasonalPricesCommandEvent';
 import { SetDiscountsCommandEvent } from '@Contexts/Listings/Application/Commands/SetDiscounts/SetDiscountsCommandEvent';
 import { SetBookingWindowCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingWindow/SetBookingWindowCommandEvent';
@@ -98,6 +99,20 @@ export class FastifyListingController {
 
     const operation = req.executionContext.eventBus.publish(
       SetSeasonalPriceCommandEvent.set({ listingId: req.params.id, ...req.body }),
+      req.executionContext,
+    );
+    return reply.code(202).send({ operationId: operation.id });
+  }
+
+  /** Accepted at once: every listing named takes the season, or none does; a listing the caller does not own is the operation's error. */
+  async setSeasonalPrices(
+    req: FastifyRequest<{ Body: { listingIds: string[]; from: string; to: string; nightlyPrice: number } }>,
+    reply: FastifyReply,
+  ) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const operation = req.executionContext.eventBus.publish(
+      SetSeasonalPriceInListingsCommandEvent.set({ ...req.body }),
       req.executionContext,
     );
     return reply.code(202).send({ operationId: operation.id });

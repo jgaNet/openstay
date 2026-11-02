@@ -3,7 +3,9 @@ import { FastifyInstance } from 'fastify';
 import { Module } from '@Architecture/Application';
 
 import { FastifyHostController } from '@Contexts/Booking/Presentation/API/REST/Controllers/FastifyHostController';
+import { ActionResSchema } from '@Contexts/Booking/Presentation/API/REST/Routes/calendar.routes.schema';
 import {
+  BlockNightsInListingsBodySchema,
   GetHostOccupancyResSchema,
   HostRangeQuerySchema,
   ListHostBookingsResSchema,
@@ -27,6 +29,12 @@ export const hostRoutes = function (
     '/hosts/me/occupancy',
     { schema: { tags: ['hosts'], querystring: HostRangeQuerySchema, response: GetHostOccupancyResSchema } },
     controller.occupancy.bind(controller),
+  );
+
+  fastify.post(
+    '/hosts/me/block',
+    { schema: { tags: ['hosts'], body: BlockNightsInListingsBodySchema, response: ActionResSchema } },
+    controller.blockNights.bind(controller),
   );
 
   done();

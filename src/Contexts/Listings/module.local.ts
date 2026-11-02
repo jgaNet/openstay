@@ -30,6 +30,8 @@ import { SetStayLimitsCommandEvent } from '@Contexts/Listings/Application/Comman
 import { SetStayLimitsCommandHandler } from '@Contexts/Listings/Application/Commands/SetStayLimits/SetStayLimitsCommandHandler';
 import { SetSeasonalPriceCommandEvent } from '@Contexts/Listings/Application/Commands/SetSeasonalPrice/SetSeasonalPriceCommandEvent';
 import { SetSeasonalPriceCommandHandler } from '@Contexts/Listings/Application/Commands/SetSeasonalPrice/SetSeasonalPriceCommandHandler';
+import { SetSeasonalPriceInListingsCommandEvent } from '@Contexts/Listings/Application/Commands/SetSeasonalPriceInListings/SetSeasonalPriceInListingsCommandEvent';
+import { SetSeasonalPriceInListingsCommandHandler } from '@Contexts/Listings/Application/Commands/SetSeasonalPriceInListings/SetSeasonalPriceInListingsCommandHandler';
 import { ClearSeasonalPricesCommandEvent } from '@Contexts/Listings/Application/Commands/ClearSeasonalPrices/ClearSeasonalPricesCommandEvent';
 import { ClearSeasonalPricesCommandHandler } from '@Contexts/Listings/Application/Commands/ClearSeasonalPrices/ClearSeasonalPricesCommandHandler';
 import { SetDiscountsCommandEvent } from '@Contexts/Listings/Application/Commands/SetDiscounts/SetDiscountsCommandEvent';
@@ -71,6 +73,10 @@ export function listingsWiring(
       { event: SuspendListingCommandEvent, handlers: [new SuspendListingCommandHandler(listings)] },
       { event: SetStayLimitsCommandEvent, handlers: [new SetStayLimitsCommandHandler(listings)] },
       { event: SetSeasonalPriceCommandEvent, handlers: [new SetSeasonalPriceCommandHandler(listings)] },
+      {
+        event: SetSeasonalPriceInListingsCommandEvent,
+        handlers: [new SetSeasonalPriceInListingsCommandHandler(listings)],
+      },
       { event: ClearSeasonalPricesCommandEvent, handlers: [new ClearSeasonalPricesCommandHandler(listings)] },
       { event: SetDiscountsCommandEvent, handlers: [new SetDiscountsCommandHandler(listings)] },
       { event: SetBookingWindowCommandEvent, handlers: [new SetBookingWindowCommandHandler(listings)] },

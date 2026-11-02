@@ -52,3 +52,14 @@ export class NightsNotHeld extends Exception {
     });
   }
 }
+
+/** A bulk change names no listing at all: there is nothing to change, so the request is refused rather than done. */
+export class NoListingNamed extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'NoListingNamed',
+      message: 'A change to several listings names at least one listing',
+    });
+  }
+}

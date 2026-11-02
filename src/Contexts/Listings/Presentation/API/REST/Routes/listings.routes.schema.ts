@@ -41,6 +41,17 @@ export const SetSeasonalPriceBodySchema = {
   properties: { ...NightRangeProperties, nightlyPrice: { type: 'number' } },
 } as const;
 
+/** The shape only: the listings are a list of ids, the season is as for one listing; the domain refuses what makes no sense. */
+export const SetSeasonalPricesBodySchema = {
+  type: 'object',
+  required: ['listingIds', 'from', 'to', 'nightlyPrice'],
+  properties: {
+    listingIds: { type: 'array', items: { type: 'string' } },
+    ...NightRangeProperties,
+    nightlyPrice: { type: 'number' },
+  },
+} as const;
+
 export const ClearSeasonalPricesBodySchema = {
   type: 'object',
   required: ['from', 'to'],

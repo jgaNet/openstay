@@ -3,10 +3,12 @@ import { FastifyReply, FastifyRequest } from 'fastify';
 import { Module } from '@Architecture/Application';
 import { IResult } from '@Architecture/Domain';
 
+import { BlockNightsInListingsCommandEvent } from '@Contexts/Booking/Application/Commands/BlockNightsInListings/BlockNightsInListingsCommandEvent';
 import { GetHostBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetHostBookings/GetHostBookingsQueryHandler';
 import { GetHostOccupancyQueryHandler } from '@Contexts/Booking/Application/Queries/GetHostOccupancy/GetHostOccupancyQueryHandler';
 
 type RangeQuery = { from: string; to: string };
+type BlockBody = { listingIds: string[]; from: string; to: string };
 
 /** A host's dashboard over HTTP: the bookings of all their listings, and each listing's occupancy, over a range of nights. */
 export class FastifyHostController {
@@ -32,6 +34,17 @@ export class FastifyHostController {
       .getQuery(GetHostOccupancyQueryHandler)
       .handle({ from: req.query.from, to: req.query.to }, req.executionContext);
     return this.#answer(result, reply);
+  }
+
+  /** Accepted at once: every listing named is blocked, or none is; a listing the caller does not host is the operation's error. */
+  async blockNights(req: FastifyRequest<{ Body: BlockBody }>, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const operation = req.executionContext.eventBus.publish(
+      BlockNightsInListingsCommandEvent.set({ ...req.body }),
+      req.executionContext,
+    );
+    return reply.code(202).send({ operationId: operation.id });
   }
 
   /** An account that is not a host is refused with 403; a range that makes no sense is a 400 that names the rule. */

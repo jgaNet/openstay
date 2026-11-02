@@ -47,3 +47,14 @@ export const GetHostOccupancyResSchema = {
   },
   ...RefusedRangeSchema,
 } as const;
+
+/** The shape only: the listings are a list of ids, and a night range is text; the domain refuses what makes no sense. */
+export const BlockNightsInListingsBodySchema = {
+  type: 'object',
+  required: ['listingIds', 'from', 'to'],
+  properties: {
+    listingIds: { type: 'array', items: { type: 'string' } },
+    from: { type: 'string' },
+    to: { type: 'string' },
+  },
+} as const;

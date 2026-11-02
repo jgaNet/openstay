@@ -29,6 +29,7 @@ why, what it costs, and when to revisit it.
 | [22](0022-a-traveller-moves-a-confirmed-booking-and-the-calendar-takes-the-new-nights-in-one-transaction.md) | A traveller moves a confirmed booking, and the calendar releases and takes its nights in one transaction |
 | [23](0023-a-hold-takes-its-nights-for-everyone-but-its-traveller.md) | A hold takes its nights for everyone but its traveller |
 | [24](0024-a-host-reads-the-bookings-and-occupancy-of-their-listings.md) | A host reads the bookings and occupancy of their listings, asking Accounts through a port Booking owns who is a host |
+| [25](0025-a-host-changes-several-listings-in-one-transaction.md) | A host blocks the nights, or sets the season, of several listings in one transaction, all or nothing |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

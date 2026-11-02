@@ -14,6 +14,7 @@ import {
   SetStayLimitsBodySchema,
   SetSeasonalPriceBodySchema,
   ClearSeasonalPricesBodySchema,
+  SetSeasonalPricesBodySchema,
   SetDiscountsBodySchema,
   SetBookingWindowBodySchema,
   SetArrivalDaysBodySchema,
@@ -54,6 +55,12 @@ export const listingRoutes = function (
     '/listings/:id/seasonal-prices',
     { schema: { tags: ['listings'], body: SetSeasonalPriceBodySchema, response: ActionResSchema } },
     controller.setSeasonalPrice.bind(controller),
+  );
+
+  fastify.post(
+    '/hosts/me/seasonal-prices',
+    { schema: { tags: ['hosts'], body: SetSeasonalPricesBodySchema, response: ActionResSchema } },
+    controller.setSeasonalPrices.bind(controller),
   );
 
   fastify.post(

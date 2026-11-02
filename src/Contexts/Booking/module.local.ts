@@ -11,6 +11,8 @@ import { ChangeBookingDatesCommandHandler } from '@Contexts/Booking/Application/
 import { BookStayCommandHandler } from '@Contexts/Booking/Application/Commands/BookStay/BookStayCommandHandler';
 import { BlockNightsCommandEvent } from '@Contexts/Booking/Application/Commands/BlockNights/BlockNightsCommandEvent';
 import { BlockNightsCommandHandler } from '@Contexts/Booking/Application/Commands/BlockNights/BlockNightsCommandHandler';
+import { BlockNightsInListingsCommandEvent } from '@Contexts/Booking/Application/Commands/BlockNightsInListings/BlockNightsInListingsCommandEvent';
+import { BlockNightsInListingsCommandHandler } from '@Contexts/Booking/Application/Commands/BlockNightsInListings/BlockNightsInListingsCommandHandler';
 import { DeclineBookingRequestCommandEvent } from '@Contexts/Booking/Application/Commands/DeclineBookingRequest/DeclineBookingRequestCommandEvent';
 import { DeclineBookingRequestCommandHandler } from '@Contexts/Booking/Application/Commands/DeclineBookingRequest/DeclineBookingRequestCommandHandler';
 import { ExpireBookingRequestsCommandEvent } from '@Contexts/Booking/Application/Commands/ExpireBookingRequests/ExpireBookingRequestsCommandEvent';
@@ -98,6 +100,10 @@ export function bookingWiring(
       {
         event: BlockNightsCommandEvent,
         handlers: [new BlockNightsCommandHandler(listingTerms, calendars)],
+      },
+      {
+        event: BlockNightsInListingsCommandEvent,
+        handlers: [new BlockNightsInListingsCommandHandler(listingTerms, calendars)],
       },
       {
         event: UnblockNightsCommandEvent,
