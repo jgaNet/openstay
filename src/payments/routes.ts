@@ -44,7 +44,7 @@ export async function payoutAccountRoutes(
  * The payment provider's webhooks. Each one is checked against `PAYMENT_WEBHOOK_SECRET` before anything else: one not signed
  * as the provider signs them, or not fresh, is refused (400) and changes nothing. A valid one is answered 2xx whether it is
  * acted on or not, so the provider does not send it again. A payment event whose data does not name the payment (and, for a
- * success, its fee) is refused (400).
+ * success, its fee, and for an action request, its action url) is refused (400).
  */
 export async function paymentWebhookRoutes(
   app: FastifyInstance,
@@ -74,6 +74,13 @@ export async function paymentWebhookRoutes(
       }
       payoutAccounts.applyProviderStatus(update.id, update.status, event.created);
     }
+    if (event.type === 'payment.requires_action') {
+      const action = actionOf(event.data);
+      if (action === undefined) {
+        throw new Refusal(400, 'the payment does not name its id and its action url');
+      }
+      bookingPayments.applyRequiresAction(action.id, action.actionUrl);
+    }
     if (event.type === 'payment.succeeded') {
       const paid = paidOf(event.data);
       if (paid === undefined) {
@@ -99,6 +106,16 @@ function accountUpdateOf(data: object): { id: string; status: AccountStatus } | 
     return undefined;
   }
   return { id: account.id, status: account.status };
+}
+
+/** The id and action url of a `payment.requires_action` event's payment, or `undefined` when either is missing. */
+function actionOf(data: object): { id: string; actionUrl: string } | undefined {
+  const id = idOf(data);
+  const actionUrl = (data as { actionUrl?: unknown }).actionUrl;
+  if (id === undefined || typeof actionUrl !== 'string') {
+    return undefined;
+  }
+  return { id, actionUrl };
 }
 
 /** The id of the payment a payment event's data is, or `undefined` when it does not name one. */

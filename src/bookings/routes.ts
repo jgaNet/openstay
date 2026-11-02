@@ -64,10 +64,13 @@ export async function bookingRoutes(
   });
 
   // The traveller pays the booking's total at the provider: its payment's id and where it is paid, as the provider gave them.
-  // Asking again while a payment is under way answers that same payment, and 200; a new payment answers 201.
+  // Asking again while a payment is under way answers that same payment, and 200; a new payment answers 201. A payment the
+  // provider is waiting on the traveller for also answers the `actionUrl` where they act.
   app.post<{ Params: { id: string } }>('/bookings/:id/pay', { preValidation: signedIn }, async (request, reply) => {
-    const { paymentId, payUrl, created } = await payments.pay(request.params.id, request.account!.id);
-    return reply.code(created ? 201 : 200).send({ paymentId, payUrl });
+    const { paymentId, payUrl, created, actionUrl } = await payments.pay(request.params.id, request.account!.id);
+    return reply
+      .code(created ? 201 : 200)
+      .send(actionUrl === undefined ? { paymentId, payUrl } : { paymentId, payUrl, actionUrl });
   });
 
   // The history of a booking, oldest change first: who made each change, and when. Its traveller and its host read it.

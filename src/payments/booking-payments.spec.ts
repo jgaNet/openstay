@@ -598,3 +598,188 @@ describe('the provider’s payment events', () => {
     expect((await read(app, id, guest)).payment?.fee).toBe(40);
   });
 });
+
+describe('strong authentication', () => {
+  const ACTION_URL = 'https://bank.example.test/authenticate/3ds';
+
+  /** The provider asks the traveller to act on a payment, at `actionUrl`. */
+  const requireAction = (app: Application, paymentId: string, actionUrl = ACTION_URL) =>
+    deliver(app, 'payment.requires_action', { id: paymentId, actionUrl });
+
+  it('the provider asks for strong authentication: the payment reads requires_action, with the actionUrl it gave', async () => {
+    const { app } = await withPayments();
+    const owner = await host(app);
+    const guest = await traveller(app);
+    const id = await bookingOf(app, guest, await published(app, owner));
+    const paymentId = await askToPay(app, id, guest);
+
+    expect(await requireAction(app, paymentId)).toBe(200);
+
+    const booking = await read(app, id, guest);
+    expect(booking.status).toBe('confirmed');
+    expect(booking.payment).toEqual({
+      status: 'requires_action',
+      amount: booking.total,
+      fee: 0,
+      actionUrl: ACTION_URL,
+    });
+  });
+
+  it('the payment reads requires_action after a restart, with the same actionUrl', async () => {
+    const { app, provider } = await withPayments();
+    const owner = await host(app);
+    const guest = await traveller(app);
+    const id = await bookingOf(app, guest, await published(app, owner));
+    const paymentId = await askToPay(app, id, guest);
+    await requireAction(app, paymentId);
+
+    await app.stop();
+    started.splice(started.indexOf(app), 1);
+    const restarted = await start({
+      paymentProviderUrl: provider.url,
+      paymentProviderKey: KEY,
+      paymentWebhookSecret: SECRET,
+    });
+
+    expect((await read(restarted, id, guest)).payment).toEqual(
+      expect.objectContaining({ status: 'requires_action', actionUrl: ACTION_URL }),
+    );
+  });
+
+  it('a traveller who never acts leaves the payment requires_action: other events do not move it', async () => {
+    const { app } = await withPayments();
+    const owner = await host(app);
+    const guest = await traveller(app);
+    const id = await bookingOf(app, guest, await published(app, owner));
+    const paymentId = await askToPay(app, id, guest);
+    await requireAction(app, paymentId);
+
+    expect(await requireAction(app, paymentId)).toBe(200);
+    expect(await requireAction(app, paymentId, 'https://bank.example.test/another')).toBe(200);
+    expect(await fail(app, 'pay_unknown')).toBe(200);
+    expect((await read(app, id, guest)).payment).toEqual(
+      expect.objectContaining({ status: 'requires_action', actionUrl: ACTION_URL }),
+    );
+  });
+
+  it('the payment stays requires_action until the provider says it succeeded, and then reads paid with its fee', async () => {
+    const { app } = await withPayments();
+    const owner = await host(app);
+    const guest = await traveller(app);
+    const id = await bookingOf(app, guest, await published(app, owner));
+    const paymentId = await askToPay(app, id, guest);
+    await requireAction(app, paymentId);
+
+    expect(await succeed(app, paymentId, 250)).toBe(200);
+    const booking = await read(app, id, guest);
+    expect(booking.status).toBe('confirmed');
+    expect(booking.payment).toEqual({ status: 'paid', amount: booking.total, fee: 250 });
+  });
+
+  it('the provider says it failed: the booking is due again, and paying again makes a new payment', async () => {
+    const { app, provider } = await withPayments();
+    const owner = await host(app);
+    const guest = await traveller(app);
+    const id = await bookingOf(app, guest, await published(app, owner));
+    const first = await askToPay(app, id, guest);
+    await requireAction(app, first);
+
+    expect(await fail(app, first)).toBe(200);
+    expect((await read(app, id, guest)).payment?.status).toBe('due');
+
+    const second = await askToPay(app, id, guest);
+    expect(second).not.toBe(first);
+    expect(provider.payments.size).toBe(2);
+    expect((await read(app, id, guest)).payment?.status).toBe('pending');
+  });
+
+  it('paying again while the traveller must act gives the same payment and its actionUrl, and asks the provider nothing', async () => {
+    const { app, provider } = await withPayments();
+    const owner = await host(app);
+    const guest = await traveller(app);
+    const id = await bookingOf(app, guest, await published(app, owner));
+    const paymentId = await askToPay(app, id, guest);
+    await requireAction(app, paymentId);
+
+    const again = await pay(app, id, guest);
+    expect(again.status).toBe(200);
+    expect(await again.json()).toEqual({
+      paymentId,
+      payUrl: provider.payments.get(paymentId)!.payUrl,
+      actionUrl: ACTION_URL,
+    });
+    expect(provider.payments.size).toBe(1);
+    expect(provider.requests.filter(request => request.path === '/payments')).toHaveLength(1);
+  });
+
+  it('a payment that is not waiting for the traveller answers no actionUrl', async () => {
+    const { app, provider } = await withPayments();
+    const owner = await host(app);
+    const guest = await traveller(app);
+    const id = await bookingOf(app, guest, await published(app, owner));
+    const paymentId = await askToPay(app, id, guest);
+
+    const again = await pay(app, id, guest);
+    expect(await again.json()).toEqual({ paymentId, payUrl: provider.payments.get(paymentId)!.payUrl });
+  });
+
+  it('a payment the provider says succeeded before it asked for action stays paid, and the action request changes nothing', async () => {
+    const { app } = await withPayments();
+    const owner = await host(app);
+    const guest = await traveller(app);
+    const id = await bookingOf(app, guest, await published(app, owner));
+    const paymentId = await askToPay(app, id, guest);
+    await succeed(app, paymentId, 60);
+
+    expect(await requireAction(app, paymentId)).toBe(200);
+    expect((await read(app, id, guest)).payment).toEqual({
+      status: 'paid',
+      amount: (await read(app, id, guest)).total,
+      fee: 60,
+    });
+  });
+
+  it('a payment waiting for the traveller to act holds the dates, as a payment under way does', async () => {
+    const { app } = await withPayments();
+    const owner = await host(app);
+    const guest = await traveller(app);
+    const id = await bookingOf(app, guest, await published(app, owner));
+    const changeTo = (checkIn: number, checkOut: number) =>
+      send(
+        app,
+        'POST',
+        `/bookings/${id}/change-dates`,
+        { checkIn: daysFromToday(checkIn), checkOut: daysFromToday(checkOut) },
+        guest.token,
+      );
+
+    const paymentId = await askToPay(app, id, guest);
+    await requireAction(app, paymentId);
+    expect((await changeTo(20, 22)).status).toBe(409);
+    expect((await read(app, id, guest)).checkIn).toBe(daysFromToday(10));
+  });
+
+  it('a requires_action event that does not name its payment or its actionUrl is refused (400) and changes nothing', async () => {
+    const { app } = await withPayments();
+    const owner = await host(app);
+    const guest = await traveller(app);
+    const id = await bookingOf(app, guest, await published(app, owner));
+    const paymentId = await askToPay(app, id, guest);
+
+    expect(await deliver(app, 'payment.requires_action', { id: paymentId })).toBe(400);
+    expect(await deliver(app, 'payment.requires_action', { actionUrl: ACTION_URL })).toBe(400);
+    expect(await deliver(app, 'payment.requires_action', { id: paymentId, actionUrl: 42 })).toBe(400);
+    expect((await read(app, id, guest)).payment?.status).toBe('pending');
+  });
+
+  it('an action request for a payment OpenStay does not hold is answered 2xx and changes nothing', async () => {
+    const { app } = await withPayments();
+    const owner = await host(app);
+    const guest = await traveller(app);
+    const id = await bookingOf(app, guest, await published(app, owner));
+    await askToPay(app, id, guest);
+
+    expect(await requireAction(app, 'pay_unknown')).toBe(200);
+    expect((await read(app, id, guest)).payment?.status).toBe('pending');
+  });
+});

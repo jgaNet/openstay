@@ -5,29 +5,38 @@ import { Refusal } from '../errors';
 import { inTransaction } from '../transactions';
 import { PaymentProvider } from './provider';
 
-/** The statuses a booking's payment reads as: `due` until it is paid, `pending` while a payment is under way, `paid` once the provider says so. */
-export const PAYMENT_STATUSES = ['due', 'pending', 'paid'] as const;
+/**
+ * The statuses a booking's payment reads as: `due` until it is paid, `pending` while a payment is under way, `requires_action`
+ * while the provider waits for the traveller to act, `paid` once the provider says so.
+ */
+export const PAYMENT_STATUSES = ['due', 'pending', 'requires_action', 'paid'] as const;
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 
 /**
  * A booking's payment as its readers see it: its status, the amount (the booking's total, cents), and the fee the provider
- * took for the payment, which is 0 until it is paid.
+ * took for the payment, which is 0 until it is paid. While it `requires_action`, it also carries the `actionUrl` the provider
+ * gave, where the traveller acts.
  */
 export interface BookingPayment {
   status: PaymentStatus;
   amount: number;
   fee: number;
+  actionUrl?: string;
 }
 
-/** The payment a traveller asked for: its id at the provider, and where it is paid. `created` is false when one was under way. */
+/**
+ * The payment a traveller asked for: its id at the provider, and where it is paid. `created` is false when one was under way.
+ * `actionUrl` is set while the provider waits for the traveller to act on the payment.
+ */
 export interface PaymentAsked {
   paymentId: string;
   payUrl: string;
   created: boolean;
+  actionUrl?: string;
 }
 
-/** A payment row's status: opening (asked of the provider, not yet answered), pending, succeeded, or failed. */
-type RowStatus = 'opening' | 'pending' | 'succeeded' | 'failed';
+/** A payment row's status: opening (asked of the provider, not yet answered), pending, requires_action, succeeded, or failed. */
+type RowStatus = 'opening' | 'pending' | 'requires_action' | 'succeeded' | 'failed';
 
 interface Row {
   id: string;
@@ -36,6 +45,7 @@ interface Row {
   status: RowStatus;
   pay_url: string | null;
   fee: number;
+  action_url: string | null;
 }
 
 /**
@@ -45,7 +55,7 @@ interface Row {
 export function paymentStarted(database: DatabaseSync, bookingId: string): boolean {
   return (
     database
-      .prepare("SELECT 1 FROM payments WHERE booking_id = ? AND status IN ('pending', 'succeeded')")
+      .prepare("SELECT 1 FROM payments WHERE booking_id = ? AND status IN ('pending', 'requires_action', 'succeeded')")
       .get(bookingId) !== undefined
   );
 }
@@ -83,6 +93,9 @@ export class BookingPayments {
     if (row?.status === 'pending') {
       return { status: 'pending', amount: row.amount, fee: 0 };
     }
+    if (row?.status === 'requires_action') {
+      return { status: 'requires_action', amount: row.amount, fee: 0, actionUrl: row.action_url! };
+    }
     if (booking.status !== 'confirmed') {
       return null;
     }
@@ -117,7 +130,10 @@ export class BookingPayments {
         if (latest?.status === 'succeeded') {
           throw new Refusal(409, 'the booking is already paid');
         }
-        if (latest !== undefined && (latest.status === 'pending' || latest.status === 'opening')) {
+        if (
+          latest !== undefined &&
+          (latest.status === 'pending' || latest.status === 'requires_action' || latest.status === 'opening')
+        ) {
           return latest;
         }
         const id = randomUUID();
@@ -127,12 +143,28 @@ export class BookingPayments {
              VALUES (?, ?, NULL, ?, 'opening', NULL, 0, ?)`,
           )
           .run(id, bookingId, booking.total, new Date().toISOString());
-        return { id, provider_id: null, amount: booking.total, status: 'opening', pay_url: null, fee: 0 } as Row;
+        return {
+          id,
+          provider_id: null,
+          amount: booking.total,
+          status: 'opening',
+          pay_url: null,
+          fee: 0,
+          action_url: null,
+        } as Row;
       },
       'IMMEDIATE',
     );
     if (row.status === 'pending') {
       return { paymentId: row.provider_id!, payUrl: row.pay_url!, created: false };
+    }
+    if (row.status === 'requires_action') {
+      return {
+        paymentId: row.provider_id!,
+        payUrl: row.pay_url!,
+        created: false,
+        actionUrl: row.action_url!,
+      };
     }
     const asked = await this.provider.createPayment(row.amount, bookingId, row.id);
     const kept = this.database
@@ -154,22 +186,41 @@ export class BookingPayments {
   }
 
   /**
+   * Marks the provider's payment as waiting for the traveller to act at `actionUrl`, which is kept as the provider gave it.
+   * Only a payment under way at the provider (pending) becomes so, so a repeated event changes nothing and a payment already
+   * succeeded or failed is left as it is. A payment OpenStay does not hold is left alone.
+   */
+  applyRequiresAction(providerPaymentId: string, actionUrl: string): void {
+    this.database
+      .prepare(
+        "UPDATE payments SET status = 'requires_action', action_url = ? WHERE provider_id = ? AND status = 'pending'",
+      )
+      .run(actionUrl, providerPaymentId);
+  }
+
+  /**
    * Marks the provider's payment paid, with the fee the provider took for it. Only a payment under way at the provider
-   * becomes paid, so a repeated event changes nothing. A payment OpenStay does not hold is left alone.
+   * (pending, or waiting for the traveller to act) becomes paid, so a repeated event changes nothing. A payment OpenStay does
+   * not hold is left alone.
    */
   applySucceeded(providerPaymentId: string, fee: number): void {
     this.database
-      .prepare("UPDATE payments SET status = 'succeeded', fee = ? WHERE provider_id = ? AND status = 'pending'")
+      .prepare(
+        "UPDATE payments SET status = 'succeeded', fee = ? WHERE provider_id = ? AND status IN ('pending', 'requires_action')",
+      )
       .run(fee, providerPaymentId);
   }
 
   /**
    * Marks the provider's payment failed, which leaves its booking due again: the traveller may pay with a new payment. Only a
-   * payment under way fails; a paid one stays paid. A payment OpenStay does not hold is left alone.
+   * payment under way (pending, or waiting for the traveller to act) fails; a paid one stays paid. A payment OpenStay does not
+   * hold is left alone.
    */
   applyFailed(providerPaymentId: string): void {
     this.database
-      .prepare("UPDATE payments SET status = 'failed' WHERE provider_id = ? AND status = 'pending'")
+      .prepare(
+        "UPDATE payments SET status = 'failed' WHERE provider_id = ? AND status IN ('pending', 'requires_action')",
+      )
       .run(providerPaymentId);
   }
 
@@ -177,7 +228,7 @@ export class BookingPayments {
   private latest(bookingId: string): Row | undefined {
     return this.database
       .prepare(
-        'SELECT id, provider_id, amount, status, pay_url, fee FROM payments WHERE booking_id = ? ORDER BY rowid DESC LIMIT 1',
+        'SELECT id, provider_id, amount, status, pay_url, fee, action_url FROM payments WHERE booking_id = ? ORDER BY rowid DESC LIMIT 1',
       )
       .get(bookingId) as unknown as Row | undefined;
   }
