@@ -534,6 +534,33 @@ export const MIGRATIONS: readonly string[] = [
     created_at  TEXT NOT NULL
   );
   CREATE UNIQUE INDEX refunds_one_live ON refunds (payment_id) WHERE status IN ('pending', 'succeeded');`,
+  `-- A payment can be refunded more than once: by its cancellation or lapse, which OpenStay asks for itself (\`by_account_id\` is
+  -- null), and by its host, by hand, with the account that did it and a reason of 1 to 200 characters. Each refund has OpenStay's
+  -- \`id\` and, once the provider has answered its request, the provider's \`provider_id\`. A refund the provider reported before its
+  -- answer arrived has the provider's id as its \`id\`, until the answer joins the two. \`requested\` is a refund OpenStay has not had
+  -- granted yet: it counts with \`pending\` and \`succeeded\` toward what the payment has refunded, so the refunds of a payment never
+  -- exceed it. \`failed\` counts for nothing, and a host refund that failed is requested again. \`attempts\` counts the refusals of a
+  -- host refund, so each new request carries a new key. The refunds before this migration were the provider's, and keep their id.
+  CREATE TABLE refunds_kept AS SELECT id, payment_id, booking_id, amount, status, created_at FROM refunds;
+  DROP TABLE refunds;
+  CREATE TABLE refunds (
+    id            TEXT PRIMARY KEY,
+    provider_id   TEXT UNIQUE,
+    payment_id    TEXT NOT NULL REFERENCES payments (id),
+    booking_id    TEXT NOT NULL REFERENCES bookings (id),
+    amount        INTEGER NOT NULL CHECK (amount >= 0),
+    reason        TEXT CHECK (length(reason) BETWEEN 1 AND 200),
+    by_account_id TEXT REFERENCES accounts (id),
+    status        TEXT NOT NULL CHECK (status IN ('requested', 'pending', 'succeeded', 'failed')),
+    attempts      INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+    created_at    TEXT NOT NULL,
+    CHECK ((by_account_id IS NULL) = (reason IS NULL))
+  );
+  INSERT INTO refunds (id, provider_id, payment_id, booking_id, amount, reason, by_account_id, status, attempts, created_at)
+    SELECT id, id, payment_id, booking_id, amount, NULL, NULL, status, 0, created_at FROM refunds_kept;
+  DROP TABLE refunds_kept;
+  CREATE INDEX refunds_by_payment ON refunds (payment_id, status);
+  CREATE INDEX refunds_by_booking ON refunds (booking_id, created_at);`,
 ];
 
 /**

@@ -54,8 +54,9 @@ export interface Application {
  * through the provider, by its traveller. A confirmed booking owes its payment within `paymentTtlSeconds` (`PAYMENT_TTL_SECONDS`,
  * 3600 by default) of its confirmation; one still unpaid past that lapses, and a payment that succeeds for it later is refunded
  * in full through the provider. A paid booking that is cancelled is refunded what its cancellation owes back, through the
- * provider too. The work nobody asks for runs every `jobsIntervalSeconds` (`JOBS_INTERVAL_SECONDS`, 60 by default), and asks
- * for the refunds still owed.
+ * provider too. A host, or a manager of the listing's organisation, may refund a paid booking in part, by hand, with a reason; the
+ * refunds of a payment never come to more than it. The work nobody asks for runs every `jobsIntervalSeconds`
+ * (`JOBS_INTERVAL_SECONDS`, 60 by default), and asks for the refunds still owed.
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
@@ -100,7 +101,7 @@ export async function createApplication({
   const organisations = new Organisations(database, listings);
   const payouts = new PayoutAccounts(database, provider);
   const bookingPayments = new BookingPayments(database, provider, bookings);
-  const refunds = new Refunds(database, provider);
+  const refunds = new Refunds(database, provider, bookings);
   const webhookEvents = new WebhookEvents(database, [payouts, bookingPayments, refunds]);
   const jobs = new Jobs(database, refunds, jobsIntervalSeconds);
 
@@ -117,7 +118,7 @@ export async function createApplication({
       registerHoldRoutes(instance, accounts, holds);
       registerHostRoutes(instance, accounts, bookings, dashboard, listings);
       registerOrganisationRoutes(instance, accounts, organisations);
-      await registerPaymentRoutes(instance, accounts, payouts, bookingPayments, webhookEvents, webhookSecret);
+      await registerPaymentRoutes(instance, accounts, payouts, bookingPayments, refunds, webhookEvents, webhookSecret);
     },
     { prefix: `/${apiPrefix}` },
   );

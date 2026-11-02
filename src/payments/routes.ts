@@ -3,6 +3,7 @@ import { Accounts } from '../accounts/accounts';
 import { signedInAccount } from '../accounts/authentication';
 import { BookingPayments } from './booking-payments';
 import { PayoutAccounts } from './payout-accounts';
+import { Refunds } from './refunds';
 import { WebhookEvents } from './webhook-events';
 import { parseProviderEvent, verifyWebhookSignature } from './webhooks';
 
@@ -11,6 +12,7 @@ export async function registerPaymentRoutes(
   accounts: Accounts,
   payouts: PayoutAccounts,
   bookingPayments: BookingPayments,
+  refunds: Refunds,
   webhookEvents: WebhookEvents,
   webhookSecret: string | undefined,
 ): Promise<void> {
@@ -33,6 +35,19 @@ export async function registerPaymentRoutes(
     return reply
       .code(created ? 201 : 200)
       .send({ paymentId: payment.id, payUrl: payment.payUrl, actionUrl: payment.actionUrl });
+  });
+
+  server.post('/bookings/:id/refunds', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const actor = signedInAccount(accounts, request.headers.authorization, 'sign in to refund a booking');
+    const refundId = await refunds.refundByHost(actor, id, request.body);
+    return reply.code(201).send({ id: refundId });
+  });
+
+  server.get('/bookings/:id/refunds', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const actor = signedInAccount(accounts, request.headers.authorization, 'sign in to see a booking’s refunds');
+    return reply.code(200).send(refunds.listFor(actor, id));
   });
 
   // The webhooks are read as the text they were sent as: the signature is over exactly those bytes, and only then parsed.
