@@ -9,6 +9,8 @@ import { Notice, Notices } from '../notices/notices';
 import { priceStay, Quotes, QuoteLine } from '../quotes/quotes';
 import { inTransaction } from '../transactions';
 import { Canceller, refundableOf } from './cancellation';
+import { expireHolds } from '../holds/expiry';
+import { useUpHolds } from '../holds/holds';
 import { expireRequests } from './expiry';
 import { historyOf, HistoryEntry, recordStatus } from './history';
 
@@ -165,6 +167,7 @@ export class Bookings {
       () => {
         const now = Date.now();
         expireRequests(this.database, now);
+        expireHolds(this.database, now);
         if (idempotencyKey !== undefined) {
           const earlier = this.database
             .prepare('SELECT id FROM bookings WHERE traveller_id = ? AND idempotency_key = ?')
@@ -183,7 +186,8 @@ export class Bookings {
           throw new Refusal(409, 'the listing is not published');
         }
         const range = { from: quote.checkIn, to: quote.checkOut };
-        if (this.listings.hasUnavailableNight(listing.id, range)) {
+        // The traveller's own holds do not take their nights: a hold is for its traveller to book.
+        if (this.listings.hasUnavailableNight(listing.id, range, travellerId)) {
           throw new Refusal(409, 'one of the nights is no longer available');
         }
 
@@ -221,6 +225,8 @@ export class Bookings {
         for (const night of nightsOf(range)) {
           holdNight.run(listing.id, night, id);
         }
+        // The stay is booked, so the traveller's holds that share its nights are used up.
+        useUpHolds(this.database, travellerId, listing.id, range);
         // A request is made by its traveller; a booking confirmed at once is made by nobody.
         const at = new Date(now).toISOString();
         recordStatus(this.database, id, requested ? 'requested' : 'confirmed', requested ? travellerId : null, at);
@@ -322,6 +328,7 @@ export class Bookings {
       () => {
         const now = Date.now();
         expireRequests(this.database, now);
+        expireHolds(this.database, now);
         const row = this.database
           .prepare('SELECT * FROM bookings WHERE id = ? AND (traveller_id = ? OR host_id = ?)')
           .get(id, travellerId, travellerId) as unknown as Row | undefined;
@@ -341,7 +348,7 @@ export class Bookings {
         }
         // The booking's own nights are free while the new stay is checked. A refusal rolls this back with the rest.
         this.database.prepare('DELETE FROM booked_nights WHERE booking_id = ?').run(id);
-        const priced = priceStay(this.listings, listing, range, row.guests);
+        const priced = priceStay(this.listings, listing, range, row.guests, travellerId);
         this.database
           .prepare('UPDATE bookings SET check_in = ?, check_out = ?, lines = ?, total = ? WHERE id = ?')
           .run(range.from, range.to, JSON.stringify(priced.lines), priced.total, id);
@@ -351,6 +358,8 @@ export class Bookings {
         for (const night of nightsOf(range)) {
           holdNight.run(listing.id, night, id);
         }
+        // The new stay takes the nights of the traveller's holds it shares, which are used up as a booking's are.
+        useUpHolds(this.database, travellerId, listing.id, range);
         recordStatus(this.database, id, 'changed', travellerId, new Date(now).toISOString());
       },
       'IMMEDIATE',

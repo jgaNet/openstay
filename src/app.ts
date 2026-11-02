@@ -7,6 +7,8 @@ import { Bookings, checkBookingRequestTtl, DEFAULT_BOOKING_REQUEST_TTL_SECONDS }
 import { openDatabase } from './database';
 import { Favourites } from './favourites/favourites';
 import { favouriteRoutes } from './favourites/routes';
+import { checkHoldTtl, DEFAULT_HOLD_TTL_SECONDS, Holds } from './holds/holds';
+import { holdRoutes } from './holds/routes';
 import { Listings } from './listings/listings';
 import { listingRoutes } from './listings/routes';
 import { checkNotifyUrl, Notices } from './notices/notices';
@@ -29,6 +31,7 @@ export interface Application {
  * stays valid for `quoteTtlSeconds` (`QUOTE_TTL_SECONDS` by default, 1800). A booking request waits for its host for
  * `bookingRequestTtlSeconds` (`BOOKING_REQUEST_TTL_SECONDS` by default, 86400) before it expires. When `notifyUrl` is
  * given (`NOTIFY_URL` by default), every new booking sends its host a notice to that address until it is accepted.
+ * A hold keeps its nights for `holdTtlSeconds` (`HOLD_TTL_SECONDS` by default, 900) unless it is released or used first.
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
@@ -36,6 +39,7 @@ export async function createApplication({
   databasePath = process.env.DATABASE_PATH || 'openstay.db',
   quoteTtlSeconds = Number(process.env.QUOTE_TTL_SECONDS || DEFAULT_QUOTE_TTL_SECONDS),
   bookingRequestTtlSeconds = Number(process.env.BOOKING_REQUEST_TTL_SECONDS || DEFAULT_BOOKING_REQUEST_TTL_SECONDS),
+  holdTtlSeconds = Number(process.env.HOLD_TTL_SECONDS || DEFAULT_HOLD_TTL_SECONDS),
   notifyUrl = process.env.NOTIFY_URL || undefined,
 }: {
   apiPrefix?: string;
@@ -43,12 +47,14 @@ export async function createApplication({
   databasePath?: string;
   quoteTtlSeconds?: number;
   bookingRequestTtlSeconds?: number;
+  holdTtlSeconds?: number;
   notifyUrl?: string;
 } = {}): Promise<Application> {
   // Body fields keep their JSON types: a number sent where a string is due is refused, not converted.
   const server = Fastify({ ajv: { customOptions: { coerceTypes: false } } });
   checkQuoteTtl(quoteTtlSeconds);
   checkBookingRequestTtl(bookingRequestTtlSeconds);
+  checkHoldTtl(holdTtlSeconds);
   if (notifyUrl !== undefined) {
     checkNotifyUrl(notifyUrl);
   }
@@ -60,6 +66,7 @@ export async function createApplication({
   const notices = new Notices(database, notifyUrl);
   const bookings = new Bookings(database, listings, quotes, notices, bookingRequestTtlSeconds);
   const favourites = new Favourites(database, listings);
+  const holds = new Holds(database, listings, holdTtlSeconds);
   // Senders finish before the database closes, so no notice is written to a closed database.
   server.addHook('onClose', async () => {
     await notices.stop();
@@ -73,6 +80,7 @@ export async function createApplication({
       await routes.register(quoteRoutes, { accounts, quotes });
       await routes.register(bookingRoutes, { accounts, listings, bookings });
       await routes.register(favouriteRoutes, { accounts, favourites });
+      await routes.register(holdRoutes, { accounts, holds });
     },
     { prefix: `/${apiPrefix}` },
   );

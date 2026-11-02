@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { expireRequests } from '../bookings/expiry';
 import { daysFromToday, dayOf, nightsBetween } from '../dates';
+import { expireHolds } from '../holds/expiry';
 import { Refusal } from '../errors';
 import { inTransaction } from '../transactions';
 import { Amenity, checkAmenities } from './amenities';
@@ -328,11 +329,28 @@ export class Listings {
     return { ...listing, discounts: { weeklyPercent, monthlyPercent } };
   }
 
-  /** Whether one of the nights of a range is blocked or booked on the listing. The range must be checked already. */
-  hasUnavailableNight(id: string, range: NightRange): boolean {
-    const row = this.database
-      .prepare('SELECT 1 AS found FROM unavailable_nights WHERE listing_id = ? AND night >= ? AND night < ? LIMIT 1')
-      .get(id, range.from, range.to);
+  /**
+   * Whether one of the nights of a range is blocked, booked, or held on the listing. The range must be checked already.
+   * With a `viewerId`, the viewer's own holds do not count: a traveller may quote and book the nights they hold.
+   * Without one, every hold counts, which is what a new hold and a calendar see.
+   */
+  hasUnavailableNight(id: string, range: NightRange, viewerId?: string): boolean {
+    const row =
+      viewerId === undefined
+        ? this.database
+            .prepare(
+              'SELECT 1 AS found FROM unavailable_nights WHERE listing_id = ? AND night >= ? AND night < ? LIMIT 1',
+            )
+            .get(id, range.from, range.to)
+        : this.database
+            .prepare(
+              `SELECT 1 AS found FROM (
+                 SELECT listing_id, night FROM taken_nights
+                 UNION ALL
+                 SELECT listing_id, night FROM held_nights_now WHERE traveller_id <> ?
+               ) WHERE listing_id = ? AND night >= ? AND night < ? LIMIT 1`,
+            )
+            .get(viewerId, id, range.from, range.to);
     return row !== undefined;
   }
 
@@ -545,8 +563,13 @@ export class Listings {
         // A booked night stays booked, and a night a request holds stays held: a block that would cover one changes
         // nothing at all. A request whose time has passed holds nothing, so it is ended first.
         expireRequests(this.database, Date.now());
+        expireHolds(this.database, Date.now());
         if (change === 'block' && this.hasBookedNight(id, range)) {
           throw new Refusal(409, 'a booked or requested night cannot be blocked');
+        }
+        // A night a hold keeps is taken for everyone, the host included, until the hold ends.
+        if (change === 'block' && this.hasHeldNight(id, range)) {
+          throw new Refusal(409, 'a held night cannot be blocked');
         }
         const statement =
           change === 'block'
@@ -564,6 +587,14 @@ export class Listings {
   private hasBookedNight(id: string, range: NightRange): boolean {
     const row = this.database
       .prepare('SELECT 1 AS found FROM booked_nights WHERE listing_id = ? AND night >= ? AND night < ? LIMIT 1')
+      .get(id, range.from, range.to);
+    return row !== undefined;
+  }
+
+  /** Whether one of the nights of a range is kept by a hold on the listing. Expired holds must be ended first. */
+  private hasHeldNight(id: string, range: NightRange): boolean {
+    const row = this.database
+      .prepare('SELECT 1 AS found FROM held_nights WHERE listing_id = ? AND night >= ? AND night < ? LIMIT 1')
       .get(id, range.from, range.to);
     return row !== undefined;
   }

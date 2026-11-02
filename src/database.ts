@@ -125,6 +125,25 @@ export function openDatabase(path: string): DatabaseSync {
       created_at TEXT NOT NULL,
       accepted_at TEXT
     );
+    -- A hold: a stay a traveller keeps for a while, so that nobody else takes its nights. It ends at expires_at, or when
+    -- it is released or used up, and its nights are then in held_nights no more.
+    CREATE TABLE IF NOT EXISTS holds (
+      id TEXT PRIMARY KEY,
+      traveller_id TEXT NOT NULL REFERENCES accounts(id),
+      listing_id TEXT NOT NULL REFERENCES listings(id),
+      check_in TEXT NOT NULL,
+      check_out TEXT NOT NULL,
+      guests INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL
+    );
+    -- The nights a hold holds: one hold per night, whoever holds it.
+    CREATE TABLE IF NOT EXISTS held_nights (
+      listing_id TEXT NOT NULL REFERENCES listings(id),
+      night TEXT NOT NULL,
+      hold_id TEXT NOT NULL REFERENCES holds(id),
+      PRIMARY KEY (listing_id, night)
+    );
   `);
   // The columns a search reads: the city as it is compared, and when a listing was first published.
   addColumnIfMissing(database, 'listings', 'city_key', 'TEXT');
@@ -185,14 +204,26 @@ export function openDatabase(path: string): DatabaseSync {
   // The nights a traveller cannot book: the host has blocked them, a confirmed booking has taken them, or a request
   // still waiting for the host holds them until its time passes. Recreated each time, so a database written before
   // requests existed reads the same rule.
+  // The nights taken for everyone: those blocked or booked (`taken_nights`), and those a hold keeps until its time
+  // passes (`held_nights_now`). `unavailable_nights` is both, which is what a calendar and a search read. A quote or a
+  // booking reads `taken_nights` and the holds of others, so the holder of a hold can still book its nights.
   database.exec(`
     DROP VIEW IF EXISTS unavailable_nights;
-    CREATE VIEW unavailable_nights AS
+    DROP VIEW IF EXISTS held_nights_now;
+    DROP VIEW IF EXISTS taken_nights;
+    CREATE VIEW taken_nights AS
       SELECT listing_id, night FROM blocked_nights
       UNION
       SELECT b.listing_id, b.night FROM booked_nights b JOIN bookings k ON k.id = b.booking_id
        WHERE k.status = 'confirmed'
           OR (k.status = 'requested' AND k.expires_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
+    CREATE VIEW held_nights_now AS
+      SELECT n.listing_id, n.night, h.traveller_id FROM held_nights n JOIN holds h ON h.id = n.hold_id
+       WHERE h.expires_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now');
+    CREATE VIEW unavailable_nights AS
+      SELECT listing_id, night FROM taken_nights
+      UNION
+      SELECT listing_id, night FROM held_nights_now;
   `);
   const unkeyed = database.prepare('SELECT id, city FROM listings WHERE city_key IS NULL').all() as unknown as {
     id: string;

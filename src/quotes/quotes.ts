@@ -133,11 +133,17 @@ export interface PricedStay {
  * what a booking whose dates change is given for its new stay. Refused when the guests are fewer than 1 or more than the
  * listing takes, the check-in is before today, the stay starts with less notice or further ahead than the booking window
  * takes, its check-in or check-out falls on a day the arrival days do not take, its length is outside the stay limits, or
- * one of its nights is blocked or booked. The range must be checked already (see `checkRange`), and the listing published:
- * the caller checks both. A booked night is read from the database as it stands, so a booking changing its dates frees its
- * own nights before it calls this.
+ * one of its nights is blocked, booked, or held by someone other than `viewerId` (every hold, when there is no viewer).
+ * The range must be checked already (see `checkRange`), and the listing published: the caller checks both. A booked night
+ * is read from the database as it stands, so a booking changing its dates frees its own nights before it calls this.
  */
-export function priceStay(listings: Listings, listing: Listing, range: NightRange, guests: number): PricedStay {
+export function priceStay(
+  listings: Listings,
+  listing: Listing,
+  range: NightRange,
+  guests: number,
+  viewerId?: string,
+): PricedStay {
   if (!Number.isSafeInteger(guests) || guests < 1) {
     throw new Refusal(422, 'the guests are at least 1');
   }
@@ -177,7 +183,7 @@ export function priceStay(listings: Listings, listing: Listing, range: NightRang
       `the listing takes stays from ${listing.minNights} to ${listing.maxNights} nights, not ${nights}`,
     );
   }
-  if (listings.hasUnavailableNight(listing.id, range)) {
+  if (listings.hasUnavailableNight(listing.id, range, viewerId)) {
     throw new Refusal(409, 'one of the nights cannot be booked');
   }
   const nightPrices = listings.nightPrices(listing, range).map(night => night.nightlyPrice);
@@ -209,7 +215,7 @@ export class Quotes {
     if (listing.hostId === travellerId) {
       throw new Refusal(403, 'the host of a listing cannot quote its own stay');
     }
-    const { nights, lines, total } = priceStay(this.listings, listing, range, input.guests);
+    const { nights, lines, total } = priceStay(this.listings, listing, range, input.guests, travellerId);
     const now = Date.now();
     const id = randomUUID();
     this.database
