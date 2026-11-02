@@ -250,6 +250,11 @@ export function openDatabase(path: string, paymentTtlSeconds = DEFAULT_PAYMENT_T
   `);
   // The address where the traveller acts when the provider asks for strong authentication (requires_action).
   addColumnIfMissing(database, 'payments', 'action_url', 'TEXT');
+  // When the provider said a payment succeeded, a refund succeeded, or a payout was paid: the time of its webhook, as the provider
+  // gave it. NULL for a row settled before this was kept; the statement then reads its creation time instead.
+  addColumnIfMissing(database, 'payments', 'settled_at', 'TEXT');
+  addColumnIfMissing(database, 'refunds', 'settled_at', 'TEXT');
+  addColumnIfMissing(database, 'payouts', 'settled_at', 'TEXT');
   // A host's refund says why it is given, and which account gave it. Both NULL for an automatic refund (a lapse's or a cancellation's).
   addColumnIfMissing(database, 'refunds', 'reason', 'TEXT');
   addColumnIfMissing(database, 'refunds', 'by_account', 'TEXT REFERENCES accounts(id)');

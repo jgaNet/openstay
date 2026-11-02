@@ -5,6 +5,7 @@ import { answerErrors } from '../errors';
 import { NightRange } from '../listings/calendar';
 import { Listings, SeasonalPriceInput } from '../listings/listings';
 import { HostDashboard } from './dashboard';
+import { HostStatement } from './statement';
 
 const rangeSchema = {
   type: 'object',
@@ -39,17 +40,31 @@ const bulkSeasonalPriceSchema = {
 } as const;
 
 /**
- * The host dashboard routes and the bulk calendar routes. Only a signed-in host uses them, and each host reads its own
- * listings only: the bookings of all of them over a range of nights, and the occupancy of each. A bulk change to several
- * listings is all or nothing: every listing named changes, or none does.
+ * The host dashboard routes, the host statement and the bulk calendar routes. Only a signed-in host uses them, and each host
+ * reads its own listings only: the bookings of all of them over a range of nights, the occupancy of each, and the money of
+ * their bookings over a range of dates. A bulk change to several listings is all or nothing: every listing named changes, or
+ * none does.
  */
 export async function hostRoutes(
   app: FastifyInstance,
-  { accounts, listings, dashboard }: { accounts: Accounts; listings: Listings; dashboard: HostDashboard },
+  {
+    accounts,
+    listings,
+    dashboard,
+    statement,
+  }: { accounts: Accounts; listings: Listings; dashboard: HostDashboard; statement: HostStatement },
 ) {
   app.setErrorHandler(answerErrors);
 
   const host = [requireAccount(accounts), requireRole('host')];
+
+  app.get<{ Querystring: NightRange }>(
+    '/hosts/me/statement',
+    { schema: { querystring: rangeSchema }, preValidation: host },
+    async (request, reply) => {
+      return reply.code(200).send(statement.statementOf(request.account!.id, request.query));
+    },
+  );
 
   app.get<{ Querystring: NightRange }>(
     '/hosts/me/bookings',

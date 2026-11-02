@@ -130,7 +130,7 @@ export class Payouts {
    * id names, or, while OpenStay does not yet hold that id, the open payout of the booking the reference names. A payout not held,
    * or no longer live, changes nothing.
    */
-  applyReport(report: ProviderPayoutEvent, outcome: 'paid' | 'failed'): void {
+  applyReport(report: ProviderPayoutEvent, outcome: 'paid' | 'failed', settledAt: string): void {
     inTransaction(
       this.database,
       () => {
@@ -143,9 +143,11 @@ export class Payouts {
                          AND NOT EXISTS (SELECT 1 FROM payouts WHERE provider_id = ?)))`,
           )
           .all(report.id, report.reference, report.id) as unknown as { id: string }[];
-        const settle = this.database.prepare('UPDATE payouts SET status = ?, provider_id = ? WHERE id = ?');
+        const settle = this.database.prepare(
+          'UPDATE payouts SET status = ?, provider_id = ?, settled_at = ? WHERE id = ?',
+        );
         for (const payout of held) {
-          settle.run(outcome, report.id, payout.id);
+          settle.run(outcome, report.id, settledAt, payout.id);
         }
       },
       'IMMEDIATE',

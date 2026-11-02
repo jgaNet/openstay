@@ -232,15 +232,16 @@ export class BookingPayments {
    * (pending, or waiting for the traveller to act) becomes paid, so a repeated event changes nothing. A payment OpenStay does
    * not hold is left alone.
    */
-  applySucceeded(providerPaymentId: string, fee: number): void {
+  applySucceeded(providerPaymentId: string, fee: number, settledAt: string): void {
     // A payment that succeeds once its booking's deadline has passed is paid too late: the booking lapses first, and stays
-    // lapsed, so the payment is one to refund (see `Refunds`). Called inside the webhook's transaction.
+    // lapsed, so the payment is one to refund (see `Refunds`). Called inside the webhook's transaction. `settledAt` is the
+    // time the provider's webhook gives for the success.
     lapseUnpaid(this.database, Date.now());
     this.database
       .prepare(
-        "UPDATE payments SET status = 'succeeded', fee = ? WHERE provider_id = ? AND status IN ('pending', 'requires_action')",
+        "UPDATE payments SET status = 'succeeded', fee = ?, settled_at = ? WHERE provider_id = ? AND status IN ('pending', 'requires_action')",
       )
-      .run(fee, providerPaymentId);
+      .run(fee, settledAt, providerPaymentId);
   }
 
   /**

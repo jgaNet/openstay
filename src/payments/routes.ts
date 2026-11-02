@@ -120,12 +120,14 @@ function changeOf(
     }
     return () => bookingPayments.applyRequiresAction(action.id, action.actionUrl);
   }
+  // What settles a payment, a refund or a payout is dated by the provider's webhook, not by when it is applied.
+  const settledAt = timeOf(event.created);
   if (event.type === 'payment.succeeded') {
     const paid = paidOf(event.data);
     if (paid === undefined) {
       throw new Refusal(400, 'the payment does not name its id and its fee');
     }
-    return () => bookingPayments.applySucceeded(paid.id, paid.fee);
+    return () => bookingPayments.applySucceeded(paid.id, paid.fee, settledAt);
   }
   if (event.type === 'payment.failed') {
     const id = idOf(event.data);
@@ -140,7 +142,7 @@ function changeOf(
       throw new Refusal(400, 'the refund does not name its id and its payment');
     }
     const outcome = event.type === 'refund.succeeded' ? 'succeeded' : 'failed';
-    return () => refunds.applyReport(report, outcome);
+    return () => refunds.applyReport(report, outcome, settledAt);
   }
   if (event.type === 'payout.paid' || event.type === 'payout.failed') {
     const report = payoutOf(event.data);
@@ -148,9 +150,18 @@ function changeOf(
       throw new Refusal(400, 'the payout does not name its id and its reference');
     }
     const outcome = event.type === 'payout.paid' ? 'paid' : 'failed';
-    return () => payouts.applyReport(report, outcome);
+    return () => payouts.applyReport(report, outcome, settledAt);
   }
   return () => undefined;
+}
+
+/** The ISO time of a webhook's `created` (unix seconds). Refuses (400) a time no date can hold, which no provider sends. */
+function timeOf(created: number): string {
+  const time = new Date(created * 1000);
+  if (Number.isNaN(time.getTime())) {
+    throw new Refusal(400, 'the webhook is not a provider event');
+  }
+  return time.toISOString();
 }
 
 /** The id and booking reference of a payout event's payout, or `undefined` when either is missing. */

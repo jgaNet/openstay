@@ -281,7 +281,7 @@ export class Refunds {
    * A host's refund reported failed is asked again: a new refund of the same amount, reason and account is opened in the same
    * transaction, so what the booking's refunds come to does not change while it waits to be asked.
    */
-  applyReport(report: ProviderRefundEvent, outcome: 'succeeded' | 'failed'): void {
+  applyReport(report: ProviderRefundEvent, outcome: 'succeeded' | 'failed', settledAt: string): void {
     inTransaction(
       this.database,
       () => {
@@ -299,14 +299,16 @@ export class Refunds {
           reason: string | null;
           by_account: string | null;
         }[];
-        const settle = this.database.prepare('UPDATE refunds SET status = ?, provider_id = ? WHERE id = ?');
+        const settle = this.database.prepare(
+          'UPDATE refunds SET status = ?, provider_id = ?, settled_at = ? WHERE id = ?',
+        );
         const reopen = this.database.prepare(
           `INSERT INTO refunds (id, payment_id, booking_id, provider_id, amount, reason, by_account, status, created_at)
            VALUES (?, ?, ?, NULL, ?, ?, ?, 'opening', ?)`,
         );
         const at = new Date().toISOString();
         for (const refund of held) {
-          settle.run(outcome, report.id, refund.id);
+          settle.run(outcome, report.id, settledAt, refund.id);
           if (outcome === 'failed' && refund.by_account !== null) {
             reopen.run(
               randomUUID(),
