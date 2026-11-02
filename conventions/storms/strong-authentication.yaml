@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: strong-authentication
 intent: The provider may hold a payment for the traveller's action.
-done: false
+done: true
 hotSpots:
 - question: A state of the payment?
   decision: 'Yes: requires_action, with the provider''s actionUrl, reached only from an earlier state (U4).'
