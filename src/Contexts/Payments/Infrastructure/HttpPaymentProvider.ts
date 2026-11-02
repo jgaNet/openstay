@@ -4,6 +4,7 @@ import {
   IPaymentProvider,
   ProviderAccount,
   ProviderPayment,
+  ProviderPayout,
   ProviderRefund,
 } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
 import { PaymentProviderUnavailable } from '@Contexts/Payments/Application/PaymentExceptions';
@@ -129,6 +130,50 @@ export class HttpPaymentProvider implements IPaymentProvider {
       return Result.ok({
         id: body.id as string,
         payment: body.payment as string,
+        amount: body.amount as number,
+        reference: body.reference as string,
+        status: body.status as string,
+      });
+    } catch (error) {
+      return Result.fail(new PaymentProviderUnavailable(error instanceof Error ? error.message : 'no answer'));
+    }
+  }
+
+  async payout({
+    account,
+    amount,
+    reference,
+    idempotencyKey,
+  }: {
+    account: string;
+    amount: number;
+    reference: string;
+    idempotencyKey: string;
+  }): Promise<IResult<ProviderPayout>> {
+    try {
+      const response = await fetch(`${this.baseUrl.replace(/\/+$/, '')}/payouts`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${this.key}`,
+          'content-type': 'application/json',
+          'idempotency-key': idempotencyKey,
+        },
+        body: JSON.stringify({ account, amount, reference }),
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+      if (!response.ok) {
+        await response.body?.cancel().catch(() => undefined);
+        return Result.fail(new PaymentProviderUnavailable(`the provider answered ${response.status}`));
+      }
+
+      const body = (await response.json()) as Partial<ProviderPayout> | null;
+      if (body === null || typeof body !== 'object') {
+        return Result.fail(new PaymentProviderUnavailable('the provider answered a payout it did not describe'));
+      }
+      // The payout's own checks are the aggregate's: the answer is handed on as the provider gave it.
+      return Result.ok({
+        id: body.id as string,
+        account: body.account as string,
         amount: body.amount as number,
         reference: body.reference as string,
         status: body.status as string,

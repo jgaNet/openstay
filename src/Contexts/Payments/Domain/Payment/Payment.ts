@@ -53,6 +53,10 @@ export interface PaymentSnapshot {
   travellerId: string;
   /** The listing the booking is at: the account that refunds it is asked of it (ADR 36). Null for a payment opened before that. */
   listingId: string | null;
+  /** The host the booking is at, who is paid what the stay earned (ADR 37). Null for a payment opened before that. */
+  hostId: string | null;
+  /** The first night of the stay, YYYY-MM-DD: the host is paid once it has begun, in UTC (ADR 37). Null as hostId is. */
+  checkIn: string | null;
   amount: number;
   status: PaymentStatus;
   /** Counts the payments the booking has asked for: a payment that failed is followed by a new one. */
@@ -88,6 +92,8 @@ export class Payment extends AggregateRoot {
   readonly #bookingId: string;
   readonly #travellerId: string;
   readonly #listingId: string | null;
+  readonly #hostId: string | null;
+  readonly #checkIn: string | null;
   #amount: number;
   #status: PaymentStatus;
   #attempt: number;
@@ -105,6 +111,8 @@ export class Payment extends AggregateRoot {
     this.#bookingId = fields.bookingId;
     this.#travellerId = fields.travellerId;
     this.#listingId = fields.listingId;
+    this.#hostId = fields.hostId;
+    this.#checkIn = fields.checkIn;
     this.#amount = fields.amount;
     this.#status = fields.status;
     this.#attempt = fields.attempt;
@@ -126,12 +134,16 @@ export class Payment extends AggregateRoot {
     bookingId,
     travellerId,
     listingId,
+    hostId = null,
+    checkIn = null,
     amount,
     dueBy,
   }: {
     bookingId: string;
     travellerId: string;
     listingId: string;
+    hostId?: string | null;
+    checkIn?: string | null;
     amount: unknown;
     dueBy: string;
   }): IResult<Payment> {
@@ -143,6 +155,8 @@ export class Payment extends AggregateRoot {
         bookingId,
         travellerId,
         listingId,
+        hostId,
+        checkIn,
         amount,
         status: 'due',
         attempt: 1,
@@ -506,6 +520,30 @@ export class Payment extends AggregateRoot {
     return this.#listingId;
   }
 
+  /** The host the booking is at, or null for a payment opened before hosts were kept with it (ADR 37). */
+  get hostId(): string | null {
+    return this.#hostId;
+  }
+
+  /** The first night of the stay, YYYY-MM-DD, or null for a payment opened before check-ins were kept (ADR 37). */
+  get checkIn(): string | null {
+    return this.#checkIn;
+  }
+
+  /**
+   * What the host is owed for the stay on `day` (YYYY-MM-DD, the UTC date), in cents (ADR 37): what was paid, less the provider's fee,
+   * less every refund of the payment, the cancellation's and the host's alike, whether owed, pending or made. Nothing is owed until the
+   * payment is paid, the check-in has begun (`day` is the check-in or later) and the payment knows its host; a payment that was
+   * refunded in full owes nothing. Zero when nothing is owed.
+   */
+  hostPayoutOn(day: string): number {
+    if (this.#status !== 'paid' || this.#hostId === null || this.#checkIn === null) return 0;
+    if (this.#checkIn > day) return 0;
+
+    const refunded = this.#refunds.reduce((sum, refund) => sum + refund.amount, 0);
+    return Math.max(0, this.#amount - this.#fee - refunded);
+  }
+
   get amount(): number {
     return this.#amount;
   }
@@ -616,6 +654,8 @@ export class Payment extends AggregateRoot {
       bookingId: this.#bookingId,
       travellerId: this.#travellerId,
       listingId: this.#listingId,
+      hostId: this.#hostId,
+      checkIn: this.#checkIn,
       amount: this.#amount,
       status: this.#status,
       attempt: this.#attempt,

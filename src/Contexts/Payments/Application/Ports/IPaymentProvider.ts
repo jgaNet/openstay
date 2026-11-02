@@ -25,6 +25,15 @@ export interface ProviderRefund {
   status: string;
 }
 
+/** The payout as the provider answers it, as it is: the payout aggregate checks it, and nothing here decides a rule (ADR 37). */
+export interface ProviderPayout {
+  id: string;
+  account: string;
+  amount: number;
+  reference: string;
+  status: string;
+}
+
 /**
  * The payment provider, the only one who knows what happened to money (ADR 29). Its answers are plain values; a refusal, a
  * silence or an answer that cannot be read is a failed Result.
@@ -55,4 +64,15 @@ export interface IPaymentProvider {
     reference: string;
     idempotencyKey: string;
   }): Promise<IResult<ProviderRefund>>;
+
+  /**
+   * Pays `amount` (cents) to the host's payout account `account`, under `reference`, which is the booking's id (ADR 37). The same
+   * `idempotencyKey` sent again gives the first payout again, never a second one. The provider refuses an account that is not enabled.
+   */
+  payout(request: {
+    account: string;
+    amount: number;
+    reference: string;
+    idempotencyKey: string;
+  }): Promise<IResult<ProviderPayout>>;
 }

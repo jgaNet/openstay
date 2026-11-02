@@ -15,11 +15,11 @@ export class BookingAcceptedIntegrationEventHandler extends EventHandler<Booking
   }
 
   async execute(event: BookingAcceptedIntegrationEvent, context: ExecutionContext): Promise<IResult<unknown>> {
-    const { bookingId, listingId, travellerId, total, dueBy } = event.payload;
+    const { bookingId, listingId, travellerId, hostId, checkIn, total, dueBy } = event.payload;
     if (total <= 0) return Result.ok();
     if (await this.payments.findByBooking(bookingId)) return Result.ok();
 
-    const created = Payment.due({ bookingId, travellerId, listingId, amount: total, dueBy });
+    const created = Payment.due({ bookingId, travellerId, listingId, hostId, checkIn, amount: total, dueBy });
     if (created.isFailure()) return created;
 
     const saved = await this.payments.save(created.data);

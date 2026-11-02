@@ -41,6 +41,8 @@ const LATER_COLUMNS: [string, string][] = [
   ['refund_amount', 'ALTER TABLE payments ADD COLUMN refund_amount INTEGER;'],
   ['cancelled_refund', 'ALTER TABLE payments ADD COLUMN cancelled_refund INTEGER NOT NULL DEFAULT 0;'],
   ['listing_id', 'ALTER TABLE payments ADD COLUMN listing_id TEXT;'],
+  ['host_id', 'ALTER TABLE payments ADD COLUMN host_id TEXT;'],
+  ['check_in', 'ALTER TABLE payments ADD COLUMN check_in TEXT;'],
 ];
 
 /**
@@ -82,6 +84,8 @@ type PaymentRow = {
   booking_id: string;
   traveller_id: string;
   listing_id: string | null;
+  host_id: string | null;
+  check_in: string | null;
   amount: number;
   status: PaymentStatus;
   attempt: number;
@@ -139,6 +143,23 @@ export class SqlitePayments implements IPaymentRepository {
     return row ? this.#hydrate(row) : null;
   }
 
+  /** The paid payments of hosts with an enabled payout account, whose stay has begun by `day` and that owe the host something, oldest first. */
+  async findPayableToHosts(day: string, limit: number): Promise<Payment[]> {
+    const rows = this.database.connection
+      .prepare(
+        `SELECT p.* FROM payments p
+           JOIN payout_accounts a ON a.host_id = p.host_id AND a.status = 'enabled'
+          WHERE p.status = 'paid'
+            AND p.check_in IS NOT NULL AND p.check_in <= ?
+            AND NOT EXISTS (SELECT 1 FROM payouts o WHERE o.booking_id = p.booking_id)
+            AND p.amount - p.fee - COALESCE((SELECT SUM(r.amount) FROM payment_refunds r WHERE r.payment_id = p.id), 0) > 0
+          ORDER BY p.seq ASC
+          LIMIT ?`,
+      )
+      .all(day, limit) as PaymentRow[];
+    return rows.map(row => this.#hydrate(row));
+  }
+
   /** The payments with a refund owed to the traveller, oldest first: a payment is listed once, whatever number it owes. */
   async findOwedRefunds(limit: number): Promise<Payment[]> {
     const rows = this.database.connection
@@ -159,13 +180,15 @@ export class SqlitePayments implements IPaymentRepository {
       if (payment.version === 0) {
         this.database.connection
           .prepare(
-            'INSERT INTO payments (id, booking_id, traveller_id, listing_id, amount, status, attempt, provider_payment_id, pay_url, action_url, fee, due_by, lapsed, cancelled_refund, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
+            'INSERT INTO payments (id, booking_id, traveller_id, listing_id, host_id, check_in, amount, status, attempt, provider_payment_id, pay_url, action_url, fee, due_by, lapsed, cancelled_refund, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
           )
           .run(
             s.id,
             s.bookingId,
             s.travellerId,
             s.listingId,
+            s.hostId,
+            s.checkIn,
             s.amount,
             s.status,
             s.attempt,
@@ -267,6 +290,8 @@ function toSnapshot(row: PaymentRow, refunds: PaymentRefund[]): PaymentSnapshot 
     bookingId: row.booking_id,
     travellerId: row.traveller_id,
     listingId: row.listing_id,
+    hostId: row.host_id,
+    checkIn: row.check_in,
     amount: row.amount,
     status: row.status,
     attempt: row.attempt,

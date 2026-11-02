@@ -43,6 +43,7 @@ import { AccountsContactDetails } from '@Contexts/Booking/Infrastructure/Account
 
 import { ExpireBookingRequestsCommandEvent } from '@Contexts/Booking/Application/Commands/ExpireBookingRequests/ExpireBookingRequestsCommandEvent';
 import { LapseUnpaidBookingsCommandEvent } from '@Contexts/Booking/Application/Commands/LapseUnpaidBookings/LapseUnpaidBookingsCommandEvent';
+import { RequestOwedPayoutsCommandEvent } from '@Contexts/Payments/Application/Commands/RequestOwedPayouts/RequestOwedPayoutsCommandEvent';
 import { RequestOwedRefundsCommandEvent } from '@Contexts/Payments/Application/Commands/RequestOwedRefunds/RequestOwedRefundsCommandEvent';
 
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
@@ -172,7 +173,8 @@ export async function createApplication({
     throw new Error('JOBS_INTERVAL_SECONDS is a whole number of seconds, 1 or more');
   }
   // The jobs send their commands on a timer, as nobody, every `jobsIntervalSeconds`: the requests whose time has passed expire, the
-  // bookings not paid by their deadline lapse, and the refunds owed are asked of the provider again. The Tracker records each run
+  // bookings not paid by their deadline lapse, the refunds owed are asked of the provider again, and the payouts owed to hosts are asked
+  // of the provider (ADR 37). The Tracker records each run
   // like any operation. The timer does not keep the process alive, and it is stopped before the file is closed (ADR 34).
   const jobs = setInterval(() => {
     const context = app.executionContext('jobs');
@@ -180,6 +182,7 @@ export async function createApplication({
       ExpireBookingRequestsCommandEvent.set({}),
       LapseUnpaidBookingsCommandEvent.set({}),
       RequestOwedRefundsCommandEvent.set({}),
+      RequestOwedPayoutsCommandEvent.set({}),
     ]) {
       app.getEventBus().publish(command, context);
     }

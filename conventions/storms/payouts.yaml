@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: payouts
 intent: The host is paid what each stay earned, once, after the check-in, through the provider.
-done: false
+done: true
 hotSpots:
 - question: Never twice?
   decision: A Payout aggregate per booking, opened once by the sweep (a key on the booking).

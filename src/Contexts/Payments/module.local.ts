@@ -3,9 +3,13 @@ import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDataba
 
 import { ApplyProviderEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderEvent/ApplyProviderEventEventCommandEvent';
 import { ApplyProviderEventEventCommandHandler } from '@Contexts/Payments/Application/Commands/ApplyProviderEvent/ApplyProviderEventEventCommandHandler';
+import { ApplyPayoutEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyPayoutEvent/ApplyPayoutEventEventCommandEvent';
+import { ApplyPayoutEventEventCommandHandler } from '@Contexts/Payments/Application/Commands/ApplyPayoutEvent/ApplyPayoutEventEventCommandHandler';
 import { ApplyPaymentEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyPaymentEvent/ApplyPaymentEventEventCommandEvent';
 import { ApplyPaymentEventEventCommandHandler } from '@Contexts/Payments/Application/Commands/ApplyPaymentEvent/ApplyPaymentEventEventCommandHandler';
 import { OpenPayoutAccountCommandEvent } from '@Contexts/Payments/Application/Commands/OpenPayoutAccount/OpenPayoutAccountCommandEvent';
+import { RequestOwedPayoutsCommandEvent } from '@Contexts/Payments/Application/Commands/RequestOwedPayouts/RequestOwedPayoutsCommandEvent';
+import { RequestOwedPayoutsCommandHandler } from '@Contexts/Payments/Application/Commands/RequestOwedPayouts/RequestOwedPayoutsCommandHandler';
 import { OpenPayoutAccountCommandHandler } from '@Contexts/Payments/Application/Commands/OpenPayoutAccount/OpenPayoutAccountCommandHandler';
 import { PayBookingCommandEvent } from '@Contexts/Payments/Application/Commands/PayBooking/PayBookingCommandEvent';
 import { PayBookingCommandHandler } from '@Contexts/Payments/Application/Commands/PayBooking/PayBookingCommandHandler';
@@ -20,6 +24,7 @@ import { BookingConfirmedIntegrationEventHandler } from '@Contexts/Payments/Appl
 import { BookingDatesChangedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/BookingDatesChangedIntegrationEventHandler';
 import { PaymentSucceededHandler } from '@Contexts/Payments/Application/Events/PaymentSucceededHandler';
 import { GetBookingRefundsQueryHandler } from '@Contexts/Payments/Application/Queries/GetBookingRefunds/GetBookingRefundsQueryHandler';
+import { GetMyPayoutsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyPayouts/GetMyPayoutsQueryHandler';
 import { GetPayoutAccountQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutAccount/GetPayoutAccountQueryHandler';
 import { IHosts } from '@Contexts/Payments/Application/Ports/IHosts';
 import { IListingActors } from '@Contexts/Payments/Application/Ports/IListingActors';
@@ -29,8 +34,10 @@ import { PaymentSucceededEvent } from '@Contexts/Payments/Domain/Payment/Payment
 import { HmacWebhookSignatures } from '@Contexts/Payments/Infrastructure/HmacWebhookSignatures';
 import { SqliteProviderEvents } from '@Contexts/Payments/Infrastructure/SqliteProviderEvents';
 import { SqlitePayoutAccountQueries } from '@Contexts/Payments/Infrastructure/SqlitePayoutAccountQueries';
+import { SqlitePayoutQueries } from '@Contexts/Payments/Infrastructure/SqlitePayoutQueries';
 import { SqlitePaymentQueries } from '@Contexts/Payments/Infrastructure/SqlitePaymentQueries';
 import { SqlitePayoutAccounts } from '@Contexts/Payments/Infrastructure/SqlitePayoutAccounts';
+import { SqlitePayouts } from '@Contexts/Payments/Infrastructure/SqlitePayouts';
 import { SqlitePayments } from '@Contexts/Payments/Infrastructure/SqlitePayments';
 import {
   BookingAcceptedIntegrationEvent,
@@ -59,6 +66,8 @@ export function paymentsWiring(
   const accounts = new SqlitePayoutAccounts(database);
   const accountQueries = new SqlitePayoutAccountQueries(database);
   const payments = new SqlitePayments(database);
+  const payouts = new SqlitePayouts(database);
+  const payoutQueries = new SqlitePayoutQueries(database);
   const providerEvents = new SqliteProviderEvents(database);
 
   const module = new Module({
@@ -71,6 +80,10 @@ export function paymentsWiring(
       {
         event: ApplyProviderEventEventCommandEvent,
         handlers: [new ApplyProviderEventEventCommandHandler(accounts, providerEvents)],
+      },
+      {
+        event: ApplyPayoutEventEventCommandEvent,
+        handlers: [new ApplyPayoutEventEventCommandHandler(payouts, providerEvents)],
       },
       {
         event: ApplyPaymentEventEventCommandEvent,
@@ -87,6 +100,10 @@ export function paymentsWiring(
       {
         event: RefundBookingCommandEvent,
         handlers: [new RefundBookingCommandHandler(payments, listingActors)],
+      },
+      {
+        event: RequestOwedPayoutsCommandEvent,
+        handlers: [new RequestOwedPayoutsCommandHandler(payments, payouts, accounts, provider)],
       },
     ],
     domainEvents: [
@@ -119,6 +136,7 @@ export function paymentsWiring(
     ],
     queries: [
       new GetPayoutAccountQueryHandler(accountQueries, hosts),
+      new GetMyPayoutsQueryHandler(payoutQueries, hosts),
       new GetBookingRefundsQueryHandler(new SqlitePaymentQueries(database), listingActors),
     ],
   });

@@ -1,5 +1,6 @@
 import { FastifyReply, FastifyRequest } from 'fastify';
 
+import { ApplyPayoutEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyPayoutEvent/ApplyPayoutEventEventCommandEvent';
 import { ApplyPaymentEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyPaymentEvent/ApplyPaymentEventEventCommandEvent';
 import {
   ApplyProviderEventEventCommandEvent,
@@ -42,6 +43,17 @@ export class FastifyWebhookController {
         req.executionContext,
       );
       if ((await payment.settled) === false) {
+        return reply.code(500).send({ message: 'The event could not be applied; the provider will send it again' });
+      }
+    }
+
+    // A payout's webhook is applied to the payout, which records it, before the account command sees the event (ADR 37).
+    if (event.type === 'payout.paid' || event.type === 'payout.failed') {
+      const payout = req.executionContext.eventBus.publish(
+        ApplyPayoutEventEventCommandEvent.set(event),
+        req.executionContext,
+      );
+      if ((await payout.settled) === false) {
         return reply.code(500).send({ message: 'The event could not be applied; the provider will send it again' });
       }
     }
