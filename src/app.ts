@@ -9,6 +9,8 @@ import { Refused } from './http';
 import { listingRoutes } from './listings';
 import { startNotifier } from './notifier';
 import { organisationRoutes } from './organisations';
+import { paymentRoutes } from './payments';
+import { paymentProvider } from './provider';
 
 /** The running application: what the server entry point and the tests start and stop. */
 export interface Application {
@@ -37,6 +39,9 @@ export async function createApplication({
   quoteTtlSeconds = seconds(process.env.QUOTE_TTL_SECONDS, 1800),
   requestTtlSeconds = seconds(process.env.BOOKING_REQUEST_TTL_SECONDS, 86400),
   holdTtlSeconds = seconds(process.env.HOLD_TTL_SECONDS, 900),
+  paymentProviderUrl = process.env.PAYMENT_PROVIDER_URL || undefined,
+  paymentProviderKey = process.env.PAYMENT_PROVIDER_KEY || undefined,
+  webhookSecret = process.env.PAYMENT_WEBHOOK_SECRET || undefined,
 }: {
   apiPrefix?: string;
   port?: number;
@@ -45,6 +50,9 @@ export async function createApplication({
   quoteTtlSeconds?: number;
   requestTtlSeconds?: number;
   holdTtlSeconds?: number;
+  paymentProviderUrl?: string;
+  paymentProviderKey?: string;
+  webhookSecret?: string;
 } = {}): Promise<Application> {
   const db = await openDatabase(databasePath);
   let notifier: ReturnType<typeof startNotifier> | undefined;
@@ -71,6 +79,11 @@ export async function createApplication({
       holdRoutes(app, db, { holdTtlSeconds });
       hostRoutes(app, db);
       organisationRoutes(app, db);
+      paymentRoutes(app, db, {
+        provider: paymentProvider(paymentProviderUrl, paymentProviderKey),
+        webhookSecret,
+        wake: () => undefined,
+      });
     },
     { prefix: `/${apiPrefix}` },
   );

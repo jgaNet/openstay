@@ -164,6 +164,20 @@ CREATE TABLE IF NOT EXISTS organisation_members (
   PRIMARY KEY (organisation_id, account_id)
 );
 CREATE INDEX IF NOT EXISTS members_by_account ON organisation_members (account_id);
+CREATE TABLE IF NOT EXISTS payout_accounts (
+  host_id TEXT PRIMARY KEY,
+  id TEXT NOT NULL UNIQUE,
+  provider_id TEXT UNIQUE,
+  onboarding_url TEXT,
+  status TEXT NOT NULL DEFAULT 'pending',
+  status_since INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS webhook_events (
+  id TEXT PRIMARY KEY,
+  type TEXT NOT NULL,
+  received_at INTEGER NOT NULL
+);
 `;
 
 /**
