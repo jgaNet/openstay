@@ -80,7 +80,7 @@ export function listingsWiring(
       { event: SetSeasonalPriceCommandEvent, handlers: [new SetSeasonalPriceCommandHandler(listings, collaborators)] },
       {
         event: SetSeasonalPriceInListingsCommandEvent,
-        handlers: [new SetSeasonalPriceInListingsCommandHandler(listings, collaborators)],
+        handlers: [new SetSeasonalPriceInListingsCommandHandler(listings)],
       },
       {
         event: ClearSeasonalPricesCommandEvent,

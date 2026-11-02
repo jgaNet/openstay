@@ -75,6 +75,27 @@ const prices = async (id: string, from: string, to: string) =>
     nightlyPrice: number;
   }[];
 
+/** An organisation of the owner's, with a listing moved into it and published, and returns the listing's id. */
+async function organisationListing(owner: string, organisationId: string): Promise<string> {
+  const drafted = await command(
+    'POST',
+    '/listings',
+    {
+      title: 'A place',
+      city: 'Porto',
+      capacity: 2,
+      nightlyPrice: 10000,
+      cleaningFee: 0,
+      cancellationPolicy: 'flexible',
+    },
+    owner,
+  );
+  const id = drafted.result!.id;
+  await command('POST', `/listings/${id}/move-to-organisation`, { organisationId }, owner);
+  await command('POST', `/listings/${id}/publish`, undefined, owner);
+  return id;
+}
+
 describe('Bulk seasonal prices: POST /v1/hosts/me/seasonal-prices', () => {
   it('sets the same season on every listing named, in one request', async () => {
     const host = await account('bulk-seasons-1@example.com', ['host']);
@@ -122,5 +143,38 @@ describe('Bulk seasonal prices: POST /v1/hosts/me/seasonal-prices', () => {
     ).toBe('ERROR');
 
     expect((await prices(mine, '2027-08-01', '2027-08-02'))[0].nightlyPrice).toBe(10000);
+  });
+
+  it('sets no season when the caller is a manager of the organisation the listings are in; the manager sets each through its own route', async () => {
+    const owner = await account('bulk-seasons-4@example.com', ['host']);
+    const manager = await account('bulk-seasons-5@example.com', ['traveller']);
+    const organisationId = (await command('POST', '/organisations', { name: 'Casa Azul' }, owner)).result!.id;
+    await command(
+      'POST',
+      `/organisations/${organisationId}/members`,
+      { email: 'bulk-seasons-5@example.com', role: 'manager' },
+      owner,
+    );
+    const first = await organisationListing(owner, organisationId);
+    const second = await organisationListing(owner, organisationId);
+
+    const refused = await command(
+      'POST',
+      '/hosts/me/seasonal-prices',
+      { listingIds: [first, second], from: '2027-09-01', to: '2027-09-02', nightlyPrice: 30000 },
+      manager,
+    );
+    expect(refused.status).toBe('ERROR');
+    expect((await prices(first, '2027-09-01', '2027-09-02'))[0].nightlyPrice).toBe(10000);
+    expect((await prices(second, '2027-09-01', '2027-09-02'))[0].nightlyPrice).toBe(10000);
+
+    const own = await command(
+      'POST',
+      `/listings/${first}/seasonal-prices`,
+      { from: '2027-09-01', to: '2027-09-02', nightlyPrice: 30000 },
+      manager,
+    );
+    expect(own.status).toBe('SUCCESS');
+    expect((await prices(first, '2027-09-01', '2027-09-02'))[0].nightlyPrice).toBe(30000);
   });
 });

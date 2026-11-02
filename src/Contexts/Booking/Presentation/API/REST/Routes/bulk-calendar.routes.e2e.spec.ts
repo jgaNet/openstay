@@ -75,6 +75,27 @@ const calendar = async (id: string, from: string, to: string) =>
     available: boolean;
   }[];
 
+/** An organisation of the owner's, with a listing moved into it and published, and returns the listing's id. */
+async function organisationListing(owner: string, organisationId: string): Promise<string> {
+  const drafted = await command(
+    'POST',
+    '/listings',
+    {
+      title: 'A place',
+      city: 'Lisbon',
+      capacity: 2,
+      nightlyPrice: 10000,
+      cleaningFee: 0,
+      cancellationPolicy: 'flexible',
+    },
+    owner,
+  );
+  const id = drafted.result!.id;
+  await command('POST', `/listings/${id}/move-to-organisation`, { organisationId }, owner);
+  await command('POST', `/listings/${id}/publish`, undefined, owner);
+  return id;
+}
+
 describe('Bulk calendar: POST /v1/hosts/me/block', () => {
   it('blocks the same nights in every listing named, in one request', async () => {
     const host = await account('bulk-calendar-1@example.com', ['host']);
@@ -126,6 +147,43 @@ describe('Bulk calendar: POST /v1/hosts/me/block', () => {
 
     expect((await calendar(mine, '2027-05-01', '2027-05-02'))[0].available).toBe(true);
     expect((await calendar(theirs, '2027-05-01', '2027-05-02'))[0].available).toBe(true);
+  });
+
+  it('refuses a manager of the organisation the listings are in, and changes none of them; the manager blocks each through its own route', async () => {
+    const owner = await account('bulk-calendar-5@example.com', ['host']);
+    const manager = await account('bulk-calendar-6@example.com', ['traveller']);
+    const organisationId = (await command('POST', '/organisations', { name: 'Casa Azul' }, owner)).result!.id;
+    await command(
+      'POST',
+      `/organisations/${organisationId}/members`,
+      { email: 'bulk-calendar-6@example.com', role: 'manager' },
+      owner,
+    );
+    const first = await organisationListing(owner, organisationId);
+    const second = await organisationListing(owner, organisationId);
+
+    const refused = await command(
+      'POST',
+      '/hosts/me/block',
+      { listingIds: [first, second], from: '2027-09-01', to: '2027-09-03' },
+      manager,
+    );
+    expect(refused.status).toBe('ERROR');
+    expect((await calendar(first, '2027-09-01', '2027-09-02'))[0].available).toBe(true);
+    expect((await calendar(second, '2027-09-01', '2027-09-02'))[0].available).toBe(true);
+
+    const own = await command('POST', `/listings/${first}/block`, { from: '2027-09-01', to: '2027-09-02' }, manager);
+    expect(own.status).toBe('SUCCESS');
+    expect((await calendar(first, '2027-09-01', '2027-09-02'))[0].available).toBe(false);
+
+    const hostBulk = await command(
+      'POST',
+      '/hosts/me/block',
+      { listingIds: [first, second], from: '2027-09-03', to: '2027-09-04' },
+      owner,
+    );
+    expect(hostBulk.status).toBe('SUCCESS');
+    expect((await calendar(second, '2027-09-03', '2027-09-04'))[0].available).toBe(false);
   });
 
   it('refuses a request that names no listing, as the operation error', async () => {

@@ -110,7 +110,7 @@ export function bookingWiring(
       },
       {
         event: BlockNightsInListingsCommandEvent,
-        handlers: [new BlockNightsInListingsCommandHandler(listingTerms, calendars, collaborators)],
+        handlers: [new BlockNightsInListingsCommandHandler(listingTerms, calendars)],
       },
       {
         event: UnblockNightsCommandEvent,

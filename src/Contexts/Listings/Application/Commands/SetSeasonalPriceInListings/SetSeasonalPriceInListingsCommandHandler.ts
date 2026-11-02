@@ -6,22 +6,19 @@ import { NoListingNamed } from '@Contexts/Listings/Domain/Listing/ListingExcepti
 import { Listing } from '@Contexts/Listings/Domain/Listing/Listing';
 import { Season } from '@Contexts/Listings/Domain/Listing/SeasonalPrices';
 import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/IListingRepository';
-import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborators';
-import { callerOf } from '@Contexts/Listings/Application/ListingCallers';
 
 import { SetSeasonalPriceInListingsCommandEvent } from './SetSeasonalPriceInListingsCommandEvent';
 
 /**
- * Sets the same season on several listings of the caller, in one request. Every listing named is asked first: one that
- * does not exist, is not the caller's or is archived refuses the whole request, and nothing is saved. Otherwise every
- * listing is saved in the one transaction, each with its version check, so a concurrent change to one of them is
- * refused and the base handler re-reads and re-decides. A listing named twice takes the season once.
+ * Sets the same season on several listings of the caller's own, as their host, in one request. A manager of the
+ * organisation a listing is in does not set it through this command: it sets it on each listing through the listing's own
+ * route. Every listing named is asked first: one that does not exist, that the caller does not host or that is archived
+ * refuses the whole request, and nothing is saved. Otherwise every listing is saved in the one transaction, each with its
+ * version check, so a concurrent change to one of them is refused and the base handler re-reads and re-decides. A listing
+ * named twice takes the season once.
  */
 export class SetSeasonalPriceInListingsCommandHandler extends CommandHandler<SetSeasonalPriceInListingsCommandEvent> {
-  constructor(
-    private readonly listings: IListingRepository,
-    private readonly collaborators: ICollaborators,
-  ) {
+  constructor(private readonly listings: IListingRepository) {
     super();
   }
 
@@ -43,10 +40,8 @@ export class SetSeasonalPriceInListingsCommandHandler extends CommandHandler<Set
       const listing = await this.listings.findById(listingId);
       if (!listing) return Result.fail(new NotFoundException('Listings', 'Listing not found'));
 
-      const set = listing.setSeasonalPrice(
-        await callerOf(listing.organisationId, by.data, this.collaborators),
-        season.data,
-      );
+      // The host alone: a manager of the listing's organisation is not the host, and the listing refuses it as such.
+      const set = listing.setSeasonalPrice({ id: by.data, managesOrganisation: false }, season.data);
       if (set.isFailure()) return set;
       changed.push(listing);
     }
