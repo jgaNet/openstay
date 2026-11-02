@@ -2,7 +2,7 @@ import { Module } from '@Architecture/Application';
 
 import { applicationDatabase } from '@Bootstrap/Fastify/database';
 
-import { accountRoles, organisationMembers } from '@Contexts/Accounts/module.local';
+import { accountAdministrators, accountRoles, organisationMembers } from '@Contexts/Accounts/module.local';
 import {
   ApplyProviderEventEventCommandEvent,
   ApplyProviderEventCommandHandler,
@@ -34,6 +34,7 @@ import {
   GetMyPayoutsQueryHandler,
   GetMyStatementQueryHandler,
   GetPayoutAccountQueryHandler,
+  ReconcileQueryHandler,
 } from '@Contexts/Payments/Application/Queries';
 import { AskOwedRefundsSweep } from '@Contexts/Payments/Application/Sweeps/AskOwedRefundsSweep';
 import { AskPayoutsSweep } from '@Contexts/Payments/Application/Sweeps/AskPayoutsSweep';
@@ -48,6 +49,7 @@ import {
   RefundSucceededEvent,
 } from '@Contexts/Payments/Domain/Payment/Events/PaymentEvents';
 import { PayoutPaidEvent } from '@Contexts/Payments/Domain/Payout/Events/PayoutEvents';
+import { AccountsAdministrators } from '@Contexts/Payments/Infrastructure/Accounts/AccountsAdministrators';
 import { AccountsHosts } from '@Contexts/Payments/Infrastructure/Accounts/AccountsHosts';
 import { ListingsActors } from '@Contexts/Payments/Infrastructure/Listings/ListingsActors';
 import { listingTermsQueries } from '@Contexts/Listings/module.local';
@@ -58,6 +60,7 @@ import { SqliteProviderEvents } from '@Contexts/Payments/Infrastructure/Sqlite/S
 import { SqlitePayoutAccountQueries } from '@Contexts/Payments/Infrastructure/Sqlite/SqlitePayoutAccountQueries';
 import { SqlitePayoutAccountRepository } from '@Contexts/Payments/Infrastructure/Sqlite/SqlitePayoutAccountRepository';
 import { SqlitePayoutQueries } from '@Contexts/Payments/Infrastructure/Sqlite/SqlitePayoutQueries';
+import { SqliteReconciliationQueries } from '@Contexts/Payments/Infrastructure/Sqlite/SqliteReconciliationQueries';
 import { SqlitePayoutRepository } from '@Contexts/Payments/Infrastructure/Sqlite/SqlitePayoutRepository';
 import { SqliteStatementLedger } from '@Contexts/Payments/Infrastructure/Sqlite/SqliteStatementLedger';
 import { SqliteStatementQueries } from '@Contexts/Payments/Infrastructure/Sqlite/SqliteStatementQueries';
@@ -97,6 +100,12 @@ const statementQueries = new SqliteStatementQueries(applicationDatabase);
 
 /** The one payment provider, at PAYMENT_PROVIDER_URL; read when it is asked, so a server without one starts. */
 const provider = new HttpPaymentProvider();
+
+/** Who administers OpenStay is Accounts' decision, asked through Payments' own Administrators port (docs/adr/0039-reconciliation-and-its-administrators.md). */
+const administrators = new AccountsAdministrators(accountAdministrators);
+
+/** A day's reconciliation reads Payments' ledger, from committed lines, across every host. */
+const reconciliationQueries = new SqliteReconciliationQueries(applicationDatabase);
 
 /**
  * The sweep that asks the provider for the refunds owed, again until it takes them. It is not a command: the composition root
@@ -175,5 +184,6 @@ export const localPaymentsModule = new Module({
     new GetBookingRefundsQueryHandler(paymentQueries, listingActors),
     new GetMyPayoutsQueryHandler(payoutQueries),
     new GetMyStatementQueryHandler(statementQueries),
+    new ReconcileQueryHandler(reconciliationQueries, administrators, provider),
   ],
 });

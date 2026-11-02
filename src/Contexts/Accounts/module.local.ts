@@ -28,6 +28,7 @@ import { RolesOrganisationHosts } from '@Contexts/Accounts/Infrastructure/Roles/
 import { SqliteOrganisationQueries } from '@Contexts/Accounts/Infrastructure/Sqlite/SqliteOrganisationQueries';
 import { SqliteAccountRepository } from '@Contexts/Accounts/Infrastructure/Sqlite/SqliteAccountRepository';
 import { SqliteAccountQueries } from '@Contexts/Accounts/Infrastructure/Sqlite/SqliteAccountQueries';
+import { EmailAdministrators } from '@Contexts/Accounts/Infrastructure/Administrators/EmailAdministrators';
 import { ScryptPasswordHasher } from '@Contexts/Accounts/Infrastructure/Crypto/ScryptPasswordHasher';
 import { HmacTokenIssuer } from '@Contexts/Accounts/Infrastructure/Crypto/HmacTokenIssuer';
 import { accountTokenSecret } from '@Contexts/Accounts/Infrastructure/Crypto/accountTokenSecret';
@@ -56,6 +57,9 @@ export const accountRoles = queries;
 
 /** What other contexts read of accounts' contact details: the answer Booking adapts to its own ContactDetails port. */
 export const accountContacts = queries;
+
+/** Who administers OpenStay: decided here from ADMIN_EMAILS, read when asked; what Payments adapts to its own Administrators port (docs/adr/0039-reconciliation-and-its-administrators.md). */
+export const accountAdministrators = new EmailAdministrators(queries, () => process.env.ADMIN_EMAILS);
 
 export const localAccountsModule = new Module({
   name: 'Accounts',

@@ -251,10 +251,9 @@ relationships:
     downstream: Payments
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port
-    planned: true
     why: >-
       Only administrators reconcile, and only a host has a payout account; both are Accounts' facts, asked
-      through ports Payments owns (J4 session, U6).
+      through ports Payments owns (J4 session, U6; docs/adr/0039-reconciliation-and-its-administrators.md).
   - upstream: Pricing
     downstream: Booking
     patterns: [customer-supplier, anti-corruption-layer]

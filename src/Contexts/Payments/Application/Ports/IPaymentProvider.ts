@@ -23,6 +23,18 @@ export interface AskedPayout {
 }
 
 /**
+ * A movement of money the provider made on a day: its id there, its type (`charge`, `fee`, `refund` or `payout`), its amount in cents
+ * (money in positive, money out negative) and the `reference` it was asked with, which is the booking it is for.
+ */
+export interface ProviderTransaction {
+  id: string;
+  type: string;
+  amount: number;
+  reference: string;
+  at: string;
+}
+
+/**
  * The payment provider, as Payments needs it and in Payments' words. The provider is the only one who knows what
  * happened to money; what it answers is proposed to the domain, never taken as decided. A provider that is not
  * configured, or does not answer, is a failed result.
@@ -65,4 +77,10 @@ export interface IPaymentProvider {
   }): Promise<IResult<AskedPayout>>;
 
   startPayment(args: { amount: number; reference: string; idempotencyKey: string }): Promise<IResult<StartedPayment>>;
+
+  /**
+   * The movements of money the provider made on `date` (YYYY-MM-DD, UTC), as it says them. Read, never asked to change anything;
+   * a provider that does not answer is a failed result (docs/adr/0039-reconciliation-and-its-administrators.md).
+   */
+  transactions(args: { date: string }): Promise<IResult<ProviderTransaction[]>>;
 }

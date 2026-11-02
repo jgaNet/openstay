@@ -23,6 +23,7 @@ import {
   paymentRoutes,
   payoutAccountRoutes,
   payoutRoutes,
+  reconciliationRoutes,
   statementRoutes,
   webhookRoutes,
 } from '@Contexts/Payments/Presentation/API/REST/Routes';
@@ -88,6 +89,7 @@ export async function createApplication({
     .registerRoutes('/', payoutAccountRoutes, { paymentsModule: localPaymentsModule })
     .registerRoutes('/', payoutRoutes, { paymentsModule: localPaymentsModule })
     .registerRoutes('/', statementRoutes, { paymentsModule: localPaymentsModule })
+    .registerRoutes('/', reconciliationRoutes, { paymentsModule: localPaymentsModule })
     .registerRoutes('/', paymentRoutes, { paymentsModule: localPaymentsModule })
     .registerRoutes('/', webhookRoutes, { paymentsModule: localPaymentsModule });
 
