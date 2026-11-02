@@ -191,7 +191,12 @@ export class Booking extends AggregateRoot {
     const booking = Booking.fresh(request, at, BookingStatus.CONFIRMED, undefined);
     booking.#paymentDueBy = dueByFrom(at, paymentTtlSeconds);
     booking.record(
-      BookingConfirmedEvent.set({ ...booking.facts(), quoteId: request.quoteId, total: booking.totalAmount() }),
+      BookingConfirmedEvent.set({
+        ...booking.facts(),
+        quoteId: request.quoteId,
+        total: booking.totalAmount(),
+        touristTax: booking.touristTaxAmount(),
+      }),
     );
     return Result.ok(booking);
   }
@@ -305,7 +310,13 @@ export class Booking extends AggregateRoot {
     this.#status = BookingStatus.CONFIRMED;
     this.#paymentDueBy = dueByFrom(at, paymentTtlSeconds);
     this.#history.push({ status: BookingStatus.CONFIRMED, by: this.#hostId, at });
-    this.record(BookingRequestAcceptedEvent.set({ ...this.facts(), total: this.totalAmount() }));
+    this.record(
+      BookingRequestAcceptedEvent.set({
+        ...this.facts(),
+        total: this.totalAmount(),
+        touristTax: this.touristTaxAmount(),
+      }),
+    );
     return Result.ok();
   }
 
@@ -362,7 +373,7 @@ export class Booking extends AggregateRoot {
       by: by === CancelledBy.HOST ? this.#hostId : this.#travellerId,
       at,
     });
-    this.record(BookingCancelledEvent.set({ ...this.facts(), by, refundable }));
+    this.record(BookingCancelledEvent.set({ ...this.facts(), by, refundable, refundableTax: this.touristTaxAmount() }));
     return Result.ok();
   }
 
@@ -437,6 +448,11 @@ export class Booking extends AggregateRoot {
   /** What the booking owes, in cents: the sum of the lines its quote showed. */
   totalAmount(): number {
     return this.#lines.reduce((sum, line) => sum + line.amount, 0);
+  }
+
+  /** The tourist tax in it, in cents: the quote's external line, which the city asks for and no host keeps. */
+  touristTaxAmount(): number {
+    return this.#lines.filter(line => line.for === 'external').reduce((sum, line) => sum + line.amount, 0);
   }
 
   /** The status this booking reads as at `at`: a request past its time is expired, whether or not that is recorded. */

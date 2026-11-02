@@ -6,6 +6,8 @@ const underWay = (): Payment => {
     listingId: 'listing-1',
     hostId: 'host-1',
     checkIn: '2030-01-01',
+    city: 'Lisbon',
+    touristTax: 0,
     travellerId: 'traveller-1',
     amount: 23300,
   });

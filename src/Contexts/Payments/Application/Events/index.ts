@@ -5,4 +5,6 @@ export { PaymentDeclaredHandler } from '@Contexts/Payments/Application/Events/Pa
 export { PaymentSucceededHandler } from '@Contexts/Payments/Application/Events/PaymentSucceededHandler';
 export { PaymentStatementHandler } from '@Contexts/Payments/Application/Events/PaymentStatementHandler';
 export { RefundStatementHandler } from '@Contexts/Payments/Application/Events/RefundStatementHandler';
+export { PaymentTouristTaxHandler } from '@Contexts/Payments/Application/Events/PaymentTouristTaxHandler';
+export { RefundTouristTaxHandler } from '@Contexts/Payments/Application/Events/RefundTouristTaxHandler';
 export { PayoutStatementHandler } from '@Contexts/Payments/Application/Events/PayoutStatementHandler';

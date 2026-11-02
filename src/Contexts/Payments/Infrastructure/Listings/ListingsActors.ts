@@ -33,4 +33,9 @@ export class ListingsActors implements IListingActors {
     if (!membership) return undefined;
     return membership.permission === 'manager' ? 'manager' : 'viewer';
   }
+
+  async cityOf(listingId: string, hostId: string): Promise<string | undefined> {
+    const listing = await this.listings.visibleTerms(listingId, { id: hostId, memberOf: [] });
+    return listing?.city;
+  }
 }

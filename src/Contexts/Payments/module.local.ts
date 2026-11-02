@@ -26,14 +26,17 @@ import {
   PaymentDeclaredHandler,
   PaymentStatementHandler,
   PaymentSucceededHandler,
+  PaymentTouristTaxHandler,
   PayoutStatementHandler,
   RefundStatementHandler,
+  RefundTouristTaxHandler,
 } from '@Contexts/Payments/Application/Events';
 import {
   GetBookingRefundsQueryHandler,
   GetMyPayoutsQueryHandler,
   GetMyStatementQueryHandler,
   GetPayoutAccountQueryHandler,
+  GetTouristTaxCollectedQueryHandler,
   ReconcileQueryHandler,
 } from '@Contexts/Payments/Application/Queries';
 import { AskOwedRefundsSweep } from '@Contexts/Payments/Application/Sweeps/AskOwedRefundsSweep';
@@ -64,6 +67,8 @@ import { SqliteReconciliationQueries } from '@Contexts/Payments/Infrastructure/S
 import { SqlitePayoutRepository } from '@Contexts/Payments/Infrastructure/Sqlite/SqlitePayoutRepository';
 import { SqliteStatementLedger } from '@Contexts/Payments/Infrastructure/Sqlite/SqliteStatementLedger';
 import { SqliteStatementQueries } from '@Contexts/Payments/Infrastructure/Sqlite/SqliteStatementQueries';
+import { SqliteTouristTaxLedger } from '@Contexts/Payments/Infrastructure/Sqlite/SqliteTouristTaxLedger';
+import { SqliteTouristTaxQueries } from '@Contexts/Payments/Infrastructure/Sqlite/SqliteTouristTaxQueries';
 
 /** Payout accounts are written once, in the application's database. */
 const payoutAccounts = new SqlitePayoutAccountRepository(applicationDatabase);
@@ -97,6 +102,13 @@ const payoutQueries = new SqlitePayoutQueries(applicationDatabase);
  */
 const statementLedger = new SqliteStatementLedger(applicationDatabase);
 const statementQueries = new SqliteStatementQueries(applicationDatabase);
+
+/**
+ * The tourist tax the hosts collect: a ledger written by each payment the provider confirmed (the tax it carried) and each cancellation
+ * refund that succeeded (the tax it gave back), and read from committed lines (docs/adr/0040-tourist-tax-collected.md).
+ */
+const touristTaxLedger = new SqliteTouristTaxLedger(applicationDatabase);
+const touristTaxQueries = new SqliteTouristTaxQueries(applicationDatabase);
 
 /** The one payment provider, at PAYMENT_PROVIDER_URL; read when it is asked, so a server without one starts. */
 const provider = new HttpPaymentProvider();
@@ -159,16 +171,23 @@ export const localPaymentsModule = new Module({
   domainEvents: [
     {
       event: PaymentSucceededEvent,
-      handlers: [new PaymentSucceededHandler(), new PaymentStatementHandler(statementLedger)],
+      handlers: [
+        new PaymentSucceededHandler(),
+        new PaymentStatementHandler(statementLedger),
+        new PaymentTouristTaxHandler(touristTaxLedger),
+      ],
     },
     { event: PaymentDeclaredEvent, handlers: [new PaymentDeclaredHandler()] },
-    { event: RefundSucceededEvent, handlers: [new RefundStatementHandler(statementLedger)] },
+    {
+      event: RefundSucceededEvent,
+      handlers: [new RefundStatementHandler(statementLedger), new RefundTouristTaxHandler(touristTaxLedger)],
+    },
     { event: PayoutPaidEvent, handlers: [new PayoutStatementHandler(statementLedger)] },
   ],
   integrationEvents: [
     {
       event: BookingConfirmedIntegrationEvent,
-      handlers: [new BookingConfirmedIntegrationEventHandler(payments)],
+      handlers: [new BookingConfirmedIntegrationEventHandler(payments, listingActors)],
     },
     {
       event: BookingCancelledIntegrationEvent,
@@ -184,6 +203,7 @@ export const localPaymentsModule = new Module({
     new GetBookingRefundsQueryHandler(paymentQueries, listingActors),
     new GetMyPayoutsQueryHandler(payoutQueries),
     new GetMyStatementQueryHandler(statementQueries),
+    new GetTouristTaxCollectedQueryHandler(touristTaxQueries),
     new ReconcileQueryHandler(reconciliationQueries, administrators, provider),
   ],
 });

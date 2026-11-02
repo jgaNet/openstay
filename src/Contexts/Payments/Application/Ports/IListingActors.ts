@@ -12,4 +12,11 @@ export interface IListingActors {
    * to. Undefined for anyone else, and for a listing the account does not see.
    */
   standingOn(listingId: string, accountId: string): Promise<ListingStanding | undefined>;
+
+  /**
+   * The city the listing is in, read as its host sees it (the host always sees its own listing, whatever its state): the city
+   * the tourist tax of a booking is collected for, read when the booking is confirmed (docs/adr/0040-tourist-tax-collected.md).
+   * Undefined for a listing the host does not see, as for an id never used.
+   */
+  cityOf(listingId: string, hostId: string): Promise<string | undefined>;
 }

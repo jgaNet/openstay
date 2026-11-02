@@ -16,11 +16,11 @@ export class BookingCancelledIntegrationEventHandler extends EventHandler<Bookin
   }
 
   async execute(event: BookingCancelledIntegrationEvent, context: ExecutionContext): Promise<IResult<unknown>> {
-    const { bookingId, refundable } = event.payload;
+    const { bookingId, refundable, refundableTax } = event.payload;
     const payment = await this.payments.findByBooking(bookingId);
     if (!payment) return Result.ok();
 
-    const cancelled = payment.cancel({ refundable });
+    const cancelled = payment.cancel({ refundable, refundableTax });
     if (cancelled.isFailure()) return cancelled;
 
     const saved = await this.payments.save(payment);

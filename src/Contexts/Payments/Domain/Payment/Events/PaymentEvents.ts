@@ -22,9 +22,18 @@ export class PaymentRequiresActionEvent extends DomainEvent<
 /**
  * The provider said the payment succeeded, with the fee it charged, in cents: the booking is paid. `hostId` is the host it is
  * for, and `at` the moment the provider said so, as an ISO time: the statement's lines are written from both (ADR 37).
+ * `touristTax` (cents), `city` and `checkIn` (YYYY-MM-DD) are what the tourist tax ledger is written with (ADR 40).
  */
 export class PaymentSucceededEvent extends DomainEvent<
-  PaymentFacts & { providerPaymentId: string; fee: number; hostId: string; at: string }
+  PaymentFacts & {
+    providerPaymentId: string;
+    fee: number;
+    hostId: string;
+    at: string;
+    touristTax: number;
+    city: string;
+    checkIn: string;
+  }
 > {}
 
 /**
@@ -47,9 +56,12 @@ export class RefundRequestedEvent extends DomainEvent<RefundFacts> {}
 
 /**
  * The provider said the refund succeeded: the money is back with the traveller. `hostId` and `at` (an ISO time, the moment the
- * provider said so) are what the host's statement records it with (ADR 37).
+ * provider said so) are what the host's statement records it with (ADR 37). `taxRefunded` is the part of the refund that is the
+ * tourist tax, in cents, with the `city` and `checkIn` of the payment it is for (ADR 40).
  */
-export class RefundSucceededEvent extends DomainEvent<RefundFacts & { hostId: string; at: string }> {}
+export class RefundSucceededEvent extends DomainEvent<
+  RefundFacts & { hostId: string; at: string; taxRefunded: number; city: string; checkIn: string }
+> {}
 
 /** The provider said the refund failed: it is owed again, and asked again. */
 export class RefundFailedEvent extends DomainEvent<RefundFacts> {}

@@ -12,6 +12,7 @@ import { payoutAccountSchema } from '@Contexts/Payments/Infrastructure/Sqlite/pa
 import { paymentSchema } from '@Contexts/Payments/Infrastructure/Sqlite/paymentSchema';
 import { payoutSchema } from '@Contexts/Payments/Infrastructure/Sqlite/payoutSchema';
 import { statementSchema } from '@Contexts/Payments/Infrastructure/Sqlite/statementSchema';
+import { touristTaxSchema } from '@Contexts/Payments/Infrastructure/Sqlite/touristTaxSchema';
 import { providerEventSchema } from '@Contexts/Payments/Infrastructure/Sqlite/providerEventSchema';
 import { deliverySchema } from '@Contexts/Notifications/Infrastructure/Sqlite/deliverySchema';
 
@@ -35,6 +36,7 @@ export const applicationDatabase = new SqliteDatabase(
     paymentSchema,
     payoutSchema,
     statementSchema,
+    touristTaxSchema,
     providerEventSchema,
   ],
 );

@@ -62,6 +62,8 @@ export interface RefundSnapshot {
   state: RefundState;
   providerRefundId: string | null;
   attempts: number;
+  /** The part of `amount` that is the tourist tax, in cents: what a cancellation or a lapse refunds of it (docs/adr/0040). 0 for a host's. */
+  tax: number;
   /** When the refund was made, as an ISO time. */
   at: string;
 }
@@ -92,8 +94,12 @@ export interface PaymentSnapshot {
   hostId: string;
   /** The booking's check-in, as its date (YYYY-MM-DD): its host is paid once that day has begun, in UTC. */
   checkIn: string;
+  /** The city the listing is in, as it was when the booking was confirmed: the tourist tax is collected for it (docs/adr/0040). */
+  city: string;
   travellerId: string;
   amount: number;
+  /** The tourist tax in `amount`, in cents: collected once the provider says the payment succeeded (docs/adr/0040). */
+  touristTax: number;
   status: PaymentStatus;
   providerPaymentId: string | null;
   payUrl: string | null;
@@ -129,8 +135,10 @@ export class Payment extends AggregateRoot {
   readonly #listingId: string;
   readonly #hostId: string;
   readonly #checkIn: string;
+  readonly #city: string;
   readonly #travellerId: string;
   readonly #amount: number;
+  readonly #touristTax: number;
   #status: PaymentStatus;
   #providerPaymentId: string | null;
   #payUrl: string | null;
@@ -145,8 +153,10 @@ export class Payment extends AggregateRoot {
     listingId: string;
     hostId: string;
     checkIn: string;
+    city: string;
     travellerId: string;
     amount: number;
+    touristTax: number;
     status: PaymentStatus;
     providerPaymentId: string | null;
     payUrl: string | null;
@@ -159,8 +169,10 @@ export class Payment extends AggregateRoot {
     this.#listingId = fields.listingId;
     this.#hostId = fields.hostId;
     this.#checkIn = fields.checkIn;
+    this.#city = fields.city;
     this.#travellerId = fields.travellerId;
     this.#amount = fields.amount;
+    this.#touristTax = fields.touristTax;
     this.#status = fields.status;
     this.#providerPaymentId = fields.providerPaymentId;
     this.#payUrl = fields.payUrl;
@@ -175,15 +187,19 @@ export class Payment extends AggregateRoot {
     listingId,
     hostId,
     checkIn,
+    city,
     travellerId,
     amount,
+    touristTax,
   }: {
     bookingId: string;
     listingId: string;
     hostId: string;
     checkIn: string;
+    city: string;
     travellerId: string;
     amount: number;
+    touristTax: number;
   }): Payment {
     const payment = new Payment({
       id: Id.generate(),
@@ -192,8 +208,10 @@ export class Payment extends AggregateRoot {
       listingId,
       hostId,
       checkIn,
+      city,
       travellerId,
       amount,
+      touristTax,
       status: PaymentStatus.DUE,
       providerPaymentId: null,
       payUrl: null,
@@ -214,8 +232,10 @@ export class Payment extends AggregateRoot {
       listingId: snapshot.listingId,
       hostId: snapshot.hostId,
       checkIn: snapshot.checkIn,
+      city: snapshot.city,
       travellerId: snapshot.travellerId,
       amount: snapshot.amount,
+      touristTax: snapshot.touristTax,
       status: snapshot.status,
       providerPaymentId: snapshot.providerPaymentId,
       payUrl: snapshot.payUrl,
@@ -232,8 +252,10 @@ export class Payment extends AggregateRoot {
       listingId: this.#listingId,
       hostId: this.#hostId,
       checkIn: this.#checkIn,
+      city: this.#city,
       travellerId: this.#travellerId,
       amount: this.#amount,
+      touristTax: this.#touristTax,
       status: this.#status,
       providerPaymentId: this.#providerPaymentId,
       payUrl: this.#payUrl,
@@ -328,7 +350,7 @@ export class Payment extends AggregateRoot {
     if (this.#status === PaymentStatus.LAPSED && this.#providerPaymentId === providerPaymentId) {
       // Too late: the booking lapsed. The payment is not paid, it is taken, and all of it is owed back.
       this.#fee = fee;
-      const owed = this.owe({ amount: this.#amount, reason: LAPSED_REASON, at });
+      const owed = this.owe({ amount: this.#amount, tax: this.#touristTax, reason: LAPSED_REASON, at });
       if (owed) this.record(RefundOwedEvent.set(owed));
       return Result.ok();
     }
@@ -344,6 +366,9 @@ export class Payment extends AggregateRoot {
         fee,
         hostId: this.#hostId,
         at: at.toISOString(),
+        touristTax: this.#touristTax,
+        city: this.#city,
+        checkIn: this.#checkIn,
       }),
     );
     return Result.ok();
@@ -378,7 +403,7 @@ export class Payment extends AggregateRoot {
   lapse({ at = new Date() }: { at?: Date } = {}): IResult {
     if (this.#status === PaymentStatus.LAPSED || this.#status === PaymentStatus.DECLARED) return Result.ok();
     if (this.#status === PaymentStatus.PAID) {
-      const owed = this.owe({ amount: this.#amount, reason: LAPSED_REASON, at });
+      const owed = this.owe({ amount: this.#amount, tax: this.#touristTax, reason: LAPSED_REASON, at });
       if (owed) this.record(RefundOwedEvent.set(owed));
       return Result.ok();
     }
@@ -390,15 +415,24 @@ export class Payment extends AggregateRoot {
   }
 
   /**
-   * The booking was cancelled, and `refundable` is what its cancellation owes back, in cents. A payment that was paid owes the
+   * The booking was cancelled, and `refundable` is what its cancellation owes back, in cents, of which `refundableTax` is the tourist
+   * tax (docs/adr/0040). A payment that was paid owes the
    * traveller that, or what is left of what was paid when less (`RefundOwed`); an amount of zero owes nothing. A payment not
    * paid is not to be paid any more: it lapses, so that what the provider takes of it afterwards is owed back whole, and nothing
    * is owed meanwhile. A payment already owing its cancellation is left as it is. A declared payment owes nothing through the
    * provider: it is not paid through it, and stays declared.
    */
-  cancel({ refundable, at = new Date() }: { refundable: number; at?: Date }): IResult {
+  cancel({
+    refundable,
+    refundableTax,
+    at = new Date(),
+  }: {
+    refundable: number;
+    refundableTax: number;
+    at?: Date;
+  }): IResult {
     if (this.#status === PaymentStatus.PAID) {
-      const owed = this.owe({ amount: refundable, reason: CANCELLED_REASON, at });
+      const owed = this.owe({ amount: refundable, tax: refundableTax, reason: CANCELLED_REASON, at });
       if (owed) this.record(RefundOwedEvent.set(owed));
       return Result.ok();
     }
@@ -434,7 +468,7 @@ export class Payment extends AggregateRoot {
       return Result.fail(new RefundExceedsPaid({ bookingId: this.#bookingId, amount, available }));
     }
 
-    const refund = this.addRefund({ amount, reason, by, at });
+    const refund = this.addRefund({ amount, tax: 0, reason, by, at });
     this.record(
       RefundOwedEvent.set({
         ...this.facts(),
@@ -534,6 +568,9 @@ export class Payment extends AggregateRoot {
         refundAmount: amount,
         hostId: this.#hostId,
         at: at.toISOString(),
+        taxRefunded: refund.tax,
+        city: this.#city,
+        checkIn: this.#checkIn,
       }),
     );
     return Result.ok();
@@ -610,14 +647,25 @@ export class Payment extends AggregateRoot {
    * or what is left of what was paid when less. It is owed once: a second word about the booking changes nothing, and so does
    * an amount of nothing, or a payment the provider has not taken. The behaviour that calls it records what it owes.
    */
-  private owe({ amount, reason, at }: { amount: number; reason: string; at: Date }): RefundFacts | undefined {
+  private owe({
+    amount,
+    tax,
+    reason,
+    at,
+  }: {
+    amount: number;
+    tax: number;
+    reason: string;
+    at: Date;
+  }): RefundFacts | undefined {
     if (this.#providerPaymentId === null || amount <= 0) return undefined;
     if (this.#refunds.some(refund => refund.by === null)) return undefined;
 
     const owed = Math.min(amount, this.#amount - this.committed());
     if (owed <= 0) return undefined;
 
-    const refund = this.addRefund({ amount: owed, reason, by: null, at });
+    // The tourist tax is refunded first of what is owed back, up to the tax there is: a refund of less than the tax takes less of it.
+    const refund = this.addRefund({ amount: owed, tax: Math.min(tax, owed), reason, by: null, at });
     return {
       ...this.facts(),
       providerPaymentId: this.#providerPaymentId,
@@ -628,11 +676,13 @@ export class Payment extends AggregateRoot {
 
   private addRefund({
     amount,
+    tax,
     reason,
     by,
     at,
   }: {
     amount: number;
+    tax: number;
     reason: string;
     by: string | null;
     at: Date;
@@ -645,6 +695,7 @@ export class Payment extends AggregateRoot {
       state: RefundState.OWED,
       providerRefundId: null,
       attempts: 0,
+      tax,
       at: at.toISOString(),
     };
     this.#refunds.push(refund);

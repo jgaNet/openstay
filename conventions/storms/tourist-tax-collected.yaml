@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: tourist-tax-collected
 intent: A host reads the tourist tax collected per city and month.
-done: false
+done: true
 hotSpots:
 - question: From where?
   decision: The ledger, with the tax each booking event carried.

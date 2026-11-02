@@ -43,6 +43,7 @@ why, what it costs, and when to revisit it.
 | [37](0037-the-host-statement.md) | The host statement: a ledger written by each fact the provider confirmed, ordered by the provider's moment |
 | [38](0038-direct-payment-declared-by-the-host.md) | Direct payment declared by the host: a state of the payment that is never verified, paid through no provider, and paid out and refunded through none |
 | [39](0039-reconciliation-and-its-administrators.md) | Reconciliation: administrators decided by Accounts from ADMIN_EMAILS, and a day compared by pair with the provider's transactions |
+| [40](0040-tourist-tax-collected.md) | Tourist tax collected: the tax on the booking events, a ledger of it per city and check-in month, and the refunds that give it back |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

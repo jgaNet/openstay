@@ -6,6 +6,8 @@ export * from './payout.routes';
 export * from './payout.routes.schema';
 export * from './statement.routes';
 export * from './statement.routes.schema';
+export * from './tourist-tax.routes';
+export * from './tourist-tax.routes.schema';
 export * from './webhook.routes';
 export * from './reconciliation.routes';
 export * from './reconciliation.routes.schema';

@@ -6,6 +6,8 @@ const paid = (amount = 20000): Payment => {
     listingId: 'listing-1',
     hostId: 'host-1',
     checkIn: '2030-01-01',
+    city: 'Lisbon',
+    touristTax: 0,
     travellerId: 'traveller-1',
     amount,
   });
@@ -22,7 +24,7 @@ describe('the refund of a cancelled booking', () => {
   it('is owed what the cancellation says, pending once asked, and refunded only when the provider says it succeeded', () => {
     const payment = paid();
     payment.pullDomainEvents();
-    payment.cancel({ refundable: 15000, at });
+    payment.cancel({ refundable: 15000, refundableTax: 0, at });
     const [owed] = payment.refundsOwed();
     expect(owed).toEqual({
       refundId: expect.any(String),
@@ -46,7 +48,7 @@ describe('the refund of a cancelled booking', () => {
 
   it('is owed again as a new attempt when the provider says it failed', () => {
     const payment = paid();
-    payment.cancel({ refundable: 15000 });
+    payment.cancel({ refundable: 15000, refundableTax: 0 });
     const [first] = payment.refundsOwed();
     payment.refundRequested({ refundId: first.refundId, providerRefundId: 're_1' });
     payment.refundFailed({ providerPaymentId: 'pay_1', providerRefundId: 're_1' });
@@ -64,7 +66,7 @@ describe('the refund of a cancelled booking', () => {
 
   it('ignores a word about another refund, another amount or a refund not pending', () => {
     const payment = paid();
-    payment.cancel({ refundable: 15000 });
+    payment.cancel({ refundable: 15000, refundableTax: 0 });
     const [owed] = payment.refundsOwed();
     payment.refundRequested({ refundId: owed.refundId, providerRefundId: 're_1' });
 
@@ -77,26 +79,26 @@ describe('the refund of a cancelled booking', () => {
 
   it('a provider that ran the refund before the payment heard its id is heard by the amount owed', () => {
     const payment = paid();
-    payment.cancel({ refundable: 15000 });
+    payment.cancel({ refundable: 15000, refundableTax: 0 });
     payment.refundSucceeded({ providerPaymentId: 'pay_1', providerRefundId: 're_early', amount: 15000 });
     expect(payment.refunded).toBe(15000);
   });
 
   it('never exceeds what was paid, and a refundable amount of zero owes nothing', () => {
     const over = paid();
-    over.cancel({ refundable: 99999 });
+    over.cancel({ refundable: 99999, refundableTax: 0 });
     expect(over.refundsOwed()[0]?.amount).toBe(20000);
 
     const none = paid();
-    none.cancel({ refundable: 0 });
+    none.cancel({ refundable: 0, refundableTax: 0 });
     expect(none.refundsOwed()).toEqual([]);
     expect(none.toSnapshot().refunds).toEqual([]);
   });
 
   it('is owed once: a second cancellation word changes nothing', () => {
     const payment = paid();
-    payment.cancel({ refundable: 15000 });
-    payment.cancel({ refundable: 5000 });
+    payment.cancel({ refundable: 15000, refundableTax: 0 });
+    payment.cancel({ refundable: 5000, refundableTax: 0 });
     expect(payment.refundsOwed().map(refund => refund.amount)).toEqual([15000]);
   });
 
@@ -106,11 +108,13 @@ describe('the refund of a cancelled booking', () => {
       listingId: 'listing-1',
       hostId: 'host-1',
       checkIn: '2030-01-01',
+      city: 'Lisbon',
+      touristTax: 0,
       travellerId: 'traveller-1',
       amount: 20000,
     });
     payment.start({ providerPaymentId: 'pay_1', payUrl: 'https://provider.test/pay/pay_1' });
-    payment.cancel({ refundable: 15000 });
+    payment.cancel({ refundable: 15000, refundableTax: 0 });
     expect(payment.refundsOwed()).toEqual([]);
     expect(payment.toSnapshot().status).toBe(PaymentStatus.LAPSED);
 
@@ -136,6 +140,7 @@ describe('the host refunds a paid booking', () => {
         state: RefundState.OWED,
         providerRefundId: null,
         attempts: 0,
+        tax: 0,
         at: '2026-11-02T10:00:00.000Z',
       },
     ]);
@@ -144,7 +149,7 @@ describe('the host refunds a paid booking', () => {
 
   it('refunds a booking that was cancelled too, and never more than was paid in all', () => {
     const payment = paid(20000);
-    payment.cancel({ refundable: 15000 });
+    payment.cancel({ refundable: 15000, refundableTax: 0 });
     expect(payment.refundBooking({ amount: 5000, reason: 'A day lost', by: 'host-1' }).isFailure()).toBe(false);
 
     const refused = payment.refundBooking({ amount: 1, reason: 'One more cent', by: 'host-1' });
@@ -185,6 +190,8 @@ describe('the host refunds a paid booking', () => {
       listingId: 'listing-1',
       hostId: 'host-1',
       checkIn: '2030-01-01',
+      city: 'Lisbon',
+      touristTax: 0,
       travellerId: 'traveller-1',
       amount: 20000,
     });
@@ -195,6 +202,8 @@ describe('the host refunds a paid booking', () => {
       listingId: 'listing-1',
       hostId: 'host-1',
       checkIn: '2030-01-01',
+      city: 'Lisbon',
+      touristTax: 0,
       travellerId: 'traveller-1',
       amount: 20000,
     });
@@ -205,7 +214,7 @@ describe('the host refunds a paid booking', () => {
   it('is a refund the cancellation does not make again, and is kept as the host made it through a snapshot', () => {
     const payment = paid();
     payment.refundBooking({ amount: 500, reason: 'Storm', by: 'manager-1', at });
-    payment.cancel({ refundable: 1000 });
+    payment.cancel({ refundable: 1000, refundableTax: 0 });
 
     const rebuilt = Payment.fromSnapshot(payment.toSnapshot());
     expect(rebuilt.refundsOwed().map(refund => [refund.amount, refund.attempt])).toEqual([

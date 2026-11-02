@@ -12,9 +12,18 @@ import { BookingRequestAcceptedEvent } from '@Contexts/Booking/Domain/Booking/Ev
  */
 export class BookingRequestAcceptedHandler extends EventHandler<BookingRequestAcceptedEvent> {
   async execute(event: BookingRequestAcceptedEvent, context: ExecutionContext): Promise<IResult<unknown>> {
-    const { bookingId, listingId, hostId, travellerId, checkIn, checkOut, total } = event.payload;
+    const { bookingId, listingId, hostId, travellerId, checkIn, checkOut, total, touristTax } = event.payload;
     publishIntegrationEvent(
-      BookingConfirmedIntegrationEvent.set({ bookingId, listingId, hostId, travellerId, checkIn, checkOut, total }),
+      BookingConfirmedIntegrationEvent.set({
+        bookingId,
+        listingId,
+        hostId,
+        travellerId,
+        checkIn,
+        checkOut,
+        total,
+        touristTax,
+      }),
       context,
     );
     return Result.ok();

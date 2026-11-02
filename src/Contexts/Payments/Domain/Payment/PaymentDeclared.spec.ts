@@ -6,6 +6,8 @@ const due = (): Payment =>
     listingId: 'listing-1',
     hostId: 'host-1',
     checkIn: '2030-01-01',
+    city: 'Lisbon',
+    touristTax: 0,
     travellerId: 'traveller-1',
     amount: 23300,
   });
@@ -61,7 +63,7 @@ describe('a payment the host declared paid', () => {
   it('is not refunded through the provider when its booking is cancelled, and stays declared', () => {
     const payment = due();
     payment.declareDirectly();
-    payment.cancel({ refundable: 23300 });
+    payment.cancel({ refundable: 23300, refundableTax: 0 });
 
     expect(payment.toSnapshot().status).toBe(PaymentStatus.DECLARED);
     expect(payment.refundsOwed()).toEqual([]);

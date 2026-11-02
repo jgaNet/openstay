@@ -10,9 +10,13 @@ export interface NewBookingPayload {
   checkOut: string;
 }
 
-/** What Booking tells other contexts of a booking it confirmed: the same facts, and the total it owes, in cents. */
+/**
+ * What Booking tells other contexts of a booking it confirmed: the same facts, and the total it owes, in cents, of which
+ * `touristTax` is the tourist tax the city asks for.
+ */
 export interface ConfirmedBookingPayload extends NewBookingPayload {
   total: number;
+  touristTax: number;
 }
 
 /**
@@ -30,9 +34,13 @@ export class BookingRequestedIntegrationEvent extends IntegrationEvent<NewBookin
  */
 export class BookingLapsedIntegrationEvent extends IntegrationEvent<NewBookingPayload> {}
 
-/** What Booking tells other contexts of a booking it cancelled: the same facts, and what the cancellation owes back, in cents. */
+/**
+ * What Booking tells other contexts of a booking it cancelled: the same facts, and what the cancellation owes back, in cents, of which
+ * `refundableTax` is the tourist tax.
+ */
 export interface CancelledBookingPayload extends NewBookingPayload {
   refundable: number;
+  refundableTax: number;
 }
 
 /**

@@ -17,8 +17,10 @@ type Row = {
   listing_id: string;
   host_id: string;
   check_in: string;
+  city: string;
   traveller_id: string;
   amount: number;
+  tourist_tax: number;
   status: PaymentStatus;
   provider_payment_id: string | null;
   pay_url: string | null;
@@ -35,13 +37,14 @@ type RefundRow = {
   state: RefundState;
   provider_refund_id: string | null;
   attempts: number;
+  tax: number;
   at: string;
 };
 
 const COLUMNS =
-  'id, booking_id, listing_id, host_id, check_in, traveller_id, amount, status, provider_payment_id, pay_url, action_url, fee, version';
+  'id, booking_id, listing_id, host_id, check_in, city, traveller_id, amount, tourist_tax, status, provider_payment_id, pay_url, action_url, fee, version';
 
-const REFUND_COLUMNS = 'id, amount, reason, by_account, state, provider_refund_id, attempts, at';
+const REFUND_COLUMNS = 'id, amount, reason, by_account, state, provider_refund_id, attempts, tax, at';
 
 /**
  * Payments in the application's database. The payment's row is written with `UPDATE ... WHERE version = ?`, so a save on a stale
@@ -83,15 +86,17 @@ export class SqlitePaymentRepository implements IPaymentRepository {
     try {
       if (s.version === 0) {
         this.db.writer
-          .prepare(`INSERT INTO payments (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+          .prepare(`INSERT INTO payments (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
           .run(
             s.id,
             s.bookingId,
             s.listingId,
             s.hostId,
             s.checkIn,
+            s.city,
             s.travellerId,
             s.amount,
+            s.touristTax,
             s.status,
             s.providerPaymentId,
             s.payUrl,
@@ -119,8 +124,8 @@ export class SqlitePaymentRepository implements IPaymentRepository {
   private saveRefund(paymentId: string, refund: RefundSnapshot): void {
     this.db.writer
       .prepare(
-        `INSERT INTO payment_refunds (id, payment_id, amount, reason, by_account, state, provider_refund_id, attempts, at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO payment_refunds (id, payment_id, amount, reason, by_account, state, provider_refund_id, attempts, tax, at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (id) DO UPDATE SET state = excluded.state, provider_refund_id = excluded.provider_refund_id, attempts = excluded.attempts`,
       )
       .run(
@@ -132,6 +137,7 @@ export class SqlitePaymentRepository implements IPaymentRepository {
         refund.state,
         refund.providerRefundId,
         refund.attempts,
+        refund.tax,
         refund.at,
       );
   }
@@ -157,8 +163,10 @@ function toSnapshot(row: Row, refunds: RefundRow[]): PaymentSnapshot {
     listingId: row.listing_id,
     hostId: row.host_id,
     checkIn: row.check_in,
+    city: row.city,
     travellerId: row.traveller_id,
     amount: Number(row.amount),
+    touristTax: Number(row.tourist_tax),
     status: row.status,
     providerPaymentId: row.provider_payment_id,
     payUrl: row.pay_url,
@@ -172,6 +180,7 @@ function toSnapshot(row: Row, refunds: RefundRow[]): PaymentSnapshot {
       state: refund.state,
       providerRefundId: refund.provider_refund_id,
       attempts: Number(refund.attempts),
+      tax: Number(refund.tax),
       at: refund.at,
     })),
     version: Number(row.version),

@@ -9,9 +9,18 @@ import { BookingConfirmedEvent } from '@Contexts/Booking/Domain/Booking/Events/B
 /** Tells other contexts, in the published language, that a booking was confirmed; Booking knows nothing of who listens. */
 export class BookingConfirmedHandler extends EventHandler<BookingConfirmedEvent> {
   async execute(event: BookingConfirmedEvent, context: ExecutionContext): Promise<IResult<unknown>> {
-    const { bookingId, listingId, hostId, travellerId, checkIn, checkOut, total } = event.payload;
+    const { bookingId, listingId, hostId, travellerId, checkIn, checkOut, total, touristTax } = event.payload;
     publishIntegrationEvent(
-      BookingConfirmedIntegrationEvent.set({ bookingId, listingId, hostId, travellerId, checkIn, checkOut, total }),
+      BookingConfirmedIntegrationEvent.set({
+        bookingId,
+        listingId,
+        hostId,
+        travellerId,
+        checkIn,
+        checkOut,
+        total,
+        touristTax,
+      }),
       context,
     );
     return Result.ok();

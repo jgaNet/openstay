@@ -7,6 +7,8 @@ const paid = (amount = 20000) => {
     listingId: 'listing-1',
     hostId: 'host-1',
     checkIn: '2030-01-10',
+    city: 'Lisbon',
+    touristTax: 0,
     travellerId: 'traveller-1',
     amount,
   });
@@ -24,6 +26,8 @@ describe('Payment: what its host is owed', () => {
       listingId: 'listing-1',
       hostId: 'host-1',
       checkIn: '2030-01-10',
+      city: 'Lisbon',
+      touristTax: 0,
       travellerId: 'traveller-1',
       amount: 20000,
     });
@@ -67,6 +71,8 @@ describe('Payment: what its host is owed', () => {
       listingId: 'listing-1',
       hostId: 'host-1',
       checkIn: '2030-01-10',
+      city: 'Lisbon',
+      touristTax: 0,
       travellerId: 'traveller-1',
       amount: 20000,
     });
