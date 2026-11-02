@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: disputes
 intent: A disputed payment holds its payout until the dispute closes.
-done: false
+done: true
 hotSpots:
 - question: Where?
   decision: A state of the Payment the payout sweep reads.

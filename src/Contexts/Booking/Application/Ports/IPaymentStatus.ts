@@ -16,6 +16,10 @@ export interface BookingPayment {
   /** Where the refund of the payment stands (owed, pending or refunded); absent while none is owed. */
   refund?: 'owed' | 'pending' | 'refunded';
   actionUrl?: string;
+  /** Whether the traveller's bank took the payment back and the dispute is still open (docs/adr/0041-disputes.md). */
+  disputed: boolean;
+  /** How the dispute closed, once it did: `won`, or `lost` (the disputed amount is gone). Absent while open or none was made. */
+  dispute?: { outcome: 'won' | 'lost' };
 }
 
 /**

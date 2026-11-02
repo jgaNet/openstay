@@ -26,6 +26,7 @@ const underWay = () =>
     payUrl: 'https://provider.test/pay/pay_1',
     actionUrl: null,
     fee: 0,
+    dispute: null,
     refunds: [],
     version: 1,
   });

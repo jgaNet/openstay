@@ -9,6 +9,9 @@
  * `fee` is the provider's, in cents, once it says the payment succeeded (docs/adr/0029). `action_url` is where the traveller acts
  * while the provider waits for that action (docs/adr/0030).
  *
+ * A payment's dispute, if the traveller's bank opened one, is the three `dispute_` columns: the provider's id for it, the disputed amount in
+ * cents, and how it closed (`won` or `lost`), null while it is open (docs/adr/0041-disputes.md).
+ *
  * Every refund of a payment is a row of `payment_refunds`, oldest first by rowid: owed, pending or refunded, with `by_account`
  * the account that refunded (null for the cancellation's or a lapse's). `attempts` counts the refunds the provider failed, and `tax` is the
  * part of the refund that is the tourist tax (docs/adr/0040-tourist-tax-collected.md). See docs/adr/0033-refunds-through-the-provider.md
@@ -30,6 +33,9 @@ export const paymentSchema = `
     pay_url TEXT,
     action_url TEXT,
     fee INTEGER NOT NULL DEFAULT 0,
+    dispute_id TEXT,
+    dispute_amount INTEGER,
+    dispute_outcome TEXT,
     version INTEGER NOT NULL
   );
 

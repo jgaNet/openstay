@@ -1,5 +1,5 @@
-/** The kinds of movement of money a statement lists: a payment, the provider's fee for it, a refund and a payout. */
-export type StatementLineType = 'charge' | 'fee' | 'refund' | 'payout';
+/** The kinds of movement of money a statement lists: a payment, the provider's fee for it, a refund, a payout and a lost dispute. */
+export type StatementLineType = 'charge' | 'fee' | 'refund' | 'payout' | 'dispute';
 
 /** One movement of money, as the host reads it: when the provider said it happened, what kind, its booking, and its amount in cents (money in is positive). */
 export interface StatementLineView {

@@ -3,6 +3,7 @@ import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Dom
 import type { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
 
 import {
+  DisputeOutcome,
   Payment,
   PaymentSnapshot,
   PaymentStatus,
@@ -26,6 +27,9 @@ type Row = {
   pay_url: string | null;
   action_url: string | null;
   fee: number;
+  dispute_id: string | null;
+  dispute_amount: number | null;
+  dispute_outcome: DisputeOutcome | null;
   version: number;
 };
 
@@ -42,7 +46,7 @@ type RefundRow = {
 };
 
 const COLUMNS =
-  'id, booking_id, listing_id, host_id, check_in, city, traveller_id, amount, tourist_tax, status, provider_payment_id, pay_url, action_url, fee, version';
+  'id, booking_id, listing_id, host_id, check_in, city, traveller_id, amount, tourist_tax, status, provider_payment_id, pay_url, action_url, fee, dispute_id, dispute_amount, dispute_outcome, version';
 
 const REFUND_COLUMNS = 'id, amount, reason, by_account, state, provider_refund_id, attempts, tax, at';
 
@@ -86,7 +90,7 @@ export class SqlitePaymentRepository implements IPaymentRepository {
     try {
       if (s.version === 0) {
         this.db.writer
-          .prepare(`INSERT INTO payments (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+          .prepare(`INSERT INTO payments (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
           .run(
             s.id,
             s.bookingId,
@@ -102,14 +106,29 @@ export class SqlitePaymentRepository implements IPaymentRepository {
             s.payUrl,
             s.actionUrl,
             s.fee,
+            s.dispute?.id ?? null,
+            s.dispute?.amount ?? null,
+            s.dispute?.outcome ?? null,
             1,
           );
       } else {
         const { changes } = this.db.writer
           .prepare(
-            'UPDATE payments SET status = ?, provider_payment_id = ?, pay_url = ?, action_url = ?, fee = ?, version = ? WHERE id = ? AND version = ?',
+            'UPDATE payments SET status = ?, provider_payment_id = ?, pay_url = ?, action_url = ?, fee = ?, dispute_id = ?, dispute_amount = ?, dispute_outcome = ?, version = ? WHERE id = ? AND version = ?',
           )
-          .run(s.status, s.providerPaymentId, s.payUrl, s.actionUrl, s.fee, s.version + 1, s.id, s.version);
+          .run(
+            s.status,
+            s.providerPaymentId,
+            s.payUrl,
+            s.actionUrl,
+            s.fee,
+            s.dispute?.id ?? null,
+            s.dispute?.amount ?? null,
+            s.dispute?.outcome ?? null,
+            s.version + 1,
+            s.id,
+            s.version,
+          );
         if (Number(changes) === 0) return conflict(s.id);
       }
 
@@ -172,6 +191,10 @@ function toSnapshot(row: Row, refunds: RefundRow[]): PaymentSnapshot {
     payUrl: row.pay_url,
     actionUrl: row.action_url,
     fee: Number(row.fee),
+    dispute:
+      row.dispute_id === null
+        ? null
+        : { id: row.dispute_id, amount: Number(row.dispute_amount), outcome: row.dispute_outcome },
     refunds: refunds.map(refund => ({
       id: refund.id,
       amount: Number(refund.amount),

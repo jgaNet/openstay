@@ -132,6 +132,12 @@ export const BookingResSchema = {
         refunded: { type: 'number' },
         actionUrl: { type: 'string' },
         dueBy: { type: 'string' },
+        disputed: { type: 'boolean' },
+        dispute: {
+          type: 'object',
+          required: ['outcome'],
+          properties: { outcome: { type: 'string', enum: ['won', 'lost'] } },
+        },
       },
     },
     cancellation: {

@@ -12,7 +12,7 @@ import { IPayoutRepository } from '@Contexts/Payments/Domain/Payout/Ports/IPayou
  * The sweep that pays the hosts (docs/adr/0035-payouts-once-per-booking.md). Each paid booking whose check-in has begun (in UTC)
  * gets one live payout, for what it earned, when its host's account is enabled (a failed one is replaced by a new one); every owed
  * payout whose host's account is enabled is then asked of the provider (a disabled account holds what is due), with the booking as the reference and the attempt as the idempotency key, so that asking again never pays twice.
- * A provider that refuses leaves the payout owed, and the next sweep asks again. It is not a command: no one asks for it.
+ * A payout held by a dispute (open, or lost) is neither opened nor asked (docs/adr/0041-disputes.md). A provider that refuses leaves the payout owed, and the next sweep asks again. It is not a command: no one asks for it.
  */
 export class AskPayoutsSweep {
   constructor(
@@ -33,6 +33,10 @@ export class AskPayoutsSweep {
     for (const owed of await this.payouts.findOwed()) {
       const ask = owed.ask();
       if (!ask) continue;
+
+      // A payout whose payment is disputed, or whose dispute was lost, is held: nothing is asked of the provider for it.
+      const payment = await this.payments.findByBooking(ask.bookingId);
+      if (payment?.payoutHeld()) continue;
 
       const account = await this.accounts.findByHost(ask.hostId);
       if (!account || !account.isEnabled()) continue;

@@ -1,6 +1,8 @@
 import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 
 import {
+  DisputeClosedEvent,
+  DisputeOpenedEvent,
   PaymentDeclaredEvent,
   PaymentDueEvent,
   PaymentFailedEvent,
@@ -44,6 +46,19 @@ export type PaymentStatus = (typeof PaymentStatus)[keyof typeof PaymentStatus];
  */
 export const RefundState = { OWED: 'owed', PENDING: 'pending', REFUNDED: 'refunded' } as const;
 export type RefundState = (typeof RefundState)[keyof typeof RefundState];
+
+/** How a dispute closed: the traveller's bank gave the money back (`won`) or kept it (`lost`). */
+export type DisputeOutcome = 'won' | 'lost';
+
+/**
+ * The dispute the traveller's bank opened on a payment, as it is stored: the provider's id for it, the disputed amount in cents, and
+ * how it closed, null while it is open. One dispute is made of a payment, and only the provider's words about it move it.
+ */
+export interface DisputeSnapshot {
+  id: string;
+  amount: number;
+  outcome: DisputeOutcome | null;
+}
 
 /** The reasons of the refunds a payment makes by itself: its booking's cancellation, or a payment taken after its booking lapsed. */
 export const CANCELLED_REASON = 'Booking cancelled';
@@ -105,6 +120,8 @@ export interface PaymentSnapshot {
   payUrl: string | null;
   actionUrl: string | null;
   fee: number;
+  /** The dispute the traveller's bank opened on this payment, if one was: open, or closed won or lost (docs/adr/0041-disputes.md). */
+  dispute: DisputeSnapshot | null;
   /** Every refund of this payment, oldest first. */
   refunds: RefundSnapshot[];
   version: number;
@@ -144,6 +161,7 @@ export class Payment extends AggregateRoot {
   #payUrl: string | null;
   #actionUrl: string | null;
   #fee: number;
+  #dispute: DisputeSnapshot | null;
   #refunds: RefundSnapshot[];
 
   private constructor(fields: {
@@ -162,6 +180,7 @@ export class Payment extends AggregateRoot {
     payUrl: string | null;
     actionUrl: string | null;
     fee: number;
+    dispute: DisputeSnapshot | null;
     refunds: RefundSnapshot[];
   }) {
     super(fields.id, fields.version);
@@ -178,6 +197,7 @@ export class Payment extends AggregateRoot {
     this.#payUrl = fields.payUrl;
     this.#actionUrl = fields.actionUrl;
     this.#fee = fields.fee;
+    this.#dispute = fields.dispute;
     this.#refunds = fields.refunds;
   }
 
@@ -217,6 +237,7 @@ export class Payment extends AggregateRoot {
       payUrl: null,
       actionUrl: null,
       fee: 0,
+      dispute: null,
       refunds: [],
     });
     payment.record(PaymentDueEvent.set(payment.facts()));
@@ -241,6 +262,7 @@ export class Payment extends AggregateRoot {
       payUrl: snapshot.payUrl,
       actionUrl: snapshot.actionUrl,
       fee: snapshot.fee,
+      dispute: snapshot.dispute ? { ...snapshot.dispute } : null,
       refunds: snapshot.refunds.map(refund => ({ ...refund })),
     });
   }
@@ -261,6 +283,7 @@ export class Payment extends AggregateRoot {
       payUrl: this.#payUrl,
       actionUrl: this.#actionUrl,
       fee: this.#fee,
+      dispute: this.#dispute ? { ...this.#dispute } : null,
       refunds: this.#refunds.map(refund => ({ ...refund })),
       version: this.version,
     };
@@ -481,6 +504,84 @@ export class Payment extends AggregateRoot {
   }
 
   /**
+   * The traveller's bank took the payment back: the provider says a dispute was opened on the payment it names, for `amount` cents.
+   * Only a paid payment is disputed, and only once: a word about any other payment, or a second dispute on this one, is ignored, as
+   * in `providerSucceeded`. The payment reads disputed, and its payout is held (`payoutHeld`) until the dispute closes.
+   */
+  disputeOpened({
+    providerPaymentId,
+    disputeId,
+    amount,
+  }: {
+    providerPaymentId: string;
+    disputeId: string;
+    amount: number;
+  }): IResult {
+    if (this.#status !== PaymentStatus.PAID || this.#providerPaymentId !== providerPaymentId) return Result.ok();
+    if (this.#dispute !== null || !Number.isInteger(amount) || amount < 1 || amount > this.#amount) return Result.ok();
+
+    this.#dispute = { id: disputeId, amount, outcome: null };
+    this.record(
+      DisputeOpenedEvent.set({
+        ...this.facts(),
+        providerPaymentId,
+        disputeId,
+        disputeAmount: amount,
+      }),
+    );
+    return Result.ok();
+  }
+
+  /**
+   * The provider says the dispute closed, won or lost. Only the dispute open on this payment, by its id, closes; any other word is
+   * ignored. A won dispute leaves the payout as it was. A lost one takes the disputed amount for good: the host is paid nothing more
+   * for the booking, and the statement shows the amount as a line of its own (`DisputeClosed` carries the host and the moment).
+   * Either way the payment is no longer disputed.
+   */
+  disputeClosed({
+    providerPaymentId,
+    disputeId,
+    outcome,
+    at = new Date(),
+  }: {
+    providerPaymentId: string;
+    disputeId: string;
+    outcome: DisputeOutcome;
+    at?: Date;
+  }): IResult {
+    if (
+      this.#dispute === null ||
+      this.#dispute.outcome !== null ||
+      this.#dispute.id !== disputeId ||
+      this.#providerPaymentId !== providerPaymentId
+    ) {
+      return Result.ok();
+    }
+
+    this.#dispute = { ...this.#dispute, outcome };
+    this.record(
+      DisputeClosedEvent.set({
+        ...this.facts(),
+        providerPaymentId,
+        disputeId,
+        disputeAmount: this.#dispute.amount,
+        outcome,
+        hostId: this.#hostId,
+        at: at.toISOString(),
+      }),
+    );
+    return Result.ok();
+  }
+
+  /**
+   * Whether the payout of this payment is held: its dispute is open, or it was lost, so that the host is paid nothing more for the
+   * booking. A payout already made is not undone by a dispute, and a won dispute holds nothing (docs/adr/0041-disputes.md).
+   */
+  payoutHeld(): boolean {
+    return this.#dispute !== null && (this.#dispute.outcome === null || this.#dispute.outcome === 'lost');
+  }
+
+  /**
    * What the host is owed for this payment at `at` (docs/adr/0035-payouts-once-per-booking.md), or undefined while it is not:
    * the booking is paid, its check-in has begun in UTC, and no refund of it is still owed or pending, so that what is paid out
    * is what remains once every refund is settled. The amount is what was paid, less the provider's fee, less what was refunded;
@@ -488,6 +589,7 @@ export class Payment extends AggregateRoot {
    */
   payoutFor(at: Date): PayoutDue | undefined {
     if (this.#status !== PaymentStatus.PAID) return undefined;
+    if (this.payoutHeld()) return undefined;
     if (this.#checkIn > at.toISOString().slice(0, 10)) return undefined;
     if (this.#refunds.some(refund => refund.state === RefundState.OWED || refund.state === RefundState.PENDING)) {
       return undefined;
@@ -603,6 +705,16 @@ export class Payment extends AggregateRoot {
       }),
     );
     return Result.ok();
+  }
+
+  /** Whether the traveller's bank took the payment back and the dispute is still open. */
+  get disputed(): boolean {
+    return this.#dispute !== null && this.#dispute.outcome === null;
+  }
+
+  /** How the dispute closed, won or lost; null while it is open, or when none was made. */
+  get disputeOutcome(): DisputeOutcome | null {
+    return this.#dispute?.outcome ?? null;
   }
 
   /** What the provider refunded so far, in cents: the refunds it says succeeded. */

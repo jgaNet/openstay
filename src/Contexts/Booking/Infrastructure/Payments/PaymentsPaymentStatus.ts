@@ -17,6 +17,8 @@ export class PaymentsPaymentStatus implements IPaymentStatus {
       fee: payment.fee,
       refunded: payment.refunded,
       ...(refund ? { refund } : {}),
+      disputed: payment.disputed,
+      ...(payment.disputeOutcome ? { dispute: { outcome: payment.disputeOutcome } } : {}),
     };
     if (status === 'requires_action' && payment.actionUrl !== null) {
       return { status, ...money, actionUrl: payment.actionUrl };

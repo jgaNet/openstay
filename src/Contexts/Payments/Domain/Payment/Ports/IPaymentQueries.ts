@@ -12,6 +12,10 @@ export interface PaymentView {
   refunded: number;
   /** Where the traveller acts while the provider waits for it (strong authentication); null otherwise. */
   actionUrl: string | null;
+  /** Whether the traveller's bank took the payment back and the dispute is still open (docs/adr/0041-disputes.md). */
+  disputed: boolean;
+  /** How the dispute closed, won or lost; null while it is open, or when none was made. */
+  disputeOutcome: 'won' | 'lost' | null;
 }
 
 /** One refund of a booking, as a screen reads it: `by` is the account that refunded, null for the cancellation's or lapse's. */

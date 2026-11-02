@@ -65,3 +65,17 @@ export class RefundSucceededEvent extends DomainEvent<
 
 /** The provider said the refund failed: it is owed again, and asked again. */
 export class RefundFailedEvent extends DomainEvent<RefundFacts> {}
+
+/** What a dispute says: the payment's facts, the provider's payment it is for, the dispute's id and the disputed amount in cents. */
+export type DisputeFacts = PaymentFacts & { providerPaymentId: string; disputeId: string; disputeAmount: number };
+
+/** The traveller's bank took the payment back: it is disputed, and its payout is held until the dispute closes (docs/adr/0041-disputes.md). */
+export class DisputeOpenedEvent extends DomainEvent<DisputeFacts> {}
+
+/**
+ * The provider said the dispute closed, won or lost. `hostId` and `at` (an ISO time, the moment the provider said so) are what the
+ * host's statement records a lost dispute with (docs/adr/0037-the-host-statement.md, docs/adr/0041-disputes.md).
+ */
+export class DisputeClosedEvent extends DomainEvent<
+  DisputeFacts & { outcome: 'won' | 'lost'; hostId: string; at: string }
+> {}

@@ -180,6 +180,7 @@ describe('paying a booking over the API', () => {
 
     const due = await readPayment(api, traveller, bookingId);
     expect(due.body.payment).toEqual({
+      disputed: false,
       dueBy: expect.any(String),
       status: 'due',
       verified: false,
@@ -201,6 +202,7 @@ describe('paying a booking over the API', () => {
     expect((await call(api, 'POST', `/bookings/${bookingId}/pay`, undefined, host)).status).toBe(404);
     expect((await call(api, 'POST', `/bookings/${bookingId}/pay`, undefined, stranger)).status).toBe(404);
     expect((await call(api, 'GET', `/bookings/${bookingId}`, undefined, traveller)).body.payment).toEqual({
+      disputed: false,
       dueBy: expect.any(String),
       status: 'pending',
       verified: false,
@@ -287,6 +289,7 @@ describe('paying a booking over the API', () => {
 
     const waiting = await call(api, 'GET', `/bookings/${bookingId}`, undefined, traveller);
     expect(waiting.body.payment).toEqual({
+      disputed: false,
       dueBy: expect.any(String),
       status: 'requires_action',
       verified: false,
@@ -311,6 +314,7 @@ describe('paying a booking over the API', () => {
       (await webhook(api, 'payment.succeeded', { id: paid.body.paymentId, status: 'succeeded', fee: 317 })).status,
     ).toBe(200);
     expect((await call(api, 'GET', `/bookings/${bookingId}`, undefined, traveller)).body.payment).toEqual({
+      disputed: false,
       dueBy: expect.any(String),
       status: 'paid',
       verified: true,
@@ -346,6 +350,7 @@ describe('paying a booking over the API', () => {
     expect((await webhook(api, 'payment.failed', failed, 'evt_failed_late')).status).toBe(200);
 
     expect((await call(api, 'GET', `/bookings/${bookingId}`, undefined, traveller)).body.payment).toEqual({
+      disputed: false,
       dueBy: expect.any(String),
       status: 'paid',
       verified: true,
@@ -427,6 +432,7 @@ describe('paying a booking over the API', () => {
 
     const due = await readPayment(api, traveller, bookingId);
     expect(due.body.payment).toEqual({
+      disputed: false,
       dueBy: expect.any(String),
       status: 'due',
       verified: false,
@@ -612,6 +618,7 @@ describe('paying a booking over the API', () => {
     const read = await call(api, 'GET', `/bookings/${bookingId}`, undefined, traveller);
     expect(read.body.status).toBe('confirmed');
     expect(read.body.payment).toEqual({
+      disputed: false,
       dueBy: expect.any(String),
       status: 'declared',
       verified: false,

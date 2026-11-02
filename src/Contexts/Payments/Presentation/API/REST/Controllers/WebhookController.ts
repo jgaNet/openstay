@@ -44,7 +44,7 @@ export class WebhookController {
 
     const payload = { id: body.id, type: body.type, created: body.created, data: body.data };
     const type = typeof body.type === 'string' ? body.type : '';
-    const isPayment = type.startsWith('payment.') || type.startsWith('refund.');
+    const isPayment = type.startsWith('payment.') || type.startsWith('refund.') || type.startsWith('dispute.');
     const isPayout = type.startsWith('payout.');
     // A payment's events, and its refunds', go to the command that records payments; a payout's to the one that records payouts;
     // every other event to the payout accounts' one.

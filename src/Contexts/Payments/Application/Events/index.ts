@@ -8,3 +8,4 @@ export { RefundStatementHandler } from '@Contexts/Payments/Application/Events/Re
 export { PaymentTouristTaxHandler } from '@Contexts/Payments/Application/Events/PaymentTouristTaxHandler';
 export { RefundTouristTaxHandler } from '@Contexts/Payments/Application/Events/RefundTouristTaxHandler';
 export { PayoutStatementHandler } from '@Contexts/Payments/Application/Events/PayoutStatementHandler';
+export { DisputeStatementHandler } from '@Contexts/Payments/Application/Events/DisputeStatementHandler';

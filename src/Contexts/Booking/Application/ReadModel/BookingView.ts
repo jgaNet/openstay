@@ -38,6 +38,10 @@ export interface BookingView {
     refunded: number;
     actionUrl?: string;
     dueBy?: string;
+    /** Whether the traveller's bank took the payment back and the dispute is still open (docs/adr/0041-disputes.md). */
+    disputed: boolean;
+    /** How the dispute closed, once it did: won, or lost. */
+    dispute?: { outcome: 'won' | 'lost' };
   } | null;
   /** The other party's email, once the booking is confirmed (and after, while cancelled); absent before. */
   contact?: { email: string };

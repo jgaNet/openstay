@@ -16,7 +16,8 @@ export class SqlitePaymentQueries implements IPaymentQueries {
       .prepare(
         `SELECT p.id, p.booking_id, p.status, p.amount, p.fee, p.action_url,
            (SELECT r.state FROM payment_refunds r WHERE r.payment_id = p.id ORDER BY r.rowid DESC LIMIT 1) AS refund,
-           (SELECT COALESCE(SUM(r.amount), 0) FROM payment_refunds r WHERE r.payment_id = p.id AND r.state = 'refunded') AS refunded
+           (SELECT COALESCE(SUM(r.amount), 0) FROM payment_refunds r WHERE r.payment_id = p.id AND r.state = 'refunded') AS refunded,
+           (p.dispute_id IS NOT NULL AND p.dispute_outcome IS NULL) AS disputed, p.dispute_outcome
          FROM payments p WHERE p.booking_id = ?`,
       )
       .get(bookingId) as
@@ -29,6 +30,8 @@ export class SqlitePaymentQueries implements IPaymentQueries {
           refund: string | null;
           refunded: number;
           action_url: string | null;
+          disputed: number;
+          dispute_outcome: 'won' | 'lost' | null;
         }
       | undefined;
     return row
@@ -41,6 +44,8 @@ export class SqlitePaymentQueries implements IPaymentQueries {
           refund: row.refund,
           refunded: Number(row.refunded),
           actionUrl: row.action_url,
+          disputed: Boolean(row.disputed),
+          disputeOutcome: row.dispute_outcome,
         }
       : undefined;
   }

@@ -27,6 +27,7 @@ import {
   PaymentStatementHandler,
   PaymentSucceededHandler,
   PaymentTouristTaxHandler,
+  DisputeStatementHandler,
   PayoutStatementHandler,
   RefundStatementHandler,
   RefundTouristTaxHandler,
@@ -48,6 +49,7 @@ import {
 } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
 import {
   PaymentDeclaredEvent,
+  DisputeClosedEvent,
   PaymentSucceededEvent,
   RefundSucceededEvent,
 } from '@Contexts/Payments/Domain/Payment/Events/PaymentEvents';
@@ -183,6 +185,7 @@ export const localPaymentsModule = new Module({
       handlers: [new RefundStatementHandler(statementLedger), new RefundTouristTaxHandler(touristTaxLedger)],
     },
     { event: PayoutPaidEvent, handlers: [new PayoutStatementHandler(statementLedger)] },
+    { event: DisputeClosedEvent, handlers: [new DisputeStatementHandler(statementLedger)] },
   ],
   integrationEvents: [
     {
