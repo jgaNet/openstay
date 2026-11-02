@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { inWindow } from './fixtureDays';
+import { databaseFor } from '@Bootstrap/Fastify/testDatabase';
 
 /** A host's dashboard over HTTP: the bookings of all their listings over a range, and each listing's occupancy. */
 describe("a host's dashboard over the API", () => {
@@ -11,7 +12,7 @@ describe("a host's dashboard over the API", () => {
   let apps: FastifyApplication[] = [];
 
   const boot = async (): Promise<{ api: string; app: FastifyApplication }> => {
-    process.env.DATABASE_PATH = join(dir, 'openstay.sqlite');
+    process.env.DATABASE_URL = await databaseFor(dir);
     process.env.TOKEN_SECRET = 'dashboard-e2e-secret';
     const { createApplication } = await import('@Bootstrap/Fastify/createApplication');
     const logger = { info() {}, warn() {}, debug() {}, error() {} };
@@ -79,7 +80,7 @@ describe("a host's dashboard over the API", () => {
     for (const app of apps) await app.stop();
     apps = [];
     rmSync(dir, { recursive: true, force: true });
-    delete process.env.DATABASE_PATH;
+    delete process.env.DATABASE_URL;
   });
 
   it('lists the bookings of all the host listings sharing a night with the range, and the occupancy of each listing', async () => {

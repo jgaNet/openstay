@@ -8,6 +8,7 @@ import { InMemoryOutbox } from '@Architecture/Infrastructure/Outbox/InMemoryOutb
 const eventBus = { connect: jest.fn(), publish: jest.fn(), subscribe: jest.fn() } as EventBus;
 
 class FakeUnitOfWork implements UnitOfWork {
+  readonly inbox = { handled: async (_subscriber: string, _messageId: string) => false, record: async () => undefined };
   active = false;
   log: string[] = [];
   outbox = new InMemoryOutbox();
@@ -71,7 +72,7 @@ describe('ExecutionContext.afterCommit', () => {
     });
 
     expect(unitOfWork.log).toEqual(['begin', 'work', 'before commit', 'commit', 'publish', 'callback']);
-    expect(unitOfWork.outbox.pending()).toEqual([]);
+    expect(await unitOfWork.outbox.pending()).toEqual([]);
   });
 
   it('drops the beforeCommit step, with the callback, when the transaction fails', async () => {
@@ -79,7 +80,9 @@ describe('ExecutionContext.afterCommit', () => {
     const context = contextWith(unitOfWork);
 
     await context.withTransaction(async () => {
-      context.beforeCommit(() => unitOfWork.log.push('before commit'));
+      context.beforeCommit(() => {
+        unitOfWork.log.push('before commit');
+      });
       return Result.fail(new UnknownException('nope'));
     });
 
@@ -123,7 +126,9 @@ describe('ExecutionContext.afterCommit', () => {
 
     await expect(
       context.withTransaction(async () => {
-        context.beforeCommit(() => unitOfWork.log.push('stale step'));
+        context.beforeCommit(() => {
+          unitOfWork.log.push('stale step');
+        });
         context.afterCommit(() => unitOfWork.log.push('stale callback'));
         return Result.fail(new Error('refused'));
       }),
@@ -170,7 +175,7 @@ describe('ExecutionContext.afterCommit', () => {
     expect(unitOfWork.log).toEqual(['begin', 'outer work', 'commit', 'inner callback']);
   });
 
-  it('runs the callback immediately outside of a transaction', () => {
+  it('runs the callback immediately outside of a transaction', async () => {
     const context = contextWith();
     const callback = jest.fn();
 

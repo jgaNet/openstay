@@ -54,6 +54,7 @@ class GreetHandler extends CommandHandler<Greet> {
 
 /** Records the order of things, so the tests can see what happened before what. */
 class RecordingUnitOfWork implements UnitOfWork {
+  readonly inbox = { handled: async (_subscriber: string, _messageId: string) => false, record: async () => undefined };
   log: string[] = [];
   outbox = new InMemoryOutbox();
   #active = false;
@@ -113,7 +114,7 @@ describe('CommandHandler.handle()', () => {
       expect.any(ExecutionContext),
       expect.any(String),
     );
-    expect(unitOfWork.outbox.pending()).toEqual([]);
+    expect(await unitOfWork.outbox.pending()).toEqual([]);
   });
 
   it('runs the use case again from a fresh read when it lost a race, and answers with the second run', async () => {

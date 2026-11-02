@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { inWindow } from './fixtureDays';
+import { databaseFor } from '@Bootstrap/Fastify/testDatabase';
 
 /**
  * Holds over the API: a traveller holds the nights of a stay while they decide; nobody else can quote, book or hold them
@@ -15,7 +16,7 @@ describe('holds over the API', () => {
   let apps: FastifyApplication[] = [];
 
   const boot = async (): Promise<{ api: string; app: FastifyApplication }> => {
-    process.env.DATABASE_PATH = join(dir, 'openstay.sqlite');
+    process.env.DATABASE_URL = await databaseFor(dir);
     process.env.TOKEN_SECRET = 'hold-e2e-secret';
     const { createApplication } = await import('@Bootstrap/Fastify/createApplication');
     const logger = { info() {}, warn() {}, debug() {}, error() {} };
@@ -78,7 +79,7 @@ describe('holds over the API', () => {
     for (const app of apps) await app.stop();
     apps = [];
     rmSync(dir, { recursive: true, force: true });
-    delete process.env.DATABASE_PATH;
+    delete process.env.DATABASE_URL;
   });
 
   it('a hold keeps its nights from everyone else, and lets its traveller quote and book them', async () => {

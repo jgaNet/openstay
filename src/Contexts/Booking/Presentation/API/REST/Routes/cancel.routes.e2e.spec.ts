@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { inWindow } from './fixtureDays';
+import { databaseFor } from '@Bootstrap/Fastify/testDatabase';
 
 /**
  * Cancelling a booking, over HTTP: the traveller who made a confirmed booking or its host cancels it, once; the booking
@@ -15,7 +16,7 @@ describe('cancelling a booking over the API', () => {
   let apps: FastifyApplication[] = [];
 
   const boot = async (): Promise<{ api: string; app: FastifyApplication }> => {
-    process.env.DATABASE_PATH = join(dir, 'openstay.sqlite');
+    process.env.DATABASE_URL = await databaseFor(dir);
     process.env.TOKEN_SECRET = 'cancel-e2e-secret';
     const { createApplication } = await import('@Bootstrap/Fastify/createApplication');
     const logger = { info() {}, warn() {}, debug() {}, error() {} };
@@ -78,7 +79,7 @@ describe('cancelling a booking over the API', () => {
     for (const app of apps) await app.stop();
     apps = [];
     rmSync(dir, { recursive: true, force: true });
-    delete process.env.DATABASE_PATH;
+    delete process.env.DATABASE_URL;
   });
 
   it('the traveller cancels a confirmed booking: it reads as cancelled, its refund owed, and its nights free again', async () => {

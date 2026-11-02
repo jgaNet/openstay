@@ -12,10 +12,10 @@ import {
 } from '@Contexts/Notifications/Application/Events';
 import { DeliverNoticesSweep } from '@Contexts/Notifications/Application/Sweeps/DeliverNoticesSweep';
 import { HttpNoticeService } from '@Contexts/Notifications/Infrastructure/Http/HttpNoticeService';
-import { SqliteDeliveryRepository } from '@Contexts/Notifications/Infrastructure/Sqlite/SqliteDeliveryRepository';
+import { PostgresDeliveryRepository } from '@Contexts/Notifications/Infrastructure/Postgres/PostgresDeliveryRepository';
 
 /** Notices owed, in the application's database, written in the reaction's own transaction (docs/adr/0010). */
-const deliveries = new SqliteDeliveryRepository(applicationDatabase);
+const deliveries = new PostgresDeliveryRepository(applicationDatabase);
 
 /**
  * The sender of owed notices, or nothing when no service is configured: NOTIFY_URL is read when the application starts.

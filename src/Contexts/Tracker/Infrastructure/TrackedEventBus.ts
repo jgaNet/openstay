@@ -31,8 +31,8 @@ export class TrackedEventBus implements EventBus {
     return operation;
   }
 
-  subscribe<T>(channel: Event<T>['name'], handler: EventHandler<Event<T>>): Promise<void> {
-    return this.bus.subscribe(channel, new RecordedHandler(handler, operation => this.track(operation)));
+  subscribe<T>(channel: Event<T>['name'], handler: EventHandler<Event<T>>, subscriber?: string): Promise<void> {
+    return this.bus.subscribe(channel, new RecordedHandler(handler, operation => this.track(operation)), subscriber);
   }
 
   private async track<T>(operation: IOperation<Event<T>>): Promise<void> {

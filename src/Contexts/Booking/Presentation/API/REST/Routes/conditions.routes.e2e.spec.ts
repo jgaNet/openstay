@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { inWindow } from './fixtureDays';
+import { databaseFor } from '@Bootstrap/Fastify/testDatabase';
 
 /**
  * A booking's conditions and a traveller's quotes, over HTTP: every version of the conditions a booking was under is kept,
@@ -15,7 +16,7 @@ describe('a booking conditions and the quotes a traveller lists over the API', (
   let apps: FastifyApplication[] = [];
 
   const boot = async (): Promise<{ api: string; app: FastifyApplication }> => {
-    process.env.DATABASE_PATH = join(dir, 'openstay.sqlite');
+    process.env.DATABASE_URL = await databaseFor(dir);
     process.env.TOKEN_SECRET = 'conditions-e2e-secret';
     const { createApplication } = await import('@Bootstrap/Fastify/createApplication');
     const logger = { info() {}, warn() {}, debug() {}, error() {} };
@@ -78,7 +79,7 @@ describe('a booking conditions and the quotes a traveller lists over the API', (
     for (const app of apps) await app.stop();
     apps = [];
     rmSync(dir, { recursive: true, force: true });
-    delete process.env.DATABASE_PATH;
+    delete process.env.DATABASE_URL;
     delete process.env.QUOTE_TTL_SECONDS;
   });
 

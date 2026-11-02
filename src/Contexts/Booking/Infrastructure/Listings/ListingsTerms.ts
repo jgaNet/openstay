@@ -11,7 +11,7 @@ import { Viewer } from '@Contexts/Listings/Domain/Listing/ListingVisibility';
 /**
  * Answers Booking's ListingTerms port from Listings' read side, translating into Booking's words. It keeps
  * the order the read side gives: it does not sort, and it adds no listing and drops none. The order itself is
- * stated on the port and proved by ListingsTerms.spec.ts and by Listings' SqliteListingQueries.spec.ts.
+ * stated on the port and proved by ListingsTerms.spec.ts and by Listings' PostgresListingQueries.spec.ts.
  * The viewer's memberships are read here, from Booking's own Collaborators port, when the question is asked.
  */
 export class ListingsTerms implements IListingTerms {

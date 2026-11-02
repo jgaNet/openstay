@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { databaseFor } from '@Bootstrap/Fastify/testDatabase';
 
 /**
  * Organisations over HTTP, as a host speaks them: the application boots on a free port over a database file of its
@@ -13,7 +14,7 @@ describe('the organisations API', () => {
   let apps: FastifyApplication[] = [];
 
   const boot = async (): Promise<string> => {
-    process.env.DATABASE_PATH = join(dir, 'openstay.sqlite');
+    process.env.DATABASE_URL = await databaseFor(dir);
     process.env.TOKEN_SECRET = 'organisations-e2e-secret';
     const { createApplication } = await import('@Bootstrap/Fastify/createApplication');
     const logger = { info() {}, warn() {}, debug() {}, error() {} };
@@ -71,7 +72,7 @@ describe('the organisations API', () => {
     for (const app of apps) await app.stop();
     apps = [];
     rmSync(dir, { recursive: true, force: true });
-    delete process.env.DATABASE_PATH;
+    delete process.env.DATABASE_URL;
     delete process.env.TOKEN_SECRET;
   });
 

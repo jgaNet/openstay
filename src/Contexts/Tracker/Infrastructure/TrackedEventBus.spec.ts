@@ -81,9 +81,12 @@ describe('TrackedEventBus', () => {
     bus.publish(Greet.set({ name: 'nobody' }), contextFor('alice'));
     await flush();
 
-    expect(completions.map(event => event.payload.status)).toEqual([OperationStatus.SUCCESS, OperationStatus.ERROR]);
-    expect(completions[0].payload).toMatchObject({ userId: 'alice', type: 'Greet', result: 'Hello Alice' });
-    expect(completions[1].payload).toMatchObject({ userId: 'alice', type: 'Greet', error: 'Nobody to greet' });
+    // The two commands are independent: each is told once, and the order they finish in is not promised.
+    expect(completions).toHaveLength(2);
+    const success = completions.find(event => event.payload.status === OperationStatus.SUCCESS);
+    const failure = completions.find(event => event.payload.status === OperationStatus.ERROR);
+    expect(success?.payload).toMatchObject({ userId: 'alice', type: 'Greet', result: 'Hello Alice' });
+    expect(failure?.payload).toMatchObject({ userId: 'alice', type: 'Greet', error: 'Nobody to greet' });
   });
 
   it('records domain events for the trace but never announces them (that would loop)', async () => {

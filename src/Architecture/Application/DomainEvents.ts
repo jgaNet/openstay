@@ -39,8 +39,8 @@ function durable(events: () => Event<unknown>[], context: ExecutionContext): voi
     });
     return;
   }
-  context.beforeCommit(() => {
-    outbox.append(events());
+  context.beforeCommit(async () => {
+    await outbox.append(events());
   });
 }
 

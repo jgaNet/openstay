@@ -57,20 +57,20 @@ import {
   GetMyListingsQueryHandler,
   GetNightlyPricesQueryHandler,
 } from '@Contexts/Listings/Application/Queries';
-import { SqliteListingRepository } from '@Contexts/Listings/Infrastructure/Sqlite/SqliteListingRepository';
-import { SqliteListingQueries } from '@Contexts/Listings/Infrastructure/Sqlite/SqliteListingQueries';
-import { SqliteFavouritesRepository } from '@Contexts/Listings/Infrastructure/Sqlite/SqliteFavouritesRepository';
-import { SqliteFavouriteQueries } from '@Contexts/Listings/Infrastructure/Sqlite/SqliteFavouriteQueries';
+import { PostgresListingRepository } from '@Contexts/Listings/Infrastructure/Postgres/PostgresListingRepository';
+import { PostgresListingQueries } from '@Contexts/Listings/Infrastructure/Postgres/PostgresListingQueries';
+import { PostgresFavouritesRepository } from '@Contexts/Listings/Infrastructure/Postgres/PostgresFavouritesRepository';
+import { PostgresFavouriteQueries } from '@Contexts/Listings/Infrastructure/Postgres/PostgresFavouriteQueries';
 import { AccountsHosts } from '@Contexts/Listings/Infrastructure/Accounts/AccountsHosts';
 import { AccountsCollaborators } from '@Contexts/Listings/Infrastructure/Accounts/AccountsCollaborators';
 
 /** The listings' repository and read side, over the application's database. */
-const listings = new SqliteListingRepository(applicationDatabase);
-const queries = new SqliteListingQueries(applicationDatabase);
+const listings = new PostgresListingRepository(applicationDatabase);
+const queries = new PostgresListingQueries(applicationDatabase);
 
 /** A traveller's favourites: their repository and their read side, over the same database. */
-const favourites = new SqliteFavouritesRepository(applicationDatabase);
-const favouriteQueries = new SqliteFavouriteQueries(applicationDatabase);
+const favourites = new PostgresFavouritesRepository(applicationDatabase);
+const favouriteQueries = new PostgresFavouriteQueries(applicationDatabase);
 
 /** The published listings, as Booking's search reads them: the one read side another context is given (ARCH-WIRING). */
 export const publishedListingQueries = queries;

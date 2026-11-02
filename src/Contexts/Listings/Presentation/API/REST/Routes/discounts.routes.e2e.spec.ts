@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { databaseFor } from '@Bootstrap/Fastify/testDatabase';
 
 /**
  * The discounts over HTTP: a host sets the weekly and the monthly discount of its listing, the listing shows them, zero
@@ -14,7 +15,7 @@ describe('the discounts API', () => {
   let apps: FastifyApplication[] = [];
 
   const boot = async (): Promise<string> => {
-    process.env.DATABASE_PATH = join(dir, 'openstay.sqlite');
+    process.env.DATABASE_URL = await databaseFor(dir);
     process.env.TOKEN_SECRET = 'discounts-e2e-secret';
     const { createApplication } = await import('@Bootstrap/Fastify/createApplication');
     const logger = { info() {}, warn() {}, debug() {}, error() {} };
@@ -70,7 +71,7 @@ describe('the discounts API', () => {
     for (const app of apps) await app.stop();
     apps = [];
     rmSync(dir, { recursive: true, force: true });
-    delete process.env.DATABASE_PATH;
+    delete process.env.DATABASE_URL;
     delete process.env.TOKEN_SECRET;
   });
 

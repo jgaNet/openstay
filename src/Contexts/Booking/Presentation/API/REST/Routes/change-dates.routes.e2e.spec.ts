@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { inWindow } from './fixtureDays';
+import { databaseFor } from '@Bootstrap/Fastify/testDatabase';
 
 /**
  * Changing a booking's dates, over HTTP: the traveller who made a confirmed booking moves it to other dates; the booking
@@ -16,7 +17,7 @@ describe('changing the dates of a booking over the API', () => {
   let apps: FastifyApplication[] = [];
 
   const boot = async (): Promise<{ api: string; app: FastifyApplication }> => {
-    process.env.DATABASE_PATH = join(dir, 'openstay.sqlite');
+    process.env.DATABASE_URL = await databaseFor(dir);
     process.env.TOKEN_SECRET = 'change-dates-e2e-secret';
     const { createApplication } = await import('@Bootstrap/Fastify/createApplication');
     const logger = { info() {}, warn() {}, debug() {}, error() {} };
@@ -79,7 +80,7 @@ describe('changing the dates of a booking over the API', () => {
     for (const app of apps) await app.stop();
     apps = [];
     rmSync(dir, { recursive: true, force: true });
-    delete process.env.DATABASE_PATH;
+    delete process.env.DATABASE_URL;
   });
 
   it('the traveller moves a confirmed booking: it reads the new dates and the price of a quote for them, its history records the change, and the nights it dropped are free', async () => {

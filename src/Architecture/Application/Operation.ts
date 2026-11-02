@@ -10,6 +10,8 @@ export enum OperationStatus {
 
 export interface IOperation<T extends IEvent<unknown>, S extends OperationStatus = OperationStatus> {
   id: string;
+  /** The subscriber this delivery is for, as the bus names it (the module, the handler and the event); the inbox keys handled messages by it. */
+  subscriber?: string;
   status: S;
   event: T;
   createdAt: Date;

@@ -52,22 +52,22 @@ import {
   GetQuoteQueryHandler,
   SearchListingsQueryHandler,
 } from '@Contexts/Booking/Application/Queries';
-import { SqliteBookingQueries } from '@Contexts/Booking/Infrastructure/Sqlite/SqliteBookingQueries';
-import { SqliteBookingRepository } from '@Contexts/Booking/Infrastructure/Sqlite/SqliteBookingRepository';
+import { PostgresBookingQueries } from '@Contexts/Booking/Infrastructure/Postgres/PostgresBookingQueries';
+import { PostgresBookingRepository } from '@Contexts/Booking/Infrastructure/Postgres/PostgresBookingRepository';
 import { ListingsTerms } from '@Contexts/Booking/Infrastructure/Listings/ListingsTerms';
 import { AccountsTravellers } from '@Contexts/Booking/Infrastructure/Accounts/AccountsTravellers';
 import { AccountsHosts } from '@Contexts/Booking/Infrastructure/Accounts/AccountsHosts';
 import { AccountsContactDetails } from '@Contexts/Booking/Infrastructure/Accounts/AccountsContactDetails';
 import { AccountsCollaborators } from '@Contexts/Booking/Infrastructure/Accounts/AccountsCollaborators';
-import { SqliteQuoteQueries } from '@Contexts/Booking/Infrastructure/Sqlite/SqliteQuoteQueries';
-import { SqliteQuoteRepository } from '@Contexts/Booking/Infrastructure/Sqlite/SqliteQuoteRepository';
+import { PostgresQuoteQueries } from '@Contexts/Booking/Infrastructure/Postgres/PostgresQuoteQueries';
+import { PostgresQuoteRepository } from '@Contexts/Booking/Infrastructure/Postgres/PostgresQuoteRepository';
 import { accountContacts, accountRoles, organisationMembers } from '@Contexts/Accounts/module.local';
 import { quoteTtlSeconds } from '@Bootstrap/Fastify/quoteTtl';
 import { bookingRequestTtlSeconds } from '@Bootstrap/Fastify/bookingRequestTtl';
-import { SqliteListingCalendarQueries } from '@Contexts/Booking/Infrastructure/Sqlite/SqliteListingCalendarQueries';
-import { SqliteListingCalendarRepository } from '@Contexts/Booking/Infrastructure/Sqlite/SqliteListingCalendarRepository';
-import { SqliteHoldRepository } from '@Contexts/Booking/Infrastructure/Sqlite/SqliteHoldRepository';
-import { SqliteHoldQueries } from '@Contexts/Booking/Infrastructure/Sqlite/SqliteHoldQueries';
+import { PostgresListingCalendarQueries } from '@Contexts/Booking/Infrastructure/Postgres/PostgresListingCalendarQueries';
+import { PostgresListingCalendarRepository } from '@Contexts/Booking/Infrastructure/Postgres/PostgresListingCalendarRepository';
+import { PostgresHoldRepository } from '@Contexts/Booking/Infrastructure/Postgres/PostgresHoldRepository';
+import { PostgresHoldQueries } from '@Contexts/Booking/Infrastructure/Postgres/PostgresHoldQueries';
 import { HoldLimit } from '@Contexts/Booking/Domain/Hold/HoldLimit';
 import { holdTtlSeconds } from '@Bootstrap/Fastify/holdTtl';
 import {
@@ -92,8 +92,8 @@ const collaborators = new AccountsCollaborators(organisationMembers);
 const listingTerms = new ListingsTerms(publishedListingQueries, listingTermsQueries, collaborators);
 
 /** Each listing's calendar, and the nights it reads, over the application's database (docs/adr/0002). */
-const calendars = new SqliteListingCalendarRepository(applicationDatabase);
-const calendarQueries = new SqliteListingCalendarQueries(applicationDatabase);
+const calendars = new PostgresListingCalendarRepository(applicationDatabase);
+const calendarQueries = new PostgresListingCalendarQueries(applicationDatabase);
 
 /** A booking's payment is Payments' fact, asked through Booking's own PaymentStatus port (docs/adr/0029-paying-a-booking.md). */
 const payments = new PaymentsPaymentStatus(paymentQueries);
@@ -108,19 +108,19 @@ const hosts = new AccountsHosts(accountRoles);
 const contacts = new AccountsContactDetails(accountContacts);
 
 /** Quotes are written once, in the application's database; the quote's validity is read from the environment here. */
-const quotes = new SqliteQuoteRepository(applicationDatabase);
-const quoteQueries = new SqliteQuoteQueries(applicationDatabase);
+const quotes = new PostgresQuoteRepository(applicationDatabase);
+const quoteQueries = new PostgresQuoteQueries(applicationDatabase);
 
 /** Bookings are written once, in the application's database, in the same transaction as the nights they take. */
-const bookings = new SqliteBookingRepository(applicationDatabase);
-const bookingQueries = new SqliteBookingQueries(applicationDatabase);
+const bookings = new PostgresBookingRepository(applicationDatabase);
+const bookingQueries = new PostgresBookingQueries(applicationDatabase);
 
 /**
  * Holds are written once, in the application's database, with the nights they take in the calendars. A traveller holds at
  * most three stays at a time, a rule the domain service counts (docs/adr/0021-holds-and-the-nights-they-hold.md).
  */
-const holds = new SqliteHoldRepository(applicationDatabase);
-const holdQueries = new SqliteHoldQueries(applicationDatabase);
+const holds = new PostgresHoldRepository(applicationDatabase);
+const holdQueries = new PostgresHoldQueries(applicationDatabase);
 const holdLimit = new HoldLimit(holds);
 
 /**

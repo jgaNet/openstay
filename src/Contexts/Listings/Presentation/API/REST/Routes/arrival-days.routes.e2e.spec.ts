@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { databaseFor } from '@Bootstrap/Fastify/testDatabase';
 
 /**
  * The arrival days over HTTP: a host sets on which weekdays a stay may start and end; the listing shows them, every day
@@ -18,7 +19,7 @@ describe('the arrival days API', () => {
     'The arrival days are a non-empty list of the days monday to sunday for check-in, and one for check-out';
 
   const boot = async (): Promise<string> => {
-    process.env.DATABASE_PATH = join(dir, 'openstay.sqlite');
+    process.env.DATABASE_URL = await databaseFor(dir);
     process.env.TOKEN_SECRET = 'arrival-days-e2e-secret';
     const { createApplication } = await import('@Bootstrap/Fastify/createApplication');
     const logger = { info() {}, warn() {}, debug() {}, error() {} };
@@ -84,7 +85,7 @@ describe('the arrival days API', () => {
     for (const app of apps) await app.stop();
     apps = [];
     rmSync(dir, { recursive: true, force: true });
-    delete process.env.DATABASE_PATH;
+    delete process.env.DATABASE_URL;
     delete process.env.TOKEN_SECRET;
   });
 

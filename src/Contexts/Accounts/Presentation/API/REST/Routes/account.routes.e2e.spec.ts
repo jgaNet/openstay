@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { jest } from '@jest/globals';
 
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { databaseFor } from '@Bootstrap/Fastify/testDatabase';
 
 /**
  * The accounts over HTTP, as a client speaks them: the application boots on a free port over a
@@ -16,7 +17,7 @@ describe('the accounts API', () => {
   let apps: FastifyApplication[] = [];
 
   const boot = async (): Promise<string> => {
-    process.env.DATABASE_PATH = join(dir, 'openstay.sqlite');
+    process.env.DATABASE_URL = await databaseFor(dir);
     const { createApplication } = await import('@Bootstrap/Fastify/createApplication');
     const logger = { info() {}, warn() {}, debug() {}, error() {} };
     const app = await createApplication({ logger });
@@ -47,7 +48,7 @@ describe('the accounts API', () => {
     for (const app of apps) await app.stop();
     apps = [];
     rmSync(dir, { recursive: true, force: true });
-    delete process.env.DATABASE_PATH;
+    delete process.env.DATABASE_URL;
   });
 
   it('signs an account up with its roles and answers its id', async () => {

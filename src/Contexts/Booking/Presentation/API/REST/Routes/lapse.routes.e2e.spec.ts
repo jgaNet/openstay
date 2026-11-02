@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { databaseFor } from '@Bootstrap/Fastify/testDatabase';
 
 /** Ahead of today by `days`: a stay must start within the listing's booking window, so the fixtures are always in it. */
 const ahead = (days: number): string => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
@@ -89,7 +90,7 @@ describe('an unpaid booking lapses over the API', () => {
     provider = undefined;
     rmSync(dir, { recursive: true, force: true });
     for (const name of [
-      'DATABASE_PATH',
+      'DATABASE_URL',
       'PAYMENT_TTL_SECONDS',
       'JOBS_INTERVAL_SECONDS',
       'PAYMENT_PROVIDER_URL',
@@ -102,7 +103,7 @@ describe('an unpaid booking lapses over the API', () => {
 
   const boot = async (): Promise<string> => {
     await startProvider();
-    process.env.DATABASE_PATH = join(dir, 'openstay.sqlite');
+    process.env.DATABASE_URL = await databaseFor(dir);
     process.env.TOKEN_SECRET = 'pay-e2e-secret';
     process.env.PAYMENT_WEBHOOK_SECRET = SECRET;
     process.env.PAYMENT_TTL_SECONDS = '1';

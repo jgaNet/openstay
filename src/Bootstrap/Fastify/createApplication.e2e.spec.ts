@@ -1,4 +1,9 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { databaseFor } from '@Architecture/Infrastructure/Postgres/testDatabase';
 
 import { createApplication } from './createApplication';
 
@@ -10,11 +15,15 @@ import { createApplication } from './createApplication';
 let app: FastifyApplication;
 let api: string;
 beforeAll(async () => {
+  process.env.DATABASE_URL = await databaseFor(mkdtempSync(join(tmpdir(), 'openstay-boot-e2e-')));
   app = await createApplication();
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
 });
-afterAll(() => app.stop());
+afterAll(async () => {
+  await app.stop();
+  delete process.env.DATABASE_URL;
+});
 
 describe('the application a project starts from', () => {
   it('serves the Tracker under the prefix, to an anonymous caller, with the trace of the request', async () => {

@@ -34,5 +34,5 @@ export interface EventBus {
    * @param event The event name to subscribe to
    * @param eventHandler The handler for the event
    */
-  subscribe<T>(event: Event<T>['name'], eventHandler: EventHandler<Event<T>>): Promise<void>;
+  subscribe<T>(event: Event<T>['name'], eventHandler: EventHandler<Event<T>>, subscriber?: string): Promise<void>;
 }

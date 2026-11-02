@@ -25,7 +25,7 @@
  * the bus's inbox hand a fact to a reaction once.
  */
 
-import { Event, IResult } from '@Architecture/Domain';
+import { Event, IResult, Result } from '@Architecture/Domain';
 import { ExecutionContext } from '@Architecture/Application/ExecutionContext';
 import { IOperation } from '@Architecture/Application/Operation';
 
@@ -34,7 +34,7 @@ export abstract class EventHandler<T extends Event<unknown>> {
     const { event } = operation;
     const context = operation.context.forReaction();
     try {
-      const result = await context.withTransaction(() => this.execute(event, context));
+      const result = await context.withTransaction(() => this.once(operation, context));
       if (result.isFailure()) {
         context.logger?.warn(`${this.constructor.name} failed on ${event.name}: ${result.error.message}`, {
           traceId: context.traceId,
@@ -48,6 +48,21 @@ export abstract class EventHandler<T extends Event<unknown>> {
       });
       return operation.failed(error);
     }
+  }
+
+  /**
+   * The reaction, once per message (ADR 42): a message this subscriber has handled in an earlier transaction is not run
+   * again, whichever process relayed it. The message is recorded in the reaction's own transaction, with its effects, so
+   * a reaction that fails records nothing and is handed the message again.
+   */
+  private async once(operation: IOperation<T>, context: ExecutionContext): Promise<IResult<unknown>> {
+    const inbox = context.unitOfWork?.inbox;
+    const subscriber = operation.subscriber ?? `${operation.event.name} ${this.constructor.name}`;
+    if (inbox && (await inbox.handled(subscriber, operation.id))) return Result.ok();
+
+    const result = await this.execute(operation.event, context);
+    if (result.isSuccess() && inbox) await inbox.record(subscriber, operation.id);
+    return result;
   }
 
   /** The reaction. Implement it in each concrete handler. */

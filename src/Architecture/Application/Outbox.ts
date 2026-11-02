@@ -28,11 +28,22 @@ export interface OutboxEntry {
 
 export interface Outbox {
   /** Stores the events with the transaction's writes, to be rolled back with them. The entries, in order. */
-  append(events: Event<unknown>[]): OutboxEntry[];
+  append(events: Event<unknown>[]): Promise<OutboxEntry[]>;
   /** What is durable and not yet published, oldest first. */
-  pending(): OutboxEntry[];
+  pending(): Promise<OutboxEntry[]>;
   /** Acknowledges a delivery: the entry will not be published again. */
-  markPublished(id: string): void;
+  markPublished(id: string): Promise<void>;
+}
+
+/**
+ * The inbox (ADR 24, ADR 42): which message each subscriber has handled, durable with the subscriber's effects. A
+ * reaction asks whether it has handled a message, in its own transaction, before it runs, and records the message in
+ * that transaction once its effects are in, so a message is handled once even when several processes relay the same
+ * outbox. A subscriber is named by the event it reacts to and its handler.
+ */
+export interface Inbox {
+  handled(subscriber: string, messageId: string): Promise<boolean>;
+  record(subscriber: string, messageId: string): Promise<void>;
 }
 
 /**
@@ -54,28 +65,44 @@ const onTheirWay = new Set<string>();
  * others. The context's relay after each commit and the bootstrap's at start are the two callers.
  * Returns the entries handed to the bus.
  */
-export function relayOutbox(outbox: Outbox, eventBus: EventBus, context: ExecutionContext): OutboxEntry[] {
+export async function relayOutbox(
+  outbox: Outbox,
+  eventBus: EventBus,
+  context: ExecutionContext,
+): Promise<OutboxEntry[]> {
   const handed: OutboxEntry[] = [];
-  for (const entry of outbox.pending()) {
+  // The reactions handed out are awaited before the relay answers, so that the commit that made the facts returns once
+  // what they set off has run: a reaction runs in its own transaction, which takes the writer's turn only after the
+  // commit has released it, so waiting here cannot hold the turn.
+  const settling: Promise<unknown>[] = [];
+  for (const entry of await outbox.pending()) {
     if (onTheirWay.has(entry.id)) continue;
     try {
       const delivered = eventBus.publish(entry.event, context, entry.id)?.delivered;
       handed.push(entry);
       if (!delivered) {
-        outbox.markPublished(entry.id);
+        await outbox.markPublished(entry.id);
         continue;
       }
       onTheirWay.add(entry.id);
-      void delivered
-        .then(everyOne => {
-          if (everyOne) outbox.markPublished(entry.id);
-        })
-        .finally(() => onTheirWay.delete(entry.id));
+      settling.push(
+        delivered
+          .then(async everyOne => {
+            if (everyOne) await outbox.markPublished(entry.id);
+          })
+          .catch(error =>
+            context.logger?.error(`Outbox entry ${entry.id} (${entry.event.name}) stays pending`, error, {
+              traceId: context.traceId,
+            }),
+          )
+          .finally(() => onTheirWay.delete(entry.id)),
+      );
     } catch (error) {
       context.logger?.error(`Outbox entry ${entry.id} (${entry.event.name}) stays pending`, error, {
         traceId: context.traceId,
       });
     }
   }
+  await Promise.all(settling);
   return handed;
 }

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { databaseFor } from '@Bootstrap/Fastify/testDatabase';
 
 /**
  * A host sets one seasonal price in several of their listings in one request, all or nothing: every listing named
@@ -14,7 +15,7 @@ describe('setting seasonal prices in several listings at once over the API', () 
   let apps: FastifyApplication[] = [];
 
   const boot = async (): Promise<string> => {
-    process.env.DATABASE_PATH = join(dir, 'openstay.sqlite');
+    process.env.DATABASE_URL = await databaseFor(dir);
     process.env.TOKEN_SECRET = 'bulk-seasonal-prices-e2e-secret';
     const { createApplication } = await import('@Bootstrap/Fastify/createApplication');
     const logger = { info() {}, warn() {}, debug() {}, error() {} };

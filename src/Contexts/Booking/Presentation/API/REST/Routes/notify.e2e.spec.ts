@@ -5,6 +5,7 @@ import { join } from 'node:path';
 
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { inWindow } from './fixtureDays';
+import { databaseFor } from '@Bootstrap/Fastify/testDatabase';
 
 /** Notifying the host over HTTP: a flaky outside service, retried until it accepts, one notice per booking. */
 describe('notifying the host', () => {
@@ -22,7 +23,7 @@ describe('notifying the host', () => {
     app = undefined;
     service = undefined;
     rmSync(dir, { recursive: true, force: true });
-    delete process.env.DATABASE_PATH;
+    delete process.env.DATABASE_URL;
     delete process.env.NOTIFY_URL;
   });
 
@@ -49,7 +50,7 @@ describe('notifying the host', () => {
   };
 
   const boot = async (notifyUrl?: string) => {
-    process.env.DATABASE_PATH = join(dir, 'openstay.sqlite');
+    process.env.DATABASE_URL = await databaseFor(dir);
     process.env.TOKEN_SECRET = 'notify-e2e-secret';
     if (notifyUrl) process.env.NOTIFY_URL = notifyUrl;
     const { createApplication } = await import('@Bootstrap/Fastify/createApplication');

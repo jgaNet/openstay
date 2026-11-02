@@ -23,28 +23,25 @@ import {
 } from '@Contexts/Accounts/Application/Queries';
 import { ListingMovedToOrganisationIntegrationEventHandler } from '@Contexts/Accounts/Application/Events/ListingMovedToOrganisationIntegrationEventHandler';
 import { ListingMovedToOrganisationIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ListingsIntegrationEvents';
-import { SqliteOrganisationRepository } from '@Contexts/Accounts/Infrastructure/Sqlite/SqliteOrganisationRepository';
+import { PostgresOrganisationRepository } from '@Contexts/Accounts/Infrastructure/Postgres/PostgresOrganisationRepository';
 import { RolesOrganisationHosts } from '@Contexts/Accounts/Infrastructure/Roles/RolesOrganisationHosts';
-import { SqliteOrganisationQueries } from '@Contexts/Accounts/Infrastructure/Sqlite/SqliteOrganisationQueries';
-import { SqliteAccountRepository } from '@Contexts/Accounts/Infrastructure/Sqlite/SqliteAccountRepository';
-import { SqliteAccountQueries } from '@Contexts/Accounts/Infrastructure/Sqlite/SqliteAccountQueries';
+import { PostgresOrganisationQueries } from '@Contexts/Accounts/Infrastructure/Postgres/PostgresOrganisationQueries';
+import { PostgresAccountRepository } from '@Contexts/Accounts/Infrastructure/Postgres/PostgresAccountRepository';
+import { PostgresAccountQueries } from '@Contexts/Accounts/Infrastructure/Postgres/PostgresAccountQueries';
 import { EmailAdministrators } from '@Contexts/Accounts/Infrastructure/Administrators/EmailAdministrators';
 import { ScryptPasswordHasher } from '@Contexts/Accounts/Infrastructure/Crypto/ScryptPasswordHasher';
 import { HmacTokenIssuer } from '@Contexts/Accounts/Infrastructure/Crypto/HmacTokenIssuer';
-import { accountTokenSecret } from '@Contexts/Accounts/Infrastructure/Crypto/accountTokenSecret';
 
-/** Tokens are signed with TOKEN_SECRET when it is set, else with the key the database keeps. */
-export const accountTokens = new HmacTokenIssuer(
-  () => process.env.TOKEN_SECRET || accountTokenSecret(applicationDatabase),
-);
+/** Tokens are signed with the key the composition root gives once the database is open (see createApplication). */
+export const accountTokens = new HmacTokenIssuer();
 
-const accounts = new SqliteAccountRepository(applicationDatabase);
-const queries = new SqliteAccountQueries(applicationDatabase);
+const accounts = new PostgresAccountRepository(applicationDatabase);
+const queries = new PostgresAccountQueries(applicationDatabase);
 const passwords = new ScryptPasswordHasher();
 
 /** An organisation, and the read side over the same database: its owner and the listings it holds. */
-const organisations = new SqliteOrganisationRepository(applicationDatabase);
-const organisationQueries = new SqliteOrganisationQueries(applicationDatabase);
+const organisations = new PostgresOrganisationRepository(applicationDatabase);
+const organisationQueries = new PostgresOrganisationQueries(applicationDatabase);
 
 /** Who owns an organisation: what Listings adapts to its own Collaborators port. */
 export const organisationOwners = organisationQueries;

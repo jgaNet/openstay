@@ -3,6 +3,7 @@ import { ConsoleLogger } from '@Architecture/Infrastructure/Logging/ConsoleLogge
 
 import { localTrackerModule, trackedEventBus } from '@Contexts/Tracker/module.local';
 import { accountTokens, localAccountsModule } from '@Contexts/Accounts/module.local';
+import { accountTokenSecret } from '@Contexts/Accounts/Infrastructure/Crypto/accountTokenSecret';
 import { accountRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes';
 import { organisationRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/organisation.routes';
 import { authenticateBearer } from '@Contexts/Accounts/Presentation/API/REST/authenticate';
@@ -57,8 +58,9 @@ export async function createApplication({
     .split(',')
     .filter(Boolean),
 }: { logger?: Logger; apiPrefix?: string; port?: number; webOrigins?: string[] } = {}): Promise<FastifyApplication> {
-  // The file is opened before any request, so that its tables and its token key exist from the start.
-  applicationDatabase.open();
+  // The database is opened before any request, so that its schemas and its token key exist from the start.
+  await applicationDatabase.open();
+  accountTokens.useKey(process.env.TOKEN_SECRET || (await accountTokenSecret(applicationDatabase)));
 
   const app = new FastifyApplication({
     logger,
@@ -100,7 +102,7 @@ export async function createApplication({
   await app.startModules();
   // What a previous run made durable and did not publish goes out now (ADR 24): the outbox is in the
   // database, so an event stored before a stop, whichever context made it, is relayed here.
-  relayOutbox(applicationDatabase.outbox, app.getEventBus(), app.executionContext('startup'));
+  await relayOutbox(applicationDatabase.outbox, app.getEventBus(), app.executionContext('startup'));
 
   // The jobs nobody asks for run on one timer, at least every JOBS_INTERVAL_SECONDS, each in transactions of its own: requests
   // nobody decided are expired (ADR 7; the sweep only writes their history, since a request already reads as expired at its

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { databaseFor } from '@Bootstrap/Fastify/testDatabase';
 
 /**
  * A day's reconciliation over the API: only an administrator (an email in ADMIN_EMAILS) reads it, and anyone else is refused with a
@@ -48,14 +49,14 @@ describe('the reconciliation over the API', () => {
     await new Promise(resolve => (provider ? provider.close(resolve) : resolve(undefined)));
     provider = undefined;
     rmSync(dir, { recursive: true, force: true });
-    for (const name of ['DATABASE_PATH', 'PAYMENT_PROVIDER_URL', 'PAYMENT_PROVIDER_KEY', 'ADMIN_EMAILS']) {
+    for (const name of ['DATABASE_URL', 'PAYMENT_PROVIDER_URL', 'PAYMENT_PROVIDER_KEY', 'ADMIN_EMAILS']) {
       delete process.env[name];
     }
   });
 
   const boot = async () => {
     await startProvider();
-    process.env.DATABASE_PATH = join(dir, 'openstay.sqlite');
+    process.env.DATABASE_URL = await databaseFor(dir);
     process.env.TOKEN_SECRET = 'reconciliation-e2e-secret';
     process.env.ADMIN_EMAILS = 'ops@openstay.test, finance@openstay.test';
     const { createApplication } = await import('@Bootstrap/Fastify/createApplication');

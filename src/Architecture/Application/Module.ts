@@ -79,7 +79,9 @@ export class Module {
   async subscribe(eventBus: EventBus) {
     for (const { event, handlers } of [...this.domainEvents, ...this.commands, ...this.integrationEvents]) {
       for (const handler of handlers) {
-        await eventBus.subscribe(event.name, handler);
+        // The subscriber's name is the module's, its handler's and the event's: the inbox keys its handled messages by it,
+        // so it is the same in every process that runs this code and unique among the handlers of the application.
+        await eventBus.subscribe(event.name, handler, `${this.name}/${handler.constructor.name}/${event.name}`);
       }
     }
   }

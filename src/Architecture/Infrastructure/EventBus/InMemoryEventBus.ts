@@ -76,7 +76,11 @@ export class InMemoryEventBus implements EventBus {
     return operation;
   }
 
-  async subscribe<T>(channel: Event<T>['name'], eventHandler: EventHandler<Event<T>> | CommandHandler<Event<T>>) {
+  async subscribe<T>(
+    channel: Event<T>['name'],
+    eventHandler: EventHandler<Event<T>> | CommandHandler<Event<T>>,
+    subscriber?: string,
+  ) {
     const subscription = this.#subscriptions++;
     const inbox = new Set<string>();
     this.#delivered.set(subscription, inbox);
@@ -92,6 +96,7 @@ export class InMemoryEventBus implements EventBus {
       // `failed` noting that this subscriber failed.
       let succeeded = true;
       const delivery: IOperation<Event<T>> = Object.assign(Object.create(operation) as IOperation<Event<T>>, {
+        subscriber,
         failed: (error: unknown) => {
           succeeded = false;
           return operation.failed(error);

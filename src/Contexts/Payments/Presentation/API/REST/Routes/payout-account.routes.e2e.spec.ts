@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { databaseFor } from '@Bootstrap/Fastify/testDatabase';
 
 /** Payout accounts: a host opens one with the provider (played here), and only the provider's webhook changes its status. */
 describe('payout accounts', () => {
@@ -23,7 +24,7 @@ describe('payout accounts', () => {
     app = undefined;
     provider = undefined;
     rmSync(dir, { recursive: true, force: true });
-    for (const name of ['DATABASE_PATH', 'PAYMENT_PROVIDER_URL', 'PAYMENT_PROVIDER_KEY', 'PAYMENT_WEBHOOK_SECRET']) {
+    for (const name of ['DATABASE_URL', 'PAYMENT_PROVIDER_URL', 'PAYMENT_PROVIDER_KEY', 'PAYMENT_WEBHOOK_SECRET']) {
       delete process.env[name];
     }
   });
@@ -66,7 +67,7 @@ describe('payout accounts', () => {
   };
 
   const boot = async (providerUrl?: string) => {
-    process.env.DATABASE_PATH = join(dir, 'openstay.sqlite');
+    process.env.DATABASE_URL = await databaseFor(dir);
     process.env.TOKEN_SECRET = 'payout-e2e-secret';
     process.env.PAYMENT_WEBHOOK_SECRET = SECRET;
     if (providerUrl) {

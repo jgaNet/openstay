@@ -59,31 +59,31 @@ import { AccountsHosts } from '@Contexts/Payments/Infrastructure/Accounts/Accoun
 import { ListingsActors } from '@Contexts/Payments/Infrastructure/Listings/ListingsActors';
 import { listingTermsQueries } from '@Contexts/Listings/module.local';
 import { HttpPaymentProvider } from '@Contexts/Payments/Infrastructure/Http/HttpPaymentProvider';
-import { SqlitePaymentQueries } from '@Contexts/Payments/Infrastructure/Sqlite/SqlitePaymentQueries';
-import { SqlitePaymentRepository } from '@Contexts/Payments/Infrastructure/Sqlite/SqlitePaymentRepository';
-import { SqliteProviderEvents } from '@Contexts/Payments/Infrastructure/Sqlite/SqliteProviderEvents';
-import { SqlitePayoutAccountQueries } from '@Contexts/Payments/Infrastructure/Sqlite/SqlitePayoutAccountQueries';
-import { SqlitePayoutAccountRepository } from '@Contexts/Payments/Infrastructure/Sqlite/SqlitePayoutAccountRepository';
-import { SqlitePayoutQueries } from '@Contexts/Payments/Infrastructure/Sqlite/SqlitePayoutQueries';
-import { SqliteReconciliationQueries } from '@Contexts/Payments/Infrastructure/Sqlite/SqliteReconciliationQueries';
-import { SqlitePayoutRepository } from '@Contexts/Payments/Infrastructure/Sqlite/SqlitePayoutRepository';
-import { SqliteStatementLedger } from '@Contexts/Payments/Infrastructure/Sqlite/SqliteStatementLedger';
-import { SqliteStatementQueries } from '@Contexts/Payments/Infrastructure/Sqlite/SqliteStatementQueries';
-import { SqliteTouristTaxLedger } from '@Contexts/Payments/Infrastructure/Sqlite/SqliteTouristTaxLedger';
-import { SqliteTouristTaxQueries } from '@Contexts/Payments/Infrastructure/Sqlite/SqliteTouristTaxQueries';
+import { PostgresPaymentQueries } from '@Contexts/Payments/Infrastructure/Postgres/PostgresPaymentQueries';
+import { PostgresPaymentRepository } from '@Contexts/Payments/Infrastructure/Postgres/PostgresPaymentRepository';
+import { PostgresProviderEvents } from '@Contexts/Payments/Infrastructure/Postgres/PostgresProviderEvents';
+import { PostgresPayoutAccountQueries } from '@Contexts/Payments/Infrastructure/Postgres/PostgresPayoutAccountQueries';
+import { PostgresPayoutAccountRepository } from '@Contexts/Payments/Infrastructure/Postgres/PostgresPayoutAccountRepository';
+import { PostgresPayoutQueries } from '@Contexts/Payments/Infrastructure/Postgres/PostgresPayoutQueries';
+import { PostgresReconciliationQueries } from '@Contexts/Payments/Infrastructure/Postgres/PostgresReconciliationQueries';
+import { PostgresPayoutRepository } from '@Contexts/Payments/Infrastructure/Postgres/PostgresPayoutRepository';
+import { PostgresStatementLedger } from '@Contexts/Payments/Infrastructure/Postgres/PostgresStatementLedger';
+import { PostgresStatementQueries } from '@Contexts/Payments/Infrastructure/Postgres/PostgresStatementQueries';
+import { PostgresTouristTaxLedger } from '@Contexts/Payments/Infrastructure/Postgres/PostgresTouristTaxLedger';
+import { PostgresTouristTaxQueries } from '@Contexts/Payments/Infrastructure/Postgres/PostgresTouristTaxQueries';
 
 /** Payout accounts are written once, in the application's database. */
-const payoutAccounts = new SqlitePayoutAccountRepository(applicationDatabase);
-const payoutAccountQueries = new SqlitePayoutAccountQueries(applicationDatabase);
+const payoutAccounts = new PostgresPayoutAccountRepository(applicationDatabase);
+const payoutAccountQueries = new PostgresPayoutAccountQueries(applicationDatabase);
 
 /** Payments are written once, in the application's database, with the booking's total as it was confirmed. */
-const payments = new SqlitePaymentRepository(applicationDatabase);
+const payments = new PostgresPaymentRepository(applicationDatabase);
 
 /** The provider's events applied so far, by id: a delivery of one already heard changes nothing (docs/adr/0031-webhooks-as-they-come.md). */
-const providerEvents = new SqliteProviderEvents(applicationDatabase);
+const providerEvents = new PostgresProviderEvents(applicationDatabase);
 
 /** What Booking reads of a booking's payment, answered from committed rows (docs/adr/0029-paying-a-booking.md). */
-export const paymentQueries = new SqlitePaymentQueries(applicationDatabase);
+export const paymentQueries = new PostgresPaymentQueries(applicationDatabase);
 
 /** Who is a host is Accounts' fact, asked through Payments' own Hosts port. */
 const hosts = new AccountsHosts(accountRoles);
@@ -95,22 +95,22 @@ const hosts = new AccountsHosts(accountRoles);
 const listingActors = new ListingsActors(listingTermsQueries, organisationMembers);
 
 /** Payouts are written once per booking, in the application's database; what a host reads of them is answered from committed rows. */
-const payouts = new SqlitePayoutRepository(applicationDatabase);
-const payoutQueries = new SqlitePayoutQueries(applicationDatabase);
+const payouts = new PostgresPayoutRepository(applicationDatabase);
+const payoutQueries = new PostgresPayoutQueries(applicationDatabase);
 
 /**
  * The host's statement: a ledger written by each fact the provider confirmed (the charge and the fee, a refund that succeeded, a
  * payout that was paid), and read from committed lines (docs/adr/0037-the-host-statement.md).
  */
-const statementLedger = new SqliteStatementLedger(applicationDatabase);
-const statementQueries = new SqliteStatementQueries(applicationDatabase);
+const statementLedger = new PostgresStatementLedger(applicationDatabase);
+const statementQueries = new PostgresStatementQueries(applicationDatabase);
 
 /**
  * The tourist tax the hosts collect: a ledger written by each payment the provider confirmed (the tax it carried) and each cancellation
  * refund that succeeded (the tax it gave back), and read from committed lines (docs/adr/0040-tourist-tax-collected.md).
  */
-const touristTaxLedger = new SqliteTouristTaxLedger(applicationDatabase);
-const touristTaxQueries = new SqliteTouristTaxQueries(applicationDatabase);
+const touristTaxLedger = new PostgresTouristTaxLedger(applicationDatabase);
+const touristTaxQueries = new PostgresTouristTaxQueries(applicationDatabase);
 
 /** The one payment provider, at PAYMENT_PROVIDER_URL; read when it is asked, so a server without one starts. */
 const provider = new HttpPaymentProvider();
@@ -119,7 +119,7 @@ const provider = new HttpPaymentProvider();
 const administrators = new AccountsAdministrators(accountAdministrators);
 
 /** A day's reconciliation reads Payments' ledger, from committed lines, across every host. */
-const reconciliationQueries = new SqliteReconciliationQueries(applicationDatabase);
+const reconciliationQueries = new PostgresReconciliationQueries(applicationDatabase);
 
 /**
  * The sweep that asks the provider for the refunds owed, again until it takes them. It is not a command: the composition root

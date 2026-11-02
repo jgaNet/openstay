@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { databaseFor } from '@Bootstrap/Fastify/testDatabase';
 
 /** A day, `days` from today in UTC (YYYY-MM-DD): a stay must start within the listing's booking window, so the fixtures are always in it. */
 const ahead = (days: number): string => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
@@ -83,14 +84,14 @@ describe('the tourist tax collected over the API', () => {
     await new Promise(resolve => (provider ? provider.close(resolve) : resolve(undefined)));
     provider = undefined;
     rmSync(dir, { recursive: true, force: true });
-    for (const name of ['DATABASE_PATH', 'PAYMENT_PROVIDER_URL', 'PAYMENT_PROVIDER_KEY', 'PAYMENT_WEBHOOK_SECRET']) {
+    for (const name of ['DATABASE_URL', 'PAYMENT_PROVIDER_URL', 'PAYMENT_PROVIDER_KEY', 'PAYMENT_WEBHOOK_SECRET']) {
       delete process.env[name];
     }
   });
 
   const boot = async () => {
     await startProvider();
-    process.env.DATABASE_PATH = join(dir, 'openstay.sqlite');
+    process.env.DATABASE_URL = await databaseFor(dir);
     process.env.TOKEN_SECRET = 'tourist-tax-e2e-secret';
     process.env.PAYMENT_WEBHOOK_SECRET = SECRET;
     const { createApplication } = await import('@Bootstrap/Fastify/createApplication');

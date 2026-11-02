@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { inWindow } from './fixtureDays';
+import { databaseFor } from '@Bootstrap/Fastify/testDatabase';
 
 /**
  * A booking's history and who may contact whom, over HTTP: every change of a booking's state is kept with who made it
@@ -15,7 +16,7 @@ describe('a booking history and contact details over the API', () => {
   let apps: FastifyApplication[] = [];
 
   const boot = async (): Promise<{ api: string; app: FastifyApplication }> => {
-    process.env.DATABASE_PATH = join(dir, 'openstay.sqlite');
+    process.env.DATABASE_URL = await databaseFor(dir);
     process.env.TOKEN_SECRET = 'history-e2e-secret';
     const { createApplication } = await import('@Bootstrap/Fastify/createApplication');
     const logger = { info() {}, warn() {}, debug() {}, error() {} };
@@ -83,7 +84,7 @@ describe('a booking history and contact details over the API', () => {
     for (const app of apps) await app.stop();
     apps = [];
     rmSync(dir, { recursive: true, force: true });
-    delete process.env.DATABASE_PATH;
+    delete process.env.DATABASE_URL;
     delete process.env.BOOKING_REQUEST_TTL_SECONDS;
   });
 
@@ -205,7 +206,7 @@ describe('a booking history and contact details over the API', () => {
 
     // A booking written before the history was kept has no rows in booking_history.
     const { applicationDatabase } = await import('@Bootstrap/Fastify/database');
-    applicationDatabase.writer.prepare('DELETE FROM booking_history WHERE booking_id = ?').run(bookingId);
+    await applicationDatabase.writer.run('DELETE FROM booking_history WHERE booking_id = ?', bookingId);
 
     const legacy = await call(api, 'GET', `/bookings/${bookingId}/history`, undefined, traveller);
     expect(legacy.body).toEqual([{ status: 'confirmed', by: null, at: expect.any(String) }]);
