@@ -22,16 +22,24 @@ const COLUMNS =
   'id, booking_id, host_id, provider_account_id, amount, status, provider_payout_id, attempts, at, version';
 
 /**
- * Payouts in the application's database. A payout is added once per booking (its booking id is unique, so a second is a
+ * Payouts in the application's database. A booking has one live payout (unique among the payouts not failed, so a second live one is a
  * conflict), and changed with `UPDATE ... WHERE version = ?`, so a save on a stale version is a conflict too.
  */
 export class SqlitePayoutRepository implements IPayoutRepository {
   constructor(private readonly db: SqliteDatabase) {}
 
-  async findByBooking(bookingId: string): Promise<Payout | undefined> {
-    const row = this.db.writer.prepare(`SELECT ${COLUMNS} FROM payouts WHERE booking_id = ?`).get(bookingId) as
-      Row | undefined;
+  async findLiveByBooking(bookingId: string): Promise<Payout | undefined> {
+    const row = this.db.writer
+      .prepare(`SELECT ${COLUMNS} FROM payouts WHERE booking_id = ? AND status != ?`)
+      .get(bookingId, PayoutStatus.FAILED) as Row | undefined;
     return row ? Payout.fromSnapshot(toSnapshot(row)) : undefined;
+  }
+
+  async countFailedByBooking(bookingId: string): Promise<number> {
+    const row = this.db.writer
+      .prepare('SELECT COUNT(*) AS n FROM payouts WHERE booking_id = ? AND status = ?')
+      .get(bookingId, PayoutStatus.FAILED) as { n: number };
+    return Number(row.n);
   }
 
   async findOwed(): Promise<Payout[]> {

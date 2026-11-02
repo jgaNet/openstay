@@ -10,8 +10,8 @@ import { IPayoutRepository } from '@Contexts/Payments/Domain/Payout/Ports/IPayou
 
 /**
  * The sweep that pays the hosts (docs/adr/0035-payouts-once-per-booking.md). Each paid booking whose check-in has begun (in UTC)
- * gets one payout, opened once, for what it earned, when its host's account is enabled; every owed payout is then asked of the
- * provider, with the booking as the reference and the attempt as the idempotency key, so that asking again never pays twice.
+ * gets one live payout, for what it earned, when its host's account is enabled (a failed one is replaced by a new one); every owed
+ * payout whose host's account is enabled is then asked of the provider (a disabled account holds what is due), with the booking as the reference and the attempt as the idempotency key, so that asking again never pays twice.
  * A provider that refuses leaves the payout owed, and the next sweep asks again. It is not a command: no one asks for it.
  */
 export class AskPayoutsSweep {
@@ -34,8 +34,11 @@ export class AskPayoutsSweep {
       const ask = owed.ask();
       if (!ask) continue;
 
+      const account = await this.accounts.findByHost(ask.hostId);
+      if (!account || !account.isEnabled()) continue;
+
       const paid = await this.provider.payOut({
-        account: ask.providerAccountId,
+        account: account.providerAccountId,
         amount: ask.amount,
         reference: ask.bookingId,
         idempotencyKey: `payout:${ask.bookingId}:${ask.attempt}`,
@@ -50,7 +53,7 @@ export class AskPayoutsSweep {
 
   /** Opens the booking's payout once, when what it earned is due and its host's account is enabled. */
   private async open(bookingId: string, at: Date): Promise<IResult<unknown>> {
-    if (await this.payouts.findByBooking(bookingId)) return Result.ok();
+    if (await this.payouts.findLiveByBooking(bookingId)) return Result.ok();
 
     const payment = await this.payments.findByBooking(bookingId);
     const due = payment?.payoutFor(at);
@@ -64,6 +67,7 @@ export class AskPayoutsSweep {
       hostId: due.hostId,
       providerAccountId: account.providerAccountId,
       amount: due.amount,
+      attempts: await this.payouts.countFailedByBooking(bookingId),
       at,
     });
     return this.payouts.save(payout);
@@ -75,7 +79,7 @@ export class AskPayoutsSweep {
     providerPayoutId: string,
     context: ExecutionContext,
   ): Promise<IResult<unknown>> {
-    const payout = await this.payouts.findByBooking(bookingId);
+    const payout = await this.payouts.findLiveByBooking(bookingId);
     if (!payout) return Result.ok();
 
     const requested = payout.requested({ providerPayoutId });

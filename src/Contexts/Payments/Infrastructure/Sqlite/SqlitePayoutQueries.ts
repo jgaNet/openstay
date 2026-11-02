@@ -17,7 +17,7 @@ export class SqlitePayoutQueries implements IPayoutQueries {
       id: row.id,
       bookingIds: [row.booking_id],
       amount: Number(row.amount),
-      status: row.status === 'paid' ? 'paid' : 'pending',
+      status: row.status === 'paid' || row.status === 'failed' ? row.status : 'pending',
       at: row.at,
     }));
   }

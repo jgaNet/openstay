@@ -269,7 +269,7 @@ describe('payouts over the API', () => {
     expect((await call(api, 'GET', '/hosts/me/payouts', undefined, traveller)).body).toEqual([]);
   });
 
-  it('waits for the host to have an enabled account, and asks again after a payout the provider failed', async () => {
+  it('waits for the host to have an enabled account, and pays a failed payout by a new one', async () => {
     const { api, sweep } = await boot();
     const host = await tokenFor(api, 'payout-host2@example.test', ['host']);
     const traveller = await tokenFor(api, 'payout-traveller2@example.test', ['traveller']);
@@ -286,7 +286,7 @@ describe('payouts over the API', () => {
     await call(api, 'POST', '/hosts/me/payout-account', undefined, host);
     expect(await sweep(startOf(ahead(41)))).toBe(0);
 
-    // Enabled: the payout is asked, and the provider failing it owes it again, asked as a new attempt.
+    // Enabled: the payout is asked, and the provider failing it reads failed, and a new payout replaces it.
     await webhook(api, 'account.updated', { id: 'acct_1', status: 'enabled' }, 'evt_enabled_late');
     expect(await sweep(startOf(ahead(41)))).toBe(1);
     await webhook(
@@ -295,10 +295,18 @@ describe('payouts over the API', () => {
       { id: 'po_1', account: 'acct_1', amount: total - 300, reference: bookingId, status: 'failed' },
       'evt_failed_1',
     );
-    expect((await call(api, 'GET', '/hosts/me/payouts', undefined, host)).body[0].status).toBe('pending');
+    expect((await call(api, 'GET', '/hosts/me/payouts', undefined, host)).body[0].status).toBe('failed');
 
+    // The account disabled again: what is due waits, nothing is asked.
+    await webhook(api, 'account.updated', { id: 'acct_1', status: 'disabled' }, 'evt_disabled');
+    expect(await sweep(startOf(ahead(41)))).toBe(0);
+    expect(payouts).toHaveLength(1);
+
+    // Enabled again: a new payout is opened and asked, the failed one stays failed.
+    await webhook(api, 'account.updated', { id: 'acct_1', status: 'enabled' }, 'evt_enabled_again');
     expect(await sweep(startOf(ahead(41)))).toBe(1);
     expect(payouts.map(each => each.key)).toEqual([`payout:${bookingId}:0`, `payout:${bookingId}:1`]);
-    expect(payouts).toHaveLength(2);
+    const listed = (await call(api, 'GET', '/hosts/me/payouts', undefined, host)).body;
+    expect(listed.map((each: { status: string }) => each.status).sort()).toEqual(['failed', 'pending']);
   });
 });

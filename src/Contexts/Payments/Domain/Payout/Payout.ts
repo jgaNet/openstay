@@ -1,15 +1,19 @@
 import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 
-import { PayoutPaidEvent, PayoutRequestedEvent } from '@Contexts/Payments/Domain/Payout/Events/PayoutEvents';
+import {
+  PayoutFailedEvent,
+  PayoutPaidEvent,
+  PayoutRequestedEvent,
+} from '@Contexts/Payments/Domain/Payout/Events/PayoutEvents';
 
 /**
- * Where a payout stands: owed until the provider takes the request (it is asked, again after a failure); pending once the
- * provider took it, until it says it was paid; paid, for good. The host reads owed and pending alike as pending.
+ * Where a payout stands: owed until the provider takes the request; pending once the provider took it, until it says it was
+ * paid or failed; paid, for good; failed, for good (a new payout replaces it). The host reads owed and pending alike as pending.
  */
-export const PayoutStatus = { OWED: 'owed', PENDING: 'pending', PAID: 'paid' } as const;
+export const PayoutStatus = { OWED: 'owed', PENDING: 'pending', PAID: 'paid', FAILED: 'failed' } as const;
 export type PayoutStatus = (typeof PayoutStatus)[keyof typeof PayoutStatus];
 
-/** A payout as it is stored: plain values. `attempts` counts the requests the provider failed before the one in hand. */
+/** A payout as it is stored: plain values. `attempts` counts the payouts of this booking the provider failed before this one. */
 export interface PayoutSnapshot {
   id: string;
   bookingId: string;
@@ -26,6 +30,7 @@ export interface PayoutSnapshot {
 
 /** A payout the provider is to be asked for: its account there, its amount in cents, the booking it pays and its attempt. */
 export interface PayoutAsk {
+  hostId: string;
   bookingId: string;
   providerAccountId: string;
   amount: number;
@@ -33,11 +38,12 @@ export interface PayoutAsk {
 }
 
 /**
- * What one booking's host is paid through the provider: one payout per booking, opened once by the sweep and never opened
- * again, so that the booking is paid once whatever the provider or a crash does (docs/adr/0035-payouts-once-per-booking.md).
+ * What one booking's host is paid through the provider: one live payout per booking, opened by the sweep, so that the booking is
+ * paid once whatever the provider or a crash does (docs/adr/0035-payouts-once-per-booking.md).
  * It is asked of the provider while owed, and the provider's word moves it on: `requested` when the provider took it,
- * `paid` when the provider says it was paid, `failed` when it says it was not, which makes it owed again to be asked as a new
- * attempt. Paid is final.
+ * `paid` when the provider says it was paid, `failed` when it says it was not. Paid and failed are final: a failed payout
+ * gives way to a new one for the booking, opened by the next sweep, so that a failed payout and its replacement never both
+ * read paid (docs/adr/0036-failed-payouts-give-way.md).
  */
 export class Payout extends AggregateRoot {
   readonly #bookingId: string;
@@ -78,12 +84,14 @@ export class Payout extends AggregateRoot {
     hostId,
     providerAccountId,
     amount,
+    attempts = 0,
     at = new Date(),
   }: {
     bookingId: string;
     hostId: string;
     providerAccountId: string;
     amount: number;
+    attempts?: number;
     at?: Date;
   }): Payout {
     return new Payout({
@@ -95,7 +103,7 @@ export class Payout extends AggregateRoot {
       amount,
       status: PayoutStatus.OWED,
       providerPayoutId: null,
-      attempts: 0,
+      attempts,
       at: at.toISOString(),
     });
   }
@@ -135,6 +143,7 @@ export class Payout extends AggregateRoot {
   ask(): PayoutAsk | undefined {
     if (this.#status !== PayoutStatus.OWED) return undefined;
     return {
+      hostId: this.#hostId,
       bookingId: this.#bookingId,
       providerAccountId: this.#providerAccountId,
       amount: this.#amount,
@@ -158,7 +167,8 @@ export class Payout extends AggregateRoot {
    * this one heard its id (still owed) is paid all the same, for the booking it names.
    */
   paid({ providerPayoutId, amount }: { providerPayoutId: string; amount: number }): IResult {
-    if (this.#status === PayoutStatus.PAID || amount !== this.#amount) return Result.ok();
+    if (this.#status === PayoutStatus.PAID || this.#status === PayoutStatus.FAILED || amount !== this.#amount)
+      return Result.ok();
     if (this.#providerPayoutId !== null && this.#providerPayoutId !== providerPayoutId) return Result.ok();
 
     this.#status = PayoutStatus.PAID;
@@ -167,13 +177,12 @@ export class Payout extends AggregateRoot {
     return Result.ok();
   }
 
-  /** The provider says the payout failed: it is owed again, to be asked as a new attempt. A word about any other payout is ignored. */
+  /** The provider says the payout failed: it is over, `PayoutFailed` is recorded, and a new payout replaces it. A word about any other payout is ignored. */
   failed({ providerPayoutId }: { providerPayoutId: string }): IResult {
     if (this.#status !== PayoutStatus.PENDING || this.#providerPayoutId !== providerPayoutId) return Result.ok();
 
-    this.#status = PayoutStatus.OWED;
-    this.#providerPayoutId = null;
-    this.#attempts += 1;
+    this.#status = PayoutStatus.FAILED;
+    this.record(PayoutFailedEvent.set(this.facts(providerPayoutId)));
     return Result.ok();
   }
 

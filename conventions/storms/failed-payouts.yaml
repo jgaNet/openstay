@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: failed-payouts
 intent: A failed payout is paid again; a disabled account holds what is due.
-done: false
+done: true
 hotSpots:
 - question: Again?
   decision: A failed Payout gives way to a new one at the next sweep; never both paid.

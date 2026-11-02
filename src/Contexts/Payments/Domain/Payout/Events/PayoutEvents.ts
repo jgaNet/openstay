@@ -12,5 +12,8 @@ export interface PayoutFacts {
 /** The provider took the payout: it is pending until the provider says it was paid. */
 export class PayoutRequestedEvent extends DomainEvent<PayoutFacts> {}
 
+/** The provider said the payout failed: it is over, and the booking is paid by a new payout at the next sweep. */
+export class PayoutFailedEvent extends DomainEvent<PayoutFacts> {}
+
 /** The provider said the payout was paid: the host has the money. */
 export class PayoutPaidEvent extends DomainEvent<PayoutFacts> {}

@@ -8,7 +8,13 @@ describe('Payout', () => {
     const payout = opened();
     expect(payout.pullDomainEvents()).toEqual([]);
     expect(payout.status).toBe(PayoutStatus.OWED);
-    expect(payout.ask()).toEqual({ bookingId: 'booking-1', providerAccountId: 'acct_1', amount: 19400, attempt: 0 });
+    expect(payout.ask()).toEqual({
+      hostId: 'host-1',
+      bookingId: 'booking-1',
+      providerAccountId: 'acct_1',
+      amount: 19400,
+      attempt: 0,
+    });
   });
 
   it('is pending once the provider took it, and records PayoutRequested once', () => {
@@ -51,15 +57,23 @@ describe('Payout', () => {
     expect(other.status).toBe(PayoutStatus.PENDING);
   });
 
-  it('is owed again on a failure, and asked as a new attempt', () => {
+  it("fails for good on the provider's word, records PayoutFailed, and is never paid after", () => {
     const payout = opened();
     payout.requested({ providerPayoutId: 'po_1' });
     payout.failed({ providerPayoutId: 'po_2' });
     expect(payout.status).toBe(PayoutStatus.PENDING);
 
     payout.failed({ providerPayoutId: 'po_1' });
-    expect(payout.status).toBe(PayoutStatus.OWED);
-    expect(payout.ask()?.attempt).toBe(1);
+    expect(payout.status).toBe(PayoutStatus.FAILED);
+    expect(payout.ask()).toBeUndefined();
+    expect(payout.pullDomainEvents().map(event => event.constructor.name)).toEqual([
+      'PayoutRequestedEvent',
+      'PayoutFailedEvent',
+    ]);
+
+    payout.paid({ providerPayoutId: 'po_1', amount: 19400 });
+    expect(payout.status).toBe(PayoutStatus.FAILED);
+    expect(payout.pullDomainEvents()).toEqual([]);
   });
 
   it('is rebuilt from storage without recording anything', () => {

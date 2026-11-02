@@ -62,7 +62,7 @@ export class SqlitePaymentRepository implements IPaymentRepository {
     const rows = this.db.writer
       .prepare(
         `SELECT ${COLUMNS} FROM payments
-         WHERE status = ? AND check_in <= ? AND NOT EXISTS (SELECT 1 FROM payouts p WHERE p.booking_id = payments.booking_id)
+         WHERE status = ? AND check_in <= ? AND NOT EXISTS (SELECT 1 FROM payouts p WHERE p.booking_id = payments.booking_id AND p.status != 'failed')
          ORDER BY rowid ASC`,
       )
       .all(PaymentStatus.PAID, day) as Row[];
