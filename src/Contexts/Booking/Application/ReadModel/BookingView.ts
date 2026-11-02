@@ -2,6 +2,7 @@ import { BookingLine } from '@Contexts/Booking/Domain/Booking/Booking';
 import { BookingStatus } from '@Contexts/Booking/Domain/Booking/BookingStatus';
 import { CancelledBy, RefundStatus } from '@Contexts/Booking/Domain/Booking/Refund';
 import { HouseRules } from '@Contexts/Booking/Domain/HouseRules';
+import { NightlyPriceView } from '@Contexts/Booking/Application/ReadModel/NightlyPriceView';
 
 /**
  * A booking as a screen reads it: what the quote showed, and its status as of the moment it is read. A request that
@@ -17,6 +18,8 @@ export interface BookingView {
   checkOut: string;
   guests: number;
   lines: BookingLine[];
+  /** The price of each night of the stay the booking is on, in date order: the nights the Nights line adds up. */
+  nightlyPrices: NightlyPriceView[];
   total: number;
   cancellationPolicy: string;
   /** The house rules the quote showed, as the traveller accepted them. */

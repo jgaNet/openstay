@@ -1,6 +1,7 @@
 /**
  * The quotes' table, created with the application's database (Bootstrap/Fastify/database.ts). A quote is a row
- * written once; its lines are kept as JSON, read back whole, since a quote is never looked into line by line.
+ * written once; its lines and its nightly prices are kept as JSON, read back whole, since a quote is never looked into line by line.
+ * A quote written before the nightly prices were kept reads with none (docs/adr/0046-nightly-prices-on-the-quote.md).
  */
 export const quoteSchema = `
   CREATE TABLE IF NOT EXISTS quotes (
@@ -25,4 +26,5 @@ export const quoteSchema = `
   );
   CREATE INDEX IF NOT EXISTS quotes_by_traveller ON quotes (traveller_id, created_at);
   ALTER TABLE quotes ADD COLUMN IF NOT EXISTS promotion_code TEXT;
+  ALTER TABLE quotes ADD COLUMN IF NOT EXISTS nightly_prices TEXT NOT NULL DEFAULT '[]';
 `;

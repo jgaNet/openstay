@@ -74,7 +74,7 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
     if (!calendar) throw new Error(`The calendar of the listing ${listingId} of the booking ${id} was not found`);
 
     const at = new Date();
-    const lines = priceStay({
+    const priced = priceStay({
       listingId,
       stay: stay.data,
       guests: booking.guests,
@@ -89,9 +89,12 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
       blockedNights: calendar.unavailableFor(id, stay.data, at),
       at,
     });
-    if (lines.isFailure()) return lines;
+    if (priced.isFailure()) return priced;
 
-    const changed = booking.changeDates({ stay: stay.data, lines: lines.data }, at);
+    const changed = booking.changeDates(
+      { stay: stay.data, lines: priced.data.lines, nightlyPrices: priced.data.nightlyPrices },
+      at,
+    );
     if (changed.isFailure()) return changed;
 
     const moved = calendar.changeNights(id, stay.data, at);

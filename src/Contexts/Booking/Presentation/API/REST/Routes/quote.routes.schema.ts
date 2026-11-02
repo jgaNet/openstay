@@ -1,4 +1,5 @@
 import { HouseRulesSchema } from '@Contexts/Booking/Presentation/API/REST/Routes/houseRules.schema';
+import { NightlyPricesSchema } from '@Contexts/Booking/Presentation/API/REST/Routes/nightlyPrices.schema';
 
 // The shapes of the body and the answers, by type and by required fields only: whether a day is real, a stay is as
 // long as the listing takes, or a guest count fits, is the domain's to refuse, with its own name, not the schema's.
@@ -49,6 +50,7 @@ export const QuoteResSchema = {
     'guests',
     'nights',
     'lines',
+    'nightlyPrices',
     'total',
     'cancellationPolicy',
     'houseRules',
@@ -74,6 +76,7 @@ export const QuoteResSchema = {
         },
       },
     },
+    nightlyPrices: NightlyPricesSchema,
     total: { type: 'number' },
     cancellationPolicy: { type: 'string' },
     houseRules: HouseRulesSchema,

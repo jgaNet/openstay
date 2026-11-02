@@ -83,6 +83,8 @@ export interface QuoteSnapshot {
   guests: number;
   nights: number;
   lines: QuoteLine[];
+  /** The price of each night of the stay, in date order, as the quote priced it, before any discount. */
+  nightlyPrices: { date: string; price: number }[];
   total: number;
   cancellationPolicy: string;
   houseRules: HouseRules;
@@ -101,6 +103,7 @@ export class Quote extends AggregateRoot {
   readonly #stay: NightRange;
   readonly #guests: number;
   readonly #lines: QuoteLine[];
+  readonly #nightlyPrices: NightPrice[];
   readonly #cancellationPolicy: string;
   readonly #houseRules: HouseRules;
   readonly #createdAt: Date;
@@ -114,6 +117,7 @@ export class Quote extends AggregateRoot {
     stay: NightRange;
     guests: number;
     lines: QuoteLine[];
+    nightlyPrices: NightPrice[];
     cancellationPolicy: string;
     houseRules: HouseRules;
     createdAt: Date;
@@ -126,6 +130,7 @@ export class Quote extends AggregateRoot {
     this.#stay = fields.stay;
     this.#guests = fields.guests;
     this.#lines = fields.lines;
+    this.#nightlyPrices = fields.nightlyPrices;
     this.#cancellationPolicy = fields.cancellationPolicy;
     this.#houseRules = fields.houseRules;
     this.#createdAt = fields.createdAt;
@@ -139,8 +144,8 @@ export class Quote extends AggregateRoot {
    */
   static create({ at = new Date(), ...request }: QuoteRequest): IResult<Quote> {
     const { listingId, travellerId, stay, guests, terms, blockedNights, ttlSeconds } = request;
-    const lines = priceStay({ listingId, stay, guests, terms, blockedNights, at });
-    if (lines.isFailure()) return lines;
+    const priced = priceStay({ listingId, stay, guests, terms, blockedNights, at });
+    if (priced.isFailure()) return priced;
 
     const quote = new Quote({
       id: Id.generate(),
@@ -148,7 +153,8 @@ export class Quote extends AggregateRoot {
       travellerId,
       stay,
       guests,
-      lines: lines.data,
+      lines: priced.data.lines,
+      nightlyPrices: priced.data.nightlyPrices,
       cancellationPolicy: terms.cancellationPolicy,
       houseRules: { ...terms.houseRules },
       createdAt: at,
@@ -186,6 +192,7 @@ export class Quote extends AggregateRoot {
       guests: this.#guests,
       nights: this.#stay.nights.length,
       lines: this.#lines.map(line => ({ ...line })),
+      nightlyPrices: this.#nightlyPrices.map(price => ({ date: price.night, price: price.nightlyPrice })),
       total: this.#lines.reduce((sum, line) => sum + line.amount, 0),
       cancellationPolicy: this.#cancellationPolicy,
       houseRules: { ...this.#houseRules },
@@ -215,12 +222,19 @@ export interface StayRequest {
   at?: Date;
 }
 
+/** A stay that can be given, priced: its lines, and the price of each of its nights, in date order, before any discount. */
+export interface PricedStay {
+  lines: QuoteLine[];
+  nightlyPrices: NightPrice[];
+}
+
 /**
  * What a stay would cost, line by line, if the stay can be given: the listing is published, the guests fit, the stay
  * starts today or later and within the listing's booking window, its check-in and check-out days are allowed, it is as
  * long as the listing takes, and no night of it is blocked or taken. A quote gives it, and a booking that changes its
  * dates is priced by the same rules. The lines are the nights, the discount and the extra guests Pricing gives for the stay
- * (`terms.extraLines`), the cleaning fee, the tourist tax and the platform's share.
+ * (`terms.extraLines`), the cleaning fee, the tourist tax and the platform's share. The nights' prices are the ones the
+ * Nights line adds up, so they add up to it.
  */
 export function priceStay({
   listingId,
@@ -229,7 +243,7 @@ export function priceStay({
   terms,
   blockedNights,
   at = new Date(),
-}: StayRequest): IResult<QuoteLine[]> {
+}: StayRequest): IResult<PricedStay> {
   if (!terms.published) return Result.fail(new QuoteListingNotPublished({ listingId }));
   if (!Number.isInteger(guests) || guests < 1) return Result.fail(new GuestsInvalid({ guests }));
   if (guests > terms.capacity) return Result.fail(new GuestsOverCapacity({ guests, capacity: terms.capacity }));
@@ -268,17 +282,21 @@ export function priceStay({
   // Each night is charged its own price. The terms give one price per night of the stay; a night without one is a
   // broken read by the adapter, a programming error, not a refusal the traveller could act on.
   const priceOf = new Map(terms.nightlyPrices.map(price => [price.night, price.nightlyPrice]));
-  const nightsAmount = stay.nights.reduce((total, night) => {
-    const price = priceOf.get(night);
-    if (price === undefined) throw new Error(`The price of the night ${night} was not read`);
-    return total + price;
-  }, 0);
+  const nightlyPrices = stay.nights.map(night => {
+    const nightlyPrice = priceOf.get(night);
+    if (nightlyPrice === undefined) throw new Error(`The price of the night ${night} was not read`);
+    return { night, nightlyPrice };
+  });
+  const nightsAmount = nightlyPrices.reduce((total, price) => total + price.nightlyPrice, 0);
 
-  return Result.ok([
-    { label: 'Nights', for: 'host', amount: nightsAmount },
-    ...(terms.extraLines ?? []),
-    { label: 'Cleaning fee', for: 'host', amount: terms.cleaningFee },
-    { label: 'Tourist tax', for: 'external', amount: guests * nights * terms.touristTax },
-    { label: 'OpenStay share', for: 'platform', amount: 0 },
-  ]);
+  return Result.ok({
+    lines: [
+      { label: 'Nights', for: 'host', amount: nightsAmount },
+      ...(terms.extraLines ?? []),
+      { label: 'Cleaning fee', for: 'host', amount: terms.cleaningFee },
+      { label: 'Tourist tax', for: 'external', amount: guests * nights * terms.touristTax },
+      { label: 'OpenStay share', for: 'platform', amount: 0 },
+    ],
+    nightlyPrices,
+  });
 }

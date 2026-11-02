@@ -18,7 +18,7 @@ import { CancelledBy, refundableAmount } from '@Contexts/Booking/Domain/Booking/
 import { BookingStep, CHANGED, HistoryStatus } from '@Contexts/Booking/Domain/Booking/BookingHistory';
 import { ConditionsVersion, ConditionsVersionSnapshot } from '@Contexts/Booking/Domain/Booking/ConditionsVersion';
 import { HouseRules } from '@Contexts/Booking/Domain/HouseRules';
-import { isValidAt } from '@Contexts/Booking/Domain/Quote/Quote';
+import { isValidAt, NightPrice } from '@Contexts/Booking/Domain/Quote/Quote';
 import {
   IdempotencyKeyInvalid,
   ListingNotPublished,
@@ -51,6 +51,8 @@ export interface BookingRequest {
   stay: NightRange;
   guests: number;
   lines: BookingLine[];
+  /** The price of each night of the stay, in date order, as the quote priced it: the nights the lines' Nights line adds up. */
+  nightlyPrices: NightPrice[];
   cancellationPolicy: string;
   houseRules: HouseRules;
   quoteValidUntil: Date;
@@ -78,6 +80,8 @@ export interface BookingSnapshot {
   checkOut: string;
   guests: number;
   lines: BookingLine[];
+  /** The price of each night of the stay, in date order, as its current stay was priced. */
+  nightlyPrices: { date: string; price: number }[];
   total: number;
   cancellationPolicy: string;
   houseRules: HouseRules;
@@ -121,6 +125,7 @@ export class Booking extends AggregateRoot {
   #stay: NightRange;
   readonly #guests: number;
   #lines: BookingLine[];
+  #nightlyPrices: NightPrice[];
   readonly #cancellationPolicy: string;
   readonly #houseRules: HouseRules;
   readonly #idempotencyKey?: string;
@@ -143,6 +148,7 @@ export class Booking extends AggregateRoot {
     stay: NightRange;
     guests: number;
     lines: BookingLine[];
+    nightlyPrices: NightPrice[];
     cancellationPolicy: string;
     houseRules: HouseRules;
     idempotencyKey?: string;
@@ -163,6 +169,7 @@ export class Booking extends AggregateRoot {
     this.#stay = fields.stay;
     this.#guests = fields.guests;
     this.#lines = fields.lines;
+    this.#nightlyPrices = fields.nightlyPrices;
     this.#cancellationPolicy = fields.cancellationPolicy;
     this.#houseRules = fields.houseRules;
     this.#idempotencyKey = fields.idempotencyKey;
@@ -232,6 +239,7 @@ export class Booking extends AggregateRoot {
       stay: stay.data,
       guests: snapshot.guests,
       lines: snapshot.lines,
+      nightlyPrices: snapshot.nightlyPrices.map(price => ({ night: price.date, nightlyPrice: price.price })),
       cancellationPolicy: snapshot.cancellationPolicy,
       houseRules: { ...snapshot.houseRules },
       idempotencyKey: snapshot.idempotencyKey,
@@ -272,6 +280,7 @@ export class Booking extends AggregateRoot {
       checkOut: this.#stay.to,
       guests: this.#guests,
       lines: this.#lines.map(line => ({ ...line })),
+      nightlyPrices: this.#nightlyPrices.map(price => ({ date: price.night, price: price.nightlyPrice })),
       total: this.#lines.reduce((sum, line) => sum + line.amount, 0),
       cancellationPolicy: this.#cancellationPolicy,
       houseRules: { ...this.#houseRules },
@@ -426,13 +435,17 @@ export class Booking extends AggregateRoot {
    * `changed` step of its history, made by its traveller, and `BookingDatesChanged`. Its nights are changed by the
    * listing's calendar in the same write.
    */
-  changeDates({ stay, lines }: { stay: NightRange; lines: BookingLine[] }, at: Date = new Date()): IResult {
+  changeDates(
+    { stay, lines, nightlyPrices }: { stay: NightRange; lines: BookingLine[]; nightlyPrices: NightPrice[] },
+    at: Date = new Date(),
+  ): IResult {
     const changeable = this.canChangeDates();
     if (changeable.isFailure()) return changeable;
 
     const previous = this.#stay;
     this.#stay = stay;
     this.#lines = lines.map(line => ({ ...line }));
+    this.#nightlyPrices = nightlyPrices.map(price => ({ ...price }));
     this.#history.push({ status: CHANGED, by: this.#travellerId, at });
     this.#conditions.push(this.currentConditions(at, this.#travellerId));
     this.record(
@@ -571,6 +584,7 @@ export class Booking extends AggregateRoot {
       stay,
       guests,
       lines,
+      nightlyPrices,
       cancellationPolicy,
       houseRules,
       idempotencyKey,
@@ -589,6 +603,7 @@ export class Booking extends AggregateRoot {
       stay,
       guests,
       lines: lines.map(line => ({ ...line })),
+      nightlyPrices: nightlyPrices.map(price => ({ ...price })),
       cancellationPolicy,
       houseRules: { ...houseRules },
       idempotencyKey,

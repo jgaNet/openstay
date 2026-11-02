@@ -21,6 +21,7 @@ type BookingRow = {
   check_out: string;
   guests: number;
   lines: string;
+  nightly_prices: string;
   total: number;
   cancellation_policy: string;
   house_pets: number;
@@ -40,7 +41,7 @@ type BookingRow = {
   payment_due_by: string | null;
 };
 
-const COLUMNS = `id, quote_id, listing_id, host_id, traveller_id, check_in, check_out, guests, lines, total,
+const COLUMNS = `id, quote_id, listing_id, host_id, traveller_id, check_in, check_out, guests, lines, nightly_prices, total,
   cancellation_policy, house_pets, house_smoking, house_events, house_check_in_from, house_check_out_before,
   idempotency_key, status, expires_at, cancelled_by, cancelled_at, refundable, created_at, version, paid_at, payment_due_by`;
 
@@ -98,9 +99,9 @@ export class PostgresBookingRepository implements IBookingRepository {
       if (s.version === 0) {
         await this.db.writer.run(
           `INSERT INTO bookings (id, quote_id, listing_id, host_id, traveller_id, check_in, check_out, guests, lines,
-               total, cancellation_policy, house_pets, house_smoking, house_events, house_check_in_from,
+               nightly_prices, total, cancellation_policy, house_pets, house_smoking, house_events, house_check_in_from,
                house_check_out_before, idempotency_key, status, expires_at, created_at, version, paid_at, payment_due_by)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
           s.id,
           s.quoteId,
           s.listingId,
@@ -110,6 +111,7 @@ export class PostgresBookingRepository implements IBookingRepository {
           s.checkOut,
           s.guests,
           JSON.stringify(s.lines),
+          JSON.stringify(s.nightlyPrices),
           s.total,
           s.cancellationPolicy,
           s.houseRules.pets ? 1 : 0,
@@ -130,12 +132,13 @@ export class PostgresBookingRepository implements IBookingRepository {
       }
 
       const { changes } = await this.db.writer.run(
-        `UPDATE bookings SET check_in = ?, check_out = ?, lines = ?, total = ?, status = ?, cancelled_by = ?,
-             cancelled_at = ?, refundable = ?, paid_at = ?, payment_due_by = ?, version = ?
+        `UPDATE bookings SET check_in = ?, check_out = ?, lines = ?, nightly_prices = ?, total = ?, status = ?,
+             cancelled_by = ?, cancelled_at = ?, refundable = ?, paid_at = ?, payment_due_by = ?, version = ?
            WHERE id = ? AND version = ?`,
         s.checkIn,
         s.checkOut,
         JSON.stringify(s.lines),
+        JSON.stringify(s.nightlyPrices),
         s.total,
         s.status,
         s.cancelledBy ?? null,
@@ -172,6 +175,7 @@ function toSnapshot(row: BookingRow, history: BookingStep[], conditions: Conditi
     checkOut: row.check_out,
     guests: Number(row.guests),
     lines: JSON.parse(row.lines) as BookingLine[],
+    nightlyPrices: JSON.parse(row.nightly_prices) as { date: string; price: number }[],
     total: Number(row.total),
     cancellationPolicy: row.cancellation_policy,
     houseRules: {

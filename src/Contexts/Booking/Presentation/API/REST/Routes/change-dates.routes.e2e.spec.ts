@@ -178,4 +178,38 @@ describe('changing the dates of a booking over the API', () => {
     expect((await call(api, 'POST', `/bookings/${requestedId}/change-dates`, dates, traveller)).status).toBe(409);
     expect((await call(api, 'GET', `/bookings/${requestedId}`, undefined, traveller)).body.status).toBe('requested');
   });
+
+  it('a booking shows the nights of its quote, and a change of dates shows the nights of the new stay', async () => {
+    const { api } = await boot();
+    const host = await tokenFor(api, 'nights-booking-host@example.test', ['host']);
+    const traveller = await tokenFor(api, 'nights-booking-traveller@example.test', ['traveller']);
+    const id = await listing(api, host, 'flexible');
+    const bookingId = (await bookStay(api, traveller, id, inWindow('2030-06-10'), inWindow('2030-06-12'))).body
+      .id as string;
+
+    const booked = await call(api, 'GET', `/bookings/${bookingId}`, undefined, traveller);
+    expect(booked.body.nightlyPrices).toEqual([
+      { date: inWindow('2030-06-10'), price: 10000 },
+      { date: inWindow('2030-06-11'), price: 10000 },
+    ]);
+
+    const moved = await call(
+      api,
+      'POST',
+      `/bookings/${bookingId}/change-dates`,
+      { checkIn: inWindow('2030-06-11'), checkOut: inWindow('2030-06-14') },
+      traveller,
+    );
+    expect(moved.status).toBe(204);
+
+    const read = await call(api, 'GET', `/bookings/${bookingId}`, undefined, traveller);
+    expect(read.body.nightlyPrices).toEqual([
+      { date: inWindow('2030-06-11'), price: 10000 },
+      { date: inWindow('2030-06-12'), price: 10000 },
+      { date: inWindow('2030-06-13'), price: 10000 },
+    ]);
+    const nights = read.body.lines.find((line: { label: string }) => line.label === 'Nights');
+    const added = read.body.nightlyPrices.reduce((sum: number, night: { price: number }) => sum + night.price, 0);
+    expect(added).toBe(nights.amount);
+  });
 });

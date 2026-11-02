@@ -1,4 +1,5 @@
 import { HouseRulesSchema } from '@Contexts/Booking/Presentation/API/REST/Routes/houseRules.schema';
+import { NightlyPricesSchema } from '@Contexts/Booking/Presentation/API/REST/Routes/nightlyPrices.schema';
 
 // The shapes of the body and the answers, by type and by required fields only: whether a quote may be booked, or a key
 // is usable, is the domain's to refuse, with its own name, not the schema's.
@@ -91,6 +92,7 @@ export const BookingResSchema = {
     'checkOut',
     'guests',
     'lines',
+    'nightlyPrices',
     'total',
     'cancellationPolicy',
     'houseRules',
@@ -104,6 +106,7 @@ export const BookingResSchema = {
     checkIn: { type: 'string' },
     checkOut: { type: 'string' },
     guests: { type: 'number' },
+    nightlyPrices: NightlyPricesSchema,
     lines: {
       type: 'array',
       items: {

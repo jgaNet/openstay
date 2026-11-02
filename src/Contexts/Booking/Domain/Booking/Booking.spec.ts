@@ -22,6 +22,7 @@ const requestOf = (overrides: Partial<BookingRequest> = {}): BookingRequest => (
   stay: stay(),
   guests: 2,
   lines,
+  nightlyPrices: [],
   cancellationPolicy: 'moderate',
   houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
   quoteValidUntil: new Date('2030-05-01T10:30:00Z'),
@@ -79,5 +80,18 @@ describe('Booking', () => {
 
     const rebuilt = Booking.fromSnapshot(snapshot);
     expect(rebuilt.toSnapshot()).toEqual(snapshot);
+  });
+
+  it('keeps the nightly prices of its quote, in date order', () => {
+    const nightlyPrices = [
+      { night: '2030-06-01', nightlyPrice: 10000 },
+      { night: '2030-06-02', nightlyPrice: 15000 },
+    ];
+    const booking = Booking.confirm(requestOf({ nightlyPrices }));
+
+    expect(booking.data!.toSnapshot().nightlyPrices).toEqual([
+      { date: '2030-06-01', price: 10000 },
+      { date: '2030-06-02', price: 15000 },
+    ]);
   });
 });

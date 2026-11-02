@@ -15,8 +15,8 @@ export class PostgresQuoteRepository implements IQuoteRepository {
       await this.db.writer.run(
         `INSERT INTO quotes (id, listing_id, traveller_id, check_in, check_out, guests, nights, lines, total,
              cancellation_policy, house_pets, house_smoking, house_events, house_check_in_from, house_check_out_before,
-             created_at, valid_until, promotion_code)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             created_at, valid_until, promotion_code, nightly_prices)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         s.id,
         s.listingId,
         s.travellerId,
@@ -35,6 +35,7 @@ export class PostgresQuoteRepository implements IQuoteRepository {
         s.createdAt,
         s.validUntil,
         s.code,
+        JSON.stringify(s.nightlyPrices),
       );
       return Result.ok();
     } catch (error) {

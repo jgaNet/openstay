@@ -1,5 +1,6 @@
 import { IBookingQueries } from '@Contexts/Booking/Application/Ports/IBookingQueries';
 import { BookingView } from '@Contexts/Booking/Application/ReadModel/BookingView';
+import { NightlyPriceView } from '@Contexts/Booking/Application/ReadModel/NightlyPriceView';
 import { BookingHistoryView } from '@Contexts/Booking/Application/ReadModel/BookingHistoryView';
 import { BookingConditionsView } from '@Contexts/Booking/Application/ReadModel/BookingConditionsView';
 import { BookingLine } from '@Contexts/Booking/Domain/Booking/Booking';
@@ -20,6 +21,7 @@ type BookingViewRow = {
   check_out: string;
   guests: number;
   lines: string;
+  nightly_prices: string;
   total: number;
   cancellation_policy: string;
   house_pets: number;
@@ -35,7 +37,7 @@ type BookingViewRow = {
   payment_due_by: string | null;
 };
 
-const COLUMNS = `id, listing_id, traveller_id, host_id, check_in, check_out, guests, lines, total, cancellation_policy,
+const COLUMNS = `id, listing_id, traveller_id, host_id, check_in, check_out, guests, lines, nightly_prices, total, cancellation_policy,
   house_pets, house_smoking, house_events, house_check_in_from, house_check_out_before,
   status, expires_at, cancelled_by, cancelled_at, refundable, payment_due_by`;
 
@@ -144,6 +146,7 @@ function toView(row: BookingViewRow, at: Date): BookingView {
     checkOut: row.check_out,
     guests: Number(row.guests),
     lines: JSON.parse(row.lines) as BookingLine[],
+    nightlyPrices: JSON.parse(row.nightly_prices) as NightlyPriceView[],
     total: Number(row.total),
     cancellationPolicy: row.cancellation_policy,
     houseRules: {

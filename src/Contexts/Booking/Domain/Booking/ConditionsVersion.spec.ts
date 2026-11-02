@@ -20,6 +20,7 @@ const requestOf = (overrides: Partial<BookingRequest> = {}): BookingRequest => (
   stay: range('2030-06-01', '2030-06-03'),
   guests: 2,
   lines,
+  nightlyPrices: [],
   cancellationPolicy: 'moderate',
   houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
   quoteValidUntil: new Date('2030-05-01T10:30:00Z'),
@@ -60,7 +61,11 @@ describe('Booking conditions versions', () => {
     const before = booked.data.toSnapshot().conditions[0];
 
     const changed = booked.data.changeDates(
-      { stay: range('2030-07-01', '2030-07-05'), lines: [{ label: 'Nights', for: 'host', amount: 40000 }] },
+      {
+        stay: range('2030-07-01', '2030-07-05'),
+        lines: [{ label: 'Nights', for: 'host', amount: 40000 }],
+        nightlyPrices: [],
+      },
       new Date('2030-05-02T09:00:00Z'),
     );
     expect(changed.isFailure()).toBe(false);
@@ -82,7 +87,10 @@ describe('Booking conditions versions', () => {
   it('keeps every version through a snapshot, and hands out copies of them', () => {
     const booked = Booking.confirm(requestOf());
     if (booked.isFailure()) throw booked.error;
-    booked.data.changeDates({ stay: range('2030-07-01', '2030-07-05'), lines }, new Date('2030-05-02T09:00:00Z'));
+    booked.data.changeDates(
+      { stay: range('2030-07-01', '2030-07-05'), lines, nightlyPrices: [] },
+      new Date('2030-05-02T09:00:00Z'),
+    );
 
     const copy = Booking.fromSnapshot(booked.data.toSnapshot());
     expect(copy.toSnapshot().conditions).toEqual(booked.data.toSnapshot().conditions);

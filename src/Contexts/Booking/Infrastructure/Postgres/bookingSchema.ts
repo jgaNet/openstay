@@ -42,6 +42,7 @@ export const bookingSchema = `
     version BIGINT NOT NULL,
     UNIQUE (traveller_id, idempotency_key)
   );
+  ALTER TABLE bookings ADD COLUMN IF NOT EXISTS nightly_prices TEXT NOT NULL DEFAULT '[]';
   CREATE INDEX IF NOT EXISTS bookings_by_traveller ON bookings (traveller_id, created_at);
   CREATE INDEX IF NOT EXISTS bookings_by_listing ON bookings (listing_id, created_at);
   CREATE INDEX IF NOT EXISTS bookings_unpaid_by_deadline ON bookings (status, payment_due_by);

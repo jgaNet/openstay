@@ -1,6 +1,7 @@
 import { IQuoteQueries } from '@Contexts/Booking/Application/Ports/IQuoteQueries';
 import { QuoteView } from '@Contexts/Booking/Application/ReadModel/QuoteView';
 import { TravellerQuoteView } from '@Contexts/Booking/Application/ReadModel/TravellerQuoteView';
+import { NightlyPriceView } from '@Contexts/Booking/Application/ReadModel/NightlyPriceView';
 import { isValidAt, QuoteLine } from '@Contexts/Booking/Domain/Quote/Quote';
 
 import type { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
@@ -23,6 +24,7 @@ type QuoteRow = {
   house_check_out_before: string;
   valid_until: string;
   promotion_code: string | null;
+  nightly_prices: string;
 };
 
 type TravellerQuoteRow = {
@@ -61,7 +63,7 @@ export class PostgresQuoteQueries implements IQuoteQueries {
     const row = (await this.db.reader.get(
       `SELECT id, listing_id, traveller_id, check_in, check_out, guests, nights, lines, total,
            cancellation_policy, house_pets, house_smoking, house_events, house_check_in_from, house_check_out_before,
-           valid_until, promotion_code
+           valid_until, promotion_code, nightly_prices
          FROM quotes WHERE id = ?`,
       id,
     )) as QuoteRow | undefined;
@@ -79,6 +81,7 @@ function toView(row: QuoteRow): QuoteView {
     guests: Number(row.guests),
     nights: Number(row.nights),
     lines: JSON.parse(row.lines) as QuoteLine[],
+    nightlyPrices: JSON.parse(row.nightly_prices) as NightlyPriceView[],
     total: Number(row.total),
     cancellationPolicy: row.cancellation_policy,
     houseRules: {

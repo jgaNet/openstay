@@ -295,4 +295,27 @@ describe('the quotes API', () => {
     const after = await call(api, 'GET', `/quotes/${week.body.id}`, undefined, traveller);
     expect(after.body.lines).toEqual(kept.body.lines);
   });
+
+  it('shows each night of a quote with the price it priced that night at, in date order, and the nights add up to the Nights line', async () => {
+    const api = await boot();
+    const host = await tokenFor(api, 'nights-host@example.test', ['host']);
+    const traveller = await tokenFor(api, 'nights-traveller@example.test', ['traveller']);
+    const id = await listing(api, host);
+
+    const set = { from: inWindow('2030-06-02'), to: inWindow('2030-06-04'), nightlyPrice: 15000 };
+    expect((await call(api, 'POST', `/listings/${id}/seasonal-prices`, set, host)).status).toBe(204);
+
+    const asked = await quoteStay(api, traveller, id);
+    expect(asked.status).toBe(201);
+    const read = await call(api, 'GET', `/quotes/${asked.body.id}`, undefined, traveller);
+
+    expect(read.body.nightlyPrices).toEqual([
+      { date: inWindow('2030-06-01'), price: 10000 },
+      { date: inWindow('2030-06-02'), price: 15000 },
+      { date: inWindow('2030-06-03'), price: 15000 },
+    ]);
+    const nights = read.body.lines.find((line: { label: string }) => line.label === 'Nights');
+    const added = read.body.nightlyPrices.reduce((sum: number, night: { price: number }) => sum + night.price, 0);
+    expect(added).toBe(nights.amount);
+  });
 });

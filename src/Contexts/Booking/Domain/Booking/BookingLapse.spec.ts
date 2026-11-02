@@ -15,6 +15,7 @@ const requestOf = (overrides: Partial<BookingRequest> = {}): BookingRequest => (
   stay: stay(),
   guests: 2,
   lines: [{ label: 'Nights', for: 'host', amount: 20000 }],
+  nightlyPrices: [],
   cancellationPolicy: 'moderate',
   houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
   quoteValidUntil: new Date('2030-05-01T10:30:00Z'),

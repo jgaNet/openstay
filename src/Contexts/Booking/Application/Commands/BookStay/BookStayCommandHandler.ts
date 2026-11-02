@@ -79,6 +79,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
       stay: stay.data,
       guests: quote.guests,
       lines: quote.lines,
+      nightlyPrices: quote.nightlyPrices.map(price => ({ night: price.date, nightlyPrice: price.price })),
       cancellationPolicy: quote.cancellationPolicy,
       houseRules: quote.houseRules,
       quoteValidUntil: new Date(quote.validUntil),

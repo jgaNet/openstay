@@ -165,4 +165,19 @@ describe('a quote and the booking window of the listing', () => {
     const result = quoteOf({ at: earlier, terms: terms({ bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 517 } }) });
     expect(result.isSuccess()).toBe(true);
   });
+
+  it('gives each night its own price, in date order, and the prices of the nights add up to the Nights line', () => {
+    const season = everyNight(10000).map(price =>
+      price.night === '2030-06-02' ? { ...price, nightlyPrice: 15000 } : price,
+    );
+    const snapshot = quoteOf({ terms: terms({ nightlyPrices: season }) }).data!.toSnapshot();
+
+    expect(snapshot.nightlyPrices).toEqual([
+      { date: '2030-06-01', price: 10000 },
+      { date: '2030-06-02', price: 15000 },
+      { date: '2030-06-03', price: 10000 },
+    ]);
+    const nights = snapshot.lines.find(line => line.label === 'Nights');
+    expect(snapshot.nightlyPrices.reduce((sum, night) => sum + night.price, 0)).toBe(nights?.amount);
+  });
 });
