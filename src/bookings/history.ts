@@ -2,20 +2,26 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { BookingStatus } from './bookings';
 
 /**
- * One change of a booking's state: the state it changed to, the account that made the change (`null` when nobody
- * did), and when it happened.
+ * What a history entry records: a state a booking changed to, or `changed` when its dates were changed while it stayed
+ * confirmed. The booking's own status is never `changed`.
+ */
+export type HistoryStatus = BookingStatus | 'changed';
+
+/**
+ * One change of a booking: the state it changed to (or its dates changed, `changed`), the account that made the change
+ * (`null` when nobody did), and when it happened.
  */
 export interface HistoryEntry {
-  status: BookingStatus;
+  status: HistoryStatus;
   by: string | null;
   at: string;
 }
 
-/** Writes a change of a booking's state to its history. Call it in the transaction that makes the change. */
+/** Writes a change of a booking to its history. Call it in the transaction that makes the change. */
 export function recordStatus(
   database: DatabaseSync,
   bookingId: string,
-  status: BookingStatus,
+  status: HistoryStatus,
   by: string | null,
   at: string,
 ): void {
@@ -28,6 +34,6 @@ export function recordStatus(
 export function historyOf(database: DatabaseSync, bookingId: string): HistoryEntry[] {
   const rows = database
     .prepare('SELECT status, by_account, at FROM booking_history WHERE booking_id = ? ORDER BY seq')
-    .all(bookingId) as unknown as { status: BookingStatus; by_account: string | null; at: string }[];
+    .all(bookingId) as unknown as { status: HistoryStatus; by_account: string | null; at: string }[];
   return rows.map(row => ({ status: row.status, by: row.by_account, at: row.at }));
 }

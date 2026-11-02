@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { DAY_MS, dayOf } from '../dates';
-import { nightsOf } from '../listings/calendar';
+import { checkRange, nightsOf } from '../listings/calendar';
 import { CancellationPolicy, Listings } from '../listings/listings';
 import { Refusal } from '../errors';
 import { HouseRules } from '../listings/house-rules';
 import { Notice, Notices } from '../notices/notices';
-import { Quotes, QuoteLine } from '../quotes/quotes';
+import { priceStay, Quotes, QuoteLine } from '../quotes/quotes';
 import { inTransaction } from '../transactions';
 import { Canceller, refundableOf } from './cancellation';
 import { expireRequests } from './expiry';
@@ -303,6 +303,59 @@ export class Bookings {
       'IMMEDIATE',
     );
     return this.get(id, viewerId);
+  }
+
+  /**
+   * Changes the dates of a confirmed booking to a new stay with the same guests. Only its traveller may: anyone else who
+   * may see the booking gets a 403, and anyone else a 404. A booking that is not confirmed is refused (409), and so is a
+   * new stay a quote for those dates would refuse (see `priceStay`), or one on a listing that is not published.
+   *
+   * The nights the booking holds are its own: they are free while the new stay is checked, so a new stay may keep some
+   * of them, and the nights it does not keep are free afterwards. The new stay is priced at the listing's terms of now,
+   * and its lines and total replace the booking's. The cancellation policy and the house rules stay the booking's own.
+   * The change is a `changed` step of the history, by its traveller. No notice is sent: the host is not told again.
+   * A refused change changes nothing. Answers the booking as it now stands.
+   */
+  changeDates(id: string, travellerId: string, stay: { checkIn: string; checkOut: string }): Booking {
+    inTransaction(
+      this.database,
+      () => {
+        const now = Date.now();
+        expireRequests(this.database, now);
+        const row = this.database
+          .prepare('SELECT * FROM bookings WHERE id = ? AND (traveller_id = ? OR host_id = ?)')
+          .get(id, travellerId, travellerId) as unknown as Row | undefined;
+        if (!row) {
+          throw new Refusal(404, 'there is no such booking');
+        }
+        if (row.traveller_id !== travellerId) {
+          throw new Refusal(403, 'only the traveller of a booking changes its dates');
+        }
+        if (statusAt(row, now) !== 'confirmed') {
+          throw new Refusal(409, 'only a confirmed booking can change its dates');
+        }
+        const range = checkRange({ from: stay.checkIn, to: stay.checkOut }, 422);
+        const listing = this.listings.find(row.listing_id);
+        if (listing?.status !== 'published') {
+          throw new Refusal(409, 'the listing is not published');
+        }
+        // The booking's own nights are free while the new stay is checked. A refusal rolls this back with the rest.
+        this.database.prepare('DELETE FROM booked_nights WHERE booking_id = ?').run(id);
+        const priced = priceStay(this.listings, listing, range, row.guests);
+        this.database
+          .prepare('UPDATE bookings SET check_in = ?, check_out = ?, lines = ?, total = ? WHERE id = ?')
+          .run(range.from, range.to, JSON.stringify(priced.lines), priced.total, id);
+        const holdNight = this.database.prepare(
+          'INSERT INTO booked_nights (listing_id, night, booking_id) VALUES (?, ?, ?)',
+        );
+        for (const night of nightsOf(range)) {
+          holdNight.run(listing.id, night, id);
+        }
+        recordStatus(this.database, id, 'changed', travellerId, new Date(now).toISOString());
+      },
+      'IMMEDIATE',
+    );
+    return this.get(id, travellerId);
   }
 
   /** The booking, when `viewerId` is its traveller or its host. Anyone else, or an unknown id, gets a 404. */

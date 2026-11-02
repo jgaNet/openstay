@@ -11,10 +11,16 @@ const bookingSchema = {
   properties: { quoteId: { type: 'string' } },
 } as const;
 
+const changeDatesSchema = {
+  type: 'object',
+  required: ['checkIn', 'checkOut'],
+  properties: { checkIn: { type: 'string' }, checkOut: { type: 'string' } },
+} as const;
+
 /**
  * The booking routes. Anyone signed in may book from their own quote, and reads the bookings they made or host;
  * a host reads the bookings of a listing they own, and accepts or declines the requests on it. The traveller or the host
- * of a confirmed booking may cancel it.
+ * of a confirmed booking may cancel it, and its traveller may change its dates.
  */
 export async function bookingRoutes(
   app: FastifyInstance,
@@ -65,6 +71,15 @@ export async function bookingRoutes(
   app.post<{ Params: { id: string } }>('/bookings/:id/cancel', { preValidation: signedIn }, async (request, reply) => {
     return reply.code(200).send(bookings.cancel(request.params.id, request.account!.id));
   });
+
+  // The traveller changes the dates of a confirmed stay: the new stay is priced and replaces the lines and total. Answers the booking as it now stands.
+  app.post<{ Params: { id: string }; Body: { checkIn: string; checkOut: string } }>(
+    '/bookings/:id/change-dates',
+    { schema: { body: changeDatesSchema }, preValidation: signedIn },
+    async (request, reply) => {
+      return reply.code(200).send(bookings.changeDates(request.params.id, request.account!.id, request.body));
+    },
+  );
 
   app.get<{ Params: { id: string } }>('/listings/:id/bookings', { preValidation: signedIn }, async (request, reply) => {
     const hostId = request.account!.id;

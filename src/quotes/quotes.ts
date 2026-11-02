@@ -4,7 +4,7 @@ import { DAY_MS, dayOf, daysFromToday, nightsBetween } from '../dates';
 import { Refusal } from '../errors';
 import { dayNameOf } from '../listings/arrival-days';
 import { inBookingWindow } from '../listings/booking-window';
-import { checkRange } from '../listings/calendar';
+import { checkRange, NightRange } from '../listings/calendar';
 import { HouseRules } from '../listings/house-rules';
 import { CancellationPolicy, Listing, Listings } from '../listings/listings';
 
@@ -121,6 +121,69 @@ export function priceLines(
   return { lines, total };
 }
 
+/** A stay checked and priced: its nights, and its lines and total at the listing's terms of the time it was priced. */
+export interface PricedStay {
+  nights: number;
+  lines: QuoteLine[];
+  total: number;
+}
+
+/**
+ * Checks a stay of a published listing for `guests` guests and prices it. This is what a quote for the stay gives, and
+ * what a booking whose dates change is given for its new stay. Refused when the guests are fewer than 1 or more than the
+ * listing takes, the check-in is before today, the stay starts with less notice or further ahead than the booking window
+ * takes, its check-in or check-out falls on a day the arrival days do not take, its length is outside the stay limits, or
+ * one of its nights is blocked or booked. The range must be checked already (see `checkRange`), and the listing published:
+ * the caller checks both. A booked night is read from the database as it stands, so a booking changing its dates frees its
+ * own nights before it calls this.
+ */
+export function priceStay(listings: Listings, listing: Listing, range: NightRange, guests: number): PricedStay {
+  if (!Number.isSafeInteger(guests) || guests < 1) {
+    throw new Refusal(422, 'the guests are at least 1');
+  }
+  if (guests > listing.capacity) {
+    throw new Refusal(422, `the listing takes ${listing.capacity} guests at most`);
+  }
+  const today = Math.floor(Date.now() / DAY_MS) * DAY_MS;
+  if ((dayOf(range.from) ?? NaN) < today) {
+    throw new Refusal(422, 'the check-in is before today');
+  }
+  const days = daysFromToday(dayOf(range.from) ?? NaN);
+  const { minNoticeDays, maxAdvanceDays } = listing.bookingWindow;
+  if (!inBookingWindow(listing.bookingWindow, days)) {
+    throw new Refusal(
+      422,
+      `the listing takes stays starting from ${minNoticeDays} to ${maxAdvanceDays} days from today, not ${days}`,
+    );
+  }
+  const checkInDay = dayNameOf(dayOf(range.from) ?? NaN);
+  const checkOutDay = dayNameOf(dayOf(range.to) ?? NaN);
+  if (!listing.arrivalDays.checkInDays.includes(checkInDay)) {
+    throw new Refusal(
+      422,
+      `the listing takes stays starting on ${listing.arrivalDays.checkInDays.join(', ')}, not on ${checkInDay}`,
+    );
+  }
+  if (!listing.arrivalDays.checkOutDays.includes(checkOutDay)) {
+    throw new Refusal(
+      422,
+      `the listing takes stays ending on ${listing.arrivalDays.checkOutDays.join(', ')}, not on ${checkOutDay}`,
+    );
+  }
+  const nights = nightsBetween(range.from, range.to);
+  if (nights < listing.minNights || nights > listing.maxNights) {
+    throw new Refusal(
+      422,
+      `the listing takes stays from ${listing.minNights} to ${listing.maxNights} nights, not ${nights}`,
+    );
+  }
+  if (listings.hasUnavailableNight(listing.id, range)) {
+    throw new Refusal(409, 'one of the nights cannot be booked');
+  }
+  const nightPrices = listings.nightPrices(listing, range).map(night => night.nightlyPrice);
+  return { nights, ...priceLines(listing, guests, nightPrices) };
+}
+
 /**
  * The quotes the application gives, in the database it was given. A quote is a snapshot: once made, it is
  * read back exactly as it was, whatever the host changes afterwards. Only the traveller who asked reads it.
@@ -134,10 +197,8 @@ export class Quotes {
 
   /**
    * Makes a quote for a traveller and answers its id. Refused when the listing is not published, the traveller
-   * hosts it, the guests are more than it takes, the check-in is before today, one of the nights is blocked, the
-   * stay is outside the listing's stay limits, it starts with less notice or further ahead than its booking window
-   * takes, or its check-in or check-out falls on a day the listing's arrival days do not take. A listing the traveller
-   * may not see is a 404, as it is elsewhere.
+   * hosts it, or the stay is refused as `priceStay` refuses it. A listing the traveller may not see is a 404, as it is
+   * elsewhere.
    */
   create(travellerId: string, input: QuoteInput): string {
     const range = checkRange({ from: input.checkIn, to: input.checkOut }, 422);
@@ -148,55 +209,7 @@ export class Quotes {
     if (listing.hostId === travellerId) {
       throw new Refusal(403, 'the host of a listing cannot quote its own stay');
     }
-    const { guests } = input;
-    if (!Number.isSafeInteger(guests) || guests < 1) {
-      throw new Refusal(422, 'the guests are at least 1');
-    }
-    if (guests > listing.capacity) {
-      throw new Refusal(422, `the listing takes ${listing.capacity} guests at most`);
-    }
-    const today = Math.floor(Date.now() / DAY_MS) * DAY_MS;
-    if ((dayOf(range.from) ?? NaN) < today) {
-      throw new Refusal(422, 'the check-in is before today');
-    }
-    const days = daysFromToday(dayOf(range.from) ?? NaN);
-    const { minNoticeDays, maxAdvanceDays } = listing.bookingWindow;
-    if (!inBookingWindow(listing.bookingWindow, days)) {
-      throw new Refusal(
-        422,
-        `the listing takes stays starting from ${minNoticeDays} to ${maxAdvanceDays} days from today, not ${days}`,
-      );
-    }
-    const checkInDay = dayNameOf(dayOf(range.from) ?? NaN);
-    const checkOutDay = dayNameOf(dayOf(range.to) ?? NaN);
-    if (!listing.arrivalDays.checkInDays.includes(checkInDay)) {
-      throw new Refusal(
-        422,
-        `the listing takes stays starting on ${listing.arrivalDays.checkInDays.join(', ')}, not on ${checkInDay}`,
-      );
-    }
-    if (!listing.arrivalDays.checkOutDays.includes(checkOutDay)) {
-      throw new Refusal(
-        422,
-        `the listing takes stays ending on ${listing.arrivalDays.checkOutDays.join(', ')}, not on ${checkOutDay}`,
-      );
-    }
-    const nights = nightsBetween(range.from, range.to);
-    if (nights < listing.minNights || nights > listing.maxNights) {
-      throw new Refusal(
-        422,
-        `the listing takes stays from ${listing.minNights} to ${listing.maxNights} nights, not ${nights}`,
-      );
-    }
-    if (this.listings.hasUnavailableNight(listing.id, range)) {
-      throw new Refusal(409, 'one of the nights cannot be booked');
-    }
-
-    const { lines, total } = priceLines(
-      listing,
-      guests,
-      this.listings.nightPrices(listing, range).map(night => night.nightlyPrice),
-    );
+    const { nights, lines, total } = priceStay(this.listings, listing, range, input.guests);
     const now = Date.now();
     const id = randomUUID();
     this.database
@@ -211,7 +224,7 @@ export class Quotes {
         listing.id,
         range.from,
         range.to,
-        guests,
+        input.guests,
         nights,
         JSON.stringify(lines),
         total,
