@@ -10,6 +10,8 @@ import { listingsWiring } from '@Contexts/Listings/module.local';
 import { SqliteListingQueries } from '@Contexts/Listings/Infrastructure/SqliteListingQueries';
 import { bookingWiring } from '@Contexts/Booking/module.local';
 import { notificationsWiring } from '@Contexts/Notifications/module.local';
+import { localPaymentsModule } from '@Contexts/Payments/module.local';
+import { localPricingModule } from '@Contexts/Pricing/module.local';
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
 import { accountRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/accounts.routes';
 import { organisationRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/organisations.routes';
@@ -116,6 +118,8 @@ export async function createApplication({
     .registerModule(accounts.module)
     .registerModule(listings.module)
     .registerModule(booking)
+    .registerModule(localPaymentsModule)
+    .registerModule(localPricingModule)
     .registerRoutes('/operations', operationRoutes, { operationsModule: tracker.module })
     .registerRoutes('/', accountRoutes, { accountsModule: accounts.module })
     .registerRoutes('/', organisationRoutes, { accountsModule: accounts.module })

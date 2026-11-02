@@ -50,6 +50,22 @@ subdomains:
       it to its outcome is plumbing any asynchronous application needs, and has no domain of its own.
     contexts:
       - Tracker
+  - id: money
+    name: Money
+    kind: supporting
+    why: >-
+      Taking a traveller's payment, refunding it and paying the host through a provider, once each, whatever the
+      provider's webhooks do: necessary, exacting, and the same in any marketplace that takes no commission.
+    contexts:
+      - Payments
+  - id: pricing
+    name: Pricing
+    kind: supporting
+    why: >-
+      What each night of a stay costs, and which discount applies: rules that grow with every pricing idea a host
+      has, and change for their own reasons.
+    contexts:
+      - Pricing
 contexts:
   - id: Tracker
     purpose: >-
@@ -134,6 +150,37 @@ contexts:
         meaning: one message owed to one person, with a body fixed when it is made.
       - term: Delivery
         meaning: the attempts to have a notice accepted by the outside service.
+  - id: Payments
+    purpose: >-
+      Money through the payment provider: what a booking owes and was paid, refunds, payouts to hosts, the ledger
+      of every movement the provider confirmed, disputes, reconciliation and receipts. It believes the provider,
+      and only the provider.
+    language:
+      - term: Payment
+        meaning: what a traveller pays for one booking through the provider; due, under way, waiting for the traveller's action, paid, or declared by the host.
+      - term: Refund
+        meaning: money going back to a traveller, owed, pending at the provider, then refunded.
+      - term: Payout
+        meaning: money paid to a host's account, pending then paid, never twice for what it carries.
+      - term: Payout account
+        meaning: a host's account at the provider; pending, enabled or disabled, as the provider says.
+      - term: Ledger
+        meaning: every movement of money the provider confirmed, with when it happened.
+      - term: Dispute
+        meaning: a payment the traveller's bank takes back, open until won or lost.
+      - term: Receipt
+        meaning: the numbered record of a payment or a refund that succeeded; numbers run with no gap.
+  - id: Pricing
+    purpose: >-
+      What a stay costs, night by night, and which discount applies. Declared by the J4 session; the prices move
+      here from Listings at feature 41, as an architecture task.
+    language:
+      - term: Nightly price
+        meaning: what one night costs, from a season or the listing's base price.
+      - term: Discount
+        meaning: a percentage off the nights of a stay; the largest that applies, only.
+      - term: Promotion code
+        meaning: a host's code giving a discount, with a number of uses that never goes below zero.
 relationships:
   - upstream: Accounts
     downstream: Listings
@@ -177,3 +224,90 @@ relationships:
       what happened in its public words; Notifications owes the notice and delivers it, which keeps an unreliable
       outside system out of the core's transactions. Carried by the integration events BookingConfirmed and
       BookingRequested (SharedKernel), read by Notifications through an anti-corruption handler (ADR 12).
+  - upstream: Booking
+    downstream: Payments
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    planned: true
+    why: >-
+      A confirmed booking owes its total, a cancelled one is refunded what it says is refundable, a lapsed one
+      owes nothing more. Booking says so in its public words; Payments turns each into money through the
+      provider, which keeps an unreliable outside system out of the core's transactions (J4 session, U1, U2).
+  - upstream: Payments
+    downstream: Booking
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    planned: true
+    why: >-
+      A booking that is paid no longer lapses: Booking keeps "paid" as a fact of its own, from Payments' public
+      word, so that the lapse stays Booking's rule (J4 session, U2).
+  - upstream: Payments
+    downstream: Booking
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    planned: true
+    why: >-
+      A booking shows its payment; Booking asks Payments in its own words, through a port it owns, answered from
+      Payments' read model (J4 session, U2).
+  - upstream: Accounts
+    downstream: Payments
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    planned: true
+    why: >-
+      Only administrators reconcile, and only a host has a payout account; both are Accounts' facts, asked
+      through ports Payments owns (J4 session, U6).
+  - upstream: Pricing
+    downstream: Booking
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    planned: true
+    why: >-
+      A quote's price lines come from Pricing from feature 41 on, through a port Booking owns (J4 session, U8).
+  - upstream: Listings
+    downstream: Pricing
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    planned: true
+    why: >-
+      Only a listing's host (or a manager of its organisation) prices it; Pricing asks Listings whose listing it
+      is, through a port it owns (J4 session, U8).
+  - upstream: Booking
+    downstream: Accounts
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    planned: true
+    why: >-
+      A traveller's export gathers their bookings, and closing an account is refused while a stay is to come;
+      Accounts asks Booking through ports it owns (J4 session, features 49 and 50).
+  - upstream: Payments
+    downstream: Accounts
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    planned: true
+    why: >-
+      A traveller's export gathers their receipts; Accounts asks Payments through a port it owns (feature 49).
+  - upstream: Listings
+    downstream: Payments
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    planned: true
+    why: >-
+      A host or a manager of the listing's organisation refunds a booking and declares a direct payment; whose
+      listing it is and who acts for it are Listings' facts, asked through a port Payments owns (features 32, 36).
+  - upstream: Accounts
+    downstream: Listings
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    planned: true
+    why: >-
+      A closed account's listings are archived and its favourites forgotten; Accounts says the account closed,
+      in its public words (feature 50).
+  - upstream: Accounts
+    downstream: Booking
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    planned: true
+    why: >-
+      A closed account's holds are released and its contact never shown again; Accounts says the account closed
+      (feature 50).
