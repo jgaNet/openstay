@@ -10,7 +10,8 @@ import type { ProviderEvent } from './webhooks';
 /**
  * A booking's payment as the booking shows it: `due` while the booking owes its total, `pending` while a payment of it is
  * under way, `requires_action` while the provider waits for the traveller to act, and `paid` once the provider has said so.
- * `fee` is what the provider charged for the paid payment, and 0 until then. `actionUrl` is given only with `requires_action`:
+ * `fee` is what the provider charged for the paid payment, and 0 until then. `refunded` is the amount refunded so far, the
+ * refunds the provider has said succeeded, and 0 until then. `actionUrl` is given only with `requires_action`:
  * the page the traveller acts on, as the provider gave it. `dueBy` is the time the booking owes its payment by, given while
  * the booking is confirmed or has lapsed.
  */
@@ -18,6 +19,7 @@ export interface BookingPayment {
   status: 'due' | 'pending' | 'requires_action' | 'paid';
   amount: number;
   fee: number;
+  refunded: number;
   actionUrl?: string;
   dueBy?: string;
 }
@@ -39,17 +41,20 @@ interface PaymentRow {
   fee: number | null;
   pay_url: string;
   action_url: string | null;
+  refunded: number;
 }
 
 /**
  * The payment of a booking that counts now: the newest one that is not failed. At most one such payment exists at a
- * time, so this is the payment under way or the one paid.
+ * time, so this is the payment under way or the one paid. `refunded` is what the provider has said was refunded of it.
  */
 function currentPayment(database: DatabaseSync, bookingId: string): PaymentRow | undefined {
   return database
     .prepare(
-      `SELECT id, status, amount, fee, pay_url, action_url FROM payments
-        WHERE booking_id = ? AND status <> 'failed' ORDER BY attempt DESC LIMIT 1`,
+      `SELECT p.id, p.status, p.amount, p.fee, p.pay_url, p.action_url,
+              (SELECT COALESCE(SUM(r.amount), 0) FROM refunds AS r WHERE r.payment_id = p.id AND r.status = 'succeeded') AS refunded
+         FROM payments AS p
+        WHERE p.booking_id = ? AND p.status <> 'failed' ORDER BY p.attempt DESC LIMIT 1`,
     )
     .get(bookingId) as PaymentRow | undefined;
 }
@@ -75,16 +80,16 @@ export function bookingPaymentOf(
   const row = currentPayment(database, bookingId);
   const due = dueBy === undefined ? {} : { dueBy };
   if (row?.status === 'paid') {
-    return { status: 'paid', amount: row.amount, fee: row.fee!, ...due };
+    return { status: 'paid', amount: row.amount, fee: row.fee!, refunded: row.refunded, ...due };
   }
   if (row?.status === 'pending' && row.action_url !== null) {
-    return { status: 'requires_action', amount: row.amount, fee: 0, actionUrl: row.action_url, ...due };
+    return { status: 'requires_action', amount: row.amount, fee: 0, refunded: 0, actionUrl: row.action_url, ...due };
   }
   if (row?.status === 'pending') {
-    return { status: 'pending', amount: row.amount, fee: 0, ...due };
+    return { status: 'pending', amount: row.amount, fee: 0, refunded: 0, ...due };
   }
   if (bookingStatus === 'confirmed') {
-    return { status: 'due', amount: total, fee: 0, ...due };
+    return { status: 'due', amount: total, fee: 0, refunded: 0, ...due };
   }
   return null;
 }

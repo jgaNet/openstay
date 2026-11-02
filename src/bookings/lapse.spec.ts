@@ -183,7 +183,7 @@ describe('a booking that is not paid in time', () => {
     const read = await readBooking(guest.token, id);
     const dueBy = Date.parse(read.body.payment.dueBy);
 
-    expect(read.body.payment).toEqual({ status: 'due', amount: 38500, fee: 0, dueBy: expect.any(String) });
+    expect(read.body.payment).toEqual({ status: 'due', amount: 38500, fee: 0, refunded: 0, dueBy: expect.any(String) });
     expect(dueBy).toBeGreaterThanOrEqual(before + 600_000 - 1000);
     expect(dueBy).toBeLessThanOrEqual(Date.now() + 600_000);
   });
@@ -268,7 +268,13 @@ describe('a booking that is not paid in time', () => {
     const repeated = await pay(guest.token, id);
 
     expect(read.body.status).toBe('lapsed');
-    expect(read.body.payment).toEqual({ status: 'pending', amount: 38500, fee: 0, dueBy: expect.any(String) });
+    expect(read.body.payment).toEqual({
+      status: 'pending',
+      amount: 38500,
+      fee: 0,
+      refunded: 0,
+      dueBy: expect.any(String),
+    });
     expect(repeated.status).toBe(409);
   });
 
@@ -306,7 +312,13 @@ describe('a booking that is not paid in time', () => {
     const read = await readBooking(guest.token, id);
 
     expect(read.body.status).toBe('confirmed');
-    expect(read.body.payment).toEqual({ status: 'paid', amount: 38500, fee: 1234, dueBy: expect.any(String) });
+    expect(read.body.payment).toEqual({
+      status: 'paid',
+      amount: 38500,
+      fee: 1234,
+      refunded: 0,
+      dueBy: expect.any(String),
+    });
     expect(provider.refunds()).toHaveLength(0);
   });
 
@@ -333,7 +345,13 @@ describe('a booking that is not paid in time', () => {
     expect((await deliver(succeeded(paymentId, 1234))).status).toBe(200);
     const read = await readBooking(guest.token, id);
     expect(read.body.status).toBe('lapsed');
-    expect(read.body.payment).toEqual({ status: 'paid', amount: 38500, fee: 1234, dueBy: expect.any(String) });
+    expect(read.body.payment).toEqual({
+      status: 'paid',
+      amount: 38500,
+      fee: 1234,
+      refunded: 0,
+      dueBy: expect.any(String),
+    });
 
     await app!.runJobs();
 

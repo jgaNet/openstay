@@ -19,6 +19,7 @@ import { BookingEvent, readBookingHistory, recordBookingEvent } from './history'
 import { BookingConditions, keepBookingConditions, readBookingConditions } from './conditions';
 import { Notices } from '../notices/notices';
 import { BookingPayment, bookingPaymentOf, hasPaymentUnderWayOrPaid } from '../payments/booking-payments';
+import { refundStatusOf } from '../payments/refunds';
 
 const MAX_IDEMPOTENCY_KEY_LENGTH = 255;
 
@@ -61,7 +62,7 @@ export interface Booking {
   expiresAt?: string;
   /** Who cancelled the booking, when, and what is owed back. Only a cancelled booking has it. */
   cancellation?: Cancellation;
-  /** The refund of a cancelled booking: what is owed back, which is never paid through the platform yet. */
+  /** The refund of a cancelled booking: what its cancellation owes back, and where that money stands. */
   refund?: Refund;
   /**
    * The other party's email, for the one who reads the booking: the host's, for its traveller, and the traveller's, for
@@ -152,7 +153,7 @@ function toBooking(database: DatabaseSync, row: BookingRow, at: string, viewer: 
     ...(cancelled
       ? {
           cancellation: { by: row.cancelled_by!, at: row.cancelled_at!, refundable: row.refundable! },
-          refund: { amount: row.refundable!, status: 'owed' as const },
+          refund: { amount: row.refundable!, status: refundStatusOf(database, row.id) },
         }
       : {}),
     ...(confirmed ? { contact: { email: counterpartEmail } } : {}),
@@ -325,7 +326,8 @@ export class Bookings {
   /**
    * Cancels a confirmed booking, by its traveller or its host, and returns the booking. Its nights are free again.
    * What is owed back is set now and kept: the tourist tax in full, and of the host's lines what the booking's
-   * policy allows for the days from today to check-in, or everything when the host cancels (see `refundableOf`).
+   * policy allows for the days from today to check-in, or everything when the host cancels (see `refundableOf`). A paid
+   * booking's refund of that amount is asked of the provider by the work nobody asks for (see `Refunds`).
    * Anyone who cannot see the booking is `404`; a booking that is not confirmed, or already cancelled, is `409`.
    */
   cancel(actor: Account, id: string): Booking {

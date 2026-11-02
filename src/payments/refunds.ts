@@ -8,9 +8,36 @@ import type { ProviderEvent } from './webhooks';
 const REFUND_EVENTS = ['refund.succeeded', 'refund.failed'];
 
 /**
- * The refunds of payments made for lapsed bookings. A payment that succeeds for a booking that has lapsed is refunded in
- * full: `settle` asks the provider for it, with the booking's id as the reference, and keeps the refund as the provider
- * opened it, `pending`. The provider's `refund.succeeded` and `refund.failed` webhooks then give it its final status.
+ * Where a booking's refund stands, as the booking shows it: `owed` until OpenStay has asked the provider for it, `pending` while
+ * the provider works on it, and `refunded` once the provider has said it succeeded. A refund that failed, or that the provider
+ * refused, reads `owed` again until it is asked for again.
+ */
+export type RefundStatus = 'owed' | 'pending' | 'refunded';
+
+/**
+ * A booking's refund as the booking shows it: `refunded` when a refund of its payment succeeded, `pending` when one is pending,
+ * and `owed` otherwise. At most one refund of a booking is pending or succeeded, so this reads the one that is.
+ */
+export function refundStatusOf(database: DatabaseSync, bookingId: string): RefundStatus {
+  const live = database
+    .prepare(`SELECT status FROM refunds WHERE booking_id = ? AND status IN ('pending', 'succeeded')`)
+    .get(bookingId) as { status: 'pending' | 'succeeded' } | undefined;
+  if (live === undefined) {
+    return 'owed';
+  }
+  return live.status === 'succeeded' ? 'refunded' : 'pending';
+}
+
+/**
+ * The refunds OpenStay owes the people who paid. Two kinds of booking are refunded through the provider:
+ *
+ * - A payment that succeeds for a booking that has lapsed is refunded in full.
+ * - A paid booking that is cancelled is refunded what its cancellation owed back (`refundable`), and never more than it was
+ *   paid. A cancelled booking whose refundable amount is zero is refunded nothing, and asks nothing.
+ *
+ * `settle` asks the provider for each, with the booking's id as the reference, and keeps the refund as the provider opened it,
+ * `pending`. The provider's `refund.succeeded` and `refund.failed` webhooks then give it its final status. A refund is never
+ * `refunded` before the provider says so.
  *
  * A payment has at most one refund pending or succeeded, so a refund that failed, or a request the provider refused, is asked
  * again with the next idempotency key (`refund:<payment>:<n>`, where `n` counts the answers given so far). A request with no
@@ -54,9 +81,11 @@ export class Refunds implements EventApplier {
   }
 
   /**
-   * Asks the provider for each refund still owed: a paid payment of a lapsed booking with no refund pending or succeeded. A
-   * request is kept if the provider accepted it, and counted whether it was accepted or refused. One with no usable answer is
-   * left for the next round. Stops between requests once `signal` aborts.
+   * Asks the provider for each refund still owed: a paid payment of a lapsed booking, or of a cancelled booking that owes
+   * something back, with no refund pending or succeeded. The amount is the whole payment for a lapsed booking, and for a
+   * cancelled one what it owes back, never more than the payment. A request is kept if the provider accepted it, and counted
+   * whether it was accepted or refused. One with no usable answer is left for the next round. Stops between requests once
+   * `signal` aborts.
    */
   async settle(signal: AbortSignal): Promise<void> {
     if (this.provider === undefined) {
@@ -64,19 +93,32 @@ export class Refunds implements EventApplier {
     }
     const owed = this.database
       .prepare(
-        `SELECT p.id, p.booking_id, p.amount, p.refund_attempts FROM payments AS p
+        `SELECT p.id, p.booking_id, p.amount, p.refund_attempts, b.status AS booking_status, b.refundable FROM payments AS p
            JOIN bookings AS b ON b.id = p.booking_id
-          WHERE p.status = 'paid' AND b.status = 'lapsed'
+          WHERE p.status = 'paid'
+            AND (b.status = 'lapsed' OR (b.status = 'cancelled' AND b.refundable > 0))
             AND NOT EXISTS (SELECT 1 FROM refunds AS r WHERE r.payment_id = p.id AND r.status IN ('pending', 'succeeded'))
           ORDER BY p.created_at, p.rowid`,
       )
-      .all() as { id: string; booking_id: string; amount: number; refund_attempts: number }[];
+      .all() as {
+      id: string;
+      booking_id: string;
+      amount: number;
+      refund_attempts: number;
+      booking_status: 'lapsed' | 'cancelled';
+      refundable: number | null;
+    }[];
     for (const payment of owed) {
       if (signal.aborted) {
         return;
       }
+      const amount =
+        payment.booking_status === 'lapsed' ? payment.amount : Math.min(payment.refundable ?? 0, payment.amount);
+      if (amount <= 0) {
+        continue;
+      }
       const key = `refund:${payment.id}:${payment.refund_attempts + 1}`;
-      const answer = await this.provider.requestRefund(payment.id, payment.amount, payment.booking_id, key);
+      const answer = await this.provider.requestRefund(payment.id, amount, payment.booking_id, key);
       if (answer.kind === 'unanswered') {
         continue;
       }

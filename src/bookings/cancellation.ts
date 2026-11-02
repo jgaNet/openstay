@@ -12,12 +12,13 @@ export interface Cancellation {
 }
 
 /**
- * A cancelled booking's refund. Nothing has been paid through the platform yet, so the refund is only ever
- * `owed`: the amount is what is owed back, and it is never `refunded`.
+ * A cancelled booking's refund. The amount is what the cancellation owes back, in cents. The status says where that money is:
+ * `owed` until OpenStay has asked the provider for it (or when nothing was paid), `pending` while the provider works on it, and
+ * `refunded` once the provider says it succeeded.
  */
 export interface Refund {
   amount: number;
-  status: 'owed';
+  status: 'owed' | 'pending' | 'refunded';
 }
 
 /** The sum of the lines that are for `party`, in cents. */

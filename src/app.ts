@@ -53,7 +53,9 @@ export interface Application {
  * `paymentWebhookSecret` (`PAYMENT_WEBHOOK_SECRET`); without a secret every webhook is refused. A confirmed booking is paid
  * through the provider, by its traveller. A confirmed booking owes its payment within `paymentTtlSeconds` (`PAYMENT_TTL_SECONDS`,
  * 3600 by default) of its confirmation; one still unpaid past that lapses, and a payment that succeeds for it later is refunded
- * in full through the provider. The work nobody asks for runs every `jobsIntervalSeconds` (`JOBS_INTERVAL_SECONDS`, 60 by default).
+ * in full through the provider. A paid booking that is cancelled is refunded what its cancellation owes back, through the
+ * provider too. The work nobody asks for runs every `jobsIntervalSeconds` (`JOBS_INTERVAL_SECONDS`, 60 by default), and asks
+ * for the refunds still owed.
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',

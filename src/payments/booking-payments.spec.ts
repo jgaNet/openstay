@@ -168,7 +168,13 @@ describe('paying a booking', () => {
 
     const read = await readBooking(guest.token, id);
 
-    expect(read.body.payment).toEqual({ status: 'due', amount: read.body.total, fee: 0, dueBy: expect.any(String) });
+    expect(read.body.payment).toEqual({
+      status: 'due',
+      amount: read.body.total,
+      fee: 0,
+      refunded: 0,
+      dueBy: expect.any(String),
+    });
     expect(read.body.total).toBe(38500);
     // The same booking, as the traveller's list and the listing's bookings read it.
     const listed = await request('GET', '/bookings/mine', { token: guest.token });
@@ -191,6 +197,7 @@ describe('paying a booking', () => {
       status: 'due',
       amount: 38500,
       fee: 0,
+      refunded: 0,
       dueBy: expect.any(String),
     });
   });
@@ -230,6 +237,7 @@ describe('paying a booking', () => {
       status: 'pending',
       amount: 38500,
       fee: 0,
+      refunded: 0,
       dueBy: expect.any(String),
     });
   });
@@ -266,7 +274,13 @@ describe('paying a booking', () => {
     expect((await deliver(succeeded(paymentId, 1234))).status).toBe(200);
 
     const read = await readBooking(guest.token, id);
-    expect(read.body.payment).toEqual({ status: 'paid', amount: 38500, fee: 1234, dueBy: expect.any(String) });
+    expect(read.body.payment).toEqual({
+      status: 'paid',
+      amount: 38500,
+      fee: 1234,
+      refunded: 0,
+      dueBy: expect.any(String),
+    });
     expect(read.body.status).toBe('confirmed');
   });
 
@@ -293,6 +307,7 @@ describe('paying a booking', () => {
       status: 'due',
       amount: 38500,
       fee: 0,
+      refunded: 0,
       dueBy: expect.any(String),
     });
 
@@ -304,6 +319,7 @@ describe('paying a booking', () => {
       status: 'pending',
       amount: 38500,
       fee: 0,
+      refunded: 0,
       dueBy: expect.any(String),
     });
   });
@@ -320,6 +336,7 @@ describe('paying a booking', () => {
       status: 'due',
       amount: 38500,
       fee: 0,
+      refunded: 0,
       dueBy: expect.any(String),
     });
   });
@@ -337,6 +354,7 @@ describe('paying a booking', () => {
       status: 'paid',
       amount: 38500,
       fee: 1234,
+      refunded: 0,
       dueBy: expect.any(String),
     });
   });
@@ -354,6 +372,7 @@ describe('paying a booking', () => {
       status: 'pending',
       amount: 38500,
       fee: 0,
+      refunded: 0,
       dueBy: expect.any(String),
     });
   });
@@ -416,7 +435,7 @@ describe('paying a booking', () => {
       ).status,
     ).toBe(201);
 
-    const due = { status: 'due', amount: 38500, fee: 0, dueBy: expect.any(String) };
+    const due = { status: 'due', amount: 38500, fee: 0, refunded: 0, dueBy: expect.any(String) };
     expect((await readBooking(hostToken, id)).body.payment).toEqual(due);
     expect((await readBooking(guest.token, id)).body.payment).toEqual(due);
     expect((await readBooking(viewer.token, id)).body.payment).toEqual(due);
@@ -453,6 +472,7 @@ describe('paying a booking', () => {
       status: 'paid',
       amount: 38500,
       fee: 300,
+      refunded: 0,
     });
   });
 
@@ -467,6 +487,7 @@ describe('paying a booking', () => {
       status: 'due',
       amount: 38500,
       fee: 0,
+      refunded: 0,
       dueBy: expect.any(String),
     });
   });
@@ -482,6 +503,7 @@ describe('paying a booking', () => {
       status: 'due',
       amount: 38500,
       fee: 0,
+      refunded: 0,
       dueBy: expect.any(String),
     });
 
@@ -501,6 +523,7 @@ describe('paying a booking', () => {
       status: 'due',
       amount: 38500,
       fee: 0,
+      refunded: 0,
       dueBy: expect.any(String),
     });
 
@@ -513,6 +536,7 @@ describe('paying a booking', () => {
       status: 'due',
       amount: 38500,
       fee: 0,
+      refunded: 0,
       dueBy: expect.any(String),
     });
   });
@@ -543,6 +567,7 @@ describe('paying a booking', () => {
       status: 'pending',
       amount: 38500,
       fee: 0,
+      refunded: 0,
       dueBy: expect.any(String),
     });
     expect((await pay(guest.token, id)).body).toEqual(opened.body);
@@ -552,6 +577,7 @@ describe('paying a booking', () => {
       status: 'paid',
       amount: 38500,
       fee: 77,
+      refunded: 0,
       dueBy: expect.any(String),
     });
   });
@@ -567,6 +593,7 @@ describe('paying a booking', () => {
       status: 'pending',
       amount: 38500,
       fee: 0,
+      refunded: 0,
       dueBy: expect.any(String),
     });
   });
@@ -596,6 +623,7 @@ describe('paying a booking', () => {
         status: 'requires_action',
         amount: 38500,
         fee: 0,
+        refunded: 0,
         actionUrl: ACTION_URL,
         dueBy: expect.any(String),
       });
@@ -626,6 +654,7 @@ describe('paying a booking', () => {
         status: 'paid',
         amount: 38500,
         fee: 1234,
+        refunded: 0,
         dueBy: expect.any(String),
       });
     });
@@ -639,6 +668,7 @@ describe('paying a booking', () => {
         status: 'due',
         amount: 38500,
         fee: 0,
+        refunded: 0,
         dueBy: expect.any(String),
       });
 
@@ -683,6 +713,7 @@ describe('paying a booking', () => {
         status: 'requires_action',
         amount: 38500,
         fee: 0,
+        refunded: 0,
         actionUrl: ACTION_URL,
         dueBy: expect.any(String),
       });
@@ -712,6 +743,7 @@ describe('paying a booking', () => {
         status: 'requires_action',
         amount: 38500,
         fee: 0,
+        refunded: 0,
         actionUrl: ACTION_URL,
         dueBy: expect.any(String),
       });
@@ -726,6 +758,7 @@ describe('paying a booking', () => {
         status: 'paid',
         amount: 38500,
         fee: 50,
+        refunded: 0,
         dueBy: expect.any(String),
       });
 
@@ -736,6 +769,7 @@ describe('paying a booking', () => {
         status: 'due',
         amount: 38500,
         fee: 0,
+        refunded: 0,
         dueBy: expect.any(String),
       });
     });
@@ -761,6 +795,7 @@ describe('paying a booking', () => {
         status: 'paid',
         amount: 38500,
         fee: 1234,
+        refunded: 0,
         dueBy: expect.any(String),
       });
     });
@@ -804,6 +839,7 @@ describe('paying a booking', () => {
         status: 'pending',
         amount: 38500,
         fee: 0,
+        refunded: 0,
         dueBy: expect.any(String),
       });
     });
