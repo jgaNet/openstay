@@ -8,8 +8,11 @@ import { PaymentProvider } from './provider';
 /** A payout's status: opening (asked, not yet answered with its id), pending (under way at the provider), paid, or failed. */
 export type PayoutStatus = 'opening' | 'pending' | 'paid' | 'failed';
 
-/** A payout's status as its host lists it: `pending` (not yet said paid) or `paid`. A failed payout is not listed. */
-export type ListedPayoutStatus = 'pending' | 'paid';
+/**
+ * A payout's status as its host lists it: `pending` (not yet said paid), `paid`, or `failed` (the provider could not pay it; the
+ * booking is paid again by a payout listed beside it).
+ */
+export type ListedPayoutStatus = 'pending' | 'paid' | 'failed';
 
 /**
  * A payout as its host lists it: its id, the bookings it pays (the one booking it is for), its amount in cents, its status, and
@@ -149,12 +152,15 @@ export class Payouts {
     );
   }
 
-  /** The payouts of a host, most recent first, as the host lists them. A failed payout is not listed. */
+  /**
+   * The payouts of a host, most recent first, as the host lists them. An opening payout is listed as pending. A failed payout is
+   * listed as failed, beside the payout that pays its booking again, so the host sees both.
+   */
   listOf(hostId: string): PayoutListing[] {
     const rows = this.database
       .prepare(
         `SELECT id, booking_id, amount, status, created_at FROM payouts
-          WHERE host_id = ? AND status <> 'failed'
+          WHERE host_id = ?
           ORDER BY created_at DESC, rowid DESC`,
       )
       .all(hostId) as unknown as {
@@ -168,7 +174,7 @@ export class Payouts {
       id: row.id,
       bookingIds: [row.booking_id],
       amount: row.amount,
-      status: row.status === 'paid' ? 'paid' : 'pending',
+      status: row.status === 'opening' ? 'pending' : row.status,
       at: row.created_at,
     }));
   }

@@ -229,6 +229,15 @@ async function listed(app: Application, host: Account): Promise<PayoutBody[]> {
   return (await response.json()) as PayoutBody[];
 }
 
+/** Waits until the host's list satisfies `check`, looking again every 25 milliseconds; fails after five seconds. */
+async function untilListed(app: Application, host: Account, check: (payouts: PayoutBody[]) => boolean): Promise<void> {
+  const deadline = Date.now() + 5000;
+  while (!check(await listed(app, host))) {
+    if (Date.now() > deadline) throw new Error('the list did not satisfy the condition in time');
+    await pause(25);
+  }
+}
+
 describe('the payout of a paid booking', () => {
   it('is made once the check-in has begun: to the enabled account, with the booking as reference, what was paid less the fee', async () => {
     const provider = await providerAt();
@@ -492,7 +501,7 @@ describe('the payout of a paid booking', () => {
     expect(payoutAsks(provider)).toHaveLength(1);
   });
 
-  it('a payout the provider reports failed is not listed, and the booking is paid again as a new payout', async () => {
+  it('a payout the provider reports failed reads failed, and the booking is paid again as a new payout listed beside it', async () => {
     const provider = await providerAt();
     const app = await start(provider);
     const owner = await account(app, 'host@example.com', ['host']);
@@ -508,9 +517,98 @@ describe('the payout of a paid booking', () => {
     await until(() => payoutAsks(provider).length === 2);
     expect(provider.payouts.size).toBe(2);
     expect(payoutAsks(provider)[1].body).toEqual(payoutAsks(provider)[0].body);
+    expect(keyOf(payoutAsks(provider)[1])).not.toBe(keyOf(payoutAsks(provider)[0]));
+    await untilListed(app, owner, payouts => payouts.length === 2 && payouts[0].status === 'pending');
     const payouts = await listed(app, owner);
-    expect(payouts).toHaveLength(1);
-    expect(payouts[0]).toMatchObject({ bookingIds: [stay.id], amount: stay.total - 300, status: 'pending' });
+    expect(payouts).toEqual([
+      {
+        id: expect.any(String),
+        bookingIds: [stay.id],
+        amount: stay.total - 300,
+        status: 'pending',
+        at: expect.any(String),
+      },
+      {
+        id: expect.any(String),
+        bookingIds: [stay.id],
+        amount: stay.total - 300,
+        status: 'failed',
+        at: expect.any(String),
+      },
+    ]);
+  });
+
+  it('a failed payout and the one that replaces it never both read paid: a late paid report for the failed one changes nothing', async () => {
+    const provider = await providerAt();
+    const app = await start(provider);
+    const owner = await account(app, 'host@example.com', ['host']);
+    const guest = await account(app, 'traveller@example.com', ['traveller']);
+    await enable(app, provider, await openAccount(app, owner));
+    const stay = await paidStay(app, provider, owner, guest);
+    expect(await succeed(app, stay.paymentId)).toBe(200);
+    await until(() => payoutAsks(provider).length === 1);
+    const failed = [...provider.payouts.values()][0];
+    expect(await deliver(app, 'payout.failed', { ...failed, status: 'failed' })).toBe(200);
+    await until(() => payoutAsks(provider).length === 2);
+    const replacement = [...provider.payouts.values()][1];
+
+    // The provider's paid report for the payout that failed, arriving after the replacement was made, is not the later word.
+    expect(await deliver(app, 'payout.paid', { ...failed, status: 'paid' })).toBe(200);
+    expect((await listed(app, owner)).map(payout => payout.status)).not.toContain('paid');
+
+    expect(await deliver(app, 'payout.paid', { ...replacement, status: 'paid' })).toBe(200);
+    const payouts = await listed(app, owner);
+    expect(payouts.map(payout => payout.status).sort()).toEqual(['failed', 'paid']);
+    expect(payouts.filter(payout => payout.status === 'paid')).toHaveLength(1);
+    await pause(1200);
+    expect(payoutAsks(provider)).toHaveLength(2);
+  });
+
+  it('is held while the account of the host is disabled, and is paid once the provider enables the account again', async () => {
+    const provider = await providerAt();
+    const app = await start(provider);
+    const owner = await account(app, 'host@example.com', ['host']);
+    const guest = await account(app, 'traveller@example.com', ['traveller']);
+    const accountId = await openAccount(app, owner);
+    await enable(app, provider, accountId);
+    provider.setStatus(accountId, 'disabled');
+    expect(await deliver(app, 'account.updated', { id: accountId, status: 'disabled' })).toBe(200);
+    const stay = await paidStay(app, provider, owner, guest);
+
+    expect(await succeed(app, stay.paymentId, 300)).toBe(200);
+    await pause(1200);
+    expect(payoutAsks(provider)).toHaveLength(0);
+    expect(await listed(app, owner)).toEqual([]);
+
+    await enable(app, provider, accountId);
+    await until(() => payoutAsks(provider).length === 1);
+    expect(payoutAsks(provider)[0].body).toEqual({ account: accountId, amount: stay.total - 300, reference: stay.id });
+  });
+
+  it('a payout that fails while the account is disabled is replaced once the provider enables the account again', async () => {
+    const provider = await providerAt();
+    const app = await start(provider);
+    const owner = await account(app, 'host@example.com', ['host']);
+    const guest = await account(app, 'traveller@example.com', ['traveller']);
+    const accountId = await openAccount(app, owner);
+    await enable(app, provider, accountId);
+    const stay = await paidStay(app, provider, owner, guest);
+    expect(await succeed(app, stay.paymentId)).toBe(200);
+    await until(() => payoutAsks(provider).length === 1);
+
+    provider.setStatus(accountId, 'disabled');
+    expect(await deliver(app, 'account.updated', { id: accountId, status: 'disabled' })).toBe(200);
+    const failed = [...provider.payouts.values()][0];
+    expect(await deliver(app, 'payout.failed', { ...failed, status: 'failed' })).toBe(200);
+    await pause(1200);
+    expect(payoutAsks(provider)).toHaveLength(1);
+    expect((await listed(app, owner)).map(payout => payout.status)).toEqual(['failed']);
+
+    await enable(app, provider, accountId);
+    await until(() => payoutAsks(provider).length === 2);
+    await untilListed(app, owner, payouts => payouts.some(payout => payout.status === 'pending'));
+    expect(provider.payouts.size).toBe(2);
+    expect((await listed(app, owner)).map(payout => payout.status).sort()).toEqual(['failed', 'pending']);
   });
 
   it('a host lists its own payouts, the most recent first; a traveller and a stranger list none', async () => {

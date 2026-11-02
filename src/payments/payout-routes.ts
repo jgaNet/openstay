@@ -6,7 +6,7 @@ import type { Payouts } from './payouts';
 
 /**
  * The payout routes. Only a signed-in host lists payouts, and reads only its own: the most recent first, each with its amount and
- * whether the provider has paid it (`pending` until then, `paid` after). A failed payout is not listed.
+ * its status: `pending` until the provider has paid it, `paid` after, or `failed` when the provider could not pay it.
  */
 export async function payoutRoutes(
   app: FastifyInstance,
