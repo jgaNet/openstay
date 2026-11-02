@@ -3,6 +3,7 @@ import Fastify, { FastifyInstance } from 'fastify';
 import { Accounts } from './accounts/accounts';
 import { registerAccountRoutes } from './accounts/routes';
 import { Bookings, bookingRequestTtlFromEnvironment } from './bookings/bookings';
+import { paymentTtlFromEnvironment } from './bookings/lapse';
 import { registerBookingRoutes } from './bookings/routes';
 import { openDatabase } from './database';
 import { useErrorHandler } from './http';
@@ -20,10 +21,12 @@ import { registerOrganisationRoutes } from './organisations/routes';
 import { BookingPayments } from './payments/booking-payments';
 import { paymentProviderFromEnvironment } from './payments/provider';
 import { PayoutAccounts } from './payments/payout-accounts';
+import { Refunds } from './payments/refunds';
 import { registerPaymentRoutes } from './payments/routes';
 import { WebhookEvents } from './payments/webhook-events';
 import { Quotes, quoteTtlFromEnvironment } from './quotes/quotes';
 import { registerQuoteRoutes } from './quotes/routes';
+import { Jobs, jobsIntervalFromEnvironment } from './jobs';
 
 /** The running application: what the server entry point and the tests start and stop. */
 export interface Application {
@@ -31,8 +34,11 @@ export interface Application {
   readonly apiPrefix: string;
   /** `http://host:port` once started. */
   readonly address: string;
+  /** Starts listening, and the work nobody asks for, which then runs at every interval. */
   start(port?: number): Promise<void>;
   stop(): Promise<void>;
+  /** Runs the work nobody asks for once, now, and resolves when it is done. */
+  runJobs(): Promise<void>;
 }
 
 /**
@@ -45,7 +51,9 @@ export interface Application {
  * The payment provider is at `paymentProviderUrl` (`PAYMENT_PROVIDER_URL`), with `paymentProviderKey` (`PAYMENT_PROVIDER_KEY`).
  * Without a URL there is no provider: what needs one is refused, and everything else works. Its webhooks are signed with
  * `paymentWebhookSecret` (`PAYMENT_WEBHOOK_SECRET`); without a secret every webhook is refused. A confirmed booking is paid
- * through the provider, by its traveller.
+ * through the provider, by its traveller. A confirmed booking owes its payment within `paymentTtlSeconds` (`PAYMENT_TTL_SECONDS`,
+ * 3600 by default) of its confirmation; one still unpaid past that lapses, and a payment that succeeds for it later is refunded
+ * in full through the provider. The work nobody asks for runs every `jobsIntervalSeconds` (`JOBS_INTERVAL_SECONDS`, 60 by default).
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
@@ -53,6 +61,8 @@ export async function createApplication({
   databasePath = process.env.DATABASE_PATH || 'data/openstay.db',
   quoteTtlSeconds = quoteTtlFromEnvironment(process.env.QUOTE_TTL_SECONDS),
   bookingRequestTtlSeconds = bookingRequestTtlFromEnvironment(process.env.BOOKING_REQUEST_TTL_SECONDS),
+  paymentTtlSeconds = paymentTtlFromEnvironment(process.env.PAYMENT_TTL_SECONDS),
+  jobsIntervalSeconds = jobsIntervalFromEnvironment(process.env.JOBS_INTERVAL_SECONDS),
   notifyUrl = process.env.NOTIFY_URL,
   holdTtlSeconds = holdTtlFromEnvironment(process.env.HOLD_TTL_SECONDS),
   paymentProviderUrl = process.env.PAYMENT_PROVIDER_URL,
@@ -64,6 +74,8 @@ export async function createApplication({
   databasePath?: string;
   quoteTtlSeconds?: number;
   bookingRequestTtlSeconds?: number;
+  paymentTtlSeconds?: number;
+  jobsIntervalSeconds?: number;
   notifyUrl?: string;
   holdTtlSeconds?: number;
   paymentProviderUrl?: string;
@@ -79,14 +91,16 @@ export async function createApplication({
   const listings = new Listings(database);
   const quotes = new Quotes(database, listings, quoteTtlSeconds);
   const notices = new Notices(database, notifyService);
-  const bookings = new Bookings(database, listings, quotes, notices, bookingRequestTtlSeconds);
+  const bookings = new Bookings(database, listings, quotes, notices, bookingRequestTtlSeconds, paymentTtlSeconds);
   const favourites = new Favourites(database, listings);
   const holds = new Holds(database, listings, holdTtlSeconds);
   const dashboard = new Dashboard(database);
   const organisations = new Organisations(database, listings);
   const payouts = new PayoutAccounts(database, provider);
   const bookingPayments = new BookingPayments(database, provider, bookings);
-  const webhookEvents = new WebhookEvents(database, [payouts, bookingPayments]);
+  const refunds = new Refunds(database, provider);
+  const webhookEvents = new WebhookEvents(database, [payouts, bookingPayments, refunds]);
+  const jobs = new Jobs(database, refunds, jobsIntervalSeconds);
 
   const server = Fastify();
   await server.register(cors);
@@ -115,12 +129,17 @@ export async function createApplication({
     },
     async start(listenOn = port) {
       address = await server.listen({ port: listenOn, host: '127.0.0.1' });
+      jobs.start();
     },
     async stop() {
-      // The senders finish first, so the database is not closed under one that is writing an acceptance.
+      // The rounds and the senders finish first, so the database is not closed under one that is writing.
+      await jobs.stop();
       await notices.stop();
       await server.close();
       database.close();
+    },
+    runJobs() {
+      return jobs.run();
     },
   };
 }

@@ -186,7 +186,7 @@ describe('booking a quote', () => {
         houseRules: UNDECLARED_HOUSE_RULES,
         status: 'confirmed',
         contact: { email: expect.any(String) },
-        payment: { status: 'due', amount: quote.total, fee: 0 },
+        payment: { status: 'due', amount: quote.total, fee: 0, dueBy: expect.any(String) },
       });
       expect(read.body.lines).toEqual([
         { label: 'Nights', for: 'host', amount: 36000 },

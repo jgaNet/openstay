@@ -168,7 +168,7 @@ describe('paying a booking', () => {
 
     const read = await readBooking(guest.token, id);
 
-    expect(read.body.payment).toEqual({ status: 'due', amount: read.body.total, fee: 0 });
+    expect(read.body.payment).toEqual({ status: 'due', amount: read.body.total, fee: 0, dueBy: expect.any(String) });
     expect(read.body.total).toBe(38500);
     // The same booking, as the traveller's list and the listing's bookings read it.
     const listed = await request('GET', '/bookings/mine', { token: guest.token });
@@ -187,7 +187,12 @@ describe('paying a booking', () => {
 
     await request('POST', `/bookings/${id}/accept`, { token: hostAccount.token });
 
-    expect((await readBooking(guest.token, id)).body.payment).toEqual({ status: 'due', amount: 38500, fee: 0 });
+    expect((await readBooking(guest.token, id)).body.payment).toEqual({
+      status: 'due',
+      amount: 38500,
+      fee: 0,
+      dueBy: expect.any(String),
+    });
   });
 
   it('owes a declined request nothing', async () => {
@@ -221,7 +226,12 @@ describe('paying a booking', () => {
       idempotencyKey: `payment:${id}:1`,
       body: { amount: 38500, reference: id },
     });
-    expect(await paymentOf(guest.token, id)).toEqual({ status: 'pending', amount: 38500, fee: 0 });
+    expect(await paymentOf(guest.token, id)).toEqual({
+      status: 'pending',
+      amount: 38500,
+      fee: 0,
+      dueBy: expect.any(String),
+    });
   });
 
   it('keeps the booking confirmed while its payment is under way, and does not count it as paid', async () => {
@@ -256,7 +266,7 @@ describe('paying a booking', () => {
     expect((await deliver(succeeded(paymentId, 1234))).status).toBe(200);
 
     const read = await readBooking(guest.token, id);
-    expect(read.body.payment).toEqual({ status: 'paid', amount: 38500, fee: 1234 });
+    expect(read.body.payment).toEqual({ status: 'paid', amount: 38500, fee: 1234, dueBy: expect.any(String) });
     expect(read.body.status).toBe('confirmed');
   });
 
@@ -279,13 +289,23 @@ describe('paying a booking', () => {
     const first = (await pay(guest.token, id)).body;
 
     expect((await deliver(failed(first.paymentId))).status).toBe(200);
-    expect(await paymentOf(guest.token, id)).toEqual({ status: 'due', amount: 38500, fee: 0 });
+    expect(await paymentOf(guest.token, id)).toEqual({
+      status: 'due',
+      amount: 38500,
+      fee: 0,
+      dueBy: expect.any(String),
+    });
 
     const second = await pay(guest.token, id);
     expect(second.status).toBe(201);
     expect(second.body.paymentId).toBe('pay_2');
     expect(provider.payments()[1].idempotencyKey).toBe(`payment:${id}:2`);
-    expect(await paymentOf(guest.token, id)).toEqual({ status: 'pending', amount: 38500, fee: 0 });
+    expect(await paymentOf(guest.token, id)).toEqual({
+      status: 'pending',
+      amount: 38500,
+      fee: 0,
+      dueBy: expect.any(String),
+    });
   });
 
   it('keeps a failed payment failed: a later success for it changes nothing', async () => {
@@ -296,7 +316,12 @@ describe('paying a booking', () => {
 
     await deliver(succeeded(paymentId, 90));
 
-    expect(await paymentOf(guest.token, id)).toEqual({ status: 'due', amount: 38500, fee: 0 });
+    expect(await paymentOf(guest.token, id)).toEqual({
+      status: 'due',
+      amount: 38500,
+      fee: 0,
+      dueBy: expect.any(String),
+    });
   });
 
   it('keeps a paid payment paid: a failure, or a repeated success with another fee, changes nothing', async () => {
@@ -308,7 +333,12 @@ describe('paying a booking', () => {
     await deliver(failed(paymentId));
     await deliver(succeeded(paymentId, 9999));
 
-    expect(await paymentOf(guest.token, id)).toEqual({ status: 'paid', amount: 38500, fee: 1234 });
+    expect(await paymentOf(guest.token, id)).toEqual({
+      status: 'paid',
+      amount: 38500,
+      fee: 1234,
+      dueBy: expect.any(String),
+    });
   });
 
   it('changes nothing for a success with no fee, or a payment the provider does not know', async () => {
@@ -320,7 +350,12 @@ describe('paying a booking', () => {
     expect((await deliver(succeeded('pay_unknown', 90))).status).toBe(200);
     expect((await deliver(failed('pay_unknown'))).status).toBe(200);
 
-    expect(await paymentOf(guest.token, id)).toEqual({ status: 'pending', amount: 38500, fee: 0 });
+    expect(await paymentOf(guest.token, id)).toEqual({
+      status: 'pending',
+      amount: 38500,
+      fee: 0,
+      dueBy: expect.any(String),
+    });
   });
 
   it('refuses a booking whose payment is under way or paid to change its dates, and keeps the dates it had', async () => {
@@ -381,7 +416,7 @@ describe('paying a booking', () => {
       ).status,
     ).toBe(201);
 
-    const due = { status: 'due', amount: 38500, fee: 0 };
+    const due = { status: 'due', amount: 38500, fee: 0, dueBy: expect.any(String) };
     expect((await readBooking(hostToken, id)).body.payment).toEqual(due);
     expect((await readBooking(guest.token, id)).body.payment).toEqual(due);
     expect((await readBooking(viewer.token, id)).body.payment).toEqual(due);
@@ -414,7 +449,11 @@ describe('paying a booking', () => {
 
     await request('POST', `/bookings/${id}/cancel`, { token: guest.token });
 
-    expect(await paymentOf(guest.token, id)).toEqual({ status: 'paid', amount: 38500, fee: 300 });
+    expect(await paymentOf(guest.token, id)).toEqual({
+      status: 'paid',
+      amount: 38500,
+      fee: 300,
+    });
   });
 
   it('is refused with 503 on a server with no provider, and the booking still shows its payment due', async () => {
@@ -424,7 +463,12 @@ describe('paying a booking', () => {
     await restart({ paymentProviderUrl: '' });
 
     expect((await pay(guest.token, id)).status).toBe(503);
-    expect(await paymentOf(guest.token, id)).toEqual({ status: 'due', amount: 38500, fee: 0 });
+    expect(await paymentOf(guest.token, id)).toEqual({
+      status: 'due',
+      amount: 38500,
+      fee: 0,
+      dueBy: expect.any(String),
+    });
   });
 
   it('keeps nothing when the provider fails, and a retry gets the payment the provider already opened', async () => {
@@ -434,7 +478,12 @@ describe('paying a booking', () => {
 
     const failedPay = await pay(guest.token, id);
     expect(failedPay.status).toBe(502);
-    expect(await paymentOf(guest.token, id)).toEqual({ status: 'due', amount: 38500, fee: 0 });
+    expect(await paymentOf(guest.token, id)).toEqual({
+      status: 'due',
+      amount: 38500,
+      fee: 0,
+      dueBy: expect.any(String),
+    });
 
     const retried = await pay(guest.token, id);
     expect(retried.status).toBe(201);
@@ -448,14 +497,24 @@ describe('paying a booking', () => {
     const down = await confirmedBooking();
     provider.failWith = 500;
     expect((await pay(down.guest.token, down.id)).status).toBe(502);
-    expect(await paymentOf(down.guest.token, down.id)).toEqual({ status: 'due', amount: 38500, fee: 0 });
+    expect(await paymentOf(down.guest.token, down.id)).toEqual({
+      status: 'due',
+      amount: 38500,
+      fee: 0,
+      dueBy: expect.any(String),
+    });
 
     provider.failWith = undefined;
     const other = await confirmedBooking();
     // A payment the provider says is already paid is not the payment asked for, so nothing is kept of it.
     provider.paymentStatus = 'succeeded';
     expect((await pay(other.guest.token, other.id)).status).toBe(502);
-    expect(await paymentOf(other.guest.token, other.id)).toEqual({ status: 'due', amount: 38500, fee: 0 });
+    expect(await paymentOf(other.guest.token, other.id)).toEqual({
+      status: 'due',
+      amount: 38500,
+      fee: 0,
+      dueBy: expect.any(String),
+    });
   });
 
   it('opens one payment for two requests at once, and both are given it', async () => {
@@ -480,11 +539,21 @@ describe('paying a booking', () => {
     const opened = await pay(guest.token, id);
 
     await restart();
-    expect(await paymentOf(guest.token, id)).toEqual({ status: 'pending', amount: 38500, fee: 0 });
+    expect(await paymentOf(guest.token, id)).toEqual({
+      status: 'pending',
+      amount: 38500,
+      fee: 0,
+      dueBy: expect.any(String),
+    });
     expect((await pay(guest.token, id)).body).toEqual(opened.body);
 
     await deliver(succeeded(opened.body.paymentId, 77));
-    expect(await paymentOf(guest.token, id)).toEqual({ status: 'paid', amount: 38500, fee: 77 });
+    expect(await paymentOf(guest.token, id)).toEqual({
+      status: 'paid',
+      amount: 38500,
+      fee: 77,
+      dueBy: expect.any(String),
+    });
   });
 
   it('is not paid by a payment.succeeded webhook whose signature does not match, and is still due', async () => {
@@ -494,7 +563,12 @@ describe('paying a booking', () => {
     const body = succeeded(paymentId, 90);
 
     expect((await deliver(body, signature(body, { secret: 'whsec_someone_else' }))).status).toBe(400);
-    expect(await paymentOf(guest.token, id)).toEqual({ status: 'pending', amount: 38500, fee: 0 });
+    expect(await paymentOf(guest.token, id)).toEqual({
+      status: 'pending',
+      amount: 38500,
+      fee: 0,
+      dueBy: expect.any(String),
+    });
   });
 
   describe('strong authentication', () => {
@@ -518,7 +592,13 @@ describe('paying a booking', () => {
 
       const read = await readBooking(guest.token, id);
 
-      expect(read.body.payment).toEqual({ status: 'requires_action', amount: 38500, fee: 0, actionUrl: ACTION_URL });
+      expect(read.body.payment).toEqual({
+        status: 'requires_action',
+        amount: 38500,
+        fee: 0,
+        actionUrl: ACTION_URL,
+        dueBy: expect.any(String),
+      });
       expect(read.body.status).toBe('confirmed');
       expect((await readBooking(hostToken, id)).body.payment).toEqual(read.body.payment);
     });
@@ -542,7 +622,12 @@ describe('paying a booking', () => {
 
       await deliver(succeeded(paymentId, 1234));
 
-      expect(await paymentOf(guest.token, id)).toEqual({ status: 'paid', amount: 38500, fee: 1234 });
+      expect(await paymentOf(guest.token, id)).toEqual({
+        status: 'paid',
+        amount: 38500,
+        fee: 1234,
+        dueBy: expect.any(String),
+      });
     });
 
     it('is due again when the provider says the payment failed, and a new payment has no action to show', async () => {
@@ -550,7 +635,12 @@ describe('paying a booking', () => {
       const { guest, id, paymentId } = await awaitingAction();
 
       await deliver(failed(paymentId));
-      expect(await paymentOf(guest.token, id)).toEqual({ status: 'due', amount: 38500, fee: 0 });
+      expect(await paymentOf(guest.token, id)).toEqual({
+        status: 'due',
+        amount: 38500,
+        fee: 0,
+        dueBy: expect.any(String),
+      });
 
       const second = await pay(guest.token, id);
       expect(second.status).toBe(201);
@@ -594,6 +684,7 @@ describe('paying a booking', () => {
         amount: 38500,
         fee: 0,
         actionUrl: ACTION_URL,
+        dueBy: expect.any(String),
       });
       expect((await pay(guest.token, id)).body.paymentId).toBe(paymentId);
     });
@@ -622,6 +713,7 @@ describe('paying a booking', () => {
         amount: 38500,
         fee: 0,
         actionUrl: ACTION_URL,
+        dueBy: expect.any(String),
       });
     });
 
@@ -630,7 +722,12 @@ describe('paying a booking', () => {
       const paid = await awaitingAction();
       await deliver(succeeded(paid.paymentId, 50));
       await deliver(requiresAction(paid.paymentId));
-      expect(await paymentOf(paid.guest.token, paid.id)).toEqual({ status: 'paid', amount: 38500, fee: 50 });
+      expect(await paymentOf(paid.guest.token, paid.id)).toEqual({
+        status: 'paid',
+        amount: 38500,
+        fee: 50,
+        dueBy: expect.any(String),
+      });
 
       const failedBooking = await awaitingAction();
       await deliver(failed(failedBooking.paymentId));
@@ -639,6 +736,7 @@ describe('paying a booking', () => {
         status: 'due',
         amount: 38500,
         fee: 0,
+        dueBy: expect.any(String),
       });
     });
   });
@@ -659,7 +757,12 @@ describe('paying a booking', () => {
       expect((await deliver(body)).status).toBe(200);
       expect((await deliver(body)).status).toBe(200);
 
-      expect(await paymentOf(guest.token, id)).toEqual({ status: 'paid', amount: 38500, fee: 1234 });
+      expect(await paymentOf(guest.token, id)).toEqual({
+        status: 'paid',
+        amount: 38500,
+        fee: 1234,
+        dueBy: expect.any(String),
+      });
     });
 
     it('does not bring back an earlier action page when an event is delivered again after a later one', async () => {
@@ -697,7 +800,12 @@ describe('paying a booking', () => {
       expect((await deliver(event('refund.succeeded', { id: 're_1', paymentId, amount: 38500 }))).status).toBe(200);
       expect((await deliver(event('payout.paid', { id: 'po_1', amount: 38500 }))).status).toBe(200);
 
-      expect(await paymentOf(guest.token, id)).toEqual({ status: 'pending', amount: 38500, fee: 0 });
+      expect(await paymentOf(guest.token, id)).toEqual({
+        status: 'pending',
+        amount: 38500,
+        fee: 0,
+        dueBy: expect.any(String),
+      });
     });
   });
 });

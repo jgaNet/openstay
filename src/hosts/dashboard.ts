@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Account } from '../accounts/accounts';
 import { HttpError } from '../http';
 import { parseCalendarRange } from '../listings/calendar';
+import { releaseLapsedBookings } from '../bookings/lapse';
 
 /** How much of a listing's calendar is taken, over a range of nights. See `Dashboard.occupancy`. */
 export interface Occupancy {
@@ -29,6 +30,7 @@ export class Dashboard {
       throw new HttpError(403, 'only a host has listings to see');
     }
     const range = parseCalendarRange(query);
+    releaseLapsedBookings(this.database);
     const rows = this.database
       .prepare(
         `SELECT l.id AS listing_id,

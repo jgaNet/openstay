@@ -3,6 +3,7 @@ import type { Account } from '../accounts/accounts';
 import type { BookingStatus, Bookings } from '../bookings/bookings';
 import { inWriteTransaction } from '../database';
 import { HttpError } from '../http';
+import { lapseBooking } from '../bookings/lapse';
 import type { PaymentProvider, ProviderPayment } from './provider';
 import type { ProviderEvent } from './webhooks';
 
@@ -10,13 +11,15 @@ import type { ProviderEvent } from './webhooks';
  * A booking's payment as the booking shows it: `due` while the booking owes its total, `pending` while a payment of it is
  * under way, `requires_action` while the provider waits for the traveller to act, and `paid` once the provider has said so.
  * `fee` is what the provider charged for the paid payment, and 0 until then. `actionUrl` is given only with `requires_action`:
- * the page the traveller acts on, as the provider gave it.
+ * the page the traveller acts on, as the provider gave it. `dueBy` is the time the booking owes its payment by, given while
+ * the booking is confirmed or has lapsed.
  */
 export interface BookingPayment {
   status: 'due' | 'pending' | 'requires_action' | 'paid';
   amount: number;
   fee: number;
   actionUrl?: string;
+  dueBy?: string;
 }
 
 /**
@@ -57,28 +60,31 @@ export function hasPaymentUnderWayOrPaid(database: DatabaseSync, bookingId: stri
 }
 
 /**
- * The payment a booking shows, given its status as it reads now and its total. A confirmed booking owes its total until
- * it is paid, and a booking that is not confirmed owes nothing, unless a payment of it was made: a cancelled booking keeps
- * the payment it had, and a request waiting for its host or a declined one has none (`null`).
+ * The payment a booking shows, given its status as it reads now, its total and, for a confirmed or lapsed booking, the time it
+ * owes its payment by (`dueBy`). A confirmed booking owes its total until it is paid, and a booking that is not confirmed owes
+ * nothing, unless a payment of it was made: a cancelled booking keeps the payment it had, a request waiting for its host or a
+ * declined one has none (`null`), and a lapsed booking has none unless a payment of it was made.
  */
 export function bookingPaymentOf(
   database: DatabaseSync,
   bookingId: string,
   bookingStatus: BookingStatus,
   total: number,
+  dueBy?: string,
 ): BookingPayment | null {
   const row = currentPayment(database, bookingId);
+  const due = dueBy === undefined ? {} : { dueBy };
   if (row?.status === 'paid') {
-    return { status: 'paid', amount: row.amount, fee: row.fee! };
+    return { status: 'paid', amount: row.amount, fee: row.fee!, ...due };
   }
   if (row?.status === 'pending' && row.action_url !== null) {
-    return { status: 'requires_action', amount: row.amount, fee: 0, actionUrl: row.action_url };
+    return { status: 'requires_action', amount: row.amount, fee: 0, actionUrl: row.action_url, ...due };
   }
   if (row?.status === 'pending') {
-    return { status: 'pending', amount: row.amount, fee: 0 };
+    return { status: 'pending', amount: row.amount, fee: 0, ...due };
   }
   if (bookingStatus === 'confirmed') {
-    return { status: 'due', amount: total, fee: 0 };
+    return { status: 'due', amount: total, fee: 0, ...due };
   }
   return null;
 }
@@ -132,6 +138,10 @@ export class BookingPayments {
     const existing = currentPayment(this.database, bookingId);
     if (existing?.status === 'paid') {
       throw new HttpError(409, 'the booking is already paid');
+    }
+    // A lapsed booking is not paid any more, even by a payment still under way: a payment that succeeds for it is refunded.
+    if (booking.status === 'lapsed') {
+      throw new HttpError(409, 'the booking is lapsed, not confirmed');
     }
     if (existing !== undefined) {
       return {
@@ -190,6 +200,20 @@ export class BookingPayments {
     }
     if (typeof fee !== 'number' || !Number.isSafeInteger(fee) || fee < 0) {
       return;
+    }
+    // A payment that succeeds after its booking's time to pay came too late: the booking lapses at that time, before the payment
+    // is kept, so the payment is one for a lapsed booking and is refunded. A payment in time leaves the booking confirmed.
+    const succeededAt = new Date(event.created * 1000);
+    if (!Number.isNaN(succeededAt.getTime())) {
+      const late = this.database
+        .prepare(
+          `SELECT b.id, b.payment_due_by FROM payments AS p JOIN bookings AS b ON b.id = p.booking_id
+            WHERE p.id = ? AND p.status = 'pending' AND b.status = 'confirmed' AND b.payment_due_by <= ?`,
+        )
+        .get(id, succeededAt.toISOString()) as { id: string; payment_due_by: string } | undefined;
+      if (late !== undefined) {
+        lapseBooking(this.database, late.id, late.payment_due_by);
+      }
     }
     this.database
       .prepare(

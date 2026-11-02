@@ -14,6 +14,7 @@ import { endHoldsUsedBy } from '../holds/holds';
 import { secondsFromEnvironment } from '../seconds';
 import { Cancellation, CancelledBy, Refund, refundableOf } from './cancellation';
 import { releaseExpiredRequests } from './expiry';
+import { DEFAULT_PAYMENT_TTL_SECONDS, paymentDueBy, releaseLapsedBookings } from './lapse';
 import { BookingEvent, readBookingHistory, recordBookingEvent } from './history';
 import { BookingConditions, keepBookingConditions, readBookingConditions } from './conditions';
 import { Notices } from '../notices/notices';
@@ -34,9 +35,9 @@ export function bookingRequestTtlFromEnvironment(value: string | undefined): num
 /**
  * Where a booking stands. `requested` is a stay waiting for its host; `confirmed` and `declined` are what the host
  * decided; `expired` is a request the host did not decide in time; `cancelled` is a confirmed booking cancelled
- * by its traveller or its host.
+ * by its traveller or its host; `lapsed` is a confirmed booking its traveller did not pay for in time.
  */
-export type BookingStatus = 'requested' | 'confirmed' | 'declined' | 'expired' | 'cancelled';
+export type BookingStatus = 'requested' | 'confirmed' | 'declined' | 'expired' | 'cancelled' | 'lapsed';
 
 /** SQLite's error code for a primary key clash: a night already held by a booking. */
 const SQLITE_CONSTRAINT_PRIMARYKEY = 1555;
@@ -69,8 +70,9 @@ export interface Booking {
   contact?: { email: string };
   /**
    * The booking's payment: `due` while it owes its total, `pending` while a payment is under way, `requires_action` (with
-   * `actionUrl`) while the provider waits for the traveller to act, `paid` once the provider says so. `null` for a booking
-   * that owes nothing: a request waiting for its host, or one declined or expired.
+   * `actionUrl`) while the provider waits for the traveller to act, `paid` once the provider says so. A confirmed or lapsed
+   * booking's payment gives `dueBy`, the time it owes its payment by. `null` for a booking that owes nothing: a request
+   * waiting for its host, one declined or expired, or a lapsed booking no payment of which was made.
    */
   payment: BookingPayment | null;
 }
@@ -107,6 +109,7 @@ interface BookingRow {
   house_rules_json: string;
   status: BookingStatus;
   expires_at: string | null;
+  payment_due_by: string | null;
   cancelled_by: CancelledBy | null;
   cancelled_at: string | null;
   refundable: number | null;
@@ -122,14 +125,16 @@ const BOOKING_ROWS = `SELECT b.*, traveller.email AS traveller_email, host.email
 
 /**
  * The booking as it stands at `at` (an ISO time), read by `viewer`: a waiting request whose time has passed reads as
- * expired. A confirmed booking, cancelled or not, gives the viewer the other party's email.
+ * expired. A booking that was confirmed, and is confirmed, cancelled or lapsed, gives the viewer the other party's email.
  */
 function toBooking(database: DatabaseSync, row: BookingRow, at: string, viewer: Account): Booking {
   const lapsed = row.status === 'requested' && row.expires_at !== null && row.expires_at <= at;
   const status = lapsed ? 'expired' : row.status;
   const cancelled = row.status === 'cancelled';
-  const confirmed = status === 'confirmed' || status === 'cancelled';
+  const confirmed = status === 'confirmed' || status === 'cancelled' || status === 'lapsed';
   const counterpartEmail = viewer.id === row.traveller_id ? row.host_email : row.traveller_email;
+  // The time a confirmed or lapsed booking owed its payment by: a booking cancelled, or waiting, owes nothing of the kind.
+  const owedBy = status === 'confirmed' || status === 'lapsed' ? row.payment_due_by! : undefined;
   return {
     id: row.id,
     listingId: row.listing_id,
@@ -151,7 +156,7 @@ function toBooking(database: DatabaseSync, row: BookingRow, at: string, viewer: 
         }
       : {}),
     ...(confirmed ? { contact: { email: counterpartEmail } } : {}),
-    payment: bookingPaymentOf(database, row.id, status, row.total),
+    payment: bookingPaymentOf(database, row.id, status, row.total, owedBy),
   };
 }
 
@@ -173,6 +178,8 @@ export class Bookings {
     private readonly notices: Notices,
     /** How long a request waits for its host before it expires. */
     private readonly requestTtlSeconds: number = DEFAULT_BOOKING_REQUEST_TTL_SECONDS,
+    /** How long a confirmed booking has to be paid, from the time it is confirmed. */
+    private readonly paymentTtlSeconds: number = DEFAULT_PAYMENT_TTL_SECONDS,
   ) {}
 
   /**
@@ -212,12 +219,15 @@ export class Bookings {
       const created = now();
       const requested = listing.bookingMode === 'request';
       const expiresAt = requested ? new Date(Date.now() + this.requestTtlSeconds * 1000).toISOString() : null;
+      // A booking confirmed at once owes its payment from now; a request owes nothing until its host accepts it.
+      const dueBy = requested ? null : paymentDueBy(new Date(created), this.paymentTtlSeconds);
       this.database
         .prepare(
           `INSERT INTO bookings
              (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, nights, lines_json,
-              total, cancellation_policy, house_rules_json, status, expires_at, idempotency_key, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              total, cancellation_policy, house_rules_json, status, expires_at, payment_due_by, idempotency_key,
+              created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           id,
@@ -235,6 +245,7 @@ export class Bookings {
           JSON.stringify(quote.houseRules),
           requested ? 'requested' : 'confirmed',
           expiresAt,
+          dueBy,
           idempotencyKey ?? null,
           created,
         );
@@ -270,6 +281,7 @@ export class Bookings {
 
   /** The booking, for the traveller who made it and the host of its listing. Anyone else is `404`. */
   read(actor: Account, id: string): Booking {
+    releaseLapsedBookings(this.database);
     const row = this.visibleRow(actor, id);
     if (row === undefined) {
       throw new HttpError(404, 'no such booking');
@@ -285,6 +297,7 @@ export class Bookings {
   history(actor: Account, id: string): BookingEvent[] {
     return this.inTransaction(() => {
       releaseExpiredRequests(this.database, new Date());
+      releaseLapsedBookings(this.database, new Date());
       if (this.visibleRow(actor, id) === undefined) {
         throw new HttpError(404, 'no such booking');
       }
@@ -318,6 +331,7 @@ export class Bookings {
   cancel(actor: Account, id: string): Booking {
     return this.inTransaction(() => {
       const at = new Date();
+      releaseLapsedBookings(this.database, at);
       const row = this.visibleRow(actor, id);
       if (row === undefined) {
         throw new HttpError(404, 'no such booking');
@@ -373,6 +387,7 @@ export class Bookings {
     return this.inTransaction(() => {
       const at = new Date();
       releaseExpiredRequests(this.database, at);
+      releaseLapsedBookings(this.database, at);
       const row = this.visibleRow(actor, id);
       if (row === undefined) {
         throw new HttpError(404, 'no such booking');
@@ -441,6 +456,7 @@ export class Bookings {
 
   /** The traveller's own bookings, the most recently made first. */
   listMine(actor: Account): Booking[] {
+    releaseLapsedBookings(this.database);
     const rows = this.database
       .prepare(`${BOOKING_ROWS} WHERE b.traveller_id = ? ORDER BY b.created_at DESC, b.rowid DESC`)
       .all(actor.id) as unknown as BookingRow[];
@@ -459,6 +475,7 @@ export class Bookings {
     if (accessToListing(this.database, listingId, actor.id) === undefined) {
       throw new HttpError(403, 'only its host can see its bookings');
     }
+    releaseLapsedBookings(this.database);
     const rows = this.database
       .prepare(`${BOOKING_ROWS} WHERE b.listing_id = ? ORDER BY b.created_at DESC, b.rowid DESC`)
       .all(listingId) as unknown as BookingRow[];
@@ -478,6 +495,7 @@ export class Bookings {
     const range = parseCalendarRange(query);
     // A waiting request whose time has passed is expired first, so only the requests still waiting are listed.
     releaseExpiredRequests(this.database, new Date());
+    releaseLapsedBookings(this.database);
     const rows = this.database
       .prepare(
         `${BOOKING_ROWS}
@@ -509,6 +527,7 @@ export class Bookings {
     return this.inTransaction(() => {
       const at = new Date();
       releaseExpiredRequests(this.database, at);
+      releaseLapsedBookings(this.database, at);
       const row = this.visibleRow(actor, id);
       if (row === undefined) {
         throw new HttpError(404, 'no such booking');
@@ -526,7 +545,9 @@ export class Bookings {
         );
       }
       if (decision === 'accept') {
-        this.database.prepare(`UPDATE bookings SET status = 'confirmed', expires_at = NULL WHERE id = ?`).run(id);
+        this.database
+          .prepare(`UPDATE bookings SET status = 'confirmed', expires_at = NULL, payment_due_by = ? WHERE id = ?`)
+          .run(paymentDueBy(at, this.paymentTtlSeconds), id);
       } else {
         this.database.prepare('DELETE FROM booked_nights WHERE booking_id = ?').run(id);
         this.database.prepare(`UPDATE bookings SET status = 'declined', expires_at = NULL WHERE id = ?`).run(id);

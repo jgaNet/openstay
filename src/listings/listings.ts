@@ -6,6 +6,7 @@ import { inWriteTransaction } from '../database';
 import { dayOf, todayAsDay } from '../dates';
 import { queryValue, requireNumber, requireObject, requireString } from '../fields';
 import { releaseExpiredRequests } from '../bookings/expiry';
+import { releaseLapsedBookings } from '../bookings/lapse';
 import { releaseExpiredHolds } from '../holds/expiry';
 import { HttpError } from '../http';
 import { CalendarNight, NightRange, nightsOf, parseCalendarRange, parseNightRange, parseStayLimits } from './calendar';
@@ -667,6 +668,7 @@ export class Listings {
    */
   hasBookedNight(id: string, from: string, to: string, exceptBookingId?: string): boolean {
     releaseExpiredRequests(this.database);
+    releaseLapsedBookings(this.database);
     return (
       this.database
         .prepare(
@@ -724,6 +726,7 @@ export class Listings {
     }
     const range = parseCalendarRange(query);
     releaseExpiredRequests(this.database);
+    releaseLapsedBookings(this.database);
     releaseExpiredHolds(this.database);
     const unavailable = new Set(
       (
@@ -780,6 +783,7 @@ export class Listings {
   search(search: Search): Listing[] {
     const wanted = search.city === undefined ? undefined : cityKey(search.city);
     releaseExpiredRequests(this.database);
+    releaseLapsedBookings(this.database);
     releaseExpiredHolds(this.database);
     const conditions = ["status = 'published'", 'capacity >= ?'];
     const values: (string | number)[] = [search.guests];

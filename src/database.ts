@@ -438,6 +438,102 @@ export const MIGRATIONS: readonly string[] = [
   -- The page the traveller acts on is kept with the creation time (unix seconds) of the event that set it, so an older
   -- \`payment.requires_action\` delivered late does not replace a newer one. No page time exists before this migration.
   ALTER TABLE payments ADD COLUMN action_at INTEGER;`,
+  `-- A confirmed booking owes its payment by \`payment_due_by\`: its confirmation plus the payment time limit, set when it is
+  -- confirmed and never changed. A booking still unpaid past that time lapses (\`lapsed\`): its nights are free again, and its
+  -- history gains a \`lapsed\` step, made by nobody. SQLite cannot change a CHECK in place, so bookings is rebuilt under its
+  -- own name, and booked_nights and booking_history, which refer to it or carry a CHECK of their own, are rebuilt with it.
+  -- A booking confirmed before this migration owes its payment an hour after its confirmation, the default limit: the time of
+  -- its \`confirmed\` step of history, or else its creation.
+  CREATE TABLE booked_nights_kept AS SELECT listing_id, night, booking_id FROM booked_nights;
+  DROP TABLE booked_nights;
+  CREATE TABLE booking_history_kept AS SELECT seq, booking_id, status, by_account_id, at FROM booking_history;
+  DROP TABLE booking_history;
+  CREATE TABLE bookings_kept AS SELECT * FROM bookings;
+  DROP TABLE bookings;
+  CREATE TABLE bookings (
+    id                  TEXT PRIMARY KEY,
+    quote_id            TEXT NOT NULL REFERENCES quotes (id),
+    listing_id          TEXT NOT NULL REFERENCES listings (id),
+    traveller_id        TEXT NOT NULL REFERENCES accounts (id),
+    host_id             TEXT NOT NULL REFERENCES accounts (id),
+    check_in            TEXT NOT NULL,
+    check_out           TEXT NOT NULL,
+    guests              INTEGER NOT NULL,
+    nights              INTEGER NOT NULL,
+    lines_json          TEXT NOT NULL,
+    total               INTEGER NOT NULL,
+    cancellation_policy TEXT NOT NULL,
+    house_rules_json    TEXT NOT NULL CHECK (json_valid(house_rules_json)),
+    status              TEXT NOT NULL CHECK (status IN ('requested', 'confirmed', 'declined', 'expired', 'cancelled', 'lapsed')),
+    expires_at          TEXT,
+    payment_due_by      TEXT,
+    idempotency_key     TEXT,
+    created_at          TEXT NOT NULL,
+    cancelled_by        TEXT CHECK (cancelled_by IN ('traveller', 'host')),
+    cancelled_at        TEXT,
+    refundable          INTEGER CHECK (refundable >= 0),
+    UNIQUE (traveller_id, idempotency_key),
+    CHECK ((status = 'requested') = (expires_at IS NOT NULL)),
+    CHECK (
+      (status = 'cancelled' AND cancelled_by IS NOT NULL AND cancelled_at IS NOT NULL AND refundable IS NOT NULL)
+      OR (status <> 'cancelled' AND cancelled_by IS NULL AND cancelled_at IS NULL AND refundable IS NULL)
+    ),
+    CHECK ((status IN ('confirmed', 'cancelled', 'lapsed')) = (payment_due_by IS NOT NULL))
+  );
+  INSERT INTO bookings
+    (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, nights, lines_json, total,
+     cancellation_policy, house_rules_json, status, expires_at, payment_due_by, idempotency_key, created_at,
+     cancelled_by, cancelled_at, refundable)
+    SELECT k.id, k.quote_id, k.listing_id, k.traveller_id, k.host_id, k.check_in, k.check_out, k.guests, k.nights,
+           k.lines_json, k.total, k.cancellation_policy, k.house_rules_json, k.status, k.expires_at,
+           CASE WHEN k.status IN ('confirmed', 'cancelled') THEN strftime('%Y-%m-%dT%H:%M:%fZ', julianday(COALESCE(
+             (SELECT h.at FROM booking_history_kept AS h
+               WHERE h.booking_id = k.id AND h.status = 'confirmed' ORDER BY h.seq DESC LIMIT 1),
+             k.created_at)) + 3600.0 / 86400.0) END,
+           k.idempotency_key, k.created_at, k.cancelled_by, k.cancelled_at, k.refundable
+      FROM bookings_kept AS k;
+  DROP TABLE bookings_kept;
+  CREATE INDEX bookings_by_traveller ON bookings (traveller_id, created_at);
+  CREATE INDEX bookings_by_listing ON bookings (listing_id, created_at);
+  CREATE INDEX bookings_waiting ON bookings (expires_at) WHERE status = 'requested';
+  -- The confirmed bookings still owing payment, by when they are due: the lapse looks for those past it.
+  CREATE INDEX bookings_owing ON bookings (payment_due_by) WHERE status = 'confirmed';
+  CREATE TABLE booked_nights (
+    listing_id TEXT NOT NULL REFERENCES listings (id),
+    night      TEXT NOT NULL,
+    booking_id TEXT NOT NULL REFERENCES bookings (id),
+    PRIMARY KEY (listing_id, night)
+  );
+  INSERT INTO booked_nights (listing_id, night, booking_id)
+    SELECT listing_id, night, booking_id FROM booked_nights_kept;
+  DROP TABLE booked_nights_kept;
+  CREATE INDEX booked_nights_by_booking ON booked_nights (booking_id);
+  CREATE TABLE booking_history (
+    seq           INTEGER PRIMARY KEY,
+    booking_id    TEXT NOT NULL REFERENCES bookings (id),
+    status        TEXT NOT NULL CHECK (status IN ('requested', 'confirmed', 'declined', 'expired', 'cancelled', 'changed', 'lapsed')),
+    by_account_id TEXT REFERENCES accounts (id),
+    at            TEXT NOT NULL
+  );
+  INSERT INTO booking_history (seq, booking_id, status, by_account_id, at)
+    SELECT seq, booking_id, status, by_account_id, at FROM booking_history_kept;
+  DROP TABLE booking_history_kept;
+  CREATE INDEX booking_history_by_booking ON booking_history (booking_id, seq);`,
+  `-- A payment that succeeds for a booking that has lapsed is refunded in full. OpenStay asks the provider for the refund, with the
+  -- booking's id as the reference, and keeps each refund as the provider reports it: \`pending\` when asked, then \`succeeded\` or
+  -- \`failed\` by the provider's webhooks. \`id\` is the provider's id. A payment has at most one refund pending or succeeded.
+  -- \`refund_attempts\` counts the answers the provider gave to the requests for a payment's refund, so each new request carries
+  -- a new idempotency key. No payment was refunded before this migration.
+  ALTER TABLE payments ADD COLUMN refund_attempts INTEGER NOT NULL DEFAULT 0 CHECK (refund_attempts >= 0);
+  CREATE TABLE refunds (
+    id          TEXT PRIMARY KEY,
+    payment_id  TEXT NOT NULL REFERENCES payments (id),
+    booking_id  TEXT NOT NULL REFERENCES bookings (id),
+    amount      INTEGER NOT NULL CHECK (amount >= 0),
+    status      TEXT NOT NULL CHECK (status IN ('pending', 'succeeded', 'failed')),
+    created_at  TEXT NOT NULL
+  );
+  CREATE UNIQUE INDEX refunds_one_live ON refunds (payment_id) WHERE status IN ('pending', 'succeeded');`,
 ];
 
 /**

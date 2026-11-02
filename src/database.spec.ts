@@ -378,4 +378,51 @@ describe('the database', () => {
     ]);
     expect(again).toEqual(conditions);
   });
+
+  it('gives each booking confirmed before lapses a time to pay an hour after its confirmation, and keeps the rest of it', () => {
+    const path = join(folder, 'before-lapses.db');
+    // The schema as it stood before lapses: every migration before the one that adds payment_due_by.
+    const lapse = MIGRATIONS.findIndex(migration => migration.includes('payment_due_by'));
+    const before = new DatabaseSync(path);
+    for (const migration of MIGRATIONS.slice(0, lapse)) {
+      before.exec(migration);
+    }
+    before.exec(`
+      PRAGMA user_version = ${lapse};
+      INSERT INTO accounts VALUES ('host', 'host@example.com', 'x', '["host"]', '2026-01-01T00:00:00.000Z');
+      INSERT INTO accounts VALUES ('guest', 'guest@example.com', 'x', '["traveller"]', '2026-01-01T00:00:00.000Z');
+      INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy,
+                            status, created_at, published_at)
+        VALUES ('loft', 'host', 'Loft', 'Lisbon', 2, 9000, 0, 'flexible', 'published',
+                '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z');
+      INSERT INTO quotes (id, listing_id, viewer_id, check_in, check_out, guests, nights, lines_json, total,
+                          cancellation_policy, valid_until, created_at)
+        VALUES ('quote', 'loft', 'guest', '2027-01-10', '2027-01-12', 2, 2, '[]', 18000, 'flexible',
+                '2027-01-01T00:30:00.000Z', '2027-01-01T00:00:00.000Z');
+      INSERT INTO bookings (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, nights,
+                            lines_json, total, cancellation_policy, status, created_at)
+        VALUES ('accepted', 'quote', 'loft', 'guest', 'host', '2027-01-10', '2027-01-12', 2, 2, '[]', 18000,
+                'flexible', 'confirmed', '2027-01-01T00:00:00.000Z'),
+               ('instant', 'quote', 'loft', 'guest', 'host', '2027-01-10', '2027-01-12', 2, 2, '[]', 18000,
+                'flexible', 'confirmed', '2027-01-03T00:00:00.000Z'),
+               ('declined', 'quote', 'loft', 'guest', 'host', '2027-01-10', '2027-01-12', 2, 2, '[]', 18000,
+                'flexible', 'declined', '2027-01-04T00:00:00.000Z');
+      INSERT INTO booking_history (booking_id, status, by_account_id, at)
+        VALUES ('accepted', 'confirmed', 'host', '2027-01-02T10:00:00.000Z');
+    `);
+    before.close();
+
+    const database = openDatabase(path);
+    const rows = database.prepare('SELECT id, status, payment_due_by FROM bookings ORDER BY id').all();
+    database.exec(`UPDATE bookings SET status = 'lapsed' WHERE id = 'instant'`);
+    const lapsed = database.prepare("SELECT status FROM bookings WHERE id = 'instant'").get();
+    database.close();
+
+    expect(rows).toEqual([
+      { id: 'accepted', status: 'confirmed', payment_due_by: '2027-01-02T11:00:00.000Z' },
+      { id: 'declined', status: 'declined', payment_due_by: null },
+      { id: 'instant', status: 'confirmed', payment_due_by: '2027-01-03T01:00:00.000Z' },
+    ]);
+    expect(lapsed).toEqual({ status: 'lapsed' });
+  });
 });
