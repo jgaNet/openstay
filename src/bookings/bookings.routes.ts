@@ -13,6 +13,9 @@ import type { HoldStore } from '../holds/hold-store';
 import type { NoticeSender } from '../notices/notice-sender';
 import { mayManage, type Standing, standingOn } from '../organisations/access';
 import type { OrganisationStore } from '../organisations/organisation-store';
+import { PaymentProvider, ProviderError } from '../payments/payment-provider';
+import type { PaymentStore } from '../payments/payment-store';
+import { bookingPaymentOf, type BookingPayment } from '../payments/payment';
 import { refundableAmount } from './cancellation';
 import { contactFor, type Contact } from './contact';
 import type { Booking, CancelledBy } from './booking';
@@ -38,6 +41,18 @@ const NOT_WAITING: Problem = { status: 409, error: 'the booking is not waiting f
 const NOT_CONFIRMED: Problem = { status: 409, error: 'only a confirmed booking can be cancelled' };
 const NOT_CONFIRMED_FOR_DATES: Problem = { status: 409, error: 'only a confirmed booking can have its dates changed' };
 const ALREADY_CANCELLED: Problem = { status: 409, error: 'the booking is already cancelled' };
+const NOT_THE_TRAVELLER_TO_PAY: Problem = { status: 403, error: 'only the traveller of the booking can pay for it' };
+const NOT_CONFIRMED_FOR_PAYMENT: Problem = { status: 409, error: 'only a confirmed booking can be paid' };
+const ALREADY_PAID: Problem = { status: 409, error: 'the booking is already paid' };
+const DATES_PAID: Problem = {
+  status: 409,
+  error: 'the booking is being paid or is paid, so its dates cannot change',
+};
+const PAYMENTS_NOT_SET_UP: Problem = { status: 503, error: 'payments are not set up on this server' };
+const PAYMENT_NOT_MADE: Problem = {
+  status: 502,
+  error: 'the payment could not be made at the payment provider; try again',
+};
 const MAX_KEY_LENGTH = 255;
 
 function fail(reply: FastifyReply, problem: Problem) {
@@ -88,10 +103,19 @@ function bookingSeenBy(
   return booking && isParty(stanceOn(booking, account, listings, organisations)) ? booking : undefined;
 }
 
-/** The booking as `account` sees it: with the other party's contact, once the stay is agreed. */
-export function seenBy(booking: Booking, account: Account, accounts: AccountStore): Booking & { contact?: Contact } {
+/**
+ * The booking as `account` sees it: with the other party's contact, once the stay is agreed, and its payment, which is
+ * `null` while a request still waits for its host.
+ */
+export function seenBy(
+  booking: Booking,
+  account: Account,
+  accounts: AccountStore,
+  payments: PaymentStore,
+): Booking & { contact?: Contact; payment: BookingPayment | null } {
   const contact = contactFor(booking, account, accounts);
-  return contact === undefined ? booking : { ...booking, contact };
+  const payment = bookingPaymentOf(booking, payments.forBooking(booking.id));
+  return contact === undefined ? { ...booking, payment } : { ...booking, contact, payment };
 }
 
 /** The quote a booking request names: a body with a `quoteId` string. */
@@ -260,12 +284,18 @@ function describeDateChange(body: unknown): NightRange | Problem {
  * the house rules stay the booking's own, and the host is not told again: the booking is the same booking.
  */
 function changeBookingDates(
-  stores: { bookings: BookingStore; listings: ListingStore; holds: HoldStore; organisations: OrganisationStore },
+  stores: {
+    bookings: BookingStore;
+    listings: ListingStore;
+    holds: HoldStore;
+    organisations: OrganisationStore;
+    payments: PaymentStore;
+  },
   account: Account,
   id: string,
   body: unknown,
 ): Booking | Problem {
-  const { bookings, listings, holds, organisations } = stores;
+  const { bookings, listings, holds, organisations, payments } = stores;
   const booking = bookings.find(id);
   if (!booking) {
     return NO_SUCH_BOOKING;
@@ -283,6 +313,10 @@ function changeBookingDates(
   }
   if (booking.status !== 'confirmed') {
     return NOT_CONFIRMED_FOR_DATES;
+  }
+  // A payment under way or made is for the total of these dates: they cannot change until it has failed.
+  if (payments.forBooking(id).some(payment => payment.status !== 'failed')) {
+    return DATES_PAID;
   }
   const listing = listings.find(booking.listingId);
   if (!listing || listing.status !== 'published') {
@@ -310,7 +344,8 @@ function changeBookingDates(
  * Registers the booking routes on `api`, which is already under the API prefix. A booking is seen by its traveller and by
  * whoever stands to its listing as host, manager or viewer, and by nobody else. A request on a listing in request mode
  * waits `requestTtlSeconds` seconds for its host, or a manager, to accept or decline it. The traveller, the host and a
- * manager may cancel a confirmed booking, once.
+ * manager may cancel a confirmed booking, once. Its traveller pays it at the payment provider, which is `undefined` on a
+ * server with none: paying is then refused, and reading payments is not.
  */
 export function registerBookingRoutes(
   api: FastifyInstance,
@@ -322,6 +357,8 @@ export function registerBookingRoutes(
   requestTtlSeconds: number,
   notices: NoticeSender,
   organisations: OrganisationStore,
+  payments: PaymentStore,
+  provider: PaymentProvider | undefined,
 ): void {
   api.post('/bookings', async (request, reply) => {
     const traveller = accountOf(accounts, request.headers.authorization);
@@ -373,7 +410,7 @@ export function registerBookingRoutes(
     if (!booking) {
       return fail(reply, NO_SUCH_BOOKING);
     }
-    return reply.code(200).send(seenBy(booking, account, accounts));
+    return reply.code(200).send(seenBy(booking, account, accounts, payments));
   });
 
   // The changes of a booking's state, the oldest first. Its traveller and its host read them; anyone else is told there
@@ -416,7 +453,7 @@ export function registerBookingRoutes(
       if (isProblem(outcome)) {
         return fail(reply, outcome);
       }
-      return reply.code(200).send(seenBy(outcome, account, accounts));
+      return reply.code(200).send(seenBy(outcome, account, accounts, payments));
     });
   }
 
@@ -432,7 +469,7 @@ export function registerBookingRoutes(
     if (isProblem(outcome)) {
       return fail(reply, outcome);
     }
-    return reply.code(200).send(seenBy(outcome, account, accounts));
+    return reply.code(200).send(seenBy(outcome, account, accounts, payments));
   });
 
   // The traveller changes the dates of a confirmed booking. The answer is the booking as it now is. A night another
@@ -444,15 +481,68 @@ export function registerBookingRoutes(
     }
     try {
       const outcome = bookings.transaction(() =>
-        changeBookingDates({ bookings, listings, holds, organisations }, account, request.params.id, request.body),
+        changeBookingDates(
+          { bookings, listings, holds, organisations, payments },
+          account,
+          request.params.id,
+          request.body,
+        ),
       );
       if (isProblem(outcome)) {
         return fail(reply, outcome);
       }
-      return reply.code(200).send(seenBy(outcome, account, accounts));
+      return reply.code(200).send(seenBy(outcome, account, accounts, payments));
     } catch (error) {
       if (isUniqueViolation(error)) {
         return fail(reply, NOT_BOOKABLE);
+      }
+      throw error;
+    }
+  });
+
+  // The traveller pays a confirmed booking's total at the payment provider. A payment under way is given back as it is,
+  // with 200, so that asking again never makes a second one; a new payment is made with 201. Its idempotency key counts
+  // the payments the booking has had, so a payment that failed is followed by a new one, and two asks at once get one.
+  api.post<{ Params: { id: string } }>('/bookings/:id/pay', async (request, reply) => {
+    const account = accountOf(accounts, request.headers.authorization);
+    if (!account) {
+      return fail(reply, SIGN_IN_REQUIRED);
+    }
+    const booking = bookingSeenBy(bookings, listings, organisations, request.params.id, account);
+    if (!booking) {
+      return fail(reply, NO_SUCH_BOOKING);
+    }
+    if (booking.travellerId !== account.id) {
+      return fail(reply, NOT_THE_TRAVELLER_TO_PAY);
+    }
+    if (booking.status !== 'confirmed') {
+      return fail(reply, NOT_CONFIRMED_FOR_PAYMENT);
+    }
+    const made = payments.forBooking(booking.id);
+    if (made.some(payment => payment.status === 'succeeded')) {
+      return fail(reply, ALREADY_PAID);
+    }
+    const open = made.find(payment => payment.status === 'requires_payment');
+    if (open) {
+      return reply.code(200).send({ paymentId: open.id, payUrl: open.payUrl });
+    }
+    if (provider === undefined) {
+      return fail(reply, PAYMENTS_NOT_SET_UP);
+    }
+    try {
+      const opened = await provider.createPayment(booking.total, booking.id, `payment:${booking.id}:${made.length}`);
+      const kept = payments.keep({
+        id: opened.id,
+        bookingId: booking.id,
+        amount: booking.total,
+        status: 'requires_payment',
+        payUrl: opened.payUrl,
+        createdAt: new Date().toISOString(),
+      });
+      return reply.code(201).send({ paymentId: kept.id, payUrl: kept.payUrl });
+    } catch (error) {
+      if (error instanceof ProviderError) {
+        return fail(reply, PAYMENT_NOT_MADE);
       }
       throw error;
     }

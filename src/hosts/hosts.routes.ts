@@ -10,6 +10,7 @@ import { isProblem, isRecord, Problem } from '../listings/listing-description';
 import { changeableHostedListingOf } from '../listings/listings.routes';
 import { describeSeason } from '../listings/seasonal-prices';
 import { describeListingIds } from './bulk-calendar';
+import type { PaymentStore } from '../payments/payment-store';
 import { occupancyOf } from './occupancy';
 
 const SIGN_IN_REQUIRED: Problem = { status: 401, error: 'a valid bearer token is required' };
@@ -51,6 +52,7 @@ export function registerHostRoutes(
   bookings: BookingStore,
   listings: ListingStore,
   accounts: AccountStore,
+  payments: PaymentStore,
 ): void {
   // The requested and confirmed bookings whose stay shares a night with the range, in the order the store gives them.
   // Each is seen as its host sees a booking, so the contact of a confirmed stay is there.
@@ -67,7 +69,7 @@ export function registerHostRoutes(
       return fail(reply, range);
     }
     const found = bookings.listForHost(account.id, range.from, range.to);
-    return reply.code(200).send(found.map(booking => seenBy(booking, account, accounts)));
+    return reply.code(200).send(found.map(booking => seenBy(booking, account, accounts, payments)));
   });
 
   // Each listing the host hosts, whatever its status, by id: how many of the range's nights it could be booked, how many

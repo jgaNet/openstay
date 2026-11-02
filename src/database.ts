@@ -227,6 +227,18 @@ export function openDatabase(path: string): DatabaseSync {
       onboarding_url TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
+    -- A payment of a booking's total at the payment provider, under the provider's id. It is requires_payment until the
+    -- provider's webhook says it succeeded or failed. A booking may have several, one after another, when one fails.
+    CREATE TABLE IF NOT EXISTS payments (
+      id TEXT PRIMARY KEY,
+      booking_id TEXT NOT NULL REFERENCES bookings(id),
+      amount INTEGER NOT NULL,
+      status TEXT NOT NULL CHECK (status IN ('requires_payment', 'succeeded', 'failed')),
+      pay_url TEXT NOT NULL,
+      fee INTEGER,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS payments_by_booking ON payments (booking_id);
   `);
   // A database made before a listing column existed gets the column. A listing made before `published_at` keeps a
   // null there, read as `created_at`; one made before the stay limits takes the defaults, 1 and 365 nights; one made

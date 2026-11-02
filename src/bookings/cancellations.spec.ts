@@ -146,6 +146,8 @@ describe('cancelling a booking', () => {
       expect(cancelled.body).toEqual({
         ...before,
         status: 'cancelled',
+        // Nothing was paid, so nothing is due any more.
+        payment: null,
         cancellation: { by: 'traveller', at: expect.any(String), refundable: 40300 },
         refund: { amount: 40300, status: 'owed' },
       });

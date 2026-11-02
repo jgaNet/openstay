@@ -1,0 +1,77 @@
+import type { DatabaseSync } from 'node:sqlite';
+import type { Payment, PaymentStatus } from './payment';
+
+interface PaymentRow {
+  id: string;
+  booking_id: string;
+  amount: number;
+  status: PaymentStatus;
+  pay_url: string;
+  fee: number | null;
+  created_at: string;
+}
+
+function toPayment(row: PaymentRow): Payment {
+  const payment: Payment = {
+    id: row.id,
+    bookingId: row.booking_id,
+    amount: row.amount,
+    status: row.status,
+    payUrl: row.pay_url,
+    createdAt: row.created_at,
+  };
+  return row.fee === null ? payment : { ...payment, fee: row.fee };
+}
+
+/** Reads and writes payments in the database. */
+export class PaymentStore {
+  constructor(private readonly db: DatabaseSync) {}
+
+  /** The payments of a booking, the oldest first. */
+  forBooking(bookingId: string): Payment[] {
+    const rows = this.db
+      .prepare('SELECT * FROM payments WHERE booking_id = ? ORDER BY rowid ASC')
+      .all(bookingId) as unknown as PaymentRow[];
+    return rows.map(toPayment);
+  }
+
+  /**
+   * Keeps a payment the provider made, as `requires_payment`. A payment kept already, by its id, is kept as it is, so that
+   * asking the provider again for the same payment changes nothing. Answers the payment kept.
+   */
+  keep(payment: Payment): Payment {
+    this.db
+      .prepare(
+        'INSERT OR IGNORE INTO payments (id, booking_id, amount, status, pay_url, fee, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      )
+      .run(
+        payment.id,
+        payment.bookingId,
+        payment.amount,
+        payment.status,
+        payment.payUrl,
+        payment.fee ?? null,
+        payment.createdAt,
+      );
+    const row = this.db.prepare('SELECT * FROM payments WHERE id = ?').get(payment.id) as PaymentRow | undefined;
+    if (row === undefined) {
+      throw new Error(`the payment ${payment.id} was not kept`);
+    }
+    return toPayment(row);
+  }
+
+  /**
+   * The provider says the payment succeeded, with its fee. Success is final: a payment already succeeded is left as it is,
+   * and one that failed may still succeed. An unknown payment changes nothing.
+   */
+  markSucceeded(id: string, fee: number): void {
+    this.db
+      .prepare("UPDATE payments SET status = 'succeeded', fee = ? WHERE id = ? AND status != 'succeeded'")
+      .run(fee, id);
+  }
+
+  /** The provider says the payment failed. Only a payment still waiting for payment can fail: a succeeded one stays paid. */
+  markFailed(id: string): void {
+    this.db.prepare("UPDATE payments SET status = 'failed' WHERE id = ? AND status = 'requires_payment'").run(id);
+  }
+}
