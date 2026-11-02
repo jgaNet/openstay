@@ -25,8 +25,17 @@ export class PaymentSucceededEvent extends DomainEvent<PaymentFacts & { provider
 /** The provider said the payment failed: it is due again, and the traveller may pay with a new one. */
 export class PaymentFailedEvent extends DomainEvent<PaymentFacts & { providerPaymentId: string; reason: string }> {}
 
-/** A payment the booking lapsed on was taken all the same: the whole of it is owed back to the traveller, and the provider is asked. */
-export class RefundOwedEvent extends DomainEvent<PaymentFacts & { providerPaymentId: string }> {}
+/** What one refund of a payment says: the payment's facts, the provider's payment it is for, and the refund's amount in cents. */
+export type RefundFacts = PaymentFacts & { providerPaymentId: string; refundAmount: number };
 
-/** The provider took the request for the refund of a payment: it is no longer owed, only the provider's to make. */
-export class RefundAskedEvent extends DomainEvent<PaymentFacts & { providerPaymentId: string }> {}
+/** Money is owed back to the traveller (a cancellation's refund, or a payment taken after its booking lapsed): the provider is to be asked. */
+export class RefundOwedEvent extends DomainEvent<RefundFacts> {}
+
+/** The provider took the request for the refund: it works on it, and the refund is pending until it says how it ended. */
+export class RefundRequestedEvent extends DomainEvent<RefundFacts> {}
+
+/** The provider said the refund succeeded: the money is back with the traveller. */
+export class RefundSucceededEvent extends DomainEvent<RefundFacts> {}
+
+/** The provider said the refund failed: it is owed again, and asked again. */
+export class RefundFailedEvent extends DomainEvent<RefundFacts> {}

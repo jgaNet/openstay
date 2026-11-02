@@ -14,6 +14,7 @@ import {
   PayBookingCommandHandler,
 } from '@Contexts/Payments/Application/Commands';
 import {
+  BookingCancelledIntegrationEventHandler,
   BookingConfirmedIntegrationEventHandler,
   BookingLapsedIntegrationEventHandler,
   PaymentSucceededHandler,
@@ -21,6 +22,7 @@ import {
 import { GetPayoutAccountQueryHandler } from '@Contexts/Payments/Application/Queries';
 import { AskOwedRefundsSweep } from '@Contexts/Payments/Application/Sweeps/AskOwedRefundsSweep';
 import {
+  BookingCancelledIntegrationEvent,
   BookingConfirmedIntegrationEvent,
   BookingLapsedIntegrationEvent,
 } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
@@ -88,6 +90,10 @@ export const localPaymentsModule = new Module({
     {
       event: BookingConfirmedIntegrationEvent,
       handlers: [new BookingConfirmedIntegrationEventHandler(payments)],
+    },
+    {
+      event: BookingCancelledIntegrationEvent,
+      handlers: [new BookingCancelledIntegrationEventHandler(payments)],
     },
     {
       event: BookingLapsedIntegrationEvent,

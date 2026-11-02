@@ -6,10 +6,11 @@ import { IPaymentProvider } from '@Contexts/Payments/Application/Ports/IPaymentP
 import { IPaymentRepository } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentRepository';
 
 /**
- * The sweep that asks the provider for the refunds that are owed: the whole of each payment taken after its booking lapsed,
- * with the booking as the reference (docs/adr/0032-unpaid-bookings-lapse.md). A provider that refuses leaves the refund owed,
- * so the next sweep asks again; the idempotency key names the payment, so asking again never refunds twice. It is not a
- * command: no one asks for it.
+ * The sweep that asks the provider for the refunds that are owed: a cancelled booking's, or the whole of a payment taken after
+ * its booking lapsed, with the booking as the reference (docs/adr/0032, docs/adr/0033). A provider that refuses leaves the
+ * refund owed, so the next sweep asks again; a refund the provider later says failed is owed again, and asked as a new one.
+ * The idempotency key names the payment and the attempt, so asking again never refunds twice. It is not a command: no one asks
+ * for it.
  */
 export class AskOwedRefundsSweep {
   constructor(
@@ -17,7 +18,7 @@ export class AskOwedRefundsSweep {
     private readonly provider: IPaymentProvider,
   ) {}
 
-  /** Asks for every refund owed; returns how many the provider took. */
+  /** Asks for every refund owed; returns how many the provider took, now pending. */
   async run(context: ExecutionContext): Promise<number> {
     let asked = 0;
     for (const owing of await this.payments.findRefundsOwed()) {
@@ -28,21 +29,27 @@ export class AskOwedRefundsSweep {
         providerPaymentId: owed.providerPaymentId,
         amount: owed.amount,
         reference: owed.bookingId,
-        idempotencyKey: `refund:${owing.id.value}`,
+        idempotencyKey: `refund:${owing.id.value}:${owed.attempt}`,
       });
       if (refunded.isFailure()) continue;
 
-      const result = await context.withTransaction(() => this.keep(owed.bookingId, context));
+      const result = await context.withTransaction(() =>
+        this.keep(owed.bookingId, refunded.data.providerRefundId, context),
+      );
       if (result.isSuccess()) asked++;
     }
     return asked;
   }
 
-  private async keep(bookingId: string, context: ExecutionContext): Promise<IResult<unknown>> {
+  private async keep(
+    bookingId: string,
+    providerRefundId: string,
+    context: ExecutionContext,
+  ): Promise<IResult<unknown>> {
     const payment = await this.payments.findByBooking(bookingId);
     if (!payment) return Result.ok();
 
-    const asked = payment.refundAsked();
+    const asked = payment.refundRequested({ providerRefundId });
     if (asked.isFailure()) return asked;
 
     const saved = await this.payments.save(payment);

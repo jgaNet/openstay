@@ -10,13 +10,20 @@ export class PaymentsPaymentStatus implements IPaymentStatus {
     if (!payment) return undefined;
 
     const status = payment.status;
-    if (status === 'requires_action' && payment.actionUrl !== null) {
-      return { status, amount: payment.amount, fee: payment.fee, actionUrl: payment.actionUrl };
-    }
-    return {
-      status: status === 'paid' || status === 'pending' ? status : 'due',
+    const refund = refundOf(payment.refund);
+    const money = {
       amount: payment.amount,
       fee: payment.fee,
+      refunded: payment.refunded,
+      ...(refund ? { refund } : {}),
     };
+    if (status === 'requires_action' && payment.actionUrl !== null) {
+      return { status, ...money, actionUrl: payment.actionUrl };
+    }
+    return { status: status === 'paid' || status === 'pending' ? status : 'due', ...money };
   }
+}
+
+function refundOf(state: string | null): BookingPayment['refund'] {
+  return state === 'owed' || state === 'pending' || state === 'refunded' ? state : undefined;
 }

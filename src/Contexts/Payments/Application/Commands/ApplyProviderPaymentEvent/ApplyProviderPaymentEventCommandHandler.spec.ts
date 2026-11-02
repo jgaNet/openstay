@@ -22,6 +22,10 @@ const underWay = () =>
     actionUrl: null,
     fee: 0,
     refund: null,
+    refundAmount: 0,
+    refunded: 0,
+    providerRefundId: null,
+    refundAttempts: 0,
     version: 1,
   });
 

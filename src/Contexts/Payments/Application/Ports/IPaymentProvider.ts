@@ -12,6 +12,11 @@ export interface StartedPayment {
   payUrl: string;
 }
 
+/** The refund the provider took: its id there. */
+export interface AskedRefund {
+  providerRefundId: string;
+}
+
 /**
  * The payment provider, as Payments needs it and in Payments' words. The provider is the only one who knows what
  * happened to money; what it answers is proposed to the domain, never taken as decided. A provider that is not
@@ -29,16 +34,17 @@ export interface IPaymentProvider {
    * `idempotencyKey` sent again gives the first answer again, so that two asks at once make one payment.
    */
   /**
-   * Asks the provider to give back the whole of a payment (`amount`, in cents), with `reference` as the booking it was for.
-   * The same `idempotencyKey` sent again gives the first answer again, so that asking twice refunds once. A provider that
-   * refuses, or does not answer, is a failed result: the refund stays owed, and is asked again.
+   * Asks the provider to give back `amount` (in cents) of a payment, with `reference` as the booking it was for. It answers the
+   * refund's id there; the refund is pending until the provider says how it ended. The same `idempotencyKey` sent again gives
+   * the first answer again, so that asking twice refunds once. A provider that refuses, or does not answer, is a failed result:
+   * the refund stays owed, and is asked again.
    */
   refund(args: {
     providerPaymentId: string;
     amount: number;
     reference: string;
     idempotencyKey: string;
-  }): Promise<IResult<unknown>>;
+  }): Promise<IResult<AskedRefund>>;
 
   startPayment(args: { amount: number; reference: string; idempotencyKey: string }): Promise<IResult<StartedPayment>>;
 }

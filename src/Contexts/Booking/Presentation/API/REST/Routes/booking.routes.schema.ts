@@ -123,11 +123,12 @@ export const BookingResSchema = {
     expiresAt: { type: 'string' },
     payment: {
       type: ['object', 'null'],
-      required: ['status', 'amount', 'fee'],
+      required: ['status', 'amount', 'fee', 'refunded'],
       properties: {
         status: { type: 'string', enum: ['due', 'pending', 'requires_action', 'paid'] },
         amount: { type: 'number' },
         fee: { type: 'number' },
+        refunded: { type: 'number' },
         actionUrl: { type: 'string' },
         dueBy: { type: 'string' },
       },
@@ -146,7 +147,7 @@ export const BookingResSchema = {
       required: ['amount', 'status'],
       properties: {
         amount: { type: 'number' },
-        status: { type: 'string', enum: ['owed'] },
+        status: { type: 'string', enum: ['owed', 'pending', 'refunded'] },
       },
     },
     contact: {

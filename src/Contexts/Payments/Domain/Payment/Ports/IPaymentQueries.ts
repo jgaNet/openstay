@@ -6,6 +6,10 @@ export interface PaymentView {
   amount: number;
   /** The provider's fee in cents: 0 until the provider says the payment succeeded. */
   fee: number;
+  /** Where the refund stands (owed, pending or refunded); null while none is owed. */
+  refund: string | null;
+  /** What the provider refunded so far, in cents. */
+  refunded: number;
   /** Where the traveller acts while the provider waits for it (strong authentication); null otherwise. */
   actionUrl: string | null;
 }

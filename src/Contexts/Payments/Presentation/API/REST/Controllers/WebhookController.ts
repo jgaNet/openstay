@@ -41,8 +41,9 @@ export class WebhookController {
     }
 
     const payload = { id: body.id, type: body.type, created: body.created, data: body.data };
-    const isPayment = typeof body.type === 'string' && body.type.startsWith('payment.');
-    // A payment's events go to the command that records payments; every other event to the payout accounts' one.
+    const isPayment =
+      typeof body.type === 'string' && (body.type.startsWith('payment.') || body.type.startsWith('refund.'));
+    // A payment's events, and its refunds', go to the command that records payments; every other event to the payout accounts' one.
     const result = isPayment
       ? await answerAtOnce(
           this.#module.getCommand(ApplyProviderPaymentEventCommandHandler),

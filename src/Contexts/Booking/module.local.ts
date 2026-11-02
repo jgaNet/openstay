@@ -27,6 +27,7 @@ import {
   UnblockNightsCommandHandler,
 } from '@Contexts/Booking/Application/Commands';
 import {
+  BookingCancelledHandler,
   BookingConfirmedHandler,
   BookingLapsedHandler,
   BookingPaidIntegrationEventHandler,
@@ -69,6 +70,7 @@ import { SqliteHoldQueries } from '@Contexts/Booking/Infrastructure/Sqlite/Sqlit
 import { HoldLimit } from '@Contexts/Booking/Domain/Hold/HoldLimit';
 import { holdTtlSeconds } from '@Bootstrap/Fastify/holdTtl';
 import {
+  BookingCancelledEvent,
   BookingConfirmedEvent,
   BookingLapsedEvent,
   BookingRequestAcceptedEvent,
@@ -204,6 +206,7 @@ export const localBookingModule = new Module({
     },
   ],
   domainEvents: [
+    { event: BookingCancelledEvent, handlers: [new BookingCancelledHandler()] },
     { event: BookingConfirmedEvent, handlers: [new BookingConfirmedHandler()] },
     { event: BookingLapsedEvent, handlers: [new BookingLapsedHandler()] },
     { event: BookingRequestedEvent, handlers: [new BookingRequestedHandler()] },

@@ -1,6 +1,11 @@
 import { IResult, Result } from '@Architecture/Domain';
 
-import { IPaymentProvider, OpenedAccount, StartedPayment } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
+import {
+  AskedRefund,
+  IPaymentProvider,
+  OpenedAccount,
+  StartedPayment,
+} from '@Contexts/Payments/Application/Ports/IPaymentProvider';
 import { PaymentProviderUnavailable } from '@Contexts/Payments/Domain/PayoutAccount/PayoutAccountExceptions';
 
 /**
@@ -56,8 +61,13 @@ export class HttpPaymentProvider implements IPaymentProvider {
     amount: number;
     reference: string;
     idempotencyKey: string;
-  }): Promise<IResult<unknown>> {
-    return this.post('/refunds', { payment: providerPaymentId, amount, reference }, idempotencyKey);
+  }): Promise<IResult<AskedRefund>> {
+    const body = await this.post('/refunds', { payment: providerPaymentId, amount, reference }, idempotencyKey);
+    if (body.isFailure()) return body;
+
+    const { id } = body.data as { id?: unknown };
+    if (typeof id !== 'string') return Result.fail(new PaymentProviderUnavailable('the provider gave no refund'));
+    return Result.ok({ providerRefundId: id });
   }
 
   /** Sends one call to the provider and answers its body, or the refusal when it is not configured or did not answer 2xx. */

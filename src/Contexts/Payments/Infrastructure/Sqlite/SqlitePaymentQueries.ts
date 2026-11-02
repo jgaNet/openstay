@@ -8,7 +8,9 @@ export class SqlitePaymentQueries implements IPaymentQueries {
 
   async ofBooking(bookingId: string): Promise<PaymentView | undefined> {
     const row = this.db.reader
-      .prepare('SELECT id, booking_id, status, amount, fee, action_url FROM payments WHERE booking_id = ?')
+      .prepare(
+        'SELECT id, booking_id, status, amount, fee, action_url, refund, refunded FROM payments WHERE booking_id = ?',
+      )
       .get(bookingId) as
       | {
           id: string;
@@ -16,6 +18,8 @@ export class SqlitePaymentQueries implements IPaymentQueries {
           status: string;
           amount: number;
           fee: number;
+          refund: string | null;
+          refunded: number;
           action_url: string | null;
         }
       | undefined;
@@ -26,6 +30,8 @@ export class SqlitePaymentQueries implements IPaymentQueries {
           status: row.status,
           amount: Number(row.amount),
           fee: Number(row.fee),
+          refund: row.refund,
+          refunded: Number(row.refunded),
           actionUrl: row.action_url,
         }
       : undefined;

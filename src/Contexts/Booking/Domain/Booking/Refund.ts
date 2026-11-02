@@ -7,11 +7,13 @@ export const CancelledBy = {
 export type CancelledBy = (typeof CancelledBy)[keyof typeof CancelledBy];
 
 /**
- * The state of a cancelled booking's refund. Nothing is paid through OpenStay yet, so what a cancellation owes back stays
- * `owed` and never reads as `refunded`; only payments will move it on.
+ * The state of a cancelled booking's refund: `owed` until OpenStay has asked the provider, `pending` while the provider works
+ * on it, and `refunded` only when the provider says it succeeded. A booking never paid keeps it `owed`.
  */
 export const RefundStatus = {
   OWED: 'owed',
+  PENDING: 'pending',
+  REFUNDED: 'refunded',
 } as const;
 
 export type RefundStatus = (typeof RefundStatus)[keyof typeof RefundStatus];

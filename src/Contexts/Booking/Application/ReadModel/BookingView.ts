@@ -6,7 +6,7 @@ import { HouseRules } from '@Contexts/Booking/Domain/HouseRules';
 /**
  * A booking as a screen reads it: what the quote showed, and its status as of the moment it is read. A request that
  * waits for its host carries the moment it expires; a request whose time has passed reads as expired. A cancelled booking
- * says who cancelled it, when, and what is owed back, which stays owed (never refunded) until payments exist.
+ * says who cancelled it, when, and what is owed back, and where that refund stands: owed, pending with the provider, or refunded.
  */
 export interface BookingView {
   id: string;
@@ -32,6 +32,8 @@ export interface BookingView {
     status: 'due' | 'pending' | 'requires_action' | 'paid';
     amount: number;
     fee: number;
+    /** What has been refunded of it so far, in cents. */
+    refunded: number;
     actionUrl?: string;
     dueBy?: string;
   } | null;

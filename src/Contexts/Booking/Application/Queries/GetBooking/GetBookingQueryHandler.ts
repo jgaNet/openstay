@@ -47,8 +47,13 @@ export class GetBookingQueryHandler extends QueryHandler<IBookingQueries, GetBoo
 
     const { paymentDueBy, ...shown } = view;
     const paid = await this.payments.paymentOf(id);
-    const payment = paid ? { ...paid, ...(paymentDueBy ? { dueBy: paymentDueBy } : {}) } : null;
-    const withPayment: BookingView = { ...shown, payment };
+    const { refund: refundState, ...shownPayment } = paid ?? {};
+    const payment = paid
+      ? ({ ...shownPayment, ...(paymentDueBy ? { dueBy: paymentDueBy } : {}) } as NonNullable<BookingView['payment']>)
+      : null;
+    // A cancelled booking's refund says where the money is, as Payments knows it; a booking never paid keeps it owed.
+    const refund = shown.refund && refundState ? { ...shown.refund, status: refundState } : shown.refund;
+    const withPayment: BookingView = { ...shown, ...(refund ? { refund } : {}), payment };
 
     const confirmed = view.status === BookingStatus.CONFIRMED || view.status === BookingStatus.CANCELLED;
     if (!confirmed) return Result.ok(withPayment);

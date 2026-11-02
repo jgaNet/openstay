@@ -36,6 +36,7 @@ why, what it costs, and when to revisit it.
 | [30](0030-strong-authentication.md) | Strong authentication: a payment the traveller must act on at the provider, with its action url kept and answered |
 | [31](0031-webhooks-as-they-come.md) | Webhooks, as they come: each applied event recorded by its id, in the transaction that applies it |
 | [32](0032-unpaid-bookings-lapse.md) | Unpaid bookings lapse: a deadline kept on the booking, a sweep, and a late payment refunded whole |
+| [33](0033-refunds-through-the-provider.md) | Refunds through the provider: owed, pending, refunded, asked again until the provider says it succeeded |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

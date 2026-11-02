@@ -15,7 +15,12 @@ describe('a payment whose booking lapsed', () => {
 
     payment.providerSucceeded({ providerPaymentId: 'pay_1', fee: 300 });
     expect(payment.toSnapshot().status).toBe(PaymentStatus.LAPSED);
-    expect(payment.refundOwed()).toEqual({ providerPaymentId: 'pay_1', amount: 23300, bookingId: 'booking-1' });
+    expect(payment.refundOwed()).toEqual({
+      providerPaymentId: 'pay_1',
+      amount: 23300,
+      bookingId: 'booking-1',
+      attempt: 0,
+    });
 
     payment.providerSucceeded({ providerPaymentId: 'pay_1', fee: 300 });
     expect(payment.pullDomainEvents().filter(event => event.constructor.name === 'RefundOwedEvent')).toHaveLength(1);
@@ -27,7 +32,7 @@ describe('a payment whose booking lapsed', () => {
     payment.lapse();
 
     expect(payment.refundOwed()).toMatchObject({ amount: 23300 });
-    payment.refundAsked();
+    payment.refundRequested({ providerRefundId: 're_1' });
     expect(payment.refundOwed()).toBeUndefined();
   });
 

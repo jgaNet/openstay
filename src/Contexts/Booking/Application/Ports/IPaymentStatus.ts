@@ -9,6 +9,10 @@ export interface BookingPayment {
   status: BookingPaymentStatus;
   amount: number;
   fee: number;
+  /** What the provider refunded so far, in cents. */
+  refunded: number;
+  /** Where the refund of the payment stands (owed, pending or refunded); absent while none is owed. */
+  refund?: 'owed' | 'pending' | 'refunded';
   actionUrl?: string;
 }
 

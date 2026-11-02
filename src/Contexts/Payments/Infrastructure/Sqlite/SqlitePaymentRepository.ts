@@ -16,11 +16,15 @@ type Row = {
   action_url: string | null;
   fee: number;
   refund: RefundState | null;
+  refund_amount: number;
+  refunded: number;
+  provider_refund_id: string | null;
+  refund_attempts: number;
   version: number;
 };
 
 const COLUMNS =
-  'id, booking_id, traveller_id, amount, status, provider_payment_id, pay_url, action_url, fee, refund, version';
+  'id, booking_id, traveller_id, amount, status, provider_payment_id, pay_url, action_url, fee, refund, refund_amount, refunded, provider_refund_id, refund_attempts, version';
 
 /** Payments in the application's database. Each write is `UPDATE ... WHERE version = ?`; a booking's payment is unique. */
 export class SqlitePaymentRepository implements IPaymentRepository {
@@ -46,7 +50,7 @@ export class SqlitePaymentRepository implements IPaymentRepository {
     try {
       if (s.version === 0) {
         this.db.writer
-          .prepare(`INSERT INTO payments (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+          .prepare(`INSERT INTO payments (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
           .run(
             s.id,
             s.bookingId,
@@ -58,14 +62,32 @@ export class SqlitePaymentRepository implements IPaymentRepository {
             s.actionUrl,
             s.fee,
             s.refund,
+            s.refundAmount,
+            s.refunded,
+            s.providerRefundId,
+            s.refundAttempts,
             1,
           );
       } else {
         const { changes } = this.db.writer
           .prepare(
-            'UPDATE payments SET status = ?, provider_payment_id = ?, pay_url = ?, action_url = ?, fee = ?, refund = ?, version = ? WHERE id = ? AND version = ?',
+            'UPDATE payments SET status = ?, provider_payment_id = ?, pay_url = ?, action_url = ?, fee = ?, refund = ?, refund_amount = ?, refunded = ?, provider_refund_id = ?, refund_attempts = ?, version = ? WHERE id = ? AND version = ?',
           )
-          .run(s.status, s.providerPaymentId, s.payUrl, s.actionUrl, s.fee, s.refund, s.version + 1, s.id, s.version);
+          .run(
+            s.status,
+            s.providerPaymentId,
+            s.payUrl,
+            s.actionUrl,
+            s.fee,
+            s.refund,
+            s.refundAmount,
+            s.refunded,
+            s.providerRefundId,
+            s.refundAttempts,
+            s.version + 1,
+            s.id,
+            s.version,
+          );
         if (Number(changes) === 0) return conflict(s.id);
       }
       return Result.ok();
@@ -94,6 +116,10 @@ function toSnapshot(row: Row): PaymentSnapshot {
     actionUrl: row.action_url,
     fee: Number(row.fee),
     refund: row.refund,
+    refundAmount: Number(row.refund_amount),
+    refunded: Number(row.refunded),
+    providerRefundId: row.provider_refund_id,
+    refundAttempts: Number(row.refund_attempts),
     version: Number(row.version),
   };
 }

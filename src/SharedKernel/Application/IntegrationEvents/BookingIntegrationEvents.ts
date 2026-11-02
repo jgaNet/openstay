@@ -29,3 +29,14 @@ export class BookingRequestedIntegrationEvent extends IntegrationEvent<NewBookin
  * that arrives for it is refunded (docs/adr/0032).
  */
 export class BookingLapsedIntegrationEvent extends IntegrationEvent<NewBookingPayload> {}
+
+/** What Booking tells other contexts of a booking it cancelled: the same facts, and what the cancellation owes back, in cents. */
+export interface CancelledBookingPayload extends NewBookingPayload {
+  refundable: number;
+}
+
+/**
+ * Published by Booking when a confirmed booking was cancelled: the booking says what is refundable, and a payment made for it
+ * is given back that much through the provider (docs/adr/0033).
+ */
+export class BookingCancelledIntegrationEvent extends IntegrationEvent<CancelledBookingPayload> {}

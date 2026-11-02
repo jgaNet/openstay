@@ -179,7 +179,13 @@ describe('paying a booking over the API', () => {
     const bookingId = (await bookStay(api, traveller, id, 40, 42)).body.id as string;
 
     const due = await readPayment(api, traveller, bookingId);
-    expect(due.body.payment).toEqual({ dueBy: expect.any(String), status: 'due', amount: due.body.total, fee: 0 });
+    expect(due.body.payment).toEqual({
+      dueBy: expect.any(String),
+      status: 'due',
+      amount: due.body.total,
+      fee: 0,
+      refunded: 0,
+    });
     expect(due.body.status).toBe('confirmed');
 
     const paid = await call(api, 'POST', `/bookings/${bookingId}/pay`, undefined, traveller);
@@ -198,6 +204,7 @@ describe('paying a booking over the API', () => {
       status: 'pending',
       amount: due.body.total,
       fee: 0,
+      refunded: 0,
     });
   });
 
@@ -216,13 +223,14 @@ describe('paying a booking over the API', () => {
       amount: due.body.total,
       reference: bookingId,
       fee: 317,
+      refunded: 0,
     });
     expect(received.status).toBe(200);
 
     const read = await call(api, 'GET', `/bookings/${bookingId}`, undefined, traveller);
     expect(read.body).toMatchObject({
       status: 'confirmed',
-      payment: { status: 'paid', amount: due.body.total, fee: 317 },
+      payment: { status: 'paid', amount: due.body.total, fee: 317, refunded: 0 },
     });
     expect((await call(api, 'POST', `/bookings/${bookingId}/pay`, undefined, traveller)).status).toBe(409);
 
@@ -281,6 +289,7 @@ describe('paying a booking over the API', () => {
       status: 'requires_action',
       amount: due.body.total,
       fee: 0,
+      refunded: 0,
       actionUrl,
     });
 
@@ -303,6 +312,7 @@ describe('paying a booking over the API', () => {
       status: 'paid',
       amount: due.body.total,
       fee: 317,
+      refunded: 0,
     });
   });
 
@@ -336,6 +346,7 @@ describe('paying a booking over the API', () => {
       status: 'paid',
       amount: due.body.total,
       fee: 317,
+      refunded: 0,
     });
   });
 
@@ -410,6 +421,12 @@ describe('paying a booking over the API', () => {
     expect((await call(api, 'POST', `/bookings/${bookingId}/accept`, undefined, host)).status).toBe(204);
 
     const due = await readPayment(api, traveller, bookingId);
-    expect(due.body.payment).toEqual({ dueBy: expect.any(String), status: 'due', amount: due.body.total, fee: 0 });
+    expect(due.body.payment).toEqual({
+      dueBy: expect.any(String),
+      status: 'due',
+      amount: due.body.total,
+      fee: 0,
+      refunded: 0,
+    });
   });
 });
