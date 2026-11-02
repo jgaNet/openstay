@@ -7,7 +7,8 @@
  * Every change of a booking's state is kept in `booking_history`, one row per step, in the same transaction as the change
  * (docs/adr/0009-the-booking-history-and-contact-details.md). A booking with no rows there predates the history and reads
  * from its stored state. Every version of the conditions a booking was under is kept in `booking_conditions`, one row per
- * version, written with the booking and never changed (docs/adr/0026-the-conditions-as-they-were-accepted.md).
+ * version, written with the booking and never changed (docs/adr/0026-the-conditions-as-they-were-accepted.md). The moment its
+ * payment was made, once the provider said so, is `paid_at` (docs/adr/0029-paying-a-booking.md).
  */
 export const bookingSchema = `
   CREATE TABLE IF NOT EXISTS bookings (
@@ -33,6 +34,7 @@ export const bookingSchema = `
     cancelled_by TEXT,
     cancelled_at TEXT,
     refundable INTEGER,
+    paid_at TEXT,
     created_at TEXT NOT NULL,
     version INTEGER NOT NULL,
     UNIQUE (traveller_id, idempotency_key)

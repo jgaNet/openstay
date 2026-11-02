@@ -9,6 +9,7 @@ import { ICollaborators } from '@Contexts/Booking/Application/Ports/ICollaborato
 import { bookingStandingOf } from '@Contexts/Booking/Application/Access/bookingAccess';
 import { BookingView } from '@Contexts/Booking/Application/ReadModel/BookingView';
 import { BookingStatus } from '@Contexts/Booking/Domain/Booking/BookingStatus';
+import { IPaymentStatus } from '@Contexts/Booking/Application/Ports/IPaymentStatus';
 
 /** The booking asked for, by its id. */
 export interface GetBookingQuery {
@@ -19,7 +20,8 @@ export interface GetBookingQuery {
  * The traveller who made a booking reads it, and so do its host, a manager of its listing's organisation and a viewer of
  * it. For anyone else it does not exist. Once the booking is confirmed, each party reads the other's email, and the host's
  * side reads the traveller's; a cancelled booking was confirmed, so it still shows them. A request that waits, is declined
- * or expires shows nothing (docs/adr/0009-the-booking-history-and-contact-details.md).
+ * or expires shows nothing (docs/adr/0009-the-booking-history-and-contact-details.md). Its payment is shown to the same
+ * readers, and is null for a request still waiting (docs/adr/0029-paying-a-booking.md).
  */
 export class GetBookingQueryHandler extends QueryHandler<IBookingQueries, GetBookingQuery, IResult<BookingView>> {
   constructor(
@@ -27,6 +29,7 @@ export class GetBookingQueryHandler extends QueryHandler<IBookingQueries, GetBoo
     private readonly contacts: IContactDetails,
     private readonly listings: IListingTerms,
     private readonly collaborators: ICollaborators,
+    private readonly payments: IPaymentStatus,
   ) {
     super(queries);
   }
@@ -42,11 +45,14 @@ export class GetBookingQueryHandler extends QueryHandler<IBookingQueries, GetBoo
       return Result.fail(new NotFoundException('Booking', 'Booking not found', { id }));
     }
 
+    const payment = (await this.payments.paymentOf(id)) ?? null;
+    const withPayment: BookingView = { ...view, payment };
+
     const confirmed = view.status === BookingStatus.CONFIRMED || view.status === BookingStatus.CANCELLED;
-    if (!confirmed) return Result.ok(view);
+    if (!confirmed) return Result.ok(withPayment);
 
     const otherParty = standing === 'traveller' ? view.hostId : view.travellerId;
     const email = await this.contacts.emailOf(otherParty);
-    return Result.ok(email === undefined ? view : { ...view, contact: { email } });
+    return Result.ok(email === undefined ? withPayment : { ...withPayment, contact: { email } });
   }
 }

@@ -32,6 +32,7 @@ why, what it costs, and when to revisit it.
 | [26](0026-the-conditions-as-they-were-accepted.md) | The conditions as they were accepted: versions kept with the booking, and a traveller's quotes |
 | [27](0027-the-j4-session-payments-and-pricing.md) | Money becomes a context, and pricing will |
 | [28](0028-payout-accounts-and-the-provider-port.md) | Payout accounts, the provider behind a port Payments owns, and the webhook's signature |
+| [29](0029-paying-a-booking.md) | Paying a booking: the payment due from the confirmation, the provider's word alone, and the paid fact Booking keeps |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

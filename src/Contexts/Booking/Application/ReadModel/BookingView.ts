@@ -25,6 +25,8 @@ export interface BookingView {
   expiresAt?: string;
   cancellation?: { by: CancelledBy; at: string; refundable: number };
   refund?: { amount: number; status: RefundStatus };
+  /** The booking's payment: null for a request still waiting, which owes nothing yet (docs/adr/0029-paying-a-booking.md). */
+  payment?: { status: 'due' | 'pending' | 'paid'; amount: number; fee: number } | null;
   /** The other party's email, once the booking is confirmed (and after, while cancelled); absent before. */
   contact?: { email: string };
 }

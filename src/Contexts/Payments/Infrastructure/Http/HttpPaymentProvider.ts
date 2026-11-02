@@ -1,6 +1,6 @@
 import { IResult, Result } from '@Architecture/Domain';
 
-import { IPaymentProvider, OpenedAccount } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
+import { IPaymentProvider, OpenedAccount, StartedPayment } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
 import { PaymentProviderUnavailable } from '@Contexts/Payments/Domain/PayoutAccount/PayoutAccountExceptions';
 
 /**
@@ -17,29 +17,56 @@ export class HttpPaymentProvider implements IPaymentProvider {
     reference: string;
     idempotencyKey: string;
   }): Promise<IResult<OpenedAccount>> {
+    const body = await this.post('/accounts', { reference }, idempotencyKey);
+    if (body.isFailure()) return body;
+
+    const { id, onboardingUrl } = body.data as { id?: unknown; onboardingUrl?: unknown };
+    if (typeof id !== 'string' || typeof onboardingUrl !== 'string') {
+      return Result.fail(new PaymentProviderUnavailable('the provider gave no account'));
+    }
+    return Result.ok({ providerAccountId: id, onboardingUrl });
+  }
+
+  async startPayment({
+    amount,
+    reference,
+    idempotencyKey,
+  }: {
+    amount: number;
+    reference: string;
+    idempotencyKey: string;
+  }): Promise<IResult<StartedPayment>> {
+    const body = await this.post('/payments', { amount, reference }, idempotencyKey);
+    if (body.isFailure()) return body;
+
+    const { id, payUrl } = body.data as { id?: unknown; payUrl?: unknown };
+    if (typeof id !== 'string' || typeof payUrl !== 'string') {
+      return Result.fail(new PaymentProviderUnavailable('the provider gave no payment'));
+    }
+    return Result.ok({ providerPaymentId: id, payUrl });
+  }
+
+  /** Sends one call to the provider and answers its body, or the refusal when it is not configured or did not answer 2xx. */
+  private async post(path: string, payload: object, idempotencyKey: string): Promise<IResult<unknown>> {
     const url = process.env.PAYMENT_PROVIDER_URL;
     if (!url) return Result.fail(new PaymentProviderUnavailable('PAYMENT_PROVIDER_URL is not set'));
 
     try {
-      const response = await fetch(`${url.replace(/\/+$/, '')}/accounts`, {
+      const response = await fetch(`${url.replace(/\/+$/, '')}${path}`, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
           authorization: `Bearer ${process.env.PAYMENT_PROVIDER_KEY ?? ''}`,
           'idempotency-key': idempotencyKey,
         },
-        body: JSON.stringify({ reference }),
+        body: JSON.stringify(payload),
         signal: AbortSignal.timeout(this.timeoutMs),
       });
       if (response.status < 200 || response.status >= 300) {
         await response.arrayBuffer().catch(() => undefined);
         return Result.fail(new PaymentProviderUnavailable(`the provider answered ${response.status}`));
       }
-      const body = (await response.json()) as { id?: unknown; onboardingUrl?: unknown };
-      if (typeof body.id !== 'string' || typeof body.onboardingUrl !== 'string') {
-        return Result.fail(new PaymentProviderUnavailable('the provider gave no account'));
-      }
-      return Result.ok({ providerAccountId: body.id, onboardingUrl: body.onboardingUrl });
+      return Result.ok(await response.json());
     } catch (error) {
       return Result.fail(new PaymentProviderUnavailable(String(error)));
     }

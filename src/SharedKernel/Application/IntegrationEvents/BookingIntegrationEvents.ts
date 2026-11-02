@@ -10,8 +10,16 @@ export interface NewBookingPayload {
   checkOut: string;
 }
 
-/** Published by Booking when a traveller's booking was confirmed at once. */
-export class BookingConfirmedIntegrationEvent extends IntegrationEvent<NewBookingPayload> {}
+/** What Booking tells other contexts of a booking it confirmed: the same facts, and the total it owes, in cents. */
+export interface ConfirmedBookingPayload extends NewBookingPayload {
+  total: number;
+}
+
+/**
+ * Published by Booking when a booking is confirmed: a traveller's booking confirmed at once, or a request its host
+ * accepted. The booking owes its total from then on (docs/adr/0029).
+ */
+export class BookingConfirmedIntegrationEvent extends IntegrationEvent<ConfirmedBookingPayload> {}
 
 /** Published by Booking when a traveller asked to book in request mode and the host has yet to decide. */
 export class BookingRequestedIntegrationEvent extends IntegrationEvent<NewBookingPayload> {}

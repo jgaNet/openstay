@@ -36,11 +36,12 @@ type BookingRow = {
   refundable: number | null;
   created_at: string;
   version: number;
+  paid_at: string | null;
 };
 
 const COLUMNS = `id, quote_id, listing_id, host_id, traveller_id, check_in, check_out, guests, lines, total,
   cancellation_policy, house_pets, house_smoking, house_events, house_check_in_from, house_check_out_before,
-  idempotency_key, status, expires_at, cancelled_by, cancelled_at, refundable, created_at, version`;
+  idempotency_key, status, expires_at, cancelled_by, cancelled_at, refundable, created_at, version, paid_at`;
 
 /**
  * Bookings in the application's database. A booking is added once and then changed by its host's decision or its expiry;
@@ -84,8 +85,8 @@ export class SqliteBookingRepository implements IBookingRepository {
           .prepare(
             `INSERT INTO bookings (id, quote_id, listing_id, host_id, traveller_id, check_in, check_out, guests, lines,
                total, cancellation_policy, house_pets, house_smoking, house_events, house_check_in_from,
-               house_check_out_before, idempotency_key, status, expires_at, created_at, version)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+               house_check_out_before, idempotency_key, status, expires_at, created_at, version, paid_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
           )
           .run(
             s.id,
@@ -108,6 +109,7 @@ export class SqliteBookingRepository implements IBookingRepository {
             s.status,
             s.expiresAt ?? null,
             s.createdAt,
+            s.paidAt ?? null,
           );
         insertSteps(this.db.writer, s.id, s.history);
         insertConditions(this.db.writer, s.id, s.conditions);
@@ -117,7 +119,7 @@ export class SqliteBookingRepository implements IBookingRepository {
       const { changes } = this.db.writer
         .prepare(
           `UPDATE bookings SET check_in = ?, check_out = ?, lines = ?, total = ?, status = ?, cancelled_by = ?,
-             cancelled_at = ?, refundable = ?, version = ?
+             cancelled_at = ?, refundable = ?, paid_at = ?, version = ?
            WHERE id = ? AND version = ?`,
         )
         .run(
@@ -129,6 +131,7 @@ export class SqliteBookingRepository implements IBookingRepository {
           s.cancelledBy ?? null,
           s.cancelledAt ?? null,
           s.refundable ?? null,
+          s.paidAt ?? null,
           s.version + 1,
           s.id,
           s.version,
@@ -173,6 +176,7 @@ function toSnapshot(row: BookingRow, history: BookingStep[], conditions: Conditi
     cancelledBy: (row.cancelled_by ?? undefined) as CancelledBy | undefined,
     cancelledAt: row.cancelled_at ?? undefined,
     refundable: row.refundable === null ? undefined : Number(row.refundable),
+    paidAt: row.paid_at ?? undefined,
     createdAt: row.created_at,
     history: history.map(step => ({ status: step.status, by: step.by, at: step.at.toISOString() })),
     conditions,

@@ -5,9 +5,10 @@ import { ApplyProviderEventEventCommandEvent } from '@Contexts/Payments/Applicat
 import { IPayoutAccountRepository } from '@Contexts/Payments/Domain/PayoutAccount/Ports/IPayoutAccountRepository';
 
 /**
- * The provider's word becomes what OpenStay believes. Today that is one thing: `account.updated` sets the status of the
- * payout account it names. Any other event, an account nobody here opened and a body that does not say what it must are
- * ignored, not refused: the provider is told it was handled, and sends nothing again.
+ * The provider's word becomes what OpenStay believes about payout accounts: `account.updated` sets the status of the payout
+ * account it names. Any other event, an account nobody here opened and a body that does not say what it must are ignored,
+ * not refused: the provider is told it was handled, and sends nothing again. A payment's events go to their own command
+ * (ApplyProviderPaymentEvent), so that each command records the facts of its own aggregate.
  */
 export class ApplyProviderEventCommandHandler extends CommandHandler<ApplyProviderEventEventCommandEvent> {
   constructor(private readonly accounts: IPayoutAccountRepository) {

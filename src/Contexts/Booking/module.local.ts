@@ -26,7 +26,12 @@ import {
   UnblockNightsCommandEvent,
   UnblockNightsCommandHandler,
 } from '@Contexts/Booking/Application/Commands';
-import { BookingConfirmedHandler, BookingRequestedHandler } from '@Contexts/Booking/Application/Events';
+import {
+  BookingConfirmedHandler,
+  BookingPaidIntegrationEventHandler,
+  BookingRequestAcceptedHandler,
+  BookingRequestedHandler,
+} from '@Contexts/Booking/Application/Events';
 import { ExpireBookingRequestsSweep } from '@Contexts/Booking/Application/Sweeps/ExpireBookingRequestsSweep';
 import {
   GetBookingHistoryQueryHandler,
@@ -60,7 +65,14 @@ import { SqliteHoldRepository } from '@Contexts/Booking/Infrastructure/Sqlite/Sq
 import { SqliteHoldQueries } from '@Contexts/Booking/Infrastructure/Sqlite/SqliteHoldQueries';
 import { HoldLimit } from '@Contexts/Booking/Domain/Hold/HoldLimit';
 import { holdTtlSeconds } from '@Bootstrap/Fastify/holdTtl';
-import { BookingConfirmedEvent, BookingRequestedEvent } from '@Contexts/Booking/Domain/Booking/Events/BookingEvents';
+import {
+  BookingConfirmedEvent,
+  BookingRequestAcceptedEvent,
+  BookingRequestedEvent,
+} from '@Contexts/Booking/Domain/Booking/Events/BookingEvents';
+import { BookingPaidIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/PaymentsIntegrationEvents';
+import { paymentQueries } from '@Contexts/Payments/module.local';
+import { PaymentsPaymentStatus } from '@Contexts/Booking/Infrastructure/Payments/PaymentsPaymentStatus';
 import { listingTermsQueries, publishedListingQueries } from '@Contexts/Listings/module.local';
 
 /** Who is a manager or a viewer of an organisation is Accounts' fact, asked through Booking's own Collaborators port (docs/adr/0025-collaborators-and-permissions.md). */
@@ -72,6 +84,9 @@ const listingTerms = new ListingsTerms(publishedListingQueries, listingTermsQuer
 /** Each listing's calendar, and the nights it reads, over the application's database (docs/adr/0002). */
 const calendars = new SqliteListingCalendarRepository(applicationDatabase);
 const calendarQueries = new SqliteListingCalendarQueries(applicationDatabase);
+
+/** A booking's payment is Payments' fact, asked through Booking's own PaymentStatus port (docs/adr/0029-paying-a-booking.md). */
+const payments = new PaymentsPaymentStatus(paymentQueries);
 
 /** Who is a traveller is Accounts' fact, asked through Booking's own port (docs/adr/0005-quotes-and-the-tourist-tax.md). */
 const travellers = new AccountsTravellers(accountRoles);
@@ -156,7 +171,7 @@ export const localBookingModule = new Module({
     },
     {
       event: ChangeBookingDatesCommandEvent,
-      handlers: [new ChangeBookingDatesCommandHandler(listingTerms, bookings, calendars)],
+      handlers: [new ChangeBookingDatesCommandHandler(listingTerms, bookings, calendars, payments)],
     },
     {
       event: HoldNightsCommandEvent,
@@ -180,13 +195,17 @@ export const localBookingModule = new Module({
   domainEvents: [
     { event: BookingConfirmedEvent, handlers: [new BookingConfirmedHandler()] },
     { event: BookingRequestedEvent, handlers: [new BookingRequestedHandler()] },
+    { event: BookingRequestAcceptedEvent, handlers: [new BookingRequestAcceptedHandler()] },
+  ],
+  integrationEvents: [
+    { event: BookingPaidIntegrationEvent, handlers: [new BookingPaidIntegrationEventHandler(bookings)] },
   ],
   queries: [
     new SearchListingsQueryHandler(listingTerms, calendarQueries),
     new GetCalendarQueryHandler(listingTerms, calendarQueries),
     new GetQuoteQueryHandler(quoteQueries),
     new GetMyQuotesQueryHandler(quoteQueries),
-    new GetBookingQueryHandler(bookingQueries, contacts, listingTerms, collaborators),
+    new GetBookingQueryHandler(bookingQueries, contacts, listingTerms, collaborators, payments),
     new GetBookingHistoryQueryHandler(bookingQueries, listingTerms, collaborators),
     new GetBookingConditionsQueryHandler(bookingQueries, listingTerms, collaborators),
     new GetMyBookingsQueryHandler(bookingQueries),

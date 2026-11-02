@@ -6,18 +6,36 @@ import { accountRoles } from '@Contexts/Accounts/module.local';
 import {
   ApplyProviderEventEventCommandEvent,
   ApplyProviderEventCommandHandler,
+  ApplyProviderPaymentEventEventCommandEvent,
+  ApplyProviderPaymentEventCommandHandler,
   OpenPayoutAccountCommandEvent,
   OpenPayoutAccountCommandHandler,
+  PayBookingCommandEvent,
+  PayBookingCommandHandler,
 } from '@Contexts/Payments/Application/Commands';
+import {
+  BookingConfirmedIntegrationEventHandler,
+  PaymentSucceededHandler,
+} from '@Contexts/Payments/Application/Events';
 import { GetPayoutAccountQueryHandler } from '@Contexts/Payments/Application/Queries';
+import { BookingConfirmedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
+import { PaymentSucceededEvent } from '@Contexts/Payments/Domain/Payment/Events/PaymentEvents';
 import { AccountsHosts } from '@Contexts/Payments/Infrastructure/Accounts/AccountsHosts';
 import { HttpPaymentProvider } from '@Contexts/Payments/Infrastructure/Http/HttpPaymentProvider';
+import { SqlitePaymentQueries } from '@Contexts/Payments/Infrastructure/Sqlite/SqlitePaymentQueries';
+import { SqlitePaymentRepository } from '@Contexts/Payments/Infrastructure/Sqlite/SqlitePaymentRepository';
 import { SqlitePayoutAccountQueries } from '@Contexts/Payments/Infrastructure/Sqlite/SqlitePayoutAccountQueries';
 import { SqlitePayoutAccountRepository } from '@Contexts/Payments/Infrastructure/Sqlite/SqlitePayoutAccountRepository';
 
 /** Payout accounts are written once, in the application's database. */
 const payoutAccounts = new SqlitePayoutAccountRepository(applicationDatabase);
 const payoutAccountQueries = new SqlitePayoutAccountQueries(applicationDatabase);
+
+/** Payments are written once, in the application's database, with the booking's total as it was confirmed. */
+const payments = new SqlitePaymentRepository(applicationDatabase);
+
+/** What Booking reads of a booking's payment, answered from committed rows (docs/adr/0029-paying-a-booking.md). */
+export const paymentQueries = new SqlitePaymentQueries(applicationDatabase);
 
 /** Who is a host is Accounts' fact, asked through Payments' own Hosts port. */
 const hosts = new AccountsHosts(accountRoles);
@@ -27,7 +45,8 @@ const provider = new HttpPaymentProvider();
 
 /**
  * The Payments context, declared by the J4 session (conventions/domain.yaml, ADR 27). It believes the provider, and
- * only the provider: so far, the payout account a host opens, and the status the provider's webhook gives it.
+ * only the provider: the payout account a host opens and the status the provider's webhook gives it, and a booking's
+ * payment, due when the booking is confirmed and paid when the provider says so (docs/adr/0029-paying-a-booking.md).
  */
 export const localPaymentsModule = new Module({
   name: 'Payments',
@@ -39,6 +58,21 @@ export const localPaymentsModule = new Module({
     {
       event: ApplyProviderEventEventCommandEvent,
       handlers: [new ApplyProviderEventCommandHandler(payoutAccounts)],
+    },
+    {
+      event: ApplyProviderPaymentEventEventCommandEvent,
+      handlers: [new ApplyProviderPaymentEventCommandHandler(payments)],
+    },
+    {
+      event: PayBookingCommandEvent,
+      handlers: [new PayBookingCommandHandler(payments, provider)],
+    },
+  ],
+  domainEvents: [{ event: PaymentSucceededEvent, handlers: [new PaymentSucceededHandler()] }],
+  integrationEvents: [
+    {
+      event: BookingConfirmedIntegrationEvent,
+      handlers: [new BookingConfirmedIntegrationEventHandler(payments)],
     },
   ],
   queries: [new GetPayoutAccountQueryHandler(payoutAccountQueries, hosts)],

@@ -39,6 +39,7 @@ import { NotTheHost } from '@Contexts/Booking/Domain/ListingCalendar/CalendarExc
 import {
   BookingNotCancellable,
   BookingNotChangeable,
+  BookingPaymentStarted,
   NotTheTraveller,
   RequestExpired,
   RequestNotWaiting,
@@ -169,6 +170,7 @@ export class BookingController {
       error instanceof RequestNotWaiting ||
       error instanceof BookingNotCancellable ||
       error instanceof BookingNotChangeable ||
+      error instanceof BookingPaymentStarted ||
       error instanceof ConcurrencyConflictException
     ) {
       reply.code(409);

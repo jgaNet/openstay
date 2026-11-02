@@ -118,6 +118,15 @@ export const BookingResSchema = {
     houseRules: HouseRulesSchema,
     status: { type: 'string', enum: ['requested', 'confirmed', 'declined', 'expired', 'cancelled'] },
     expiresAt: { type: 'string' },
+    payment: {
+      type: ['object', 'null'],
+      required: ['status', 'amount', 'fee'],
+      properties: {
+        status: { type: 'string', enum: ['due', 'pending', 'paid'] },
+        amount: { type: 'number' },
+        fee: { type: 'number' },
+      },
+    },
     cancellation: {
       type: 'object',
       required: ['by', 'at', 'refundable'],

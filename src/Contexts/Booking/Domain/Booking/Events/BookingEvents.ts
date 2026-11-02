@@ -12,14 +12,14 @@ export interface BookingFacts {
   checkOut: string;
 }
 
-/** A traveller's booking was confirmed at once: its nights are taken, and it keeps the lines and policy of its quote. */
-export class BookingConfirmedEvent extends DomainEvent<BookingFacts & { quoteId: string }> {}
+/** A traveller's booking was confirmed at once: its nights are taken, and it keeps the lines and policy of its quote. It owes `total`, in cents. */
+export class BookingConfirmedEvent extends DomainEvent<BookingFacts & { quoteId: string; total: number }> {}
 
 /** A traveller asked to book a listing in request mode: the nights are held until the host decides, or until `expiresAt`. */
 export class BookingRequestedEvent extends DomainEvent<BookingFacts & { quoteId: string; expiresAt: string }> {}
 
-/** A host accepted a request: the booking is confirmed. It is a fact of its own, not a confirmation made at once. */
-export class BookingRequestAcceptedEvent extends DomainEvent<BookingFacts> {}
+/** A host accepted a request: the booking is confirmed, and owes `total`, in cents. It is a fact of its own, not a confirmation made at once. */
+export class BookingRequestAcceptedEvent extends DomainEvent<BookingFacts & { total: number }> {}
 
 /** A host declined a request: its nights are released. */
 export class BookingDeclinedEvent extends DomainEvent<BookingFacts> {}
@@ -37,3 +37,6 @@ export class BookingDatesChangedEvent extends DomainEvent<
 
 /** A confirmed booking was cancelled, once, by its traveller or its host: its nights are released, and what is owed back is recorded. */
 export class BookingCancelledEvent extends DomainEvent<BookingFacts & { by: CancelledBy; refundable: number }> {}
+
+/** Payments says the booking's payment succeeded: the booking is paid, a fact of its own that its lapse and its dates respect. */
+export class BookingMarkedPaidEvent extends DomainEvent<BookingFacts & { paidAt: string }> {}

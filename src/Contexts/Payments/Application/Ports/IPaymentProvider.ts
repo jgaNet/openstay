@@ -6,6 +6,12 @@ export interface OpenedAccount {
   onboardingUrl: string;
 }
 
+/** The payment the provider started: its id there, and where the traveller goes to pay it. */
+export interface StartedPayment {
+  providerPaymentId: string;
+  payUrl: string;
+}
+
 /**
  * The payment provider, as Payments needs it and in Payments' words. The provider is the only one who knows what
  * happened to money; what it answers is proposed to the domain, never taken as decided. A provider that is not
@@ -17,4 +23,10 @@ export interface IPaymentProvider {
    * again, so that asking twice never opens two accounts.
    */
   openAccount(args: { reference: string; idempotencyKey: string }): Promise<IResult<OpenedAccount>>;
+
+  /**
+   * Asks the provider for a payment of `amount` (in cents) with `reference` as the booking it is for. The same
+   * `idempotencyKey` sent again gives the first answer again, so that two asks at once make one payment.
+   */
+  startPayment(args: { amount: number; reference: string; idempotencyKey: string }): Promise<IResult<StartedPayment>>;
 }

@@ -109,3 +109,15 @@ export class NotTheTraveller extends Exception {
     });
   }
 }
+
+/** A booking whose payment is under way or made cannot move its dates: the traveller pays it as it stands, or has paid. */
+export class BookingPaymentStarted extends Exception {
+  constructor({ bookingId, paymentStatus }: { bookingId: string; paymentStatus: string }) {
+    super({
+      service: SERVICE,
+      type: 'BookingPaymentStarted',
+      message: 'The payment of this booking is under way or made: its dates cannot change',
+      context: { bookingId, paymentStatus },
+    });
+  }
+}

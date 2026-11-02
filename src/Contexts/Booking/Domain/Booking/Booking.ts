@@ -6,6 +6,7 @@ import {
   BookingCancelledEvent,
   BookingConfirmedEvent,
   BookingDeclinedEvent,
+  BookingMarkedPaidEvent,
   BookingFacts,
   BookingRequestAcceptedEvent,
   BookingRequestedEvent,
@@ -26,6 +27,7 @@ import {
   RequestNotExpired,
   RequestNotWaiting,
   BookingNotChangeable,
+  BookingPaymentStarted,
 } from '@Contexts/Booking/Domain/Booking/BookingExceptions';
 
 /** One named amount of a booking, as the quote showed it: whom it is for and how much, in cents. */
@@ -78,6 +80,8 @@ export interface BookingSnapshot {
   cancelledBy?: CancelledBy;
   cancelledAt?: string;
   refundable?: number;
+  /** The moment the booking's payment was made, once the provider said so; absent until then. */
+  paidAt?: string;
   createdAt: string;
   /** Every change of the booking's state, oldest first, each with who made it (null for nobody) and when. */
   history: { status: HistoryStatus; by: string | null; at: string }[];
@@ -116,6 +120,7 @@ export class Booking extends AggregateRoot {
   readonly #history: BookingStep[];
   readonly #conditions: ConditionsVersion[];
   #cancellation?: BookingCancellation;
+  #paidAt?: Date;
   #status: BookingStatus;
 
   private constructor(fields: {
@@ -134,6 +139,7 @@ export class Booking extends AggregateRoot {
     status: BookingStatus;
     expiresAt?: Date;
     cancellation?: BookingCancellation;
+    paidAt?: Date;
     createdAt: Date;
     history: BookingStep[];
     conditions: ConditionsVersion[];
@@ -152,6 +158,7 @@ export class Booking extends AggregateRoot {
     this.#status = fields.status;
     this.#expiresAt = fields.expiresAt;
     this.#cancellation = fields.cancellation;
+    this.#paidAt = fields.paidAt;
     this.#createdAt = fields.createdAt;
     this.#history = fields.history;
     this.#conditions = fields.conditions;
@@ -166,7 +173,9 @@ export class Booking extends AggregateRoot {
     if (bookable.isFailure()) return bookable;
 
     const booking = Booking.fresh(request, at, BookingStatus.CONFIRMED, undefined);
-    booking.record(BookingConfirmedEvent.set({ ...booking.facts(), quoteId: request.quoteId }));
+    booking.record(
+      BookingConfirmedEvent.set({ ...booking.facts(), quoteId: request.quoteId, total: booking.totalAmount() }),
+    );
     return Result.ok(booking);
   }
 
@@ -210,6 +219,7 @@ export class Booking extends AggregateRoot {
         snapshot.cancelledBy !== undefined && snapshot.cancelledAt !== undefined && snapshot.refundable !== undefined
           ? { by: snapshot.cancelledBy, at: new Date(snapshot.cancelledAt), refundable: snapshot.refundable }
           : undefined,
+      paidAt: snapshot.paidAt ? new Date(snapshot.paidAt) : undefined,
       createdAt: new Date(snapshot.createdAt),
       history: snapshot.history.map(step => ({ status: step.status, by: step.by, at: new Date(step.at) })),
       conditions: snapshot.conditions.map(version => {
@@ -248,6 +258,7 @@ export class Booking extends AggregateRoot {
       cancelledBy: this.#cancellation?.by,
       cancelledAt: this.#cancellation?.at.toISOString(),
       refundable: this.#cancellation?.refundable,
+      paidAt: this.#paidAt?.toISOString(),
       createdAt: this.#createdAt.toISOString(),
       history: this.#history.map(step => ({ status: step.status, by: step.by, at: step.at.toISOString() })),
       conditions: this.#conditions.map(version => ({
@@ -274,7 +285,7 @@ export class Booking extends AggregateRoot {
 
     this.#status = BookingStatus.CONFIRMED;
     this.#history.push({ status: BookingStatus.CONFIRMED, by: this.#hostId, at });
-    this.record(BookingRequestAcceptedEvent.set(this.facts()));
+    this.record(BookingRequestAcceptedEvent.set({ ...this.facts(), total: this.totalAmount() }));
     return Result.ok();
   }
 
@@ -343,6 +354,21 @@ export class Booking extends AggregateRoot {
     if (this.#status !== BookingStatus.CONFIRMED) {
       return Result.fail(new BookingNotChangeable({ bookingId: this.id.value, status: this.#status }));
     }
+    if (this.#paidAt) {
+      return Result.fail(new BookingPaymentStarted({ bookingId: this.id.value, paymentStatus: 'paid' }));
+    }
+    return Result.ok();
+  }
+
+  /**
+   * The provider said the booking's payment succeeded: the booking is paid, and `BookingMarkedPaid` is recorded, once. A
+   * booking paid already is left as it is; its status does not change, since the payment is not the booking's status.
+   */
+  markPaid(at: Date = new Date()): IResult {
+    if (this.#paidAt) return Result.ok();
+
+    this.#paidAt = at;
+    this.record(BookingMarkedPaidEvent.set({ ...this.facts(), paidAt: at.toISOString() }));
     return Result.ok();
   }
 
@@ -369,6 +395,11 @@ export class Booking extends AggregateRoot {
       }),
     );
     return Result.ok();
+  }
+
+  /** What the booking owes, in cents: the sum of the lines its quote showed. */
+  totalAmount(): number {
+    return this.#lines.reduce((sum, line) => sum + line.amount, 0);
   }
 
   /** The status this booking reads as at `at`: a request past its time is expired, whether or not that is recorded. */

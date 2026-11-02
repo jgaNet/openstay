@@ -6,6 +6,8 @@ import { answerAtOnce } from '@Architecture/Presentation/answerAtOnce';
 import {
   ApplyProviderEventEventCommandEvent,
   ApplyProviderEventCommandHandler,
+  ApplyProviderPaymentEventEventCommandEvent,
+  ApplyProviderPaymentEventCommandHandler,
 } from '@Contexts/Payments/Application/Commands';
 import { isFromProvider } from '@Contexts/Payments/Presentation/API/REST/providerSignature';
 
@@ -38,11 +40,20 @@ export class WebhookController {
       return {};
     }
 
-    const result = await answerAtOnce(
-      this.#module.getCommand(ApplyProviderEventCommandHandler),
-      ApplyProviderEventEventCommandEvent.set({ id: body.id, type: body.type, created: body.created, data: body.data }),
-      req.executionContext,
-    );
+    const payload = { id: body.id, type: body.type, created: body.created, data: body.data };
+    const isPayment = typeof body.type === 'string' && body.type.startsWith('payment.');
+    // A payment's events go to the command that records payments; every other event to the payout accounts' one.
+    const result = isPayment
+      ? await answerAtOnce(
+          this.#module.getCommand(ApplyProviderPaymentEventCommandHandler),
+          ApplyProviderPaymentEventEventCommandEvent.set(payload),
+          req.executionContext,
+        )
+      : await answerAtOnce(
+          this.#module.getCommand(ApplyProviderEventCommandHandler),
+          ApplyProviderEventEventCommandEvent.set(payload),
+          req.executionContext,
+        );
     if (result.isFailure()) {
       reply.code(500);
       return { message: result.error.message };

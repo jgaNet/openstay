@@ -10,11 +10,14 @@ import { ListingNotPublished, NotTheTraveller } from '@Contexts/Booking/Domain/B
 import { IListingCalendarRepository } from '@Contexts/Booking/Domain/ListingCalendar/Ports/IListingCalendarRepository';
 import { NightRange } from '@Contexts/Booking/Domain/ListingCalendar/NightRange';
 import { priceStay } from '@Contexts/Booking/Domain/Quote/Quote';
+import { IPaymentStatus } from '@Contexts/Booking/Application/Ports/IPaymentStatus';
+import { BookingPaymentStarted } from '@Contexts/Booking/Domain/Booking/BookingExceptions';
 
 /**
  * The traveller who made a confirmed booking moves it to other dates. Only that traveller may: the host is refused as not
  * the traveller, and anyone else does not see the booking. The new stay is priced and refused as a quote for it would be,
  * at the listing's terms of today and with the booking's guests; the nights the booking already holds count as its own.
+ * A booking whose payment is under way is refused as well, the payment being the provider's to say (docs/adr/0029-paying-a-booking.md).
  * The calendar releases the nights the new stay does not keep and takes the new ones, and the booking takes the new stay
  * and its lines, in one transaction: the calendar's version refuses a concurrent taker, and the base handler re-decides
  * on a fresh read. The host is not told again: the booking is the same booking.
@@ -24,6 +27,7 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
     private readonly listings: IListingTerms,
     private readonly bookings: IBookingRepository,
     private readonly calendars: IListingCalendarRepository,
+    private readonly payments: IPaymentStatus,
   ) {
     super();
   }
@@ -42,6 +46,11 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
 
     const changeable = booking.canChangeDates();
     if (changeable.isFailure()) return changeable;
+
+    const payment = await this.payments.paymentOf(id);
+    if (payment && payment.status !== 'due') {
+      return Result.fail(new BookingPaymentStarted({ bookingId: id, paymentStatus: payment.status }));
+    }
 
     const stay = NightRange.from({ from: checkIn, to: checkOut });
     if (stay.isFailure()) return stay;

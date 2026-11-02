@@ -3,7 +3,7 @@ schemaVersion: 1
 feature: pay-a-booking
 intent: A confirmed booking owes its total; the traveller pays at the provider, and the booking is paid when the provider
   says so.
-done: false
+done: true
 hotSpots:
 - question: What opens a payment?
   decision: 'Booking''s BookingConfirmed integration event (it already exists, for notices) and the accepted request: Payments

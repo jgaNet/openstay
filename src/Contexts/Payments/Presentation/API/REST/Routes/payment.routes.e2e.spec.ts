@@ -1,0 +1,271 @@
+import { createHmac } from 'node:crypto';
+import { createServer, Server } from 'node:http';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+
+/** Ahead of today by `days`: a stay must start within the listing's booking window, so the fixtures are always in it. */
+const ahead = (days: number): string => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * Paying a booking, over HTTP, with the provider played here: the traveller pays a confirmed booking's total at the provider,
+ * asking again gives the same payment, the provider's webhooks make it paid with its fee or due again, and the rest of the
+ * application reads it (docs/adr/0029-paying-a-booking.md).
+ */
+describe('paying a booking over the API', () => {
+  let dir: string;
+  let apps: FastifyApplication[] = [];
+  let provider: Server | undefined;
+  const SECRET = 'whsec-pay-e2e';
+  const payments: Array<{ amount: number; reference: string; key?: string }> = [];
+
+  const startProvider = async () => {
+    const byKey = new Map<string, Record<string, unknown>>();
+    provider = createServer((request, response) => {
+      let text = '';
+      request.on('data', chunk => (text += chunk));
+      request.on('end', () => {
+        const key = request.headers['idempotency-key'] as string | undefined;
+        const body = text ? JSON.parse(text) : {};
+        if (request.headers.authorization !== 'Bearer provider-key' || request.url !== '/payments') {
+          response.statusCode = 401;
+          response.end();
+          return;
+        }
+        payments.push({ amount: body.amount, reference: body.reference, key });
+        let payment = key ? byKey.get(key) : undefined;
+        if (!payment) {
+          const id = `pay_${payments.length}`;
+          payment = {
+            id,
+            amount: body.amount,
+            reference: body.reference,
+            status: 'requires_payment',
+            payUrl: `https://provider.test/pay/${id}`,
+          };
+          if (key) byKey.set(key, payment);
+        }
+        response.statusCode = 201;
+        response.setHeader('content-type', 'application/json');
+        response.end(JSON.stringify(payment));
+      });
+    });
+    await new Promise<void>(resolve => provider!.listen(0, resolve));
+    const { port } = provider.address() as { port: number };
+    process.env.PAYMENT_PROVIDER_URL = `http://127.0.0.1:${port}`;
+    process.env.PAYMENT_PROVIDER_KEY = 'provider-key';
+  };
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'openstay-pay-e2e-'));
+    payments.length = 0;
+  });
+
+  afterEach(async () => {
+    for (const app of apps) await app.stop();
+    apps = [];
+    await new Promise(resolve => (provider ? provider.close(resolve) : resolve(undefined)));
+    provider = undefined;
+    rmSync(dir, { recursive: true, force: true });
+    for (const name of ['DATABASE_PATH', 'PAYMENT_PROVIDER_URL', 'PAYMENT_PROVIDER_KEY', 'PAYMENT_WEBHOOK_SECRET']) {
+      delete process.env[name];
+    }
+  });
+
+  const boot = async (): Promise<string> => {
+    await startProvider();
+    process.env.DATABASE_PATH = join(dir, 'openstay.sqlite');
+    process.env.TOKEN_SECRET = 'pay-e2e-secret';
+    process.env.PAYMENT_WEBHOOK_SECRET = SECRET;
+    const { createApplication } = await import('@Bootstrap/Fastify/createApplication');
+    const logger = { info() {}, warn() {}, debug() {}, error() {} };
+    const app = await createApplication({ logger });
+    await app.start(0);
+    apps.push(app);
+    return `${app.address}/${app.apiPrefix}`;
+  };
+
+  const call = async (api: string, method: string, path: string, body?: unknown, token?: string) => {
+    const response = await fetch(`${api}${path}`, {
+      method,
+      headers: {
+        ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+    const text = await response.text();
+    return { status: response.status, body: text ? JSON.parse(text) : undefined };
+  };
+
+  /** A provider webhook, signed as the provider signs it: HMAC-SHA256 of `<t>.<body>`. */
+  const webhook = async (api: string, type: string, data: Record<string, unknown>) => {
+    const raw = JSON.stringify({
+      id: `evt_${type}_${Math.random()}`,
+      type,
+      created: Math.floor(Date.now() / 1000),
+      data,
+    });
+    const t = Math.floor(Date.now() / 1000);
+    const signature = createHmac('sha256', SECRET).update(`${t}.${raw}`).digest('hex');
+    return fetch(`${api}/payments/webhook`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'provider-signature': `t=${t},v1=${signature}` },
+      body: raw,
+    });
+  };
+
+  const tokenFor = async (api: string, email: string, roles: string[]) => {
+    await call(api, 'POST', '/accounts', { email, password: 'a long password', roles });
+    const signedIn = await call(api, 'POST', '/accounts/login', { email, password: 'a long password' });
+    return signedIn.body.token as string;
+  };
+
+  const listing = async (api: string, token: string) => {
+    const drafted = await call(
+      api,
+      'POST',
+      '/listings',
+      {
+        title: 'A place',
+        city: 'Lisbon',
+        capacity: 4,
+        nightlyPrice: 10000,
+        cleaningFee: 2500,
+        cancellationPolicy: 'moderate',
+      },
+      token,
+    );
+    expect(drafted.status).toBe(201);
+    expect((await call(api, 'POST', `/listings/${drafted.body.id}/publish`, undefined, token)).status).toBe(204);
+    return drafted.body.id as string;
+  };
+
+  const bookStay = async (api: string, token: string, listingId: string, from: number, to: number) => {
+    const quoted = await call(
+      api,
+      'POST',
+      '/quotes',
+      { listingId, checkIn: ahead(from), checkOut: ahead(to), guests: 2 },
+      token,
+    );
+    expect(quoted.status).toBe(201);
+    return call(api, 'POST', '/bookings', { quoteId: quoted.body.id }, token);
+  };
+
+  /** A confirmed booking owes its payment at once, relayed from the outbox: the read waits for that, a short while. */
+  const readPayment = async (api: string, token: string, bookingId: string) => {
+    for (let attempt = 0; attempt < 50; attempt++) {
+      const read = await call(api, 'GET', `/bookings/${bookingId}`, undefined, token);
+      if (read.body.payment) return read;
+      await new Promise(resolve => setTimeout(resolve, 40));
+    }
+    return call(api, 'GET', `/bookings/${bookingId}`, undefined, token);
+  };
+
+  it('a confirmed booking owes its total; the traveller pays it at the provider, and asking again gives the same payment', async () => {
+    const api = await boot();
+    const host = await tokenFor(api, 'pay-host@example.test', ['host']);
+    const traveller = await tokenFor(api, 'pay-traveller@example.test', ['traveller']);
+    const stranger = await tokenFor(api, 'pay-stranger@example.test', ['traveller']);
+    const id = await listing(api, host);
+    const bookingId = (await bookStay(api, traveller, id, 40, 42)).body.id as string;
+
+    const due = await readPayment(api, traveller, bookingId);
+    expect(due.body.payment).toEqual({ status: 'due', amount: due.body.total, fee: 0 });
+    expect(due.body.status).toBe('confirmed');
+
+    const paid = await call(api, 'POST', `/bookings/${bookingId}/pay`, undefined, traveller);
+    expect(paid.status).toBe(200);
+    expect(paid.body.payUrl).toMatch(/^https:\/\/provider\.test\/pay\//);
+    expect(payments).toEqual([{ amount: due.body.total, reference: bookingId, key: expect.any(String) }]);
+
+    const again = await call(api, 'POST', `/bookings/${bookingId}/pay`, undefined, traveller);
+    expect(again.body).toEqual(paid.body);
+    expect(payments).toHaveLength(1);
+
+    expect((await call(api, 'POST', `/bookings/${bookingId}/pay`, undefined, host)).status).toBe(404);
+    expect((await call(api, 'POST', `/bookings/${bookingId}/pay`, undefined, stranger)).status).toBe(404);
+    expect((await call(api, 'GET', `/bookings/${bookingId}`, undefined, traveller)).body.payment).toEqual({
+      status: 'pending',
+      amount: due.body.total,
+      fee: 0,
+    });
+  });
+
+  it('the provider says the payment succeeded: the booking is paid with its fee, its status unchanged, and it refuses a change of dates', async () => {
+    const api = await boot();
+    const host = await tokenFor(api, 'paid-host@example.test', ['host']);
+    const traveller = await tokenFor(api, 'paid-traveller@example.test', ['traveller']);
+    const id = await listing(api, host);
+    const bookingId = (await bookStay(api, traveller, id, 40, 42)).body.id as string;
+    const due = await readPayment(api, traveller, bookingId);
+    const paid = await call(api, 'POST', `/bookings/${bookingId}/pay`, undefined, traveller);
+
+    const received = await webhook(api, 'payment.succeeded', {
+      id: paid.body.paymentId,
+      status: 'succeeded',
+      amount: due.body.total,
+      reference: bookingId,
+      fee: 317,
+    });
+    expect(received.status).toBe(200);
+
+    const read = await call(api, 'GET', `/bookings/${bookingId}`, undefined, traveller);
+    expect(read.body).toMatchObject({
+      status: 'confirmed',
+      payment: { status: 'paid', amount: due.body.total, fee: 317 },
+    });
+    expect((await call(api, 'POST', `/bookings/${bookingId}/pay`, undefined, traveller)).status).toBe(409);
+
+    const moved = await call(
+      api,
+      'POST',
+      `/bookings/${bookingId}/change-dates`,
+      { checkIn: ahead(50), checkOut: ahead(52) },
+      traveller,
+    );
+    expect(moved.status).toBe(409);
+  });
+
+  it('a payment the provider says failed is due again, and the next ask is a new payment at the provider', async () => {
+    const api = await boot();
+    const host = await tokenFor(api, 'fail-host@example.test', ['host']);
+    const traveller = await tokenFor(api, 'fail-traveller@example.test', ['traveller']);
+    const id = await listing(api, host);
+    const bookingId = (await bookStay(api, traveller, id, 40, 42)).body.id as string;
+    await readPayment(api, traveller, bookingId);
+    const first = await call(api, 'POST', `/bookings/${bookingId}/pay`, undefined, traveller);
+
+    expect(
+      (await webhook(api, 'payment.failed', { id: first.body.paymentId, status: 'failed', reason: 'card declined' }))
+        .status,
+    ).toBe(200);
+    expect((await call(api, 'GET', `/bookings/${bookingId}`, undefined, traveller)).body.payment.status).toBe('due');
+
+    const second = await call(api, 'POST', `/bookings/${bookingId}/pay`, undefined, traveller);
+    expect(second.status).toBe(200);
+    expect(second.body.paymentId).not.toBe(first.body.paymentId);
+    expect(payments).toHaveLength(2);
+  });
+
+  it('a request owes nothing until its host accepts it, and then owes its total', async () => {
+    const api = await boot();
+    const host = await tokenFor(api, 'req-pay-host@example.test', ['host']);
+    const traveller = await tokenFor(api, 'req-pay-traveller@example.test', ['traveller']);
+    const id = await listing(api, host);
+    expect((await call(api, 'PUT', `/listings/${id}/booking-mode`, { mode: 'request' }, host)).status).toBe(204);
+    const bookingId = (await bookStay(api, traveller, id, 40, 42)).body.id as string;
+
+    expect((await call(api, 'GET', `/bookings/${bookingId}`, undefined, traveller)).body).toMatchObject({
+      status: 'requested',
+      payment: null,
+    });
+    expect((await call(api, 'POST', `/bookings/${bookingId}/accept`, undefined, host)).status).toBe(204);
+
+    const due = await readPayment(api, traveller, bookingId);
+    expect(due.body.payment).toEqual({ status: 'due', amount: due.body.total, fee: 0 });
+  });
+});

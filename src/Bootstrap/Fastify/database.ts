@@ -9,6 +9,7 @@ import { quoteSchema } from '@Contexts/Booking/Infrastructure/Sqlite/quoteSchema
 import { bookingSchema } from '@Contexts/Booking/Infrastructure/Sqlite/bookingSchema';
 import { holdSchema } from '@Contexts/Booking/Infrastructure/Sqlite/holdSchema';
 import { payoutAccountSchema } from '@Contexts/Payments/Infrastructure/Sqlite/payoutAccountSchema';
+import { paymentSchema } from '@Contexts/Payments/Infrastructure/Sqlite/paymentSchema';
 import { deliverySchema } from '@Contexts/Notifications/Infrastructure/Sqlite/deliverySchema';
 
 /**
@@ -28,6 +29,7 @@ export const applicationDatabase = new SqliteDatabase(
     holdSchema,
     deliverySchema,
     payoutAccountSchema,
+    paymentSchema,
   ],
 );
 

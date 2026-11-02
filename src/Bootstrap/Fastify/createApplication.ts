@@ -19,7 +19,7 @@ import {
 } from '@Contexts/Booking/Presentation/API/REST/Routes';
 import { localNotificationsModule, noticeSender } from '@Contexts/Notifications/module.local';
 import { localPaymentsModule } from '@Contexts/Payments/module.local';
-import { payoutAccountRoutes, webhookRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes';
+import { paymentRoutes, payoutAccountRoutes, webhookRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes';
 import { localPricingModule } from '@Contexts/Pricing/module.local';
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
 
@@ -82,6 +82,7 @@ export async function createApplication({
     .registerRoutes('/', holdRoutes, { bookingModule: localBookingModule })
     .registerRoutes('/', hostRoutes, { bookingModule: localBookingModule })
     .registerRoutes('/', payoutAccountRoutes, { paymentsModule: localPaymentsModule })
+    .registerRoutes('/', paymentRoutes, { paymentsModule: localPaymentsModule })
     .registerRoutes('/', webhookRoutes, { paymentsModule: localPaymentsModule });
 
   app.fastify.addHook('onClose', async () => applicationDatabase.close());
