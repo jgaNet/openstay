@@ -20,6 +20,7 @@ import { checkQuoteTtl, DEFAULT_QUOTE_TTL_SECONDS, Quotes } from './quotes/quote
 import { quoteRoutes } from './quotes/routes';
 import { checkPaymentProviderUrl, PaymentProvider } from './payments/provider';
 import { PayoutAccounts } from './payments/payout-accounts';
+import { BookingPayments } from './payments/booking-payments';
 import { paymentWebhookRoutes, payoutAccountRoutes } from './payments/routes';
 
 /** The running application: what the server entry point and the tests start and stop. */
@@ -96,6 +97,7 @@ export async function createApplication({
     paymentProviderUrl === undefined || paymentProviderKey === undefined
       ? undefined
       : new PaymentProvider(paymentProviderUrl, paymentProviderKey);
+  const bookingPayments = new BookingPayments(database, bookings, provider);
   // Senders finish before the database closes, so no notice is written to a closed database.
   server.addHook('onClose', async () => {
     await notices.stop();
@@ -107,13 +109,17 @@ export async function createApplication({
       await routes.register(accountRoutes, { accounts });
       await routes.register(listingRoutes, { accounts, listings });
       await routes.register(quoteRoutes, { accounts, quotes });
-      await routes.register(bookingRoutes, { accounts, listings, bookings });
+      await routes.register(bookingRoutes, { accounts, listings, bookings, payments: bookingPayments });
       await routes.register(favouriteRoutes, { accounts, favourites });
       await routes.register(holdRoutes, { accounts, holds });
       await routes.register(hostRoutes, { accounts, listings, dashboard });
       await routes.register(organisationRoutes, { accounts, organisations });
       await routes.register(payoutAccountRoutes, { accounts, payoutAccounts, provider });
-      await routes.register(paymentWebhookRoutes, { payoutAccounts, webhookSecret: paymentWebhookSecret });
+      await routes.register(paymentWebhookRoutes, {
+        payoutAccounts,
+        bookingPayments,
+        webhookSecret: paymentWebhookSecret,
+      });
     },
     { prefix: `/${apiPrefix}` },
   );

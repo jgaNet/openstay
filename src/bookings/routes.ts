@@ -4,6 +4,7 @@ import { requireAccount } from '../accounts/routes';
 import { answerErrors, Refusal } from '../errors';
 import { Listings } from '../listings/listings';
 import { checkIdempotencyKey, Bookings } from './bookings';
+import type { BookingPayments } from '../payments/booking-payments';
 
 const bookingSchema = {
   type: 'object',
@@ -21,11 +22,17 @@ const changeDatesSchema = {
  * The booking routes. Anyone signed in may book from their own quote, and reads the bookings they made or whose listing
  * they host or belong to an organisation of. A host, or a manager of the organisation of a listing, reads its bookings
  * and accepts or declines its requests; a viewer reads them and changes nothing. The traveller, or the host or a manager
- * of a confirmed booking's listing, may cancel it, and its traveller may change its dates.
+ * of a confirmed booking's listing, may cancel it, and its traveller may change its dates. A booking reads with its payment,
+ * and its traveller pays it.
  */
 export async function bookingRoutes(
   app: FastifyInstance,
-  { accounts, listings, bookings }: { accounts: Accounts; listings: Listings; bookings: Bookings },
+  {
+    accounts,
+    listings,
+    bookings,
+    payments,
+  }: { accounts: Accounts; listings: Listings; bookings: Bookings; payments: BookingPayments },
 ) {
   app.setErrorHandler(answerErrors);
 
@@ -50,8 +57,17 @@ export async function bookingRoutes(
     return reply.code(200).send(bookings.mine(request.account!.id));
   });
 
+  // A booking as its reader sees it, with its payment: `null` for a request still waiting, which owes nothing yet.
   app.get<{ Params: { id: string } }>('/bookings/:id', { preValidation: signedIn }, async (request, reply) => {
-    return reply.code(200).send(bookings.get(request.params.id, request.account!.id));
+    const booking = bookings.get(request.params.id, request.account!.id);
+    return reply.code(200).send({ ...booking, payment: payments.of(booking) });
+  });
+
+  // The traveller pays the booking's total at the provider: its payment's id and where it is paid, as the provider gave them.
+  // Asking again while a payment is under way answers that same payment, and 200; a new payment answers 201.
+  app.post<{ Params: { id: string } }>('/bookings/:id/pay', { preValidation: signedIn }, async (request, reply) => {
+    const { paymentId, payUrl, created } = await payments.pay(request.params.id, request.account!.id);
+    return reply.code(created ? 201 : 200).send({ paymentId, payUrl });
   });
 
   // The history of a booking, oldest change first: who made each change, and when. Its traveller and its host read it.

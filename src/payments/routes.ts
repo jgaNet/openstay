@@ -4,6 +4,7 @@ import { requireAccount, requireRole } from '../accounts/routes';
 import { answerErrors, Refusal } from '../errors';
 import { isAccountStatus, AccountStatus, PaymentProvider } from './provider';
 import { PayoutAccounts } from './payout-accounts';
+import type { BookingPayments } from './booking-payments';
 import { checkSignature, eventOf } from './webhook';
 
 /**
@@ -42,11 +43,16 @@ export async function payoutAccountRoutes(
 /**
  * The payment provider's webhooks. Each one is checked against `PAYMENT_WEBHOOK_SECRET` before anything else: one not signed
  * as the provider signs them, or not fresh, is refused (400) and changes nothing. A valid one is answered 2xx whether it is
- * acted on or not, so the provider does not send it again.
+ * acted on or not, so the provider does not send it again. A payment event whose data does not name the payment (and, for a
+ * success, its fee) is refused (400).
  */
 export async function paymentWebhookRoutes(
   app: FastifyInstance,
-  { payoutAccounts, webhookSecret }: { payoutAccounts: PayoutAccounts; webhookSecret: string | undefined },
+  {
+    payoutAccounts,
+    bookingPayments,
+    webhookSecret,
+  }: { payoutAccounts: PayoutAccounts; bookingPayments: BookingPayments; webhookSecret: string | undefined },
 ) {
   app.setErrorHandler(answerErrors);
 
@@ -68,6 +74,20 @@ export async function paymentWebhookRoutes(
       }
       payoutAccounts.applyProviderStatus(update.id, update.status, event.created);
     }
+    if (event.type === 'payment.succeeded') {
+      const paid = paidOf(event.data);
+      if (paid === undefined) {
+        throw new Refusal(400, 'the payment does not name its id and its fee');
+      }
+      bookingPayments.applySucceeded(paid.id, paid.fee);
+    }
+    if (event.type === 'payment.failed') {
+      const id = idOf(event.data);
+      if (id === undefined) {
+        throw new Refusal(400, 'the payment does not name its id');
+      }
+      bookingPayments.applyFailed(id);
+    }
     return reply.code(200).send({ received: true });
   });
 }
@@ -79,4 +99,20 @@ function accountUpdateOf(data: object): { id: string; status: AccountStatus } | 
     return undefined;
   }
   return { id: account.id, status: account.status };
+}
+
+/** The id of the payment a payment event's data is, or `undefined` when it does not name one. */
+function idOf(data: object): string | undefined {
+  const id = (data as { id?: unknown }).id;
+  return typeof id === 'string' ? id : undefined;
+}
+
+/** The id and fee (whole cents, 0 or more) of a `payment.succeeded` event's payment, or `undefined` when either is missing. */
+function paidOf(data: object): { id: string; fee: number } | undefined {
+  const id = idOf(data);
+  const fee = (data as { fee?: unknown }).fee;
+  if (id === undefined || typeof fee !== 'number' || !Number.isSafeInteger(fee) || fee < 0) {
+    return undefined;
+  }
+  return { id, fee };
 }

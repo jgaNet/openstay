@@ -14,6 +14,7 @@ import { useUpHolds } from '../holds/holds';
 import { expireRequests } from './expiry';
 import { historyOf, HistoryEntry, recordStatus } from './history';
 import { Conditions, conditionsOf, recordConditions } from './conditions';
+import { abandonAsked, paymentStarted } from '../payments/booking-payments';
 
 /**
  * `requested` waits for the host to accept or decline; `confirmed` is a stay the host accepted, or booked at once;
@@ -347,6 +348,10 @@ export class Bookings {
         if (statusAt(row, now) !== 'confirmed') {
           throw new Refusal(409, 'only a confirmed booking can change its dates');
         }
+        if (paymentStarted(this.database, id)) {
+          throw new Refusal(409, 'a booking whose payment is under way or paid cannot change its dates');
+        }
+        abandonAsked(this.database, id);
         const range = checkRange({ from: stay.checkIn, to: stay.checkOut }, 422);
         const listing = this.listings.find(row.listing_id);
         if (listing?.status !== 'published') {

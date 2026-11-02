@@ -2,10 +2,19 @@ import { createServer, IncomingMessage, Server, ServerResponse } from 'node:http
 import { AddressInfo } from 'node:net';
 
 /**
- * What the next `POST /accounts` does: answers, fails before opening anything, opens the account and then fails, or answers
- * something that is not an account.
+ * What the next `POST /accounts` or `POST /payments` does: answers, fails before opening anything, opens the account or
+ * payment and then fails, or answers something that is not what the API says.
  */
 export type ProviderMode = 'ok' | 'down' | 'opened-then-down' | 'malformed';
+
+/** A payment the fake provider holds: what was asked for, its status there, and where it is paid. */
+export interface FakePayment {
+  id: string;
+  amount: number;
+  reference: string;
+  status: string;
+  payUrl: string;
+}
 
 /** One request the provider received: its method, path, headers and parsed body. */
 export interface ReceivedRequest {
@@ -24,13 +33,15 @@ export interface FakeAccount {
 }
 
 /**
- * The payment provider on this machine, for tests. It answers the account routes of the provider's API for one key, honours
- * `Idempotency-Key` as the provider does (the same key again gets the first answer), and records every request it receives.
+ * The payment provider on this machine, for tests. It answers the account and payment routes of the provider's API for one
+ * key, honours `Idempotency-Key` as the provider does (the same key again gets the first answer), and records every request
+ * it receives.
  */
 export interface FakeProvider {
   readonly url: string;
   readonly requests: ReceivedRequest[];
   readonly accounts: Map<string, FakeAccount>;
+  readonly payments: Map<string, FakePayment>;
   mode: ProviderMode;
   setStatus(id: string, status: string): void;
   close(): Promise<void>;
@@ -39,8 +50,10 @@ export interface FakeProvider {
 export async function startFakeProvider(key: string): Promise<FakeProvider> {
   const requests: ReceivedRequest[] = [];
   const accounts = new Map<string, FakeAccount>();
+  const payments = new Map<string, FakePayment>();
   const answers = new Map<string, { code: number; body: unknown }>();
   let opened = 0;
+  let paid = 0;
   const provider: { mode: ProviderMode } = { mode: 'ok' };
 
   const server: Server = createServer((request, response) => {
@@ -68,7 +81,7 @@ export async function startFakeProvider(key: string): Promise<FakeProvider> {
       return send(401, { message: 'the key is wrong' });
     }
     const idempotencyKey = request.headers['idempotency-key'];
-    if (request.method === 'POST' && request.url === '/accounts') {
+    if (request.method === 'POST' && (request.url === '/accounts' || request.url === '/payments')) {
       if (typeof idempotencyKey === 'string' && answers.has(idempotencyKey)) {
         const first = answers.get(idempotencyKey)!;
         return send(first.code, first.body);
@@ -77,19 +90,34 @@ export async function startFakeProvider(key: string): Promise<FakeProvider> {
         return send(500, { message: 'unavailable' });
       }
       if (provider.mode === 'malformed') {
-        return send(201, { id: 'acct_malformed' });
+        return send(201, { id: 'malformed' });
       }
-      opened += 1;
-      const id = `acct_${opened}`;
-      const reference = (JSON.parse(text) as { reference: string }).reference;
-      const account: FakeAccount = {
-        id,
-        reference,
-        status: 'pending',
-        onboardingUrl: `https://onboarding.example.test/${id}`,
-      };
-      accounts.set(id, account);
-      const answered = { code: 201, body: account };
+      const asked = JSON.parse(text) as { reference: string; amount?: number };
+      let answered: { code: number; body: unknown };
+      if (request.url === '/accounts') {
+        opened += 1;
+        const id = `acct_${opened}`;
+        const account: FakeAccount = {
+          id,
+          reference: asked.reference,
+          status: 'pending',
+          onboardingUrl: `https://onboarding.example.test/${id}`,
+        };
+        accounts.set(id, account);
+        answered = { code: 201, body: account };
+      } else {
+        paid += 1;
+        const id = `pay_${paid}`;
+        const payment: FakePayment = {
+          id,
+          amount: asked.amount ?? 0,
+          reference: asked.reference,
+          status: 'requires_payment',
+          payUrl: `https://pay.example.test/${id}`,
+        };
+        payments.set(id, payment);
+        answered = { code: 201, body: payment };
+      }
       if (typeof idempotencyKey === 'string') {
         answers.set(idempotencyKey, answered);
       }
@@ -112,6 +140,7 @@ export async function startFakeProvider(key: string): Promise<FakeProvider> {
     url: `http://127.0.0.1:${port}`,
     requests,
     accounts,
+    payments,
     get mode() {
       return provider.mode;
     },

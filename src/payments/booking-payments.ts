@@ -1,0 +1,184 @@
+import { randomUUID } from 'node:crypto';
+import type { DatabaseSync } from 'node:sqlite';
+import type { Booking, Bookings } from '../bookings/bookings';
+import { Refusal } from '../errors';
+import { inTransaction } from '../transactions';
+import { PaymentProvider } from './provider';
+
+/** The statuses a booking's payment reads as: `due` until it is paid, `pending` while a payment is under way, `paid` once the provider says so. */
+export const PAYMENT_STATUSES = ['due', 'pending', 'paid'] as const;
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+
+/**
+ * A booking's payment as its readers see it: its status, the amount (the booking's total, cents), and the fee the provider
+ * took for the payment, which is 0 until it is paid.
+ */
+export interface BookingPayment {
+  status: PaymentStatus;
+  amount: number;
+  fee: number;
+}
+
+/** The payment a traveller asked for: its id at the provider, and where it is paid. `created` is false when one was under way. */
+export interface PaymentAsked {
+  paymentId: string;
+  payUrl: string;
+  created: boolean;
+}
+
+/** A payment row's status: opening (asked of the provider, not yet answered), pending, succeeded, or failed. */
+type RowStatus = 'opening' | 'pending' | 'succeeded' | 'failed';
+
+interface Row {
+  id: string;
+  provider_id: string | null;
+  amount: number;
+  status: RowStatus;
+  pay_url: string | null;
+  fee: number;
+}
+
+/**
+ * Whether a booking's payment is under way at the provider or paid. Such a booking can no longer change its dates. A failed
+ * payment does not count, and neither does one still `opening`: the traveller was never given its address (see `abandonAsked`).
+ */
+export function paymentStarted(database: DatabaseSync, bookingId: string): boolean {
+  return (
+    database
+      .prepare("SELECT 1 FROM payments WHERE booking_id = ? AND status IN ('pending', 'succeeded')")
+      .get(bookingId) !== undefined
+  );
+}
+
+/**
+ * Gives up the payments of a booking that were asked of the provider but never answered with an address. The traveller was
+ * never given their `payUrl`, so nobody can pay them; a later ask makes a new payment for the booking's new total.
+ */
+export function abandonAsked(database: DatabaseSync, bookingId: string): void {
+  database.prepare("UPDATE payments SET status = 'failed' WHERE booking_id = ? AND status = 'opening'").run(bookingId);
+}
+
+/**
+ * The payments of the bookings. A confirmed booking is due its total until it is paid. The traveller pays by asking the
+ * provider for a payment of the total, with the booking's id as the reference; the provider's payment is kept as it gave it,
+ * and paid when the provider's `payment.succeeded` says so. A `payment.failed` leaves the booking due again.
+ */
+export class BookingPayments {
+  constructor(
+    private readonly database: DatabaseSync,
+    private readonly bookings: Bookings,
+    private readonly provider: PaymentProvider | undefined,
+  ) {}
+
+  /**
+   * The payment of a booking as its reader sees it: `null` for a booking that owes nothing (a request waiting for its host,
+   * or one declined or expired, or one cancelled before it was paid). Otherwise `due` for the booking's total, `pending` while
+   * a payment is under way, or `paid` with the fee the provider took.
+   */
+  of(booking: Booking): BookingPayment | null {
+    const row = this.latest(booking.id);
+    if (row?.status === 'succeeded') {
+      return { status: 'paid', amount: row.amount, fee: row.fee };
+    }
+    if (row?.status === 'pending') {
+      return { status: 'pending', amount: row.amount, fee: 0 };
+    }
+    if (booking.status !== 'confirmed') {
+      return null;
+    }
+    return { status: 'due', amount: booking.total, fee: 0 };
+  }
+
+  /**
+   * The traveller pays a confirmed booking: the payment is asked of the provider for the booking's total, with the booking's
+   * id as the reference, and its id and `payUrl` are answered as the provider gave them. Asking again while a payment is under
+   * way gives that same payment, and asks the provider nothing. A paid booking is refused (409), and so is one that is not
+   * confirmed; anyone but its traveller is refused (403), or sees no such booking (404).
+   *
+   * The payment is first kept as `opening`, in its own transaction, and then asked of the provider with its own id as the
+   * `Idempotency-Key`. So when the provider cannot answer, the payment stays `opening`, and the next ask asks again with the
+   * same key: whatever the provider opened the first time is what the traveller gets, never a second payment.
+   */
+  async pay(bookingId: string, travellerId: string): Promise<PaymentAsked> {
+    if (this.provider === undefined) {
+      throw new Refusal(503, 'payments are not set up on this server');
+    }
+    const row = inTransaction(
+      this.database,
+      () => {
+        const booking = this.bookings.get(bookingId, travellerId);
+        if (booking.travellerId !== travellerId) {
+          throw new Refusal(403, 'only the traveller of a booking pays it');
+        }
+        if (booking.status !== 'confirmed') {
+          throw new Refusal(409, 'only a confirmed booking can be paid');
+        }
+        const latest = this.latest(bookingId);
+        if (latest?.status === 'succeeded') {
+          throw new Refusal(409, 'the booking is already paid');
+        }
+        if (latest !== undefined && (latest.status === 'pending' || latest.status === 'opening')) {
+          return latest;
+        }
+        const id = randomUUID();
+        this.database
+          .prepare(
+            `INSERT INTO payments (id, booking_id, provider_id, amount, status, pay_url, fee, created_at)
+             VALUES (?, ?, NULL, ?, 'opening', NULL, 0, ?)`,
+          )
+          .run(id, bookingId, booking.total, new Date().toISOString());
+        return { id, provider_id: null, amount: booking.total, status: 'opening', pay_url: null, fee: 0 } as Row;
+      },
+      'IMMEDIATE',
+    );
+    if (row.status === 'pending') {
+      return { paymentId: row.provider_id!, payUrl: row.pay_url!, created: false };
+    }
+    const asked = await this.provider.createPayment(row.amount, bookingId, row.id);
+    const kept = this.database
+      .prepare(
+        "UPDATE payments SET status = 'pending', provider_id = ?, pay_url = ? WHERE id = ? AND status = 'opening'",
+      )
+      .run(asked.id, asked.payUrl, row.id);
+    if (kept.changes === 0) {
+      // Another ask of the same payment kept it first: the same payment, which this ask did not make. Anything else means
+      // the dates changed while the provider was asked, which gave this payment up: its address is not handed out.
+      const current = this.database
+        .prepare('SELECT status, provider_id FROM payments WHERE id = ?')
+        .get(row.id) as unknown as { status: RowStatus; provider_id: string | null } | undefined;
+      if (current?.status !== 'pending' || current.provider_id !== asked.id) {
+        throw new Refusal(409, 'the booking changed while its payment was asked for, ask again');
+      }
+    }
+    return { paymentId: asked.id, payUrl: asked.payUrl, created: kept.changes === 1 };
+  }
+
+  /**
+   * Marks the provider's payment paid, with the fee the provider took for it. Only a payment under way at the provider
+   * becomes paid, so a repeated event changes nothing. A payment OpenStay does not hold is left alone.
+   */
+  applySucceeded(providerPaymentId: string, fee: number): void {
+    this.database
+      .prepare("UPDATE payments SET status = 'succeeded', fee = ? WHERE provider_id = ? AND status = 'pending'")
+      .run(fee, providerPaymentId);
+  }
+
+  /**
+   * Marks the provider's payment failed, which leaves its booking due again: the traveller may pay with a new payment. Only a
+   * payment under way fails; a paid one stays paid. A payment OpenStay does not hold is left alone.
+   */
+  applyFailed(providerPaymentId: string): void {
+    this.database
+      .prepare("UPDATE payments SET status = 'failed' WHERE provider_id = ? AND status = 'pending'")
+      .run(providerPaymentId);
+  }
+
+  /** The booking's most recent payment, whatever its status; `undefined` when it has none. */
+  private latest(bookingId: string): Row | undefined {
+    return this.database
+      .prepare(
+        'SELECT id, provider_id, amount, status, pay_url, fee FROM payments WHERE booking_id = ? ORDER BY rowid DESC LIMIT 1',
+      )
+      .get(bookingId) as unknown as Row | undefined;
+  }
+}

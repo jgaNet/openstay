@@ -187,6 +187,22 @@ export function openDatabase(path: string): DatabaseSync {
       hold_id TEXT NOT NULL REFERENCES holds(id),
       PRIMARY KEY (listing_id, night)
     );
+    -- A payment of a booking's total, asked of the provider. Its status is opening (asked, the provider not yet answered
+    -- with its id), pending (under way at the provider), succeeded (paid, with the fee the provider took) or failed.
+    -- A booking has at most one live payment (opening, pending or succeeded); a failed one leaves the way to pay again.
+    CREATE TABLE IF NOT EXISTS payments (
+      id TEXT PRIMARY KEY,
+      booking_id TEXT NOT NULL REFERENCES bookings(id),
+      provider_id TEXT UNIQUE,
+      amount INTEGER NOT NULL,
+      status TEXT NOT NULL,
+      pay_url TEXT,
+      fee INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS payments_by_booking ON payments (booking_id);
+    CREATE UNIQUE INDEX IF NOT EXISTS payments_one_live_per_booking ON payments (booking_id)
+      WHERE status IN ('opening', 'pending', 'succeeded');
   `);
   // The columns a search reads: the city as it is compared, and when a listing was first published.
   addColumnIfMissing(database, 'listings', 'city_key', 'TEXT');

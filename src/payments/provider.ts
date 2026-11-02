@@ -15,6 +15,12 @@ export interface ProviderAccount {
   onboardingUrl: string;
 }
 
+/** A payment as the provider answers its creation: its id there, and the address where the traveller pays it. */
+export interface ProviderPayment {
+  id: string;
+  payUrl: string;
+}
+
 /** The longest the provider may take to answer one request, in milliseconds. */
 const PROVIDER_TIMEOUT_MS = 10_000;
 
@@ -58,6 +64,15 @@ export class PaymentProvider {
     return accountOf(answer);
   }
 
+  /**
+   * Asks the provider for a payment of `amount` (cents) with `reference` (the booking's id). The `idempotencyKey` is sent with
+   * it, so asking again with the same key gives the payment the first answer made, and never a second payment.
+   */
+  async createPayment(amount: number, reference: string, idempotencyKey: string): Promise<ProviderPayment> {
+    const answer = await this.call('POST', '/payments', { amount, reference }, idempotencyKey);
+    return paymentOf(answer);
+  }
+
   private async call(method: string, path: string, body: unknown, idempotencyKey?: string): Promise<unknown> {
     const headers: Record<string, string> = { authorization: `Bearer ${this.key}`, accept: 'application/json' };
     if (body !== undefined) headers['content-type'] = 'application/json';
@@ -95,4 +110,16 @@ function accountOf(value: unknown): ProviderAccount {
     throw new Refusal(503, UNAVAILABLE);
   }
   return { id: answer.id, status: answer.status, onboardingUrl: answer.onboardingUrl };
+}
+
+/** Reads a payment out of the provider's answer. Anything the API does not say is unavailable, not stored. */
+function paymentOf(value: unknown): ProviderPayment {
+  const answer = value as Partial<Record<keyof ProviderPayment, unknown>> | null;
+  if (typeof answer !== 'object' || answer === null) {
+    throw new Refusal(503, UNAVAILABLE);
+  }
+  if (typeof answer.id !== 'string' || typeof answer.payUrl !== 'string') {
+    throw new Refusal(503, UNAVAILABLE);
+  }
+  return { id: answer.id, payUrl: answer.payUrl };
 }

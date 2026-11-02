@@ -213,8 +213,8 @@ describe('changing the dates of a confirmed booking', () => {
       { label: 'Platform share', for: 'platform', amount: 0 },
     ]);
     expect(changed.total).toBe(26500);
-    // Reading the booking afterwards shows the same.
-    expect(await read(app, id, guest)).toEqual(changed);
+    // Reading the booking afterwards shows the same, and the new total is what is due.
+    expect(await read(app, id, guest)).toEqual({ ...changed, payment: { status: 'due', amount: 26500, fee: 0 } });
   });
 
   it('prices the new stay at the listing terms of today: seasonal prices and the tourist tax', async () => {

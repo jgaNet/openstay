@@ -189,6 +189,8 @@ describe('booking from a quote', () => {
       status: 'confirmed',
       // The traveller reads the host's email, once the stay is confirmed.
       contact: { email: 'host@example.com' },
+      // A confirmed booking owes its total until it is paid.
+      payment: { status: 'due', amount: quote.total, fee: 0 },
     });
   });
 
