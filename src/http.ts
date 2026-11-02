@@ -64,12 +64,12 @@ export interface Caller {
   roles: string[];
 }
 
-function callerOf(db: Database, request: FastifyRequest): Caller | undefined | 'invalid' {
+async function callerOf(db: Database, request: FastifyRequest): Promise<Caller | undefined | 'invalid'> {
   const header = request.headers.authorization;
   if (!header) return undefined;
   const match = /^Bearer (.+)$/.exec(header);
   if (!match) return 'invalid';
-  const row = one(
+  const row = await one(
     db,
     'SELECT a.id, a.email, a.roles FROM sessions s JOIN accounts a ON a.id = s.account_id WHERE s.token = ?',
     match[1],
@@ -79,14 +79,14 @@ function callerOf(db: Database, request: FastifyRequest): Caller | undefined | '
 }
 
 /** The signed-in caller, or a 401. */
-export function signedIn(db: Database, request: FastifyRequest): Caller {
-  const caller = callerOf(db, request);
+export async function signedIn(db: Database, request: FastifyRequest): Promise<Caller> {
+  const caller = await callerOf(db, request);
   if (!caller || caller === 'invalid') throw unauthenticated();
   return caller;
 }
 
 /** The caller when a valid token came, anyone otherwise (a read anyone may make). */
-export function maybeSignedIn(db: Database, request: FastifyRequest): Caller | undefined {
-  const caller = callerOf(db, request);
+export async function maybeSignedIn(db: Database, request: FastifyRequest): Promise<Caller | undefined> {
+  const caller = await callerOf(db, request);
   return caller === 'invalid' ? undefined : caller;
 }

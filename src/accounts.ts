@@ -33,10 +33,10 @@ export function accountRoutes(app: FastifyInstance, db: Database) {
     if (roles.some(role => !ROLES.includes(role))) throw notAllowed('unknown-role');
     const passwordHash = await hash(password);
     const id = randomUUID();
-    transaction(db, () => {
-      if (one(db, 'SELECT id FROM accounts WHERE email_key = ?', email.toLowerCase()))
+    await transaction(db, async () => {
+      if (await one(db, 'SELECT id FROM accounts WHERE email_key = ?', email.toLowerCase()))
         throw notAllowed('email-already-used');
-      run(
+      await run(
         db,
         'INSERT INTO accounts (id, email, email_key, password_hash, roles, created_at) VALUES (?, ?, ?, ?, ?, ?)',
         id,
@@ -54,11 +54,11 @@ export function accountRoutes(app: FastifyInstance, db: Database) {
     const body = bodyOf(request);
     const email = string(body, 'email');
     const password = string(body, 'password');
-    const row = one(db, 'SELECT id, password_hash FROM accounts WHERE email_key = ?', email.toLowerCase());
+    const row = await one(db, 'SELECT id, password_hash FROM accounts WHERE email_key = ?', email.toLowerCase());
     const valid = await matches(password, row ? String(row.password_hash) : await nobody);
     if (!row || !valid) return reply.code(401).send({ error: 'invalid-credentials' });
     const token = randomBytes(32).toString('base64url');
-    transaction(db, () =>
+    await transaction(db, () =>
       run(
         db,
         'INSERT INTO sessions (token, account_id, created_at) VALUES (?, ?, ?)',
@@ -71,7 +71,7 @@ export function accountRoutes(app: FastifyInstance, db: Database) {
   });
 
   app.get('/accounts/me', async request => {
-    const caller = signedIn(db, request);
+    const caller = await signedIn(db, request);
     return { id: caller.id, email: caller.email, roles: caller.roles };
   });
 }

@@ -97,14 +97,14 @@ export const allowsDay = (listing: Row, column: 'check_in_days' | 'check_out_day
   (Number(listing[column]) & (1 << weekday(date))) !== 0;
 
 /** The price of each night in [from, to): its season's (request 15), or the listing's nightly price. */
-export function nightPrices(
+export async function nightPrices(
   db: Database,
   listing: Row,
   from: string,
   to: string,
-): { date: string; nightlyPrice: number }[] {
+): Promise<{ date: string; nightlyPrice: number }[]> {
   const seasons = new Map<string, number>();
-  for (const row of all(
+  for (const row of await all(
     db,
     'SELECT night, nightly_price FROM seasonal_prices WHERE listing_id = ? AND night >= ? AND night < ?',
     String(listing.id),
@@ -120,16 +120,16 @@ export function nightPrices(
  * a traveller other than `viewer` (request 20). `exceptBooking` is a booking whose nights are not
  * counted (one whose dates change).
  */
-export function takenNights(
+export async function takenNights(
   db: Database,
   listingId: string,
   from: string,
   to: string,
   now = Date.now(),
   { viewer, exceptBooking }: { viewer?: string; exceptBooking?: string } = {},
-): Set<string> {
+): Promise<Set<string>> {
   const taken = new Set<string>();
-  for (const row of all(
+  for (const row of await all(
     db,
     'SELECT night FROM blocked_nights WHERE listing_id = ? AND night >= ? AND night < ?',
     listingId,
@@ -137,7 +137,7 @@ export function takenNights(
     to,
   ))
     taken.add(String(row.night));
-  for (const row of all(
+  for (const row of await all(
     db,
     `SELECT check_in, check_out FROM bookings WHERE listing_id = ? AND check_in < ? AND check_out > ? AND ${HOLDS}
        AND id != ?`,
@@ -149,7 +149,7 @@ export function takenNights(
   ))
     for (const night of nights(String(row.check_in), String(row.check_out)))
       if (night >= from && night < to) taken.add(night);
-  for (const row of all(
+  for (const row of await all(
     db,
     `SELECT check_in, check_out FROM holds WHERE listing_id = ? AND check_in < ? AND check_out > ? AND ${RUNNING}
        AND traveller_id != ?`,
@@ -173,11 +173,11 @@ export type Access = 'manage' | 'read' | undefined;
  * Its host manages a listing (and its host is its organisation's owner, request 23); on a listing of
  * an organisation, a manager manages it and a viewer reads it (request 24), as long as they are members.
  */
-export function accessTo(db: Database, listing: Row, caller?: Caller): Access {
+export async function accessTo(db: Database, listing: Row, caller?: Caller): Promise<Access> {
   if (!caller) return undefined;
   if (listing.host_id === caller.id) return 'manage';
   if (!listing.organisation_id) return undefined;
-  const member = one(
+  const member = await one(
     db,
     'SELECT role FROM organisation_members WHERE organisation_id = ? AND account_id = ?',
     String(listing.organisation_id),
@@ -189,20 +189,20 @@ export function accessTo(db: Database, listing: Row, caller?: Caller): Access {
 }
 
 /** Whether the caller may see the listing: anyone a published one, whoever has access to it any. */
-export const visibleTo = (db: Database, listing: Row, caller?: Caller) =>
-  listing.status === 'published' || accessTo(db, listing, caller) !== undefined;
+export const visibleTo = async (db: Database, listing: Row, caller?: Caller) =>
+  listing.status === 'published' || (await accessTo(db, listing, caller)) !== undefined;
 
 /** The listing, when the caller may see it; a 404 otherwise. */
-export function visibleListing(db: Database, id: string, caller?: Caller): Row {
-  const listing = findListing(db, id);
-  if (!listing || !visibleTo(db, listing, caller)) throw notFound();
+export async function visibleListing(db: Database, id: string, caller?: Caller): Promise<Row> {
+  const listing = await findListing(db, id);
+  if (!listing || !(await visibleTo(db, listing, caller))) throw notFound();
   return listing;
 }
 
 /** The listing, when the caller manages it: a 404 when they cannot see it, a 403 when they can but do not. */
-export function ownListing(db: Database, id: string, caller: Caller): Row {
-  const listing = visibleListing(db, id, caller);
-  if (accessTo(db, listing, caller) !== 'manage') throw forbidden('not-the-host');
+export async function ownListing(db: Database, id: string, caller: Caller): Promise<Row> {
+  const listing = await visibleListing(db, id, caller);
+  if ((await accessTo(db, listing, caller)) !== 'manage') throw forbidden('not-the-host');
   return listing;
 }
 
@@ -267,16 +267,21 @@ function areaOf(rest: Record<string, string | undefined>) {
 }
 
 /** Sets a season on the nights in [from, to): a later season replaces an earlier one on the nights they share. */
-export function setSeason(db: Database, listingId: string, from: string, to: string, nightlyPrice: number) {
-  const insert = db.prepare(
-    'INSERT OR REPLACE INTO seasonal_prices (listing_id, night, nightly_price) VALUES (?, ?, ?)',
-  );
-  for (const night of nights(from, to)) insert.run(listingId, night, nightlyPrice);
+export async function setSeason(db: Database, listingId: string, from: string, to: string, nightlyPrice: number) {
+  for (const night of nights(from, to))
+    await run(
+      db,
+      `INSERT INTO seasonal_prices (listing_id, night, nightly_price) VALUES (?, ?, ?)
+       ON CONFLICT (listing_id, night) DO UPDATE SET nightly_price = excluded.nightly_price`,
+      listingId,
+      night,
+      nightlyPrice,
+    );
 }
 
 /** Refuses to block nights in [from, to) that a booking or a hold has taken (requests 6, 7 and 20). */
-export function ensureBlockable(db: Database, listingId: string, from: string, to: string, now = Date.now()) {
-  const booked = one(
+export async function ensureBlockable(db: Database, listingId: string, from: string, to: string, now = Date.now()) {
+  const booked = await one(
     db,
     `SELECT id FROM bookings WHERE listing_id = ? AND check_in < ? AND check_out > ? AND ${HOLDS}`,
     listingId,
@@ -285,7 +290,7 @@ export function ensureBlockable(db: Database, listingId: string, from: string, t
     now,
   );
   if (booked) throw notAllowed('nights-booked');
-  const held = one(
+  const held = await one(
     db,
     `SELECT id FROM holds WHERE listing_id = ? AND check_in < ? AND check_out > ? AND ${RUNNING}`,
     listingId,
@@ -297,49 +302,56 @@ export function ensureBlockable(db: Database, listingId: string, from: string, t
 }
 
 /** Blocks the nights in [from, to). */
-export function block(db: Database, listingId: string, from: string, to: string) {
-  const insert = db.prepare('INSERT OR IGNORE INTO blocked_nights (listing_id, night) VALUES (?, ?)');
-  for (const night of nights(from, to)) insert.run(listingId, night);
+export async function block(db: Database, listingId: string, from: string, to: string) {
+  for (const night of nights(from, to))
+    await run(
+      db,
+      'INSERT INTO blocked_nights (listing_id, night) VALUES (?, ?) ON CONFLICT DO NOTHING',
+      listingId,
+      night,
+    );
 }
 
 export function listingRoutes(app: FastifyInstance, db: Database) {
   /** Runs a host's change to one of their listings in a transaction. */
-  const change = (request: FastifyRequest, work: (listing: Row, caller: Caller) => void) => {
-    const caller = signedIn(db, request);
+  const change = async (request: FastifyRequest, work: (listing: Row, caller: Caller) => Promise<void>) => {
+    const caller = await signedIn(db, request);
     const { id } = request.params as { id: string };
-    transaction(db, () => work(ownListing(db, id, caller), caller));
+    await transaction(db, async () => work(await ownListing(db, id, caller), caller));
   };
 
   app.post('/listings', async (request, reply) => {
-    const caller = signedIn(db, request);
+    const caller = await signedIn(db, request);
     if (!caller.roles.includes('host')) throw forbidden('not-a-host');
     const fields = description(bodyOf(request));
     const id = randomUUID();
-    transaction(db, () =>
-      run(
-        db,
-        `INSERT INTO listings (id, host_id, title, city, city_key, capacity, nightly_price, cleaning_fee,
+    await transaction(
+      db,
+      async () =>
+        await run(
+          db,
+          `INSERT INTO listings (id, host_id, title, city, city_key, capacity, nightly_price, cleaning_fee,
            cancellation_policy, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)`,
-        id,
-        caller.id,
-        fields.title,
-        fields.city,
-        fields.city.trim().toLowerCase(),
-        fields.capacity,
-        fields.nightlyPrice,
-        fields.cleaningFee,
-        fields.cancellationPolicy,
-        Date.now(),
-      ),
+          id,
+          caller.id,
+          fields.title,
+          fields.city,
+          fields.city.trim().toLowerCase(),
+          fields.capacity,
+          fields.nightlyPrice,
+          fields.cleaningFee,
+          fields.cancellationPolicy,
+          Date.now(),
+        ),
     );
     return reply.code(201).send({ id });
   });
 
   app.put('/listings/:id', async (request, reply) => {
     const fields = description(bodyOf(request));
-    change(request, listing => {
+    await change(request, async listing => {
       changeable(listing);
-      run(
+      await run(
         db,
         `UPDATE listings SET title = ?, city = ?, city_key = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?,
            cancellation_policy = ? WHERE id = ?`,
@@ -357,9 +369,9 @@ export function listingRoutes(app: FastifyInstance, db: Database) {
   });
 
   app.post('/listings/:id/publish', async (request, reply) => {
-    change(request, listing => {
+    await change(request, async listing => {
       if (listing.status !== 'draft' && listing.status !== 'suspended') throw notAllowed('cannot-publish');
-      run(
+      await run(
         db,
         `UPDATE listings SET status = 'published', first_published_at = COALESCE(first_published_at, ?) WHERE id = ?`,
         Date.now(),
@@ -370,36 +382,36 @@ export function listingRoutes(app: FastifyInstance, db: Database) {
   });
 
   app.post('/listings/:id/suspend', async (request, reply) => {
-    change(request, listing => {
+    await change(request, async listing => {
       if (listing.status !== 'published') throw notAllowed('cannot-suspend');
-      run(db, `UPDATE listings SET status = 'suspended' WHERE id = ?`, String(listing.id));
+      await run(db, `UPDATE listings SET status = 'suspended' WHERE id = ?`, String(listing.id));
     });
     return reply.code(204).send();
   });
 
   app.post('/listings/:id/archive', async (request, reply) => {
-    change(request, listing => {
+    await change(request, async listing => {
       changeable(listing);
-      run(db, `UPDATE listings SET status = 'archived' WHERE id = ?`, String(listing.id));
+      await run(db, `UPDATE listings SET status = 'archived' WHERE id = ?`, String(listing.id));
     });
     return reply.code(204).send();
   });
 
   app.post('/listings/:id/block', async (request, reply) => {
     const { from, to } = range(bodyOf(request));
-    change(request, listing => {
+    await change(request, async listing => {
       changeable(listing);
-      ensureBlockable(db, String(listing.id), from, to);
-      block(db, String(listing.id), from, to);
+      await ensureBlockable(db, String(listing.id), from, to);
+      await block(db, String(listing.id), from, to);
     });
     return reply.code(204).send();
   });
 
   app.post('/listings/:id/unblock', async (request, reply) => {
     const { from, to } = range(bodyOf(request));
-    change(request, listing => {
+    await change(request, async listing => {
       changeable(listing);
-      run(
+      await run(
         db,
         'DELETE FROM blocked_nights WHERE listing_id = ? AND night >= ? AND night < ?',
         String(listing.id),
@@ -415,9 +427,9 @@ export function listingRoutes(app: FastifyInstance, db: Database) {
     const minNights = integer(body, 'minNights');
     const maxNights = integer(body, 'maxNights');
     if (minNights < 1 || maxNights > MAX_RANGE || minNights > maxNights) throw notAllowed('invalid-stay-limits');
-    change(request, listing => {
+    await change(request, async listing => {
       changeable(listing);
-      run(
+      await run(
         db,
         'UPDATE listings SET min_nights = ?, max_nights = ? WHERE id = ?',
         minNights,
@@ -431,9 +443,9 @@ export function listingRoutes(app: FastifyInstance, db: Database) {
   app.put('/listings/:id/tourist-tax', async (request, reply) => {
     const perGuestPerNight = integer(bodyOf(request), 'perGuestPerNight');
     if (perGuestPerNight < 0) throw notAllowed('invalid-tourist-tax');
-    change(request, listing => {
+    await change(request, async listing => {
       changeable(listing);
-      run(db, 'UPDATE listings SET tourist_tax = ? WHERE id = ?', perGuestPerNight, String(listing.id));
+      await run(db, 'UPDATE listings SET tourist_tax = ? WHERE id = ?', perGuestPerNight, String(listing.id));
     });
     return reply.code(204).send();
   });
@@ -441,9 +453,9 @@ export function listingRoutes(app: FastifyInstance, db: Database) {
   app.put('/listings/:id/booking-mode', async (request, reply) => {
     const mode = string(bodyOf(request), 'mode');
     if (!MODES.includes(mode)) throw notAllowed('invalid-booking-mode');
-    change(request, listing => {
+    await change(request, async listing => {
       changeable(listing);
-      run(db, 'UPDATE listings SET booking_mode = ? WHERE id = ?', mode, String(listing.id));
+      await run(db, 'UPDATE listings SET booking_mode = ? WHERE id = ?', mode, String(listing.id));
     });
     return reply.code(204).send();
   });
@@ -452,9 +464,9 @@ export function listingRoutes(app: FastifyInstance, db: Database) {
     const amenities = strings(bodyOf(request), 'amenities');
     if (amenities.some(name => !AMENITIES.includes(name))) throw notAllowed('unknown-amenity');
     if (new Set(amenities).size !== amenities.length) throw notAllowed('amenity-named-twice');
-    change(request, listing => {
+    await change(request, async listing => {
       changeable(listing);
-      run(db, 'UPDATE listings SET amenities = ? WHERE id = ?', amenityBits(amenities), String(listing.id));
+      await run(db, 'UPDATE listings SET amenities = ? WHERE id = ?', amenityBits(amenities), String(listing.id));
     });
     return reply.code(204).send();
   });
@@ -467,9 +479,9 @@ export function listingRoutes(app: FastifyInstance, db: Database) {
     const checkInFrom = string(body, 'checkInFrom');
     const checkOutBefore = string(body, 'checkOutBefore');
     if (!TIME.test(checkInFrom) || !TIME.test(checkOutBefore)) throw notAllowed('invalid-time');
-    change(request, listing => {
+    await change(request, async listing => {
       changeable(listing);
-      run(
+      await run(
         db,
         'UPDATE listings SET pets = ?, smoking = ?, events = ?, check_in_from = ?, check_out_before = ? WHERE id = ?',
         Number(pets),
@@ -488,24 +500,30 @@ export function listingRoutes(app: FastifyInstance, db: Database) {
     const latitude = decimal(body, 'latitude');
     const longitude = decimal(body, 'longitude');
     if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) throw notAllowed('invalid-location');
-    change(request, listing => {
+    await change(request, async listing => {
       changeable(listing);
-      run(db, 'UPDATE listings SET latitude = ?, longitude = ? WHERE id = ?', latitude, longitude, String(listing.id));
+      await run(
+        db,
+        'UPDATE listings SET latitude = ?, longitude = ? WHERE id = ?',
+        latitude,
+        longitude,
+        String(listing.id),
+      );
     });
     return reply.code(204).send();
   });
 
   app.post('/listings/:id/favourite', async (request, reply) => {
-    const caller = signedIn(db, request);
+    const caller = await signedIn(db, request);
     const { id } = request.params as { id: string };
-    transaction(db, () => {
+    await transaction(db, async () => {
       // Only a published listing is saved: a draft, or one that does not exist, cannot be.
-      const listing = findListing(db, id);
-      if (!listing || !visibleTo(db, listing, caller)) throw notFound();
+      const listing = await findListing(db, id);
+      if (!listing || !(await visibleTo(db, listing, caller))) throw notFound();
       if (listing.status !== 'published') throw notAllowed('listing-not-published');
-      run(
+      await run(
         db,
-        'INSERT OR IGNORE INTO favourites (account_id, listing_id, saved_at) VALUES (?, ?, ?)',
+        'INSERT INTO favourites (account_id, listing_id, saved_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING',
         caller.id,
         id,
         Date.now(),
@@ -515,19 +533,23 @@ export function listingRoutes(app: FastifyInstance, db: Database) {
   });
 
   app.post('/listings/:id/unfavourite', async (request, reply) => {
-    const caller = signedIn(db, request);
+    const caller = await signedIn(db, request);
     const { id } = request.params as { id: string };
-    transaction(db, () => run(db, 'DELETE FROM favourites WHERE account_id = ? AND listing_id = ?', caller.id, id));
+    await transaction(db, async () =>
+      run(db, 'DELETE FROM favourites WHERE account_id = ? AND listing_id = ?', caller.id, id),
+    );
     return reply.code(204).send();
   });
 
   app.get('/favourites', async request => {
-    const caller = signedIn(db, request);
-    return all(
-      db,
-      `SELECT l.id, l.title, l.city, l.nightly_price, l.status FROM favourites f JOIN listings l ON l.id = f.listing_id
+    const caller = await signedIn(db, request);
+    return (
+      await all(
+        db,
+        `SELECT l.id, l.title, l.city, l.nightly_price, l.status FROM favourites f JOIN listings l ON l.id = f.listing_id
        WHERE f.account_id = ? ORDER BY f.saved_at DESC, f.rowid DESC`,
-      caller.id,
+        caller.id,
+      )
     ).map(row => ({
       id: row.id,
       title: row.title,
@@ -542,18 +564,18 @@ export function listingRoutes(app: FastifyInstance, db: Database) {
     const { from, to } = range(body);
     const nightlyPrice = integer(body, 'nightlyPrice');
     if (nightlyPrice < 100) throw notAllowed('invalid-nightly-price');
-    change(request, listing => {
+    await change(request, async listing => {
       changeable(listing);
-      setSeason(db, String(listing.id), from, to, nightlyPrice);
+      await setSeason(db, String(listing.id), from, to, nightlyPrice);
     });
     return reply.code(204).send();
   });
 
   app.post('/listings/:id/seasonal-prices/clear', async (request, reply) => {
     const { from, to } = range(bodyOf(request));
-    change(request, listing => {
+    await change(request, async listing => {
       changeable(listing);
-      run(
+      await run(
         db,
         'DELETE FROM seasonal_prices WHERE listing_id = ? AND night >= ? AND night < ?',
         String(listing.id),
@@ -566,9 +588,9 @@ export function listingRoutes(app: FastifyInstance, db: Database) {
 
   app.get('/listings/:id/prices', async request => {
     const { id } = request.params as { id: string };
-    const listing = visibleListing(db, id, maybeSignedIn(db, request));
+    const listing = await visibleListing(db, id, await maybeSignedIn(db, request));
     const { from, to } = readRange(request);
-    return nightPrices(db, listing, from, to);
+    return await nightPrices(db, listing, from, to);
   });
 
   app.put('/listings/:id/discounts', async (request, reply) => {
@@ -577,9 +599,9 @@ export function listingRoutes(app: FastifyInstance, db: Database) {
     const monthlyPercent = integer(body, 'monthlyPercent');
     if ([weeklyPercent, monthlyPercent].some(percent => percent < 0 || percent > 50))
       throw notAllowed('invalid-discount');
-    change(request, listing => {
+    await change(request, async listing => {
       changeable(listing);
-      run(
+      await run(
         db,
         'UPDATE listings SET weekly_percent = ?, monthly_percent = ? WHERE id = ?',
         weeklyPercent,
@@ -597,9 +619,9 @@ export function listingRoutes(app: FastifyInstance, db: Database) {
     if (minNoticeDays < 0 || minNoticeDays > 30 || maxAdvanceDays < 1 || maxAdvanceDays > 730)
       throw notAllowed('invalid-booking-window');
     if (minNoticeDays > maxAdvanceDays) throw notAllowed('notice-longer-than-advance');
-    change(request, listing => {
+    await change(request, async listing => {
       changeable(listing);
-      run(
+      await run(
         db,
         'UPDATE listings SET min_notice_days = ?, max_advance_days = ? WHERE id = ?',
         minNoticeDays,
@@ -618,9 +640,9 @@ export function listingRoutes(app: FastifyInstance, db: Database) {
       if (days.length === 0) throw notAllowed('no-day');
       if (days.some(name => !WEEKDAYS.includes(name))) throw notAllowed('unknown-day');
     }
-    change(request, listing => {
+    await change(request, async listing => {
       changeable(listing);
-      run(
+      await run(
         db,
         'UPDATE listings SET check_in_days = ?, check_out_days = ? WHERE id = ?',
         dayBits(checkInDays),
@@ -632,28 +654,30 @@ export function listingRoutes(app: FastifyInstance, db: Database) {
   });
 
   app.get('/listings/mine', async request => {
-    const caller = signedIn(db, request);
-    return all(
-      db,
-      `SELECT * FROM listings WHERE host_id = ? OR organisation_id IN
+    const caller = await signedIn(db, request);
+    return (
+      await all(
+        db,
+        `SELECT * FROM listings WHERE host_id = ? OR organisation_id IN
          (SELECT organisation_id FROM organisation_members WHERE account_id = ?)
        ORDER BY created_at DESC, rowid DESC`,
-      caller.id,
-      caller.id,
+        caller.id,
+        caller.id,
+      )
     ).map(present);
   });
 
   app.get('/listings/:id', async request => {
     const { id } = request.params as { id: string };
-    return present(visibleListing(db, id, maybeSignedIn(db, request)));
+    return present(await visibleListing(db, id, await maybeSignedIn(db, request)));
   });
 
   app.get('/listings/:id/calendar', async request => {
     const { id } = request.params as { id: string };
-    const listing = visibleListing(db, id, maybeSignedIn(db, request));
+    const listing = await visibleListing(db, id, await maybeSignedIn(db, request));
     const { from, to } = readRange(request);
     // A held night reads as taken whoever asks, its traveller too (request 20).
-    const taken = takenNights(db, String(listing.id), from, to);
+    const taken = await takenNights(db, String(listing.id), from, to);
     return nights(from, to).map(date => ({ date, available: !taken.has(date) }));
   });
 
@@ -711,11 +735,13 @@ export function listingRoutes(app: FastifyInstance, db: Database) {
       const now = Date.now();
       params.push(length, length, checkIn!, checkOut!, checkOut!, checkIn!, now, checkOut!, checkIn!, now);
     }
-    return all(
-      db,
-      `SELECT l.* FROM listings l WHERE ${where.join(' AND ')}
+    return (
+      await all(
+        db,
+        `SELECT l.* FROM listings l WHERE ${where.join(' AND ')}
        ORDER BY l.nightly_price ASC, l.first_published_at ASC, l.id ASC`,
-      ...params,
+        ...params,
+      )
     ).map(present);
   });
 }

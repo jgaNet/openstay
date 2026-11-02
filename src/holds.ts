@@ -16,7 +16,7 @@ const MAX_HOLDS = 3;
  */
 export function holdRoutes(app: FastifyInstance, db: Database, { holdTtlSeconds }: { holdTtlSeconds: number }) {
   app.post('/holds', async (request, reply) => {
-    const caller = signedIn(db, request);
+    const caller = await signedIn(db, request);
     if (!caller.roles.includes('traveller')) throw forbidden('not-a-traveller');
     const body = bodyOf(request);
     const listingId = string(body, 'listingId');
@@ -25,13 +25,18 @@ export function holdRoutes(app: FastifyInstance, db: Database, { holdTtlSeconds 
     const guests = integer(body, 'guests');
     if (!isDate(checkIn) || !isDate(checkOut)) throw notAllowed('invalid-date');
     const id = randomUUID();
-    transaction(db, () => {
+    await transaction(db, async () => {
       const now = Date.now();
       // Refused for everything a quote would refuse, the nights others hold or booked included.
-      assessStay(db, caller, { listingId, checkIn, checkOut, guests }, { now });
-      const running = one(db, `SELECT COUNT(*) AS n FROM holds WHERE traveller_id = ? AND ${RUNNING}`, caller.id, now);
+      await assessStay(db, caller, { listingId, checkIn, checkOut, guests }, { now });
+      const running = await one(
+        db,
+        `SELECT COUNT(*) AS n FROM holds WHERE traveller_id = ? AND ${RUNNING}`,
+        caller.id,
+        now,
+      );
       if (Number(running?.n) >= MAX_HOLDS) throw notAllowed('too-many-holds');
-      run(
+      await run(
         db,
         `INSERT INTO holds (id, traveller_id, listing_id, check_in, check_out, guests, expires_at, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -49,25 +54,27 @@ export function holdRoutes(app: FastifyInstance, db: Database, { holdTtlSeconds 
   });
 
   app.post('/holds/:id/release', async (request, reply) => {
-    const caller = signedIn(db, request);
+    const caller = await signedIn(db, request);
     const { id } = request.params as { id: string };
-    transaction(db, () => {
+    await transaction(db, async () => {
       const now = Date.now();
-      const hold = one(db, 'SELECT * FROM holds WHERE id = ?', id);
+      const hold = await one(db, 'SELECT * FROM holds WHERE id = ?', id);
       if (!hold || hold.traveller_id !== caller.id) throw notFound();
       if (hold.ended_at !== null || Number(hold.expires_at) <= now) throw notAllowed('hold-ended');
-      run(db, `UPDATE holds SET ended_at = ?, ended_how = 'released' WHERE id = ?`, now, id);
+      await run(db, `UPDATE holds SET ended_at = ?, ended_how = 'released' WHERE id = ?`, now, id);
     });
     return reply.code(204).send();
   });
 
   app.get('/holds/mine', async request => {
-    const caller = signedIn(db, request);
-    return all(
-      db,
-      `SELECT * FROM holds WHERE traveller_id = ? AND ${RUNNING} ORDER BY created_at DESC, rowid DESC`,
-      caller.id,
-      Date.now(),
+    const caller = await signedIn(db, request);
+    return (
+      await all(
+        db,
+        `SELECT * FROM holds WHERE traveller_id = ? AND ${RUNNING} ORDER BY created_at DESC, rowid DESC`,
+        caller.id,
+        Date.now(),
+      )
     ).map(row => ({
       id: row.id,
       listingId: row.listing_id,

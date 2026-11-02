@@ -20,15 +20,15 @@ export function startNotifier(db: Database, url: string) {
   const inFlight = new Set<Promise<void>>();
 
   const claim = () =>
-    transaction(db, () => {
+    transaction(db, async () => {
       const now = Date.now();
-      const due = all(
+      const due = await all(
         db,
         'SELECT * FROM notices WHERE accepted_at IS NULL AND next_attempt_at <= ? ORDER BY next_attempt_at LIMIT 20',
         now,
       );
       for (const notice of due)
-        run(
+        await run(
           db,
           'UPDATE notices SET next_attempt_at = ?, attempts = attempts + 1 WHERE id = ?',
           now + LEASE_MS,
@@ -52,11 +52,11 @@ export function startNotifier(db: Database, url: string) {
       accepted = false;
     }
     if (stopped) return;
-    transaction(db, () => {
-      if (accepted) run(db, 'UPDATE notices SET accepted_at = ? WHERE id = ?', Date.now(), id);
+    await transaction(db, async () => {
+      if (accepted) await run(db, 'UPDATE notices SET accepted_at = ? WHERE id = ?', Date.now(), id);
       else {
-        const row = one(db, 'SELECT attempts FROM notices WHERE id = ?', id);
-        run(
+        const row = await one(db, 'SELECT attempts FROM notices WHERE id = ?', id);
+        await run(
           db,
           'UPDATE notices SET next_attempt_at = ? WHERE id = ? AND accepted_at IS NULL',
           Date.now() + backoff(Number(row?.attempts ?? 1)),
@@ -66,11 +66,11 @@ export function startNotifier(db: Database, url: string) {
     });
   };
 
-  const poll = () => {
+  const poll = async () => {
     if (stopped || polling) return;
     polling = true;
     try {
-      for (const notice of claim()) {
+      for (const notice of await claim()) {
         const body = JSON.stringify({
           id: notice.id,
           kind: notice.kind,
@@ -88,10 +88,10 @@ export function startNotifier(db: Database, url: string) {
     }
   };
 
-  const timer = setInterval(poll, POLL_MS);
-  poll();
+  const timer = setInterval(() => void poll(), POLL_MS);
+  void poll();
   return {
-    wake: () => setImmediate(poll),
+    wake: () => setImmediate(() => void poll()),
     async stop() {
       stopped = true;
       clearInterval(timer);

@@ -22,17 +22,17 @@ export interface Stay {
  * lines. Every request that gives a stay asks this: a quote, a hold, a change of dates. `exceptBooking`
  * is a booking whose nights count as the stay's own (a change of its dates).
  */
-export function assessStay(
+export async function assessStay(
   db: Database,
   caller: Caller,
   { listingId, checkIn, checkOut, guests }: Stay,
   { now = Date.now(), exceptBooking }: { now?: number; exceptBooking?: string } = {},
-): { listing: Row; nights: number; lines: Line[]; total: number } {
+): Promise<{ listing: Row; nights: number; lines: Line[]; total: number }> {
   if (checkOut <= checkIn) throw notAllowed('no-night');
   if (guests < 1) throw notAllowed('invalid-guests');
   if (checkIn < today(now)) throw notAllowed('check-in-in-the-past');
-  const listing = findListing(db, listingId);
-  if (!listing || !visibleTo(db, listing, caller)) throw notFound();
+  const listing = await findListing(db, listingId);
+  if (!listing || !(await visibleTo(db, listing, caller))) throw notFound();
   if (listing.host_id === caller.id) throw notAllowed('own-listing');
   if (listing.status !== 'published') throw notAllowed('listing-not-published');
   if (guests > Number(listing.capacity)) throw notAllowed('too-many-guests');
@@ -43,9 +43,9 @@ export function assessStay(
   if (notice > Number(listing.max_advance_days)) throw notAllowed('too-far-ahead');
   if (!allowsDay(listing, 'check_in_days', checkIn)) throw notAllowed('check-in-day-not-allowed');
   if (!allowsDay(listing, 'check_out_days', checkOut)) throw notAllowed('check-out-day-not-allowed');
-  if (takenNights(db, listingId, checkIn, checkOut, now, { viewer: caller.id, exceptBooking }).size > 0)
+  if ((await takenNights(db, listingId, checkIn, checkOut, now, { viewer: caller.id, exceptBooking })).size > 0)
     throw notAllowed('nights-taken');
-  const lines = priceLines(listing, nightPrices(db, listing, checkIn, checkOut), guests);
+  const lines = priceLines(listing, await nightPrices(db, listing, checkIn, checkOut), guests);
   return { listing, nights, lines, total: lines.reduce((total, line) => total + line.amount, 0) };
 }
 

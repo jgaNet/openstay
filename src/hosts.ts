@@ -11,44 +11,50 @@ import { block, changeable, ensureBlockable, findListing, range, readRange, setS
  * (request 24).
  */
 export function hostRoutes(app: FastifyInstance, db: Database) {
-  const host = (request: FastifyRequest): Caller => {
-    const caller = signedIn(db, request);
+  const host = async (request: FastifyRequest): Promise<Caller> => {
+    const caller = await signedIn(db, request);
     if (!caller.roles.includes('host')) throw forbidden('not-a-host');
     return caller;
   };
 
   app.get('/hosts/me/bookings', async request => {
-    const caller = host(request);
+    const caller = await host(request);
     const { from, to } = readRange(request);
-    return all(
-      db,
-      `${BOOKING} WHERE b.host_id = ? AND b.check_in < ? AND b.check_out > ?
+    return (
+      await all(
+        db,
+        `${BOOKING} WHERE b.host_id = ? AND b.check_in < ? AND b.check_out > ?
          AND (b.status = 'confirmed' OR (b.status = 'requested' AND b.expires_at > ?))
        ORDER BY b.check_in, b.listing_id, b.id`,
-      caller.id,
-      to,
-      from,
-      Date.now(),
+        caller.id,
+        to,
+        from,
+        Date.now(),
+      )
     ).map(row => presentBooking(row, caller));
   });
 
   app.get('/hosts/me/occupancy', async request => {
-    const caller = host(request);
+    const caller = await host(request);
     const { from, to } = readRange(request);
     const range = nights(from, to);
-    return all(db, 'SELECT id FROM listings WHERE host_id = ? ORDER BY id', caller.id).map(listing => {
+    const listings = await all(db, 'SELECT id FROM listings WHERE host_id = ? ORDER BY id', caller.id);
+    const occupancy = [];
+    for (const listing of listings) {
       const listingId = String(listing.id);
       const blocked = new Set(
-        all(
-          db,
-          'SELECT night FROM blocked_nights WHERE listing_id = ? AND night >= ? AND night < ?',
-          listingId,
-          from,
-          to,
+        (
+          await all(
+            db,
+            'SELECT night FROM blocked_nights WHERE listing_id = ? AND night >= ? AND night < ?',
+            listingId,
+            from,
+            to,
+          )
         ).map(row => String(row.night)),
       );
       const booked = new Set<string>();
-      for (const row of all(
+      for (const row of await all(
         db,
         `SELECT check_in, check_out FROM bookings WHERE listing_id = ? AND status = 'confirmed'
            AND check_in < ? AND check_out > ?`,
@@ -59,29 +65,34 @@ export function hostRoutes(app: FastifyInstance, db: Database) {
         for (const night of nights(String(row.check_in), String(row.check_out)))
           if (night >= from && night < to && !blocked.has(night)) booked.add(night);
       const availableNights = range.length - blocked.size;
-      return {
+      occupancy.push({
         listingId,
         availableNights,
         bookedNights: booked.size,
         occupancy: availableNights === 0 ? 0 : Math.floor((booked.size * 100) / availableNights),
-      };
-    });
+      });
+    }
+    return occupancy;
   });
 
   /**
    * Applies `work` to every listing named, all or nothing: nothing changes when one of them does not
    * exist, is not one the caller hosts, or cannot take the change.
    */
-  const everywhere = (request: FastifyRequest, listingIds: string[], work: (listingId: string) => void) => {
-    const caller = host(request);
+  const everywhere = async (
+    request: FastifyRequest,
+    listingIds: string[],
+    work: (listingId: string) => Promise<void>,
+  ) => {
+    const caller = await host(request);
     if (listingIds.length === 0) throw notAllowed('no-listing');
-    transaction(db, () => {
+    await transaction(db, async () => {
       for (const id of new Set(listingIds)) {
-        const listing = findListing(db, id);
+        const listing = await findListing(db, id);
         if (!listing) throw notFound();
         if (listing.host_id !== caller.id) throw forbidden('not-the-host');
         changeable(listing);
-        work(id);
+        await work(id);
       }
     });
   };
@@ -90,9 +101,9 @@ export function hostRoutes(app: FastifyInstance, db: Database) {
     const body = bodyOf(request);
     const listingIds = strings(body, 'listingIds');
     const { from, to } = range(body);
-    everywhere(request, listingIds, id => {
-      ensureBlockable(db, id, from, to);
-      block(db, id, from, to);
+    await everywhere(request, listingIds, async id => {
+      await ensureBlockable(db, id, from, to);
+      await block(db, id, from, to);
     });
     return reply.code(204).send();
   });
@@ -103,7 +114,7 @@ export function hostRoutes(app: FastifyInstance, db: Database) {
     const { from, to } = range(body);
     const nightlyPrice = integer(body, 'nightlyPrice');
     if (nightlyPrice < 100) throw notAllowed('invalid-nightly-price');
-    everywhere(request, listingIds, id => setSeason(db, id, from, to, nightlyPrice));
+    await everywhere(request, listingIds, id => setSeason(db, id, from, to, nightlyPrice));
     return reply.code(204).send();
   });
 }

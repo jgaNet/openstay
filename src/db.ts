@@ -1,7 +1,19 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { DatabaseSync } from 'node:sqlite';
 
-export type Database = DatabaseSync;
 export type Row = Record<string, unknown>;
+export type Param = string | number | null;
+
+/**
+ * The store, as the application sees it: statements, and transactions in which every statement of the
+ * work runs (found through the async context, so that the work need not pass its connection around).
+ */
+export interface Database {
+  rows(sql: string, params: Param[]): Promise<Row[]>;
+  run(sql: string, params: Param[]): Promise<number>;
+  transaction<T>(work: () => Promise<T>): Promise<T>;
+  close(): Promise<void>;
+}
 
 const schema = `
 CREATE TABLE IF NOT EXISTS accounts (
@@ -184,7 +196,7 @@ const columns: [table: string, column: string, definition: string][] = [
   ['listings', 'organisation_id', 'TEXT'],
 ];
 
-function migrate(db: Database) {
+function migrate(db: DatabaseSync) {
   for (const [table, column, definition] of columns) {
     const existing = db.prepare(`PRAGMA table_info(${table})`).all() as Row[];
     if (!existing.some(each => each.name === column))
@@ -200,41 +212,80 @@ function migrate(db: Database) {
     WHERE NOT EXISTS (SELECT 1 FROM booking_conditions c WHERE c.booking_id = b.id)`);
 }
 
-/** Opens the SQLite file: WAL, a busy timeout so that several servers share it, and the schema. */
-export function openDatabase(path: string): Database {
-  const db = new DatabaseSync(path);
-  db.exec('PRAGMA busy_timeout = 15000');
-  db.exec('PRAGMA journal_mode = WAL');
-  db.exec('PRAGMA synchronous = FULL');
-  db.exec('PRAGMA foreign_keys = ON');
-  transaction(db, () => {
-    db.exec(schema);
-    migrate(db);
+/**
+ * A SQLite file: WAL, a busy timeout so that several servers share it. Its one connection runs one
+ * thing at a time: a transaction (`BEGIN IMMEDIATE`, so that two writers, in this process or another on
+ * the same file, never decide on the same state) or a statement outside one waits for the one before.
+ */
+class Sqlite implements Database {
+  private queue: Promise<unknown> = Promise.resolve();
+  private readonly inside = new AsyncLocalStorage<true>();
+
+  constructor(private readonly db: DatabaseSync) {}
+
+  private exclusive<T>(work: () => T | Promise<T>): Promise<T> {
+    const result = this.queue.then(work);
+    this.queue = result.catch(() => undefined);
+    return result;
+  }
+
+  private now<T>(work: () => T): Promise<T> {
+    return this.inside.getStore() ? Promise.resolve().then(work) : this.exclusive(work);
+  }
+
+  rows(sql: string, params: Param[]) {
+    return this.now(() => this.db.prepare(sql).all(...params) as Row[]);
+  }
+
+  run(sql: string, params: Param[]) {
+    return this.now(() => Number(this.db.prepare(sql).run(...params).changes));
+  }
+
+  transaction<T>(work: () => Promise<T>): Promise<T> {
+    if (this.inside.getStore()) return work();
+    return this.exclusive(() =>
+      this.inside.run(true, async () => {
+        this.db.exec('BEGIN IMMEDIATE');
+        try {
+          const result = await work();
+          this.db.exec('COMMIT');
+          return result;
+        } catch (error) {
+          this.db.exec('ROLLBACK');
+          throw error;
+        }
+      }),
+    );
+  }
+
+  async close() {
+    await this.queue;
+    this.db.close();
+  }
+}
+
+/** Opens the SQLite file and prepares its schema. */
+export async function openDatabase(path: string): Promise<Database> {
+  const file = new DatabaseSync(path);
+  file.exec('PRAGMA busy_timeout = 15000');
+  file.exec('PRAGMA journal_mode = WAL');
+  file.exec('PRAGMA synchronous = FULL');
+  file.exec('PRAGMA foreign_keys = ON');
+  const db = new Sqlite(file);
+  await db.transaction(async () => {
+    file.exec(schema);
+    migrate(file);
   });
   return db;
 }
 
-/**
- * Runs `work` in a write transaction taken at once (`BEGIN IMMEDIATE`), so that two writers, in this
- * process or another on the same file, never decide on the same state. `work` is synchronous: nothing
- * else in this process runs while it does.
- */
-export function transaction<T>(db: Database, work: () => T): T {
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    const result = work();
-    db.exec('COMMIT');
-    return result;
-  } catch (error) {
-    db.exec('ROLLBACK');
-    throw error;
-  }
-}
+/** Runs `work` in a transaction: every statement it makes is in it, and none of it stays when it throws. */
+export const transaction = <T>(db: Database, work: () => Promise<T>) => db.transaction(work);
 
-export const one = (db: Database, sql: string, ...params: (string | number | null)[]) =>
-  db.prepare(sql).get(...params) as Row | undefined;
+export const one = async (db: Database, sql: string, ...params: Param[]) =>
+  (await db.rows(sql, params))[0] as Row | undefined;
 
-export const all = (db: Database, sql: string, ...params: (string | number | null)[]) =>
-  db.prepare(sql).all(...params) as Row[];
+export const all = (db: Database, sql: string, ...params: Param[]) => db.rows(sql, params);
 
-export const run = (db: Database, sql: string, ...params: (string | number | null)[]) => db.prepare(sql).run(...params);
+/** Runs a statement that changes rows, and gives how many it changed. */
+export const run = (db: Database, sql: string, ...params: Param[]) => db.run(sql, params);

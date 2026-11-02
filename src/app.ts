@@ -46,7 +46,7 @@ export async function createApplication({
   requestTtlSeconds?: number;
   holdTtlSeconds?: number;
 } = {}): Promise<Application> {
-  const db = openDatabase(databasePath);
+  const db = await openDatabase(databasePath);
   let notifier: ReturnType<typeof startNotifier> | undefined;
 
   const server = Fastify();
@@ -89,7 +89,7 @@ export async function createApplication({
     async stop() {
       await notifier?.stop();
       await server.close();
-      db.close();
+      await db.close();
     },
   };
 }
