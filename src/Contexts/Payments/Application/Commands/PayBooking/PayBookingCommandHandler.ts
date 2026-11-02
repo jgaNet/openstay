@@ -7,18 +7,22 @@ import { IPaymentProvider } from '@Contexts/Payments/Application/Ports/IPaymentP
 import { BookingAlreadyPaid } from '@Contexts/Payments/Domain/Payment/PaymentExceptions';
 import { IPaymentRepository } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentRepository';
 
-/** What the traveller goes to pay: the provider's id for the payment, and the url where it is paid. */
+/**
+ * What the traveller goes to pay: the provider's id for the payment, and the url where it is paid. `actionUrl` is the url
+ * where the traveller acts, while the provider waits for that action (strong authentication); otherwise it is null.
+ */
 export interface PaymentStarted {
   paymentId: string;
   payUrl: string;
+  actionUrl: string | null;
 }
 
 /**
  * The booking's traveller pays it. Only the traveller sees a booking's payment to pay, so anyone else is told the booking
- * does not exist. A payment under way is given back as it is, so asking again never makes a second one; a paid booking is
- * refused. Otherwise the provider is asked for a payment of the total, with the booking as the reference, and the
- * idempotency key names the payment's version, so that two asks at once get the one payment, and a new attempt after a
- * failed one gets a new payment.
+ * does not exist. A payment under way, or waiting for the traveller's action, is given back as it is, so asking again never
+ * makes a second one; a paid booking is refused. Otherwise the provider is asked for a payment of the total, with the
+ * booking as the reference, and the idempotency key names the payment's version, so that two asks at once get the one
+ * payment, and a new attempt after a failed one gets a new payment.
  */
 export class PayBookingCommandHandler extends CommandHandler<PayBookingCommandEvent> {
   constructor(
@@ -56,7 +60,11 @@ export class PayBookingCommandHandler extends CommandHandler<PayBookingCommandEv
     if (saved.isFailure()) return saved;
 
     this.publishDomainEvents(payment, context);
-    const result: PaymentStarted = { paymentId: started.data.providerPaymentId, payUrl: started.data.payUrl };
+    const result: PaymentStarted = {
+      paymentId: started.data.providerPaymentId,
+      payUrl: started.data.payUrl,
+      actionUrl: null,
+    };
     return Result.ok(result);
   }
 }

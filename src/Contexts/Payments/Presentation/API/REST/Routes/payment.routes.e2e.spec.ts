@@ -251,6 +251,48 @@ describe('paying a booking over the API', () => {
     expect(payments).toHaveLength(2);
   });
 
+  it('the provider asks the traveller to act: the payment reads requires_action with its actionUrl, asking again gives the same payment, and the provider settles it', async () => {
+    const api = await boot();
+    const host = await tokenFor(api, 'sca-host@example.test', ['host']);
+    const traveller = await tokenFor(api, 'sca-traveller@example.test', ['traveller']);
+    const id = await listing(api, host);
+    const bookingId = (await bookStay(api, traveller, id, 40, 42)).body.id as string;
+    const due = await readPayment(api, traveller, bookingId);
+    const paid = await call(api, 'POST', `/bookings/${bookingId}/pay`, undefined, traveller);
+    expect(paid.body).toEqual({
+      paymentId: paid.body.paymentId,
+      payUrl: expect.stringMatching(/^https:\/\/provider\.test\/pay\//),
+      actionUrl: null,
+    });
+
+    const actionUrl = 'https://bank.test/authenticate/pay_1';
+    const asked = await webhook(api, 'payment.requires_action', { id: paid.body.paymentId, actionUrl });
+    expect(asked.status).toBe(200);
+
+    const waiting = await call(api, 'GET', `/bookings/${bookingId}`, undefined, traveller);
+    expect(waiting.body.payment).toEqual({ status: 'requires_action', amount: due.body.total, fee: 0, actionUrl });
+
+    const again = await call(api, 'POST', `/bookings/${bookingId}/pay`, undefined, traveller);
+    expect(again.status).toBe(200);
+    expect(again.body).toEqual({ ...paid.body, actionUrl });
+    expect(payments).toHaveLength(1);
+
+    // The provider repeats its word: nothing changes, and the payment is still waiting for the traveller.
+    await webhook(api, 'payment.requires_action', { id: paid.body.paymentId, actionUrl });
+    expect((await call(api, 'GET', `/bookings/${bookingId}`, undefined, traveller)).body.payment.status).toBe(
+      'requires_action',
+    );
+
+    expect(
+      (await webhook(api, 'payment.succeeded', { id: paid.body.paymentId, status: 'succeeded', fee: 317 })).status,
+    ).toBe(200);
+    expect((await call(api, 'GET', `/bookings/${bookingId}`, undefined, traveller)).body.payment).toEqual({
+      status: 'paid',
+      amount: due.body.total,
+      fee: 317,
+    });
+  });
+
   it('a request owes nothing until its host accepts it, and then owes its total', async () => {
     const api = await boot();
     const host = await tokenFor(api, 'req-pay-host@example.test', ['host']);

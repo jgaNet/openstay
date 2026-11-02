@@ -14,6 +14,11 @@ export class PaymentDueEvent extends DomainEvent<PaymentFacts> {}
 /** The traveller started a payment with the provider: it is under way until the provider says how it ended. */
 export class PaymentStartedEvent extends DomainEvent<PaymentFacts & { providerPaymentId: string }> {}
 
+/** The provider needs the traveller to act (strong authentication) before it takes the payment: the url where they act. */
+export class PaymentRequiresActionEvent extends DomainEvent<
+  PaymentFacts & { providerPaymentId: string; actionUrl: string }
+> {}
+
 /** The provider said the payment succeeded, with the fee it charged, in cents: the booking is paid. */
 export class PaymentSucceededEvent extends DomainEvent<PaymentFacts & { providerPaymentId: string; fee: number }> {}
 

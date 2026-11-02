@@ -122,9 +122,10 @@ export const BookingResSchema = {
       type: ['object', 'null'],
       required: ['status', 'amount', 'fee'],
       properties: {
-        status: { type: 'string', enum: ['due', 'pending', 'paid'] },
+        status: { type: 'string', enum: ['due', 'pending', 'requires_action', 'paid'] },
         amount: { type: 'number' },
         fee: { type: 'number' },
+        actionUrl: { type: 'string' },
       },
     },
     cancellation: {

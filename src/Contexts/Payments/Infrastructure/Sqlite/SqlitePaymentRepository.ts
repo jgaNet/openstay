@@ -13,11 +13,12 @@ type Row = {
   status: PaymentStatus;
   provider_payment_id: string | null;
   pay_url: string | null;
+  action_url: string | null;
   fee: number;
   version: number;
 };
 
-const COLUMNS = 'id, booking_id, traveller_id, amount, status, provider_payment_id, pay_url, fee, version';
+const COLUMNS = 'id, booking_id, traveller_id, amount, status, provider_payment_id, pay_url, action_url, fee, version';
 
 /** Payments in the application's database. Each write is `UPDATE ... WHERE version = ?`; a booking's payment is unique. */
 export class SqlitePaymentRepository implements IPaymentRepository {
@@ -36,14 +37,25 @@ export class SqlitePaymentRepository implements IPaymentRepository {
     try {
       if (s.version === 0) {
         this.db.writer
-          .prepare(`INSERT INTO payments (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-          .run(s.id, s.bookingId, s.travellerId, s.amount, s.status, s.providerPaymentId, s.payUrl, s.fee, 1);
+          .prepare(`INSERT INTO payments (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+          .run(
+            s.id,
+            s.bookingId,
+            s.travellerId,
+            s.amount,
+            s.status,
+            s.providerPaymentId,
+            s.payUrl,
+            s.actionUrl,
+            s.fee,
+            1,
+          );
       } else {
         const { changes } = this.db.writer
           .prepare(
-            'UPDATE payments SET status = ?, provider_payment_id = ?, pay_url = ?, fee = ?, version = ? WHERE id = ? AND version = ?',
+            'UPDATE payments SET status = ?, provider_payment_id = ?, pay_url = ?, action_url = ?, fee = ?, version = ? WHERE id = ? AND version = ?',
           )
-          .run(s.status, s.providerPaymentId, s.payUrl, s.fee, s.version + 1, s.id, s.version);
+          .run(s.status, s.providerPaymentId, s.payUrl, s.actionUrl, s.fee, s.version + 1, s.id, s.version);
         if (Number(changes) === 0) return conflict(s.id);
       }
       return Result.ok();
@@ -69,6 +81,7 @@ function toSnapshot(row: Row): PaymentSnapshot {
     status: row.status,
     providerPaymentId: row.provider_payment_id,
     payUrl: row.pay_url,
+    actionUrl: row.action_url,
     fee: Number(row.fee),
     version: Number(row.version),
   };

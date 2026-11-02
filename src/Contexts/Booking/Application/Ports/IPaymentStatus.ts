@@ -1,11 +1,15 @@
-/** Where a booking's payment stands: due until paid, under way with the provider, or paid. */
-export type BookingPaymentStatus = 'due' | 'pending' | 'paid';
+/** Where a booking's payment stands: due until paid, under way with the provider, waiting for the traveller's action, or paid. */
+export type BookingPaymentStatus = 'due' | 'pending' | 'requires_action' | 'paid';
 
-/** A booking's payment, as Booking shows it: its status, what it is for, and the fee the provider charged once paid, in cents. */
+/**
+ * A booking's payment, as Booking shows it: its status, what it is for, and the fee the provider charged once paid, in cents.
+ * While the provider waits for the traveller's action, `actionUrl` is where they act (docs/adr/0030-strong-authentication.md).
+ */
 export interface BookingPayment {
   status: BookingPaymentStatus;
   amount: number;
   fee: number;
+  actionUrl?: string;
 }
 
 /**

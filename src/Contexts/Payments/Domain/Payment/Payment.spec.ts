@@ -31,7 +31,11 @@ describe('Payment', () => {
     const payment = started(due());
 
     expect(payment.toSnapshot().status).toBe(PaymentStatus.PENDING);
-    expect(payment.underWay()).toEqual({ paymentId: 'pay_1', payUrl: 'https://provider.test/pay/pay_1' });
+    expect(payment.underWay()).toEqual({
+      paymentId: 'pay_1',
+      payUrl: 'https://provider.test/pay/pay_1',
+      actionUrl: null,
+    });
   });
 
   it('cannot be started again once it is under way', () => {
@@ -71,5 +75,62 @@ describe('Payment', () => {
     expect(payment.providerSucceeded({ providerPaymentId: 'pay_1', fee: 317 }).isSuccess()).toBe(true);
     expect(payment.isPaid()).toBe(false);
     expect(payment.pullDomainEvents().map(event => event.constructor.name)).toEqual(['PaymentFailedEvent']);
+  });
+
+  it('waits for the traveller to act when the provider says so, with the url where they act, and records it', () => {
+    const payment = started(due());
+
+    expect(
+      payment.requiresAction({ providerPaymentId: 'pay_1', actionUrl: 'https://bank.test/act/1' }).isSuccess(),
+    ).toBe(true);
+
+    expect(payment.toSnapshot()).toMatchObject({
+      status: PaymentStatus.REQUIRES_ACTION,
+      providerPaymentId: 'pay_1',
+      actionUrl: 'https://bank.test/act/1',
+    });
+    expect(payment.underWay()).toEqual({
+      paymentId: 'pay_1',
+      payUrl: 'https://provider.test/pay/pay_1',
+      actionUrl: 'https://bank.test/act/1',
+    });
+    expect(payment.pullDomainEvents().map(event => event.constructor.name)).toEqual(['PaymentRequiresActionEvent']);
+  });
+
+  it('ignores a request for action that is not for the payment under way, or that comes once it waits for action', () => {
+    const payment = started(due());
+
+    payment.requiresAction({ providerPaymentId: 'pay_9', actionUrl: 'https://bank.test/act/9' });
+    expect(payment.toSnapshot().status).toBe(PaymentStatus.PENDING);
+
+    payment.requiresAction({ providerPaymentId: 'pay_1', actionUrl: 'https://bank.test/act/1' });
+    payment.requiresAction({ providerPaymentId: 'pay_1', actionUrl: 'https://bank.test/act/2' });
+    expect(payment.toSnapshot()).toMatchObject({ actionUrl: 'https://bank.test/act/1' });
+    expect(payment.pullDomainEvents().map(event => event.constructor.name)).toEqual(['PaymentRequiresActionEvent']);
+  });
+
+  it('is paid by the provider saying so after the traveller acted, and no longer has an action url', () => {
+    const payment = started(due());
+    payment.requiresAction({ providerPaymentId: 'pay_1', actionUrl: 'https://bank.test/act/1' });
+    payment.pullDomainEvents();
+
+    payment.providerSucceeded({ providerPaymentId: 'pay_1', fee: 317 });
+
+    expect(payment.toSnapshot()).toMatchObject({ status: PaymentStatus.PAID, fee: 317, actionUrl: null });
+  });
+
+  it('is due again when the provider says the payment failed after the traveller was asked to act', () => {
+    const payment = started(due());
+    payment.requiresAction({ providerPaymentId: 'pay_1', actionUrl: 'https://bank.test/act/1' });
+
+    payment.providerFailed({ providerPaymentId: 'pay_1', reason: 'declined' });
+
+    expect(payment.toSnapshot()).toMatchObject({
+      status: PaymentStatus.DUE,
+      providerPaymentId: null,
+      payUrl: null,
+      actionUrl: null,
+    });
+    expect(payment.underWay()).toBeUndefined();
   });
 });

@@ -4,15 +4,20 @@ import {
   PaymentDueEvent,
   PaymentFailedEvent,
   PaymentFacts,
+  PaymentRequiresActionEvent,
   PaymentStartedEvent,
   PaymentSucceededEvent,
 } from '@Contexts/Payments/Domain/Payment/Events/PaymentEvents';
 import { PaymentNotDue } from '@Contexts/Payments/Domain/Payment/PaymentExceptions';
 
-/** Where a payment stands: due until paid; under way with the provider; paid. Only the provider's word makes it paid. */
+/**
+ * Where a payment stands: due until paid; under way with the provider; waiting for the traveller's action at the provider
+ * (strong authentication); paid. Only the provider's word makes it paid.
+ */
 export const PaymentStatus = {
   DUE: 'due',
   PENDING: 'pending',
+  REQUIRES_ACTION: 'requires_action',
   PAID: 'paid',
 } as const;
 export type PaymentStatus = (typeof PaymentStatus)[keyof typeof PaymentStatus];
@@ -26,14 +31,19 @@ export interface PaymentSnapshot {
   status: PaymentStatus;
   providerPaymentId: string | null;
   payUrl: string | null;
+  actionUrl: string | null;
   fee: number;
   version: number;
 }
 
-/** A payment the provider is asked to take, as the traveller goes to it: the provider's id for it, and its url. */
+/**
+ * A payment the provider is asked to take, as the traveller goes to it: the provider's id for it, and its url. While the
+ * provider waits for the traveller's action, `actionUrl` is the url where that action is taken; otherwise it is null.
+ */
 export interface UnderWay {
   paymentId: string;
   payUrl: string;
+  actionUrl: string | null;
 }
 
 /**
@@ -49,6 +59,7 @@ export class Payment extends AggregateRoot {
   #status: PaymentStatus;
   #providerPaymentId: string | null;
   #payUrl: string | null;
+  #actionUrl: string | null;
   #fee: number;
 
   private constructor(fields: {
@@ -60,6 +71,7 @@ export class Payment extends AggregateRoot {
     status: PaymentStatus;
     providerPaymentId: string | null;
     payUrl: string | null;
+    actionUrl: string | null;
     fee: number;
   }) {
     super(fields.id, fields.version);
@@ -69,6 +81,7 @@ export class Payment extends AggregateRoot {
     this.#status = fields.status;
     this.#providerPaymentId = fields.providerPaymentId;
     this.#payUrl = fields.payUrl;
+    this.#actionUrl = fields.actionUrl;
     this.#fee = fields.fee;
   }
 
@@ -83,6 +96,7 @@ export class Payment extends AggregateRoot {
       status: PaymentStatus.DUE,
       providerPaymentId: null,
       payUrl: null,
+      actionUrl: null,
       fee: 0,
     });
     payment.record(PaymentDueEvent.set(payment.facts()));
@@ -100,6 +114,7 @@ export class Payment extends AggregateRoot {
       status: snapshot.status,
       providerPaymentId: snapshot.providerPaymentId,
       payUrl: snapshot.payUrl,
+      actionUrl: snapshot.actionUrl,
       fee: snapshot.fee,
     });
   }
@@ -113,6 +128,7 @@ export class Payment extends AggregateRoot {
       status: this.#status,
       providerPaymentId: this.#providerPaymentId,
       payUrl: this.#payUrl,
+      actionUrl: this.#actionUrl,
       fee: this.#fee,
       version: this.version,
     };
@@ -128,12 +144,15 @@ export class Payment extends AggregateRoot {
     return this.#status === PaymentStatus.PAID;
   }
 
-  /** The payment under way, when one is: the provider's payment and its url, which asking again gives back. */
+  /**
+   * The payment under way, when one is: the provider's payment and its url, which asking again gives back, with the url of
+   * the traveller's action while the provider waits for it.
+   */
   underWay(): UnderWay | undefined {
-    if (this.#status !== PaymentStatus.PENDING || this.#providerPaymentId === null || this.#payUrl === null) {
+    if (!this.isOpenWithProvider() || this.#providerPaymentId === null || this.#payUrl === null) {
       return undefined;
     }
-    return { paymentId: this.#providerPaymentId, payUrl: this.#payUrl };
+    return { paymentId: this.#providerPaymentId, payUrl: this.#payUrl, actionUrl: this.#actionUrl };
   }
 
   /** The provider took the payment's start: it is under way, with the url the provider gave for it, and that is recorded. */
@@ -150,21 +169,37 @@ export class Payment extends AggregateRoot {
   }
 
   /**
+   * The provider says the traveller must act before it takes the payment (strong authentication), and gives the url where
+   * they act. Only a payment still under way, not yet waiting for an action, moves to this state; the provider may send it
+   * again, and a word about any other payment is ignored, as in `providerSucceeded`.
+   */
+  requiresAction({ providerPaymentId, actionUrl }: { providerPaymentId: string; actionUrl: string }): IResult {
+    if (this.#status !== PaymentStatus.PENDING || this.#providerPaymentId !== providerPaymentId) return Result.ok();
+
+    this.#status = PaymentStatus.REQUIRES_ACTION;
+    this.#actionUrl = actionUrl;
+    this.record(PaymentRequiresActionEvent.set({ ...this.facts(), providerPaymentId, actionUrl }));
+    return Result.ok();
+  }
+
+  /**
    * The provider says a payment succeeded, with the fee it charged in cents. It makes this payment paid only when it is the
-   * one under way; any other word about a payment is one this payment has moved past, and is ignored.
+   * one under way, waiting for the traveller's action or not; any other word about a payment is one this payment has moved
+   * past, and is ignored.
    */
   providerSucceeded({ providerPaymentId, fee }: { providerPaymentId: string; fee: number }): IResult {
     if (!this.isUnder(providerPaymentId)) return Result.ok();
 
     this.#status = PaymentStatus.PAID;
+    this.#actionUrl = null;
     this.#fee = fee;
     this.record(PaymentSucceededEvent.set({ ...this.facts(), providerPaymentId, fee }));
     return Result.ok();
   }
 
   /**
-   * The provider says a payment failed: it is due again, with no provider payment and no url, so that the traveller may pay
-   * with a new one. A word about a payment that is not the one under way is ignored, as in `providerSucceeded`.
+   * The provider says a payment failed: it is due again, with no provider payment, no url and no action, so that the
+   * traveller may pay with a new one. A word about a payment that is not the one under way is ignored, as in `providerSucceeded`.
    */
   providerFailed({ providerPaymentId, reason }: { providerPaymentId: string; reason: string }): IResult {
     if (!this.isUnder(providerPaymentId)) return Result.ok();
@@ -172,6 +207,7 @@ export class Payment extends AggregateRoot {
     this.#status = PaymentStatus.DUE;
     this.#providerPaymentId = null;
     this.#payUrl = null;
+    this.#actionUrl = null;
     this.record(PaymentFailedEvent.set({ ...this.facts(), providerPaymentId, reason }));
     return Result.ok();
   }
@@ -188,8 +224,13 @@ export class Payment extends AggregateRoot {
     return this.#amount;
   }
 
+  /** Whether the provider holds this payment open: under way, or waiting for the traveller's action at the provider. */
+  private isOpenWithProvider(): boolean {
+    return this.#status === PaymentStatus.PENDING || this.#status === PaymentStatus.REQUIRES_ACTION;
+  }
+
   private isUnder(providerPaymentId: string): boolean {
-    return this.#status === PaymentStatus.PENDING && this.#providerPaymentId === providerPaymentId;
+    return this.isOpenWithProvider() && this.#providerPaymentId === providerPaymentId;
   }
 
   private facts(): PaymentFacts {

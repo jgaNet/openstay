@@ -6,6 +6,8 @@ export interface PaymentView {
   amount: number;
   /** The provider's fee in cents: 0 until the provider says the payment succeeded. */
   fee: number;
+  /** Where the traveller acts while the provider waits for it (strong authentication); null otherwise. */
+  actionUrl: string | null;
 }
 
 /**

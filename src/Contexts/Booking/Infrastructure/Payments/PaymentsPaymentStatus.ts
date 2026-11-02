@@ -9,8 +9,12 @@ export class PaymentsPaymentStatus implements IPaymentStatus {
     const payment = await this.payments.ofBooking(bookingId);
     if (!payment) return undefined;
 
+    const status = payment.status;
+    if (status === 'requires_action' && payment.actionUrl !== null) {
+      return { status, amount: payment.amount, fee: payment.fee, actionUrl: payment.actionUrl };
+    }
     return {
-      status: payment.status === 'paid' || payment.status === 'pending' ? payment.status : 'due',
+      status: status === 'paid' || status === 'pending' ? status : 'due',
       amount: payment.amount,
       fee: payment.fee,
     };

@@ -6,9 +6,10 @@ import { IPaymentRepository } from '@Contexts/Payments/Domain/Payment/Ports/IPay
 import { Payment } from '@Contexts/Payments/Domain/Payment/Payment';
 
 /**
- * The provider's word about a payment becomes what OpenStay believes: `payment.succeeded` makes the payment it names paid,
- * with the provider's fee, and `payment.failed` makes it due again, when it is the payment under way. Any other event, a
- * payment nobody here knows and a body that does not say what it must are ignored, not refused: the provider is told it was
+ * The provider's word about a payment becomes what OpenStay believes: `payment.requires_action` makes the payment under way
+ * wait for the traveller's action, at the url the provider gave; `payment.succeeded` makes the payment it names paid, with
+ * the provider's fee; and `payment.failed` makes it due again, when it is the payment under way. Any other event, a payment
+ * nobody here knows and a body that does not say what it must are ignored, not refused: the provider is told it was
  * handled, and sends nothing again.
  */
 export class ApplyProviderPaymentEventCommandHandler extends CommandHandler<ApplyProviderPaymentEventEventCommandEvent> {
@@ -23,20 +24,41 @@ export class ApplyProviderPaymentEventCommandHandler extends CommandHandler<Appl
     const { type, data } = event.payload;
     if (typeof data !== 'object' || data === null) return Result.ok();
 
-    const { id, fee, reason } = data as { id?: unknown; fee?: unknown; reason?: unknown };
+    const { id, fee, reason, actionUrl } = data as {
+      id?: unknown;
+      fee?: unknown;
+      reason?: unknown;
+      actionUrl?: unknown;
+    };
     if (typeof id !== 'string') return Result.ok();
-    if (type !== 'payment.succeeded' && type !== 'payment.failed') return Result.ok();
+    if (type !== 'payment.succeeded' && type !== 'payment.failed' && type !== 'payment.requires_action') {
+      return Result.ok();
+    }
 
     const payment = await this.payments.findByProviderPayment(id);
     if (!payment) return Result.ok();
 
-    const told: IResult =
-      type === 'payment.succeeded'
-        ? typeof fee === 'number' && Number.isInteger(fee) && fee >= 0
-          ? payment.providerSucceeded({ providerPaymentId: id, fee })
-          : Result.ok()
-        : payment.providerFailed({ providerPaymentId: id, reason: typeof reason === 'string' ? reason : '' });
+    const told: IResult = this.tell(payment, { type, id, fee, reason, actionUrl });
     return this.keep(payment, told, context);
+  }
+
+  /** What the provider's word says about the payment; a word whose body does not say what it must is left unheard. */
+  private tell(
+    payment: Payment,
+    word: { type: string; id: string; fee: unknown; reason: unknown; actionUrl: unknown },
+  ): IResult {
+    const { type, id, fee, reason, actionUrl } = word;
+    if (type === 'payment.failed') {
+      return payment.providerFailed({ providerPaymentId: id, reason: typeof reason === 'string' ? reason : '' });
+    }
+    if (type === 'payment.requires_action') {
+      return typeof actionUrl === 'string' && actionUrl !== ''
+        ? payment.requiresAction({ providerPaymentId: id, actionUrl })
+        : Result.ok();
+    }
+    return typeof fee === 'number' && Number.isInteger(fee) && fee >= 0
+      ? payment.providerSucceeded({ providerPaymentId: id, fee })
+      : Result.ok();
   }
 
   private async keep(payment: Payment, told: IResult, context: ExecutionContext): Promise<IResult<unknown>> {

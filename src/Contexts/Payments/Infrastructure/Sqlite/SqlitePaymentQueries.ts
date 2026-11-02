@@ -8,10 +8,26 @@ export class SqlitePaymentQueries implements IPaymentQueries {
 
   async ofBooking(bookingId: string): Promise<PaymentView | undefined> {
     const row = this.db.reader
-      .prepare('SELECT id, booking_id, status, amount, fee FROM payments WHERE booking_id = ?')
-      .get(bookingId) as { id: string; booking_id: string; status: string; amount: number; fee: number } | undefined;
+      .prepare('SELECT id, booking_id, status, amount, fee, action_url FROM payments WHERE booking_id = ?')
+      .get(bookingId) as
+      | {
+          id: string;
+          booking_id: string;
+          status: string;
+          amount: number;
+          fee: number;
+          action_url: string | null;
+        }
+      | undefined;
     return row
-      ? { id: row.id, bookingId: row.booking_id, status: row.status, amount: Number(row.amount), fee: Number(row.fee) }
+      ? {
+          id: row.id,
+          bookingId: row.booking_id,
+          status: row.status,
+          amount: Number(row.amount),
+          fee: Number(row.fee),
+          actionUrl: row.action_url,
+        }
       : undefined;
   }
 }
