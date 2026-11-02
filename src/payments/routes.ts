@@ -28,7 +28,9 @@ export async function registerPaymentRoutes(
     const { id } = request.params as { id: string };
     const actor = signedInAccount(accounts, request.headers.authorization, 'sign in to pay for a booking');
     const { payment, created } = await bookingPayments.pay(actor, id);
-    return reply.code(created ? 201 : 200).send({ paymentId: payment.id, payUrl: payment.payUrl });
+    return reply
+      .code(created ? 201 : 200)
+      .send({ paymentId: payment.id, payUrl: payment.payUrl, actionUrl: payment.actionUrl });
   });
 
   // The webhooks are read as the text they were sent as: the signature is over exactly those bytes, and only then parsed.

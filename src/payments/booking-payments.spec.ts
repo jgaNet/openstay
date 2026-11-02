@@ -211,6 +211,7 @@ describe('paying a booking', () => {
     expect(reply.body).toEqual({
       paymentId: 'pay_1',
       payUrl: 'https://provider.test/pay/pay_1?session=pay-pay_1',
+      actionUrl: null,
     });
     const [opened] = provider.payments();
     expect(opened).toEqual({
@@ -494,5 +495,151 @@ describe('paying a booking', () => {
 
     expect((await deliver(body, signature(body, { secret: 'whsec_someone_else' }))).status).toBe(400);
     expect(await paymentOf(guest.token, id)).toEqual({ status: 'pending', amount: 38500, fee: 0 });
+  });
+
+  describe('strong authentication', () => {
+    const ACTION_URL = 'https://provider.test/authenticate/pay_1';
+
+    /** A webhook for a payment of the provider's id that waits for its traveller to act, at `actionUrl`. */
+    const requiresAction = (paymentId: string, actionUrl: unknown = ACTION_URL) =>
+      event('payment.requires_action', { id: paymentId, amount: 38500, reference: 'booking', actionUrl });
+
+    /** A confirmed booking whose traveller has paid, and whose payment the provider has asked them to act on. */
+    async function awaitingAction() {
+      const booking = await confirmedBooking();
+      const { paymentId } = (await pay(booking.guest.token, booking.id)).body;
+      expect((await deliver(requiresAction(paymentId))).status).toBe(200);
+      return { ...booking, paymentId };
+    }
+
+    it('shows a payment the provider waits on the traveller for as requires_action, with the page they act on', async () => {
+      await start();
+      const { guest, id, hostToken } = await awaitingAction();
+
+      const read = await readBooking(guest.token, id);
+
+      expect(read.body.payment).toEqual({ status: 'requires_action', amount: 38500, fee: 0, actionUrl: ACTION_URL });
+      expect(read.body.status).toBe('confirmed');
+      expect((await readBooking(hostToken, id)).body.payment).toEqual(read.body.payment);
+    });
+
+    it('gives the newer action page when the provider sends another while the payment waits', async () => {
+      await start();
+      const { guest, id, paymentId } = await awaitingAction();
+
+      await deliver(requiresAction(paymentId, 'https://provider.test/authenticate/pay_1/again'));
+
+      expect((await readBooking(guest.token, id)).body.payment.actionUrl).toBe(
+        'https://provider.test/authenticate/pay_1/again',
+      );
+    });
+
+    it('stays requires_action while the traveller does not act, and is paid when the provider says the payment succeeded', async () => {
+      await start();
+      const { guest, id, paymentId } = await awaitingAction();
+
+      expect((await readBooking(guest.token, id)).body.payment.status).toBe('requires_action');
+
+      await deliver(succeeded(paymentId, 1234));
+
+      expect(await paymentOf(guest.token, id)).toEqual({ status: 'paid', amount: 38500, fee: 1234 });
+    });
+
+    it('is due again when the provider says the payment failed, and a new payment has no action to show', async () => {
+      await start();
+      const { guest, id, paymentId } = await awaitingAction();
+
+      await deliver(failed(paymentId));
+      expect(await paymentOf(guest.token, id)).toEqual({ status: 'due', amount: 38500, fee: 0 });
+
+      const second = await pay(guest.token, id);
+      expect(second.status).toBe(201);
+      expect(second.body).toEqual({
+        paymentId: 'pay_2',
+        payUrl: 'https://provider.test/pay/pay_2?session=pay-pay_2',
+        actionUrl: null,
+      });
+    });
+
+    it('gives the payment waiting for the traveller, with its actionUrl, when asked to pay again, and opens no second one', async () => {
+      await start();
+      const { guest, id, paymentId } = await awaitingAction();
+
+      const again = await pay(guest.token, id);
+
+      expect(again.status).toBe(200);
+      expect(again.body).toEqual({
+        paymentId,
+        payUrl: `https://provider.test/pay/${paymentId}?session=pay-${paymentId}`,
+        actionUrl: ACTION_URL,
+      });
+      expect(provider.payments()).toHaveLength(1);
+    });
+
+    it('refuses a booking whose payment waits on the traveller to change its dates', async () => {
+      await start();
+      const { guest, id } = await awaitingAction();
+
+      expect((await changeDates(guest.token, id, 20)).status).toBe(409);
+    });
+
+    it('keeps the payment waiting on the traveller and its action page across a restart', async () => {
+      await start();
+      const { guest, id, paymentId } = await awaitingAction();
+
+      await restart();
+
+      expect(await paymentOf(guest.token, id)).toEqual({
+        status: 'requires_action',
+        amount: 38500,
+        fee: 0,
+        actionUrl: ACTION_URL,
+      });
+      expect((await pay(guest.token, id)).body.paymentId).toBe(paymentId);
+    });
+
+    it('changes nothing for a requires_action with no action address, or one that is not http or https', async () => {
+      await start();
+      const { guest, id, paymentId } = await awaitingAction();
+      const before = await paymentOf(guest.token, id);
+
+      await deliver(event('payment.requires_action', { id: paymentId }));
+      await deliver(requiresAction(paymentId, 'javascript:alert(1)'));
+      await deliver(requiresAction(paymentId, 'not a page'));
+      await deliver(requiresAction(paymentId, 42));
+
+      expect(await paymentOf(guest.token, id)).toEqual(before);
+    });
+
+    it('changes nothing for a requires_action for a payment not kept here', async () => {
+      await start();
+      const { guest, id } = await awaitingAction();
+
+      await deliver(requiresAction('pay_unknown'));
+
+      expect(await paymentOf(guest.token, id)).toEqual({
+        status: 'requires_action',
+        amount: 38500,
+        fee: 0,
+        actionUrl: ACTION_URL,
+      });
+    });
+
+    it('keeps a payment paid or failed settled: a requires_action that arrives after it changes nothing', async () => {
+      await start();
+      const paid = await awaitingAction();
+      await deliver(succeeded(paid.paymentId, 50));
+      await deliver(requiresAction(paid.paymentId));
+      expect(await paymentOf(paid.guest.token, paid.id)).toEqual({ status: 'paid', amount: 38500, fee: 50 });
+
+      const failedBooking = await awaitingAction();
+      await deliver(failed(failedBooking.paymentId));
+      await deliver(requiresAction(failedBooking.paymentId));
+      expect(await paymentOf(failedBooking.guest.token, failedBooking.id)).toEqual({
+        status: 'due',
+        amount: 38500,
+        fee: 0,
+      });
+    });
   });
 });

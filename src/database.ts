@@ -424,6 +424,9 @@ export const MIGRATIONS: readonly string[] = [
   );
   CREATE UNIQUE INDEX payments_one_pending ON payments (booking_id) WHERE status = 'pending';
   CREATE UNIQUE INDEX payments_one_paid ON payments (booking_id) WHERE status = 'paid';`,
+  `-- A pending payment whose provider asks the traveller to act (strong authentication) keeps the page the traveller acts on.
+   -- Such a payment is still pending: it reads as requires_action while this is set, and it is cleared once it settles.
+   ALTER TABLE payments ADD COLUMN action_url TEXT;`,
 ];
 
 /**

@@ -68,8 +68,9 @@ export interface Booking {
    */
   contact?: { email: string };
   /**
-   * The booking's payment: `due` while it owes its total, `pending` while a payment is under way, `paid` once the provider
-   * says so. `null` for a booking that owes nothing: a request waiting for its host, or one declined or expired.
+   * The booking's payment: `due` while it owes its total, `pending` while a payment is under way, `requires_action` (with
+   * `actionUrl`) while the provider waits for the traveller to act, `paid` once the provider says so. `null` for a booking
+   * that owes nothing: a request waiting for its host, or one declined or expired.
    */
   payment: BookingPayment | null;
 }
