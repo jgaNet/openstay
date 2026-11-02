@@ -23,7 +23,8 @@ const changeDatesSchema = {
  * they host or belong to an organisation of. A host, or a manager of the organisation of a listing, reads its bookings
  * and accepts or declines its requests; a viewer reads them and changes nothing. The traveller, or the host or a manager
  * of a confirmed booking's listing, may cancel it, and its traveller may change its dates. A booking reads with its payment,
- * and its traveller pays it. After a cancellation `afterChange` is called, so the refund it owes is asked of the provider
+ * and its traveller pays it. The host of its listing, or a manager of the organisation, may declare its due payment paid directly
+ * (see `BookingPayments.declare`). After a cancellation `afterChange` is called, so the refund it owes is asked of the provider
  * without waiting for the background work's next time.
  */
 export async function bookingRoutes(
@@ -80,6 +81,18 @@ export async function bookingRoutes(
       .code(created ? 201 : 200)
       .send(actionUrl === undefined ? { paymentId, payUrl } : { paymentId, payUrl, actionUrl });
   });
+
+  // The host of a booking's listing (or a manager of its organisation) declares its due payment paid directly: in cash, or by a
+  // transfer it arranged. The payment then reads `declared`, never verified. Answers the booking as it now stands, with its payment.
+  app.post<{ Params: { id: string } }>(
+    '/bookings/:id/declare-paid',
+    { preValidation: signedIn },
+    async (request, reply) => {
+      payments.declare(request.params.id, request.account!.id);
+      const booking = bookings.get(request.params.id, request.account!.id);
+      return reply.code(200).send({ ...booking, payment: payments.of(booking) });
+    },
+  );
 
   // The history of a booking, oldest change first: who made each change, and when. Its traveller and its host read it.
   app.get<{ Params: { id: string } }>('/bookings/:id/history', { preValidation: signedIn }, async (request, reply) => {

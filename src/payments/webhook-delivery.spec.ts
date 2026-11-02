@@ -202,6 +202,7 @@ describe('a webhook delivered twice', () => {
       fee: 40,
       refunded: 0,
       dueBy: expect.any(String),
+      verified: true,
     });
   });
 });

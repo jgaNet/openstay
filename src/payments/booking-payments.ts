@@ -20,9 +20,10 @@ export function checkPaymentTtl(seconds: number): number {
 
 /**
  * The statuses a booking's payment reads as: `due` until it is paid, `pending` while a payment is under way, `requires_action`
- * while the provider waits for the traveller to act, `paid` once the provider says so.
+ * while the provider waits for the traveller to act, `paid` once the provider says so, and `declared` once the host says it was
+ * paid directly (in cash, or by a transfer it arranged), which OpenStay has no proof of.
  */
-export const PAYMENT_STATUSES = ['due', 'pending', 'requires_action', 'paid'] as const;
+export const PAYMENT_STATUSES = ['due', 'pending', 'requires_action', 'paid', 'declared'] as const;
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 
 /**
@@ -30,7 +31,8 @@ export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
  * took for the payment, which is 0 until it is paid. `refunded` is the amount the provider has said it refunded so far (0 until
  * a refund succeeds). While it `requires_action`, it also carries the `actionUrl` the provider gave, where the traveller acts.
  * `dueBy` is the time the booking's payment is due: `PAYMENT_TTL_SECONDS` after the booking was confirmed. A booking unpaid past
- * it lapses (see `lapseUnpaid`).
+ * it lapses (see `lapseUnpaid`), unless it is `declared`. `verified` is `true` only for a payment the provider said succeeded:
+ * a `declared` payment is never verified, OpenStay having no proof of it.
  */
 export interface BookingPayment {
   status: PaymentStatus;
@@ -38,6 +40,7 @@ export interface BookingPayment {
   fee: number;
   refunded: number;
   dueBy: string;
+  verified: boolean;
   actionUrl?: string;
 }
 
@@ -52,8 +55,11 @@ export interface PaymentAsked {
   actionUrl?: string;
 }
 
-/** A payment row's status: opening (asked of the provider, not yet answered), pending, requires_action, succeeded, or failed. */
-type RowStatus = 'opening' | 'pending' | 'requires_action' | 'succeeded' | 'failed';
+/**
+ * A payment row's status: opening (asked of the provider, not yet answered), pending, requires_action, succeeded, failed, or
+ * declared (paid directly, as the host says, with no provider payment behind it).
+ */
+type RowStatus = 'opening' | 'pending' | 'requires_action' | 'succeeded' | 'failed' | 'declared';
 
 interface Row {
   id: string;
@@ -66,13 +72,16 @@ interface Row {
 }
 
 /**
- * Whether a booking's payment is under way at the provider or paid. Such a booking can no longer change its dates. A failed
- * payment does not count, and neither does one still `opening`: the traveller was never given its address (see `abandonAsked`).
+ * Whether a booking's payment is under way at the provider, paid, or declared paid by its host. Such a booking can no longer
+ * change its dates, since the amount it is paid for is fixed. A failed payment does not count, and neither does one still
+ * `opening`: the traveller was never given its address (see `abandonAsked`).
  */
 export function paymentStarted(database: DatabaseSync, bookingId: string): boolean {
   return (
     database
-      .prepare("SELECT 1 FROM payments WHERE booking_id = ? AND status IN ('pending', 'requires_action', 'succeeded')")
+      .prepare(
+        "SELECT 1 FROM payments WHERE booking_id = ? AND status IN ('pending', 'requires_action', 'succeeded', 'declared')",
+      )
       .get(bookingId) !== undefined
   );
 }
@@ -88,7 +97,9 @@ export function abandonAsked(database: DatabaseSync, bookingId: string): void {
 /**
  * The payments of the bookings. A confirmed booking is due its total until it is paid. The traveller pays by asking the
  * provider for a payment of the total, with the booking's id as the reference; the provider's payment is kept as it gave it,
- * and paid when the provider's `payment.succeeded` says so. A `payment.failed` leaves the booking due again.
+ * and paid when the provider's `payment.succeeded` says so. A `payment.failed` leaves the booking due again. A host may instead
+ * declare a due booking paid directly (see `declare`): that payment reads `declared`, is never verified, and never goes through
+ * the provider.
  */
 export class BookingPayments {
   constructor(
@@ -110,18 +121,29 @@ export class BookingPayments {
     const refunded = refundedOf(this.database, booking.id);
     const row = this.latest(booking.id);
     if (row?.status === 'succeeded') {
-      return { status: 'paid', amount: row.amount, fee: row.fee, refunded, dueBy };
+      return { status: 'paid', amount: row.amount, fee: row.fee, refunded, dueBy, verified: true };
+    }
+    if (row?.status === 'declared') {
+      return { status: 'declared', amount: row.amount, fee: 0, refunded, dueBy, verified: false };
     }
     if (row?.status === 'pending') {
-      return { status: 'pending', amount: row.amount, fee: 0, refunded, dueBy };
+      return { status: 'pending', amount: row.amount, fee: 0, refunded, dueBy, verified: false };
     }
     if (row?.status === 'requires_action') {
-      return { status: 'requires_action', amount: row.amount, fee: 0, refunded, dueBy, actionUrl: row.action_url! };
+      return {
+        status: 'requires_action',
+        amount: row.amount,
+        fee: 0,
+        refunded,
+        dueBy,
+        verified: false,
+        actionUrl: row.action_url!,
+      };
     }
     if (booking.status !== 'confirmed') {
       return null;
     }
-    return { status: 'due', amount: booking.total, fee: 0, refunded, dueBy };
+    return { status: 'due', amount: booking.total, fee: 0, refunded, dueBy, verified: false };
   }
 
   /** When the booking's payment is due, or `undefined` when the booking was never confirmed. */
@@ -158,6 +180,9 @@ export class BookingPayments {
         const latest = this.latest(bookingId);
         if (latest?.status === 'succeeded') {
           throw new Refusal(409, 'the booking is already paid');
+        }
+        if (latest?.status === 'declared') {
+          throw new Refusal(409, 'the booking is declared paid by its host, and cannot be paid through the provider');
         }
         if (
           latest !== undefined &&
@@ -212,6 +237,37 @@ export class BookingPayments {
       }
     }
     return { paymentId: asked.id, payUrl: asked.payUrl, created: kept.changes === 1 };
+  }
+
+  /**
+   * The host declares a due booking paid directly: in cash, or by a bank transfer it arranged itself. The payment is kept as
+   * `declared` for the booking's total, with no provider payment behind it, so it is never verified, never paid through the
+   * provider, never lapses, and gives no payout. Only the host of the listing, or a manager of its organisation, declares it:
+   * anyone else who may see the booking is refused (403), and anyone else gets a 404. A payment that is not `due` (the booking is
+   * not confirmed, or its payment is under way, paid, or already declared) is refused (409). Answers nothing; the caller reads the
+   * booking as it now stands.
+   */
+  declare(bookingId: string, hostId: string): void {
+    inTransaction(
+      this.database,
+      () => {
+        const booking = this.bookings.get(bookingId, hostId);
+        const row = this.bookings.visible(bookingId, hostId);
+        if (!this.bookings.decides(row, hostId)) {
+          throw new Refusal(403, 'only the host of a listing declares its payments paid');
+        }
+        if (this.of(booking)?.status !== 'due') {
+          throw new Refusal(409, 'only a payment that is due can be declared paid');
+        }
+        this.database
+          .prepare(
+            `INSERT INTO payments (id, booking_id, provider_id, amount, status, pay_url, fee, created_at)
+             VALUES (?, ?, NULL, ?, 'declared', NULL, 0, ?)`,
+          )
+          .run(randomUUID(), bookingId, booking.total, new Date().toISOString());
+      },
+      'IMMEDIATE',
+    );
   }
 
   /**

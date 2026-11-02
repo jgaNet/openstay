@@ -192,8 +192,9 @@ export function openDatabase(path: string, paymentTtlSeconds = DEFAULT_PAYMENT_T
     );
     -- A payment of a booking's total, asked of the provider. Its status is opening (asked, the provider not yet answered
     -- with its id), pending (under way at the provider), requires_action (the provider waits for the traveller to act at
-    -- action_url), succeeded (paid, with the fee the provider took) or failed.
-    -- A booking has at most one live payment (opening, pending, requires_action or succeeded); a failed one leaves the way to pay again.
+    -- action_url), succeeded (paid, with the fee the provider took), failed, or declared (the host says the booking was paid directly,
+    -- with no provider payment behind it: provider_id stays NULL and nothing is verified).
+    -- A booking has at most one live payment (opening, pending, requires_action, succeeded or declared); a failed one leaves the way to pay again.
     CREATE TABLE IF NOT EXISTS payments (
       id TEXT PRIMARY KEY,
       booking_id TEXT NOT NULL REFERENCES bookings(id),
@@ -243,10 +244,10 @@ export function openDatabase(path: string, paymentTtlSeconds = DEFAULT_PAYMENT_T
     CREATE UNIQUE INDEX IF NOT EXISTS payouts_one_live_per_booking ON payouts (booking_id)
       WHERE status IN ('opening', 'pending', 'paid');
     CREATE INDEX IF NOT EXISTS payouts_by_host ON payouts (host_id, created_at);
-    -- Dropped and made again, so a database made before requires_action was a status keeps the same rule as a new one.
+    -- Dropped and made again, so a database made before declared was a status keeps the same rule as a new one.
     DROP INDEX IF EXISTS payments_one_live_per_booking;
     CREATE UNIQUE INDEX payments_one_live_per_booking ON payments (booking_id)
-      WHERE status IN ('opening', 'pending', 'requires_action', 'succeeded');
+      WHERE status IN ('opening', 'pending', 'requires_action', 'succeeded', 'declared');
   `);
   // The address where the traveller acts when the provider asks for strong authentication (requires_action).
   addColumnIfMissing(database, 'payments', 'action_url', 'TEXT');
@@ -331,12 +332,12 @@ export function openDatabase(path: string, paymentTtlSeconds = DEFAULT_PAYMENT_T
     DROP VIEW IF EXISTS taken_nights;
     DROP VIEW IF EXISTS live_confirmed;
     -- The confirmed bookings that still hold their nights: not one whose payment is overdue and unpaid, which has lapsed
-    -- (or will, at the next run). A payment that succeeded holds them whatever its deadline.
+    -- (or will, at the next run). A payment that succeeded, or was declared paid by its host, holds them whatever its deadline.
     CREATE VIEW live_confirmed AS
       SELECT id FROM bookings
        WHERE status = 'confirmed'
          AND (payment_due_at IS NULL OR payment_due_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-              OR EXISTS (SELECT 1 FROM payments p WHERE p.booking_id = bookings.id AND p.status = 'succeeded'));
+              OR EXISTS (SELECT 1 FROM payments p WHERE p.booking_id = bookings.id AND p.status IN ('succeeded', 'declared')));
     CREATE VIEW taken_nights AS
       SELECT listing_id, night FROM blocked_nights
       UNION

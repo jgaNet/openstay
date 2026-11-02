@@ -24,16 +24,16 @@ export function expireRequests(database: DatabaseSync, now: number): void {
 
 /**
  * Lapses the bookings whose payment is overdue: each confirmed booking whose payment deadline (`payment_due_at`) has passed,
- * and that no payment of it has succeeded for. Each is marked `lapsed`, gives its nights back, and gets a `lapsed` entry in
- * its history, by nobody, at its deadline. A booking paid in time is never lapsed. Running it again changes nothing more.
- * Call it inside a transaction.
+ * and that no payment of it has succeeded for, nor been declared paid by its host. Each is marked `lapsed`, gives its nights
+ * back, and gets a `lapsed` entry in its history, by nobody, at its deadline. A booking paid in time, or declared paid, is never
+ * lapsed. Running it again changes nothing more. Call it inside a transaction.
  */
 export function lapseUnpaid(database: DatabaseSync, now: number): void {
   const overdue = database
     .prepare(
       `SELECT id, payment_due_at AS due FROM bookings
         WHERE status = 'confirmed' AND payment_due_at <= ?
-          AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.booking_id = bookings.id AND p.status = 'succeeded')`,
+          AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.booking_id = bookings.id AND p.status IN ('succeeded', 'declared'))`,
     )
     .all(new Date(now).toISOString()) as unknown as { id: string; due: string }[];
   for (const row of overdue) {

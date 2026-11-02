@@ -210,6 +210,7 @@ describe('what a booking owes', () => {
       fee: 0,
       refunded: 0,
       dueBy: expect.any(String),
+      verified: false,
     });
   });
 
@@ -228,6 +229,7 @@ describe('what a booking owes', () => {
       fee: 0,
       refunded: 0,
       dueBy: expect.any(String),
+      verified: false,
     });
   });
 
@@ -261,6 +263,7 @@ describe('what a booking owes', () => {
     expect((await read(app, id, owner)).payment).toEqual({
       status: 'due',
       dueBy: expect.any(String),
+      verified: false,
       amount: (await read(app, id, guest)).total,
       fee: 0,
       refunded: 0,
@@ -303,6 +306,7 @@ describe('paying a booking', () => {
     expect((await read(app, id, guest)).payment).toEqual({
       status: 'pending',
       dueBy: expect.any(String),
+      verified: false,
       amount: (await read(app, id, guest)).total,
       fee: 0,
       refunded: 0,
@@ -343,6 +347,7 @@ describe('paying a booking', () => {
       fee: 312,
       refunded: 0,
       dueBy: expect.any(String),
+      verified: true,
     });
   });
 
@@ -356,7 +361,14 @@ describe('paying a booking', () => {
 
     await succeed(app, paymentId, 1);
     const booking = await read(app, id, guest);
-    expect(booking.payment).toEqual({ status: 'paid', amount: total, fee: 1, refunded: 0, dueBy: expect.any(String) });
+    expect(booking.payment).toEqual({
+      status: 'paid',
+      amount: total,
+      fee: 1,
+      refunded: 0,
+      dueBy: expect.any(String),
+      verified: true,
+    });
     expect(booking.total).toBe(total);
   });
 
@@ -389,6 +401,7 @@ describe('paying a booking', () => {
     expect((await read(app, id, guest)).payment).toEqual({
       status: 'paid',
       dueBy: expect.any(String),
+      verified: true,
       amount: (await read(app, id, guest)).total,
       fee: 300,
       refunded: 0,
@@ -468,6 +481,7 @@ describe('paying a booking', () => {
       fee: 0,
       refunded: 0,
       dueBy: expect.any(String),
+      verified: false,
     });
   });
 
@@ -574,6 +588,7 @@ describe('paying a booking', () => {
     expect((await read(restarted, id, guest)).payment).toEqual({
       status: 'paid',
       dueBy: expect.any(String),
+      verified: true,
       amount: (await read(restarted, id, guest)).total,
       fee: 99,
       refunded: 0,
@@ -652,6 +667,7 @@ describe('strong authentication', () => {
     expect(booking.payment).toEqual({
       status: 'requires_action',
       dueBy: expect.any(String),
+      verified: false,
       amount: booking.total,
       fee: 0,
       refunded: 0,
@@ -713,6 +729,7 @@ describe('strong authentication', () => {
       fee: 250,
       refunded: 0,
       dueBy: expect.any(String),
+      verified: true,
     });
   });
 
@@ -775,6 +792,7 @@ describe('strong authentication', () => {
     expect((await read(app, id, guest)).payment).toEqual({
       status: 'paid',
       dueBy: expect.any(String),
+      verified: true,
       amount: (await read(app, id, guest)).total,
       fee: 60,
       refunded: 0,

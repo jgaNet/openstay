@@ -380,7 +380,7 @@ export class Bookings {
           throw new Refusal(409, 'only a confirmed booking can change its dates');
         }
         if (paymentStarted(this.database, id)) {
-          throw new Refusal(409, 'a booking whose payment is under way or paid cannot change its dates');
+          throw new Refusal(409, 'a booking whose payment is under way, paid or declared paid cannot change its dates');
         }
         abandonAsked(this.database, id);
         const range = checkRange({ from: stay.checkIn, to: stay.checkOut }, 422);
