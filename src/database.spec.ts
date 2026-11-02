@@ -165,4 +165,36 @@ describe('the database', () => {
 
     openDatabase(path).close();
   });
+
+  it('gives a refunds table made before refunds could fail one refund per payment, and keeps its refunds', () => {
+    const old = new DatabaseSync(path);
+    // Its payment and booking are not made here, so foreign keys are off while the old table is made and filled.
+    old.exec('PRAGMA foreign_keys = OFF;');
+    old.exec(`
+      CREATE TABLE refunds (
+        id TEXT PRIMARY KEY, payment_id TEXT NOT NULL UNIQUE REFERENCES payments(id),
+        booking_id TEXT NOT NULL REFERENCES bookings(id), amount INTEGER NOT NULL, status TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+      INSERT INTO refunds VALUES ('re_old', 'pay_old', 'b9', 38500, 'pending', '2026-01-04T00:00:00.000Z');
+    `);
+    old.close();
+
+    const db = openDatabase(path);
+    expect(db.prepare("SELECT id, status, amount FROM refunds WHERE id = 're_old'").get()).toEqual({
+      id: 're_old',
+      status: 'pending',
+      amount: 38500,
+    });
+    // A payment may have a second refund, after the first one failed; a status is one the provider says. Its payment and
+    // booking are not made here, so foreign keys are off for these inserts.
+    db.exec('PRAGMA foreign_keys = OFF;');
+    db.exec("INSERT INTO refunds VALUES ('re_new', 'pay_old', 'b9', 1000, 'pending', '2026-01-05T00:00:00.000Z')");
+    expect(() =>
+      db.exec("INSERT INTO refunds VALUES ('re_bad', 'pay_old', 'b9', 1000, 'guessed', '2026-01-05T00:00:00.000Z')"),
+    ).toThrow();
+    db.close();
+
+    openDatabase(path).close();
+  });
 });

@@ -58,6 +58,21 @@ function paymentsTable(name: string): string {
 }
 
 /**
+ * The statement that makes the refunds table called `name`. A refund the provider was asked for, under the provider's id,
+ * of one payment; a payment may have several, one after another, when a refund fails.
+ */
+function refundsTable(name: string): string {
+  return `CREATE TABLE IF NOT EXISTS ${name} (
+      id TEXT PRIMARY KEY,
+      payment_id TEXT NOT NULL REFERENCES payments(id),
+      booking_id TEXT NOT NULL REFERENCES bookings(id),
+      amount INTEGER NOT NULL,
+      status TEXT NOT NULL CHECK (status IN ('pending', 'succeeded', 'failed')),
+      created_at TEXT NOT NULL
+    );`;
+}
+
+/**
  * Opens the SQLite database at `path` (`:memory:` for a throwaway one) and makes sure its tables exist. Every write is
  * committed before the request that made it is answered, so a server stopped abruptly loses nothing acknowledged. A
  * connection waits up to five seconds for another one's write to end, so several servers may share the file.
@@ -248,16 +263,9 @@ export function openDatabase(path: string): DatabaseSync {
     );
     ${paymentsTable('payments')}
     CREATE INDEX IF NOT EXISTS payments_by_booking ON payments (booking_id);
-    -- A refund of a payment the provider took after its booking lapsed: the whole payment, asked of the provider once and
-    -- kept once it accepts the ask. A payment has at most one.
-    CREATE TABLE IF NOT EXISTS refunds (
-      id TEXT PRIMARY KEY,
-      payment_id TEXT NOT NULL UNIQUE REFERENCES payments(id),
-      booking_id TEXT NOT NULL REFERENCES bookings(id),
-      amount INTEGER NOT NULL,
-      status TEXT NOT NULL,
-      created_at TEXT NOT NULL
-    );
+    -- A refund the provider was asked for, of a payment that succeeded for a booking that lapsed or was cancelled. Its
+    -- status is what the provider said last: pending until it says it succeeded or failed. A payment can have several.
+    ${refundsTable('refunds')}
     -- A webhook event the payment provider sent, by its id, once it was handled. Its change is made in the same
     -- transaction that records it, so a delivery of an event already here changes nothing.
     CREATE TABLE IF NOT EXISTS webhook_events (
@@ -289,6 +297,30 @@ export function openDatabase(path: string): DatabaseSync {
       db.exec('PRAGMA foreign_keys = ON;');
     }
   }
+  // A refunds table made before a refund could fail, or a payment have several refunds, has one refund per payment and no
+  // status check. It is made again and its rows copied across, as the payments table was.
+  const refunds = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'refunds'").get() as
+    { sql: string } | undefined;
+  if (refunds !== undefined && !refunds.sql.includes("'succeeded'")) {
+    db.exec('PRAGMA foreign_keys = OFF;');
+    try {
+      transaction(db, () => {
+        db.exec(`
+          ALTER TABLE refunds RENAME TO refunds_before_status;
+          ${refundsTable('refunds')}
+          INSERT INTO refunds (id, payment_id, booking_id, amount, status, created_at)
+            SELECT id, payment_id, booking_id, amount, status, created_at FROM refunds_before_status;
+          DROP TABLE refunds_before_status;
+        `);
+      });
+    } finally {
+      db.exec('PRAGMA foreign_keys = ON;');
+    }
+  }
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS refunds_by_payment ON refunds (payment_id);
+    CREATE INDEX IF NOT EXISTS refunds_by_booking ON refunds (booking_id);
+  `);
   // A database made before a listing column existed gets the column. A listing made before `published_at` keeps a
   // null there, read as `created_at`; one made before the stay limits takes the defaults, 1 and 365 nights; one made
   // before the tourist tax has none, 0; one made before the booking mode is `instant`, as it always was; one made before

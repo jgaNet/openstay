@@ -11,7 +11,7 @@ import { WebhookEventStore } from './payments/webhook-events';
 import { PaymentStore } from './payments/payment-store';
 import { registerPayoutAccountRoutes } from './payments/payout-accounts.routes';
 import { registerPaymentWebhookRoutes } from './payments/webhook.routes';
-import { refundLatePayments } from './payments/late-payments';
+import { refundOwedPayments } from './payments/refund-job';
 import { RefundStore } from './payments/refund-store';
 import { JobRunner } from './jobs/job-runner';
 import { FavouriteStore } from './favourites/favourite-store';
@@ -60,8 +60,9 @@ export interface Application {
  * required with a URL). Without a URL the application starts, and what needs the provider is refused. The provider's
  * webhooks at `/payments/webhook` are checked with `paymentWebhookSecret` (`PAYMENT_WEBHOOK_SECRET`); without one, none
  * is accepted. A confirmed booking is paid within `paymentTtlSeconds` seconds of its confirmation (`PAYMENT_TTL_SECONDS`,
- * or 3600), or it lapses. Work nobody asks for (lapses, and refunds of late payments) runs at once when the server starts
- * and then every `jobsIntervalSeconds` seconds (`JOBS_INTERVAL_SECONDS`, or 60); `Application.runJobs` runs it now.
+ * or 3600), or it lapses. Money owed back, for a late payment of a lapsed booking or for a cancelled booking, is refunded
+ * through the provider. Work nobody asks for (lapses, and refunds) runs at once when the server starts and then every
+ * `jobsIntervalSeconds` seconds (`JOBS_INTERVAL_SECONDS`, or 60); `Application.runJobs` runs it now.
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
@@ -134,7 +135,7 @@ export async function createApplication({
       ? undefined
       : new PaymentProvider(paymentProviderUrl, paymentProviderKey);
   const jobs = new JobRunner(
-    [() => bookings.settle(), ...(provider === undefined ? [] : [() => refundLatePayments(refunds, provider)])],
+    [() => bookings.settle(), ...(provider === undefined ? [] : [() => refundOwedPayments(refunds, provider)])],
     jobsIntervalSeconds * 1000,
     error => process.stderr.write(`a job failed: ${error instanceof Error ? error.message : String(error)}\n`),
   );
@@ -171,7 +172,7 @@ export async function createApplication({
       registerHostRoutes(api, bookings, listings, accounts, payments);
       registerOrganisationRoutes(api, organisations, listings, accounts);
       registerPayoutAccountRoutes(api, payouts, provider, accounts);
-      await registerPaymentWebhookRoutes(api, payouts, payments, webhookEvents, paymentWebhookSecret, () =>
+      await registerPaymentWebhookRoutes(api, payouts, payments, refunds, webhookEvents, paymentWebhookSecret, () =>
         bookings.settle(),
       );
     },

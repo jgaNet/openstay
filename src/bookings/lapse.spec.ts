@@ -182,6 +182,7 @@ describe('an unpaid booking lapses', () => {
       status: 'due',
       amount: booking.total,
       fee: 0,
+      refunded: 0,
       dueBy: new Date(Date.parse(accepted.at) + 90 * 1000).toISOString(),
     });
   });

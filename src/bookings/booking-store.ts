@@ -9,7 +9,9 @@ import type { Booking, BookingStatus, Cancellation, CancelledBy } from './bookin
 import { conditionsOf, recordConditions, type Conditions } from './booking-conditions';
 import { historyOf, type HistoryEntry, recordChange } from './booking-history';
 import { recordNotice } from '../notices/notice-store';
+import { RefundStore } from '../payments/refund-store';
 import { dueByOf, settleBookings } from './lapse';
+import { refundOf } from './booking-refund';
 
 interface BookingRow {
   id: string;
@@ -62,11 +64,7 @@ function toBooking(row: BookingRow): Booking {
     return { ...booking, expiresAt: row.expires_at };
   }
   if (row.status === 'cancelled' && row.cancelled_by !== null && row.cancelled_at !== null && row.refundable !== null) {
-    return {
-      ...booking,
-      cancellation: { by: row.cancelled_by, at: row.cancelled_at, refundable: row.refundable },
-      refund: { amount: row.refundable, status: 'owed' },
-    };
+    return { ...booking, cancellation: { by: row.cancelled_by, at: row.cancelled_at, refundable: row.refundable } };
   }
   return booking;
 }
@@ -79,10 +77,29 @@ function toBooking(row: BookingRow): Booking {
  * booking has to be paid in.
  */
 export class BookingStore {
+  private readonly refunds: RefundStore;
+
   constructor(
     private readonly db: DatabaseSync,
     private readonly paymentTtlSeconds: number,
-  ) {}
+  ) {
+    this.refunds = new RefundStore(db);
+  }
+
+  /** The booking as it is read: a cancelled one with where its refund stands, as the provider's refunds say. */
+  private view(row: BookingRow): Booking {
+    const booking = toBooking(row);
+    if (booking.cancellation === undefined) {
+      return booking;
+    }
+    const refund = refundOf(booking.cancellation.refundable, booking.total, this.refunds.totals(booking.id));
+    return { ...booking, refund };
+  }
+
+  /** The amount the provider has refunded of the booking's payments so far, in cents. */
+  refundedOf(id: string): number {
+    return this.refunds.totals(id).refunded;
+  }
 
   /** Brings the bookings up to date with the time: expires the requests and lapses the unpaid bookings that are due. */
   settle(): void {
@@ -220,7 +237,7 @@ export class BookingStore {
   find(id: string): Booking | undefined {
     this.settle();
     const row = this.db.prepare('SELECT * FROM bookings WHERE id = ?').get(id) as BookingRow | undefined;
-    return row && toBooking(row);
+    return row && this.view(row);
   }
 
   /** The changes of a booking's state, the oldest first. */
@@ -240,7 +257,7 @@ export class BookingStore {
     const row = this.db
       .prepare('SELECT * FROM bookings WHERE traveller_id = ? AND idempotency_key = ?')
       .get(travellerId, key) as BookingRow | undefined;
-    return row && toBooking(row);
+    return row && this.view(row);
   }
 
   /** The traveller's bookings, the most recently made first. */
@@ -249,7 +266,7 @@ export class BookingStore {
     const rows = this.db
       .prepare('SELECT * FROM bookings WHERE traveller_id = ? ORDER BY created_at DESC, rowid DESC')
       .all(travellerId) as unknown as BookingRow[];
-    return rows.map(toBooking);
+    return rows.map(row => this.view(row));
   }
 
   /**
@@ -266,7 +283,7 @@ export class BookingStore {
          ORDER BY check_in ASC, listing_id ASC, id ASC`,
       )
       .all(hostId, to, from) as unknown as BookingRow[];
-    return rows.map(toBooking);
+    return rows.map(row => this.view(row));
   }
 
   /** The bookings of a listing, the most recently made first. */
@@ -275,6 +292,6 @@ export class BookingStore {
     const rows = this.db
       .prepare('SELECT * FROM bookings WHERE listing_id = ? ORDER BY created_at DESC, rowid DESC')
       .all(listingId) as unknown as BookingRow[];
-    return rows.map(toBooking);
+    return rows.map(row => this.view(row));
   }
 }

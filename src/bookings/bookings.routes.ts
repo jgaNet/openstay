@@ -115,7 +115,12 @@ export function seenBy(
   bookings: BookingStore,
 ): Booking & { contact?: Contact; payment: BookingPayment | null } {
   const contact = contactFor(booking, account, accounts);
-  const payment = bookingPaymentOf(booking, payments.forBooking(booking.id), bookings.dueBy(booking));
+  const payment = bookingPaymentOf(
+    booking,
+    payments.forBooking(booking.id),
+    bookings.dueBy(booking),
+    bookings.refundedOf(booking.id),
+  );
   return contact === undefined ? { ...booking, payment } : { ...booking, contact, payment };
 }
 

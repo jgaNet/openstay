@@ -23,12 +23,12 @@ export interface Cancellation {
 }
 
 /**
- * What is owed back after a cancellation, in cents. It is `owed` and never `refunded`: nothing is paid through OpenStay
- * yet, so nothing is refunded.
+ * What is owed back after a cancellation, in cents, and where it stands: `owed` until OpenStay has asked the provider for it,
+ * `pending` while the provider works on the refund, and `refunded` once the provider says it succeeded.
  */
 export interface Refund {
   readonly amount: number;
-  readonly status: 'owed';
+  readonly status: 'owed' | 'pending' | 'refunded';
 }
 
 /**

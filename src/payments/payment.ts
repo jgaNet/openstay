@@ -25,13 +25,15 @@ export interface Payment {
 /**
  * The payment of a booking as it stands: `due` until it is paid, `pending` while a payment is under way, `requires_action`
  * while a payment waits for the traveller to act at `actionUrl`, `paid` once a payment succeeded. `fee` is 0 until paid,
- * then the provider's fee for the payment that succeeded. `dueBy` is the time the booking owes its payment by: it is shown
- * while the payment is still owed, on a confirmed or lapsed booking, and not once it is paid.
+ * then the provider's fee for the payment that succeeded. `refunded` is the amount the provider has refunded so far, 0
+ * until something is. `dueBy` is the time the booking owes its payment by: it is shown while the payment is still owed, on
+ * a confirmed or lapsed booking, and not once it is paid.
  */
 export interface BookingPayment {
   readonly status: 'due' | 'pending' | 'requires_action' | 'paid';
   readonly amount: number;
   readonly fee: number;
+  readonly refunded: number;
   /** Where the traveller acts. Only while the payment requires action. */
   readonly actionUrl?: string;
   /** The payment deadline. Only while the payment is owed, on a confirmed or lapsed booking. */
@@ -39,25 +41,30 @@ export interface BookingPayment {
 }
 
 /**
- * The payment of `booking`, given its `payments`, the oldest first, and the time it is `dueBy` (see the booking store). A
- * booking confirmed at once, or a request once accepted, owes its total; a waiting, declined or expired request owes nothing
- * yet, so it has none. A paid booking shows the fee of the payment that succeeded. A payment that requires action shows the
- * page the traveller acts at. A cancelled booking has a payment only if one was made before it was cancelled, and a lapsed
- * booking only if one was made before it lapsed.
+ * The payment of `booking`, given its `payments`, the oldest first, the time it is `dueBy` (see the booking store) and the
+ * `refunded` amount so far. A booking confirmed at once, or a request once accepted, owes its total; a waiting, declined or
+ * expired request owes nothing yet, so it has none. A paid booking shows the fee of the payment that succeeded. A payment
+ * that requires action shows the page the traveller acts at. A cancelled booking has a payment only if one was made before
+ * it was cancelled, and a lapsed booking only if one was made before it lapsed.
  */
 export function bookingPaymentOf(
   booking: Booking,
   payments: readonly Payment[],
   dueBy?: string,
+  refunded = 0,
 ): BookingPayment | null {
   const payment = paymentStateOf(booking, payments);
-  if (payment === null || payment.status === 'paid' || dueBy === undefined) {
-    return payment;
+  if (payment === null) {
+    return null;
   }
-  return { ...payment, dueBy };
+  const withRefunds = { ...payment, refunded };
+  if (payment.status === 'paid' || dueBy === undefined) {
+    return withRefunds;
+  }
+  return { ...withRefunds, dueBy };
 }
 
-function paymentStateOf(booking: Booking, payments: readonly Payment[]): BookingPayment | null {
+function paymentStateOf(booking: Booking, payments: readonly Payment[]): Omit<BookingPayment, 'refunded'> | null {
   const paid = payments.find(payment => payment.status === 'succeeded');
   if (paid) {
     return { status: 'paid', amount: booking.total, fee: paid.fee ?? 0 };
