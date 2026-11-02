@@ -5,7 +5,8 @@ import { answerErrors, Refusal } from '../errors';
 import { isAccountStatus, AccountStatus, PaymentProvider } from './provider';
 import { PayoutAccounts } from './payout-accounts';
 import type { BookingPayments } from './booking-payments';
-import { checkSignature, eventOf } from './webhook';
+import { checkSignature, eventOf, type ProviderEvent } from './webhook';
+import type { WebhookEvents } from './webhook-events';
 
 /**
  * The payout account routes. Only a signed-in host has one, and reads only their own. Opening it needs the payment provider:
@@ -42,17 +43,24 @@ export async function payoutAccountRoutes(
 
 /**
  * The payment provider's webhooks. Each one is checked against `PAYMENT_WEBHOOK_SECRET` before anything else: one not signed
- * as the provider signs them, or not fresh, is refused (400) and changes nothing. A valid one is answered 2xx whether it is
- * acted on or not, so the provider does not send it again. A payment event whose data does not name the payment (and, for a
- * success, its fee, and for an action request, its action url) is refused (400).
+ * as the provider signs them, or not fresh, is refused (400) and changes nothing. A payment or account event whose data does
+ * not name what it is about (and, for a success, its fee, and for an action request, its action url) is refused (400) before
+ * anything is applied. A valid one is applied once per event id (see `WebhookEvents`): one delivered again changes nothing. It
+ * is answered 2xx whether it is acted on or not, so the provider does not send it again.
  */
 export async function paymentWebhookRoutes(
   app: FastifyInstance,
   {
     payoutAccounts,
     bookingPayments,
+    webhookEvents,
     webhookSecret,
-  }: { payoutAccounts: PayoutAccounts; bookingPayments: BookingPayments; webhookSecret: string | undefined },
+  }: {
+    payoutAccounts: PayoutAccounts;
+    bookingPayments: BookingPayments;
+    webhookEvents: WebhookEvents;
+    webhookSecret: string | undefined;
+  },
 ) {
   app.setErrorHandler(answerErrors);
 
@@ -67,36 +75,49 @@ export async function paymentWebhookRoutes(
     const body = typeof request.body === 'string' ? request.body : '';
     checkSignature(body, request.headers['provider-signature'] as string | undefined, webhookSecret, new Date());
     const event = eventOf(body);
-    if (event.type === 'account.updated') {
-      const update = accountUpdateOf(event.data);
-      if (update === undefined) {
-        throw new Refusal(400, 'the account update does not name an account and its status');
-      }
-      payoutAccounts.applyProviderStatus(update.id, update.status, event.created);
-    }
-    if (event.type === 'payment.requires_action') {
-      const action = actionOf(event.data);
-      if (action === undefined) {
-        throw new Refusal(400, 'the payment does not name its id and its action url');
-      }
-      bookingPayments.applyRequiresAction(action.id, action.actionUrl);
-    }
-    if (event.type === 'payment.succeeded') {
-      const paid = paidOf(event.data);
-      if (paid === undefined) {
-        throw new Refusal(400, 'the payment does not name its id and its fee');
-      }
-      bookingPayments.applySucceeded(paid.id, paid.fee);
-    }
-    if (event.type === 'payment.failed') {
-      const id = idOf(event.data);
-      if (id === undefined) {
-        throw new Refusal(400, 'the payment does not name its id');
-      }
-      bookingPayments.applyFailed(id);
-    }
+    const apply = changeOf(event, { payoutAccounts, bookingPayments });
+    webhookEvents.receive(event, apply);
     return reply.code(200).send({ received: true });
   });
+}
+
+/**
+ * The change an event makes to OpenStay's records, as a function that makes it. An event whose data does not name what it
+ * is about is refused (400) here, before anything is changed. An event OpenStay does not act on makes no change.
+ */
+function changeOf(
+  event: ProviderEvent,
+  { payoutAccounts, bookingPayments }: { payoutAccounts: PayoutAccounts; bookingPayments: BookingPayments },
+): () => void {
+  if (event.type === 'account.updated') {
+    const update = accountUpdateOf(event.data);
+    if (update === undefined) {
+      throw new Refusal(400, 'the account update does not name an account and its status');
+    }
+    return () => payoutAccounts.applyProviderStatus(update.id, update.status, event.created);
+  }
+  if (event.type === 'payment.requires_action') {
+    const action = actionOf(event.data);
+    if (action === undefined) {
+      throw new Refusal(400, 'the payment does not name its id and its action url');
+    }
+    return () => bookingPayments.applyRequiresAction(action.id, action.actionUrl);
+  }
+  if (event.type === 'payment.succeeded') {
+    const paid = paidOf(event.data);
+    if (paid === undefined) {
+      throw new Refusal(400, 'the payment does not name its id and its fee');
+    }
+    return () => bookingPayments.applySucceeded(paid.id, paid.fee);
+  }
+  if (event.type === 'payment.failed') {
+    const id = idOf(event.data);
+    if (id === undefined) {
+      throw new Refusal(400, 'the payment does not name its id');
+    }
+    return () => bookingPayments.applyFailed(id);
+  }
+  return () => undefined;
 }
 
 /** The account and status an `account.updated` event carries, or `undefined` when it carries neither as the API says. */

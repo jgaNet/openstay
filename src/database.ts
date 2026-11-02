@@ -202,6 +202,13 @@ export function openDatabase(path: string): DatabaseSync {
       created_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS payments_by_booking ON payments (booking_id);
+    -- The provider's webhook events this application has applied, by the event's own id. A row is written in the same
+    -- transaction as the change the event makes, so an event is either applied and recorded, or neither.
+    CREATE TABLE IF NOT EXISTS webhook_events (
+      id TEXT PRIMARY KEY,
+      type TEXT NOT NULL,
+      received_at TEXT NOT NULL
+    );
     -- Dropped and made again, so a database made before requires_action was a status keeps the same rule as a new one.
     DROP INDEX IF EXISTS payments_one_live_per_booking;
     CREATE UNIQUE INDEX payments_one_live_per_booking ON payments (booking_id)

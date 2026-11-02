@@ -22,6 +22,7 @@ import { checkPaymentProviderUrl, PaymentProvider } from './payments/provider';
 import { PayoutAccounts } from './payments/payout-accounts';
 import { BookingPayments } from './payments/booking-payments';
 import { paymentWebhookRoutes, payoutAccountRoutes } from './payments/routes';
+import { WebhookEvents } from './payments/webhook-events';
 
 /** The running application: what the server entry point and the tests start and stop. */
 export interface Application {
@@ -93,6 +94,7 @@ export async function createApplication({
   const dashboard = new HostDashboard(database, bookings);
   const organisations = new Organisations(database, listings);
   const payoutAccounts = new PayoutAccounts(database);
+  const webhookEvents = new WebhookEvents(database);
   const provider =
     paymentProviderUrl === undefined || paymentProviderKey === undefined
       ? undefined
@@ -118,6 +120,7 @@ export async function createApplication({
       await routes.register(paymentWebhookRoutes, {
         payoutAccounts,
         bookingPayments,
+        webhookEvents,
         webhookSecret: paymentWebhookSecret,
       });
     },
