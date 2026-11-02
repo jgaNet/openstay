@@ -18,9 +18,17 @@ export const openPayment = (db: Database, bookingId: string) =>
  */
 export async function paymentOf(db: Database, booking: Row) {
   if (booking.due_by === null || booking.due_by === undefined) return null;
-  const common = { dueBy: iso(Number(booking.due_by)), refunded: Number(booking.refunded) };
+  const common = { dueBy: iso(Number(booking.due_by)), refunded: Number(booking.refunded), verified: false };
   if (booking.payment_id)
-    return { status: 'paid', amount: Number(booking.paid_amount), fee: Number(booking.fee), ...common };
+    return {
+      status: 'paid',
+      amount: Number(booking.paid_amount),
+      fee: Number(booking.fee),
+      ...common,
+      // Only a payment the provider said succeeded is verified (request 36).
+      verified: true,
+    };
+  if (booking.declared) return { status: 'declared', amount: Number(booking.total), fee: 0, ...common };
   const open = await openPayment(db, String(booking.id));
   if (open)
     return {

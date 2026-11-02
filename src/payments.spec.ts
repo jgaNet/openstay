@@ -282,6 +282,38 @@ describe('payouts', () => {
   });
 });
 
+describe('a payment declared by the host', () => {
+  let t: TestApplication;
+  let provider: FakeProvider;
+  beforeAll(async () => {
+    provider = await fakeProvider();
+    t = await testApplication({ ...provider.settings, paymentTtlSeconds: 1, jobsIntervalSeconds: 1 });
+    provider.attach(t.app.address);
+  });
+  afterAll(async () => {
+    await t.stop();
+    await provider.close();
+  });
+
+  it('reads declared, never verified, never lapses and is not paid through the provider (request 36)', async () => {
+    const host = await t.account(['host']);
+    const traveller = await t.account();
+    const listingId = await t.listing(host.token);
+    const bookingId = String((await t.book(traveller.token, listingId, day(3), day(4))).body.id);
+    const path = `/bookings/${bookingId}/declare-paid`;
+    expect((await t.call('POST', path, traveller.token)).status).toBe(403);
+    expect((await t.call('POST', path, host.token)).status).toBe(204);
+    expect((await t.call('POST', path, host.token)).status).toBe(409);
+    expect((await t.call('POST', `/bookings/${bookingId}/pay`, traveller.token)).status).toBe(409);
+    await pause(2500);
+    expect((await t.call('GET', `/bookings/${bookingId}`, host.token)).body).toMatchObject({
+      status: 'confirmed',
+      payment: { status: 'declared', verified: false },
+    });
+    expect(provider.payments(bookingId)).toEqual([]);
+  });
+});
+
 describe('without a provider', () => {
   it('starts, and refuses only what needs the provider (request 26)', async () => {
     const t = await testApplication();

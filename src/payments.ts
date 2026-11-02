@@ -4,7 +4,7 @@ import { statusOf, visibleBooking } from './bookings';
 import { all, Database, one, Row, run, transaction } from './db';
 import { iso } from './dates';
 import { bodyOf, Caller, forbidden, integer, notAllowed, notFound, Refused, signedIn, string } from './http';
-import { addRefund, lapseIfOverdue, moved, openPayment, refundCancellation, refundsTotal } from './money';
+import { addRefund, lapseIfOverdue, moved, openPayment, paymentOf, refundCancellation, refundsTotal } from './money';
 import { payoutEvent } from './payouts';
 import { Json, PaymentProvider, signedBy } from './provider';
 
@@ -291,6 +291,24 @@ export function paymentRoutes(app: FastifyInstance, db: Database, settings: Paym
     });
     settings.wake();
     return reply.code(201).send({ id: refundId });
+  });
+
+  /**
+   * The host (or a manager) declares a payment due as paid directly (request 36): it reads `declared`,
+   * never verified, no longer lapses, is not paid through the provider and gives no payout.
+   */
+  app.post('/bookings/:id/declare-paid', async (request, reply) => {
+    const caller = await signedIn(db, request);
+    const { id } = request.params as { id: string };
+    await transaction(db, async () => {
+      await lapseIfOverdue(db, id);
+      const { row: booking, access } = await visibleBooking(db, id, caller);
+      if (access !== 'manage') throw forbidden('not-the-host');
+      if (statusOf(booking) !== 'confirmed') throw notAllowed('not-confirmed');
+      if ((await paymentOf(db, booking))?.status !== 'due') throw notAllowed('payment-not-due');
+      await run(db, 'UPDATE bookings SET declared = 1 WHERE id = ?', id);
+    });
+    return reply.code(204).send();
   });
 
   app.get('/bookings/:id/refunds', async request => {
