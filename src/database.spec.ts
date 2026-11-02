@@ -189,9 +189,13 @@ describe('the database', () => {
     // A payment may have a second refund, after the first one failed; a status is one the provider says. Its payment and
     // booking are not made here, so foreign keys are off for these inserts.
     db.exec('PRAGMA foreign_keys = OFF;');
-    db.exec("INSERT INTO refunds VALUES ('re_new', 'pay_old', 'b9', 1000, 'pending', '2026-01-05T00:00:00.000Z')");
+    db.exec(
+      "INSERT INTO refunds (id, payment_id, booking_id, amount, status, created_at) VALUES ('re_new', 'pay_old', 'b9', 1000, 'pending', '2026-01-05T00:00:00.000Z')",
+    );
     expect(() =>
-      db.exec("INSERT INTO refunds VALUES ('re_bad', 'pay_old', 'b9', 1000, 'guessed', '2026-01-05T00:00:00.000Z')"),
+      db.exec(
+        "INSERT INTO refunds (id, payment_id, booking_id, amount, status, created_at) VALUES ('re_bad', 'pay_old', 'b9', 1000, 'guessed', '2026-01-05T00:00:00.000Z')",
+      ),
     ).toThrow();
     db.close();
 

@@ -1,12 +1,25 @@
 import type { DatabaseSync } from 'node:sqlite';
 
-/** A payment that is owed money back now, and how much: more than 0, and no refund of it is pending. */
+/**
+ * A payment that is owed money back now, by a cancellation or a lapse, and how much: more than 0, and no such refund of it
+ * is pending.
+ */
 export interface OwedRefund {
   readonly paymentId: string;
   readonly bookingId: string;
   /** What to ask the provider to refund, in cents. */
   readonly amount: number;
-  /** How many refunds the payment has had, the failed ones too. Each ask after a failure is made with a key of its own. */
+  /** How many such refunds the payment has had, the failed ones too. Each ask after a failure is made with a key of its own. */
+  readonly attempts: number;
+}
+
+/** A refund a host asked for that the provider has not taken yet: owed until one of its refunds is pending or succeeded. */
+export interface OwedHostRefund {
+  readonly id: string;
+  readonly paymentId: string;
+  readonly bookingId: string;
+  readonly amount: number;
+  /** How many refunds of it the provider was asked for, the failed ones too. */
   readonly attempts: number;
 }
 
@@ -17,9 +30,35 @@ export interface KeptRefund {
   readonly bookingId: string;
   readonly amount: number;
   readonly createdAt: string;
+  /** The host refund this one is for. Only a refund a host asked for has one. */
+  readonly hostRefundId?: string;
 }
 
-/** What the refunds of a booking stand at: what the provider says is refunded, and what is still pending at it. */
+/** A refund a host asked for, as it is kept. */
+export interface NewHostRefund {
+  readonly id: string;
+  readonly bookingId: string;
+  readonly paymentId: string;
+  readonly amount: number;
+  readonly reason: string;
+  readonly byAccountId: string;
+  readonly createdAt: string;
+}
+
+/**
+ * A refund a host asked for, as it stands: `owed` until the provider has one of its refunds pending, `pending` while that
+ * refund is with the provider, and `refunded` once the provider says it succeeded.
+ */
+export interface HostRefund {
+  readonly id: string;
+  readonly amount: number;
+  readonly reason: string;
+  readonly byAccountId: string;
+  readonly status: 'owed' | 'pending' | 'refunded';
+  readonly createdAt: string;
+}
+
+/** What the refunds of a booking, or of a payment, stand at: what the provider says is refunded, and what is pending at it. */
 export interface RefundTotals {
   readonly refunded: number;
   readonly pending: number;
@@ -36,14 +75,29 @@ interface OwedRow {
   attempts: number;
 }
 
-/** Reads and writes refunds in the database. */
+interface HostRow {
+  id: string;
+  amount: number;
+  reason: string;
+  by_account_id: string;
+  created_at: string;
+  refunded: number;
+  pending: number;
+}
+
+/**
+ * Reads and writes refunds in the database. There are two kinds: the refunds a cancelled or lapsed booking owes, which
+ * OpenStay asks for by itself, and the refunds a host asked for, each of which is kept with the refunds the provider took
+ * for it. A payment's refunds of both kinds count together toward what it was paid.
+ */
 export class RefundStore {
   constructor(private readonly db: DatabaseSync) {}
 
   /**
-   * The payments owed money back, the oldest first. A payment that succeeded for a lapsed booking is owed all of it; one
-   * that succeeded for a cancelled booking is owed its refundable amount, or what is left of it. Either is less what the
-   * provider has refunded already. A payment with a refund pending is left alone until the provider says how it went.
+   * The payments owed money back by a cancellation or a lapse, the oldest first. A payment that succeeded for a lapsed
+   * booking is owed all of it; one that succeeded for a cancelled booking is owed its refundable amount, or what is left of
+   * it. Either is less what the provider has refunded of that kind already. A payment with such a refund pending is left
+   * alone until the provider says how it went.
    */
   owed(): OwedRefund[] {
     const rows = this.db
@@ -51,9 +105,12 @@ export class RefundStore {
         `SELECT payments.id AS payment_id, payments.booking_id, payments.amount, bookings.status AS booking_status,
            bookings.refundable,
            COALESCE((SELECT SUM(refunds.amount) FROM refunds
-             WHERE refunds.payment_id = payments.id AND refunds.status = 'succeeded'), 0) AS refunded,
-           EXISTS (SELECT 1 FROM refunds WHERE refunds.payment_id = payments.id AND refunds.status = 'pending') AS pending,
-           (SELECT COUNT(*) FROM refunds WHERE refunds.payment_id = payments.id) AS attempts
+             WHERE refunds.payment_id = payments.id AND refunds.status = 'succeeded' AND refunds.host_refund_id IS NULL), 0)
+             AS refunded,
+           EXISTS (SELECT 1 FROM refunds WHERE refunds.payment_id = payments.id AND refunds.status = 'pending'
+             AND refunds.host_refund_id IS NULL) AS pending,
+           (SELECT COUNT(*) FROM refunds WHERE refunds.payment_id = payments.id AND refunds.host_refund_id IS NULL)
+             AS attempts
          FROM payments
          JOIN bookings ON bookings.id = payments.booking_id
          WHERE payments.status = 'succeeded' AND bookings.status IN ('lapsed', 'cancelled')
@@ -74,13 +131,98 @@ export class RefundStore {
     return owed;
   }
 
+  /**
+   * The host refunds the provider has not taken yet, the oldest first: those with no refund of theirs pending or succeeded.
+   * A failed refund leaves its host refund owed again.
+   */
+  hostOwed(): OwedHostRefund[] {
+    const rows = this.db
+      .prepare(
+        `SELECT host_refunds.id, host_refunds.payment_id, host_refunds.booking_id, host_refunds.amount,
+           (SELECT COUNT(*) FROM refunds WHERE refunds.host_refund_id = host_refunds.id) AS attempts
+         FROM host_refunds
+         WHERE NOT EXISTS (SELECT 1 FROM refunds WHERE refunds.host_refund_id = host_refunds.id
+           AND refunds.status IN ('pending', 'succeeded'))
+         ORDER BY host_refunds.rowid`,
+      )
+      .all() as unknown as {
+      id: string;
+      payment_id: string;
+      booking_id: string;
+      amount: number;
+      attempts: number;
+    }[];
+    return rows.map(row => ({
+      id: row.id,
+      paymentId: row.payment_id,
+      bookingId: row.booking_id,
+      amount: row.amount,
+      attempts: row.attempts,
+    }));
+  }
+
+  /** Keeps a host refund, owed until the provider takes it. Keeping one already kept is an error: each has its own id. */
+  addHost(refund: NewHostRefund): void {
+    this.db
+      .prepare(
+        'INSERT INTO host_refunds (id, booking_id, payment_id, amount, reason, by_account_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      )
+      .run(
+        refund.id,
+        refund.bookingId,
+        refund.paymentId,
+        refund.amount,
+        refund.reason,
+        refund.byAccountId,
+        refund.createdAt,
+      );
+  }
+
+  /** The host refunds of a booking, the oldest first, each with its status as the provider's refunds say. */
+  hostRefunds(bookingId: string): HostRefund[] {
+    const rows = this.db
+      .prepare(
+        `SELECT host_refunds.id, host_refunds.amount, host_refunds.reason, host_refunds.by_account_id, host_refunds.created_at,
+           EXISTS (SELECT 1 FROM refunds WHERE refunds.host_refund_id = host_refunds.id AND refunds.status = 'succeeded')
+             AS refunded,
+           EXISTS (SELECT 1 FROM refunds WHERE refunds.host_refund_id = host_refunds.id AND refunds.status = 'pending')
+             AS pending
+         FROM host_refunds WHERE host_refunds.booking_id = ? ORDER BY host_refunds.created_at, host_refunds.rowid`,
+      )
+      .all(bookingId) as unknown as HostRow[];
+    return rows.map(row => ({
+      id: row.id,
+      amount: row.amount,
+      reason: row.reason,
+      byAccountId: row.by_account_id,
+      status: row.refunded !== 0 ? 'refunded' : row.pending !== 0 ? 'pending' : 'owed',
+      createdAt: row.created_at,
+    }));
+  }
+
+  /** The total of the host refunds of a payment, in cents, each counted once whatever its status. */
+  hostAmountOn(paymentId: string): number {
+    const row = this.db
+      .prepare('SELECT COALESCE(SUM(amount), 0) AS total FROM host_refunds WHERE payment_id = ?')
+      .get(paymentId) as unknown as { total: number };
+    return row.total;
+  }
+
+  /** The total of the host refunds of a booking, in cents, each counted once whatever its status. */
+  hostAmountOf(bookingId: string): number {
+    const row = this.db
+      .prepare('SELECT COALESCE(SUM(amount), 0) AS total FROM host_refunds WHERE booking_id = ?')
+      .get(bookingId) as unknown as { total: number };
+    return row.total;
+  }
+
   /** Keeps a refund the provider accepted, as `pending`. Keeping one already kept changes nothing. */
   keep(refund: KeptRefund): void {
     this.db
       .prepare(
-        "INSERT OR IGNORE INTO refunds (id, payment_id, booking_id, amount, status, created_at) VALUES (?, ?, ?, ?, 'pending', ?)",
+        "INSERT OR IGNORE INTO refunds (id, payment_id, booking_id, amount, status, created_at, host_refund_id) VALUES (?, ?, ?, ?, 'pending', ?, ?)",
       )
-      .run(refund.id, refund.paymentId, refund.bookingId, refund.amount, refund.createdAt);
+      .run(refund.id, refund.paymentId, refund.bookingId, refund.amount, refund.createdAt, refund.hostRefundId ?? null);
   }
 
   /**
@@ -99,13 +241,22 @@ export class RefundStore {
     this.db.prepare("UPDATE refunds SET status = 'failed' WHERE id = ? AND status = 'pending'").run(id);
   }
 
-  /** What the refunds of the booking `bookingId` stand at. */
+  /** What the refunds of the booking `bookingId` stand at, of both kinds: what the provider has refunded, and what is pending. */
   totals(bookingId: string): RefundTotals {
+    return this.totalsWhere('booking_id = ?', bookingId);
+  }
+
+  /** What the refunds of the booking `bookingId` stand at, of the kind a cancellation or a lapse owes: no host refund's. */
+  automaticTotals(bookingId: string): RefundTotals {
+    return this.totalsWhere('booking_id = ? AND host_refund_id IS NULL', bookingId);
+  }
+
+  private totalsWhere(condition: string, bookingId: string): RefundTotals {
     const row = this.db
       .prepare(
         `SELECT COALESCE(SUM(CASE WHEN status = 'succeeded' THEN amount END), 0) AS refunded,
            COALESCE(SUM(CASE WHEN status = 'pending' THEN amount END), 0) AS pending
-         FROM refunds WHERE booking_id = ?`,
+         FROM refunds WHERE ${condition}`,
       )
       .get(bookingId) as unknown as { refunded: number; pending: number };
     return { refunded: row.refunded, pending: row.pending };

@@ -1,5 +1,25 @@
-import type { Refund } from './booking';
+import type { Booking, Refund } from './booking';
 import type { RefundTotals } from '../payments/refund-store';
+
+/** The id a cancellation's refund is listed under: its booking's id and the word that says what the refund is. */
+export function cancellationRefundId(bookingId: string): string {
+  return `${bookingId}:cancellation`;
+}
+
+/**
+ * What a payment of `amount` cents of `booking` is owed back by the booking's own state, not by a host's asking: all of it
+ * when the booking lapsed (a payment that succeeds late is refunded), what the cancellation refunds of it when the booking
+ * was cancelled, and nothing otherwise. A host's refunds may take only what is left of the payment after this.
+ */
+export function automaticDue(booking: Booking, amount: number): number {
+  if (booking.status === 'lapsed') {
+    return amount;
+  }
+  if (booking.status === 'cancelled' && booking.cancellation !== undefined) {
+    return Math.min(booking.cancellation.refundable, amount);
+  }
+  return 0;
+}
 
 /**
  * The refund of a cancelled booking that is owed `refundable` cents back, of a `total` that was due. It is `refunded` once

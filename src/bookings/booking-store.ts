@@ -5,13 +5,13 @@ import { nightsBetween } from '../listings/dates';
 import type { HouseRules } from '../listings/house-rules';
 import type { CancellationPolicy } from '../listings/listing';
 import type { Quote, QuoteLine } from '../quotes/quote';
-import type { Booking, BookingStatus, Cancellation, CancelledBy } from './booking';
+import type { Booking, BookingRefund, BookingStatus, Cancellation, CancelledBy } from './booking';
 import { conditionsOf, recordConditions, type Conditions } from './booking-conditions';
 import { historyOf, type HistoryEntry, recordChange } from './booking-history';
 import { recordNotice } from '../notices/notice-store';
-import { RefundStore } from '../payments/refund-store';
+import { type NewHostRefund, RefundStore } from '../payments/refund-store';
 import { dueByOf, settleBookings } from './lapse';
-import { refundOf } from './booking-refund';
+import { cancellationRefundId, refundOf } from './booking-refund';
 
 interface BookingRow {
   id: string;
@@ -92,13 +92,69 @@ export class BookingStore {
     if (booking.cancellation === undefined) {
       return booking;
     }
-    const refund = refundOf(booking.cancellation.refundable, booking.total, this.refunds.totals(booking.id));
+    const refund = refundOf(booking.cancellation.refundable, booking.total, this.refunds.automaticTotals(booking.id));
     return { ...booking, refund };
   }
 
-  /** The amount the provider has refunded of the booking's payments so far, in cents. */
+  /** The amount the provider has refunded of the booking's payments so far, of either kind, in cents. */
   refundedOf(id: string): number {
     return this.refunds.totals(id).refunded;
+  }
+
+  /** The total of the host refunds of the payment `paymentId`, in cents, whatever their status. */
+  hostAmountOn(paymentId: string): number {
+    return this.refunds.hostAmountOn(paymentId);
+  }
+
+  /** The total of the host refunds of the booking `id`, in cents, whatever their status. */
+  hostAmountOf(id: string): number {
+    return this.refunds.hostAmountOf(id);
+  }
+
+  /**
+   * Keeps a refund a host asked for, owed until the provider takes it. Call it inside `transaction`, once the refund is
+   * checked against what the booking was paid.
+   */
+  addHostRefund(refund: Omit<NewHostRefund, 'id' | 'createdAt'>): string {
+    const id = randomUUID();
+    this.refunds.addHost({ ...refund, id, createdAt: new Date().toISOString() });
+    return id;
+  }
+
+  /**
+   * The refunds of the booking `id`, the oldest first: its cancellation's, when it was cancelled, under the id that
+   * `cancellationRefundId` gives, and each host refund. An empty list for no booking.
+   */
+  refundsOf(id: string): BookingRefund[] {
+    this.settle();
+    const row = this.db.prepare('SELECT * FROM bookings WHERE id = ?').get(id) as BookingRow | undefined;
+    if (row === undefined) {
+      return [];
+    }
+    const booking = this.view(row);
+    const entries: BookingRefund[] = [];
+    if (booking.cancellation !== undefined && booking.refund !== undefined) {
+      entries.push({
+        id: cancellationRefundId(id),
+        amount: booking.refund.amount,
+        reason: null,
+        by: null,
+        status: booking.refund.status,
+        at: booking.cancellation.at,
+      });
+    }
+    for (const host of this.refunds.hostRefunds(id)) {
+      entries.push({
+        id: host.id,
+        amount: host.amount,
+        reason: host.reason,
+        by: host.byAccountId,
+        status: host.status,
+        at: host.createdAt,
+      });
+    }
+    // ISO times of the same form sort as they are in time; a tie keeps the cancellation first.
+    return entries.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
   }
 
   /** Brings the bookings up to date with the time: expires the requests and lapses the unpaid bookings that are due. */

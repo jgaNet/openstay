@@ -32,6 +32,19 @@ export interface Refund {
 }
 
 /**
+ * A refund of a booking, as its refunds list shows it: a cancellation's, which names no reason and no account, or a host's,
+ * which names both. `status` is as a booking's refund's is.
+ */
+export interface BookingRefund {
+  readonly id: string;
+  readonly amount: number;
+  readonly reason: string | null;
+  readonly by: string | null;
+  readonly status: Refund['status'];
+  readonly at: string;
+}
+
+/**
  * A stay that is booked, or requested. It keeps what its quote showed: the cancellation policy and the house rules,
  * whatever the listing says afterwards. Its dates, lines and total are those of its quote, or of the new dates its
  * traveller changed them to, priced at the listing's terms then. A waiting request also says when it expires; a

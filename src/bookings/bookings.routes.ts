@@ -17,6 +17,7 @@ import { PaymentProvider, ProviderError } from '../payments/payment-provider';
 import type { PaymentStore } from '../payments/payment-store';
 import { bookingPaymentOf, type BookingPayment } from '../payments/payment';
 import { refundableAmount } from './cancellation';
+import { automaticDue } from './booking-refund';
 import { contactFor, type Contact } from './contact';
 import type { Booking, CancelledBy } from './booking';
 import type { BookingStore } from './booking-store';
@@ -54,6 +55,18 @@ const PAYMENT_NOT_MADE: Problem = {
   error: 'the payment could not be made at the payment provider; try again',
 };
 const MAX_KEY_LENGTH = 255;
+const NOT_THE_HOST_TO_REFUND: Problem = {
+  status: 403,
+  error: 'only the host of the listing, or a manager of its organisation, can refund a booking',
+};
+const AMOUNT_NOT_CENTS: Problem = { status: 400, error: 'amount must be a whole number of cents, at least 1' };
+const REASON_NOT_TEXT: Problem = { status: 400, error: 'reason must be a string of 1 to 200 characters' };
+const NOT_PAID_TO_REFUND: Problem = { status: 409, error: 'only a booking that was paid can be refunded' };
+const OVER_PAID: Problem = {
+  status: 409,
+  error: 'the refunds of the booking would be more than what was paid, counting those already owed',
+};
+const MAX_REASON_LENGTH = 200;
 
 function fail(reply: FastifyReply, problem: Problem) {
   return reply.code(problem.status).send({ error: problem.error });
@@ -269,9 +282,85 @@ function cancelBooking(
     return NOT_CONFIRMED;
   }
   const by: CancelledBy = isHostSide(stance) ? 'host' : 'traveller';
-  const refundable = refundableAmount(booking, by, todayUtc());
+  // What a host already refunded is not owed again: the cancellation refunds at most what the booking's total leaves.
+  const refundable = Math.min(refundableAmount(booking, by, todayUtc()), booking.total - bookings.hostAmountOf(id));
   bookings.cancel(id, { by, at: new Date().toISOString(), refundable }, account.id);
   return bookings.find(id) ?? NO_SUCH_BOOKING;
+}
+
+/** The refund a host asks for: a body with an integer `amount` of at least 1 cent and a `reason` of 1 to 200 characters. */
+function describeHostRefund(body: unknown): { amount: number; reason: string } | Problem {
+  if (!isRecord(body)) {
+    return BODY_IS_NOT_OBJECT;
+  }
+  const { amount, reason } = body;
+  if (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount < 1) {
+    return AMOUNT_NOT_CENTS;
+  }
+  if (typeof reason !== 'string') {
+    return REASON_NOT_TEXT;
+  }
+  // Characters, as a reader counts them: a letter outside the basic plane is one, not two.
+  const length = Array.from(reason).length;
+  if (length < 1 || length > MAX_REASON_LENGTH) {
+    return REASON_NOT_TEXT;
+  }
+  return { amount, reason };
+}
+
+/**
+ * Asks for a refund of a booking's payment, by its host or a manager of its organisation, inside a write transaction. The
+ * refund is of any amount of at least 1 cent, whatever the booking's status, and it is owed until the provider takes it
+ * (see the refunds job). Its payment is the first one that succeeded with room for it: what the payment was paid, less
+ * what a cancellation or a lapse already owes of it, less the host refunds of it already. So all of a booking's refunds
+ * together never exceed what was paid, and a refund that would is refused. Anyone who is not a party to the booking is
+ * told there is no such booking; its traveller and a viewer see it but may not refund it.
+ */
+function askHostRefund(
+  stores: {
+    bookings: BookingStore;
+    listings: ListingStore;
+    organisations: OrganisationStore;
+    payments: PaymentStore;
+  },
+  account: Account,
+  id: string,
+  body: unknown,
+): { id: string } | Problem {
+  const { bookings, listings, organisations, payments } = stores;
+  const booking = bookings.find(id);
+  if (!booking) {
+    return NO_SUCH_BOOKING;
+  }
+  const stance = stanceOn(booking, account, listings, organisations);
+  if (!isParty(stance)) {
+    return NO_SUCH_BOOKING;
+  }
+  if (!isHostSide(stance)) {
+    return NOT_THE_HOST_TO_REFUND;
+  }
+  const request = describeHostRefund(body);
+  if (isProblem(request)) {
+    return request;
+  }
+  const succeeded = payments.forBooking(id).filter(payment => payment.status === 'succeeded');
+  if (succeeded.length === 0) {
+    return NOT_PAID_TO_REFUND;
+  }
+  for (const payment of succeeded) {
+    const room = payment.amount - automaticDue(booking, payment.amount) - bookings.hostAmountOn(payment.id);
+    if (request.amount <= room) {
+      const refund = bookings.addHostRefund({
+        bookingId: id,
+        paymentId: payment.id,
+        amount: request.amount,
+        reason: request.reason,
+        byAccountId: account.id,
+      });
+      return { id: refund };
+    }
+  }
+  return OVER_PAID;
 }
 
 /** The new dates of a booking: a body with a `checkIn` and a `checkOut`, read as a range of nights. */
@@ -554,6 +643,36 @@ export function registerBookingRoutes(
       }
       throw error;
     }
+  });
+
+  // The refunds of a booking, the oldest first: its cancellation's, when it was cancelled, and each a host asked for. Its
+  // traveller, host, managers and viewers read them; anyone else is told there is no such booking.
+  api.get<{ Params: { id: string } }>('/bookings/:id/refunds', async (request, reply) => {
+    const account = accountOf(accounts, request.headers.authorization);
+    if (!account) {
+      return fail(reply, SIGN_IN_REQUIRED);
+    }
+    const booking = bookingSeenBy(bookings, listings, organisations, request.params.id, account);
+    if (!booking) {
+      return fail(reply, NO_SUCH_BOOKING);
+    }
+    return reply.code(200).send(bookings.refundsOf(booking.id));
+  });
+
+  // The host, or a manager of its organisation, refunds part or all of a booking's payment. The answer is the refund's id,
+  // and the refund is sent to the provider by the refunds job.
+  api.post<{ Params: { id: string } }>('/bookings/:id/refunds', async (request, reply) => {
+    const account = accountOf(accounts, request.headers.authorization);
+    if (!account) {
+      return fail(reply, SIGN_IN_REQUIRED);
+    }
+    const outcome = bookings.transaction(() =>
+      askHostRefund({ bookings, listings, organisations, payments }, account, request.params.id, request.body),
+    );
+    if (isProblem(outcome)) {
+      return fail(reply, outcome);
+    }
+    return reply.code(201).send({ id: outcome.id });
   });
 
   // The bookings of a listing, for its host, its managers and its viewers: a stranger sees none of them.

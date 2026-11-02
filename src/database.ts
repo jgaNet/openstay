@@ -263,9 +263,23 @@ export function openDatabase(path: string): DatabaseSync {
     );
     ${paymentsTable('payments')}
     CREATE INDEX IF NOT EXISTS payments_by_booking ON payments (booking_id);
-    -- A refund the provider was asked for, of a payment that succeeded for a booking that lapsed or was cancelled. Its
-    -- status is what the provider said last: pending until it says it succeeded or failed. A payment can have several.
+    -- A refund the provider was asked for, of a payment that succeeded. Its status is what the provider said last: pending
+    -- until it says it succeeded or failed. A payment can have several. A refund a host asked for names its host_refunds
+    -- row; the one a cancelled or lapsed booking owes names none.
     ${refundsTable('refunds')}
+    -- A refund a host asked for, of one payment of a booking that succeeded: any amount, with the reason the host gave and
+    -- the account that gave it. It is owed until the provider has a refund of it pending or succeeded (see the refunds).
+    CREATE TABLE IF NOT EXISTS host_refunds (
+      id TEXT PRIMARY KEY,
+      booking_id TEXT NOT NULL REFERENCES bookings(id),
+      payment_id TEXT NOT NULL REFERENCES payments(id),
+      amount INTEGER NOT NULL,
+      reason TEXT NOT NULL,
+      by_account_id TEXT NOT NULL REFERENCES accounts(id),
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS host_refunds_by_booking ON host_refunds (booking_id, created_at);
+    CREATE INDEX IF NOT EXISTS host_refunds_by_payment ON host_refunds (payment_id);
     -- A webhook event the payment provider sent, by its id, once it was handled. Its change is made in the same
     -- transaction that records it, so a delivery of an event already here changes nothing.
     CREATE TABLE IF NOT EXISTS webhook_events (
@@ -357,6 +371,8 @@ export function openDatabase(path: string): DatabaseSync {
     // A listing made before organisations belongs to none: the column is null until the host moves it into one.
     ['organisation_id', 'TEXT REFERENCES organisations(id)'],
   ]);
+  // A refund made before host refunds existed has no host refund: only a refund a host asked for names one.
+  addColumnsMissing('refunds', [['host_refund_id', 'TEXT REFERENCES host_refunds(id)']]);
   // A quote and a booking made before house rules existed show the defaults, the rules every listing had then.
   addColumnsMissing('quotes', [['house_rules', `TEXT NOT NULL DEFAULT '${JSON.stringify(DEFAULT_HOUSE_RULES)}'`]]);
   // A booking made before requests existed has no expiry: only a waiting request has one. One made before cancellations
