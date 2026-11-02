@@ -3,6 +3,7 @@ import { FastifyReply, FastifyRequest } from 'fastify';
 import { Module } from '@Architecture/Application';
 
 import { QuoteStayCommandEvent } from '@Contexts/Booking/Application/Commands/QuoteStay/QuoteStayCommandEvent';
+import { GetMyQuotesQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyQuotes/GetMyQuotesQueryHandler';
 import { GetQuoteQueryHandler } from '@Contexts/Booking/Application/Queries/GetQuote/GetQuoteQueryHandler';
 
 type QuoteBody = { listingId: string; checkIn: string; checkOut: string; guests: number };
@@ -20,6 +21,25 @@ export class FastifyQuoteController {
 
     const operation = req.executionContext.eventBus.publish(QuoteStayCommandEvent.set(req.body), req.executionContext);
     return reply.code(202).send({ operationId: operation.id });
+  }
+
+  /** The caller's quotes, the most recently given first, each with whether it is still valid; a caller nobody signed in is a 401. */
+  async listMine(req: FastifyRequest, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const result = await this.#module.getQuery(GetMyQuotesQueryHandler).handle({}, req.executionContext);
+    if (result.isFailure()) return reply.code(401).send({ message: result.error.message });
+
+    return result.data.map(quote => ({
+      id: quote.id,
+      listingId: quote.listingId,
+      checkIn: quote.checkIn,
+      checkOut: quote.checkOut,
+      guests: quote.guests,
+      total: quote.total,
+      validUntil: quote.validUntil,
+      valid: quote.valid,
+    }));
   }
 
   /** A caller nobody signed in is a 401; a quote its caller did not ask for is a 404, the same as one that is not there. The answer leaves out the traveller. */

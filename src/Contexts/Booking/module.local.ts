@@ -44,6 +44,8 @@ import { GetHostBookingsQueryHandler } from '@Contexts/Booking/Application/Queri
 import { GetHostOccupancyQueryHandler } from '@Contexts/Booking/Application/Queries/GetHostOccupancy/GetHostOccupancyQueryHandler';
 import { GetCalendarQueryHandler } from '@Contexts/Booking/Application/Queries/GetCalendar/GetCalendarQueryHandler';
 import { GetQuoteQueryHandler } from '@Contexts/Booking/Application/Queries/GetQuote/GetQuoteQueryHandler';
+import { GetMyQuotesQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyQuotes/GetMyQuotesQueryHandler';
+import { GetBookingConditionsQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingConditions/GetBookingConditionsQueryHandler';
 import { SearchListingsQueryHandler } from '@Contexts/Booking/Application/Queries/SearchListings/SearchListingsQueryHandler';
 import { SqliteBookingQueries } from '@Contexts/Booking/Infrastructure/SqliteBookingQueries';
 import { SqliteBookings } from '@Contexts/Booking/Infrastructure/SqliteBookings';
@@ -65,6 +67,8 @@ import { SqliteQuotes } from '@Contexts/Booking/Infrastructure/SqliteQuotes';
  * Notifications context tells the host of it (docs/adr/0012-a-booking-owes-its-host-one-notice-sent-until-accepted.md).
  * A traveller holds nights for `holdTtlSeconds`: the calendar takes them for everyone but the traveller, and a booking of
  * theirs that shares a night uses the hold up (docs/adr/0023-a-hold-takes-its-nights-for-everyone-but-its-traveller.md).
+ * A booking's conditions are kept as versions, one for each change of dates, and a traveller lists their quotes with whether each is still valid
+ * (docs/adr/0028-a-booking-keeps-each-version-of-its-conditions-and-a-traveller-lists-their-quotes.md).
  * A host's dashboard reads the bookings of all their listings and each listing's occupancy over a range of nights; who is
  * a host is asked of Accounts through `hosts`, and the listings come through `listingTerms` (docs/adr/0024-a-host-reads-the-bookings-and-occupancy-of-their-listings.md).
  */
@@ -95,6 +99,7 @@ export function bookingWiring(
   const quotes = new SqliteQuotes(database);
   const bookings = new SqliteBookings(database);
   const bookingQueries = new SqliteBookingQueries(database);
+  const quoteQueries = new SqliteQuoteQueries(database);
 
   return new Module({
     name: 'Booking',
@@ -161,9 +166,11 @@ export function bookingWiring(
     queries: [
       new SearchListingsQueryHandler(listingTerms, new CalendarsOfListings(calendars)),
       new GetCalendarQueryHandler(listingTerms, calendars, collaborators),
-      new GetQuoteQueryHandler(new SqliteQuoteQueries(database)),
+      new GetQuoteQueryHandler(quoteQueries),
+      new GetMyQuotesQueryHandler(quoteQueries),
       new GetBookingQueryHandler(bookingQueries, contacts, listingTerms, collaborators),
       new GetBookingHistoryQueryHandler(bookingQueries, listingTerms, collaborators),
+      new GetBookingConditionsQueryHandler(bookingQueries, listingTerms, collaborators),
       new GetMyBookingsQueryHandler(bookingQueries),
       new GetListingBookingsQueryHandler(bookingQueries, listingTerms, collaborators),
       new GetMyHoldsQueryHandler(new SqliteHoldQueries(database)),

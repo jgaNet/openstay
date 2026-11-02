@@ -28,6 +28,7 @@ import {
 } from './BookingExceptions';
 import { BookingHistoryStatus, BookingStatus } from './BookingReadModels';
 import { IdempotencyKey } from './IdempotencyKey';
+import { ConditionsVersion, ConditionsVersionSnapshot } from './ConditionsVersion';
 import { CancelledBy, refundableOf } from './Refund';
 
 /** What a booking needs of the listing as it is when it is made: plain values, read through Booking's port. */
@@ -79,6 +80,8 @@ export interface BookingSnapshot {
   expiresAt: string | null;
   /** Set once a confirmed booking is cancelled; null for any other booking. */
   cancellation: Cancellation | null;
+  /** Every version of the conditions the booking was under, oldest first: the first is its own (ADR 28). */
+  conditions: ConditionsVersionSnapshot[];
   version: number;
 }
 
@@ -95,13 +98,23 @@ export function statusAt(status: BookingStatus, expiresAt: string | null, at: Da
  * they sent one, so that the same request sent twice answers the same booking.
  */
 export class Booking extends AggregateRoot {
-  #snapshot: Omit<BookingSnapshot, 'id' | 'version'>;
+  #snapshot: Omit<BookingSnapshot, 'id' | 'version' | 'conditions'>;
+  /** Every version of the conditions, oldest first: the stored ones, and the ones begun since. */
+  #conditions: ConditionsVersion[];
+  /** The versions begun since the booking was read or made, which the repository stores. */
+  #newConditions: ConditionsVersion[] = [];
   /** The changes of state made since the booking was read or made, in the order they happened. */
   #changes: BookingChange[] = [];
 
-  private constructor(id: Id, snapshot: Omit<BookingSnapshot, 'id' | 'version'>, version: number) {
+  private constructor(
+    id: Id,
+    snapshot: Omit<BookingSnapshot, 'id' | 'version' | 'conditions'>,
+    conditions: ConditionsVersion[],
+    version: number,
+  ) {
     super(id, version);
     this.#snapshot = snapshot;
+    this.#conditions = conditions;
   }
 
   /**
@@ -152,6 +165,7 @@ export class Booking extends AggregateRoot {
         expiresAt: expiresAt ? expiresAt.toISOString() : null,
         cancellation: null,
       },
+      [],
       0,
     );
     const stay = {
@@ -167,6 +181,7 @@ export class Booking extends AggregateRoot {
       by: requested ? traveller.value : null,
       at: at.toISOString(),
     });
+    booking.#begin(traveller.value, at.toISOString());
     if (expiresAt) {
       booking.record(BookingRequestedEvent.set({ ...stay, expiresAt: expiresAt.toISOString() }));
     } else {
@@ -177,8 +192,13 @@ export class Booking extends AggregateRoot {
 
   /** Rebuilds a booking from storage. It records nothing: a stored booking is not a new fact. */
   static fromSnapshot(snapshot: BookingSnapshot): Booking {
-    const { id, version, ...rest } = snapshot;
-    return new Booking(new Id(id), { ...rest, lines: rest.lines.map(line => ({ ...line })) }, version);
+    const { id, version, conditions, ...rest } = snapshot;
+    return new Booking(
+      new Id(id),
+      { ...rest, lines: rest.lines.map(line => ({ ...line })) },
+      conditions.map(condition => new ConditionsVersion(condition)),
+      version,
+    );
   }
 
   get id(): string {
@@ -307,6 +327,7 @@ export class Booking extends AggregateRoot {
     if (may.isFailure()) return may;
 
     this.#snapshot = { ...this.#snapshot, checkIn, checkOut, lines: lines.map(line => ({ ...line })) };
+    this.#begin(by.value, at.toISOString());
     this.#changes.push({ status: 'changed', by: by.value, at: at.toISOString() });
     this.record(
       BookingDatesChangedEvent.set({
@@ -338,14 +359,40 @@ export class Booking extends AggregateRoot {
     return this.#changes.map(change => ({ ...change }));
   }
 
+  /** The versions of the conditions begun since the booking was read or made, oldest first, for the repository to store. */
+  newConditions(): ConditionsVersionSnapshot[] {
+    return this.#newConditions.map(condition => condition.toSnapshot());
+  }
+
   toSnapshot(): BookingSnapshot {
     return {
       id: this._id.value,
       ...this.#snapshot,
       lines: this.#snapshot.lines.map(line => ({ ...line })),
       cancellation: this.#snapshot.cancellation ? { ...this.#snapshot.cancellation } : null,
+      conditions: this.#conditions.map(condition => condition.toSnapshot()),
       version: this.version,
     };
+  }
+
+  /**
+   * Begins a version of the conditions as the booking now stands: the first when it is made, and one more with each
+   * change of dates. Called after the booking's own state is set, so the version is what the booking now is.
+   */
+  #begin(by: string, since: string) {
+    const condition = new ConditionsVersion({
+      version: this.#conditions.length + 1,
+      since,
+      by,
+      checkIn: this.#snapshot.checkIn,
+      checkOut: this.#snapshot.checkOut,
+      guests: this.#snapshot.guests,
+      lines: this.#snapshot.lines,
+      cancellationPolicy: this.#snapshot.cancellationPolicy,
+      houseRules: this.#snapshot.houseRules,
+    });
+    this.#conditions.push(condition);
+    this.#newConditions.push(condition);
   }
 
   /** Only the host of the listing decides, and only a request still waiting for its decision, in time. */

@@ -163,6 +163,47 @@ export const GetBookingHistoryResSchema = {
   404: { ...RefusedSchema, description: 'No booking the caller may read has that id' },
 } as const;
 
+/** One version of a booking's conditions: the conditions it was under, from `since`, brought by `by` (ADR 28). */
+const ConditionsVersionSchema = {
+  type: 'object',
+  required: [
+    'version',
+    'since',
+    'by',
+    'checkIn',
+    'checkOut',
+    'guests',
+    'lines',
+    'total',
+    'cancellationPolicy',
+    'houseRules',
+  ],
+  properties: {
+    version: {
+      type: 'integer',
+      description: "From 1: the booking's own conditions, then one more for each change of dates",
+    },
+    since: { type: 'string', description: 'When this version began, an ISO instant' },
+    by: {
+      type: 'string',
+      description: 'The account that brought it: the traveller who booked, or who changed the dates',
+    },
+    checkIn: { type: 'string' },
+    checkOut: { type: 'string' },
+    guests: { type: 'number' },
+    lines: { type: 'array', items: LineSchema },
+    total: { type: 'number' },
+    cancellationPolicy: { type: 'string' },
+    houseRules: HouseRulesSchema,
+  },
+} as const;
+
+export const GetBookingConditionsResSchema = {
+  200: { type: 'array', items: ConditionsVersionSchema, description: 'Every version, oldest first' },
+  401: RefusedSchema,
+  404: { ...RefusedSchema, description: 'No booking the caller may read has that id' },
+} as const;
+
 export const GetBookingResSchema = {
   200: BookingSchema,
   401: RefusedSchema,

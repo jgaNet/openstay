@@ -2,6 +2,7 @@ import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDataba
 
 import { statusAt } from '@Contexts/Booking/Domain/Booking/Booking';
 import {
+  BookingConditionsView,
   BookingHistoryEntry,
   BookingHistoryStatus,
   BookingHistoryView,
@@ -10,7 +11,7 @@ import {
 import { IBookingQueries } from '@Contexts/Booking/Domain/Booking/Ports/IBookingQueries';
 import { HouseRules, QuoteLine, totalOf } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
 
-import { BookingRow } from './SqliteBookings';
+import { BookingRow, conditionsOf } from './SqliteBookings';
 
 /** The bookings' read models, read from the table the bookings are written to. Created by SqliteBookings. */
 export class SqliteBookingQueries implements IBookingQueries {
@@ -43,6 +44,20 @@ export class SqliteBookingQueries implements IBookingQueries {
       entries.push({ status: 'expired', by: null, at: row.expires_at as string });
     }
     return { travellerId: row.traveller_id, hostId: row.host_id, entries };
+  }
+
+  /** The conditions as stored, every version oldest first, each with its total. A version is never changed once stored (ADR 28). */
+  async findConditions(id: string): Promise<BookingConditionsView | null> {
+    const { connection } = this.database;
+    const row = connection.prepare('SELECT * FROM bookings WHERE id = ?').get(id) as BookingRow | undefined;
+    if (!row) return null;
+
+    return {
+      listingId: row.listing_id,
+      travellerId: row.traveller_id,
+      hostId: row.host_id,
+      versions: conditionsOf(this.database, id).map(version => ({ ...version, total: totalOf(version.lines) })),
+    };
   }
 
   async findByTraveller(travellerId: string): Promise<BookingView[]> {

@@ -3,6 +3,7 @@ import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDataba
 
 import { Booking, BookingChange, BookingSnapshot } from '@Contexts/Booking/Domain/Booking/Booking';
 import { BookingStatus } from '@Contexts/Booking/Domain/Booking/BookingReadModels';
+import { ConditionsVersionSnapshot } from '@Contexts/Booking/Domain/Booking/ConditionsVersion';
 import { IBookingRepository } from '@Contexts/Booking/Domain/Booking/Ports/IBookingRepository';
 import { HouseRules, QuoteLine } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
 
@@ -93,6 +94,79 @@ const HISTORY_BACKFILL = `
   FROM bookings;
 `;
 
+/**
+ * Every version of a booking's conditions: the dates, guests, lines, policy and house rules it was under, from `since`, by
+ * the account `by_account`. Written with the booking, in the same transaction, and never changed (ADR 28).
+ */
+export const CONDITIONS_SCHEMA = `
+  CREATE TABLE IF NOT EXISTS booking_conditions (
+    booking_id TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    since TEXT NOT NULL,
+    by_account TEXT NOT NULL,
+    check_in TEXT NOT NULL,
+    check_out TEXT NOT NULL,
+    guests INTEGER NOT NULL,
+    cancellation_policy TEXT NOT NULL,
+    house_rules_json TEXT NOT NULL,
+    lines_json TEXT NOT NULL,
+    PRIMARY KEY (booking_id, version)
+  );
+`;
+
+/**
+ * The conditions came after the bookings: each booking made before them gets one version, the conditions it stands on
+ * now, from when it was last changed (the last `changed` step of its history, by the traveller who changed it), or, for a
+ * booking never changed, from when it was made, by its traveller. A booking changed before this feature has no version
+ * from before that change: the store kept the new dates only, not the old ones (ADR 28). Run once, when the table is created.
+ */
+const CONDITIONS_BACKFILL = `
+  INSERT INTO booking_conditions (booking_id, version, since, by_account, check_in, check_out, guests, cancellation_policy, house_rules_json, lines_json)
+  SELECT
+    b.id,
+    1,
+    COALESCE((SELECT h.at FROM booking_history h WHERE h.booking_id = b.id AND h.status = 'changed' ORDER BY h.rowid DESC LIMIT 1), b.made_at),
+    COALESCE((SELECT h.by_account FROM booking_history h WHERE h.booking_id = b.id AND h.status = 'changed' ORDER BY h.rowid DESC LIMIT 1), b.traveller_id),
+    b.check_in,
+    b.check_out,
+    b.guests,
+    b.cancellation_policy,
+    b.house_rules_json,
+    b.lines_json
+  FROM bookings b;
+`;
+
+export type ConditionsRow = {
+  booking_id: string;
+  version: number;
+  since: string;
+  by_account: string;
+  check_in: string;
+  check_out: string;
+  guests: number;
+  cancellation_policy: string;
+  house_rules_json: string;
+  lines_json: string;
+};
+
+/** The versions of one booking's conditions as stored, oldest first. Shared by the repository and the queries. */
+export function conditionsOf(database: SqliteDatabase, bookingId: string): ConditionsVersionSnapshot[] {
+  const rows = database.connection
+    .prepare('SELECT * FROM booking_conditions WHERE booking_id = ? ORDER BY version ASC')
+    .all(bookingId) as ConditionsRow[];
+  return rows.map(row => ({
+    version: row.version,
+    since: row.since,
+    by: row.by_account,
+    checkIn: row.check_in,
+    checkOut: row.check_out,
+    guests: row.guests,
+    lines: JSON.parse(row.lines_json) as QuoteLine[],
+    cancellationPolicy: row.cancellation_policy,
+    houseRules: JSON.parse(row.house_rules_json) as HouseRules,
+  }));
+}
+
 export type BookingRow = {
   id: string;
   listing_id: string;
@@ -133,19 +207,24 @@ export class SqliteBookings implements IBookingRepository {
       .get();
     connection.exec(HISTORY_SCHEMA);
     if (!hadHistory) connection.exec(HISTORY_BACKFILL);
+    const hadConditions = connection
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'booking_conditions'")
+      .get();
+    connection.exec(CONDITIONS_SCHEMA);
+    if (!hadConditions) connection.exec(CONDITIONS_BACKFILL);
   }
 
   async findById(id: string): Promise<Booking | null> {
     const row = this.database.connection.prepare('SELECT * FROM bookings WHERE id = ?').get(id) as
       BookingRow | undefined;
-    return row ? Booking.fromSnapshot(toSnapshot(row)) : null;
+    return row ? this.#booking(row) : null;
   }
 
   async findByTravellerAndKey(travellerId: string, key: string): Promise<Booking | null> {
     const row = this.database.connection
       .prepare('SELECT * FROM bookings WHERE traveller_id = ? AND idempotency_key = ?')
       .get(travellerId, key) as BookingRow | undefined;
-    return row ? Booking.fromSnapshot(toSnapshot(row)) : null;
+    return row ? this.#booking(row) : null;
   }
 
   async findRequestsPastTime(at: Date, limit: number): Promise<Booking[]> {
@@ -157,7 +236,7 @@ export class SqliteBookings implements IBookingRepository {
           LIMIT ?`,
       )
       .all(at.toISOString(), limit) as BookingRow[];
-    return rows.map(row => Booking.fromSnapshot(toSnapshot(row)));
+    return rows.map(row => this.#booking(row));
   }
 
   async save(booking: Booking): Promise<IResult<undefined>> {
@@ -195,6 +274,7 @@ export class SqliteBookings implements IBookingRepository {
         throw error;
       }
       this.#writeChanges(s.id, booking.changes());
+      this.#writeConditions(s.id, booking.newConditions());
       return Result.ok();
     }
 
@@ -220,7 +300,12 @@ export class SqliteBookings implements IBookingRepository {
       );
     if (changes === 0) return conflict('The booking changed since it was read');
     this.#writeChanges(s.id, booking.changes());
+    this.#writeConditions(s.id, booking.newConditions());
     return Result.ok();
+  }
+
+  #booking(row: BookingRow): Booking {
+    return Booking.fromSnapshot(toSnapshot(row, conditionsOf(this.database, row.id)));
   }
 
   #writeChanges(bookingId: string, changes: BookingChange[]) {
@@ -229,9 +314,31 @@ export class SqliteBookings implements IBookingRepository {
     );
     for (const change of changes) insert.run(bookingId, change.status, change.by, change.at);
   }
+
+  /** The versions begun since the booking was read or made: stored once each, never changed after. */
+  #writeConditions(bookingId: string, versions: ConditionsVersionSnapshot[]) {
+    const insert = this.database.connection.prepare(
+      `INSERT INTO booking_conditions (booking_id, version, since, by_account, check_in, check_out, guests, cancellation_policy, house_rules_json, lines_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    for (const v of versions) {
+      insert.run(
+        bookingId,
+        v.version,
+        v.since,
+        v.by,
+        v.checkIn,
+        v.checkOut,
+        v.guests,
+        v.cancellationPolicy,
+        JSON.stringify(v.houseRules),
+        JSON.stringify(v.lines),
+      );
+    }
+  }
 }
 
-function toSnapshot(row: BookingRow): BookingSnapshot {
+function toSnapshot(row: BookingRow, conditions: ConditionsVersionSnapshot[]): BookingSnapshot {
   return {
     id: row.id,
     listingId: row.listing_id,
@@ -251,6 +358,7 @@ function toSnapshot(row: BookingRow): BookingSnapshot {
       row.cancelled_by === null || row.cancelled_at === null || row.refundable === null
         ? null
         : { by: row.cancelled_by, at: row.cancelled_at, refundable: row.refundable },
+    conditions,
     version: row.version,
   };
 }

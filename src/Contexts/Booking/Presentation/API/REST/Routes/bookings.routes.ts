@@ -10,6 +10,7 @@ import {
   ChangeBookingDatesBodySchema,
   ChangeBookingDatesResSchema,
   DecideBookingRequestResSchema,
+  GetBookingConditionsResSchema,
   GetBookingHistoryResSchema,
   GetBookingResSchema,
   ListBookingsResSchema,
@@ -69,6 +70,12 @@ export const bookingRoutes = function (
     '/bookings/:id/history',
     { schema: { tags: ['bookings'], response: GetBookingHistoryResSchema } },
     controller.getHistory.bind(controller),
+  );
+
+  fastify.get(
+    '/bookings/:id/conditions',
+    { schema: { tags: ['bookings'], response: GetBookingConditionsResSchema } },
+    controller.getConditions.bind(controller),
   );
 
   fastify.get(

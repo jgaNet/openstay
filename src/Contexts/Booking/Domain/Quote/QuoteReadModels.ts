@@ -43,3 +43,16 @@ export interface QuoteView {
 export function totalOf(lines: QuoteLine[]): number {
   return lines.reduce((sum, line) => sum + line.amount, 0);
 }
+
+/**
+ * Whether a quote is still valid at `at`: it is not past its `validUntil`, whether or not it was booked. The same rule
+ * that refuses to book an expired quote (`Booking.book`), so a list and a booking agree on what expired means.
+ */
+export function isValidAt(validUntil: string, at: Date): boolean {
+  return new Date(validUntil).getTime() > at.getTime();
+}
+
+/** A quote in a traveller's list of their quotes, with whether it is still valid at the time the list was read. */
+export interface MyQuoteView extends QuoteView {
+  valid: boolean;
+}

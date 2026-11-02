@@ -53,6 +53,27 @@ const LineSchema = {
   },
 } as const;
 
+/** A quote in the caller's list: its stay and total, when it stops being valid, and whether it is still valid (ADR 28). */
+const MyQuoteSchema = {
+  type: 'object',
+  required: ['id', 'listingId', 'checkIn', 'checkOut', 'guests', 'total', 'validUntil', 'valid'],
+  properties: {
+    id: { type: 'string' },
+    listingId: { type: 'string' },
+    checkIn: { type: 'string' },
+    checkOut: { type: 'string' },
+    guests: { type: 'number' },
+    total: { type: 'number' },
+    validUntil: { type: 'string', description: 'When the quote stops being valid, an ISO instant' },
+    valid: { type: 'boolean', description: 'Not past its validUntil, booked or not' },
+  },
+} as const;
+
+export const GetMyQuotesResSchema = {
+  200: { type: 'array', items: MyQuoteSchema, description: 'The most recently given first' },
+  401: RefusedSchema,
+} as const;
+
 export const GetQuoteResSchema = {
   200: {
     type: 'object',

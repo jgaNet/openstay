@@ -23,6 +23,7 @@ export const QUOTES_SCHEMA = `
     valid_until TEXT NOT NULL,
     version INTEGER NOT NULL
   );
+  CREATE INDEX IF NOT EXISTS quotes_by_traveller ON quotes (traveller_id);
 `;
 
 /** The house rules came after the first quotes: a quote made before them gets the unset rules. */

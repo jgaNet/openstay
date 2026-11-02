@@ -1,4 +1,8 @@
-import { BookingHistoryView, BookingView } from '@Contexts/Booking/Domain/Booking/BookingReadModels';
+import {
+  BookingConditionsView,
+  BookingHistoryView,
+  BookingView,
+} from '@Contexts/Booking/Domain/Booking/BookingReadModels';
 
 /** The bookings as read models, for the screens. Never an aggregate. Each list is the most recently made first. */
 export interface IBookingQueries {
@@ -6,6 +10,8 @@ export interface IBookingQueries {
   findView(id: string): Promise<BookingView | null>;
   /** The history of the booking with this id, oldest first, or null when there is none. */
   findHistory(id: string): Promise<BookingHistoryView | null>;
+  /** The conditions of the booking with this id, every version oldest first, or null when there is none. */
+  findConditions(id: string): Promise<BookingConditionsView | null>;
   findByTraveller(travellerId: string): Promise<BookingView[]>;
   findByListing(listingId: string): Promise<BookingView[]>;
   /**

@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: conditions-history
 intent: Both sides of a booking read every version of the conditions it was under, and a traveller lists their quotes.
-done: false
+done: true
 hotSpots:
 - question: Where do the versions live?
   decision: 'Child entities of the Booking (ConditionsVersion): few, written with the booking, never changed; the first when

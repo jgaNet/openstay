@@ -9,6 +9,7 @@ import { CancelBookingCommandEvent } from '@Contexts/Booking/Application/Command
 import { ChangeBookingDatesCommandEvent } from '@Contexts/Booking/Application/Commands/ChangeBookingDates/ChangeBookingDatesCommandEvent';
 import { DeclineBookingRequestCommandEvent } from '@Contexts/Booking/Application/Commands/DeclineBookingRequest/DeclineBookingRequestCommandEvent';
 import { GetBookingQueryHandler } from '@Contexts/Booking/Application/Queries/GetBooking/GetBookingQueryHandler';
+import { GetBookingConditionsQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingConditions/GetBookingConditionsQueryHandler';
 import { GetBookingHistoryQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingHistory/GetBookingHistoryQueryHandler';
 import { GetListingBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetListingBookings/GetListingBookingsQueryHandler';
 import { GetMyBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyBookings/GetMyBookingsQueryHandler';
@@ -102,6 +103,16 @@ export class FastifyBookingController {
 
     const result = await this.#module
       .getQuery(GetBookingHistoryQueryHandler)
+      .handle({ bookingId: req.params.id }, req.executionContext);
+    return this.#answer(result, reply);
+  }
+
+  /** The traveller who made the booking, its listing's host and the members of its organisation read every version of its conditions; to anyone else it is a 404. */
+  async getConditions(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const result = await this.#module
+      .getQuery(GetBookingConditionsQueryHandler)
       .handle({ bookingId: req.params.id }, req.executionContext);
     return this.#answer(result, reply);
   }

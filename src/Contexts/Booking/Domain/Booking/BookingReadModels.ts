@@ -58,6 +58,32 @@ export interface BookingHistoryEntry {
   at: string;
 }
 
+/**
+ * One version of a booking's conditions as a screen reads it: the conditions it was under, from `since`, brought by `by`
+ * (the traveller who booked, or the traveller who changed the dates). Never changed once it is there (ADR 28).
+ */
+export interface ConditionsVersionView {
+  version: number;
+  since: string;
+  by: string;
+  checkIn: string;
+  checkOut: string;
+  guests: number;
+  lines: QuoteLine[];
+  total: number;
+  cancellationPolicy: string;
+  houseRules: HouseRules;
+}
+
+/** A booking's conditions with the parties that may read them. */
+export interface BookingConditionsView {
+  listingId: string;
+  travellerId: string;
+  hostId: string;
+  /** Oldest first, from version 1. */
+  versions: ConditionsVersionView[];
+}
+
 /** A booking's history with the parties that may read it. */
 export interface BookingHistoryView {
   travellerId: string;
