@@ -22,6 +22,8 @@ contexts:
   - Listings
   - Booking
   - Notifications
+  - Payments
+  - Pricing
 contexts_tree:
   alias: '@Contexts'
   path: src/Contexts
