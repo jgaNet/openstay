@@ -1,0 +1,57 @@
+import { FastifyReply, FastifyRequest } from 'fastify';
+
+import {
+  ApplyProviderWebhookCommandEvent,
+  ProviderEvent,
+} from '@Contexts/Payments/Application/Commands/ApplyProviderWebhook/ApplyProviderWebhookCommandEvent';
+import { IWebhookSignatures } from '@Contexts/Payments/Application/Ports/IWebhookSignatures';
+
+/**
+ * The provider's webhooks over HTTP (docs/adr/0031). A body whose signature does not match is refused with 400 and changes
+ * nothing; a valid one is applied, and answered 200 once it is applied or ignored. A failure to apply it is a 500, so the
+ * provider sends it again.
+ */
+export class FastifyWebhookController {
+  #signatures: IWebhookSignatures;
+
+  constructor({ signatures }: { signatures: IWebhookSignatures }) {
+    this.#signatures = signatures;
+  }
+
+  async receive(req: FastifyRequest<{ Body: string }>, reply: FastifyReply) {
+    const rawBody = typeof req.body === 'string' ? req.body : '';
+    const signature = req.headers['provider-signature'];
+    if (!this.#signatures.verify(rawBody, typeof signature === 'string' ? signature : undefined, new Date())) {
+      return reply.code(400).send({ message: 'The signature does not match, is missing or is too old' });
+    }
+
+    const event = parseProviderEvent(rawBody);
+    if (!event) return reply.code(400).send({ message: 'The body is not an event of the provider' });
+
+    const operation = req.executionContext.eventBus.publish(
+      ApplyProviderWebhookCommandEvent.set(event),
+      req.executionContext,
+    );
+    const applied = await operation.settled;
+    if (applied === false) {
+      return reply.code(500).send({ message: 'The event could not be applied; the provider will send it again' });
+    }
+    return reply.code(200).send({ received: true });
+  }
+}
+
+/** The body as the provider words an event: an id, a type and the object it is about. Anything else is not an event. */
+function parseProviderEvent(rawBody: string): ProviderEvent | null {
+  let body: unknown;
+  try {
+    body = JSON.parse(rawBody);
+  } catch {
+    return null;
+  }
+  if (typeof body !== 'object' || body === null) return null;
+
+  const { id, type, created, data } = body as Record<string, unknown>;
+  if (typeof id !== 'string' || id === '' || typeof type !== 'string') return null;
+  if (typeof data !== 'object' || data === null) return null;
+  return { id, type, created: Number(created), data: data as Record<string, unknown> };
+}

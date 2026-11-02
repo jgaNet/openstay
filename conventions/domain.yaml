@@ -253,10 +253,10 @@ relationships:
     downstream: Payments
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port
-    planned: true
     why: >-
-      Only administrators reconcile, and only a host has a payout account; both are Accounts' facts, asked
-      through ports Payments owns (J4 session, U6).
+      Only a host has a payout account, and only Accounts knows who is a host: Payments asks it in its own words,
+      through a port it owns (IHosts), answered from Accounts' read model (J4 session, U6; ADR 31). Administrators'
+      reconciliation is asked the same way when its own feature carries it.
   - upstream: Pricing
     downstream: Booking
     patterns: [customer-supplier, anti-corruption-layer]

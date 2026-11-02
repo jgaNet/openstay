@@ -10,7 +10,12 @@ import { listingsWiring } from '@Contexts/Listings/module.local';
 import { SqliteListingQueries } from '@Contexts/Listings/Infrastructure/SqliteListingQueries';
 import { bookingWiring } from '@Contexts/Booking/module.local';
 import { notificationsWiring } from '@Contexts/Notifications/module.local';
-import { localPaymentsModule } from '@Contexts/Payments/module.local';
+import { paymentsWiring } from '@Contexts/Payments/module.local';
+import { AccountsHosts as PaymentsAccountsHosts } from '@Contexts/Payments/Infrastructure/AccountsHosts';
+import { HttpPaymentProvider } from '@Contexts/Payments/Infrastructure/HttpPaymentProvider';
+import { NoPaymentProvider } from '@Contexts/Payments/Infrastructure/NoPaymentProvider';
+import { payoutRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/payouts.routes';
+import { webhookRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/webhooks.routes';
 import { localPricingModule } from '@Contexts/Pricing/module.local';
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
 import { accountRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/accounts.routes';
@@ -70,6 +75,9 @@ export async function createApplication({
   requestTtlSeconds = Number(process.env.BOOKING_REQUEST_TTL_SECONDS || 86400),
   holdTtlSeconds = Number(process.env.HOLD_TTL_SECONDS || 900),
   notifyUrl = process.env.NOTIFY_URL || undefined,
+  paymentProviderUrl = process.env.PAYMENT_PROVIDER_URL || undefined,
+  paymentProviderKey = process.env.PAYMENT_PROVIDER_KEY || '',
+  paymentWebhookSecret = process.env.PAYMENT_WEBHOOK_SECRET || undefined,
 }: {
   logger?: Logger;
   apiPrefix?: string;
@@ -80,6 +88,9 @@ export async function createApplication({
   requestTtlSeconds?: number;
   holdTtlSeconds?: number;
   notifyUrl?: string;
+  paymentProviderUrl?: string;
+  paymentProviderKey?: string;
+  paymentWebhookSecret?: string;
 } = {}): Promise<FastifyApplication> {
   const database = new SqliteDatabase(databasePath);
   const tracker = trackerWiring(database);
@@ -102,6 +113,14 @@ export async function createApplication({
     requestTtlSeconds,
     holdTtlSeconds,
   );
+  // Payments believes the provider, and asks Accounts whether the caller is a host (docs/adr/0031). Without a provider URL
+  // it is wired all the same: what needs the provider is refused, and the rest runs as before.
+  const payments = paymentsWiring(
+    database,
+    new PaymentsAccountsHosts(accounts.accountQueries),
+    paymentProviderUrl ? new HttpPaymentProvider(paymentProviderUrl, paymentProviderKey) : new NoPaymentProvider(),
+    paymentWebhookSecret,
+  );
   // Without an outside notification service there is no Notifications context: nothing is owed, stored or sent.
   const notifications = notifyUrl ? notificationsWiring(database, notifyUrl) : undefined;
 
@@ -118,7 +137,7 @@ export async function createApplication({
     .registerModule(accounts.module)
     .registerModule(listings.module)
     .registerModule(booking)
-    .registerModule(localPaymentsModule)
+    .registerModule(payments.module)
     .registerModule(localPricingModule)
     .registerRoutes('/operations', operationRoutes, { operationsModule: tracker.module })
     .registerRoutes('/', accountRoutes, { accountsModule: accounts.module })
@@ -130,7 +149,9 @@ export async function createApplication({
     .registerRoutes('/', quoteRoutes, { bookingModule: booking })
     .registerRoutes('/', holdRoutes, { bookingModule: booking })
     .registerRoutes('/', bookingRoutes, { bookingModule: booking })
-    .registerRoutes('/', hostRoutes, { bookingModule: booking });
+    .registerRoutes('/', hostRoutes, { bookingModule: booking })
+    .registerRoutes('/', payoutRoutes, { paymentsModule: payments.module })
+    .registerRoutes('/', webhookRoutes, { webhookSignatures: payments.webhookSignatures });
 
   // The sweep sends its command on a timer, as nobody: the Tracker records each run like any operation. The timer does not
   // keep the process alive, and it is stopped before the file is closed.

@@ -34,6 +34,7 @@ why, what it costs, and when to revisit it.
 | [27](0027-collaborators-are-read-when-the-command-runs.md) | Members of an organisation are Accounts' facts, and what they may do on a listing is read when the command runs |
 | [29](0029-the-j4-session-payments-and-pricing.md) | Money becomes a context, and pricing will |
 | [30](0030-the-routes-under-hosts-me-act-for-the-host-alone.md) | The bulk routes under `/hosts/me` act for the host alone, and a manager changes each listing through its own route |
+| [31](0031-a-host-has-one-payout-account-and-only-the-provider-moves-it.md) | A host has one payout account, opened with the provider, and only the provider's word moves it |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link
