@@ -8,7 +8,7 @@ import { HttpError } from '../http';
 import { accessToListing } from '../organisations/access';
 import type { EventApplier } from './webhook-events';
 import type { PaymentProvider, ProviderRefund } from './provider';
-import type { ProviderEvent } from './webhooks';
+import { eventTime, type ProviderEvent } from './webhooks';
 
 /** The refund events the provider sends: a refund OpenStay asked for succeeded or failed. */
 const REFUND_EVENTS = ['refund.succeeded', 'refund.failed'];
@@ -181,13 +181,16 @@ export class Refunds implements EventApplier {
       return;
     }
     const status = event.type === 'refund.succeeded' ? 'succeeded' : 'failed';
+    const settledAt = eventTime(event);
     const known = this.database.prepare('SELECT id, status FROM refunds WHERE provider_id = ?').get(id) as
       { id: string; status: string } | undefined;
     if (known !== undefined) {
       if (known.status !== 'pending') {
         return;
       }
-      this.database.prepare('UPDATE refunds SET status = ? WHERE id = ?').run(status, known.id);
+      this.database
+        .prepare('UPDATE refunds SET status = ?, settled_at = ? WHERE id = ?')
+        .run(status, settledAt, known.id);
       if (status === 'failed') {
         this.requestAgainIfHost(known.id);
       }
@@ -195,10 +198,10 @@ export class Refunds implements EventApplier {
     }
     this.database
       .prepare(
-        `INSERT INTO refunds (id, provider_id, payment_id, booking_id, amount, reason, by_account_id, status, attempts, created_at)
-         SELECT ?, ?, p.id, p.booking_id, ?, NULL, NULL, ?, 0, ? FROM payments AS p WHERE p.id = ? AND p.booking_id = ?`,
+        `INSERT INTO refunds (id, provider_id, payment_id, booking_id, amount, reason, by_account_id, status, attempts, created_at, settled_at)
+         SELECT ?, ?, p.id, p.booking_id, ?, NULL, NULL, ?, 0, ?, ? FROM payments AS p WHERE p.id = ? AND p.booking_id = ?`,
       )
-      .run(id, id, amount, status, new Date().toISOString(), payment, reference);
+      .run(id, id, amount, status, new Date().toISOString(), settledAt, payment, reference);
   }
 
   /**
@@ -321,16 +324,20 @@ export class Refunds implements EventApplier {
    * that refund's status is the one kept, and it is replaced by the refund asked for, which keeps who asked for it and why.
    */
   private accept(refundId: string, refund: ProviderRefund): void {
-    const reported = this.database.prepare('SELECT id, status FROM refunds WHERE provider_id = ?').get(refund.id) as
-      { id: string; status: string } | undefined;
+    const reported = this.database
+      .prepare('SELECT id, status, settled_at FROM refunds WHERE provider_id = ?')
+      .get(refund.id) as { id: string; status: string; settled_at: string | null } | undefined;
     let status: string = refund.status;
+    // A final status the provider gave in its answer is settled now; one a webhook gave keeps the webhook's time.
+    let settledAt = status === 'pending' ? null : new Date().toISOString();
     if (reported !== undefined) {
       this.database.prepare('DELETE FROM refunds WHERE id = ?').run(reported.id);
       status = reported.status;
+      settledAt = reported.settled_at;
     }
     this.database
-      .prepare('UPDATE refunds SET provider_id = ?, status = ? WHERE id = ?')
-      .run(refund.id, status, refundId);
+      .prepare('UPDATE refunds SET provider_id = ?, status = ?, settled_at = ? WHERE id = ?')
+      .run(refund.id, status, settledAt, refundId);
     if (status === 'failed') {
       this.requestAgainIfHost(refundId);
     }

@@ -4,6 +4,7 @@ import { signedInAccount } from '../accounts/authentication';
 import { Bookings } from '../bookings/bookings';
 import { Listings } from '../listings/listings';
 import { Dashboard } from './dashboard';
+import type { HostStatement } from './statement';
 
 export function registerHostRoutes(
   server: FastifyInstance,
@@ -11,6 +12,7 @@ export function registerHostRoutes(
   bookings: Bookings,
   dashboard: Dashboard,
   listings: Listings,
+  statement: HostStatement,
 ): void {
   const signIn = (authorization: string | undefined) =>
     signedInAccount(accounts, authorization, 'sign in to see your dashboard');
@@ -35,5 +37,11 @@ export function registerHostRoutes(
   server.get('/hosts/me/occupancy', async (request, reply) => {
     const actor = signIn(request.headers.authorization);
     return reply.code(200).send(dashboard.occupancy(actor, request.query as Record<string, unknown>));
+  });
+
+  // Every movement of money of the host's bookings over a range of dates, the oldest first, and the balance. See `HostStatement`.
+  server.get('/hosts/me/statement', async (request, reply) => {
+    const actor = signIn(request.headers.authorization);
+    return reply.code(200).send(statement.read(actor, request.query as Record<string, unknown>));
   });
 }

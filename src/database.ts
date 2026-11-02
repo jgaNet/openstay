@@ -598,6 +598,16 @@ export const MIGRATIONS: readonly string[] = [
   CREATE INDEX payouts_by_host ON payouts (host_id, created_at);
   CREATE INDEX payouts_by_booking ON payouts (booking_id, created_at);
   CREATE UNIQUE INDEX payouts_one_live ON payouts (booking_id) WHERE status IN ('requested', 'pending', 'paid');`,
+  `-- When the provider said each movement of money happened, as an ISO time: a payment's \`paid_at\` is its \`payment.succeeded\`
+  -- webhook's time, and a refund's or payout's \`settled_at\` is the time of the webhook, or of the provider's answer, that gave
+  -- its final status (\`succeeded\`, \`paid\`, or \`failed\`). Movements before this migration are dated by when they were made:
+  -- nothing better is kept.
+  ALTER TABLE payments ADD COLUMN paid_at TEXT;
+  UPDATE payments SET paid_at = created_at WHERE status = 'paid';
+  ALTER TABLE refunds ADD COLUMN settled_at TEXT;
+  UPDATE refunds SET settled_at = created_at WHERE status IN ('succeeded', 'failed');
+  ALTER TABLE payouts ADD COLUMN settled_at TEXT;
+  UPDATE payouts SET settled_at = created_at WHERE status IN ('paid', 'failed');`,
 ];
 
 /**

@@ -5,7 +5,7 @@ import { inWriteTransaction } from '../database';
 import { HttpError } from '../http';
 import { lapseBooking } from '../bookings/lapse';
 import type { PaymentProvider, ProviderPayment } from './provider';
-import type { ProviderEvent } from './webhooks';
+import { eventTime, type ProviderEvent } from './webhooks';
 
 /**
  * A booking's payment as the booking shows it: `due` while the booking owes its total, `pending` while a payment of it is
@@ -208,24 +208,22 @@ export class BookingPayments {
     }
     // A payment that succeeds after its booking's time to pay came too late: the booking lapses at that time, before the payment
     // is kept, so the payment is one for a lapsed booking and is refunded. A payment in time leaves the booking confirmed.
-    const succeededAt = new Date(event.created * 1000);
-    if (!Number.isNaN(succeededAt.getTime())) {
-      const late = this.database
-        .prepare(
-          `SELECT b.id, b.payment_due_by FROM payments AS p JOIN bookings AS b ON b.id = p.booking_id
-            WHERE p.id = ? AND p.status = 'pending' AND b.status = 'confirmed' AND b.payment_due_by <= ?`,
-        )
-        .get(id, succeededAt.toISOString()) as { id: string; payment_due_by: string } | undefined;
-      if (late !== undefined) {
-        lapseBooking(this.database, late.id, late.payment_due_by);
-      }
+    const paidAt = eventTime(event);
+    const late = this.database
+      .prepare(
+        `SELECT b.id, b.payment_due_by FROM payments AS p JOIN bookings AS b ON b.id = p.booking_id
+          WHERE p.id = ? AND p.status = 'pending' AND b.status = 'confirmed' AND b.payment_due_by <= ?`,
+      )
+      .get(id, paidAt) as { id: string; payment_due_by: string } | undefined;
+    if (late !== undefined) {
+      lapseBooking(this.database, late.id, late.payment_due_by);
     }
     this.database
       .prepare(
-        `UPDATE payments SET status = 'paid', fee = ?, action_url = NULL, action_at = NULL
+        `UPDATE payments SET status = 'paid', fee = ?, paid_at = ?, action_url = NULL, action_at = NULL
           WHERE id = ? AND status = 'pending'`,
       )
-      .run(fee, id);
+      .run(fee, paidAt, id);
   }
 
   private attemptsOf(bookingId: string): number {

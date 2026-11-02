@@ -86,3 +86,15 @@ export function parseProviderEvent(body: string): ProviderEvent {
   }
   return { id, type, created, data: data as Record<string, unknown> };
 }
+
+/**
+ * When the provider says an event happened, as an ISO time: the event's `created`, which is when it happened at the provider,
+ * not when OpenStay received it. A `created` no date holds is `400`, and the event is refused.
+ */
+export function eventTime(event: ProviderEvent): string {
+  const at = new Date(event.created * 1000);
+  if (Number.isNaN(at.getTime())) {
+    throw new HttpError(400, 'created is not a time a date holds');
+  }
+  return at.toISOString();
+}

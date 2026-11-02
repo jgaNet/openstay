@@ -5,7 +5,7 @@ import { inWriteTransaction } from '../database';
 import { HttpError } from '../http';
 import type { PaymentProvider, PayoutStatus } from './provider';
 import type { EventApplier } from './webhook-events';
-import type { ProviderEvent } from './webhooks';
+import { eventTime, type ProviderEvent } from './webhooks';
 
 /** The payout events the provider sends: a payout OpenStay made was paid, or failed. */
 const PAYOUT_EVENTS = ['payout.paid', 'payout.failed'];
@@ -97,20 +97,23 @@ export class Payouts implements EventApplier {
       return;
     }
     const status: PayoutStatus = event.type === 'payout.paid' ? 'paid' : 'failed';
+    const settledAt = eventTime(event);
     const known = this.database.prepare('SELECT id, status FROM payouts WHERE provider_id = ?').get(id) as
       { id: string; status: string } | undefined;
     if (known !== undefined) {
       if (known.status === 'pending') {
-        this.database.prepare('UPDATE payouts SET status = ? WHERE id = ?').run(status, known.id);
+        this.database
+          .prepare('UPDATE payouts SET status = ?, settled_at = ? WHERE id = ?')
+          .run(status, settledAt, known.id);
       }
       return;
     }
     this.database
       .prepare(
-        `UPDATE payouts SET provider_id = ?, status = ?
+        `UPDATE payouts SET provider_id = ?, status = ?, settled_at = ?
           WHERE booking_id = ? AND amount = ? AND status = 'requested' AND provider_id IS NULL`,
       )
-      .run(id, status, reference, amount);
+      .run(id, status, settledAt, reference, amount);
   }
 
   /**
@@ -208,9 +211,11 @@ export class Payouts implements EventApplier {
         return;
       }
       if (answer.kind === 'accepted') {
+        // A final status the provider gave in its answer is settled now; a `pending` one is settled by a webhook.
+        const settledAt = answer.payout.status === 'pending' ? null : new Date().toISOString();
         this.database
-          .prepare('UPDATE payouts SET provider_id = ?, status = ? WHERE id = ?')
-          .run(answer.payout.id, answer.payout.status, id);
+          .prepare('UPDATE payouts SET provider_id = ?, status = ?, settled_at = ? WHERE id = ?')
+          .run(answer.payout.id, answer.payout.status, settledAt, id);
       } else {
         this.database.prepare('DELETE FROM payouts WHERE id = ?').run(id);
       }
