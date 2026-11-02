@@ -25,11 +25,12 @@ const DEFAULT_WINDOW = { bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 
 /** The days a listing takes stays on until its host sets them: every day, for a check-in and for a check-out. */
 const EVERY_DAY = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 const DEFAULT_ARRIVAL = { arrivalDays: { checkInDays: EVERY_DAY, checkOutDays: EVERY_DAY } };
-/** What a listing reads until its host declares it: no amenities, the default house rules, and no location. */
+/** What a listing reads until its host declares it: no amenities, the default house rules, no location, and no organisation. */
 const DEFAULT_RULES = {
   amenities: [],
   houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
   location: null,
+  organisationId: null,
 };
 
 interface Listing {

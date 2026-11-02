@@ -137,6 +137,14 @@ export function openDatabase(path: string): DatabaseSync {
       created_at TEXT NOT NULL,
       expires_at TEXT NOT NULL
     );
+    -- An organisation a professional host keeps its listings in: its owner is the host who created it.
+    CREATE TABLE IF NOT EXISTS organisations (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      owner_id TEXT NOT NULL REFERENCES accounts(id),
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS organisations_by_owner ON organisations (owner_id, created_at);
     -- The nights a hold holds: one hold per night, whoever holds it.
     CREATE TABLE IF NOT EXISTS held_nights (
       listing_id TEXT NOT NULL REFERENCES listings(id),
@@ -180,6 +188,9 @@ export function openDatabase(path: string): DatabaseSync {
   addColumnIfMissing(database, 'listings', 'latitude', 'REAL');
   addColumnIfMissing(database, 'listings', 'longitude', 'REAL');
   database.exec('CREATE INDEX IF NOT EXISTS listings_by_location ON listings (latitude, longitude);');
+  // The organisation a listing belongs to, if any: none until its owner moves it in.
+  addColumnIfMissing(database, 'listings', 'organisation_id', 'TEXT REFERENCES organisations(id)');
+  database.exec('CREATE INDEX IF NOT EXISTS listings_by_organisation ON listings (organisation_id);');
 
   // A booking written before its history was kept gets one entry, the state it was in: by its traveller when it is a
   // request, by its host when declined, by whoever cancelled it, and by nobody otherwise. Its time is the one stored

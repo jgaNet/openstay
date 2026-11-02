@@ -130,6 +130,7 @@ describe('who may search, and what they find', () => {
         amenities: [],
         houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
         location: null,
+        organisationId: null,
         bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
         arrivalDays: {
           checkInDays: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'],

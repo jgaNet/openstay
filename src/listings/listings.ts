@@ -77,6 +77,8 @@ export interface Listing extends Description, StayLimits {
   bookingWindow: BookingWindow;
   /** The days of the week a stay may start on and end on; every day until the host sets them. */
   arrivalDays: ArrivalDays;
+  /** The organisation the listing belongs to, or `null` when it belongs to none. */
+  organisationId: string | null;
 }
 
 const MAX_TITLE_LENGTH = 100;
@@ -160,6 +162,7 @@ interface Row {
   max_advance_days: number;
   check_in_days: string;
   check_out_days: string;
+  organisation_id: string | null;
 }
 
 function toListing(row: Row): Listing {
@@ -187,6 +190,7 @@ function toListing(row: Row): Listing {
       checkInDays: JSON.parse(row.check_in_days) as Day[],
       checkOutDays: JSON.parse(row.check_out_days) as Day[],
     },
+    organisationId: row.organisation_id,
   };
 }
 
