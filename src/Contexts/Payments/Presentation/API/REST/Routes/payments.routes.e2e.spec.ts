@@ -374,3 +374,152 @@ describe('Paying a booking', () => {
     expect(after.payment).toEqual({ status: 'due', amount: after.total, fee: 0 });
   });
 });
+
+/**
+ * Webhooks as they come (feature 29): the provider's events arrive twice, late or out of order, and about payments OpenStay does
+ * not know, and money still moves once. A forged webhook is refused and changes nothing.
+ */
+describe('Webhooks, as they come', () => {
+  /** Sends a body with the given signature header, as the provider would, or with none when the header is undefined. */
+  async function rawWebhook(event: unknown, header: string | undefined): Promise<number> {
+    const response = await fetch(`${api}/payments/webhook`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...(header !== undefined ? { 'provider-signature': header } : {}),
+      },
+      body: JSON.stringify(event),
+    });
+    return response.status;
+  }
+
+  /** A confirmed booking whose traveller has asked to pay: its payment is pending at the provider. */
+  async function pendingPayment(
+    suffix: string,
+  ): Promise<{ bookingId: string; traveller: string; paymentId: string; total: number }> {
+    const host = await account(`host-wac-${suffix}@example.com`, ['host']);
+    const traveller = await account(`traveller-wac-${suffix}@example.com`, ['traveller']);
+    const id = await listing(host);
+    const bookingId = await bookStay(traveller, id, '2027-07-02', '2027-07-04');
+    const due = await until(bookingId, traveller, booking => booking.payment !== null);
+    const paid = (await command('POST', `/bookings/${bookingId}/pay`, undefined, traveller)).result!;
+    return { bookingId, traveller, paymentId: paid.paymentId as string, total: due.total };
+  }
+
+  it('does not fail the next attempt when a failure is delivered again after it started', async () => {
+    const { bookingId, traveller, paymentId, total } = await pendingPayment('twice-failed');
+    const failed = {
+      id: 'evt_wac_twice_failed',
+      type: 'payment.failed',
+      created: 5,
+      data: { id: paymentId, status: 'failed', reason: 'declined' },
+    };
+
+    expect(await webhook(failed)).toBe(200);
+    const next = (await command('POST', `/bookings/${bookingId}/pay`, undefined, traveller)).result!;
+    expect(next.paymentId).not.toBe(paymentId);
+
+    expect(await webhook(failed)).toBe(200);
+
+    expect((await readBooking(bookingId, traveller)).payment).toEqual({ status: 'pending', amount: total, fee: 0 });
+    expect((await command('POST', `/bookings/${bookingId}/pay`, undefined, traveller)).result).toEqual(next);
+  });
+
+  it('changes things once when the same event arrives twice, even with a different body under the same id', async () => {
+    const { bookingId, traveller, paymentId, total } = await pendingPayment('twice');
+
+    const succeeded = {
+      id: 'evt_wac_twice_1',
+      type: 'payment.succeeded',
+      created: 10,
+      data: { id: paymentId, amount: total, fee: 360 },
+    };
+    expect(await webhook(succeeded)).toBe(200);
+    expect(await webhook(succeeded)).toBe(200);
+    expect(await webhook({ ...succeeded, data: { id: paymentId, amount: total, fee: 999 } })).toBe(200);
+
+    expect((await readBooking(bookingId, traveller)).payment).toEqual({ status: 'paid', amount: total, fee: 360 });
+  });
+
+  it('never moves a paid payment back, whatever order the webhooks came in', async () => {
+    const { bookingId, traveller, paymentId, total } = await pendingPayment('order');
+
+    expect(
+      await webhook({
+        id: 'evt_wac_order_succeeded',
+        type: 'payment.succeeded',
+        created: 20,
+        data: { id: paymentId, amount: total, fee: 300 },
+      }),
+    ).toBe(200);
+    expect(
+      await webhook({
+        id: 'evt_wac_order_requires_action',
+        type: 'payment.requires_action',
+        created: 19,
+        data: {
+          id: paymentId,
+          amount: total,
+          reference: bookingId,
+          status: 'requires_action',
+          actionUrl: 'https://provider.test/act',
+        },
+      }),
+    ).toBe(200);
+    expect(
+      await webhook({
+        id: 'evt_wac_order_failed',
+        type: 'payment.failed',
+        created: 21,
+        data: { id: paymentId, status: 'failed', reason: 'late' },
+      }),
+    ).toBe(200);
+
+    const after = await readBooking(bookingId, traveller);
+    expect(after.payment).toEqual({ status: 'paid', amount: total, fee: 300 });
+    expect(after.status).toBe('confirmed');
+  });
+
+  it('answers 200 and changes nothing for a webhook about a payment OpenStay does not know', async () => {
+    const { bookingId, traveller, total } = await pendingPayment('unknown');
+
+    expect(
+      await webhook({
+        id: 'evt_wac_unknown_1',
+        type: 'payment.succeeded',
+        created: 30,
+        data: { id: 'pay_of_another_platform', amount: total, fee: 0 },
+      }),
+    ).toBe(200);
+    expect(
+      await webhook({
+        id: 'evt_wac_unknown_2',
+        type: 'payment.failed',
+        created: 31,
+        data: { id: 'pay_of_another_platform', status: 'failed' },
+      }),
+    ).toBe(200);
+
+    expect((await readBooking(bookingId, traveller)).payment).toEqual({ status: 'pending', amount: total, fee: 0 });
+  });
+
+  it('answers 400 and changes nothing for a webhook with no signature, a wrong one, or one more than five minutes old', async () => {
+    const { bookingId, traveller, paymentId, total } = await pendingPayment('forged');
+    const event = {
+      id: 'evt_wac_forged_1',
+      type: 'payment.succeeded',
+      created: 40,
+      data: { id: paymentId, amount: total, fee: 0 },
+    };
+    const raw = JSON.stringify(event);
+    const now = Math.floor(Date.now() / 1000);
+    const sign = (at: number, secret: string) =>
+      `t=${at},v1=${createHmac('sha256', secret).update(`${at}.${raw}`).digest('hex')}`;
+
+    expect(await rawWebhook(event, undefined)).toBe(400);
+    expect(await rawWebhook(event, sign(now, 'whsec_someone_else'))).toBe(400);
+    expect(await rawWebhook(event, sign(now - 301, WEBHOOK_SECRET))).toBe(400);
+
+    expect((await readBooking(bookingId, traveller)).payment).toEqual({ status: 'pending', amount: total, fee: 0 });
+  });
+});
