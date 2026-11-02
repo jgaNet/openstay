@@ -393,6 +393,18 @@ export const MIGRATIONS: readonly string[] = [
        FROM bookings AS b
        JOIN booking_history AS h ON h.booking_id = b.id AND h.status = 'changed'
       WHERE h.seq = (SELECT MAX(seq) FROM booking_history WHERE booking_id = b.id AND status = 'changed');`,
+  `-- A host's payout account with the payment provider: \`id\` is the provider's id, and the host it pays is \`host_id\`, which
+  -- has one at most. \`status\` changes only when the provider says so, by an \`account.updated\` webhook. \`status_at\` is when
+  -- the event that set it was created (unix seconds), so an older event delivered late does not undo a newer one. No
+  -- account existed before this migration.
+  CREATE TABLE payout_accounts (
+    id             TEXT PRIMARY KEY,
+    host_id        TEXT NOT NULL UNIQUE REFERENCES accounts (id),
+    status         TEXT NOT NULL CHECK (status IN ('pending', 'enabled', 'disabled')),
+    onboarding_url TEXT NOT NULL,
+    status_at      INTEGER,
+    created_at     TEXT NOT NULL
+  );`,
 ];
 
 /**

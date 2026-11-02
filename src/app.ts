@@ -17,6 +17,9 @@ import { registerListingRoutes } from './listings/routes';
 import { Notices, notifyUrlFromEnvironment } from './notices/notices';
 import { Organisations } from './organisations/organisations';
 import { registerOrganisationRoutes } from './organisations/routes';
+import { paymentProviderFromEnvironment } from './payments/provider';
+import { PayoutAccounts } from './payments/payout-accounts';
+import { registerPaymentRoutes } from './payments/routes';
 import { Quotes, quoteTtlFromEnvironment } from './quotes/quotes';
 import { registerQuoteRoutes } from './quotes/routes';
 
@@ -37,6 +40,9 @@ export interface Application {
  * for `bookingRequestTtlSeconds` (`BOOKING_REQUEST_TTL_SECONDS`, 86400 by default). Each new booking sends its host a
  * notice to `notifyUrl` (`NOTIFY_URL`), until the service accepts it. Without a URL nothing is sent.
  * A traveller's hold keeps its nights for `holdTtlSeconds` (`HOLD_TTL_SECONDS`, 900 by default).
+ * The payment provider is at `paymentProviderUrl` (`PAYMENT_PROVIDER_URL`), with `paymentProviderKey` (`PAYMENT_PROVIDER_KEY`).
+ * Without a URL there is no provider: what needs one is refused, and everything else works. Its webhooks are signed with
+ * `paymentWebhookSecret` (`PAYMENT_WEBHOOK_SECRET`); without a secret every webhook is refused.
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
@@ -46,6 +52,9 @@ export async function createApplication({
   bookingRequestTtlSeconds = bookingRequestTtlFromEnvironment(process.env.BOOKING_REQUEST_TTL_SECONDS),
   notifyUrl = process.env.NOTIFY_URL,
   holdTtlSeconds = holdTtlFromEnvironment(process.env.HOLD_TTL_SECONDS),
+  paymentProviderUrl = process.env.PAYMENT_PROVIDER_URL,
+  paymentProviderKey = process.env.PAYMENT_PROVIDER_KEY,
+  paymentWebhookSecret = process.env.PAYMENT_WEBHOOK_SECRET,
 }: {
   apiPrefix?: string;
   port?: number;
@@ -54,8 +63,14 @@ export async function createApplication({
   bookingRequestTtlSeconds?: number;
   notifyUrl?: string;
   holdTtlSeconds?: number;
+  paymentProviderUrl?: string;
+  paymentProviderKey?: string;
+  paymentWebhookSecret?: string;
 } = {}): Promise<Application> {
   const notifyService = notifyUrlFromEnvironment(notifyUrl);
+  const provider = paymentProviderFromEnvironment(paymentProviderUrl, paymentProviderKey);
+  const webhookSecret =
+    paymentWebhookSecret === undefined || paymentWebhookSecret === '' ? undefined : paymentWebhookSecret;
   const database = openDatabase(databasePath);
   const accounts = new Accounts(database);
   const listings = new Listings(database);
@@ -66,6 +81,7 @@ export async function createApplication({
   const holds = new Holds(database, listings, holdTtlSeconds);
   const dashboard = new Dashboard(database);
   const organisations = new Organisations(database, listings);
+  const payouts = new PayoutAccounts(database, provider);
 
   const server = Fastify();
   await server.register(cors);
@@ -80,6 +96,7 @@ export async function createApplication({
       registerHoldRoutes(instance, accounts, holds);
       registerHostRoutes(instance, accounts, bookings, dashboard, listings);
       registerOrganisationRoutes(instance, accounts, organisations);
+      await registerPaymentRoutes(instance, accounts, payouts, webhookSecret);
     },
     { prefix: `/${apiPrefix}` },
   );

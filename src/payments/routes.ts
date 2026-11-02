@@ -1,0 +1,38 @@
+import type { FastifyInstance } from 'fastify';
+import { Accounts } from '../accounts/accounts';
+import { signedInAccount } from '../accounts/authentication';
+import { PayoutAccounts } from './payout-accounts';
+import { parseProviderEvent, verifyWebhookSignature } from './webhooks';
+
+export async function registerPaymentRoutes(
+  server: FastifyInstance,
+  accounts: Accounts,
+  payouts: PayoutAccounts,
+  webhookSecret: string | undefined,
+): Promise<void> {
+  const signIn = (authorization: string | undefined) =>
+    signedInAccount(accounts, authorization, 'sign in to manage your payout account');
+
+  server.post('/hosts/me/payout-account', async (request, reply) => {
+    const { account, created } = await payouts.open(signIn(request.headers.authorization));
+    return reply.code(created ? 201 : 200).send(account);
+  });
+
+  server.get('/hosts/me/payout-account', async (request, reply) => {
+    return reply.code(200).send(payouts.read(signIn(request.headers.authorization)));
+  });
+
+  // The webhooks are read as the text they were sent as: the signature is over exactly those bytes, and only then parsed.
+  await server.register(async webhooks => {
+    // JSON has a parser of its own in Fastify, which an unknown type's catch-all does not replace, so both are set.
+    const asText = (_request: unknown, body: string, done: (error: null, body: string) => void) => done(null, body);
+    webhooks.addContentTypeParser('application/json', { parseAs: 'string' }, asText);
+    webhooks.addContentTypeParser('*', { parseAs: 'string' }, asText);
+    webhooks.post('/payments/webhook', async (request, reply) => {
+      const body = (request.body as string | undefined) ?? '';
+      verifyWebhookSignature(request.headers['provider-signature'] as string | undefined, body, webhookSecret);
+      payouts.apply(parseProviderEvent(body));
+      return reply.code(200).send({ received: true });
+    });
+  });
+}
