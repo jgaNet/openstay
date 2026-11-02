@@ -13,6 +13,7 @@ import { RequestOwedRefundsCommandEvent } from '@Contexts/Payments/Application/C
 import { RequestOwedRefundsCommandHandler } from '@Contexts/Payments/Application/Commands/RequestOwedRefunds/RequestOwedRefundsCommandHandler';
 import { BookingAcceptedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/BookingAcceptedIntegrationEventHandler';
 import { BookingLapsedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/BookingLapsedIntegrationEventHandler';
+import { BookingCancelledIntegrationEventHandler } from '@Contexts/Payments/Application/Events/BookingCancelledIntegrationEventHandler';
 import { BookingConfirmedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/BookingConfirmedIntegrationEventHandler';
 import { BookingDatesChangedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/BookingDatesChangedIntegrationEventHandler';
 import { PaymentSucceededHandler } from '@Contexts/Payments/Application/Events/PaymentSucceededHandler';
@@ -30,6 +31,7 @@ import {
   BookingAcceptedIntegrationEvent,
   BookingConfirmedIntegrationEvent,
   BookingDatesChangedIntegrationEvent,
+  BookingCancelledIntegrationEvent,
   BookingLapsedIntegrationEvent,
 } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
 
@@ -99,6 +101,10 @@ export function paymentsWiring(
       {
         event: BookingLapsedIntegrationEvent,
         handlers: [new BookingLapsedIntegrationEventHandler(payments)],
+      },
+      {
+        event: BookingCancelledIntegrationEvent,
+        handlers: [new BookingCancelledIntegrationEventHandler(payments)],
       },
     ],
     queries: [new GetPayoutAccountQueryHandler(accountQueries, hosts)],

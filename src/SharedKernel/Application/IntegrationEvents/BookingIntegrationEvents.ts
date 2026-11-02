@@ -44,7 +44,18 @@ export interface BookingLapsedPayload {
   bookingId: string;
 }
 
+/**
+ * A confirmed booking was cancelled: what the cancellation owes back is `refundable`, in cents, never more than was paid. Payments owes
+ * that back to the traveller, once the booking's payment is made or at once if it is made (ADR 35).
+ */
+export interface BookingCancelledPayload {
+  bookingId: string;
+  refundable: number;
+}
+
 export class BookingConfirmedIntegrationEvent extends IntegrationEvent<BookingConfirmedPayload> {}
+
+export class BookingCancelledIntegrationEvent extends IntegrationEvent<BookingCancelledPayload> {}
 
 export class BookingRequestedIntegrationEvent extends IntegrationEvent<BookingRequestedPayload> {}
 

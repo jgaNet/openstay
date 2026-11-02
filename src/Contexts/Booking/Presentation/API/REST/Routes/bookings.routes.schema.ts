@@ -140,6 +140,11 @@ export const BookingSchema = {
           type: 'string',
           description: 'When the payment is due by, an ISO 8601 time; present once the booking is confirmed',
         },
+        refunded: {
+          type: 'number',
+          description:
+            'What has been refunded to the traveller so far, in cents; 0 until the provider says a refund was made',
+        },
       },
       description:
         'The payment of the booking; null for a request still waiting for its host (single booking reads only)',
@@ -159,7 +164,12 @@ export const BookingSchema = {
       required: ['amount', 'status'],
       properties: {
         amount: { type: 'number', description: 'What is owed back, in cents' },
-        status: { type: 'string', enum: ['owed'], description: 'Owed, never refunded: nothing has been paid yet' },
+        status: {
+          type: 'string',
+          enum: ['owed', 'pending', 'refunded'],
+          description:
+            'Owed until OpenStay asks the provider for it; pending while the provider refunds it; refunded once the provider says so',
+        },
       },
       description: 'Only a cancelled booking has one',
     },

@@ -10,10 +10,10 @@ import { RequestOwedRefundsCommandEvent } from './RequestOwedRefundsCommandEvent
 export const REFUND_BATCH = 20;
 
 /**
- * Asks the provider to refund, in full, each payment whose refund is owed (ADR 34). The provider is asked under the refund's key for
- * this asking, with the booking as the reference. A refusal, a silence or an answer that is not the refund asked for leaves the refund
- * owed, and the next run asks again; one payment's failure does not stop the others. The provider's answer is recorded in the
- * transaction that records the refund as pending.
+ * Asks the provider to refund each payment whose refund is owed, the amount the refund owes (ADR 34, ADR 35). The provider is asked
+ * under the refund's key for this asking, with the booking as the reference. A refusal, a silence or an answer that is not the refund
+ * asked for leaves the refund owed, and the next run asks again; one payment's failure does not stop the others. The provider's answer
+ * is recorded in the transaction that records the refund as pending.
  */
 export class RequestOwedRefundsCommandHandler extends CommandHandler<RequestOwedRefundsCommandEvent> {
   constructor(
@@ -28,11 +28,12 @@ export class RequestOwedRefundsCommandHandler extends CommandHandler<RequestOwed
 
     let requested = 0;
     for (const payment of owed) {
-      if (payment.providerPaymentId === null) continue;
+      const refund = payment.refund;
+      if (payment.providerPaymentId === null || refund === null) continue;
 
       const asked = await this.provider.refund({
         payment: payment.providerPaymentId,
-        amount: payment.amount,
+        amount: refund.amount,
         reference: payment.bookingId,
         idempotencyKey: payment.refundIdempotencyKey,
       });

@@ -6,7 +6,8 @@ export type PaymentStatus = 'due' | 'pending' | 'requires_action' | 'paid';
 
 /**
  * Where a refund of a payment is: `owed` until it is asked of the provider, `pending` while the provider refunds it, `refunded`
- * once the provider says so. A refund is always of the whole payment (ADR 34).
+ * once the provider says so. A refund is never more than what was paid, and is the amount a lapse or a cancellation owes back (ADR 34,
+ * ADR 35).
  */
 export type RefundStatus = 'owed' | 'pending' | 'refunded';
 
@@ -23,6 +24,10 @@ export interface PaymentView {
   actionUrl?: string;
   /** When the payment is due by, an ISO instant; present once the booking is confirmed (ADR 34). */
   dueBy?: string;
+  /** What has been refunded to the traveller so far, in cents; 0 until the provider says a refund was made (ADR 35). */
+  refunded: number;
+  /** The refund owed for the payment, when one is: its amount, and where it is (ADR 35). */
+  refund?: { amount: number; status: RefundStatus };
 }
 
 /**

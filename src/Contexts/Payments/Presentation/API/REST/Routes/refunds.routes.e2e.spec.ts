@@ -261,3 +261,113 @@ describe('A booking paid after it lapsed is refunded in full', () => {
     expect(after.payment).toMatchObject({ status: 'paid', amount: booked.total, fee: 360 });
   }, 40000);
 });
+
+type CancelledBooking = {
+  status: string;
+  total: number;
+  cancellation?: { refundable: number };
+  refund?: { amount: number; status: string };
+  payment: { status: string; amount: number; fee: number; refunded: number } | null;
+};
+const readCancelled = async (bookingId: string, token: string): Promise<CancelledBooking> =>
+  (await (await request('GET', `/bookings/${bookingId}`, undefined, token)).json()) as CancelledBooking;
+
+describe('A paid booking that is cancelled is refunded what its cancellation owes back (ADR 35)', () => {
+  it('asks the provider for the refundable amount, with the booking as the reference, and reads refunded only once the provider says so', async () => {
+    const host = await account('host-refund-2@example.com', ['host']);
+    const traveller = await account('traveller-refund-2@example.com', ['traveller']);
+    const id = (
+      await command(
+        'POST',
+        '/listings',
+        {
+          title: 'A place',
+          city: 'Porto',
+          capacity: 2,
+          nightlyPrice: 10000,
+          cleaningFee: 2000,
+          cancellationPolicy: 'flexible',
+        },
+        host,
+      )
+    ).result!.id as string;
+    await command('POST', `/listings/${id}/publish`, undefined, host);
+
+    const quoteId = (
+      await command(
+        'POST',
+        '/quotes',
+        { listingId: id, checkIn: '2027-09-02', checkOut: '2027-09-05', guests: 2 },
+        traveller,
+      )
+    ).result!.id as string;
+    const bookingId = (await command('POST', '/bookings', { quoteId }, traveller)).result!.id as string;
+    const booked = await readCancelled(bookingId, traveller);
+
+    const paying = await command('POST', `/bookings/${bookingId}/pay`, undefined, traveller);
+    const providerPayment = (paying.result as { paymentId: string }).paymentId;
+    expect(
+      await webhook({
+        id: `evt_cancel_${providerPayment}_succeeded`,
+        type: 'payment.succeeded',
+        created: 1,
+        data: { id: providerPayment, amount: booked.total, reference: bookingId, status: 'succeeded', fee: 360 },
+      }),
+    ).toBe(200);
+    await waitFor(
+      () => readCancelled(bookingId, traveller),
+      booking => booking.payment?.status === 'paid',
+    );
+
+    expect((await command('POST', `/bookings/${bookingId}/cancel`, undefined, traveller)).status).toBe('SUCCESS');
+    const cancelled = await readCancelled(bookingId, traveller);
+    const refundable = cancelled.cancellation!.refundable;
+    expect(cancelled).toMatchObject({ status: 'cancelled' });
+    expect(refundable).toBeGreaterThan(0);
+
+    // The provider is asked for the refundable amount, with the booking as the reference, and the booking reads pending once it accepts.
+    const asked = await waitFor(
+      async () => refundCalls.filter(call => call.reference === bookingId),
+      calls => calls.length >= 1,
+    );
+    expect(asked[0]).toEqual({
+      payment: providerPayment,
+      amount: refundable,
+      reference: bookingId,
+      idempotencyKey: expect.any(String),
+    });
+    await waitFor(
+      () => readCancelled(bookingId, traveller),
+      booking => booking.refund?.status === 'pending',
+    );
+
+    expect(
+      await webhook({
+        id: `evt_cancel_${providerPayment}_refund`,
+        type: 'refund.succeeded',
+        created: 2,
+        data: {
+          id: 're_cancel',
+          payment: providerPayment,
+          amount: refundable,
+          reference: bookingId,
+          status: 'succeeded',
+        },
+      }),
+    ).toBe(200);
+    const refunded = await waitFor(
+      () => readCancelled(bookingId, traveller),
+      booking => booking.refund?.status === 'refunded',
+    );
+    expect(refunded).toMatchObject({
+      status: 'cancelled',
+      refund: { amount: refundable, status: 'refunded' },
+      payment: { status: 'paid', refunded: refundable },
+    });
+
+    // Asked once, and never again once the provider says it was made.
+    const settledCount = refundCalls.filter(call => call.reference === bookingId).length;
+    await new Promise(resolve => setTimeout(resolve, 1500));
+    expect(refundCalls.filter(call => call.reference === bookingId).length).toBe(settledCount);
+  }, 40000);
+});

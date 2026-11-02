@@ -13,8 +13,14 @@ export class PaymentsOfBookings implements IPaymentStatus {
   async of(bookingId: string): Promise<PaymentStatusView | null> {
     const payment = await this.payments.findByBooking(bookingId);
     if (!payment) return null;
-    const view: PaymentStatusView = { status: payment.status, amount: payment.amount, fee: payment.fee };
-    const withAction = payment.actionUrl === undefined ? view : { ...view, actionUrl: payment.actionUrl };
+    const view: PaymentStatusView = {
+      status: payment.status,
+      amount: payment.amount,
+      fee: payment.fee,
+      refunded: payment.refunded,
+    };
+    const withRefund = payment.refund === undefined ? view : { ...view, refund: payment.refund };
+    const withAction = payment.actionUrl === undefined ? withRefund : { ...withRefund, actionUrl: payment.actionUrl };
     return payment.dueBy === undefined ? withAction : { ...withAction, dueBy: payment.dueBy };
   }
 }

@@ -43,12 +43,17 @@ export class GetBookingQueryHandler extends QueryHandler<IBookingQueries, GetBoo
       return Result.fail(new NotFoundException('Booking', 'Booking not found'));
     }
 
-    const payment = await this.payments.of(bookingId);
+    const paid = await this.payments.of(bookingId);
+    // A cancelled booking's refund is the one Payments owes once it owes one: its amount, and where it is (ADR 35). Until then it
+    // is what the cancellation said, owed.
+    const owedBack = paid?.refund;
+    const shown = owedBack && booking.cancellation ? { ...booking, refund: owedBack } : booking;
+    const payment = paid === null ? null : { ...paid, refund: undefined };
     if (booking.status === 'confirmed' || booking.status === 'cancelled') {
       const other = booking.travellerId === by.data.value ? booking.hostId : booking.travellerId;
       const email = await this.contacts.emailOf(other);
-      if (email !== null) return Result.ok({ ...booking, contact: { email }, payment });
+      if (email !== null) return Result.ok({ ...shown, contact: { email }, payment });
     }
-    return Result.ok({ ...booking, payment });
+    return Result.ok({ ...shown, payment });
   }
 }

@@ -36,7 +36,14 @@ const LATER_COLUMNS: [string, string][] = [
   ['refund_status', 'ALTER TABLE payments ADD COLUMN refund_status TEXT;'],
   ['refund_id', 'ALTER TABLE payments ADD COLUMN refund_id TEXT;'],
   ['refund_attempt', 'ALTER TABLE payments ADD COLUMN refund_attempt INTEGER NOT NULL DEFAULT 1;'],
+  ['refund_amount', 'ALTER TABLE payments ADD COLUMN refund_amount INTEGER;'],
+  ['cancelled_refund', 'ALTER TABLE payments ADD COLUMN cancelled_refund INTEGER NOT NULL DEFAULT 0;'],
 ];
+
+/*
+ * A refund stored before ADR 35 has no amount of its own: it was the whole payment, so `refund_amount` null reads as the payment's
+ * amount (see toSnapshot).
+ */
 
 /** The refunds owed are looked up by their status: an index on it (ADR 34). */
 const REFUND_INDEX = `CREATE INDEX IF NOT EXISTS payments_refund_status ON payments (refund_status);`;
@@ -57,6 +64,8 @@ type PaymentRow = {
   refund_status: RefundStatus | null;
   refund_id: string | null;
   refund_attempt: number;
+  refund_amount: number | null;
+  cancelled_refund: number;
   version: number;
 };
 
@@ -102,7 +111,7 @@ export class SqlitePayments implements IPaymentRepository {
       if (payment.version === 0) {
         this.database.connection
           .prepare(
-            'INSERT INTO payments (id, booking_id, traveller_id, amount, status, attempt, provider_payment_id, pay_url, action_url, fee, due_by, lapsed, refund_status, refund_id, refund_attempt, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
+            'INSERT INTO payments (id, booking_id, traveller_id, amount, status, attempt, provider_payment_id, pay_url, action_url, fee, due_by, lapsed, refund_status, refund_id, refund_attempt, refund_amount, cancelled_refund, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
           )
           .run(
             s.id,
@@ -120,6 +129,8 @@ export class SqlitePayments implements IPaymentRepository {
             refund?.status ?? null,
             refund?.providerRefundId ?? null,
             refund?.attempt ?? 1,
+            refund?.amount ?? null,
+            s.cancelledRefund,
           );
         return Result.ok();
       }
@@ -128,7 +139,8 @@ export class SqlitePayments implements IPaymentRepository {
         .prepare(
           `UPDATE payments
               SET amount = ?, status = ?, attempt = ?, provider_payment_id = ?, pay_url = ?, action_url = ?, fee = ?,
-                  due_by = ?, lapsed = ?, refund_status = ?, refund_id = ?, refund_attempt = ?, version = ?
+                  due_by = ?, lapsed = ?, refund_status = ?, refund_id = ?, refund_attempt = ?, refund_amount = ?,
+                  cancelled_refund = ?, version = ?
             WHERE id = ? AND version = ?`,
         )
         .run(
@@ -144,6 +156,8 @@ export class SqlitePayments implements IPaymentRepository {
           refund?.status ?? null,
           refund?.providerRefundId ?? null,
           refund?.attempt ?? 1,
+          refund?.amount ?? null,
+          s.cancelledRefund,
           payment.version + 1,
           s.id,
           payment.version,
@@ -177,7 +191,13 @@ function toSnapshot(row: PaymentRow): PaymentSnapshot {
     refund:
       row.refund_status === null
         ? null
-        : { status: row.refund_status, providerRefundId: row.refund_id, attempt: row.refund_attempt },
+        : {
+            amount: row.refund_amount ?? row.amount,
+            status: row.refund_status,
+            providerRefundId: row.refund_id,
+            attempt: row.refund_attempt,
+          },
+    cancelledRefund: row.cancelled_refund,
     version: row.version,
   };
 }

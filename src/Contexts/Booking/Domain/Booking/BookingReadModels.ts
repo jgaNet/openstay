@@ -15,10 +15,10 @@ export type BookingStatus = 'requested' | 'confirmed' | 'declined' | 'expired' |
 export type BookingHistoryStatus = BookingStatus | 'changed';
 
 /**
- * What a cancellation owes back. Only `owed` exists: nothing is paid through OpenStay yet, so nothing is refunded, and
- * a refund becomes `refunded` only when a payment reaches it.
+ * What a cancellation owes back: `owed` until OpenStay asks the provider for it, `pending` while the provider refunds it, `refunded`
+ * once the provider says so (ADR 35). Never `refunded` before the provider says so.
  */
-export type RefundStatus = 'owed';
+export type RefundStatus = 'owed' | 'pending' | 'refunded';
 
 /** A cancelled booking: who cancelled it, when, and what the cancellation says is refundable, in cents. */
 export interface CancellationView {
@@ -108,4 +108,8 @@ export interface PaymentStatusView {
   actionUrl?: string;
   /** When the payment is due by, an ISO instant, as Booking decided it at confirmation (ADR 34). */
   dueBy?: string;
+  /** What has been refunded to the traveller so far, in cents; 0 until the provider says a refund was made (ADR 35). */
+  refunded: number;
+  /** The refund Payments owes for the payment, when one is: its amount and where it is. Read for the booking's `refund`, not shown here. */
+  refund?: { amount: number; status: RefundStatus };
 }

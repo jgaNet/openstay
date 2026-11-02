@@ -36,6 +36,7 @@ import { ITravellers } from '@Contexts/Booking/Application/Ports/ITravellers';
 import { BookingConfirmedHandler } from '@Contexts/Booking/Application/Events/BookingConfirmedHandler';
 import { BookingRequestedHandler } from '@Contexts/Booking/Application/Events/BookingRequestedHandler';
 import {
+  BookingCancelledEvent,
   BookingConfirmedEvent,
   BookingDatesChangedEvent,
   BookingLapsedEvent,
@@ -43,6 +44,7 @@ import {
   BookingRequestedEvent,
 } from '@Contexts/Booking/Domain/Booking/BookingEvents';
 import { BookingAcceptedHandler } from '@Contexts/Booking/Application/Events/BookingAcceptedHandler';
+import { BookingCancelledHandler } from '@Contexts/Booking/Application/Events/BookingCancelledHandler';
 import { BookingDatesChangedHandler } from '@Contexts/Booking/Application/Events/BookingDatesChangedHandler';
 import { BookingPaidIntegrationEventHandler } from '@Contexts/Booking/Application/Events/BookingPaidIntegrationEventHandler';
 import { BookingLapsedHandler } from '@Contexts/Booking/Application/Events/BookingLapsedHandler';
@@ -211,6 +213,10 @@ export function bookingWiring(
       {
         event: BookingLapsedEvent,
         handlers: [new BookingLapsedHandler()],
+      },
+      {
+        event: BookingCancelledEvent,
+        handlers: [new BookingCancelledHandler()],
       },
     ],
     integrationEvents: [

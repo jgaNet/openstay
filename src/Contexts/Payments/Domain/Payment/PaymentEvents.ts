@@ -31,13 +31,24 @@ export class PaymentRequiresActionEvent extends DomainEvent<{
 export class PaymentFailedEvent extends DomainEvent<{ paymentId: string; bookingId: string; reason: string }> {}
 
 /**
- * The booking lapsed before its payment was made, or it was paid and lapsed: the whole payment is owed back to the traveller. Recorded
- * once per payment, when the lapse meets the payment, or when a payment succeeds for a lapsed booking (ADR 34).
+ * A refund is owed back to the traveller, `amount` in cents: the booking lapsed or was cancelled and what it owes back is owed now, or
+ * once the payment under way succeeds (ADR 34, ADR 35). Recorded once per payment.
  */
 export class RefundOwedEvent extends DomainEvent<{ paymentId: string; bookingId: string; amount: number }> {}
 
-/** The provider said the refund of the whole payment was made: the traveller has their money back (ADR 34). */
-export class RefundedEvent extends DomainEvent<{ paymentId: string; bookingId: string; amount: number }> {}
+/** OpenStay asked the provider for the refund and the provider accepted it: the refund is pending, under the provider's `refundId`. */
+export class RefundRequestedEvent extends DomainEvent<{
+  paymentId: string;
+  bookingId: string;
+  refundId: string;
+  amount: number;
+}> {}
+
+/** The provider said the refund was made: the traveller has their money back (ADR 34, ADR 35). */
+export class RefundSucceededEvent extends DomainEvent<{ paymentId: string; bookingId: string; amount: number }> {}
+
+/** The provider said the refund failed: it is owed again, and the next run asks for it again (ADR 35). */
+export class RefundFailedEvent extends DomainEvent<{ paymentId: string; bookingId: string; amount: number }> {}
 
 /** The provider said the payment succeeded: the booking is paid, and the fee is the provider's, as it gave it. */
 export class PaymentSucceededEvent extends DomainEvent<{

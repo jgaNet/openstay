@@ -62,7 +62,7 @@ describe('A booking that lapses, and the payment it made (ADR 34)', () => {
     payment.receiveSucceeded({ amount: booking.amount, fee: 360 });
 
     expect(payment.status).toBe('paid');
-    expect(payment.refund).toEqual({ status: 'owed', providerRefundId: null, attempt: 1 });
+    expect(payment.refund).toEqual({ amount: booking.amount, status: 'owed', providerRefundId: null, attempt: 1 });
     expect(eventsOf(payment)).toEqual([
       'PaymentDueEvent',
       'PaymentStartedEvent',
@@ -76,7 +76,7 @@ describe('A booking that lapses, and the payment it made (ADR 34)', () => {
     payment.lapse();
     payment.lapse();
 
-    expect(payment.refund).toEqual({ status: 'owed', providerRefundId: null, attempt: 1 });
+    expect(payment.refund).toEqual({ amount: booking.amount, status: 'owed', providerRefundId: null, attempt: 1 });
     expect(eventsOf(payment).filter(name => name === 'RefundOwedEvent')).toEqual(['RefundOwedEvent']);
   });
 
@@ -86,7 +86,7 @@ describe('A booking that lapses, and the payment it made (ADR 34)', () => {
     const restored = Payment.fromSnapshot(payment.toSnapshot());
 
     expect(restored.lapsed).toBe(true);
-    expect(restored.refund).toEqual({ status: 'owed', providerRefundId: null, attempt: 1 });
+    expect(restored.refund).toEqual({ amount: booking.amount, status: 'owed', providerRefundId: null, attempt: 1 });
     expect(restored.dueBy).toBe(booking.dueBy);
   });
 });
@@ -101,11 +101,13 @@ describe('The refund of a lapsed booking, as the provider says it (ADR 34)', () 
   it('is pending once the provider accepts it for the whole payment, and refunded when the provider says so', () => {
     const payment = owing();
     expect(payment.requestRefund(providerRefund()).isSuccess()).toBe(true);
-    expect(payment.refund).toEqual({ status: 'pending', providerRefundId: 're_1', attempt: 1 });
+    expect(payment.refund).toEqual({ amount: booking.amount, status: 'pending', providerRefundId: 're_1', attempt: 1 });
+    expect(eventsOf(payment)).toContain('RefundRequestedEvent');
 
     expect(payment.receiveRefundSucceeded({ payment: 'pay_1', amount: booking.amount }).isSuccess()).toBe(true);
     expect(payment.refund?.status).toBe('refunded');
-    expect(eventsOf(payment)).toContain('RefundedEvent');
+    expect(payment.refunded).toBe(booking.amount);
+    expect(eventsOf(payment)).toContain('RefundSucceededEvent');
   });
 
   it('refuses an answer that is not the refund asked for, and leaves the refund owed', () => {
@@ -129,8 +131,9 @@ describe('The refund of a lapsed booking, as the provider says it (ADR 34)', () 
     payment.requestRefund(providerRefund());
 
     payment.receiveRefundFailed();
-    expect(payment.refund).toEqual({ status: 'owed', providerRefundId: null, attempt: 2 });
+    expect(payment.refund).toEqual({ amount: booking.amount, status: 'owed', providerRefundId: null, attempt: 2 });
     expect(payment.refundIdempotencyKey).not.toBe(firstKey);
+    expect(eventsOf(payment)).toContain('RefundFailedEvent');
   });
 
   it("is refunded on the provider's word even when it was not asked for here", () => {
@@ -153,5 +156,65 @@ describe('The refund of a lapsed booking, as the provider says it (ADR 34)', () 
     const plain = paid(due());
     expect(plain.receiveRefundSucceeded({ payment: 'pay_1', amount: booking.amount }).isSuccess()).toBe(true);
     expect(plain.refund).toBeNull();
+  });
+});
+
+describe('The refund of a cancelled booking, as the cancellation says it (ADR 35)', () => {
+  it('owes what the cancellation refunds at once when the payment was made, and never more than was paid', () => {
+    const payment = paid(due());
+    payment.cancel(9000);
+    expect(payment.refund).toEqual({ amount: 9000, status: 'owed', providerRefundId: null, attempt: 1 });
+    expect(eventsOf(payment)).toContain('RefundOwedEvent');
+
+    const whole = paid(due());
+    whole.cancel(booking.amount + 500);
+    expect(whole.refund?.amount).toBe(booking.amount);
+  });
+
+  it('owes nothing when the refundable amount is zero, or the payment was never made', () => {
+    const zero = paid(due());
+    zero.cancel(0);
+    expect(zero.refund).toBeNull();
+
+    const unpaid = due();
+    unpaid.cancel(9000);
+    expect(unpaid.refund).toBeNull();
+    expect(unpaid.status).toBe('due');
+  });
+
+  it('owes nothing for a payment that fails after the cancellation', () => {
+    const payment = pending(due());
+    payment.cancel(9000);
+    payment.receiveFailed('declined');
+    expect(payment.refund).toBeNull();
+    expect(payment.status).toBe('due');
+  });
+
+  it('owes its refund when a payment under way succeeds after the cancellation', () => {
+    const payment = pending(due());
+    payment.cancel(9000);
+    expect(payment.refund).toBeNull();
+
+    expect(payment.receiveSucceeded({ amount: booking.amount, fee: 360 }).isSuccess()).toBe(true);
+    expect(payment.refund).toEqual({ amount: 9000, status: 'owed', providerRefundId: null, attempt: 1 });
+  });
+
+  it('is refunded when the provider says so, and cancelling twice is nothing new', () => {
+    const payment = paid(due());
+    payment.cancel(9000);
+    payment.cancel(1000);
+    expect(payment.refund?.amount).toBe(9000);
+
+    expect(payment.requestRefund(providerRefund({ amount: 9000 })).isSuccess()).toBe(true);
+    expect(payment.receiveRefundSucceeded({ payment: 'pay_1', amount: 9000 }).isSuccess()).toBe(true);
+    expect(payment.refund?.status).toBe('refunded');
+    expect(payment.refunded).toBe(9000);
+  });
+
+  it('refuses a refund of another amount than the cancellation owes', () => {
+    const payment = paid(due());
+    payment.cancel(9000);
+    expect(payment.requestRefund(providerRefund()).error).toBeInstanceOf(InvalidProviderRefund);
+    expect(payment.refund?.status).toBe('owed');
   });
 });

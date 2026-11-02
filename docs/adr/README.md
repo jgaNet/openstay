@@ -38,6 +38,7 @@ why, what it costs, and when to revisit it.
 | [32](0032-a-booking-owes-its-total-and-payments-holds-the-payment-due-until-the-provider-says-paid.md) | A booking owes its total: Payments holds the payment due until the provider says it is paid, and Booking shows it and keeps "paid" as a fact of its own |
 | [33](0033-a-payment-waits-for-the-traveller-s-action-and-keeps-the-page-to-act-on.md) | A payment waits for the traveller's action at the bank and keeps the page they act on; the provider's word moves it on, and Booking shows the page |
 | [34](0034-an-unpaid-booking-lapses-and-a-late-payment-is-refunded.md) | A confirmed booking owes its payment by a deadline Booking decides, lapses by a sweep when it is not paid, and a payment that succeeds for it is refunded in full |
+| [35](0035-a-cancelled-booking-is-refunded-what-its-cancellation-owes-back.md) | A cancelled booking is refunded what its cancellation owes back, never more than was paid: Payments owes it on Booking's integration event, and the provider settles it |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link
