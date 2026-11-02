@@ -77,15 +77,16 @@ export class PaymentStore {
   }
 
   /**
-   * The provider says the payment succeeded, with its fee. Success is final: a payment already succeeded is left as it is,
-   * and one that failed may still succeed. An unknown payment changes nothing.
+   * The provider says the payment succeeded, with its fee, at `at`, when its webhook was handled. Success is final: a
+   * payment already succeeded is left as it is, with the time it first succeeded, and one that failed may still succeed.
+   * An unknown payment changes nothing.
    */
-  markSucceeded(id: string, fee: number): void {
+  markSucceeded(id: string, fee: number, at: string): void {
     this.db
       .prepare(
-        "UPDATE payments SET status = 'succeeded', action_url = NULL, fee = ? WHERE id = ? AND status != 'succeeded'",
+        "UPDATE payments SET status = 'succeeded', action_url = NULL, fee = ?, paid_at = ? WHERE id = ? AND status != 'succeeded'",
       )
-      .run(fee, id);
+      .run(fee, at, id);
   }
 
   /**

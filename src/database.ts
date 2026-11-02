@@ -387,6 +387,16 @@ export function openDatabase(path: string): DatabaseSync {
   ]);
   // A refund made before host refunds existed has no host refund: only a refund a host asked for names one.
   addColumnsMissing('refunds', [['host_refund_id', 'TEXT REFERENCES host_refunds(id)']]);
+  // The time the provider said a payment, a refund or a payout settled, as its webhook was handled: the statement's times.
+  // One made before these existed has none, so its creation stands in for it.
+  addColumnsMissing('payments', [['paid_at', 'TEXT']]);
+  addColumnsMissing('refunds', [['succeeded_at', 'TEXT']]);
+  addColumnsMissing('payouts', [['paid_at', 'TEXT']]);
+  db.exec(`
+    UPDATE payments SET paid_at = created_at WHERE status = 'succeeded' AND paid_at IS NULL;
+    UPDATE refunds SET succeeded_at = created_at WHERE status = 'succeeded' AND succeeded_at IS NULL;
+    UPDATE payouts SET paid_at = created_at WHERE status = 'paid' AND paid_at IS NULL;
+  `);
   // A quote and a booking made before house rules existed show the defaults, the rules every listing had then.
   addColumnsMissing('quotes', [['house_rules', `TEXT NOT NULL DEFAULT '${JSON.stringify(DEFAULT_HOUSE_RULES)}'`]]);
   // A booking made before requests existed has no expiry: only a waiting request has one. One made before cancellations

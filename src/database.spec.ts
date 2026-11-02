@@ -166,6 +166,45 @@ describe('the database', () => {
     openDatabase(path).close();
   });
 
+  it('gives a payment, a refund and a payout made before their settled times the creation time as theirs, and keeps them', () => {
+    const old = new DatabaseSync(path);
+    // Their booking and payment are not made here, so foreign keys are off while the old tables are made and filled.
+    old.exec('PRAGMA foreign_keys = OFF;');
+    old.exec(`
+      CREATE TABLE payments (
+        id TEXT PRIMARY KEY, booking_id TEXT NOT NULL REFERENCES bookings(id), amount INTEGER NOT NULL,
+        status TEXT NOT NULL, pay_url TEXT NOT NULL, action_url TEXT, fee INTEGER, created_at TEXT NOT NULL
+      );
+      CREATE TABLE refunds (
+        id TEXT PRIMARY KEY, payment_id TEXT NOT NULL REFERENCES payments(id), booking_id TEXT NOT NULL REFERENCES bookings(id),
+        amount INTEGER NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL, host_refund_id TEXT
+      );
+      CREATE TABLE payouts (
+        id TEXT PRIMARY KEY, booking_id TEXT NOT NULL REFERENCES bookings(id), host_id TEXT NOT NULL REFERENCES accounts(id),
+        account_id TEXT NOT NULL, amount INTEGER NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL
+      );
+      INSERT INTO payments VALUES ('pay_old', 'b9', 38500, 'succeeded', 'https://pay.example/pay_old', NULL, 287,
+        '2026-01-03T00:00:00.000Z');
+      INSERT INTO refunds VALUES ('re_old', 'pay_old', 'b9', 1000, 'succeeded', '2026-01-04T00:00:00.000Z', NULL);
+      INSERT INTO payouts VALUES ('po_old', 'b9', 'h1', 'acct_1', 37000, 'paid', '2026-01-05T00:00:00.000Z');
+    `);
+    old.close();
+
+    const db = openDatabase(path);
+    expect(db.prepare("SELECT paid_at FROM payments WHERE id = 'pay_old'").get()).toEqual({
+      paid_at: '2026-01-03T00:00:00.000Z',
+    });
+    expect(db.prepare("SELECT succeeded_at FROM refunds WHERE id = 're_old'").get()).toEqual({
+      succeeded_at: '2026-01-04T00:00:00.000Z',
+    });
+    expect(db.prepare("SELECT paid_at FROM payouts WHERE id = 'po_old'").get()).toEqual({
+      paid_at: '2026-01-05T00:00:00.000Z',
+    });
+    db.close();
+
+    openDatabase(path).close();
+  });
+
   it('gives a refunds table made before refunds could fail one refund per payment, and keeps its refunds', () => {
     const old = new DatabaseSync(path);
     // Its payment and booking are not made here, so foreign keys are off while the old table is made and filled.

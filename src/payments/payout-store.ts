@@ -106,9 +106,12 @@ export class PayoutStore {
       .run(payout.id, payout.bookingId, payout.hostId, payout.accountId, payout.amount, payout.createdAt);
   }
 
-  /** The provider says the payout is paid. Only a pending payout can be: an unknown one changes nothing. */
-  markPaid(id: string): void {
-    this.db.prepare("UPDATE payouts SET status = 'paid' WHERE id = ? AND status = 'pending'").run(id);
+  /**
+   * The provider says the payout is paid, at `at`, when its webhook was handled. Only a pending payout can be: an unknown
+   * one changes nothing.
+   */
+  markPaid(id: string, at: string): void {
+    this.db.prepare("UPDATE payouts SET status = 'paid', paid_at = ? WHERE id = ? AND status = 'pending'").run(at, id);
   }
 
   /** The provider says the payout failed. Only a pending payout can fail: an unknown one changes nothing. */

@@ -38,7 +38,10 @@ function readEvent(
     }
     return {
       kind: 'change',
-      change: () => (type === 'payout.paid' ? payoutRecords.markPaid(payout) : payoutRecords.markFailed(payout)),
+      change: () =>
+        type === 'payout.paid'
+          ? payoutRecords.markPaid(payout, new Date().toISOString())
+          : payoutRecords.markFailed(payout),
     };
   }
   if (type === 'refund.succeeded' || type === 'refund.failed') {
@@ -48,7 +51,10 @@ function readEvent(
     }
     return {
       kind: 'change',
-      change: () => (type === 'refund.succeeded' ? refunds.markSucceeded(refund) : refunds.markFailed(refund)),
+      change: () =>
+        type === 'refund.succeeded'
+          ? refunds.markSucceeded(refund, new Date().toISOString())
+          : refunds.markFailed(refund),
     };
   }
   if (type !== 'payment.requires_action' && type !== 'payment.succeeded' && type !== 'payment.failed') {
@@ -74,7 +80,7 @@ function readEvent(
   if (typeof fee !== 'number' || !Number.isInteger(fee) || fee < 0) {
     return { kind: 'refused', reason: 'the payment fee must be a whole number of cents' };
   }
-  return { kind: 'change', change: () => payments.markSucceeded(id, fee) };
+  return { kind: 'change', change: () => payments.markSucceeded(id, fee, new Date().toISOString()) };
 }
 
 /**

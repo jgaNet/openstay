@@ -14,6 +14,8 @@ import { registerPaymentWebhookRoutes } from './payments/webhook.routes';
 import { payOwedHosts } from './payments/payout-job';
 import { PayoutStore } from './payments/payout-store';
 import { registerPayoutRoutes } from './payments/payouts.routes';
+import { StatementStore } from './payments/statement-store';
+import { registerStatementRoutes } from './payments/statement.routes';
 import { refundOwedPayments } from './payments/refund-job';
 import { RefundStore } from './payments/refund-store';
 import { JobRunner } from './jobs/job-runner';
@@ -135,6 +137,7 @@ export async function createApplication({
   const webhookEvents = new WebhookEventStore(db);
   const refunds = new RefundStore(db);
   const payoutRecords = new PayoutStore(db);
+  const statements = new StatementStore(db);
   const provider =
     paymentProviderUrl === undefined || paymentProviderKey === undefined
       ? undefined
@@ -184,6 +187,7 @@ export async function createApplication({
       registerOrganisationRoutes(api, organisations, listings, accounts);
       registerPayoutAccountRoutes(api, payouts, provider, accounts);
       registerPayoutRoutes(api, payoutRecords, accounts);
+      registerStatementRoutes(api, statements, accounts);
       await registerPaymentWebhookRoutes(
         api,
         payouts,

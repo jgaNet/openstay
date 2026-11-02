@@ -226,11 +226,13 @@ export class RefundStore {
   }
 
   /**
-   * The provider says the refund succeeded. Success is final for a refund, and a failed one may still succeed. An unknown
-   * refund changes nothing.
+   * The provider says the refund succeeded, at `at`, when its webhook was handled. Success is final for a refund, and a
+   * failed one may still succeed. An unknown refund changes nothing.
    */
-  markSucceeded(id: string): void {
-    this.db.prepare("UPDATE refunds SET status = 'succeeded' WHERE id = ? AND status != 'succeeded'").run(id);
+  markSucceeded(id: string, at: string): void {
+    this.db
+      .prepare("UPDATE refunds SET status = 'succeeded', succeeded_at = ? WHERE id = ? AND status != 'succeeded'")
+      .run(at, id);
   }
 
   /**
