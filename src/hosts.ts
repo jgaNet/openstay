@@ -2,7 +2,7 @@ import { FastifyInstance, FastifyRequest } from 'fastify';
 import { nights } from './dates';
 import { all, Database, transaction } from './db';
 import { bodyOf, Caller, forbidden, integer, notAllowed, notFound, signedIn, strings } from './http';
-import { BOOKING, presentBooking } from './bookings';
+import { BOOKING, presentBookings } from './bookings';
 import { block, changeable, ensureBlockable, findListing, range, readRange, setSeason } from './listings';
 
 /**
@@ -20,18 +20,17 @@ export function hostRoutes(app: FastifyInstance, db: Database) {
   app.get('/hosts/me/bookings', async request => {
     const caller = await host(request);
     const { from, to } = readRange(request);
-    return (
-      await all(
-        db,
-        `${BOOKING} WHERE b.host_id = ? AND b.check_in < ? AND b.check_out > ?
+    const rows = await all(
+      db,
+      `${BOOKING} WHERE b.host_id = ? AND b.check_in < ? AND b.check_out > ?
          AND (b.status = 'confirmed' OR (b.status = 'requested' AND b.expires_at > ?))
        ORDER BY b.check_in, b.listing_id, b.id`,
-        caller.id,
-        to,
-        from,
-        Date.now(),
-      )
-    ).map(row => presentBooking(row, caller));
+      caller.id,
+      to,
+      from,
+      Date.now(),
+    );
+    return presentBookings(db, rows, caller);
   });
 
   app.get('/hosts/me/occupancy', async request => {

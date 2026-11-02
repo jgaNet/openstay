@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { FastifyInstance, FastifyRequest } from 'fastify';
+import { statusOf, visibleBooking } from './bookings';
 import { all, Database, one, Row, run, transaction } from './db';
-import { Caller, forbidden, notFound, Refused, signedIn } from './http';
+import { Caller, forbidden, notAllowed, notFound, Refused, signedIn } from './http';
+import { openPayment } from './money';
 import { Json, PaymentProvider, signedBy } from './provider';
 
 export interface PaymentSettings {
@@ -21,6 +23,10 @@ export interface ProviderEvent {
 
 const ACCOUNT_STATUSES = ['pending', 'enabled', 'disabled'];
 
+/** The provider could not do what was asked: refused when there is none (request 26), unavailable otherwise. */
+export const unavailable = (provider: PaymentProvider) =>
+  provider.configured ? new Refused(503, 'provider-unavailable') : new Refused(409, 'no-payment-provider');
+
 export const host = async (db: Database, request: FastifyRequest): Promise<Caller> => {
   const caller = await signedIn(db, request);
   if (!caller.roles.includes('host')) throw forbidden('not-a-host');
@@ -35,6 +41,7 @@ const presentAccount = (row: Row) => ({ id: row.id, status: row.status, onboardi
  */
 async function handle(db: Database, event: ProviderEvent) {
   const data = event.data;
+  if (event.type.startsWith('payment.')) await paymentEvent(db, event);
   if (event.type === 'account.updated') {
     const status = String(data.status);
     if (!ACCOUNT_STATUSES.includes(status)) return;
@@ -52,7 +59,63 @@ async function handle(db: Database, event: ProviderEvent) {
   }
 }
 
-/** Payout accounts (request 26) and the provider's webhooks. */
+/**
+ * A payment's word (requests 27 to 29). A payment only moves forward: asked for, then waiting for the
+ * traveller's action, then succeeded or failed, and a success is final; a word that would move it back
+ * changes nothing, whatever order the words came in.
+ */
+async function paymentEvent(db: Database, event: ProviderEvent) {
+  const data = event.data;
+  const id = String(data.id);
+  let payment = await one(db, 'SELECT * FROM payments WHERE id = ?', id);
+  if (!payment) {
+    // One OpenStay asked for, whose answer it did not keep yet: known by its reference, the booking.
+    const booking = await one(db, 'SELECT id FROM bookings WHERE id = ?', String(data.reference));
+    if (!booking || typeof data.amount !== 'number') return;
+    await run(
+      db,
+      `INSERT INTO payments (id, booking_id, amount, status, created_at) VALUES (?, ?, ?, 'requires_payment', ?)`,
+      id,
+      String(booking.id),
+      data.amount,
+      Date.now(),
+    );
+    payment = (await one(db, 'SELECT * FROM payments WHERE id = ?', id))!;
+  }
+  const status = String(payment.status);
+  if (event.type === 'payment.requires_action' && status === 'requires_payment')
+    await run(
+      db,
+      `UPDATE payments SET status = 'requires_action', action_url = ? WHERE id = ?`,
+      String(data.actionUrl ?? ''),
+      id,
+    );
+  if (event.type === 'payment.failed' && status !== 'succeeded' && status !== 'failed')
+    await run(db, `UPDATE payments SET status = 'failed' WHERE id = ?`, id);
+  if (event.type === 'payment.succeeded' && status !== 'succeeded') {
+    const fee = Number(data.fee ?? 0);
+    await run(db, `UPDATE payments SET status = 'succeeded', fee = ? WHERE id = ?`, fee, id);
+    await paymentSucceeded(db, { ...payment, fee });
+  }
+}
+
+/** The booking is paid when the provider says its payment succeeded, and not before (request 27). */
+async function paymentSucceeded(db: Database, payment: Row) {
+  const now = Date.now();
+  const booking = (await one(db, 'SELECT * FROM bookings WHERE id = ?', String(payment.booking_id)))!;
+  if (!booking.payment_id)
+    await run(
+      db,
+      'UPDATE bookings SET payment_id = ?, paid_amount = ?, fee = ?, paid_at = ? WHERE id = ?',
+      String(payment.id),
+      Number(payment.amount),
+      Number(payment.fee),
+      now,
+      String(booking.id),
+    );
+}
+
+/** Payout accounts (request 26), paying a booking (request 27) and the provider's webhooks. */
 export function paymentRoutes(app: FastifyInstance, db: Database, settings: PaymentSettings) {
   const { provider } = settings;
 
@@ -74,7 +137,7 @@ export function paymentRoutes(app: FastifyInstance, db: Database, settings: Paym
     if (!account.provider_id) {
       // The same key for the same account: asking again, or after a crash, opens no second one.
       const answer = await provider.post('/accounts', { reference: caller.id }, `account-${String(account.id)}`);
-      if (answer.status !== 201 && answer.status !== 200) throw new Refused(503, 'provider-unavailable');
+      if (answer.status !== 201 && answer.status !== 200) throw unavailable(provider);
       await run(
         db,
         'UPDATE payout_accounts SET provider_id = ?, onboarding_url = ? WHERE host_id = ? AND provider_id IS NULL',
@@ -84,6 +147,47 @@ export function paymentRoutes(app: FastifyInstance, db: Database, settings: Paym
       );
     }
     return presentAccount((await one(db, 'SELECT * FROM payout_accounts WHERE host_id = ?', caller.id))!);
+  });
+
+  /**
+   * The traveller pays: OpenStay asks the provider for a payment of the total, or gives the one under
+   * way. The key names the booking and how many payments of it came before: two asks at once, or one
+   * again after a crash, get one payment; a payment that failed leaves room for a new one.
+   */
+  app.post('/bookings/:id/pay', async request => {
+    const caller = await signedIn(db, request);
+    const { id } = request.params as { id: string };
+    const { row: booking, traveller } = await visibleBooking(db, id, caller);
+    if (!traveller) throw forbidden('not-the-traveller');
+    if (statusOf(booking) !== 'confirmed') throw notAllowed('not-confirmed');
+    if (booking.due_by === null || booking.due_by === undefined) throw notAllowed('nothing-due');
+    if (booking.payment_id) throw notAllowed('already-paid');
+    let open = await openPayment(db, id);
+    if (!open) {
+      const before = await all(db, 'SELECT id FROM payments WHERE booking_id = ?', id);
+      const answer = await provider.post(
+        '/payments',
+        { amount: Number(booking.total), reference: id },
+        `payment-${id}-${before.length}`,
+      );
+      if (answer.status !== 201 && answer.status !== 200) throw unavailable(provider);
+      await run(
+        db,
+        `INSERT INTO payments (id, booking_id, amount, status, pay_url, created_at) VALUES (?, ?, ?, 'requires_payment', ?, ?)
+         ON CONFLICT (id) DO UPDATE SET pay_url = excluded.pay_url`,
+        String(answer.body.id),
+        id,
+        Number(answer.body.amount),
+        String(answer.body.payUrl),
+        Date.now(),
+      );
+      open = (await one(db, 'SELECT * FROM payments WHERE id = ?', String(answer.body.id)))!;
+    }
+    return {
+      paymentId: open.id,
+      payUrl: open.pay_url,
+      ...(open.status === 'requires_action' && { actionUrl: open.action_url }),
+    };
   });
 
   app.get('/hosts/me/payout-account', async request => {

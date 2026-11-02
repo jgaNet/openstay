@@ -1,5 +1,5 @@
 import { FakeProvider, fakeProvider } from './fake-provider';
-import { testApplication, TestApplication } from './testing';
+import { day, Json, testApplication, TestApplication } from './testing';
 
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -47,6 +47,79 @@ describe('payments', () => {
     expect(await provider.send('account.updated', { ...data, status: 'disabled' }, { age: 100 })).toBe(200);
     expect((await t.call('GET', '/hosts/me/payout-account', host.token)).body.status).toBe('enabled');
     expect(await provider.send('account.updated', { id: 'acct_elsewhere', status: 'enabled' })).toBe(200);
+  });
+
+  /** A booking of `nights` nights from `from` days ahead, on a new listing of a new host. */
+  const booked = async (from = 10, nights = 1, fields: Record<string, unknown> = {}) => {
+    const host = await t.account(['host']);
+    const traveller = await t.account();
+    const listingId = await t.listing(host.token, fields);
+    const bookingId = String((await t.book(traveller.token, listingId, day(from), day(from + nights))).body.id);
+    return { host, traveller, listingId, bookingId };
+  };
+  const paymentOf = async (bookingId: string, token: string) =>
+    (await t.call('GET', `/bookings/${bookingId}`, token)).body.payment as Json | null;
+
+  it('owes the total, asks for one payment, and is paid when the provider says so (requests 27 to 29)', async () => {
+    const { host, traveller, bookingId } = await booked();
+    expect(await paymentOf(bookingId, traveller.token)).toMatchObject({ status: 'due', amount: 12000, fee: 0 });
+    expect((await t.call('POST', `/bookings/${bookingId}/pay`, host.token)).status).toBe(403);
+    const first = (await t.call('POST', `/bookings/${bookingId}/pay`, traveller.token)).body;
+    const again = (await t.call('POST', `/bookings/${bookingId}/pay`, traveller.token)).body;
+    expect(again).toEqual(first);
+    expect(provider.payments(bookingId)).toHaveLength(1);
+    expect(await paymentOf(bookingId, host.token)).toMatchObject({ status: 'pending', amount: 12000 });
+    const change = { checkIn: day(11), checkOut: day(12) };
+    expect((await t.call('POST', `/bookings/${bookingId}/change-dates`, traveller.token, change)).status).toBe(409);
+
+    const payment = provider.payments(bookingId)[0];
+    const actionUrl = 'https://fake/act';
+    expect(await provider.send('payment.requires_action', { ...payment, actionUrl })).toBe(200);
+    expect(await paymentOf(bookingId, traveller.token)).toMatchObject({ status: 'requires_action', actionUrl });
+    expect((await t.call('POST', `/bookings/${bookingId}/pay`, traveller.token)).body).toEqual({
+      ...first,
+      actionUrl,
+    });
+    const event = `evt_${bookingId}`;
+    expect(await provider.pay(String(payment.id))).toBe(200);
+    const fee = provider.fee(12000);
+    expect(await paymentOf(bookingId, traveller.token)).toMatchObject({ status: 'paid', amount: 12000, fee });
+    // Late, twice, or out of order: a success is final.
+    expect(await provider.send('payment.requires_action', { ...payment, actionUrl }, { id: event })).toBe(200);
+    expect(await provider.send('payment.failed', payment, { id: event })).toBe(200);
+    expect(await paymentOf(bookingId, traveller.token)).toMatchObject({ status: 'paid', fee });
+    expect((await t.call('POST', `/bookings/${bookingId}/pay`, traveller.token)).status).toBe(409);
+    expect(await provider.send('payment.succeeded', { id: 'pay_elsewhere', reference: 'elsewhere', amount: 1 })).toBe(
+      200,
+    );
+  });
+
+  it('is due again after a failure, and paid by a new payment', async () => {
+    const { traveller, bookingId } = await booked();
+    await t.call('POST', `/bookings/${bookingId}/pay`, traveller.token);
+    const [failed] = provider.payments(bookingId);
+    await provider.send('payment.failed', { ...failed, reason: 'card_declined' });
+    expect(await paymentOf(bookingId, traveller.token)).toMatchObject({ status: 'due' });
+    const retry = (await t.call('POST', `/bookings/${bookingId}/pay`, traveller.token)).body;
+    expect(retry.paymentId).not.toBe(failed.id);
+    expect(provider.payments(bookingId)).toHaveLength(2);
+  });
+});
+
+describe('without a provider', () => {
+  it('starts, and refuses only what needs the provider (request 26)', async () => {
+    const t = await testApplication();
+    try {
+      const host = await t.account(['host']);
+      const traveller = await t.account();
+      const listingId = await t.listing(host.token);
+      const booking = await t.book(traveller.token, listingId, day(10), day(11));
+      expect(booking.status).toBe(201);
+      expect((await t.call('POST', '/hosts/me/payout-account', host.token)).status).toBe(409);
+      expect((await t.call('POST', `/bookings/${booking.body.id}/pay`, traveller.token)).status).toBe(409);
+    } finally {
+      await t.stop();
+    }
   });
 });
 

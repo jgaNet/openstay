@@ -173,6 +173,17 @@ CREATE TABLE IF NOT EXISTS payout_accounts (
   status_since INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS payments (
+  id TEXT PRIMARY KEY,
+  booking_id TEXT NOT NULL,
+  amount INTEGER NOT NULL,
+  status TEXT NOT NULL,
+  pay_url TEXT,
+  action_url TEXT,
+  fee INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS payments_by_booking ON payments (booking_id);
 CREATE TABLE IF NOT EXISTS webhook_events (
   id TEXT PRIMARY KEY,
   type TEXT NOT NULL,
@@ -208,6 +219,12 @@ const columns: [table: string, column: string, definition: string][] = [
   ['listings', 'check_out_days', 'INTEGER NOT NULL DEFAULT 127'],
   // request 23: the organisation a listing belongs to
   ['listings', 'organisation_id', 'TEXT'],
+  // request 27: what a booking owes, by when (request 30), and the payment that paid it
+  ['bookings', 'due_by', 'INTEGER'],
+  ['bookings', 'payment_id', 'TEXT'],
+  ['bookings', 'paid_amount', 'INTEGER'],
+  ['bookings', 'fee', 'INTEGER NOT NULL DEFAULT 0'],
+  ['bookings', 'paid_at', 'INTEGER'],
 ];
 
 function migrate(db: DatabaseSync) {

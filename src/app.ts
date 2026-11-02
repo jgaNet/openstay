@@ -39,6 +39,7 @@ export async function createApplication({
   quoteTtlSeconds = seconds(process.env.QUOTE_TTL_SECONDS, 1800),
   requestTtlSeconds = seconds(process.env.BOOKING_REQUEST_TTL_SECONDS, 86400),
   holdTtlSeconds = seconds(process.env.HOLD_TTL_SECONDS, 900),
+  paymentTtlSeconds = seconds(process.env.PAYMENT_TTL_SECONDS, 3600),
   paymentProviderUrl = process.env.PAYMENT_PROVIDER_URL || undefined,
   paymentProviderKey = process.env.PAYMENT_PROVIDER_KEY || undefined,
   webhookSecret = process.env.PAYMENT_WEBHOOK_SECRET || undefined,
@@ -50,6 +51,7 @@ export async function createApplication({
   quoteTtlSeconds?: number;
   requestTtlSeconds?: number;
   holdTtlSeconds?: number;
+  paymentTtlSeconds?: number;
   paymentProviderUrl?: string;
   paymentProviderKey?: string;
   webhookSecret?: string;
@@ -75,6 +77,7 @@ export async function createApplication({
         requestTtlSeconds,
         notify: notifyUrl !== undefined,
         onNotice: () => notifier?.wake(),
+        paymentTtlSeconds,
       });
       holdRoutes(app, db, { holdTtlSeconds });
       hostRoutes(app, db);
