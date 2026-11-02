@@ -11,6 +11,8 @@ export interface IPaymentRepository {
   findByBooking(bookingId: string): Promise<Payment | undefined>;
   /** The payment the provider knows under this id, or undefined. */
   findByProviderPayment(providerPaymentId: string): Promise<Payment | undefined>;
+  /** The payments whose refund is owed, whole, and not yet asked of the provider. */
+  findRefundsOwed(): Promise<Payment[]>;
   /** Stores the payment: added at its first save, then changed at the version + 1. A stale version is a ConcurrencyConflict. */
   save(payment: Payment): Promise<IResult<unknown>>;
 }

@@ -23,3 +23,9 @@ export class BookingConfirmedIntegrationEvent extends IntegrationEvent<Confirmed
 
 /** Published by Booking when a traveller asked to book in request mode and the host has yet to decide. */
 export class BookingRequestedIntegrationEvent extends IntegrationEvent<NewBookingPayload> {}
+
+/**
+ * Published by Booking when a confirmed booking nobody paid lapsed at its deadline: its nights are free again, and a payment
+ * that arrives for it is refunded (docs/adr/0032).
+ */
+export class BookingLapsedIntegrationEvent extends IntegrationEvent<NewBookingPayload> {}

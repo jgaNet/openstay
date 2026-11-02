@@ -23,6 +23,8 @@ export interface BookingView {
   houseRules: HouseRules;
   status: BookingStatus;
   expiresAt?: string;
+  /** When the booking's payment is due by, once it is confirmed; shown inside `payment` as `dueBy`. */
+  paymentDueBy?: string;
   cancellation?: { by: CancelledBy; at: string; refundable: number };
   refund?: { amount: number; status: RefundStatus };
   /** The booking's payment: null for a request still waiting, which owes nothing yet (docs/adr/0029-paying-a-booking.md). */
@@ -31,6 +33,7 @@ export interface BookingView {
     amount: number;
     fee: number;
     actionUrl?: string;
+    dueBy?: string;
   } | null;
   /** The other party's email, once the booking is confirmed (and after, while cancelled); absent before. */
   contact?: { email: string };

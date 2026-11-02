@@ -52,6 +52,8 @@ export function storedStateHistory(stored: StoredState): BookingStep[] {
       return [{ status: stored.status, by: stored.hostId, at: stored.createdAt }];
     case BookingStatus.EXPIRED:
       return [{ status: stored.status, by: null, at: stored.expiresAt ?? stored.createdAt }];
+    case BookingStatus.LAPSED:
+      return [{ status: stored.status, by: null, at: stored.createdAt }];
     case BookingStatus.CANCELLED:
       return [
         {

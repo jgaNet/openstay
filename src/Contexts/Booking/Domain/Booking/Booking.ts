@@ -12,6 +12,7 @@ import {
   BookingRequestedEvent,
   BookingRequestExpiredEvent,
   BookingDatesChangedEvent,
+  BookingLapsedEvent,
 } from '@Contexts/Booking/Domain/Booking/Events/BookingEvents';
 import { CancelledBy, refundableAmount } from '@Contexts/Booking/Domain/Booking/Refund';
 import { BookingStep, CHANGED, HistoryStatus } from '@Contexts/Booking/Domain/Booking/BookingHistory';
@@ -28,7 +29,11 @@ import {
   RequestNotWaiting,
   BookingNotChangeable,
   BookingPaymentStarted,
+  BookingNotLapsable,
 } from '@Contexts/Booking/Domain/Booking/BookingExceptions';
+
+/** A confirmed booking owes its payment within 3600 seconds of its confirmation, unless the caller says otherwise. */
+export const DEFAULT_PAYMENT_TTL_SECONDS = 3600;
 
 /** One named amount of a booking, as the quote showed it: whom it is for and how much, in cents. */
 export interface BookingLine {
@@ -51,6 +56,8 @@ export interface BookingRequest {
   quoteValidUntil: Date;
   listingPublished: boolean;
   idempotencyKey?: string;
+  /** How long a booking confirmed at once owes its payment for, in seconds from its confirmation. */
+  paymentTtlSeconds?: number;
   /** The moment the booking is made; the validity of the quote is judged at it. */
   at?: Date;
 }
@@ -82,6 +89,8 @@ export interface BookingSnapshot {
   refundable?: number;
   /** The moment the booking's payment was made, once the provider said so; absent until then. */
   paidAt?: string;
+  /** The moment its payment is due by, set when it is confirmed; absent for a booking not confirmed yet. */
+  paymentDueBy?: string;
   createdAt: string;
   /** Every change of the booking's state, oldest first, each with who made it (null for nobody) and when. */
   history: { status: HistoryStatus; by: string | null; at: string }[];
@@ -121,6 +130,7 @@ export class Booking extends AggregateRoot {
   readonly #conditions: ConditionsVersion[];
   #cancellation?: BookingCancellation;
   #paidAt?: Date;
+  #paymentDueBy?: Date;
   #status: BookingStatus;
 
   private constructor(fields: {
@@ -140,6 +150,7 @@ export class Booking extends AggregateRoot {
     expiresAt?: Date;
     cancellation?: BookingCancellation;
     paidAt?: Date;
+    paymentDueBy?: Date;
     createdAt: Date;
     history: BookingStep[];
     conditions: ConditionsVersion[];
@@ -159,6 +170,7 @@ export class Booking extends AggregateRoot {
     this.#expiresAt = fields.expiresAt;
     this.#cancellation = fields.cancellation;
     this.#paidAt = fields.paidAt;
+    this.#paymentDueBy = fields.paymentDueBy;
     this.#createdAt = fields.createdAt;
     this.#history = fields.history;
     this.#conditions = fields.conditions;
@@ -168,11 +180,16 @@ export class Booking extends AggregateRoot {
    * Confirms a booking of a valid quote at once: the listing is published, the key (when sent) is usable, and the quote
    * has not stopped being valid at `at`. Its Id is generated here, and its confirmation is recorded.
    */
-  static confirm({ at = new Date(), ...request }: BookingRequest): IResult<Booking> {
+  static confirm({
+    at = new Date(),
+    paymentTtlSeconds = DEFAULT_PAYMENT_TTL_SECONDS,
+    ...request
+  }: BookingRequest): IResult<Booking> {
     const bookable = Booking.bookable(request, at);
     if (bookable.isFailure()) return bookable;
 
     const booking = Booking.fresh(request, at, BookingStatus.CONFIRMED, undefined);
+    booking.#paymentDueBy = dueByFrom(at, paymentTtlSeconds);
     booking.record(
       BookingConfirmedEvent.set({ ...booking.facts(), quoteId: request.quoteId, total: booking.totalAmount() }),
     );
@@ -220,6 +237,7 @@ export class Booking extends AggregateRoot {
           ? { by: snapshot.cancelledBy, at: new Date(snapshot.cancelledAt), refundable: snapshot.refundable }
           : undefined,
       paidAt: snapshot.paidAt ? new Date(snapshot.paidAt) : undefined,
+      paymentDueBy: snapshot.paymentDueBy ? new Date(snapshot.paymentDueBy) : undefined,
       createdAt: new Date(snapshot.createdAt),
       history: snapshot.history.map(step => ({ status: step.status, by: step.by, at: new Date(step.at) })),
       conditions: snapshot.conditions.map(version => {
@@ -259,6 +277,7 @@ export class Booking extends AggregateRoot {
       cancelledAt: this.#cancellation?.at.toISOString(),
       refundable: this.#cancellation?.refundable,
       paidAt: this.#paidAt?.toISOString(),
+      paymentDueBy: this.#paymentDueBy?.toISOString(),
       createdAt: this.#createdAt.toISOString(),
       history: this.#history.map(step => ({ status: step.status, by: step.by, at: step.at.toISOString() })),
       conditions: this.#conditions.map(version => ({
@@ -279,11 +298,12 @@ export class Booking extends AggregateRoot {
    * The host accepts a request while it waits: the booking is confirmed, and `BookingRequestAccepted` is recorded.
    * A request whose time has passed is refused as expired; one already decided is refused as not waiting.
    */
-  accept(at: Date = new Date()): IResult {
+  accept(at: Date = new Date(), paymentTtlSeconds: number = DEFAULT_PAYMENT_TTL_SECONDS): IResult {
     const waiting = this.waiting(at);
     if (waiting.isFailure()) return waiting;
 
     this.#status = BookingStatus.CONFIRMED;
+    this.#paymentDueBy = dueByFrom(at, paymentTtlSeconds);
     this.#history.push({ status: BookingStatus.CONFIRMED, by: this.#hostId, at });
     this.record(BookingRequestAcceptedEvent.set({ ...this.facts(), total: this.totalAmount() }));
     return Result.ok();
@@ -362,13 +382,30 @@ export class Booking extends AggregateRoot {
 
   /**
    * The provider said the booking's payment succeeded: the booking is paid, and `BookingMarkedPaid` is recorded, once. A
-   * booking paid already is left as it is; its status does not change, since the payment is not the booking's status.
+   * booking paid already is left as it is, and so is one that lapsed (a payment that late is refunded, not kept); its status does not change, since the payment is not the booking's status.
    */
   markPaid(at: Date = new Date()): IResult {
-    if (this.#paidAt) return Result.ok();
+    if (this.#paidAt || this.#status === BookingStatus.LAPSED) return Result.ok();
 
     this.#paidAt = at;
     this.record(BookingMarkedPaidEvent.set({ ...this.facts(), paidAt: at.toISOString() }));
+    return Result.ok();
+  }
+
+  /**
+   * A confirmed booking not paid by its deadline lapses, with nobody acting: it is no longer confirmed, its nights are to be
+   * released with it, and `BookingLapsed` is recorded. The history says it lapsed at its deadline. A booking that is paid,
+   * not confirmed, or still in time is refused.
+   */
+  lapse(at: Date = new Date()): IResult {
+    const due = this.#paymentDueBy;
+    if (this.#status !== BookingStatus.CONFIRMED || this.#paidAt || due === undefined || at.getTime() < due.getTime()) {
+      return Result.fail(new BookingNotLapsable({ bookingId: this.id.value, status: this.#status }));
+    }
+
+    this.#status = BookingStatus.LAPSED;
+    this.#history.push({ status: BookingStatus.LAPSED, by: null, at: due });
+    this.record(BookingLapsedEvent.set({ ...this.facts(), dueBy: due.toISOString() }));
     return Result.ok();
   }
 
@@ -547,6 +584,10 @@ export class Booking extends AggregateRoot {
     booking.#conditions.push(booking.currentConditions(at, travellerId));
     return booking;
   }
+}
+
+function dueByFrom(at: Date, ttlSeconds: number): Date {
+  return new Date(at.getTime() + ttlSeconds * 1000);
 }
 
 function isUsableKey(key: string): boolean {

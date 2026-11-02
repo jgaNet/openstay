@@ -5,6 +5,8 @@ import {
   PaymentFailedEvent,
   PaymentFacts,
   PaymentRequiresActionEvent,
+  RefundAskedEvent,
+  RefundOwedEvent,
   PaymentStartedEvent,
   PaymentSucceededEvent,
 } from '@Contexts/Payments/Domain/Payment/Events/PaymentEvents';
@@ -12,15 +14,27 @@ import { PaymentNotDue } from '@Contexts/Payments/Domain/Payment/PaymentExceptio
 
 /**
  * Where a payment stands: due until paid; under way with the provider; waiting for the traveller's action at the provider
- * (strong authentication); paid. Only the provider's word makes it paid.
+ * (strong authentication); paid; or lapsed, because its booking lapsed before it was paid. Only the provider's word makes it paid.
  */
 export const PaymentStatus = {
   DUE: 'due',
   PENDING: 'pending',
   REQUIRES_ACTION: 'requires_action',
   PAID: 'paid',
+  LAPSED: 'lapsed',
 } as const;
 export type PaymentStatus = (typeof PaymentStatus)[keyof typeof PaymentStatus];
+
+/** Where the refund of a payment stands: owed until the provider is asked, asked once the provider took the request. */
+export const RefundState = { OWED: 'owed', ASKED: 'asked' } as const;
+export type RefundState = (typeof RefundState)[keyof typeof RefundState];
+
+/** What the provider is asked to give back: the whole of one payment, for its booking. */
+export interface RefundOwed {
+  providerPaymentId: string;
+  amount: number;
+  bookingId: string;
+}
 
 /** A payment as it is stored: plain values. `fee` is 0 until the provider says the payment succeeded. */
 export interface PaymentSnapshot {
@@ -33,6 +47,8 @@ export interface PaymentSnapshot {
   payUrl: string | null;
   actionUrl: string | null;
   fee: number;
+  /** Whether a refund of the whole payment is owed or asked; null while none is. */
+  refund: RefundState | null;
   version: number;
 }
 
@@ -61,6 +77,7 @@ export class Payment extends AggregateRoot {
   #payUrl: string | null;
   #actionUrl: string | null;
   #fee: number;
+  #refund: RefundState | null;
 
   private constructor(fields: {
     id: Id;
@@ -73,6 +90,7 @@ export class Payment extends AggregateRoot {
     payUrl: string | null;
     actionUrl: string | null;
     fee: number;
+    refund: RefundState | null;
   }) {
     super(fields.id, fields.version);
     this.#bookingId = fields.bookingId;
@@ -83,6 +101,7 @@ export class Payment extends AggregateRoot {
     this.#payUrl = fields.payUrl;
     this.#actionUrl = fields.actionUrl;
     this.#fee = fields.fee;
+    this.#refund = fields.refund;
   }
 
   /** The payment a confirmed booking owes: due for its total, and the moment is recorded. */
@@ -98,6 +117,7 @@ export class Payment extends AggregateRoot {
       payUrl: null,
       actionUrl: null,
       fee: 0,
+      refund: null,
     });
     payment.record(PaymentDueEvent.set(payment.facts()));
     return payment;
@@ -116,6 +136,7 @@ export class Payment extends AggregateRoot {
       payUrl: snapshot.payUrl,
       actionUrl: snapshot.actionUrl,
       fee: snapshot.fee,
+      refund: snapshot.refund,
     });
   }
 
@@ -130,6 +151,7 @@ export class Payment extends AggregateRoot {
       payUrl: this.#payUrl,
       actionUrl: this.#actionUrl,
       fee: this.#fee,
+      refund: this.#refund,
       version: this.version,
     };
   }
@@ -185,9 +207,18 @@ export class Payment extends AggregateRoot {
   /**
    * The provider says a payment succeeded, with the fee it charged in cents. It makes this payment paid only when it is the
    * one under way, waiting for the traveller's action or not; any other word about a payment is one this payment has moved
-   * past, and is ignored.
+   * past, and is ignored. On a payment that lapsed it makes nothing paid: the whole of it is owed back (`RefundOwed`).
    */
   providerSucceeded({ providerPaymentId, fee }: { providerPaymentId: string; fee: number }): IResult {
+    if (this.#status === PaymentStatus.LAPSED && this.#providerPaymentId === providerPaymentId) {
+      // Too late: the booking lapsed. The payment is not paid, it is taken, and all of it is owed back.
+      this.#fee = fee;
+      if (this.#refund === null) {
+        this.#refund = RefundState.OWED;
+        this.record(RefundOwedEvent.set({ ...this.facts(), providerPaymentId }));
+      }
+      return Result.ok();
+    }
     if (!this.isUnder(providerPaymentId)) return Result.ok();
 
     this.#status = PaymentStatus.PAID;
@@ -209,6 +240,47 @@ export class Payment extends AggregateRoot {
     this.#payUrl = null;
     this.#actionUrl = null;
     this.record(PaymentFailedEvent.set({ ...this.facts(), providerPaymentId, reason }));
+    return Result.ok();
+  }
+
+  /** Whether the booking this payment is for lapsed: it is not to be paid any more. */
+  isLapsed(): boolean {
+    return this.#status === PaymentStatus.LAPSED;
+  }
+
+  /**
+   * The booking lapsed unpaid. A payment not paid lapses with it: the provider may still take the one under way, and what it
+   * takes is then owed back. A payment already paid, whose word reached Payments before the lapse did, is owed back at once.
+   * A payment that lapsed already is left as it is.
+   */
+  lapse(): IResult {
+    if (this.#status === PaymentStatus.LAPSED) return Result.ok();
+    if (this.#status === PaymentStatus.PAID) {
+      if (this.#providerPaymentId !== null && this.#refund === null) {
+        this.#refund = RefundState.OWED;
+        this.record(RefundOwedEvent.set({ ...this.facts(), providerPaymentId: this.#providerPaymentId }));
+      }
+      return Result.ok();
+    }
+
+    this.#status = PaymentStatus.LAPSED;
+    this.#payUrl = null;
+    this.#actionUrl = null;
+    return Result.ok();
+  }
+
+  /** What the provider is asked to give back, while a refund is owed: the whole payment. */
+  refundOwed(): RefundOwed | undefined {
+    if (this.#refund !== RefundState.OWED || this.#providerPaymentId === null) return undefined;
+    return { providerPaymentId: this.#providerPaymentId, amount: this.#amount, bookingId: this.#bookingId };
+  }
+
+  /** The provider took the request for the refund: it is asked, once, and `RefundAsked` is recorded. */
+  refundAsked(): IResult {
+    if (this.#refund !== RefundState.OWED || this.#providerPaymentId === null) return Result.ok();
+
+    this.#refund = RefundState.ASKED;
+    this.record(RefundAskedEvent.set({ ...this.facts(), providerPaymentId: this.#providerPaymentId }));
     return Result.ok();
   }
 

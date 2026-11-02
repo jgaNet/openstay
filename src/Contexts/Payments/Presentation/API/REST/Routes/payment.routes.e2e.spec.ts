@@ -179,7 +179,7 @@ describe('paying a booking over the API', () => {
     const bookingId = (await bookStay(api, traveller, id, 40, 42)).body.id as string;
 
     const due = await readPayment(api, traveller, bookingId);
-    expect(due.body.payment).toEqual({ status: 'due', amount: due.body.total, fee: 0 });
+    expect(due.body.payment).toEqual({ dueBy: expect.any(String), status: 'due', amount: due.body.total, fee: 0 });
     expect(due.body.status).toBe('confirmed');
 
     const paid = await call(api, 'POST', `/bookings/${bookingId}/pay`, undefined, traveller);
@@ -194,6 +194,7 @@ describe('paying a booking over the API', () => {
     expect((await call(api, 'POST', `/bookings/${bookingId}/pay`, undefined, host)).status).toBe(404);
     expect((await call(api, 'POST', `/bookings/${bookingId}/pay`, undefined, stranger)).status).toBe(404);
     expect((await call(api, 'GET', `/bookings/${bookingId}`, undefined, traveller)).body.payment).toEqual({
+      dueBy: expect.any(String),
       status: 'pending',
       amount: due.body.total,
       fee: 0,
@@ -275,7 +276,13 @@ describe('paying a booking over the API', () => {
     expect(asked.status).toBe(200);
 
     const waiting = await call(api, 'GET', `/bookings/${bookingId}`, undefined, traveller);
-    expect(waiting.body.payment).toEqual({ status: 'requires_action', amount: due.body.total, fee: 0, actionUrl });
+    expect(waiting.body.payment).toEqual({
+      dueBy: expect.any(String),
+      status: 'requires_action',
+      amount: due.body.total,
+      fee: 0,
+      actionUrl,
+    });
 
     const again = await call(api, 'POST', `/bookings/${bookingId}/pay`, undefined, traveller);
     expect(again.status).toBe(200);
@@ -292,6 +299,7 @@ describe('paying a booking over the API', () => {
       (await webhook(api, 'payment.succeeded', { id: paid.body.paymentId, status: 'succeeded', fee: 317 })).status,
     ).toBe(200);
     expect((await call(api, 'GET', `/bookings/${bookingId}`, undefined, traveller)).body.payment).toEqual({
+      dueBy: expect.any(String),
       status: 'paid',
       amount: due.body.total,
       fee: 317,
@@ -324,6 +332,7 @@ describe('paying a booking over the API', () => {
     expect((await webhook(api, 'payment.failed', failed, 'evt_failed_late')).status).toBe(200);
 
     expect((await call(api, 'GET', `/bookings/${bookingId}`, undefined, traveller)).body.payment).toEqual({
+      dueBy: expect.any(String),
       status: 'paid',
       amount: due.body.total,
       fee: 317,
@@ -401,6 +410,6 @@ describe('paying a booking over the API', () => {
     expect((await call(api, 'POST', `/bookings/${bookingId}/accept`, undefined, host)).status).toBe(204);
 
     const due = await readPayment(api, traveller, bookingId);
-    expect(due.body.payment).toEqual({ status: 'due', amount: due.body.total, fee: 0 });
+    expect(due.body.payment).toEqual({ dueBy: expect.any(String), status: 'due', amount: due.body.total, fee: 0 });
   });
 });

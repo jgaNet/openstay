@@ -17,6 +17,7 @@ export class AcceptBookingRequestCommandHandler extends CommandHandler<AcceptBoo
     private readonly bookings: IBookingRepository,
     private readonly listings: IListingTerms,
     private readonly collaborators: ICollaborators,
+    private readonly paymentTtlSeconds: number,
   ) {
     super();
   }
@@ -35,7 +36,7 @@ export class AcceptBookingRequestCommandHandler extends CommandHandler<AcceptBoo
     if (loaded.isFailure()) return loaded;
 
     const booking = loaded.data;
-    const accepted = booking.accept();
+    const accepted = booking.accept(new Date(), this.paymentTtlSeconds);
     if (accepted.isFailure()) return accepted;
 
     const saved = await this.bookings.save(booking);

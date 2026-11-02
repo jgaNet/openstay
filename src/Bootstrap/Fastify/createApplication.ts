@@ -8,7 +8,7 @@ import { organisationRoutes } from '@Contexts/Accounts/Presentation/API/REST/Rou
 import { authenticateBearer } from '@Contexts/Accounts/Presentation/API/REST/authenticate';
 import { localListingsModule } from '@Contexts/Listings/module.local';
 import { favouriteRoutes, listingRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes';
-import { bookingRequestSweep, localBookingModule } from '@Contexts/Booking/module.local';
+import { bookingRequestSweep, localBookingModule, unpaidBookingsSweep } from '@Contexts/Booking/module.local';
 import {
   bookingRoutes,
   holdRoutes,
@@ -18,16 +18,14 @@ import {
   searchRoutes,
 } from '@Contexts/Booking/Presentation/API/REST/Routes';
 import { localNotificationsModule, noticeSender } from '@Contexts/Notifications/module.local';
-import { localPaymentsModule } from '@Contexts/Payments/module.local';
+import { localPaymentsModule, owedRefundsSweep } from '@Contexts/Payments/module.local';
 import { paymentRoutes, payoutAccountRoutes, webhookRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes';
 import { localPricingModule } from '@Contexts/Pricing/module.local';
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
 
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { applicationDatabase, newUnitOfWork } from '@Bootstrap/Fastify/database';
-
-/** How often the sweep of booking requests runs, in seconds. It writes history only; the reads already expire requests at their time. */
-const BOOKING_REQUEST_SWEEP_SECONDS = 60;
+import { jobsIntervalSeconds } from '@Bootstrap/Fastify/jobsInterval';
 
 /** How often the sender looks for owed notices that are due, in milliseconds. */
 const NOTICE_SENDER_POLL_MS = 100;
@@ -92,15 +90,29 @@ export async function createApplication({
   // database, so an event stored before a stop, whichever context made it, is relayed here.
   relayOutbox(applicationDatabase.outbox, app.getEventBus(), app.executionContext('startup'));
 
-  // Requests nobody decided are expired on a timer, in a transaction each (ADR 7): the sweep only writes their history,
-  // since a request already reads as expired at its time. The timer does not keep the process alive, and stops with it.
-  const sweep = setInterval(() => {
-    bookingRequestSweep
-      .run(app.executionContext('booking-request-sweep'))
-      .catch(error => logger.error('The sweep of booking requests failed', error));
-  }, BOOKING_REQUEST_SWEEP_SECONDS * 1000);
-  sweep.unref();
-  app.fastify.addHook('onClose', async () => clearInterval(sweep));
+  // The jobs nobody asks for run on one timer, at least every JOBS_INTERVAL_SECONDS, each in transactions of its own: requests
+  // nobody decided are expired (ADR 7; the sweep only writes their history, since a request already reads as expired at its
+  // time), bookings nobody paid lapse, and the refunds owed are asked of the provider again until it takes them (ADR 32).
+  // The timer does not keep the process alive, and stops with it.
+  // One after the other, and never two rounds at once, since they write through the one connection.
+  let running = false;
+  const jobs = setInterval(() => {
+    if (running) return;
+    running = true;
+    const jobContext = app.executionContext('jobs');
+    const sweeps: [string, () => Promise<unknown>][] = [
+      ['sweep of booking requests', () => bookingRequestSweep.run(jobContext)],
+      ['sweep of unpaid bookings', () => unpaidBookingsSweep.run(jobContext)],
+      ['sweep of owed refunds', () => owedRefundsSweep.run(jobContext)],
+    ];
+    (async () => {
+      for (const [what, sweep] of sweeps) {
+        await sweep().catch(error => logger.error(`The ${what} failed`, error));
+      }
+    })().finally(() => (running = false));
+  }, jobsIntervalSeconds() * 1000);
+  jobs.unref();
+  app.fastify.addHook('onClose', async () => clearInterval(jobs));
 
   // Owed notices are sent on a timer until the service accepts them (ADR 10); with no NOTIFY_URL there is no sender.
   const sender = noticeSender();

@@ -46,6 +46,20 @@ export class HttpPaymentProvider implements IPaymentProvider {
     return Result.ok({ providerPaymentId: id, payUrl });
   }
 
+  async refund({
+    providerPaymentId,
+    amount,
+    reference,
+    idempotencyKey,
+  }: {
+    providerPaymentId: string;
+    amount: number;
+    reference: string;
+    idempotencyKey: string;
+  }): Promise<IResult<unknown>> {
+    return this.post('/refunds', { payment: providerPaymentId, amount, reference }, idempotencyKey);
+  }
+
   /** Sends one call to the provider and answers its body, or the refusal when it is not configured or did not answer 2xx. */
   private async post(path: string, payload: object, idempotencyKey: string): Promise<IResult<unknown>> {
     const url = process.env.PAYMENT_PROVIDER_URL;

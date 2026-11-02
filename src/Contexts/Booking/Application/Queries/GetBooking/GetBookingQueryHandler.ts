@@ -21,7 +21,7 @@ export interface GetBookingQuery {
  * it. For anyone else it does not exist. Once the booking is confirmed, each party reads the other's email, and the host's
  * side reads the traveller's; a cancelled booking was confirmed, so it still shows them. A request that waits, is declined
  * or expires shows nothing (docs/adr/0009-the-booking-history-and-contact-details.md). Its payment is shown to the same
- * readers, and is null for a request still waiting (docs/adr/0029-paying-a-booking.md).
+ * readers with the moment it is due by, and is null for a request still waiting (docs/adr/0029-paying-a-booking.md).
  */
 export class GetBookingQueryHandler extends QueryHandler<IBookingQueries, GetBookingQuery, IResult<BookingView>> {
   constructor(
@@ -45,8 +45,10 @@ export class GetBookingQueryHandler extends QueryHandler<IBookingQueries, GetBoo
       return Result.fail(new NotFoundException('Booking', 'Booking not found', { id }));
     }
 
-    const payment = (await this.payments.paymentOf(id)) ?? null;
-    const withPayment: BookingView = { ...view, payment };
+    const { paymentDueBy, ...shown } = view;
+    const paid = await this.payments.paymentOf(id);
+    const payment = paid ? { ...paid, ...(paymentDueBy ? { dueBy: paymentDueBy } : {}) } : null;
+    const withPayment: BookingView = { ...shown, payment };
 
     const confirmed = view.status === BookingStatus.CONFIRMED || view.status === BookingStatus.CANCELLED;
     if (!confirmed) return Result.ok(withPayment);

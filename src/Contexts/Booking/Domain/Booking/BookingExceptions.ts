@@ -121,3 +121,15 @@ export class BookingPaymentStarted extends Exception {
     });
   }
 }
+
+/** Only a confirmed booking that is not paid, and whose deadline has passed, lapses. */
+export class BookingNotLapsable extends Exception {
+  constructor({ bookingId, status }: { bookingId: string; status: string }) {
+    super({
+      service: 'Booking',
+      type: 'BookingNotLapsable',
+      message: 'This booking does not lapse: it is not an unpaid confirmed booking past its deadline',
+      context: { bookingId, status },
+    });
+  }
+}

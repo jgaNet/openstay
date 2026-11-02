@@ -27,7 +27,10 @@ export const BookingHistoryResSchema = {
     type: 'object',
     required: ['status', 'by', 'at'],
     properties: {
-      status: { type: 'string', enum: ['requested', 'confirmed', 'declined', 'expired', 'cancelled', 'changed'] },
+      status: {
+        type: 'string',
+        enum: ['requested', 'confirmed', 'declined', 'expired', 'cancelled', 'lapsed', 'changed'],
+      },
       by: { type: ['string', 'null'] },
       at: { type: 'string' },
     },
@@ -116,7 +119,7 @@ export const BookingResSchema = {
     total: { type: 'number' },
     cancellationPolicy: { type: 'string' },
     houseRules: HouseRulesSchema,
-    status: { type: 'string', enum: ['requested', 'confirmed', 'declined', 'expired', 'cancelled'] },
+    status: { type: 'string', enum: ['requested', 'confirmed', 'declined', 'expired', 'cancelled', 'lapsed'] },
     expiresAt: { type: 'string' },
     payment: {
       type: ['object', 'null'],
@@ -126,6 +129,7 @@ export const BookingResSchema = {
         amount: { type: 'number' },
         fee: { type: 'number' },
         actionUrl: { type: 'string' },
+        dueBy: { type: 'string' },
       },
     },
     cancellation: {

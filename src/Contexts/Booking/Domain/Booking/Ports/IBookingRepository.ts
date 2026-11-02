@@ -14,6 +14,8 @@ export interface IBookingRepository {
   findByIdempotencyKey(travellerId: string, key: string): Promise<Booking | undefined>;
   /** The requests still recorded as waiting whose time has passed by `at`, oldest expiry first. */
   findRequestsDueBy(at: Date): Promise<Booking[]>;
+  /** The confirmed bookings not paid whose payment deadline has passed by `at`, oldest deadline first. */
+  findUnpaidDueBy(at: Date): Promise<Booking[]>;
   /**
    * Stores the booking: added at its first save, then changed at the version + 1. A stale version is a
    * ConcurrencyConflict; a booking that cannot be stored is a failed result, never thrown.

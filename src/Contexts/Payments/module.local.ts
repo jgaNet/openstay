@@ -15,10 +15,15 @@ import {
 } from '@Contexts/Payments/Application/Commands';
 import {
   BookingConfirmedIntegrationEventHandler,
+  BookingLapsedIntegrationEventHandler,
   PaymentSucceededHandler,
 } from '@Contexts/Payments/Application/Events';
 import { GetPayoutAccountQueryHandler } from '@Contexts/Payments/Application/Queries';
-import { BookingConfirmedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
+import { AskOwedRefundsSweep } from '@Contexts/Payments/Application/Sweeps/AskOwedRefundsSweep';
+import {
+  BookingConfirmedIntegrationEvent,
+  BookingLapsedIntegrationEvent,
+} from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
 import { PaymentSucceededEvent } from '@Contexts/Payments/Domain/Payment/Events/PaymentEvents';
 import { AccountsHosts } from '@Contexts/Payments/Infrastructure/Accounts/AccountsHosts';
 import { HttpPaymentProvider } from '@Contexts/Payments/Infrastructure/Http/HttpPaymentProvider';
@@ -46,6 +51,12 @@ const hosts = new AccountsHosts(accountRoles);
 
 /** The one payment provider, at PAYMENT_PROVIDER_URL; read when it is asked, so a server without one starts. */
 const provider = new HttpPaymentProvider();
+
+/**
+ * The sweep that asks the provider for the refunds owed, again until it takes them. It is not a command: the composition root
+ * runs it on the jobs' timer (docs/adr/0032-unpaid-bookings-lapse.md).
+ */
+export const owedRefundsSweep = new AskOwedRefundsSweep(payments, provider);
 
 /**
  * The Payments context, declared by the J4 session (conventions/domain.yaml, ADR 27). It believes the provider, and
@@ -77,6 +88,10 @@ export const localPaymentsModule = new Module({
     {
       event: BookingConfirmedIntegrationEvent,
       handlers: [new BookingConfirmedIntegrationEventHandler(payments)],
+    },
+    {
+      event: BookingLapsedIntegrationEvent,
+      handlers: [new BookingLapsedIntegrationEventHandler(payments)],
     },
   ],
   queries: [new GetPayoutAccountQueryHandler(payoutAccountQueries, hosts)],

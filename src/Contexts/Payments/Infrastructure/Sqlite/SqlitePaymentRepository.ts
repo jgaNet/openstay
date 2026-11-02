@@ -2,7 +2,7 @@ import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Dom
 
 import type { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
 
-import { Payment, PaymentSnapshot, PaymentStatus } from '@Contexts/Payments/Domain/Payment/Payment';
+import { Payment, PaymentSnapshot, PaymentStatus, RefundState } from '@Contexts/Payments/Domain/Payment/Payment';
 import { IPaymentRepository } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentRepository';
 
 type Row = {
@@ -15,10 +15,12 @@ type Row = {
   pay_url: string | null;
   action_url: string | null;
   fee: number;
+  refund: RefundState | null;
   version: number;
 };
 
-const COLUMNS = 'id, booking_id, traveller_id, amount, status, provider_payment_id, pay_url, action_url, fee, version';
+const COLUMNS =
+  'id, booking_id, traveller_id, amount, status, provider_payment_id, pay_url, action_url, fee, refund, version';
 
 /** Payments in the application's database. Each write is `UPDATE ... WHERE version = ?`; a booking's payment is unique. */
 export class SqlitePaymentRepository implements IPaymentRepository {
@@ -32,12 +34,19 @@ export class SqlitePaymentRepository implements IPaymentRepository {
     return this.one('provider_payment_id', providerPaymentId);
   }
 
+  async findRefundsOwed(): Promise<Payment[]> {
+    const rows = this.db.writer
+      .prepare(`SELECT ${COLUMNS} FROM payments WHERE refund = ? ORDER BY rowid ASC`)
+      .all(RefundState.OWED) as Row[];
+    return rows.map(row => Payment.fromSnapshot(toSnapshot(row)));
+  }
+
   async save(payment: Payment): Promise<IResult<unknown>> {
     const s = payment.toSnapshot();
     try {
       if (s.version === 0) {
         this.db.writer
-          .prepare(`INSERT INTO payments (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+          .prepare(`INSERT INTO payments (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
           .run(
             s.id,
             s.bookingId,
@@ -48,14 +57,15 @@ export class SqlitePaymentRepository implements IPaymentRepository {
             s.payUrl,
             s.actionUrl,
             s.fee,
+            s.refund,
             1,
           );
       } else {
         const { changes } = this.db.writer
           .prepare(
-            'UPDATE payments SET status = ?, provider_payment_id = ?, pay_url = ?, action_url = ?, fee = ?, version = ? WHERE id = ? AND version = ?',
+            'UPDATE payments SET status = ?, provider_payment_id = ?, pay_url = ?, action_url = ?, fee = ?, refund = ?, version = ? WHERE id = ? AND version = ?',
           )
-          .run(s.status, s.providerPaymentId, s.payUrl, s.actionUrl, s.fee, s.version + 1, s.id, s.version);
+          .run(s.status, s.providerPaymentId, s.payUrl, s.actionUrl, s.fee, s.refund, s.version + 1, s.id, s.version);
         if (Number(changes) === 0) return conflict(s.id);
       }
       return Result.ok();
@@ -83,6 +93,7 @@ function toSnapshot(row: Row): PaymentSnapshot {
     payUrl: row.pay_url,
     actionUrl: row.action_url,
     fee: Number(row.fee),
+    refund: row.refund,
     version: Number(row.version),
   };
 }

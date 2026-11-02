@@ -28,10 +28,13 @@ import {
 } from '@Contexts/Booking/Application/Commands';
 import {
   BookingConfirmedHandler,
+  BookingLapsedHandler,
   BookingPaidIntegrationEventHandler,
   BookingRequestAcceptedHandler,
   BookingRequestedHandler,
 } from '@Contexts/Booking/Application/Events';
+import { LapseUnpaidBookingsSweep } from '@Contexts/Booking/Application/Sweeps/LapseUnpaidBookingsSweep';
+import { paymentTtlSeconds } from '@Bootstrap/Fastify/paymentTtl';
 import { ExpireBookingRequestsSweep } from '@Contexts/Booking/Application/Sweeps/ExpireBookingRequestsSweep';
 import {
   GetBookingHistoryQueryHandler,
@@ -67,6 +70,7 @@ import { HoldLimit } from '@Contexts/Booking/Domain/Hold/HoldLimit';
 import { holdTtlSeconds } from '@Bootstrap/Fastify/holdTtl';
 import {
   BookingConfirmedEvent,
+  BookingLapsedEvent,
   BookingRequestAcceptedEvent,
   BookingRequestedEvent,
 } from '@Contexts/Booking/Domain/Booking/Events/BookingEvents';
@@ -120,6 +124,12 @@ const holdLimit = new HoldLimit(holds);
 export const bookingRequestSweep = new ExpireBookingRequestsSweep(bookings, calendars);
 
 /**
+ * The sweep that lapses the bookings nobody paid by their deadline (docs/adr/0032-unpaid-bookings-lapse.md); like the one
+ * above, it is not a command, and the composition root runs it on the jobs' timer.
+ */
+export const unpaidBookingsSweep = new LapseUnpaidBookingsSweep(bookings, calendars);
+
+/**
  * The Booking context, declared by the strategic session before the first feature (conventions/domain.yaml).
  * The calendar of each listing is its first aggregate; a booking takes its nights, and a request holds them until its host
  * decides or it expires.
@@ -154,12 +164,13 @@ export const localBookingModule = new Module({
           bookings,
           bookingRequestTtlSeconds(),
           holds,
+          paymentTtlSeconds(),
         ),
       ],
     },
     {
       event: AcceptBookingRequestCommandEvent,
-      handlers: [new AcceptBookingRequestCommandHandler(bookings, listingTerms, collaborators)],
+      handlers: [new AcceptBookingRequestCommandHandler(bookings, listingTerms, collaborators, paymentTtlSeconds())],
     },
     {
       event: DeclineBookingRequestCommandEvent,
@@ -194,6 +205,7 @@ export const localBookingModule = new Module({
   ],
   domainEvents: [
     { event: BookingConfirmedEvent, handlers: [new BookingConfirmedHandler()] },
+    { event: BookingLapsedEvent, handlers: [new BookingLapsedHandler()] },
     { event: BookingRequestedEvent, handlers: [new BookingRequestedHandler()] },
     { event: BookingRequestAcceptedEvent, handlers: [new BookingRequestAcceptedHandler()] },
   ],

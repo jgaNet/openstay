@@ -32,11 +32,12 @@ type BookingViewRow = {
   cancelled_by: string | null;
   cancelled_at: string | null;
   refundable: number | null;
+  payment_due_by: string | null;
 };
 
 const COLUMNS = `id, listing_id, traveller_id, host_id, check_in, check_out, guests, lines, total, cancellation_policy,
   house_pets, house_smoking, house_events, house_check_in_from, house_check_out_before,
-  status, expires_at, cancelled_by, cancelled_at, refundable`;
+  status, expires_at, cancelled_by, cancelled_at, refundable, payment_due_by`;
 
 /** Bookings as a screen reads them, from the reader connection: committed rows only. Most recent first where listed. */
 export class SqliteBookingQueries implements IBookingQueries {
@@ -150,6 +151,7 @@ function toView(row: BookingViewRow, at: Date): BookingView {
       checkOutBefore: row.house_check_out_before,
     },
     status,
+    ...(row.payment_due_by ? { paymentDueBy: row.payment_due_by } : {}),
     ...(status === BookingStatus.REQUESTED && row.expires_at ? { expiresAt: row.expires_at } : {}),
     ...(status === BookingStatus.CANCELLED ? cancellationOf(row) : {}),
   };

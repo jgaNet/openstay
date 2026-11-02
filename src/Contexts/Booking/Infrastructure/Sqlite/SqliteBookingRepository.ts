@@ -37,11 +37,12 @@ type BookingRow = {
   created_at: string;
   version: number;
   paid_at: string | null;
+  payment_due_by: string | null;
 };
 
 const COLUMNS = `id, quote_id, listing_id, host_id, traveller_id, check_in, check_out, guests, lines, total,
   cancellation_policy, house_pets, house_smoking, house_events, house_check_in_from, house_check_out_before,
-  idempotency_key, status, expires_at, cancelled_by, cancelled_at, refundable, created_at, version, paid_at`;
+  idempotency_key, status, expires_at, cancelled_by, cancelled_at, refundable, created_at, version, paid_at, payment_due_by`;
 
 /**
  * Bookings in the application's database. A booking is added once and then changed by its host's decision or its expiry;
@@ -72,6 +73,16 @@ export class SqliteBookingRepository implements IBookingRepository {
     return rows.map(row => this.rehydrate(row));
   }
 
+  async findUnpaidDueBy(at: Date): Promise<Booking[]> {
+    const rows = this.db.writer
+      .prepare(
+        `SELECT ${COLUMNS} FROM bookings
+         WHERE status = ? AND paid_at IS NULL AND payment_due_by <= ? ORDER BY payment_due_by ASC, rowid ASC`,
+      )
+      .all(BookingStatus.CONFIRMED, at.toISOString()) as BookingRow[];
+    return rows.map(row => this.rehydrate(row));
+  }
+
   /** The booking as its row and its history say it stands. */
   private rehydrate(row: BookingRow): Booking {
     return Booking.fromSnapshot(toSnapshot(row, stepsOf(this.db.writer, row), conditionsOf(this.db.writer, row)));
@@ -85,8 +96,8 @@ export class SqliteBookingRepository implements IBookingRepository {
           .prepare(
             `INSERT INTO bookings (id, quote_id, listing_id, host_id, traveller_id, check_in, check_out, guests, lines,
                total, cancellation_policy, house_pets, house_smoking, house_events, house_check_in_from,
-               house_check_out_before, idempotency_key, status, expires_at, created_at, version, paid_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+               house_check_out_before, idempotency_key, status, expires_at, created_at, version, paid_at, payment_due_by)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
           )
           .run(
             s.id,
@@ -110,6 +121,7 @@ export class SqliteBookingRepository implements IBookingRepository {
             s.expiresAt ?? null,
             s.createdAt,
             s.paidAt ?? null,
+            s.paymentDueBy ?? null,
           );
         insertSteps(this.db.writer, s.id, s.history);
         insertConditions(this.db.writer, s.id, s.conditions);
@@ -119,7 +131,7 @@ export class SqliteBookingRepository implements IBookingRepository {
       const { changes } = this.db.writer
         .prepare(
           `UPDATE bookings SET check_in = ?, check_out = ?, lines = ?, total = ?, status = ?, cancelled_by = ?,
-             cancelled_at = ?, refundable = ?, paid_at = ?, version = ?
+             cancelled_at = ?, refundable = ?, paid_at = ?, payment_due_by = ?, version = ?
            WHERE id = ? AND version = ?`,
         )
         .run(
@@ -132,6 +144,7 @@ export class SqliteBookingRepository implements IBookingRepository {
           s.cancelledAt ?? null,
           s.refundable ?? null,
           s.paidAt ?? null,
+          s.paymentDueBy ?? null,
           s.version + 1,
           s.id,
           s.version,
@@ -177,6 +190,7 @@ function toSnapshot(row: BookingRow, history: BookingStep[], conditions: Conditi
     cancelledAt: row.cancelled_at ?? undefined,
     refundable: row.refundable === null ? undefined : Number(row.refundable),
     paidAt: row.paid_at ?? undefined,
+    paymentDueBy: row.payment_due_by ?? undefined,
     createdAt: row.created_at,
     history: history.map(step => ({ status: step.status, by: step.by, at: step.at.toISOString() })),
     conditions,

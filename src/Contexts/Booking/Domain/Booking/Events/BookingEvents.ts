@@ -40,3 +40,6 @@ export class BookingCancelledEvent extends DomainEvent<BookingFacts & { by: Canc
 
 /** Payments says the booking's payment succeeded: the booking is paid, a fact of its own that its lapse and its dates respect. */
 export class BookingMarkedPaidEvent extends DomainEvent<BookingFacts & { paidAt: string }> {}
+
+/** A confirmed booking nobody paid by its deadline lapsed, with nobody acting: its nights are released. */
+export class BookingLapsedEvent extends DomainEvent<BookingFacts & { dueBy: string }> {}

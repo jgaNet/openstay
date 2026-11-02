@@ -39,6 +39,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     private readonly bookings: IBookingRepository,
     private readonly requestTtlSeconds: number,
     private readonly holds: IHoldRepository,
+    private readonly paymentTtlSeconds: number,
   ) {
     super();
   }
@@ -86,7 +87,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     const booking =
       listing.bookingMode === REQUEST_MODE
         ? Booking.request({ ...request, ttlSeconds: this.requestTtlSeconds })
-        : Booking.confirm(request);
+        : Booking.confirm({ ...request, paymentTtlSeconds: this.paymentTtlSeconds });
     if (booking.isFailure()) return booking;
 
     const calendar =

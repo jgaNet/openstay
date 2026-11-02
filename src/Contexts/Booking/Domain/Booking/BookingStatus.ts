@@ -1,7 +1,7 @@
 /**
  * Where a booking is in its life: waiting for its host's decision (requested), confirmed, declined by its host, expired
- * because its host did not decide in time, or cancelled by its traveller or its host after it was confirmed. A confirmed
- * booking made at once is confirmed from the start.
+ * because its host did not decide in time, cancelled by its traveller or its host after it was confirmed, or lapsed because
+ * nobody paid it by its deadline. A confirmed booking made at once is confirmed from the start.
  */
 export const BookingStatus = {
   REQUESTED: 'requested',
@@ -9,6 +9,7 @@ export const BookingStatus = {
   DECLINED: 'declined',
   EXPIRED: 'expired',
   CANCELLED: 'cancelled',
+  LAPSED: 'lapsed',
 } as const;
 
 export type BookingStatus = (typeof BookingStatus)[keyof typeof BookingStatus];

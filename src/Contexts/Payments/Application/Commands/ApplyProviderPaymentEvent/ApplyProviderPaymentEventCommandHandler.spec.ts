@@ -21,6 +21,7 @@ const underWay = () =>
     payUrl: 'https://provider.test/pay/pay_1',
     actionUrl: null,
     fee: 0,
+    refund: null,
     version: 1,
   });
 
@@ -34,6 +35,7 @@ describe('ApplyProviderPaymentEventCommandHandler', () => {
     const payments: IPaymentRepository = {
       findByBooking: jest.fn(async () => undefined),
       findByProviderPayment: jest.fn(async () => payment),
+      findRefundsOwed: jest.fn(async () => []),
       save: jest.fn(async (p: Payment) => {
         saved.push(p);
         return Result.ok();

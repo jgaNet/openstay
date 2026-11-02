@@ -8,7 +8,8 @@
  * (docs/adr/0009-the-booking-history-and-contact-details.md). A booking with no rows there predates the history and reads
  * from its stored state. Every version of the conditions a booking was under is kept in `booking_conditions`, one row per
  * version, written with the booking and never changed (docs/adr/0026-the-conditions-as-they-were-accepted.md). The moment its
- * payment was made, once the provider said so, is `paid_at` (docs/adr/0029-paying-a-booking.md).
+ * payment was made, once the provider said so, is `paid_at` (docs/adr/0029-paying-a-booking.md); the moment it must be paid by, set
+ * when the booking is confirmed, is `payment_due_by`, and a booking not paid by then lapses (docs/adr/0032-unpaid-bookings-lapse.md).
  */
 export const bookingSchema = `
   CREATE TABLE IF NOT EXISTS bookings (
@@ -35,12 +36,14 @@ export const bookingSchema = `
     cancelled_at TEXT,
     refundable INTEGER,
     paid_at TEXT,
+    payment_due_by TEXT,
     created_at TEXT NOT NULL,
     version INTEGER NOT NULL,
     UNIQUE (traveller_id, idempotency_key)
   );
   CREATE INDEX IF NOT EXISTS bookings_by_traveller ON bookings (traveller_id, created_at);
   CREATE INDEX IF NOT EXISTS bookings_by_listing ON bookings (listing_id, created_at);
+  CREATE INDEX IF NOT EXISTS bookings_unpaid_by_deadline ON bookings (status, payment_due_by);
   CREATE INDEX IF NOT EXISTS bookings_requested_by_expiry ON bookings (status, expires_at);
   CREATE TABLE IF NOT EXISTS booking_history (
     booking_id TEXT NOT NULL,

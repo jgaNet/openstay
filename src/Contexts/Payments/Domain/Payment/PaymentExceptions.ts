@@ -25,3 +25,15 @@ export class PaymentNotDue extends Exception {
     });
   }
 }
+
+/** A booking that lapsed is not paid any more: the nights are free again, and a payment would be refunded. */
+export class BookingLapsed extends Exception {
+  constructor({ bookingId }: { bookingId: string }) {
+    super({
+      service: SERVICE,
+      type: 'BookingLapsed',
+      message: 'This booking lapsed: its payment was not made by its deadline',
+      context: { bookingId },
+    });
+  }
+}

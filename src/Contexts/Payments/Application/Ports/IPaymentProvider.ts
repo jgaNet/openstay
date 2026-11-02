@@ -28,5 +28,17 @@ export interface IPaymentProvider {
    * Asks the provider for a payment of `amount` (in cents) with `reference` as the booking it is for. The same
    * `idempotencyKey` sent again gives the first answer again, so that two asks at once make one payment.
    */
+  /**
+   * Asks the provider to give back the whole of a payment (`amount`, in cents), with `reference` as the booking it was for.
+   * The same `idempotencyKey` sent again gives the first answer again, so that asking twice refunds once. A provider that
+   * refuses, or does not answer, is a failed result: the refund stays owed, and is asked again.
+   */
+  refund(args: {
+    providerPaymentId: string;
+    amount: number;
+    reference: string;
+    idempotencyKey: string;
+  }): Promise<IResult<unknown>>;
+
   startPayment(args: { amount: number; reference: string; idempotencyKey: string }): Promise<IResult<StartedPayment>>;
 }

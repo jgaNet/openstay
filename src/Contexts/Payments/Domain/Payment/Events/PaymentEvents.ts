@@ -24,3 +24,9 @@ export class PaymentSucceededEvent extends DomainEvent<PaymentFacts & { provider
 
 /** The provider said the payment failed: it is due again, and the traveller may pay with a new one. */
 export class PaymentFailedEvent extends DomainEvent<PaymentFacts & { providerPaymentId: string; reason: string }> {}
+
+/** A payment the booking lapsed on was taken all the same: the whole of it is owed back to the traveller, and the provider is asked. */
+export class RefundOwedEvent extends DomainEvent<PaymentFacts & { providerPaymentId: string }> {}
+
+/** The provider took the request for the refund of a payment: it is no longer owed, only the provider's to make. */
+export class RefundAskedEvent extends DomainEvent<PaymentFacts & { providerPaymentId: string }> {}

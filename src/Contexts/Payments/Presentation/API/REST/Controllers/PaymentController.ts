@@ -5,7 +5,7 @@ import { Exception, NotAllowedException, NotFoundException, UnknownException } f
 import { answerAtOnce } from '@Architecture/Presentation/answerAtOnce';
 
 import { PayBookingCommandEvent, PayBookingCommandHandler } from '@Contexts/Payments/Application/Commands';
-import { BookingAlreadyPaid } from '@Contexts/Payments/Domain/Payment/PaymentExceptions';
+import { BookingAlreadyPaid, BookingLapsed } from '@Contexts/Payments/Domain/Payment/PaymentExceptions';
 import { PaymentProviderUnavailable } from '@Contexts/Payments/Domain/PayoutAccount/PayoutAccountExceptions';
 
 /** A booking's payment, paid by its traveller at the provider: asked for at once, and answered with the provider's payment. */
@@ -29,7 +29,7 @@ export class PaymentController {
   private refuse(reply: FastifyReply, error: Exception) {
     if (error instanceof NotAllowedException) reply.code(401);
     else if (error instanceof NotFoundException) reply.code(404);
-    else if (error instanceof BookingAlreadyPaid) reply.code(409);
+    else if (error instanceof BookingAlreadyPaid || error instanceof BookingLapsed) reply.code(409);
     else if (error instanceof PaymentProviderUnavailable) reply.code(503);
     else if (error instanceof UnknownException) reply.code(500);
     else reply.code(409);
