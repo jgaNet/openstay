@@ -35,6 +35,7 @@ import {
 import {
   GetBookingRefundsQueryHandler,
   GetMyPayoutsQueryHandler,
+  GetMyReceiptsQueryHandler,
   GetMyStatementQueryHandler,
   GetPayoutAccountQueryHandler,
   GetTouristTaxCollectedQueryHandler,
@@ -65,6 +66,9 @@ import { PostgresProviderEvents } from '@Contexts/Payments/Infrastructure/Postgr
 import { PostgresPayoutAccountQueries } from '@Contexts/Payments/Infrastructure/Postgres/PostgresPayoutAccountQueries';
 import { PostgresPayoutAccountRepository } from '@Contexts/Payments/Infrastructure/Postgres/PostgresPayoutAccountRepository';
 import { PostgresPayoutQueries } from '@Contexts/Payments/Infrastructure/Postgres/PostgresPayoutQueries';
+import { PostgresReceiptNumbers } from '@Contexts/Payments/Infrastructure/Postgres/PostgresReceiptNumbers';
+import { PostgresReceiptQueries } from '@Contexts/Payments/Infrastructure/Postgres/PostgresReceiptQueries';
+import { PostgresReceiptRepository } from '@Contexts/Payments/Infrastructure/Postgres/PostgresReceiptRepository';
 import { PostgresReconciliationQueries } from '@Contexts/Payments/Infrastructure/Postgres/PostgresReconciliationQueries';
 import { PostgresPayoutRepository } from '@Contexts/Payments/Infrastructure/Postgres/PostgresPayoutRepository';
 import { PostgresStatementLedger } from '@Contexts/Payments/Infrastructure/Postgres/PostgresStatementLedger';
@@ -78,6 +82,11 @@ const payoutAccountQueries = new PostgresPayoutAccountQueries(applicationDatabas
 
 /** Payments are written once, in the application's database, with the booking's total as it was confirmed. */
 const payments = new PostgresPaymentRepository(applicationDatabase);
+
+/** Receipts are written in the transaction that numbers them, from the counter the same database keeps; read from committed rows. */
+const receipts = new PostgresReceiptRepository(applicationDatabase);
+const receiptNumbers = new PostgresReceiptNumbers(applicationDatabase);
+const receiptQueries = new PostgresReceiptQueries(applicationDatabase);
 
 /** The provider's events applied so far, by id: a delivery of one already heard changes nothing (docs/adr/0031-webhooks-as-they-come.md). */
 const providerEvents = new PostgresProviderEvents(applicationDatabase);
@@ -151,7 +160,7 @@ export const localPaymentsModule = new Module({
     },
     {
       event: ApplyProviderPaymentEventEventCommandEvent,
-      handlers: [new ApplyProviderPaymentEventCommandHandler(payments, providerEvents)],
+      handlers: [new ApplyProviderPaymentEventCommandHandler(payments, providerEvents, receipts, receiptNumbers)],
     },
     {
       event: ApplyProviderPayoutEventEventCommandEvent,
@@ -206,6 +215,7 @@ export const localPaymentsModule = new Module({
     new GetBookingRefundsQueryHandler(paymentQueries, listingActors),
     new GetMyPayoutsQueryHandler(payoutQueries),
     new GetMyStatementQueryHandler(statementQueries),
+    new GetMyReceiptsQueryHandler(receiptQueries),
     new GetTouristTaxCollectedQueryHandler(touristTaxQueries),
     new ReconcileQueryHandler(reconciliationQueries, administrators, provider),
   ],

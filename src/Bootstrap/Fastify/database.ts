@@ -12,6 +12,7 @@ import { payoutAccountSchema } from '@Contexts/Payments/Infrastructure/Postgres/
 import { paymentSchema } from '@Contexts/Payments/Infrastructure/Postgres/paymentSchema';
 import { payoutSchema } from '@Contexts/Payments/Infrastructure/Postgres/payoutSchema';
 import { statementSchema } from '@Contexts/Payments/Infrastructure/Postgres/statementSchema';
+import { receiptSchema } from '@Contexts/Payments/Infrastructure/Postgres/receiptSchema';
 import { touristTaxSchema } from '@Contexts/Payments/Infrastructure/Postgres/touristTaxSchema';
 import { providerEventSchema } from '@Contexts/Payments/Infrastructure/Postgres/providerEventSchema';
 import { deliverySchema } from '@Contexts/Notifications/Infrastructure/Postgres/deliverySchema';
@@ -41,6 +42,7 @@ export const applicationDatabase = new PostgresDatabase(() => {
       statementSchema,
       touristTaxSchema,
       providerEventSchema,
+      receiptSchema,
     ].join('\n'),
   },
 ]);

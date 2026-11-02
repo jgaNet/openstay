@@ -3,9 +3,13 @@ import { IResult, Result } from '@Architecture/Domain';
 
 import { ApplyProviderPaymentEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderPaymentEvent/ApplyProviderPaymentEventEventCommandEvent';
 import { IProviderEvents } from '@Contexts/Payments/Application/Ports/IProviderEvents';
+import { IReceiptNumbers } from '@Contexts/Payments/Application/Ports/IReceiptNumbers';
 import { providerMoment } from '@Contexts/Payments/Application/ProviderMoment';
 import { IPaymentRepository } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentRepository';
-import { Payment } from '@Contexts/Payments/Domain/Payment/Payment';
+import { Payment, PaymentSnapshot } from '@Contexts/Payments/Domain/Payment/Payment';
+import { IReceiptRepository } from '@Contexts/Payments/Domain/Receipt/Ports/IReceiptRepository';
+import { Receipt } from '@Contexts/Payments/Domain/Receipt/Receipt';
+import { receiptsDue, ReceiptDue } from '@Contexts/Payments/Domain/Receipt/ReceiptsDue';
 
 /**
  * The provider's word about a payment becomes what OpenStay believes: `payment.requires_action` makes the payment under way
@@ -24,11 +28,16 @@ import { Payment } from '@Contexts/Payments/Domain/Payment/Payment';
  * Each event is applied once (docs/adr/0031-webhooks-as-they-come.md): its id is recorded in the transaction that applies
  * it, so a delivery of an event already heard changes nothing. A payment nobody knows records nothing, so that a delivery
  * after the payment is opened can still be applied.
+ *
+ * A word that succeeds a payment or a refund also issues its receipt. The receipt is numbered in this transaction, after the
+ * payment's version check, so a rollback takes no number and the numbers run with no gap. Each provider fact is numbered once.
  */
 export class ApplyProviderPaymentEventCommandHandler extends CommandHandler<ApplyProviderPaymentEventEventCommandEvent> {
   constructor(
     private readonly payments: IPaymentRepository,
     private readonly events: IProviderEvents,
+    private readonly receipts: IReceiptRepository,
+    private readonly receiptNumbers: IReceiptNumbers,
   ) {
     super();
   }
@@ -77,12 +86,19 @@ export class ApplyProviderPaymentEventCommandHandler extends CommandHandler<Appl
     if (!(await this.events.recordOnce(eventId, type))) return Result.ok();
 
     const at = providerMoment(created);
+    const before = payment.toSnapshot();
     const told: IResult = this.tell(
       payment,
       { type, id, fee, reason, actionUrl, payment: refundedPayment, amount, outcome },
       at,
     );
-    return this.keep(payment, told, context);
+    return this.keep(
+      payment,
+      before,
+      told,
+      { paymentSucceeded: type === 'payment.succeeded' && before.providerPaymentId === id, at },
+      context,
+    );
   }
 
   /** What the provider's word says about the payment; a word whose body does not say what it must is left unheard. */
@@ -142,13 +158,55 @@ export class ApplyProviderPaymentEventCommandHandler extends CommandHandler<Appl
       : Result.ok();
   }
 
-  private async keep(payment: Payment, told: IResult, context: ExecutionContext): Promise<IResult<unknown>> {
+  private async keep(
+    payment: Payment,
+    before: PaymentSnapshot,
+    told: IResult,
+    word: { paymentSucceeded: boolean; at: Date },
+    context: ExecutionContext,
+  ): Promise<IResult<unknown>> {
     if (told.isFailure()) return told;
 
     const saved = await this.payments.save(payment);
     if (saved.isFailure()) return saved;
 
+    const after = payment.toSnapshot();
+    const numbered = await this.number(receiptsDue(before, after, word), after, word.at, context);
+    if (numbered.isFailure()) return numbered;
+
     this.publishDomainEvents(payment, context);
+    return Result.ok();
+  }
+
+  /**
+   * The receipts the word makes due, each numbered in this transaction. A fact that already has its receipt is skipped, so a
+   * provider's word about it, sent again under another event id, numbers nothing twice.
+   */
+  private async number(
+    dues: ReceiptDue[],
+    payment: PaymentSnapshot,
+    at: Date,
+    context: ExecutionContext,
+  ): Promise<IResult<unknown>> {
+    for (const due of dues) {
+      if (await this.receipts.hasFact(due.fact)) continue;
+
+      const issued = Receipt.issue({
+        number: await this.receiptNumbers.next(),
+        fact: due.fact,
+        kind: due.kind,
+        bookingId: payment.bookingId,
+        travellerId: payment.travellerId,
+        amount: due.amount,
+        at,
+      });
+      if (issued.isFailure()) return Result.fail(issued.error);
+
+      const saved = await this.receipts.save(issued.data);
+      if (saved.isFailure()) return saved;
+
+      this.publishDomainEvents(issued.data, context);
+    }
     return Result.ok();
   }
 }

@@ -5,5 +5,6 @@ export { GetTouristTaxCollectedQueryHandler } from '@Contexts/Payments/Applicati
 export type { GetTouristTaxCollectedQuery } from '@Contexts/Payments/Application/Queries/GetTouristTaxCollected/GetTouristTaxCollectedQueryHandler';
 export { GetMyStatementQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyStatement/GetMyStatementQueryHandler';
 export type { GetMyStatementQuery } from '@Contexts/Payments/Application/Queries/GetMyStatement/GetMyStatementQueryHandler';
+export { GetMyReceiptsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyReceipts/GetMyReceiptsQueryHandler';
 export { ReconcileQueryHandler } from '@Contexts/Payments/Application/Queries/Reconcile/ReconcileQueryHandler';
 export type { ReconcileQuery } from '@Contexts/Payments/Application/Queries/Reconcile/ReconcileQueryHandler';
