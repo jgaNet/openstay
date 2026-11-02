@@ -15,5 +15,8 @@ export class PayoutRequestedEvent extends DomainEvent<PayoutFacts> {}
 /** The provider said the payout failed: it is over, and the booking is paid by a new payout at the next sweep. */
 export class PayoutFailedEvent extends DomainEvent<PayoutFacts> {}
 
-/** The provider said the payout was paid: the host has the money. */
-export class PayoutPaidEvent extends DomainEvent<PayoutFacts> {}
+/**
+ * The provider said the payout was paid: the host has the money. `at` is the moment the provider said so, as an ISO time: the
+ * host's statement records the payout with it (ADR 37).
+ */
+export class PayoutPaidEvent extends DomainEvent<PayoutFacts & { at: string }> {}

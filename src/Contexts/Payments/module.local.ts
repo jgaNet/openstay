@@ -21,11 +21,15 @@ import {
   BookingCancelledIntegrationEventHandler,
   BookingConfirmedIntegrationEventHandler,
   BookingLapsedIntegrationEventHandler,
+  PaymentStatementHandler,
   PaymentSucceededHandler,
+  PayoutStatementHandler,
+  RefundStatementHandler,
 } from '@Contexts/Payments/Application/Events';
 import {
   GetBookingRefundsQueryHandler,
   GetMyPayoutsQueryHandler,
+  GetMyStatementQueryHandler,
   GetPayoutAccountQueryHandler,
 } from '@Contexts/Payments/Application/Queries';
 import { AskOwedRefundsSweep } from '@Contexts/Payments/Application/Sweeps/AskOwedRefundsSweep';
@@ -35,7 +39,8 @@ import {
   BookingConfirmedIntegrationEvent,
   BookingLapsedIntegrationEvent,
 } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
-import { PaymentSucceededEvent } from '@Contexts/Payments/Domain/Payment/Events/PaymentEvents';
+import { PaymentSucceededEvent, RefundSucceededEvent } from '@Contexts/Payments/Domain/Payment/Events/PaymentEvents';
+import { PayoutPaidEvent } from '@Contexts/Payments/Domain/Payout/Events/PayoutEvents';
 import { AccountsHosts } from '@Contexts/Payments/Infrastructure/Accounts/AccountsHosts';
 import { ListingsActors } from '@Contexts/Payments/Infrastructure/Listings/ListingsActors';
 import { listingTermsQueries } from '@Contexts/Listings/module.local';
@@ -47,6 +52,8 @@ import { SqlitePayoutAccountQueries } from '@Contexts/Payments/Infrastructure/Sq
 import { SqlitePayoutAccountRepository } from '@Contexts/Payments/Infrastructure/Sqlite/SqlitePayoutAccountRepository';
 import { SqlitePayoutQueries } from '@Contexts/Payments/Infrastructure/Sqlite/SqlitePayoutQueries';
 import { SqlitePayoutRepository } from '@Contexts/Payments/Infrastructure/Sqlite/SqlitePayoutRepository';
+import { SqliteStatementLedger } from '@Contexts/Payments/Infrastructure/Sqlite/SqliteStatementLedger';
+import { SqliteStatementQueries } from '@Contexts/Payments/Infrastructure/Sqlite/SqliteStatementQueries';
 
 /** Payout accounts are written once, in the application's database. */
 const payoutAccounts = new SqlitePayoutAccountRepository(applicationDatabase);
@@ -73,6 +80,13 @@ const listingActors = new ListingsActors(listingTermsQueries, organisationMember
 /** Payouts are written once per booking, in the application's database; what a host reads of them is answered from committed rows. */
 const payouts = new SqlitePayoutRepository(applicationDatabase);
 const payoutQueries = new SqlitePayoutQueries(applicationDatabase);
+
+/**
+ * The host's statement: a ledger written by each fact the provider confirmed (the charge and the fee, a refund that succeeded, a
+ * payout that was paid), and read from committed lines (docs/adr/0037-the-host-statement.md).
+ */
+const statementLedger = new SqliteStatementLedger(applicationDatabase);
+const statementQueries = new SqliteStatementQueries(applicationDatabase);
 
 /** The one payment provider, at PAYMENT_PROVIDER_URL; read when it is asked, so a server without one starts. */
 const provider = new HttpPaymentProvider();
@@ -122,7 +136,14 @@ export const localPaymentsModule = new Module({
       handlers: [new RefundBookingCommandHandler(payments, listingActors)],
     },
   ],
-  domainEvents: [{ event: PaymentSucceededEvent, handlers: [new PaymentSucceededHandler()] }],
+  domainEvents: [
+    {
+      event: PaymentSucceededEvent,
+      handlers: [new PaymentSucceededHandler(), new PaymentStatementHandler(statementLedger)],
+    },
+    { event: RefundSucceededEvent, handlers: [new RefundStatementHandler(statementLedger)] },
+    { event: PayoutPaidEvent, handlers: [new PayoutStatementHandler(statementLedger)] },
+  ],
   integrationEvents: [
     {
       event: BookingConfirmedIntegrationEvent,
@@ -141,5 +162,6 @@ export const localPaymentsModule = new Module({
     new GetPayoutAccountQueryHandler(payoutAccountQueries, hosts),
     new GetBookingRefundsQueryHandler(paymentQueries, listingActors),
     new GetMyPayoutsQueryHandler(payoutQueries),
+    new GetMyStatementQueryHandler(statementQueries),
   ],
 });

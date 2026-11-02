@@ -19,8 +19,13 @@ export class PaymentRequiresActionEvent extends DomainEvent<
   PaymentFacts & { providerPaymentId: string; actionUrl: string }
 > {}
 
-/** The provider said the payment succeeded, with the fee it charged, in cents: the booking is paid. */
-export class PaymentSucceededEvent extends DomainEvent<PaymentFacts & { providerPaymentId: string; fee: number }> {}
+/**
+ * The provider said the payment succeeded, with the fee it charged, in cents: the booking is paid. `hostId` is the host it is
+ * for, and `at` the moment the provider said so, as an ISO time: the statement's lines are written from both (ADR 37).
+ */
+export class PaymentSucceededEvent extends DomainEvent<
+  PaymentFacts & { providerPaymentId: string; fee: number; hostId: string; at: string }
+> {}
 
 /** The provider said the payment failed: it is due again, and the traveller may pay with a new one. */
 export class PaymentFailedEvent extends DomainEvent<PaymentFacts & { providerPaymentId: string; reason: string }> {}
@@ -34,8 +39,11 @@ export class RefundOwedEvent extends DomainEvent<RefundFacts> {}
 /** The provider took the request for the refund: it works on it, and the refund is pending until it says how it ended. */
 export class RefundRequestedEvent extends DomainEvent<RefundFacts> {}
 
-/** The provider said the refund succeeded: the money is back with the traveller. */
-export class RefundSucceededEvent extends DomainEvent<RefundFacts> {}
+/**
+ * The provider said the refund succeeded: the money is back with the traveller. `hostId` and `at` (an ISO time, the moment the
+ * provider said so) are what the host's statement records it with (ADR 37).
+ */
+export class RefundSucceededEvent extends DomainEvent<RefundFacts & { hostId: string; at: string }> {}
 
 /** The provider said the refund failed: it is owed again, and asked again. */
 export class RefundFailedEvent extends DomainEvent<RefundFacts> {}

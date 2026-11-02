@@ -166,14 +166,22 @@ export class Payout extends AggregateRoot {
    * this payout carries: a word about another payout, or for another amount, changes nothing. A payout the provider paid before
    * this one heard its id (still owed) is paid all the same, for the booking it names.
    */
-  paid({ providerPayoutId, amount }: { providerPayoutId: string; amount: number }): IResult {
+  paid({
+    providerPayoutId,
+    amount,
+    at = new Date(),
+  }: {
+    providerPayoutId: string;
+    amount: number;
+    at?: Date;
+  }): IResult {
     if (this.#status === PayoutStatus.PAID || this.#status === PayoutStatus.FAILED || amount !== this.#amount)
       return Result.ok();
     if (this.#providerPayoutId !== null && this.#providerPayoutId !== providerPayoutId) return Result.ok();
 
     this.#status = PayoutStatus.PAID;
     this.#providerPayoutId = providerPayoutId;
-    this.record(PayoutPaidEvent.set(this.facts(providerPayoutId)));
+    this.record(PayoutPaidEvent.set({ ...this.facts(providerPayoutId), at: at.toISOString() }));
     return Result.ok();
   }
 

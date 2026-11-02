@@ -39,6 +39,8 @@ why, what it costs, and when to revisit it.
 | [33](0033-refunds-through-the-provider.md) | Refunds through the provider: owed, pending, refunded, asked again until the provider says it succeeded |
 | [34](0034-host-refunds.md) | Host refunds: a list of refunds on the payment, never more than was paid, and Listings' standing asked through a port Payments owns |
 | [35](0035-payouts-once-per-booking.md) | Payouts: one per booking, opened after the check-in once the host's account is enabled, asked of the provider until it takes it |
+| [36](0036-failed-payouts-give-way.md) | Failed payouts give way to a new payout; a disabled account holds what is due |
+| [37](0037-the-host-statement.md) | The host statement: a ledger written by each fact the provider confirmed, ordered by the provider's moment |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

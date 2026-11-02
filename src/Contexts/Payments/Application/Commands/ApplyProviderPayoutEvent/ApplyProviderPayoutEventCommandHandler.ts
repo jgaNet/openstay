@@ -3,6 +3,7 @@ import { publishDomainEvents } from '@Architecture/Application/DomainEvents';
 import { IResult, Result } from '@Architecture/Domain';
 
 import { ApplyProviderPayoutEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderPayoutEvent/ApplyProviderPayoutEventEventCommandEvent';
+import { providerMoment } from '@Contexts/Payments/Application/ProviderMoment';
 import { IProviderEvents } from '@Contexts/Payments/Application/Ports/IProviderEvents';
 import { IPayoutRepository } from '@Contexts/Payments/Domain/Payout/Ports/IPayoutRepository';
 import { Payout } from '@Contexts/Payments/Domain/Payout/Payout';
@@ -25,7 +26,7 @@ export class ApplyProviderPayoutEventCommandHandler extends CommandHandler<Apply
     event: ApplyProviderPayoutEventEventCommandEvent,
     context: ExecutionContext,
   ): Promise<IResult<unknown>> {
-    const { id: eventId, type, data } = event.payload;
+    const { id: eventId, type, created, data } = event.payload;
     if (typeof eventId !== 'string' || typeof data !== 'object' || data === null) return Result.ok();
     if (type !== 'payout.paid' && type !== 'payout.failed') return Result.ok();
 
@@ -40,7 +41,7 @@ export class ApplyProviderPayoutEventCommandHandler extends CommandHandler<Apply
     const told: IResult =
       type === 'payout.paid'
         ? typeof amount === 'number' && Number.isInteger(amount)
-          ? payout.paid({ providerPayoutId: id, amount })
+          ? payout.paid({ providerPayoutId: id, amount, at: providerMoment(created) })
           : Result.ok()
         : payout.failed({ providerPayoutId: id });
     return this.keep(payout, told, context);

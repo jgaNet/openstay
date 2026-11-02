@@ -314,7 +314,15 @@ export class Payment extends AggregateRoot {
     this.#status = PaymentStatus.PAID;
     this.#actionUrl = null;
     this.#fee = fee;
-    this.record(PaymentSucceededEvent.set({ ...this.facts(), providerPaymentId, fee }));
+    this.record(
+      PaymentSucceededEvent.set({
+        ...this.facts(),
+        providerPaymentId,
+        fee,
+        hostId: this.#hostId,
+        at: at.toISOString(),
+      }),
+    );
     return Result.ok();
   }
 
@@ -472,10 +480,12 @@ export class Payment extends AggregateRoot {
     providerPaymentId,
     providerRefundId,
     amount,
+    at = new Date(),
   }: {
     providerPaymentId: string;
     providerRefundId: string;
     amount: number;
+    at?: Date;
   }): IResult {
     if (this.#providerPaymentId !== providerPaymentId) return Result.ok();
 
@@ -492,7 +502,14 @@ export class Payment extends AggregateRoot {
     refund.state = RefundState.REFUNDED;
     refund.providerRefundId = providerRefundId;
     this.record(
-      RefundSucceededEvent.set({ ...this.facts(), providerPaymentId, refundId: refund.id, refundAmount: amount }),
+      RefundSucceededEvent.set({
+        ...this.facts(),
+        providerPaymentId,
+        refundId: refund.id,
+        refundAmount: amount,
+        hostId: this.#hostId,
+        at: at.toISOString(),
+      }),
     );
     return Result.ok();
   }

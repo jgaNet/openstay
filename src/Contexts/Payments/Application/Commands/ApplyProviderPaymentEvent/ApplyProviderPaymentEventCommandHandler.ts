@@ -3,6 +3,7 @@ import { IResult, Result } from '@Architecture/Domain';
 
 import { ApplyProviderPaymentEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderPaymentEvent/ApplyProviderPaymentEventEventCommandEvent';
 import { IProviderEvents } from '@Contexts/Payments/Application/Ports/IProviderEvents';
+import { providerMoment } from '@Contexts/Payments/Application/ProviderMoment';
 import { IPaymentRepository } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentRepository';
 import { Payment } from '@Contexts/Payments/Domain/Payment/Payment';
 
@@ -33,7 +34,7 @@ export class ApplyProviderPaymentEventCommandHandler extends CommandHandler<Appl
     event: ApplyProviderPaymentEventEventCommandEvent,
     context: ExecutionContext,
   ): Promise<IResult<unknown>> {
-    const { id: eventId, type, data } = event.payload;
+    const { id: eventId, type, created, data } = event.payload;
     if (typeof eventId !== 'string' || typeof data !== 'object' || data === null) return Result.ok();
 
     const {
@@ -63,7 +64,12 @@ export class ApplyProviderPaymentEventCommandHandler extends CommandHandler<Appl
 
     if (!(await this.events.recordOnce(eventId, type))) return Result.ok();
 
-    const told: IResult = this.tell(payment, { type, id, fee, reason, actionUrl, payment: refundedPayment, amount });
+    const at = providerMoment(created);
+    const told: IResult = this.tell(
+      payment,
+      { type, id, fee, reason, actionUrl, payment: refundedPayment, amount },
+      at,
+    );
     return this.keep(payment, told, context);
   }
 
@@ -79,6 +85,7 @@ export class ApplyProviderPaymentEventCommandHandler extends CommandHandler<Appl
       payment: unknown;
       amount: unknown;
     },
+    at: Date,
   ): IResult {
     const { type, id, fee, reason, actionUrl } = word;
     if (type === 'refund.failed') {
@@ -90,6 +97,7 @@ export class ApplyProviderPaymentEventCommandHandler extends CommandHandler<Appl
             providerPaymentId: String(word.payment),
             providerRefundId: id,
             amount: word.amount,
+            at,
           })
         : Result.ok();
     }
@@ -102,7 +110,7 @@ export class ApplyProviderPaymentEventCommandHandler extends CommandHandler<Appl
         : Result.ok();
     }
     return typeof fee === 'number' && Number.isInteger(fee) && fee >= 0
-      ? payment.providerSucceeded({ providerPaymentId: id, fee })
+      ? payment.providerSucceeded({ providerPaymentId: id, fee, at })
       : Result.ok();
   }
 
