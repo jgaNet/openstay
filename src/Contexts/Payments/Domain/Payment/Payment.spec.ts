@@ -1,7 +1,12 @@
 import { Payment, PaymentStatus } from '@Contexts/Payments/Domain/Payment/Payment';
 
 const due = () => {
-  const payment = Payment.due({ bookingId: 'booking-1', travellerId: 'traveller-1', amount: 22500 });
+  const payment = Payment.due({
+    bookingId: 'booking-1',
+    listingId: 'listing-1',
+    travellerId: 'traveller-1',
+    amount: 22500,
+  });
   payment.pullDomainEvents();
   return payment;
 };
@@ -14,7 +19,12 @@ const started = (payment: Payment) => {
 
 describe('Payment', () => {
   it('is due for the booking total from the moment it is made, and records that', () => {
-    const payment = Payment.due({ bookingId: 'booking-1', travellerId: 'traveller-1', amount: 22500 });
+    const payment = Payment.due({
+      bookingId: 'booking-1',
+      listingId: 'listing-1',
+      travellerId: 'traveller-1',
+      amount: 22500,
+    });
 
     expect(payment.toSnapshot()).toMatchObject({
       status: PaymentStatus.DUE,

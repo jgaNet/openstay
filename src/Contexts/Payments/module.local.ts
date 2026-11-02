@@ -2,7 +2,7 @@ import { Module } from '@Architecture/Application';
 
 import { applicationDatabase } from '@Bootstrap/Fastify/database';
 
-import { accountRoles } from '@Contexts/Accounts/module.local';
+import { accountRoles, organisationMembers } from '@Contexts/Accounts/module.local';
 import {
   ApplyProviderEventEventCommandEvent,
   ApplyProviderEventCommandHandler,
@@ -12,6 +12,8 @@ import {
   OpenPayoutAccountCommandHandler,
   PayBookingCommandEvent,
   PayBookingCommandHandler,
+  RefundBookingCommandEvent,
+  RefundBookingCommandHandler,
 } from '@Contexts/Payments/Application/Commands';
 import {
   BookingCancelledIntegrationEventHandler,
@@ -19,7 +21,7 @@ import {
   BookingLapsedIntegrationEventHandler,
   PaymentSucceededHandler,
 } from '@Contexts/Payments/Application/Events';
-import { GetPayoutAccountQueryHandler } from '@Contexts/Payments/Application/Queries';
+import { GetBookingRefundsQueryHandler, GetPayoutAccountQueryHandler } from '@Contexts/Payments/Application/Queries';
 import { AskOwedRefundsSweep } from '@Contexts/Payments/Application/Sweeps/AskOwedRefundsSweep';
 import {
   BookingCancelledIntegrationEvent,
@@ -28,6 +30,8 @@ import {
 } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
 import { PaymentSucceededEvent } from '@Contexts/Payments/Domain/Payment/Events/PaymentEvents';
 import { AccountsHosts } from '@Contexts/Payments/Infrastructure/Accounts/AccountsHosts';
+import { ListingsActors } from '@Contexts/Payments/Infrastructure/Listings/ListingsActors';
+import { listingTermsQueries } from '@Contexts/Listings/module.local';
 import { HttpPaymentProvider } from '@Contexts/Payments/Infrastructure/Http/HttpPaymentProvider';
 import { SqlitePaymentQueries } from '@Contexts/Payments/Infrastructure/Sqlite/SqlitePaymentQueries';
 import { SqlitePaymentRepository } from '@Contexts/Payments/Infrastructure/Sqlite/SqlitePaymentRepository';
@@ -50,6 +54,12 @@ export const paymentQueries = new SqlitePaymentQueries(applicationDatabase);
 
 /** Who is a host is Accounts' fact, asked through Payments' own Hosts port. */
 const hosts = new AccountsHosts(accountRoles);
+
+/**
+ * Who acts for a listing is Listings' fact, asked through Payments' own ListingActors port: the listing's terms as Listings
+ * sees them, and the memberships Accounts answers (docs/adr/0034-host-refunds.md).
+ */
+const listingActors = new ListingsActors(listingTermsQueries, organisationMembers);
 
 /** The one payment provider, at PAYMENT_PROVIDER_URL; read when it is asked, so a server without one starts. */
 const provider = new HttpPaymentProvider();
@@ -84,6 +94,10 @@ export const localPaymentsModule = new Module({
       event: PayBookingCommandEvent,
       handlers: [new PayBookingCommandHandler(payments, provider)],
     },
+    {
+      event: RefundBookingCommandEvent,
+      handlers: [new RefundBookingCommandHandler(payments, listingActors)],
+    },
   ],
   domainEvents: [{ event: PaymentSucceededEvent, handlers: [new PaymentSucceededHandler()] }],
   integrationEvents: [
@@ -100,5 +114,8 @@ export const localPaymentsModule = new Module({
       handlers: [new BookingLapsedIntegrationEventHandler(payments)],
     },
   ],
-  queries: [new GetPayoutAccountQueryHandler(payoutAccountQueries, hosts)],
+  queries: [
+    new GetPayoutAccountQueryHandler(payoutAccountQueries, hosts),
+    new GetBookingRefundsQueryHandler(paymentQueries, listingActors),
+  ],
 });

@@ -429,4 +429,161 @@ describe('paying a booking over the API', () => {
       refunded: 0,
     });
   });
+
+  it('a host refunds a paid booking: the traveller and the host read its refunds oldest first, never more than was paid, and a stranger is told it does not exist', async () => {
+    const api = await boot();
+    const host = await tokenFor(api, 'refund-host@example.test', ['host']);
+    const traveller = await tokenFor(api, 'refund-traveller@example.test', ['traveller']);
+    const stranger = await tokenFor(api, 'refund-stranger@example.test', ['traveller']);
+    const id = await listing(api, host);
+    const bookingId = (await bookStay(api, traveller, id, 40, 42)).body.id as string;
+    const due = await readPayment(api, traveller, bookingId);
+    const total = due.body.total as number;
+    const paid = await call(api, 'POST', `/bookings/${bookingId}/pay`, undefined, traveller);
+    const received = await webhook(api, 'payment.succeeded', {
+      id: paid.body.paymentId,
+      status: 'succeeded',
+      amount: total,
+      reference: bookingId,
+      fee: 317,
+    });
+    expect(received.status).toBe(200);
+
+    const refund = { amount: 5000, reason: 'A broken shower' };
+    expect((await call(api, 'POST', `/bookings/${bookingId}/refunds`, refund, traveller)).status).toBe(403);
+    expect((await call(api, 'POST', `/bookings/${bookingId}/refunds`, refund, stranger)).status).toBe(404);
+    expect(
+      (await call(api, 'POST', `/bookings/${bookingId}/refunds`, { amount: 0, reason: 'Nothing' }, host)).status,
+    ).toBe(409);
+    expect((await call(api, 'POST', `/bookings/${bookingId}/refunds`, { amount: 5000, reason: '' }, host)).status).toBe(
+      409,
+    );
+    expect(
+      (await call(api, 'POST', `/bookings/${bookingId}/refunds`, { amount: 1.5, reason: 'Half' }, host)).status,
+    ).toBe(400);
+    expect(
+      (await call(api, 'POST', `/bookings/${bookingId}/refunds`, { amount: total + 1, reason: 'Too much' }, host))
+        .status,
+    ).toBe(409);
+
+    const first = await call(api, 'POST', `/bookings/${bookingId}/refunds`, refund, host);
+    expect(first.status).toBe(201);
+    expect(first.body).toEqual({ id: expect.any(String) });
+    const rest = await call(
+      api,
+      'POST',
+      `/bookings/${bookingId}/refunds`,
+      { amount: total - 5000, reason: 'A day lost' },
+      host,
+    );
+    expect(rest.status).toBe(201);
+    expect(
+      (await call(api, 'POST', `/bookings/${bookingId}/refunds`, { amount: 1, reason: 'One more' }, host)).status,
+    ).toBe(409);
+
+    const listed = await call(api, 'GET', `/bookings/${bookingId}/refunds`, undefined, traveller);
+    expect(listed.status).toBe(200);
+    expect(listed.body).toEqual([
+      {
+        id: first.body.id,
+        amount: 5000,
+        reason: 'A broken shower',
+        by: expect.any(String),
+        status: 'owed',
+        at: expect.any(String),
+      },
+      {
+        id: rest.body.id,
+        amount: total - 5000,
+        reason: 'A day lost',
+        by: expect.any(String),
+        status: 'owed',
+        at: expect.any(String),
+      },
+    ]);
+    expect((await call(api, 'GET', `/bookings/${bookingId}/refunds`, undefined, host)).body).toEqual(listed.body);
+    expect((await call(api, 'GET', `/bookings/${bookingId}/refunds`, undefined, stranger)).status).toBe(404);
+  });
+
+  it('a manager of the organisation refunds the listing, a viewer reads its refunds and refunds none, and a cancellation is refunded by no one', async () => {
+    const api = await boot();
+    const owner = await tokenFor(api, 'refund-owner@example.test', ['host']);
+    const manager = await tokenFor(api, 'refund-manager@example.test', ['traveller']);
+    const viewer = await tokenFor(api, 'refund-viewer@example.test', ['traveller']);
+    const traveller = await tokenFor(api, 'refund-guest@example.test', ['traveller']);
+    const organisationId = (await call(api, 'POST', '/organisations', { name: 'Team' }, owner)).body.id as string;
+    const member = (email: string, role: string) =>
+      call(api, 'POST', `/organisations/${organisationId}/members`, { email, role }, owner);
+    expect((await member('refund-manager@example.test', 'manager')).status).toBe(204);
+    expect((await member('refund-viewer@example.test', 'viewer')).status).toBe(204);
+    const id = await listing(api, owner);
+    expect((await call(api, 'POST', `/listings/${id}/move-to-organisation`, { organisationId }, owner)).status).toBe(
+      204,
+    );
+    const bookingId = (await bookStay(api, traveller, id, 40, 42)).body.id as string;
+    const due = await readPayment(api, traveller, bookingId);
+    const total = due.body.total as number;
+    const paid = await call(api, 'POST', `/bookings/${bookingId}/pay`, undefined, traveller);
+    const received = await webhook(api, 'payment.succeeded', {
+      id: paid.body.paymentId,
+      status: 'succeeded',
+      amount: total,
+      reference: bookingId,
+      fee: 317,
+    });
+    expect(received.status).toBe(200);
+
+    expect(
+      (await call(api, 'POST', `/bookings/${bookingId}/refunds`, { amount: 3000, reason: 'Storm' }, viewer)).status,
+    ).toBe(403);
+    const made = await call(api, 'POST', `/bookings/${bookingId}/refunds`, { amount: 3000, reason: 'Storm' }, manager);
+    expect(made.status).toBe(201);
+    expect((await call(api, 'GET', `/bookings/${bookingId}/refunds`, undefined, viewer)).body).toEqual([
+      {
+        id: made.body.id,
+        amount: 3000,
+        reason: 'Storm',
+        by: expect.any(String),
+        status: 'owed',
+        at: expect.any(String),
+      },
+    ]);
+
+    expect((await call(api, 'POST', `/bookings/${bookingId}/cancel`, undefined, traveller)).status).toBe(204);
+    const listed = await call(api, 'GET', `/bookings/${bookingId}/refunds`, undefined, traveller);
+    expect(listed.body[0]).toMatchObject({ id: made.body.id, by: expect.any(String) });
+    const cancellation = listed.body.slice(1);
+    expect(
+      cancellation.every(
+        (refund: { by: unknown; reason: string }) => refund.by === null && refund.reason === 'Booking cancelled',
+      ),
+    ).toBe(true);
+    const given = listed.body.reduce((sum: number, refund: { amount: number }) => sum + refund.amount, 0);
+    expect(given).toBeLessThanOrEqual(total);
+  });
+
+  it('of two refunds made at the same moment, the one that would give back more than was paid is refused', async () => {
+    const api = await boot();
+    const host = await tokenFor(api, 'race-host@example.test', ['host']);
+    const traveller = await tokenFor(api, 'race-traveller@example.test', ['traveller']);
+    const id = await listing(api, host);
+    const bookingId = (await bookStay(api, traveller, id, 40, 42)).body.id as string;
+    const due = await readPayment(api, traveller, bookingId);
+    const total = due.body.total as number;
+    const paid = await call(api, 'POST', `/bookings/${bookingId}/pay`, undefined, traveller);
+    await webhook(api, 'payment.succeeded', {
+      id: paid.body.paymentId,
+      status: 'succeeded',
+      amount: total,
+      reference: bookingId,
+      fee: 317,
+    });
+
+    const refund = { amount: total - 1000, reason: 'Together' };
+    const both = await Promise.all([1, 2].map(() => call(api, 'POST', `/bookings/${bookingId}/refunds`, refund, host)));
+    expect(both.map(answer => answer.status).sort()).toEqual([201, 409]);
+    const listed = await call(api, 'GET', `/bookings/${bookingId}/refunds`, undefined, traveller);
+    expect(listed.body).toHaveLength(1);
+    expect(listed.body[0].amount).toBe(total - 1000);
+  });
 });

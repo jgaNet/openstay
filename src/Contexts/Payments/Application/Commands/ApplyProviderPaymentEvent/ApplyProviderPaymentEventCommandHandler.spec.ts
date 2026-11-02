@@ -14,6 +14,7 @@ const underWay = () =>
   Payment.fromSnapshot({
     id: 'a1e6f0c4-8f5d-4b8e-9d7a-2c1f3e4b5a60',
     bookingId: 'booking-1',
+    listingId: 'listing-1',
     travellerId: 'traveller-1',
     amount: 20000,
     status: PaymentStatus.PENDING,
@@ -21,11 +22,7 @@ const underWay = () =>
     payUrl: 'https://provider.test/pay/pay_1',
     actionUrl: null,
     fee: 0,
-    refund: null,
-    refundAmount: 0,
-    refunded: 0,
-    providerRefundId: null,
-    refundAttempts: 0,
+    refunds: [],
     version: 1,
   });
 

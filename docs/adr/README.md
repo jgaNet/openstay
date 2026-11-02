@@ -37,6 +37,7 @@ why, what it costs, and when to revisit it.
 | [31](0031-webhooks-as-they-come.md) | Webhooks, as they come: each applied event recorded by its id, in the transaction that applies it |
 | [32](0032-unpaid-bookings-lapse.md) | Unpaid bookings lapse: a deadline kept on the booking, a sweep, and a late payment refunded whole |
 | [33](0033-refunds-through-the-provider.md) | Refunds through the provider: owed, pending, refunded, asked again until the provider says it succeeded |
+| [34](0034-host-refunds.md) | Host refunds: a list of refunds on the payment, never more than was paid, and Listings' standing asked through a port Payments owns |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

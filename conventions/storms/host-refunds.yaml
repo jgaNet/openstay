@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: host-refunds
 intent: A host refunds part of a paid booking, never more than was paid.
-done: false
+done: true
 hotSpots:
 - question: Never more than paid, at once too?
   decision: The Payment holds what was refunded and refuses more; its version check refuses the second of two at once.

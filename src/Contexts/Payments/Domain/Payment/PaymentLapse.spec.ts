@@ -1,7 +1,12 @@
 import { Payment, PaymentStatus } from '@Contexts/Payments/Domain/Payment/Payment';
 
 const underWay = (): Payment => {
-  const payment = Payment.due({ bookingId: 'booking-1', travellerId: 'traveller-1', amount: 23300 });
+  const payment = Payment.due({
+    bookingId: 'booking-1',
+    listingId: 'listing-1',
+    travellerId: 'traveller-1',
+    amount: 23300,
+  });
   payment.start({ providerPaymentId: 'pay_1', payUrl: 'https://provider.test/pay/pay_1' });
   return payment;
 };
@@ -11,16 +16,19 @@ describe('a payment whose booking lapsed', () => {
     const payment = underWay();
     expect(payment.lapse().isFailure()).toBe(false);
     expect(payment.toSnapshot().status).toBe(PaymentStatus.LAPSED);
-    expect(payment.refundOwed()).toBeUndefined();
+    expect(payment.refundsOwed()).toEqual([]);
 
     payment.providerSucceeded({ providerPaymentId: 'pay_1', fee: 300 });
     expect(payment.toSnapshot().status).toBe(PaymentStatus.LAPSED);
-    expect(payment.refundOwed()).toEqual({
-      providerPaymentId: 'pay_1',
-      amount: 23300,
-      bookingId: 'booking-1',
-      attempt: 0,
-    });
+    expect(payment.refundsOwed()).toEqual([
+      {
+        refundId: expect.any(String),
+        providerPaymentId: 'pay_1',
+        amount: 23300,
+        bookingId: 'booking-1',
+        attempt: 0,
+      },
+    ]);
 
     payment.providerSucceeded({ providerPaymentId: 'pay_1', fee: 300 });
     expect(payment.pullDomainEvents().filter(event => event.constructor.name === 'RefundOwedEvent')).toHaveLength(1);
@@ -31,15 +39,16 @@ describe('a payment whose booking lapsed', () => {
     payment.providerSucceeded({ providerPaymentId: 'pay_1', fee: 300 });
     payment.lapse();
 
-    expect(payment.refundOwed()).toMatchObject({ amount: 23300 });
-    payment.refundRequested({ providerRefundId: 're_1' });
-    expect(payment.refundOwed()).toBeUndefined();
+    const [owed] = payment.refundsOwed();
+    expect(owed).toMatchObject({ amount: 23300 });
+    payment.refundRequested({ refundId: owed.refundId, providerRefundId: 're_1' });
+    expect(payment.refundsOwed()).toEqual([]);
   });
 
   it('ignores a word about another payment', () => {
     const payment = underWay();
     payment.lapse();
     payment.providerSucceeded({ providerPaymentId: 'pay_other', fee: 1 });
-    expect(payment.refundOwed()).toBeUndefined();
+    expect(payment.refundsOwed()).toEqual([]);
   });
 });

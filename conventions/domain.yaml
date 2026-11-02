@@ -159,7 +159,7 @@ contexts:
       - term: Payment
         meaning: what a traveller pays for one booking through the provider; due, under way, waiting for the traveller's action, paid, or declared by the host.
       - term: Refund
-        meaning: money going back to a traveller, owed, pending at the provider, then refunded.
+        meaning: "one money-back of a payment to a traveller, made by its booking's cancellation or lapse, or by a host; owed, pending at the provider, then refunded; all of a booking's refunds together never exceed what was paid."
       - term: Payout
         meaning: money paid to a host's account, pending then paid, never twice for what it carries.
       - term: Payout account
@@ -296,10 +296,10 @@ relationships:
     downstream: Payments
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port
-    planned: true
     why: >-
       A host or a manager of the listing's organisation refunds a booking and declares a direct payment; whose
-      listing it is and who acts for it are Listings' facts, asked through a port Payments owns (features 32, 36).
+      listing it is and who acts for it are Listings' facts, asked through a port Payments owns, answered from Listings'
+      read side and the memberships Accounts answers (docs/adr/0034-host-refunds.md; feature 36 declares the payment later).
   - upstream: Accounts
     downstream: Listings
     patterns: [published-language, anti-corruption-layer]

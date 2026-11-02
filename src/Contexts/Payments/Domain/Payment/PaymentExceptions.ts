@@ -37,3 +37,63 @@ export class BookingLapsed extends Exception {
     });
   }
 }
+
+/** A refund gives back at least one cent. */
+export class RefundAmountTooSmall extends Exception {
+  constructor({ bookingId }: { bookingId: string }) {
+    super({
+      service: SERVICE,
+      type: 'RefundAmountTooSmall',
+      message: 'A refund gives back at least one cent',
+      context: { bookingId },
+    });
+  }
+}
+
+/** A refund says why, in 1 to 200 characters. */
+export class RefundReasonInvalid extends Exception {
+  constructor({ bookingId }: { bookingId: string }) {
+    super({
+      service: SERVICE,
+      type: 'RefundReasonInvalid',
+      message: 'A refund needs a reason of 1 to 200 characters',
+      context: { bookingId },
+    });
+  }
+}
+
+/** Only what was paid is refunded: the booking's payment must be paid. */
+export class BookingNotPaid extends Exception {
+  constructor({ bookingId }: { bookingId: string }) {
+    super({
+      service: SERVICE,
+      type: 'BookingNotPaid',
+      message: 'Only a paid booking is refunded',
+      context: { bookingId },
+    });
+  }
+}
+
+/** All the refunds of a booking together never exceed what was paid: this one would. */
+export class RefundExceedsPaid extends Exception {
+  constructor({ bookingId, amount, available }: { bookingId: string; amount: number; available: number }) {
+    super({
+      service: SERVICE,
+      type: 'RefundExceedsPaid',
+      message: 'The refunds of this booking would give back more than was paid',
+      context: { bookingId, amount, available },
+    });
+  }
+}
+
+/** Only the host of the listing, or a manager of its organisation, refunds a booking. */
+export class NotTheHostOfBooking extends Exception {
+  constructor({ bookingId }: { bookingId: string }) {
+    super({
+      service: SERVICE,
+      type: 'NotTheHostOfBooking',
+      message: 'Only the host of the listing, or a manager of its organisation, refunds a booking',
+      context: { bookingId },
+    });
+  }
+}

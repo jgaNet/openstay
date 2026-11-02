@@ -1,16 +1,19 @@
 /**
- * The payments' table, created with the application's database (Bootstrap/Fastify/database.ts). A booking owes one payment,
+ * The payments' tables, created with the application's database (Bootstrap/Fastify/database.ts). A booking owes one payment,
  * and the provider's payment id is one payment's alone: both are unique, so a second payment for a booking is a conflict.
+ * `listing_id` is the listing the booking is for, whose host and organisation act on the payment (docs/adr/0034-host-refunds.md).
  * `fee` is the provider's, in cents, once it says the payment succeeded (docs/adr/0029). `action_url` is where the traveller acts
- * while the provider waits for that action (docs/adr/0030). `refund` says whether the whole payment is owed back, for a payment
- * taken after its booking lapsed, or the provider was asked for it (docs/adr/0032-unpaid-bookings-lapse.md). `refund` is owed,
- * pending or refunded; `refund_amount` is what the refund in hand is for, `refunded` what the provider refunded so far, and
- * `refund_attempts` the refunds it failed (docs/adr/0033-refunds-through-the-provider.md).
+ * while the provider waits for that action (docs/adr/0030).
+ *
+ * Every refund of a payment is a row of `payment_refunds`, oldest first by rowid: owed, pending or refunded, with `by_account`
+ * the account that refunded (null for the cancellation's or a lapse's). `attempts` counts the refunds the provider failed
+ * (docs/adr/0033-refunds-through-the-provider.md, docs/adr/0034-host-refunds.md).
  */
 export const paymentSchema = `
   CREATE TABLE IF NOT EXISTS payments (
     id TEXT PRIMARY KEY,
     booking_id TEXT NOT NULL UNIQUE,
+    listing_id TEXT NOT NULL,
     traveller_id TEXT NOT NULL,
     amount INTEGER NOT NULL,
     status TEXT NOT NULL,
@@ -18,11 +21,20 @@ export const paymentSchema = `
     pay_url TEXT,
     action_url TEXT,
     fee INTEGER NOT NULL DEFAULT 0,
-    refund TEXT,
-    refund_amount INTEGER NOT NULL DEFAULT 0,
-    refunded INTEGER NOT NULL DEFAULT 0,
-    provider_refund_id TEXT,
-    refund_attempts INTEGER NOT NULL DEFAULT 0,
     version INTEGER NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS payment_refunds (
+    id TEXT PRIMARY KEY,
+    payment_id TEXT NOT NULL REFERENCES payments (id),
+    amount INTEGER NOT NULL,
+    reason TEXT NOT NULL,
+    by_account TEXT,
+    state TEXT NOT NULL,
+    provider_refund_id TEXT UNIQUE,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    at TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS payment_refunds_by_payment ON payment_refunds (payment_id);
 `;

@@ -2,12 +2,19 @@ import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Dom
 
 import type { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
 
-import { Payment, PaymentSnapshot, PaymentStatus, RefundState } from '@Contexts/Payments/Domain/Payment/Payment';
+import {
+  Payment,
+  PaymentSnapshot,
+  PaymentStatus,
+  RefundSnapshot,
+  RefundState,
+} from '@Contexts/Payments/Domain/Payment/Payment';
 import { IPaymentRepository } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentRepository';
 
 type Row = {
   id: string;
   booking_id: string;
+  listing_id: string;
   traveller_id: string;
   amount: number;
   status: PaymentStatus;
@@ -15,18 +22,29 @@ type Row = {
   pay_url: string | null;
   action_url: string | null;
   fee: number;
-  refund: RefundState | null;
-  refund_amount: number;
-  refunded: number;
-  provider_refund_id: string | null;
-  refund_attempts: number;
   version: number;
 };
 
-const COLUMNS =
-  'id, booking_id, traveller_id, amount, status, provider_payment_id, pay_url, action_url, fee, refund, refund_amount, refunded, provider_refund_id, refund_attempts, version';
+type RefundRow = {
+  id: string;
+  amount: number;
+  reason: string;
+  by_account: string | null;
+  state: RefundState;
+  provider_refund_id: string | null;
+  attempts: number;
+  at: string;
+};
 
-/** Payments in the application's database. Each write is `UPDATE ... WHERE version = ?`; a booking's payment is unique. */
+const COLUMNS =
+  'id, booking_id, listing_id, traveller_id, amount, status, provider_payment_id, pay_url, action_url, fee, version';
+
+const REFUND_COLUMNS = 'id, amount, reason, by_account, state, provider_refund_id, attempts, at';
+
+/**
+ * Payments in the application's database. The payment's row is written with `UPDATE ... WHERE version = ?`, so a save on a stale
+ * version is a conflict, and its refunds are written after it, in the same command's transaction. A booking's payment is unique.
+ */
 export class SqlitePaymentRepository implements IPaymentRepository {
   constructor(private readonly db: SqliteDatabase) {}
 
@@ -40,9 +58,11 @@ export class SqlitePaymentRepository implements IPaymentRepository {
 
   async findRefundsOwed(): Promise<Payment[]> {
     const rows = this.db.writer
-      .prepare(`SELECT ${COLUMNS} FROM payments WHERE refund = ? ORDER BY rowid ASC`)
+      .prepare(
+        `SELECT ${COLUMNS} FROM payments WHERE EXISTS (SELECT 1 FROM payment_refunds r WHERE r.payment_id = payments.id AND r.state = ?) ORDER BY rowid ASC`,
+      )
       .all(RefundState.OWED) as Row[];
-    return rows.map(row => Payment.fromSnapshot(toSnapshot(row)));
+    return rows.map(row => this.toPayment(row));
   }
 
   async save(payment: Payment): Promise<IResult<unknown>> {
@@ -50,10 +70,11 @@ export class SqlitePaymentRepository implements IPaymentRepository {
     try {
       if (s.version === 0) {
         this.db.writer
-          .prepare(`INSERT INTO payments (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+          .prepare(`INSERT INTO payments (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
           .run(
             s.id,
             s.bookingId,
+            s.listingId,
             s.travellerId,
             s.amount,
             s.status,
@@ -61,35 +82,18 @@ export class SqlitePaymentRepository implements IPaymentRepository {
             s.payUrl,
             s.actionUrl,
             s.fee,
-            s.refund,
-            s.refundAmount,
-            s.refunded,
-            s.providerRefundId,
-            s.refundAttempts,
             1,
           );
       } else {
         const { changes } = this.db.writer
           .prepare(
-            'UPDATE payments SET status = ?, provider_payment_id = ?, pay_url = ?, action_url = ?, fee = ?, refund = ?, refund_amount = ?, refunded = ?, provider_refund_id = ?, refund_attempts = ?, version = ? WHERE id = ? AND version = ?',
+            'UPDATE payments SET status = ?, provider_payment_id = ?, pay_url = ?, action_url = ?, fee = ?, version = ? WHERE id = ? AND version = ?',
           )
-          .run(
-            s.status,
-            s.providerPaymentId,
-            s.payUrl,
-            s.actionUrl,
-            s.fee,
-            s.refund,
-            s.refundAmount,
-            s.refunded,
-            s.providerRefundId,
-            s.refundAttempts,
-            s.version + 1,
-            s.id,
-            s.version,
-          );
+          .run(s.status, s.providerPaymentId, s.payUrl, s.actionUrl, s.fee, s.version + 1, s.id, s.version);
         if (Number(changes) === 0) return conflict(s.id);
       }
+
+      for (const refund of s.refunds) this.saveRefund(s.id, refund);
       return Result.ok();
     } catch (error) {
       if (String(error).includes('UNIQUE')) return conflict(s.id);
@@ -97,17 +101,45 @@ export class SqlitePaymentRepository implements IPaymentRepository {
     }
   }
 
+  private saveRefund(paymentId: string, refund: RefundSnapshot): void {
+    this.db.writer
+      .prepare(
+        `INSERT INTO payment_refunds (id, payment_id, amount, reason, by_account, state, provider_refund_id, attempts, at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (id) DO UPDATE SET state = excluded.state, provider_refund_id = excluded.provider_refund_id, attempts = excluded.attempts`,
+      )
+      .run(
+        refund.id,
+        paymentId,
+        refund.amount,
+        refund.reason,
+        refund.by,
+        refund.state,
+        refund.providerRefundId,
+        refund.attempts,
+        refund.at,
+      );
+  }
+
   private one(column: 'booking_id' | 'provider_payment_id', value: string): Payment | undefined {
     const row = this.db.writer.prepare(`SELECT ${COLUMNS} FROM payments WHERE ${column} = ?`).get(value) as
       Row | undefined;
-    return row ? Payment.fromSnapshot(toSnapshot(row)) : undefined;
+    return row ? this.toPayment(row) : undefined;
+  }
+
+  private toPayment(row: Row): Payment {
+    const refunds = this.db.writer
+      .prepare(`SELECT ${REFUND_COLUMNS} FROM payment_refunds WHERE payment_id = ? ORDER BY rowid ASC`)
+      .all(row.id) as RefundRow[];
+    return Payment.fromSnapshot(toSnapshot(row, refunds));
   }
 }
 
-function toSnapshot(row: Row): PaymentSnapshot {
+function toSnapshot(row: Row, refunds: RefundRow[]): PaymentSnapshot {
   return {
     id: row.id,
     bookingId: row.booking_id,
+    listingId: row.listing_id,
     travellerId: row.traveller_id,
     amount: Number(row.amount),
     status: row.status,
@@ -115,11 +147,16 @@ function toSnapshot(row: Row): PaymentSnapshot {
     payUrl: row.pay_url,
     actionUrl: row.action_url,
     fee: Number(row.fee),
-    refund: row.refund,
-    refundAmount: Number(row.refund_amount),
-    refunded: Number(row.refunded),
-    providerRefundId: row.provider_refund_id,
-    refundAttempts: Number(row.refund_attempts),
+    refunds: refunds.map(refund => ({
+      id: refund.id,
+      amount: Number(refund.amount),
+      reason: refund.reason,
+      by: refund.by_account,
+      state: refund.state,
+      providerRefundId: refund.provider_refund_id,
+      attempts: Number(refund.attempts),
+      at: refund.at,
+    })),
     version: Number(row.version),
   };
 }

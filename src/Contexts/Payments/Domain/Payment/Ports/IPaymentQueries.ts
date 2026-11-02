@@ -6,12 +6,29 @@ export interface PaymentView {
   amount: number;
   /** The provider's fee in cents: 0 until the provider says the payment succeeded. */
   fee: number;
-  /** Where the refund stands (owed, pending or refunded); null while none is owed. */
+  /** Where the newest refund of the booking stands (owed, pending or refunded); null while none is made. */
   refund: string | null;
-  /** What the provider refunded so far, in cents. */
+  /** What the provider refunded so far, in cents: the refunds it says succeeded, all of them together. */
   refunded: number;
   /** Where the traveller acts while the provider waits for it (strong authentication); null otherwise. */
   actionUrl: string | null;
+}
+
+/** One refund of a booking, as a screen reads it: `by` is the account that refunded, null for the cancellation's or lapse's. */
+export interface RefundView {
+  id: string;
+  amount: number;
+  reason: string;
+  by: string | null;
+  status: string;
+  at: string;
+}
+
+/** The refunds of a booking, with who may read them: its traveller, and who acts for its listing. Oldest refund first. */
+export interface BookingRefunds {
+  travellerId: string;
+  listingId: string;
+  refunds: RefundView[];
 }
 
 /**
@@ -21,4 +38,6 @@ export interface PaymentView {
 export interface IPaymentQueries {
   /** The payment of this booking, or undefined when it owes none (a request still waiting owes nothing yet). */
   ofBooking(bookingId: string): Promise<PaymentView | undefined>;
+  /** The refunds of this booking, or undefined when it has no payment. */
+  refundsOfBooking(bookingId: string): Promise<BookingRefunds | undefined>;
 }
