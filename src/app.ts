@@ -24,6 +24,8 @@ import { BookingPayments, checkPaymentTtl, DEFAULT_PAYMENT_TTL_SECONDS } from '.
 import { paymentWebhookRoutes, payoutAccountRoutes } from './payments/routes';
 import { Refunds } from './payments/refunds';
 import { refundRoutes } from './payments/refund-routes';
+import { Payouts } from './payments/payouts';
+import { payoutRoutes } from './payments/payout-routes';
 import { WebhookEvents } from './payments/webhook-events';
 import { lapseUnpaid } from './bookings/expiry';
 import { inTransaction } from './transactions';
@@ -51,8 +53,9 @@ export interface Application {
  * application starts, and what needs the provider is refused. A confirmed booking is due its payment `paymentTtlSeconds`
  * after its confirmation (`PAYMENT_TTL_SECONDS` by default, 3600); one still unpaid then lapses, and a payment that succeeds
  * for it afterwards is refunded in full. A paid booking that is cancelled is refunded what its cancellation left refundable.
- * The work nobody asks for (lapses, and the refunds) runs when the application starts and then every `jobsIntervalSeconds`
- * (`JOBS_INTERVAL_SECONDS` by default, 60), and at once after a provider webhook or a cancellation.
+ * A host is paid what its paid bookings earned, once their check-in has begun, through its enabled payout account.
+ * The work nobody asks for (lapses, the refunds, and the payouts) runs when the application starts and then every
+ * `jobsIntervalSeconds` (`JOBS_INTERVAL_SECONDS` by default, 60), and at once after a provider webhook or a cancellation.
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
@@ -116,11 +119,13 @@ export async function createApplication({
       : new PaymentProvider(paymentProviderUrl, paymentProviderKey);
   const bookingPayments = new BookingPayments(database, bookings, provider);
   const refunds = new Refunds(database, provider);
-  // The background work: lapses, then the refunds. A run that fails is logged, and the next run still happens.
+  const payouts = new Payouts(database, provider);
+  // The background work: lapses, then the refunds, then the payouts they leave due. A run that fails is logged, and the next run still happens.
   const jobs = new Jobs(
     async () => {
       inTransaction(database, () => lapseUnpaid(database, Date.now()), 'IMMEDIATE');
       await refunds.send();
+      await payouts.send();
     },
     jobsIntervalSeconds,
     error => server.log.error(error),
@@ -149,6 +154,7 @@ export async function createApplication({
       await routes.register(hostRoutes, { accounts, listings, dashboard });
       await routes.register(organisationRoutes, { accounts, organisations });
       await routes.register(payoutAccountRoutes, { accounts, payoutAccounts, provider });
+      await routes.register(payoutRoutes, { accounts, payouts });
       await routes.register(refundRoutes, {
         accounts,
         bookings,
@@ -159,6 +165,7 @@ export async function createApplication({
         payoutAccounts,
         bookingPayments,
         refunds,
+        payouts,
         webhookEvents,
         webhookSecret: paymentWebhookSecret,
         afterChange: () => jobs.nudge(),

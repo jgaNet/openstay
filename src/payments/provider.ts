@@ -26,6 +26,11 @@ export interface ProviderRefund {
   id: string;
 }
 
+/** A payout as the provider answers its creation: its id there. It starts `pending`. */
+export interface ProviderPayout {
+  id: string;
+}
+
 /** The longest the provider may take to answer one request, in milliseconds. */
 const PROVIDER_TIMEOUT_MS = 10_000;
 
@@ -93,6 +98,21 @@ export class PaymentProvider {
     return refundOf(answer);
   }
 
+  /**
+   * Asks the provider to pay `amount` (cents) to `account` (the provider's id of a payout account), with `reference` (the
+   * booking's id). The `idempotencyKey` is sent with it, so asking again with the same key gives the payout the first answer
+   * made, and never a second payout. The provider refuses an account that is not enabled, which is unavailable here.
+   */
+  async createPayout(
+    account: string,
+    amount: number,
+    reference: string,
+    idempotencyKey: string,
+  ): Promise<ProviderPayout> {
+    const answer = await this.call('POST', '/payouts', { account, amount, reference }, idempotencyKey);
+    return payoutOf(answer);
+  }
+
   private async call(method: string, path: string, body: unknown, idempotencyKey?: string): Promise<unknown> {
     const headers: Record<string, string> = { authorization: `Bearer ${this.key}`, accept: 'application/json' };
     if (body !== undefined) headers['content-type'] = 'application/json';
@@ -148,6 +168,15 @@ function paymentOf(value: unknown): ProviderPayment {
 function refundOf(value: unknown): ProviderRefund {
   const answer = value as Partial<Record<keyof ProviderRefund, unknown>> | null;
   if (typeof answer !== 'object' || answer === null || typeof answer.id !== 'string') {
+    throw new Refusal(503, UNAVAILABLE);
+  }
+  return { id: answer.id };
+}
+
+/** Reads a payout out of the provider's answer: its id, and a status of `pending`. Anything else is unavailable, not stored. */
+function payoutOf(value: unknown): ProviderPayout {
+  const answer = value as { id?: unknown; status?: unknown } | null;
+  if (typeof answer !== 'object' || answer === null || typeof answer.id !== 'string' || answer.status !== 'pending') {
     throw new Refusal(503, UNAVAILABLE);
   }
   return { id: answer.id };

@@ -227,6 +227,22 @@ export function openDatabase(path: string, paymentTtlSeconds = DEFAULT_PAYMENT_T
     );
     CREATE INDEX IF NOT EXISTS refunds_by_payment ON refunds (payment_id);
     CREATE INDEX IF NOT EXISTS refunds_by_booking ON refunds (booking_id, created_at);
+    -- A payout of a paid booking to its host's enabled account at the provider, with the booking as its reference. Its status is
+    -- opening (asked, not yet answered with its id), pending (under way at the provider), paid (the provider said so) or failed
+    -- (the provider said it failed, so the booking is owed again). A booking has at most one live payout (opening, pending or paid).
+    CREATE TABLE IF NOT EXISTS payouts (
+      id TEXT PRIMARY KEY,
+      booking_id TEXT NOT NULL REFERENCES bookings(id),
+      host_id TEXT NOT NULL REFERENCES accounts(id),
+      account_id TEXT NOT NULL REFERENCES payout_accounts(id),
+      provider_id TEXT UNIQUE,
+      amount INTEGER NOT NULL,
+      status TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS payouts_one_live_per_booking ON payouts (booking_id)
+      WHERE status IN ('opening', 'pending', 'paid');
+    CREATE INDEX IF NOT EXISTS payouts_by_host ON payouts (host_id, created_at);
     -- Dropped and made again, so a database made before requires_action was a status keeps the same rule as a new one.
     DROP INDEX IF EXISTS payments_one_live_per_booking;
     CREATE UNIQUE INDEX payments_one_live_per_booking ON payments (booking_id)

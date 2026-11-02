@@ -157,7 +157,7 @@ describe('the provider’s account updates', () => {
       eventBody('payment.requires_action', { id: 'pay_1', actionUrl: 'https://pay.example.test/1' }),
       eventBody('payment.failed', { id: 'pay_1', reason: 'declined' }),
       eventBody('refund.succeeded', { id: 'ref_1', payment: 'pay_1', amount: 100, status: 'succeeded' }),
-      eventBody('payout.paid', { id: 'po_1', account: 'acct_1', amount: 100 }),
+      eventBody('payout.paid', { id: 'po_1', account: 'acct_1', amount: 100, reference: 'b1', status: 'paid' }),
       eventBody('dispute.created', { id: 'dsp_1', payment: 'pay_1', amount: 100 }),
       eventBody('thing.nobody_expects', { id: 'x' }),
     ];

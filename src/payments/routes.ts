@@ -7,6 +7,7 @@ import { PayoutAccounts } from './payout-accounts';
 import type { BookingPayments } from './booking-payments';
 import { checkSignature, eventOf, type ProviderEvent } from './webhook';
 import type { Refunds } from './refunds';
+import type { Payouts } from './payouts';
 import type { WebhookEvents } from './webhook-events';
 
 /**
@@ -48,7 +49,8 @@ export async function payoutAccountRoutes(
  * not name what it is about (and, for a success, its fee, and for an action request, its action url) is refused (400) before
  * anything is applied. A valid one is applied once per event id (see `WebhookEvents`): one delivered again changes nothing. It
  * is answered 2xx whether it is acted on or not, so the provider does not send it again. A refund event whose data does not
- * name the refund and its payment is refused (400) the same way. After an event is applied, `afterChange` is called, so the
+ * name the refund and its payment is refused (400) the same way, and a payout event whose data does not name the payout and its
+ * booking reference is refused (400) likewise. After an event is applied, `afterChange` is called, so the
  * background work that follows (a refund of a payment paid too late, say) runs without waiting for its next time.
  */
 export async function paymentWebhookRoutes(
@@ -57,6 +59,7 @@ export async function paymentWebhookRoutes(
     payoutAccounts,
     bookingPayments,
     refunds,
+    payouts,
     webhookEvents,
     webhookSecret,
     afterChange,
@@ -64,6 +67,7 @@ export async function paymentWebhookRoutes(
     payoutAccounts: PayoutAccounts;
     bookingPayments: BookingPayments;
     refunds: Refunds;
+    payouts: Payouts;
     webhookEvents: WebhookEvents;
     webhookSecret: string | undefined;
     afterChange: () => void;
@@ -82,7 +86,7 @@ export async function paymentWebhookRoutes(
     const body = typeof request.body === 'string' ? request.body : '';
     checkSignature(body, request.headers['provider-signature'] as string | undefined, webhookSecret, new Date());
     const event = eventOf(body);
-    const apply = changeOf(event, { payoutAccounts, bookingPayments, refunds });
+    const apply = changeOf(event, { payoutAccounts, bookingPayments, refunds, payouts });
     webhookEvents.receive(event, apply);
     afterChange();
     return reply.code(200).send({ received: true });
@@ -99,7 +103,8 @@ function changeOf(
     payoutAccounts,
     bookingPayments,
     refunds,
-  }: { payoutAccounts: PayoutAccounts; bookingPayments: BookingPayments; refunds: Refunds },
+    payouts,
+  }: { payoutAccounts: PayoutAccounts; bookingPayments: BookingPayments; refunds: Refunds; payouts: Payouts },
 ): () => void {
   if (event.type === 'account.updated') {
     const update = accountUpdateOf(event.data);
@@ -137,7 +142,24 @@ function changeOf(
     const outcome = event.type === 'refund.succeeded' ? 'succeeded' : 'failed';
     return () => refunds.applyReport(report, outcome);
   }
+  if (event.type === 'payout.paid' || event.type === 'payout.failed') {
+    const report = payoutOf(event.data);
+    if (report === undefined) {
+      throw new Refusal(400, 'the payout does not name its id and its reference');
+    }
+    const outcome = event.type === 'payout.paid' ? 'paid' : 'failed';
+    return () => payouts.applyReport(report, outcome);
+  }
   return () => undefined;
+}
+
+/** The id and booking reference of a payout event's payout, or `undefined` when either is missing. */
+function payoutOf(data: object): { id: string; reference: string } | undefined {
+  const payout = data as { id?: unknown; reference?: unknown };
+  if (typeof payout.id !== 'string' || typeof payout.reference !== 'string') {
+    return undefined;
+  }
+  return { id: payout.id, reference: payout.reference };
 }
 
 /** The id and payment of a refund event's refund, or `undefined` when either is missing. */
