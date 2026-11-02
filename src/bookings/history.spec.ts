@@ -1,8 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { createApplication, Application } from '../app';
+import { openFixture, testDatabase } from '../testing/database';
 
 const PASSWORD = 'correct horse';
 const DAY_MS = 86_400_000;
@@ -26,30 +23,27 @@ interface Entry {
   at: string;
 }
 
-let directory: string;
+let databaseUrl: string;
 const started: Application[] = [];
 
-beforeEach(() => {
-  directory = mkdtempSync(join(tmpdir(), 'openstay-history-'));
+beforeEach(async () => {
+  databaseUrl = await testDatabase();
 });
 
 afterEach(async () => {
   for (const app of started.splice(0)) {
     await app.stop();
   }
-  rmSync(directory, { recursive: true, force: true });
 });
 
-const databasePath = () => join(directory, 'openstay.db');
-
 async function start(): Promise<Application> {
-  const app = await createApplication({ databasePath: databasePath() });
+  const app = await createApplication({ databaseUrl });
   await app.start(0);
   started.push(app);
   return app;
 }
 
-function send(
+async function send(
   app: Application,
   method: string,
   path: string,
@@ -129,16 +123,20 @@ async function historyOf(app: Application, id: string, viewer: Account): Promise
 }
 
 /** Sends an action on a booking (`accept`, `decline` or `cancel`) as `actor`, and answers the response. */
-function act(app: Application, id: string, action: 'accept' | 'decline' | 'cancel', actor: Account): Promise<Response> {
+async function act(
+  app: Application,
+  id: string,
+  action: 'accept' | 'decline' | 'cancel',
+  actor: Account,
+): Promise<Response> {
   return send(app, 'POST', `/bookings/${id}/${action}`, undefined, actor.token);
 }
 
 /** Moves a request's expiry to the past in the shared database, as time would, and answers that time. */
-function expireInDatabase(id: string): string {
+async function expireInDatabase(id: string): Promise<string> {
   const expiredAt = new Date(Date.now() - 3_600_000).toISOString();
-  const database = new DatabaseSync(databasePath());
-  database.prepare('UPDATE bookings SET expires_at = ? WHERE id = ?').run(expiredAt, id);
-  database.close();
+  const database = await openFixture(databaseUrl);
+  await database.prepare('UPDATE bookings SET expires_at = ? WHERE id = ?').run(expiredAt, id);
   return expiredAt;
 }
 
@@ -206,7 +204,7 @@ describe('the history of a booking', () => {
     const guest = await traveller(app);
     const listingId = await published(app, owner, 'request');
     const id = await bookingOf(app, guest, listingId);
-    const expiredAt = expireInDatabase(id);
+    const expiredAt = await expireInDatabase(id);
 
     expect(await historyOf(app, id, guest)).toEqual([
       { status: 'requested', by: guest.id, at: expect.any(String) },
@@ -220,7 +218,7 @@ describe('the history of a booking', () => {
     const guest = await traveller(app);
     const listingId = await published(app, owner, 'request');
     const id = await bookingOf(app, guest, listingId);
-    expireInDatabase(id);
+    await expireInDatabase(id);
 
     expect(await historyOf(app, id, guest)).toHaveLength(2);
     expect(await historyOf(app, id, owner)).toHaveLength(2);
@@ -288,40 +286,5 @@ describe('the history of a booking', () => {
     const id = await bookingOf(app, guest, listingId);
 
     expect((await send(app, 'GET', `/bookings/${id}/history`)).status).toBe(401);
-  });
-
-  it('gives a booking made before the history was kept one entry: the state it was in', async () => {
-    const app = await start();
-    const owner = await host(app);
-    const guest = await traveller(app);
-    const instant = await published(app, owner, 'instant');
-    const requests = await published(app, owner, 'request');
-    const confirmed = await bookingOf(app, guest, instant, 10, 13);
-    const waiting = await bookingOf(app, guest, requests, 20, 23);
-    const declined = await bookingOf(app, guest, requests, 30, 33);
-    expect((await act(app, declined, 'decline', owner)).status).toBe(200);
-    const cancelled = await bookingOf(app, guest, instant, 40, 43);
-    expect((await act(app, cancelled, 'cancel', guest)).status).toBe(200);
-    await app.stop();
-    started.splice(started.indexOf(app), 1);
-
-    // A database written before histories were kept: no entries at all, only the bookings themselves.
-    const database = new DatabaseSync(databasePath());
-    database.exec('DELETE FROM booking_history');
-    database.close();
-
-    const reopened = await start();
-    expect(await historyOf(reopened, confirmed, guest)).toEqual([
-      { status: 'confirmed', by: null, at: expect.any(String) },
-    ]);
-    expect(await historyOf(reopened, waiting, guest)).toEqual([
-      { status: 'requested', by: guest.id, at: expect.any(String) },
-    ]);
-    expect(await historyOf(reopened, declined, guest)).toEqual([
-      { status: 'declined', by: owner.id, at: expect.any(String) },
-    ]);
-    expect(await historyOf(reopened, cancelled, guest)).toEqual([
-      { status: 'cancelled', by: guest.id, at: expect.any(String) },
-    ]);
   });
 });

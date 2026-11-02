@@ -1,7 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { createApplication, Application } from '../app';
+import { testDatabase } from '../testing/database';
 
 const PASSWORD = 'correct horse';
 const DESCRIPTION = {
@@ -23,28 +21,27 @@ interface NightPrice {
   nightlyPrice: number;
 }
 
-let directory: string;
+let databaseUrl: string;
 const started: Application[] = [];
 
-beforeEach(() => {
-  directory = mkdtempSync(join(tmpdir(), 'openstay-seasonal-prices-'));
+beforeEach(async () => {
+  databaseUrl = await testDatabase();
 });
 
 afterEach(async () => {
   for (const app of started.splice(0)) {
     await app.stop();
   }
-  rmSync(directory, { recursive: true, force: true });
 });
 
 async function start(): Promise<Application> {
-  const app = await createApplication({ databasePath: join(directory, 'openstay.db') });
+  const app = await createApplication({ databaseUrl });
   await app.start(0);
   started.push(app);
   return app;
 }
 
-function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
+async function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (token !== undefined) headers.authorization = `Bearer ${token}`;
@@ -82,15 +79,15 @@ async function published(app: Application, owner: Account, body: unknown = DESCR
   return id;
 }
 
-function setSeason(app: Application, id: string, body: unknown, token?: string) {
+async function setSeason(app: Application, id: string, body: unknown, token?: string) {
   return send(app, 'POST', `/listings/${id}/seasonal-prices`, body, token);
 }
 
-function clearSeason(app: Application, id: string, body: unknown, token?: string) {
+async function clearSeason(app: Application, id: string, body: unknown, token?: string) {
   return send(app, 'POST', `/listings/${id}/seasonal-prices/clear`, body, token);
 }
 
-function pricesOf(app: Application, id: string, query: Record<string, string>, viewer?: Account) {
+async function pricesOf(app: Application, id: string, query: Record<string, string>, viewer?: Account) {
   const text = new URLSearchParams(query).toString();
   return send(app, 'GET', `/listings/${id}/prices?${text}`, undefined, viewer?.token);
 }

@@ -1,8 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { createApplication, Application } from '../app';
+import { testDatabase } from '../testing/database';
 
 const PASSWORD = 'correct horse';
 const DESCRIPTION = {
@@ -24,28 +21,27 @@ interface Day {
   available: boolean;
 }
 
-let directory: string;
+let databaseUrl: string;
 const started: Application[] = [];
 
-beforeEach(() => {
-  directory = mkdtempSync(join(tmpdir(), 'openstay-calendar-'));
+beforeEach(async () => {
+  databaseUrl = await testDatabase();
 });
 
 afterEach(async () => {
   for (const app of started.splice(0)) {
     await app.stop();
   }
-  rmSync(directory, { recursive: true, force: true });
 });
 
-async function start(databasePath = join(directory, 'openstay.db')): Promise<Application> {
-  const app = await createApplication({ databasePath });
+async function start(url = databaseUrl): Promise<Application> {
+  const app = await createApplication({ databaseUrl: url });
   await app.start(0);
   started.push(app);
   return app;
 }
 
-function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
+async function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (token !== undefined) headers.authorization = `Bearer ${token}`;
@@ -100,7 +96,7 @@ async function listingIn(app: Application, owner: Account, status: string): Prom
 }
 
 /** The calendar of a listing for a range, read as `viewer` (or as no one when it is left out). */
-function calendarOf(app: Application, id: string, query: Record<string, string>, viewer?: Account) {
+async function calendarOf(app: Application, id: string, query: Record<string, string>, viewer?: Account) {
   const text = new URLSearchParams(query).toString();
   return send(app, 'GET', `/listings/${id}/calendar?${text}`, undefined, viewer?.token);
 }
@@ -523,32 +519,5 @@ describe('the stay limits', () => {
       owner.token,
     );
     expect(response.status).toBe(409);
-  });
-});
-
-describe('a database written before the calendar existed', () => {
-  it('answers the default stay limits for its listings', async () => {
-    const databasePath = join(directory, 'openstay.db');
-    const old = new DatabaseSync(databasePath);
-    old.exec(`
-      CREATE TABLE listings (
-        id TEXT PRIMARY KEY, host_id TEXT NOT NULL, title TEXT NOT NULL, city TEXT NOT NULL,
-        capacity INTEGER NOT NULL, nightly_price INTEGER NOT NULL, cleaning_fee INTEGER NOT NULL,
-        cancellation_policy TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL
-      );
-    `);
-    old
-      .prepare(
-        `INSERT INTO listings VALUES ('11111111-1111-1111-1111-111111111111', 'host-id', 'Old loft', 'Lisbon', 2, 12000, 0, 'flexible', 'published', '2026-01-01T00:00:00.000Z')`,
-      )
-      .run();
-    old.close();
-
-    const app = await start(databasePath);
-    const response = await send(app, 'GET', '/listings/11111111-1111-1111-1111-111111111111');
-    expect(await response.json()).toMatchObject({ minNights: 1, maxNights: 365 });
-    expect(
-      (await calendarOf(app, '11111111-1111-1111-1111-111111111111', { from: '2026-12-01', to: '2026-12-02' })).status,
-    ).toBe(200);
   });
 });

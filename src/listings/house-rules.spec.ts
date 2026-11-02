@@ -1,8 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { createApplication, Application } from '../app';
+import { testDatabase } from '../testing/database';
 
 const PASSWORD = 'correct horse';
 const DAY_MS = 86_400_000;
@@ -34,28 +31,27 @@ interface Account {
   token: string;
 }
 
-let directory: string;
+let databaseUrl: string;
 const started: Application[] = [];
 
-beforeEach(() => {
-  directory = mkdtempSync(join(tmpdir(), 'openstay-house-rules-'));
+beforeEach(async () => {
+  databaseUrl = await testDatabase();
 });
 
 afterEach(async () => {
   for (const app of started.splice(0)) {
     await app.stop();
   }
-  rmSync(directory, { recursive: true, force: true });
 });
 
 async function start(): Promise<Application> {
-  const app = await createApplication({ databasePath: join(directory, 'openstay.db') });
+  const app = await createApplication({ databaseUrl });
   await app.start(0);
   started.push(app);
   return app;
 }
 
-function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
+async function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (token !== undefined) headers.authorization = `Bearer ${token}`;
@@ -87,7 +83,7 @@ async function listingOf(app: Application, owner: Account): Promise<string> {
   return ((await response.json()) as { id: string }).id;
 }
 
-function declare(app: Application, id: string, body: unknown, token?: string) {
+async function declare(app: Application, id: string, body: unknown, token?: string) {
   return send(app, 'PUT', `/listings/${id}/house-rules`, body, token);
 }
 
@@ -330,31 +326,5 @@ describe('the house rules a quote and a booking keep', () => {
     };
     expect(read.status).toBe('cancelled');
     expect(read.houseRules).toEqual(STRICT_RULES);
-  });
-});
-
-describe('a database written before house rules and amenities existed', () => {
-  it('answers no amenities and the default house rules for its listings', async () => {
-    const databasePath = join(directory, 'openstay.db');
-    const old = new DatabaseSync(databasePath);
-    old.exec(`
-      CREATE TABLE listings (
-        id TEXT PRIMARY KEY, host_id TEXT NOT NULL, title TEXT NOT NULL, city TEXT NOT NULL,
-        capacity INTEGER NOT NULL, nightly_price INTEGER NOT NULL, cleaning_fee INTEGER NOT NULL,
-        cancellation_policy TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL
-      );
-    `);
-    old
-      .prepare(
-        `INSERT INTO listings VALUES ('11111111-1111-1111-1111-111111111111', 'host-id', 'Old loft', 'Lisbon', 2, 12000, 0, 'flexible', 'published', '2026-01-01T00:00:00.000Z')`,
-      )
-      .run();
-    old.close();
-
-    const app = await createApplication({ databasePath });
-    await app.start(0);
-    started.push(app);
-    const response = await send(app, 'GET', '/listings/11111111-1111-1111-1111-111111111111');
-    expect(await response.json()).toMatchObject({ amenities: [], houseRules: DEFAULT_RULES });
   });
 });

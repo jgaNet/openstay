@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../database';
 import { Refusal } from '../errors';
 import { checkRange, nightsOf, NightRange } from '../listings/calendar';
 import { Listings } from '../listings/listings';
@@ -53,16 +53,21 @@ interface Row {
  * nights, so they are free for everyone else from then on. A traveller who books or changes a stay to nights they hold
  * uses the hold up. Call it inside the transaction that makes the booking, after the booking's nights are written.
  */
-export function useUpHolds(database: DatabaseSync, travellerId: string, listingId: string, range: NightRange): void {
-  const used = database
+export async function useUpHolds(
+  database: Database,
+  travellerId: string,
+  listingId: string,
+  range: NightRange,
+): Promise<void> {
+  const used = await database
     .prepare(
       `SELECT DISTINCT h.id FROM holds h JOIN held_nights n ON n.hold_id = h.id
         WHERE h.traveller_id = ? AND n.listing_id = ? AND n.night >= ? AND n.night < ?`,
     )
-    .all(travellerId, listingId, range.from, range.to) as unknown as { id: string }[];
+    .all<{ id: string }>(travellerId, listingId, range.from, range.to);
   for (const { id } of used) {
-    database.prepare('DELETE FROM held_nights WHERE hold_id = ?').run(id);
-    database.prepare('DELETE FROM holds WHERE id = ?').run(id);
+    await database.prepare('DELETE FROM held_nights WHERE hold_id = ?').run(id);
+    await database.prepare('DELETE FROM holds WHERE id = ?').run(id);
   }
 }
 
@@ -74,7 +79,7 @@ export function useUpHolds(database: DatabaseSync, travellerId: string, listingI
  */
 export class Holds {
   constructor(
-    private readonly database: DatabaseSync,
+    private readonly database: Database,
     private readonly listings: Listings,
     private readonly ttlSeconds: number = DEFAULT_HOLD_TTL_SECONDS,
   ) {}
@@ -85,84 +90,74 @@ export class Holds {
    * refused (409) when the traveller already holds `MAX_HELD_STAYS` stays. A listing the traveller may not see is a 404,
    * and the host of a listing cannot hold its stay (403).
    */
-  create(travellerId: string, input: HoldInput): string {
-    return inTransaction(
-      this.database,
-      () => {
-        const now = Date.now();
-        expireHolds(this.database, now);
-        const range = checkRange({ from: input.checkIn, to: input.checkOut }, 422);
-        const listing = this.listings.get(input.listingId, travellerId);
-        if (listing.status !== 'published') {
-          throw new Refusal(409, 'the listing is not published');
-        }
-        if (listing.hostId === travellerId) {
-          throw new Refusal(403, 'the host of a listing cannot hold its stay');
-        }
-        priceStay(this.listings, listing, range, input.guests);
+  async create(travellerId: string, input: HoldInput): Promise<string> {
+    return inTransaction(this.database, async () => {
+      const now = Date.now();
+      await expireHolds(this.database, now);
+      const range = checkRange({ from: input.checkIn, to: input.checkOut }, 422);
+      const listing = await this.listings.get(input.listingId, travellerId);
+      if (listing.status !== 'published') {
+        throw new Refusal(409, 'the listing is not published');
+      }
+      if (listing.hostId === travellerId) {
+        throw new Refusal(403, 'the host of a listing cannot hold its stay');
+      }
+      await priceStay(this.listings, listing, range, input.guests);
 
-        const { count } = this.database
-          .prepare('SELECT COUNT(*) AS count FROM holds WHERE traveller_id = ?')
-          .get(travellerId) as unknown as { count: number };
-        if (count >= MAX_HELD_STAYS) {
-          throw new Refusal(409, `a traveller holds at most ${MAX_HELD_STAYS} stays at a time`);
-        }
+      const { count } = (await this.database
+        .prepare('SELECT COUNT(*) AS count FROM holds WHERE traveller_id = ?')
+        .get<{ count: number }>(travellerId))!;
+      if (count >= MAX_HELD_STAYS) {
+        throw new Refusal(409, `a traveller holds at most ${MAX_HELD_STAYS} stays at a time`);
+      }
 
-        const id = randomUUID();
-        this.database
-          .prepare(
-            `INSERT INTO holds (id, traveller_id, listing_id, check_in, check_out, guests, created_at, expires_at)
+      const id = randomUUID();
+      await this.database
+        .prepare(
+          `INSERT INTO holds (id, traveller_id, listing_id, check_in, check_out, guests, created_at, expires_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-          )
-          .run(
-            id,
-            travellerId,
-            listing.id,
-            range.from,
-            range.to,
-            input.guests,
-            new Date(now).toISOString(),
-            new Date(now + this.ttlSeconds * 1000).toISOString(),
-          );
-        const holdNight = this.database.prepare(
-          'INSERT INTO held_nights (listing_id, night, hold_id) VALUES (?, ?, ?)',
+        )
+        .run(
+          id,
+          travellerId,
+          listing.id,
+          range.from,
+          range.to,
+          input.guests,
+          new Date(now).toISOString(),
+          new Date(now + this.ttlSeconds * 1000).toISOString(),
         );
-        for (const night of nightsOf(range)) {
-          holdNight.run(listing.id, night, id);
-        }
-        return id;
-      },
-      'IMMEDIATE',
-    );
+      const holdNight = this.database.prepare('INSERT INTO held_nights (listing_id, night, hold_id) VALUES (?, ?, ?)');
+      for (const night of nightsOf(range)) {
+        await holdNight.run(listing.id, night, id);
+      }
+      return id;
+    });
   }
 
   /**
    * Releases a hold its traveller holds: its nights are free again at once. Anyone else, or a hold that has ended
    * already (released, used, or expired), gets a 404.
    */
-  release(id: string, travellerId: string): void {
-    inTransaction(
-      this.database,
-      () => {
-        expireHolds(this.database, Date.now());
-        const row = this.database
-          .prepare('SELECT id FROM holds WHERE id = ? AND traveller_id = ?')
-          .get(id, travellerId);
-        if (!row) {
-          throw new Refusal(404, 'there is no such hold');
-        }
-        this.database.prepare('DELETE FROM held_nights WHERE hold_id = ?').run(id);
-        this.database.prepare('DELETE FROM holds WHERE id = ?').run(id);
-      },
-      'IMMEDIATE',
-    );
+  async release(id: string, travellerId: string): Promise<void> {
+    return inTransaction(this.database, async () => {
+      await expireHolds(this.database, Date.now());
+      const row = await this.database
+        .prepare('SELECT id FROM holds WHERE id = ? AND traveller_id = ?')
+        .get(id, travellerId);
+      if (!row) {
+        throw new Refusal(404, 'there is no such hold');
+      }
+      await this.database.prepare('DELETE FROM held_nights WHERE hold_id = ?').run(id);
+      await this.database.prepare('DELETE FROM holds WHERE id = ?').run(id);
+    });
   }
 
   /** The traveller's holds that are still running, the most recently made first. */
-  mine(travellerId: string): Hold[] {
-    const rows = this.database
-      .prepare('SELECT * FROM holds WHERE traveller_id = ? AND expires_at > ? ORDER BY created_at DESC, rowid DESC')
-      .all(travellerId, new Date().toISOString()) as unknown as Row[];
+  async mine(travellerId: string): Promise<Hold[]> {
+    const rows = await this.database
+      .prepare('SELECT * FROM holds WHERE traveller_id = ? AND expires_at > ? ORDER BY created_at DESC, seq DESC')
+      .all<Row>(travellerId, new Date().toISOString());
     return rows.map(row => ({
       id: row.id,
       listingId: row.listing_id,

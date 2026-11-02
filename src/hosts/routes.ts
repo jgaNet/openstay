@@ -76,7 +76,7 @@ export async function hostRoutes(
     '/hosts/me/statement',
     { schema: { querystring: rangeSchema }, preValidation: host },
     async (request, reply) => {
-      return reply.code(200).send(statement.statementOf(request.account!.id, request.query));
+      return reply.code(200).send(await statement.statementOf(request.account!.id, request.query));
     },
   );
 
@@ -84,7 +84,7 @@ export async function hostRoutes(
     '/hosts/me/tourist-tax',
     { schema: { querystring: monthSchema }, preValidation: host },
     async (request, reply) => {
-      return reply.code(200).send(touristTax.collectedOf(request.account!.id, request.query.month));
+      return reply.code(200).send(await touristTax.collectedOf(request.account!.id, request.query.month));
     },
   );
 
@@ -92,7 +92,7 @@ export async function hostRoutes(
     '/hosts/me/bookings',
     { schema: { querystring: rangeSchema }, preValidation: host },
     async (request, reply) => {
-      return reply.code(200).send(dashboard.bookingsBetween(request.account!.id, request.query));
+      return reply.code(200).send(await dashboard.bookingsBetween(request.account!.id, request.query));
     },
   );
 
@@ -100,7 +100,7 @@ export async function hostRoutes(
     '/hosts/me/occupancy',
     { schema: { querystring: rangeSchema }, preValidation: host },
     async (request, reply) => {
-      return reply.code(200).send(dashboard.occupancy(request.account!.id, request.query));
+      return reply.code(200).send(await dashboard.occupancy(request.account!.id, request.query));
     },
   );
 
@@ -111,12 +111,14 @@ export async function hostRoutes(
     async (request, reply) => {
       const hostId = request.account!.id;
       const { listingIds, from, to } = request.body;
-      listings.blockNightsOf(listingIds, hostId, { from, to });
+      await listings.blockNightsOf(listingIds, hostId, { from, to });
       return reply.code(200).send(
-        listingIds.map(listingId => ({
-          listingId,
-          calendar: listings.calendar(listingId, hostId, { from, to }),
-        })),
+        await Promise.all(
+          listingIds.map(async listingId => ({
+            listingId,
+            calendar: await listings.calendar(listingId, hostId, { from, to }),
+          })),
+        ),
       );
     },
   );
@@ -129,7 +131,7 @@ export async function hostRoutes(
       const { listingIds, from, to, nightlyPrice } = request.body;
       return reply
         .code(200)
-        .send(listings.setSeasonalPricesOf(listingIds, request.account!.id, { from, to, nightlyPrice }));
+        .send(await listings.setSeasonalPricesOf(listingIds, request.account!.id, { from, to, nightlyPrice }));
     },
   );
 }

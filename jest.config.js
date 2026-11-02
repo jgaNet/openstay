@@ -12,5 +12,6 @@ export default {
   moduleNameMapper: { '^(\\.{1,2}/.*)\\.js$': '$1' },
   testMatch: ['**/?(*.)+(spec|test).[jt]s?(x)'],
   testTimeout: 20000,
+  setupFilesAfterEnv: ['<rootDir>/src/testing/setup.ts'],
   modulePathIgnorePatterns: ['<rootDir>/dist/'],
 };

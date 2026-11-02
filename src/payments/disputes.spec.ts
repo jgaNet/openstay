@@ -1,8 +1,6 @@
 import { createHmac } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { createApplication, Application } from '../app';
+import { testDatabase } from '../testing/database';
 import { FakeProvider, ReceivedRequest, startFakeProvider } from './fake-provider';
 
 const PASSWORD = 'correct horse';
@@ -53,13 +51,13 @@ interface PayoutBody {
   status: string;
 }
 
-let directory: string;
+let databaseUrl: string;
 const started: Application[] = [];
 const providers: FakeProvider[] = [];
 const savedEnvironment: Record<string, string | undefined> = {};
 
-beforeEach(() => {
-  directory = mkdtempSync(join(tmpdir(), 'openstay-disputes-'));
+beforeEach(async () => {
+  databaseUrl = await testDatabase();
   for (const name of PAYMENT_ENV) {
     savedEnvironment[name] = process.env[name];
     delete process.env[name];
@@ -77,7 +75,6 @@ afterEach(async () => {
     if (savedEnvironment[name] === undefined) delete process.env[name];
     else process.env[name] = savedEnvironment[name];
   }
-  rmSync(directory, { recursive: true, force: true });
 });
 
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
@@ -101,7 +98,7 @@ async function until(check: () => boolean): Promise<void> {
 /** Background work every second, so a payout is made within a second of being due. */
 async function start(provider: FakeProvider): Promise<Application> {
   const app = await createApplication({
-    databasePath: join(directory, 'openstay.db'),
+    databaseUrl,
     paymentProviderUrl: provider.url,
     paymentProviderKey: KEY,
     paymentWebhookSecret: SECRET,
@@ -118,7 +115,7 @@ async function providerAt(): Promise<FakeProvider> {
   return provider;
 }
 
-function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
+async function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (token !== undefined) headers.authorization = `Bearer ${token}`;

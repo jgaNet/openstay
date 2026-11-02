@@ -1,8 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { createApplication, Application } from '../app';
+import { testDatabase } from '../testing/database';
 
 const PASSWORD = 'correct horse';
 const DAY_MS = 86_400_000;
@@ -45,30 +42,27 @@ interface Version {
   houseRules: unknown;
 }
 
-let directory: string;
+let databaseUrl: string;
 const started: Application[] = [];
 
-beforeEach(() => {
-  directory = mkdtempSync(join(tmpdir(), 'openstay-conditions-'));
+beforeEach(async () => {
+  databaseUrl = await testDatabase();
 });
 
 afterEach(async () => {
   for (const app of started.splice(0)) {
     await app.stop();
   }
-  rmSync(directory, { recursive: true, force: true });
 });
 
-const databasePath = () => join(directory, 'openstay.db');
-
 async function start(): Promise<Application> {
-  const app = await createApplication({ databasePath: databasePath() });
+  const app = await createApplication({ databaseUrl });
   await app.start(0);
   started.push(app);
   return app;
 }
 
-function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
+async function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (token !== undefined) headers.authorization = `Bearer ${token}`;
@@ -338,40 +332,5 @@ describe('the conditions of a booking', () => {
     );
     expect(refused.status).toBe(409);
     expect(await conditionsOf(app, id, guest)).toEqual(before);
-  });
-
-  it('gives a booking made before its conditions were kept a first version from its quote, and a second when its dates changed', async () => {
-    const app = await start();
-    const owner = await host(app);
-    const guest = await traveller(app);
-    const listingId = await published(app, owner);
-    const plain = await bookingOf(app, guest, listingId, 10, 13);
-    const changed = await bookingOf(app, guest, listingId, 20, 23);
-    await changeDates(app, changed, guest, 25, 29);
-    const originalOfChanged = { checkIn: daysFromToday(20), checkOut: daysFromToday(23), total: 38500 };
-    const plainBefore = await conditionsOf(app, plain, guest);
-    const changedBefore = await conditionsOf(app, changed, guest);
-    await app.stop();
-    started.splice(started.indexOf(app), 1);
-
-    // A database written before conditions were kept: no versions at all, only the bookings and their quotes.
-    const database = new DatabaseSync(databasePath());
-    database.exec('DELETE FROM booking_conditions');
-    database.close();
-
-    const reopened = await start();
-    expect(await conditionsOf(reopened, plain, guest)).toEqual(plainBefore);
-    const [first, second] = await conditionsOf(reopened, changed, guest);
-    expect(first).toEqual(changedBefore[0]);
-    expect(first).toMatchObject({
-      version: 1,
-      by: guest.id,
-      checkIn: originalOfChanged.checkIn,
-      checkOut: originalOfChanged.checkOut,
-      total: originalOfChanged.total,
-    });
-    expect(second).toEqual(changedBefore[1]);
-    expect(second).toMatchObject({ version: 2, checkIn: daysFromToday(25), checkOut: daysFromToday(29) });
-    expect(await conditionsOf(reopened, changed, guest)).toHaveLength(2);
   });
 });

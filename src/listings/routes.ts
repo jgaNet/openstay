@@ -114,7 +114,7 @@ export async function listingRoutes(
     '/listings',
     { schema: { body: descriptionSchema }, preValidation: host },
     async (request, reply) => {
-      const id = listings.create(request.account!.id, request.body);
+      const id = await listings.create(request.account!.id, request.body);
       return reply.code(201).send({ id });
     },
   );
@@ -122,18 +122,18 @@ export async function listingRoutes(
   // Anyone may search, signed in or not, by a city, an area of the map, or both; a search that makes no sense is refused
   // with a 400 by `parseSearch`.
   app.get<{ Querystring: SearchQuery }>('/listings', async (request, reply) => {
-    return reply.code(200).send(listings.search(parseSearch(request.query)));
+    return reply.code(200).send(await listings.search(parseSearch(request.query)));
   });
 
   app.get('/listings/mine', { preValidation: host }, async (request, reply) => {
-    return reply.code(200).send(listings.mine(request.account!.id));
+    return reply.code(200).send(await listings.mine(request.account!.id));
   });
 
   app.get<{ Params: { id: string } }>(
     '/listings/:id',
     { preHandler: optionalAccount(accounts) },
     async (request, reply) => {
-      return reply.code(200).send(listings.get(request.params.id, request.account?.id));
+      return reply.code(200).send(await listings.get(request.params.id, request.account?.id));
     },
   );
 
@@ -141,20 +141,20 @@ export async function listingRoutes(
     '/listings/:id',
     { schema: { body: descriptionSchema }, preValidation: signedIn },
     async (request, reply) => {
-      return reply.code(200).send(listings.update(request.params.id, request.account!.id, request.body));
+      return reply.code(200).send(await listings.update(request.params.id, request.account!.id, request.body));
     },
   );
 
   app.post<{ Params: { id: string } }>('/listings/:id/publish', { preValidation: signedIn }, async (request, reply) => {
-    return reply.code(200).send(listings.publish(request.params.id, request.account!.id));
+    return reply.code(200).send(await listings.publish(request.params.id, request.account!.id));
   });
 
   app.post<{ Params: { id: string } }>('/listings/:id/suspend', { preValidation: signedIn }, async (request, reply) => {
-    return reply.code(200).send(listings.suspend(request.params.id, request.account!.id));
+    return reply.code(200).send(await listings.suspend(request.params.id, request.account!.id));
   });
 
   app.post<{ Params: { id: string } }>('/listings/:id/archive', { preValidation: signedIn }, async (request, reply) => {
-    return reply.code(200).send(listings.archive(request.params.id, request.account!.id));
+    return reply.code(200).send(await listings.archive(request.params.id, request.account!.id));
   });
 
   // The calendar: blocking and freeing nights answer the calendar of the range as it now stands.
@@ -163,8 +163,8 @@ export async function listingRoutes(
     { schema: { body: rangeSchema }, preValidation: signedIn },
     async (request, reply) => {
       const hostId = request.account!.id;
-      listings.blockNights(request.params.id, hostId, request.body);
-      return reply.code(200).send(listings.calendar(request.params.id, hostId, request.body));
+      await listings.blockNights(request.params.id, hostId, request.body);
+      return reply.code(200).send(await listings.calendar(request.params.id, hostId, request.body));
     },
   );
 
@@ -173,8 +173,8 @@ export async function listingRoutes(
     { schema: { body: rangeSchema }, preValidation: signedIn },
     async (request, reply) => {
       const hostId = request.account!.id;
-      listings.freeNights(request.params.id, hostId, request.body);
-      return reply.code(200).send(listings.calendar(request.params.id, hostId, request.body));
+      await listings.freeNights(request.params.id, hostId, request.body);
+      return reply.code(200).send(await listings.calendar(request.params.id, hostId, request.body));
     },
   );
 
@@ -185,7 +185,7 @@ export async function listingRoutes(
       const { minNights, maxNights } = request.body;
       return reply
         .code(200)
-        .send(listings.setStayLimits(request.params.id, request.account!.id, { minNights, maxNights }));
+        .send(await listings.setStayLimits(request.params.id, request.account!.id, { minNights, maxNights }));
     },
   );
 
@@ -197,7 +197,9 @@ export async function listingRoutes(
       const { minNoticeDays, maxAdvanceDays } = request.body;
       return reply
         .code(200)
-        .send(listings.setBookingWindow(request.params.id, request.account!.id, { minNoticeDays, maxAdvanceDays }));
+        .send(
+          await listings.setBookingWindow(request.params.id, request.account!.id, { minNoticeDays, maxAdvanceDays }),
+        );
     },
   );
 
@@ -209,7 +211,7 @@ export async function listingRoutes(
       const { checkInDays, checkOutDays } = request.body;
       return reply
         .code(200)
-        .send(listings.setArrivalDays(request.params.id, request.account!.id, { checkInDays, checkOutDays }));
+        .send(await listings.setArrivalDays(request.params.id, request.account!.id, { checkInDays, checkOutDays }));
     },
   );
 
@@ -218,7 +220,9 @@ export async function listingRoutes(
     '/listings/:id/booking-mode',
     { schema: { body: bookingModeSchema }, preValidation: signedIn },
     async (request, reply) => {
-      return reply.code(200).send(listings.setBookingMode(request.params.id, request.account!.id, request.body.mode));
+      return reply
+        .code(200)
+        .send(await listings.setBookingMode(request.params.id, request.account!.id, request.body.mode));
     },
   );
 
@@ -229,7 +233,7 @@ export async function listingRoutes(
     async (request, reply) => {
       return reply
         .code(200)
-        .send(listings.setTouristTax(request.params.id, request.account!.id, request.body.perGuestPerNight));
+        .send(await listings.setTouristTax(request.params.id, request.account!.id, request.body.perGuestPerNight));
     },
   );
 
@@ -241,7 +245,7 @@ export async function listingRoutes(
       const { weeklyPercent, monthlyPercent } = request.body;
       return reply
         .code(200)
-        .send(listings.setDiscounts(request.params.id, request.account!.id, { weeklyPercent, monthlyPercent }));
+        .send(await listings.setDiscounts(request.params.id, request.account!.id, { weeklyPercent, monthlyPercent }));
     },
   );
 
@@ -252,7 +256,7 @@ export async function listingRoutes(
     async (request, reply) => {
       return reply
         .code(200)
-        .send(listings.setAmenities(request.params.id, request.account!.id, request.body.amenities));
+        .send(await listings.setAmenities(request.params.id, request.account!.id, request.body.amenities));
     },
   );
 
@@ -262,7 +266,7 @@ export async function listingRoutes(
     '/listings/:id/location',
     { schema: { body: locationSchema }, preValidation: signedIn },
     async (request, reply) => {
-      return reply.code(200).send(listings.setLocation(request.params.id, request.account!.id, request.body));
+      return reply.code(200).send(await listings.setLocation(request.params.id, request.account!.id, request.body));
     },
   );
 
@@ -273,7 +277,7 @@ export async function listingRoutes(
     async (request, reply) => {
       const { pets, smoking, events, checkInFrom, checkOutBefore } = request.body;
       return reply.code(200).send(
-        listings.setHouseRules(request.params.id, request.account!.id, {
+        await listings.setHouseRules(request.params.id, request.account!.id, {
           pets,
           smoking,
           events,
@@ -293,7 +297,7 @@ export async function listingRoutes(
       const { from, to, nightlyPrice } = request.body;
       return reply
         .code(200)
-        .send(listings.setSeasonalPrice(request.params.id, request.account!.id, { from, to, nightlyPrice }));
+        .send(await listings.setSeasonalPrice(request.params.id, request.account!.id, { from, to, nightlyPrice }));
     },
   );
 
@@ -301,7 +305,9 @@ export async function listingRoutes(
     '/listings/:id/seasonal-prices/clear',
     { schema: { body: rangeSchema }, preValidation: signedIn },
     async (request, reply) => {
-      return reply.code(200).send(listings.clearSeasonalPrices(request.params.id, request.account!.id, request.body));
+      return reply
+        .code(200)
+        .send(await listings.clearSeasonalPrices(request.params.id, request.account!.id, request.body));
     },
   );
 
@@ -309,7 +315,7 @@ export async function listingRoutes(
     '/listings/:id/prices',
     { schema: { querystring: rangeSchema }, preHandler: optionalAccount(accounts) },
     async (request, reply) => {
-      return reply.code(200).send(listings.prices(request.params.id, request.account?.id, request.query));
+      return reply.code(200).send(await listings.prices(request.params.id, request.account?.id, request.query));
     },
   );
 
@@ -317,7 +323,7 @@ export async function listingRoutes(
     '/listings/:id/calendar',
     { schema: { querystring: rangeSchema }, preHandler: optionalAccount(accounts) },
     async (request, reply) => {
-      return reply.code(200).send(listings.calendar(request.params.id, request.account?.id, request.query));
+      return reply.code(200).send(await listings.calendar(request.params.id, request.account?.id, request.query));
     },
   );
 }

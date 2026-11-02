@@ -17,6 +17,6 @@ export async function payoutRoutes(
   const host = [requireAccount(accounts), requireRole('host')];
 
   app.get('/hosts/me/payouts', { preValidation: host }, async (request, reply) => {
-    return reply.code(200).send(payouts.listOf(request.account!.id));
+    return reply.code(200).send(await payouts.listOf(request.account!.id));
   });
 }

@@ -1,8 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { createApplication, Application } from '../app';
+import { openFixture, testDatabase } from '../testing/database';
 
 const PASSWORD = 'correct horse';
 const DAY_MS = 86_400_000;
@@ -34,30 +31,27 @@ interface Booking {
   refund?: { amount: number; status: string };
 }
 
-let directory: string;
+let databaseUrl: string;
 const started: Application[] = [];
 
-beforeEach(() => {
-  directory = mkdtempSync(join(tmpdir(), 'openstay-cancel-'));
+beforeEach(async () => {
+  databaseUrl = await testDatabase();
 });
 
 afterEach(async () => {
   for (const app of started.splice(0)) {
     await app.stop();
   }
-  rmSync(directory, { recursive: true, force: true });
 });
 
-const databasePath = () => join(directory, 'openstay.db');
-
 async function start(): Promise<Application> {
-  const app = await createApplication({ databasePath: databasePath() });
+  const app = await createApplication({ databaseUrl });
   await app.start(0);
   started.push(app);
   return app;
 }
 
-function send(
+async function send(
   app: Application,
   method: string,
   path: string,
@@ -126,7 +120,7 @@ async function bookingOf(app: Application, booker: Account, listingId: string, f
   return ((await response.json()) as { id: string }).id;
 }
 
-function cancel(app: Application, id: string, canceller: Account): Promise<Response> {
+async function cancel(app: Application, id: string, canceller: Account): Promise<Response> {
   return send(app, 'POST', `/bookings/${id}/cancel`, undefined, canceller.token);
 }
 
@@ -294,9 +288,8 @@ describe('cancelling a confirmed booking', () => {
     const id = await bookingOf(app, guest, listingId, 1, 3);
 
     // The stay is in the past now: move its check-in to yesterday in the shared database, as time would.
-    const database = new DatabaseSync(databasePath());
-    database.prepare('UPDATE bookings SET check_in = ? WHERE id = ?').run(daysFromToday(-1), id);
-    database.close();
+    const database = await openFixture(databaseUrl);
+    await database.prepare('UPDATE bookings SET check_in = ? WHERE id = ?').run(daysFromToday(-1), id);
 
     expect((await cancel(app, id, guest)).status).toBe(409);
     expect((await readBooking(app, id, guest)).status).toBe('confirmed');

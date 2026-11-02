@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../database';
 import { checkRange, NightRange } from '../listings/calendar';
 import { MOVEMENTS, MovementType } from '../payments/movements';
 
@@ -26,20 +26,20 @@ export interface Statement {
  * checked (a 400 when it is not a valid query).
  */
 export class HostStatement {
-  constructor(private readonly database: DatabaseSync) {}
+  constructor(private readonly database: Database) {}
 
-  statementOf(hostId: string, input: NightRange): Statement {
+  async statementOf(hostId: string, input: NightRange): Promise<Statement> {
     const { from, to } = checkRange(input, 400);
     const start = `${from}T00:00:00.000Z`;
     const end = `${to}T00:00:00.000Z`;
-    const { balance } = this.database
+    const { balance } = (await this.database
       .prepare(`SELECT COALESCE(SUM(amount), 0) AS balance FROM (${MOVEMENTS}) WHERE host_id = ? AND at < ?`)
-      .get(hostId, end) as unknown as { balance: number };
-    const rows = this.database
+      .get(hostId, end)) as unknown as { balance: number };
+    const rows = (await this.database
       .prepare(
         `SELECT at, type, booking_id, amount FROM (${MOVEMENTS}) WHERE host_id = ? AND at >= ? AND at < ? ORDER BY at, ord, id`,
       )
-      .all(hostId, start, end) as unknown as { at: string; type: MovementType; booking_id: string; amount: number }[];
+      .all(hostId, start, end)) as unknown as { at: string; type: MovementType; booking_id: string; amount: number }[];
     return {
       lines: rows.map(row => ({ at: row.at, type: row.type, bookingId: row.booking_id, amount: row.amount })),
       balance,

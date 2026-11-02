@@ -1,7 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { createApplication, Application } from '../app';
+import { testDatabase } from '../testing/database';
 
 const PASSWORD = 'correct horse';
 const DESCRIPTION = {
@@ -54,28 +52,27 @@ interface Account {
   token: string;
 }
 
-let directory: string;
+let databaseUrl: string;
 const started: Application[] = [];
 
-beforeEach(() => {
-  directory = mkdtempSync(join(tmpdir(), 'openstay-listings-'));
+beforeEach(async () => {
+  databaseUrl = await testDatabase();
 });
 
 afterEach(async () => {
   for (const app of started.splice(0)) {
     await app.stop();
   }
-  rmSync(directory, { recursive: true, force: true });
 });
 
-async function start(databasePath = join(directory, 'openstay.db')): Promise<Application> {
-  const app = await createApplication({ databasePath });
+async function start(url = databaseUrl): Promise<Application> {
+  const app = await createApplication({ databaseUrl: url });
   await app.start(0);
   started.push(app);
   return app;
 }
 
-function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
+async function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (token !== undefined) headers.authorization = `Bearer ${token}`;
@@ -183,7 +180,7 @@ describe('creating a listing', () => {
     const response = await send(app, 'POST', '/listings', { ...DESCRIPTION, title: `  ${title}  ` }, owner.token);
     expect(response.status).toBe(201);
     const { id } = (await response.json()) as { id: string };
-    expect(((await readAs(app, id, owner).then(r => r.json())) as Listing).title).toBe(title);
+    expect(((await (await readAs(app, id, owner)).json()) as Listing).title).toBe(title);
   });
 
   it.each(['', '  '])('refuses the city %j, which is blank', async city => {
@@ -291,7 +288,7 @@ describe('changing a listing', () => {
     const id = await listingIn(app, owner, 'archived');
     const response = await send(app, 'PUT', `/listings/${id}`, { ...DESCRIPTION, title: 'Changed' }, owner.token);
     expect(response.status).toBe(409);
-    expect(((await readAs(app, id, owner).then(r => r.json())) as Listing).title).toBe(DESCRIPTION.title);
+    expect(((await (await readAs(app, id, owner)).json()) as Listing).title).toBe(DESCRIPTION.title);
   });
 
   it('refuses an invalid replacement and keeps the listing as it was', async () => {
@@ -300,7 +297,7 @@ describe('changing a listing', () => {
     const id = await listingIn(app, owner, 'published');
     const response = await send(app, 'PUT', `/listings/${id}`, { ...DESCRIPTION, nightlyPrice: 50 }, owner.token);
     expect(response.status).toBe(422);
-    expect(((await readAs(app, id, owner).then(r => r.json())) as Listing).nightlyPrice).toBe(DESCRIPTION.nightlyPrice);
+    expect(((await (await readAs(app, id, owner)).json()) as Listing).nightlyPrice).toBe(DESCRIPTION.nightlyPrice);
   });
 
   it('refuses a published listing changed by another host with 403', async () => {
@@ -521,14 +518,13 @@ describe("the host's listings", () => {
 
 describe('what the application keeps', () => {
   it('finds every listing and its status after a restart on the same file', async () => {
-    const databasePath = join(directory, 'openstay.db');
-    const first = await start(databasePath);
+    const first = await start(databaseUrl);
     const owner = await host(first);
     const id = await listingIn(first, owner, 'suspended');
     await first.stop();
     started.splice(started.indexOf(first), 1);
 
-    const second = await start(databasePath);
+    const second = await start(databaseUrl);
     const response = await readAs(second, id, owner);
     expect(await response.json()).toEqual({
       id,

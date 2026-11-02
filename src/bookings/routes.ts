@@ -56,20 +56,20 @@ export async function bookingRoutes(
         throw new Refusal(400, 'the Idempotency-Key is given once');
       }
       const key = header === undefined ? undefined : checkIdempotencyKey(header);
-      const { id, created } = bookings.create(request.account!.id, request.body.quoteId, key);
+      const { id, created } = await bookings.create(request.account!.id, request.body.quoteId, key);
       // A booking made before with the same key answers 200; a booking made now answers 201.
       return reply.code(created ? 201 : 200).send({ id });
     },
   );
 
   app.get('/bookings/mine', { preValidation: signedIn }, async (request, reply) => {
-    return reply.code(200).send(bookings.mine(request.account!.id));
+    return reply.code(200).send(await bookings.mine(request.account!.id));
   });
 
   // A booking as its reader sees it, with its payment: `null` for a request still waiting, which owes nothing yet.
   app.get<{ Params: { id: string } }>('/bookings/:id', { preValidation: signedIn }, async (request, reply) => {
-    const booking = bookings.get(request.params.id, request.account!.id);
-    return reply.code(200).send({ ...booking, payment: payments.of(booking) });
+    const booking = await bookings.get(request.params.id, request.account!.id);
+    return reply.code(200).send({ ...booking, payment: await payments.of(booking) });
   });
 
   // The traveller pays the booking's total at the provider: its payment's id and where it is paid, as the provider gave them.
@@ -88,15 +88,15 @@ export async function bookingRoutes(
     '/bookings/:id/declare-paid',
     { preValidation: signedIn },
     async (request, reply) => {
-      payments.declare(request.params.id, request.account!.id);
-      const booking = bookings.get(request.params.id, request.account!.id);
-      return reply.code(200).send({ ...booking, payment: payments.of(booking) });
+      await payments.declare(request.params.id, request.account!.id);
+      const booking = await bookings.get(request.params.id, request.account!.id);
+      return reply.code(200).send({ ...booking, payment: await payments.of(booking) });
     },
   );
 
   // The history of a booking, oldest change first: who made each change, and when. Its traveller and its host read it.
   app.get<{ Params: { id: string } }>('/bookings/:id/history', { preValidation: signedIn }, async (request, reply) => {
-    return reply.code(200).send(bookings.history(request.params.id, request.account!.id));
+    return reply.code(200).send(await bookings.history(request.params.id, request.account!.id));
   });
 
   // The conditions a booking was under, every version the oldest first: the booking's own, then one per change of dates.
@@ -104,22 +104,22 @@ export async function bookingRoutes(
     '/bookings/:id/conditions',
     { preValidation: signedIn },
     async (request, reply) => {
-      return reply.code(200).send(bookings.conditions(request.params.id, request.account!.id));
+      return reply.code(200).send(await bookings.conditions(request.params.id, request.account!.id));
     },
   );
 
   // A host decides a request: accepting confirms the stay, declining frees its nights. Each answers the booking as it now stands.
   app.post<{ Params: { id: string } }>('/bookings/:id/accept', { preValidation: signedIn }, async (request, reply) => {
-    return reply.code(200).send(bookings.accept(request.params.id, request.account!.id));
+    return reply.code(200).send(await bookings.accept(request.params.id, request.account!.id));
   });
 
   app.post<{ Params: { id: string } }>('/bookings/:id/decline', { preValidation: signedIn }, async (request, reply) => {
-    return reply.code(200).send(bookings.decline(request.params.id, request.account!.id));
+    return reply.code(200).send(await bookings.decline(request.params.id, request.account!.id));
   });
 
   // The traveller or the host cancels a confirmed stay: its nights are free again and what it owes back is worked out.
   app.post<{ Params: { id: string } }>('/bookings/:id/cancel', { preValidation: signedIn }, async (request, reply) => {
-    const cancelled = bookings.cancel(request.params.id, request.account!.id);
+    const cancelled = await bookings.cancel(request.params.id, request.account!.id);
     afterChange();
     return reply.code(200).send(cancelled);
   });
@@ -129,13 +129,13 @@ export async function bookingRoutes(
     '/bookings/:id/change-dates',
     { schema: { body: changeDatesSchema }, preValidation: signedIn },
     async (request, reply) => {
-      return reply.code(200).send(bookings.changeDates(request.params.id, request.account!.id, request.body));
+      return reply.code(200).send(await bookings.changeDates(request.params.id, request.account!.id, request.body));
     },
   );
 
   // The bookings of a listing: read by its host and the members of its organisation, never by anyone else.
   app.get<{ Params: { id: string } }>('/listings/:id/bookings', { preValidation: signedIn }, async (request, reply) => {
-    listings.readableBy(request.params.id, request.account!.id);
-    return reply.code(200).send(bookings.ofListing(request.params.id));
+    await listings.readableBy(request.params.id, request.account!.id);
+    return reply.code(200).send(await bookings.ofListing(request.params.id));
   });
 }

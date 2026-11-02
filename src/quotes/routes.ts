@@ -25,17 +25,17 @@ export async function quoteRoutes(app: FastifyInstance, { accounts, quotes }: { 
     '/quotes',
     { schema: { body: quoteSchema }, preValidation: signedIn },
     async (request, reply) => {
-      const id = quotes.create(request.account!.id, request.body);
+      const id = await quotes.create(request.account!.id, request.body);
       return reply.code(201).send({ id });
     },
   );
 
   // The quotes the signed-in traveller asked for, the most recent first, each with whether it is still valid.
   app.get('/quotes/mine', { preValidation: signedIn }, async (request, reply) => {
-    return reply.code(200).send(quotes.mine(request.account!.id));
+    return reply.code(200).send(await quotes.mine(request.account!.id));
   });
 
   app.get<{ Params: { id: string } }>('/quotes/:id', { preValidation: signedIn }, async (request, reply) => {
-    return reply.code(200).send(quotes.get(request.params.id, request.account!.id));
+    return reply.code(200).send(await quotes.get(request.params.id, request.account!.id));
   });
 }

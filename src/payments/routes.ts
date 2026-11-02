@@ -36,7 +36,7 @@ export async function payoutAccountRoutes(
   });
 
   app.get('/hosts/me/payout-account', { preValidation: host }, async (request, reply) => {
-    const account = payoutAccounts.forHost(request.account!.id);
+    const account = await payoutAccounts.forHost(request.account!.id);
     if (account === undefined) {
       throw new Refusal(404, 'the host has no payout account yet');
     }
@@ -91,7 +91,7 @@ export async function paymentWebhookRoutes(
     checkSignature(body, request.headers['provider-signature'] as string | undefined, webhookSecret, new Date());
     const event = eventOf(body);
     const apply = changeOf(event, { payoutAccounts, bookingPayments, refunds, payouts, disputes });
-    webhookEvents.receive(event, apply);
+    await webhookEvents.receive(event, apply);
     afterChange();
     return reply.code(200).send({ received: true });
   });

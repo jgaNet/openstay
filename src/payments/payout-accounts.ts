@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../database';
 import { AccountStatus, PaymentProvider } from './provider';
 
 /** A host's payout account as the host sees it: the provider's id, its status, and where the host finishes onboarding. */
@@ -16,13 +16,13 @@ interface Row {
 
 /** The payout accounts the application keeps: one per host, opened at the payment provider and kept as it gave them. */
 export class PayoutAccounts {
-  constructor(private readonly database: DatabaseSync) {}
+  constructor(private readonly database: Database) {}
 
   /** The host's account, as it stands; `undefined` while the host has none. */
-  forHost(hostId: string): PayoutAccount | undefined {
-    const row = this.database
+  async forHost(hostId: string): Promise<PayoutAccount | undefined> {
+    const row = (await this.database
       .prepare('SELECT id, status, onboarding_url FROM payout_accounts WHERE host_id = ?')
-      .get(hostId) as Row | undefined;
+      .get(hostId)) as Row | undefined;
     return row === undefined ? undefined : { id: row.id, status: row.status, onboardingUrl: row.onboarding_url };
   }
 
@@ -32,17 +32,17 @@ export class PayoutAccounts {
    * account at the provider, and the database keeps one row for the host either way.
    */
   async open(hostId: string, provider: PaymentProvider): Promise<{ account: PayoutAccount; opened: boolean }> {
-    const existing = this.forHost(hostId);
+    const existing = await this.forHost(hostId);
     if (existing !== undefined) {
       return { account: existing, opened: false };
     }
     const fromProvider = await provider.openAccount(hostId, `payout-account:${hostId}`);
-    const inserted = this.database
+    const inserted = await this.database
       .prepare(
-        'INSERT OR IGNORE INTO payout_accounts (host_id, id, status, onboarding_url, created_at) VALUES (?, ?, ?, ?, ?)',
+        'INSERT INTO payout_accounts (host_id, id, status, onboarding_url, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING',
       )
       .run(hostId, fromProvider.id, fromProvider.status, fromProvider.onboardingUrl, new Date().toISOString());
-    const account = this.forHost(hostId)!;
+    const account = (await this.forHost(hostId))!;
     return { account, opened: inserted.changes === 1 };
   }
 
@@ -51,8 +51,8 @@ export class PayoutAccounts {
    * the provider created that event (unix seconds). An event older than the last one applied does not change the status, so
    * events arriving out of order leave the newest one in place. An account this application does not hold is left alone.
    */
-  applyProviderStatus(providerAccountId: string, status: AccountStatus, at: number): void {
-    this.database
+  async applyProviderStatus(providerAccountId: string, status: AccountStatus, at: number): Promise<void> {
+    await this.database
       .prepare(
         'UPDATE payout_accounts SET status = ?, status_at = ? WHERE id = ? AND (status_at IS NULL OR status_at <= ?)',
       )

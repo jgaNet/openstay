@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../database';
 
 /** What a notice tells the host: a booking confirmed at once, or a request waiting for the host's decision. */
 export type NoticeKind = 'booking-confirmed' | 'booking-requested';
@@ -49,7 +49,7 @@ export class Notices {
   private stopped = false;
 
   constructor(
-    private readonly database: DatabaseSync,
+    private readonly database: Database,
     private readonly url?: string,
   ) {}
 
@@ -57,32 +57,32 @@ export class Notices {
    * Records the notice of a new booking. Call it inside the transaction that makes the booking. Returns the notice to
    * `deliver` once that transaction has committed, or `undefined` when no service is configured.
    */
-  record(bookingId: string, hostId: string, kind: NoticeKind, at: string): Notice | undefined {
+  async record(bookingId: string, hostId: string, kind: NoticeKind, at: string): Promise<Notice | undefined> {
     if (this.url === undefined) {
       return undefined;
     }
     const notice: Notice = { id: randomUUID(), kind, hostId, bookingId };
-    this.database
+    await this.database
       .prepare('INSERT INTO notices (id, booking_id, host_id, kind, created_at) VALUES (?, ?, ?, ?, ?)')
       .run(notice.id, bookingId, hostId, kind, at);
     return notice;
   }
 
   /** Sends a notice in the background, until the service accepts it. Call it once the notice's transaction has committed. */
-  deliver(notice: Notice): void {
-    this.start(notice);
+  async deliver(notice: Notice): Promise<void> {
+    await this.start(notice);
   }
 
   /** Sends, in the background, every notice the database holds that the service has not accepted yet. */
-  resume(): void {
+  async resume(): Promise<void> {
     if (this.url === undefined) {
       return;
     }
-    const pending = this.database
+    const pending = (await this.database
       .prepare('SELECT id, kind, host_id, booking_id FROM notices WHERE accepted_at IS NULL ORDER BY created_at, id')
-      .all() as unknown as { id: string; kind: NoticeKind; host_id: string; booking_id: string }[];
+      .all()) as unknown as { id: string; kind: NoticeKind; host_id: string; booking_id: string }[];
     for (const row of pending) {
-      this.start({ id: row.id, kind: row.kind, hostId: row.host_id, bookingId: row.booking_id });
+      await this.start({ id: row.id, kind: row.kind, hostId: row.host_id, bookingId: row.booking_id });
     }
   }
 
@@ -97,7 +97,7 @@ export class Notices {
     await Promise.allSettled([...this.deliveries.values()]);
   }
 
-  private start(notice: Notice): void {
+  private async start(notice: Notice): Promise<void> {
     const url = this.url;
     if (url === undefined || this.stopped || this.deliveries.has(notice.id)) {
       return;
@@ -110,7 +110,7 @@ export class Notices {
   private async sendUntilAccepted(notice: Notice, url: string): Promise<void> {
     let refusals = 0;
     while (!this.stopped) {
-      if ((await this.attempt(notice, url)) && this.markAccepted(notice.id)) {
+      if ((await this.attempt(notice, url)) && (await this.markAccepted(notice.id))) {
         return;
       }
       refusals += 1;
@@ -136,9 +136,9 @@ export class Notices {
   }
 
   /** Marks a notice the service accepted. False when the database could not be written: the notice is then sent again. */
-  private markAccepted(id: string): boolean {
+  private async markAccepted(id: string): Promise<boolean> {
     try {
-      this.database.prepare('UPDATE notices SET accepted_at = ? WHERE id = ?').run(new Date().toISOString(), id);
+      await this.database.prepare('UPDATE notices SET accepted_at = ? WHERE id = ?').run(new Date().toISOString(), id);
       return true;
     } catch {
       return false;

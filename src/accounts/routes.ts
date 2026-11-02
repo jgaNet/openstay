@@ -12,15 +12,15 @@ declare module 'fastify' {
 
 const BEARER = /^Bearer\s+(\S+)\s*$/i;
 
-function accountOf(request: FastifyRequest, accounts: Accounts): Account | undefined {
+async function accountOf(request: FastifyRequest, accounts: Accounts): Promise<Account | undefined> {
   const match = BEARER.exec(request.headers.authorization ?? '');
-  return match ? accounts.accountForToken(match[1]) : undefined;
+  return match ? await accounts.accountForToken(match[1]) : undefined;
 }
 
 /** Lets a request through only when it carries a token that proves an account; otherwise answers `401`. */
 export function requireAccount(accounts: Accounts) {
   return async (request: FastifyRequest, reply: FastifyReply) => {
-    const account = accountOf(request, accounts);
+    const account = await accountOf(request, accounts);
     if (!account) {
       return reply.code(401).send({ message: 'sign in first' });
     }
@@ -31,7 +31,7 @@ export function requireAccount(accounts: Accounts) {
 /** Sets `request.account` when the token proves an account, and lets the request through either way. */
 export function optionalAccount(accounts: Accounts) {
   return async (request: FastifyRequest) => {
-    request.account = accountOf(request, accounts);
+    request.account = await accountOf(request, accounts);
   };
 }
 

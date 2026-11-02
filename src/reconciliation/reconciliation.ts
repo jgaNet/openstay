@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../database';
 import { DAY_MS, dateText, dayOf } from '../dates';
 import { Refusal } from '../errors';
 import { MOVEMENTS } from '../payments/movements';
@@ -93,7 +93,7 @@ export function compareMovements(
  */
 export class Reconciler {
   constructor(
-    private readonly database: DatabaseSync,
+    private readonly database: Database,
     private readonly provider: PaymentProvider | undefined,
   ) {}
 
@@ -108,9 +108,9 @@ export class Reconciler {
     const theirs = await this.provider.transactions(date);
     const start = `${date}T00:00:00.000Z`;
     const end = `${dateText(day + DAY_MS)}T00:00:00.000Z`;
-    const ours = this.database
+    const ours = (await this.database
       .prepare(`SELECT type, booking_id AS reference, amount FROM (${MOVEMENTS}) WHERE at >= ? AND at < ?`)
-      .all(start, end) as unknown as Movement[];
+      .all(start, end)) as unknown as Movement[];
     return { date, ...compareMovements(theirs, ours) };
   }
 }

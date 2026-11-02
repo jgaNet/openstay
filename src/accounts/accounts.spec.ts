@@ -1,32 +1,29 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { createApplication, Application } from '../app';
+import { testDatabase } from '../testing/database';
 
 const PASSWORD = 'correct horse';
 
-let directory: string;
+let databaseUrl: string;
 const started: Application[] = [];
 
-beforeEach(() => {
-  directory = mkdtempSync(join(tmpdir(), 'openstay-accounts-'));
+beforeEach(async () => {
+  databaseUrl = await testDatabase();
 });
 
 afterEach(async () => {
   for (const app of started.splice(0)) {
     await app.stop();
   }
-  rmSync(directory, { recursive: true, force: true });
 });
 
-async function start(databasePath = join(directory, 'openstay.db')): Promise<Application> {
-  const app = await createApplication({ databasePath });
+async function start(url = databaseUrl): Promise<Application> {
+  const app = await createApplication({ databaseUrl: url });
   await app.start(0);
   started.push(app);
   return app;
 }
 
-function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
+async function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (token !== undefined) headers.authorization = `Bearer ${token}`;
@@ -208,14 +205,13 @@ describe('reading one’s own account', () => {
 
 describe('what the application keeps', () => {
   it('finds every account and every token after a restart on the same file', async () => {
-    const databasePath = join(directory, 'openstay.db');
-    const first = await start(databasePath);
+    const first = await start(databaseUrl);
     const { id } = await signUp(first, 'ada@example.com', ['traveller', 'host']);
     const token = await signIn(first, 'ada@example.com');
     await first.stop();
     started.splice(started.indexOf(first), 1);
 
-    const second = await start(databasePath);
+    const second = await start(databaseUrl);
     const me = await send(second, 'GET', '/accounts/me', undefined, token);
     expect(await me.json()).toEqual({ id, email: 'ada@example.com', roles: ['traveller', 'host'] });
     await signIn(second, 'ada@example.com');
@@ -228,12 +224,11 @@ describe('what the application keeps', () => {
   });
 
   it('keeps an account signed up just before the server stopped, with no stop call', async () => {
-    const databasePath = join(directory, 'openstay.db');
-    const first = await start(databasePath);
+    const first = await start(databaseUrl);
     await signUp(first, 'late@example.com');
 
-    // The first server is still open, as if it had died: a second one on the file must still see the account.
-    const second = await start(databasePath);
+    // The first server is still open, as if it had died: a second one on the same database must still see the account.
+    const second = await start(databaseUrl);
     await signIn(second, 'late@example.com');
   });
 });

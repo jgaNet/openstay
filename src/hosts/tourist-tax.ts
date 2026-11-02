@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../database';
 import { TAX_RECIPIENT } from '../bookings/cancellation';
 import { Refusal } from '../errors';
 import type { QuoteLine } from '../quotes/quotes';
@@ -19,17 +19,17 @@ const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
  * cancellation gives back in full. A booking whose refunds reach its tax counts nothing.
  */
 export class HostTouristTax {
-  constructor(private readonly database: DatabaseSync) {}
+  constructor(private readonly database: Database) {}
 
   /**
    * The cities with something collected in the month (`YYYY-MM`), in alphabetical order. A month that is not `YYYY-MM`
    * is refused (400).
    */
-  collectedOf(hostId: string, month: string): CollectedTax[] {
+  async collectedOf(hostId: string, month: string): Promise<CollectedTax[]> {
     if (!MONTH.test(month)) {
       throw new Refusal(400, 'the month is YYYY-MM');
     }
-    const rows = this.database
+    const rows = (await this.database
       .prepare(
         `SELECT l.city AS city, b.lines AS lines, p.amount AS paid,
                 (SELECT COALESCE(SUM(r.amount), 0) FROM refunds r
@@ -40,7 +40,7 @@ export class HostTouristTax {
           WHERE p.status = 'succeeded' AND b.host_id = ? AND b.status IN ('confirmed', 'cancelled')
             AND substr(b.check_in, 1, 7) = ?`,
       )
-      .all(hostId, month) as unknown as { city: string; lines: string; paid: number; refunded: number }[];
+      .all(hostId, month)) as unknown as { city: string; lines: string; paid: number; refunded: number }[];
 
     const cities = new Map<string, number>();
     for (const row of rows) {

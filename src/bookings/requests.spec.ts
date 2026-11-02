@@ -1,7 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { createApplication, Application } from '../app';
+import { testDatabase } from '../testing/database';
 
 const PASSWORD = 'correct horse';
 const DAY_MS = 86_400_000;
@@ -40,28 +38,27 @@ interface Quote {
   total: number;
 }
 
-let directory: string;
+let databaseUrl: string;
 const started: Application[] = [];
 
-beforeEach(() => {
-  directory = mkdtempSync(join(tmpdir(), 'openstay-requests-'));
+beforeEach(async () => {
+  databaseUrl = await testDatabase();
 });
 
 afterEach(async () => {
   for (const app of started.splice(0)) {
     await app.stop();
   }
-  rmSync(directory, { recursive: true, force: true });
 });
 
 async function start(options: { bookingRequestTtlSeconds?: number } = {}): Promise<Application> {
-  const app = await createApplication({ databasePath: join(directory, 'openstay.db'), ...options });
+  const app = await createApplication({ databaseUrl, ...options });
   await app.start(0);
   started.push(app);
   return app;
 }
 
-function send(
+async function send(
   app: Application,
   method: string,
   path: string,
@@ -112,7 +109,14 @@ async function published(app: Application, owner: Account, mode: 'instant' | 're
 }
 
 /** Asks for a quote for the stay from `from` to `to`, nights from now, and answers its response. */
-function ask(app: Application, asker: Account, listingId: string, from = 10, to = 13, guests = 2): Promise<Response> {
+async function ask(
+  app: Application,
+  asker: Account,
+  listingId: string,
+  from = 10,
+  to = 13,
+  guests = 2,
+): Promise<Response> {
   return send(
     app,
     'POST',
@@ -135,7 +139,7 @@ async function readQuote(app: Application, id: string, viewer: Account): Promise
 }
 
 /** Books from a quote, with an `Idempotency-Key` header when a key is given. */
-function book(app: Application, booker: Account, quoteId: string, key?: string): Promise<Response> {
+async function book(app: Application, booker: Account, quoteId: string, key?: string): Promise<Response> {
   return send(app, 'POST', '/bookings', { quoteId }, booker.token, key === undefined ? {} : { 'idempotency-key': key });
 }
 
@@ -153,7 +157,12 @@ async function readBooking(app: Application, id: string, viewer: Account): Promi
   return (await response.json()) as Booking;
 }
 
-function decide(app: Application, id: string, decider: Account, outcome: 'accept' | 'decline'): Promise<Response> {
+async function decide(
+  app: Application,
+  id: string,
+  decider: Account,
+  outcome: 'accept' | 'decline',
+): Promise<Response> {
   return send(app, 'POST', `/bookings/${id}/${outcome}`, undefined, decider.token);
 }
 
@@ -202,7 +211,7 @@ describe('a request in request mode', () => {
     const previous = process.env.BOOKING_REQUEST_TTL_SECONDS;
     process.env.BOOKING_REQUEST_TTL_SECONDS = '3600';
     try {
-      const app = await createApplication({ databasePath: join(directory, 'openstay.db') });
+      const app = await createApplication({ databaseUrl });
       await app.start(0);
       started.push(app);
       const owner = await host(app);
@@ -220,9 +229,9 @@ describe('a request in request mode', () => {
   });
 
   it('refuses a request time that is not a whole number of seconds, at least 1, when the application starts', async () => {
-    await expect(
-      createApplication({ databasePath: join(directory, 'openstay.db'), bookingRequestTtlSeconds: 0 }),
-    ).rejects.toThrow('BOOKING_REQUEST_TTL_SECONDS is a whole number of seconds, at least 1');
+    await expect(createApplication({ databaseUrl, bookingRequestTtlSeconds: 0 })).rejects.toThrow(
+      'BOOKING_REQUEST_TTL_SECONDS is a whole number of seconds, at least 1',
+    );
   });
 
   it('holds its nights: nobody can quote or book them, the host cannot block them, and search leaves the listing out', async () => {

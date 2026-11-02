@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../database';
 import { Refusal } from '../errors';
 import { inTransaction } from '../transactions';
 import { PaymentProvider } from './provider';
@@ -62,10 +62,10 @@ function dueOf(status: string, paid: number, refundable: number | null): number 
 }
 
 /** The amount refunded so far for a booking: the refunds the provider said succeeded. */
-export function refundedOf(database: DatabaseSync, bookingId: string): number {
-  const row = database
+export async function refundedOf(database: Database, bookingId: string): Promise<number> {
+  const row = (await database
     .prepare("SELECT COALESCE(SUM(amount), 0) AS total FROM refunds WHERE booking_id = ? AND status = 'succeeded'")
-    .get(bookingId) as unknown as { total: number };
+    .get(bookingId)) as unknown as { total: number };
   return row.total;
 }
 
@@ -76,16 +76,16 @@ export function refundedOf(database: DatabaseSync, bookingId: string): number {
  * provider, `pending` while one is asked for or under way, and `owed` otherwise (a zero amount is owed nothing, and sends nothing).
  * A refund a host gave is not this refund, and does not count towards it.
  */
-export function refundStateOf(
-  database: DatabaseSync,
+export async function refundStateOf(
+  database: Database,
   bookingId: string,
   refundable: number,
-): { amount: number; status: BookingRefundStatus } {
-  const paid = database
+): Promise<{ amount: number; status: BookingRefundStatus }> {
+  const paid = (await database
     .prepare(
       "SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS total FROM payments WHERE booking_id = ? AND status = 'succeeded'",
     )
-    .get(bookingId) as unknown as { n: number; total: number };
+    .get(bookingId)) as unknown as { n: number; total: number };
   if (paid.n === 0) {
     return { amount: refundable, status: 'owed' };
   }
@@ -93,15 +93,15 @@ export function refundStateOf(
   if (amount === 0) {
     return { amount, status: 'owed' };
   }
-  const automatic = database
+  const automatic = (await database
     .prepare(
       "SELECT COALESCE(SUM(amount), 0) AS total FROM refunds WHERE booking_id = ? AND by_account IS NULL AND status = 'succeeded'",
     )
-    .get(bookingId) as unknown as { total: number };
+    .get(bookingId)) as unknown as { total: number };
   if (automatic.total >= amount) {
     return { amount, status: 'refunded' };
   }
-  const live = database
+  const live = await database
     .prepare("SELECT 1 FROM refunds WHERE booking_id = ? AND by_account IS NULL AND status IN ('opening', 'pending')")
     .get(bookingId);
   return { amount, status: live === undefined ? 'owed' : 'pending' };
@@ -133,7 +133,7 @@ function listedStatusOf(status: RefundStatus): ListedRefundStatus {
  */
 export class Refunds {
   constructor(
-    private readonly database: DatabaseSync,
+    private readonly database: Database,
     private readonly provider: PaymentProvider | undefined,
   ) {}
 
@@ -142,47 +142,43 @@ export class Refunds {
     if (this.provider === undefined) {
       return;
     }
-    const asks = inTransaction(
-      this.database,
-      () => {
-        const paid = this.database
-          .prepare(
-            `SELECT p.id, p.booking_id, p.amount, b.status AS booking_status, b.refundable,
+    const asks = await inTransaction(this.database, async () => {
+      const paid = (await this.database
+        .prepare(
+          `SELECT p.id, p.booking_id, p.amount, b.status AS booking_status, b.refundable,
                     (SELECT COALESCE(SUM(r.amount), 0) FROM refunds r
                       WHERE r.payment_id = p.id AND r.status = 'succeeded' AND r.by_account IS NULL) AS refunded
                FROM payments p JOIN bookings b ON b.id = p.booking_id
               WHERE p.status = 'succeeded' AND b.status IN ('lapsed', 'cancelled')
                 AND NOT EXISTS (SELECT 1 FROM refunds r
                                  WHERE r.payment_id = p.id AND r.by_account IS NULL AND r.status IN ('opening', 'pending'))
-              ORDER BY p.rowid`,
-          )
-          .all() as unknown as PaidRow[];
-        const open = this.database.prepare(
-          `INSERT INTO refunds (id, payment_id, booking_id, provider_id, amount, reason, by_account, status, created_at)
+              ORDER BY p.seq`,
+        )
+        .all()) as unknown as PaidRow[];
+      const open = this.database.prepare(
+        `INSERT INTO refunds (id, payment_id, booking_id, provider_id, amount, reason, by_account, status, created_at)
            VALUES (?, ?, ?, NULL, ?, NULL, NULL, 'opening', ?)`,
-        );
-        const at = new Date().toISOString();
-        for (const payment of paid) {
-          const amount = stillOwed(payment);
-          if (amount > 0) {
-            open.run(randomUUID(), payment.id, payment.booking_id, amount, at);
-          }
+      );
+      const at = new Date().toISOString();
+      for (const payment of paid) {
+        const amount = stillOwed(payment);
+        if (amount > 0) {
+          await open.run(randomUUID(), payment.id, payment.booking_id, amount, at);
         }
-        return this.database
-          .prepare(
-            `SELECT r.id, r.booking_id, r.amount, p.provider_id AS payment_provider_id
+      }
+      return (await this.database
+        .prepare(
+          `SELECT r.id, r.booking_id, r.amount, p.provider_id AS payment_provider_id
                FROM refunds r JOIN payments p ON p.id = r.payment_id
-              WHERE r.status = 'opening' ORDER BY r.created_at, r.rowid`,
-          )
-          .all() as unknown as {
-          id: string;
-          booking_id: string;
-          amount: number;
-          payment_provider_id: string;
-        }[];
-      },
-      'IMMEDIATE',
-    );
+              WHERE r.status = 'opening' ORDER BY r.created_at, r.seq`,
+        )
+        .all()) as unknown as {
+        id: string;
+        booking_id: string;
+        amount: number;
+        payment_provider_id: string;
+      }[];
+    });
     for (const ask of asks) {
       let answered: { id: string };
       try {
@@ -194,7 +190,7 @@ export class Refunds {
         throw error;
       }
       // The provider's answer is kept only while the refund is still opening: a webhook that already reported it is the later word.
-      this.database
+      await this.database
         .prepare("UPDATE refunds SET status = 'pending', provider_id = ? WHERE id = ? AND status = 'opening'")
         .run(answered.id, ask.id);
     }
@@ -203,31 +199,27 @@ export class Refunds {
   /**
    * Opens a refund of `amount` cents of a booking's paid payment, given by `accountId` (a host or a manager of the listing) with
    * `reason`. It is refused (409) when the refunds of the booking would come to more than was paid, this one included; a booking
-   * with nothing paid is refused the same way. The check and the insert are one immediate transaction, so of two refunds made at
+   * with nothing paid is refused the same way. The check and the insert are one transaction, so of two refunds made at
    * the same moment that together would exceed what was paid, the second is refused. Answers the refund's id. `send` asks the
    * provider for it.
    */
-  hostRefund(bookingId: string, amount: number, reason: string, accountId: string): string {
-    return inTransaction(
-      this.database,
-      () => {
-        const payment = this.database
-          .prepare("SELECT id, amount FROM payments WHERE booking_id = ? AND status = 'succeeded'")
-          .get(bookingId) as unknown as { id: string; amount: number } | undefined;
-        if (payment === undefined || this.committed(bookingId, payment) + amount > payment.amount) {
-          throw new Refusal(409, 'the refunds of the booking would come to more than was paid');
-        }
-        const id = randomUUID();
-        this.database
-          .prepare(
-            `INSERT INTO refunds (id, payment_id, booking_id, provider_id, amount, reason, by_account, status, created_at)
+  async hostRefund(bookingId: string, amount: number, reason: string, accountId: string): Promise<string> {
+    return inTransaction(this.database, async () => {
+      const payment = (await this.database
+        .prepare("SELECT id, amount FROM payments WHERE booking_id = ? AND status = 'succeeded'")
+        .get(bookingId)) as unknown as { id: string; amount: number } | undefined;
+      if (payment === undefined || (await this.committed(bookingId, payment)) + amount > payment.amount) {
+        throw new Refusal(409, 'the refunds of the booking would come to more than was paid');
+      }
+      const id = randomUUID();
+      await this.database
+        .prepare(
+          `INSERT INTO refunds (id, payment_id, booking_id, provider_id, amount, reason, by_account, status, created_at)
              VALUES (?, ?, ?, NULL, ?, ?, ?, 'opening', ?)`,
-          )
-          .run(id, payment.id, bookingId, amount, reason, accountId, new Date().toISOString());
-        return id;
-      },
-      'IMMEDIATE',
-    );
+        )
+        .run(id, payment.id, bookingId, amount, reason, accountId, new Date().toISOString());
+      return id;
+    });
   }
 
   /**
@@ -235,29 +227,29 @@ export class Refunds {
    * failed or what the cancellation or lapse still owes, whichever is more. The automatic ones still owed are not made yet,
    * but they are money the booking has promised back, so a host's refund may not take it.
    */
-  private committed(bookingId: string, payment: { id: string; amount: number }): number {
-    const booking = this.database
+  private async committed(bookingId: string, payment: { id: string; amount: number }): Promise<number> {
+    const booking = (await this.database
       .prepare('SELECT status, refundable FROM bookings WHERE id = ?')
-      .get(bookingId) as unknown as { status: string; refundable: number | null };
-    const taken = this.database
+      .get(bookingId)) as unknown as { status: string; refundable: number | null };
+    const taken = (await this.database
       .prepare(
         `SELECT COALESCE(SUM(CASE WHEN by_account IS NULL THEN amount ELSE 0 END), 0) AS automatic,
                 COALESCE(SUM(CASE WHEN by_account IS NULL THEN 0 ELSE amount END), 0) AS hosts
            FROM refunds WHERE payment_id = ? AND status <> 'failed'`,
       )
-      .get(payment.id) as unknown as { automatic: number; hosts: number };
+      .get(payment.id)) as unknown as { automatic: number; hosts: number };
     const due = dueOf(booking.status, payment.amount, booking.refundable);
     return taken.hosts + Math.max(taken.automatic, due);
   }
 
   /** The refunds of a booking, oldest first, as its readers see them (see `RefundRead`). */
-  listOf(bookingId: string): RefundRead[] {
-    const rows = this.database
+  async listOf(bookingId: string): Promise<RefundRead[]> {
+    const rows = (await this.database
       .prepare(
         `SELECT id, amount, reason, by_account, status, created_at FROM refunds
-          WHERE booking_id = ? ORDER BY created_at, rowid`,
+          WHERE booking_id = ? ORDER BY created_at, seq`,
       )
-      .all(bookingId) as unknown as {
+      .all(bookingId)) as unknown as {
       id: string;
       amount: number;
       reason: string | null;
@@ -281,48 +273,44 @@ export class Refunds {
    * A host's refund reported failed is asked again: a new refund of the same amount, reason and account is opened in the same
    * transaction, so what the booking's refunds come to does not change while it waits to be asked.
    */
-  applyReport(report: ProviderRefundEvent, outcome: 'succeeded' | 'failed', settledAt: string): void {
-    inTransaction(
-      this.database,
-      () => {
-        const held = this.database
-          .prepare(
-            `SELECT id, payment_id, booking_id, amount, reason, by_account FROM refunds
+  async applyReport(report: ProviderRefundEvent, outcome: 'succeeded' | 'failed', settledAt: string): Promise<void> {
+    await inTransaction(this.database, async () => {
+      const held = (await this.database
+        .prepare(
+          `SELECT id, payment_id, booking_id, amount, reason, by_account FROM refunds
               WHERE status IN ('opening', 'pending') AND (provider_id IS NULL OR provider_id = ?)
                 AND payment_id = (SELECT id FROM payments WHERE provider_id = ?)`,
-          )
-          .all(report.id, report.payment) as unknown as {
-          id: string;
-          payment_id: string;
-          booking_id: string;
-          amount: number;
-          reason: string | null;
-          by_account: string | null;
-        }[];
-        const settle = this.database.prepare(
-          'UPDATE refunds SET status = ?, provider_id = ?, settled_at = ? WHERE id = ?',
-        );
-        const reopen = this.database.prepare(
-          `INSERT INTO refunds (id, payment_id, booking_id, provider_id, amount, reason, by_account, status, created_at)
+        )
+        .all(report.id, report.payment)) as unknown as {
+        id: string;
+        payment_id: string;
+        booking_id: string;
+        amount: number;
+        reason: string | null;
+        by_account: string | null;
+      }[];
+      const settle = this.database.prepare(
+        'UPDATE refunds SET status = ?, provider_id = ?, settled_at = ? WHERE id = ?',
+      );
+      const reopen = this.database.prepare(
+        `INSERT INTO refunds (id, payment_id, booking_id, provider_id, amount, reason, by_account, status, created_at)
            VALUES (?, ?, ?, NULL, ?, ?, ?, 'opening', ?)`,
-        );
-        const at = new Date().toISOString();
-        for (const refund of held) {
-          settle.run(outcome, report.id, settledAt, refund.id);
-          if (outcome === 'failed' && refund.by_account !== null) {
-            reopen.run(
-              randomUUID(),
-              refund.payment_id,
-              refund.booking_id,
-              refund.amount,
-              refund.reason,
-              refund.by_account,
-              at,
-            );
-          }
+      );
+      const at = new Date().toISOString();
+      for (const refund of held) {
+        await settle.run(outcome, report.id, settledAt, refund.id);
+        if (outcome === 'failed' && refund.by_account !== null) {
+          await reopen.run(
+            randomUUID(),
+            refund.payment_id,
+            refund.booking_id,
+            refund.amount,
+            refund.reason,
+            refund.by_account,
+            at,
+          );
         }
-      },
-      'IMMEDIATE',
-    );
+      }
+    });
   }
 }

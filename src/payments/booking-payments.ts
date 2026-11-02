@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../database';
 import type { Booking, Bookings } from '../bookings/bookings';
 import { lapseUnpaid } from '../bookings/expiry';
 import { Refusal } from '../errors';
@@ -81,13 +81,13 @@ interface Row {
  * change its dates, since the amount it is paid for is fixed. A failed payment does not count, and neither does one still
  * `opening`: the traveller was never given its address (see `abandonAsked`).
  */
-export function paymentStarted(database: DatabaseSync, bookingId: string): boolean {
+export async function paymentStarted(database: Database, bookingId: string): Promise<boolean> {
   return (
-    database
+    (await database
       .prepare(
         "SELECT 1 FROM payments WHERE booking_id = ? AND status IN ('pending', 'requires_action', 'succeeded', 'declared')",
       )
-      .get(bookingId) !== undefined
+      .get(bookingId)) !== undefined
   );
 }
 
@@ -95,8 +95,10 @@ export function paymentStarted(database: DatabaseSync, bookingId: string): boole
  * Gives up the payments of a booking that were asked of the provider but never answered with an address. The traveller was
  * never given their `payUrl`, so nobody can pay them; a later ask makes a new payment for the booking's new total.
  */
-export function abandonAsked(database: DatabaseSync, bookingId: string): void {
-  database.prepare("UPDATE payments SET status = 'failed' WHERE booking_id = ? AND status = 'opening'").run(bookingId);
+export async function abandonAsked(database: Database, bookingId: string): Promise<void> {
+  await database
+    .prepare("UPDATE payments SET status = 'failed' WHERE booking_id = ? AND status = 'opening'")
+    .run(bookingId);
 }
 
 /**
@@ -108,7 +110,7 @@ export function abandonAsked(database: DatabaseSync, bookingId: string): void {
  */
 export class BookingPayments {
   constructor(
-    private readonly database: DatabaseSync,
+    private readonly database: Database,
     private readonly bookings: Bookings,
     private readonly provider: PaymentProvider | undefined,
   ) {}
@@ -118,31 +120,31 @@ export class BookingPayments {
    * or one declined or expired, or one cancelled before it was paid, or one lapsed unpaid). Otherwise `due` for the booking's
    * total, `pending` while a payment is under way, or `paid` with the fee the provider took. Each carries its `dueBy`.
    */
-  of(booking: Booking): BookingPayment | null {
-    const payment = this.stateOf(booking);
+  async of(booking: Booking): Promise<BookingPayment | null> {
+    const payment = await this.stateOf(booking);
     if (payment === null) {
       return null;
     }
-    const row = this.latest(booking.id);
+    const row = await this.latest(booking.id);
     if (row === undefined) {
       return { ...payment, disputed: false };
     }
-    const outcome = disputeOutcomeOf(this.database, row.id);
+    const outcome = await disputeOutcomeOf(this.database, row.id);
     return {
       ...payment,
-      disputed: disputedOf(this.database, row.id),
+      disputed: await disputedOf(this.database, row.id),
       ...(outcome === undefined ? {} : { dispute: { outcome } }),
     };
   }
 
   /** The payment of a booking as `of` reads it, before any dispute is read. */
-  private stateOf(booking: Booking): Omit<BookingPayment, 'disputed' | 'dispute'> | null {
-    const dueBy = this.dueBy(booking.id);
+  private async stateOf(booking: Booking): Promise<Omit<BookingPayment, 'disputed' | 'dispute'> | null> {
+    const dueBy = await this.dueBy(booking.id);
     if (dueBy === undefined) {
       return null;
     }
-    const refunded = refundedOf(this.database, booking.id);
-    const row = this.latest(booking.id);
+    const refunded = await refundedOf(this.database, booking.id);
+    const row = await this.latest(booking.id);
     if (row?.status === 'succeeded') {
       return { status: 'paid', amount: row.amount, fee: row.fee, refunded, dueBy, verified: true };
     }
@@ -170,9 +172,10 @@ export class BookingPayments {
   }
 
   /** When the booking's payment is due, or `undefined` when the booking was never confirmed. */
-  private dueBy(bookingId: string): string | undefined {
-    const row = this.database.prepare('SELECT payment_due_at FROM bookings WHERE id = ?').get(bookingId) as unknown as
-      { payment_due_at: string | null } | undefined;
+  private async dueBy(bookingId: string): Promise<string | undefined> {
+    const row = (await this.database
+      .prepare('SELECT payment_due_at FROM bookings WHERE id = ?')
+      .get(bookingId)) as unknown as { payment_due_at: string | null } | undefined;
     return row?.payment_due_at ?? undefined;
   }
 
@@ -190,48 +193,44 @@ export class BookingPayments {
     if (this.provider === undefined) {
       throw new Refusal(503, 'payments are not set up on this server');
     }
-    const row = inTransaction(
-      this.database,
-      () => {
-        const booking = this.bookings.get(bookingId, travellerId);
-        if (booking.travellerId !== travellerId) {
-          throw new Refusal(403, 'only the traveller of a booking pays it');
-        }
-        if (booking.status !== 'confirmed') {
-          throw new Refusal(409, 'only a confirmed booking can be paid');
-        }
-        const latest = this.latest(bookingId);
-        if (latest?.status === 'succeeded') {
-          throw new Refusal(409, 'the booking is already paid');
-        }
-        if (latest?.status === 'declared') {
-          throw new Refusal(409, 'the booking is declared paid by its host, and cannot be paid through the provider');
-        }
-        if (
-          latest !== undefined &&
-          (latest.status === 'pending' || latest.status === 'requires_action' || latest.status === 'opening')
-        ) {
-          return latest;
-        }
-        const id = randomUUID();
-        this.database
-          .prepare(
-            `INSERT INTO payments (id, booking_id, provider_id, amount, status, pay_url, fee, created_at)
+    const row = await inTransaction(this.database, async () => {
+      const booking = await this.bookings.get(bookingId, travellerId);
+      if (booking.travellerId !== travellerId) {
+        throw new Refusal(403, 'only the traveller of a booking pays it');
+      }
+      if (booking.status !== 'confirmed') {
+        throw new Refusal(409, 'only a confirmed booking can be paid');
+      }
+      const latest = await this.latest(bookingId);
+      if (latest?.status === 'succeeded') {
+        throw new Refusal(409, 'the booking is already paid');
+      }
+      if (latest?.status === 'declared') {
+        throw new Refusal(409, 'the booking is declared paid by its host, and cannot be paid through the provider');
+      }
+      if (
+        latest !== undefined &&
+        (latest.status === 'pending' || latest.status === 'requires_action' || latest.status === 'opening')
+      ) {
+        return latest;
+      }
+      const id = randomUUID();
+      await this.database
+        .prepare(
+          `INSERT INTO payments (id, booking_id, provider_id, amount, status, pay_url, fee, created_at)
              VALUES (?, ?, NULL, ?, 'opening', NULL, 0, ?)`,
-          )
-          .run(id, bookingId, booking.total, new Date().toISOString());
-        return {
-          id,
-          provider_id: null,
-          amount: booking.total,
-          status: 'opening',
-          pay_url: null,
-          fee: 0,
-          action_url: null,
-        } as Row;
-      },
-      'IMMEDIATE',
-    );
+        )
+        .run(id, bookingId, booking.total, new Date().toISOString());
+      return {
+        id,
+        provider_id: null,
+        amount: booking.total,
+        status: 'opening',
+        pay_url: null,
+        fee: 0,
+        action_url: null,
+      } as Row;
+    });
     if (row.status === 'pending') {
       return { paymentId: row.provider_id!, payUrl: row.pay_url!, created: false };
     }
@@ -244,7 +243,7 @@ export class BookingPayments {
       };
     }
     const asked = await this.provider.createPayment(row.amount, bookingId, row.id);
-    const kept = this.database
+    const kept = await this.database
       .prepare(
         "UPDATE payments SET status = 'pending', provider_id = ?, pay_url = ? WHERE id = ? AND status = 'opening'",
       )
@@ -252,9 +251,9 @@ export class BookingPayments {
     if (kept.changes === 0) {
       // Another ask of the same payment kept it first: the same payment, which this ask did not make. Anything else means
       // the dates changed while the provider was asked, which gave this payment up: its address is not handed out.
-      const current = this.database
+      const current = (await this.database
         .prepare('SELECT status, provider_id FROM payments WHERE id = ?')
-        .get(row.id) as unknown as { status: RowStatus; provider_id: string | null } | undefined;
+        .get(row.id)) as unknown as { status: RowStatus; provider_id: string | null } | undefined;
       if (current?.status !== 'pending' || current.provider_id !== asked.id) {
         throw new Refusal(409, 'the booking changed while its payment was asked for, ask again');
       }
@@ -270,27 +269,23 @@ export class BookingPayments {
    * not confirmed, or its payment is under way, paid, or already declared) is refused (409). Answers nothing; the caller reads the
    * booking as it now stands.
    */
-  declare(bookingId: string, hostId: string): void {
-    inTransaction(
-      this.database,
-      () => {
-        const booking = this.bookings.get(bookingId, hostId);
-        const row = this.bookings.visible(bookingId, hostId);
-        if (!this.bookings.decides(row, hostId)) {
-          throw new Refusal(403, 'only the host of a listing declares its payments paid');
-        }
-        if (this.of(booking)?.status !== 'due') {
-          throw new Refusal(409, 'only a payment that is due can be declared paid');
-        }
-        this.database
-          .prepare(
-            `INSERT INTO payments (id, booking_id, provider_id, amount, status, pay_url, fee, created_at)
+  async declare(bookingId: string, hostId: string): Promise<void> {
+    await inTransaction(this.database, async () => {
+      const booking = await this.bookings.get(bookingId, hostId);
+      const row = await this.bookings.visible(bookingId, hostId);
+      if (!(await this.bookings.decides(row, hostId))) {
+        throw new Refusal(403, 'only the host of a listing declares its payments paid');
+      }
+      if ((await this.of(booking))?.status !== 'due') {
+        throw new Refusal(409, 'only a payment that is due can be declared paid');
+      }
+      await this.database
+        .prepare(
+          `INSERT INTO payments (id, booking_id, provider_id, amount, status, pay_url, fee, created_at)
              VALUES (?, ?, NULL, ?, 'declared', NULL, 0, ?)`,
-          )
-          .run(randomUUID(), bookingId, booking.total, new Date().toISOString());
-      },
-      'IMMEDIATE',
-    );
+        )
+        .run(randomUUID(), bookingId, booking.total, new Date().toISOString());
+    });
   }
 
   /**
@@ -298,8 +293,8 @@ export class BookingPayments {
    * Only a payment under way at the provider (pending) becomes so, so a repeated event changes nothing and a payment already
    * succeeded or failed is left as it is. A payment OpenStay does not hold is left alone.
    */
-  applyRequiresAction(providerPaymentId: string, actionUrl: string): void {
-    this.database
+  async applyRequiresAction(providerPaymentId: string, actionUrl: string): Promise<void> {
+    await this.database
       .prepare(
         "UPDATE payments SET status = 'requires_action', action_url = ? WHERE provider_id = ? AND status = 'pending'",
       )
@@ -311,12 +306,12 @@ export class BookingPayments {
    * (pending, or waiting for the traveller to act) becomes paid, so a repeated event changes nothing. A payment OpenStay does
    * not hold is left alone.
    */
-  applySucceeded(providerPaymentId: string, fee: number, settledAt: string): void {
+  async applySucceeded(providerPaymentId: string, fee: number, settledAt: string): Promise<void> {
     // A payment that succeeds once its booking's deadline has passed is paid too late: the booking lapses first, and stays
     // lapsed, so the payment is one to refund (see `Refunds`). Called inside the webhook's transaction. `settledAt` is the
     // time the provider's webhook gives for the success.
-    lapseUnpaid(this.database, Date.now());
-    this.database
+    await lapseUnpaid(this.database, Date.now());
+    await this.database
       .prepare(
         "UPDATE payments SET status = 'succeeded', fee = ?, settled_at = ? WHERE provider_id = ? AND status IN ('pending', 'requires_action')",
       )
@@ -328,8 +323,8 @@ export class BookingPayments {
    * payment under way (pending, or waiting for the traveller to act) fails; a paid one stays paid. A payment OpenStay does not
    * hold is left alone.
    */
-  applyFailed(providerPaymentId: string): void {
-    this.database
+  async applyFailed(providerPaymentId: string): Promise<void> {
+    await this.database
       .prepare(
         "UPDATE payments SET status = 'failed' WHERE provider_id = ? AND status IN ('pending', 'requires_action')",
       )
@@ -337,11 +332,11 @@ export class BookingPayments {
   }
 
   /** The booking's most recent payment, whatever its status; `undefined` when it has none. */
-  private latest(bookingId: string): Row | undefined {
-    return this.database
+  private async latest(bookingId: string): Promise<Row | undefined> {
+    return (await this.database
       .prepare(
-        'SELECT id, provider_id, amount, status, pay_url, fee, action_url FROM payments WHERE booking_id = ? ORDER BY rowid DESC LIMIT 1',
+        'SELECT id, provider_id, amount, status, pay_url, fee, action_url FROM payments WHERE booking_id = ? ORDER BY seq DESC LIMIT 1',
       )
-      .get(bookingId) as unknown as Row | undefined;
+      .get(bookingId)) as unknown as Row | undefined;
   }
 }

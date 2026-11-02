@@ -49,7 +49,7 @@ export interface Application {
 
 /**
  * Builds the application. Every route is served under `/<apiPrefix>` (`/v1` by default). What the
- * application keeps is stored in the SQLite file at `databasePath` (`DATABASE_PATH` by default). A quote
+ * application keeps is stored in the PostgreSQL database at `databaseUrl` (`DATABASE_URL` by default, required). A quote
  * stays valid for `quoteTtlSeconds` (`QUOTE_TTL_SECONDS` by default, 1800). A booking request waits for its host for
  * `bookingRequestTtlSeconds` (`BOOKING_REQUEST_TTL_SECONDS` by default, 86400) before it expires. When `notifyUrl` is
  * given (`NOTIFY_URL` by default), every new booking sends its host a notice to that address until it is accepted.
@@ -68,7 +68,7 @@ export interface Application {
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
   port = Number(process.env.PORT || 10000),
-  databasePath = process.env.DATABASE_PATH || 'openstay.db',
+  databaseUrl = process.env.DATABASE_URL,
   quoteTtlSeconds = Number(process.env.QUOTE_TTL_SECONDS || DEFAULT_QUOTE_TTL_SECONDS),
   bookingRequestTtlSeconds = Number(process.env.BOOKING_REQUEST_TTL_SECONDS || DEFAULT_BOOKING_REQUEST_TTL_SECONDS),
   holdTtlSeconds = Number(process.env.HOLD_TTL_SECONDS || DEFAULT_HOLD_TTL_SECONDS),
@@ -82,7 +82,7 @@ export async function createApplication({
 }: {
   apiPrefix?: string;
   port?: number;
-  databasePath?: string;
+  databaseUrl?: string;
   quoteTtlSeconds?: number;
   bookingRequestTtlSeconds?: number;
   holdTtlSeconds?: number;
@@ -95,6 +95,9 @@ export async function createApplication({
   adminEmails?: string;
 } = {}): Promise<Application> {
   // Body fields keep their JSON types: a number sent where a string is due is refused, not converted.
+  if (databaseUrl === undefined) {
+    throw new Error('DATABASE_URL is needed: the PostgreSQL database OpenStay keeps its state in');
+  }
   const server = Fastify({ ajv: { customOptions: { coerceTypes: false } } });
   checkQuoteTtl(quoteTtlSeconds);
   checkBookingRequestTtl(bookingRequestTtlSeconds);
@@ -111,7 +114,7 @@ export async function createApplication({
       throw new Error('PAYMENT_PROVIDER_KEY is needed with PAYMENT_PROVIDER_URL');
     }
   }
-  const database = openDatabase(databasePath, paymentTtlSeconds);
+  const database = await openDatabase(databaseUrl);
 
   const accounts = new Accounts(database);
   const listings = new Listings(database);
@@ -138,7 +141,7 @@ export async function createApplication({
   // The background work: lapses, then the refunds, then the payouts they leave due. A run that fails is logged, and the next run still happens.
   const jobs = new Jobs(
     async () => {
-      inTransaction(database, () => lapseUnpaid(database, Date.now()), 'IMMEDIATE');
+      await inTransaction(database, () => lapseUnpaid(database, Date.now()));
       await refunds.send();
       await payouts.send();
     },
@@ -149,7 +152,7 @@ export async function createApplication({
   server.addHook('onClose', async () => {
     await jobs.stop();
     await notices.stop();
-    database.close();
+    await database.close();
   });
   await server.register(cors);
   await server.register(
@@ -201,8 +204,8 @@ export async function createApplication({
     async start(listenOn = port) {
       address = await server.listen({ port: listenOn, host: '127.0.0.1' });
       // Notices a previous run recorded and never saw accepted are sent again now.
-      notices.resume();
-      jobs.start();
+      await notices.resume();
+      await jobs.start();
     },
     async stop() {
       await server.close();

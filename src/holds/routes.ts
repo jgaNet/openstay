@@ -25,17 +25,17 @@ export async function holdRoutes(app: FastifyInstance, { accounts, holds }: { ac
     '/holds',
     { schema: { body: holdSchema }, preValidation: signedIn },
     async (request, reply) => {
-      const id = holds.create(request.account!.id, request.body);
+      const id = await holds.create(request.account!.id, request.body);
       return reply.code(201).send({ id });
     },
   );
 
   app.get('/holds/mine', { preValidation: signedIn }, async (request, reply) => {
-    return reply.code(200).send(holds.mine(request.account!.id));
+    return reply.code(200).send(await holds.mine(request.account!.id));
   });
 
   app.post<{ Params: { id: string } }>('/holds/:id/release', { preValidation: signedIn }, async (request, reply) => {
-    holds.release(request.params.id, request.account!.id);
+    await holds.release(request.params.id, request.account!.id);
     return reply.code(200).send({ id: request.params.id });
   });
 }

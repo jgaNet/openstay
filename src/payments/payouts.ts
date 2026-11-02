@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../database';
 import { dateText } from '../dates';
 import { Refusal } from '../errors';
 import { inTransaction } from '../transactions';
@@ -52,7 +52,7 @@ interface DueRow {
  * dispute open is not paid while it is open, and one whose dispute was lost is never paid: its disputed amount is taken back
  * (see `movements`). A dispute won leaves the payment owed as before. A payout already made is not changed by a dispute.
  *
- * `send` opens a payout for each booking that is due and has no live payout (opening, pending or paid), in the same immediate
+ * `send` opens a payout for each booking that is due and has no live payout (opening, pending or paid), in the same
  * transaction that checks it, so a booking has at most one live payout, however many runs or servers ask. The payout is then asked
  * of the provider with its own id as the `Idempotency-Key`, and the provider's id is kept once it answers. So a payout asked but
  * never answered (a crash, say) is asked again with the same key, and the provider makes it once. A payout the provider reports
@@ -60,7 +60,7 @@ interface DueRow {
  */
 export class Payouts {
   constructor(
-    private readonly database: DatabaseSync,
+    private readonly database: Database,
     private readonly provider: PaymentProvider | undefined,
   ) {}
 
@@ -69,13 +69,11 @@ export class Payouts {
     if (this.provider === undefined) {
       return;
     }
-    const asks = inTransaction(
-      this.database,
-      () => {
-        const today = dateText(Date.now());
-        const due = this.database
-          .prepare(
-            `SELECT b.id AS booking_id, b.host_id, pa.id AS account_id,
+    const asks = await inTransaction(this.database, async () => {
+      const today = dateText(Date.now());
+      const due = (await this.database
+        .prepare(
+          `SELECT b.id AS booking_id, b.host_id, pa.id AS account_id,
                     p.amount - p.fee - (SELECT COALESCE(SUM(r.amount), 0) FROM refunds r
                                          WHERE r.payment_id = p.id AND r.status = 'succeeded') AS amount
                FROM payments p
@@ -89,28 +87,26 @@ export class Payouts {
                 AND NOT EXISTS (SELECT 1 FROM disputes d WHERE d.payment_id = p.id AND d.status IN ('open', 'lost'))
                 AND (SELECT COALESCE(SUM(r.amount), 0) FROM refunds r
                       WHERE r.payment_id = p.id AND r.status = 'succeeded' AND r.by_account IS NULL)
-                    >= CASE WHEN b.status = 'cancelled' THEN MIN(COALESCE(b.refundable, 0), p.amount) ELSE 0 END
-              ORDER BY p.rowid`,
-          )
-          .all(today) as unknown as DueRow[];
-        const open = this.database.prepare(
-          `INSERT INTO payouts (id, booking_id, host_id, account_id, provider_id, amount, status, created_at)
+                    >= CASE WHEN b.status = 'cancelled' THEN LEAST(COALESCE(b.refundable, 0), p.amount) ELSE 0 END
+              ORDER BY p.seq`,
+        )
+        .all(today)) as unknown as DueRow[];
+      const open = this.database.prepare(
+        `INSERT INTO payouts (id, booking_id, host_id, account_id, provider_id, amount, status, created_at)
            VALUES (?, ?, ?, ?, NULL, ?, 'opening', ?)`,
-        );
-        const at = new Date().toISOString();
-        for (const row of due) {
-          if (row.amount > 0) {
-            open.run(randomUUID(), row.booking_id, row.host_id, row.account_id, row.amount, at);
-          }
+      );
+      const at = new Date().toISOString();
+      for (const row of due) {
+        if (row.amount > 0) {
+          await open.run(randomUUID(), row.booking_id, row.host_id, row.account_id, row.amount, at);
         }
-        return this.database
-          .prepare(
-            `SELECT id, booking_id, account_id, amount FROM payouts WHERE status = 'opening' ORDER BY created_at, rowid`,
-          )
-          .all() as unknown as { id: string; booking_id: string; account_id: string; amount: number }[];
-      },
-      'IMMEDIATE',
-    );
+      }
+      return (await this.database
+        .prepare(
+          `SELECT id, booking_id, account_id, amount FROM payouts WHERE status = 'opening' ORDER BY created_at, seq`,
+        )
+        .all()) as unknown as { id: string; booking_id: string; account_id: string; amount: number }[];
+    });
     for (const ask of asks) {
       let answered: { id: string };
       try {
@@ -122,7 +118,7 @@ export class Payouts {
         throw error;
       }
       // The provider's answer is kept only while the payout is still opening: a webhook that already reported it is the later word.
-      this.database
+      await this.database
         .prepare("UPDATE payouts SET status = 'pending', provider_id = ? WHERE id = ? AND status = 'opening'")
         .run(answered.id, ask.id);
     }
@@ -133,42 +129,38 @@ export class Payouts {
    * id names, or, while OpenStay does not yet hold that id, the open payout of the booking the reference names. A payout not held,
    * or no longer live, changes nothing.
    */
-  applyReport(report: ProviderPayoutEvent, outcome: 'paid' | 'failed', settledAt: string): void {
-    inTransaction(
-      this.database,
-      () => {
-        const held = this.database
-          .prepare(
-            `SELECT id FROM payouts
+  async applyReport(report: ProviderPayoutEvent, outcome: 'paid' | 'failed', settledAt: string): Promise<void> {
+    await inTransaction(this.database, async () => {
+      const held = (await this.database
+        .prepare(
+          `SELECT id FROM payouts
               WHERE status IN ('opening', 'pending')
                 AND (provider_id = ?
                      OR (provider_id IS NULL AND booking_id = ?
                          AND NOT EXISTS (SELECT 1 FROM payouts WHERE provider_id = ?)))`,
-          )
-          .all(report.id, report.reference, report.id) as unknown as { id: string }[];
-        const settle = this.database.prepare(
-          'UPDATE payouts SET status = ?, provider_id = ?, settled_at = ? WHERE id = ?',
-        );
-        for (const payout of held) {
-          settle.run(outcome, report.id, settledAt, payout.id);
-        }
-      },
-      'IMMEDIATE',
-    );
+        )
+        .all(report.id, report.reference, report.id)) as unknown as { id: string }[];
+      const settle = this.database.prepare(
+        'UPDATE payouts SET status = ?, provider_id = ?, settled_at = ? WHERE id = ?',
+      );
+      for (const payout of held) {
+        await settle.run(outcome, report.id, settledAt, payout.id);
+      }
+    });
   }
 
   /**
    * The payouts of a host, most recent first, as the host lists them. An opening payout is listed as pending. A failed payout is
    * listed as failed, beside the payout that pays its booking again, so the host sees both.
    */
-  listOf(hostId: string): PayoutListing[] {
-    const rows = this.database
+  async listOf(hostId: string): Promise<PayoutListing[]> {
+    const rows = (await this.database
       .prepare(
         `SELECT id, booking_id, amount, status, created_at FROM payouts
           WHERE host_id = ?
-          ORDER BY created_at DESC, rowid DESC`,
+          ORDER BY created_at DESC, seq DESC`,
       )
-      .all(hostId) as unknown as {
+      .all(hostId)) as unknown as {
       id: string;
       booking_id: string;
       amount: number;

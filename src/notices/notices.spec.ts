@@ -1,11 +1,9 @@
 import { spawn, ChildProcess } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer, Server } from 'node:http';
 import { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { resolve } from 'node:path';
 import { createApplication, Application } from '../app';
+import { openFixture, testDatabase } from '../testing/database';
 
 const PASSWORD = 'correct horse';
 const DAY_MS = 86_400_000;
@@ -77,12 +75,12 @@ async function serviceAnswering(answer: (received: number) => 'accept' | 'refuse
   };
 }
 
-let directory: string;
+let databaseUrl: string;
 const started: Application[] = [];
 const services: Service[] = [];
 
-beforeEach(() => {
-  directory = mkdtempSync(join(tmpdir(), 'openstay-notices-'));
+beforeEach(async () => {
+  databaseUrl = await testDatabase();
 });
 
 afterEach(async () => {
@@ -92,13 +90,10 @@ afterEach(async () => {
   for (const service of services.splice(0)) {
     await service.close();
   }
-  rmSync(directory, { recursive: true, force: true });
 });
 
-const databasePath = () => join(directory, 'openstay.db');
-
 async function start(notifyUrl?: string): Promise<Application> {
-  const app = await createApplication({ databasePath: databasePath(), notifyUrl });
+  const app = await createApplication({ databaseUrl, notifyUrl });
   await app.start(0);
   started.push(app);
   return app;
@@ -110,7 +105,7 @@ async function serviceFor(answer: (received: number) => 'accept' | 'refuse' | 's
   return service;
 }
 
-function send(app: Application, method: string, path: string, body?: unknown, token?: string, extra = {}) {
+async function send(app: Application, method: string, path: string, body?: unknown, token?: string, extra = {}) {
   const headers: Record<string, string> = { ...extra };
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (token !== undefined) headers.authorization = `Bearer ${token}`;
@@ -179,24 +174,23 @@ async function bookingOf(app: Application, booker: Account, listingId: string, k
 }
 
 /** The notice rows in the database, read directly. */
-function noticeRows(): { id: string; booking_id: string; kind: string; accepted_at: string | null }[] {
-  const database = new DatabaseSync(databasePath());
+async function noticeRows(): Promise<{ id: string; booking_id: string; kind: string; accepted_at: string | null }[]> {
+  const database = await openFixture(databaseUrl);
   try {
-    return database.prepare('SELECT id, booking_id, kind, accepted_at FROM notices').all() as unknown as {
+    return (await database.prepare('SELECT id, booking_id, kind, accepted_at FROM notices').all()) as unknown as {
       id: string;
       booking_id: string;
       kind: string;
       accepted_at: string | null;
     }[];
   } finally {
-    database.close();
   }
 }
 
 /** Waits until `condition` holds, polling, or fails after `timeoutMs`. */
-async function until(condition: () => boolean, timeoutMs = 10_000): Promise<void> {
+async function until(condition: () => boolean | Promise<boolean>, timeoutMs = 10_000): Promise<void> {
   const deadline = Date.now() + timeoutMs;
-  while (!condition()) {
+  while (!(await condition())) {
     if (Date.now() > deadline) {
       throw new Error('the condition did not come true in time');
     }
@@ -220,8 +214,8 @@ describe('the notice to the host', () => {
     const [{ body }] = service.arrivals;
     expect(Object.keys(body).sort()).toEqual(['bookingId', 'hostId', 'id', 'kind']);
     expect(body).toEqual({ id: expect.any(String), kind: 'booking-confirmed', hostId: owner.id, bookingId });
-    await until(() => noticeRows().every(row => row.accepted_at !== null));
-    expect(noticeRows()).toEqual([
+    await until(async () => (await noticeRows()).every(row => row.accepted_at !== null));
+    expect(await noticeRows()).toEqual([
       { id: body.id, booking_id: bookingId, kind: 'booking-confirmed', accepted_at: expect.any(String) },
     ]);
   });
@@ -240,7 +234,7 @@ describe('the notice to the host', () => {
     const accepted = await send(app, 'POST', `/bookings/${bookingId}/accept`, undefined, owner.token);
     expect(accepted.status).toBe(200);
     await pause(200);
-    expect(noticeRows()).toHaveLength(1);
+    expect(await noticeRows()).toHaveLength(1);
     expect(service.arrivals).toHaveLength(1);
   });
 
@@ -260,7 +254,7 @@ describe('the notice to the host', () => {
     expect(((await repeated.json()) as { id: string }).id).toBe(bookingId);
 
     await until(() => service.arrivals.length === 1);
-    expect(noticeRows().map(row => row.booking_id)).toEqual([bookingId]);
+    expect((await noticeRows()).map(row => row.booking_id)).toEqual([bookingId]);
   });
 
   it('sends no notice for a booking that was refused, since no booking was recorded', async () => {
@@ -273,7 +267,7 @@ describe('the notice to the host', () => {
     const refused = await send(app, 'POST', '/bookings', { quoteId: 'no-such-quote' }, guest.token);
     expect(refused.status).toBe(404);
 
-    expect(noticeRows()).toEqual([]);
+    expect(await noticeRows()).toEqual([]);
     expect(service.arrivals).toEqual([]);
   });
 
@@ -285,7 +279,7 @@ describe('the notice to the host', () => {
     const bookingId = await bookingOf(app, guest, await published(app, owner));
 
     await until(() => service.arrivals.length === 3);
-    await until(() => noticeRows().every(row => row.accepted_at !== null));
+    await until(async () => (await noticeRows()).every(row => row.accepted_at !== null));
     const [first, second, third] = service.arrivals;
     expect(second.body).toEqual(first.body);
     expect(third.body).toEqual(first.body);
@@ -322,7 +316,7 @@ describe('the notice to the host', () => {
       const guest = await traveller(app);
       const bookingId = await bookingOf(app, guest, await published(app, owner));
       expect(bookingId).toEqual(expect.any(String));
-      expect(noticeRows()).toEqual([]);
+      expect(await noticeRows()).toEqual([]);
     } finally {
       if (previous !== undefined) process.env.NOTIFY_URL = previous;
     }
@@ -333,7 +327,7 @@ describe('the notice to the host', () => {
     const previous = process.env.NOTIFY_URL;
     process.env.NOTIFY_URL = service.url;
     try {
-      const app = await createApplication({ databasePath: databasePath() });
+      const app = await createApplication({ databaseUrl });
       await app.start(0);
       started.push(app);
       const owner = await host(app);
@@ -348,7 +342,7 @@ describe('the notice to the host', () => {
 
   it('refuses a NOTIFY_URL that is not an http or https address when the application starts', async () => {
     for (const notifyUrl of ['not a url', 'ftp://example.com/notify']) {
-      await expect(createApplication({ databasePath: databasePath(), notifyUrl })).rejects.toThrow(
+      await expect(createApplication({ databaseUrl, notifyUrl })).rejects.toThrow(
         'NOTIFY_URL is an http or https address',
       );
     }
@@ -372,21 +366,21 @@ describe('the notice to the host', () => {
     refusing = false;
     await start(service.url);
     await until(() => service.arrivals.some(arrival => arrival.answered === 'accepted'));
-    await until(() => noticeRows().every(row => row.accepted_at !== null));
+    await until(async () => (await noticeRows()).every(row => row.accepted_at !== null));
 
     const ids = new Set(service.arrivals.map(arrival => arrival.body.id));
     expect(ids.size).toBe(1);
     expect(service.arrivals.every(arrival => arrival.body.bookingId === bookingId)).toBe(true);
-    expect(noticeRows()).toHaveLength(1);
+    expect(await noticeRows()).toHaveLength(1);
   });
 });
 
 /** The server as the command line starts it, on a port given, with the notification service given. */
-function startServer(port: number, databasePathValue: string, notifyUrl: string): Promise<ChildProcess> {
+function startServer(port: number, databaseUrl: string, notifyUrl: string): Promise<ChildProcess> {
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     PORT: String(port),
-    DATABASE_PATH: databasePathValue,
+    DATABASE_URL: databaseUrl,
     NOTIFY_URL: notifyUrl,
   };
   delete env.NODE_OPTIONS;
@@ -419,7 +413,7 @@ describe('a server killed while a notice is pending', () => {
     const service = await serviceFor(() => (refusing ? 'refuse' : 'accept'));
     const port = await freePort();
     const base = `http://127.0.0.1:${port}/v1`;
-    const databaseFile = join(directory, 'killed.db');
+    const databaseFile = await testDatabase();
 
     const call = async (method: string, path: string, body?: unknown, token?: string) => {
       const headers: Record<string, string> = {};

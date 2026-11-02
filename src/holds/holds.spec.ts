@@ -1,7 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { createApplication, Application } from '../app';
+import { testDatabase } from '../testing/database';
 
 const PASSWORD = 'correct horse';
 const DAY_MS = 86_400_000;
@@ -28,28 +26,27 @@ interface HoldBody {
   expiresAt: string;
 }
 
-let directory: string;
+let databaseUrl: string;
 const started: Application[] = [];
 
-beforeEach(() => {
-  directory = mkdtempSync(join(tmpdir(), 'openstay-holds-'));
+beforeEach(async () => {
+  databaseUrl = await testDatabase();
 });
 
 afterEach(async () => {
   for (const app of started.splice(0)) {
     await app.stop();
   }
-  rmSync(directory, { recursive: true, force: true });
 });
 
 async function start(options: { holdTtlSeconds?: number } = {}): Promise<Application> {
-  const app = await createApplication({ databasePath: join(directory, 'openstay.db'), ...options });
+  const app = await createApplication({ databaseUrl, ...options });
   await app.start(0);
   started.push(app);
   return app;
 }
 
-function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
+async function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (token !== undefined) headers.authorization = `Bearer ${token}`;
@@ -94,7 +91,7 @@ async function draft(app: Application, owner: Account): Promise<string> {
 }
 
 /** Asks for a quote of the stay from `from` to `to`, nights from now, for two guests. */
-function ask(app: Application, asker: Account, listingId: string, from = 10, to = 13): Promise<Response> {
+async function ask(app: Application, asker: Account, listingId: string, from = 10, to = 13): Promise<Response> {
   return send(
     app,
     'POST',
@@ -110,7 +107,7 @@ async function quoteOf(app: Application, asker: Account, listingId: string, from
   return ((await response.json()) as { id: string }).id;
 }
 
-function book(app: Application, asker: Account, quoteId: string): Promise<Response> {
+async function book(app: Application, asker: Account, quoteId: string): Promise<Response> {
   return send(app, 'POST', '/bookings', { quoteId }, asker.token);
 }
 
@@ -119,7 +116,7 @@ async function bookStay(app: Application, asker: Account, listingId: string, fro
   return book(app, asker, await quoteOf(app, asker, listingId, from, to));
 }
 
-function hold(app: Application, holder: Account, listingId: string, from = 10, to = 13): Promise<Response> {
+async function hold(app: Application, holder: Account, listingId: string, from = 10, to = 13): Promise<Response> {
   return send(
     app,
     'POST',
@@ -431,9 +428,9 @@ describe('a hold ends', () => {
   });
 
   it('refuses a configured hold time that is not a whole number of seconds, at least 1', async () => {
-    await expect(
-      createApplication({ databasePath: join(directory, 'openstay.db'), holdTtlSeconds: 1.5 }),
-    ).rejects.toThrow('HOLD_TTL_SECONDS is a whole number of seconds, at least 1');
+    await expect(createApplication({ databaseUrl, holdTtlSeconds: 1.5 })).rejects.toThrow(
+      'HOLD_TTL_SECONDS is a whole number of seconds, at least 1',
+    );
   });
 });
 

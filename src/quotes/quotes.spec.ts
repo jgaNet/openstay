@@ -1,7 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { createApplication, Application } from '../app';
+import { testDatabase } from '../testing/database';
 
 const PASSWORD = 'correct horse';
 const DAY_MS = 86_400_000;
@@ -32,28 +30,27 @@ interface Quote {
   validUntil: string;
 }
 
-let directory: string;
+let databaseUrl: string;
 const started: Application[] = [];
 
-beforeEach(() => {
-  directory = mkdtempSync(join(tmpdir(), 'openstay-quotes-'));
+beforeEach(async () => {
+  databaseUrl = await testDatabase();
 });
 
 afterEach(async () => {
   for (const app of started.splice(0)) {
     await app.stop();
   }
-  rmSync(directory, { recursive: true, force: true });
 });
 
-async function start(options: { databasePath?: string; quoteTtlSeconds?: number } = {}): Promise<Application> {
-  const app = await createApplication({ databasePath: join(directory, 'openstay.db'), ...options });
+async function start(options: { databaseUrl?: string; quoteTtlSeconds?: number } = {}): Promise<Application> {
+  const app = await createApplication({ databaseUrl, ...options });
   await app.start(0);
   started.push(app);
   return app;
 }
 
-function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
+async function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (token !== undefined) headers.authorization = `Bearer ${token}`;
@@ -101,7 +98,7 @@ async function published(app: Application, owner: Account, tax?: number): Promis
 }
 
 /** Asks for a quote for a stay of ten nights from now, with the fields overridden as given. */
-function ask(app: Application, asker: Account | undefined, body: Record<string, unknown>) {
+async function ask(app: Application, asker: Account | undefined, body: Record<string, unknown>) {
   return send(
     app,
     'POST',
@@ -243,12 +240,8 @@ describe('asking for a quote', () => {
   });
 
   it('refuses a QUOTE_TTL_SECONDS that is not a whole number of seconds, at least 1', async () => {
-    await expect(
-      createApplication({ databasePath: join(directory, 'openstay.db'), quoteTtlSeconds: 0 }),
-    ).rejects.toThrow('QUOTE_TTL_SECONDS');
-    await expect(
-      createApplication({ databasePath: join(directory, 'openstay.db'), quoteTtlSeconds: 1.5 }),
-    ).rejects.toThrow('QUOTE_TTL_SECONDS');
+    await expect(createApplication({ databaseUrl, quoteTtlSeconds: 0 })).rejects.toThrow('QUOTE_TTL_SECONDS');
+    await expect(createApplication({ databaseUrl, quoteTtlSeconds: 1.5 })).rejects.toThrow('QUOTE_TTL_SECONDS');
   });
 
   it('answers 401 without a token, before looking at the body', async () => {

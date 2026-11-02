@@ -1,8 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { createApplication, Application } from '../app';
+import { testDatabase } from '../testing/database';
 
 const PASSWORD = 'correct horse';
 const DESCRIPTION = {
@@ -20,28 +17,27 @@ interface Account {
   token: string;
 }
 
-let directory: string;
+let databaseUrl: string;
 const started: Application[] = [];
 
-beforeEach(() => {
-  directory = mkdtempSync(join(tmpdir(), 'openstay-location-'));
+beforeEach(async () => {
+  databaseUrl = await testDatabase();
 });
 
 afterEach(async () => {
   for (const app of started.splice(0)) {
     await app.stop();
   }
-  rmSync(directory, { recursive: true, force: true });
 });
 
-async function start(databasePath = join(directory, 'openstay.db')): Promise<Application> {
-  const app = await createApplication({ databasePath });
+async function start(url = databaseUrl): Promise<Application> {
+  const app = await createApplication({ databaseUrl: url });
   await app.start(0);
   started.push(app);
   return app;
 }
 
-function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
+async function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (token !== undefined) headers.authorization = `Bearer ${token}`;
@@ -219,39 +215,14 @@ describe('where a listing is', () => {
   });
 
   it('keeps a location placed before a restart on the same file', async () => {
-    const databasePath = join(directory, 'openstay.db');
-    const first = await start(databasePath);
+    const first = await start(databaseUrl);
     const owner = await host(first);
     const id = await createListing(first, owner);
     await place(first, owner, id, LISBON);
     await first.stop();
     started.splice(started.indexOf(first), 1);
 
-    const second = await start(databasePath);
+    const second = await start(databaseUrl);
     expect(await locationOf(second, id, owner.token)).toEqual(LISBON);
-  });
-});
-
-describe('an existing database', () => {
-  it('reads its listings with no location, and places one afterwards', async () => {
-    const databasePath = join(directory, 'openstay.db');
-    const id = '22222222-2222-2222-2222-222222222222';
-    const old = new DatabaseSync(databasePath);
-    old.exec(`
-      CREATE TABLE listings (
-        id TEXT PRIMARY KEY, host_id TEXT NOT NULL, title TEXT NOT NULL, city TEXT NOT NULL,
-        capacity INTEGER NOT NULL, nightly_price INTEGER NOT NULL, cleaning_fee INTEGER NOT NULL,
-        cancellation_policy TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL
-      );
-    `);
-    old
-      .prepare(
-        `INSERT INTO listings VALUES (?, 'host-id', 'Old loft', 'Lisbon', 2, 12000, 0, 'flexible', 'published', '2026-01-01T00:00:00.000Z')`,
-      )
-      .run(id);
-    old.close();
-
-    const app = await start(databasePath);
-    expect(await locationOf(app, id)).toBeNull();
   });
 });

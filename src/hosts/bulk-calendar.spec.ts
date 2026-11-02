@@ -1,7 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { createApplication, Application } from '../app';
+import { testDatabase } from '../testing/database';
 
 const PASSWORD = 'correct horse';
 const DAY_MS = 86_400_000;
@@ -29,28 +27,27 @@ interface NightPrice {
   nightlyPrice: number;
 }
 
-let directory: string;
+let databaseUrl: string;
 const started: Application[] = [];
 
-beforeEach(() => {
-  directory = mkdtempSync(join(tmpdir(), 'openstay-bulk-calendar-'));
+beforeEach(async () => {
+  databaseUrl = await testDatabase();
 });
 
 afterEach(async () => {
   for (const app of started.splice(0)) {
     await app.stop();
   }
-  rmSync(directory, { recursive: true, force: true });
 });
 
-async function start(databasePath = join(directory, 'openstay.db')): Promise<Application> {
-  const app = await createApplication({ databasePath });
+async function start(url = databaseUrl): Promise<Application> {
+  const app = await createApplication({ databaseUrl: url });
   await app.start(0);
   started.push(app);
   return app;
 }
 
-function send(app: Application, method: string, path: string, body?: unknown, token?: string, headers = {}) {
+async function send(app: Application, method: string, path: string, body?: unknown, token?: string, headers = {}) {
   const allHeaders: Record<string, string> = { ...headers };
   if (body !== undefined) allHeaders['content-type'] = 'application/json';
   if (token !== undefined) allHeaders.authorization = `Bearer ${token}`;
@@ -100,11 +97,18 @@ async function archived(app: Application, owner: Account): Promise<string> {
 }
 
 /** Blocks nights `from` up to `to` (day offsets from today) on each listing named, as the host. */
-function blockAll(app: Application, owner: Account, listingIds: string[], from = 10, to = 13, token = owner.token) {
+async function blockAll(
+  app: Application,
+  owner: Account,
+  listingIds: string[],
+  from = 10,
+  to = 13,
+  token = owner.token,
+) {
   return send(app, 'POST', '/hosts/me/block', { listingIds, from: daysFromToday(from), to: daysFromToday(to) }, token);
 }
 
-function seasonAll(
+async function seasonAll(
   app: Application,
   owner: Account,
   listingIds: string[],
@@ -172,11 +176,11 @@ async function quoteOf(app: Application, asker: Account, listingId: string, from
   return ((await response.json()) as { id: string }).id;
 }
 
-function book(app: Application, booker: Account, quoteId: string): Promise<Response> {
+async function book(app: Application, booker: Account, quoteId: string): Promise<Response> {
   return send(app, 'POST', '/bookings', { quoteId }, booker.token);
 }
 
-function hold(app: Application, holder: Account, listingId: string, from = 10, to = 13): Promise<Response> {
+async function hold(app: Application, holder: Account, listingId: string, from = 10, to = 13): Promise<Response> {
   return send(
     app,
     'POST',
@@ -391,7 +395,7 @@ describe('blocking several listings at once', () => {
 
   it('never blocks both a booking and a bulk block made at the same moment on the same nights', async () => {
     const first = await start();
-    const second = await start(join(directory, 'openstay.db'));
+    const second = await start(databaseUrl);
     const owner = await host(first);
     const guest = await traveller(first);
     const listings = [await published(first, owner), await published(first, owner)];
@@ -403,8 +407,8 @@ describe('blocking several listings at once', () => {
       const quoteId = await quoteOf(first, guest, listings[0], from, to);
 
       const [booked, blocked] = await Promise.all([
-        book(second, guest, quoteId),
-        send(
+        await book(second, guest, quoteId),
+        await send(
           first,
           'POST',
           '/hosts/me/block',

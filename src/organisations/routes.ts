@@ -40,18 +40,18 @@ export async function organisationRoutes(
     '/organisations',
     { schema: { body: createSchema }, preValidation: host },
     async (request, reply) => {
-      const id = organisations.create(request.account!.id, request.body.name);
+      const id = await organisations.create(request.account!.id, request.body.name);
       return reply.code(201).send({ id });
     },
   );
 
   // Registered before `/organisations/:id`, so `mine` is never read as an identifier.
   app.get('/organisations/mine', { preValidation: signedIn }, async (request, reply) => {
-    return reply.code(200).send(organisations.mine(request.account!.id));
+    return reply.code(200).send(await organisations.mine(request.account!.id));
   });
 
   app.get<{ Params: { id: string } }>('/organisations/:id', { preValidation: signedIn }, async (request, reply) => {
-    return reply.code(200).send(organisations.get(request.params.id, request.account!.id));
+    return reply.code(200).send(await organisations.get(request.params.id, request.account!.id));
   });
 
   // The owner brings an account in as a manager or a viewer, or changes the role of a member by adding it again. A new
@@ -60,7 +60,7 @@ export async function organisationRoutes(
     '/organisations/:id/members',
     { schema: { body: memberSchema }, preValidation: signedIn },
     async (request, reply) => {
-      const { member, added } = organisations.addMember(
+      const { member, added } = await organisations.addMember(
         request.params.id,
         request.account!.id,
         request.body.email,
@@ -76,7 +76,7 @@ export async function organisationRoutes(
     { preValidation: signedIn },
     async (request, reply) => {
       return reply.code(200).send({
-        accountId: organisations.removeMember(request.params.id, request.account!.id, request.params.accountId),
+        accountId: await organisations.removeMember(request.params.id, request.account!.id, request.params.accountId),
       });
     },
   );
@@ -87,7 +87,7 @@ export async function organisationRoutes(
     async (request, reply) => {
       return reply
         .code(200)
-        .send(organisations.moveListing(request.params.id, request.account!.id, request.body.organisationId));
+        .send(await organisations.moveListing(request.params.id, request.account!.id, request.body.organisationId));
     },
   );
 }

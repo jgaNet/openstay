@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../database';
 import type { HouseRules } from '../listings/house-rules';
 import type { CancellationPolicy } from '../listings/listings';
 import type { QuoteLine } from '../quotes/quotes';
@@ -41,11 +41,15 @@ interface Row {
  * Writes the next version of a booking's conditions. Call it in the transaction that makes the change, so a refused
  * change writes no version.
  */
-export function recordConditions(database: DatabaseSync, bookingId: string, conditions: NewConditions): void {
-  const { next } = database
+export async function recordConditions(
+  database: Database,
+  bookingId: string,
+  conditions: NewConditions,
+): Promise<void> {
+  const { next } = (await database
     .prepare('SELECT COALESCE(MAX(version), 0) + 1 AS next FROM booking_conditions WHERE booking_id = ?')
-    .get(bookingId) as unknown as { next: number };
-  database
+    .get<{ next: number }>(bookingId))!;
+  await database
     .prepare(
       `INSERT INTO booking_conditions (booking_id, version, since, by_account, check_in, check_out, guests, lines, total,
                                        cancellation_policy, house_rules)
@@ -67,10 +71,10 @@ export function recordConditions(database: DatabaseSync, bookingId: string, cond
 }
 
 /** Every version of a booking's conditions, the oldest first. */
-export function conditionsOf(database: DatabaseSync, bookingId: string): Conditions[] {
-  const rows = database
+export async function conditionsOf(database: Database, bookingId: string): Promise<Conditions[]> {
+  const rows = await database
     .prepare('SELECT * FROM booking_conditions WHERE booking_id = ? ORDER BY version')
-    .all(bookingId) as unknown as Row[];
+    .all<Row>(bookingId);
   return rows.map(row => ({
     version: row.version,
     since: row.since,

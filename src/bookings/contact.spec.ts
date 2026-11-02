@@ -1,8 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { createApplication, Application } from '../app';
+import { openFixture, testDatabase } from '../testing/database';
 
 const PASSWORD = 'correct horse';
 const DAY_MS = 86_400_000;
@@ -28,30 +25,27 @@ interface Booking {
   contact?: { email: string };
 }
 
-let directory: string;
+let databaseUrl: string;
 const started: Application[] = [];
 
-beforeEach(() => {
-  directory = mkdtempSync(join(tmpdir(), 'openstay-contact-'));
+beforeEach(async () => {
+  databaseUrl = await testDatabase();
 });
 
 afterEach(async () => {
   for (const app of started.splice(0)) {
     await app.stop();
   }
-  rmSync(directory, { recursive: true, force: true });
 });
 
-const databasePath = () => join(directory, 'openstay.db');
-
 async function start(): Promise<Application> {
-  const app = await createApplication({ databasePath: databasePath() });
+  const app = await createApplication({ databaseUrl });
   await app.start(0);
   started.push(app);
   return app;
 }
 
-function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
+async function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (token !== undefined) headers.authorization = `Bearer ${token}`;
@@ -116,17 +110,21 @@ async function readBooking(app: Application, id: string, viewer: Account): Promi
 }
 
 /** Sends an action on a booking (`accept`, `decline` or `cancel`) as `actor`, and answers the response. */
-function act(app: Application, id: string, action: 'accept' | 'decline' | 'cancel', actor: Account): Promise<Response> {
+async function act(
+  app: Application,
+  id: string,
+  action: 'accept' | 'decline' | 'cancel',
+  actor: Account,
+): Promise<Response> {
   return send(app, 'POST', `/bookings/${id}/${action}`, undefined, actor.token);
 }
 
 /** Moves a request's expiry to the past in the shared database, as time would. */
-function expireInDatabase(id: string) {
-  const database = new DatabaseSync(databasePath());
-  database
+async function expireInDatabase(id: string) {
+  const database = await openFixture(databaseUrl);
+  await database
     .prepare('UPDATE bookings SET expires_at = ? WHERE id = ?')
     .run(new Date(Date.now() - 3_600_000).toISOString(), id);
-  database.close();
 }
 
 describe('the contact of a booking', () => {
@@ -172,7 +170,7 @@ describe('the contact of a booking', () => {
     const expired = await bookingOf(app, guest, listingId, 20, 23);
 
     expect((await act(app, declined, 'decline', owner)).status).toBe(200);
-    expireInDatabase(expired);
+    await expireInDatabase(expired);
 
     for (const id of [declined, expired]) {
       expect(await readBooking(app, id, guest)).not.toHaveProperty('contact');

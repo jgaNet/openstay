@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../database';
 import { expireRequests } from '../bookings/expiry';
 import { daysFromToday, dayOf, nightsBetween } from '../dates';
 import { expireHolds } from '../holds/expiry';
@@ -211,13 +211,13 @@ type Scope = 'host' | 'manager';
  * changes a listing; anyone sees a published one, and the host and the members of its organisation see the others.
  */
 export class Listings {
-  constructor(private readonly database: DatabaseSync) {}
+  constructor(private readonly database: Database) {}
 
   /** Creates a draft listing for the host and returns its id. */
-  create(hostId: string, input: DescriptionInput): string {
+  async create(hostId: string, input: DescriptionInput): Promise<string> {
     const description = checkDescription(input);
     const id = randomUUID();
-    this.database
+    await this.database
       .prepare(
         `INSERT INTO listings (id, host_id, title, city, city_key, capacity, nightly_price, cleaning_fee, cancellation_policy, status, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)`,
@@ -238,21 +238,22 @@ export class Listings {
   }
 
   /** The listing, when `viewerId` may see it. Throws a 404 when it does not exist or is hidden from the viewer. */
-  get(id: string, viewerId?: string): Listing {
+  async get(id: string, viewerId?: string): Promise<Listing> {
     return this.seen(id, viewerId);
   }
 
   /** The listing whatever its status and whoever asks, or `undefined` when there is none. For a booking, which reads a stay's listing as it is. */
-  find(id: string): Listing | undefined {
-    const row = this.database.prepare('SELECT * FROM listings WHERE id = ?').get(id) as unknown as Row | undefined;
+  async find(id: string): Promise<Listing | undefined> {
+    const row = (await this.database.prepare('SELECT * FROM listings WHERE id = ?').get(id)) as unknown as
+      Row | undefined;
     return row && toListing(row);
   }
 
   /** Replaces the description of a listing its host owns, until it is archived. */
-  update(id: string, hostId: string, input: DescriptionInput): Listing {
-    const listing = this.changeable(id, hostId);
+  async update(id: string, hostId: string, input: DescriptionInput): Promise<Listing> {
+    const listing = await this.changeable(id, hostId);
     const description = checkDescription(input);
-    this.database
+    await this.database
       .prepare(
         `UPDATE listings SET title = ?, city = ?, city_key = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ?
           WHERE id = ?`,
@@ -274,8 +275,8 @@ export class Listings {
    * Blocks the nights from `from` up to `to` on a listing the account may change, so nobody can book them.
    * Blocking a night that is already blocked changes nothing.
    */
-  blockNights(id: string, accountId: string, input: NightRange): void {
-    this.changeNights([id], accountId, input, 'block', 'manager');
+  async blockNights(id: string, accountId: string, input: NightRange): Promise<void> {
+    await this.changeNights([id], accountId, input, 'block', 'manager');
   }
 
   /**
@@ -283,37 +284,37 @@ export class Listings {
    * not the host's, does not exist, is archived, or has a night booked, requested or held in the range, nothing is
    * blocked at all.
    */
-  blockNightsOf(ids: string[], hostId: string, input: NightRange): void {
-    this.changeNights(checkListingIds(ids), hostId, input, 'block', 'host');
+  async blockNightsOf(ids: string[], hostId: string, input: NightRange): Promise<void> {
+    await this.changeNights(checkListingIds(ids), hostId, input, 'block', 'host');
   }
 
   /** Frees the nights from `from` up to `to` on a listing the account may change. Freeing a night that is not blocked changes nothing. */
-  freeNights(id: string, accountId: string, input: NightRange): void {
-    this.changeNights([id], accountId, input, 'free', 'manager');
+  async freeNights(id: string, accountId: string, input: NightRange): Promise<void> {
+    await this.changeNights([id], accountId, input, 'free', 'manager');
   }
 
   /**
    * The calendar of a listing for a range of nights: one day per night, in date order, saying whether the night
    * can be booked. The listing must be visible to `viewerId`; a range that is not a valid query is a 400.
    */
-  calendar(id: string, viewerId: string | undefined, input: NightRange): CalendarDay[] {
-    this.seen(id, viewerId);
+  async calendar(id: string, viewerId: string | undefined, input: NightRange): Promise<CalendarDay[]> {
+    await this.seen(id, viewerId);
     const range = checkRange(input, 400);
     const unavailable = new Set(
       (
-        this.database
+        (await this.database
           .prepare('SELECT night FROM unavailable_nights WHERE listing_id = ? AND night >= ? AND night < ?')
-          .all(id, range.from, range.to) as unknown as { night: string }[]
+          .all(id, range.from, range.to)) as unknown as { night: string }[]
       ).map(row => row.night),
     );
     return nightsOf(range).map(date => ({ date, available: !unavailable.has(date) }));
   }
 
   /** Sets the shortest and the longest stay a listing its host owns takes, in nights. */
-  setStayLimits(id: string, hostId: string, input: StayLimits): Listing {
-    const listing = this.changeable(id, hostId);
+  async setStayLimits(id: string, hostId: string, input: StayLimits): Promise<Listing> {
+    const listing = await this.changeable(id, hostId);
     const limits = checkStayLimits(input);
-    this.database
+    await this.database
       .prepare('UPDATE listings SET min_nights = ?, max_nights = ? WHERE id = ?')
       .run(limits.minNights, limits.maxNights, id);
     return { ...listing, ...limits };
@@ -323,10 +324,10 @@ export class Listings {
    * Sets the notice and the advance of a listing its host owns: the fewest days from today a stay may start, and the most.
    * Refused (422) when either is out of range or the notice is longer than the advance; nothing is changed then.
    */
-  setBookingWindow(id: string, hostId: string, input: BookingWindow): Listing {
-    const listing = this.changeable(id, hostId);
+  async setBookingWindow(id: string, hostId: string, input: BookingWindow): Promise<Listing> {
+    const listing = await this.changeable(id, hostId);
     const bookingWindow = checkBookingWindow(input);
-    this.database
+    await this.database
       .prepare('UPDATE listings SET min_notice_days = ?, max_advance_days = ? WHERE id = ?')
       .run(bookingWindow.minNoticeDays, bookingWindow.maxAdvanceDays, id);
     return { ...listing, bookingWindow };
@@ -336,22 +337,22 @@ export class Listings {
    * Sets the days of the week a stay of a listing its host owns may start on and end on. Each list is non-empty and names
    * days from `DAYS`, none twice. Refused (422) otherwise, and nothing is changed then.
    */
-  setArrivalDays(id: string, hostId: string, input: ArrivalDaysInput): Listing {
-    const listing = this.changeable(id, hostId);
+  async setArrivalDays(id: string, hostId: string, input: ArrivalDaysInput): Promise<Listing> {
+    const listing = await this.changeable(id, hostId);
     const arrivalDays = checkArrivalDays(input);
-    this.database
+    await this.database
       .prepare('UPDATE listings SET check_in_days = ?, check_out_days = ? WHERE id = ?')
       .run(JSON.stringify(arrivalDays.checkInDays), JSON.stringify(arrivalDays.checkOutDays), id);
     return { ...listing, arrivalDays };
   }
 
   /** Sets the tourist tax per guest and per night, in cents, on a listing its host owns. 0 means no tax. */
-  setTouristTax(id: string, hostId: string, perGuestPerNight: number): Listing {
-    const listing = this.changeable(id, hostId);
+  async setTouristTax(id: string, hostId: string, perGuestPerNight: number): Promise<Listing> {
+    const listing = await this.changeable(id, hostId);
     if (!Number.isSafeInteger(perGuestPerNight) || perGuestPerNight < MIN_TOURIST_TAX) {
       throw new Refusal(422, 'the tourist tax is 0 cents or more per guest per night');
     }
-    this.database.prepare('UPDATE listings SET tourist_tax = ? WHERE id = ?').run(perGuestPerNight, id);
+    await this.database.prepare('UPDATE listings SET tourist_tax = ? WHERE id = ?').run(perGuestPerNight, id);
     return { ...listing, touristTax: perGuestPerNight };
   }
 
@@ -359,8 +360,8 @@ export class Listings {
    * Sets the weekly and the monthly discount of a listing its host owns, each a whole percentage from 0 to 50. Refused
    * (422) when either is outside that range; nothing is changed then.
    */
-  setDiscounts(id: string, hostId: string, input: Discounts): Listing {
-    const listing = this.changeable(id, hostId);
+  async setDiscounts(id: string, hostId: string, input: Discounts): Promise<Listing> {
+    const listing = await this.changeable(id, hostId);
     const { weeklyPercent, monthlyPercent } = input;
     for (const percent of [weeklyPercent, monthlyPercent]) {
       if (!Number.isSafeInteger(percent) || percent < MIN_DISCOUNT_PERCENT || percent > MAX_DISCOUNT_PERCENT) {
@@ -370,7 +371,7 @@ export class Listings {
         );
       }
     }
-    this.database
+    await this.database
       .prepare('UPDATE listings SET weekly_discount = ?, monthly_discount = ? WHERE id = ?')
       .run(weeklyPercent, monthlyPercent, id);
     return { ...listing, discounts: { weeklyPercent, monthlyPercent } };
@@ -381,15 +382,15 @@ export class Listings {
    * With a `viewerId`, the viewer's own holds do not count: a traveller may quote and book the nights they hold.
    * Without one, every hold counts, which is what a new hold and a calendar see.
    */
-  hasUnavailableNight(id: string, range: NightRange, viewerId?: string): boolean {
+  async hasUnavailableNight(id: string, range: NightRange, viewerId?: string): Promise<boolean> {
     const row =
       viewerId === undefined
-        ? this.database
+        ? await this.database
             .prepare(
               'SELECT 1 AS found FROM unavailable_nights WHERE listing_id = ? AND night >= ? AND night < ? LIMIT 1',
             )
             .get(id, range.from, range.to)
-        : this.database
+        : await this.database
             .prepare(
               `SELECT 1 AS found FROM (
                  SELECT listing_id, night FROM taken_nights
@@ -405,8 +406,8 @@ export class Listings {
    * Sets the nightly price of the nights from `from` up to `to` on a listing its host owns, at least 100 cents. A later
    * season replaces an earlier one on the nights they share. Answers the prices of the range as they now stand.
    */
-  setSeasonalPrice(id: string, accountId: string, input: SeasonalPriceInput): NightPrice[] {
-    return this.seasonalPrices([id], accountId, input, 'manager')[0].prices;
+  async setSeasonalPrice(id: string, accountId: string, input: SeasonalPriceInput): Promise<NightPrice[]> {
+    return (await this.seasonalPrices([id], accountId, input, 'manager'))[0].prices;
   }
 
   /**
@@ -414,11 +415,16 @@ export class Listings {
    * refusals of `blockNightsOf` and the price rule of `setSeasonalPrice`. Answers, for each listing in the order named,
    * the prices of the range as they now stand.
    */
-  setSeasonalPricesOf(ids: string[], hostId: string, input: SeasonalPriceInput): ListingPrices[] {
+  async setSeasonalPricesOf(ids: string[], hostId: string, input: SeasonalPriceInput): Promise<ListingPrices[]> {
     return this.seasonalPrices(ids, hostId, input, 'host');
   }
 
-  private seasonalPrices(ids: string[], accountId: string, input: SeasonalPriceInput, scope: Scope): ListingPrices[] {
+  private async seasonalPrices(
+    ids: string[],
+    accountId: string,
+    input: SeasonalPriceInput,
+    scope: Scope,
+  ): Promise<ListingPrices[]> {
     const range = checkRange(input, 422);
     const { nightlyPrice } = input;
     if (!Number.isSafeInteger(nightlyPrice) || nightlyPrice < MIN_NIGHTLY_PRICE) {
@@ -426,32 +432,30 @@ export class Listings {
     }
     const named = checkListingIds(ids);
     const nights = nightsOf(range);
-    return inTransaction(
-      this.database,
-      () => {
-        const statement = this.database.prepare(
-          'INSERT OR REPLACE INTO seasonal_prices (listing_id, night, nightly_price) VALUES (?, ?, ?)',
-        );
-        return named.map(id => {
-          const listing = this.changeable(id, accountId, scope);
-          for (const night of nights) {
-            statement.run(id, night, nightlyPrice);
-          }
-          return { listingId: id, prices: this.nightPrices(listing, range) };
-        });
-      },
-      'IMMEDIATE',
-    );
+    return inTransaction(this.database, async () => {
+      const statement = this.database.prepare(
+        'INSERT INTO seasonal_prices (listing_id, night, nightly_price) VALUES (?, ?, ?) ON CONFLICT (listing_id, night) DO UPDATE SET nightly_price = EXCLUDED.nightly_price',
+      );
+      const answers: ListingPrices[] = [];
+      for (const id of named) {
+        const listing = await this.changeable(id, accountId, scope);
+        for (const night of nights) {
+          await statement.run(id, night, nightlyPrice);
+        }
+        answers.push({ listingId: id, prices: await this.nightPrices(listing, range) });
+      }
+      return answers;
+    });
   }
 
   /**
    * Clears the season of the nights from `from` up to `to` on a listing its host owns: those nights go back to the
    * listing's nightly price. Answers the prices of the range as they now stand.
    */
-  clearSeasonalPrices(id: string, accountId: string, input: NightRange): NightPrice[] {
-    const listing = this.changeable(id, accountId);
+  async clearSeasonalPrices(id: string, accountId: string, input: NightRange): Promise<NightPrice[]> {
+    const listing = await this.changeable(id, accountId);
     const range = checkRange(input, 422);
-    this.database
+    await this.database
       .prepare('DELETE FROM seasonal_prices WHERE listing_id = ? AND night >= ? AND night < ?')
       .run(id, range.from, range.to);
     return this.nightPrices(listing, range);
@@ -461,31 +465,31 @@ export class Listings {
    * The price of each night of a range on a listing the viewer may see, one per night in date order: the season's price
    * where a season sets one, otherwise the listing's nightly price. A range that is not a valid query is a 400.
    */
-  prices(id: string, viewerId: string | undefined, input: NightRange): NightPrice[] {
-    const listing = this.seen(id, viewerId);
+  async prices(id: string, viewerId: string | undefined, input: NightRange): Promise<NightPrice[]> {
+    const listing = await this.seen(id, viewerId);
     return this.nightPrices(listing, checkRange(input, 400));
   }
 
   /** The price of each night of a checked range on a listing, as `prices` gives it. Does not check who may see it. */
-  nightPrices(listing: Listing, range: NightRange): NightPrice[] {
+  async nightPrices(listing: Listing, range: NightRange): Promise<NightPrice[]> {
     const seasons = new Map(
       (
-        this.database
+        (await this.database
           .prepare('SELECT night, nightly_price FROM seasonal_prices WHERE listing_id = ? AND night >= ? AND night < ?')
-          .all(listing.id, range.from, range.to) as unknown as { night: string; nightly_price: number }[]
+          .all(listing.id, range.from, range.to)) as unknown as { night: string; nightly_price: number }[]
       ).map(row => [row.night, row.nightly_price]),
     );
     return nightsOf(range).map(date => ({ date, nightlyPrice: seasons.get(date) ?? listing.nightlyPrice }));
   }
 
   /** Sets how a listing its host owns is booked. Each booking takes the mode of the listing when it is made. */
-  setBookingMode(id: string, hostId: string, mode: string): Listing {
-    const listing = this.changeable(id, hostId);
+  async setBookingMode(id: string, hostId: string, mode: string): Promise<Listing> {
+    const listing = await this.changeable(id, hostId);
     const bookingMode = BOOKING_MODES.find(known => known === mode);
     if (bookingMode === undefined) {
       throw new Refusal(422, `the booking mode is one of ${BOOKING_MODES.join(', ')}`);
     }
-    this.database.prepare('UPDATE listings SET booking_mode = ? WHERE id = ?').run(bookingMode, id);
+    await this.database.prepare('UPDATE listings SET booking_mode = ? WHERE id = ?').run(bookingMode, id);
     return { ...listing, bookingMode };
   }
 
@@ -493,43 +497,43 @@ export class Listings {
    * Replaces the amenities of a listing its host owns with the set given: none of the earlier ones is kept. Refused
    * (422) for an amenity outside `AMENITIES` or one named twice. The set may be empty, which declares none.
    */
-  setAmenities(id: string, hostId: string, amenities: string[]): Listing {
-    const listing = this.changeable(id, hostId);
+  async setAmenities(id: string, hostId: string, amenities: string[]): Promise<Listing> {
+    const listing = await this.changeable(id, hostId);
     const declared = checkAmenities(amenities);
-    this.database.prepare('UPDATE listings SET amenities = ? WHERE id = ?').run(JSON.stringify(declared), id);
+    await this.database.prepare('UPDATE listings SET amenities = ? WHERE id = ?').run(JSON.stringify(declared), id);
     return { ...listing, amenities: declared };
   }
 
   /** Replaces the house rules of a listing its host owns: pets, smoking, events, and the arrival and departure times. */
-  setHouseRules(id: string, hostId: string, input: HouseRules): Listing {
-    const listing = this.changeable(id, hostId);
+  async setHouseRules(id: string, hostId: string, input: HouseRules): Promise<Listing> {
+    const listing = await this.changeable(id, hostId);
     const houseRules = checkHouseRules(input);
-    this.database.prepare('UPDATE listings SET house_rules = ? WHERE id = ?').run(JSON.stringify(houseRules), id);
+    await this.database.prepare('UPDATE listings SET house_rules = ? WHERE id = ?').run(JSON.stringify(houseRules), id);
     return { ...listing, houseRules };
   }
 
   /** Places a listing its host owns: the latitude and longitude it is given, in degrees. Refused (422) when out of range. */
-  setLocation(id: string, hostId: string, input: unknown): Listing {
-    const listing = this.changeable(id, hostId);
+  async setLocation(id: string, hostId: string, input: unknown): Promise<Listing> {
+    const listing = await this.changeable(id, hostId);
     const location = checkLocation(input);
-    this.database
+    await this.database
       .prepare('UPDATE listings SET latitude = ?, longitude = ? WHERE id = ?')
       .run(location.latitude, location.longitude, id);
     return { ...listing, location };
   }
 
   /** Makes a draft or suspended listing bookable. */
-  publish(id: string, hostId: string): Listing {
+  async publish(id: string, hostId: string): Promise<Listing> {
     return this.move(id, hostId, ['draft', 'suspended'], 'published');
   }
 
   /** Stops a published listing from being booked, until its host publishes it again. */
-  suspend(id: string, hostId: string): Listing {
+  async suspend(id: string, hostId: string): Promise<Listing> {
     return this.move(id, hostId, ['published'], 'suspended');
   }
 
   /** Archives a listing from any state it can be archived from; an archived listing changes no more. */
-  archive(id: string, hostId: string): Listing {
+  async archive(id: string, hostId: string): Promise<Listing> {
     return this.move(id, hostId, ['draft', 'published', 'suspended'], 'archived');
   }
 
@@ -537,15 +541,15 @@ export class Listings {
    * The listings the account hosts, and those of the organisations it is a member of, whatever their status, the most
    * recently created first.
    */
-  mine(accountId: string): Listing[] {
-    const rows = this.database
+  async mine(accountId: string): Promise<Listing[]> {
+    const rows = (await this.database
       .prepare(
         `SELECT * FROM listings
           WHERE host_id = ?
              OR organisation_id IN (SELECT organisation_id FROM organisation_members WHERE account_id = ?)
-          ORDER BY created_at DESC, rowid DESC`,
+          ORDER BY created_at DESC, seq DESC`,
       )
-      .all(accountId, accountId) as unknown as Row[];
+      .all(accountId, accountId)) as unknown as Row[];
     return rows.map(toListing);
   }
 
@@ -554,7 +558,7 @@ export class Listings {
    * the lowest nightly price first, then the listing published first, then by id. The same for everyone.
    * The filters of the search only remove listings from these, so the order of what remains does not change.
    */
-  search(search: Search): Listing[] {
+  async search(search: Search): Promise<Listing[]> {
     // A search with a stay leaves out a listing whose stay limits the stay breaks, that blocks one of its nights, whose
     // booking window the stay starts outside of, or whose arrival days do not take the stay's check-in or check-out day.
     // A search without dates has no stay, so it leaves out none for these reasons.
@@ -576,25 +580,29 @@ export class Listings {
     const city = search.city === undefined ? null : cityKey(search.city);
     const area = search.area;
     const amenityClauses = search.amenities
-      .map(() => 'AND EXISTS (SELECT 1 FROM json_each(listings.amenities) WHERE json_each.value = ?)')
+      .map(
+        () =>
+          'AND EXISTS (SELECT 1 FROM json_array_elements_text(listings.amenities::json) AS amenity(value) WHERE amenity.value = ?)',
+      )
       .join('\n            ');
-    const rows = this.database
+    const rows = (await this.database
       .prepare(
         `SELECT * FROM listings
           WHERE status = 'published' AND capacity >= ?
-            AND (? IS NULL OR city_key = ?)
-            AND (? = 0 OR (latitude BETWEEN ? AND ? AND longitude BETWEEN ? AND ?))
-            AND (? IS NULL OR (min_nights <= ? AND max_nights >= ?
+            AND (CAST(? AS TEXT) IS NULL OR city_key = CAST(? AS TEXT))
+            AND (CAST(? AS INTEGER) = 0 OR (latitude BETWEEN CAST(? AS DOUBLE PRECISION) AND CAST(? AS DOUBLE PRECISION)
+                                            AND longitude BETWEEN CAST(? AS DOUBLE PRECISION) AND CAST(? AS DOUBLE PRECISION)))
+            AND (CAST(? AS INTEGER) IS NULL OR (min_nights <= CAST(? AS INTEGER) AND max_nights >= CAST(? AS INTEGER)
                  AND NOT EXISTS (SELECT 1 FROM unavailable_nights
                                   WHERE unavailable_nights.listing_id = listings.id
                                     AND unavailable_nights.night >= ? AND unavailable_nights.night < ?)))
-            AND (? IS NULL OR (min_notice_days <= ? AND max_advance_days >= ?))
-            AND (? IS NULL OR (EXISTS (SELECT 1 FROM json_each(listings.check_in_days) WHERE json_each.value = ?)
-                               AND EXISTS (SELECT 1 FROM json_each(listings.check_out_days) WHERE json_each.value = ?)))
-            AND (? IS NULL OR nightly_price <= ?)
-            AND (? = 0 OR json_extract(listings.house_rules, '$.pets') = 1)
+            AND (CAST(? AS INTEGER) IS NULL OR (min_notice_days <= CAST(? AS INTEGER) AND max_advance_days >= CAST(? AS INTEGER)))
+            AND (CAST(? AS TEXT) IS NULL OR (EXISTS (SELECT 1 FROM json_array_elements_text(listings.check_in_days::json) AS day(value) WHERE day.value = ?)
+                               AND EXISTS (SELECT 1 FROM json_array_elements_text(listings.check_out_days::json) AS day(value) WHERE day.value = ?)))
+            AND (CAST(? AS INTEGER) IS NULL OR nightly_price <= CAST(? AS INTEGER))
+            AND (CAST(? AS INTEGER) = 0 OR (listings.house_rules::json ->> 'pets') = 'true')
             ${amenityClauses}
-          ORDER BY nightly_price ASC, published_at ASC, id ASC`,
+          ORDER BY nightly_price ASC, published_at ASC NULLS FIRST, id ASC`,
       )
       .all(
         search.guests,
@@ -620,7 +628,7 @@ export class Listings {
         maxPrice,
         search.pets ? 1 : 0,
         ...search.amenities,
-      ) as unknown as Row[];
+      )) as unknown as Row[];
     return rows.map(toListing);
   }
 
@@ -628,49 +636,51 @@ export class Listings {
    * Blocks or frees the nights of a range on each listing named, in one transaction: every listing changes or none does.
    * The range is checked after the ownership of each listing, as a single listing always was.
    */
-  private changeNights(ids: string[], accountId: string, input: NightRange, change: 'block' | 'free', scope: Scope) {
+  private async changeNights(
+    ids: string[],
+    accountId: string,
+    input: NightRange,
+    change: 'block' | 'free',
+    scope: Scope,
+  ) {
     const range = checkRange(input, 422);
     const nights = nightsOf(range);
-    inTransaction(
-      this.database,
-      () => {
-        // A booked night stays booked, and a night a request holds stays held: a block that would cover one changes
-        // nothing at all. A request whose time has passed holds nothing, so it is ended first.
-        expireRequests(this.database, Date.now());
-        expireHolds(this.database, Date.now());
-        const statement =
-          change === 'block'
-            ? this.database.prepare('INSERT OR IGNORE INTO blocked_nights (listing_id, night) VALUES (?, ?)')
-            : this.database.prepare('DELETE FROM blocked_nights WHERE listing_id = ? AND night = ?');
-        for (const id of ids) {
-          this.changeable(id, accountId, scope);
-          if (change === 'block' && this.hasBookedNight(id, range)) {
-            throw new Refusal(409, 'a booked or requested night cannot be blocked');
-          }
-          // A night a hold keeps is taken for everyone, the host included, until the hold ends.
-          if (change === 'block' && this.hasHeldNight(id, range)) {
-            throw new Refusal(409, 'a held night cannot be blocked');
-          }
-          for (const night of nights) {
-            statement.run(id, night);
-          }
+    await inTransaction(this.database, async () => {
+      // A booked night stays booked, and a night a request holds stays held: a block that would cover one changes
+      // nothing at all. A request whose time has passed holds nothing, so it is ended first.
+      await expireRequests(this.database, Date.now());
+      await expireHolds(this.database, Date.now());
+      const statement =
+        change === 'block'
+          ? this.database.prepare('INSERT INTO blocked_nights (listing_id, night) VALUES (?, ?) ON CONFLICT DO NOTHING')
+          : this.database.prepare('DELETE FROM blocked_nights WHERE listing_id = ? AND night = ?');
+      for (const id of ids) {
+        await this.changeable(id, accountId, scope);
+        if (change === 'block' && (await this.hasBookedNight(id, range))) {
+          throw new Refusal(409, 'a booked or requested night cannot be blocked');
         }
-      },
-      'IMMEDIATE',
-    );
+        // A night a hold keeps is taken for everyone, the host included, until the hold ends.
+        if (change === 'block' && (await this.hasHeldNight(id, range))) {
+          throw new Refusal(409, 'a held night cannot be blocked');
+        }
+        for (const night of nights) {
+          await statement.run(id, night);
+        }
+      }
+    });
   }
 
   /** Whether one of the nights of a range is booked, or held by a request, on the listing. Expired requests must be ended first. */
-  private hasBookedNight(id: string, range: NightRange): boolean {
-    const row = this.database
+  private async hasBookedNight(id: string, range: NightRange): Promise<boolean> {
+    const row = await this.database
       .prepare('SELECT 1 AS found FROM booked_nights WHERE listing_id = ? AND night >= ? AND night < ? LIMIT 1')
       .get(id, range.from, range.to);
     return row !== undefined;
   }
 
   /** Whether one of the nights of a range is kept by a hold on the listing. Expired holds must be ended first. */
-  private hasHeldNight(id: string, range: NightRange): boolean {
-    const row = this.database
+  private async hasHeldNight(id: string, range: NightRange): Promise<boolean> {
+    const row = await this.database
       .prepare('SELECT 1 AS found FROM held_nights WHERE listing_id = ? AND night >= ? AND night < ? LIMIT 1')
       .get(id, range.from, range.to);
     return row !== undefined;
@@ -680,22 +690,22 @@ export class Listings {
    * The listing, when the account may change it and it is not archived: an archived listing changes no more. Who may
    * change it is `allowed`'s rule, by `scope`.
    */
-  private changeable(id: string, accountId: string, scope: Scope = 'manager'): Listing {
-    const listing = this.allowed(id, accountId, scope);
+  private async changeable(id: string, accountId: string, scope: Scope = 'manager'): Promise<Listing> {
+    const listing = await this.allowed(id, accountId, scope);
     if (listing.status === 'archived') {
       throw new Refusal(409, 'an archived listing cannot be changed');
     }
     return listing;
   }
 
-  private move(id: string, accountId: string, from: ListingStatus[], to: ListingStatus): Listing {
-    const listing = this.allowed(id, accountId, 'manager');
+  private async move(id: string, accountId: string, from: ListingStatus[], to: ListingStatus): Promise<Listing> {
+    const listing = await this.allowed(id, accountId, 'manager');
     if (!from.includes(listing.status)) {
       throw new Refusal(409, `the listing cannot be ${to} from ${listing.status}`);
     }
     // The first time a listing is published is kept: a listing published again after a suspension keeps its place.
     const publishedAt = to === 'published' ? new Date().toISOString() : null;
-    this.database
+    await this.database
       .prepare('UPDATE listings SET status = ?, published_at = COALESCE(published_at, ?) WHERE id = ?')
       .run(to, publishedAt, id);
     return { ...listing, status: to };
@@ -706,7 +716,7 @@ export class Listings {
    * is a 404; one it may see but not as its host is a 403. Used for what only a host does: moving a listing into an
    * organisation, and the bulk changes of `/hosts/me`.
    */
-  owned(id: string, hostId: string): Listing {
+  async owned(id: string, hostId: string): Promise<Listing> {
     return this.allowed(id, hostId, 'host');
   }
 
@@ -714,9 +724,9 @@ export class Listings {
    * The listing, when the account may change it under `scope`. A listing the account cannot see is a 404; one it may see
    * but may not change is a 403.
    */
-  private allowed(id: string, accountId: string, scope: Scope): Listing {
-    const listing = this.seen(id, accountId);
-    const standing = this.standingOf(listing, accountId);
+  private async allowed(id: string, accountId: string, scope: Scope): Promise<Listing> {
+    const listing = await this.seen(id, accountId);
+    const standing = await this.standingOf(listing, accountId);
     const permitted = scope === 'host' ? standing === 'host' : standing === 'host' || standing === 'manager';
     if (!permitted) {
       throw new Refusal(
@@ -733,24 +743,25 @@ export class Listings {
    * The account's standing over a listing: its host, a manager or a viewer of its organisation, or `undefined` when it
    * has none. Read again on each call, so a member removed, or a manager made a viewer, loses it at once.
    */
-  standingOn(id: string, accountId: string): Standing | undefined {
-    const row = this.database.prepare('SELECT * FROM listings WHERE id = ?').get(id) as unknown as Row | undefined;
-    return row === undefined ? undefined : this.standingOf(toListing(row), accountId);
+  async standingOn(id: string, accountId: string): Promise<Standing | undefined> {
+    const row = (await this.database.prepare('SELECT * FROM listings WHERE id = ?').get(id)) as unknown as
+      Row | undefined;
+    return row === undefined ? undefined : await this.standingOf(toListing(row), accountId);
   }
 
   /**
    * The listing, when its bookings may be read by the account: its host or a member of its organisation. A listing the
    * account cannot see is a 404; one it sees but may not read the bookings of is a 403.
    */
-  readableBy(id: string, viewerId: string): Listing {
-    const listing = this.seen(id, viewerId);
-    if (this.standingOf(listing, viewerId) === undefined) {
+  async readableBy(id: string, viewerId: string): Promise<Listing> {
+    const listing = await this.seen(id, viewerId);
+    if ((await this.standingOf(listing, viewerId)) === undefined) {
       throw new Refusal(403, 'only the host or a member of the organisation of a listing can read its bookings');
     }
     return listing;
   }
 
-  private standingOf(listing: Listing, accountId: string | undefined): Standing | undefined {
+  private async standingOf(listing: Listing, accountId: string | undefined): Promise<Standing | undefined> {
     if (accountId === undefined) {
       return undefined;
     }
@@ -760,16 +771,17 @@ export class Listings {
     if (listing.organisationId === null) {
       return undefined;
     }
-    const row = this.database
+    const row = (await this.database
       .prepare('SELECT role FROM organisation_members WHERE organisation_id = ? AND account_id = ?')
-      .get(listing.organisationId, accountId) as unknown as { role: 'manager' | 'viewer' } | undefined;
+      .get(listing.organisationId, accountId)) as unknown as { role: 'manager' | 'viewer' } | undefined;
     return row?.role;
   }
 
-  private seen(id: string, viewerId: string | undefined): Listing {
-    const row = this.database.prepare('SELECT * FROM listings WHERE id = ?').get(id) as unknown as Row | undefined;
+  private async seen(id: string, viewerId: string | undefined): Promise<Listing> {
+    const row = (await this.database.prepare('SELECT * FROM listings WHERE id = ?').get(id)) as unknown as
+      Row | undefined;
     const listing = row && toListing(row);
-    if (!listing || (listing.status !== 'published' && this.standingOf(listing, viewerId) === undefined)) {
+    if (!listing || (listing.status !== 'published' && (await this.standingOf(listing, viewerId)) === undefined)) {
       throw new Refusal(404, 'there is no such listing');
     }
     return listing;

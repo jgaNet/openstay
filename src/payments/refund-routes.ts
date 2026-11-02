@@ -44,22 +44,22 @@ export async function refundRoutes(
     { schema: { body: refundSchema }, preValidation: signedIn },
     async (request, reply) => {
       const accountId = request.account!.id;
-      const booking = bookings.visible(request.params.id, accountId);
-      if (!bookings.decides(booking, accountId)) {
+      const booking = await bookings.visible(request.params.id, accountId);
+      if (!(await bookings.decides(booking, accountId))) {
         throw new Refusal(403, 'only the host or a manager of the listing refunds a booking');
       }
       const { amount, reason } = request.body;
       if (reason.trim() === '') {
         throw new Refusal(400, 'the reason is from 1 to 200 characters');
       }
-      const id = refunds.hostRefund(request.params.id, amount, reason, accountId);
+      const id = await refunds.hostRefund(request.params.id, amount, reason, accountId);
       afterChange();
       return reply.code(201).send({ id });
     },
   );
 
   app.get<{ Params: { id: string } }>('/bookings/:id/refunds', { preValidation: signedIn }, async (request, reply) => {
-    bookings.visible(request.params.id, request.account!.id);
-    return reply.code(200).send(refunds.listOf(request.params.id));
+    await bookings.visible(request.params.id, request.account!.id);
+    return reply.code(200).send(await refunds.listOf(request.params.id));
   });
 }

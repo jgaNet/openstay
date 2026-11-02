@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../database';
 import { Refusal } from '../errors';
 import { hashPassword, verifyPassword } from './passwords';
 
@@ -17,6 +17,9 @@ export interface NewAccount {
   password: string;
   roles: string[];
 }
+
+/** PostgreSQL's code for a row that breaks a unique constraint. */
+export const UNIQUE_VIOLATION = '23505';
 
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LENGTH = 8;
@@ -55,22 +58,22 @@ let decoyHash: Promise<string> | undefined;
 
 /** The accounts the application keeps, in the database it was given. */
 export class Accounts {
-  constructor(private readonly database: DatabaseSync) {}
+  constructor(private readonly database: Database) {}
 
   async create(input: NewAccount): Promise<string> {
     const { email, roles } = checkNewAccount(input);
     const id = randomUUID();
     const passwordHash = await hashPassword(input.password);
     try {
-      this.database
+      await this.database
         .prepare(
           'INSERT INTO accounts (id, email, email_key, password_hash, roles, created_at) VALUES (?, ?, ?, ?, ?, ?)',
         )
         .run(id, email, emailKey(email), passwordHash, JSON.stringify(roles), new Date().toISOString());
     } catch (error) {
       // Matched by shape, not `instanceof Error`: under Jest the database's errors come from another realm.
-      const message = typeof error === 'object' && error !== null && 'message' in error ? String(error.message) : '';
-      if (message.includes('UNIQUE constraint failed: accounts.email_key')) {
+      const code = typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : '';
+      if (code === UNIQUE_VIOLATION) {
         throw new Refusal(409, 'an account with this email already exists');
       }
       throw error;
@@ -80,30 +83,30 @@ export class Accounts {
 
   /** Returns a new token for the account with these credentials, or `undefined` when they are refused. */
   async login(email: string, password: string): Promise<string | undefined> {
-    const row = this.database
+    const row = (await this.database
       .prepare('SELECT id, password_hash FROM accounts WHERE email_key = ?')
-      .get(emailKey(email)) as { id: string; password_hash: string } | undefined;
+      .get(emailKey(email))) as { id: string; password_hash: string } | undefined;
     decoyHash ??= hashPassword('decoy password');
     const valid = await verifyPassword(password, row ? row.password_hash : await decoyHash);
     if (!row || !valid) {
       return undefined;
     }
     const token = randomBytes(32).toString('base64url');
-    this.database
+    await this.database
       .prepare('INSERT INTO sessions (token_hash, account_id, created_at) VALUES (?, ?, ?)')
       .run(tokenHash(token), row.id, new Date().toISOString());
     return token;
   }
 
   /** The account a token was issued to, or `undefined` when the token proves nothing. */
-  accountForToken(token: string): Account | undefined {
-    const row = this.database
+  async accountForToken(token: string): Promise<Account | undefined> {
+    const row = (await this.database
       .prepare(
         `SELECT accounts.id, accounts.email, accounts.roles
            FROM sessions JOIN accounts ON accounts.id = sessions.account_id
           WHERE sessions.token_hash = ?`,
       )
-      .get(tokenHash(token)) as { id: string; email: string; roles: string } | undefined;
+      .get(tokenHash(token))) as { id: string; email: string; roles: string } | undefined;
     if (!row) {
       return undefined;
     }

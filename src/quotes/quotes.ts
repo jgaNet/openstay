@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../database';
 import { DAY_MS, dayOf, daysFromToday, nightsBetween } from '../dates';
 import { Refusal } from '../errors';
 import { dayNameOf } from '../listings/arrival-days';
@@ -149,13 +149,13 @@ export interface PricedStay {
  * The range must be checked already (see `checkRange`), and the listing published: the caller checks both. A booked night
  * is read from the database as it stands, so a booking changing its dates frees its own nights before it calls this.
  */
-export function priceStay(
+export async function priceStay(
   listings: Listings,
   listing: Listing,
   range: NightRange,
   guests: number,
   viewerId?: string,
-): PricedStay {
+): Promise<PricedStay> {
   if (!Number.isSafeInteger(guests) || guests < 1) {
     throw new Refusal(422, 'the guests are at least 1');
   }
@@ -195,10 +195,10 @@ export function priceStay(
       `the listing takes stays from ${listing.minNights} to ${listing.maxNights} nights, not ${nights}`,
     );
   }
-  if (listings.hasUnavailableNight(listing.id, range, viewerId)) {
+  if (await listings.hasUnavailableNight(listing.id, range, viewerId)) {
     throw new Refusal(409, 'one of the nights cannot be booked');
   }
-  const nightPrices = listings.nightPrices(listing, range).map(night => night.nightlyPrice);
+  const nightPrices = (await listings.nightPrices(listing, range)).map(night => night.nightlyPrice);
   return { nights, ...priceLines(listing, guests, nightPrices) };
 }
 
@@ -208,7 +208,7 @@ export function priceStay(
  */
 export class Quotes {
   constructor(
-    private readonly database: DatabaseSync,
+    private readonly database: Database,
     private readonly listings: Listings,
     private readonly ttlSeconds: number = DEFAULT_QUOTE_TTL_SECONDS,
   ) {}
@@ -218,19 +218,19 @@ export class Quotes {
    * hosts it, or the stay is refused as `priceStay` refuses it. A listing the traveller may not see is a 404, as it is
    * elsewhere.
    */
-  create(travellerId: string, input: QuoteInput): string {
+  async create(travellerId: string, input: QuoteInput): Promise<string> {
     const range = checkRange({ from: input.checkIn, to: input.checkOut }, 422);
-    const listing = this.listings.get(input.listingId, travellerId);
+    const listing = await this.listings.get(input.listingId, travellerId);
     if (listing.status !== 'published') {
       throw new Refusal(409, 'the listing is not published');
     }
     if (listing.hostId === travellerId) {
       throw new Refusal(403, 'the host of a listing cannot quote its own stay');
     }
-    const { nights, lines, total } = priceStay(this.listings, listing, range, input.guests, travellerId);
+    const { nights, lines, total } = await priceStay(this.listings, listing, range, input.guests, travellerId);
     const now = Date.now();
     const id = randomUUID();
-    this.database
+    await this.database
       .prepare(
         `INSERT INTO quotes (id, traveller_id, listing_id, check_in, check_out, guests, nights, lines, total,
                              cancellation_policy, house_rules, created_at, valid_until)
@@ -258,10 +258,10 @@ export class Quotes {
    * The quotes a traveller asked for, the most recently given first. A quote is valid until its `validUntil`, whether or
    * not it was booked since; `valid` is false once that time has passed.
    */
-  mine(travellerId: string): QuoteSummary[] {
-    const rows = this.database
-      .prepare('SELECT * FROM quotes WHERE traveller_id = ? ORDER BY created_at DESC, rowid DESC')
-      .all(travellerId) as unknown as Row[];
+  async mine(travellerId: string): Promise<QuoteSummary[]> {
+    const rows = await this.database
+      .prepare('SELECT * FROM quotes WHERE traveller_id = ? ORDER BY created_at DESC, seq DESC')
+      .all<Row>(travellerId);
     const now = Date.now();
     return rows.map(row => ({
       id: row.id,
@@ -276,10 +276,10 @@ export class Quotes {
   }
 
   /** The quote, when `viewerId` asked for it. Any other viewer, or an unknown id, gets a 404. */
-  get(id: string, viewerId: string): Quote {
-    const row = this.database
+  async get(id: string, viewerId: string): Promise<Quote> {
+    const row = await this.database
       .prepare('SELECT * FROM quotes WHERE id = ? AND traveller_id = ?')
-      .get(id, viewerId) as unknown as Row | undefined;
+      .get<Row>(id, viewerId);
     if (!row) {
       throw new Refusal(404, 'there is no such quote');
     }

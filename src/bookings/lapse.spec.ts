@@ -1,9 +1,6 @@
 import { createHmac } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { createApplication, Application } from '../app';
+import { openFixture, testDatabase } from '../testing/database';
 import { FakeProvider, startFakeProvider } from '../payments/fake-provider';
 
 const PASSWORD = 'correct horse';
@@ -45,13 +42,13 @@ interface HistoryEntry {
   at: string;
 }
 
-let directory: string;
+let databaseUrl: string;
 const started: Application[] = [];
 const providers: FakeProvider[] = [];
 const savedEnvironment: Record<string, string | undefined> = {};
 
-beforeEach(() => {
-  directory = mkdtempSync(join(tmpdir(), 'openstay-lapse-'));
+beforeEach(async () => {
+  databaseUrl = await testDatabase();
   for (const name of PAYMENT_ENV) {
     savedEnvironment[name] = process.env[name];
     delete process.env[name];
@@ -69,10 +66,7 @@ afterEach(async () => {
     if (savedEnvironment[name] === undefined) delete process.env[name];
     else process.env[name] = savedEnvironment[name];
   }
-  rmSync(directory, { recursive: true, force: true });
 });
-
-const databasePath = () => join(directory, 'openstay.db');
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
@@ -91,7 +85,7 @@ interface StartOptions {
 }
 
 async function start(options: StartOptions = {}): Promise<Application> {
-  const app = await createApplication({ databasePath: databasePath(), ...options });
+  const app = await createApplication({ databaseUrl, ...options });
   await app.start(0);
   started.push(app);
   return app;
@@ -110,7 +104,7 @@ async function withPayments(options: StartOptions = {}): Promise<{ app: Applicat
   return { app, provider };
 }
 
-function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
+async function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (token !== undefined) headers.authorization = `Bearer ${token}`;
@@ -266,16 +260,15 @@ describe('an unpaid booking lapses at its deadline', () => {
 
     // Nobody reads the booking: only the background run can lapse it. Wait for the run after the deadline.
     await pause(2500);
-    const database = new DatabaseSync(databasePath());
+    const database = await openFixture(databaseUrl);
     try {
-      const row = database.prepare('SELECT status FROM bookings WHERE id = ?').get(id) as { status: string };
+      const row = (await database.prepare('SELECT status FROM bookings WHERE id = ?').get(id)) as { status: string };
       expect(row.status).toBe('lapsed');
-      const entries = database
+      const entries = (await database
         .prepare("SELECT status, by_account FROM booking_history WHERE booking_id = ? AND status = 'lapsed'")
-        .all(id) as { status: string; by_account: string | null }[];
+        .all(id)) as { status: string; by_account: string | null }[];
       expect(entries).toEqual([{ status: 'lapsed', by_account: null }]);
     } finally {
-      database.close();
     }
   });
 
@@ -329,10 +322,10 @@ describe('an unpaid booking lapses at its deadline', () => {
   });
 
   it('is refused by the configuration when its deadline or the job interval is not a whole number of seconds', async () => {
-    await expect(createApplication({ databasePath: databasePath(), paymentTtlSeconds: 0 })).rejects.toThrow(
+    await expect(createApplication({ databaseUrl, paymentTtlSeconds: 0 })).rejects.toThrow(
       'PAYMENT_TTL_SECONDS is a whole number of seconds, at least 1',
     );
-    await expect(createApplication({ databasePath: databasePath(), jobsIntervalSeconds: 1.5 })).rejects.toThrow(
+    await expect(createApplication({ databaseUrl, jobsIntervalSeconds: 1.5 })).rejects.toThrow(
       'JOBS_INTERVAL_SECONDS is a whole number of seconds, at least 1',
     );
   });

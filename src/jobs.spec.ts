@@ -24,7 +24,7 @@ describe('the background work', () => {
       0.02,
       () => undefined,
     );
-    jobs.start();
+    await jobs.start();
     await pause(150);
     await jobs.stop();
     expect(runs).toBeGreaterThanOrEqual(3);
@@ -45,12 +45,12 @@ describe('the background work', () => {
       3600,
       () => undefined,
     );
-    jobs.nudge();
+    await jobs.nudge();
     await pause(5);
     expect(runs).toBe(1);
-    jobs.nudge();
-    jobs.nudge();
-    jobs.nudge();
+    await jobs.nudge();
+    await jobs.nudge();
+    await jobs.nudge();
     release();
     await pause(10);
     expect(runs).toBe(2);
@@ -72,10 +72,10 @@ describe('the background work', () => {
       3600,
       error => errors.push(error),
     );
-    jobs.nudge();
+    await jobs.nudge();
     await pause(10);
     expect(errors).toEqual([failure]);
-    jobs.nudge();
+    await jobs.nudge();
     await pause(10);
     expect(runs).toBe(2);
     await jobs.stop();
@@ -91,7 +91,7 @@ describe('the background work', () => {
       3600,
       () => undefined,
     );
-    jobs.nudge();
+    await jobs.nudge();
     await jobs.stop();
     expect(finished).toBe(true);
   });

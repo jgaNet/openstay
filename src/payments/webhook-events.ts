@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../database';
 import { inTransaction } from '../transactions';
 import type { ProviderEvent } from './webhook';
 
@@ -9,24 +9,21 @@ import type { ProviderEvent } from './webhook';
  * fails is not recorded, so the provider's next delivery applies it.
  */
 export class WebhookEvents {
-  constructor(private readonly database: DatabaseSync) {}
+  constructor(private readonly database: Database) {}
 
   /** Applies the event with `apply`, unless its id was applied before. Answers whether `apply` ran now. */
-  receive(event: ProviderEvent, apply: () => void): boolean {
-    return inTransaction(
-      this.database,
-      () => {
-        const seen = this.database.prepare('SELECT 1 FROM webhook_events WHERE id = ?').get(event.id) !== undefined;
-        if (seen) {
-          return false;
-        }
-        apply();
-        this.database
-          .prepare('INSERT INTO webhook_events (id, type, received_at) VALUES (?, ?, ?)')
-          .run(event.id, event.type, new Date().toISOString());
-        return true;
-      },
-      'IMMEDIATE',
-    );
+  async receive(event: ProviderEvent, apply: () => Promise<void> | void): Promise<boolean> {
+    return inTransaction(this.database, async () => {
+      const seen =
+        (await this.database.prepare('SELECT 1 FROM webhook_events WHERE id = ?').get(event.id)) !== undefined;
+      if (seen) {
+        return false;
+      }
+      await apply();
+      await this.database
+        .prepare('INSERT INTO webhook_events (id, type, received_at) VALUES (?, ?, ?)')
+        .run(event.id, event.type, new Date().toISOString());
+      return true;
+    });
   }
 }

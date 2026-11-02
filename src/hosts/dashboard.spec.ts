@@ -1,7 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { createApplication, Application } from '../app';
+import { testDatabase } from '../testing/database';
 
 const PASSWORD = 'correct horse';
 const DAY_MS = 86_400_000;
@@ -37,28 +35,27 @@ interface Occupancy {
   occupancy: number;
 }
 
-let directory: string;
+let databaseUrl: string;
 const started: Application[] = [];
 
-beforeEach(() => {
-  directory = mkdtempSync(join(tmpdir(), 'openstay-hosts-'));
+beforeEach(async () => {
+  databaseUrl = await testDatabase();
 });
 
 afterEach(async () => {
   for (const app of started.splice(0)) {
     await app.stop();
   }
-  rmSync(directory, { recursive: true, force: true });
 });
 
 async function start(options: { bookingRequestTtlSeconds?: number } = {}): Promise<Application> {
-  const app = await createApplication({ databasePath: join(directory, 'openstay.db'), ...options });
+  const app = await createApplication({ databaseUrl, ...options });
   await app.start(0);
   started.push(app);
   return app;
 }
 
-function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
+async function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (token !== undefined) headers.authorization = `Bearer ${token}`;
@@ -136,15 +133,15 @@ async function blockNights(app: Application, owner: Account, listingId: string, 
   expect(blocked.status).toBe(200);
 }
 
-function decline(app: Application, id: string, owner: Account): Promise<Response> {
+async function decline(app: Application, id: string, owner: Account): Promise<Response> {
   return send(app, 'POST', `/bookings/${id}/decline`, undefined, owner.token);
 }
 
-function cancel(app: Application, id: string, by: Account): Promise<Response> {
+async function cancel(app: Application, id: string, by: Account): Promise<Response> {
   return send(app, 'POST', `/bookings/${id}/cancel`, undefined, by.token);
 }
 
-function bookingsOf(app: Application, viewer: Account, from: number, to: number): Promise<Response> {
+async function bookingsOf(app: Application, viewer: Account, from: number, to: number): Promise<Response> {
   return send(
     app,
     'GET',
@@ -154,7 +151,7 @@ function bookingsOf(app: Application, viewer: Account, from: number, to: number)
   );
 }
 
-function occupancyOf(app: Application, viewer: Account, from: number, to: number): Promise<Response> {
+async function occupancyOf(app: Application, viewer: Account, from: number, to: number): Promise<Response> {
   return send(
     app,
     'GET',

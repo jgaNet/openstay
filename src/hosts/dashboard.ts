@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../database';
 import { Booking, Bookings } from '../bookings/bookings';
 import { checkRange, nightsOf, NightRange } from '../listings/calendar';
 
@@ -20,7 +20,7 @@ export interface Occupancy {
  */
 export class HostDashboard {
   constructor(
-    private readonly database: DatabaseSync,
+    private readonly database: Database,
     private readonly bookings: Bookings,
   ) {}
 
@@ -28,7 +28,7 @@ export class HostDashboard {
    * The requested and confirmed bookings of the host's listings whose stay shares a night with the range, ordered by
    * check-in date, then listing id, then booking id. The range is checked (a 400 when it is not a valid query).
    */
-  bookingsBetween(hostId: string, input: NightRange): Booking[] {
+  async bookingsBetween(hostId: string, input: NightRange): Promise<Booking[]> {
     return this.bookings.hostedBetween(hostId, checkRange(input, 400));
   }
 
@@ -37,10 +37,10 @@ export class HostDashboard {
    * as available unless the host blocked it; it counts as booked when a confirmed booking takes it. Requests, holds and
    * cancelled or declined stays take no night here. The range is checked (a 400 when it is not a valid query).
    */
-  occupancy(hostId: string, input: NightRange): Occupancy[] {
+  async occupancy(hostId: string, input: NightRange): Promise<Occupancy[]> {
     const range = checkRange(input, 400);
     const nights = nightsOf(range).length;
-    const rows = this.database
+    const rows = (await this.database
       .prepare(
         `SELECT l.id AS listing_id,
            (SELECT COUNT(*) FROM blocked_nights n
@@ -53,7 +53,7 @@ export class HostDashboard {
          WHERE l.host_id = ?
          ORDER BY l.id ASC`,
       )
-      .all(range.from, range.to, range.from, range.to, hostId) as unknown as {
+      .all(range.from, range.to, range.from, range.to, hostId)) as unknown as {
       listing_id: string;
       blocked: number;
       booked: number;

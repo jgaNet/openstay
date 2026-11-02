@@ -1,8 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { createApplication, Application } from '../app';
+import { openFixture, testDatabase } from '../testing/database';
 
 const PASSWORD = 'correct horse';
 const DAY_MS = 86_400_000;
@@ -31,30 +28,27 @@ interface QuoteEntry {
   valid: boolean;
 }
 
-let directory: string;
+let databaseUrl: string;
 const started: Application[] = [];
 
-beforeEach(() => {
-  directory = mkdtempSync(join(tmpdir(), 'openstay-quotes-mine-'));
+beforeEach(async () => {
+  databaseUrl = await testDatabase();
 });
 
 afterEach(async () => {
   for (const app of started.splice(0)) {
     await app.stop();
   }
-  rmSync(directory, { recursive: true, force: true });
 });
 
-const databasePath = () => join(directory, 'openstay.db');
-
 async function start(): Promise<Application> {
-  const app = await createApplication({ databasePath: databasePath() });
+  const app = await createApplication({ databaseUrl });
   await app.start(0);
   started.push(app);
   return app;
 }
 
-function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
+async function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (token !== undefined) headers.authorization = `Bearer ${token}`;
@@ -145,11 +139,10 @@ describe("a traveller's quotes", () => {
     const id = await quoteOf(app, listingId, guest, 10, 13);
     expect((await mine(app, guest))[0].valid).toBe(true);
 
-    const database = new DatabaseSync(databasePath());
-    database
+    const database = await openFixture(databaseUrl);
+    await database
       .prepare('UPDATE quotes SET valid_until = ? WHERE id = ?')
       .run(new Date(Date.now() - 60_000).toISOString(), id);
-    database.close();
 
     expect(await mine(app, guest)).toEqual([expect.objectContaining({ id, valid: false })]);
   });

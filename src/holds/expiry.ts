@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../database';
 
 /**
  * Removes the holds whose time has passed, and the nights they held. Whether a hold holds its nights is also read
@@ -6,8 +6,10 @@ import type { DatabaseSync } from 'node:sqlite';
  * passes; this run only tidies the rows, so that a night can be held again in the same statement that frees it.
  * Running it again changes nothing more. Call it inside a transaction.
  */
-export function expireHolds(database: DatabaseSync, now: number): void {
+export async function expireHolds(database: Database, now: number): Promise<void> {
   const nowIso = new Date(now).toISOString();
-  database.prepare('DELETE FROM held_nights WHERE hold_id IN (SELECT id FROM holds WHERE expires_at <= ?)').run(nowIso);
-  database.prepare('DELETE FROM holds WHERE expires_at <= ?').run(nowIso);
+  await database
+    .prepare('DELETE FROM held_nights WHERE hold_id IN (SELECT id FROM holds WHERE expires_at <= ?)')
+    .run(nowIso);
+  await database.prepare('DELETE FROM holds WHERE expires_at <= ?').run(nowIso);
 }

@@ -1,7 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { createApplication, Application } from '../app';
+import { testDatabase } from '../testing/database';
 
 const PASSWORD = 'correct horse';
 const DESCRIPTION = {
@@ -19,28 +17,27 @@ interface Account {
   token: string;
 }
 
-let directory: string;
+let databaseUrl: string;
 const started: Application[] = [];
 
-beforeEach(() => {
-  directory = mkdtempSync(join(tmpdir(), 'openstay-search-filters-'));
+beforeEach(async () => {
+  databaseUrl = await testDatabase();
 });
 
 afterEach(async () => {
   for (const app of started.splice(0)) {
     await app.stop();
   }
-  rmSync(directory, { recursive: true, force: true });
 });
 
 async function start(): Promise<Application> {
-  const app = await createApplication({ databasePath: join(directory, 'openstay.db') });
+  const app = await createApplication({ databaseUrl });
   await app.start(0);
   started.push(app);
   return app;
 }
 
-function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
+async function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (token !== undefined) headers.authorization = `Bearer ${token}`;
@@ -52,7 +49,7 @@ function send(app: Application, method: string, path: string, body?: unknown, to
 }
 
 /** Searches with these query fields, given as text; a field left out is not sent. */
-function search(app: Application, query: Record<string, string> = {}): Promise<Response> {
+async function search(app: Application, query: Record<string, string> = {}): Promise<Response> {
   const text = new URLSearchParams(query).toString();
   return send(app, 'GET', `/listings${text ? `?${text}` : ''}`);
 }

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../database';
 import { DAY_MS, dayOf } from '../dates';
 import { checkRange, nightsOf, NightRange } from '../listings/calendar';
 import { CancellationPolicy, Listings } from '../listings/listings';
@@ -123,7 +123,7 @@ export function checkIdempotencyKey(key: string): string {
  */
 export class Bookings {
   constructor(
-    private readonly database: DatabaseSync,
+    private readonly database: Database,
     private readonly listings: Listings,
     private readonly quotes: Quotes,
     private readonly notices: Notices,
@@ -135,7 +135,7 @@ export class Bookings {
    * A booking row as its readers see it at `now`. A cancelled one says what it owes back, and where that money is: its refund
    * is read from the refunds the provider has been asked for (see `refundStateOf`).
    */
-  private toBooking(row: Row, now: number): Booking {
+  private async toBooking(row: Row, now: number): Promise<Booking> {
     const status = statusAt(row, now);
     const cancelled = status === 'cancelled' && row.cancelled_by !== null && row.cancelled_at !== null;
     const refundable = row.refundable ?? 0;
@@ -156,7 +156,7 @@ export class Bookings {
       ...(cancelled
         ? {
             cancellation: { by: row.cancelled_by!, at: row.cancelled_at!, refundable },
-            refund: refundStateOf(this.database, row.id, refundable),
+            refund: await refundStateOf(this.database, row.id, refundable),
           }
         : {}),
     };
@@ -166,16 +166,12 @@ export class Bookings {
    * Runs `work` with the time it is, after the bookings whose payment is overdue are lapsed as of that time. A read
    * uses it, so a booking reads as lapsed from its deadline, whether or not the background run has come round yet.
    */
-  private lapsing<T>(work: (now: number) => T): T {
-    return inTransaction(
-      this.database,
-      () => {
-        const now = Date.now();
-        lapseUnpaid(this.database, now);
-        return work(now);
-      },
-      'IMMEDIATE',
-    );
+  private async lapsing<T>(work: (now: number) => T | Promise<T>): Promise<T> {
+    return inTransaction(this.database, async () => {
+      const now = Date.now();
+      await lapseUnpaid(this.database, now);
+      return work(now);
+    });
   }
 
   /**
@@ -187,105 +183,101 @@ export class Bookings {
    * new booking is made. The check and the booking share one transaction, so two requests with the same key cannot
    * both make a booking.
    */
-  create(travellerId: string, quoteId: string, idempotencyKey?: string): BookingResult {
-    const booked = inTransaction<Booked>(
-      this.database,
-      () => {
-        const now = Date.now();
-        expireRequests(this.database, now);
-        expireHolds(this.database, now);
-        lapseUnpaid(this.database, now);
-        if (idempotencyKey !== undefined) {
-          const earlier = this.database
-            .prepare('SELECT id FROM bookings WHERE traveller_id = ? AND idempotency_key = ?')
-            .get(travellerId, idempotencyKey) as unknown as { id: string } | undefined;
-          if (earlier) {
-            return { id: earlier.id, created: false };
-          }
+  async create(travellerId: string, quoteId: string, idempotencyKey?: string): Promise<BookingResult> {
+    const booked = await inTransaction<Booked>(this.database, async () => {
+      const now = Date.now();
+      await expireRequests(this.database, now);
+      await expireHolds(this.database, now);
+      await lapseUnpaid(this.database, now);
+      if (idempotencyKey !== undefined) {
+        const earlier = (await this.database
+          .prepare('SELECT id FROM bookings WHERE traveller_id = ? AND idempotency_key = ?')
+          .get(travellerId, idempotencyKey)) as unknown as { id: string } | undefined;
+        if (earlier) {
+          return { id: earlier.id, created: false };
         }
+      }
 
-        const quote = this.quotes.get(quoteId, travellerId);
-        if (Date.parse(quote.validUntil) <= now) {
-          throw new Refusal(409, 'the quote is no longer valid');
-        }
-        const listing = this.listings.find(quote.listingId);
-        if (listing?.status !== 'published') {
-          throw new Refusal(409, 'the listing is not published');
-        }
-        const range = { from: quote.checkIn, to: quote.checkOut };
-        // The traveller's own holds do not take their nights: a hold is for its traveller to book.
-        if (this.listings.hasUnavailableNight(listing.id, range, travellerId)) {
-          throw new Refusal(409, 'one of the nights is no longer available');
-        }
+      const quote = await this.quotes.get(quoteId, travellerId);
+      if (Date.parse(quote.validUntil) <= now) {
+        throw new Refusal(409, 'the quote is no longer valid');
+      }
+      const listing = await this.listings.find(quote.listingId);
+      if (listing?.status !== 'published') {
+        throw new Refusal(409, 'the listing is not published');
+      }
+      const range = { from: quote.checkIn, to: quote.checkOut };
+      // The traveller's own holds do not take their nights: a hold is for its traveller to book.
+      if (await this.listings.hasUnavailableNight(listing.id, range, travellerId)) {
+        throw new Refusal(409, 'one of the nights is no longer available');
+      }
 
-        const id = randomUUID();
-        const requested = listing.bookingMode === 'request';
-        const expiresAt = requested ? new Date(now + this.requestTtlSeconds * 1000).toISOString() : null;
-        const at = new Date(now).toISOString();
-        this.database
-          .prepare(
-            `INSERT INTO bookings (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, lines,
+      const id = randomUUID();
+      const requested = listing.bookingMode === 'request';
+      const expiresAt = requested ? new Date(now + this.requestTtlSeconds * 1000).toISOString() : null;
+      const at = new Date(now).toISOString();
+      await this.database
+        .prepare(
+          `INSERT INTO bookings (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, lines,
                                    total, cancellation_policy, house_rules, status, idempotency_key, created_at, expires_at,
                                    payment_due_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          )
-          .run(
-            id,
-            quote.id,
-            listing.id,
-            travellerId,
-            listing.hostId,
-            quote.checkIn,
-            quote.checkOut,
-            quote.guests,
-            JSON.stringify(quote.lines),
-            quote.total,
-            quote.cancellationPolicy,
-            // The house rules of the quote, not of the listing: the booking keeps what its traveller accepted.
-            JSON.stringify(quote.houseRules),
-            requested ? 'requested' : 'confirmed',
-            idempotencyKey ?? null,
-            at,
-            expiresAt,
-            // A booking confirmed at once is due its payment a TTL after now; a request is due one when its host accepts it.
-            requested ? null : new Date(now + this.paymentTtlSeconds * 1000).toISOString(),
-          );
-        const holdNight = this.database.prepare(
-          'INSERT INTO booked_nights (listing_id, night, booking_id) VALUES (?, ?, ?)',
-        );
-        for (const night of nightsOf(range)) {
-          holdNight.run(listing.id, night, id);
-        }
-        // The stay is booked, so the traveller's holds that share its nights are used up.
-        useUpHolds(this.database, travellerId, listing.id, range);
-        // The booking's own conditions: the quote's, made by the traveller who booked, from the time it was made.
-        recordConditions(this.database, id, {
-          since: at,
-          by: travellerId,
-          checkIn: quote.checkIn,
-          checkOut: quote.checkOut,
-          guests: quote.guests,
-          lines: quote.lines,
-          total: quote.total,
-          cancellationPolicy: quote.cancellationPolicy,
-          houseRules: quote.houseRules,
-        });
-        // A request is made by its traveller; a booking confirmed at once is made by nobody.
-        recordStatus(this.database, id, requested ? 'requested' : 'confirmed', requested ? travellerId : null, at);
-        // The host hears of the booking in the same transaction, so a booking recorded has its notice, and none otherwise.
-        const notice = this.notices.record(
+        )
+        .run(
           id,
+          quote.id,
+          listing.id,
+          travellerId,
           listing.hostId,
-          requested ? 'booking-requested' : 'booking-confirmed',
+          quote.checkIn,
+          quote.checkOut,
+          quote.guests,
+          JSON.stringify(quote.lines),
+          quote.total,
+          quote.cancellationPolicy,
+          // The house rules of the quote, not of the listing: the booking keeps what its traveller accepted.
+          JSON.stringify(quote.houseRules),
+          requested ? 'requested' : 'confirmed',
+          idempotencyKey ?? null,
           at,
+          expiresAt,
+          // A booking confirmed at once is due its payment a TTL after now; a request is due one when its host accepts it.
+          requested ? null : new Date(now + this.paymentTtlSeconds * 1000).toISOString(),
         );
-        return { id, created: true, notice };
-      },
-      'IMMEDIATE',
-    );
+      const holdNight = this.database.prepare(
+        'INSERT INTO booked_nights (listing_id, night, booking_id) VALUES (?, ?, ?)',
+      );
+      for (const night of nightsOf(range)) {
+        await holdNight.run(listing.id, night, id);
+      }
+      // The stay is booked, so the traveller's holds that share its nights are used up.
+      await useUpHolds(this.database, travellerId, listing.id, range);
+      // The booking's own conditions: the quote's, made by the traveller who booked, from the time it was made.
+      await recordConditions(this.database, id, {
+        since: at,
+        by: travellerId,
+        checkIn: quote.checkIn,
+        checkOut: quote.checkOut,
+        guests: quote.guests,
+        lines: quote.lines,
+        total: quote.total,
+        cancellationPolicy: quote.cancellationPolicy,
+        houseRules: quote.houseRules,
+      });
+      // A request is made by its traveller; a booking confirmed at once is made by nobody.
+      await recordStatus(this.database, id, requested ? 'requested' : 'confirmed', requested ? travellerId : null, at);
+      // The host hears of the booking in the same transaction, so a booking recorded has its notice, and none otherwise.
+      const notice = await this.notices.record(
+        id,
+        listing.hostId,
+        requested ? 'booking-requested' : 'booking-confirmed',
+        at,
+      );
+      return { id, created: true, notice };
+    });
     // Sent only now that the booking is committed: a notice for a booking that was rolled back would tell the host of nothing.
     if (booked.notice) {
-      this.notices.deliver(booked.notice);
+      await this.notices.deliver(booked.notice);
     }
     return { id: booked.id, created: booked.created };
   }
@@ -294,7 +286,7 @@ export class Bookings {
    * The host accepts a request waiting for a decision: the booking becomes confirmed and keeps its nights. Only the
    * host of the listing decides. Refused (409) when the request has expired or is no longer waiting.
    */
-  accept(id: string, hostId: string): Booking {
+  async accept(id: string, hostId: string): Promise<Booking> {
     return this.decide(id, hostId, 'confirmed');
   }
 
@@ -302,7 +294,7 @@ export class Bookings {
    * The host declines a request waiting for a decision: the booking becomes declined and its nights are free again.
    * Only the host of the listing decides. Refused (409) when the request has expired or is no longer waiting.
    */
-  decline(id: string, hostId: string): Booking {
+  async decline(id: string, hostId: string): Promise<Booking> {
     return this.decide(id, hostId, 'declined');
   }
 
@@ -313,43 +305,39 @@ export class Bookings {
    * and the days to the check-in. The booking's nights are free again. Nothing is refunded here: the refund is asked of the
    * provider in the background (see `Refunds`), and reads `owed` until it is.
    */
-  cancel(id: string, viewerId: string): Booking {
-    inTransaction(
-      this.database,
-      () => {
-        const now = Date.now();
-        lapseUnpaid(this.database, now);
-        const row = this.visible(id, viewerId);
-        if (row.traveller_id !== viewerId && !this.decides(row, viewerId)) {
-          throw new Refusal(403, 'only the traveller or the host of a listing cancels a booking');
-        }
-        if (row.status === 'cancelled') {
-          throw new Refusal(409, 'the booking is already cancelled');
-        }
-        if (statusAt(row, now) !== 'confirmed') {
-          throw new Refusal(409, 'only a confirmed booking can be cancelled');
-        }
-        const today = Math.floor(now / DAY_MS) * DAY_MS;
-        const days = ((dayOf(row.check_in) ?? NaN) - today) / DAY_MS;
-        if (days < 0) {
-          throw new Refusal(409, 'the check-in date has passed');
-        }
-        const by: Canceller = row.traveller_id === viewerId ? 'traveller' : 'host';
-        const refundable = refundableOf(
-          { lines: JSON.parse(row.lines) as QuoteLine[], cancellationPolicy: row.cancellation_policy },
-          by,
-          days,
-        );
-        this.database
-          .prepare(
-            "UPDATE bookings SET status = 'cancelled', cancelled_by = ?, cancelled_at = ?, refundable = ? WHERE id = ?",
-          )
-          .run(by, new Date(now).toISOString(), refundable, id);
-        this.database.prepare('DELETE FROM booked_nights WHERE booking_id = ?').run(id);
-        recordStatus(this.database, id, 'cancelled', viewerId, new Date(now).toISOString());
-      },
-      'IMMEDIATE',
-    );
+  async cancel(id: string, viewerId: string): Promise<Booking> {
+    await inTransaction(this.database, async () => {
+      const now = Date.now();
+      await lapseUnpaid(this.database, now);
+      const row = await this.visible(id, viewerId);
+      if (row.traveller_id !== viewerId && !(await this.decides(row, viewerId))) {
+        throw new Refusal(403, 'only the traveller or the host of a listing cancels a booking');
+      }
+      if (row.status === 'cancelled') {
+        throw new Refusal(409, 'the booking is already cancelled');
+      }
+      if (statusAt(row, now) !== 'confirmed') {
+        throw new Refusal(409, 'only a confirmed booking can be cancelled');
+      }
+      const today = Math.floor(now / DAY_MS) * DAY_MS;
+      const days = ((dayOf(row.check_in) ?? NaN) - today) / DAY_MS;
+      if (days < 0) {
+        throw new Refusal(409, 'the check-in date has passed');
+      }
+      const by: Canceller = row.traveller_id === viewerId ? 'traveller' : 'host';
+      const refundable = refundableOf(
+        { lines: JSON.parse(row.lines) as QuoteLine[], cancellationPolicy: row.cancellation_policy },
+        by,
+        days,
+      );
+      await this.database
+        .prepare(
+          "UPDATE bookings SET status = 'cancelled', cancelled_by = ?, cancelled_at = ?, refundable = ? WHERE id = ?",
+        )
+        .run(by, new Date(now).toISOString(), refundable, id);
+      await this.database.prepare('DELETE FROM booked_nights WHERE booking_id = ?').run(id);
+      await recordStatus(this.database, id, 'cancelled', viewerId, new Date(now).toISOString());
+    });
     return this.get(id, viewerId);
   }
 
@@ -364,61 +352,57 @@ export class Bookings {
    * The change is a `changed` step of the history, by its traveller. No notice is sent: the host is not told again.
    * A refused change changes nothing. Answers the booking as it now stands.
    */
-  changeDates(id: string, travellerId: string, stay: { checkIn: string; checkOut: string }): Booking {
-    inTransaction(
-      this.database,
-      () => {
-        const now = Date.now();
-        expireRequests(this.database, now);
-        expireHolds(this.database, now);
-        lapseUnpaid(this.database, now);
-        const row = this.visible(id, travellerId);
-        if (row.traveller_id !== travellerId) {
-          throw new Refusal(403, 'only the traveller of a booking changes its dates');
-        }
-        if (statusAt(row, now) !== 'confirmed') {
-          throw new Refusal(409, 'only a confirmed booking can change its dates');
-        }
-        if (paymentStarted(this.database, id)) {
-          throw new Refusal(409, 'a booking whose payment is under way, paid or declared paid cannot change its dates');
-        }
-        abandonAsked(this.database, id);
-        const range = checkRange({ from: stay.checkIn, to: stay.checkOut }, 422);
-        const listing = this.listings.find(row.listing_id);
-        if (listing?.status !== 'published') {
-          throw new Refusal(409, 'the listing is not published');
-        }
-        // The booking's own nights are free while the new stay is checked. A refusal rolls this back with the rest.
-        this.database.prepare('DELETE FROM booked_nights WHERE booking_id = ?').run(id);
-        const priced = priceStay(this.listings, listing, range, row.guests, travellerId);
-        this.database
-          .prepare('UPDATE bookings SET check_in = ?, check_out = ?, lines = ?, total = ? WHERE id = ?')
-          .run(range.from, range.to, JSON.stringify(priced.lines), priced.total, id);
-        const holdNight = this.database.prepare(
-          'INSERT INTO booked_nights (listing_id, night, booking_id) VALUES (?, ?, ?)',
-        );
-        for (const night of nightsOf(range)) {
-          holdNight.run(listing.id, night, id);
-        }
-        // The new stay takes the nights of the traveller's holds it shares, which are used up as a booking's are.
-        useUpHolds(this.database, travellerId, listing.id, range);
-        const at = new Date(now).toISOString();
-        // A new version of the conditions: the new stay, its lines and total, with the policy and house rules the booking keeps.
-        recordConditions(this.database, id, {
-          since: at,
-          by: travellerId,
-          checkIn: range.from,
-          checkOut: range.to,
-          guests: row.guests,
-          lines: priced.lines,
-          total: priced.total,
-          cancellationPolicy: row.cancellation_policy,
-          houseRules: JSON.parse(row.house_rules) as HouseRules,
-        });
-        recordStatus(this.database, id, 'changed', travellerId, at);
-      },
-      'IMMEDIATE',
-    );
+  async changeDates(id: string, travellerId: string, stay: { checkIn: string; checkOut: string }): Promise<Booking> {
+    await inTransaction(this.database, async () => {
+      const now = Date.now();
+      await expireRequests(this.database, now);
+      await expireHolds(this.database, now);
+      await lapseUnpaid(this.database, now);
+      const row = await this.visible(id, travellerId);
+      if (row.traveller_id !== travellerId) {
+        throw new Refusal(403, 'only the traveller of a booking changes its dates');
+      }
+      if (statusAt(row, now) !== 'confirmed') {
+        throw new Refusal(409, 'only a confirmed booking can change its dates');
+      }
+      if (await paymentStarted(this.database, id)) {
+        throw new Refusal(409, 'a booking whose payment is under way, paid or declared paid cannot change its dates');
+      }
+      await abandonAsked(this.database, id);
+      const range = checkRange({ from: stay.checkIn, to: stay.checkOut }, 422);
+      const listing = await this.listings.find(row.listing_id);
+      if (listing?.status !== 'published') {
+        throw new Refusal(409, 'the listing is not published');
+      }
+      // The booking's own nights are free while the new stay is checked. A refusal rolls this back with the rest.
+      await this.database.prepare('DELETE FROM booked_nights WHERE booking_id = ?').run(id);
+      const priced = await priceStay(this.listings, listing, range, row.guests, travellerId);
+      await this.database
+        .prepare('UPDATE bookings SET check_in = ?, check_out = ?, lines = ?, total = ? WHERE id = ?')
+        .run(range.from, range.to, JSON.stringify(priced.lines), priced.total, id);
+      const holdNight = this.database.prepare(
+        'INSERT INTO booked_nights (listing_id, night, booking_id) VALUES (?, ?, ?)',
+      );
+      for (const night of nightsOf(range)) {
+        await holdNight.run(listing.id, night, id);
+      }
+      // The new stay takes the nights of the traveller's holds it shares, which are used up as a booking's are.
+      await useUpHolds(this.database, travellerId, listing.id, range);
+      const at = new Date(now).toISOString();
+      // A new version of the conditions: the new stay, its lines and total, with the policy and house rules the booking keeps.
+      await recordConditions(this.database, id, {
+        since: at,
+        by: travellerId,
+        checkIn: range.from,
+        checkOut: range.to,
+        guests: row.guests,
+        lines: priced.lines,
+        total: priced.total,
+        cancellationPolicy: row.cancellation_policy,
+        houseRules: JSON.parse(row.house_rules) as HouseRules,
+      });
+      await recordStatus(this.database, id, 'changed', travellerId, at);
+    });
     return this.get(id, travellerId);
   }
 
@@ -426,17 +410,21 @@ export class Bookings {
    * The booking, when `viewerId` may see it: its traveller, or anyone who may read its listing as its host or a member of
    * its organisation. Anyone else, or an unknown id, gets a 404.
    */
-  get(id: string, viewerId: string): Booking {
-    return this.lapsing(now => {
-      const row = this.visible(id, viewerId);
-      return this.withContact(row, viewerId, this.toBooking(row, now));
+  async get(id: string, viewerId: string): Promise<Booking> {
+    return this.lapsing(async now => {
+      const row = await this.visible(id, viewerId);
+      return this.withContact(row, viewerId, await this.toBooking(row, now));
     });
   }
 
   /** The booking row, when `viewerId` may see it (see `get`). Anyone else, or an unknown id, gets a 404. */
-  visible(id: string, viewerId: string): Row {
-    const row = this.database.prepare('SELECT * FROM bookings WHERE id = ?').get(id) as unknown as Row | undefined;
-    if (!row || (row.traveller_id !== viewerId && this.listings.standingOn(row.listing_id, viewerId) === undefined)) {
+  async visible(id: string, viewerId: string): Promise<Row> {
+    const row = (await this.database.prepare('SELECT * FROM bookings WHERE id = ?').get(id)) as unknown as
+      Row | undefined;
+    if (
+      !row ||
+      (row.traveller_id !== viewerId && (await this.listings.standingOn(row.listing_id, viewerId)) === undefined)
+    ) {
       throw new Refusal(404, 'there is no such booking');
     }
     return row;
@@ -446,11 +434,11 @@ export class Bookings {
    * Whether `viewerId` decides the requests of a booking, and cancels it as its host: the host of its listing or a manager
    * of the listing's organisation. A traveller decides nothing of its own booking, even when it manages the listing.
    */
-  decides(row: Row, viewerId: string): boolean {
+  async decides(row: Row, viewerId: string): Promise<boolean> {
     if (row.traveller_id === viewerId) {
       return false;
     }
-    const standing = this.listings.standingOn(row.listing_id, viewerId);
+    const standing = await this.listings.standingOn(row.listing_id, viewerId);
     return standing === 'host' || standing === 'manager';
   }
 
@@ -459,36 +447,32 @@ export class Bookings {
    * with a checked range of nights. Ordered by check-in date, then listing id, then booking id. Each reads as `get`
    * gives it to its host. A request whose time has passed is ended first, so it is not among them.
    */
-  hostedBetween(hostId: string, range: NightRange): Booking[] {
-    return inTransaction(
-      this.database,
-      () => {
-        const now = Date.now();
-        expireRequests(this.database, now);
-        lapseUnpaid(this.database, now);
-        const rows = this.database
-          .prepare(
-            `SELECT * FROM bookings
+  async hostedBetween(hostId: string, range: NightRange): Promise<Booking[]> {
+    return inTransaction(this.database, async () => {
+      const now = Date.now();
+      await expireRequests(this.database, now);
+      await lapseUnpaid(this.database, now);
+      const rows = (await this.database
+        .prepare(
+          `SELECT * FROM bookings
               WHERE host_id = ? AND status IN ('requested', 'confirmed') AND check_in < ? AND check_out > ?
               ORDER BY check_in ASC, listing_id ASC, id ASC`,
-          )
-          .all(hostId, range.to, range.from) as unknown as Row[];
-        return rows.map(row => this.withContact(row, hostId, this.toBooking(row, now)));
-      },
-      'IMMEDIATE',
-    );
+        )
+        .all(hostId, range.to, range.from)) as unknown as Row[];
+      return Promise.all(rows.map(async row => this.withContact(row, hostId, await this.toBooking(row, now))));
+    });
   }
 
   /**
    * Adds the other party's email to a booking as `viewerId` reads it. Only a confirmed booking, or one cancelled after it
    * was confirmed, shows that email; any other booking is returned as it is.
    */
-  private withContact(row: Row, viewerId: string, booking: Booking): Booking {
+  private async withContact(row: Row, viewerId: string, booking: Booking): Promise<Booking> {
     if (booking.status !== 'confirmed' && booking.status !== 'cancelled' && booking.status !== 'lapsed') {
       return booking;
     }
     const otherId = viewerId === row.traveller_id ? row.host_id : row.traveller_id;
-    const other = this.database.prepare('SELECT email FROM accounts WHERE id = ?').get(otherId) as
+    const other = (await this.database.prepare('SELECT email FROM accounts WHERE id = ?').get(otherId)) as
       { email: string } | undefined;
     return other ? { ...booking, contact: { email: other.email } } : booking;
   }
@@ -498,45 +482,41 @@ export class Bookings {
    * when nobody did) and when. Only its traveller and its host read it; anyone else, or an unknown id, gets a 404. A
    * request whose time has passed is ended first, so its expiry is in the history.
    */
-  history(id: string, viewerId: string): HistoryEntry[] {
-    return inTransaction(
-      this.database,
-      () => {
-        expireRequests(this.database, Date.now());
-        lapseUnpaid(this.database, Date.now());
-        this.visible(id, viewerId);
-        return historyOf(this.database, id);
-      },
-      'IMMEDIATE',
-    );
+  async history(id: string, viewerId: string): Promise<HistoryEntry[]> {
+    return inTransaction(this.database, async () => {
+      await expireRequests(this.database, Date.now());
+      await lapseUnpaid(this.database, Date.now());
+      await this.visible(id, viewerId);
+      return historyOf(this.database, id);
+    });
   }
 
   /**
    * The conditions of a booking, every version the oldest first, for `viewerId` when it may see the booking (see `get`):
    * its traveller, its host, or a member of its organisation. Anyone else, or an unknown id, gets a 404.
    */
-  conditions(id: string, viewerId: string): Conditions[] {
-    this.visible(id, viewerId);
+  async conditions(id: string, viewerId: string): Promise<Conditions[]> {
+    await this.visible(id, viewerId);
     return conditionsOf(this.database, id);
   }
 
   /** The traveller's own bookings, the most recently made first. */
-  mine(travellerId: string): Booking[] {
-    return this.lapsing(now => {
-      const rows = this.database
-        .prepare('SELECT * FROM bookings WHERE traveller_id = ? ORDER BY created_at DESC, rowid DESC')
-        .all(travellerId) as unknown as Row[];
-      return rows.map(row => this.toBooking(row, now));
+  async mine(travellerId: string): Promise<Booking[]> {
+    return this.lapsing(async now => {
+      const rows = (await this.database
+        .prepare('SELECT * FROM bookings WHERE traveller_id = ? ORDER BY created_at DESC, seq DESC')
+        .all(travellerId)) as unknown as Row[];
+      return Promise.all(rows.map(row => this.toBooking(row, now)));
     });
   }
 
   /** The bookings of a listing, the most recently made first. The caller checks the host owns the listing. */
-  ofListing(listingId: string): Booking[] {
-    return this.lapsing(now => {
-      const rows = this.database
-        .prepare('SELECT * FROM bookings WHERE listing_id = ? ORDER BY created_at DESC, rowid DESC')
-        .all(listingId) as unknown as Row[];
-      return rows.map(row => this.toBooking(row, now));
+  async ofListing(listingId: string): Promise<Booking[]> {
+    return this.lapsing(async now => {
+      const rows = (await this.database
+        .prepare('SELECT * FROM bookings WHERE listing_id = ? ORDER BY created_at DESC, seq DESC')
+        .all(listingId)) as unknown as Row[];
+      return Promise.all(rows.map(row => this.toBooking(row, now)));
     });
   }
 
@@ -545,39 +525,31 @@ export class Bookings {
    * traveller rather than its host (403), and for a booking that is not waiting: one already decided, or expired.
    * Declining frees the nights the request held.
    */
-  private decide(id: string, hostId: string, outcome: 'confirmed' | 'declined'): Booking {
-    inTransaction(
-      this.database,
-      () => {
-        const now = Date.now();
-        expireRequests(this.database, now);
-        lapseUnpaid(this.database, now);
-        const row = this.visible(id, hostId);
-        if (!this.decides(row, hostId)) {
-          throw new Refusal(403, 'only the host of a listing decides its requests');
-        }
-        const status = statusAt(row, now);
-        if (status === 'expired') {
-          throw new Refusal(409, 'the request has expired');
-        }
-        if (status !== 'requested') {
-          throw new Refusal(409, 'the booking is not waiting for a decision');
-        }
-        // Accepted now: its payment is due a TTL after this time. A declined request was never confirmed, so is due nothing.
-        this.database
-          .prepare('UPDATE bookings SET status = ?, expires_at = NULL, payment_due_at = ? WHERE id = ?')
-          .run(
-            outcome,
-            outcome === 'confirmed' ? new Date(now + this.paymentTtlSeconds * 1000).toISOString() : null,
-            id,
-          );
-        recordStatus(this.database, id, outcome, hostId, new Date(now).toISOString());
-        if (outcome === 'declined') {
-          this.database.prepare('DELETE FROM booked_nights WHERE booking_id = ?').run(id);
-        }
-      },
-      'IMMEDIATE',
-    );
+  private async decide(id: string, hostId: string, outcome: 'confirmed' | 'declined'): Promise<Booking> {
+    await inTransaction(this.database, async () => {
+      const now = Date.now();
+      await expireRequests(this.database, now);
+      await lapseUnpaid(this.database, now);
+      const row = await this.visible(id, hostId);
+      if (!(await this.decides(row, hostId))) {
+        throw new Refusal(403, 'only the host of a listing decides its requests');
+      }
+      const status = statusAt(row, now);
+      if (status === 'expired') {
+        throw new Refusal(409, 'the request has expired');
+      }
+      if (status !== 'requested') {
+        throw new Refusal(409, 'the booking is not waiting for a decision');
+      }
+      // Accepted now: its payment is due a TTL after this time. A declined request was never confirmed, so is due nothing.
+      await this.database
+        .prepare('UPDATE bookings SET status = ?, expires_at = NULL, payment_due_at = ? WHERE id = ?')
+        .run(outcome, outcome === 'confirmed' ? new Date(now + this.paymentTtlSeconds * 1000).toISOString() : null, id);
+      await recordStatus(this.database, id, outcome, hostId, new Date(now).toISOString());
+      if (outcome === 'declined') {
+        await this.database.prepare('DELETE FROM booked_nights WHERE booking_id = ?').run(id);
+      }
+    });
     return this.get(id, hostId);
   }
 }

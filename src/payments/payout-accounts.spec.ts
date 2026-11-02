@@ -1,7 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { createApplication, Application } from '../app';
+import { testDatabase } from '../testing/database';
 import { FakeProvider, startFakeProvider } from './fake-provider';
 
 const PASSWORD = 'correct horse';
@@ -19,13 +17,13 @@ interface PayoutAccountBody {
   onboardingUrl: string;
 }
 
-let directory: string;
+let databaseUrl: string;
 const started: Application[] = [];
 const providers: FakeProvider[] = [];
 const savedEnvironment: Record<string, string | undefined> = {};
 
-beforeEach(() => {
-  directory = mkdtempSync(join(tmpdir(), 'openstay-payouts-'));
+beforeEach(async () => {
+  databaseUrl = await testDatabase();
   // The tests say which provider a server has; a value left in the environment would change that.
   for (const name of PAYMENT_ENV) {
     savedEnvironment[name] = process.env[name];
@@ -44,10 +42,7 @@ afterEach(async () => {
     if (savedEnvironment[name] === undefined) delete process.env[name];
     else process.env[name] = savedEnvironment[name];
   }
-  rmSync(directory, { recursive: true, force: true });
 });
-
-const databasePath = () => join(directory, 'openstay.db');
 
 async function providerAt(): Promise<FakeProvider> {
   const provider = await startFakeProvider(KEY);
@@ -56,16 +51,16 @@ async function providerAt(): Promise<FakeProvider> {
 }
 
 async function start(options: { paymentProviderUrl?: string; paymentProviderKey?: string } = {}): Promise<Application> {
-  const app = await createApplication({ databasePath: databasePath(), ...options });
+  const app = await createApplication({ databaseUrl, ...options });
   await app.start(0);
   started.push(app);
   return app;
 }
 
-/** A server with the provider given, opened on the same database file each time it is started. */
+/** A server with the provider given, opened on the same database each time it is started. */
 const withProvider = (provider: FakeProvider) => ({ paymentProviderUrl: provider.url, paymentProviderKey: KEY });
 
-function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
+async function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (token !== undefined) headers.authorization = `Bearer ${token}`;
@@ -182,12 +177,12 @@ describe('opening a payout account', () => {
     const owner = await host(app);
 
     const [a, b] = await Promise.all([
-      send(app, 'POST', '/hosts/me/payout-account', undefined, owner.token),
-      send(app, 'POST', '/hosts/me/payout-account', undefined, owner.token),
+      await send(app, 'POST', '/hosts/me/payout-account', undefined, owner.token),
+      await send(app, 'POST', '/hosts/me/payout-account', undefined, owner.token),
     ]);
 
     expect([a.status, b.status].sort()).toEqual([200, 201]);
-    const [bodyA, bodyB] = (await Promise.all([a.json(), b.json()])) as PayoutAccountBody[];
+    const [bodyA, bodyB] = (await Promise.all([await a.json(), await b.json()])) as PayoutAccountBody[];
     expect(bodyA).toEqual(bodyB);
     expect(provider.accounts.size).toBe(1);
   });
@@ -276,15 +271,15 @@ describe('opening a payout account', () => {
 
   it('refuses a provider address that is not http or https when the application starts', async () => {
     for (const paymentProviderUrl of ['not a url', 'ftp://example.com/accounts']) {
-      await expect(
-        createApplication({ databasePath: databasePath(), paymentProviderUrl, paymentProviderKey: KEY }),
-      ).rejects.toThrow('PAYMENT_PROVIDER_URL is an http or https address');
+      await expect(createApplication({ databaseUrl, paymentProviderUrl, paymentProviderKey: KEY })).rejects.toThrow(
+        'PAYMENT_PROVIDER_URL is an http or https address',
+      );
     }
   });
 
   it('refuses a provider address given without its key when the application starts', async () => {
     await expect(
-      createApplication({ databasePath: databasePath(), paymentProviderUrl: 'https://provider.example.test' }),
+      createApplication({ databaseUrl, paymentProviderUrl: 'https://provider.example.test' }),
     ).rejects.toThrow('PAYMENT_PROVIDER_KEY is needed with PAYMENT_PROVIDER_URL');
   });
 });

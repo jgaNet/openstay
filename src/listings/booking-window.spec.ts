@@ -1,7 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { createApplication, Application } from '../app';
+import { testDatabase } from '../testing/database';
 
 const PASSWORD = 'correct horse';
 const DAY_MS = 86_400_000;
@@ -19,28 +17,27 @@ interface Account {
   token: string;
 }
 
-let directory: string;
+let databaseUrl: string;
 const started: Application[] = [];
 
-beforeEach(() => {
-  directory = mkdtempSync(join(tmpdir(), 'openstay-booking-window-'));
+beforeEach(async () => {
+  databaseUrl = await testDatabase();
 });
 
 afterEach(async () => {
   for (const app of started.splice(0)) {
     await app.stop();
   }
-  rmSync(directory, { recursive: true, force: true });
 });
 
 async function start(): Promise<Application> {
-  const app = await createApplication({ databasePath: join(directory, 'openstay.db') });
+  const app = await createApplication({ databaseUrl });
   await app.start(0);
   started.push(app);
   return app;
 }
 
-function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
+async function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (token !== undefined) headers.authorization = `Bearer ${token}`;
@@ -74,7 +71,7 @@ async function listingOf(app: Application, owner: Account): Promise<string> {
   return id;
 }
 
-function declare(app: Application, id: string, body: unknown, token?: string) {
+async function declare(app: Application, id: string, body: unknown, token?: string) {
   return send(app, 'PUT', `/listings/${id}/booking-window`, body, token);
 }
 
@@ -86,7 +83,7 @@ async function windowOf(app: Application, id: string, token?: string) {
 }
 
 /** A quote for a stay of two nights starting `days` from today, and the status it was answered with. */
-function quoteStarting(app: Application, listingId: string, traveller: Account, days: number) {
+async function quoteStarting(app: Application, listingId: string, traveller: Account, days: number) {
   return send(
     app,
     'POST',

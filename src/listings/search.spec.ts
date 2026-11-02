@@ -1,9 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { createApplication, Application } from '../app';
-import { openDatabase } from '../database';
+import { openFixture, testDatabase } from '../testing/database';
 
 const PASSWORD = 'correct horse';
 const DESCRIPTION = {
@@ -20,28 +16,27 @@ interface Account {
   token: string;
 }
 
-let directory: string;
+let databaseUrl: string;
 const started: Application[] = [];
 
-beforeEach(() => {
-  directory = mkdtempSync(join(tmpdir(), 'openstay-search-'));
+beforeEach(async () => {
+  databaseUrl = await testDatabase();
 });
 
 afterEach(async () => {
   for (const app of started.splice(0)) {
     await app.stop();
   }
-  rmSync(directory, { recursive: true, force: true });
 });
 
-async function start(databasePath = join(directory, 'openstay.db')): Promise<Application> {
-  const app = await createApplication({ databasePath });
+async function start(url = databaseUrl): Promise<Application> {
+  const app = await createApplication({ databaseUrl: url });
   await app.start(0);
   started.push(app);
   return app;
 }
 
-function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
+async function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (token !== undefined) headers.authorization = `Bearer ${token}`;
@@ -53,7 +48,7 @@ function send(app: Application, method: string, path: string, body?: unknown, to
 }
 
 /** Searches with these query fields, given as text; a field left out is not sent. */
-function search(app: Application, query: Record<string, string> = {}, token?: string): Promise<Response> {
+async function search(app: Application, query: Record<string, string> = {}, token?: string): Promise<Response> {
   const text = new URLSearchParams(query).toString();
   return send(app, 'GET', `/listings${text ? `?${text}` : ''}`, undefined, token);
 }
@@ -310,36 +305,10 @@ describe('the order of the results', () => {
     const owner = await host(app);
     const ids = [await published(app, owner), await published(app, owner), await published(app, owner)];
 
-    const databasePath = join(directory, 'openstay.db');
-    const database = openDatabase(databasePath);
-    database.exec(`UPDATE listings SET published_at = '2026-01-01T00:00:00.000Z';`);
-    database.close();
+    const database = await openFixture(databaseUrl);
+    await database.exec(`UPDATE listings SET published_at = '2026-01-01T00:00:00.000Z';`);
 
     expect(await idsOf(await search(app, { city: 'Lisbon' }))).toEqual([...ids].sort());
-  });
-});
-
-describe('an existing database', () => {
-  it('finds its published listings after the columns a search reads are added to it', async () => {
-    const databasePath = join(directory, 'openstay.db');
-    const id = '11111111-1111-1111-1111-111111111111';
-    const old = new DatabaseSync(databasePath);
-    old.exec(`
-      CREATE TABLE listings (
-        id TEXT PRIMARY KEY, host_id TEXT NOT NULL, title TEXT NOT NULL, city TEXT NOT NULL,
-        capacity INTEGER NOT NULL, nightly_price INTEGER NOT NULL, cleaning_fee INTEGER NOT NULL,
-        cancellation_policy TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL
-      );
-    `);
-    old
-      .prepare(
-        `INSERT INTO listings VALUES (?, 'host-id', 'Old loft', ' Lisbon ', 2, 12000, 0, 'flexible', 'published', '2026-01-01T00:00:00.000Z')`,
-      )
-      .run(id);
-    old.close();
-
-    const app = await start(databasePath);
-    expect(await idsOf(await search(app, { city: 'LISBON' }))).toEqual([id]);
   });
 });
 

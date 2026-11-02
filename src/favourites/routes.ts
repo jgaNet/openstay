@@ -17,7 +17,7 @@ export async function favouriteRoutes(
     '/listings/:id/favourite',
     { preValidation: signedIn },
     async (request, reply) => {
-      favourites.save(request.account!.id, request.params.id);
+      await favourites.save(request.account!.id, request.params.id);
       return reply.code(200).send({ id: request.params.id });
     },
   );
@@ -27,12 +27,12 @@ export async function favouriteRoutes(
     '/listings/:id/unfavourite',
     { preValidation: signedIn },
     async (request, reply) => {
-      favourites.remove(request.account!.id, request.params.id);
+      await favourites.remove(request.account!.id, request.params.id);
       return reply.code(200).send({ id: request.params.id });
     },
   );
 
   app.get('/favourites', { preValidation: signedIn }, async (request, reply) => {
-    return reply.code(200).send(favourites.mine(request.account!.id));
+    return reply.code(200).send(await favourites.mine(request.account!.id));
   });
 }

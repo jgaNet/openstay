@@ -26,12 +26,12 @@ export class Jobs {
     private readonly onError: (error: unknown) => void,
   ) {}
 
-  start(): void {
+  async start(): Promise<void> {
     this.timer = setInterval(() => this.nudge(), this.intervalSeconds * 1000);
-    this.nudge();
+    await this.nudge();
   }
 
-  nudge(): void {
+  async nudge(): Promise<void> {
     if (this.stopped) {
       return;
     }
