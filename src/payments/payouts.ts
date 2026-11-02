@@ -1,0 +1,203 @@
+import { randomUUID } from 'node:crypto';
+import type { DatabaseSync } from 'node:sqlite';
+import type { Account } from '../accounts/accounts';
+import { inWriteTransaction } from '../database';
+import { HttpError } from '../http';
+import type { PaymentProvider, PayoutStatus } from './provider';
+import type { EventApplier } from './webhook-events';
+import type { ProviderEvent } from './webhooks';
+
+/** The payout events the provider sends: a payout OpenStay made was paid, or failed. */
+const PAYOUT_EVENTS = ['payout.paid', 'payout.failed'];
+
+/** The statuses a refund counts toward what its payment has refunded: asked for and granted, or granted and succeeded. */
+const COUNTED = `('requested', 'pending', 'succeeded')`;
+
+/** A payout as a host lists it: its id, the bookings it pays for, the amount in cents, its status and when it was made. */
+export interface HostPayout {
+  id: string;
+  bookingIds: string[];
+  amount: number;
+  status: 'pending' | 'paid';
+  at: string;
+}
+
+/**
+ * What a host is paid for each paid booking: the booking's total, less the provider's fee for its payment, less what has been
+ * refunded of it. A booking is paid once its check-in date has begun (UTC), if it is confirmed or cancelled after it was paid,
+ * never if it lapsed, and only to a host whose payout account is enabled. The host is paid through the provider, with the
+ * booking's id as the reference, by a payout kept as `requested` first, so a crash cannot pay it twice: a booking has one payout
+ * at most. The provider's answer makes it `pending`; its `payout.paid` and `payout.failed` webhooks make it final. A payout the
+ * provider refused made nothing, so its request is dropped and the next round decides it afresh. A payout that failed is not paid
+ * again.
+ *
+ * A refund counts as refunded from the moment it is requested, so a payout made while a refund is under way never includes what
+ * the refund takes back. Refunds requested after a payout was made are not taken back from the host.
+ */
+export class Payouts implements EventApplier {
+  /** `provider` is `undefined` on a server with no provider: nothing is asked, and the webhooks still apply. */
+  constructor(
+    private readonly database: DatabaseSync,
+    private readonly provider: PaymentProvider | undefined,
+  ) {}
+
+  /**
+   * The host's payouts, the most recent first, as a host lists them: `requested` and `pending` read as `pending`, and a `failed`
+   * payout is not listed. Only a host may list them; anyone else is `403`.
+   */
+  list(actor: Account): HostPayout[] {
+    if (!actor.roles.includes('host')) {
+      throw new HttpError(403, 'only a host can list its payouts');
+    }
+    const rows = this.database
+      .prepare(
+        `SELECT id, booking_id, amount, status, created_at FROM payouts
+          WHERE host_id = ? AND status IN ('requested', 'pending', 'paid')
+          ORDER BY created_at DESC, rowid DESC`,
+      )
+      .all(actor.id) as unknown as {
+      id: string;
+      booking_id: string;
+      amount: number;
+      status: 'requested' | 'pending' | 'paid';
+      created_at: string;
+    }[];
+    return rows.map(row => ({
+      id: row.id,
+      bookingIds: [row.booking_id],
+      amount: row.amount,
+      status: row.status === 'paid' ? 'paid' : 'pending',
+      at: row.created_at,
+    }));
+  }
+
+  /**
+   * Applies `payout.paid` and `payout.failed`: a payout the provider has answered is `pending` and takes the event's status. A
+   * payout is final once paid or failed. A payout the provider reports before its answer arrives is joined to the request for its
+   * booking, when the amount is the one asked for. Any other event, or one for a payout not kept here, changes nothing.
+   */
+  apply(event: ProviderEvent): void {
+    if (!PAYOUT_EVENTS.includes(event.type)) {
+      return;
+    }
+    const { id, reference, amount } = event.data;
+    if (
+      typeof id !== 'string' ||
+      typeof reference !== 'string' ||
+      typeof amount !== 'number' ||
+      !Number.isSafeInteger(amount)
+    ) {
+      return;
+    }
+    const status: PayoutStatus = event.type === 'payout.paid' ? 'paid' : 'failed';
+    const known = this.database.prepare('SELECT id, status FROM payouts WHERE provider_id = ?').get(id) as
+      { id: string; status: string } | undefined;
+    if (known !== undefined) {
+      if (known.status === 'pending') {
+        this.database.prepare('UPDATE payouts SET status = ? WHERE id = ?').run(status, known.id);
+      }
+      return;
+    }
+    this.database
+      .prepare(
+        `UPDATE payouts SET provider_id = ?, status = ?
+          WHERE booking_id = ? AND amount = ? AND status = 'requested' AND provider_id IS NULL`,
+      )
+      .run(id, status, reference, amount);
+  }
+
+  /**
+   * Keeps as requested the payout each paid booking is due, where it is due and none is kept yet, then asks the provider for each
+   * payout still requested. Stops between requests once `signal` aborts. Does nothing without a provider.
+   */
+  async settle(signal: AbortSignal, now: Date = new Date()): Promise<void> {
+    if (this.provider === undefined) {
+      return;
+    }
+    this.keepDue(now);
+    const requested = this.database
+      .prepare(`SELECT id FROM payouts WHERE status = 'requested' ORDER BY created_at, rowid`)
+      .all() as { id: string }[];
+    for (const { id } of requested) {
+      if (signal.aborted) {
+        return;
+      }
+      await this.ask(id);
+    }
+  }
+
+  /**
+   * Keeps a payout as requested for each paid booking that is due: confirmed or cancelled, its check-in date begun by `now` in
+   * UTC, its host's payout account enabled, and no payout kept for it. The amount is the payment less its fee and less what its
+   * refunds count toward, and a booking that is left with nothing owed is not paid.
+   */
+  private keepDue(now: Date): void {
+    const today = now.toISOString().slice(0, 10);
+    inWriteTransaction(this.database, () => {
+      const due = this.database
+        .prepare(
+          `SELECT p.booking_id, b.host_id, pa.id AS account_id, p.amount, p.fee,
+                  (SELECT COALESCE(SUM(r.amount), 0) FROM refunds AS r WHERE r.payment_id = p.id AND r.status IN ${COUNTED}) AS refunded
+             FROM payments AS p
+             JOIN bookings AS b ON b.id = p.booking_id
+             JOIN payout_accounts AS pa ON pa.host_id = b.host_id AND pa.status = 'enabled'
+            WHERE p.status = 'paid' AND b.status IN ('confirmed', 'cancelled') AND b.check_in <= ?
+              AND NOT EXISTS (SELECT 1 FROM payouts AS o WHERE o.booking_id = b.id)
+            ORDER BY p.created_at, p.rowid`,
+        )
+        .all(today) as {
+        booking_id: string;
+        host_id: string;
+        account_id: string;
+        amount: number;
+        fee: number | null;
+        refunded: number;
+      }[];
+      for (const row of due) {
+        const amount = row.amount - (row.fee ?? 0) - row.refunded;
+        if (amount < 1) {
+          continue;
+        }
+        this.database
+          .prepare(
+            `INSERT INTO payouts (id, provider_id, booking_id, host_id, account_id, amount, status, created_at)
+             VALUES (?, NULL, ?, ?, ?, ?, 'requested', ?)`,
+          )
+          .run(randomUUID(), row.booking_id, row.host_id, row.account_id, amount, new Date().toISOString());
+      }
+    });
+  }
+
+  /**
+   * Asks the provider for one requested payout, and keeps its answer: accepted, the payout joins the provider's id and status,
+   * unless a webhook already joined it; refused, the request is dropped. Nothing is kept for an unanswered request, which the
+   * next round sends again with the same key, so the provider answers it with its first answer.
+   */
+  private async ask(id: string): Promise<void> {
+    if (this.provider === undefined) {
+      return;
+    }
+    const row = this.database
+      .prepare(`SELECT id, account_id, booking_id, amount FROM payouts WHERE id = ? AND status = 'requested'`)
+      .get(id) as { id: string; account_id: string; booking_id: string; amount: number } | undefined;
+    if (row === undefined) {
+      return;
+    }
+    const answer = await this.provider.createPayout(row.account_id, row.amount, row.booking_id, `payout:${row.id}`);
+    if (answer.kind === 'unanswered') {
+      return;
+    }
+    inWriteTransaction(this.database, () => {
+      if (this.database.prepare(`SELECT 1 FROM payouts WHERE id = ? AND status = 'requested'`).get(id) === undefined) {
+        return;
+      }
+      if (answer.kind === 'accepted') {
+        this.database
+          .prepare('UPDATE payouts SET provider_id = ?, status = ? WHERE id = ?')
+          .run(answer.payout.id, answer.payout.status, id);
+      } else {
+        this.database.prepare('DELETE FROM payouts WHERE id = ?').run(id);
+      }
+    });
+  }
+}

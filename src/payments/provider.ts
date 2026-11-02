@@ -41,6 +41,25 @@ export interface ProviderRefund {
 /** The provider's answer to a request for a refund: see `PaymentProvider.requestRefund`. */
 export type RefundAnswer = { kind: 'accepted'; refund: ProviderRefund } | { kind: 'refused' } | { kind: 'unanswered' };
 
+/** What the provider says a payout is. */
+export const PAYOUT_STATUSES = ['pending', 'paid', 'failed'] as const;
+export type PayoutStatus = (typeof PAYOUT_STATUSES)[number];
+
+/** A payout as the provider opened it: its id, the account it pays, the amount in cents, the reference and its status. */
+export interface ProviderPayout {
+  id: string;
+  account: string;
+  amount: number;
+  reference: string;
+  status: PayoutStatus;
+}
+
+/** The provider's answer to a request for a payout: see `PaymentProvider.createPayout`. */
+export type PayoutAnswer = { kind: 'accepted'; payout: ProviderPayout } | { kind: 'refused' } | { kind: 'unanswered' };
+
+/** What a request to the provider was answered with: the body of an answer that succeeded, or the reason there was none. */
+type Reply = { kind: 'answered'; answer: unknown } | { kind: 'refused' } | { kind: 'unanswered' };
+
 /** The refusal for a provider that did not answer, or answered with something the application cannot read. */
 function providerUnavailable(): HttpError {
   return new HttpError(502, 'the payment provider did not answer, try again later');
@@ -86,9 +105,43 @@ export class PaymentProvider {
     reference: string,
     idempotencyKey: string,
   ): Promise<RefundAnswer> {
+    const reply = await this.ask('/refunds', { payment, amount, reference }, idempotencyKey);
+    if (reply.kind !== 'answered') {
+      return reply;
+    }
+    const refund = parseRefund(reply.answer, payment, amount, reference);
+    return refund === undefined ? { kind: 'unanswered' } : { kind: 'accepted', refund };
+  }
+
+  /**
+   * Asks the provider to pay `amount` cents to `account`, a payout account's id, for `reference`, a booking's id. The answer
+   * is `accepted` with the payout the provider opened; `refused` when the provider answered with a client error (4xx), which
+   * says the payout was not made, as when the account is not enabled; and `unanswered` when there is no usable answer, which
+   * is sent again with the same key. Only `refused` calls for a new one.
+   */
+  async createPayout(
+    account: string,
+    amount: number,
+    reference: string,
+    idempotencyKey: string,
+  ): Promise<PayoutAnswer> {
+    const reply = await this.ask('/payouts', { account, amount, reference }, idempotencyKey);
+    if (reply.kind !== 'answered') {
+      return reply;
+    }
+    const payout = parsePayout(reply.answer, account, amount, reference);
+    return payout === undefined ? { kind: 'unanswered' } : { kind: 'accepted', payout };
+  }
+
+  /**
+   * One `POST`, classified: `answered` with the body when the provider answered with success, `refused` for a client error
+   * (4xx), and `unanswered` for no answer in time, a server error (which may come after the provider acted), or a body that
+   * is not JSON.
+   */
+  private async ask(path: string, body: unknown, idempotencyKey: string): Promise<Reply> {
     let response: Response;
     try {
-      response = await this.send('/refunds', { payment, amount, reference }, idempotencyKey);
+      response = await this.send(path, body, idempotencyKey);
     } catch {
       return { kind: 'unanswered' };
     }
@@ -97,14 +150,11 @@ export class PaymentProvider {
       const clientError = response.status >= 400 && response.status < 500;
       return clientError ? { kind: 'refused' } : { kind: 'unanswered' };
     }
-    let answer: unknown;
     try {
-      answer = await response.json();
+      return { kind: 'answered', answer: await response.json() };
     } catch {
       return { kind: 'unanswered' };
     }
-    const refund = parseRefund(answer, payment, amount, reference);
-    return refund === undefined ? { kind: 'unanswered' } : { kind: 'accepted', refund };
   }
 
   private async post(path: string, body: unknown, idempotencyKey: string): Promise<unknown> {
@@ -154,6 +204,22 @@ function parseRefund(answer: unknown, payment: string, amount: number, reference
     return undefined;
   }
   return { id, payment, amount, reference, status: status as RefundStatus };
+}
+
+/** The payout the provider answered with, if it is the one asked for and has a status the provider gives a payout. */
+function parsePayout(answer: unknown, account: string, amount: number, reference: string): ProviderPayout | undefined {
+  const fields = typeof answer === 'object' && answer !== null ? (answer as Record<string, unknown>) : {};
+  const { id, status } = fields;
+  if (
+    typeof id !== 'string' ||
+    fields.account !== account ||
+    fields.amount !== amount ||
+    fields.reference !== reference ||
+    !(PAYOUT_STATUSES as readonly unknown[]).includes(status)
+  ) {
+    return undefined;
+  }
+  return { id, account, amount, reference, status: status as PayoutStatus };
 }
 
 /** The account the provider answered with, if it has the shape the provider's API gives. */

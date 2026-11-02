@@ -3,6 +3,7 @@ import { Accounts } from '../accounts/accounts';
 import { signedInAccount } from '../accounts/authentication';
 import { BookingPayments } from './booking-payments';
 import { PayoutAccounts } from './payout-accounts';
+import { Payouts } from './payouts';
 import { Refunds } from './refunds';
 import { WebhookEvents } from './webhook-events';
 import { parseProviderEvent, verifyWebhookSignature } from './webhooks';
@@ -10,7 +11,8 @@ import { parseProviderEvent, verifyWebhookSignature } from './webhooks';
 export async function registerPaymentRoutes(
   server: FastifyInstance,
   accounts: Accounts,
-  payouts: PayoutAccounts,
+  payoutAccounts: PayoutAccounts,
+  payouts: Payouts,
   bookingPayments: BookingPayments,
   refunds: Refunds,
   webhookEvents: WebhookEvents,
@@ -20,12 +22,17 @@ export async function registerPaymentRoutes(
     signedInAccount(accounts, authorization, 'sign in to manage your payout account');
 
   server.post('/hosts/me/payout-account', async (request, reply) => {
-    const { account, created } = await payouts.open(signIn(request.headers.authorization));
+    const { account, created } = await payoutAccounts.open(signIn(request.headers.authorization));
     return reply.code(created ? 201 : 200).send(account);
   });
 
   server.get('/hosts/me/payout-account', async (request, reply) => {
-    return reply.code(200).send(payouts.read(signIn(request.headers.authorization)));
+    return reply.code(200).send(payoutAccounts.read(signIn(request.headers.authorization)));
+  });
+
+  server.get('/hosts/me/payouts', async (request, reply) => {
+    const actor = signedInAccount(accounts, request.headers.authorization, 'sign in to see your payouts');
+    return reply.code(200).send(payouts.list(actor));
   });
 
   server.post('/bookings/:id/pay', async (request, reply) => {

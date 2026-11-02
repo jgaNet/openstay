@@ -19,18 +19,20 @@ export interface SentRequest {
  * a repeated `Idempotency-Key` with its first answer. `loseNextAnswer` opens one but fails the request, as a provider that
  * crashed after acting would; `failWith` fails every request with a status; `paymentStatus` is the status a payment is
  * answered with, which a test changes to answer something other than the provider's own. `refusedRefunds` is how many of the
- * next refund requests are refused with a `400`, before refunds are granted again.
+ * next refund requests are refused with a `400`, before refunds are granted again; `refusedPayouts` does the same for payouts.
  */
 export class StandInProvider {
   readonly sent: SentRequest[] = [];
   loseNextAnswer = false;
   refusedRefunds = 0;
+  refusedPayouts = 0;
   failWith: number | undefined;
   paymentStatus = 'requires_payment';
   private readonly answers = new Map<string, { status: number; body: unknown }>();
   private accountsOpened = 0;
   private paymentsOpened = 0;
   private refundsOpened = 0;
+  private payoutsOpened = 0;
   private readonly server: Server = createServer((request, response) => {
     let raw = '';
     request.on('data', chunk => (raw += chunk));
@@ -53,6 +55,11 @@ export class StandInProvider {
         response.writeHead(400, { 'content-type': 'application/json' }).end('{"error":"amount exceeds what is left"}');
         return;
       }
+      if (request.url === '/payouts' && this.refusedPayouts > 0) {
+        this.refusedPayouts--;
+        response.writeHead(400, { 'content-type': 'application/json' }).end('{"error":"the account is not enabled"}');
+        return;
+      }
       let answer = idempotencyKey === undefined ? undefined : this.answers.get(idempotencyKey);
       if (answer === undefined) {
         answer =
@@ -60,7 +67,9 @@ export class StandInProvider {
             ? this.payment(body)
             : request.url === '/refunds'
               ? this.refund(body)
-              : this.account(body);
+              : request.url === '/payouts'
+                ? this.payout(body)
+                : this.account(body);
         if (idempotencyKey !== undefined) {
           this.answers.set(idempotencyKey, answer);
         }
@@ -100,11 +109,24 @@ export class StandInProvider {
     return this.sent.filter(request => request.path === '/refunds');
   }
 
+  /** The requests the provider was sent to pay out accounts. */
+  payouts(): SentRequest[] {
+    return this.sent.filter(request => request.path === '/payouts');
+  }
+
   private refund(body: Record<string, unknown>): { status: number; body: unknown } {
     const id = `re_${++this.refundsOpened}`;
     return {
       status: 201,
       body: { id, payment: body.payment, amount: body.amount, reference: body.reference, status: 'pending' },
+    };
+  }
+
+  private payout(body: Record<string, unknown>): { status: number; body: unknown } {
+    const id = `po_${++this.payoutsOpened}`;
+    return {
+      status: 201,
+      body: { id, account: body.account, amount: body.amount, reference: body.reference, status: 'pending' },
     };
   }
 

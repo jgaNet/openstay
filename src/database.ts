@@ -561,6 +561,22 @@ export const MIGRATIONS: readonly string[] = [
   DROP TABLE refunds_kept;
   CREATE INDEX refunds_by_payment ON refunds (payment_id, status);
   CREATE INDEX refunds_by_booking ON refunds (booking_id, created_at);`,
+  `-- A paid booking pays its host what it earned, once, through the provider, to the host's payout account (\`account_id\`), for
+  -- \`amount\` cents, with the booking's id as the reference. \`booking_id\` is unique: a booking is paid at most once, however
+  -- many rounds or crashes there are. \`id\` is OpenStay's; the provider's id is \`provider_id\`, once the provider has answered.
+  -- A payout is \`requested\` until then, \`pending\` once the provider accepted it, and \`paid\` or \`failed\` by the provider's
+  -- \`payout.paid\` or \`payout.failed\` webhook, which are final. No booking had a payout before this migration.
+  CREATE TABLE payouts (
+    id          TEXT PRIMARY KEY,
+    provider_id TEXT UNIQUE,
+    booking_id  TEXT NOT NULL UNIQUE REFERENCES bookings (id),
+    host_id     TEXT NOT NULL REFERENCES accounts (id),
+    account_id  TEXT NOT NULL,
+    amount      INTEGER NOT NULL CHECK (amount >= 1),
+    status      TEXT NOT NULL CHECK (status IN ('requested', 'pending', 'paid', 'failed')),
+    created_at  TEXT NOT NULL
+  );
+  CREATE INDEX payouts_by_host ON payouts (host_id, created_at);`,
 ];
 
 /**

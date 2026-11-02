@@ -21,6 +21,7 @@ import { registerOrganisationRoutes } from './organisations/routes';
 import { BookingPayments } from './payments/booking-payments';
 import { paymentProviderFromEnvironment } from './payments/provider';
 import { PayoutAccounts } from './payments/payout-accounts';
+import { Payouts } from './payments/payouts';
 import { Refunds } from './payments/refunds';
 import { registerPaymentRoutes } from './payments/routes';
 import { WebhookEvents } from './payments/webhook-events';
@@ -55,8 +56,9 @@ export interface Application {
  * 3600 by default) of its confirmation; one still unpaid past that lapses, and a payment that succeeds for it later is refunded
  * in full through the provider. A paid booking that is cancelled is refunded what its cancellation owes back, through the
  * provider too. A host, or a manager of the listing's organisation, may refund a paid booking in part, by hand, with a reason; the
- * refunds of a payment never come to more than it. The work nobody asks for runs every `jobsIntervalSeconds`
- * (`JOBS_INTERVAL_SECONDS`, 60 by default), and asks for the refunds still owed.
+ * refunds of a payment never come to more than it. A host is paid what its paid bookings earned, through the provider, once its
+ * payout account is enabled and a booking's check-in has begun. The work nobody asks for runs every `jobsIntervalSeconds`
+ * (`JOBS_INTERVAL_SECONDS`, 60 by default), and asks for the refunds still owed and the payouts still due.
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
@@ -99,11 +101,12 @@ export async function createApplication({
   const holds = new Holds(database, listings, holdTtlSeconds);
   const dashboard = new Dashboard(database);
   const organisations = new Organisations(database, listings);
-  const payouts = new PayoutAccounts(database, provider);
+  const payoutAccounts = new PayoutAccounts(database, provider);
   const bookingPayments = new BookingPayments(database, provider, bookings);
   const refunds = new Refunds(database, provider, bookings);
-  const webhookEvents = new WebhookEvents(database, [payouts, bookingPayments, refunds]);
-  const jobs = new Jobs(database, refunds, jobsIntervalSeconds);
+  const payouts = new Payouts(database, provider);
+  const webhookEvents = new WebhookEvents(database, [payoutAccounts, bookingPayments, refunds, payouts]);
+  const jobs = new Jobs(database, refunds, payouts, jobsIntervalSeconds);
 
   const server = Fastify();
   await server.register(cors);
@@ -118,7 +121,16 @@ export async function createApplication({
       registerHoldRoutes(instance, accounts, holds);
       registerHostRoutes(instance, accounts, bookings, dashboard, listings);
       registerOrganisationRoutes(instance, accounts, organisations);
-      await registerPaymentRoutes(instance, accounts, payouts, bookingPayments, refunds, webhookEvents, webhookSecret);
+      await registerPaymentRoutes(
+        instance,
+        accounts,
+        payoutAccounts,
+        payouts,
+        bookingPayments,
+        refunds,
+        webhookEvents,
+        webhookSecret,
+      );
     },
     { prefix: `/${apiPrefix}` },
   );

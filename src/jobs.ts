@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { releaseLapsedBookings } from './bookings/lapse';
+import type { Payouts } from './payments/payouts';
 import type { Refunds } from './payments/refunds';
 import { secondsFromEnvironment } from './seconds';
 
@@ -15,9 +16,11 @@ export function jobsIntervalFromEnvironment(value: string | undefined): number {
 }
 
 /**
- * The work nobody asks for: lapsing the bookings unpaid past their time, and asking for the refunds still owed. A round runs
- * once when the server starts and then at every interval, and a round is never run over another. A round that fails is tried
- * again at the next one: its work is kept until it is done, so nothing is lost. `run` runs one round now, for the tests.
+ * The work nobody asks for: lapsing the bookings unpaid past their time, asking for the refunds still owed, and paying the hosts
+ * what their paid bookings earned. A round runs once when the server starts and then at every interval, and a round is never run
+ * over another. A round that fails is tried again at the next one: its work is kept until it is done, so nothing is lost. The
+ * payouts come after the refunds, so a refund asked for in a round is counted before a payout is made. `run` runs one round now,
+ * for the tests.
  */
 export class Jobs {
   private timer: NodeJS.Timeout | undefined;
@@ -27,6 +30,7 @@ export class Jobs {
   constructor(
     private readonly database: DatabaseSync,
     private readonly refunds: Refunds,
+    private readonly payouts: Payouts,
     private readonly intervalSeconds: number,
   ) {}
 
@@ -63,5 +67,6 @@ export class Jobs {
   private async work(): Promise<void> {
     releaseLapsedBookings(this.database, new Date());
     await this.refunds.settle(this.stopping.signal);
+    await this.payouts.settle(this.stopping.signal);
   }
 }
