@@ -11,6 +11,7 @@ export const QuoteBodySchema = {
     checkIn: { type: 'string' },
     checkOut: { type: 'string' },
     guests: { type: 'number' },
+    code: { type: 'string' },
   },
 };
 
@@ -52,6 +53,7 @@ export const QuoteResSchema = {
     'cancellationPolicy',
     'houseRules',
     'validUntil',
+    'code',
   ],
   properties: {
     id: { type: 'string' },
@@ -76,5 +78,6 @@ export const QuoteResSchema = {
     cancellationPolicy: { type: 'string' },
     houseRules: HouseRulesSchema,
     validUntil: { type: 'string' },
+    code: { type: ['string', 'null'] },
   },
 };

@@ -1,4 +1,4 @@
-import { stayLines, StayAsk } from '@Contexts/Pricing/Domain/ListingPrices/stayLines';
+import { stayLines, stayPrice, StayAsk } from '@Contexts/Pricing/Domain/ListingPrices/stayLines';
 
 /** A stay that starts on 2030-06-01 and is asked for on 2030-05-25: seven days of notice, unless a test says otherwise. */
 const stay = (over: Partial<StayAsk> = {}): StayAsk => ({
@@ -102,5 +102,45 @@ describe('the lines a stay adds beyond its nights', () => {
       { label: 'Last-minute discount', for: 'host', amount: -10000 },
       { label: 'Extra guests', for: 'host', amount: 2 * 2 * 1000 },
     ]);
+  });
+});
+
+describe('a promotion code in the price of a stay (docs/adr/0045-promotion-codes.md)', () => {
+  const aStay = {
+    guests: 2,
+    nights: 3,
+    checkIn: '2030-06-10',
+    today: '2030-06-01',
+    nightsAmount: 30_000,
+    standing: { weeklyPercent: 10, monthlyPercent: 15 },
+  };
+  const offer = { code: 'FRIENDS24', percent: 20 };
+
+  it('takes its discount when it is the largest, as a line of its own, and says which code it was', () => {
+    const price = stayPrice({ fee: undefined, lastMinute: undefined, promotion: offer }, aStay);
+    expect(price.lines).toEqual([{ label: 'Promotion code', for: 'host', amount: -6_000 }]);
+    expect(price.code).toBe('FRIENDS24');
+  });
+
+  it('does not take its discount when a standing one is larger, and then says no code applied', () => {
+    const price = stayPrice(
+      { fee: undefined, lastMinute: undefined, promotion: { code: 'FRIENDS24', percent: 5 } },
+      { ...aStay, nights: 7, nightsAmount: 70_000 },
+    );
+    expect(price.lines).toEqual([{ label: 'Weekly discount', for: 'host', amount: -7_000 }]);
+    expect(price.code).toBeNull();
+  });
+
+  it('keeps the standing discount on a tie with the code', () => {
+    const price = stayPrice(
+      { fee: undefined, lastMinute: undefined, promotion: { code: 'FRIENDS24', percent: 10 } },
+      { ...aStay, nights: 7, nightsAmount: 70_000 },
+    );
+    expect(price.lines[0].label).toBe('Weekly discount');
+    expect(price.code).toBeNull();
+  });
+
+  it('applies no code when none is given', () => {
+    expect(stayPrice({ fee: undefined, lastMinute: undefined }, aStay)).toEqual({ lines: [], code: null });
   });
 });

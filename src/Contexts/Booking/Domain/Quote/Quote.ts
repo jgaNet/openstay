@@ -60,6 +60,11 @@ export interface QuoteTerms {
    * when no line applies (docs/adr/0043-the-extra-guest-fee.md, docs/adr/0044-the-last-minute-discount.md). A quote keeps them.
    */
   extraLines?: QuoteLine[];
+  /**
+   * The promotion code whose discount the stay takes, in capitals, or null when none does; a quote keeps it, and a booking made
+   * from the quote takes one of its uses (docs/adr/0045-promotion-codes.md).
+   */
+  promotionCode?: string | null;
 }
 
 /** What a quote is asked with. `at` is the moment it is given; `blockedNights` are the nights of the stay not free. */
@@ -83,6 +88,7 @@ export interface QuoteSnapshot {
   houseRules: HouseRules;
   createdAt: string;
   validUntil: string;
+  code: string | null;
 }
 
 /**
@@ -99,6 +105,7 @@ export class Quote extends AggregateRoot {
   readonly #houseRules: HouseRules;
   readonly #createdAt: Date;
   readonly #validUntil: Date;
+  readonly #code: string | null;
 
   private constructor(fields: {
     id: Id;
@@ -111,6 +118,7 @@ export class Quote extends AggregateRoot {
     houseRules: HouseRules;
     createdAt: Date;
     validUntil: Date;
+    code: string | null;
   }) {
     super(fields.id, 0);
     this.#listingId = fields.listingId;
@@ -122,6 +130,7 @@ export class Quote extends AggregateRoot {
     this.#houseRules = fields.houseRules;
     this.#createdAt = fields.createdAt;
     this.#validUntil = fields.validUntil;
+    this.#code = fields.code;
   }
 
   /**
@@ -144,6 +153,7 @@ export class Quote extends AggregateRoot {
       houseRules: { ...terms.houseRules },
       createdAt: at,
       validUntil: new Date(at.getTime() + ttlSeconds * 1000),
+      code: terms.promotionCode ?? null,
     });
     quote.record(StayQuotedEvent.set({ quoteId: quote.id.value, listingId, travellerId }));
     return Result.ok(quote);
@@ -161,6 +171,11 @@ export class Quote extends AggregateRoot {
     return this.#travellerId;
   }
 
+  /** The promotion code the quote gave its discount to, or null when no code did. */
+  get code(): string | null {
+    return this.#code;
+  }
+
   toSnapshot(): QuoteSnapshot {
     return {
       id: this.id.value,
@@ -176,6 +191,7 @@ export class Quote extends AggregateRoot {
       houseRules: { ...this.#houseRules },
       createdAt: this.#createdAt.toISOString(),
       validUntil: this.#validUntil.toISOString(),
+      code: this.#code,
     };
   }
 }

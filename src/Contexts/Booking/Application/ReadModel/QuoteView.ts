@@ -15,4 +15,6 @@ export interface QuoteView {
   cancellationPolicy: string;
   houseRules: HouseRules;
   validUntil: string;
+  /** The promotion code whose discount the quote took, in capitals, or null. */
+  code: string | null;
 }

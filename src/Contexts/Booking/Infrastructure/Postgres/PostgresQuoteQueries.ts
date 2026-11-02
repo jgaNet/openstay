@@ -22,6 +22,7 @@ type QuoteRow = {
   house_check_in_from: string;
   house_check_out_before: string;
   valid_until: string;
+  promotion_code: string | null;
 };
 
 type TravellerQuoteRow = {
@@ -60,7 +61,7 @@ export class PostgresQuoteQueries implements IQuoteQueries {
     const row = (await this.db.reader.get(
       `SELECT id, listing_id, traveller_id, check_in, check_out, guests, nights, lines, total,
            cancellation_policy, house_pets, house_smoking, house_events, house_check_in_from, house_check_out_before,
-           valid_until
+           valid_until, promotion_code
          FROM quotes WHERE id = ?`,
       id,
     )) as QuoteRow | undefined;
@@ -88,5 +89,6 @@ function toView(row: QuoteRow): QuoteView {
       checkOutBefore: row.house_check_out_before,
     },
     validUntil: row.valid_until,
+    code: row.promotion_code ?? null,
   };
 }

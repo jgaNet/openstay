@@ -6,4 +6,6 @@ export class QuoteStayCommandEvent extends CommandEvent<{
   checkIn: string;
   checkOut: string;
   guests: number;
+  /** A promotion code the traveller gives, if any: its discount is taken when it is the largest and the code has a use left. */
+  code?: string;
 }> {}

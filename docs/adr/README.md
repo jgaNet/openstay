@@ -48,6 +48,7 @@ why, what it costs, and when to revisit it.
 | [42](0042-postgresql-one-database-a-schema-per-context.md) | PostgreSQL: one database for the application, a schema per context, the outbox and the inbox in the platform's schema |
 | [43](0043-the-extra-guest-fee.md) | The extra-guest fee: Pricing's first rule, read by Booking's quote through StayPrices and shown by Listings through its integration event |
 | [44](0044-the-last-minute-discount.md) | The last-minute discount: Pricing decides which discount a stay takes, the largest only, and Listings keeps a copy to show |
+| [45](0045-promotion-codes.md) | Promotion codes: Pricing owns them, a quote keeps its code, and a booking takes one use behind the code's version |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

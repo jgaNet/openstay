@@ -15,6 +15,7 @@ export function termsOfStay(
   listing: ListingTerms,
   nightlyPrices: NightPrice[],
   extraLines: QuoteLine[] = [],
+  promotionCode: string | null = null,
 ): QuoteTerms {
   return {
     published: listing.status === PUBLISHED,
@@ -29,6 +30,7 @@ export function termsOfStay(
     houseRules: listing.houseRules,
     bookingWindow: listing.bookingWindow,
     arrivalDays: listing.arrivalDays,
+    promotionCode,
   };
 }
 

@@ -3,6 +3,7 @@ import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import { IStayPrices } from '@Contexts/Booking/Application/Ports/IStayPrices';
 import { IQuoteQueries } from '@Contexts/Booking/Application/Ports/IQuoteQueries';
 import { ITravellers } from '@Contexts/Booking/Application/Ports/ITravellers';
 import { BookStayCommandEvent } from '@Contexts/Booking/Application/Commands/BookStay/BookStayCommandEvent';
@@ -40,6 +41,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     private readonly requestTtlSeconds: number,
     private readonly holds: IHoldRepository,
     private readonly paymentTtlSeconds: number,
+    private readonly stayPrices: IStayPrices,
   ) {
     super();
   }
@@ -103,6 +105,13 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
       if (ended.isFailure()) return ended;
       const freed = calendar.releaseNights(hold.id.value);
       if (freed.isFailure()) return freed;
+    }
+
+    // A quote that gave a promotion code takes one of its uses here, in this transaction: a use that is not left refuses the
+    // booking, and a booking that fails rolls the use back with it (docs/adr/0045-promotion-codes.md).
+    if (quote.code !== null) {
+      const codeUse = await this.stayPrices.useCode(quote.listingId, quote.code, context);
+      if (codeUse.isFailure()) return codeUse;
     }
 
     const savedCalendar = await this.calendars.save(calendar);

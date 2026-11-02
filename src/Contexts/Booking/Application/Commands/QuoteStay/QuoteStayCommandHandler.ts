@@ -38,7 +38,7 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
 
     if (!(await this.travellers.isTraveller(travellerId))) return Result.fail(new NotATraveller());
 
-    const { listingId, checkIn, checkOut, guests } = event.payload;
+    const { listingId, checkIn, checkOut, guests, code } = event.payload;
     const stay = NightRange.from({ from: checkIn, to: checkOut });
     if (stay.isFailure()) return stay;
 
@@ -57,16 +57,19 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
     // The traveller's own holds are not unavailable to them: a quote for nights they hold is theirs to give.
     const at = new Date();
     const blockedNights = await this.calendars.blockedNights(listingId, stay.data.from, stay.data.to, at, travellerId);
+    const price = await this.stayPrices.priceOf(
+      listingId,
+      stayPriceAsk({ listing, guests, stay: stay.data, nightlyPrices, at }),
+      code,
+    );
+    if (price.isFailure()) return price;
+
     const quote = Quote.create({
       listingId,
       travellerId,
       stay: stay.data,
       guests,
-      terms: termsOfStay(
-        listing,
-        nightlyPrices,
-        await this.stayPrices.linesOf(listingId, stayPriceAsk({ listing, guests, stay: stay.data, nightlyPrices, at })),
-      ),
+      terms: termsOfStay(listing, nightlyPrices, price.data.lines, price.data.code),
       blockedNights,
       ttlSeconds: this.ttlSeconds,
       at,

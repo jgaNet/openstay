@@ -138,3 +138,15 @@ export class QuoteOwnListing extends Exception {
     });
   }
 }
+
+/** A promotion code is refused when the listing has no code of that spelling, or it has no use left (docs/adr/0045-promotion-codes.md). */
+export class PromotionCodeNotUsable extends Exception {
+  constructor({ code }: { code: string }) {
+    super({
+      service: SERVICE,
+      type: 'PromotionCodeNotUsable',
+      message: 'The promotion code is unknown on this listing, or has no use left',
+      context: { code },
+    });
+  }
+}

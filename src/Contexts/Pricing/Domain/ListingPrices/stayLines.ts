@@ -1,6 +1,7 @@
 import { ExtraGuestFeeFields } from '@Contexts/Pricing/Domain/ListingPrices/ExtraGuestFee';
 import { extraGuestLines, PriceLine } from '@Contexts/Pricing/Domain/ListingPrices/extraGuestLines';
 import { LastMinuteDiscountFields } from '@Contexts/Pricing/Domain/ListingPrices/LastMinuteDiscount';
+import { PromotionCodeOffer } from '@Contexts/Pricing/Domain/PromotionCode/PromotionCode';
 
 /** A stay of this many nights or more takes the weekly discount. */
 export const WEEKLY_STAY_NIGHTS = 7;
@@ -29,21 +30,31 @@ export interface StayAsk {
   standing: StandingDiscounts;
 }
 
-/** The discount that applies to a stay: its label and the whole percentage it takes off the nights. */
+/** The discount that applies to a stay: its label, the whole percentage it takes off the nights, and the code it came from, if any. */
 export interface AppliedDiscount {
   label: string;
   percent: number;
+  code?: string;
+}
+
+/** What a stay adds beyond its nights as Pricing prices it: the lines, and the code whose discount applies (null when none does). */
+export interface StayPrice {
+  lines: PriceLine[];
+  code: string | null;
 }
 
 /**
  * The one discount a stay takes: the largest that applies (docs/adr/0044-the-last-minute-discount.md). A stay of 28 nights
  * or more has the monthly discount as its standing one, even at zero, and a shorter one of 7 nights or more the weekly one;
- * a shorter stay has none. The last-minute discount applies when check-in is at most its days from today. On a tie the
- * standing discount is kept, as it was given. A discount of zero percent is no discount.
+ * a shorter stay has none. The last-minute discount applies when check-in is at most its days from today, and a promotion code
+ * the stay gave, when it is usable (docs/adr/0045-promotion-codes.md). On a tie the earlier candidate is kept, so the standing
+ * discount keeps its place over the last-minute one, and both over a code: a code takes the place only when it is larger.
+ * A discount of zero percent is no discount.
  */
 export function discountOf(
   { nights, checkIn, today, standing }: Pick<StayAsk, 'nights' | 'checkIn' | 'today' | 'standing'>,
   lastMinute: LastMinuteDiscountFields | undefined,
+  promotion?: PromotionCodeOffer,
 ): AppliedDiscount | undefined {
   const candidates: AppliedDiscount[] = [];
   if (nights >= MONTHLY_STAY_NIGHTS) candidates.push({ label: 'Monthly discount', percent: standing.monthlyPercent });
@@ -54,6 +65,8 @@ export function discountOf(
     candidates.push({ label: 'Last-minute discount', percent: lastMinute.percent });
   }
 
+  if (promotion) candidates.push({ label: 'Promotion code', percent: promotion.percent, code: promotion.code });
+
   // The largest; the first of equal ones wins, so the standing discount keeps its place over the last-minute one.
   const largest = candidates.reduce<AppliedDiscount | undefined>(
     (best, candidate) => (!best || candidate.percent > best.percent ? candidate : best),
@@ -63,19 +76,43 @@ export function discountOf(
 }
 
 /**
- * The lines a stay adds beyond its nights, in order: the discount that applies, on the nights only and rounded down to the
- * cent before it is made negative (10 % of 70 007 cents is −7 000), then the extra guests, which are never discounted.
+ * What a stay adds beyond its nights, in order: the discount that applies, on the nights only and rounded down to the cent
+ * before it is made negative (10 % of 70 007 cents is −7 000), then the extra guests, which are never discounted. It also says
+ * which promotion code the discount came from, when one did.
  */
-export function stayLines(
-  { fee, lastMinute }: { fee: ExtraGuestFeeFields | undefined; lastMinute: LastMinuteDiscountFields | undefined },
+export function stayPrice(
+  {
+    fee,
+    lastMinute,
+    promotion,
+  }: {
+    fee: ExtraGuestFeeFields | undefined;
+    lastMinute: LastMinuteDiscountFields | undefined;
+    promotion?: PromotionCodeOffer;
+  },
   stay: StayAsk,
-): PriceLine[] {
-  const discount = discountOf(stay, lastMinute);
+): StayPrice {
+  const discount = discountOf(stay, lastMinute, promotion);
   // `0 - x` rather than `-x`: a discount of nothing is zero, never negative zero.
   const discountLines: PriceLine[] = discount
     ? [{ label: discount.label, for: 'host', amount: 0 - Math.floor((stay.nightsAmount * discount.percent) / 100) }]
     : [];
-  return [...discountLines, ...extraGuestLines(fee, { guests: stay.guests, nights: stay.nights })];
+  return {
+    lines: [...discountLines, ...extraGuestLines(fee, { guests: stay.guests, nights: stay.nights })],
+    code: discount?.code ?? null,
+  };
+}
+
+/** The lines a stay adds beyond its nights, as `stayPrice` gives them (docs/adr/0044-the-last-minute-discount.md). */
+export function stayLines(
+  input: {
+    fee: ExtraGuestFeeFields | undefined;
+    lastMinute: LastMinuteDiscountFields | undefined;
+    promotion?: PromotionCodeOffer;
+  },
+  stay: StayAsk,
+): PriceLine[] {
+  return stayPrice(input, stay).lines;
 }
 
 /** The nights from one day to another, both as YYYY-MM-DD in UTC; negative when `to` is earlier. */

@@ -14,6 +14,7 @@ export interface QuoteBody {
   checkIn: string;
   checkOut: string;
   guests: number;
+  code?: string;
 }
 
 /**
@@ -35,6 +36,7 @@ export class QuoteController {
         checkIn: req.body.checkIn,
         checkOut: req.body.checkOut,
         guests: req.body.guests,
+        code: req.body.code,
       }),
       req.executionContext,
     );

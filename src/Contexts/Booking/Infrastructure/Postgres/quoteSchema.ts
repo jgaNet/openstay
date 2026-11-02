@@ -24,4 +24,5 @@ export const quoteSchema = `
     valid_until TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS quotes_by_traveller ON quotes (traveller_id, created_at);
+  ALTER TABLE quotes ADD COLUMN IF NOT EXISTS promotion_code TEXT;
 `;
