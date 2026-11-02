@@ -7,6 +7,7 @@ import { HouseRules, QuoteLine, totalOf } from '@Contexts/Booking/Domain/Quote/Q
 import {
   BookingCancelledEvent,
   BookingConfirmedEvent,
+  BookingMarkedPaidEvent,
   BookingDatesChangedEvent,
   BookingDeclinedEvent,
   BookingRequestAcceptedEvent,
@@ -17,6 +18,7 @@ import {
   BookingDatesNotChangeable,
   BookingNotConfirmed,
   BookingNotRequested,
+  BookingPaymentStarted,
   ListingNoLongerPublished,
   NotABookingParty,
   NotTheBookingHost,
@@ -78,6 +80,8 @@ export interface BookingSnapshot {
   status: BookingStatus;
   /** When a request waiting for its host expires, an ISO instant; null for any other booking. */
   expiresAt: string | null;
+  /** When Payments said the booking was paid, an ISO instant; null until then. Its status does not change (ADR 32). */
+  paidAt: string | null;
   /** Set once a confirmed booking is cancelled; null for any other booking. */
   cancellation: Cancellation | null;
   /** Every version of the conditions the booking was under, oldest first: the first is its own (ADR 28). */
@@ -163,6 +167,7 @@ export class Booking extends AggregateRoot {
         madeAt: at.toISOString(),
         status,
         expiresAt: expiresAt ? expiresAt.toISOString() : null,
+        paidAt: null,
         cancellation: null,
       },
       [],
@@ -175,6 +180,7 @@ export class Booking extends AggregateRoot {
       hostId: listing.hostId,
       checkIn: quote.stay.checkIn,
       checkOut: quote.stay.checkOut,
+      total: booking.total,
     };
     booking.#changes.push({
       status,
@@ -239,8 +245,34 @@ export class Booking extends AggregateRoot {
 
     this.#snapshot = { ...this.#snapshot, status: 'confirmed', expiresAt: null };
     this.#changes.push({ status: 'confirmed', by: by.id.value, at: at.toISOString() });
-    this.record(BookingRequestAcceptedEvent.set({ bookingId: this._id.value, listingId: this.listingId }));
+    this.record(
+      BookingRequestAcceptedEvent.set({
+        bookingId: this._id.value,
+        listingId: this.listingId,
+        travellerId: this.#snapshot.travellerId,
+        hostId: this.#snapshot.hostId,
+        checkIn: this.#snapshot.checkIn,
+        checkOut: this.#snapshot.checkOut,
+        total: this.total,
+      }),
+    );
     return Result.ok();
+  }
+
+  /**
+   * Payments says the booking was paid. The first time records `BookingMarkedPaid`; the same word again is nothing new. The
+   * booking's status does not change: a paid booking is still confirmed (ADR 32).
+   */
+  markPaid(at: Date = new Date()): void {
+    if (this.#snapshot.paidAt !== null) return;
+
+    this.#snapshot = { ...this.#snapshot, paidAt: at.toISOString() };
+    this.record(BookingMarkedPaidEvent.set({ bookingId: this._id.value, listingId: this.listingId }));
+  }
+
+  /** Whether Payments said the booking was paid. */
+  get paid(): boolean {
+    return this.#snapshot.paidAt !== null;
   }
 
   /** The host of the listing declines a request waiting for them: the booking is declined, and its nights are freed. */
@@ -315,16 +347,20 @@ export class Booking extends AggregateRoot {
     checkIn,
     checkOut,
     lines,
+    paymentStarted = false,
     at = new Date(),
   }: {
     by: Id;
     checkIn: string;
     checkOut: string;
     lines: QuoteLine[];
+    /** Whether Payments has a payment under way for the booking: it keeps its dates while one is, and once it is paid (ADR 32). */
+    paymentStarted?: boolean;
     at?: Date;
   }): IResult<undefined> {
     const may = this.checkChangeBy(by);
     if (may.isFailure()) return may;
+    if (paymentStarted || this.#snapshot.paidAt !== null) return Result.fail(new BookingPaymentStarted());
 
     this.#snapshot = { ...this.#snapshot, checkIn, checkOut, lines: lines.map(line => ({ ...line })) };
     this.#begin(by.value, at.toISOString());
@@ -337,6 +373,7 @@ export class Booking extends AggregateRoot {
         hostId: this.#snapshot.hostId,
         checkIn,
         checkOut,
+        total: this.total,
       }),
     );
     return Result.ok();

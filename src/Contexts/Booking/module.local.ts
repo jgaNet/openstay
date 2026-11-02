@@ -35,7 +35,17 @@ import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms
 import { ITravellers } from '@Contexts/Booking/Application/Ports/ITravellers';
 import { BookingConfirmedHandler } from '@Contexts/Booking/Application/Events/BookingConfirmedHandler';
 import { BookingRequestedHandler } from '@Contexts/Booking/Application/Events/BookingRequestedHandler';
-import { BookingConfirmedEvent, BookingRequestedEvent } from '@Contexts/Booking/Domain/Booking/BookingEvents';
+import {
+  BookingConfirmedEvent,
+  BookingDatesChangedEvent,
+  BookingRequestAcceptedEvent,
+  BookingRequestedEvent,
+} from '@Contexts/Booking/Domain/Booking/BookingEvents';
+import { BookingAcceptedHandler } from '@Contexts/Booking/Application/Events/BookingAcceptedHandler';
+import { BookingDatesChangedHandler } from '@Contexts/Booking/Application/Events/BookingDatesChangedHandler';
+import { BookingPaidIntegrationEventHandler } from '@Contexts/Booking/Application/Events/BookingPaidIntegrationEventHandler';
+import { BookingPaidIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/PaymentIntegrationEvents';
+import { IPaymentStatus } from '@Contexts/Booking/Application/Ports/IPaymentStatus';
 import { GetBookingQueryHandler } from '@Contexts/Booking/Application/Queries/GetBooking/GetBookingQueryHandler';
 import { GetBookingHistoryQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingHistory/GetBookingHistoryQueryHandler';
 import { GetListingBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetListingBookings/GetListingBookingsQueryHandler';
@@ -79,6 +89,7 @@ export function bookingWiring(
   contacts: IContactDetails,
   hosts: IHosts,
   collaborators: ICollaborators,
+  payments: IPaymentStatus,
   quoteTtlSeconds: number,
   requestTtlSeconds: number,
   holdTtlSeconds: number,
@@ -138,7 +149,7 @@ export function bookingWiring(
       },
       {
         event: ChangeBookingDatesCommandEvent,
-        handlers: [new ChangeBookingDatesCommandHandler(listingTerms, bookings, calendars, quoteTtlSeconds)],
+        handlers: [new ChangeBookingDatesCommandHandler(listingTerms, bookings, calendars, quoteTtlSeconds, payments)],
       },
       {
         event: HoldNightsCommandEvent,
@@ -162,13 +173,27 @@ export function bookingWiring(
         event: BookingRequestedEvent,
         handlers: [new BookingRequestedHandler()],
       },
+      {
+        event: BookingRequestAcceptedEvent,
+        handlers: [new BookingAcceptedHandler()],
+      },
+      {
+        event: BookingDatesChangedEvent,
+        handlers: [new BookingDatesChangedHandler()],
+      },
+    ],
+    integrationEvents: [
+      {
+        event: BookingPaidIntegrationEvent,
+        handlers: [new BookingPaidIntegrationEventHandler(bookings)],
+      },
     ],
     queries: [
       new SearchListingsQueryHandler(listingTerms, new CalendarsOfListings(calendars)),
       new GetCalendarQueryHandler(listingTerms, calendars, collaborators),
       new GetQuoteQueryHandler(quoteQueries),
       new GetMyQuotesQueryHandler(quoteQueries),
-      new GetBookingQueryHandler(bookingQueries, contacts, listingTerms, collaborators),
+      new GetBookingQueryHandler(bookingQueries, contacts, listingTerms, collaborators, payments),
       new GetBookingHistoryQueryHandler(bookingQueries, listingTerms, collaborators),
       new GetBookingConditionsQueryHandler(bookingQueries, listingTerms, collaborators),
       new GetMyBookingsQueryHandler(bookingQueries),

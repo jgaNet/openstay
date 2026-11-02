@@ -144,3 +144,14 @@ export class BookingNotConfirmed extends Exception {
     });
   }
 }
+
+/** A booking whose payment is under way or paid keeps its dates: they can no longer change (ADR 32). */
+export class BookingPaymentStarted extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'BookingPaymentStarted',
+      message: 'A booking whose payment is under way or paid can no longer change its dates',
+    });
+  }
+}

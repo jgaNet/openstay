@@ -1,0 +1,28 @@
+import { DomainEvent } from '@Architecture/Domain';
+
+/** A booking owes its total, and the payment for it is due until it is paid. One per booking (ADR 32). */
+export class PaymentDueEvent extends DomainEvent<{
+  paymentId: string;
+  bookingId: string;
+  travellerId: string;
+  amount: number;
+}> {}
+
+/** The payment is under way at the provider: the traveller may pay it there, and asking again gives the same payment. */
+export class PaymentStartedEvent extends DomainEvent<{
+  paymentId: string;
+  bookingId: string;
+  providerPaymentId: string;
+  amount: number;
+}> {}
+
+/** The provider said the payment failed: it is due again, and the traveller may pay again, with a new payment. */
+export class PaymentFailedEvent extends DomainEvent<{ paymentId: string; bookingId: string; reason: string }> {}
+
+/** The provider said the payment succeeded: the booking is paid, and the fee is the provider's, as it gave it. */
+export class PaymentSucceededEvent extends DomainEvent<{
+  paymentId: string;
+  bookingId: string;
+  amount: number;
+  fee: number;
+}> {}

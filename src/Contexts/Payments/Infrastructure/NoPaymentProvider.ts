@@ -1,11 +1,19 @@
 import { IResult, Result } from '@Architecture/Domain';
 
-import { IPaymentProvider, ProviderAccount } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
+import {
+  IPaymentProvider,
+  ProviderAccount,
+  ProviderPayment,
+} from '@Contexts/Payments/Application/Ports/IPaymentProvider';
 import { PaymentProviderNotConfigured } from '@Contexts/Payments/Application/PaymentExceptions';
 
 /** The provider when a server has none (`PAYMENT_PROVIDER_URL` unset): whatever needs it is refused, and the server runs on. */
 export class NoPaymentProvider implements IPaymentProvider {
   async openAccount(): Promise<IResult<ProviderAccount>> {
+    return Result.fail(new PaymentProviderNotConfigured());
+  }
+
+  async createPayment(): Promise<IResult<ProviderPayment>> {
     return Result.fail(new PaymentProviderNotConfigured());
   }
 }

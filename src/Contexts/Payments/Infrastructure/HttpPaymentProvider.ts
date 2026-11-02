@@ -1,6 +1,10 @@
 import { IResult, Result } from '@Architecture/Domain';
 
-import { IPaymentProvider, ProviderAccount } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
+import {
+  IPaymentProvider,
+  ProviderAccount,
+  ProviderPayment,
+} from '@Contexts/Payments/Application/Ports/IPaymentProvider';
 import { PaymentProviderUnavailable } from '@Contexts/Payments/Application/PaymentExceptions';
 
 /**
@@ -42,6 +46,48 @@ export class HttpPaymentProvider implements IPaymentProvider {
         return Result.fail(new PaymentProviderUnavailable('the provider answered an account it did not describe'));
       }
       return Result.ok({ id: body.id, status: body.status, onboardingUrl: body.onboardingUrl });
+    } catch (error) {
+      return Result.fail(new PaymentProviderUnavailable(error instanceof Error ? error.message : 'no answer'));
+    }
+  }
+
+  async createPayment({
+    amount,
+    reference,
+    idempotencyKey,
+  }: {
+    amount: number;
+    reference: string;
+    idempotencyKey: string;
+  }): Promise<IResult<ProviderPayment>> {
+    try {
+      const response = await fetch(`${this.baseUrl.replace(/\/+$/, '')}/payments`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${this.key}`,
+          'content-type': 'application/json',
+          'idempotency-key': idempotencyKey,
+        },
+        body: JSON.stringify({ amount, reference }),
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+      if (!response.ok) {
+        await response.body?.cancel().catch(() => undefined);
+        return Result.fail(new PaymentProviderUnavailable(`the provider answered ${response.status}`));
+      }
+
+      const body = (await response.json()) as Partial<ProviderPayment> | null;
+      if (body === null || typeof body !== 'object') {
+        return Result.fail(new PaymentProviderUnavailable('the provider answered a payment it did not describe'));
+      }
+      // The payment's own checks are the aggregate's: the answer is handed on as the provider gave it.
+      return Result.ok({
+        id: body.id as string,
+        amount: body.amount as number,
+        reference: body.reference as string,
+        status: body.status as string,
+        payUrl: body.payUrl as string,
+      });
     } catch (error) {
       return Result.fail(new PaymentProviderUnavailable(error instanceof Error ? error.message : 'no answer'));
     }

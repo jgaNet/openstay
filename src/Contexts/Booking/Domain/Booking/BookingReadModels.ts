@@ -49,6 +49,8 @@ export interface BookingView {
   refund?: { amount: number; status: RefundStatus };
   /** Only a booking confirmed, or cancelled once confirmed, has one: the other party's email, read from Accounts. */
   contact?: { email: string };
+  /** Read by one booking (GET): what the booking's payment is, or null for a booking Payments owes nothing for (ADR 32). */
+  payment?: PaymentStatusView | null;
 }
 
 /** One change of a booking's state as its history shows it: where it became, who made it (null for nobody), and when. */
@@ -90,4 +92,15 @@ export interface BookingHistoryView {
   hostId: string;
   /** Oldest first. */
   entries: BookingHistoryEntry[];
+}
+
+/**
+ * A booking's payment as a screen reads it (ADR 32): `due` until it is paid, `pending` while a payment is under way at the
+ * provider, `paid` once Payments says so. `amount` is what the booking owes, in cents; `fee` is what the provider took for the
+ * payment, and is 0 until it is paid.
+ */
+export interface PaymentStatusView {
+  status: 'due' | 'pending' | 'paid';
+  amount: number;
+  fee: number;
 }

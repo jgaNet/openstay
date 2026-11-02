@@ -3,6 +3,7 @@ import { Id, IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import { IPaymentStatus } from '@Contexts/Booking/Application/Ports/IPaymentStatus';
 import { IBookingRepository } from '@Contexts/Booking/Domain/Booking/Ports/IBookingRepository';
 import { ListingCalendar } from '@Contexts/Booking/Domain/Calendar/ListingCalendar';
 import { IListingCalendarRepository } from '@Contexts/Booking/Domain/Calendar/Ports/IListingCalendarRepository';
@@ -17,7 +18,8 @@ import { ChangeBookingDatesCommandEvent } from './ChangeBookingDatesCommandEvent
  * booking or the host holds, the stay's length, the booking window, the arrival days. The nights the booking holds are
  * its own: they are released first, so they count as free for the new stay, and the calendar takes the new nights. The
  * calendar and the booking are saved in one transaction, so that a concurrent taker of a night is refused by the calendar's
- * version, and the base handler reads again. The booking keeps its policy, house rules and guests; the host is not told.
+ * version, and the base handler reads again. The booking keeps its policy, house rules and guests; the host is not told. A booking
+ * whose payment is under way or paid keeps its dates: that is refused, and the payment is read here for it (ADR 32).
  */
 export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBookingDatesCommandEvent> {
   constructor(
@@ -25,6 +27,7 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
     private readonly bookings: IBookingRepository,
     private readonly calendars: IListingCalendarRepository,
     private readonly quoteTtlSeconds: number,
+    private readonly payments: IPaymentStatus,
   ) {
     super();
   }
@@ -66,11 +69,13 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
     });
     if (quote.isFailure()) return quote;
 
+    const payment = await this.payments.of(booking.id);
     const changed = booking.changeDates({
       by: by.data,
       checkIn: stay.data.checkIn,
       checkOut: stay.data.checkOut,
       lines: quote.data.lines,
+      paymentStarted: payment !== null && payment.status !== 'due',
       at,
     });
     if (changed.isFailure()) return changed;

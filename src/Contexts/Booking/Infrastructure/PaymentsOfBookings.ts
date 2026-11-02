@@ -1,0 +1,17 @@
+import { IPaymentQueries } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentQueries';
+import { IPaymentStatus } from '@Contexts/Booking/Application/Ports/IPaymentStatus';
+import { PaymentStatusView } from '@Contexts/Booking/Domain/Booking/BookingReadModels';
+
+/**
+ * Answers Booking's PaymentStatus port from Payments' read model: the status and the amounts of the booking's payment, as they
+ * are kept there. Booking owns the question and the words it shows; Payments owns the payment, and this is the only place its
+ * read model is read here (ADR 32).
+ */
+export class PaymentsOfBookings implements IPaymentStatus {
+  constructor(private readonly payments: IPaymentQueries) {}
+
+  async of(bookingId: string): Promise<PaymentStatusView | null> {
+    const payment = await this.payments.findByBooking(bookingId);
+    return payment ? { status: payment.status, amount: payment.amount, fee: payment.fee } : null;
+  }
+}

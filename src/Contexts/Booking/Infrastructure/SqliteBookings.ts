@@ -52,6 +52,9 @@ const CANCELLATION_COLUMNS = `
   ALTER TABLE bookings ADD COLUMN refundable INTEGER;
 `;
 
+/** The payment came last: a booking made before it has no payment, and is not paid (ADR 32). */
+const PAID_COLUMN = `ALTER TABLE bookings ADD COLUMN paid_at TEXT;`;
+
 /** The sweep looks for the requests still waiting, by when they expire: an index on the two. */
 const WAITING_INDEX = `CREATE INDEX IF NOT EXISTS bookings_waiting ON bookings (status, expires_at);`;
 
@@ -185,6 +188,7 @@ export type BookingRow = {
   cancelled_by: 'traveller' | 'host' | null;
   cancelled_at: string | null;
   refundable: number | null;
+  paid_at: string | null;
   version: number;
 };
 
@@ -201,6 +205,7 @@ export class SqliteBookings implements IBookingRepository {
     if (!columns.includes('status')) connection.exec(STATUS_COLUMNS);
     if (!columns.includes('house_rules_json')) connection.exec(HOUSE_RULES_COLUMN);
     if (!columns.includes('cancelled_by')) connection.exec(CANCELLATION_COLUMNS);
+    if (!columns.includes('paid_at')) connection.exec(PAID_COLUMN);
     connection.exec(WAITING_INDEX);
     const hadHistory = connection
       .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'booking_history'")
@@ -281,7 +286,7 @@ export class SqliteBookings implements IBookingRepository {
     const { changes } = connection
       .prepare(
         `UPDATE bookings
-            SET status = ?, expires_at = ?, cancelled_by = ?, cancelled_at = ?, refundable = ?,
+            SET status = ?, expires_at = ?, cancelled_by = ?, cancelled_at = ?, refundable = ?, paid_at = ?,
                 check_in = ?, check_out = ?, lines_json = ?, version = ?
           WHERE id = ? AND version = ?`,
       )
@@ -291,6 +296,7 @@ export class SqliteBookings implements IBookingRepository {
         s.cancellation?.by ?? null,
         s.cancellation?.at ?? null,
         s.cancellation?.refundable ?? null,
+        s.paidAt,
         s.checkIn,
         s.checkOut,
         JSON.stringify(s.lines),
@@ -354,6 +360,7 @@ function toSnapshot(row: BookingRow, conditions: ConditionsVersionSnapshot[]): B
     madeAt: row.made_at,
     status: row.status,
     expiresAt: row.expires_at,
+    paidAt: row.paid_at,
     cancellation:
       row.cancelled_by === null || row.cancelled_at === null || row.refundable === null
         ? null

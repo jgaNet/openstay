@@ -1,5 +1,6 @@
 import { FastifyReply, FastifyRequest } from 'fastify';
 
+import { ApplyPaymentEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyPaymentEvent/ApplyPaymentEventEventCommandEvent';
 import {
   ApplyProviderEventEventCommandEvent,
   ProviderEvent,
@@ -27,6 +28,17 @@ export class FastifyWebhookController {
 
     const event = parseProviderEvent(rawBody);
     if (!event) return reply.code(400).send({ message: 'The body is not an event of the provider' });
+
+    // A payment's webhook is applied to the payment first, which records it; the account command then finds it applied.
+    if (event.type === 'payment.succeeded' || event.type === 'payment.failed') {
+      const payment = req.executionContext.eventBus.publish(
+        ApplyPaymentEventEventCommandEvent.set(event),
+        req.executionContext,
+      );
+      if ((await payment.settled) === false) {
+        return reply.code(500).send({ message: 'The event could not be applied; the provider will send it again' });
+      }
+    }
 
     const operation = req.executionContext.eventBus.publish(
       ApplyProviderEventEventCommandEvent.set(event),

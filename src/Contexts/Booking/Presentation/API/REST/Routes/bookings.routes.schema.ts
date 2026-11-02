@@ -120,6 +120,21 @@ export const BookingSchema = {
     houseRules: HouseRulesSchema,
     status: { type: 'string', enum: ['requested', 'confirmed', 'declined', 'expired', 'cancelled'] },
     expiresAt: { type: 'string', description: 'Only a request waiting for its host has one' },
+    payment: {
+      type: ['object', 'null'],
+      required: ['status', 'amount', 'fee'],
+      properties: {
+        status: {
+          type: 'string',
+          enum: ['due', 'pending', 'paid'],
+          description: 'Due until paid; pending while a payment is under way',
+        },
+        amount: { type: 'number', description: 'What the booking owes, in cents' },
+        fee: { type: 'number', description: "The provider's fee for the payment, in cents; 0 until it is paid" },
+      },
+      description:
+        'The payment of the booking; null for a request still waiting for its host (single booking reads only)',
+    },
     cancellation: {
       type: 'object',
       required: ['by', 'at', 'refundable'],

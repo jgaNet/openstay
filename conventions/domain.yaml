@@ -228,27 +228,25 @@ relationships:
     downstream: Payments
     patterns: [published-language, anti-corruption-layer]
     mechanism: integration-event
-    planned: true
     why: >-
-      A confirmed booking owes its total, a cancelled one is refunded what it says is refundable, a lapsed one
-      owes nothing more. Booking says so in its public words; Payments turns each into money through the
-      provider, which keeps an unreliable outside system out of the core's transactions (J4 session, U1, U2).
+      A confirmed booking, or a request its host accepts, owes its total, and a moved one owes its new total. Booking says
+      so in its public words (BookingConfirmed, BookingAccepted, BookingDatesChanged); Payments opens or moves the payment
+      through the provider, which keeps an unreliable outside system out of the core's transactions (ADR 32, J4 session,
+      U1). A cancelled one's refund and a lapsed one's nothing-more are later features.
   - upstream: Payments
     downstream: Booking
     patterns: [published-language, anti-corruption-layer]
     mechanism: integration-event
-    planned: true
     why: >-
-      A booking that is paid no longer lapses: Booking keeps "paid" as a fact of its own, from Payments' public
-      word, so that the lapse stays Booking's rule (J4 session, U2).
+      A booking that is paid no longer lapses: Booking keeps "paid" as a fact of its own, from Payments' public word
+      (BookingPaid), so that the lapse stays Booking's rule; the booking's status does not change (ADR 32, J4 session, U2).
   - upstream: Payments
     downstream: Booking
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port
-    planned: true
     why: >-
-      A booking shows its payment; Booking asks Payments in its own words, through a port it owns, answered from
-      Payments' read model (J4 session, U2).
+      A booking shows its payment; Booking asks Payments in its own words, through the port IPaymentStatus it owns,
+      answered from Payments' read model (ADR 32, J4 session, U2).
   - upstream: Accounts
     downstream: Payments
     patterns: [customer-supplier, anti-corruption-layer]

@@ -12,6 +12,9 @@ import { bookingWiring } from '@Contexts/Booking/module.local';
 import { notificationsWiring } from '@Contexts/Notifications/module.local';
 import { paymentsWiring } from '@Contexts/Payments/module.local';
 import { AccountsHosts as PaymentsAccountsHosts } from '@Contexts/Payments/Infrastructure/AccountsHosts';
+import { SqlitePaymentQueries } from '@Contexts/Payments/Infrastructure/SqlitePaymentQueries';
+import { paymentRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/payments.routes';
+import { PaymentsOfBookings } from '@Contexts/Booking/Infrastructure/PaymentsOfBookings';
 import { HttpPaymentProvider } from '@Contexts/Payments/Infrastructure/HttpPaymentProvider';
 import { NoPaymentProvider } from '@Contexts/Payments/Infrastructure/NoPaymentProvider';
 import { payoutRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/payouts.routes';
@@ -109,6 +112,8 @@ export async function createApplication({
     new AccountsContactDetails(accounts.accountQueries),
     new BookingAccountsHosts(accounts.accountQueries),
     new BookingAccountsCollaborators(accounts.organisationQueries),
+    // Booking shows a booking's payment from Payments' read model, which is stateless over the one database (ADR 32).
+    new PaymentsOfBookings(new SqlitePaymentQueries(database)),
     quoteTtlSeconds,
     requestTtlSeconds,
     holdTtlSeconds,
@@ -151,6 +156,7 @@ export async function createApplication({
     .registerRoutes('/', bookingRoutes, { bookingModule: booking })
     .registerRoutes('/', hostRoutes, { bookingModule: booking })
     .registerRoutes('/', payoutRoutes, { paymentsModule: payments.module })
+    .registerRoutes('/', paymentRoutes, {})
     .registerRoutes('/', webhookRoutes, { webhookSignatures: payments.webhookSignatures });
 
   // The sweep sends its command on a timer, as nobody: the Tracker records each run like any operation. The timer does not

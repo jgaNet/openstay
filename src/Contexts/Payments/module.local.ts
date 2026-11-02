@@ -3,22 +3,39 @@ import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDataba
 
 import { ApplyProviderEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderEvent/ApplyProviderEventEventCommandEvent';
 import { ApplyProviderEventEventCommandHandler } from '@Contexts/Payments/Application/Commands/ApplyProviderEvent/ApplyProviderEventEventCommandHandler';
+import { ApplyPaymentEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyPaymentEvent/ApplyPaymentEventEventCommandEvent';
+import { ApplyPaymentEventEventCommandHandler } from '@Contexts/Payments/Application/Commands/ApplyPaymentEvent/ApplyPaymentEventEventCommandHandler';
 import { OpenPayoutAccountCommandEvent } from '@Contexts/Payments/Application/Commands/OpenPayoutAccount/OpenPayoutAccountCommandEvent';
 import { OpenPayoutAccountCommandHandler } from '@Contexts/Payments/Application/Commands/OpenPayoutAccount/OpenPayoutAccountCommandHandler';
+import { PayBookingCommandEvent } from '@Contexts/Payments/Application/Commands/PayBooking/PayBookingCommandEvent';
+import { PayBookingCommandHandler } from '@Contexts/Payments/Application/Commands/PayBooking/PayBookingCommandHandler';
+import { BookingAcceptedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/BookingAcceptedIntegrationEventHandler';
+import { BookingConfirmedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/BookingConfirmedIntegrationEventHandler';
+import { BookingDatesChangedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/BookingDatesChangedIntegrationEventHandler';
+import { PaymentSucceededHandler } from '@Contexts/Payments/Application/Events/PaymentSucceededHandler';
 import { GetPayoutAccountQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutAccount/GetPayoutAccountQueryHandler';
 import { IHosts } from '@Contexts/Payments/Application/Ports/IHosts';
 import { IPaymentProvider } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
 import { IWebhookSignatures } from '@Contexts/Payments/Application/Ports/IWebhookSignatures';
+import { PaymentSucceededEvent } from '@Contexts/Payments/Domain/Payment/PaymentEvents';
 import { HmacWebhookSignatures } from '@Contexts/Payments/Infrastructure/HmacWebhookSignatures';
 import { SqliteProviderEvents } from '@Contexts/Payments/Infrastructure/SqliteProviderEvents';
 import { SqlitePayoutAccountQueries } from '@Contexts/Payments/Infrastructure/SqlitePayoutAccountQueries';
 import { SqlitePayoutAccounts } from '@Contexts/Payments/Infrastructure/SqlitePayoutAccounts';
+import { SqlitePayments } from '@Contexts/Payments/Infrastructure/SqlitePayments';
+import {
+  BookingAcceptedIntegrationEvent,
+  BookingConfirmedIntegrationEvent,
+  BookingDatesChangedIntegrationEvent,
+} from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
 
 /**
  * The Payments context, wired to the database and to the payment provider (docs/adr/0031). `hosts` answers whether an account
  * is a host: the composition root gives the adapter over Accounts' read model. `provider` is the one provider OpenStay works
  * with, or a refusal when the server has none. `webhookSecret` is what the provider's signatures are checked with; without one,
- * no webhook is accepted. It returns the module, and the webhook check the routes of the webhook use.
+ * no webhook is accepted. A booking's payment is due from the moment it is confirmed or its request accepted, follows the booking's
+ * total while it is due, and is paid when the provider says so (ADR 32). It returns the module, and the webhook check the routes
+ * of the webhook use.
  */
 export function paymentsWiring(
   database: SqliteDatabase,
@@ -28,6 +45,7 @@ export function paymentsWiring(
 ): { module: Module; webhookSignatures: IWebhookSignatures } {
   const accounts = new SqlitePayoutAccounts(database);
   const accountQueries = new SqlitePayoutAccountQueries(database);
+  const payments = new SqlitePayments(database);
   const providerEvents = new SqliteProviderEvents(database);
 
   const module = new Module({
@@ -40,6 +58,34 @@ export function paymentsWiring(
       {
         event: ApplyProviderEventEventCommandEvent,
         handlers: [new ApplyProviderEventEventCommandHandler(accounts, providerEvents)],
+      },
+      {
+        event: ApplyPaymentEventEventCommandEvent,
+        handlers: [new ApplyPaymentEventEventCommandHandler(payments, providerEvents)],
+      },
+      {
+        event: PayBookingCommandEvent,
+        handlers: [new PayBookingCommandHandler(payments, provider)],
+      },
+    ],
+    domainEvents: [
+      {
+        event: PaymentSucceededEvent,
+        handlers: [new PaymentSucceededHandler()],
+      },
+    ],
+    integrationEvents: [
+      {
+        event: BookingConfirmedIntegrationEvent,
+        handlers: [new BookingConfirmedIntegrationEventHandler(payments)],
+      },
+      {
+        event: BookingAcceptedIntegrationEvent,
+        handlers: [new BookingAcceptedIntegrationEventHandler(payments)],
+      },
+      {
+        event: BookingDatesChangedIntegrationEvent,
+        handlers: [new BookingDatesChangedIntegrationEventHandler(payments)],
       },
     ],
     queries: [new GetPayoutAccountQueryHandler(accountQueries, hosts)],

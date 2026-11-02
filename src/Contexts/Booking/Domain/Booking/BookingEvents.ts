@@ -10,6 +10,7 @@ export class BookingConfirmedEvent extends DomainEvent<{
   hostId: string;
   checkIn: string;
   checkOut: string;
+  total: number;
 }> {}
 
 /**
@@ -23,11 +24,26 @@ export class BookingRequestedEvent extends DomainEvent<{
   hostId: string;
   checkIn: string;
   checkOut: string;
+  total: number;
   expiresAt: string;
 }> {}
 
-/** The host accepted a request waiting for them: the booking is confirmed and its nights are kept for good. */
-export class BookingRequestAcceptedEvent extends DomainEvent<{ bookingId: string; listingId: string }> {}
+/**
+ * The host accepted a request waiting for them: the booking is confirmed and its nights are kept for good. It owes its total
+ * from now on, as a confirmed stay does (ADR 32).
+ */
+export class BookingRequestAcceptedEvent extends DomainEvent<{
+  bookingId: string;
+  listingId: string;
+  travellerId: string;
+  hostId: string;
+  checkIn: string;
+  checkOut: string;
+  total: number;
+}> {}
+
+/** The payment of a booking was made, as Payments says: the booking is paid. Its status does not change (ADR 32). */
+export class BookingMarkedPaidEvent extends DomainEvent<{ bookingId: string; listingId: string }> {}
 
 /** The host declined a request waiting for them: the booking is declined and its nights are free again. */
 export class BookingDeclinedEvent extends DomainEvent<{ bookingId: string; listingId: string }> {}
@@ -40,8 +56,8 @@ export class BookingRequestExpiredEvent extends DomainEvent<{ bookingId: string;
 
 /**
  * A traveller moved a confirmed booking to other dates: it keeps its policy and house rules, and its lines are the new
- * stay's. The nights are released and taken by the calendar in the same transaction. No integration event carries it:
- * the host is not told again, as the booking is the same booking (ADR 22).
+ * stay's. The nights are released and taken by the calendar in the same transaction. The host is not told again, as the
+ * booking is the same booking (ADR 22); Payments hears of the new `total`, which is what the booking owes (ADR 32).
  */
 export class BookingDatesChangedEvent extends DomainEvent<{
   bookingId: string;
@@ -50,6 +66,7 @@ export class BookingDatesChangedEvent extends DomainEvent<{
   hostId: string;
   checkIn: string;
   checkOut: string;
+  total: number;
 }> {}
 
 /**
