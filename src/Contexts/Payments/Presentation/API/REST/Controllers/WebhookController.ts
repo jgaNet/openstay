@@ -1,0 +1,52 @@
+import { FastifyReply, FastifyRequest } from 'fastify';
+
+import { Module } from '@Architecture/Application';
+import { answerAtOnce } from '@Architecture/Presentation/answerAtOnce';
+
+import {
+  ApplyProviderEventEventCommandEvent,
+  ApplyProviderEventCommandHandler,
+} from '@Contexts/Payments/Application/Commands';
+import { isFromProvider } from '@Contexts/Payments/Presentation/API/REST/providerSignature';
+
+/**
+ * The provider's webhooks. The signature is checked on the body as it was sent, before anything else: one that does
+ * not hold is refused with 400 and changes nothing. One that holds is answered 200 once handled or ignored; if handling
+ * it failed, the answer is not 2xx and the provider sends it again.
+ */
+export class WebhookController {
+  readonly #module: Module;
+
+  constructor({ module }: { module: Module }) {
+    this.#module = module;
+  }
+
+  async receive(req: FastifyRequest, reply: FastifyReply) {
+    const raw = typeof req.body === 'string' ? req.body : '';
+    const header = req.headers['provider-signature'];
+    if (!isFromProvider(raw, Array.isArray(header) ? header[0] : header)) {
+      reply.code(400);
+      return { message: 'The signature does not match' };
+    }
+
+    let body: { id?: unknown; type?: unknown; created?: unknown; data?: unknown };
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (typeof parsed !== 'object' || parsed === null) return {};
+      body = parsed;
+    } catch {
+      return {};
+    }
+
+    const result = await answerAtOnce(
+      this.#module.getCommand(ApplyProviderEventCommandHandler),
+      ApplyProviderEventEventCommandEvent.set({ id: body.id, type: body.type, created: body.created, data: body.data }),
+      req.executionContext,
+    );
+    if (result.isFailure()) {
+      reply.code(500);
+      return { message: result.error.message };
+    }
+    return {};
+  }
+}

@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: payout-accounts
 intent: A host connects an account with the provider to be paid; only the provider's word enables it.
-done: false
+done: true
 hotSpots:
 - question: Whose aggregate?
   decision: Payments' PayoutAccount, one per host (J4 session U1); asking again gives the same one.

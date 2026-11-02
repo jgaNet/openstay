@@ -1,0 +1,20 @@
+import { IResult } from '@Architecture/Domain';
+
+/** The account the provider opened: its id there, and where the host finishes the onboarding. */
+export interface OpenedAccount {
+  providerAccountId: string;
+  onboardingUrl: string;
+}
+
+/**
+ * The payment provider, as Payments needs it and in Payments' words. The provider is the only one who knows what
+ * happened to money; what it answers is proposed to the domain, never taken as decided. A provider that is not
+ * configured, or does not answer, is a failed result.
+ */
+export interface IPaymentProvider {
+  /**
+   * Asks the provider to open an account for `reference`. The same `idempotencyKey` sent again gives the first answer
+   * again, so that asking twice never opens two accounts.
+   */
+  openAccount(args: { reference: string; idempotencyKey: string }): Promise<IResult<OpenedAccount>>;
+}
