@@ -3,6 +3,8 @@ import { Id, IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import { ICollaborators } from '@Contexts/Booking/Application/Ports/ICollaborators';
+import { callerOf } from '@Contexts/Booking/Application/ListingCallers';
 import { ListingCalendar } from '@Contexts/Booking/Domain/Calendar/ListingCalendar';
 import { NightRange } from '@Contexts/Booking/Domain/Calendar/NightRange';
 import { IListingCalendarRepository } from '@Contexts/Booking/Domain/Calendar/Ports/IListingCalendarRepository';
@@ -17,6 +19,7 @@ export class UnblockNightsCommandHandler extends CommandHandler<UnblockNightsCom
   constructor(
     private readonly listings: IListingTerms,
     private readonly calendars: IListingCalendarRepository,
+    private readonly collaborators: ICollaborators,
   ) {
     super();
   }
@@ -35,7 +38,7 @@ export class UnblockNightsCommandHandler extends CommandHandler<UnblockNightsCom
       (await this.calendars.findByListing(payload.listingId)) ??
       ListingCalendar.create({ listingId: payload.listingId, hostId: new Id(listing.hostId) });
 
-    const freed = calendar.unblock(by.data, range.data);
+    const freed = calendar.unblock(await callerOf(listing.organisationId, by.data, this.collaborators), range.data);
     if (freed.isFailure()) return freed;
 
     const saved = await this.calendars.save(calendar);

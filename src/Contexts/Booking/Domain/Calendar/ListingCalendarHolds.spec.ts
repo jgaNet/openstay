@@ -21,7 +21,7 @@ describe('A calendar holds the nights of a request until its hold runs out', () 
     expect(c.givesEveryNight(nights, at)).toBe(false);
     expect(c.availability(nights, at).every(night => !night.available)).toBe(true);
     expect(c.take(new Id('booking-2'), nights, { at }).error).toBeInstanceOf(NightsNotAvailable);
-    expect(c.block(host, range, at).error).toBeInstanceOf(NightsAlreadyBooked);
+    expect(c.block({ id: host, managesOrganisation: false }, range, at).error).toBeInstanceOf(NightsAlreadyBooked);
   });
 
   it('frees the nights as soon as the hold has run out, without any sweep', () => {
@@ -36,7 +36,7 @@ describe('A calendar holds the nights of a request until its hold runs out', () 
   it('lets the host block the nights of a hold that has run out', () => {
     const c = calendar();
     c.take(new Id('booking-1'), nights, { heldUntil, at });
-    expect(c.block(host, range, heldUntil).isSuccess()).toBe(true);
+    expect(c.block({ id: host, managesOrganisation: false }, range, heldUntil).isSuccess()).toBe(true);
     expect(c.availability(nights, heldUntil).every(night => !night.available)).toBe(true);
   });
 

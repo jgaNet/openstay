@@ -44,7 +44,7 @@ describe('Listing: moving into an organisation', () => {
   it('refuses an archived listing', () => {
     const host = Id.generate();
     const listing = Listing.create({ hostId: host, description });
-    listing.archive(host);
+    listing.archive({ id: host, managesOrganisation: false });
 
     expect(listing.moveToOrganisation(host, Id.generate()).error).toBeInstanceOf(ListingIsArchived);
   });

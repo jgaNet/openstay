@@ -1,7 +1,9 @@
 import { QueryHandler, ExecutionContext } from '@Architecture/Application';
 import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 
+import { ICollaborators } from '@Contexts/Booking/Application/Ports/ICollaborators';
 import { IListingTerms, ListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import { readsThroughOrganisation } from '@Contexts/Booking/Application/ListingCallers';
 import { NightAvailability } from '@Contexts/Booking/Domain/Calendar/CalendarReadModels';
 import { NightRange } from '@Contexts/Booking/Domain/Calendar/NightRange';
 import { IListingCalendarRepository } from '@Contexts/Booking/Domain/Calendar/Ports/IListingCalendarRepository';
@@ -10,7 +12,8 @@ export type GetCalendarQuery = { listingId: string; from: unknown; to: unknown }
 
 /**
  * The calendar of a listing for a range of nights: whether each one may be booked, in date order. Anyone may read
- * the calendar of a published listing; any other listing is its host's to read, and to anyone else it does not exist.
+ * the calendar of a published listing; any other listing is read by its host and by the members of its organisation
+ * (ADR 27), and to anyone else it does not exist.
  */
 export class GetCalendarQueryHandler extends QueryHandler<
   IListingTerms,
@@ -20,6 +23,7 @@ export class GetCalendarQueryHandler extends QueryHandler<
   constructor(
     listings: IListingTerms,
     private readonly calendars: IListingCalendarRepository,
+    private readonly collaborators: ICollaborators,
   ) {
     super(listings);
   }
@@ -32,7 +36,14 @@ export class GetCalendarQueryHandler extends QueryHandler<
     if (range.isFailure()) return Result.fail(range.error);
 
     const listing = await this.queries.findById(listingId);
-    if (!listing || !canBeSeenBy(listing, context.auth.subjectId)) {
+    if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
+
+    const callerId = context.auth.subjectId;
+    const member =
+      listing.status !== 'published' && callerId !== undefined
+        ? await readsThroughOrganisation(listing.organisationId, callerId, this.collaborators)
+        : false;
+    if (!canBeSeenBy(listing, callerId, member)) {
       return Result.fail(new NotFoundException('Booking', 'Listing not found'));
     }
 
@@ -42,7 +53,7 @@ export class GetCalendarQueryHandler extends QueryHandler<
   }
 }
 
-/** A published listing is seen by anyone; any other one by its host alone. The rule Listings states, in Booking's words. */
-function canBeSeenBy(listing: ListingTerms, callerId: string | undefined): boolean {
-  return listing.status === 'published' || (callerId !== undefined && callerId === listing.hostId);
+/** A published listing is seen by anyone; any other one by its host and the members of its organisation (ADR 27). */
+function canBeSeenBy(listing: ListingTerms, callerId: string | undefined, member: boolean): boolean {
+  return listing.status === 'published' || (callerId !== undefined && (callerId === listing.hostId || member));
 }

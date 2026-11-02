@@ -30,6 +30,8 @@ why, what it costs, and when to revisit it.
 | [23](0023-a-hold-takes-its-nights-for-everyone-but-its-traveller.md) | A hold takes its nights for everyone but its traveller |
 | [24](0024-a-host-reads-the-bookings-and-occupancy-of-their-listings.md) | A host reads the bookings and occupancy of their listings, asking Accounts through a port Booking owns who is a host |
 | [25](0025-a-host-changes-several-listings-in-one-transaction.md) | A host blocks the nights, or sets the season, of several listings in one transaction, all or nothing |
+| [26](0026-an-organisation-is-in-accounts-and-its-listings-are-asked-through-ports.md) | An organisation lives in Accounts, and it and its listings are asked of each other through ports |
+| [27](0027-collaborators-are-read-when-the-command-runs.md) | Members of an organisation are Accounts' facts, and what they may do on a listing is read when the command runs |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

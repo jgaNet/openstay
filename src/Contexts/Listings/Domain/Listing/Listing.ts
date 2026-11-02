@@ -1,4 +1,5 @@
 import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
+import { ListingCaller } from '@SharedKernel/Domain';
 
 import { ArrivalDays } from './ArrivalDays';
 import { ListingDescription } from './ListingDescription';
@@ -294,7 +295,7 @@ export class Listing extends AggregateRoot {
   }
 
   /** The host places the listing on the map, or moves it, at any time until the listing is archived. */
-  locate(by: Id, location: Location): IResult<undefined> {
+  locate(by: ListingCaller, location: Location): IResult<undefined> {
     const owned = this.ownedBy(by);
     if (owned.isFailure()) return owned;
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
@@ -305,7 +306,7 @@ export class Listing extends AggregateRoot {
   }
 
   /** The host replaces the description, at any time until the listing is archived. */
-  describe(by: Id, description: ListingDescription): IResult<undefined> {
+  describe(by: ListingCaller, description: ListingDescription): IResult<undefined> {
     const owned = this.ownedBy(by);
     if (owned.isFailure()) return owned;
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
@@ -316,7 +317,7 @@ export class Listing extends AggregateRoot {
   }
 
   /** The host sets the shortest and the longest stay, at any time until the listing is archived. */
-  setStayLimits(by: Id, stayLimits: StayLimits): IResult<undefined> {
+  setStayLimits(by: ListingCaller, stayLimits: StayLimits): IResult<undefined> {
     const owned = this.ownedBy(by);
     if (owned.isFailure()) return owned;
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
@@ -327,7 +328,7 @@ export class Listing extends AggregateRoot {
   }
 
   /** The host declares the city's tourist tax, at any time until the listing is archived. A quote given before keeps its own. */
-  declareTouristTax(by: Id, touristTax: TouristTax): IResult<undefined> {
+  declareTouristTax(by: ListingCaller, touristTax: TouristTax): IResult<undefined> {
     const owned = this.ownedBy(by);
     if (owned.isFailure()) return owned;
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
@@ -341,7 +342,7 @@ export class Listing extends AggregateRoot {
    * The host sets how the listing is booked, at any time until the listing is archived. A request already made stays
    * a request: the mode decides how the bookings made after it are made, not those made before.
    */
-  setBookingMode(by: Id, mode: BookingMode): IResult<undefined> {
+  setBookingMode(by: ListingCaller, mode: BookingMode): IResult<undefined> {
     const owned = this.ownedBy(by);
     if (owned.isFailure()) return owned;
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
@@ -352,7 +353,7 @@ export class Listing extends AggregateRoot {
   }
 
   /** The host declares the amenities of the listing, replacing the set before, at any time until the listing is archived. */
-  declareAmenities(by: Id, amenities: Amenities): IResult<undefined> {
+  declareAmenities(by: ListingCaller, amenities: Amenities): IResult<undefined> {
     const owned = this.ownedBy(by);
     if (owned.isFailure()) return owned;
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
@@ -366,7 +367,7 @@ export class Listing extends AggregateRoot {
    * The host declares the house rules of the listing, at any time until the listing is archived. A quote given before
    * keeps the rules it showed, and so does a booking made from it.
    */
-  declareHouseRules(by: Id, houseRules: HouseRules): IResult<undefined> {
+  declareHouseRules(by: ListingCaller, houseRules: HouseRules): IResult<undefined> {
     const owned = this.ownedBy(by);
     if (owned.isFailure()) return owned;
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
@@ -380,7 +381,7 @@ export class Listing extends AggregateRoot {
    * The host sets a nightly price for a range of nights, at any time until the listing is archived. Each night of the
    * range takes the price, whatever price it had before: a later season replaces an earlier one on the nights they share.
    */
-  setSeasonalPrice(by: Id, season: Season): IResult<undefined> {
+  setSeasonalPrice(by: ListingCaller, season: Season): IResult<undefined> {
     const owned = this.ownedBy(by);
     if (owned.isFailure()) return owned;
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
@@ -394,7 +395,7 @@ export class Listing extends AggregateRoot {
    * The host sets the weekly and the monthly discounts, at any time until the listing is archived. A quote given before
    * keeps the discount it showed, and so does a booking made from it.
    */
-  setDiscounts(by: Id, discounts: Discounts): IResult<undefined> {
+  setDiscounts(by: ListingCaller, discounts: Discounts): IResult<undefined> {
     const owned = this.ownedBy(by);
     if (owned.isFailure()) return owned;
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
@@ -408,7 +409,7 @@ export class Listing extends AggregateRoot {
    * The host sets the window a stay may start in, at any time until the listing is archived. A quote given before keeps
    * the window it was given under.
    */
-  setBookingWindow(by: Id, window: BookingWindow): IResult<undefined> {
+  setBookingWindow(by: ListingCaller, window: BookingWindow): IResult<undefined> {
     const owned = this.ownedBy(by);
     if (owned.isFailure()) return owned;
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
@@ -422,7 +423,7 @@ export class Listing extends AggregateRoot {
    * The host sets the days a stay may start on and may end on, at any time until the listing is archived. A quote given
    * before keeps the days it was given under.
    */
-  setArrivalDays(by: Id, days: ArrivalDays): IResult<undefined> {
+  setArrivalDays(by: ListingCaller, days: ArrivalDays): IResult<undefined> {
     const owned = this.ownedBy(by);
     if (owned.isFailure()) return owned;
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
@@ -433,7 +434,7 @@ export class Listing extends AggregateRoot {
   }
 
   /** The host clears a range of nights, at any time until the listing is archived: those nights go back to the nightly price. */
-  clearSeasonalPrices(by: Id, range: NightRange): IResult<undefined> {
+  clearSeasonalPrices(by: ListingCaller, range: NightRange): IResult<undefined> {
     const owned = this.ownedBy(by);
     if (owned.isFailure()) return owned;
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
@@ -444,7 +445,7 @@ export class Listing extends AggregateRoot {
   }
 
   /** A draft or a suspended listing becomes bookable. Publishing again keeps the first moment it was published. */
-  publish(by: Id, at: Date = new Date()): IResult<undefined> {
+  publish(by: ListingCaller, at: Date = new Date()): IResult<undefined> {
     const owned = this.ownedBy(by);
     if (owned.isFailure()) return owned;
     if (this.#status !== ListingStatus.DRAFT && this.#status !== ListingStatus.SUSPENDED) {
@@ -458,7 +459,7 @@ export class Listing extends AggregateRoot {
   }
 
   /** A published listing stops being bookable until its host publishes it again. */
-  suspend(by: Id): IResult<undefined> {
+  suspend(by: ListingCaller): IResult<undefined> {
     const owned = this.ownedBy(by);
     if (owned.isFailure()) return owned;
     if (this.#status !== ListingStatus.PUBLISHED) return Result.fail(new ListingCannotBeSuspended(this.#status));
@@ -470,7 +471,7 @@ export class Listing extends AggregateRoot {
 
   /** The host moves the listing into an organisation, once: a listing belongs to one organisation at most, and an archived one changes no more. */
   moveToOrganisation(by: Id, organisationId: Id): IResult<undefined> {
-    const owned = this.ownedBy(by);
+    const owned = this.hostOnly(by);
     if (owned.isFailure()) return owned;
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
     if (this.#organisationId) return Result.fail(new ListingAlreadyInOrganisation(this.#organisationId.value));
@@ -483,7 +484,7 @@ export class Listing extends AggregateRoot {
   }
 
   /** Archiving is possible from any state, and an archived listing changes no more. */
-  archive(by: Id): IResult<undefined> {
+  archive(by: ListingCaller): IResult<undefined> {
     const owned = this.ownedBy(by);
     if (owned.isFailure()) return owned;
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
@@ -531,7 +532,17 @@ export class Listing extends AggregateRoot {
     };
   }
 
-  private ownedBy(by: Id): IResult<undefined> {
+  /**
+   * The host of the listing changes it, and so does a manager of the organisation it is in: the caller says whether it
+   * manages that organisation, read when the command runs. A viewer, and anyone else, changes nothing.
+   */
+  private ownedBy(by: ListingCaller): IResult<undefined> {
+    const actsForHost = this.#hostId.equals(by.id) || (by.managesOrganisation && this.#organisationId !== null);
+    return actsForHost ? Result.ok() : Result.fail(new NotYourListing());
+  }
+
+  /** Only the host of the listing moves it into an organisation: a manager of another organisation may not. */
+  private hostOnly(by: Id): IResult<undefined> {
     return this.#hostId.equals(by) ? Result.ok() : Result.fail(new NotYourListing());
   }
 }

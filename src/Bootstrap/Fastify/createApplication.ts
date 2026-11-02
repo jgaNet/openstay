@@ -26,6 +26,7 @@ import { calendarRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/c
 import { holdRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/holds.routes';
 import { quoteRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/quotes.routes';
 import { AccountsHosts as BookingAccountsHosts } from '@Contexts/Booking/Infrastructure/AccountsHosts';
+import { AccountsCollaborators as BookingAccountsCollaborators } from '@Contexts/Booking/Infrastructure/AccountsCollaborators';
 import { AccountsTravellers } from '@Contexts/Booking/Infrastructure/AccountsTravellers';
 import { AccountsContactDetails } from '@Contexts/Booking/Infrastructure/AccountsContactDetails';
 
@@ -94,6 +95,7 @@ export async function createApplication({
     new AccountsTravellers(accounts.accountQueries),
     new AccountsContactDetails(accounts.accountQueries),
     new BookingAccountsHosts(accounts.accountQueries),
+    new BookingAccountsCollaborators(accounts.organisationQueries),
     quoteTtlSeconds,
     requestTtlSeconds,
     holdTtlSeconds,

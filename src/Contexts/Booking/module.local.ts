@@ -30,6 +30,7 @@ import { UnblockNightsCommandEvent } from '@Contexts/Booking/Application/Command
 import { UnblockNightsCommandHandler } from '@Contexts/Booking/Application/Commands/UnblockNights/UnblockNightsCommandHandler';
 import { IContactDetails } from '@Contexts/Booking/Application/Ports/IContactDetails';
 import { IHosts } from '@Contexts/Booking/Application/Ports/IHosts';
+import { ICollaborators } from '@Contexts/Booking/Application/Ports/ICollaborators';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { ITravellers } from '@Contexts/Booking/Application/Ports/ITravellers';
 import { BookingConfirmedHandler } from '@Contexts/Booking/Application/Events/BookingConfirmedHandler';
@@ -73,6 +74,7 @@ export function bookingWiring(
   travellers: ITravellers,
   contacts: IContactDetails,
   hosts: IHosts,
+  collaborators: ICollaborators,
   quoteTtlSeconds: number,
   requestTtlSeconds: number,
   holdTtlSeconds: number,
@@ -99,15 +101,15 @@ export function bookingWiring(
     commands: [
       {
         event: BlockNightsCommandEvent,
-        handlers: [new BlockNightsCommandHandler(listingTerms, calendars)],
+        handlers: [new BlockNightsCommandHandler(listingTerms, calendars, collaborators)],
       },
       {
         event: BlockNightsInListingsCommandEvent,
-        handlers: [new BlockNightsInListingsCommandHandler(listingTerms, calendars)],
+        handlers: [new BlockNightsInListingsCommandHandler(listingTerms, calendars, collaborators)],
       },
       {
         event: UnblockNightsCommandEvent,
-        handlers: [new UnblockNightsCommandHandler(listingTerms, calendars)],
+        handlers: [new UnblockNightsCommandHandler(listingTerms, calendars, collaborators)],
       },
       {
         event: QuoteStayCommandEvent,
@@ -119,15 +121,15 @@ export function bookingWiring(
       },
       {
         event: AcceptBookingRequestCommandEvent,
-        handlers: [new AcceptBookingRequestCommandHandler(bookings, calendars)],
+        handlers: [new AcceptBookingRequestCommandHandler(bookings, calendars, listingTerms, collaborators)],
       },
       {
         event: DeclineBookingRequestCommandEvent,
-        handlers: [new DeclineBookingRequestCommandHandler(bookings, calendars)],
+        handlers: [new DeclineBookingRequestCommandHandler(bookings, calendars, listingTerms, collaborators)],
       },
       {
         event: CancelBookingCommandEvent,
-        handlers: [new CancelBookingCommandHandler(bookings, calendars)],
+        handlers: [new CancelBookingCommandHandler(bookings, calendars, listingTerms, collaborators)],
       },
       {
         event: ChangeBookingDatesCommandEvent,
@@ -158,12 +160,12 @@ export function bookingWiring(
     ],
     queries: [
       new SearchListingsQueryHandler(listingTerms, new CalendarsOfListings(calendars)),
-      new GetCalendarQueryHandler(listingTerms, calendars),
+      new GetCalendarQueryHandler(listingTerms, calendars, collaborators),
       new GetQuoteQueryHandler(new SqliteQuoteQueries(database)),
-      new GetBookingQueryHandler(bookingQueries, contacts),
-      new GetBookingHistoryQueryHandler(bookingQueries),
+      new GetBookingQueryHandler(bookingQueries, contacts, listingTerms, collaborators),
+      new GetBookingHistoryQueryHandler(bookingQueries, listingTerms, collaborators),
       new GetMyBookingsQueryHandler(bookingQueries),
-      new GetListingBookingsQueryHandler(bookingQueries, listingTerms),
+      new GetListingBookingsQueryHandler(bookingQueries, listingTerms, collaborators),
       new GetMyHoldsQueryHandler(new SqliteHoldQueries(database)),
       new GetHostBookingsQueryHandler(bookingQueries, hosts),
       new GetHostOccupancyQueryHandler(listingTerms, calendars, hosts),

@@ -2,19 +2,24 @@ import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { Id, IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
+import { ICollaborators } from '@Contexts/Booking/Application/Ports/ICollaborators';
+import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import { callerOf } from '@Contexts/Booking/Application/ListingCallers';
 import { IBookingRepository } from '@Contexts/Booking/Domain/Booking/Ports/IBookingRepository';
 import { IListingCalendarRepository } from '@Contexts/Booking/Domain/Calendar/Ports/IListingCalendarRepository';
 
 import { DeclineBookingRequestCommandEvent } from './DeclineBookingRequestCommandEvent';
 
 /**
- * Declines a request for the host of its listing: the booking is declined and its nights are free again, in the same
- * transaction as the booking's decision.
+ * Declines a request for the host of its listing, or for a manager of the organisation it is in: the booking is declined
+ * and its nights are free again, in the same transaction as the booking's decision.
  */
 export class DeclineBookingRequestCommandHandler extends CommandHandler<DeclineBookingRequestCommandEvent> {
   constructor(
     private readonly bookings: IBookingRepository,
     private readonly calendars: IListingCalendarRepository,
+    private readonly listings: IListingTerms,
+    private readonly collaborators: ICollaborators,
   ) {
     super();
   }
@@ -26,7 +31,10 @@ export class DeclineBookingRequestCommandHandler extends CommandHandler<DeclineB
     const booking = await this.bookings.findById(payload.bookingId);
     if (!booking) return Result.fail(new NotFoundException('Booking', 'Booking not found'));
 
-    const declined = booking.decline(by.data, new Date());
+    const listing = await this.listings.findById(booking.listingId);
+    if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
+
+    const declined = booking.decline(await callerOf(listing.organisationId, by.data, this.collaborators), new Date());
     if (declined.isFailure()) return declined;
 
     const calendar = await this.calendars.findByListing(booking.listingId);

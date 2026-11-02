@@ -7,6 +7,10 @@ import { SignUpCommandEvent } from '@Contexts/Accounts/Application/Commands/Sign
 import { SignUpCommandHandler } from '@Contexts/Accounts/Application/Commands/SignUp/SignUpCommandHandler';
 import { CreateOrganisationCommandEvent } from '@Contexts/Accounts/Application/Commands/CreateOrganisation/CreateOrganisationCommandEvent';
 import { CreateOrganisationCommandHandler } from '@Contexts/Accounts/Application/Commands/CreateOrganisation/CreateOrganisationCommandHandler';
+import { AddMemberCommandEvent } from '@Contexts/Accounts/Application/Commands/AddMember/AddMemberCommandEvent';
+import { AddMemberCommandHandler } from '@Contexts/Accounts/Application/Commands/AddMember/AddMemberCommandHandler';
+import { RemoveMemberCommandEvent } from '@Contexts/Accounts/Application/Commands/RemoveMember/RemoveMemberCommandEvent';
+import { RemoveMemberCommandHandler } from '@Contexts/Accounts/Application/Commands/RemoveMember/RemoveMemberCommandHandler';
 import { GetMyAccountQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyAccount/GetMyAccountQueryHandler';
 import { GetOrganisationQueryHandler } from '@Contexts/Accounts/Application/Queries/GetOrganisation/GetOrganisationQueryHandler';
 import { GetMyOrganisationsQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyOrganisations/GetMyOrganisationsQueryHandler';
@@ -42,6 +46,8 @@ export function accountsWiring(database: SqliteDatabase, organisationListings: I
         event: CreateOrganisationCommandEvent,
         handlers: [new CreateOrganisationCommandHandler(organisations, accountQueries)],
       },
+      { event: AddMemberCommandEvent, handlers: [new AddMemberCommandHandler(organisations, accountQueries)] },
+      { event: RemoveMemberCommandEvent, handlers: [new RemoveMemberCommandHandler(organisations)] },
     ],
     queries: [
       new GetMyAccountQueryHandler(accountQueries),

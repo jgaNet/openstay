@@ -79,6 +79,15 @@ export class SqliteListingQueries implements IListingQueries {
     return rows.map(toView);
   }
 
+  async findByHostOrOrganisations(hostId: string, organisationIds: string[]): Promise<ListingView[]> {
+    const rows = this.database.connection
+      .prepare(
+        'SELECT * FROM listings WHERE host_id = ? OR organisation_id IN (SELECT value FROM json_each(?)) ORDER BY seq DESC',
+      )
+      .all(hostId, JSON.stringify(organisationIds)) as Row[];
+    return rows.map(toView);
+  }
+
   async findPublished(place: ListingPlace, guests: number, filters: ListingFilters): Promise<ListingView[]> {
     // The order is the port's: cheapest first, then first published, then id. The city and the amenities are
     // matched in JavaScript so that the city's case folds beyond ASCII, which SQLite's lower() does not, and the

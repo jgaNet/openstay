@@ -13,6 +13,7 @@ function listing(id: string, overrides: Partial<ListingTerms> = {}): ListingTerm
   return {
     id,
     hostId: 'host',
+    organisationId: null,
     title: id,
     city: 'Lisbon',
     capacity: 2,

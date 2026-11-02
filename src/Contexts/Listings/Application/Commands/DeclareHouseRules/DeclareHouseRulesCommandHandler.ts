@@ -4,12 +4,17 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { HouseRules } from '@Contexts/Listings/Domain/Listing/HouseRules';
 import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/IListingRepository';
+import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborators';
+import { callerOf } from '@Contexts/Listings/Application/ListingCallers';
 
 import { DeclareHouseRulesCommandEvent } from './DeclareHouseRulesCommandEvent';
 
 /** Declares the house rules of the host's listing, when the host asks and it is not archived. */
 export class DeclareHouseRulesCommandHandler extends CommandHandler<DeclareHouseRulesCommandEvent> {
-  constructor(private readonly listings: IListingRepository) {
+  constructor(
+    private readonly listings: IListingRepository,
+    private readonly collaborators: ICollaborators,
+  ) {
     super();
   }
 
@@ -23,7 +28,10 @@ export class DeclareHouseRulesCommandHandler extends CommandHandler<DeclareHouse
     const listing = await this.listings.findById(payload.listingId);
     if (!listing) return Result.fail(new NotFoundException('Listings', 'Listing not found'));
 
-    const declared = listing.declareHouseRules(by.data, houseRules.data);
+    const declared = listing.declareHouseRules(
+      await callerOf(listing.organisationId, by.data, this.collaborators),
+      houseRules.data,
+    );
     if (declared.isFailure()) return declared;
 
     const saved = await this.listings.save(listing);

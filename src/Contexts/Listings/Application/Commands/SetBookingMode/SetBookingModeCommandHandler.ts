@@ -4,12 +4,17 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { BookingMode } from '@Contexts/Listings/Domain/Listing/BookingMode';
 import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/IListingRepository';
+import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborators';
+import { callerOf } from '@Contexts/Listings/Application/ListingCallers';
 
 import { SetBookingModeCommandEvent } from './SetBookingModeCommandEvent';
 
 /** Sets whether a listing is booked instantly or on request, when the caller is its host and it is not archived. */
 export class SetBookingModeCommandHandler extends CommandHandler<SetBookingModeCommandEvent> {
-  constructor(private readonly listings: IListingRepository) {
+  constructor(
+    private readonly listings: IListingRepository,
+    private readonly collaborators: ICollaborators,
+  ) {
     super();
   }
 
@@ -23,7 +28,7 @@ export class SetBookingModeCommandHandler extends CommandHandler<SetBookingModeC
     const listing = await this.listings.findById(payload.listingId);
     if (!listing) return Result.fail(new NotFoundException('Listings', 'Listing not found'));
 
-    const set = listing.setBookingMode(by.data, mode.data);
+    const set = listing.setBookingMode(await callerOf(listing.organisationId, by.data, this.collaborators), mode.data);
     if (set.isFailure()) return set;
 
     const saved = await this.listings.save(listing);

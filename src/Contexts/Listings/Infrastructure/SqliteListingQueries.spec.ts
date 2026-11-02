@@ -59,7 +59,7 @@ async function save(
   if (options.amenities) {
     const amenities = Amenities.create(options.amenities);
     if (amenities.isFailure()) throw new Error('the amenities are invalid');
-    listing.declareAmenities(host, amenities.data);
+    listing.declareAmenities({ id: host, managesOrganisation: false }, amenities.data);
   }
   if (options.pets !== undefined) {
     const rules = HouseRules.create({
@@ -70,14 +70,14 @@ async function save(
       checkOutBefore: '11:00',
     });
     if (rules.isFailure()) throw new Error('the house rules are invalid');
-    listing.declareHouseRules(host, rules.data);
+    listing.declareHouseRules({ id: host, managesOrganisation: false }, rules.data);
   }
   if (options.location) {
     const place = Location.create(options.location);
     if (place.isFailure()) throw new Error('the location is invalid');
-    listing.locate(host, place.data);
+    listing.locate({ id: host, managesOrganisation: false }, place.data);
   }
-  if (!options.draft) listing.publish(host, options.at);
+  if (!options.draft) listing.publish({ id: host, managesOrganisation: false }, options.at);
   await listings.save(listing);
   return listing.toSnapshot().id;
 }
@@ -103,12 +103,12 @@ describe('SqliteListingQueries.findPublished', () => {
     const published = await save(host, { at: new Date('2027-01-01T10:00:00Z') });
     await save(host, { draft: true });
     const suspended = Listing.create({ hostId: host, description: description() });
-    suspended.publish(host, new Date('2027-01-02T10:00:00Z'));
-    suspended.suspend(host);
+    suspended.publish({ id: host, managesOrganisation: false }, new Date('2027-01-02T10:00:00Z'));
+    suspended.suspend({ id: host, managesOrganisation: false });
     await listings.save(suspended);
     const archived = Listing.create({ hostId: host, description: description() });
-    archived.publish(host, new Date('2027-01-03T10:00:00Z'));
-    archived.archive(host);
+    archived.publish({ id: host, managesOrganisation: false }, new Date('2027-01-03T10:00:00Z'));
+    archived.archive({ id: host, managesOrganisation: false });
     await listings.save(archived);
 
     const found = await queries.findPublished({ city: 'Lisbon', area: null }, 1, NO_FILTERS);

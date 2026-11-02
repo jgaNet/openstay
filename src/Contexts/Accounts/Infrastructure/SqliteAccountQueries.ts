@@ -14,6 +14,13 @@ export class SqliteAccountQueries implements IAccountQueries {
     return row ? { id: row.id, email: row.email, roles: JSON.parse(row.roles) } : null;
   }
 
+  async findViewByEmail(email: Email): Promise<AccountView | null> {
+    const row = this.database.connection
+      .prepare('SELECT id, email, roles FROM accounts WHERE email = ?')
+      .get(email.value) as { id: string; email: string; roles: string } | undefined;
+    return row ? { id: row.id, email: row.email, roles: JSON.parse(row.roles) } : null;
+  }
+
   async findCredentials(email: Email): Promise<AccountCredentials | null> {
     const row = this.database.connection
       .prepare('SELECT id, password_hash FROM accounts WHERE email = ?')

@@ -16,7 +16,9 @@ describe('ListingCalendar', () => {
   it('blocks the nights of a range and records that they were blocked', () => {
     const cal = calendar();
 
-    expect(cal.block(host, range('2027-03-01', '2027-03-04')).isSuccess()).toBe(true);
+    expect(cal.block({ id: host, managesOrganisation: false }, range('2027-03-01', '2027-03-04')).isSuccess()).toBe(
+      true,
+    );
 
     expect(cal.availability(['2027-03-01', '2027-03-02', '2027-03-03', '2027-03-04'])).toEqual([
       { date: '2027-03-01', available: false },
@@ -29,10 +31,12 @@ describe('ListingCalendar', () => {
 
   it('frees the blocked nights of a range, and records it', () => {
     const cal = calendar();
-    cal.block(host, range('2027-03-01', '2027-03-04'));
+    cal.block({ id: host, managesOrganisation: false }, range('2027-03-01', '2027-03-04'));
     cal.pullDomainEvents();
 
-    expect(cal.unblock(host, range('2027-03-01', '2027-03-03')).isSuccess()).toBe(true);
+    expect(cal.unblock({ id: host, managesOrganisation: false }, range('2027-03-01', '2027-03-03')).isSuccess()).toBe(
+      true,
+    );
 
     expect(cal.givesEveryNight(['2027-03-01', '2027-03-02'])).toBe(true);
     expect(cal.givesEveryNight(['2027-03-03'])).toBe(false);
@@ -41,11 +45,15 @@ describe('ListingCalendar', () => {
 
   it('changes nothing, and records nothing, when a blocked night is blocked again or a free one freed', () => {
     const cal = calendar();
-    cal.block(host, range('2027-03-01', '2027-03-02'));
+    cal.block({ id: host, managesOrganisation: false }, range('2027-03-01', '2027-03-02'));
     cal.pullDomainEvents();
 
-    expect(cal.block(host, range('2027-03-01', '2027-03-02')).isSuccess()).toBe(true);
-    expect(cal.unblock(host, range('2027-03-05', '2027-03-06')).isSuccess()).toBe(true);
+    expect(cal.block({ id: host, managesOrganisation: false }, range('2027-03-01', '2027-03-02')).isSuccess()).toBe(
+      true,
+    );
+    expect(cal.unblock({ id: host, managesOrganisation: false }, range('2027-03-05', '2027-03-06')).isSuccess()).toBe(
+      true,
+    );
 
     expect(cal.givesEveryNight(['2027-03-01'])).toBe(false);
     expect(cal.pullDomainEvents()).toEqual([]);
@@ -54,14 +62,18 @@ describe('ListingCalendar', () => {
   it('refuses a block or a free by anyone but the host of the listing', () => {
     const cal = calendar();
 
-    expect(cal.block(someoneElse, range('2027-03-01', '2027-03-02')).isFailure()).toBe(true);
-    expect(cal.unblock(someoneElse, range('2027-03-01', '2027-03-02')).isFailure()).toBe(true);
+    expect(
+      cal.block({ id: someoneElse, managesOrganisation: false }, range('2027-03-01', '2027-03-02')).isFailure(),
+    ).toBe(true);
+    expect(
+      cal.unblock({ id: someoneElse, managesOrganisation: false }, range('2027-03-01', '2027-03-02')).isFailure(),
+    ).toBe(true);
     expect(cal.givesEveryNight(['2027-03-01'])).toBe(true);
   });
 
   it('is rebuilt from storage with its nights, and records nothing', () => {
     const cal = calendar();
-    cal.block(host, range('2027-03-01', '2027-03-03'));
+    cal.block({ id: host, managesOrganisation: false }, range('2027-03-01', '2027-03-03'));
     const snapshot = { ...cal.toSnapshot(), version: 1 };
 
     const rebuilt = ListingCalendar.fromSnapshot(snapshot);
@@ -94,7 +106,7 @@ describe('ListingCalendar', () => {
       expect(cal.take(Id.generate(), ['2027-03-03', '2027-03-04']).isFailure()).toBe(true);
       expect(cal.givesEveryNight(['2027-03-04'])).toBe(true);
 
-      cal.block(host, range('2027-03-10', '2027-03-11'));
+      cal.block({ id: host, managesOrganisation: false }, range('2027-03-10', '2027-03-11'));
       expect(cal.take(Id.generate(), ['2027-03-09', '2027-03-10']).isFailure()).toBe(true);
       expect(cal.pullDomainEvents().map(event => event.constructor.name)).toEqual(['NightsBlockedEvent']);
     });
@@ -103,8 +115,12 @@ describe('ListingCalendar', () => {
       const cal = calendar();
       cal.take(booking, stay);
 
-      expect(cal.block(host, range('2027-03-03', '2027-03-05')).isFailure()).toBe(true);
-      expect(cal.block(host, range('2027-03-04', '2027-03-05')).isSuccess()).toBe(true);
+      expect(cal.block({ id: host, managesOrganisation: false }, range('2027-03-03', '2027-03-05')).isFailure()).toBe(
+        true,
+      );
+      expect(cal.block({ id: host, managesOrganisation: false }, range('2027-03-04', '2027-03-05')).isSuccess()).toBe(
+        true,
+      );
     });
 
     it('is rebuilt with its booked nights', () => {

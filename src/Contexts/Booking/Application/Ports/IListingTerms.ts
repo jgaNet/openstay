@@ -23,6 +23,8 @@ export interface NightSpan {
 export interface ListingTerms {
   id: string;
   hostId: string;
+  /** The organisation the listing belongs to, or null while it belongs to none: its owner and members act on it (ADR 27). */
+  organisationId: string | null;
   title: string;
   city: string;
   capacity: number;

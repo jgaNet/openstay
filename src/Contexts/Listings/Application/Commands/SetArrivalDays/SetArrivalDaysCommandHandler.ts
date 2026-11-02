@@ -4,12 +4,17 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { ArrivalDays } from '@Contexts/Listings/Domain/Listing/ArrivalDays';
 import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/IListingRepository';
+import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborators';
+import { callerOf } from '@Contexts/Listings/Application/ListingCallers';
 
 import { SetArrivalDaysCommandEvent } from './SetArrivalDaysCommandEvent';
 
 /** Sets the days a stay may start on and end on, when the listing's host asks and it is not archived. */
 export class SetArrivalDaysCommandHandler extends CommandHandler<SetArrivalDaysCommandEvent> {
-  constructor(private readonly listings: IListingRepository) {
+  constructor(
+    private readonly listings: IListingRepository,
+    private readonly collaborators: ICollaborators,
+  ) {
     super();
   }
 
@@ -23,7 +28,7 @@ export class SetArrivalDaysCommandHandler extends CommandHandler<SetArrivalDaysC
     const listing = await this.listings.findById(payload.listingId);
     if (!listing) return Result.fail(new NotFoundException('Listings', 'Listing not found'));
 
-    const set = listing.setArrivalDays(by.data, days.data);
+    const set = listing.setArrivalDays(await callerOf(listing.organisationId, by.data, this.collaborators), days.data);
     if (set.isFailure()) return set;
 
     const saved = await this.listings.save(listing);

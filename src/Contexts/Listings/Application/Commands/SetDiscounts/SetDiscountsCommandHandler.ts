@@ -4,12 +4,17 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { Discounts } from '@Contexts/Listings/Domain/Listing/Discounts';
 import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/IListingRepository';
+import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborators';
+import { callerOf } from '@Contexts/Listings/Application/ListingCallers';
 
 import { SetDiscountsCommandEvent } from './SetDiscountsCommandEvent';
 
 /** Sets the weekly and the monthly discounts of the listing, when its host asks and it is not archived. */
 export class SetDiscountsCommandHandler extends CommandHandler<SetDiscountsCommandEvent> {
-  constructor(private readonly listings: IListingRepository) {
+  constructor(
+    private readonly listings: IListingRepository,
+    private readonly collaborators: ICollaborators,
+  ) {
     super();
   }
 
@@ -26,7 +31,10 @@ export class SetDiscountsCommandHandler extends CommandHandler<SetDiscountsComma
     const listing = await this.listings.findById(payload.listingId);
     if (!listing) return Result.fail(new NotFoundException('Listings', 'Listing not found'));
 
-    const set = listing.setDiscounts(by.data, discounts.data);
+    const set = listing.setDiscounts(
+      await callerOf(listing.organisationId, by.data, this.collaborators),
+      discounts.data,
+    );
     if (set.isFailure()) return set;
 
     const saved = await this.listings.save(listing);

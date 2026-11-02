@@ -2,6 +2,9 @@ import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { Id, IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
+import { ICollaborators } from '@Contexts/Booking/Application/Ports/ICollaborators';
+import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import { callerOf } from '@Contexts/Booking/Application/ListingCallers';
 import { IBookingRepository } from '@Contexts/Booking/Domain/Booking/Ports/IBookingRepository';
 import { NightsNotHeld } from '@Contexts/Booking/Domain/Calendar/CalendarExceptions';
 import { IListingCalendarRepository } from '@Contexts/Booking/Domain/Calendar/Ports/IListingCalendarRepository';
@@ -9,13 +12,16 @@ import { IListingCalendarRepository } from '@Contexts/Booking/Domain/Calendar/Po
 import { AcceptBookingRequestCommandEvent } from './AcceptBookingRequestCommandEvent';
 
 /**
- * Accepts a request for the host of its listing: the booking is confirmed and its nights are kept for good. The booking
- * and the calendar are saved in one transaction, and a request whose time has passed is refused, its nights free.
+ * Accepts a request for the host of its listing, or for a manager of the organisation it is in: the booking is confirmed
+ * and its nights are kept for good. The booking and the calendar are saved in one transaction, and a request whose time
+ * has passed is refused, its nights free.
  */
 export class AcceptBookingRequestCommandHandler extends CommandHandler<AcceptBookingRequestCommandEvent> {
   constructor(
     private readonly bookings: IBookingRepository,
     private readonly calendars: IListingCalendarRepository,
+    private readonly listings: IListingTerms,
+    private readonly collaborators: ICollaborators,
   ) {
     super();
   }
@@ -27,8 +33,11 @@ export class AcceptBookingRequestCommandHandler extends CommandHandler<AcceptBoo
     const booking = await this.bookings.findById(payload.bookingId);
     if (!booking) return Result.fail(new NotFoundException('Booking', 'Booking not found'));
 
+    const listing = await this.listings.findById(booking.listingId);
+    if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
+
     const at = new Date();
-    const accepted = booking.accept(by.data, at);
+    const accepted = booking.accept(await callerOf(listing.organisationId, by.data, this.collaborators), at);
     if (accepted.isFailure()) return accepted;
 
     const calendar = await this.calendars.findByListing(booking.listingId);

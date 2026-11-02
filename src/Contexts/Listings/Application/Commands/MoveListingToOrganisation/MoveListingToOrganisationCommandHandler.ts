@@ -30,7 +30,7 @@ export class MoveListingToOrganisationCommandHandler extends CommandHandler<Move
     const listing = await this.listings.findById(payload.listingId);
     if (!listing) return Result.fail(new NotFoundException('Listings', 'Listing not found'));
 
-    if (!(await this.collaborators.ownsOrganisation(by.data.value, payload.organisationId))) {
+    if ((await this.collaborators.permissionIn(by.data.value, payload.organisationId)) !== 'owner') {
       return Result.fail(new NotYourOrganisation());
     }
 

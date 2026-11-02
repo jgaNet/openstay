@@ -43,6 +43,7 @@ function toTerms(listing: ListingView, nightlyPrices: NightPrice[]): ListingTerm
   return {
     id: listing.id,
     hostId: listing.hostId,
+    organisationId: listing.organisationId,
     title: listing.title,
     city: listing.city,
     capacity: listing.capacity,

@@ -3,20 +3,30 @@ import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 
 import { IListingQueries } from '@Contexts/Listings/Domain/Listing/Ports/IListingQueries';
 import { NightlyPrice } from '@Contexts/Listings/Domain/Listing/ListingReadModels';
+import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 import { NightRange } from '@Contexts/Listings/Domain/Listing/NightRange';
 import { canBeSeenBy } from '@Contexts/Listings/Domain/Listing/ListingVisibility';
+import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborators';
 
 export type GetNightlyPricesQuery = { listingId: string; from: unknown; to: unknown };
 
 /**
- * The price of each night of a range at a listing, in date order. Anyone who can see the listing reads them; to anyone
- * else the listing does not exist, and the answer is the same as for an id that is not there.
+ * The price of each night of a range at a listing, in date order. Anyone who can see the listing reads them, its host and the
+ * members of its organisation included (ADR 27); to anyone else the listing does not exist, and the answer is the same as for
+ * an id that is not there.
  */
 export class GetNightlyPricesQueryHandler extends QueryHandler<
   IListingQueries,
   GetNightlyPricesQuery,
   IResult<NightlyPrice[]>
 > {
+  constructor(
+    queries: IListingQueries,
+    private readonly collaborators: ICollaborators,
+  ) {
+    super(queries);
+  }
+
   async execute(
     { listingId, from, to }: GetNightlyPricesQuery,
     context: ExecutionContext,
@@ -25,7 +35,15 @@ export class GetNightlyPricesQueryHandler extends QueryHandler<
     if (range.isFailure()) return Result.fail(range.error);
 
     const listing = await this.queries.findView(listingId);
-    if (!listing || !canBeSeenBy(listing, context.auth.subjectId)) {
+    if (!listing) return Result.fail(new NotFoundException('Listings', 'Listing not found'));
+
+    const callerId = context.auth.subjectId;
+    const memberOfItsOrganisation =
+      listing.status !== ListingStatus.PUBLISHED &&
+      callerId !== undefined &&
+      listing.organisationId !== null &&
+      (await this.collaborators.permissionIn(callerId, listing.organisationId)) !== null;
+    if (!canBeSeenBy(listing, callerId, memberOfItsOrganisation)) {
       return Result.fail(new NotFoundException('Listings', 'Listing not found'));
     }
 

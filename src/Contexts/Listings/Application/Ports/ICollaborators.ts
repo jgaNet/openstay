@@ -1,7 +1,14 @@
+/** What an account may do in an organisation: it owns it, or it is a member of it as a manager or a viewer. */
+export type OrganisationPermission = 'owner' | 'manager' | 'viewer';
+
 /**
- * Whether an account owns an organisation: the one fact Listings needs about an organisation, and Accounts' business.
- * Listings owns the question, and the answer comes from an adapter over Accounts' read model (ADR 26), as `IHosts` does (ADR 3).
+ * What an account may do in an organisation: the facts Listings needs about one, and Accounts' business. Listings owns the
+ * questions, and the answers come from an adapter over Accounts' read model (ADR 26, ADR 27), as `IHosts` does (ADR 3).
+ * Each one is read when the command or the query runs, never cached.
  */
 export interface ICollaborators {
-  ownsOrganisation(accountId: string, organisationId: string): Promise<boolean>;
+  /** What the account may do in the organisation, or null when it is in none. */
+  permissionIn(accountId: string, organisationId: string): Promise<OrganisationPermission | null>;
+  /** The organisations the account is a member of, as a manager or a viewer; its listings are read through them. */
+  organisationIdsWhereMember(accountId: string): Promise<string[]>;
 }

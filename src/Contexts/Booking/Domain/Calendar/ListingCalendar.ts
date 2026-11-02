@@ -1,4 +1,5 @@
 import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
+import { ListingCaller } from '@SharedKernel/Domain';
 
 import { NightAvailability } from './CalendarReadModels';
 import { NightsAlreadyBooked, NightsNotAvailable, NightsNotHeld, NotTheListingHost } from './CalendarExceptions';
@@ -99,9 +100,14 @@ export class ListingCalendar extends AggregateRoot {
     return this.#listingId;
   }
 
+  /** The host of the listing, or a manager of its organisation, acts on its calendar; a viewer and anyone else do not. */
+  private actsForHost(by: ListingCaller): boolean {
+    return this.#hostId.equals(by.id) || by.managesOrganisation;
+  }
+
   /** The host blocks the nights of the range. Nights already blocked stay blocked, and record nothing when none changed. */
-  block(by: Id, range: NightRange, at: Date = new Date()): IResult<undefined> {
-    if (!this.#hostId.equals(by)) return Result.fail(new NotTheListingHost());
+  block(by: ListingCaller, range: NightRange, at: Date = new Date()): IResult<undefined> {
+    if (!this.actsForHost(by)) return Result.fail(new NotTheListingHost());
     if (range.nights().some(night => this.holds(night, at))) return Result.fail(new NightsAlreadyBooked());
 
     const fresh = range.nights().filter(night => !this.#blocked.has(night));
@@ -117,8 +123,8 @@ export class ListingCalendar extends AggregateRoot {
   }
 
   /** The host frees the nights of the range. Nights not blocked stay free, and record nothing when none changed. */
-  unblock(by: Id, range: NightRange): IResult<undefined> {
-    if (!this.#hostId.equals(by)) return Result.fail(new NotTheListingHost());
+  unblock(by: ListingCaller, range: NightRange): IResult<undefined> {
+    if (!this.actsForHost(by)) return Result.fail(new NotTheListingHost());
 
     const blocked = range.nights().filter(night => this.#blocked.has(night));
     if (blocked.length === 0) return Result.ok();

@@ -9,5 +9,7 @@ import { AccountCredentials, AccountView } from '@Contexts/Accounts/Domain/Accou
  */
 export interface IAccountQueries {
   findView(id: string): Promise<AccountView | null>;
+  /** The account with this email, or null when none has it: how a member is brought in by its email. */
+  findViewByEmail(email: Email): Promise<AccountView | null>;
   findCredentials(email: Email): Promise<AccountCredentials | null>;
 }

@@ -141,8 +141,8 @@ relationships:
     mechanism: owned-port
     why: >-
       Only a host creates and changes a listing, and only Accounts knows who is a host. Listings asks in its own
-      words, through ports it owns: Hosts, and Collaborators, which says whether the caller owns the organisation a
-      listing is moved into (ADR 3, ADR 26).
+      words, through ports it owns: Hosts, and Collaborators, which says what the caller may do in the organisation a listing is in or moved
+      into, as its owner, a manager or a viewer, and which organisations an account is a member of (ADR 3, ADR 26, ADR 27).
   - upstream: Listings
     downstream: Accounts
     patterns: [customer-supplier, anti-corruption-layer]
@@ -157,7 +157,8 @@ relationships:
     mechanism: owned-port
     why: >-
       Booking needs to know who is a traveller, so that only a traveller is given a quote; that fact is Accounts', and
-      Booking asks for it through a port it owns (Travellers, Hosts), answered from Accounts' read model (ADR 6, ADR 24). Showing each
+      Booking asks for it through a port it owns (Travellers, Hosts, Collaborators), answered from Accounts' read model (ADR 6, ADR 24,
+      ADR 27): what a member may do on a listing, and so on its calendar and bookings, is read when the command or the query runs. Showing each
       party the other one's email once a stay is confirmed is Accounts' fact too, and comes with the booking through a
       port of its own (ContactDetails).
   - upstream: Listings

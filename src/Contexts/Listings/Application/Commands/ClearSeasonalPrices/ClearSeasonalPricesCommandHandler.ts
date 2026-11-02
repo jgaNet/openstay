@@ -4,12 +4,17 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { NightRange } from '@Contexts/Listings/Domain/Listing/NightRange';
 import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/IListingRepository';
+import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborators';
+import { callerOf } from '@Contexts/Listings/Application/ListingCallers';
 
 import { ClearSeasonalPricesCommandEvent } from './ClearSeasonalPricesCommandEvent';
 
 /** Clears a range of nights of the listing, when its host asks and it is not archived: those nights go back to its nightly price. */
 export class ClearSeasonalPricesCommandHandler extends CommandHandler<ClearSeasonalPricesCommandEvent> {
-  constructor(private readonly listings: IListingRepository) {
+  constructor(
+    private readonly listings: IListingRepository,
+    private readonly collaborators: ICollaborators,
+  ) {
     super();
   }
 
@@ -23,7 +28,10 @@ export class ClearSeasonalPricesCommandHandler extends CommandHandler<ClearSeaso
     const listing = await this.listings.findById(payload.listingId);
     if (!listing) return Result.fail(new NotFoundException('Listings', 'Listing not found'));
 
-    const cleared = listing.clearSeasonalPrices(by.data, range.data);
+    const cleared = listing.clearSeasonalPrices(
+      await callerOf(listing.organisationId, by.data, this.collaborators),
+      range.data,
+    );
     if (cleared.isFailure()) return cleared;
 
     const saved = await this.listings.save(listing);

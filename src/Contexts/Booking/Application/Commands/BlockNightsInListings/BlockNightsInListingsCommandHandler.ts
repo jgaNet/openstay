@@ -3,6 +3,8 @@ import { Id, IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import { ICollaborators } from '@Contexts/Booking/Application/Ports/ICollaborators';
+import { callerOf } from '@Contexts/Booking/Application/ListingCallers';
 import { ListingCalendar } from '@Contexts/Booking/Domain/Calendar/ListingCalendar';
 import { NightRange } from '@Contexts/Booking/Domain/Calendar/NightRange';
 import { NoListingNamed } from '@Contexts/Booking/Domain/Calendar/CalendarExceptions';
@@ -21,6 +23,7 @@ export class BlockNightsInListingsCommandHandler extends CommandHandler<BlockNig
   constructor(
     private readonly listings: IListingTerms,
     private readonly calendars: IListingCalendarRepository,
+    private readonly collaborators: ICollaborators,
   ) {
     super();
   }
@@ -44,7 +47,7 @@ export class BlockNightsInListingsCommandHandler extends CommandHandler<BlockNig
         (await this.calendars.findByListing(listingId)) ??
         ListingCalendar.create({ listingId, hostId: new Id(listing.hostId) });
 
-      const blocked = calendar.block(by.data, range.data);
+      const blocked = calendar.block(await callerOf(listing.organisationId, by.data, this.collaborators), range.data);
       if (blocked.isFailure()) return blocked;
       changed.push(calendar);
     }

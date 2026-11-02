@@ -137,28 +137,34 @@ describe('Booking', () => {
   it('is accepted by the host while it waits, and confirmed; the host decides only while it waits', () => {
     const booking = made(onRequest);
     booking.pullDomainEvents();
-    expect(booking.accept(host, new Date(at.getTime() + 1000)).isSuccess()).toBe(true);
+    expect(booking.accept({ id: host, managesOrganisation: false }, new Date(at.getTime() + 1000)).isSuccess()).toBe(
+      true,
+    );
     expect(booking.toSnapshot()).toMatchObject({ status: 'confirmed', expiresAt: null });
     expect(booking.pullDomainEvents().map(event => event.constructor.name)).toEqual(['BookingRequestAcceptedEvent']);
-    expect(booking.decline(host, new Date(at.getTime() + 2000)).error).toBeInstanceOf(BookingNotRequested);
+    expect(
+      booking.decline({ id: host, managesOrganisation: false }, new Date(at.getTime() + 2000)).error,
+    ).toBeInstanceOf(BookingNotRequested);
   });
 
   it('is declined by the host while it waits', () => {
     const booking = made(onRequest);
     booking.pullDomainEvents();
-    expect(booking.decline(host, at).isSuccess()).toBe(true);
+    expect(booking.decline({ id: host, managesOrganisation: false }, at).isSuccess()).toBe(true);
     expect(booking.toSnapshot().status).toBe('declined');
     expect(booking.pullDomainEvents().map(event => event.constructor.name)).toEqual(['BookingDeclinedEvent']);
   });
 
   it('is decided only by the host of its listing, and never once it expired', () => {
     const booking = made(onRequest);
-    expect(booking.accept(traveller, at).error).toBeInstanceOf(NotTheBookingHost);
-    expect(booking.decline(new Id('other'), at).error).toBeInstanceOf(NotTheBookingHost);
+    expect(booking.accept({ id: traveller, managesOrganisation: false }, at).error).toBeInstanceOf(NotTheBookingHost);
+    expect(booking.decline({ id: new Id('other'), managesOrganisation: false }, at).error).toBeInstanceOf(
+      NotTheBookingHost,
+    );
 
     const late = new Date(at.getTime() + DAY * 1000);
-    expect(booking.accept(host, late).error).toBeInstanceOf(RequestExpired);
-    expect(booking.decline(host, late).error).toBeInstanceOf(RequestExpired);
+    expect(booking.accept({ id: host, managesOrganisation: false }, late).error).toBeInstanceOf(RequestExpired);
+    expect(booking.decline({ id: host, managesOrganisation: false }, late).error).toBeInstanceOf(RequestExpired);
   });
 
   it('is expired by the sweep once its time has passed, and not before', () => {
@@ -169,7 +175,7 @@ describe('Booking', () => {
     expect(booking.expire(new Date(at.getTime() + DAY * 1000)).isSuccess()).toBe(true);
     expect(booking.toSnapshot().status).toBe('expired');
     expect(booking.pullDomainEvents().map(event => event.constructor.name)).toEqual(['BookingRequestExpiredEvent']);
-    expect(booking.accept(host, at).error).toBeInstanceOf(BookingNotRequested);
+    expect(booking.accept({ id: host, managesOrganisation: false }, at).error).toBeInstanceOf(BookingNotRequested);
   });
 
   it('accepts a key of 1 to 255 characters only', () => {
@@ -188,7 +194,7 @@ describe('A confirmed booking is cancelled once, by its traveller or its host', 
   it('is cancelled by its traveller, who is told what is refundable, and records it', () => {
     const booking = confirmed();
     booking.pullDomainEvents();
-    expect(booking.cancel(traveller, at).isSuccess()).toBe(true);
+    expect(booking.cancel({ id: traveller, managesOrganisation: false }, at).isSuccess()).toBe(true);
 
     expect(booking.toSnapshot()).toMatchObject({
       status: 'cancelled',
@@ -200,7 +206,7 @@ describe('A confirmed booking is cancelled once, by its traveller or its host', 
 
   it('is cancelled by the host of its listing, and everything is refundable', () => {
     const booking = confirmed();
-    expect(booking.cancel(host, at).isSuccess()).toBe(true);
+    expect(booking.cancel({ id: host, managesOrganisation: false }, at).isSuccess()).toBe(true);
     expect(booking.toSnapshot().cancellation).toEqual({
       by: 'host',
       at: at.toISOString(),
@@ -210,26 +216,26 @@ describe('A confirmed booking is cancelled once, by its traveller or its host', 
 
   it('is refused for anyone who is neither its traveller nor its host', () => {
     const booking = confirmed();
-    expect(booking.cancel(stranger, at).error).toBeInstanceOf(NotABookingParty);
+    expect(booking.cancel({ id: stranger, managesOrganisation: false }, at).error).toBeInstanceOf(NotABookingParty);
     expect(booking.toSnapshot().status).toBe('confirmed');
   });
 
   it('is cancelled once only: a second cancellation is refused and changes nothing', () => {
     const booking = confirmed();
-    booking.cancel(traveller, at);
+    booking.cancel({ id: traveller, managesOrganisation: false }, at);
     const once = booking.toSnapshot();
-    expect(booking.cancel(host, at).error).toBeInstanceOf(BookingNotConfirmed);
+    expect(booking.cancel({ id: host, managesOrganisation: false }, at).error).toBeInstanceOf(BookingNotConfirmed);
     expect(booking.toSnapshot()).toEqual(once);
   });
 
   it('is refused for a request still waiting for its host', () => {
     const request = made(onRequest);
-    expect(request.cancel(traveller, at).error).toBeInstanceOf(BookingNotConfirmed);
+    expect(request.cancel({ id: traveller, managesOrganisation: false }, at).error).toBeInstanceOf(BookingNotConfirmed);
   });
 
   it('keeps the cancellation it was stored with, and records nothing when rebuilt', () => {
     const booking = confirmed();
-    booking.cancel(traveller, at);
+    booking.cancel({ id: traveller, managesOrganisation: false }, at);
     const rebuilt = Booking.fromSnapshot({ ...booking.toSnapshot(), version: 2 });
     expect(rebuilt.pullDomainEvents()).toEqual([]);
     expect(rebuilt.toSnapshot().cancellation).toEqual(booking.toSnapshot().cancellation);
@@ -313,7 +319,7 @@ describe("A change of a confirmed booking's dates", () => {
     ).toBeInstanceOf(BookingDatesNotChangeable);
 
     const cancelled = confirmed();
-    cancelled.cancel(traveller, at);
+    cancelled.cancel({ id: traveller, managesOrganisation: false }, at);
     expect(
       cancelled.changeDates({ by: traveller, checkIn: '2027-03-10', checkOut: '2027-03-12', lines: [], at }).error,
     ).toBeInstanceOf(BookingDatesNotChangeable);

@@ -4,12 +4,17 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { BookingWindow } from '@Contexts/Listings/Domain/Listing/BookingWindow';
 import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/IListingRepository';
+import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborators';
+import { callerOf } from '@Contexts/Listings/Application/ListingCallers';
 
 import { SetBookingWindowCommandEvent } from './SetBookingWindowCommandEvent';
 
 /** Sets the booking window of the listing, when its host asks and it is not archived. */
 export class SetBookingWindowCommandHandler extends CommandHandler<SetBookingWindowCommandEvent> {
-  constructor(private readonly listings: IListingRepository) {
+  constructor(
+    private readonly listings: IListingRepository,
+    private readonly collaborators: ICollaborators,
+  ) {
     super();
   }
 
@@ -26,7 +31,10 @@ export class SetBookingWindowCommandHandler extends CommandHandler<SetBookingWin
     const listing = await this.listings.findById(payload.listingId);
     if (!listing) return Result.fail(new NotFoundException('Listings', 'Listing not found'));
 
-    const set = listing.setBookingWindow(by.data, window.data);
+    const set = listing.setBookingWindow(
+      await callerOf(listing.organisationId, by.data, this.collaborators),
+      window.data,
+    );
     if (set.isFailure()) return set;
 
     const saved = await this.listings.save(listing);

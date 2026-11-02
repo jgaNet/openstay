@@ -6,7 +6,7 @@ import { IOrganisationQueries } from '@Contexts/Accounts/Domain/Organisation/Por
 import { OrganisationView } from '@Contexts/Accounts/Domain/Organisation/OrganisationReadModels';
 import { IOrganisationListings } from '@Contexts/Accounts/Application/Ports/IOrganisationListings';
 
-/** The organisations a signed-in account owns, the most recently created first, each with its listings. */
+/** The organisations a signed-in account owns, the most recently created first, each with its listings and its members. */
 export class GetMyOrganisationsQueryHandler extends QueryHandler<
   IOrganisationQueries,
   void,
@@ -28,6 +28,7 @@ export class GetMyOrganisationsQueryHandler extends QueryHandler<
       organisations.map(async organisation => ({
         ...organisation,
         listingIds: await this.listings.listingIdsOf(organisation.id),
+        members: await this.queries.findMembers(organisation.id),
       })),
     );
     return Result.ok(views);

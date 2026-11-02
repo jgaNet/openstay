@@ -36,6 +36,11 @@ export interface IListingQueries {
   /** The host's listings in every state, the most recently created first. */
   findByHost(hostId: string): Promise<ListingView[]>;
   /**
+   * The host's listings and the listings of the organisations given, each once, in every state, the most recently created
+   * first: what an account reads of its own, and of the organisations it is a member of.
+   */
+  findByHostOrOrganisations(hostId: string, organisationIds: string[]): Promise<ListingView[]>;
+  /**
    * The published listings of the place (a city, whatever its case, and an area, its edges inclusive; a listing with
    * no location is never in an area) that take that many guests and pass the filters, in the stated order: the lowest
    * nightly price first, then the listing first published, then by id. The same for everyone. The filters and the

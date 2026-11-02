@@ -32,13 +32,17 @@ describe('A booking mode', () => {
     listing.pullDomainEvents();
 
     const requested = BookingMode.create('request').data as BookingMode;
-    expect(listing.setBookingMode(host, requested).isSuccess()).toBe(true);
+    expect(listing.setBookingMode({ id: host, managesOrganisation: false }, requested).isSuccess()).toBe(true);
     expect(listing.toSnapshot().bookingMode).toBe('request');
     expect(listing.pullDomainEvents().map(event => event.constructor.name)).toEqual(['BookingModeSetEvent']);
 
-    expect(listing.setBookingMode(new Id('someone'), requested).error).toBeInstanceOf(NotYourListing);
+    expect(
+      listing.setBookingMode({ id: new Id('someone'), managesOrganisation: false }, requested).error,
+    ).toBeInstanceOf(NotYourListing);
 
-    listing.archive(host);
-    expect(listing.setBookingMode(host, BookingMode.unset()).error).toBeInstanceOf(ListingIsArchived);
+    listing.archive({ id: host, managesOrganisation: false });
+    expect(listing.setBookingMode({ id: host, managesOrganisation: false }, BookingMode.unset()).error).toBeInstanceOf(
+      ListingIsArchived,
+    );
   });
 });

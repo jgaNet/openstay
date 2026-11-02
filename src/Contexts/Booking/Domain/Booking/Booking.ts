@@ -1,4 +1,5 @@
 import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
+import { ListingCaller } from '@SharedKernel/Domain';
 
 import { Quote } from '@Contexts/Booking/Domain/Quote/Quote';
 import { HouseRules, QuoteLine, totalOf } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
@@ -212,23 +213,23 @@ export class Booking extends AggregateRoot {
   }
 
   /** The host of the listing accepts a request waiting for them: the booking is confirmed. Refused once it expired. */
-  accept(by: Id, at: Date = new Date()): IResult<undefined> {
+  accept(by: ListingCaller, at: Date = new Date()): IResult<undefined> {
     const waiting = this.waitingFor(by, at);
     if (waiting.isFailure()) return waiting;
 
     this.#snapshot = { ...this.#snapshot, status: 'confirmed', expiresAt: null };
-    this.#changes.push({ status: 'confirmed', by: by.value, at: at.toISOString() });
+    this.#changes.push({ status: 'confirmed', by: by.id.value, at: at.toISOString() });
     this.record(BookingRequestAcceptedEvent.set({ bookingId: this._id.value, listingId: this.listingId }));
     return Result.ok();
   }
 
   /** The host of the listing declines a request waiting for them: the booking is declined, and its nights are freed. */
-  decline(by: Id, at: Date = new Date()): IResult<undefined> {
+  decline(by: ListingCaller, at: Date = new Date()): IResult<undefined> {
     const waiting = this.waitingFor(by, at);
     if (waiting.isFailure()) return waiting;
 
     this.#snapshot = { ...this.#snapshot, status: 'declined', expiresAt: null };
-    this.#changes.push({ status: 'declined', by: by.value, at: at.toISOString() });
+    this.#changes.push({ status: 'declined', by: by.id.value, at: at.toISOString() });
     this.record(BookingDeclinedEvent.set({ bookingId: this._id.value, listingId: this.listingId }));
     return Result.ok();
   }
@@ -239,9 +240,13 @@ export class Booking extends AggregateRoot {
    * counted from `at`; the refund is owed, never paid. Records `BookingCancelled`; its nights are freed by the calendar,
    * in the same transaction.
    */
-  cancel(by: Id, at: Date = new Date()): IResult<undefined> {
+  cancel(by: ListingCaller, at: Date = new Date()): IResult<undefined> {
     const who: CancelledBy | null =
-      this.#snapshot.hostId === by.value ? 'host' : this.#snapshot.travellerId === by.value ? 'traveller' : null;
+      this.#snapshot.travellerId === by.id.value
+        ? 'traveller'
+        : this.#snapshot.hostId === by.id.value || by.managesOrganisation
+          ? 'host'
+          : null;
     if (who === null) return Result.fail(new NotABookingParty());
     if (this.#snapshot.status !== 'confirmed') return Result.fail(new BookingNotConfirmed(this.#snapshot.status));
 
@@ -257,7 +262,7 @@ export class Booking extends AggregateRoot {
       status: 'cancelled',
       cancellation: { by: who, at: at.toISOString(), refundable },
     };
-    this.#changes.push({ status: 'cancelled', by: by.value, at: at.toISOString() });
+    this.#changes.push({ status: 'cancelled', by: by.id.value, at: at.toISOString() });
     this.record(
       BookingCancelledEvent.set({
         bookingId: this._id.value,
@@ -344,8 +349,13 @@ export class Booking extends AggregateRoot {
   }
 
   /** Only the host of the listing decides, and only a request still waiting for its decision, in time. */
-  private waitingFor(by: Id, at: Date): IResult<undefined> {
-    if (this.#snapshot.hostId !== by.value) return Result.fail(new NotTheBookingHost());
+  private waitingFor(by: ListingCaller, at: Date): IResult<undefined> {
+    if (
+      this.#snapshot.travellerId === by.id.value ||
+      (this.#snapshot.hostId !== by.id.value && !by.managesOrganisation)
+    ) {
+      return Result.fail(new NotTheBookingHost());
+    }
     if (this.#snapshot.status !== 'requested') return Result.fail(new BookingNotRequested(this.#snapshot.status));
     if (this.statusAt(at) === 'expired') {
       return Result.fail(new RequestExpired(this.#snapshot.expiresAt as string));
