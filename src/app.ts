@@ -5,6 +5,10 @@ import { registerAccountRoutes } from './accounts/accounts.routes';
 import { BookingStore } from './bookings/booking-store';
 import { registerBookingRoutes } from './bookings/bookings.routes';
 import { openDatabase } from './database';
+import { PaymentProvider } from './payments/payment-provider';
+import { PayoutAccountStore } from './payments/payout-account-store';
+import { registerPayoutAccountRoutes } from './payments/payout-accounts.routes';
+import { registerPaymentWebhookRoutes } from './payments/webhook.routes';
 import { FavouriteStore } from './favourites/favourite-store';
 import { registerFavouriteRoutes } from './favourites/favourites.routes';
 import { HoldStore } from './holds/hold-store';
@@ -44,7 +48,11 @@ export interface Application {
  * is valid for `quoteTtlSeconds` seconds (`QUOTE_TTL_SECONDS`, or 1800). A request waits for its host for
  * `bookingRequestTtlSeconds` seconds (`BOOKING_REQUEST_TTL_SECONDS`, or 86400). Each new booking tells its host through
  * the notification service at `notifyUrl` (`NOTIFY_URL`), until the service accepts it; without one, nothing is sent.
- * A hold keeps its nights for `holdTtlSeconds` seconds (`HOLD_TTL_SECONDS`, or 900).
+ * A hold keeps its nights for `holdTtlSeconds` seconds (`HOLD_TTL_SECONDS`, or 900). Money goes through the payment
+ * provider at `paymentProviderUrl` (`PAYMENT_PROVIDER_URL`), with the key `paymentProviderKey` (`PAYMENT_PROVIDER_KEY`,
+ * required with a URL). Without a URL the application starts, and what needs the provider is refused. The provider's
+ * webhooks at `/payments/webhook` are checked with `paymentWebhookSecret` (`PAYMENT_WEBHOOK_SECRET`); without one, none
+ * is accepted.
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
@@ -54,6 +62,9 @@ export async function createApplication({
   bookingRequestTtlSeconds = Number(process.env.BOOKING_REQUEST_TTL_SECONDS || 86400),
   notifyUrl = process.env.NOTIFY_URL || undefined,
   holdTtlSeconds = Number(process.env.HOLD_TTL_SECONDS || 900),
+  paymentProviderUrl = process.env.PAYMENT_PROVIDER_URL || undefined,
+  paymentProviderKey = process.env.PAYMENT_PROVIDER_KEY || undefined,
+  paymentWebhookSecret = process.env.PAYMENT_WEBHOOK_SECRET || undefined,
 }: {
   apiPrefix?: string;
   port?: number;
@@ -62,6 +73,9 @@ export async function createApplication({
   bookingRequestTtlSeconds?: number;
   notifyUrl?: string;
   holdTtlSeconds?: number;
+  paymentProviderUrl?: string;
+  paymentProviderKey?: string;
+  paymentWebhookSecret?: string;
 } = {}): Promise<Application> {
   if (!Number.isInteger(quoteTtlSeconds) || quoteTtlSeconds < 1) {
     throw new Error(`QUOTE_TTL_SECONDS must be a whole number of seconds, at least 1 (got ${quoteTtlSeconds})`);
@@ -77,6 +91,12 @@ export async function createApplication({
   if (notifyUrl !== undefined && !isHttpUrl(notifyUrl)) {
     throw new Error(`NOTIFY_URL must be an http or https URL (got ${notifyUrl})`);
   }
+  if (paymentProviderUrl !== undefined && !isHttpUrl(paymentProviderUrl)) {
+    throw new Error(`PAYMENT_PROVIDER_URL must be an http or https URL (got ${paymentProviderUrl})`);
+  }
+  if (paymentProviderUrl !== undefined && paymentProviderKey === undefined) {
+    throw new Error('PAYMENT_PROVIDER_KEY must be set when PAYMENT_PROVIDER_URL is');
+  }
   const db = openDatabase(databasePath);
   const accounts = new AccountStore(db);
   const listings = new ListingStore(db);
@@ -86,6 +106,11 @@ export async function createApplication({
   const holds = new HoldStore(db);
   const organisations = new OrganisationStore(db);
   const notices = new NoticeSender(new NoticeStore(db), notifyUrl);
+  const payouts = new PayoutAccountStore(db);
+  const provider =
+    paymentProviderUrl === undefined || paymentProviderKey === undefined
+      ? undefined
+      : new PaymentProvider(paymentProviderUrl, paymentProviderKey);
 
   const server = Fastify();
   server.addHook('onClose', async () => {
@@ -114,6 +139,8 @@ export async function createApplication({
       registerHoldRoutes(api, holds, listings, accounts, holdTtlSeconds);
       registerHostRoutes(api, bookings, listings, accounts);
       registerOrganisationRoutes(api, organisations, listings, accounts);
+      registerPayoutAccountRoutes(api, payouts, provider, accounts);
+      await registerPaymentWebhookRoutes(api, payouts, paymentWebhookSecret);
     },
     { prefix: `/${apiPrefix}` },
   );

@@ -218,6 +218,15 @@ export function openDatabase(path: string): DatabaseSync {
     );
     CREATE INDEX IF NOT EXISTS holds_by_listing ON holds (listing_id, check_in);
     CREATE INDEX IF NOT EXISTS holds_by_traveller ON holds (traveller_id, created_at);
+    -- A host's payout account with the payment provider: one per host, opened once and kept. Its status is what the
+    -- provider last said by a webhook, and starts pending.
+    CREATE TABLE IF NOT EXISTS payout_accounts (
+      id TEXT PRIMARY KEY,
+      host_id TEXT NOT NULL UNIQUE REFERENCES accounts(id),
+      status TEXT NOT NULL CHECK (status IN ('pending', 'enabled', 'disabled')),
+      onboarding_url TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
   `);
   // A database made before a listing column existed gets the column. A listing made before `published_at` keeps a
   // null there, read as `created_at`; one made before the stay limits takes the defaults, 1 and 365 nights; one made

@@ -1,0 +1,77 @@
+/** Where a payout account stands at the provider: `pending` until the provider says it is `enabled` or `disabled`. */
+export const PAYOUT_STATUSES = ['pending', 'enabled', 'disabled'] as const;
+export type PayoutStatus = (typeof PAYOUT_STATUSES)[number];
+
+/** The account the provider opened, as it answered. */
+export interface ProviderAccount {
+  readonly id: string;
+  readonly status: PayoutStatus;
+  readonly onboardingUrl: string;
+}
+
+/** Thrown when the provider did not open the account: it failed, did not answer in time, or answered with no account. */
+export class ProviderError extends Error {}
+
+/** How long the provider has to answer one request before that counts as a failure. */
+export const PROVIDER_ANSWER_TIMEOUT_MS = 10_000;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isPayoutStatus(value: unknown): value is PayoutStatus {
+  return (PAYOUT_STATUSES as readonly unknown[]).includes(value);
+}
+
+/** The payment provider's API, at `url`, with the key `key` as the bearer token of every request. */
+export class PaymentProvider {
+  private readonly url: string;
+
+  constructor(
+    url: string,
+    private readonly key: string,
+  ) {
+    this.url = url.replace(/\/+$/, '');
+  }
+
+  /**
+   * Asks the provider to open an account for `reference`, which the provider gives back and never mixes up. The same
+   * `idempotencyKey` sent again gets the account opened first, not a second one.
+   */
+  async openAccount(reference: string, idempotencyKey: string): Promise<ProviderAccount> {
+    let response: Response;
+    try {
+      response = await fetch(`${this.url}/accounts`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${this.key}`,
+          'content-type': 'application/json',
+          'idempotency-key': idempotencyKey,
+        },
+        body: JSON.stringify({ reference }),
+        signal: AbortSignal.timeout(PROVIDER_ANSWER_TIMEOUT_MS),
+      });
+    } catch {
+      throw new ProviderError('the payment provider did not answer');
+    }
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new ProviderError(`the payment provider answered ${response.status}`);
+    }
+    let answer: unknown;
+    try {
+      answer = await response.json();
+    } catch {
+      throw new ProviderError('the payment provider answered with something that is not JSON');
+    }
+    if (
+      !isRecord(answer) ||
+      typeof answer.id !== 'string' ||
+      !isPayoutStatus(answer.status) ||
+      typeof answer.onboardingUrl !== 'string'
+    ) {
+      throw new ProviderError('the payment provider answered without an account');
+    }
+    return { id: answer.id, status: answer.status, onboardingUrl: answer.onboardingUrl };
+  }
+}
