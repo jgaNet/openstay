@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { DAY_MS, dayOf } from '../dates';
-import { checkRange, nightsOf } from '../listings/calendar';
+import { checkRange, nightsOf, NightRange } from '../listings/calendar';
 import { CancellationPolicy, Listings } from '../listings/listings';
 import { Refusal } from '../errors';
 import { HouseRules } from '../listings/house-rules';
@@ -375,8 +375,38 @@ export class Bookings {
     if (!row) {
       throw new Refusal(404, 'there is no such booking');
     }
-    const booking = toBooking(row, Date.now());
-    // Only a confirmed booking, or one cancelled after it was confirmed, shows the other party's email.
+    return this.withContact(row, viewerId, toBooking(row, Date.now()));
+  }
+
+  /**
+   * The requested and confirmed bookings of a host's listings, of any state of the listing, whose stay shares a night
+   * with a checked range of nights. Ordered by check-in date, then listing id, then booking id. Each reads as `get`
+   * gives it to its host. A request whose time has passed is ended first, so it is not among them.
+   */
+  hostedBetween(hostId: string, range: NightRange): Booking[] {
+    return inTransaction(
+      this.database,
+      () => {
+        const now = Date.now();
+        expireRequests(this.database, now);
+        const rows = this.database
+          .prepare(
+            `SELECT * FROM bookings
+              WHERE host_id = ? AND status IN ('requested', 'confirmed') AND check_in < ? AND check_out > ?
+              ORDER BY check_in ASC, listing_id ASC, id ASC`,
+          )
+          .all(hostId, range.to, range.from) as unknown as Row[];
+        return rows.map(row => this.withContact(row, hostId, toBooking(row, now)));
+      },
+      'IMMEDIATE',
+    );
+  }
+
+  /**
+   * Adds the other party's email to a booking as `viewerId` reads it. Only a confirmed booking, or one cancelled after it
+   * was confirmed, shows that email; any other booking is returned as it is.
+   */
+  private withContact(row: Row, viewerId: string, booking: Booking): Booking {
     if (booking.status !== 'confirmed' && booking.status !== 'cancelled') {
       return booking;
     }

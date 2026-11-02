@@ -9,6 +9,8 @@ import { Favourites } from './favourites/favourites';
 import { favouriteRoutes } from './favourites/routes';
 import { checkHoldTtl, DEFAULT_HOLD_TTL_SECONDS, Holds } from './holds/holds';
 import { holdRoutes } from './holds/routes';
+import { HostDashboard } from './hosts/dashboard';
+import { hostRoutes } from './hosts/routes';
 import { Listings } from './listings/listings';
 import { listingRoutes } from './listings/routes';
 import { checkNotifyUrl, Notices } from './notices/notices';
@@ -67,6 +69,7 @@ export async function createApplication({
   const bookings = new Bookings(database, listings, quotes, notices, bookingRequestTtlSeconds);
   const favourites = new Favourites(database, listings);
   const holds = new Holds(database, listings, holdTtlSeconds);
+  const dashboard = new HostDashboard(database, bookings);
   // Senders finish before the database closes, so no notice is written to a closed database.
   server.addHook('onClose', async () => {
     await notices.stop();
@@ -81,6 +84,7 @@ export async function createApplication({
       await routes.register(bookingRoutes, { accounts, listings, bookings });
       await routes.register(favouriteRoutes, { accounts, favourites });
       await routes.register(holdRoutes, { accounts, holds });
+      await routes.register(hostRoutes, { accounts, dashboard });
     },
     { prefix: `/${apiPrefix}` },
   );
