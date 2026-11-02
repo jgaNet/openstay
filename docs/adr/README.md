@@ -34,6 +34,8 @@ why, what it costs, and when to revisit it.
 | [28](0028-an-organisation-s-members-act-on-its-listings-through-a-collaborators-port-in-each-context.md) | An organisation's members are held in Accounts; Listings and Booking ask what a member may do through a Collaborators port they own, and a manager acts through an `actsForHost` fact the aggregate checks |
 | [29](0029-a-booking-keeps-every-version-of-its-conditions-and-a-traveller-lists-their-quotes.md) | A booking keeps every version of its conditions as its own rows, written in its save, and a traveller lists their quotes by a query that decides validity at a time |
 | [30](0030-the-j4-session-payments-and-pricing.md) | Money becomes a context, and pricing will |
+| [31](0031-a-host-opens-a-payout-account-with-the-provider-and-only-the-provider-enables-it.md) | A host opens a payout account with the provider, and only the provider enables it |
+| [32](0032-a-confirmed-booking-is-paid-through-the-provider-and-the-provider-says-so.md) | A confirmed booking is paid through the provider, and the provider says so |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

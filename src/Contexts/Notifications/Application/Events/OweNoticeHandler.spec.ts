@@ -22,7 +22,12 @@ describe('OweNoticeHandler', () => {
       auth: {},
       eventBus: new InMemoryEventBus({ eventEmitter: new EventEmitter() }),
     });
-    const confirmed = BookingConfirmedIntegrationEvent.set({ bookingId: 'b-1', hostId: 'ines' });
+    const confirmed = BookingConfirmedIntegrationEvent.set({
+      bookingId: 'b-1',
+      hostId: 'ines',
+      travellerId: 'tom',
+      total: 42000,
+    });
 
     expect(await deliveries.hasNoticeFor('b-1')).toBe(false);
     expect((await handler.execute(confirmed, context)).isSuccess()).toBe(true);

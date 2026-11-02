@@ -68,6 +68,17 @@ export class BookingNotConfirmed extends Exception {
   }
 }
 
+/** A booking whose payment is under way or paid keeps its dates: the payment was asked for the total they give (ADR 32). */
+export class DatesLockedByPayment extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'DatesLockedByPayment',
+      message: 'The dates of a booking cannot change once its payment is under way or paid',
+    });
+  }
+}
+
 export class NotTheTravellerOfBooking extends Exception {
   constructor() {
     super({

@@ -29,6 +29,7 @@ function confirmed(overrides: Partial<BookingSnapshot> = {}): Booking {
     expiresAt: null,
     cancellation: null,
     refundOwed: false,
+    paid: false,
     idempotencyKey: null,
     createdAt: '2026-11-01T00:00:00.000Z',
     version: 2,

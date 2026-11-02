@@ -6,6 +6,7 @@ import {
   BookingDatesChangedEvent,
   BookingDeclinedEvent,
   BookingFactPayload,
+  BookingMarkedPaidEvent,
   BookingRequestAcceptedEvent,
   BookingRequestedEvent,
   BookingRequestExpiredEvent,
@@ -13,6 +14,7 @@ import {
 import {
   BookingNotConfirmed,
   BookingNotWaiting,
+  DatesLockedByPayment,
   ListingNoLongerPublished,
   NotPartyToBooking,
   NotTheHostOfBooking,
@@ -66,6 +68,8 @@ export interface BookingSnapshot {
   expiresAt: string | null;
   cancellation: Cancellation | null;
   refundOwed: boolean;
+  /** The provider confirmed the payment of the booking's total (ADR 32). */
+  paid: boolean;
   idempotencyKey: string | null;
   createdAt: string;
   version: number;
@@ -159,6 +163,8 @@ export class Booking extends AggregateRoot {
   #expiresAt: string | null;
   #cancellation: Cancellation | null;
   #refundOwed: boolean;
+  /** Whether the provider confirmed the payment of the total: a fact of its own, not a status (ADR 32). */
+  #paid: boolean;
   /** The changes of state made since the booking was read, not yet kept by the store (ADR 10). */
   #changes: StatusChange[] = [];
   /** The versions of conditions made since the booking was read, not yet kept by the store (ADR 29). */
@@ -184,6 +190,7 @@ export class Booking extends AggregateRoot {
     this.#expiresAt = state.expiresAt;
     this.#cancellation = state.cancellation;
     this.#refundOwed = state.refundOwed;
+    this.#paid = state.paid;
   }
 
   /**
@@ -227,6 +234,7 @@ export class Booking extends AggregateRoot {
       expiresAt: waits ? new Date(Date.parse(at) + requestTtlSeconds * 1000).toISOString() : null,
       cancellation: null,
       refundOwed: false,
+      paid: false,
       idempotencyKey,
       createdAt: at,
     });
@@ -237,7 +245,7 @@ export class Booking extends AggregateRoot {
         BookingRequestedEvent.set({ ...booking.fact(), quoteId: booking.quoteId, expiresAt: booking.expiresAt }),
       );
     } else {
-      booking.record(BookingConfirmedEvent.set({ ...booking.fact(), quoteId: booking.quoteId }));
+      booking.record(BookingConfirmedEvent.set({ ...booking.fact(), quoteId: booking.quoteId, total: booking.total }));
     }
     return Result.ok(booking);
   }
@@ -277,6 +285,11 @@ export class Booking extends AggregateRoot {
   }
 
   /** When a request waiting for its host stops waiting; null once the booking is decided, or was never a request. */
+  /** Whether the provider confirmed the payment of the total (ADR 32). */
+  get paid(): boolean {
+    return this.#paid;
+  }
+
   get expiresAt(): string | null {
     return this.#expiresAt;
   }
@@ -336,14 +349,18 @@ export class Booking extends AggregateRoot {
   changeDates({
     actorId,
     quote,
+    paymentStarted = false,
     at = new Date().toISOString(),
   }: {
     actorId: string;
     quote: Quote;
+    /** Whether a payment of the total is under way at the provider: the handler reads it from Payments (ADR 32). */
+    paymentStarted?: boolean;
     at?: string;
   }): IResult<unknown> {
     if (actorId !== this.travellerId) return Result.fail(new NotTheTravellerOfBooking());
     if (this.#status !== 'confirmed') return Result.fail(new BookingNotConfirmed());
+    if (this.#paid || paymentStarted) return Result.fail(new DatesLockedByPayment());
 
     this.#checkIn = quote.checkIn;
     this.#checkOut = quote.checkOut;
@@ -379,7 +396,18 @@ export class Booking extends AggregateRoot {
     this.#status = 'confirmed';
     this.#expiresAt = null;
     this.changeTo('confirmed', actorId, at);
-    this.record(BookingRequestAcceptedEvent.set(this.fact()));
+    this.record(BookingRequestAcceptedEvent.set({ ...this.fact(), total: this.#total }));
+    return Result.ok();
+  }
+
+  /**
+   * The provider confirmed the payment of the total: the booking is paid, once. Its status does not change, and a paid booking
+   * stays paid whatever is confirmed again (ADR 32).
+   */
+  markPaid(): IResult<unknown> {
+    if (this.#paid) return Result.ok();
+    this.#paid = true;
+    this.record(BookingMarkedPaidEvent.set(this.fact()));
     return Result.ok();
   }
 
@@ -458,6 +486,7 @@ export class Booking extends AggregateRoot {
       expiresAt: this.#expiresAt,
       cancellation: this.cancellation,
       refundOwed: this.#refundOwed,
+      paid: this.#paid,
       idempotencyKey: this.idempotencyKey,
       createdAt: this.createdAt,
       version: this.version,

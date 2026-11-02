@@ -15,6 +15,8 @@ export interface BookingFactPayload {
  */
 export interface BookingConfirmedPayload extends BookingFactPayload {
   quoteId: string;
+  /** What the traveller owes for the stay, in cents: the total of the quote (ADR 32). */
+  total: number;
 }
 
 export class BookingConfirmedEvent extends DomainEvent<BookingConfirmedPayload> {}
@@ -30,8 +32,17 @@ export interface BookingRequestedPayload extends BookingFactPayload {
 
 export class BookingRequestedEvent extends DomainEvent<BookingRequestedPayload> {}
 
-/** The host accepted a request: the booking is confirmed, and its nights are its own (ADR 8). */
-export class BookingRequestAcceptedEvent extends DomainEvent<BookingFactPayload> {}
+/**
+ * The host accepted a request: the booking is confirmed, and its nights are its own (ADR 8). It carries the total the traveller
+ * owes from now, as a confirmed booking does (ADR 32).
+ */
+export class BookingRequestAcceptedEvent extends DomainEvent<BookingFactPayload & { total: number }> {}
+
+/**
+ * The provider confirmed the payment of a confirmed booking: the booking is paid. Its status does not change, and nothing is
+ * told to the host (ADR 32).
+ */
+export class BookingMarkedPaidEvent extends DomainEvent<BookingFactPayload> {}
 
 /** The host declined a request: the booking is declined, and its nights are free again (ADR 8). */
 export class BookingDeclinedEvent extends DomainEvent<BookingFactPayload> {}

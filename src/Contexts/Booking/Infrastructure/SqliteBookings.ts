@@ -39,6 +39,7 @@ type BookingRow = {
   cancelled_at: string | null;
   refundable: number | null;
   refund_owed: number;
+  paid: number;
   idempotency_key: string | null;
   created_at: string;
   version: number;
@@ -61,7 +62,7 @@ type ConditionsRow = {
 
 const COLUMNS = `id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, nights, lines, total,
   cancellation_policy, status, expires_at, cancelled_by, cancelled_at, refundable, refund_owed, idempotency_key,
-  created_at, version, house_rules`;
+  created_at, version, house_rules, paid`;
 
 /**
  * The bookings in the application's database: one row per booking, saved over the version it was read at (ADR 8), and one row per
@@ -96,6 +97,7 @@ export class SqliteBookings implements IBookings, IBookingQueries {
         created_at TEXT NOT NULL,
         version INTEGER NOT NULL DEFAULT 1,
         house_rules TEXT NOT NULL DEFAULT '${JSON.stringify(DEFAULT_HOUSE_RULES)}',
+        paid INTEGER NOT NULL DEFAULT 0,
         UNIQUE (traveller_id, idempotency_key)
       );
       CREATE INDEX IF NOT EXISTS bookings_by_traveller ON bookings (traveller_id);
@@ -143,6 +145,9 @@ export class SqliteBookings implements IBookings, IBookingQueries {
         `ALTER TABLE bookings ADD COLUMN house_rules TEXT NOT NULL DEFAULT '${JSON.stringify(DEFAULT_HOUSE_RULES)}';`,
       );
     }
+
+    // A booking made before payments existed is not paid (ADR 32).
+    if (!columns.includes('paid')) connection.exec('ALTER TABLE bookings ADD COLUMN paid INTEGER NOT NULL DEFAULT 0;');
 
     // A booking made before its history was kept has no history: it gets one entry, the state it is in now, so that its history
     // starts from there (ADR 10). The time is the one the database knows: a cancellation's, or else the creation's; who acted is the
@@ -214,7 +219,7 @@ export class SqliteBookings implements IBookings, IBookingQueries {
     try {
       if (s.version === 0) {
         connection
-          .prepare(`INSERT INTO bookings (${COLUMNS}) VALUES (${Array(22).fill('?').join(', ')})`)
+          .prepare(`INSERT INTO bookings (${COLUMNS}) VALUES (${Array(23).fill('?').join(', ')})`)
           .run(
             s.id,
             s.quoteId,
@@ -238,12 +243,13 @@ export class SqliteBookings implements IBookings, IBookingQueries {
             s.createdAt,
             s.version + 1,
             JSON.stringify(s.houseRules),
+            s.paid ? 1 : 0,
           );
       } else {
         const updated = connection
           .prepare(
             `UPDATE bookings SET check_in = ?, check_out = ?, nights = ?, lines = ?, total = ?, status = ?, expires_at = ?,
-              cancelled_by = ?, cancelled_at = ?, refundable = ?, refund_owed = ?, version = ? WHERE id = ? AND version = ?`,
+              cancelled_by = ?, cancelled_at = ?, refundable = ?, refund_owed = ?, paid = ?, version = ? WHERE id = ? AND version = ?`,
           )
           .run(
             s.checkIn,
@@ -257,6 +263,7 @@ export class SqliteBookings implements IBookings, IBookingQueries {
             s.cancellation?.at ?? null,
             s.cancellation?.refundable ?? null,
             s.refundOwed ? 1 : 0,
+            s.paid ? 1 : 0,
             s.version + 1,
             s.id,
             s.version,
@@ -419,6 +426,7 @@ function toSnapshot(row: BookingRow): BookingSnapshot {
     expiresAt: row.expires_at,
     cancellation: cancellationOf(row),
     refundOwed: row.refund_owed === 1,
+    paid: row.paid === 1,
     idempotencyKey: row.idempotency_key,
     createdAt: row.created_at,
     version: row.version,

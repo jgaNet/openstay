@@ -1,3 +1,4 @@
+import { BookingPayment } from '@Contexts/Booking/Application/ReadModel/BookingPayment';
 import { BookingStatus, Cancellation, Refund, statusShownAt } from '@Contexts/Booking/Domain/Booking/Booking';
 import { HouseRules, QuoteLine } from '@Contexts/Booking/Domain/Quote/Quote';
 
@@ -24,6 +25,8 @@ export interface BookingReadModel {
   refund?: Refund;
   /** Given only to a booking that was confirmed, and to its other party: the email they signed up with (ADR 10). */
   contact?: { email: string };
+  /** The booking's payment, as Payments says it; null for a request still waiting for its host (ADR 32). */
+  payment?: BookingPayment | null;
 }
 
 /**

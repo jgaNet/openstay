@@ -32,6 +32,32 @@ export const payoutAccountRoutes = function (
   done();
 };
 
+const BookingParamsSchema = {
+  type: 'object',
+  required: ['id'],
+  properties: { id: { type: 'string' } },
+} as const;
+
+/**
+ * A booking's payment under /v1/bookings/:id/pay: paying is a command, accepted at once; the provider's payment and its payUrl are
+ * the operation's answer (ADR 32).
+ */
+export const bookingPaymentRoutes = function (
+  fastify: FastifyInstance,
+  { paymentsModule }: { paymentsModule: Module },
+  done: () => void,
+) {
+  const controller = new FastifyPaymentsController({ module: paymentsModule });
+
+  fastify.post(
+    '/bookings/:id/pay',
+    { schema: { tags: ['payments'], params: BookingParamsSchema, response: OperationAcceptedSchema } },
+    controller.payBooking.bind(controller),
+  );
+
+  done();
+};
+
 /**
  * The provider's webhooks at /v1/payments/webhook. Anyone may call it: the signature decides, and a call whose signature
  * does not match the secret, or has none, or is more than five minutes old, is refused 400 and changes nothing. The body

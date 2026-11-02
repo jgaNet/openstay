@@ -9,8 +9,21 @@ export interface HostBookingPayload {
   hostId: string;
 }
 
-/** A traveller's booking was confirmed at once, in an instant listing: its host hears of a new booking (ADR 11). */
-export class BookingConfirmedIntegrationEvent extends IntegrationEvent<HostBookingPayload> {}
+/**
+ * A booking that is confirmed owes its total: what Payments opens a payment for, and the traveller who pays it (ADR 32). A host
+ * hears of it as of any booking; the total is what the traveller owes, in cents.
+ */
+export interface ConfirmedBookingPayload extends HostBookingPayload {
+  travellerId: string;
+  total: number;
+}
+
+/**
+ * A traveller's booking was confirmed, at once in an instant listing, or by its host's acceptance of a request: its host hears of
+ * a new booking (ADR 11), and its traveller owes its total (ADR 32). A booking accepted after its request already told the host
+ * owes that host no second notice (ADR 14).
+ */
+export class BookingConfirmedIntegrationEvent extends IntegrationEvent<ConfirmedBookingPayload> {}
 
 /** A traveller asked to book a request listing: its host hears of a new request (ADR 11). */
 export class BookingRequestedIntegrationEvent extends IntegrationEvent<HostBookingPayload> {}

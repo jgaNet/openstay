@@ -2,6 +2,7 @@ import { ExecutionContext, QueryHandler } from '@Architecture/Application';
 import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
+import { IPaymentStatus } from '@Contexts/Booking/Application/Ports/IPaymentStatus';
 import { IBookingQueries } from '@Contexts/Booking/Application/Ports/IBookingQueries';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { ICollaborators } from '@Contexts/Booking/Application/Ports/ICollaborators';
@@ -21,6 +22,7 @@ export class GetBookingQueryHandler extends QueryHandler<IBookingQueries, string
     private contacts: IContactDetails,
     private terms: IListingTerms,
     private collaborators: ICollaborators,
+    private payments: IPaymentStatus,
   ) {
     super(bookings);
   }
@@ -37,7 +39,11 @@ export class GetBookingQueryHandler extends QueryHandler<IBookingQueries, string
       return Result.fail(new NotFoundException('Booking', 'Booking not found'));
     }
 
-    const shown = bookingShownAt(booking, new Date().toISOString());
+    // The payment is Payments' word, and null for a request still waiting for its host (ADR 32).
+    const shown = {
+      ...bookingShownAt(booking, new Date().toISOString()),
+      payment: await this.payments.statusOf(booking.id),
+    };
     if (!contactShared(shown.status)) return Result.ok(shown);
 
     const otherParty = who === booking.travellerId ? booking.hostId : booking.travellerId;

@@ -127,7 +127,10 @@ describe('a booking', () => {
 
     const response = await readBooking(done.result, traveller);
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({
+    const { payment, ...shown } = await response.json();
+    // Its payment is due once Payments has applied the confirmation, which runs after the commit (ADR 32).
+    expect(payment === undefined || payment.status === 'due').toBe(true);
+    expect(shown).toEqual({
       id: done.result,
       listingId: loft,
       travellerId: expect.any(String),

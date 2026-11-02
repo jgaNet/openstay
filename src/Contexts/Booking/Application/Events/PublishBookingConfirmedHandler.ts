@@ -14,7 +14,12 @@ import { BookingConfirmedIntegrationEvent } from '@SharedKernel/Application/Inte
 export class PublishBookingConfirmedHandler extends EventHandler<BookingConfirmedEvent> {
   async execute(event: BookingConfirmedEvent, context: ExecutionContext): Promise<IResult<unknown>> {
     publishIntegrationEvent(
-      BookingConfirmedIntegrationEvent.set({ bookingId: event.payload.bookingId, hostId: event.payload.hostId }),
+      BookingConfirmedIntegrationEvent.set({
+        bookingId: event.payload.bookingId,
+        hostId: event.payload.hostId,
+        travellerId: event.payload.travellerId,
+        total: event.payload.total,
+      }),
       context,
     );
     return Result.ok();

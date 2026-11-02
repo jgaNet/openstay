@@ -4,6 +4,7 @@ import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { ChangeBookingDatesCommandEvent } from '@Contexts/Booking/Application/Commands/ChangeBookingDates/ChangeBookingDatesCommandEvent';
+import { IPaymentStatus } from '@Contexts/Booking/Application/Ports/IPaymentStatus';
 import { IBookings } from '@Contexts/Booking/Application/Ports/IBookings';
 import { IListingCalendars } from '@Contexts/Booking/Application/Ports/IListingCalendars';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
@@ -23,6 +24,7 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
     private calendars: IListingCalendars,
     private travellers: ITravellers,
     private bookings: IBookings,
+    private payments: IPaymentStatus,
     private ttlSeconds: number,
   ) {
     super();
@@ -68,7 +70,14 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
 
     const taken = calendar.takeNights({ bookingId: booking._id.value, range: stay.data, holdUntil: null, at });
     if (taken.isFailure()) return taken;
-    const changed = booking.changeDates({ actorId: who, quote: quote.data, at });
+    // A payment under way or paid keeps the dates the booking has (ADR 32): the aggregate refuses the change with it.
+    const payment = await this.payments.statusOf(booking._id.value);
+    const changed = booking.changeDates({
+      actorId: who,
+      quote: quote.data,
+      paymentStarted: payment !== null && payment.status !== 'due',
+      at,
+    });
     if (changed.isFailure()) return changed;
 
     const savedBooking = await this.bookings.save(booking);

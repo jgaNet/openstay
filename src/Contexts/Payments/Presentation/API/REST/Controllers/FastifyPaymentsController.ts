@@ -4,7 +4,9 @@ import { Module } from '@Architecture/Application';
 import { CommandEvent, NotFoundException } from '@Architecture/Domain';
 
 import { ApplyProviderEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderEvent/ApplyProviderEventEventCommandEvent';
+import { ApplyPaymentEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyPaymentEvent/ApplyPaymentEventCommandEvent';
 import { OpenPayoutAccountCommandEvent } from '@Contexts/Payments/Application/Commands/OpenPayoutAccount/OpenPayoutAccountCommandEvent';
+import { PayBookingCommandEvent } from '@Contexts/Payments/Application/Commands/PayBooking/PayBookingCommandEvent';
 import { GetPayoutAccountQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutAccount/GetPayoutAccountQueryHandler';
 
 /** The payments' HTTP face: opening an account and the provider's webhooks are commands answered 202; reading is a query. */
@@ -17,6 +19,11 @@ export class FastifyPaymentsController {
 
   async openPayoutAccount(req: FastifyRequest, reply: FastifyReply) {
     return this.accept(reply, OpenPayoutAccountCommandEvent.set(undefined), req);
+  }
+
+  /** A traveller pays what their booking owes: accepted, and the provider's payment is the operation's answer (ADR 32). */
+  async payBooking(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    return this.accept(reply, PayBookingCommandEvent.set({ bookingId: req.params.id }), req);
   }
 
   async payoutAccount(req: FastifyRequest, reply: FastifyReply) {
@@ -37,7 +44,12 @@ export class FastifyPaymentsController {
     reply: FastifyReply,
   ) {
     const { id, type, created, data } = req.body;
-    return this.accept(reply, ApplyProviderEventEventCommandEvent.set({ id, type, created, data }), req);
+    const payload = { id, type, created, data };
+    // The provider's payment words and its account words are applied by the commands that own them; the route is the same.
+    const event = type.startsWith('payment.')
+      ? ApplyPaymentEventCommandEvent.set(payload)
+      : ApplyProviderEventEventCommandEvent.set(payload);
+    return this.accept(reply, event, req);
   }
 
   private accept(reply: FastifyReply, event: CommandEvent<unknown>, req: FastifyRequest) {

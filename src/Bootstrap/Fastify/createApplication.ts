@@ -21,7 +21,11 @@ import {
 } from '@Contexts/Booking/Presentation/API/REST/Routes';
 import { createNoticeSender, createNotificationsModule } from '@Contexts/Notifications/module.local';
 import { createPaymentsModule } from '@Contexts/Payments/module.local';
-import { payoutAccountRoutes, webhookRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes';
+import {
+  bookingPaymentRoutes,
+  payoutAccountRoutes,
+  webhookRoutes,
+} from '@Contexts/Payments/Presentation/API/REST/Routes';
 import { localPricingModule } from '@Contexts/Pricing/module.local';
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
 
@@ -89,6 +93,7 @@ export async function createApplication({
     .registerRoutes('', favouriteRoutes, { listingsModule: localListingsModule })
     .registerRoutes('', payoutAccountRoutes, { paymentsModule })
     .registerRoutes('', webhookRoutes, { paymentsModule, webhookSecret: paymentWebhookSecret })
+    .registerRoutes('', bookingPaymentRoutes, { paymentsModule })
     .registerRoutes('', searchRoutes, { bookingModule })
     .registerRoutes('', calendarRoutes, { bookingModule })
     .registerRoutes('', quoteRoutes, { bookingModule })

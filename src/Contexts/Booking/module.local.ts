@@ -36,20 +36,29 @@ import { GetMyHoldsQueryHandler } from '@Contexts/Booking/Application/Queries/Ge
 import { GetMyQuotesQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyQuotes/GetMyQuotesQueryHandler';
 import { GetQuoteQueryHandler } from '@Contexts/Booking/Application/Queries/GetQuote/GetQuoteQueryHandler';
 import { SearchListingsQueryHandler } from '@Contexts/Booking/Application/Queries/SearchListings/SearchListingsQueryHandler';
+import { MarkBookingPaidHandler } from '@Contexts/Booking/Application/Events/MarkBookingPaidHandler';
+import { PublishBookingAcceptedHandler } from '@Contexts/Booking/Application/Events/PublishBookingAcceptedHandler';
 import { PublishBookingConfirmedHandler } from '@Contexts/Booking/Application/Events/PublishBookingConfirmedHandler';
 import { PublishBookingRequestedHandler } from '@Contexts/Booking/Application/Events/PublishBookingRequestedHandler';
 import { ExpireBookingRequestsSweep } from '@Contexts/Booking/Application/Sweeps/ExpireBookingRequestsSweep';
-import { BookingConfirmedEvent, BookingRequestedEvent } from '@Contexts/Booking/Domain/Booking/Events/BookingEvents';
+import {
+  BookingConfirmedEvent,
+  BookingRequestAcceptedEvent,
+  BookingRequestedEvent,
+} from '@Contexts/Booking/Domain/Booking/Events/BookingEvents';
 import { AccountsCollaborators } from '@Contexts/Booking/Infrastructure/AccountsCollaborators';
 import { AccountsContactDetails } from '@Contexts/Booking/Infrastructure/AccountsContactDetails';
 import { AccountsHosts } from '@Contexts/Booking/Infrastructure/AccountsHosts';
 import { AccountsTravellers } from '@Contexts/Booking/Infrastructure/AccountsTravellers';
 import { ListingsAsTerms } from '@Contexts/Booking/Infrastructure/ListingsAsTerms';
+import { PaymentsForBookings } from '@Contexts/Booking/Infrastructure/PaymentsForBookings';
 import { SqliteBookings } from '@Contexts/Booking/Infrastructure/SqliteBookings';
 import { SqliteCalendars } from '@Contexts/Booking/Infrastructure/SqliteCalendars';
 import { SqliteHolds } from '@Contexts/Booking/Infrastructure/SqliteHolds';
 import { SqliteQuotes } from '@Contexts/Booking/Infrastructure/SqliteQuotes';
 import { publishedListings, termsOfListings } from '@Contexts/Listings/module.local';
+import { BookingPaidIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/PaymentIntegrationEvents';
+import { paymentStatuses } from '@Contexts/Payments/module.local';
 
 const listingTerms = new ListingsAsTerms(publishedListings, termsOfListings);
 const calendars = new SqliteCalendars(SqliteDatabase.shared);
@@ -61,6 +70,8 @@ const hosts = new AccountsHosts(accountRoles);
 const contactDetails = new AccountsContactDetails(accountContacts);
 // Whether a caller is a member of the organisation a listing is in, and as what: Accounts says, through the port Booking owns (ADR 28).
 const collaborators = new AccountsCollaborators(organisationMemberships);
+// What a booking's payment is, as Payments says it: asked through a port Booking owns (ADR 32).
+const paymentStatus = new PaymentsForBookings(paymentStatuses);
 
 /**
  * The sweep that expires the requests nobody decided in time (ADR 8). It is not a command: the composition root runs it on a
@@ -135,7 +146,14 @@ export function createBookingModule({
       {
         event: ChangeBookingDatesCommandEvent,
         handlers: [
-          new ChangeBookingDatesCommandHandler(listingTerms, calendars, travellers, bookings, quoteTtlSeconds),
+          new ChangeBookingDatesCommandHandler(
+            listingTerms,
+            calendars,
+            travellers,
+            bookings,
+            paymentStatus,
+            quoteTtlSeconds,
+          ),
         ],
       },
     ],
@@ -143,12 +161,15 @@ export function createBookingModule({
     domainEvents: [
       { event: BookingConfirmedEvent, handlers: [new PublishBookingConfirmedHandler()] },
       { event: BookingRequestedEvent, handlers: [new PublishBookingRequestedHandler()] },
+      { event: BookingRequestAcceptedEvent, handlers: [new PublishBookingAcceptedHandler()] },
     ],
+    // Payments says a booking is paid: Booking keeps "paid" as its own fact, and nothing else changes (ADR 32).
+    integrationEvents: [{ event: BookingPaidIntegrationEvent, handlers: [new MarkBookingPaidHandler(bookings)] }],
     queries: [
       new SearchListingsQueryHandler(listingTerms, calendars),
       new GetCalendarQueryHandler(listingTerms, calendars, collaborators),
       new GetQuoteQueryHandler(quotes),
-      new GetBookingQueryHandler(bookings, contactDetails, listingTerms, collaborators),
+      new GetBookingQueryHandler(bookings, contactDetails, listingTerms, collaborators, paymentStatus),
       new GetBookingHistoryQueryHandler(bookings, listingTerms, collaborators),
       new GetBookingConditionsQueryHandler(bookings, listingTerms, collaborators),
       new GetMyBookingsQueryHandler(bookings),

@@ -1,6 +1,10 @@
 import { IResult, Result } from '@Architecture/Domain';
 
-import { IPaymentProvider, ProviderAccount } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
+import {
+  IPaymentProvider,
+  ProviderAccount,
+  ProviderPayment,
+} from '@Contexts/Payments/Application/Ports/IPaymentProvider';
 import { PaymentProviderUnavailable } from '@Contexts/Payments/Domain/PayoutAccount/PayoutAccountExceptions';
 
 const TIMEOUT_MS = 10_000;
@@ -19,25 +23,49 @@ export class HttpPaymentProvider implements IPaymentProvider {
     reference: string;
     idempotencyKey: string;
   }): Promise<IResult<ProviderAccount>> {
+    const body = await this.post<Partial<ProviderAccount>>('/accounts', { reference }, idempotencyKey);
+    if (body.isFailure()) return body;
+    return Result.ok({
+      id: String(body.data.id ?? ''),
+      status: String(body.data.status ?? ''),
+      onboardingUrl: String(body.data.onboardingUrl ?? ''),
+    });
+  }
+
+  async createPayment({
+    amount,
+    reference,
+    idempotencyKey,
+  }: {
+    amount: number;
+    reference: string;
+    idempotencyKey: string;
+  }): Promise<IResult<ProviderPayment>> {
+    const body = await this.post<Partial<ProviderPayment>>('/payments', { amount, reference }, idempotencyKey);
+    if (body.isFailure()) return body;
+    return Result.ok({
+      id: String(body.data.id ?? ''),
+      amount: Number(body.data.amount),
+      reference: String(body.data.reference ?? ''),
+      status: String(body.data.status ?? ''),
+      payUrl: String(body.data.payUrl ?? ''),
+    });
+  }
+
+  private async post<T>(path: string, payload: unknown, idempotencyKey: string): Promise<IResult<T>> {
     try {
-      const response = await fetch(`${this.url.replace(/\/+$/, '')}/accounts`, {
+      const response = await fetch(`${this.url.replace(/\/+$/, '')}${path}`, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
           authorization: `Bearer ${this.key}`,
           'idempotency-key': idempotencyKey,
         },
-        body: JSON.stringify({ reference }),
+        body: JSON.stringify(payload),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       if (!response.ok) return Result.fail(new PaymentProviderUnavailable(`The provider answered ${response.status}`));
-
-      const body = (await response.json()) as Partial<ProviderAccount>;
-      return Result.ok({
-        id: String(body.id ?? ''),
-        status: String(body.status ?? ''),
-        onboardingUrl: String(body.onboardingUrl ?? ''),
-      });
+      return Result.ok((await response.json()) as T);
     } catch {
       return Result.fail(new PaymentProviderUnavailable());
     }
@@ -47,6 +75,10 @@ export class HttpPaymentProvider implements IPaymentProvider {
 /** No provider is configured: what needs one is refused, and everything else works as before. */
 export class UnconfiguredPaymentProvider implements IPaymentProvider {
   async openAccount(): Promise<IResult<ProviderAccount>> {
+    return Result.fail(new PaymentProviderUnavailable('No payment provider is configured'));
+  }
+
+  async createPayment(): Promise<IResult<ProviderPayment>> {
     return Result.fail(new PaymentProviderUnavailable('No payment provider is configured'));
   }
 }
