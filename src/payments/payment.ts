@@ -1,10 +1,11 @@
 import type { Booking } from '../bookings/booking';
 
 /**
- * Where a payment stands: `requires_payment` while the traveller may still pay it at the provider, `succeeded` once the
+ * Where a payment stands: `requires_payment` while the traveller may still pay it at the provider, `requires_action` while
+ * the provider holds it until the traveller acts at the page it gave (strong authentication), `succeeded` once the
  * provider says so, `failed` when it says the payment did not go through.
  */
-export const PAYMENT_STATUSES = ['requires_payment', 'succeeded', 'failed'] as const;
+export const PAYMENT_STATUSES = ['requires_payment', 'requires_action', 'succeeded', 'failed'] as const;
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 
 /** A payment of a booking's total, made at the payment provider, which is the one that gave it its id. */
@@ -14,30 +15,40 @@ export interface Payment {
   readonly amount: number;
   readonly status: PaymentStatus;
   readonly payUrl: string;
+  /** The page where the traveller acts, as the provider gave it with `requires_action`. Only such a payment has one. */
+  readonly actionUrl?: string;
   /** The provider's fee for the payment, in cents. Only a succeeded payment has one. */
   readonly fee?: number;
   readonly createdAt: string;
 }
 
 /**
- * The payment of a booking as it stands: `due` until it is paid, `pending` while a payment is under way, `paid` once a
- * payment succeeded. `fee` is 0 until paid, then the provider's fee for the payment that succeeded.
+ * The payment of a booking as it stands: `due` until it is paid, `pending` while a payment is under way, `requires_action`
+ * while a payment waits for the traveller to act at `actionUrl`, `paid` once a payment succeeded. `fee` is 0 until paid,
+ * then the provider's fee for the payment that succeeded.
  */
 export interface BookingPayment {
-  readonly status: 'due' | 'pending' | 'paid';
+  readonly status: 'due' | 'pending' | 'requires_action' | 'paid';
   readonly amount: number;
   readonly fee: number;
+  /** Where the traveller acts. Only while the payment requires action. */
+  readonly actionUrl?: string;
 }
 
 /**
  * The payment of `booking`, given its `payments`, the oldest first. A booking confirmed at once, or a request once accepted,
  * owes its total; a waiting, declined or expired request owes nothing yet, so it has none. A paid booking shows the fee of
- * the payment that succeeded. A cancelled booking has a payment only if one was made before it was cancelled.
+ * the payment that succeeded. A payment that requires action shows the page the traveller acts at. A cancelled booking has a
+ * payment only if one was made before it was cancelled.
  */
 export function bookingPaymentOf(booking: Booking, payments: readonly Payment[]): BookingPayment | null {
   const paid = payments.find(payment => payment.status === 'succeeded');
   if (paid) {
     return { status: 'paid', amount: booking.total, fee: paid.fee ?? 0 };
+  }
+  const acting = payments.find(payment => payment.status === 'requires_action');
+  if (acting) {
+    return { status: 'requires_action', amount: booking.total, fee: 0, actionUrl: acting.actionUrl };
   }
   if (payments.some(payment => payment.status === 'requires_payment')) {
     return { status: 'pending', amount: booking.total, fee: 0 };

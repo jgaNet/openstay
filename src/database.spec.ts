@@ -127,4 +127,42 @@ describe('the database', () => {
     ).toEqual([{ version: 1, since: '2026-01-02T00:00:00.000Z', by_account_id: 'traveller', total: 24000 }]);
     db.close();
   });
+
+  it('gives a payments table made before strong authentication the status requires_action, and keeps its payments', () => {
+    const old = new DatabaseSync(path);
+    // Its booking is not made here, so foreign keys are off while the old table is made and filled.
+    old.exec('PRAGMA foreign_keys = OFF;');
+    old.exec(`
+      CREATE TABLE payments (
+        id TEXT PRIMARY KEY, booking_id TEXT NOT NULL REFERENCES bookings(id), amount INTEGER NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('requires_payment', 'succeeded', 'failed')),
+        pay_url TEXT NOT NULL, fee INTEGER, created_at TEXT NOT NULL
+      );
+      CREATE INDEX payments_by_booking ON payments (booking_id);
+      INSERT INTO payments VALUES ('pay_old', 'b9', 38500, 'succeeded', 'https://pay.example/pay_old', 287,
+        '2026-01-03T00:00:00.000Z');
+    `);
+    old.close();
+
+    const db = openDatabase(path);
+    expect(db.prepare("SELECT status, fee, action_url FROM payments WHERE id = 'pay_old'").get()).toEqual({
+      status: 'succeeded',
+      fee: 287,
+      action_url: null,
+    });
+    db.exec(
+      "UPDATE payments SET status = 'requires_action', action_url = 'https://bank.example/a' WHERE id = 'pay_old'",
+    );
+    expect(db.prepare("SELECT status, action_url FROM payments WHERE id = 'pay_old'").get()).toEqual({
+      status: 'requires_action',
+      action_url: 'https://bank.example/a',
+    });
+    const indexes = (db.prepare('PRAGMA index_list(payments)').all() as unknown as { name: string }[]).map(
+      index => index.name,
+    );
+    expect(indexes).toContain('payments_by_booking');
+    db.close();
+
+    openDatabase(path).close();
+  });
 });

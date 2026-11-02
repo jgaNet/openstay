@@ -7,7 +7,8 @@ import { verifyWebhookSignature } from './webhook-signature';
 /**
  * Registers the payment provider's webhook on `api`, which is already under the API prefix. A webhook is refused with 400
  * and changes nothing unless its signature is valid under `secret` and it is recent. A valid one is answered 2xx, whether
- * it changes anything or not, except a payment event that cannot be read as one: its fee is not a whole number of cents.
+ * it changes anything or not, except a payment event that cannot be read as one: it names no payment, its fee is not a
+ * whole number of cents, or it requires action with no action URL.
  */
 export async function registerPaymentWebhookRoutes(
   api: FastifyInstance,
@@ -42,7 +43,12 @@ export async function registerPaymentWebhookRoutes(
           payouts.setStatus(id, status);
         }
       }
-      if (isRecord(event) && (event.type === 'payment.succeeded' || event.type === 'payment.failed')) {
+      if (
+        isRecord(event) &&
+        (event.type === 'payment.requires_action' ||
+          event.type === 'payment.succeeded' ||
+          event.type === 'payment.failed')
+      ) {
         const data = isRecord(event.data) ? event.data : {};
         const id = data.id;
         if (typeof id !== 'string') {
@@ -50,6 +56,13 @@ export async function registerPaymentWebhookRoutes(
         }
         if (event.type === 'payment.failed') {
           payments.markFailed(id);
+        } else if (event.type === 'payment.requires_action') {
+          // The page the traveller acts at is the provider's: a payment that requires action without one is not recorded.
+          const actionUrl = data.actionUrl;
+          if (typeof actionUrl !== 'string' || actionUrl === '') {
+            return reply.code(400).send({ error: 'the payment event names no action url' });
+          }
+          payments.markRequiresAction(id, actionUrl);
         } else {
           // The fee is the provider's, to the cent: a fee that is not a whole number of cents is not recorded.
           const fee = data.fee;

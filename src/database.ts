@@ -39,6 +39,25 @@ export function isUniqueViolation(error: unknown): boolean {
 }
 
 /**
+ * The statement that makes the payments table called `name`. A payment of a booking's total at the payment provider, under
+ * the provider's id. It is requires_payment until the provider's webhook says it requires action, succeeded or failed; a
+ * payment that requires action has the page the traveller acts at. A booking may have several, one after another, when one
+ * fails.
+ */
+function paymentsTable(name: string): string {
+  return `CREATE TABLE IF NOT EXISTS ${name} (
+      id TEXT PRIMARY KEY,
+      booking_id TEXT NOT NULL REFERENCES bookings(id),
+      amount INTEGER NOT NULL,
+      status TEXT NOT NULL CHECK (status IN ('requires_payment', 'requires_action', 'succeeded', 'failed')),
+      pay_url TEXT NOT NULL,
+      action_url TEXT,
+      fee INTEGER,
+      created_at TEXT NOT NULL
+    );`;
+}
+
+/**
  * Opens the SQLite database at `path` (`:memory:` for a throwaway one) and makes sure its tables exist. Every write is
  * committed before the request that made it is answered, so a server stopped abruptly loses nothing acknowledged. A
  * connection waits up to five seconds for another one's write to end, so several servers may share the file.
@@ -227,19 +246,32 @@ export function openDatabase(path: string): DatabaseSync {
       onboarding_url TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
-    -- A payment of a booking's total at the payment provider, under the provider's id. It is requires_payment until the
-    -- provider's webhook says it succeeded or failed. A booking may have several, one after another, when one fails.
-    CREATE TABLE IF NOT EXISTS payments (
-      id TEXT PRIMARY KEY,
-      booking_id TEXT NOT NULL REFERENCES bookings(id),
-      amount INTEGER NOT NULL,
-      status TEXT NOT NULL CHECK (status IN ('requires_payment', 'succeeded', 'failed')),
-      pay_url TEXT NOT NULL,
-      fee INTEGER,
-      created_at TEXT NOT NULL
-    );
+    ${paymentsTable('payments')}
     CREATE INDEX IF NOT EXISTS payments_by_booking ON payments (booking_id);
   `);
+  // A payments table made before strong authentication refuses the status `requires_action`, and its check cannot be
+  // changed in place: it is made again with the check and the action column, and its rows are copied across. Foreign keys
+  // are off for the copy, as SQLite needs for a rebuild; the rows were checked when they were written.
+  const payments = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'payments'").get() as
+    { sql: string } | undefined;
+  if (payments !== undefined && !payments.sql.includes("'requires_action'")) {
+    db.exec('PRAGMA foreign_keys = OFF;');
+    try {
+      transaction(db, () => {
+        db.exec(`
+          ALTER TABLE payments RENAME TO payments_before_action;
+          DROP INDEX IF EXISTS payments_by_booking;
+          ${paymentsTable('payments')}
+          CREATE INDEX payments_by_booking ON payments (booking_id);
+          INSERT INTO payments (id, booking_id, amount, status, pay_url, fee, created_at)
+            SELECT id, booking_id, amount, status, pay_url, fee, created_at FROM payments_before_action;
+          DROP TABLE payments_before_action;
+        `);
+      });
+    } finally {
+      db.exec('PRAGMA foreign_keys = ON;');
+    }
+  }
   // A database made before a listing column existed gets the column. A listing made before `published_at` keeps a
   // null there, read as `created_at`; one made before the stay limits takes the defaults, 1 and 365 nights; one made
   // before the tourist tax has none, 0; one made before the booking mode is `instant`, as it always was; one made before

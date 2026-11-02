@@ -522,9 +522,11 @@ export function registerBookingRoutes(
     if (made.some(payment => payment.status === 'succeeded')) {
       return fail(reply, ALREADY_PAID);
     }
-    const open = made.find(payment => payment.status === 'requires_payment');
+    // A payment waiting for the traveller, to pay or to act, is given back, with the page to act at if it has one.
+    const open = made.find(payment => payment.status === 'requires_payment' || payment.status === 'requires_action');
     if (open) {
-      return reply.code(200).send({ paymentId: open.id, payUrl: open.payUrl });
+      const answer = { paymentId: open.id, payUrl: open.payUrl };
+      return reply.code(200).send(open.actionUrl === undefined ? answer : { ...answer, actionUrl: open.actionUrl });
     }
     if (provider === undefined) {
       return fail(reply, PAYMENTS_NOT_SET_UP);

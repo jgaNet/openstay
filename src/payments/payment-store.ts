@@ -7,6 +7,7 @@ interface PaymentRow {
   amount: number;
   status: PaymentStatus;
   pay_url: string;
+  action_url: string | null;
   fee: number | null;
   created_at: string;
 }
@@ -20,7 +21,8 @@ function toPayment(row: PaymentRow): Payment {
     payUrl: row.pay_url,
     createdAt: row.created_at,
   };
-  return row.fee === null ? payment : { ...payment, fee: row.fee };
+  const withAction = row.action_url === null ? payment : { ...payment, actionUrl: row.action_url };
+  return row.fee === null ? withAction : { ...withAction, fee: row.fee };
 }
 
 /** Reads and writes payments in the database. */
@@ -42,7 +44,7 @@ export class PaymentStore {
   keep(payment: Payment): Payment {
     this.db
       .prepare(
-        'INSERT OR IGNORE INTO payments (id, booking_id, amount, status, pay_url, fee, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        'INSERT OR IGNORE INTO payments (id, booking_id, amount, status, pay_url, action_url, fee, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       )
       .run(
         payment.id,
@@ -50,6 +52,7 @@ export class PaymentStore {
         payment.amount,
         payment.status,
         payment.payUrl,
+        payment.actionUrl ?? null,
         payment.fee ?? null,
         payment.createdAt,
       );
@@ -61,17 +64,39 @@ export class PaymentStore {
   }
 
   /**
+   * The provider says the payment requires action at `actionUrl`, where the traveller acts. Only a payment still waiting
+   * for payment or for action takes it: a later one carries the page the provider gives then. An unknown payment changes
+   * nothing.
+   */
+  markRequiresAction(id: string, actionUrl: string): void {
+    this.db
+      .prepare(
+        "UPDATE payments SET status = 'requires_action', action_url = ? WHERE id = ? AND status IN ('requires_payment', 'requires_action')",
+      )
+      .run(actionUrl, id);
+  }
+
+  /**
    * The provider says the payment succeeded, with its fee. Success is final: a payment already succeeded is left as it is,
    * and one that failed may still succeed. An unknown payment changes nothing.
    */
   markSucceeded(id: string, fee: number): void {
     this.db
-      .prepare("UPDATE payments SET status = 'succeeded', fee = ? WHERE id = ? AND status != 'succeeded'")
+      .prepare(
+        "UPDATE payments SET status = 'succeeded', action_url = NULL, fee = ? WHERE id = ? AND status != 'succeeded'",
+      )
       .run(fee, id);
   }
 
-  /** The provider says the payment failed. Only a payment still waiting for payment can fail: a succeeded one stays paid. */
+  /**
+   * The provider says the payment failed. Only a payment still waiting for payment or for action can fail: a succeeded one
+   * stays paid.
+   */
   markFailed(id: string): void {
-    this.db.prepare("UPDATE payments SET status = 'failed' WHERE id = ? AND status = 'requires_payment'").run(id);
+    this.db
+      .prepare(
+        "UPDATE payments SET status = 'failed', action_url = NULL WHERE id = ? AND status IN ('requires_payment', 'requires_action')",
+      )
+      .run(id);
   }
 }
