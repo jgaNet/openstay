@@ -19,6 +19,12 @@ export interface ProviderAccount {
   onboardingUrl: string;
 }
 
+/** A payment as the provider opened it: its id, and the page the traveller pays on, as the provider gave them. */
+export interface ProviderPayment {
+  id: string;
+  payUrl: string;
+}
+
 /** The refusal for a provider that did not answer, or answered with something the application cannot read. */
 function providerUnavailable(): HttpError {
   return new HttpError(502, 'the payment provider did not answer, try again later');
@@ -40,6 +46,15 @@ export class PaymentProvider {
   async openAccount(reference: string, idempotencyKey: string): Promise<ProviderAccount> {
     const answer = await this.post('/accounts', { reference }, idempotencyKey);
     return parseAccount(answer);
+  }
+
+  /**
+   * Opens a payment of `amount` cents for `reference`, a booking's id, which the provider keeps and gives back. The
+   * answer must be the payment asked for, still to be paid: anything else is a provider that did not answer.
+   */
+  async createPayment(amount: number, reference: string, idempotencyKey: string): Promise<ProviderPayment> {
+    const answer = await this.post('/payments', { amount, reference }, idempotencyKey);
+    return parsePayment(answer, amount, reference);
   }
 
   private async post(path: string, body: unknown, idempotencyKey: string): Promise<unknown> {
@@ -78,6 +93,22 @@ function parseAccount(answer: unknown): ProviderAccount {
     throw providerUnavailable();
   }
   return { id, status, onboardingUrl };
+}
+
+/** The payment the provider answered with, if it is the one asked for and still requires payment. */
+function parsePayment(answer: unknown, amount: number, reference: string): ProviderPayment {
+  const fields = typeof answer === 'object' && answer !== null ? (answer as Record<string, unknown>) : {};
+  const { id, payUrl } = fields;
+  if (
+    typeof id !== 'string' ||
+    typeof payUrl !== 'string' ||
+    fields.amount !== amount ||
+    fields.reference !== reference ||
+    fields.status !== 'requires_payment'
+  ) {
+    throw providerUnavailable();
+  }
+  return { id, payUrl };
 }
 
 /**

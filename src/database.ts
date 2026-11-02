@@ -405,6 +405,25 @@ export const MIGRATIONS: readonly string[] = [
     status_at      INTEGER,
     created_at     TEXT NOT NULL
   );`,
+  `-- A booking is paid through the provider, by a payment of its total. Each attempt is kept, numbered from 1 (\`attempt\`): a
+  -- payment that failed stays, and the traveller pays again with the next attempt. \`status\` changes only when the provider
+  -- says so, by a payment.succeeded (\`paid\`, with its \`fee\` in cents) or payment.failed (\`failed\`) webhook, and a payment
+  -- that is paid or failed never changes again. \`id\` is the provider's id. At most one payment of a booking is under way
+  -- (pending) and at most one is paid. No booking had a payment before this migration.
+  CREATE TABLE payments (
+    id          TEXT PRIMARY KEY,
+    booking_id  TEXT NOT NULL REFERENCES bookings (id),
+    attempt     INTEGER NOT NULL CHECK (attempt >= 1),
+    amount      INTEGER NOT NULL CHECK (amount >= 0),
+    pay_url     TEXT NOT NULL,
+    status      TEXT NOT NULL CHECK (status IN ('pending', 'paid', 'failed')),
+    fee         INTEGER CHECK (fee >= 0),
+    created_at  TEXT NOT NULL,
+    UNIQUE (booking_id, attempt),
+    CHECK ((status = 'paid') = (fee IS NOT NULL))
+  );
+  CREATE UNIQUE INDEX payments_one_pending ON payments (booking_id) WHERE status = 'pending';
+  CREATE UNIQUE INDEX payments_one_paid ON payments (booking_id) WHERE status = 'paid';`,
 ];
 
 /**

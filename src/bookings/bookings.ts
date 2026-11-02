@@ -17,6 +17,7 @@ import { releaseExpiredRequests } from './expiry';
 import { BookingEvent, readBookingHistory, recordBookingEvent } from './history';
 import { BookingConditions, keepBookingConditions, readBookingConditions } from './conditions';
 import { Notices } from '../notices/notices';
+import { BookingPayment, bookingPaymentOf, hasPaymentUnderWayOrPaid } from '../payments/booking-payments';
 
 const MAX_IDEMPOTENCY_KEY_LENGTH = 255;
 
@@ -66,6 +67,11 @@ export interface Booking {
    * its host. Only a booking that was confirmed has it, so a request that was declined or expired never shows it.
    */
   contact?: { email: string };
+  /**
+   * The booking's payment: `due` while it owes its total, `pending` while a payment is under way, `paid` once the provider
+   * says so. `null` for a booking that owes nothing: a request waiting for its host, or one declined or expired.
+   */
+  payment: BookingPayment | null;
 }
 
 /**
@@ -117,7 +123,7 @@ const BOOKING_ROWS = `SELECT b.*, traveller.email AS traveller_email, host.email
  * The booking as it stands at `at` (an ISO time), read by `viewer`: a waiting request whose time has passed reads as
  * expired. A confirmed booking, cancelled or not, gives the viewer the other party's email.
  */
-function toBooking(row: BookingRow, at: string, viewer: Account): Booking {
+function toBooking(database: DatabaseSync, row: BookingRow, at: string, viewer: Account): Booking {
   const lapsed = row.status === 'requested' && row.expires_at !== null && row.expires_at <= at;
   const status = lapsed ? 'expired' : row.status;
   const cancelled = row.status === 'cancelled';
@@ -144,6 +150,7 @@ function toBooking(row: BookingRow, at: string, viewer: Account): Booking {
         }
       : {}),
     ...(confirmed ? { contact: { email: counterpartEmail } } : {}),
+    payment: bookingPaymentOf(database, row.id, status, row.total),
   };
 }
 
@@ -266,7 +273,7 @@ export class Bookings {
     if (row === undefined) {
       throw new HttpError(404, 'no such booking');
     }
-    return toBooking(row, now(), actor);
+    return toBooking(this.database, row, now(), actor);
   }
 
   /**
@@ -342,7 +349,7 @@ export class Bookings {
         )
         .run(by, at.toISOString(), refundable, id);
       recordBookingEvent(this.database, id, { status: 'cancelled', by: actor.id, at: at.toISOString() });
-      return toBooking(this.visibleRow(actor, id)!, at.toISOString(), actor);
+      return toBooking(this.database, this.visibleRow(actor, id)!, at.toISOString(), actor);
     });
   }
 
@@ -355,7 +362,8 @@ export class Bookings {
    * The traveller's own holds do not take the new nights, and a hold of theirs that shares a night with them is used up.
    * Anyone who cannot see the booking is `404`; its host, who can see it, is `403`. A missing date is `400`. A booking
    * that is not confirmed is `409`, as is a listing no longer published, or a night the host has blocked or another
-   * booking holds. A stay refused as a quote refuses it (its dates, length, booking window or arrival days) is `422`.
+   * booking holds, or a booking whose payment is under way or paid. A stay refused as a quote refuses it (its dates,
+   * length, booking window or arrival days) is `422`.
    */
   changeDates(actor: Account, id: string, body: unknown): Booking {
     const fields = requireObject(body);
@@ -373,6 +381,9 @@ export class Bookings {
       }
       if (row.status !== 'confirmed') {
         throw new HttpError(409, `the booking is ${row.status}, not confirmed`);
+      }
+      if (hasPaymentUnderWayOrPaid(this.database, id)) {
+        throw new HttpError(409, 'the booking is being paid or is paid, so its dates cannot change');
       }
 
       const stay = parseStayDates(checkIn, checkOut, todayAsDay(at));
@@ -412,7 +423,7 @@ export class Bookings {
         cancellationPolicy: row.cancellation_policy,
         houseRules: houseRulesOf(row.house_rules_json),
       });
-      return toBooking(this.visibleRow(actor, id)!, at.toISOString(), actor);
+      return toBooking(this.database, this.visibleRow(actor, id)!, at.toISOString(), actor);
     });
   }
 
@@ -432,7 +443,7 @@ export class Bookings {
     const rows = this.database
       .prepare(`${BOOKING_ROWS} WHERE b.traveller_id = ? ORDER BY b.created_at DESC, b.rowid DESC`)
       .all(actor.id) as unknown as BookingRow[];
-    return rows.map(row => toBooking(row, now(), actor));
+    return rows.map(row => toBooking(this.database, row, now(), actor));
   }
 
   /**
@@ -450,7 +461,7 @@ export class Bookings {
     const rows = this.database
       .prepare(`${BOOKING_ROWS} WHERE b.listing_id = ? ORDER BY b.created_at DESC, b.rowid DESC`)
       .all(listingId) as unknown as BookingRow[];
-    return rows.map(row => toBooking(row, now(), actor));
+    return rows.map(row => toBooking(this.database, row, now(), actor));
   }
 
   /**
@@ -473,7 +484,7 @@ export class Bookings {
           ORDER BY b.check_in, b.listing_id, b.id`,
       )
       .all(actor.id, range.to, range.from) as unknown as BookingRow[];
-    return rows.map(row => toBooking(row, now(), actor));
+    return rows.map(row => toBooking(this.database, row, now(), actor));
   }
 
   /**
@@ -524,7 +535,7 @@ export class Bookings {
         by: actor.id,
         at: at.toISOString(),
       });
-      return toBooking(this.visibleRow(actor, id)!, at.toISOString(), actor);
+      return toBooking(this.database, this.visibleRow(actor, id)!, at.toISOString(), actor);
     });
   }
 

@@ -17,6 +17,7 @@ import { registerListingRoutes } from './listings/routes';
 import { Notices, notifyUrlFromEnvironment } from './notices/notices';
 import { Organisations } from './organisations/organisations';
 import { registerOrganisationRoutes } from './organisations/routes';
+import { BookingPayments } from './payments/booking-payments';
 import { paymentProviderFromEnvironment } from './payments/provider';
 import { PayoutAccounts } from './payments/payout-accounts';
 import { registerPaymentRoutes } from './payments/routes';
@@ -42,7 +43,8 @@ export interface Application {
  * A traveller's hold keeps its nights for `holdTtlSeconds` (`HOLD_TTL_SECONDS`, 900 by default).
  * The payment provider is at `paymentProviderUrl` (`PAYMENT_PROVIDER_URL`), with `paymentProviderKey` (`PAYMENT_PROVIDER_KEY`).
  * Without a URL there is no provider: what needs one is refused, and everything else works. Its webhooks are signed with
- * `paymentWebhookSecret` (`PAYMENT_WEBHOOK_SECRET`); without a secret every webhook is refused.
+ * `paymentWebhookSecret` (`PAYMENT_WEBHOOK_SECRET`); without a secret every webhook is refused. A confirmed booking is paid
+ * through the provider, by its traveller.
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
@@ -82,6 +84,7 @@ export async function createApplication({
   const dashboard = new Dashboard(database);
   const organisations = new Organisations(database, listings);
   const payouts = new PayoutAccounts(database, provider);
+  const bookingPayments = new BookingPayments(database, provider, bookings);
 
   const server = Fastify();
   await server.register(cors);
@@ -96,7 +99,7 @@ export async function createApplication({
       registerHoldRoutes(instance, accounts, holds);
       registerHostRoutes(instance, accounts, bookings, dashboard, listings);
       registerOrganisationRoutes(instance, accounts, organisations);
-      await registerPaymentRoutes(instance, accounts, payouts, webhookSecret);
+      await registerPaymentRoutes(instance, accounts, payouts, bookingPayments, webhookSecret);
     },
     { prefix: `/${apiPrefix}` },
   );

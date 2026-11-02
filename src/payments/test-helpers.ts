@@ -1,0 +1,127 @@
+import { createHmac, randomUUID } from 'node:crypto';
+import { createServer, Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+export const PROVIDER_KEY = 'sk_test_provider';
+export const SECRET = 'whsec_test_secret';
+export const PASSWORD = 'correct horse battery';
+
+export interface SentRequest {
+  method: string | undefined;
+  path: string | undefined;
+  authorization: string | undefined;
+  idempotencyKey: string | undefined;
+  body: Record<string, unknown>;
+}
+
+/**
+ * A stand-in payment provider, on a local port. It opens accounts and payments as the provider's API describes, and answers
+ * a repeated `Idempotency-Key` with its first answer. `loseNextAnswer` opens one but fails the request, as a provider that
+ * crashed after acting would; `failWith` fails every request with a status; `paymentStatus` is the status a payment is
+ * answered with, which a test changes to answer something other than the provider's own.
+ */
+export class StandInProvider {
+  readonly sent: SentRequest[] = [];
+  loseNextAnswer = false;
+  failWith: number | undefined;
+  paymentStatus = 'requires_payment';
+  private readonly answers = new Map<string, { status: number; body: unknown }>();
+  private accountsOpened = 0;
+  private paymentsOpened = 0;
+  private readonly server: Server = createServer((request, response) => {
+    let raw = '';
+    request.on('data', chunk => (raw += chunk));
+    request.on('end', () => {
+      const body = raw === '' ? {} : (JSON.parse(raw) as Record<string, unknown>);
+      const idempotencyKey = request.headers['idempotency-key'] as string | undefined;
+      this.sent.push({
+        method: request.method,
+        path: request.url,
+        authorization: request.headers.authorization as string | undefined,
+        idempotencyKey,
+        body,
+      });
+      if (this.failWith !== undefined) {
+        response.writeHead(this.failWith).end();
+        return;
+      }
+      let answer = idempotencyKey === undefined ? undefined : this.answers.get(idempotencyKey);
+      if (answer === undefined) {
+        answer = request.url === '/payments' ? this.payment(body) : this.account(body);
+        if (idempotencyKey !== undefined) {
+          this.answers.set(idempotencyKey, answer);
+        }
+      }
+      if (this.loseNextAnswer) {
+        this.loseNextAnswer = false;
+        response.writeHead(500).end();
+        return;
+      }
+      response.writeHead(answer.status, { 'content-type': 'application/json' }).end(JSON.stringify(answer.body));
+    });
+  });
+  url = '';
+
+  async listen(): Promise<void> {
+    await new Promise<void>(resolve => this.server.listen(0, '127.0.0.1', resolve));
+    this.url = `http://127.0.0.1:${(this.server.address() as AddressInfo).port}`;
+  }
+
+  async close(): Promise<void> {
+    this.server.closeAllConnections();
+    await new Promise<void>(resolve => this.server.close(() => resolve()));
+  }
+
+  /** The requests the provider was sent to open accounts. */
+  opens(): SentRequest[] {
+    return this.sent.filter(request => request.path === '/accounts');
+  }
+
+  /** The requests the provider was sent to open payments. */
+  payments(): SentRequest[] {
+    return this.sent.filter(request => request.path === '/payments');
+  }
+
+  private account(body: Record<string, unknown>): { status: number; body: unknown } {
+    const id = `acct_${++this.accountsOpened}`;
+    return {
+      status: 201,
+      body: {
+        id,
+        reference: body.reference,
+        status: 'pending',
+        onboardingUrl: `https://provider.test/onboard/${id}?session=onboard-${id}`,
+      },
+    };
+  }
+
+  private payment(body: Record<string, unknown>): { status: number; body: unknown } {
+    const id = `pay_${++this.paymentsOpened}`;
+    return {
+      status: 201,
+      body: {
+        id,
+        amount: body.amount,
+        reference: body.reference,
+        status: this.paymentStatus,
+        payUrl: `https://provider.test/pay/${id}?session=pay-${id}`,
+      },
+    };
+  }
+}
+
+export const nowSeconds = () => Math.floor(Date.now() / 1000);
+
+/** A webhook event as the provider sends it: its type, its creation time in unix seconds, and its data. */
+export function event(type: string, data: unknown, created: number = nowSeconds()): string {
+  return JSON.stringify({ id: `evt_${randomUUID()}`, type, created, data });
+}
+
+/** The `Provider-Signature` header for `body`, signed with `secret` at time `at`. */
+export function signature(
+  body: string,
+  { secret = SECRET, at = nowSeconds() }: { secret?: string; at?: number } = {},
+): string {
+  const hex = createHmac('sha256', secret).update(`${at}.${body}`).digest('hex');
+  return `t=${at},v1=${hex}`;
+}

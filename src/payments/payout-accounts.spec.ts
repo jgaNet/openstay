@@ -1,116 +1,17 @@
-import { createHmac, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
-import { createServer, Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Application, createApplication } from '../app';
 import { paymentProviderFromEnvironment } from './provider';
+import { event, nowSeconds, PASSWORD, PROVIDER_KEY, SECRET, signature, StandInProvider } from './test-helpers';
 
 interface Reply {
   status: number;
   // The bodies are read loosely here: each test checks the shape it asserts on.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   body: any;
-}
-
-const PROVIDER_KEY = 'sk_test_provider';
-const SECRET = 'whsec_test_secret';
-const PASSWORD = 'correct horse battery';
-
-interface SentRequest {
-  method: string | undefined;
-  path: string | undefined;
-  authorization: string | undefined;
-  idempotencyKey: string | undefined;
-  body: Record<string, unknown>;
-}
-
-/**
- * A stand-in payment provider, on a local port. It opens accounts as the provider's API describes, and answers a repeated
- * `Idempotency-Key` with its first answer. `loseNextAnswer` opens an account but fails the request, as a provider that
- * crashed after acting would; `failWith` fails every request with a status.
- */
-class StandInProvider {
-  readonly sent: SentRequest[] = [];
-  loseNextAnswer = false;
-  failWith: number | undefined;
-  private readonly answers = new Map<string, { status: number; body: unknown }>();
-  private opened = 0;
-  private readonly server: Server = createServer((request, response) => {
-    let raw = '';
-    request.on('data', chunk => (raw += chunk));
-    request.on('end', () => {
-      const body = raw === '' ? {} : (JSON.parse(raw) as Record<string, unknown>);
-      const idempotencyKey = request.headers['idempotency-key'] as string | undefined;
-      this.sent.push({
-        method: request.method,
-        path: request.url,
-        authorization: request.headers.authorization as string | undefined,
-        idempotencyKey,
-        body,
-      });
-      if (this.failWith !== undefined) {
-        response.writeHead(this.failWith).end();
-        return;
-      }
-      let answer = idempotencyKey === undefined ? undefined : this.answers.get(idempotencyKey);
-      if (answer === undefined) {
-        const id = `acct_${++this.opened}`;
-        answer = {
-          status: 201,
-          body: {
-            id,
-            reference: body.reference,
-            status: 'pending',
-            onboardingUrl: `https://provider.test/onboard/${id}?session=onboard-${id}`,
-          },
-        };
-        if (idempotencyKey !== undefined) {
-          this.answers.set(idempotencyKey, answer);
-        }
-      }
-      if (this.loseNextAnswer) {
-        this.loseNextAnswer = false;
-        response.writeHead(500).end();
-        return;
-      }
-      response.writeHead(answer.status, { 'content-type': 'application/json' }).end(JSON.stringify(answer.body));
-    });
-  });
-  url = '';
-
-  async listen(): Promise<void> {
-    await new Promise<void>(resolve => this.server.listen(0, '127.0.0.1', resolve));
-    this.url = `http://127.0.0.1:${(this.server.address() as AddressInfo).port}`;
-  }
-
-  async close(): Promise<void> {
-    this.server.closeAllConnections();
-    await new Promise<void>(resolve => this.server.close(() => resolve()));
-  }
-
-  /** The requests the provider was sent to open accounts. */
-  opens(): SentRequest[] {
-    return this.sent.filter(request => request.path === '/accounts');
-  }
-}
-
-const nowSeconds = () => Math.floor(Date.now() / 1000);
-
-/** A webhook event as the provider sends it: its type, its creation time in unix seconds, and its data. */
-function event(type: string, data: unknown, created: number = nowSeconds()): string {
-  return JSON.stringify({ id: `evt_${randomUUID()}`, type, created, data });
-}
-
-/** The `Provider-Signature` header for `body`, signed with `secret` at time `at`. */
-function signature(
-  body: string,
-  { secret = SECRET, at = nowSeconds() }: { secret?: string; at?: number } = {},
-): string {
-  const hex = createHmac('sha256', secret).update(`${at}.${body}`).digest('hex');
-  return `t=${at},v1=${hex}`;
 }
 
 describe("a host's payout account", () => {

@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { Accounts } from '../accounts/accounts';
 import { signedInAccount } from '../accounts/authentication';
+import { BookingPayments } from './booking-payments';
 import { PayoutAccounts } from './payout-accounts';
 import { parseProviderEvent, verifyWebhookSignature } from './webhooks';
 
@@ -8,6 +9,7 @@ export async function registerPaymentRoutes(
   server: FastifyInstance,
   accounts: Accounts,
   payouts: PayoutAccounts,
+  bookingPayments: BookingPayments,
   webhookSecret: string | undefined,
 ): Promise<void> {
   const signIn = (authorization: string | undefined) =>
@@ -22,6 +24,13 @@ export async function registerPaymentRoutes(
     return reply.code(200).send(payouts.read(signIn(request.headers.authorization)));
   });
 
+  server.post('/bookings/:id/pay', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const actor = signedInAccount(accounts, request.headers.authorization, 'sign in to pay for a booking');
+    const { payment, created } = await bookingPayments.pay(actor, id);
+    return reply.code(created ? 201 : 200).send({ paymentId: payment.id, payUrl: payment.payUrl });
+  });
+
   // The webhooks are read as the text they were sent as: the signature is over exactly those bytes, and only then parsed.
   await server.register(async webhooks => {
     // JSON has a parser of its own in Fastify, which an unknown type's catch-all does not replace, so both are set.
@@ -31,7 +40,9 @@ export async function registerPaymentRoutes(
     webhooks.post('/payments/webhook', async (request, reply) => {
       const body = (request.body as string | undefined) ?? '';
       verifyWebhookSignature(request.headers['provider-signature'] as string | undefined, body, webhookSecret);
-      payouts.apply(parseProviderEvent(body));
+      const event = parseProviderEvent(body);
+      payouts.apply(event);
+      bookingPayments.apply(event);
       return reply.code(200).send({ received: true });
     });
   });
