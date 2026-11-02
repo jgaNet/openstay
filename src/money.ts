@@ -60,10 +60,19 @@ export async function lapseIfOverdue(db: Database, bookingId: string, now = Date
   return lapsed > 0;
 }
 
-/** What the refunds of a booking add up to, whatever their state: none of it may be refunded twice. */
+/**
+ * What the refunds of the booking's payment add up to, whatever their state: none of it may be refunded
+ * twice. A second payment of a paid booking, refunded whole, is not the booking's.
+ */
 export const refundsTotal = async (db: Database, bookingId: string) =>
   Number(
-    (await one(db, 'SELECT COALESCE(SUM(amount), 0) AS total FROM refunds WHERE booking_id = ?', bookingId))?.total,
+    (
+      await one(
+        db,
+        `SELECT COALESCE(SUM(amount), 0) AS total FROM refunds WHERE booking_id = ? AND kind != 'excess'`,
+        bookingId,
+      )
+    )?.total,
   );
 
 /**

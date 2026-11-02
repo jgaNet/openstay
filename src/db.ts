@@ -204,6 +204,25 @@ CREATE TABLE IF NOT EXISTS refund_attempts (
   provider_id TEXT PRIMARY KEY,
   refund_id TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS payouts (
+  id TEXT PRIMARY KEY,
+  host_id TEXT NOT NULL,
+  account TEXT NOT NULL,
+  amount INTEGER NOT NULL,
+  reference TEXT NOT NULL,
+  status TEXT NOT NULL,
+  provider_id TEXT UNIQUE,
+  created_at INTEGER NOT NULL,
+  settled_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS payouts_by_host ON payouts (host_id, created_at);
+CREATE TABLE IF NOT EXISTS payout_items (
+  payout_id TEXT NOT NULL,
+  booking_id TEXT NOT NULL,
+  amount INTEGER NOT NULL,
+  PRIMARY KEY (payout_id, booking_id)
+);
+CREATE INDEX IF NOT EXISTS payout_items_by_booking ON payout_items (booking_id);
 CREATE TABLE IF NOT EXISTS webhook_events (
   id TEXT PRIMARY KEY,
   type TEXT NOT NULL,

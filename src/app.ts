@@ -10,6 +10,7 @@ import { listingRoutes } from './listings';
 import { startNotifier } from './notifier';
 import { organisationRoutes } from './organisations';
 import { paymentRoutes } from './payments';
+import { payoutRoutes } from './payouts';
 import { paymentProvider } from './provider';
 import { startJobs } from './jobs';
 
@@ -89,6 +90,7 @@ export async function createApplication({
       holdRoutes(app, db, { holdTtlSeconds });
       hostRoutes(app, db);
       organisationRoutes(app, db);
+      payoutRoutes(app, db);
       paymentRoutes(app, db, {
         provider,
         webhookSecret,

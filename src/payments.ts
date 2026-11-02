@@ -5,6 +5,7 @@ import { all, Database, one, Row, run, transaction } from './db';
 import { iso } from './dates';
 import { bodyOf, Caller, forbidden, integer, notAllowed, notFound, Refused, signedIn, string } from './http';
 import { addRefund, lapseIfOverdue, openPayment, refundCancellation, refundsTotal } from './money';
+import { payoutEvent } from './payouts';
 import { Json, PaymentProvider, signedBy } from './provider';
 
 export interface PaymentSettings {
@@ -44,6 +45,7 @@ async function handle(db: Database, event: ProviderEvent) {
   const data = event.data;
   if (event.type.startsWith('payment.')) await paymentEvent(db, event);
   if (event.type.startsWith('refund.')) await refundEvent(db, event);
+  if (event.type.startsWith('payout.')) await payoutEvent(db, event.type, event.data);
   if (event.type === 'account.updated') {
     const status = String(data.status);
     if (!ACCOUNT_STATUSES.includes(status)) return;

@@ -215,6 +215,60 @@ describe('lapses and refunds', () => {
   });
 });
 
+describe('payouts', () => {
+  let t: TestApplication;
+  let provider: FakeProvider;
+  beforeAll(async () => {
+    provider = await fakeProvider();
+    t = await testApplication({ ...provider.settings, jobsIntervalSeconds: 1 });
+    provider.attach(t.app.address);
+  });
+  afterAll(async () => {
+    await t.stop();
+    await provider.close();
+  });
+
+  /** A host with an enabled account, and a booking of tonight on their listing, paid. */
+  const paidTonight = async () => {
+    const host = await t.account(['host']);
+    const traveller = await t.account();
+    const opened = (await t.call('POST', '/hosts/me/payout-account', host.token)).body;
+    await provider.account(String(opened.onboardingUrl).replace('https://fake/', ''), 'enabled');
+    const listingId = await t.listing(host.token);
+    const bookingId = String((await t.book(traveller.token, listingId, day(0), day(1))).body.id);
+    await t.call('POST', `/bookings/${bookingId}/pay`, traveller.token);
+    await provider.pay(String(provider.payments(bookingId)[0].id));
+    return { host, traveller, bookingId };
+  };
+  const payouts = (token: string) => t.list('/hosts/me/payouts', token);
+
+  it('pays the host what was paid less the fee, once, and again a payout that failed (requests 33 and 34)', async () => {
+    const { host, bookingId } = await paidTonight();
+    const due = 12000 - provider.fee(12000);
+    const [first] = await until(
+      async () => provider.payouts(bookingId),
+      found => found.length > 0,
+    );
+    expect(first.amount).toBe(due);
+    expect(
+      await until(
+        () => payouts(host.token),
+        found => found.length > 0,
+      ),
+    ).toEqual([expect.objectContaining({ bookingIds: [bookingId], amount: due, status: 'pending' })]);
+    await provider.settle(String(first.id), false);
+    const [, second] = await until(
+      async () => provider.payouts(bookingId),
+      found => found.length > 1,
+    );
+    expect(second.amount).toBe(due);
+    await provider.settle(String(second.id));
+    await pause(1500);
+    expect((await payouts(host.token)).map(each => each.status)).toEqual(['paid', 'failed']);
+    expect(provider.payouts(bookingId)).toHaveLength(2);
+  });
+});
+
 describe('without a provider', () => {
   it('starts, and refuses only what needs the provider (request 26)', async () => {
     const t = await testApplication();

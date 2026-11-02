@@ -1,5 +1,6 @@
 import { all, Database, run, transaction } from './db';
 import { lapseIfOverdue } from './money';
+import { recordPayouts, sendPayouts } from './payouts';
 import { PaymentProvider } from './provider';
 
 /**
@@ -76,6 +77,10 @@ export function startJobs(db: Database, provider: PaymentProvider, intervalSecon
       try {
         await lapse();
         await refunds();
+        if (provider.configured) {
+          await recordPayouts(db);
+          await sendPayouts(db, provider);
+        }
       } catch {
         // the store or the provider is busy: the next run tries again
       }
