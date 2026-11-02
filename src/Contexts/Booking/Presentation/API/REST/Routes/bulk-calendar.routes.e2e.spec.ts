@@ -111,6 +111,36 @@ describe('blocking several calendars at once over the API', () => {
     expect(await availableOf(api, host, mine, from, to)).toEqual([true, true]);
   });
 
+  it('refuses a manager of the organisation, who hosts none of its listings, and changes none; the listing’s own route still serves the manager', async () => {
+    const api = await boot();
+    const owner = await tokenFor(api, 'host@example.com', ['host']);
+    const manager = await tokenFor(api, 'manager@example.com', ['traveller']);
+    const organisationId = (await call(api, 'POST', '/organisations', { name: 'Team' }, owner)).body.id as string;
+    expect(
+      (
+        await call(
+          api,
+          'POST',
+          `/organisations/${organisationId}/members`,
+          { email: 'manager@example.com', role: 'manager' },
+          owner,
+        )
+      ).status,
+    ).toBe(204);
+    const place = await listing(api, owner);
+    expect((await call(api, 'POST', `/listings/${place}/move-to-organisation`, { organisationId }, owner)).status).toBe(
+      204,
+    );
+    const from = inWindow('2030-06-01');
+    const to = inWindow('2030-06-03');
+
+    expect((await blockAll(api, manager, [place], from, to)).status).toBe(403);
+    expect(await availableOf(api, owner, place, from, to)).toEqual([true, true]);
+
+    expect((await call(api, 'POST', `/listings/${place}/block`, { from, to }, manager)).status).toBe(204);
+    expect(await availableOf(api, owner, place, from, to)).toEqual([false, false]);
+  });
+
   it('changes none of the listings when one of them does not exist', async () => {
     const api = await boot();
     const host = await tokenFor(api, 'host@example.com', ['host']);

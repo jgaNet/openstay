@@ -120,6 +120,35 @@ describe('setting seasonal prices in several listings at once over the API', () 
     expect(await pricesOf(api, host, mine)).toEqual([10000, 10000]);
   });
 
+  it('refuses a manager of the organisation, who hosts none of its listings, and changes none; the listing’s own route still serves the manager', async () => {
+    const api = await boot();
+    const owner = await tokenFor(api, 'host@example.com', ['host']);
+    const manager = await tokenFor(api, 'manager@example.com', ['traveller']);
+    const organisationId = (await call(api, 'POST', '/organisations', { name: 'Team' }, owner)).body.id as string;
+    expect(
+      (
+        await call(
+          api,
+          'POST',
+          `/organisations/${organisationId}/members`,
+          { email: 'manager@example.com', role: 'manager' },
+          owner,
+        )
+      ).status,
+    ).toBe(204);
+    const place = await listing(api, owner, true);
+    expect((await call(api, 'POST', `/listings/${place}/move-to-organisation`, { organisationId }, owner)).status).toBe(
+      204,
+    );
+
+    expect((await setInListings(api, manager, [place])).status).toBe(403);
+    expect(await pricesOf(api, owner, place)).toEqual([10000, 10000]);
+
+    const season = { from: '2030-08-01', to: '2030-08-03', nightlyPrice: 12000 };
+    expect((await call(api, 'POST', `/listings/${place}/seasonal-prices`, season, manager)).status).toBe(204);
+    expect(await pricesOf(api, owner, place)).toEqual([12000, 12000]);
+  });
+
   it('changes none of the listings when one of them does not exist', async () => {
     const api = await boot();
     const host = await tokenFor(api, 'host@example.com', ['host']);

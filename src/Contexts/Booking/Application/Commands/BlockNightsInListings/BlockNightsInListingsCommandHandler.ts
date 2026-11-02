@@ -3,8 +3,7 @@ import { IResult, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
-import { requireManagerOf } from '@Contexts/Booking/Application/Access/listingAccess';
-import { ICollaborators } from '@Contexts/Booking/Application/Ports/ICollaborators';
+import { requireHostOf } from '@Contexts/Booking/Application/Access/listingAccess';
 import { BlockNightsInListingsCommandEvent } from '@Contexts/Booking/Application/Commands/BlockNightsInListings/BlockNightsInListingsCommandEvent';
 import { ListingCalendar } from '@Contexts/Booking/Domain/ListingCalendar/ListingCalendar';
 import { NightRange } from '@Contexts/Booking/Domain/ListingCalendar/NightRange';
@@ -13,15 +12,15 @@ import { IListingCalendarRepository } from '@Contexts/Booking/Domain/ListingCale
 
 /**
  * The host blocks the same range of nights in several of their listings, all or nothing. Each listing is decided as
- * BlockNights decides one: the caller hosts it, and its calendar can take the block (a night booked, requested or held
- * refuses it). The calendars are all saved in the command's one transaction, each with its version check, so a booking
- * made at the same moment refuses the block or is refused by it, never both. A repeated listing is changed once.
+ * BlockNights decides one, except that the caller must host it: a manager of its organisation is refused, since the
+ * listing's own route serves them. Its calendar can take the block (a night booked, requested or held refuses it).
+ * The calendars are all saved in the command's one transaction, each with its version check, so a booking made at the
+ * same moment refuses the block or is refused by it, never both. A repeated listing is changed once.
  */
 export class BlockNightsInListingsCommandHandler extends CommandHandler<BlockNightsInListingsCommandEvent> {
   constructor(
     private readonly listings: IListingTerms,
     private readonly calendars: IListingCalendarRepository,
-    private readonly collaborators: ICollaborators,
   ) {
     super();
   }
@@ -38,8 +37,8 @@ export class BlockNightsInListingsCommandHandler extends CommandHandler<BlockNig
 
     const changed: ListingCalendar[] = [];
     for (const listingId of new Set(listingIds)) {
-      const managed = await requireManagerOf(this.listings, this.collaborators, listingId, caller.data.value);
-      if (managed.isFailure()) return managed;
+      const hosted = await requireHostOf(this.listings, listingId, caller.data.value);
+      if (hosted.isFailure()) return hosted;
 
       const calendar = (await this.calendars.findByListing(listingId)) ?? ListingCalendar.create({ listingId });
       const blocked = calendar.blockNights(range.data);

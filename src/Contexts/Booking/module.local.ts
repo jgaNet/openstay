@@ -118,7 +118,7 @@ export const localBookingModule = new Module({
     },
     {
       event: BlockNightsInListingsCommandEvent,
-      handlers: [new BlockNightsInListingsCommandHandler(listingTerms, calendars, collaborators)],
+      handlers: [new BlockNightsInListingsCommandHandler(listingTerms, calendars)],
     },
     {
       event: UnblockNightsCommandEvent,

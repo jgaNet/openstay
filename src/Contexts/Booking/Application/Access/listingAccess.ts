@@ -39,6 +39,23 @@ export async function requireManagerOf(
 }
 
 /**
+ * The listing, when the caller is its host: a manager of its organisation does not count. The routes under /hosts/me
+ * change several of the host's own listings at once, so they reach only what the caller hosts; a manager changes an
+ * organisation's listing one at a time, through its own route. A listing the caller does not see is not found; one they
+ * see and do not host is refused as not theirs.
+ */
+export async function requireHostOf(
+  listings: IListingTerms,
+  listingId: string,
+  callerId: string,
+): Promise<IResult<ListingTerms>> {
+  const listing = await listings.visibleTo(listingId, callerId);
+  if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found', { id: listingId }));
+  if (listing.hostId !== callerId) return Result.fail(new NotTheHost({ listingId }));
+  return Result.ok(listing);
+}
+
+/**
  * The listing, when the caller reads it as its host, a manager or a viewer of its organisation. A listing the caller does
  * not see is not found; one they see without any of those standings is refused as not theirs.
  */

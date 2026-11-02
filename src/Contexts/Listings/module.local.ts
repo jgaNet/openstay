@@ -101,7 +101,7 @@ export const localListingsModule = new Module({
     },
     {
       event: SetSeasonalPriceInListingsCommandEvent,
-      handlers: [new SetSeasonalPriceInListingsCommandHandler(listings, collaborators)],
+      handlers: [new SetSeasonalPriceInListingsCommandHandler(listings)],
     },
     { event: SetDiscountsCommandEvent, handlers: [new SetDiscountsCommandHandler(listings, collaborators)] },
     { event: SetBookingWindowCommandEvent, handlers: [new SetBookingWindowCommandHandler(listings, collaborators)] },
