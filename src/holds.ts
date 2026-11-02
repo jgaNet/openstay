@@ -71,7 +71,7 @@ export function holdRoutes(app: FastifyInstance, db: Database, { holdTtlSeconds 
     return (
       await all(
         db,
-        `SELECT * FROM holds WHERE traveller_id = ? AND ${RUNNING} ORDER BY created_at DESC, rowid DESC`,
+        `SELECT * FROM holds WHERE traveller_id = ? AND ${RUNNING} ORDER BY created_at DESC, seq DESC`,
         caller.id,
         Date.now(),
       )

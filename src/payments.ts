@@ -354,7 +354,7 @@ export function paymentRoutes(app: FastifyInstance, db: Database, settings: Paym
     const caller = await signedIn(db, request);
     const { id } = request.params as { id: string };
     await visibleBooking(db, id, caller);
-    return (await all(db, 'SELECT * FROM refunds WHERE booking_id = ? ORDER BY created_at, rowid', id)).map(row => ({
+    return (await all(db, 'SELECT * FROM refunds WHERE booking_id = ? ORDER BY created_at, seq', id)).map(row => ({
       id: row.id,
       amount: row.amount,
       reason: row.reason ?? null,

@@ -18,7 +18,7 @@ export function organisationRoutes(app: FastifyInstance, db: Database) {
     listingIds: (
       await all(
         db,
-        'SELECT id FROM listings WHERE organisation_id = ? ORDER BY created_at DESC, rowid DESC',
+        'SELECT id FROM listings WHERE organisation_id = ? ORDER BY created_at DESC, seq DESC',
         String(organisation.id),
       )
     ).map(row => row.id),
@@ -26,7 +26,7 @@ export function organisationRoutes(app: FastifyInstance, db: Database) {
       await all(
         db,
         `SELECT m.account_id, a.email, m.role FROM organisation_members m JOIN accounts a ON a.id = m.account_id
-       WHERE m.organisation_id = ? ORDER BY m.added_at, m.rowid`,
+       WHERE m.organisation_id = ? ORDER BY m.added_at, m.seq`,
         String(organisation.id),
       )
     ).map(row => ({ accountId: row.account_id, email: row.email, role: row.role })),
@@ -79,7 +79,7 @@ export function organisationRoutes(app: FastifyInstance, db: Database) {
     const caller = await signedIn(db, request);
     return Promise.all(
       (
-        await all(db, 'SELECT * FROM organisations WHERE owner_id = ? ORDER BY created_at DESC, rowid DESC', caller.id)
+        await all(db, 'SELECT * FROM organisations WHERE owner_id = ? ORDER BY created_at DESC, seq DESC', caller.id)
       ).map(present),
     );
   });

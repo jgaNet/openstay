@@ -136,7 +136,7 @@ export function payoutRoutes(app: FastifyInstance, db: Database) {
     const caller = await host(db, request);
     const payouts = await all(
       db,
-      `SELECT * FROM payouts WHERE host_id = ? AND status != 'void' ORDER BY created_at DESC, rowid DESC`,
+      `SELECT * FROM payouts WHERE host_id = ? AND status != 'void' ORDER BY created_at DESC, seq DESC`,
       caller.id,
     );
     return Promise.all(

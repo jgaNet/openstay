@@ -32,12 +32,12 @@ const seconds = (value: string | undefined, fallback: number) => {
 
 /**
  * Builds the application. Every route is served under `/<apiPrefix>` (`/v1` by default). What it knows
- * is kept in the SQLite file `databasePath` names; every command answers at once.
+ * is kept in the PostgreSQL database at `databaseUrl` (request 40); every command answers at once.
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
   port = Number(process.env.PORT || 10000),
-  databasePath = process.env.DATABASE_PATH || 'openstay.sqlite',
+  databaseUrl = process.env.DATABASE_URL,
   notifyUrl = process.env.NOTIFY_URL || undefined,
   quoteTtlSeconds = seconds(process.env.QUOTE_TTL_SECONDS, 1800),
   requestTtlSeconds = seconds(process.env.BOOKING_REQUEST_TTL_SECONDS, 86400),
@@ -54,7 +54,7 @@ export async function createApplication({
 }: {
   apiPrefix?: string;
   port?: number;
-  databasePath?: string;
+  databaseUrl?: string;
   notifyUrl?: string;
   quoteTtlSeconds?: number;
   requestTtlSeconds?: number;
@@ -66,7 +66,8 @@ export async function createApplication({
   webhookSecret?: string;
   adminEmails?: string[];
 } = {}): Promise<Application> {
-  const db = await openDatabase(databasePath);
+  if (!databaseUrl) throw new Error('DATABASE_URL names no database');
+  const db = await openDatabase(databaseUrl);
   let notifier: ReturnType<typeof startNotifier> | undefined;
   let jobs: ReturnType<typeof startJobs> | undefined;
   const provider = paymentProvider(paymentProviderUrl, paymentProviderKey);

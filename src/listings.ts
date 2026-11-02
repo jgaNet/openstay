@@ -547,7 +547,7 @@ export function listingRoutes(app: FastifyInstance, db: Database) {
       await all(
         db,
         `SELECT l.id, l.title, l.city, l.nightly_price, l.status FROM favourites f JOIN listings l ON l.id = f.listing_id
-       WHERE f.account_id = ? ORDER BY f.saved_at DESC, f.rowid DESC`,
+       WHERE f.account_id = ? ORDER BY f.saved_at DESC, f.seq DESC`,
         caller.id,
       )
     ).map(row => ({
@@ -660,7 +660,7 @@ export function listingRoutes(app: FastifyInstance, db: Database) {
         db,
         `SELECT * FROM listings WHERE host_id = ? OR organisation_id IN
          (SELECT organisation_id FROM organisation_members WHERE account_id = ?)
-       ORDER BY created_at DESC, rowid DESC`,
+       ORDER BY created_at DESC, seq DESC`,
         caller.id,
         caller.id,
       )

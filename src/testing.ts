@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import pg from 'pg';
 import { Application, createApplication } from './app';
 import { addDays, today } from './dates';
 
@@ -6,9 +8,30 @@ export type Json = Record<string, unknown>;
 /** A date `days` from today. */
 export const day = (days: number) => addDays(today(), days);
 
-/** An application on an in-memory database, and a client for its API, for the specs. */
+/** The PostgreSQL server the specs create their databases on. */
+const SERVER = process.env.OPENSTAY_POSTGRES ?? 'postgresql://postgres@127.0.0.1:55432';
+
+async function onServer(sql: string) {
+  const client = new pg.Client({ connectionString: `${SERVER}/postgres` });
+  await client.connect();
+  try {
+    await client.query(sql);
+  } finally {
+    await client.end();
+  }
+}
+
+/** A database of its own, empty, and a way to drop it. */
+export async function freshDatabase() {
+  const name = `openstay_spec_${randomUUID().replace(/-/g, '')}`;
+  await onServer(`CREATE DATABASE ${name}`);
+  return { url: `${SERVER}/${name}`, drop: () => onServer(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`) };
+}
+
+/** An application on a database of its own, and a client for its API, for the specs. */
 export async function testApplication(options: Parameters<typeof createApplication>[0] = {}) {
-  const app: Application = await createApplication({ databasePath: ':memory:', ...options });
+  const database = await freshDatabase();
+  const app: Application = await createApplication({ databaseUrl: database.url, ...options });
   await app.start(0);
   const call = async (method: string, path: string, token?: string, body?: unknown) => {
     const response = await fetch(`${app.address}/v1${path}`, {
@@ -50,7 +73,19 @@ export async function testApplication(options: Parameters<typeof createApplicati
     const quoted = await quote(token, listingId, checkIn, checkOut, guests);
     return call('POST', '/bookings', token, { quoteId: quoted.body.id });
   };
-  return { app, call, list, account, listing, quote, book, stop: () => app.stop() };
+  return {
+    app,
+    call,
+    list,
+    account,
+    listing,
+    quote,
+    book,
+    stop: async () => {
+      await app.stop();
+      await database.drop();
+    },
+  };
 }
 
 export type TestApplication = Awaited<ReturnType<typeof testApplication>>;

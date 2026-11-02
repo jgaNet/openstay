@@ -1,11 +1,13 @@
 import { createApplication } from './app';
+import { freshDatabase } from './testing';
 import { Line, refundable } from './bookings';
 import { addDays, today } from './dates';
 import { backoff } from './notifier';
 
 describe('openstay', () => {
   it('signs up, lists, quotes, books, and cancels through the API', async () => {
-    const app = await createApplication({ databasePath: ':memory:' });
+    const database = await freshDatabase();
+    const app = await createApplication({ databaseUrl: database.url });
     await app.start(0);
     const call = async (method: string, path: string, token?: string, body?: unknown) => {
       const response = await fetch(`${app.address}/v1${path}`, {
@@ -52,6 +54,7 @@ describe('openstay', () => {
       });
     } finally {
       await app.stop();
+      await database.drop();
     }
   });
 

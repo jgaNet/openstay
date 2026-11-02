@@ -277,11 +277,7 @@ export function bookingRoutes(app: FastifyInstance, db: Database, settings: Sett
 
   app.get('/bookings/mine', async request => {
     const caller = await signedIn(db, request);
-    const rows = await all(
-      db,
-      `${BOOKING} WHERE b.traveller_id = ? ORDER BY b.created_at DESC, b.rowid DESC`,
-      caller.id,
-    );
+    const rows = await all(db, `${BOOKING} WHERE b.traveller_id = ? ORDER BY b.created_at DESC, b.seq DESC`, caller.id);
     return presentBookings(db, rows, caller);
   });
 
@@ -290,7 +286,7 @@ export function bookingRoutes(app: FastifyInstance, db: Database, settings: Sett
     const { id } = request.params as { id: string };
     const listing = await findListing(db, id);
     if (!listing || !(await accessTo(db, listing, caller))) throw notFound();
-    const rows = await all(db, `${BOOKING} WHERE b.listing_id = ? ORDER BY b.created_at DESC, b.rowid DESC`, id);
+    const rows = await all(db, `${BOOKING} WHERE b.listing_id = ? ORDER BY b.created_at DESC, b.seq DESC`, id);
     return presentBookings(db, rows, caller);
   });
 
@@ -432,7 +428,7 @@ export function bookingRoutes(app: FastifyInstance, db: Database, settings: Sett
     const caller = await signedIn(db, request);
     const now = Date.now();
     return (
-      await all(db, 'SELECT * FROM quotes WHERE traveller_id = ? ORDER BY created_at DESC, rowid DESC', caller.id)
+      await all(db, 'SELECT * FROM quotes WHERE traveller_id = ? ORDER BY created_at DESC, seq DESC', caller.id)
     ).map(row => ({
       id: row.id,
       listingId: row.listing_id,
