@@ -24,6 +24,7 @@ import { Notices, notifyUrlFromEnvironment } from './notices/notices';
 import { Organisations } from './organisations/organisations';
 import { registerOrganisationRoutes } from './organisations/routes';
 import { BookingPayments } from './payments/booking-payments';
+import { Disputes } from './payments/disputes';
 import { paymentProviderFromEnvironment } from './payments/provider';
 import { PayoutAccounts } from './payments/payout-accounts';
 import { Payouts } from './payments/payouts';
@@ -118,7 +119,8 @@ export async function createApplication({
   const bookingPayments = new BookingPayments(database, provider, bookings);
   const refunds = new Refunds(database, provider, bookings);
   const payouts = new Payouts(database, provider);
-  const webhookEvents = new WebhookEvents(database, [payoutAccounts, bookingPayments, refunds, payouts]);
+  const disputes = new Disputes(database);
+  const webhookEvents = new WebhookEvents(database, [payoutAccounts, bookingPayments, refunds, payouts, disputes]);
   const jobs = new Jobs(database, refunds, payouts, jobsIntervalSeconds);
   const reconciliations = new Reconciliations(database, provider, administrators);
 

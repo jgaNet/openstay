@@ -29,8 +29,9 @@ interface Movement {
 
 /**
  * Every movement of money OpenStay saw on a day, signed as the provider signs it: a payment's `charge`, the provider's `fee` for it
- * (negative), a `succeeded` refund (negative), and a `paid` payout (negative). A movement is on the UTC day the provider gave it,
- * as the host statement dates them. Each is for its booking, so its reference is the booking's id, as it is at the provider.
+ * (negative), a `succeeded` refund (negative), a lost `dispute` (negative), and a `paid` payout (negative). A movement is on the UTC
+ * day the provider gave it, as the host statement dates them. Each is for its booking, so its reference is the booking's id, as it
+ * is at the provider.
  */
 const MOVEMENTS_ON = `
   SELECT 'charge' AS type, booking_id AS reference, amount FROM payments
@@ -41,6 +42,9 @@ const MOVEMENTS_ON = `
   UNION ALL
   SELECT 'refund', booking_id, -amount FROM refunds
    WHERE status = 'succeeded' AND substr(settled_at, 1, 10) = ?
+  UNION ALL
+  SELECT 'dispute', booking_id, -amount FROM disputes
+   WHERE outcome = 'lost' AND substr(closed_at, 1, 10) = ?
   UNION ALL
   SELECT 'payout', booking_id, -amount FROM payouts
    WHERE status = 'paid' AND substr(settled_at, 1, 10) = ?`;
@@ -116,6 +120,6 @@ export class Reconciliations {
 
   /** Every movement OpenStay saw on `date`, as the provider would sign it. */
   private movementsOn(date: string): Movement[] {
-    return this.database.prepare(MOVEMENTS_ON).all(date, date, date, date) as unknown as Movement[];
+    return this.database.prepare(MOVEMENTS_ON).all(date, date, date, date, date) as unknown as Movement[];
   }
 }

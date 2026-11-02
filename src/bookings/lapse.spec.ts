@@ -189,6 +189,7 @@ describe('a booking that is not paid in time', () => {
       fee: 0,
       refunded: 0,
       verified: false,
+      disputed: false,
       dueBy: expect.any(String),
     });
     expect(dueBy).toBeGreaterThanOrEqual(before + 600_000 - 1000);
@@ -281,6 +282,7 @@ describe('a booking that is not paid in time', () => {
       fee: 0,
       refunded: 0,
       verified: false,
+      disputed: false,
       dueBy: expect.any(String),
     });
     expect(repeated.status).toBe(409);
@@ -326,6 +328,7 @@ describe('a booking that is not paid in time', () => {
       fee: 1234,
       refunded: 0,
       verified: true,
+      disputed: false,
       dueBy: expect.any(String),
     });
     expect(provider.refunds()).toHaveLength(0);
@@ -360,6 +363,7 @@ describe('a booking that is not paid in time', () => {
       fee: 1234,
       refunded: 0,
       verified: true,
+      disputed: false,
       dueBy: expect.any(String),
     });
 

@@ -16,6 +16,13 @@ const COUNTED = `('requested', 'pending', 'succeeded')`;
 /** The statuses a payout is live in: asked for, accepted, or paid. A booking has at most one live payout. */
 const LIVE = `('requested', 'pending', 'paid')`;
 
+/**
+ * Whether a booking's payout is held for a dispute: one still open, or one lost, which leaves the host nothing more to be paid.
+ * `booking` is the column holding the booking's id in the query it is put in.
+ */
+const HELD_FOR_DISPUTE = (booking: string) =>
+  `EXISTS (SELECT 1 FROM disputes AS d WHERE d.booking_id = ${booking} AND (d.outcome IS NULL OR d.outcome = 'lost'))`;
+
 /** A payout as a host lists it: its id, the bookings it pays for, the amount in cents, its status and when it was made. */
 export interface HostPayout {
   id: string;
@@ -40,6 +47,9 @@ export interface HostPayout {
  *
  * A refund counts as refunded from the moment it is requested, so a payout made while a refund is under way never includes what
  * the refund takes back. Refunds requested after a payout was made are not taken back from the host.
+ *
+ * A booking with a dispute open is held: its payout is not requested, nor sent, while the dispute is open. A dispute won releases it.
+ * A dispute lost pays the host nothing more for the booking, so no payout is made for it again (see `Disputes`).
  */
 export class Payouts implements EventApplier {
   /** `provider` is `undefined` on a server with no provider: nothing is asked, and the webhooks still apply. */
@@ -156,6 +166,7 @@ export class Payouts implements EventApplier {
              JOIN payout_accounts AS pa ON pa.host_id = b.host_id AND pa.status = 'enabled'
             WHERE p.status = 'paid' AND b.status IN ('confirmed', 'cancelled') AND b.check_in <= ?
               AND NOT EXISTS (SELECT 1 FROM payouts AS o WHERE o.booking_id = b.id AND o.status IN ${LIVE})
+              AND NOT ${HELD_FOR_DISPUTE('b.id')}
             ORDER BY p.created_at, p.rowid`,
         )
         .all(today) as {
@@ -196,7 +207,7 @@ export class Payouts implements EventApplier {
       .prepare(
         `SELECT p.id, p.account_id, p.booking_id, p.amount FROM payouts AS p
            JOIN payout_accounts AS pa ON pa.id = p.account_id AND pa.status = 'enabled'
-          WHERE p.id = ? AND p.status = 'requested'`,
+          WHERE p.id = ? AND p.status = 'requested' AND NOT ${HELD_FOR_DISPUTE('p.booking_id')}`,
       )
       .get(id) as { id: string; account_id: string; booking_id: string; amount: number } | undefined;
     if (row === undefined) {

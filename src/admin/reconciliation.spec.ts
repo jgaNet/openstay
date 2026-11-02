@@ -293,6 +293,44 @@ describe('reconciliation: a day of money as the provider says it moved, against 
     expect(result.body).toEqual({ date: DAY, matched: 4, mismatches: [] });
   });
 
+  it('matches a dispute lost on the day it closed, as the provider lists it, and no dispute that was won', async () => {
+    const admin = await startWithAdmin();
+    const host = await hostWithListing();
+    const lost = await paidOn(host.listing, 0, timeOn(-2, 10));
+    const won = await paidOn(host.listing, 10, timeOn(-2, 10));
+    const closed = (payment: string, amount: number, outcome: string) =>
+      event('dispute.closed', { id: `dp_${payment}`, payment, amount, outcome }, secondsOf(timeOn(-2, 12)));
+    expect(
+      (
+        await deliver(
+          event('dispute.created', { id: `dp_${lost.paymentId}`, payment: lost.paymentId, amount: lost.total }),
+        )
+      ).status,
+    ).toBe(200);
+    expect((await deliver(closed(lost.paymentId, lost.total, 'lost'))).status).toBe(200);
+    expect(
+      (
+        await deliver(
+          event('dispute.created', { id: `dp_${won.paymentId}`, payment: won.paymentId, amount: won.total }),
+        )
+      ).status,
+    ).toBe(200);
+    expect((await deliver(closed(won.paymentId, won.total, 'won'))).status).toBe(200);
+
+    // The provider lists the two charges and their fees, and the dispute it took back for the lost one; a won dispute moves nothing.
+    providerLists([
+      transaction('charge', lost.total, lost.id),
+      transaction('fee', -FEE, lost.id),
+      transaction('charge', won.total, won.id),
+      transaction('fee', -FEE, won.id),
+      transaction('dispute', -lost.total, lost.id),
+    ]);
+
+    const result = await reconcile(admin.token);
+    expect(result.status).toBe(200);
+    expect(result.body).toEqual({ date: DAY, matched: 5, mismatches: [] });
+  });
+
   it('adds up the movements of a pair on each side: two refunds of a booking agree with the provider’s one refund of their sum', async () => {
     const admin = await startWithAdmin();
     const host = await hostWithListing();

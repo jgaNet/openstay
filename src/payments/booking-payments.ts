@@ -16,6 +16,8 @@ import { eventTime, type ProviderEvent } from './webhooks';
  * so far, the refunds the provider has said succeeded, and 0 until then. `verified` is `true` only for `paid`: the provider
  * said that payment succeeded. `actionUrl` is given only with `requires_action`: the page the traveller acts on, as the
  * provider gave it. `dueBy` is the time the booking owes its payment by, given while the booking is confirmed or has lapsed.
+ * `disputed` is `true` while a dispute of the payment is open, the bank having taken it back. `dispute` is given once a dispute of
+ * it is closed, with its `outcome`: `won`, or `lost`.
  */
 export interface BookingPayment {
   status: 'due' | 'declared' | 'pending' | 'requires_action' | 'paid';
@@ -23,6 +25,8 @@ export interface BookingPayment {
   fee: number;
   refunded: number;
   verified: boolean;
+  disputed: boolean;
+  dispute?: { outcome: 'won' | 'lost' };
   actionUrl?: string;
   dueBy?: string;
 }
@@ -45,21 +49,36 @@ interface PaymentRow {
   pay_url: string;
   action_url: string | null;
   refunded: number;
+  disputed: number;
+  dispute_outcome: 'won' | 'lost' | null;
 }
 
 /**
  * The payment of a booking that counts now: the newest one that is not failed. At most one such payment exists at a
  * time, so this is the payment under way or the one paid. `refunded` is what the provider has said was refunded of it.
+ * `disputed` is whether one of its disputes is open, and `dispute_outcome` the outcome of the latest one closed.
  */
 function currentPayment(database: DatabaseSync, bookingId: string): PaymentRow | undefined {
   return database
     .prepare(
       `SELECT p.id, p.status, p.amount, p.fee, p.pay_url, p.action_url,
-              (SELECT COALESCE(SUM(r.amount), 0) FROM refunds AS r WHERE r.payment_id = p.id AND r.status = 'succeeded') AS refunded
+              (SELECT COALESCE(SUM(r.amount), 0) FROM refunds AS r WHERE r.payment_id = p.id AND r.status = 'succeeded') AS refunded,
+              EXISTS (SELECT 1 FROM disputes AS d WHERE d.payment_id = p.id AND d.outcome IS NULL) AS disputed,
+              (SELECT d.outcome FROM disputes AS d WHERE d.payment_id = p.id AND d.outcome IS NOT NULL
+                ORDER BY d.closed_at DESC, d.rowid DESC LIMIT 1) AS dispute_outcome
          FROM payments AS p
         WHERE p.booking_id = ? AND p.status <> 'failed' ORDER BY p.attempt DESC LIMIT 1`,
     )
     .get(bookingId) as PaymentRow | undefined;
+}
+
+/** What a payment says of its disputes, as the payment shows it: `disputed`, and `dispute` once one is closed. */
+function disputeStateOf(row: PaymentRow | undefined): Pick<BookingPayment, 'disputed' | 'dispute'> {
+  if (row === undefined) {
+    return { disputed: false };
+  }
+  const disputed = row.disputed === 1;
+  return row.dispute_outcome === null ? { disputed } : { disputed, dispute: { outcome: row.dispute_outcome } };
 }
 
 /** The amount a host declared a booking paid for, if it did (see `declarePaid`). */
@@ -92,8 +111,17 @@ export function bookingPaymentOf(
 ): BookingPayment | null {
   const row = currentPayment(database, bookingId);
   const due = dueBy === undefined ? {} : { dueBy };
+  const disputes = disputeStateOf(row);
   if (row?.status === 'paid') {
-    return { status: 'paid', amount: row.amount, fee: row.fee!, refunded: row.refunded, verified: true, ...due };
+    return {
+      status: 'paid',
+      amount: row.amount,
+      fee: row.fee!,
+      refunded: row.refunded,
+      verified: true,
+      ...disputes,
+      ...due,
+    };
   }
   if (row?.status === 'pending' && row.action_url !== null) {
     return {
@@ -102,24 +130,25 @@ export function bookingPaymentOf(
       fee: 0,
       refunded: 0,
       verified: false,
+      ...disputes,
       actionUrl: row.action_url,
       ...due,
     };
   }
   if (row?.status === 'pending') {
-    return { status: 'pending', amount: row.amount, fee: 0, refunded: 0, verified: false, ...due };
+    return { status: 'pending', amount: row.amount, fee: 0, refunded: 0, verified: false, ...disputes, ...due };
   }
   const declared = declaredAmountOf(database, bookingId);
   if (declared !== undefined) {
-    return { status: 'declared', amount: declared, fee: 0, refunded: 0, verified: false, ...due };
+    return { status: 'declared', amount: declared, fee: 0, refunded: 0, verified: false, ...disputes, ...due };
   }
   if (bookingStatus === 'confirmed') {
-    return { status: 'due', amount: total, fee: 0, refunded: 0, verified: false, ...due };
+    return { status: 'due', amount: total, fee: 0, refunded: 0, verified: false, ...disputes, ...due };
   }
   return null;
 }
 
-/** The provider's webhooks that change a payment: `payment.requires_action`, `payment.succeeded` and `payment.failed`. */
+/** The provider's webhooks that change a payment: `payment.requires_action`, `payment.succeeded` and `payment.failed`. Disputes are `Disputes`. */
 const PAYMENT_EVENTS = ['payment.requires_action', 'payment.succeeded', 'payment.failed'];
 
 /** Whether a value is an http or https address: the only kind of page a traveller is sent to. */

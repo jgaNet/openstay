@@ -174,6 +174,7 @@ describe('paying a booking', () => {
       fee: 0,
       refunded: 0,
       verified: false,
+      disputed: false,
       dueBy: expect.any(String),
     });
     expect(read.body.total).toBe(38500);
@@ -200,6 +201,7 @@ describe('paying a booking', () => {
       fee: 0,
       refunded: 0,
       verified: false,
+      disputed: false,
       dueBy: expect.any(String),
     });
   });
@@ -241,6 +243,7 @@ describe('paying a booking', () => {
       fee: 0,
       refunded: 0,
       verified: false,
+      disputed: false,
       dueBy: expect.any(String),
     });
   });
@@ -283,6 +286,7 @@ describe('paying a booking', () => {
       fee: 1234,
       refunded: 0,
       verified: true,
+      disputed: false,
       dueBy: expect.any(String),
     });
     expect(read.body.status).toBe('confirmed');
@@ -313,6 +317,7 @@ describe('paying a booking', () => {
       fee: 0,
       refunded: 0,
       verified: false,
+      disputed: false,
       dueBy: expect.any(String),
     });
 
@@ -326,6 +331,7 @@ describe('paying a booking', () => {
       fee: 0,
       refunded: 0,
       verified: false,
+      disputed: false,
       dueBy: expect.any(String),
     });
   });
@@ -344,6 +350,7 @@ describe('paying a booking', () => {
       fee: 0,
       refunded: 0,
       verified: false,
+      disputed: false,
       dueBy: expect.any(String),
     });
   });
@@ -363,6 +370,7 @@ describe('paying a booking', () => {
       fee: 1234,
       refunded: 0,
       verified: true,
+      disputed: false,
       dueBy: expect.any(String),
     });
   });
@@ -382,6 +390,7 @@ describe('paying a booking', () => {
       fee: 0,
       refunded: 0,
       verified: false,
+      disputed: false,
       dueBy: expect.any(String),
     });
   });
@@ -444,7 +453,15 @@ describe('paying a booking', () => {
       ).status,
     ).toBe(201);
 
-    const due = { status: 'due', amount: 38500, fee: 0, refunded: 0, verified: false, dueBy: expect.any(String) };
+    const due = {
+      status: 'due',
+      amount: 38500,
+      fee: 0,
+      refunded: 0,
+      verified: false,
+      disputed: false,
+      dueBy: expect.any(String),
+    };
     expect((await readBooking(hostToken, id)).body.payment).toEqual(due);
     expect((await readBooking(guest.token, id)).body.payment).toEqual(due);
     expect((await readBooking(viewer.token, id)).body.payment).toEqual(due);
@@ -483,6 +500,7 @@ describe('paying a booking', () => {
       fee: 300,
       refunded: 0,
       verified: true,
+      disputed: false,
     });
   });
 
@@ -499,6 +517,7 @@ describe('paying a booking', () => {
       fee: 0,
       refunded: 0,
       verified: false,
+      disputed: false,
       dueBy: expect.any(String),
     });
   });
@@ -516,6 +535,7 @@ describe('paying a booking', () => {
       fee: 0,
       refunded: 0,
       verified: false,
+      disputed: false,
       dueBy: expect.any(String),
     });
 
@@ -537,6 +557,7 @@ describe('paying a booking', () => {
       fee: 0,
       refunded: 0,
       verified: false,
+      disputed: false,
       dueBy: expect.any(String),
     });
 
@@ -551,6 +572,7 @@ describe('paying a booking', () => {
       fee: 0,
       refunded: 0,
       verified: false,
+      disputed: false,
       dueBy: expect.any(String),
     });
   });
@@ -583,6 +605,7 @@ describe('paying a booking', () => {
       fee: 0,
       refunded: 0,
       verified: false,
+      disputed: false,
       dueBy: expect.any(String),
     });
     expect((await pay(guest.token, id)).body).toEqual(opened.body);
@@ -594,6 +617,7 @@ describe('paying a booking', () => {
       fee: 77,
       refunded: 0,
       verified: true,
+      disputed: false,
       dueBy: expect.any(String),
     });
   });
@@ -611,6 +635,7 @@ describe('paying a booking', () => {
       fee: 0,
       refunded: 0,
       verified: false,
+      disputed: false,
       dueBy: expect.any(String),
     });
   });
@@ -642,6 +667,7 @@ describe('paying a booking', () => {
         fee: 0,
         refunded: 0,
         verified: false,
+        disputed: false,
         actionUrl: ACTION_URL,
         dueBy: expect.any(String),
       });
@@ -674,6 +700,7 @@ describe('paying a booking', () => {
         fee: 1234,
         refunded: 0,
         verified: true,
+        disputed: false,
         dueBy: expect.any(String),
       });
     });
@@ -689,6 +716,7 @@ describe('paying a booking', () => {
         fee: 0,
         refunded: 0,
         verified: false,
+        disputed: false,
         dueBy: expect.any(String),
       });
 
@@ -735,6 +763,7 @@ describe('paying a booking', () => {
         fee: 0,
         refunded: 0,
         verified: false,
+        disputed: false,
         actionUrl: ACTION_URL,
         dueBy: expect.any(String),
       });
@@ -766,6 +795,7 @@ describe('paying a booking', () => {
         fee: 0,
         refunded: 0,
         verified: false,
+        disputed: false,
         actionUrl: ACTION_URL,
         dueBy: expect.any(String),
       });
@@ -782,6 +812,7 @@ describe('paying a booking', () => {
         fee: 50,
         refunded: 0,
         verified: true,
+        disputed: false,
         dueBy: expect.any(String),
       });
 
@@ -794,6 +825,7 @@ describe('paying a booking', () => {
         fee: 0,
         refunded: 0,
         verified: false,
+        disputed: false,
         dueBy: expect.any(String),
       });
     });
@@ -821,6 +853,7 @@ describe('paying a booking', () => {
         fee: 1234,
         refunded: 0,
         verified: true,
+        disputed: false,
         dueBy: expect.any(String),
       });
     });
@@ -866,6 +899,7 @@ describe('paying a booking', () => {
         fee: 0,
         refunded: 0,
         verified: false,
+        disputed: false,
         dueBy: expect.any(String),
       });
     });

@@ -173,6 +173,7 @@ describe('a host declares a booking paid, outside OpenStay', () => {
       fee: 0,
       refunded: 0,
       verified: false,
+      disputed: false,
       dueBy: expect.any(String),
     });
     expect((await readBooking(guest.token, id)).body.payment).toEqual(declared.body.payment);

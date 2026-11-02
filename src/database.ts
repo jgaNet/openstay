@@ -618,6 +618,22 @@ export const MIGRATIONS: readonly string[] = [
     by_account_id TEXT NOT NULL REFERENCES accounts (id),
     declared_at   TEXT NOT NULL
   );`,
+  `-- A bank may take a payment back: the provider says it opened a dispute (\`dispute.created\`) and later that it closed it, won or
+  -- lost (\`dispute.closed\`). A dispute has the provider's \`id\`, the payment and booking it is for, and the \`amount\` disputed.
+  -- \`outcome\` is null while the dispute is open; once closed it is \`won\` or \`lost\`, with \`closed_at\` set in the same step.
+  -- No dispute was opened before this migration.
+  CREATE TABLE disputes (
+    id          TEXT PRIMARY KEY,
+    payment_id  TEXT NOT NULL REFERENCES payments (id),
+    booking_id  TEXT NOT NULL REFERENCES bookings (id),
+    amount      INTEGER NOT NULL CHECK (amount >= 0),
+    outcome     TEXT CHECK (outcome IN ('won', 'lost')),
+    opened_at   TEXT NOT NULL,
+    closed_at   TEXT,
+    CHECK ((outcome IS NULL) = (closed_at IS NULL))
+  );
+  CREATE INDEX disputes_by_payment ON disputes (payment_id);
+  CREATE INDEX disputes_by_booking ON disputes (booking_id);`,
 ];
 
 /**

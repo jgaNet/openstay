@@ -4,10 +4,10 @@ import { HttpError } from '../http';
 import { parseCalendarRange } from '../listings/calendar';
 
 /**
- * A movement of money as a statement lists it: a payment's `charge` and the provider's `fee` for it, a `refund`, and a `payout`.
- * `dispute` (a dispute lost) is to join these with the disputes themselves.
+ * A movement of money as a statement lists it: a payment's `charge` and the provider's `fee` for it, a `refund`, a `dispute` (one
+ * lost: the disputed amount taken back), and a `payout`.
  */
-export type StatementType = 'charge' | 'fee' | 'refund' | 'payout';
+export type StatementType = 'charge' | 'fee' | 'refund' | 'dispute' | 'payout';
 
 /** A line of a statement: when the provider said the movement happened, what it was, the booking it is for, and its amount. */
 export interface StatementLine {
@@ -27,7 +27,8 @@ export interface Statement {
 /**
  * Every movement of money of the host's bookings, one row each, with the time the provider said it happened. A payment's charge
  * is its paid time, its fee the same time; a refund or payout is its settled time, and only one that succeeded or was paid is
- * here. A refund or payout that is pending or failed is not. Positions are `?` for the host, given once for each of the four.
+ * here. A refund or payout that is pending or failed is not. A dispute is here once lost, dated when the provider closed it, for the
+ * disputed amount. Positions are `?` for the host, given once for each of the five.
  */
 const MOVEMENTS = `WITH movements (at, type, booking_id, amount) AS (
   SELECT p.paid_at, 'charge', p.booking_id, p.amount
@@ -42,13 +43,17 @@ const MOVEMENTS = `WITH movements (at, type, booking_id, amount) AS (
     FROM refunds AS r JOIN bookings AS b ON b.id = r.booking_id
    WHERE r.status = 'succeeded' AND b.host_id = ?
   UNION ALL
+  SELECT d.closed_at, 'dispute', d.booking_id, -d.amount
+    FROM disputes AS d JOIN bookings AS b ON b.id = d.booking_id
+   WHERE d.outcome = 'lost' AND b.host_id = ?
+  UNION ALL
   SELECT po.settled_at, 'payout', po.booking_id, -po.amount
     FROM payouts AS po JOIN bookings AS b ON b.id = po.booking_id
    WHERE po.status = 'paid' AND b.host_id = ?
 )`;
 
-/** The order of movements at the same time: a payment's charge before its fee, then refunds, then payouts. */
-const TYPE_ORDER = `CASE type WHEN 'charge' THEN 0 WHEN 'fee' THEN 1 WHEN 'refund' THEN 2 ELSE 3 END`;
+/** The order of movements at the same time: a payment's charge before its fee, then refunds, then disputes, then payouts. */
+const TYPE_ORDER = `CASE type WHEN 'charge' THEN 0 WHEN 'fee' THEN 1 WHEN 'refund' THEN 2 WHEN 'dispute' THEN 3 ELSE 4 END`;
 
 /**
  * The statement of a host: every movement of money of the bookings of the listings it hosts, as `Statement` describes. A range is
@@ -64,7 +69,7 @@ export class HostStatement {
       throw new HttpError(403, 'only a host has a statement');
     }
     const range = parseCalendarRange(query);
-    const host = [actor.id, actor.id, actor.id, actor.id];
+    const host = [actor.id, actor.id, actor.id, actor.id, actor.id];
     const rows = this.database
       .prepare(
         `${MOVEMENTS}

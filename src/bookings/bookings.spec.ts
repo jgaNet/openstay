@@ -192,6 +192,7 @@ describe('booking a quote', () => {
           fee: 0,
           refunded: 0,
           verified: false,
+          disputed: false,
           dueBy: expect.any(String),
         },
       });
