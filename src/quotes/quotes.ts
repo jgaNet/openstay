@@ -45,6 +45,18 @@ export interface Quote {
   validUntil: string;
 }
 
+/** A quote as its traveller lists it: its stay and total, until when it is valid, and whether it still is. */
+export interface QuoteSummary {
+  id: string;
+  listingId: string;
+  checkIn: string;
+  checkOut: string;
+  guests: number;
+  total: number;
+  validUntil: string;
+  valid: boolean;
+}
+
 /** The seconds a quote stays valid until the application says otherwise. */
 export const DEFAULT_QUOTE_TTL_SECONDS = 1800;
 
@@ -240,6 +252,27 @@ export class Quotes {
         new Date(now + this.ttlSeconds * 1000).toISOString(),
       );
     return id;
+  }
+
+  /**
+   * The quotes a traveller asked for, the most recently given first. A quote is valid until its `validUntil`, whether or
+   * not it was booked since; `valid` is false once that time has passed.
+   */
+  mine(travellerId: string): QuoteSummary[] {
+    const rows = this.database
+      .prepare('SELECT * FROM quotes WHERE traveller_id = ? ORDER BY created_at DESC, rowid DESC')
+      .all(travellerId) as unknown as Row[];
+    const now = Date.now();
+    return rows.map(row => ({
+      id: row.id,
+      listingId: row.listing_id,
+      checkIn: row.check_in,
+      checkOut: row.check_out,
+      guests: row.guests,
+      total: row.total,
+      validUntil: row.valid_until,
+      valid: Date.parse(row.valid_until) > now,
+    }));
   }
 
   /** The quote, when `viewerId` asked for it. Any other viewer, or an unknown id, gets a 404. */

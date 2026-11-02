@@ -102,6 +102,22 @@ export function openDatabase(path: string): DatabaseSync {
       at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS booking_history_by_booking ON booking_history (booking_id, seq);
+    -- The conditions a booking was under, one version each: the booking's own, then one per change of its dates. A row
+    -- is written once and never changed, so a version reads the same whatever the booking or the listing does afterwards.
+    CREATE TABLE IF NOT EXISTS booking_conditions (
+      booking_id TEXT NOT NULL REFERENCES bookings(id),
+      version INTEGER NOT NULL,
+      since TEXT NOT NULL,
+      by_account TEXT NOT NULL REFERENCES accounts(id),
+      check_in TEXT NOT NULL,
+      check_out TEXT NOT NULL,
+      guests INTEGER NOT NULL,
+      lines TEXT NOT NULL,
+      total INTEGER NOT NULL,
+      cancellation_policy TEXT NOT NULL,
+      house_rules TEXT NOT NULL,
+      PRIMARY KEY (booking_id, version)
+    );
     -- The published listings an account saved. Saving one already saved keeps its first time.
     CREATE TABLE IF NOT EXISTS favourites (
       account_id TEXT NOT NULL REFERENCES accounts(id),
@@ -254,5 +270,25 @@ export function openDatabase(path: string): DatabaseSync {
     keep.run(cityKey(row.city), row.id);
   }
   database.exec(`UPDATE listings SET published_at = created_at WHERE status = 'published' AND published_at IS NULL;`);
+
+  // A booking written before its conditions were kept gets its first version from the quote it was made from: the quote
+  // holds the stay it was booked for, exactly. When its dates were changed, it gets a second version: the conditions it
+  // has now, since its last change. The versions between those two are not recoverable, and are not made up.
+  database.exec(`
+    INSERT INTO booking_conditions (booking_id, version, since, by_account, check_in, check_out, guests, lines, total,
+                                    cancellation_policy, house_rules)
+    SELECT b.id, 1, b.created_at, b.traveller_id, q.check_in, q.check_out, q.guests, q.lines, q.total,
+           q.cancellation_policy, q.house_rules
+      FROM bookings b JOIN quotes q ON q.id = b.quote_id
+     WHERE NOT EXISTS (SELECT 1 FROM booking_conditions c WHERE c.booking_id = b.id);
+    INSERT INTO booking_conditions (booking_id, version, since, by_account, check_in, check_out, guests, lines, total,
+                                    cancellation_policy, house_rules)
+    SELECT b.id, 2, h.at, COALESCE(h.by_account, b.traveller_id), b.check_in, b.check_out, b.guests, b.lines, b.total,
+           b.cancellation_policy, b.house_rules
+      FROM bookings b JOIN booking_history h ON h.booking_id = b.id
+     WHERE h.status = 'changed'
+       AND h.seq = (SELECT MAX(seq) FROM booking_history WHERE booking_id = b.id AND status = 'changed')
+       AND NOT EXISTS (SELECT 1 FROM booking_conditions c WHERE c.booking_id = b.id AND c.version = 2);
+  `);
   return database;
 }

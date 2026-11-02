@@ -13,6 +13,7 @@ import { expireHolds } from '../holds/expiry';
 import { useUpHolds } from '../holds/holds';
 import { expireRequests } from './expiry';
 import { historyOf, HistoryEntry, recordStatus } from './history';
+import { Conditions, conditionsOf, recordConditions } from './conditions';
 
 /**
  * `requested` waits for the host to accept or decline; `confirmed` is a stay the host accepted, or booked at once;
@@ -194,6 +195,7 @@ export class Bookings {
         const id = randomUUID();
         const requested = listing.bookingMode === 'request';
         const expiresAt = requested ? new Date(now + this.requestTtlSeconds * 1000).toISOString() : null;
+        const at = new Date(now).toISOString();
         this.database
           .prepare(
             `INSERT INTO bookings (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, lines,
@@ -216,7 +218,7 @@ export class Bookings {
             JSON.stringify(quote.houseRules),
             requested ? 'requested' : 'confirmed',
             idempotencyKey ?? null,
-            new Date(now).toISOString(),
+            at,
             expiresAt,
           );
         const holdNight = this.database.prepare(
@@ -227,8 +229,19 @@ export class Bookings {
         }
         // The stay is booked, so the traveller's holds that share its nights are used up.
         useUpHolds(this.database, travellerId, listing.id, range);
+        // The booking's own conditions: the quote's, made by the traveller who booked, from the time it was made.
+        recordConditions(this.database, id, {
+          since: at,
+          by: travellerId,
+          checkIn: quote.checkIn,
+          checkOut: quote.checkOut,
+          guests: quote.guests,
+          lines: quote.lines,
+          total: quote.total,
+          cancellationPolicy: quote.cancellationPolicy,
+          houseRules: quote.houseRules,
+        });
         // A request is made by its traveller; a booking confirmed at once is made by nobody.
-        const at = new Date(now).toISOString();
         recordStatus(this.database, id, requested ? 'requested' : 'confirmed', requested ? travellerId : null, at);
         // The host hears of the booking in the same transaction, so a booking recorded has its notice, and none otherwise.
         const notice = this.notices.record(
@@ -353,7 +366,20 @@ export class Bookings {
         }
         // The new stay takes the nights of the traveller's holds it shares, which are used up as a booking's are.
         useUpHolds(this.database, travellerId, listing.id, range);
-        recordStatus(this.database, id, 'changed', travellerId, new Date(now).toISOString());
+        const at = new Date(now).toISOString();
+        // A new version of the conditions: the new stay, its lines and total, with the policy and house rules the booking keeps.
+        recordConditions(this.database, id, {
+          since: at,
+          by: travellerId,
+          checkIn: range.from,
+          checkOut: range.to,
+          guests: row.guests,
+          lines: priced.lines,
+          total: priced.total,
+          cancellationPolicy: row.cancellation_policy,
+          houseRules: JSON.parse(row.house_rules) as HouseRules,
+        });
+        recordStatus(this.database, id, 'changed', travellerId, at);
       },
       'IMMEDIATE',
     );
@@ -443,6 +469,15 @@ export class Bookings {
       },
       'IMMEDIATE',
     );
+  }
+
+  /**
+   * The conditions of a booking, every version the oldest first, for `viewerId` when it may see the booking (see `get`):
+   * its traveller, its host, or a member of its organisation. Anyone else, or an unknown id, gets a 404.
+   */
+  conditions(id: string, viewerId: string): Conditions[] {
+    this.visible(id, viewerId);
+    return conditionsOf(this.database, id);
   }
 
   /** The traveller's own bookings, the most recently made first. */
