@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { FastifyInstance } from 'fastify';
-import { iso, today } from './dates';
+import { iso, today, weekday, WEEKDAYS } from './dates';
+import { bodyOf, notAllowed, string } from './http';
 import { all, Database, one, run, transaction } from './db';
 import { moved, refundsTotal } from './money';
 import { host } from './payments';
@@ -32,16 +33,24 @@ async function dueBookings(db: Database, hostId: string, now: number) {
   return due;
 }
 
-/** Records the payouts due to every host with an enabled account: one per booking. */
+/**
+ * Records the payouts due to every host with an enabled account: one per booking for a host paid
+ * `daily` (request 33), and for a host paid `weekly`, on their weekday only, one of everything due
+ * (request 47). A payout of one booking has the booking's id as its reference; one of several, its own.
+ */
 export async function recordPayouts(db: Database, now = Date.now()) {
   await transaction(db, async () => {
     const accounts = await all(
       db,
-      `SELECT host_id, provider_id FROM payout_accounts WHERE status = 'enabled' AND provider_id IS NOT NULL`,
+      `SELECT a.host_id, a.provider_id, s.schedule, s.weekday FROM payout_accounts a
+       LEFT JOIN payout_schedules s ON s.host_id = a.host_id
+       WHERE a.status = 'enabled' AND a.provider_id IS NOT NULL`,
     );
     for (const account of accounts) {
+      const weekly = account.schedule === 'weekly';
+      if (weekly && account.weekday !== WEEKDAYS[weekday(today(now))]) continue;
       const due = await dueBookings(db, String(account.host_id), now);
-      for (const each of due) {
+      for (const items of weekly ? (due.length > 0 ? [due] : []) : due.map(each => [each])) {
         const id = randomUUID();
         await run(
           db,
@@ -50,17 +59,18 @@ export async function recordPayouts(db: Database, now = Date.now()) {
           id,
           String(account.host_id),
           String(account.provider_id),
-          each.amount,
-          each.bookingId,
+          items.reduce((sum, each) => sum + each.amount, 0),
+          items.length === 1 ? items[0].bookingId : id,
           now,
         );
-        await run(
-          db,
-          'INSERT INTO payout_items (payout_id, booking_id, amount) VALUES (?, ?, ?)',
-          id,
-          each.bookingId,
-          each.amount,
-        );
+        for (const each of items)
+          await run(
+            db,
+            'INSERT INTO payout_items (payout_id, booking_id, amount) VALUES (?, ?, ?)',
+            id,
+            each.bookingId,
+            each.amount,
+          );
       }
     }
   });
@@ -130,8 +140,36 @@ export async function payoutEvent(db: Database, type: string, data: Record<strin
       });
 }
 
-/** A host lists their own payouts, the most recent first (request 33). */
+const SCHEDULES = ['daily', 'weekly'];
+
+/** A host lists their own payouts, the most recent first (request 33), and chooses when they are paid (47). */
 export function payoutRoutes(app: FastifyInstance, db: Database) {
+  app.put('/hosts/me/payout-schedule', async (request, reply) => {
+    const caller = await host(db, request);
+    const body = bodyOf(request);
+    const schedule = string(body, 'schedule');
+    const day = body.weekday === undefined || body.weekday === null ? null : string(body, 'weekday');
+    if (!SCHEDULES.includes(schedule)) throw notAllowed('unknown-schedule');
+    if (schedule === 'weekly' && (day === null || !WEEKDAYS.includes(day))) throw notAllowed('invalid-weekday');
+    await transaction(db, () =>
+      run(
+        db,
+        `INSERT INTO payout_schedules (host_id, schedule, weekday) VALUES (?, ?, ?)
+         ON CONFLICT (host_id) DO UPDATE SET schedule = excluded.schedule, weekday = excluded.weekday`,
+        caller.id,
+        schedule,
+        schedule === 'weekly' ? day : null,
+      ),
+    );
+    return reply.code(204).send();
+  });
+
+  app.get('/hosts/me/payout-schedule', async request => {
+    const caller = await host(db, request);
+    const row = await one(db, 'SELECT schedule, weekday FROM payout_schedules WHERE host_id = ?', caller.id);
+    return { schedule: row?.schedule ?? 'daily', weekday: row?.weekday ?? null };
+  });
+
   app.get('/hosts/me/payouts', async request => {
     const caller = await host(db, request);
     const payouts = await all(

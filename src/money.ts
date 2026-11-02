@@ -169,3 +169,29 @@ export async function moved(
     movement.at,
   );
 }
+
+/**
+ * A receipt for money of a traveller's that moved (request 46): numbered from 1 across OpenStay, with
+ * no gap and no number given twice, since it is numbered in the transaction that records the move and
+ * every such transaction runs after the one before. `source` (the payment or the refund) has one.
+ */
+export async function issueReceipt(
+  db: Database,
+  receipt: { kind: 'payment' | 'refund'; bookingId: string; amount: number; source: string; at: number },
+) {
+  if (await one(db, 'SELECT number FROM receipts WHERE source = ?', receipt.source)) return;
+  const booking = await one(db, 'SELECT traveller_id FROM bookings WHERE id = ?', receipt.bookingId);
+  if (!booking) return;
+  const last = await one(db, 'SELECT COALESCE(MAX(number), 0) AS number FROM receipts');
+  await run(
+    db,
+    'INSERT INTO receipts (number, kind, booking_id, traveller_id, amount, source, at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    Number(last?.number) + 1,
+    receipt.kind,
+    receipt.bookingId,
+    String(booking.traveller_id),
+    receipt.amount,
+    receipt.source,
+    receipt.at,
+  );
+}

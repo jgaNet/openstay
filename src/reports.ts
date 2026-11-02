@@ -127,4 +127,48 @@ export function reportRoutes(
         .sort((a, b) => (a.type + a.reference < b.type + b.reference ? -1 : 1)),
     };
   });
+
+  /**
+   * A host's year, month by month (request 48): what was charged, the fees, what was refunded and what
+   * was paid out, by when the provider said each happened, as on the statement.
+   */
+  app.get('/hosts/me/earnings', async request => {
+    const caller = await host(db, request);
+    const { year } = request.query as Record<string, string | undefined>;
+    if (!year || !/^\d{4}$/.test(year)) throw new Refused(400, 'invalid-year');
+    const lines = await all(
+      db,
+      `SELECT type, amount, at FROM ledger WHERE host_id = ? AND at >= ? AND at < ?
+         AND type IN ('charge', 'fee', 'refund', 'payout') ORDER BY at, seq`,
+      caller.id,
+      Date.UTC(Number(year), 0, 1),
+      Date.UTC(Number(year) + 1, 0, 1),
+    );
+    const months = new Map<
+      string,
+      { month: string; charged: number; fees: number; refunded: number; paidOut: number }
+    >();
+    const field = { charge: 'charged', fee: 'fees', refund: 'refunded', payout: 'paidOut' } as const;
+    for (const line of lines) {
+      const month = iso(Number(line.at)).slice(0, 7);
+      const sums = months.get(month) ?? { month, charged: 0, fees: 0, refunded: 0, paidOut: 0 };
+      sums[field[String(line.type) as keyof typeof field]] += Math.abs(Number(line.amount));
+      months.set(month, sums);
+    }
+    return [...months.values()];
+  });
+
+  /** A traveller's receipts, the most recent first (request 46). */
+  app.get('/receipts/mine', async request => {
+    const caller = await signedIn(db, request);
+    return (await all(db, 'SELECT * FROM receipts WHERE traveller_id = ? ORDER BY number DESC', caller.id)).map(
+      receipt => ({
+        number: Number(receipt.number),
+        kind: receipt.kind,
+        bookingId: receipt.booking_id,
+        amount: Number(receipt.amount),
+        at: iso(Number(receipt.at)),
+      }),
+    );
+  });
 }

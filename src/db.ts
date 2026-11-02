@@ -291,6 +291,21 @@ CREATE TABLE IF NOT EXISTS promotion_codes (
   created_at BIGINT NOT NULL,
   UNIQUE (listing_id, code)
 );
+CREATE TABLE IF NOT EXISTS receipts (
+  number BIGINT PRIMARY KEY,
+  kind TEXT NOT NULL,
+  booking_id TEXT NOT NULL,
+  traveller_id TEXT NOT NULL,
+  amount BIGINT NOT NULL,
+  source TEXT NOT NULL UNIQUE,
+  at BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS receipts_by_traveller ON receipts (traveller_id, number);
+CREATE TABLE IF NOT EXISTS payout_schedules (
+  host_id TEXT PRIMARY KEY,
+  schedule TEXT NOT NULL,
+  weekday TEXT
+);
 CREATE TABLE IF NOT EXISTS webhook_events (
   id TEXT PRIMARY KEY,
   type TEXT NOT NULL,

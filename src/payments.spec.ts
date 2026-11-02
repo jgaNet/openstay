@@ -1,3 +1,4 @@
+import { weekday, WEEKDAYS } from './dates';
 import { FakeProvider, fakeProvider } from './fake-provider';
 import { day, Json, testApplication, TestApplication } from './testing';
 
@@ -279,6 +280,63 @@ describe('payouts', () => {
       lines: [],
       balance: 0,
     });
+  });
+});
+
+describe('weekly payouts, receipts and earnings', () => {
+  let t: TestApplication;
+  let provider: FakeProvider;
+  beforeAll(async () => {
+    provider = await fakeProvider();
+    t = await testApplication({ ...provider.settings, jobsIntervalSeconds: 1 });
+    provider.attach(t.app.address);
+  });
+  afterAll(async () => {
+    await t.stop();
+    await provider.close();
+  });
+
+  it('pays a weekly host on their weekday only, in one payout, with receipts and earnings (requests 46-48)', async () => {
+    const host = await t.account(['host']);
+    const traveller = await t.account();
+    const path = '/hosts/me/payout-schedule';
+    expect((await t.call('GET', path, host.token)).body).toEqual({ schedule: 'daily', weekday: null });
+    expect((await t.call('PUT', path, host.token, { schedule: 'weekly' })).status).toBe(409);
+    expect((await t.call('PUT', path, host.token, { schedule: 'monthly', weekday: 'monday' })).status).toBe(409);
+    const todayName = WEEKDAYS[weekday(day(0))];
+    const otherDay = WEEKDAYS[(weekday(day(0)) + 1) % 7];
+    expect((await t.call('PUT', path, host.token, { schedule: 'weekly', weekday: otherDay })).status).toBe(204);
+    const opened = (await t.call('POST', '/hosts/me/payout-account', host.token)).body;
+    await provider.account(String(opened.onboardingUrl).replace('https://fake/', ''), 'enabled');
+    const bookings: string[] = [];
+    for (const n of [1, 2]) {
+      const listingId = await t.listing(host.token, { title: `Room ${n}` });
+      const bookingId = String((await t.book(traveller.token, listingId, day(0), day(1))).body.id);
+      await t.call('POST', `/bookings/${bookingId}/pay`, traveller.token);
+      await provider.pay(String(provider.payments(bookingId)[0].id));
+      bookings.push(bookingId);
+    }
+    await pause(1500);
+    expect(await t.list('/hosts/me/payouts', host.token)).toEqual([]);
+    await t.call('PUT', path, host.token, { schedule: 'weekly', weekday: todayName });
+    const [payout] = await until(
+      () => t.list('/hosts/me/payouts', host.token),
+      found => found.length > 0,
+    );
+    const due = 12000 - provider.fee(12000);
+    expect([[...(payout.bookingIds as string[])].sort(), payout.amount]).toEqual([[...bookings].sort(), 2 * due]);
+    expect(provider.payouts(String(payout.id))).toHaveLength(1);
+
+    const receipts = await t.list('/receipts/mine', traveller.token);
+    expect(receipts.map(each => [each.number, each.kind, each.amount])).toEqual([
+      [2, 'payment', 12000],
+      [1, 'payment', 12000],
+    ]);
+    const year = Number(day(0).slice(0, 4));
+    expect(await t.list(`/hosts/me/earnings?year=${year}`, host.token)).toEqual([
+      { month: day(0).slice(0, 7), charged: 24000, fees: 2 * provider.fee(12000), refunded: 0, paidOut: 0 },
+    ]);
+    expect(await t.list(`/hosts/me/earnings?year=${year - 1}`, host.token)).toEqual([]);
   });
 });
 

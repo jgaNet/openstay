@@ -4,7 +4,16 @@ import { statusOf, visibleBooking } from './bookings';
 import { all, Database, one, Row, run, transaction } from './db';
 import { iso } from './dates';
 import { bodyOf, Caller, forbidden, integer, notAllowed, notFound, Refused, signedIn, string } from './http';
-import { addRefund, lapseIfOverdue, moved, openPayment, paymentOf, refundCancellation, refundsTotal } from './money';
+import {
+  addRefund,
+  issueReceipt,
+  lapseIfOverdue,
+  moved,
+  openPayment,
+  paymentOf,
+  refundCancellation,
+  refundsTotal,
+} from './money';
 import { payoutEvent } from './payouts';
 import { Json, PaymentProvider, signedBy } from './provider';
 
@@ -119,6 +128,7 @@ async function paymentSucceeded(db: Database, payment: Row) {
   // The charge, then its fee: money that moved, whatever becomes of the booking (request 35).
   await moved(db, { bookingId, type: 'charge', amount: whole.amount, reference: bookingId, at: now });
   await moved(db, { bookingId, type: 'fee', amount: -Number(payment.fee), reference: bookingId, at: now });
+  await issueReceipt(db, { kind: 'payment', bookingId, amount: whole.amount, source: whole.paymentId, at: now });
   if (booking.payment_id || booking.declared) {
     await addRefund(db, { ...whole, kind: 'excess' });
     return;
@@ -181,6 +191,13 @@ async function refundEvent(db: Database, event: ProviderEvent) {
       type: 'refund',
       amount: -Number(refund.amount),
       reference: String(data.reference ?? refund.booking_id),
+      at: now,
+    });
+    await issueReceipt(db, {
+      kind: 'refund',
+      bookingId: String(refund.booking_id),
+      amount: Number(refund.amount),
+      source: String(refund.id),
       at: now,
     });
   }
