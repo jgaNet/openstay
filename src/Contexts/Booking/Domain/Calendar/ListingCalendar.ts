@@ -211,6 +211,17 @@ export class ListingCalendar extends AggregateRoot {
     return nights.map(date => ({ date, available: !this.#blocked.has(date) && !this.holds(date, at) }));
   }
 
+  /**
+   * What the nights of the range say of occupancy: how many are not blocked by the host, which are the nights a booking
+   * may take, and how many of those a confirmed booking takes. A confirmed night is one taken with no hold; a night a
+   * request or a traveller's hold keeps is neither. Records nothing.
+   */
+  occupancy(nights: string[]): { notBlocked: number; confirmed: number } {
+    const open = nights.filter(night => !this.#blocked.has(night));
+    const confirmed = open.filter(night => this.#booked.get(night)?.heldUntil === null).length;
+    return { notBlocked: open.length, confirmed };
+  }
+
   toSnapshot(): ListingCalendarSnapshot {
     return {
       id: this._id.value,

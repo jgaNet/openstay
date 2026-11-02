@@ -1,5 +1,12 @@
 import { Exception } from '@Architecture/Domain';
 
+/** Only an account that is a host reads a host's dashboard. */
+export class NotAHost extends Exception {
+  constructor() {
+    super({ service: 'Booking', type: 'NotAHost', message: 'Only a host may read their bookings and occupancy' });
+  }
+}
+
 /** A traveller books from a quote of their own. */
 export class QuoteNotTheTravellers extends Exception {
   constructor() {

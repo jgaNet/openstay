@@ -28,6 +28,7 @@ why, what it costs, and when to revisit it.
 | [21](0021-a-host-declares-the-arrival-days-and-a-quote-and-a-search-refuse-the-stays-on-other-days.md) | A host declares the arrival days, and a quote and a search refuse the stays that start or end on other days |
 | [22](0022-a-traveller-moves-a-confirmed-booking-and-the-calendar-takes-the-new-nights-in-one-transaction.md) | A traveller moves a confirmed booking, and the calendar releases and takes its nights in one transaction |
 | [23](0023-a-hold-takes-its-nights-for-everyone-but-its-traveller.md) | A hold takes its nights for everyone but its traveller |
+| [24](0024-a-host-reads-the-bookings-and-occupancy-of-their-listings.md) | A host reads the bookings and occupancy of their listings, asking Accounts through a port Booking owns who is a host |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

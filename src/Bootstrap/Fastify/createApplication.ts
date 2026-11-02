@@ -17,9 +17,11 @@ import { favouriteRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes
 import { ListingsTerms } from '@Contexts/Booking/Infrastructure/ListingsTerms';
 import { searchRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/search.routes';
 import { bookingRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/bookings.routes';
+import { hostRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/hosts.routes';
 import { calendarRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/calendar.routes';
 import { holdRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/holds.routes';
 import { quoteRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/quotes.routes';
+import { AccountsHosts as BookingAccountsHosts } from '@Contexts/Booking/Infrastructure/AccountsHosts';
 import { AccountsTravellers } from '@Contexts/Booking/Infrastructure/AccountsTravellers';
 import { AccountsContactDetails } from '@Contexts/Booking/Infrastructure/AccountsContactDetails';
 
@@ -81,6 +83,7 @@ export async function createApplication({
     new ListingsTerms(listings.listingQueries),
     new AccountsTravellers(accounts.accountQueries),
     new AccountsContactDetails(accounts.accountQueries),
+    new BookingAccountsHosts(accounts.accountQueries),
     quoteTtlSeconds,
     requestTtlSeconds,
     holdTtlSeconds,
@@ -109,7 +112,8 @@ export async function createApplication({
     .registerRoutes('/', calendarRoutes, { bookingModule: booking })
     .registerRoutes('/', quoteRoutes, { bookingModule: booking })
     .registerRoutes('/', holdRoutes, { bookingModule: booking })
-    .registerRoutes('/', bookingRoutes, { bookingModule: booking });
+    .registerRoutes('/', bookingRoutes, { bookingModule: booking })
+    .registerRoutes('/', hostRoutes, { bookingModule: booking });
 
   // The sweep sends its command on a timer, as nobody: the Tracker records each run like any operation. The timer does not
   // keep the process alive, and it is stopped before the file is closed.

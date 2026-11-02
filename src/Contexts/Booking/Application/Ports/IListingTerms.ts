@@ -78,4 +78,9 @@ export interface ListingTerms {
 export interface IListingTerms {
   findPublished(place: SearchPlace, guests: number, filters: SearchFilters): Promise<ListingTerms[]>;
   findById(listingId: string, span?: NightSpan): Promise<ListingTerms | null>;
+  /**
+   * Every listing the host has, in whatever state it is, ordered by id, the same for every caller. Each carries no
+   * nightly prices. A host's dashboard reads them to find the nights and bookings of each one (ADR 24).
+   */
+  findByHost(hostId: string): Promise<ListingTerms[]>;
 }

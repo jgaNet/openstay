@@ -25,6 +25,12 @@ export class ListingsTerms implements IListingTerms {
     return listings.map(listing => toTerms(listing, []));
   }
 
+  /** Listings' host query answers the most recently created first; this adapter keeps the port's order, by id. */
+  async findByHost(hostId: string): Promise<ListingTerms[]> {
+    const listings = await this.listings.findByHost(hostId);
+    return listings.map(listing => toTerms(listing, [])).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  }
+
   async findById(listingId: string, span?: NightSpan): Promise<ListingTerms | null> {
     const listing = await this.listings.findView(listingId);
     if (!listing) return null;

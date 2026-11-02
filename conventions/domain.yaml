@@ -123,6 +123,8 @@ contexts:
         meaning: nights a traveller keeps from everyone else for a little while, until released, used or past its time.
       - term: Conditions
         meaning: what a booking was accepted under, in versions; the first when it is made, one more with each change of its dates.
+      - term: Occupancy
+        meaning: for a host's listing over a range of nights, the nights a booking could take (not blocked) and the share of them confirmed bookings take.
   - id: Notifications
     purpose: >-
       Telling people what concerns them through an outside service that may refuse or fall silent, until it
@@ -146,7 +148,7 @@ relationships:
     mechanism: owned-port
     why: >-
       Booking needs to know who is a traveller, so that only a traveller is given a quote; that fact is Accounts', and
-      Booking asks for it through a port it owns (Travellers), answered from Accounts' read model (ADR 6). Showing each
+      Booking asks for it through a port it owns (Travellers, Hosts), answered from Accounts' read model (ADR 6, ADR 24). Showing each
       party the other one's email once a stay is confirmed is Accounts' fact too, and comes with the booking through a
       port of its own (ContactDetails).
   - upstream: Listings

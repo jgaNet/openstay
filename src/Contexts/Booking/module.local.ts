@@ -27,6 +27,7 @@ import { QuoteStayCommandHandler } from '@Contexts/Booking/Application/Commands/
 import { UnblockNightsCommandEvent } from '@Contexts/Booking/Application/Commands/UnblockNights/UnblockNightsCommandEvent';
 import { UnblockNightsCommandHandler } from '@Contexts/Booking/Application/Commands/UnblockNights/UnblockNightsCommandHandler';
 import { IContactDetails } from '@Contexts/Booking/Application/Ports/IContactDetails';
+import { IHosts } from '@Contexts/Booking/Application/Ports/IHosts';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { ITravellers } from '@Contexts/Booking/Application/Ports/ITravellers';
 import { BookingConfirmedHandler } from '@Contexts/Booking/Application/Events/BookingConfirmedHandler';
@@ -36,6 +37,8 @@ import { GetBookingQueryHandler } from '@Contexts/Booking/Application/Queries/Ge
 import { GetBookingHistoryQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingHistory/GetBookingHistoryQueryHandler';
 import { GetListingBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetListingBookings/GetListingBookingsQueryHandler';
 import { GetMyBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyBookings/GetMyBookingsQueryHandler';
+import { GetHostBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetHostBookings/GetHostBookingsQueryHandler';
+import { GetHostOccupancyQueryHandler } from '@Contexts/Booking/Application/Queries/GetHostOccupancy/GetHostOccupancyQueryHandler';
 import { GetCalendarQueryHandler } from '@Contexts/Booking/Application/Queries/GetCalendar/GetCalendarQueryHandler';
 import { GetQuoteQueryHandler } from '@Contexts/Booking/Application/Queries/GetQuote/GetQuoteQueryHandler';
 import { SearchListingsQueryHandler } from '@Contexts/Booking/Application/Queries/SearchListings/SearchListingsQueryHandler';
@@ -59,12 +62,15 @@ import { SqliteQuotes } from '@Contexts/Booking/Infrastructure/SqliteQuotes';
  * Notifications context tells the host of it (docs/adr/0012-a-booking-owes-its-host-one-notice-sent-until-accepted.md).
  * A traveller holds nights for `holdTtlSeconds`: the calendar takes them for everyone but the traveller, and a booking of
  * theirs that shares a night uses the hold up (docs/adr/0023-a-hold-takes-its-nights-for-everyone-but-its-traveller.md).
+ * A host's dashboard reads the bookings of all their listings and each listing's occupancy over a range of nights; who is
+ * a host is asked of Accounts through `hosts`, and the listings come through `listingTerms` (docs/adr/0024-a-host-reads-the-bookings-and-occupancy-of-their-listings.md).
  */
 export function bookingWiring(
   database: SqliteDatabase,
   listingTerms: IListingTerms,
   travellers: ITravellers,
   contacts: IContactDetails,
+  hosts: IHosts,
   quoteTtlSeconds: number,
   requestTtlSeconds: number,
   holdTtlSeconds: number,
@@ -153,6 +159,8 @@ export function bookingWiring(
       new GetMyBookingsQueryHandler(bookingQueries),
       new GetListingBookingsQueryHandler(bookingQueries, listingTerms),
       new GetMyHoldsQueryHandler(new SqliteHoldQueries(database)),
+      new GetHostBookingsQueryHandler(bookingQueries, hosts),
+      new GetHostOccupancyQueryHandler(listingTerms, calendars, hosts),
     ],
   });
 }

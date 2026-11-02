@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: host-dashboard
 intent: A host reads the bookings of all their listings over a range of dates, and each listing's occupancy.
-done: false
+done: true
 hotSpots:
 - question: Where are the screens answered?
   decision: 'Queries in Booking: the host''s listings come through ListingTerms, the nights and bookings from Booking''s own

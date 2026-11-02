@@ -90,7 +90,7 @@ const ContactSchema = {
   description: "Only a booking confirmed, or cancelled once confirmed, has one: the other party's email",
 } as const;
 
-const BookingSchema = {
+export const BookingSchema = {
   type: 'object',
   required: [
     'id',

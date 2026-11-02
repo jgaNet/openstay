@@ -53,6 +53,20 @@ export class SqliteBookingQueries implements IBookingQueries {
     return this.list('listing_id', listingId);
   }
 
+  /**
+   * A stay shares a night with the range when it starts before the range ends and ends after the range starts: its
+   * nights are from check-in up to the night before check-out, the range's from `from` up to the night before `to`.
+   */
+  async findByHostInRange(hostId: string, from: string, to: string): Promise<BookingView[]> {
+    const rows = this.database.connection
+      .prepare(
+        `SELECT * FROM bookings WHERE host_id = ? AND check_in < ? AND check_out > ?
+         ORDER BY check_in ASC, listing_id ASC, id ASC`,
+      )
+      .all(hostId, to, from) as BookingRow[];
+    return rows.map(row => toView(row));
+  }
+
   /** The most recently made first; two made at one instant, the one stored later first. */
   private list(column: 'traveller_id' | 'listing_id', value: string): BookingView[] {
     const rows = this.database.connection

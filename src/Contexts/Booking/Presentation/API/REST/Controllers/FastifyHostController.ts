@@ -1,0 +1,44 @@
+import { FastifyReply, FastifyRequest } from 'fastify';
+
+import { Module } from '@Architecture/Application';
+import { IResult } from '@Architecture/Domain';
+
+import { GetHostBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetHostBookings/GetHostBookingsQueryHandler';
+import { GetHostOccupancyQueryHandler } from '@Contexts/Booking/Application/Queries/GetHostOccupancy/GetHostOccupancyQueryHandler';
+
+type RangeQuery = { from: string; to: string };
+
+/** A host's dashboard over HTTP: the bookings of all their listings, and each listing's occupancy, over a range of nights. */
+export class FastifyHostController {
+  #module: Module;
+
+  constructor({ module }: { module: Module }) {
+    this.#module = module;
+  }
+
+  async bookings(req: FastifyRequest<{ Querystring: RangeQuery }>, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const result = await this.#module
+      .getQuery(GetHostBookingsQueryHandler)
+      .handle({ from: req.query.from, to: req.query.to }, req.executionContext);
+    return this.#answer(result, reply);
+  }
+
+  async occupancy(req: FastifyRequest<{ Querystring: RangeQuery }>, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const result = await this.#module
+      .getQuery(GetHostOccupancyQueryHandler)
+      .handle({ from: req.query.from, to: req.query.to }, req.executionContext);
+    return this.#answer(result, reply);
+  }
+
+  /** An account that is not a host is refused with 403; a range that makes no sense is a 400 that names the rule. */
+  #answer<T>(result: IResult<T>, reply: FastifyReply) {
+    if (result.isFailure()) {
+      return reply.code(result.error.type === 'NotAHost' ? 403 : 400).send({ message: result.error.message });
+    }
+    return result.data;
+  }
+}

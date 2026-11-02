@@ -8,4 +8,10 @@ export interface IBookingQueries {
   findHistory(id: string): Promise<BookingHistoryView | null>;
   findByTraveller(travellerId: string): Promise<BookingView[]>;
   findByListing(listingId: string): Promise<BookingView[]>;
+  /**
+   * The bookings of every listing the host has, in any status, whose stay shares a night with the range: from `from`,
+   * up to the night before `to` (ADR 24). Ordered by check-in date, then by listing id, then by booking id, the same for
+   * every caller; the caller keeps the statuses it shows.
+   */
+  findByHostInRange(hostId: string, from: string, to: string): Promise<BookingView[]>;
 }
