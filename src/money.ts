@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { iso } from './dates';
-import { Database, one, Row, run } from './db';
+import { all, Database, one, Row, run } from './db';
 
 /** The provider's payment of a booking that is under way: asked for, and neither succeeded nor failed. */
 export const openPayment = (db: Database, bookingId: string) =>
@@ -18,7 +18,20 @@ export const openPayment = (db: Database, bookingId: string) =>
  */
 export async function paymentOf(db: Database, booking: Row) {
   if (booking.due_by === null || booking.due_by === undefined) return null;
-  const common = { dueBy: iso(Number(booking.due_by)), refunded: Number(booking.refunded), verified: false };
+  // A dispute open holds the payment (request 39); the last one closed says how it ended.
+  const disputes = await all(
+    db,
+    'SELECT status FROM disputes WHERE booking_id = ? ORDER BY COALESCE(closed_at, created_at)',
+    String(booking.id),
+  );
+  const closed = disputes.filter(each => each.status !== 'open').pop();
+  const common = {
+    dueBy: iso(Number(booking.due_by)),
+    refunded: Number(booking.refunded),
+    verified: false,
+    disputed: disputes.some(each => each.status === 'open'),
+    ...(closed && { dispute: { outcome: closed.status } }),
+  };
   if (booking.payment_id)
     return {
       status: 'paid',

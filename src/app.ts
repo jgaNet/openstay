@@ -47,6 +47,10 @@ export async function createApplication({
   paymentProviderUrl = process.env.PAYMENT_PROVIDER_URL || undefined,
   paymentProviderKey = process.env.PAYMENT_PROVIDER_KEY || undefined,
   webhookSecret = process.env.PAYMENT_WEBHOOK_SECRET || undefined,
+  adminEmails = (process.env.ADMIN_EMAILS ?? '')
+    .split(',')
+    .map(email => email.trim().toLowerCase())
+    .filter(Boolean),
 }: {
   apiPrefix?: string;
   port?: number;
@@ -60,6 +64,7 @@ export async function createApplication({
   paymentProviderUrl?: string;
   paymentProviderKey?: string;
   webhookSecret?: string;
+  adminEmails?: string[];
 } = {}): Promise<Application> {
   const db = await openDatabase(databasePath);
   let notifier: ReturnType<typeof startNotifier> | undefined;
@@ -92,7 +97,7 @@ export async function createApplication({
       hostRoutes(app, db);
       organisationRoutes(app, db);
       payoutRoutes(app, db);
-      reportRoutes(app, db);
+      reportRoutes(app, db, { provider, adminEmails });
       paymentRoutes(app, db, {
         provider,
         webhookSecret,

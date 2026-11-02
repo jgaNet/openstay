@@ -46,6 +46,7 @@ async function handle(db: Database, event: ProviderEvent) {
   if (event.type.startsWith('payment.')) await paymentEvent(db, event);
   if (event.type.startsWith('refund.')) await refundEvent(db, event);
   if (event.type.startsWith('payout.')) await payoutEvent(db, event.type, event.data);
+  if (event.type.startsWith('dispute.')) await disputeEvent(db, event);
   if (event.type === 'account.updated') {
     const status = String(data.status);
     if (!ACCOUNT_STATUSES.includes(status)) return;
@@ -189,6 +190,44 @@ async function refundEvent(db: Database, event: ProviderEvent) {
       `UPDATE refunds SET status = 'owed', attempt = attempt + 1, provider_id = NULL WHERE id = ?`,
       String(refund.id),
     );
+}
+
+/**
+ * A dispute's word (request 39): opened, then closed won or lost, whatever order the words came in. A
+ * lost one took the disputed amount back: a movement on the host's statement.
+ */
+async function disputeEvent(db: Database, event: ProviderEvent) {
+  const data = event.data;
+  const payment = await one(db, 'SELECT booking_id FROM payments WHERE id = ?', String(data.payment));
+  if (!payment) return;
+  const [id, bookingId, amount, now] = [String(data.id), String(payment.booking_id), Number(data.amount), Date.now()];
+  if (event.type === 'dispute.created')
+    await run(
+      db,
+      `INSERT INTO disputes (id, booking_id, amount, status, created_at) VALUES (?, ?, ?, 'open', ?) ON CONFLICT DO NOTHING`,
+      id,
+      bookingId,
+      amount,
+      now,
+    );
+  const outcome = String(data.outcome);
+  if (event.type !== 'dispute.closed' || (outcome !== 'won' && outcome !== 'lost')) return;
+  const existing = await one(db, 'SELECT status FROM disputes WHERE id = ?', id);
+  if (existing && existing.status !== 'open') return;
+  if (existing) await run(db, 'UPDATE disputes SET status = ?, closed_at = ? WHERE id = ?', outcome, now, id);
+  else
+    await run(
+      db,
+      'INSERT INTO disputes (id, booking_id, amount, status, created_at, closed_at) VALUES (?, ?, ?, ?, ?, ?)',
+      id,
+      bookingId,
+      amount,
+      outcome,
+      now,
+      now,
+    );
+  if (outcome === 'lost')
+    await moved(db, { bookingId, type: 'dispute', amount: -amount, reference: bookingId, at: now });
 }
 
 /** Payout accounts (request 26), paying a booking (request 27) and the provider's webhooks. */

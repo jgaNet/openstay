@@ -9,13 +9,15 @@ import { PaymentProvider } from './provider';
 /**
  * What is due to hosts (request 33): each paid booking whose check-in has begun, not lapsed, not yet in
  * a payout pending or paid, is owed what was paid less the provider's fee less what was refunded of
- * it. A booking cancelled after it was paid is owed what was not refunded.
+ * it. A booking cancelled after it was paid is owed what was not refunded. A dispute open holds it,
+ * and a dispute lost leaves nothing more to pay (request 39).
  */
 async function dueBookings(db: Database, hostId: string, now: number) {
   const bookings = await all(
     db,
     `SELECT b.id, b.paid_amount, b.fee FROM bookings b
      WHERE b.host_id = ? AND b.payment_id IS NOT NULL AND b.status != 'lapsed' AND b.check_in <= ?
+       AND NOT EXISTS (SELECT 1 FROM disputes d WHERE d.booking_id = b.id AND d.status IN ('open', 'lost'))
        AND NOT EXISTS (SELECT 1 FROM payout_items i JOIN payouts p ON p.id = i.payout_id
          WHERE i.booking_id = b.id AND p.status IN ('pending', 'paid'))
      ORDER BY b.check_in, b.id`,

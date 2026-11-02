@@ -282,6 +282,71 @@ describe('payouts', () => {
   });
 });
 
+describe('reconciliation, tourist tax and disputes', () => {
+  let t: TestApplication;
+  let provider: FakeProvider;
+  beforeAll(async () => {
+    provider = await fakeProvider();
+    t = await testApplication({ ...provider.settings, jobsIntervalSeconds: 1, adminEmails: ['account1@test.example'] });
+    provider.attach(t.app.address);
+  });
+  afterAll(async () => {
+    await t.stop();
+    await provider.close();
+  });
+
+  it('compares the day with the provider for an administrator only, and sums the tax collected (requests 37, 38)', async () => {
+    const admin = await t.account();
+    const host = await t.account(['host']);
+    const traveller = await t.account();
+    const listingId = await t.listing(host.token, { city: 'Annecy' });
+    await t.call('PUT', `/listings/${listingId}/tourist-tax`, host.token, { perGuestPerNight: 150 });
+    const bookingId = String((await t.book(traveller.token, listingId, day(10), day(12), 2)).body.id);
+    await t.call('POST', `/bookings/${bookingId}/pay`, traveller.token);
+    await provider.pay(String(provider.payments(bookingId)[0].id));
+    const path = `/admin/reconciliation?date=${day(0)}`;
+    expect((await t.call('GET', path, host.token)).status).toBe(403);
+    expect((await t.call('GET', path, admin.token)).body).toEqual({ date: day(0), matched: 2, mismatches: [] });
+    provider.transactions.push({ type: 'payout', amount: -5, reference: 'nowhere', at: new Date().toISOString() });
+    expect((await t.call('GET', path, admin.token)).body.mismatches).toEqual([
+      { type: 'payout', reference: 'nowhere', provider: -5, openstay: null },
+    ]);
+
+    // Two guests, two nights, at 150 each.
+    const month = day(10).slice(0, 7);
+    expect(await t.list(`/hosts/me/tourist-tax?month=${month}`, host.token)).toEqual([
+      { city: 'Annecy', collected: 600 },
+    ]);
+    expect((await t.call('GET', '/hosts/me/tourist-tax?month=2026-13', host.token)).status).toBe(400);
+  });
+
+  it('holds the payout while a dispute is open, and pays nothing once it is lost (request 39)', async () => {
+    const host = await t.account(['host']);
+    const traveller = await t.account();
+    const opened = (await t.call('POST', '/hosts/me/payout-account', host.token)).body;
+    const listingId = await t.listing(host.token);
+    const bookingId = String((await t.book(traveller.token, listingId, day(0), day(1))).body.id);
+    await t.call('POST', `/bookings/${bookingId}/pay`, traveller.token);
+    const payment = provider.payments(bookingId)[0];
+    await provider.pay(String(payment.id));
+    const dispute = { id: `dp_${bookingId}`, payment: payment.id, amount: 12000 };
+    await provider.send('dispute.created', dispute);
+    const read = async () => (await t.call('GET', `/bookings/${bookingId}`, host.token)).body.payment as Json;
+    expect(await read()).toMatchObject({ disputed: true });
+    await provider.account(String(opened.onboardingUrl).replace('https://fake/', ''), 'enabled');
+    await pause(1500);
+    expect(provider.payouts(bookingId)).toEqual([]);
+    await provider.send('dispute.closed', { ...dispute, outcome: 'lost' });
+    expect(await read()).toMatchObject({ disputed: false, dispute: { outcome: 'lost' } });
+    await provider.send('dispute.created', dispute);
+    expect(await read()).toMatchObject({ disputed: false });
+    await pause(1500);
+    expect(provider.payouts(bookingId)).toEqual([]);
+    const statement = (await t.call('GET', `/hosts/me/statement?from=${day(0)}&to=${day(1)}`, host.token)).body;
+    expect(statement.lines).toContainEqual(expect.objectContaining({ type: 'dispute', bookingId, amount: -12000 }));
+  });
+});
+
 describe('a payment declared by the host', () => {
   let t: TestApplication;
   let provider: FakeProvider;
