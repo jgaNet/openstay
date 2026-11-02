@@ -13,12 +13,15 @@ const PAYOUT_EVENTS = ['payout.paid', 'payout.failed'];
 /** The statuses a refund counts toward what its payment has refunded: asked for and granted, or granted and succeeded. */
 const COUNTED = `('requested', 'pending', 'succeeded')`;
 
+/** The statuses a payout is live in: asked for, accepted, or paid. A booking has at most one live payout. */
+const LIVE = `('requested', 'pending', 'paid')`;
+
 /** A payout as a host lists it: its id, the bookings it pays for, the amount in cents, its status and when it was made. */
 export interface HostPayout {
   id: string;
   bookingIds: string[];
   amount: number;
-  status: 'pending' | 'paid';
+  status: 'pending' | 'paid' | 'failed';
   at: string;
 }
 
@@ -26,10 +29,14 @@ export interface HostPayout {
  * What a host is paid for each paid booking: the booking's total, less the provider's fee for its payment, less what has been
  * refunded of it. A booking is paid once its check-in date has begun (UTC), if it is confirmed or cancelled after it was paid,
  * never if it lapsed, and only to a host whose payout account is enabled. The host is paid through the provider, with the
- * booking's id as the reference, by a payout kept as `requested` first, so a crash cannot pay it twice: a booking has one payout
- * at most. The provider's answer makes it `pending`; its `payout.paid` and `payout.failed` webhooks make it final. A payout the
- * provider refused made nothing, so its request is dropped and the next round decides it afresh. A payout that failed is not paid
- * again.
+ * booking's id as the reference, by a payout kept as `requested` first, so a crash cannot pay it twice: a booking has at most one
+ * live payout, `requested`, `pending` or `paid`. The provider's answer makes it `pending`; its `payout.paid` and `payout.failed`
+ * webhooks make it final. A payout the provider refused made nothing, so its request is dropped and the next round decides it
+ * afresh.
+ *
+ * A payout that failed made nothing: what it carried is owed again, and the next round pays it by a new payout for the same
+ * amount, while the host's account is enabled. So a failed payout and the one that replaces it never both read `paid`. A request
+ * not yet answered is not sent again while the host's account is disabled, and waits for it to be enabled.
  *
  * A refund counts as refunded from the moment it is requested, so a payout made while a refund is under way never includes what
  * the refund takes back. Refunds requested after a payout was made are not taken back from the host.
@@ -42,8 +49,8 @@ export class Payouts implements EventApplier {
   ) {}
 
   /**
-   * The host's payouts, the most recent first, as a host lists them: `requested` and `pending` read as `pending`, and a `failed`
-   * payout is not listed. Only a host may list them; anyone else is `403`.
+   * The host's payouts, the most recent first, as a host lists them: `requested` and `pending` read as `pending`; `paid` and
+   * `failed` read as they are. Only a host may list them; anyone else is `403`.
    */
   list(actor: Account): HostPayout[] {
     if (!actor.roles.includes('host')) {
@@ -52,21 +59,21 @@ export class Payouts implements EventApplier {
     const rows = this.database
       .prepare(
         `SELECT id, booking_id, amount, status, created_at FROM payouts
-          WHERE host_id = ? AND status IN ('requested', 'pending', 'paid')
+          WHERE host_id = ?
           ORDER BY created_at DESC, rowid DESC`,
       )
       .all(actor.id) as unknown as {
       id: string;
       booking_id: string;
       amount: number;
-      status: 'requested' | 'pending' | 'paid';
+      status: 'requested' | 'pending' | 'paid' | 'failed';
       created_at: string;
     }[];
     return rows.map(row => ({
       id: row.id,
       bookingIds: [row.booking_id],
       amount: row.amount,
-      status: row.status === 'paid' ? 'paid' : 'pending',
+      status: row.status === 'requested' ? 'pending' : row.status,
       at: row.created_at,
     }));
   }
@@ -128,8 +135,9 @@ export class Payouts implements EventApplier {
 
   /**
    * Keeps a payout as requested for each paid booking that is due: confirmed or cancelled, its check-in date begun by `now` in
-   * UTC, its host's payout account enabled, and no payout kept for it. The amount is the payment less its fee and less what its
-   * refunds count toward, and a booking that is left with nothing owed is not paid.
+   * UTC, its host's payout account enabled, and no live payout kept for it. The amount is the payment less its fee and less what
+   * its refunds count toward, and a booking that is left with nothing owed is not paid. A booking whose last payout failed is
+   * owed what that payout carried, again, and not what its refunds have counted since.
    */
   private keepDue(now: Date): void {
     const today = now.toISOString().slice(0, 10);
@@ -137,12 +145,14 @@ export class Payouts implements EventApplier {
       const due = this.database
         .prepare(
           `SELECT p.booking_id, b.host_id, pa.id AS account_id, p.amount, p.fee,
-                  (SELECT COALESCE(SUM(r.amount), 0) FROM refunds AS r WHERE r.payment_id = p.id AND r.status IN ${COUNTED}) AS refunded
+                  (SELECT COALESCE(SUM(r.amount), 0) FROM refunds AS r WHERE r.payment_id = p.id AND r.status IN ${COUNTED}) AS refunded,
+                  (SELECT f.amount FROM payouts AS f WHERE f.booking_id = b.id AND f.status = 'failed'
+                    ORDER BY f.created_at DESC, f.rowid DESC LIMIT 1) AS owed_again
              FROM payments AS p
              JOIN bookings AS b ON b.id = p.booking_id
              JOIN payout_accounts AS pa ON pa.host_id = b.host_id AND pa.status = 'enabled'
             WHERE p.status = 'paid' AND b.status IN ('confirmed', 'cancelled') AND b.check_in <= ?
-              AND NOT EXISTS (SELECT 1 FROM payouts AS o WHERE o.booking_id = b.id)
+              AND NOT EXISTS (SELECT 1 FROM payouts AS o WHERE o.booking_id = b.id AND o.status IN ${LIVE})
             ORDER BY p.created_at, p.rowid`,
         )
         .all(today) as {
@@ -152,9 +162,10 @@ export class Payouts implements EventApplier {
         amount: number;
         fee: number | null;
         refunded: number;
+        owed_again: number | null;
       }[];
       for (const row of due) {
-        const amount = row.amount - (row.fee ?? 0) - row.refunded;
+        const amount = row.owed_again ?? row.amount - (row.fee ?? 0) - row.refunded;
         if (amount < 1) {
           continue;
         }
@@ -171,14 +182,19 @@ export class Payouts implements EventApplier {
   /**
    * Asks the provider for one requested payout, and keeps its answer: accepted, the payout joins the provider's id and status,
    * unless a webhook already joined it; refused, the request is dropped. Nothing is kept for an unanswered request, which the
-   * next round sends again with the same key, so the provider answers it with its first answer.
+   * next round sends again with the same key, so the provider answers it with its first answer. A request is not sent while
+   * its host's payout account is not enabled: it waits there, and is sent once the account is enabled.
    */
   private async ask(id: string): Promise<void> {
     if (this.provider === undefined) {
       return;
     }
     const row = this.database
-      .prepare(`SELECT id, account_id, booking_id, amount FROM payouts WHERE id = ? AND status = 'requested'`)
+      .prepare(
+        `SELECT p.id, p.account_id, p.booking_id, p.amount FROM payouts AS p
+           JOIN payout_accounts AS pa ON pa.id = p.account_id AND pa.status = 'enabled'
+          WHERE p.id = ? AND p.status = 'requested'`,
+      )
       .get(id) as { id: string; account_id: string; booking_id: string; amount: number } | undefined;
     if (row === undefined) {
       return;

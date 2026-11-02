@@ -577,6 +577,27 @@ export const MIGRATIONS: readonly string[] = [
     created_at  TEXT NOT NULL
   );
   CREATE INDEX payouts_by_host ON payouts (host_id, created_at);`,
+  `-- A failed payout is owed again: the booking's next payout replaces it, so a booking can have several payouts. At most one of
+  -- them is live, that is \`requested\`, \`pending\` or \`paid\`: the partial unique index keeps it so, which is what the table's
+  -- \`booking_id\` being unique used to keep. The payouts before this migration keep their ids, statuses and times.
+  CREATE TABLE payouts_kept AS SELECT id, provider_id, booking_id, host_id, account_id, amount, status, created_at FROM payouts;
+  DROP TABLE payouts;
+  CREATE TABLE payouts (
+    id          TEXT PRIMARY KEY,
+    provider_id TEXT UNIQUE,
+    booking_id  TEXT NOT NULL REFERENCES bookings (id),
+    host_id     TEXT NOT NULL REFERENCES accounts (id),
+    account_id  TEXT NOT NULL,
+    amount      INTEGER NOT NULL CHECK (amount >= 1),
+    status      TEXT NOT NULL CHECK (status IN ('requested', 'pending', 'paid', 'failed')),
+    created_at  TEXT NOT NULL
+  );
+  INSERT INTO payouts (id, provider_id, booking_id, host_id, account_id, amount, status, created_at)
+    SELECT id, provider_id, booking_id, host_id, account_id, amount, status, created_at FROM payouts_kept;
+  DROP TABLE payouts_kept;
+  CREATE INDEX payouts_by_host ON payouts (host_id, created_at);
+  CREATE INDEX payouts_by_booking ON payouts (booking_id, created_at);
+  CREATE UNIQUE INDEX payouts_one_live ON payouts (booking_id) WHERE status IN ('requested', 'pending', 'paid');`,
 ];
 
 /**

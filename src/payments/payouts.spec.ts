@@ -361,7 +361,7 @@ describe('a host is paid what its paid bookings earned, through the provider', (
     expect((await payoutsOf(host.token)).body).toEqual([expect.objectContaining({ status: 'paid' })]);
   });
 
-  it('does not list a payout that failed, and never pays its booking again', async () => {
+  it('lists a payout that failed as failed, and pays what it carried again by a new payout at the next round', async () => {
     await start();
     const host = await hostWithListing();
     await enable(host);
@@ -369,10 +369,97 @@ describe('a host is paid what its paid bookings earned, through the provider', (
     await app!.runJobs();
 
     expect((await deliver(payoutEvent('payout.failed', 'po_1', booking.id, booking.total - FEE))).status).toBe(200);
-    expect((await payoutsOf(host.token)).body).toEqual([]);
+    expect((await payoutsOf(host.token)).body).toEqual([expect.objectContaining({ status: 'failed' })]);
+
+    await app!.runJobs();
+
+    expect(provider.payouts()).toHaveLength(2);
+    expect(provider.payouts()[1].body).toEqual({
+      account: expect.any(String),
+      amount: booking.total - FEE,
+      reference: booking.id,
+    });
+    expect(provider.payouts()[1].idempotencyKey).not.toBe(provider.payouts()[0].idempotencyKey);
+    const listed = (await payoutsOf(host.token)).body as { status: string; bookingIds: string[] }[];
+    expect(listed.map(entry => [entry.status, entry.bookingIds])).toEqual([
+      ['pending', [booking.id]],
+      ['failed', [booking.id]],
+    ]);
+  });
+
+  it('pays a booking whose payout failed once more, and never reads two payouts paid for it', async () => {
+    await start();
+    const host = await hostWithListing();
+    await enable(host);
+    const booking = await paidBookingOn(host.listing, 0);
+    await app!.runJobs();
+    expect((await deliver(payoutEvent('payout.failed', 'po_1', booking.id, booking.total - FEE))).status).toBe(200);
+    await app!.runJobs();
+
+    expect((await deliver(payoutEvent('payout.paid', 'po_2', booking.id, booking.total - FEE))).status).toBe(200);
+    // The provider reports the failed payout's outcome again, and then the paid one again: neither changes the other.
+    expect((await deliver(payoutEvent('payout.paid', 'po_1', booking.id, booking.total - FEE))).status).toBe(200);
+    expect((await deliver(payoutEvent('payout.failed', 'po_2', booking.id, booking.total - FEE))).status).toBe(200);
+    await app!.runJobs();
+
+    const listed = (await payoutsOf(host.token)).body as { status: string }[];
+    expect(listed.map(entry => entry.status)).toEqual(['paid', 'failed']);
+    expect(provider.payouts()).toHaveLength(2);
+  });
+
+  it('pays a failed payout what it carried, not what refunds have taken since', async () => {
+    await start();
+    const host = await hostWithListing();
+    await enable(host);
+    const booking = await paidBookingOn(host.listing, 0);
+    await app!.runJobs();
+    expect((await deliver(payoutEvent('payout.failed', 'po_1', booking.id, booking.total - FEE))).status).toBe(200);
+    expect((await refund(host.token, booking.id, { amount: 4000, reason: 'Broken shower' })).status).toBe(201);
+
+    await app!.runJobs();
+
+    expect(provider.payouts().map(sent => sent.body.amount)).toEqual([booking.total - FEE, booking.total - FEE]);
+  });
+
+  it('holds what a failed payout carried while the host’s account is disabled, and pays it once it is enabled again', async () => {
+    await start();
+    const host = await hostWithListing();
+    const account = await enable(host);
+    const booking = await paidBookingOn(host.listing, 0);
+    await app!.runJobs();
+    expect((await deliver(payoutEvent('payout.failed', 'po_1', booking.id, booking.total - FEE))).status).toBe(200);
+    expect((await deliver(event('account.updated', { id: account, status: 'disabled' }))).status).toBe(200);
 
     await app!.runJobs();
     expect(provider.payouts()).toHaveLength(1);
+
+    expect((await deliver(event('account.updated', { id: account, status: 'enabled' }))).status).toBe(200);
+    await app!.runJobs();
+
+    expect(provider.payouts()).toHaveLength(2);
+    expect(provider.payouts()[1].body).toEqual({ account, amount: booking.total - FEE, reference: booking.id });
+  });
+
+  it('does not send a payout that was not answered again while the host’s account is disabled', async () => {
+    await start();
+    const host = await hostWithListing();
+    const account = await enable(host);
+    const booking = await paidBookingOn(host.listing, 0);
+    provider.loseNextAnswer = true;
+    await app!.runJobs();
+    expect(provider.payouts()).toHaveLength(1);
+    expect((await deliver(event('account.updated', { id: account, status: 'disabled' }))).status).toBe(200);
+
+    await app!.runJobs();
+    expect(provider.payouts()).toHaveLength(1);
+
+    expect((await deliver(event('account.updated', { id: account, status: 'enabled' }))).status).toBe(200);
+    await app!.runJobs();
+
+    const [first, second] = provider.payouts();
+    expect(second.idempotencyKey).toBe(first.idempotencyKey);
+    expect(second.body).toEqual({ account, amount: booking.total - FEE, reference: booking.id });
+    expect((await payoutsOf(host.token)).body).toHaveLength(1);
   });
 
   it('lists a host’s payouts the most recent first, and only to the host they are for', async () => {

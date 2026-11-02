@@ -425,4 +425,70 @@ describe('the database', () => {
     ]);
     expect(lapsed).toEqual({ status: 'lapsed' });
   });
+
+  it('keeps the payouts of a file made before failed payouts were owed again, and holds one live payout per booking', () => {
+    const path = join(folder, 'before-failed-payouts.db');
+    // The schema as it stood before this migration: a booking had one payout, and it had failed.
+    const again = MIGRATIONS.findIndex(migration => migration.includes('payouts_one_live'));
+    const before = new DatabaseSync(path);
+    for (const migration of MIGRATIONS.slice(0, again)) {
+      before.exec(migration);
+    }
+    before.exec(`
+      PRAGMA user_version = ${again};
+      INSERT INTO accounts VALUES ('host', 'host@example.com', 'x', '["host"]', '2026-01-01T00:00:00.000Z');
+      INSERT INTO accounts VALUES ('guest', 'guest@example.com', 'x', '["traveller"]', '2026-01-01T00:00:00.000Z');
+      INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy,
+                            status, created_at, published_at)
+        VALUES ('loft', 'host', 'Loft', 'Lisbon', 2, 9000, 0, 'flexible', 'published',
+                '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z');
+      INSERT INTO quotes (id, listing_id, viewer_id, check_in, check_out, guests, nights, lines_json, total,
+                          cancellation_policy, valid_until, created_at)
+        VALUES ('quote', 'loft', 'guest', '2027-01-10', '2027-01-12', 2, 2, '[]', 18000, 'flexible',
+                '2027-01-01T00:30:00.000Z', '2027-01-01T00:00:00.000Z');
+      INSERT INTO bookings (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, nights,
+                            lines_json, total, cancellation_policy, status, created_at, house_rules_json,
+                            payment_due_by)
+        VALUES ('trip', 'quote', 'loft', 'guest', 'host', '2027-01-10', '2027-01-12', 2, 2, '[]', 18000,
+                'flexible', 'confirmed', '2027-01-01T00:00:00.000Z', '{}', '2027-01-01T01:00:00.000Z');
+      INSERT INTO payouts (id, provider_id, booking_id, host_id, account_id, amount, status, created_at)
+        VALUES ('first', 'po_1', 'trip', 'host', 'acct_1', 16000, 'failed', '2027-01-11T10:00:00.000Z');
+    `);
+    before.close();
+
+    const database = openDatabase(path);
+    const kept = database.prepare('SELECT id, provider_id, amount, status FROM payouts').all();
+    database.exec(
+      `INSERT INTO payouts (id, booking_id, host_id, account_id, amount, status, created_at)
+         VALUES ('second', 'trip', 'host', 'acct_1', 16000, 'requested', '2027-01-12T10:00:00.000Z')`,
+    );
+    // A second live payout for the booking is refused, while a failed one may be kept beside it.
+    const refusedSecondLive = (() => {
+      try {
+        database.exec(
+          `INSERT INTO payouts (id, booking_id, host_id, account_id, amount, status, created_at)
+             VALUES ('third', 'trip', 'host', 'acct_1', 16000, 'pending', '2027-01-13T10:00:00.000Z')`,
+        );
+        return false;
+      } catch {
+        return true;
+      }
+    })();
+    database.exec(
+      `INSERT INTO payouts (id, booking_id, host_id, account_id, amount, status, created_at)
+         VALUES ('fourth', 'trip', 'host', 'acct_1', 16000, 'failed', '2027-01-14T10:00:00.000Z')`,
+    );
+    const all = database.prepare('SELECT id, status FROM payouts ORDER BY id').all();
+    const broken = database.prepare('PRAGMA foreign_key_check').all();
+    database.close();
+
+    expect(kept).toEqual([{ id: 'first', provider_id: 'po_1', amount: 16000, status: 'failed' }]);
+    expect(refusedSecondLive).toBe(true);
+    expect(all).toEqual([
+      { id: 'first', status: 'failed' },
+      { id: 'fourth', status: 'failed' },
+      { id: 'second', status: 'requested' },
+    ]);
+    expect(broken).toEqual([]);
+  });
 });
