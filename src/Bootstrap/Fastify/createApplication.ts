@@ -18,6 +18,7 @@ import { ListingsTerms } from '@Contexts/Booking/Infrastructure/ListingsTerms';
 import { searchRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/search.routes';
 import { bookingRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/bookings.routes';
 import { calendarRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/calendar.routes';
+import { holdRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/holds.routes';
 import { quoteRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/quotes.routes';
 import { AccountsTravellers } from '@Contexts/Booking/Infrastructure/AccountsTravellers';
 import { AccountsContactDetails } from '@Contexts/Booking/Infrastructure/AccountsContactDetails';
@@ -44,6 +45,7 @@ const NOTICE_DELIVERY_MS = 1_000;
  * through the port it owns (ADR 6), and gives quotes that expire after `QUOTE_TTL_SECONDS` (1800 when not set).
  * A booking at a listing in request mode waits for its host for `BOOKING_REQUEST_TTL_SECONDS` (86400 when not set), and a
  * sweep expires the requests nobody decided (docs/adr/0008-requests-hold-their-nights-until-decided.md).
+ * A traveller's hold of nights runs for `HOLD_TTL_SECONDS` (900 when not set), and ends by itself with no sweep (ADR 23).
  * A new context is wired here as those are: its module after the others, its routes as full paths from the root, as
  * Booking's and Listings' are (docs/adr/0016-listings-mounts-its-routes-from-the-root.md).
  */
@@ -57,6 +59,7 @@ export async function createApplication({
   databasePath = ':memory:',
   quoteTtlSeconds = Number(process.env.QUOTE_TTL_SECONDS || 1800),
   requestTtlSeconds = Number(process.env.BOOKING_REQUEST_TTL_SECONDS || 86400),
+  holdTtlSeconds = Number(process.env.HOLD_TTL_SECONDS || 900),
   notifyUrl = process.env.NOTIFY_URL || undefined,
 }: {
   logger?: Logger;
@@ -66,6 +69,7 @@ export async function createApplication({
   databasePath?: string;
   quoteTtlSeconds?: number;
   requestTtlSeconds?: number;
+  holdTtlSeconds?: number;
   notifyUrl?: string;
 } = {}): Promise<FastifyApplication> {
   const database = new SqliteDatabase(databasePath);
@@ -79,6 +83,7 @@ export async function createApplication({
     new AccountsContactDetails(accounts.accountQueries),
     quoteTtlSeconds,
     requestTtlSeconds,
+    holdTtlSeconds,
   );
   // Without an outside notification service there is no Notifications context: nothing is owed, stored or sent.
   const notifications = notifyUrl ? notificationsWiring(database, notifyUrl) : undefined;
@@ -103,6 +108,7 @@ export async function createApplication({
     .registerRoutes('/', searchRoutes, { bookingModule: booking })
     .registerRoutes('/', calendarRoutes, { bookingModule: booking })
     .registerRoutes('/', quoteRoutes, { bookingModule: booking })
+    .registerRoutes('/', holdRoutes, { bookingModule: booking })
     .registerRoutes('/', bookingRoutes, { bookingModule: booking });
 
   // The sweep sends its command on a timer, as nobody: the Tracker records each run like any operation. The timer does not

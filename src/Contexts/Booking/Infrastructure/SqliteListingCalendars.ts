@@ -21,12 +21,16 @@ export const CALENDARS_SCHEMA = `
     night TEXT NOT NULL,
     booking_id TEXT NOT NULL,
     held_until TEXT,
+    held_for TEXT,
     PRIMARY KEY (listing_id, night)
   );
 `;
 
 /** The holds came after the first bookings: a night taken before them is confirmed, so it gets no hold, which is NULL. */
 const HELD_UNTIL_COLUMN = `ALTER TABLE booked_nights ADD COLUMN held_until TEXT;`;
+
+/** The traveller's holds came after: a night taken before them is no traveller's hold, which is NULL. */
+const HELD_FOR_COLUMN = `ALTER TABLE booked_nights ADD COLUMN held_for TEXT;`;
 
 type Row = { id: string; listing_id: string; host_id: string; version: number };
 
@@ -43,6 +47,7 @@ export class SqliteListingCalendars implements IListingCalendarRepository {
       c => c.name,
     );
     if (!columns.includes('held_until')) connection.exec(HELD_UNTIL_COLUMN);
+    if (!columns.includes('held_for')) connection.exec(HELD_FOR_COLUMN);
   }
 
   async findByListing(listingId: string): Promise<ListingCalendar | null> {
@@ -55,8 +60,8 @@ export class SqliteListingCalendars implements IListingCalendarRepository {
       .prepare('SELECT night FROM blocked_nights WHERE listing_id = ? ORDER BY night')
       .all(listingId) as { night: string }[];
     const booked = connection
-      .prepare('SELECT night, booking_id, held_until FROM booked_nights WHERE listing_id = ? ORDER BY night')
-      .all(listingId) as { night: string; booking_id: string; held_until: string | null }[];
+      .prepare('SELECT night, booking_id, held_until, held_for FROM booked_nights WHERE listing_id = ? ORDER BY night')
+      .all(listingId) as { night: string; booking_id: string; held_until: string | null; held_for: string | null }[];
     return ListingCalendar.fromSnapshot({
       id: row.id,
       listingId: row.listing_id,
@@ -66,6 +71,7 @@ export class SqliteListingCalendars implements IListingCalendarRepository {
         night: each.night,
         bookingId: each.booking_id,
         heldUntil: each.held_until,
+        heldFor: each.held_for,
       })),
       version: row.version,
     });
@@ -106,9 +112,10 @@ export class SqliteListingCalendars implements IListingCalendarRepository {
 
     connection.prepare('DELETE FROM booked_nights WHERE listing_id = ?').run(s.listingId);
     const take = connection.prepare(
-      'INSERT INTO booked_nights (listing_id, night, booking_id, held_until) VALUES (?, ?, ?, ?)',
+      'INSERT INTO booked_nights (listing_id, night, booking_id, held_until, held_for) VALUES (?, ?, ?, ?, ?)',
     );
-    for (const each of s.bookedNights) take.run(s.listingId, each.night, each.bookingId, each.heldUntil);
+    for (const each of s.bookedNights)
+      take.run(s.listingId, each.night, each.bookingId, each.heldUntil, each.heldFor ?? null);
     return Result.ok();
   }
 }

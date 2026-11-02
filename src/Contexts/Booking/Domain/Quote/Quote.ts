@@ -65,6 +65,39 @@ export interface QuoteSnapshot {
 }
 
 /**
+ * Whether the listing takes the stay from the traveller at `at`, with its nights free or not: every refusal a quote
+ * gives, in the order it gives them. A hold is refused for the same reasons, so both ask here.
+ */
+export function stayQuotable({
+  listing,
+  traveller,
+  stay,
+  nightsFree,
+  at,
+}: {
+  listing: QuotedListing;
+  traveller: Id;
+  stay: QuoteStay;
+  nightsFree: boolean;
+  at: Date;
+}): IResult<undefined> {
+  if (listing.status !== 'published') return Result.fail(new ListingNotPublished(listing.status));
+  if (listing.hostId === traveller.value) return Result.fail(new HostCannotQuoteOwnListing());
+  if (stay.guests > listing.capacity) return Result.fail(new TooManyGuests(stay.guests, listing.capacity));
+  if (stay.checkIn < nightOf(at)) return Result.fail(new CheckInInThePast(stay.checkIn));
+  const inWindow = stayWithinWindow(listing.bookingWindow, stay.checkIn, at);
+  if (inWindow.isFailure()) return Result.fail(inWindow.error);
+  const onArrivalDays = staysOnArrivalDays(listing.arrivalDays, stay.checkIn, stay.checkOut);
+  if (onArrivalDays.isFailure()) return Result.fail(onArrivalDays.error);
+
+  const { nights } = stay;
+  if (nights < listing.minNights) return Result.fail(new StayShorterThanListingTakes(nights, listing.minNights));
+  if (nights > listing.maxNights) return Result.fail(new StayLongerThanListingTakes(nights, listing.maxNights));
+  if (!nightsFree) return Result.fail(new NightNotBookable());
+  return Result.ok();
+}
+
+/**
  * What a stay would cost, given to one traveller and never changed afterwards. Its lines name every euro: the nights
  * and the cleaning fee for the host, the tourist tax for the city, and the platform's share, which is zero. It is not
  * a booking: a quote never booked is a quote, not a stay that did not happen. A quote is valid until `validUntil`.
@@ -119,19 +152,9 @@ export class Quote extends AggregateRoot {
     ttlSeconds: number;
     at?: Date;
   }): IResult<Quote> {
-    if (listing.status !== 'published') return Result.fail(new ListingNotPublished(listing.status));
-    if (listing.hostId === traveller.value) return Result.fail(new HostCannotQuoteOwnListing());
-    if (stay.guests > listing.capacity) return Result.fail(new TooManyGuests(stay.guests, listing.capacity));
-    if (stay.checkIn < nightOf(at)) return Result.fail(new CheckInInThePast(stay.checkIn));
-    const inWindow = stayWithinWindow(listing.bookingWindow, stay.checkIn, at);
-    if (inWindow.isFailure()) return Result.fail(inWindow.error);
-    const onArrivalDays = staysOnArrivalDays(listing.arrivalDays, stay.checkIn, stay.checkOut);
-    if (onArrivalDays.isFailure()) return Result.fail(onArrivalDays.error);
-
+    const quotable = stayQuotable({ listing, traveller, stay, nightsFree, at });
+    if (quotable.isFailure()) return Result.fail(quotable.error);
     const { nights } = stay;
-    if (nights < listing.minNights) return Result.fail(new StayShorterThanListingTakes(nights, listing.minNights));
-    if (nights > listing.maxNights) return Result.fail(new StayLongerThanListingTakes(nights, listing.maxNights));
-    if (!nightsFree) return Result.fail(new NightNotBookable());
 
     const priceOf = new Map(listing.nightlyPrices.map(each => [each.date, each.nightlyPrice]));
     const nightsAmount = stay.nightList.reduce((sum, night) => {

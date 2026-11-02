@@ -15,6 +15,13 @@ import { DeclineBookingRequestCommandEvent } from '@Contexts/Booking/Application
 import { DeclineBookingRequestCommandHandler } from '@Contexts/Booking/Application/Commands/DeclineBookingRequest/DeclineBookingRequestCommandHandler';
 import { ExpireBookingRequestsCommandEvent } from '@Contexts/Booking/Application/Commands/ExpireBookingRequests/ExpireBookingRequestsCommandEvent';
 import { ExpireBookingRequestsCommandHandler } from '@Contexts/Booking/Application/Commands/ExpireBookingRequests/ExpireBookingRequestsCommandHandler';
+import { HoldNightsCommandEvent } from '@Contexts/Booking/Application/Commands/HoldNights/HoldNightsCommandEvent';
+import { HoldNightsCommandHandler } from '@Contexts/Booking/Application/Commands/HoldNights/HoldNightsCommandHandler';
+import { ReleaseHoldCommandEvent } from '@Contexts/Booking/Application/Commands/ReleaseHold/ReleaseHoldCommandEvent';
+import { ReleaseHoldCommandHandler } from '@Contexts/Booking/Application/Commands/ReleaseHold/ReleaseHoldCommandHandler';
+import { GetMyHoldsQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyHolds/GetMyHoldsQueryHandler';
+import { SqliteHoldQueries } from '@Contexts/Booking/Infrastructure/SqliteHoldQueries';
+import { SqliteHolds } from '@Contexts/Booking/Infrastructure/SqliteHolds';
 import { QuoteStayCommandEvent } from '@Contexts/Booking/Application/Commands/QuoteStay/QuoteStayCommandEvent';
 import { QuoteStayCommandHandler } from '@Contexts/Booking/Application/Commands/QuoteStay/QuoteStayCommandHandler';
 import { UnblockNightsCommandEvent } from '@Contexts/Booking/Application/Commands/UnblockNights/UnblockNightsCommandEvent';
@@ -50,6 +57,8 @@ import { SqliteQuotes } from '@Contexts/Booking/Infrastructure/SqliteQuotes';
  * confirmed (docs/adr/0010-a-booking-keeps-its-history-and-reads-contacts-from-accounts.md).
  * A new confirmed stay or request is announced to the other contexts in Booking's own words, as an integration event; the
  * Notifications context tells the host of it (docs/adr/0012-a-booking-owes-its-host-one-notice-sent-until-accepted.md).
+ * A traveller holds nights for `holdTtlSeconds`: the calendar takes them for everyone but the traveller, and a booking of
+ * theirs that shares a night uses the hold up (docs/adr/0023-a-hold-takes-its-nights-for-everyone-but-its-traveller.md).
  */
 export function bookingWiring(
   database: SqliteDatabase,
@@ -58,6 +67,7 @@ export function bookingWiring(
   contacts: IContactDetails,
   quoteTtlSeconds: number,
   requestTtlSeconds: number,
+  holdTtlSeconds: number,
 ): Module {
   if (!Number.isInteger(quoteTtlSeconds) || quoteTtlSeconds < 1) {
     throw new Error('QUOTE_TTL_SECONDS is a whole number of seconds, 1 or more');
@@ -66,7 +76,12 @@ export function bookingWiring(
     throw new Error('BOOKING_REQUEST_TTL_SECONDS is a whole number of seconds, 1 or more');
   }
 
+  if (!Number.isInteger(holdTtlSeconds) || holdTtlSeconds < 1) {
+    throw new Error('HOLD_TTL_SECONDS is a whole number of seconds, 1 or more');
+  }
+
   const calendars = new SqliteListingCalendars(database);
+  const holds = new SqliteHolds(database);
   const quotes = new SqliteQuotes(database);
   const bookings = new SqliteBookings(database);
   const bookingQueries = new SqliteBookingQueries(database);
@@ -88,7 +103,7 @@ export function bookingWiring(
       },
       {
         event: BookStayCommandEvent,
-        handlers: [new BookStayCommandHandler(listingTerms, quotes, calendars, bookings, requestTtlSeconds)],
+        handlers: [new BookStayCommandHandler(listingTerms, quotes, calendars, bookings, holds, requestTtlSeconds)],
       },
       {
         event: AcceptBookingRequestCommandEvent,
@@ -105,6 +120,14 @@ export function bookingWiring(
       {
         event: ChangeBookingDatesCommandEvent,
         handlers: [new ChangeBookingDatesCommandHandler(listingTerms, bookings, calendars, quoteTtlSeconds)],
+      },
+      {
+        event: HoldNightsCommandEvent,
+        handlers: [new HoldNightsCommandHandler(listingTerms, travellers, calendars, holds, holdTtlSeconds)],
+      },
+      {
+        event: ReleaseHoldCommandEvent,
+        handlers: [new ReleaseHoldCommandHandler(holds, calendars)],
       },
       {
         event: ExpireBookingRequestsCommandEvent,
@@ -129,6 +152,7 @@ export function bookingWiring(
       new GetBookingHistoryQueryHandler(bookingQueries),
       new GetMyBookingsQueryHandler(bookingQueries),
       new GetListingBookingsQueryHandler(bookingQueries, listingTerms),
+      new GetMyHoldsQueryHandler(new SqliteHoldQueries(database)),
     ],
   });
 }

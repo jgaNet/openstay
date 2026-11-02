@@ -11,6 +11,8 @@ export interface BookedNightSnapshot {
   bookingId: string;
   /** An ISO instant while the booking is a request waiting for its host; null for a confirmed booking. */
   heldUntil: string | null;
+  /** The traveller a traveller's hold keeps the night for, who may quote and book it; null for any booking. */
+  heldFor?: string | null;
 }
 
 export interface ListingCalendarSnapshot {
@@ -28,6 +30,12 @@ export interface ListingCalendarSnapshot {
 interface Taken {
   bookingId: string;
   heldUntil: Date | null;
+  heldFor: string | null;
+}
+
+/** Who asks for the nights: the traveller a hold keeps them for finds them free. Nobody named is anybody else. */
+export interface Asker {
+  for?: Id | null;
 }
 
 /**
@@ -38,6 +46,7 @@ interface Taken {
  * A booking takes the nights of its stay. A confirmed booking's nights are taken for good. A request holds its nights
  * until its hold ends: while it is live no one else may book, quote, search or block them; once it has run out the
  * nights are free again, at that moment, and a request declined or expired releases them. Time is a parameter.
+ * A traveller's hold takes nights the same way, with its expiry, except that they stay free for its own traveller.
  */
 export class ListingCalendar extends AggregateRoot {
   readonly #listingId: string;
@@ -75,7 +84,11 @@ export class ListingCalendar extends AggregateRoot {
       new Map(
         snapshot.bookedNights.map(each => [
           each.night,
-          { bookingId: each.bookingId, heldUntil: each.heldUntil ? new Date(each.heldUntil) : null },
+          {
+            bookingId: each.bookingId,
+            heldUntil: each.heldUntil ? new Date(each.heldUntil) : null,
+            heldFor: each.heldFor ?? null,
+          },
         ]),
       ),
       snapshot.version,
@@ -117,17 +130,26 @@ export class ListingCalendar extends AggregateRoot {
 
   /**
    * A booking takes the nights of its stay, all or none: a night blocked by the host or held or taken at `at` refuses the
-   * whole stay. `heldUntil` is when a request's hold ends; a confirmed booking takes its nights with none. It records
-   * that they were taken.
+   * whole stay. `heldUntil` is when a request's hold ends; a confirmed booking takes its nights with none. A
+   * traveller's hold takes them with `heldFor`, the traveller, for whom they stay free; and a booking `for` that
+   * traveller takes nights their own hold keeps. It records that they were taken.
    */
   take(
     bookingId: Id,
     nights: string[],
-    { heldUntil = null, at = new Date() }: { heldUntil?: Date | null; at?: Date } = {},
+    {
+      heldUntil = null,
+      heldFor = null,
+      at = new Date(),
+      for: asker = null,
+    }: { heldUntil?: Date | null; heldFor?: Id | null; at?: Date } & Asker = {},
   ): IResult<undefined> {
-    if (!this.givesEveryNight(nights, at)) return Result.fail(new NightsNotAvailable());
+    if (!this.givesEveryNight(nights, at, { for: asker })) return Result.fail(new NightsNotAvailable());
 
-    nights.forEach(night => this.#booked.set(night, { bookingId: bookingId.value, heldUntil }));
+    nights.forEach(night =>
+      this.#booked.set(night, { bookingId: bookingId.value, heldUntil, heldFor: heldFor ? heldFor.value : null }),
+    );
+
     this.record(
       NightsTakenEvent.set({
         listingId: this.#listingId,
@@ -148,7 +170,7 @@ export class ListingCalendar extends AggregateRoot {
     const runOut = mine.some(([, taken]) => taken.heldUntil !== null && taken.heldUntil.getTime() <= at.getTime());
     if (mine.length === 0 || runOut) return Result.fail(new NightsNotHeld());
 
-    mine.forEach(([night]) => this.#booked.set(night, { bookingId: bookingId.value, heldUntil: null }));
+    mine.forEach(([night]) => this.#booked.set(night, { bookingId: bookingId.value, heldUntil: null, heldFor: null }));
     return Result.ok();
   }
 
@@ -176,9 +198,12 @@ export class ListingCalendar extends AggregateRoot {
     return true;
   }
 
-  /** Whether none of the given nights is blocked by the host or held or taken by a booking at `at`. */
-  givesEveryNight(nights: string[], at: Date = new Date()): boolean {
-    return nights.every(night => !this.#blocked.has(night) && !this.holds(night, at));
+  /**
+   * Whether none of the given nights is blocked by the host or held or taken by a booking at `at`. A night a traveller's
+   * hold keeps is free `for` that traveller, and for them only.
+   */
+  givesEveryNight(nights: string[], at: Date = new Date(), { for: asker = null }: Asker = {}): boolean {
+    return nights.every(night => !this.#blocked.has(night) && !this.holds(night, at, asker));
   }
 
   /** Each of the given nights, in the order given, with whether it may be booked at `at`. */
@@ -198,14 +223,20 @@ export class ListingCalendar extends AggregateRoot {
           night,
           bookingId: taken.bookingId,
           heldUntil: taken.heldUntil ? taken.heldUntil.toISOString() : null,
+          ...(taken.heldFor !== null ? { heldFor: taken.heldFor } : {}),
         })),
       version: this.version,
     };
   }
 
-  /** Whether a night is taken at `at`: a confirmed booking's night always is; a request's only while its hold runs. */
-  private holds(night: string, at: Date): boolean {
+  /**
+   * Whether a night is taken at `at`: a confirmed booking's night always is; a request's or a traveller's hold's only
+   * while it runs, and a traveller's hold never for the traveller it keeps the night for.
+   */
+  private holds(night: string, at: Date, asker: Id | null = null): boolean {
     const taken = this.#booked.get(night);
-    return taken !== undefined && (taken.heldUntil === null || taken.heldUntil.getTime() > at.getTime());
+    if (taken === undefined) return false;
+    if (taken.heldFor !== null && asker !== null && taken.heldFor === asker.value) return false;
+    return taken.heldUntil === null || taken.heldUntil.getTime() > at.getTime();
   }
 }
