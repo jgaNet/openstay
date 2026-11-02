@@ -427,6 +427,17 @@ export const MIGRATIONS: readonly string[] = [
   `-- A pending payment whose provider asks the traveller to act (strong authentication) keeps the page the traveller acts on.
    -- Such a payment is still pending: it reads as requires_action while this is set, and it is cleared once it settles.
    ALTER TABLE payments ADD COLUMN action_url TEXT;`,
+  `-- Each webhook event the provider sent that OpenStay has applied, by the event's \`id\`. An event is applied in the same
+  -- transaction that records it, so a repeat of an applied event changes nothing and one that failed part-way leaves no record.
+  CREATE TABLE webhook_events (
+    id          TEXT PRIMARY KEY,
+    type        TEXT NOT NULL,
+    created     INTEGER NOT NULL,
+    received_at TEXT NOT NULL
+  );
+  -- The page the traveller acts on is kept with the creation time (unix seconds) of the event that set it, so an older
+  -- \`payment.requires_action\` delivered late does not replace a newer one. No page time exists before this migration.
+  ALTER TABLE payments ADD COLUMN action_at INTEGER;`,
 ];
 
 /**

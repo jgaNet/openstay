@@ -445,6 +445,18 @@ describe("the payment provider's webhooks", () => {
     expect((await request('GET', '/hosts/me/payout-account', token)).body.status).toBe('enabled');
   });
 
+  it('applies a webhook once: a repeat of an enable, after a disable created in the same second, does not enable again', async () => {
+    const { token, account } = await hostWithAccount();
+    const now = nowSeconds();
+    const enable = event('account.updated', { id: account.id, status: 'enabled' }, now);
+
+    await send(enable);
+    await send(event('account.updated', { id: account.id, status: 'disabled' }, now));
+    expect((await send(enable)).status).toBe(200);
+
+    expect((await request('GET', '/hosts/me/payout-account', token)).body.status).toBe('disabled');
+  });
+
   it('keeps acting on webhooks on a server with no provider, for the accounts already open', async () => {
     const { token, account } = await hostWithAccount();
     await restart({ paymentProviderUrl: '' });

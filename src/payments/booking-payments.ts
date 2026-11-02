@@ -155,10 +155,11 @@ export class BookingPayments {
 
   /**
    * Applies a webhook event from the provider. `payment.requires_action` gives a payment under way the page the traveller
-   * acts on, when its `actionUrl` is an http or https address. `payment.succeeded` marks a payment under way as paid, with
-   * its fee, and `payment.failed` marks it failed. Each acts only on a payment still under way, so a late or repeated event
-   * changes nothing, and a settled payment has no action left to show. Any other event, one with no payment id, no fee or
-   * no valid action address, and one for a payment not kept here, changes nothing.
+   * acts on, when its `actionUrl` is an http or https address, unless a page set by a later event is already kept: the page
+   * keeps the creation time of the event that set it. `payment.succeeded` marks a payment under way as paid, with its fee,
+   * and `payment.failed` marks it failed. Each acts only on a payment still under way, so a late event changes nothing, and
+   * a settled payment has no action left to show. Any other event, one with no payment id, no fee or no valid action
+   * address, and one for a payment not kept here, changes nothing.
    */
   apply(event: ProviderEvent): void {
     if (!PAYMENT_EVENTS.includes(event.type)) {
@@ -171,14 +172,19 @@ export class BookingPayments {
     if (event.type === 'payment.requires_action') {
       if (isWebAddress(actionUrl)) {
         this.database
-          .prepare(`UPDATE payments SET action_url = ? WHERE id = ? AND status = 'pending'`)
-          .run(actionUrl, id);
+          .prepare(
+            `UPDATE payments SET action_url = ?, action_at = ?
+              WHERE id = ? AND status = 'pending' AND (action_at IS NULL OR action_at <= ?)`,
+          )
+          .run(actionUrl, event.created, id, event.created);
       }
       return;
     }
     if (event.type === 'payment.failed') {
       this.database
-        .prepare(`UPDATE payments SET status = 'failed', action_url = NULL WHERE id = ? AND status = 'pending'`)
+        .prepare(
+          `UPDATE payments SET status = 'failed', action_url = NULL, action_at = NULL WHERE id = ? AND status = 'pending'`,
+        )
         .run(id);
       return;
     }
@@ -186,7 +192,10 @@ export class BookingPayments {
       return;
     }
     this.database
-      .prepare(`UPDATE payments SET status = 'paid', fee = ?, action_url = NULL WHERE id = ? AND status = 'pending'`)
+      .prepare(
+        `UPDATE payments SET status = 'paid', fee = ?, action_url = NULL, action_at = NULL
+          WHERE id = ? AND status = 'pending'`,
+      )
       .run(fee, id);
   }
 

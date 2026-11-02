@@ -3,6 +3,7 @@ import { Accounts } from '../accounts/accounts';
 import { signedInAccount } from '../accounts/authentication';
 import { BookingPayments } from './booking-payments';
 import { PayoutAccounts } from './payout-accounts';
+import { WebhookEvents } from './webhook-events';
 import { parseProviderEvent, verifyWebhookSignature } from './webhooks';
 
 export async function registerPaymentRoutes(
@@ -10,6 +11,7 @@ export async function registerPaymentRoutes(
   accounts: Accounts,
   payouts: PayoutAccounts,
   bookingPayments: BookingPayments,
+  webhookEvents: WebhookEvents,
   webhookSecret: string | undefined,
 ): Promise<void> {
   const signIn = (authorization: string | undefined) =>
@@ -43,8 +45,7 @@ export async function registerPaymentRoutes(
       const body = (request.body as string | undefined) ?? '';
       verifyWebhookSignature(request.headers['provider-signature'] as string | undefined, body, webhookSecret);
       const event = parseProviderEvent(body);
-      payouts.apply(event);
-      bookingPayments.apply(event);
+      webhookEvents.receive(event);
       return reply.code(200).send({ received: true });
     });
   });

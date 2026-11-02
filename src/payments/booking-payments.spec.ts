@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Application, createApplication } from '../app';
-import { event, PASSWORD, PROVIDER_KEY, SECRET, signature, StandInProvider } from './test-helpers';
+import { event, nowSeconds, PASSWORD, PROVIDER_KEY, SECRET, signature, StandInProvider } from './test-helpers';
 
 interface Reply {
   status: number;
@@ -640,6 +640,64 @@ describe('paying a booking', () => {
         amount: 38500,
         fee: 0,
       });
+    });
+  });
+
+  describe('webhooks, as they come', () => {
+    const ACTION = 'https://provider.test/authenticate/pay_1';
+
+    /** A webhook for a payment of the provider's id that waits on the traveller, at `actionUrl`, created at `created`. */
+    const actionAt = (paymentId: string, actionUrl: string, created: number) =>
+      event('payment.requires_action', { id: paymentId, amount: 38500, reference: 'booking', actionUrl }, created);
+
+    it('is paid once when the provider delivers the same success twice', async () => {
+      await start();
+      const { guest, id } = await confirmedBooking();
+      const { paymentId } = (await pay(guest.token, id)).body;
+      const body = succeeded(paymentId, 1234);
+
+      expect((await deliver(body)).status).toBe(200);
+      expect((await deliver(body)).status).toBe(200);
+
+      expect(await paymentOf(guest.token, id)).toEqual({ status: 'paid', amount: 38500, fee: 1234 });
+    });
+
+    it('does not bring back an earlier action page when an event is delivered again after a later one', async () => {
+      await start();
+      const { guest, id } = await confirmedBooking();
+      const { paymentId } = (await pay(guest.token, id)).body;
+      // Both were created in the same second, so only the event's id tells the repeat of the first one apart.
+      const first = actionAt(paymentId, `${ACTION}/first`, nowSeconds());
+      const second = actionAt(paymentId, `${ACTION}/second`, nowSeconds());
+
+      await deliver(first);
+      await deliver(second);
+      expect((await deliver(first)).status).toBe(200);
+
+      expect((await paymentOf(guest.token, id)).actionUrl).toBe(`${ACTION}/second`);
+    });
+
+    it('does not replace a newer action page with an older one that the provider delivers late', async () => {
+      await start();
+      const { guest, id } = await confirmedBooking();
+      const { paymentId } = (await pay(guest.token, id)).body;
+      const now = nowSeconds();
+
+      await deliver(actionAt(paymentId, `${ACTION}/newer`, now));
+      expect((await deliver(actionAt(paymentId, `${ACTION}/older`, now - 120))).status).toBe(200);
+
+      expect((await paymentOf(guest.token, id)).actionUrl).toBe(`${ACTION}/newer`);
+    });
+
+    it('answers 2xx to a refund or a payout it does not know, and changes nothing', async () => {
+      await start();
+      const { guest, id } = await confirmedBooking();
+      const { paymentId } = (await pay(guest.token, id)).body;
+
+      expect((await deliver(event('refund.succeeded', { id: 're_1', paymentId, amount: 38500 }))).status).toBe(200);
+      expect((await deliver(event('payout.paid', { id: 'po_1', amount: 38500 }))).status).toBe(200);
+
+      expect(await paymentOf(guest.token, id)).toEqual({ status: 'pending', amount: 38500, fee: 0 });
     });
   });
 });

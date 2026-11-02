@@ -21,6 +21,7 @@ import { BookingPayments } from './payments/booking-payments';
 import { paymentProviderFromEnvironment } from './payments/provider';
 import { PayoutAccounts } from './payments/payout-accounts';
 import { registerPaymentRoutes } from './payments/routes';
+import { WebhookEvents } from './payments/webhook-events';
 import { Quotes, quoteTtlFromEnvironment } from './quotes/quotes';
 import { registerQuoteRoutes } from './quotes/routes';
 
@@ -85,6 +86,7 @@ export async function createApplication({
   const organisations = new Organisations(database, listings);
   const payouts = new PayoutAccounts(database, provider);
   const bookingPayments = new BookingPayments(database, provider, bookings);
+  const webhookEvents = new WebhookEvents(database, [payouts, bookingPayments]);
 
   const server = Fastify();
   await server.register(cors);
@@ -99,7 +101,7 @@ export async function createApplication({
       registerHoldRoutes(instance, accounts, holds);
       registerHostRoutes(instance, accounts, bookings, dashboard, listings);
       registerOrganisationRoutes(instance, accounts, organisations);
-      await registerPaymentRoutes(instance, accounts, payouts, bookingPayments, webhookSecret);
+      await registerPaymentRoutes(instance, accounts, payouts, bookingPayments, webhookEvents, webhookSecret);
     },
     { prefix: `/${apiPrefix}` },
   );
