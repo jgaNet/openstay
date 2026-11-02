@@ -1,4 +1,5 @@
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
+import { IStayPrices } from '@Contexts/Booking/Application/Ports/IStayPrices';
 import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
@@ -32,6 +33,7 @@ export class HoldNightsCommandHandler extends CommandHandler<HoldNightsCommandEv
     private readonly holds: IHoldRepository,
     private readonly limit: HoldLimit,
     private readonly ttlSeconds: number,
+    private readonly stayPrices: IStayPrices,
   ) {
     super();
   }
@@ -65,7 +67,11 @@ export class HoldNightsCommandHandler extends CommandHandler<HoldNightsCommandEv
       listingId,
       stay: stay.data,
       guests,
-      terms: termsOfStay(listing, nightlyPrices),
+      terms: termsOfStay(
+        listing,
+        nightlyPrices,
+        await this.stayPrices.linesOf(listingId, { guests, nights: stay.data.nights.length }),
+      ),
       blockedNights,
       at,
     });

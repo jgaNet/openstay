@@ -127,11 +127,17 @@ export const ListingResSchema = {
     'houseRules',
     'location',
     'organisationId',
+    'extraGuests',
   ],
   properties: {
     id: { type: 'string' },
     hostId: { type: 'string' },
     organisationId: { type: ['string', 'null'] },
+    extraGuests: {
+      type: ['object', 'null'],
+      required: ['fromGuests', 'perGuestPerNight'],
+      properties: { fromGuests: { type: 'number' }, perGuestPerNight: { type: 'number' } },
+    },
     ...DescriptionProperties,
     status: { type: 'string' },
     ...StayLimitProperties,

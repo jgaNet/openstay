@@ -1,0 +1,11 @@
+import { IntegrationEvent } from '@Architecture/Domain/EventTypes';
+
+/** What Pricing tells other contexts when a host sets a listing's extra-guest fee, in its public words. */
+export interface ExtraGuestFeeSetPayload {
+  listingId: string;
+  fromGuests: number;
+  perGuestPerNight: number;
+}
+
+/** Published by Pricing when a host, or a manager of the listing's organisation, sets the extra-guest fee of a listing. */
+export class ExtraGuestFeeSetIntegrationEvent extends IntegrationEvent<ExtraGuestFeeSetPayload> {}

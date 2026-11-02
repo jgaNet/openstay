@@ -77,6 +77,7 @@ describe('the listings API', () => {
     expect(read.body).toEqual({
       id,
       hostId: expect.any(String),
+      extraGuests: null,
       ...flat,
       organisationId: null,
       status: 'draft',

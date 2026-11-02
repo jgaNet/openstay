@@ -46,4 +46,9 @@ export const listingsSchema = `
     nightly_price BIGINT NOT NULL,
     PRIMARY KEY (listing_id, from_night)
   );
+  CREATE TABLE IF NOT EXISTS listing_extra_guest_fees (
+    listing_id TEXT PRIMARY KEY,
+    from_guests BIGINT NOT NULL,
+    per_guest_per_night BIGINT NOT NULL
+  );
 `;

@@ -63,10 +63,16 @@ import { PostgresFavouritesRepository } from '@Contexts/Listings/Infrastructure/
 import { PostgresFavouriteQueries } from '@Contexts/Listings/Infrastructure/Postgres/PostgresFavouriteQueries';
 import { AccountsHosts } from '@Contexts/Listings/Infrastructure/Accounts/AccountsHosts';
 import { AccountsCollaborators } from '@Contexts/Listings/Infrastructure/Accounts/AccountsCollaborators';
+import { ExtraGuestFeeSetIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/PricingIntegrationEvents';
+import { ExtraGuestFeeSetIntegrationEventHandler } from '@Contexts/Listings/Application/Events/ExtraGuestFeeSetIntegrationEventHandler';
+import { PostgresExtraGuestFeeCopies } from '@Contexts/Listings/Infrastructure/Postgres/PostgresExtraGuestFeeCopies';
 
 /** The listings' repository and read side, over the application's database. */
 const listings = new PostgresListingRepository(applicationDatabase);
 const queries = new PostgresListingQueries(applicationDatabase);
+
+/** Listings' copy of each extra-guest fee Pricing set, kept for its own page (docs/adr/0043-the-extra-guest-fee.md). */
+const extraGuestFeeCopies = new PostgresExtraGuestFeeCopies(applicationDatabase);
 
 /** A traveller's favourites: their repository and their read side, over the same database. */
 const favourites = new PostgresFavouritesRepository(applicationDatabase);
@@ -77,6 +83,9 @@ export const publishedListingQueries = queries;
 
 /** A listing's terms by id, as Booking's calendar and its host check read them, seen only as its rule allows. */
 export const listingTermsQueries = queries;
+
+/** A listing's host and organisation by id, as Pricing asks them before it prices the listing (ListingHosts). */
+export const listingHostQueries = queries;
 
 /** Who is a host is Accounts' fact, asked through Listings' own Hosts port. */
 const hosts = new AccountsHosts(accountRoles);
@@ -127,6 +136,12 @@ export const localListingsModule = new Module({
     { event: UnfavouriteListingCommandEvent, handlers: [new UnfavouriteListingCommandHandler(favourites)] },
   ],
   domainEvents: [{ event: ListingMovedToOrganisationEvent, handlers: [new ListingMovedToOrganisationHandler()] }],
+  integrationEvents: [
+    {
+      event: ExtraGuestFeeSetIntegrationEvent,
+      handlers: [new ExtraGuestFeeSetIntegrationEventHandler(extraGuestFeeCopies)],
+    },
+  ],
   queries: [
     new GetListingQueryHandler(queries, collaborators),
     new GetMyListingsQueryHandler(queries, collaborators),

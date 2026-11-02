@@ -12,6 +12,7 @@ import { inCatalogueOrder } from '@Contexts/Listings/Domain/Listing/Amenities';
 import { NightlyPriceView } from '@Contexts/Listings/Application/ReadModel/NightlyPriceView';
 import { NightSpan, NightSpanFields } from '@Contexts/Listings/Domain/Listing/NightSpan';
 import { NightlyPrice, nightlyPricesOf, SeasonFields } from '@Contexts/Listings/Domain/Listing/Season';
+import { IListingHostQueries, ListingHostRecord } from '@Contexts/Listings/Domain/Listing/Ports/IListingHostQueries';
 
 import type { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
@@ -44,6 +45,8 @@ type ViewRow = {
   arrival_check_in_days: string;
   arrival_check_out_days: string;
   organisation_id: string | null;
+  extra_from_guests: number | null;
+  extra_per_guest_per_night: number | null;
 };
 
 type SeasonRow = {
@@ -57,15 +60,23 @@ function toSeason(row: SeasonRow): SeasonFields {
 }
 
 const COLUMNS =
-  'id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, min_nights, max_nights, tourist_tax, booking_mode, amenities, house_pets, house_smoking, house_events, house_check_in_from, house_check_out_before, latitude, longitude, weekly_discount, monthly_discount, booking_window_min_notice, booking_window_max_advance, arrival_check_in_days, arrival_check_out_days, organisation_id';
+  'id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, min_nights, max_nights, tourist_tax, booking_mode, amenities, house_pets, house_smoking, house_events, house_check_in_from, house_check_out_before, latitude, longitude, weekly_discount, monthly_discount, booking_window_min_notice, booking_window_max_advance, arrival_check_in_days, arrival_check_out_days, organisation_id, (SELECT from_guests FROM listing_extra_guest_fees WHERE listing_id = listings.id) AS extra_from_guests, (SELECT per_guest_per_night FROM listing_extra_guest_fees WHERE listing_id = listings.id) AS extra_per_guest_per_night';
 
 /** What screens read of listings, from the reader connection: committed rows only. */
-export class PostgresListingQueries implements IListingQueries, IPublishedListingQueries, IListingTermsQueries {
+export class PostgresListingQueries
+  implements IListingQueries, IPublishedListingQueries, IListingTermsQueries, IListingHostQueries
+{
   constructor(private readonly db: PostgresDatabase) {}
 
   async findView(id: string): Promise<ListingView | undefined> {
     const row = (await this.db.reader.get(`SELECT ${COLUMNS} FROM listings WHERE id = ?`, id)) as ViewRow | undefined;
     return row ? toView(row) : undefined;
+  }
+
+  async hostOf(id: string): Promise<ListingHostRecord | undefined> {
+    const row = (await this.db.reader.get('SELECT host_id, organisation_id FROM listings WHERE id = ?', id)) as
+      { host_id: string; organisation_id: string | null } | undefined;
+    return row ? { hostId: row.host_id, organisationId: row.organisation_id } : undefined;
   }
 
   async listByHost(hostId: string): Promise<ListingView[]> {
@@ -225,5 +236,9 @@ function toView(row: ViewRow): ListingView {
       checkInDays: JSON.parse(row.arrival_check_in_days) as string[],
       checkOutDays: JSON.parse(row.arrival_check_out_days) as string[],
     },
+    extraGuests:
+      row.extra_from_guests === null || row.extra_per_guest_per_night === null
+        ? null
+        : { fromGuests: Number(row.extra_from_guests), perGuestPerNight: Number(row.extra_per_guest_per_night) },
   };
 }

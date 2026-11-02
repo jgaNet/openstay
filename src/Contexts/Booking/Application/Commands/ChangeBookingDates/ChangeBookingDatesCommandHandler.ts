@@ -1,4 +1,5 @@
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
+import { IStayPrices } from '@Contexts/Booking/Application/Ports/IStayPrices';
 import { Id, IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
@@ -28,6 +29,7 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
     private readonly bookings: IBookingRepository,
     private readonly calendars: IListingCalendarRepository,
     private readonly payments: IPaymentStatus,
+    private readonly stayPrices: IStayPrices,
   ) {
     super();
   }
@@ -76,7 +78,11 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
       listingId,
       stay: stay.data,
       guests: booking.guests,
-      terms: termsOfStay(listing, nightlyPrices),
+      terms: termsOfStay(
+        listing,
+        nightlyPrices,
+        await this.stayPrices.linesOf(listingId, { guests: booking.guests, nights: stay.data.nights.length }),
+      ),
       blockedNights: calendar.unavailableFor(id, stay.data, at),
       at,
     });

@@ -31,4 +31,6 @@ export interface ListingView {
   arrivalDays: ArrivalDaysFields;
   /** The organisation the listing belongs to, or null while its host keeps it alone. */
   organisationId: string | null;
+  /** The extra-guest fee Pricing set for it (docs/adr/0043-the-extra-guest-fee.md): the guests it includes and the fee per guest per night, or null until set. */
+  extraGuests: { fromGuests: number; perGuestPerNight: number } | null;
 }

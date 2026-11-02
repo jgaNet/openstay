@@ -63,6 +63,11 @@ export interface QuoteTerms {
   bookingWindow: BookingWindowTerms;
   /** The weekdays a stay may start on and end on, as the listing states them now. */
   arrivalDays: ArrivalDaysTerms;
+  /**
+   * The lines the listing adds for this stay beyond its nights, as Pricing states them (the extra guests); none when no line
+   * applies. They are never discounted (docs/adr/0043-the-extra-guest-fee.md).
+   */
+  extraLines?: QuoteLine[];
 }
 
 /** What a quote is asked with. `at` is the moment it is given; `blockedNights` are the nights of the stay not free. */
@@ -207,7 +212,7 @@ export interface StayRequest {
  * starts today or later and within the listing's booking window, its check-in and check-out days are allowed, it is as
  * long as the listing takes, and no night of it is blocked or taken. A quote gives it, and a booking that changes its
  * dates is priced by the same rules. The lines are the nights, the discount that applies to them when there is one, the
- * cleaning fee, the tourist tax and the platform's share.
+ * extra guests when the listing's fee applies, the cleaning fee, the tourist tax and the platform's share.
  */
 export function priceStay({
   listingId,
@@ -265,6 +270,7 @@ export function priceStay({
   return Result.ok([
     { label: 'Nights', for: 'host', amount: nightsAmount },
     ...(discount ? [discount] : []),
+    ...(terms.extraLines ?? []),
     { label: 'Cleaning fee', for: 'host', amount: terms.cleaningFee },
     { label: 'Tourist tax', for: 'external', amount: guests * nights * terms.touristTax },
     { label: 'OpenStay share', for: 'platform', amount: 0 },

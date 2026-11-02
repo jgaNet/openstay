@@ -1,0 +1,77 @@
+import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Domain';
+
+import { ListingPrices } from '@Contexts/Pricing/Domain/ListingPrices/ListingPrices';
+import { IListingPricesRepository } from '@Contexts/Pricing/Domain/ListingPrices/Ports/IListingPricesRepository';
+
+import type { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
+
+type PricesRow = {
+  id: string;
+  listing_id: string;
+  version: number;
+  extra_from_guests: number | null;
+  extra_per_guest_per_night: number | null;
+};
+
+/** Listings' prices in the application's database. The version check is the write itself (UPDATE ... WHERE version = ?). */
+export class PostgresListingPricesRepository implements IListingPricesRepository {
+  constructor(private readonly db: PostgresDatabase) {}
+
+  async findByListing(listingId: string): Promise<ListingPrices | undefined> {
+    const row = (await this.db.writer.get(
+      'SELECT id, listing_id, version, extra_from_guests, extra_per_guest_per_night FROM listing_prices WHERE listing_id = ?',
+      listingId,
+    )) as PricesRow | undefined;
+    if (!row) return undefined;
+
+    return ListingPrices.fromSnapshot({
+      id: row.id,
+      listingId: row.listing_id,
+      version: Number(row.version),
+      extraGuestFee:
+        row.extra_from_guests === null || row.extra_per_guest_per_night === null
+          ? null
+          : {
+              fromGuests: Number(row.extra_from_guests),
+              perGuestPerNight: Number(row.extra_per_guest_per_night),
+            },
+    });
+  }
+
+  async save(prices: ListingPrices): Promise<IResult<unknown>> {
+    const snapshot = prices.toSnapshot();
+    const { id, listingId, version, extraGuestFee } = snapshot;
+    const fromGuests = extraGuestFee?.fromGuests ?? null;
+    const perGuestPerNight = extraGuestFee?.perGuestPerNight ?? null;
+    try {
+      if (version === 0) {
+        await this.db.writer.run(
+          'INSERT INTO listing_prices (id, listing_id, version, extra_from_guests, extra_per_guest_per_night) VALUES (?, ?, ?, ?, ?)',
+          id,
+          listingId,
+          1,
+          fromGuests,
+          perGuestPerNight,
+        );
+        return Result.ok();
+      }
+
+      const { changes } = await this.db.writer.run(
+        'UPDATE listing_prices SET version = ?, extra_from_guests = ?, extra_per_guest_per_night = ? WHERE id = ? AND version = ?',
+        version + 1,
+        fromGuests,
+        perGuestPerNight,
+        id,
+        version,
+      );
+      if (Number(changes) === 0) {
+        return Result.fail(
+          new ConcurrencyConflictException('Pricing', 'The prices changed since they were read', { listingId }),
+        );
+      }
+      return Result.ok();
+    } catch (error) {
+      return Result.fail(error);
+    }
+  }
+}

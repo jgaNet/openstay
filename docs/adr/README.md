@@ -46,6 +46,7 @@ why, what it costs, and when to revisit it.
 | [40](0040-tourist-tax-collected.md) | Tourist tax collected: the tax on the booking events, a ledger of it per city and check-in month, and the refunds that give it back |
 | [41](0041-disputes.md) | Disputes: a dispute is a state of the payment that holds its payout, closes won or lost, and a lost one is a line of the statement |
 | [42](0042-postgresql-one-database-a-schema-per-context.md) | PostgreSQL: one database for the application, a schema per context, the outbox and the inbox in the platform's schema |
+| [43](0043-the-extra-guest-fee.md) | The extra-guest fee: Pricing's first rule, read by Booking's quote through StayPrices and shown by Listings through its integration event |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

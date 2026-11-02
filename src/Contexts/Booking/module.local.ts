@@ -84,9 +84,14 @@ import {
 import { paymentQueries } from '@Contexts/Payments/module.local';
 import { PaymentsPaymentStatus } from '@Contexts/Booking/Infrastructure/Payments/PaymentsPaymentStatus';
 import { listingTermsQueries, publishedListingQueries } from '@Contexts/Listings/module.local';
+import { stayPriceQueries } from '@Contexts/Pricing/module.local';
+import { PricingStayPrices } from '@Contexts/Booking/Infrastructure/Pricing/PricingStayPrices';
 
 /** Who is a manager or a viewer of an organisation is Accounts' fact, asked through Booking's own Collaborators port (docs/adr/0025-collaborators-and-permissions.md). */
 const collaborators = new AccountsCollaborators(organisationMembers);
+
+/** The price lines a stay adds (the extra guests), asked of Pricing through Booking's own StayPrices port (docs/adr/0043-the-extra-guest-fee.md). */
+const stayPrices = new PricingStayPrices(stayPriceQueries);
 
 /** Booking reads listings through its own port, answered from Listings' read side (ADR 3, ADR 4). */
 const listingTerms = new ListingsTerms(publishedListingQueries, listingTermsQueries, collaborators);
@@ -157,7 +162,9 @@ export const localBookingModule = new Module({
     },
     {
       event: QuoteStayCommandEvent,
-      handlers: [new QuoteStayCommandHandler(listingTerms, travellers, calendarQueries, quotes, quoteTtlSeconds())],
+      handlers: [
+        new QuoteStayCommandHandler(listingTerms, travellers, calendarQueries, quotes, quoteTtlSeconds(), stayPrices),
+      ],
     },
     {
       event: BookStayCommandEvent,
@@ -188,7 +195,7 @@ export const localBookingModule = new Module({
     },
     {
       event: ChangeBookingDatesCommandEvent,
-      handlers: [new ChangeBookingDatesCommandHandler(listingTerms, bookings, calendars, payments)],
+      handlers: [new ChangeBookingDatesCommandHandler(listingTerms, bookings, calendars, payments, stayPrices)],
     },
     {
       event: HoldNightsCommandEvent,
@@ -201,6 +208,7 @@ export const localBookingModule = new Module({
           holds,
           holdLimit,
           holdTtlSeconds(),
+          stayPrices,
         ),
       ],
     },

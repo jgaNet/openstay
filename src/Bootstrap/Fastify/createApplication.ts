@@ -30,6 +30,7 @@ import {
   webhookRoutes,
 } from '@Contexts/Payments/Presentation/API/REST/Routes';
 import { localPricingModule } from '@Contexts/Pricing/module.local';
+import { extraGuestFeeRoutes } from '@Contexts/Pricing/Presentation/API/REST/Routes';
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
 
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
@@ -83,6 +84,7 @@ export async function createApplication({
     .registerRoutes('/', organisationRoutes, { accountsModule: localAccountsModule })
     .registerRoutes('/', listingRoutes, { listingsModule: localListingsModule })
     .registerRoutes('/', favouriteRoutes, { listingsModule: localListingsModule })
+    .registerRoutes('/', extraGuestFeeRoutes, { pricingModule: localPricingModule })
     .registerRoutes('/', searchRoutes, { bookingModule: localBookingModule })
     .registerRoutes('/', calendarRoutes, { bookingModule: localBookingModule })
     .registerRoutes('/', quoteRoutes, { bookingModule: localBookingModule })

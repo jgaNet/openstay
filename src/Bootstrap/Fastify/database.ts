@@ -15,6 +15,7 @@ import { statementSchema } from '@Contexts/Payments/Infrastructure/Postgres/stat
 import { touristTaxSchema } from '@Contexts/Payments/Infrastructure/Postgres/touristTaxSchema';
 import { providerEventSchema } from '@Contexts/Payments/Infrastructure/Postgres/providerEventSchema';
 import { deliverySchema } from '@Contexts/Notifications/Infrastructure/Postgres/deliverySchema';
+import { pricingSchema } from '@Contexts/Pricing/Infrastructure/Postgres/pricingSchema';
 
 /**
  * The application's one database (docs/adr/0042-postgresql-one-database-a-schema-per-context.md): one PostgreSQL database
@@ -30,6 +31,7 @@ export const applicationDatabase = new PostgresDatabase(() => {
   { name: 'listings', ddl: [listingsSchema, favouritesSchema].join('\n') },
   { name: 'booking', ddl: [calendarSchema, quoteSchema, bookingSchema, holdSchema].join('\n') },
   { name: 'notifications', ddl: deliverySchema },
+  { name: 'pricing', ddl: pricingSchema },
   {
     name: 'payments',
     ddl: [

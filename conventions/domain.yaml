@@ -172,8 +172,9 @@ contexts:
         meaning: the numbered record of a payment or a refund that succeeded; numbers run with no gap.
   - id: Pricing
     purpose: >-
-      What a stay costs, night by night, and which discount applies. Declared by the J4 session; the prices move
-      here from Listings at feature 41, as an architecture task.
+      What a stay costs, night by night, and which discount applies. Declared by the J4 session; its first rule is
+      the extra-guest fee (feature 41, docs/adr/0043-the-extra-guest-fee.md). The seasons and discounts are still
+      Listings' and move here in a later step, as that ADR records.
     language:
       - term: Nightly price
         meaning: what one night costs, from a season or the listing's base price.
@@ -181,6 +182,8 @@ contexts:
         meaning: a percentage off the nights of a stay; the largest that applies, only.
       - term: Promotion code
         meaning: a host's code giving a discount, with a number of uses that never goes below zero.
+      - term: Extra-guest fee
+        meaning: a host's fee per guest per night above the guests the price includes (from 1 to 20), in cents; none until set. A stay above it gets a line of its own, not discounted.
 relationships:
   - upstream: Accounts
     downstream: Listings
@@ -258,17 +261,16 @@ relationships:
     downstream: Booking
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port
-    planned: true
     why: >-
-      A quote's price lines come from Pricing from feature 41 on, through a port Booking owns (J4 session, U8).
+      A quote's price lines come from Pricing, the extra-guest fee from feature 41 on, through a port Booking owns
+      (StayPrices; J4 session, U8; docs/adr/0043-the-extra-guest-fee.md).
   - upstream: Listings
     downstream: Pricing
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port
-    planned: true
     why: >-
       Only a listing's host (or a manager of its organisation) prices it; Pricing asks Listings whose listing it
-      is, through a port it owns (J4 session, U8).
+      is, through a port it owns (ListingHosts; J4 session, U8; docs/adr/0043-the-extra-guest-fee.md).
   - upstream: Booking
     downstream: Accounts
     patterns: [customer-supplier, anti-corruption-layer]
@@ -315,3 +317,19 @@ relationships:
     why: >-
       A closed account's holds are released and its contact never shown again; Accounts says the account closed
       (feature 50).
+  - upstream: Accounts
+    downstream: Pricing
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      A manager of a listing's organisation may set its extra-guest fee, as a host may; whether an account manages an
+      organisation is Accounts' fact, asked by Pricing through a port it owns, answered from Accounts' read model
+      (Collaborators; docs/adr/0043-the-extra-guest-fee.md; docs/adr/0025-collaborators-and-permissions.md).
+  - upstream: Pricing
+    downstream: Listings
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    why: >-
+      A listing's page shows its extra-guest fee, which is Pricing's fact: Pricing says ExtraGuestFeeSet in its public
+      words, and Listings keeps a copy for its read side, without importing Pricing
+      (docs/adr/0043-the-extra-guest-fee.md).
