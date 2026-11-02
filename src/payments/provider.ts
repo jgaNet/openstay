@@ -31,6 +31,27 @@ export interface ProviderPayout {
   id: string;
 }
 
+/** The kinds of transaction the provider reports: a payment (`charge`), its `fee`, a `refund`, a `payout`, or a `dispute`. */
+export const TRANSACTION_TYPES = ['charge', 'fee', 'refund', 'payout', 'dispute'] as const;
+export type ProviderTransactionType = (typeof TRANSACTION_TYPES)[number];
+
+export function isTransactionType(value: unknown): value is ProviderTransactionType {
+  return typeof value === 'string' && (TRANSACTION_TYPES as readonly string[]).includes(value);
+}
+
+/**
+ * A transaction as the provider reports it for a day: its own id, its kind, its signed amount in cents (money in positive, money
+ * out negative), the reference it was made with (the booking's id), the provider object it belongs to, and when it happened.
+ */
+export interface ProviderTransaction {
+  id: string;
+  type: ProviderTransactionType;
+  amount: number;
+  reference: string;
+  object: string;
+  at: string;
+}
+
 /** The longest the provider may take to answer one request, in milliseconds. */
 const PROVIDER_TIMEOUT_MS = 10_000;
 
@@ -113,6 +134,15 @@ export class PaymentProvider {
     return payoutOf(answer);
   }
 
+  /**
+   * The transactions the provider made on `date` (a `YYYY-MM-DD` day), in the order it reports them. Any answer that is not a list
+   * of transactions as the API says is unavailable, as the other calls.
+   */
+  async transactions(date: string): Promise<ProviderTransaction[]> {
+    const answer = await this.call('GET', `/transactions?${new URLSearchParams({ date })}`, undefined);
+    return transactionsOf(answer);
+  }
+
   private async call(method: string, path: string, body: unknown, idempotencyKey?: string): Promise<unknown> {
     const headers: Record<string, string> = { authorization: `Bearer ${this.key}`, accept: 'application/json' };
     if (body !== undefined) headers['content-type'] = 'application/json';
@@ -180,4 +210,35 @@ function payoutOf(value: unknown): ProviderPayout {
     throw new Refusal(503, UNAVAILABLE);
   }
   return { id: answer.id };
+}
+
+/** Reads the transactions out of the provider's answer. Anything the API does not say is unavailable, not used. */
+function transactionsOf(value: unknown): ProviderTransaction[] {
+  if (!Array.isArray(value)) {
+    throw new Refusal(503, UNAVAILABLE);
+  }
+  return value.map(item => {
+    const answer = item as Partial<Record<keyof ProviderTransaction, unknown>> | null;
+    if (
+      typeof answer !== 'object' ||
+      answer === null ||
+      typeof answer.id !== 'string' ||
+      !isTransactionType(answer.type) ||
+      typeof answer.amount !== 'number' ||
+      !Number.isInteger(answer.amount) ||
+      typeof answer.reference !== 'string' ||
+      typeof answer.object !== 'string' ||
+      typeof answer.at !== 'string'
+    ) {
+      throw new Refusal(503, UNAVAILABLE);
+    }
+    return {
+      id: answer.id,
+      type: answer.type,
+      amount: answer.amount,
+      reference: answer.reference,
+      object: answer.object,
+      at: answer.at,
+    };
+  });
 }

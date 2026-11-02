@@ -34,6 +34,16 @@ export interface FakePayout {
   status: string;
 }
 
+/** A transaction the fake provider reports for a day: as the API answers it, `at` being the moment it happened. */
+export interface FakeTransaction {
+  id: string;
+  type: string;
+  amount: number;
+  reference: string;
+  object: string;
+  at: string;
+}
+
 /** One request the provider received: its method, path, headers and parsed body. */
 export interface ReceivedRequest {
   method: string;
@@ -62,6 +72,8 @@ export interface FakeProvider {
   readonly payments: Map<string, FakePayment>;
   readonly refunds: Map<string, FakeRefund>;
   readonly payouts: Map<string, FakePayout>;
+  /** The transactions the provider reports, as a test sets them: `GET /transactions?date=` answers those whose `at` is that day. */
+  readonly transactions: FakeTransaction[];
   mode: ProviderMode;
   setStatus(id: string, status: string): void;
   close(): Promise<void>;
@@ -73,6 +85,7 @@ export async function startFakeProvider(key: string): Promise<FakeProvider> {
   const payments = new Map<string, FakePayment>();
   const refunds = new Map<string, FakeRefund>();
   const payouts = new Map<string, FakePayout>();
+  const transactions: FakeTransaction[] = [];
   const answers = new Map<string, { code: number; body: unknown }>();
   let opened = 0;
   let paid = 0;
@@ -103,6 +116,20 @@ export async function startFakeProvider(key: string): Promise<FakeProvider> {
     };
     if (request.headers.authorization !== `Bearer ${key}`) {
       return send(401, { message: 'the key is wrong' });
+    }
+    const url = new URL(request.url ?? '', 'http://provider.test');
+    if (request.method === 'GET' && url.pathname === '/transactions') {
+      if (provider.mode === 'down') {
+        return send(500, { message: 'unavailable' });
+      }
+      if (provider.mode === 'malformed') {
+        return send(200, { id: 'malformed' });
+      }
+      const day = url.searchParams.get('date');
+      return send(
+        200,
+        transactions.filter(transaction => transaction.at.slice(0, 10) === day),
+      );
     }
     const idempotencyKey = request.headers['idempotency-key'];
     if (
@@ -211,6 +238,7 @@ export async function startFakeProvider(key: string): Promise<FakeProvider> {
     payments,
     refunds,
     payouts,
+    transactions,
     get mode() {
       return provider.mode;
     },

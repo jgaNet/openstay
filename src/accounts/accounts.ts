@@ -18,7 +18,7 @@ export interface NewAccount {
   roles: string[];
 }
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LENGTH = 8;
 
 /** Checks what a sign-up may carry. Returns the email trimmed, with roles without duplicates. */

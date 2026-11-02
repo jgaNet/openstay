@@ -31,6 +31,9 @@ import { WebhookEvents } from './payments/webhook-events';
 import { lapseUnpaid } from './bookings/expiry';
 import { inTransaction } from './transactions';
 import { checkJobsInterval, DEFAULT_JOBS_INTERVAL_SECONDS, Jobs } from './jobs';
+import { Administrators, checkAdminEmails } from './accounts/administrators';
+import { Reconciler } from './reconciliation/reconciliation';
+import { reconciliationRoutes } from './reconciliation/routes';
 
 /** The running application: what the server entry point and the tests start and stop. */
 export interface Application {
@@ -57,6 +60,8 @@ export interface Application {
  * A host is paid what its paid bookings earned, once their check-in has begun, through its enabled payout account.
  * The work nobody asks for (lapses, the refunds, and the payouts) runs when the application starts and then every
  * `jobsIntervalSeconds` (`JOBS_INTERVAL_SECONDS` by default, 60), and at once after a provider webhook or a cancellation.
+ * The accounts whose email is in `adminEmails` (`ADMIN_EMAILS` by default: a comma-separated list) are administrators, who alone
+ * reconcile a day of the provider's transactions with OpenStay's own movements of it.
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
@@ -71,6 +76,7 @@ export async function createApplication({
   paymentWebhookSecret = process.env.PAYMENT_WEBHOOK_SECRET || undefined,
   paymentTtlSeconds = Number(process.env.PAYMENT_TTL_SECONDS || DEFAULT_PAYMENT_TTL_SECONDS),
   jobsIntervalSeconds = Number(process.env.JOBS_INTERVAL_SECONDS || DEFAULT_JOBS_INTERVAL_SECONDS),
+  adminEmails = process.env.ADMIN_EMAILS || '',
 }: {
   apiPrefix?: string;
   port?: number;
@@ -84,6 +90,7 @@ export async function createApplication({
   paymentWebhookSecret?: string;
   paymentTtlSeconds?: number;
   jobsIntervalSeconds?: number;
+  adminEmails?: string;
 } = {}): Promise<Application> {
   // Body fields keep their JSON types: a number sent where a string is due is refused, not converted.
   const server = Fastify({ ajv: { customOptions: { coerceTypes: false } } });
@@ -92,6 +99,7 @@ export async function createApplication({
   checkHoldTtl(holdTtlSeconds);
   checkPaymentTtl(paymentTtlSeconds);
   checkJobsInterval(jobsIntervalSeconds);
+  const administrators = new Administrators(checkAdminEmails(adminEmails));
   if (notifyUrl !== undefined) {
     checkNotifyUrl(notifyUrl);
   }
@@ -122,6 +130,7 @@ export async function createApplication({
   const bookingPayments = new BookingPayments(database, bookings, provider);
   const refunds = new Refunds(database, provider);
   const payouts = new Payouts(database, provider);
+  const reconciler = new Reconciler(database, provider);
   // The background work: lapses, then the refunds, then the payouts they leave due. A run that fails is logged, and the next run still happens.
   const jobs = new Jobs(
     async () => {
@@ -163,6 +172,7 @@ export async function createApplication({
         refunds,
         afterChange: () => jobs.nudge(),
       });
+      await routes.register(reconciliationRoutes, { accounts, administrators, reconciler });
       await routes.register(paymentWebhookRoutes, {
         payoutAccounts,
         bookingPayments,

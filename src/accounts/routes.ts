@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { answerErrors } from '../errors';
 import { Account, Accounts, NewAccount, Role } from './accounts';
+import { Administrators } from './administrators';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -39,6 +40,15 @@ export function requireRole(role: Role) {
   return async (request: FastifyRequest, reply: FastifyReply) => {
     if (!request.account?.roles.includes(role)) {
       return reply.code(403).send({ message: `only a ${role} can do this` });
+    }
+  };
+}
+
+/** Lets a request through only when the signed-in account is an administrator; otherwise answers `403`. Put after `requireAccount`. */
+export function requireAdministrator(administrators: Administrators) {
+  return async (request: FastifyRequest, reply: FastifyReply) => {
+    if (!request.account || !administrators.includes(request.account)) {
+      return reply.code(403).send({ message: 'only an administrator can do this' });
     }
   };
 }
