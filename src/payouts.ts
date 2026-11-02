@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { FastifyInstance } from 'fastify';
 import { iso, today } from './dates';
 import { all, Database, one, run, transaction } from './db';
-import { refundsTotal } from './money';
+import { moved, refundsTotal } from './money';
 import { host } from './payments';
 import { PaymentProvider } from './provider';
 
@@ -115,7 +115,17 @@ export async function payoutEvent(db: Database, type: string, data: Record<strin
   if (payout.status !== 'pending') return;
   const status = type === 'payout.paid' ? 'paid' : type === 'payout.failed' ? 'failed' : undefined;
   if (!status) return;
-  await run(db, 'UPDATE payouts SET status = ?, settled_at = ? WHERE id = ?', status, Date.now(), String(payout.id));
+  const now = Date.now();
+  await run(db, 'UPDATE payouts SET status = ?, settled_at = ? WHERE id = ?', status, now, String(payout.id));
+  if (status === 'paid')
+    for (const item of await all(db, 'SELECT * FROM payout_items WHERE payout_id = ?', String(payout.id)))
+      await moved(db, {
+        bookingId: String(item.booking_id),
+        type: 'payout',
+        amount: -Number(item.amount),
+        reference: String(payout.reference),
+        at: now,
+      });
 }
 
 /** A host lists their own payouts, the most recent first (request 33). */

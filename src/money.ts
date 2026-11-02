@@ -126,3 +126,25 @@ export async function refundOf(db: Database, booking: Row) {
   if (row) return { amount: Number(row.amount), status: String(row.status) };
   return booking.status === 'cancelled' ? { amount: booking.refundable, status: 'owed' } : undefined;
 }
+
+/**
+ * A movement of money OpenStay saw, when the provider said it happened (request 35): money coming to
+ * the host positive, money leaving negative, under the reference the provider knows it by.
+ */
+export async function moved(
+  db: Database,
+  movement: { bookingId: string; type: string; amount: number; reference: string; at: number },
+) {
+  const booking = await one(db, 'SELECT host_id FROM bookings WHERE id = ?', movement.bookingId);
+  if (!booking) return;
+  await run(
+    db,
+    'INSERT INTO ledger (booking_id, host_id, type, amount, reference, at) VALUES (?, ?, ?, ?, ?, ?)',
+    movement.bookingId,
+    String(booking.host_id),
+    movement.type,
+    movement.amount,
+    movement.reference,
+    movement.at,
+  );
+}

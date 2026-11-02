@@ -223,6 +223,17 @@ CREATE TABLE IF NOT EXISTS payout_items (
   PRIMARY KEY (payout_id, booking_id)
 );
 CREATE INDEX IF NOT EXISTS payout_items_by_booking ON payout_items (booking_id);
+CREATE TABLE IF NOT EXISTS ledger (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  booking_id TEXT NOT NULL,
+  host_id TEXT NOT NULL,
+  type TEXT NOT NULL,
+  amount INTEGER NOT NULL,
+  reference TEXT NOT NULL,
+  at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ledger_by_host ON ledger (host_id, at);
+CREATE INDEX IF NOT EXISTS ledger_by_time ON ledger (at);
 CREATE TABLE IF NOT EXISTS webhook_events (
   id TEXT PRIMARY KEY,
   type TEXT NOT NULL,

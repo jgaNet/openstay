@@ -11,6 +11,7 @@ import { startNotifier } from './notifier';
 import { organisationRoutes } from './organisations';
 import { paymentRoutes } from './payments';
 import { payoutRoutes } from './payouts';
+import { reportRoutes } from './reports';
 import { paymentProvider } from './provider';
 import { startJobs } from './jobs';
 
@@ -91,6 +92,7 @@ export async function createApplication({
       hostRoutes(app, db);
       organisationRoutes(app, db);
       payoutRoutes(app, db);
+      reportRoutes(app, db);
       paymentRoutes(app, db, {
         provider,
         webhookSecret,

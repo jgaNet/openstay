@@ -266,6 +266,19 @@ describe('payouts', () => {
     await pause(1500);
     expect((await payouts(host.token)).map(each => each.status)).toEqual(['paid', 'failed']);
     expect(provider.payouts(bookingId)).toHaveLength(2);
+
+    // Request 35: the charge, its fee, the payout that was paid; nothing failed; and the balance.
+    const statement = (await t.call('GET', `/hosts/me/statement?from=${day(0)}&to=${day(1)}`, host.token)).body;
+    expect((statement.lines as Json[]).map(line => [line.type, line.bookingId, line.amount])).toEqual([
+      ['charge', bookingId, 12000],
+      ['fee', bookingId, -provider.fee(12000)],
+      ['payout', bookingId, -due],
+    ]);
+    expect(statement.balance).toBe(0);
+    expect((await t.call('GET', `/hosts/me/statement?from=${day(-1)}&to=${day(0)}`, host.token)).body).toEqual({
+      lines: [],
+      balance: 0,
+    });
   });
 });
 
