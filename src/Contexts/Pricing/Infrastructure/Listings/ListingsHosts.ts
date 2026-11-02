@@ -8,6 +8,6 @@ export class ListingsHosts implements IListingHosts {
   async hostOf(listingId: string): Promise<ListingHost | undefined> {
     const found = await this.hosts.hostOf(listingId);
     if (!found) return undefined;
-    return { hostId: found.hostId, organisationId: found.organisationId ?? undefined };
+    return { hostId: found.hostId, organisationId: found.organisationId ?? undefined, archived: found.archived };
   }
 }

@@ -7,6 +7,8 @@ import {
   lastMinuteDiscountOf,
 } from '@Contexts/Pricing/Domain/ListingPrices/LastMinuteDiscount';
 import { LastMinuteDiscountSetEvent } from '@Contexts/Pricing/Domain/ListingPrices/Events/LastMinuteDiscountEvents';
+import { NightlyPriceFields, dayOf, nightlyPricesOf } from '@Contexts/Pricing/Domain/ListingPrices/NightlyPrices';
+import { NightlyPricesSetEvent } from '@Contexts/Pricing/Domain/ListingPrices/Events/NightlyPricesEvents';
 
 /** The prices of one listing as Pricing keeps them, in plain values. */
 export interface ListingPricesSnapshot {
@@ -116,6 +118,20 @@ export class ListingPrices extends AggregateRoot {
 
     this.#lastMinuteDiscount = discount.data;
     this.record(LastMinuteDiscountSetEvent.set({ listingId: this.#listingId, ...discount.data }));
+    return Result.ok();
+  }
+
+  /**
+   * Sets the price of many nights at once, all or nothing: the nights are checked as a whole (`nightlyPricesOf`), and any
+   * one that fails refuses them all. Each night is a season of one night, which replaces an earlier season on that night
+   * wherever the listing keeps its seasons; this aggregate does not keep them, it records NightlyPricesSet with the nights
+   * in date order. `today` is the day the nights are judged from, the day of now by default.
+   */
+  setNightlyPrices(prices: readonly NightlyPriceFields[], today: string = dayOf()): IResult<unknown> {
+    const checked = nightlyPricesOf(prices, today);
+    if (checked.isFailure()) return checked;
+
+    this.record(NightlyPricesSetEvent.set({ listingId: this.#listingId, prices: checked.data }));
     return Result.ok();
   }
 

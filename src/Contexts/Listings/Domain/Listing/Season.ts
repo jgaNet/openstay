@@ -1,7 +1,7 @@
 import { IResult, Result, ValueObject } from '@Architecture/Domain';
 
 import { NightSpan, NightSpanFields } from '@Contexts/Listings/Domain/Listing/NightSpan';
-import { SeasonalPriceInvalid } from '@Contexts/Listings/Domain/Listing/SeasonalPriceExceptions';
+import { NightDateInvalid, SeasonalPriceInvalid } from '@Contexts/Listings/Domain/Listing/SeasonalPriceExceptions';
 
 /** The least a seasonal nightly price may be, in cents. */
 export const MIN_SEASONAL_PRICE = 100;
@@ -92,6 +92,17 @@ export function nightlyPricesOf(base: number, seasons: readonly SeasonFields[], 
     const season = seasons.find(covering => covering.from <= date && date < covering.to);
     return { date, nightlyPrice: season ? season.nightlyPrice : base };
   });
+}
+
+/**
+ * The season of one night: the night and the day after it, at its nightly price. Pricing sets many nights this way, each
+ * a season of its own, which replaces an earlier season on that night (docs/adr/0047-bulk-nightly-prices.md).
+ */
+export function seasonOfNight(date: string, nightlyPrice: number): IResult<Season> {
+  const day = Date.parse(`${date}T00:00:00Z`);
+  if (Number.isNaN(day)) return Result.fail(new NightDateInvalid({ date }));
+  const next = new Date(day + 86_400_000).toISOString().slice(0, 10);
+  return Season.from({ from: date, to: next, nightlyPrice });
 }
 
 function minDay(a: string, b: string): string {

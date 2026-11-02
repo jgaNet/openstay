@@ -2,6 +2,8 @@
 export interface ListingHost {
   hostId: string;
   organisationId: string | undefined;
+  /** Whether the listing is archived, which takes no prices (docs/adr/0047-bulk-nightly-prices.md). */
+  archived: boolean;
 }
 
 /**

@@ -7,6 +7,8 @@ import { listingHostQueries } from '@Contexts/Listings/module.local';
 import {
   CreatePromotionCodeCommandEvent,
   CreatePromotionCodeCommandHandler,
+  SetNightlyPricesCommandEvent,
+  SetNightlyPricesCommandHandler,
   SetExtraGuestFeeCommandEvent,
   SetExtraGuestFeeCommandHandler,
   SetLastMinuteDiscountCommandEvent,
@@ -18,6 +20,8 @@ import { PostgresPromotionCodeQueries } from '@Contexts/Pricing/Infrastructure/P
 import { PostgresPromotionCodeUses } from '@Contexts/Pricing/Infrastructure/Postgres/PostgresPromotionCodeUses';
 import { ExtraGuestFeeSetHandler } from '@Contexts/Pricing/Application/Events/ExtraGuestFeeSetHandler';
 import { LastMinuteDiscountSetHandler } from '@Contexts/Pricing/Application/Events/LastMinuteDiscountSetHandler';
+import { NightlyPricesSetHandler } from '@Contexts/Pricing/Application/Events/NightlyPricesSetHandler';
+import { NightlyPricesSetEvent } from '@Contexts/Pricing/Domain/ListingPrices/Events/NightlyPricesEvents';
 import { ExtraGuestFeeSetEvent } from '@Contexts/Pricing/Domain/ListingPrices/Events/ExtraGuestFeeEvents';
 import { LastMinuteDiscountSetEvent } from '@Contexts/Pricing/Domain/ListingPrices/Events/LastMinuteDiscountEvents';
 import { PostgresListingPricesRepository } from '@Contexts/Pricing/Infrastructure/Postgres/PostgresListingPricesRepository';
@@ -62,6 +66,10 @@ export const localPricingModule = new Module({
       handlers: [new SetLastMinuteDiscountCommandHandler(prices, listingHosts, collaborators)],
     },
     {
+      event: SetNightlyPricesCommandEvent,
+      handlers: [new SetNightlyPricesCommandHandler(prices, listingHosts, collaborators)],
+    },
+    {
       event: CreatePromotionCodeCommandEvent,
       handlers: [new CreatePromotionCodeCommandHandler(promotionCodes, listingHosts, collaborators)],
     },
@@ -70,5 +78,6 @@ export const localPricingModule = new Module({
   domainEvents: [
     { event: ExtraGuestFeeSetEvent, handlers: [new ExtraGuestFeeSetHandler()] },
     { event: LastMinuteDiscountSetEvent, handlers: [new LastMinuteDiscountSetHandler()] },
+    { event: NightlyPricesSetEvent, handlers: [new NightlyPricesSetHandler()] },
   ],
 });

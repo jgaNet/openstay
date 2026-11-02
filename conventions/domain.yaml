@@ -175,11 +175,15 @@ contexts:
       What a stay costs, night by night, and which discount applies. Declared by the J4 session; its first rule is
       the extra-guest fee (feature 41, docs/adr/0043-the-extra-guest-fee.md), and its second the last-minute discount,
       which Pricing chooses among the discounts a stay could take (feature 42, docs/adr/0044-the-last-minute-discount.md),
-      and the promotion codes a host gives, whose uses a booking takes (feature 43, docs/adr/0045-promotion-codes.md).
-      The seasons and the weekly and monthly percentages are still Listings' and move here in a later step.
+      and the promotion codes a host gives, whose uses a booking takes (feature 43, docs/adr/0045-promotion-codes.md),
+      and the nightly prices of many nights a host sets at once, all or nothing, which Listings keeps as seasons of one night
+      (feature 45, docs/adr/0047-bulk-nightly-prices.md). The seasons and the weekly and monthly percentages are still
+      Listings' and move here in a later step.
     language:
       - term: Nightly price
         meaning: what one night costs, from a season or the listing's base price.
+      - term: Nightly prices
+        meaning: the price of many nights a host sets at once, from 1 to 366 nights, all or nothing; each night is a season of one night on the listing.
       - term: Discount
         meaning: a percentage off the nights of a stay; the largest that applies, only.
       - term: Promotion code
@@ -338,4 +342,6 @@ relationships:
     why: >-
       A listing's page shows its extra-guest fee and its last-minute discount, which are Pricing's facts: Pricing says
       ExtraGuestFeeSet and LastMinuteDiscountSet in its public words, and Listings keeps a copy for its read side, without
-      importing Pricing (docs/adr/0043-the-extra-guest-fee.md, docs/adr/0044-the-last-minute-discount.md).
+      importing Pricing (docs/adr/0043-the-extra-guest-fee.md, docs/adr/0044-the-last-minute-discount.md). The nightly prices
+      of many nights are Pricing's facts too: Pricing says NightlyPricesSet, and Listings applies each night as a season of
+      one night (docs/adr/0047-bulk-nightly-prices.md).

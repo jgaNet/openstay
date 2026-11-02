@@ -19,3 +19,12 @@ export interface LastMinuteDiscountSetPayload {
 
 /** Published by Pricing when a host, or a manager of the listing's organisation, sets the last-minute discount of a listing. */
 export class LastMinuteDiscountSetIntegrationEvent extends IntegrationEvent<LastMinuteDiscountSetPayload> {}
+
+/** What Pricing tells other contexts when a host sets the nightly price of many nights, in its public words: each night and its price. */
+export interface NightlyPricesSetPayload {
+  listingId: string;
+  prices: { date: string; nightlyPrice: number }[];
+}
+
+/** Published by Pricing when a host, or a manager of the listing's organisation, sets the nightly price of many nights of a listing. */
+export class NightlyPricesSetIntegrationEvent extends IntegrationEvent<NightlyPricesSetPayload> {}

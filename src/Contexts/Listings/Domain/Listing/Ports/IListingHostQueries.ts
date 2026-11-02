@@ -3,6 +3,8 @@ export interface ListingHostRecord {
   hostId: string;
   /** The organisation the listing belongs to, or null while its host keeps it alone. */
   organisationId: string | null;
+  /** Whether the listing is archived: an archived listing takes no prices. */
+  archived: boolean;
 }
 
 /**

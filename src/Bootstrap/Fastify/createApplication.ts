@@ -33,6 +33,7 @@ import { localPricingModule } from '@Contexts/Pricing/module.local';
 import {
   extraGuestFeeRoutes,
   lastMinuteRoutes,
+  nightlyPricesRoutes,
   promotionCodeRoutes,
 } from '@Contexts/Pricing/Presentation/API/REST/Routes';
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
@@ -91,6 +92,7 @@ export async function createApplication({
     .registerRoutes('/', extraGuestFeeRoutes, { pricingModule: localPricingModule })
     .registerRoutes('/', lastMinuteRoutes, { pricingModule: localPricingModule })
     .registerRoutes('/', promotionCodeRoutes, { pricingModule: localPricingModule })
+    .registerRoutes('/', nightlyPricesRoutes, { pricingModule: localPricingModule })
     .registerRoutes('/', searchRoutes, { bookingModule: localBookingModule })
     .registerRoutes('/', calendarRoutes, { bookingModule: localBookingModule })
     .registerRoutes('/', quoteRoutes, { bookingModule: localBookingModule })

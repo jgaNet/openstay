@@ -66,7 +66,9 @@ import { AccountsCollaborators } from '@Contexts/Listings/Infrastructure/Account
 import {
   ExtraGuestFeeSetIntegrationEvent,
   LastMinuteDiscountSetIntegrationEvent,
+  NightlyPricesSetIntegrationEvent,
 } from '@SharedKernel/Application/IntegrationEvents/PricingIntegrationEvents';
+import { NightlyPricesSetIntegrationEventHandler } from '@Contexts/Listings/Application/Events/NightlyPricesSetIntegrationEventHandler';
 import { ExtraGuestFeeSetIntegrationEventHandler } from '@Contexts/Listings/Application/Events/ExtraGuestFeeSetIntegrationEventHandler';
 import { PostgresExtraGuestFeeCopies } from '@Contexts/Listings/Infrastructure/Postgres/PostgresExtraGuestFeeCopies';
 import { LastMinuteDiscountSetIntegrationEventHandler } from '@Contexts/Listings/Application/Events/LastMinuteDiscountSetIntegrationEventHandler';
@@ -152,6 +154,10 @@ export const localListingsModule = new Module({
     {
       event: LastMinuteDiscountSetIntegrationEvent,
       handlers: [new LastMinuteDiscountSetIntegrationEventHandler(lastMinuteDiscountCopies)],
+    },
+    {
+      event: NightlyPricesSetIntegrationEvent,
+      handlers: [new NightlyPricesSetIntegrationEventHandler(listings)],
     },
   ],
   queries: [

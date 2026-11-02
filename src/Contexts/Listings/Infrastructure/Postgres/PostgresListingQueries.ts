@@ -76,9 +76,11 @@ export class PostgresListingQueries
   }
 
   async hostOf(id: string): Promise<ListingHostRecord | undefined> {
-    const row = (await this.db.reader.get('SELECT host_id, organisation_id FROM listings WHERE id = ?', id)) as
-      { host_id: string; organisation_id: string | null } | undefined;
-    return row ? { hostId: row.host_id, organisationId: row.organisation_id } : undefined;
+    const row = (await this.db.reader.get('SELECT host_id, organisation_id, status FROM listings WHERE id = ?', id)) as
+      { host_id: string; organisation_id: string | null; status: string } | undefined;
+    return row
+      ? { hostId: row.host_id, organisationId: row.organisation_id, archived: row.status === ListingStatus.ARCHIVED }
+      : undefined;
   }
 
   async listByHost(hostId: string): Promise<ListingView[]> {
