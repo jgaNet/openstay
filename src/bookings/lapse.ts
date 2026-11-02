@@ -18,10 +18,14 @@ export function paymentDueBy(confirmedAt: Date, ttlSeconds: number): string {
   return new Date(confirmedAt.getTime() + ttlSeconds * 1000).toISOString();
 }
 
-/** The confirmed bookings past their time to pay at `at`, which no payment of them has paid. */
+/**
+ * The confirmed bookings past their time to pay at `at`, which no payment of them has paid and their host has not declared
+ * paid. A booking declared paid is settled outside OpenStay, so it does not lapse.
+ */
 const LAPSING = `SELECT b.id, b.payment_due_by FROM bookings AS b
   WHERE b.status = 'confirmed' AND b.payment_due_by <= ?
     AND NOT EXISTS (SELECT 1 FROM payments AS p WHERE p.booking_id = b.id AND p.status = 'paid')
+    AND NOT EXISTS (SELECT 1 FROM declared_payments AS d WHERE d.booking_id = b.id)
   ORDER BY b.payment_due_by, b.rowid`;
 
 /**

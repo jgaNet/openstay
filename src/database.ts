@@ -608,6 +608,16 @@ export const MIGRATIONS: readonly string[] = [
   UPDATE refunds SET settled_at = created_at WHERE status IN ('succeeded', 'failed');
   ALTER TABLE payouts ADD COLUMN settled_at TEXT;
   UPDATE payouts SET settled_at = created_at WHERE status IN ('paid', 'failed');`,
+  `-- A host may declare a due booking paid when it was paid outside OpenStay, in cash or by a transfer the host arranged. Such a
+  -- booking has one row here: the amount declared (\`amount\`, the booking's total), who declared it (\`by_account_id\`) and when. It
+  -- is never paid through the provider, never verified, never lapses, and gives no payout, so no payment row exists for it.
+  -- No booking was declared before this migration.
+  CREATE TABLE declared_payments (
+    booking_id    TEXT PRIMARY KEY REFERENCES bookings (id),
+    amount        INTEGER NOT NULL CHECK (amount >= 0),
+    by_account_id TEXT NOT NULL REFERENCES accounts (id),
+    declared_at   TEXT NOT NULL
+  );`,
 ];
 
 /**

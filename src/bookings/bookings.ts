@@ -71,7 +71,8 @@ export interface Booking {
   contact?: { email: string };
   /**
    * The booking's payment: `due` while it owes its total, `pending` while a payment is under way, `requires_action` (with
-   * `actionUrl`) while the provider waits for the traveller to act, `paid` once the provider says so. A confirmed or lapsed
+   * `actionUrl`) while the provider waits for the traveller to act, `paid` once the provider says so, and `declared` when its
+   * host declared it paid outside OpenStay. `verified` is true only for `paid`. A confirmed or lapsed
    * booking's payment gives `dueBy`, the time it owes its payment by. `null` for a booking that owes nothing: a request
    * waiting for its host, one declined or expired, or a lapsed booking no payment of which was made.
    */
@@ -379,7 +380,7 @@ export class Bookings {
    * The traveller's own holds do not take the new nights, and a hold of theirs that shares a night with them is used up.
    * Anyone who cannot see the booking is `404`; its host, who can see it, is `403`. A missing date is `400`. A booking
    * that is not confirmed is `409`, as is a listing no longer published, or a night the host has blocked or another
-   * booking holds, or a booking whose payment is under way or paid. A stay refused as a quote refuses it (its dates,
+   * booking holds, or a booking whose payment is under way, paid or declared paid. A stay refused as a quote refuses it (its dates,
    * length, booking window or arrival days) is `422`.
    */
   changeDates(actor: Account, id: string, body: unknown): Booking {
@@ -401,7 +402,7 @@ export class Bookings {
         throw new HttpError(409, `the booking is ${row.status}, not confirmed`);
       }
       if (hasPaymentUnderWayOrPaid(this.database, id)) {
-        throw new HttpError(409, 'the booking is being paid or is paid, so its dates cannot change');
+        throw new HttpError(409, 'the booking is being paid, is paid or is declared paid, so its dates cannot change');
       }
 
       const stay = parseStayDates(checkIn, checkOut, todayAsDay(at));

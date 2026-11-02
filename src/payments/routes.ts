@@ -44,6 +44,12 @@ export async function registerPaymentRoutes(
       .send({ paymentId: payment.id, payUrl: payment.payUrl, actionUrl: payment.actionUrl });
   });
 
+  server.post('/bookings/:id/declare-paid', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const actor = signedInAccount(accounts, request.headers.authorization, 'sign in to declare a booking paid');
+    return reply.code(200).send(bookingPayments.declarePaid(actor, id));
+  });
+
   server.post('/bookings/:id/refunds', async (request, reply) => {
     const { id } = request.params as { id: string };
     const actor = signedInAccount(accounts, request.headers.authorization, 'sign in to refund a booking');

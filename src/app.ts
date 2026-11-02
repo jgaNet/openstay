@@ -57,7 +57,8 @@ export interface Application {
  * 3600 by default) of its confirmation; one still unpaid past that lapses, and a payment that succeeds for it later is refunded
  * in full through the provider. A paid booking that is cancelled is refunded what its cancellation owes back, through the
  * provider too. A host, or a manager of the listing's organisation, may refund a paid booking in part, by hand, with a reason; the
- * refunds of a payment never come to more than it. A host is paid what its paid bookings earned, through the provider, once its
+ * refunds of a payment never come to more than it. Such a host may also declare a due booking paid, when it was paid outside
+ * OpenStay: that payment reads `declared` and is never verified, so it does not lapse and is not paid, refunded or paid out. A host is paid what its paid bookings earned, through the provider, once its
  * payout account is enabled and a booking's check-in has begun. The work nobody asks for runs every `jobsIntervalSeconds`
  * (`JOBS_INTERVAL_SECONDS`, 60 by default), and asks for the refunds still owed and the payouts still due.
  */
