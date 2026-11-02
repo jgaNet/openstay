@@ -1,5 +1,5 @@
 import { daysBetween, today } from './dates';
-import { Database, Row } from './db';
+import { Database, one, Row } from './db';
 import { Caller, notAllowed, notFound } from './http';
 import { allowsDay, findListing, nightPrices, takenNights, visibleTo } from './listings';
 
@@ -26,8 +26,25 @@ export async function assessStay(
   db: Database,
   caller: Caller,
   { listingId, checkIn, checkOut, guests }: Stay,
-  { now = Date.now(), exceptBooking }: { now?: number; exceptBooking?: string } = {},
-): Promise<{ listing: Row; nights: number; lines: Line[]; total: number }> {
+  {
+    now = Date.now(),
+    exceptBooking,
+    code,
+  }: {
+    now?: number;
+    exceptBooking?: string;
+    /** A promotion code given with a quote (request 43). */
+    code?: string;
+  } = {},
+): Promise<{
+  listing: Row;
+  nights: number;
+  lines: Line[];
+  total: number;
+  nightlyPrices: { date: string; price: number }[];
+  code: string | null;
+  codeId: string | null;
+}> {
   if (checkOut <= checkIn) throw notAllowed('no-night');
   if (guests < 1) throw notAllowed('invalid-guests');
   if (checkIn < today(now)) throw notAllowed('check-in-in-the-past');
@@ -45,29 +62,80 @@ export async function assessStay(
   if (!allowsDay(listing, 'check_out_days', checkOut)) throw notAllowed('check-out-day-not-allowed');
   if ((await takenNights(db, listingId, checkIn, checkOut, now, { viewer: caller.id, exceptBooking })).size > 0)
     throw notAllowed('nights-taken');
-  const lines = priceLines(listing, await nightPrices(db, listing, checkIn, checkOut), guests);
-  return { listing, nights, lines, total: lines.reduce((total, line) => total + line.amount, 0) };
+  let promotion: Row | undefined;
+  if (code !== undefined) {
+    promotion = await one(
+      db,
+      'SELECT * FROM promotion_codes WHERE listing_id = ? AND code = ?',
+      listingId,
+      code.toUpperCase(),
+    );
+    if (!promotion) throw notAllowed('unknown-code');
+    if (Number(promotion.used) >= Number(promotion.uses)) throw notAllowed('code-used-up');
+  }
+  const prices = await nightPrices(db, listing, checkIn, checkOut);
+  const priced = priceStay(listing, prices, guests, {
+    notice,
+    code: promotion && { code: String(promotion.code), percent: Number(promotion.percent) },
+  });
+  return {
+    listing,
+    nights,
+    lines: priced.lines,
+    total: priced.lines.reduce((total, line) => total + line.amount, 0),
+    // Each night as the quote priced it, before any discount (request 44).
+    nightlyPrices: prices.map(night => ({ date: night.date, price: night.nightlyPrice })),
+    code: priced.code,
+    codeId: priced.code ? String(promotion!.id) : null,
+  };
+}
+
+/** A discount a stay could have: its line's name, and its percentage of the nights. */
+interface Discount {
+  label: string;
+  percent: number;
+  /** A promotion code's (request 43): it applies only when larger than every other. */
+  code?: string;
 }
 
 /**
- * A stay's lines: the nights at each one's price; the discount for a longer stay, when one applies,
- * on the nights only and rounded down to the cent (request 16); the cleaning fee; the tourist tax;
- * the platform's share, nothing.
+ * A stay's lines: the nights at each one's price; one discount, the largest of those the stay could
+ * have (weekly or monthly, request 16; last-minute, request 42; a code, request 43), on the nights only
+ * and rounded down to the cent; the cleaning fee; the fee for guests above those the price includes
+ * (request 41), untouched by discounts; the tourist tax; the platform's share, nothing. Gives too the
+ * code whose discount it applied, if any.
  */
-export function priceLines(listing: Row, prices: { nightlyPrice: number }[], guests: number): Line[] {
+export function priceStay(
+  listing: Row,
+  prices: { nightlyPrice: number }[],
+  guests: number,
+  { notice, code }: { notice?: number; code?: { code: string; percent: number } } = {},
+): { lines: Line[]; code: string | null } {
   const nights = prices.length;
   const nightsAmount = prices.reduce((total, night) => total + night.nightlyPrice, 0);
   const lines: Line[] = [{ label: 'Nights', for: 'host', amount: nightsAmount }];
-  const [kind, percent] =
-    nights >= 28
-      ? ['Monthly', Number(listing.monthly_percent)]
-      : nights >= 7
-        ? ['Weekly', Number(listing.weekly_percent)]
-        : ['', 0];
-  const discount = Math.floor((nightsAmount * percent) / 100);
-  if (discount > 0) lines.push({ label: `${kind} discount, ${percent}%`, for: 'host', amount: -discount });
+  const candidates: Discount[] = [];
+  if (nights >= 28) candidates.push({ label: 'Monthly discount', percent: Number(listing.monthly_percent) });
+  if (nights >= 7) candidates.push({ label: 'Weekly discount', percent: Number(listing.weekly_percent) });
+  if (listing.last_minute_days !== null && listing.last_minute_days !== undefined && notice !== undefined)
+    if (notice <= Number(listing.last_minute_days))
+      candidates.push({ label: 'Last-minute discount', percent: Number(listing.last_minute_percent) });
+  if (code) candidates.push({ label: `Code ${code.code}`, percent: code.percent, code: code.code });
+  const amountOf = (discount: Discount) => Math.floor((nightsAmount * discount.percent) / 100);
+  let chosen: Discount | undefined;
+  for (const candidate of candidates) if (amountOf(candidate) > (chosen ? amountOf(chosen) : 0)) chosen = candidate;
+  if (chosen) lines.push({ label: `${chosen.label}, ${chosen.percent}%`, for: 'host', amount: -amountOf(chosen) });
+  lines.push({ label: 'Cleaning fee', for: 'host', amount: Number(listing.cleaning_fee) });
+  const from = listing.extra_from_guests;
+  const extra = from === null || from === undefined ? 0 : guests - Number(from);
+  const fee = Number(listing.extra_per_guest ?? 0);
+  if (extra > 0 && fee > 0)
+    lines.push({
+      label: `Extra guests, ${extra} × ${nights} night${nights > 1 ? 's' : ''}`,
+      for: 'host',
+      amount: extra * nights * fee,
+    });
   lines.push(
-    { label: 'Cleaning fee', for: 'host', amount: Number(listing.cleaning_fee) },
     {
       label: 'Tourist tax, collected for the city',
       for: 'external',
@@ -75,5 +143,9 @@ export function priceLines(listing: Row, prices: { nightlyPrice: number }[], gue
     },
     { label: "OpenStay's share", for: 'platform', amount: 0 },
   );
-  return lines;
+  return { lines, code: chosen?.code ?? null };
 }
+
+/** A stay's lines, without a code (see `priceStay`). */
+export const priceLines = (listing: Row, prices: { nightlyPrice: number }[], guests: number, notice?: number) =>
+  priceStay(listing, prices, guests, { notice }).lines;

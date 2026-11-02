@@ -47,6 +47,10 @@ export const statusOf = (row: Row, now = Date.now()) =>
 const rulesOf = (row: Row): HouseRules =>
   row.house_rules ? (JSON.parse(String(row.house_rules)) as HouseRules) : DEFAULT_HOUSE_RULES;
 
+/** Each night of a quote's or a booking's stay at its price (request 44); none kept before then. */
+const nightlyPricesOf = (row: Row) =>
+  row.nightly_prices ? (JSON.parse(String(row.nightly_prices)) as { date: string; price: number }[]) : [];
+
 export const BOOKING = `SELECT b.*, t.email AS traveller_email, h.email AS host_email FROM bookings b
   JOIN accounts t ON t.id = b.traveller_id JOIN accounts h ON h.id = b.host_id`;
 
@@ -66,6 +70,7 @@ export async function presentBooking(db: Database, row: Row, viewer: Caller) {
     cancellationPolicy: row.cancellation_policy,
     status,
     houseRules: rulesOf(row),
+    nightlyPrices: nightlyPricesOf(row),
     createdAt: iso(Number(row.created_at)),
     ...(status === 'requested' && { expiresAt: iso(Number(row.expires_at)) }),
     ...(status === 'cancelled' && {
@@ -110,6 +115,8 @@ function presentQuote(row: Row) {
     cancellationPolicy: row.cancellation_policy,
     validUntil: iso(Number(row.valid_until)),
     houseRules: rulesOf(row),
+    nightlyPrices: nightlyPricesOf(row),
+    code: row.code ?? null,
   };
 }
 
@@ -152,13 +159,14 @@ export function bookingRoutes(app: FastifyInstance, db: Database, settings: Sett
     const checkIn = string(body, 'checkIn');
     const checkOut = string(body, 'checkOut');
     const guests = integer(body, 'guests');
+    const code = body.code === undefined || body.code === null ? undefined : string(body, 'code');
     if (!isDate(checkIn) || !isDate(checkOut)) throw notAllowed('invalid-date');
     const now = Date.now();
-    const { listing, nights, lines, total } = await assessStay(
+    const { listing, nights, lines, total, nightlyPrices, ...promotion } = await assessStay(
       db,
       caller,
       { listingId, checkIn, checkOut, guests },
-      { now },
+      { now, code },
     );
     const id = randomUUID();
     await transaction(
@@ -167,7 +175,8 @@ export function bookingRoutes(app: FastifyInstance, db: Database, settings: Sett
         await run(
           db,
           `INSERT INTO quotes (id, traveller_id, listing_id, check_in, check_out, guests, nights, lines, total,
-           cancellation_policy, valid_until, created_at, house_rules) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           cancellation_policy, valid_until, created_at, house_rules, nightly_prices, code, code_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           id,
           caller.id,
           listingId,
@@ -181,6 +190,9 @@ export function bookingRoutes(app: FastifyInstance, db: Database, settings: Sett
           now + settings.quoteTtlSeconds * 1000,
           now,
           JSON.stringify(houseRulesOf(listing)),
+          JSON.stringify(nightlyPrices),
+          promotion.code,
+          promotion.codeId,
         ),
     );
     return reply.code(201).send({ id });
@@ -224,8 +236,8 @@ export function bookingRoutes(app: FastifyInstance, db: Database, settings: Sett
       await run(
         db,
         `INSERT INTO bookings (id, listing_id, traveller_id, host_id, quote_id, check_in, check_out, guests, lines, total,
-           cancellation_policy, status, expires_at, idempotency_key, created_at, house_rules, due_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           cancellation_policy, status, expires_at, idempotency_key, created_at, house_rules, due_by, nightly_prices)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         id,
         String(listing.id),
         caller.id,
@@ -244,7 +256,17 @@ export function bookingRoutes(app: FastifyInstance, db: Database, settings: Sett
         (quote.house_rules as string | null) ?? null,
         // A booking confirmed at once owes its total from now (request 27); a request once accepted.
         requested ? null : now + settings.paymentTtlSeconds * 1000,
+        (quote.nightly_prices as string | null) ?? null,
       );
+      // A booking made from a quote with a code uses one use of it; the last one is used once (request 43).
+      if (quote.code_id) {
+        const used = await run(
+          db,
+          'UPDATE promotion_codes SET used = used + 1 WHERE id = ? AND used < uses',
+          String(quote.code_id),
+        );
+        if (used === 0) throw notAllowed('code-used-up');
+      }
       await record(db, id, requested ? 'requested' : 'confirmed', requested ? caller.id : null, now);
       await keepConditions(db, id, caller.id, now);
       // The traveller's holds that share a night with the stay are used up.
@@ -385,7 +407,7 @@ export function bookingRoutes(app: FastifyInstance, db: Database, settings: Sett
       if (booking.payment_id || (await openPayment(db, id))) throw notAllowed('payment-under-way');
       const now = Date.now();
       // Priced and refused as a quote for the new dates would be; the booking's own nights count as its own.
-      const { lines, total } = await assessStay(
+      const { lines, total, nightlyPrices } = await assessStay(
         db,
         caller,
         { listingId: String(booking.listing_id), checkIn, checkOut, guests: Number(booking.guests) },
@@ -393,11 +415,12 @@ export function bookingRoutes(app: FastifyInstance, db: Database, settings: Sett
       );
       await run(
         db,
-        'UPDATE bookings SET check_in = ?, check_out = ?, lines = ?, total = ? WHERE id = ?',
+        'UPDATE bookings SET check_in = ?, check_out = ?, lines = ?, total = ?, nightly_prices = ? WHERE id = ?',
         checkIn,
         checkOut,
         JSON.stringify(lines),
         total,
+        JSON.stringify(nightlyPrices),
         id,
       );
       await record(db, id, 'changed', caller.id, now);

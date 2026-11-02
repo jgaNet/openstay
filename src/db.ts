@@ -280,6 +280,17 @@ CREATE TABLE IF NOT EXISTS disputes (
   closed_at BIGINT
 );
 CREATE INDEX IF NOT EXISTS disputes_by_booking ON disputes (booking_id);
+CREATE TABLE IF NOT EXISTS promotion_codes (
+  seq BIGINT GENERATED ALWAYS AS IDENTITY,
+  id TEXT PRIMARY KEY,
+  listing_id TEXT NOT NULL,
+  code TEXT NOT NULL,
+  percent BIGINT NOT NULL,
+  uses BIGINT NOT NULL,
+  used BIGINT NOT NULL DEFAULT 0,
+  created_at BIGINT NOT NULL,
+  UNIQUE (listing_id, code)
+);
 CREATE TABLE IF NOT EXISTS webhook_events (
   id TEXT PRIMARY KEY,
   type TEXT NOT NULL,
@@ -291,7 +302,19 @@ CREATE TABLE IF NOT EXISTS webhook_events (
  * Columns added by later requests, with the value every row had before (so that a database prepared by
  * an earlier version reads as it did then): added when a table lacks them.
  */
-const columns: [table: string, column: string, definition: string][] = [];
+const columns: [table: string, column: string, definition: string][] = [
+  // request 41: the guests the price includes, and the fee per guest above them and per night
+  ['listings', 'extra_from_guests', 'BIGINT'],
+  ['listings', 'extra_per_guest', 'BIGINT'],
+  // request 42: the last-minute discount
+  ['listings', 'last_minute_days', 'BIGINT'],
+  ['listings', 'last_minute_percent', 'BIGINT'],
+  // request 43: the code a quote applied; request 44: each night of a stay at its price
+  ['quotes', 'code', 'TEXT'],
+  ['quotes', 'code_id', 'TEXT'],
+  ['quotes', 'nightly_prices', 'TEXT'],
+  ['bookings', 'nightly_prices', 'TEXT'],
+];
 
 /** Every transaction takes this lock first: writers never decide on the same state, in one server or two. */
 const WRITERS = 7240;

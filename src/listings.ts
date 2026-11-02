@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { FastifyInstance, FastifyRequest } from 'fastify';
-import { daysBetween, isDate, nights, today, weekday, WEEKDAYS } from './dates';
+import { addDays, daysBetween, isDate, nights, today, weekday, WEEKDAYS } from './dates';
 import { all, Database, one, Row, run, transaction } from './db';
 import {
+  badShape,
   Body,
   bodyOf,
   boolean,
@@ -86,6 +87,14 @@ export function present(row: Row) {
     bookingWindow: { minNoticeDays: row.min_notice_days, maxAdvanceDays: row.max_advance_days },
     organisationId: row.organisation_id ?? null,
     arrivalDays: { checkInDays: daysOf(Number(row.check_in_days)), checkOutDays: daysOf(Number(row.check_out_days)) },
+    extraGuests:
+      row.extra_from_guests === null || row.extra_from_guests === undefined
+        ? null
+        : { fromGuests: Number(row.extra_from_guests), perGuestPerNight: Number(row.extra_per_guest) },
+    lastMinute:
+      row.last_minute_days === null || row.last_minute_days === undefined
+        ? null
+        : { withinDays: Number(row.last_minute_days), percent: Number(row.last_minute_percent) },
   };
 }
 
@@ -649,6 +658,114 @@ export function listingRoutes(app: FastifyInstance, db: Database) {
         dayBits(checkOutDays),
         String(listing.id),
       );
+    });
+    return reply.code(204).send();
+  });
+
+  /** The guests the price includes, and the fee per guest above them and per night (request 41). */
+  app.put('/listings/:id/extra-guests', async (request, reply) => {
+    const body = bodyOf(request);
+    const fromGuests = integer(body, 'fromGuests');
+    const perGuestPerNight = integer(body, 'perGuestPerNight');
+    if (fromGuests < 1 || fromGuests > 20 || perGuestPerNight < 0) throw notAllowed('invalid-extra-guests');
+    await change(request, async listing => {
+      changeable(listing);
+      await run(
+        db,
+        'UPDATE listings SET extra_from_guests = ?, extra_per_guest = ? WHERE id = ?',
+        fromGuests,
+        perGuestPerNight,
+        String(listing.id),
+      );
+    });
+    return reply.code(204).send();
+  });
+
+  /** A discount for stays whose check-in is at most `withinDays` days from today (request 42). */
+  app.put('/listings/:id/last-minute', async (request, reply) => {
+    const body = bodyOf(request);
+    const withinDays = integer(body, 'withinDays');
+    const percent = integer(body, 'percent');
+    if (withinDays < 1 || withinDays > 30 || percent < 0 || percent > 50) throw notAllowed('invalid-last-minute');
+    await change(request, async listing => {
+      changeable(listing);
+      await run(
+        db,
+        'UPDATE listings SET last_minute_days = ?, last_minute_percent = ? WHERE id = ?',
+        withinDays,
+        percent,
+        String(listing.id),
+      );
+    });
+    return reply.code(204).send();
+  });
+
+  /** A promotion code (request 43): letters and digits, kept in capitals, unique on the listing. */
+  app.post('/listings/:id/codes', async (request, reply) => {
+    const body = bodyOf(request);
+    const code = string(body, 'code');
+    const percent = integer(body, 'percent');
+    const uses = integer(body, 'uses');
+    const id = randomUUID();
+    await change(request, async listing => {
+      changeable(listing);
+      if (!/^[A-Za-z0-9]{4,20}$/.test(code)) throw notAllowed('invalid-code');
+      if (percent < 1 || percent > 50) throw notAllowed('invalid-percent');
+      if (uses < 1) throw notAllowed('invalid-uses');
+      const upper = code.toUpperCase();
+      if (await one(db, 'SELECT id FROM promotion_codes WHERE listing_id = ? AND code = ?', String(listing.id), upper))
+        throw notAllowed('code-taken');
+      await run(
+        db,
+        `INSERT INTO promotion_codes (id, listing_id, code, percent, uses, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+        id,
+        String(listing.id),
+        upper,
+        percent,
+        uses,
+        Date.now(),
+      );
+    });
+    return reply.code(201).send({ id });
+  });
+
+  app.get('/listings/:id/codes', async request => {
+    const caller = await signedIn(db, request);
+    const { id } = request.params as { id: string };
+    await ownListing(db, id, caller);
+    return (await all(db, 'SELECT * FROM promotion_codes WHERE listing_id = ? ORDER BY created_at, seq', id)).map(
+      row => ({
+        id: row.id,
+        code: row.code,
+        percent: row.percent,
+        uses: row.uses,
+        usesLeft: Number(row.uses) - Number(row.used),
+      }),
+    );
+  });
+
+  /**
+   * The prices of many nights at once (request 45), each a season of one night, all or nothing: a date
+   * given twice, in the past, or a price below 100 cents refuses them all.
+   */
+  app.put('/listings/:id/prices', async (request, reply) => {
+    const body = bodyOf(request);
+    const given = body.prices;
+    if (!Array.isArray(given)) throw badShape('prices');
+    const prices = given.map(each => {
+      if (typeof each !== 'object' || each === null || Array.isArray(each)) throw badShape('prices');
+      return { date: string(each as Body, 'date'), nightlyPrice: integer(each as Body, 'nightlyPrice') };
+    });
+    if (prices.length < 1 || prices.length > MAX_RANGE + 1) throw notAllowed('invalid-number-of-prices');
+    const now = today();
+    if (prices.some(each => !isDate(each.date))) throw notAllowed('invalid-date');
+    if (new Set(prices.map(each => each.date)).size !== prices.length) throw notAllowed('date-given-twice');
+    if (prices.some(each => each.date < now)) throw notAllowed('date-in-the-past');
+    if (prices.some(each => each.nightlyPrice < 100)) throw notAllowed('invalid-nightly-price');
+    await change(request, async listing => {
+      changeable(listing);
+      for (const each of prices)
+        await setSeason(db, String(listing.id), each.date, addDays(each.date, 1), each.nightlyPrice);
     });
     return reply.code(204).send();
   });
