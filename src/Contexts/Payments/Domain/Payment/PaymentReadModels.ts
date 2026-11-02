@@ -31,6 +31,28 @@ export interface PaymentView {
 }
 
 /**
+ * One refund of a booking as a screen reads it: its amount in cents, why it was given and by whom (`by` is null for the one a
+ * cancellation or a lapse owes), where it is, and when it was owed (ADR 36).
+ */
+export interface RefundView {
+  id: string;
+  amount: number;
+  reason: string | null;
+  by: string | null;
+  status: RefundStatus;
+  at: string;
+}
+
+/** The refunds of a booking, with the parties that may read them: the traveller, and the listing the booking is at (ADR 36). */
+export interface BookingRefundsView {
+  bookingId: string;
+  travellerId: string;
+  listingId: string | null;
+  /** Oldest first. */
+  refunds: RefundView[];
+}
+
+/**
  * What paying answers: the provider's payment id and the page the traveller pays on, as the provider gave them. `actionUrl` is
  * present only while the payment requires the traveller's action, and it is the page to act on then (ADR 33).
  */

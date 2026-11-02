@@ -15,22 +15,35 @@ import {
   InvalidPaymentAmount,
   InvalidProviderPayment,
   InvalidProviderRefund,
+  InvalidRefundAmount,
+  InvalidRefundReason,
   NotTheTraveller,
   PaymentAlreadyPaid,
   PaymentNotDue,
+  PaymentNotPaid,
+  RefundExceedsPaid,
 } from './PaymentExceptions';
 import { PaymentStatus, RefundStatus } from './PaymentReadModels';
 
+/** The longest reason a host gives for a refund, in characters (ADR 36). */
+export const MAX_REFUND_REASON = 200;
+
 /**
- * The refund of a payment, when one is owed: `amount`, in cents, goes back to the traveller, never more than was paid (ADR 34,
- * ADR 35). `attempt` counts the requests the provider refused, so that each asking carries its own idempotency key.
+ * One refund of a payment, `amount` in cents, never more than was paid in all (ADR 34, ADR 35, ADR 36). `by` is the account that
+ * refunded it, a host or a manager of the listing; null for the refund the cancellation or a lapse owes, which has no reason either.
+ * `attempt` counts the requests the provider refused, so that each asking carries its own idempotency key.
  */
 export interface PaymentRefund {
+  id: string;
   amount: number;
+  reason: string | null;
+  by: string | null;
   status: RefundStatus;
   /** The provider's id of the refund, once it has one. */
   providerRefundId: string | null;
   attempt: number;
+  /** When the refund was owed, an ISO instant. */
+  at: string;
 }
 
 /** A payment as it is stored: one per booking, with the provider payment that is under way, if any. */
@@ -38,6 +51,8 @@ export interface PaymentSnapshot {
   id: string;
   bookingId: string;
   travellerId: string;
+  /** The listing the booking is at: the account that refunds it is asked of it (ADR 36). Null for a payment opened before that. */
+  listingId: string | null;
   amount: number;
   status: PaymentStatus;
   /** Counts the payments the booking has asked for: a payment that failed is followed by a new one. */
@@ -51,8 +66,8 @@ export interface PaymentSnapshot {
   dueBy: string | null;
   /** Whether the booking lapsed: a payment that then succeeds is refunded in full (ADR 34). */
   lapsed: boolean;
-  /** The refund owed for the payment, or null when none is. */
-  refund: PaymentRefund | null;
+  /** Every refund of the payment, oldest first. */
+  refunds: PaymentRefund[];
   /**
    * What the booking's cancellation owes back, when it was cancelled while this payment was still under way: owed once the payment
    * succeeds (ADR 35). 0 otherwise.
@@ -65,12 +80,14 @@ export interface PaymentSnapshot {
  * What a booking owes, and whether it is paid (ADR 32). It is due from the moment the booking owes its total, until the provider
  * says it is paid. Paying asks the provider for a payment of the amount, once: while that payment is under way, asking again gives
  * the same one. The provider's word moves it, and only its word: a payment that fails is due again. A payment under way may wait
- * for the traveller's action at the bank (ADR 33); it stays so until the provider says it succeeded or failed. Each change is a
+ * for the traveller's action at the bank (ADR 33); it stays so until the provider says it succeeded or failed. The payment holds
+ * every refund of what was paid, and refuses one that would make the refunds more than the payment (ADR 36). Each change is a
  * domain event.
  */
 export class Payment extends AggregateRoot {
   readonly #bookingId: string;
   readonly #travellerId: string;
+  readonly #listingId: string | null;
   #amount: number;
   #status: PaymentStatus;
   #attempt: number;
@@ -80,13 +97,14 @@ export class Payment extends AggregateRoot {
   #fee: number;
   #dueBy: string | null;
   #lapsed: boolean;
-  #refund: PaymentRefund | null;
+  #refunds: PaymentRefund[];
   #cancelledRefund: number;
 
   private constructor(id: Id, fields: Omit<PaymentSnapshot, 'id' | 'version'>, version: number) {
     super(id, version);
     this.#bookingId = fields.bookingId;
     this.#travellerId = fields.travellerId;
+    this.#listingId = fields.listingId;
     this.#amount = fields.amount;
     this.#status = fields.status;
     this.#attempt = fields.attempt;
@@ -96,7 +114,7 @@ export class Payment extends AggregateRoot {
     this.#fee = fields.fee;
     this.#dueBy = fields.dueBy;
     this.#lapsed = fields.lapsed;
-    this.#refund = fields.refund ? { ...fields.refund } : null;
+    this.#refunds = fields.refunds.map(refund => ({ ...refund }));
     this.#cancelledRefund = fields.cancelledRefund;
   }
 
@@ -107,11 +125,13 @@ export class Payment extends AggregateRoot {
   static due({
     bookingId,
     travellerId,
+    listingId,
     amount,
     dueBy,
   }: {
     bookingId: string;
     travellerId: string;
+    listingId: string;
     amount: unknown;
     dueBy: string;
   }): IResult<Payment> {
@@ -122,6 +142,7 @@ export class Payment extends AggregateRoot {
       {
         bookingId,
         travellerId,
+        listingId,
         amount,
         status: 'due',
         attempt: 1,
@@ -131,7 +152,7 @@ export class Payment extends AggregateRoot {
         fee: 0,
         dueBy,
         lapsed: false,
-        refund: null,
+        refunds: [],
         cancelledRefund: 0,
       },
       0,
@@ -239,9 +260,10 @@ export class Payment extends AggregateRoot {
 
   /**
    * The provider says the payment under way succeeded: the booking is paid, and the fee is the provider's, as it gave it. A
-   * payment that is not under way is nothing new, and a payment whose amount is not the one it asked for is refused.
+   * payment that is not under way is nothing new, and a payment whose amount is not the one it asked for is refused. A booking that
+   * lapsed or was cancelled before the money came in owes its refund now (ADR 34, ADR 35).
    */
-  receiveSucceeded(answer: { amount: unknown; fee: unknown }): IResult<undefined> {
+  receiveSucceeded(answer: { amount: unknown; fee: unknown }, at: Date = new Date()): IResult<undefined> {
     if (!this.#isUnderWay()) return Result.ok();
     if (answer.amount !== this.#amount) {
       return Result.fail(new InvalidProviderPayment('an amount other than the one the booking owes'));
@@ -261,67 +283,118 @@ export class Payment extends AggregateRoot {
         fee: answer.fee,
       }),
     );
-    // The booking lapsed before this money came in: the whole payment goes back (ADR 34). Cancelled before it came in: what the
-    // cancellation owes back goes back (ADR 35).
-    if (this.#refund === null && (this.#lapsed || this.#cancelledRefund > 0)) {
-      const amount = this.#lapsed ? this.#amount : this.#cancelledRefund;
-      this.#refund = owedRefund(amount);
-      this.record(RefundOwedEvent.set({ paymentId: this._id.value, bookingId: this.#bookingId, amount }));
+    if (!this.#hasSystemRefund() && (this.#lapsed || this.#cancelledRefund > 0)) {
+      const owed = this.#lapsed ? this.#remaining() : Math.min(this.#cancelledRefund, this.#remaining());
+      if (owed > 0) {
+        const refund = this.#owe(owed, null, null, at);
+        this.record(
+          RefundOwedEvent.set({
+            paymentId: this._id.value,
+            bookingId: this.#bookingId,
+            refundId: refund.id,
+            amount: refund.amount,
+          }),
+        );
+      }
     }
     return Result.ok();
   }
 
   /**
-   * The booking lapsed, with nobody acting (ADR 34): it can no longer be paid. A payment already paid is refunded in full; one not
-   * yet paid is marked, so that a payment that succeeds for it later is refunded too. Lapsing twice is nothing new.
+   * The booking lapsed, with nobody acting (ADR 34): it can no longer be paid. A payment already paid is refunded in what is left
+   * of it; one not yet paid is marked, so that a payment that succeeds for it later is refunded too. Lapsing twice is nothing new.
    */
-  lapse(): void {
+  lapse(at: Date = new Date()): void {
     if (this.#lapsed) return;
 
     this.#lapsed = true;
-    if (this.#status === 'paid' && this.#refund === null) {
-      this.#refund = owedRefund(this.#amount);
-      this.record(RefundOwedEvent.set({ paymentId: this._id.value, bookingId: this.#bookingId, amount: this.#amount }));
+    if (this.#status === 'paid' && !this.#hasSystemRefund() && this.#remaining() > 0) {
+      const refund = this.#owe(this.#remaining(), null, null, at);
+      this.record(
+        RefundOwedEvent.set({
+          paymentId: this._id.value,
+          bookingId: this.#bookingId,
+          refundId: refund.id,
+          amount: refund.amount,
+        }),
+      );
     }
   }
 
   /**
    * The booking was cancelled, and what its cancellation owes back is `refundable`, in cents (ADR 35). A payment already paid owes
    * that back at once; a payment still under way owes it when its success comes; a payment not yet made owes nothing, and so does a
-   * refund already owed. What is owed is never more than what was paid. Cancelling again is nothing new.
+   * cancellation already owed. What is owed is never more than what is left of what was paid. Cancelling again is nothing new.
    */
-  cancel(refundable: number): void {
-    if (this.#refund !== null || refundable <= 0) return;
+  cancel(refundable: number, at: Date = new Date()): void {
+    if (this.#hasSystemRefund() || refundable <= 0) return;
 
-    const owed = Math.min(refundable, this.#amount);
     if (this.#status === 'paid') {
-      this.#refund = owedRefund(owed);
-      this.record(RefundOwedEvent.set({ paymentId: this._id.value, bookingId: this.#bookingId, amount: owed }));
+      const owed = Math.min(refundable, this.#remaining());
+      if (owed > 0) {
+        const refund = this.#owe(owed, null, null, at);
+        this.record(
+          RefundOwedEvent.set({
+            paymentId: this._id.value,
+            bookingId: this.#bookingId,
+            refundId: refund.id,
+            amount: refund.amount,
+          }),
+        );
+      }
     } else if (this.#isUnderWay()) {
-      this.#cancelledRefund = owed;
+      this.#cancelledRefund = Math.min(refundable, this.#amount);
     }
   }
 
   /**
+   * A host, or a manager of the listing's organisation, refunds part of the paid booking: `amount` in cents, at least 1, with a
+   * `reason` of 1 to 200 characters, by `by` (ADR 36). Only a paid payment is refunded, whatever the booking's status; the refunds
+   * of the payment, the cancellation's and the host's together, never exceed what was paid, so a refund that would is refused. The
+   * refund is owed until the provider takes it. Records `RefundOwed`, and answers the refund's id.
+   */
+  refundByHost(
+    refund: { amount: unknown; reason: unknown; by: string },
+    at: Date = new Date(),
+  ): IResult<{ id: string }> {
+    if (this.#status !== 'paid') return Result.fail(new PaymentNotPaid());
+    if (!isWholeAmount(refund.amount) || refund.amount < 1) return Result.fail(new InvalidRefundAmount(refund.amount));
+
+    const reason = typeof refund.reason === 'string' ? refund.reason.trim() : '';
+    const length = Array.from(reason).length;
+    if (length < 1 || length > MAX_REFUND_REASON) return Result.fail(new InvalidRefundReason());
+    if (refund.amount > this.#remaining()) return Result.fail(new RefundExceedsPaid(this.#remaining()));
+
+    const owed = this.#owe(refund.amount, refund.by, reason, at);
+    this.record(
+      RefundOwedEvent.set({
+        paymentId: this._id.value,
+        bookingId: this.#bookingId,
+        refundId: owed.id,
+        amount: owed.amount,
+      }),
+    );
+    return Result.ok({ id: owed.id });
+  }
+
+  /**
    * The provider accepted the refund owed, for the booking as its reference. The refund is owed until then, and a refund already
-   * under way or made is nothing new. A refund of another amount, reference or payment is refused (ADR 34, ADR 35). Records
+   * under way or made is nothing new. A refund of another amount, reference or payment is refused (ADR 34, ADR 35, ADR 36). Records
    * `RefundRequested`: the refund is pending until the provider says it is made.
    */
-  requestRefund(answer: {
-    id: unknown;
-    payment: unknown;
-    amount: unknown;
-    reference: unknown;
-    status: unknown;
-  }): IResult<undefined> {
-    if (this.#refund === null || this.#refund.status !== 'owed') return Result.ok();
+  requestRefund(
+    refundId: string,
+    answer: { id: unknown; payment: unknown; amount: unknown; reference: unknown; status: unknown },
+  ): IResult<undefined> {
+    const refund = this.#refunds.find(r => r.id === refundId);
+    if (!refund || refund.status !== 'owed') return Result.ok();
     if (typeof answer.id !== 'string' || answer.id.trim() === '') {
       return Result.fail(new InvalidProviderRefund('no refund id'));
     }
     if (answer.payment !== this.#providerPaymentId) {
       return Result.fail(new InvalidProviderRefund('a refund of another payment'));
     }
-    if (answer.amount !== this.#refund.amount) {
+    if (answer.amount !== refund.amount) {
       return Result.fail(new InvalidProviderRefund('an amount other than the refund owed'));
     }
     if (answer.reference !== this.#bookingId) {
@@ -331,13 +404,15 @@ export class Payment extends AggregateRoot {
       return Result.fail(new InvalidProviderRefund('a refund that is not pending'));
     }
 
-    this.#refund = { ...this.#refund, status: 'pending', providerRefundId: answer.id };
+    refund.status = 'pending';
+    refund.providerRefundId = answer.id;
     this.record(
       RefundRequestedEvent.set({
         paymentId: this._id.value,
         bookingId: this.#bookingId,
-        refundId: answer.id,
-        amount: this.#refund.amount,
+        refundId: refund.id,
+        providerRefundId: answer.id,
+        amount: refund.amount,
       }),
     );
     return Result.ok();
@@ -345,23 +420,26 @@ export class Payment extends AggregateRoot {
 
   /**
    * The provider says the refund was made: the traveller has their money back. Taken from the provider's word, whether it was
-   * asked for here or not. Refunds nothing that is not owed, and a refund already made is nothing new. Records `RefundSucceeded`.
+   * asked for here or not. A refund already made, or none of this payment's, is nothing new. Records `RefundSucceeded`.
    */
-  receiveRefundSucceeded(answer: { payment: unknown; amount: unknown }): IResult<undefined> {
-    if (this.#refund === null || this.#refund.status === 'refunded') return Result.ok();
+  receiveRefundSucceeded(answer: { id?: unknown; payment: unknown; amount: unknown }): IResult<undefined> {
+    const refund = this.#refundFor(answer.id, answer.amount, ['owed', 'pending']);
+    if (!refund || refund.status === 'refunded') return Result.ok();
     if (answer.payment !== this.#providerPaymentId) {
       return Result.fail(new InvalidProviderRefund('a refund of another payment'));
     }
-    if (answer.amount !== this.#refund.amount) {
+    if (answer.amount !== refund.amount) {
       return Result.fail(new InvalidProviderRefund('an amount other than the refund owed'));
     }
 
-    this.#refund = { ...this.#refund, status: 'refunded' };
+    refund.status = 'refunded';
+    if (typeof answer.id === 'string') refund.providerRefundId = answer.id;
     this.record(
       RefundSucceededEvent.set({
         paymentId: this._id.value,
         bookingId: this.#bookingId,
-        amount: this.#refund.amount,
+        refundId: refund.id,
+        amount: refund.amount,
       }),
     );
     return Result.ok();
@@ -371,20 +449,19 @@ export class Payment extends AggregateRoot {
    * The provider refused the refund: it is owed again, and asked again by the next run, under a new key (ADR 34). A refund that is
    * not pending is nothing new. Records `RefundFailed`.
    */
-  receiveRefundFailed(): void {
-    if (this.#refund === null || this.#refund.status !== 'pending') return;
+  receiveRefundFailed(answer: { id?: unknown; amount?: unknown }): void {
+    const refund = this.#refundFor(answer.id, answer.amount, ['pending']);
+    if (!refund || refund.status !== 'pending') return;
 
-    this.#refund = {
-      amount: this.#refund.amount,
-      status: 'owed',
-      providerRefundId: null,
-      attempt: this.#refund.attempt + 1,
-    };
+    refund.status = 'owed';
+    refund.providerRefundId = null;
+    refund.attempt += 1;
     this.record(
       RefundFailedEvent.set({
         paymentId: this._id.value,
         bookingId: this.#bookingId,
-        amount: this.#refund.amount,
+        refundId: refund.id,
+        amount: refund.amount,
       }),
     );
   }
@@ -424,6 +501,11 @@ export class Payment extends AggregateRoot {
     return this.#travellerId;
   }
 
+  /** The listing the booking is at, or null for a payment opened before listings were kept with it (ADR 36). */
+  get listingId(): string | null {
+    return this.#listingId;
+  }
+
   get amount(): number {
     return this.#amount;
   }
@@ -458,19 +540,27 @@ export class Payment extends AggregateRoot {
     return this.#lapsed;
   }
 
-  /** The refund owed for the payment, or null when none is. */
-  get refund(): PaymentRefund | null {
-    return this.#refund ? { ...this.#refund } : null;
+  /** Every refund of the payment, oldest first. */
+  get refunds(): PaymentRefund[] {
+    return this.#refunds.map(refund => ({ ...refund }));
   }
 
-  /** What has been refunded to the traveller so far, in cents: the refund's amount once the provider says it was made. */
+  /** The refunds the provider has yet to be asked for, oldest first. */
+  get owedRefunds(): PaymentRefund[] {
+    return this.refunds.filter(refund => refund.status === 'owed');
+  }
+
+  /** What has been refunded to the traveller so far, in cents: the refunds the provider says were made. */
   get refunded(): number {
-    return this.#refund?.status === 'refunded' ? this.#refund.amount : 0;
+    return this.#refunds.reduce((sum, refund) => sum + (refund.status === 'refunded' ? refund.amount : 0), 0);
   }
 
-  /** The key the refund request carries: per asking, so that a refusal and a new asking are two refunds, never one doubled. */
-  get refundIdempotencyKey(): string {
-    return `refund:${this._id.value}:${this.#refund?.attempt ?? 1}`;
+  /**
+   * The key a refund request carries: per refund and per asking, so that a refusal and a new asking are two requests, never one
+   * doubled (ADR 34).
+   */
+  refundIdempotencyKey(refund: PaymentRefund): string {
+    return `refund:${refund.id}:${refund.attempt}`;
   }
 
   /** A payment under way: asked of the provider and not yet decided, whether it waits for the traveller or not. */
@@ -478,11 +568,54 @@ export class Payment extends AggregateRoot {
     return this.#status === 'pending' || this.#status === 'requires_action';
   }
 
+  /** Whether the booking's cancellation or a lapse already owes a refund: those are owed once, whatever else is refunded. */
+  #hasSystemRefund(): boolean {
+    return this.#refunds.some(refund => refund.by === null);
+  }
+
+  /** What is left of what was paid, in cents: the refunds, owed or made, take their amounts from it. */
+  #remaining(): number {
+    return this.#amount - this.#refunds.reduce((sum, refund) => sum + refund.amount, 0);
+  }
+
+  /**
+   * The refund a provider answer is about: the one with the provider's id; else, among the refunds in one of `statuses`, the one
+   * for that amount, or else the first of them, so that an answer about another amount is refused rather than taken for nothing.
+   * Undefined when no refund of this payment is in those statuses.
+   */
+  #refundFor(providerRefundId: unknown, amount: unknown, statuses: RefundStatus[]): PaymentRefund | undefined {
+    const known =
+      typeof providerRefundId === 'string'
+        ? this.#refunds.find(refund => refund.providerRefundId === providerRefundId)
+        : undefined;
+    if (known) return known;
+
+    const candidates = this.#refunds.filter(refund => statuses.includes(refund.status));
+    return candidates.find(refund => refund.amount === amount) ?? candidates[0];
+  }
+
+  /** Owes a refund of `amount`, in cents, under a new id. The behaviour that owes it records the event. */
+  #owe(amount: number, by: string | null, reason: string | null, at: Date): PaymentRefund {
+    const refund: PaymentRefund = {
+      id: Id.generate().value,
+      amount,
+      reason,
+      by,
+      status: 'owed',
+      providerRefundId: null,
+      attempt: 1,
+      at: at.toISOString(),
+    };
+    this.#refunds.push(refund);
+    return refund;
+  }
+
   toSnapshot(): PaymentSnapshot {
     return {
       id: this._id.value,
       bookingId: this.#bookingId,
       travellerId: this.#travellerId,
+      listingId: this.#listingId,
       amount: this.#amount,
       status: this.#status,
       attempt: this.#attempt,
@@ -492,16 +625,11 @@ export class Payment extends AggregateRoot {
       fee: this.#fee,
       dueBy: this.#dueBy,
       lapsed: this.#lapsed,
-      refund: this.#refund ? { ...this.#refund } : null,
+      refunds: this.refunds,
       cancelledRefund: this.#cancelledRefund,
       version: this.version,
     };
   }
-}
-
-/** A refund owed, asked of the provider for the first time: owed, with no provider id yet (ADR 35). */
-function owedRefund(amount: number): PaymentRefund {
-  return { amount, status: 'owed', providerRefundId: null, attempt: 1 };
 }
 
 function isWholeAmount(value: unknown): value is number {

@@ -6,14 +6,14 @@ import { IPaymentRepository } from '@Contexts/Payments/Domain/Payment/Ports/IPay
 
 import { RequestOwedRefundsCommandEvent } from './RequestOwedRefundsCommandEvent';
 
-/** At most this many refunds are asked of the provider by one run; the rest are taken by the next run. */
+/** At most this many payments are asked of the provider by one run; the rest are taken by the next run. */
 export const REFUND_BATCH = 20;
 
 /**
- * Asks the provider to refund each payment whose refund is owed, the amount the refund owes (ADR 34, ADR 35). The provider is asked
- * under the refund's key for this asking, with the booking as the reference. A refusal, a silence or an answer that is not the refund
- * asked for leaves the refund owed, and the next run asks again; one payment's failure does not stop the others. The provider's answer
- * is recorded in the transaction that records the refund as pending.
+ * Asks the provider to refund each refund owed, the amount each one owes, for every payment that owes any (ADR 34, ADR 35, ADR 36).
+ * The provider is asked under the refund's key for this asking, with the booking as the reference. A refusal, a silence or an answer
+ * that is not the refund asked for leaves that refund owed, and the next run asks again; one refund's failure does not stop the
+ * others. The provider's answers are recorded in the transaction that records the refunds as pending.
  */
 export class RequestOwedRefundsCommandHandler extends CommandHandler<RequestOwedRefundsCommandEvent> {
   constructor(
@@ -28,23 +28,27 @@ export class RequestOwedRefundsCommandHandler extends CommandHandler<RequestOwed
 
     let requested = 0;
     for (const payment of owed) {
-      const refund = payment.refund;
-      if (payment.providerPaymentId === null || refund === null) continue;
+      if (payment.providerPaymentId === null) continue;
 
-      const asked = await this.provider.refund({
-        payment: payment.providerPaymentId,
-        amount: refund.amount,
-        reference: payment.bookingId,
-        idempotencyKey: payment.refundIdempotencyKey,
-      });
-      if (asked.isFailure()) continue;
+      let askedHere = 0;
+      for (const refund of payment.owedRefunds) {
+        const asked = await this.provider.refund({
+          payment: payment.providerPaymentId,
+          amount: refund.amount,
+          reference: payment.bookingId,
+          idempotencyKey: payment.refundIdempotencyKey(refund),
+        });
+        if (asked.isFailure()) continue;
 
-      const pending = payment.requestRefund(asked.data);
-      if (pending.isFailure()) continue;
+        const pending = payment.requestRefund(refund.id, asked.data);
+        if (pending.isFailure()) continue;
+        askedHere += 1;
+      }
+      if (askedHere === 0) continue;
 
       const saved = await this.payments.save(payment);
       if (saved.isFailure()) continue;
-      requested += 1;
+      requested += askedHere;
     }
     return Result.ok({ requested });
   }

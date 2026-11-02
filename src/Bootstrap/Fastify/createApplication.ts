@@ -11,6 +11,7 @@ import { SqliteListingQueries } from '@Contexts/Listings/Infrastructure/SqliteLi
 import { bookingWiring } from '@Contexts/Booking/module.local';
 import { notificationsWiring } from '@Contexts/Notifications/module.local';
 import { paymentsWiring } from '@Contexts/Payments/module.local';
+import { ListingsActors } from '@Contexts/Payments/Infrastructure/ListingsActors';
 import { AccountsHosts as PaymentsAccountsHosts } from '@Contexts/Payments/Infrastructure/AccountsHosts';
 import { SqlitePaymentQueries } from '@Contexts/Payments/Infrastructure/SqlitePaymentQueries';
 import { paymentRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/payments.routes';
@@ -126,9 +127,11 @@ export async function createApplication({
   );
   // Payments believes the provider, and asks Accounts whether the caller is a host (docs/adr/0031). Without a provider URL
   // it is wired all the same: what needs the provider is refused, and the rest runs as before.
+  // Payments asks Listings who may refund a booking and who may read its refunds, over Listings' and Accounts' read models (ADR 36).
   const payments = paymentsWiring(
     database,
     new PaymentsAccountsHosts(accounts.accountQueries),
+    new ListingsActors(listings.listingQueries, accounts.organisationQueries),
     paymentProviderUrl ? new HttpPaymentProvider(paymentProviderUrl, paymentProviderKey) : new NoPaymentProvider(),
     paymentWebhookSecret,
   );
@@ -162,7 +165,7 @@ export async function createApplication({
     .registerRoutes('/', bookingRoutes, { bookingModule: booking })
     .registerRoutes('/', hostRoutes, { bookingModule: booking })
     .registerRoutes('/', payoutRoutes, { paymentsModule: payments.module })
-    .registerRoutes('/', paymentRoutes, {})
+    .registerRoutes('/', paymentRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', webhookRoutes, { webhookSignatures: payments.webhookSignatures });
 
   if (!Number.isInteger(jobsIntervalSeconds) || jobsIntervalSeconds < 1) {

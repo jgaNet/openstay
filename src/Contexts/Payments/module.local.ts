@@ -9,6 +9,8 @@ import { OpenPayoutAccountCommandEvent } from '@Contexts/Payments/Application/Co
 import { OpenPayoutAccountCommandHandler } from '@Contexts/Payments/Application/Commands/OpenPayoutAccount/OpenPayoutAccountCommandHandler';
 import { PayBookingCommandEvent } from '@Contexts/Payments/Application/Commands/PayBooking/PayBookingCommandEvent';
 import { PayBookingCommandHandler } from '@Contexts/Payments/Application/Commands/PayBooking/PayBookingCommandHandler';
+import { RefundBookingCommandEvent } from '@Contexts/Payments/Application/Commands/RefundBooking/RefundBookingCommandEvent';
+import { RefundBookingCommandHandler } from '@Contexts/Payments/Application/Commands/RefundBooking/RefundBookingCommandHandler';
 import { RequestOwedRefundsCommandEvent } from '@Contexts/Payments/Application/Commands/RequestOwedRefunds/RequestOwedRefundsCommandEvent';
 import { RequestOwedRefundsCommandHandler } from '@Contexts/Payments/Application/Commands/RequestOwedRefunds/RequestOwedRefundsCommandHandler';
 import { BookingAcceptedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/BookingAcceptedIntegrationEventHandler';
@@ -17,14 +19,17 @@ import { BookingCancelledIntegrationEventHandler } from '@Contexts/Payments/Appl
 import { BookingConfirmedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/BookingConfirmedIntegrationEventHandler';
 import { BookingDatesChangedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/BookingDatesChangedIntegrationEventHandler';
 import { PaymentSucceededHandler } from '@Contexts/Payments/Application/Events/PaymentSucceededHandler';
+import { GetBookingRefundsQueryHandler } from '@Contexts/Payments/Application/Queries/GetBookingRefunds/GetBookingRefundsQueryHandler';
 import { GetPayoutAccountQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutAccount/GetPayoutAccountQueryHandler';
 import { IHosts } from '@Contexts/Payments/Application/Ports/IHosts';
+import { IListingActors } from '@Contexts/Payments/Application/Ports/IListingActors';
 import { IPaymentProvider } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
 import { IWebhookSignatures } from '@Contexts/Payments/Application/Ports/IWebhookSignatures';
 import { PaymentSucceededEvent } from '@Contexts/Payments/Domain/Payment/PaymentEvents';
 import { HmacWebhookSignatures } from '@Contexts/Payments/Infrastructure/HmacWebhookSignatures';
 import { SqliteProviderEvents } from '@Contexts/Payments/Infrastructure/SqliteProviderEvents';
 import { SqlitePayoutAccountQueries } from '@Contexts/Payments/Infrastructure/SqlitePayoutAccountQueries';
+import { SqlitePaymentQueries } from '@Contexts/Payments/Infrastructure/SqlitePaymentQueries';
 import { SqlitePayoutAccounts } from '@Contexts/Payments/Infrastructure/SqlitePayoutAccounts';
 import { SqlitePayments } from '@Contexts/Payments/Infrastructure/SqlitePayments';
 import {
@@ -47,6 +52,7 @@ import {
 export function paymentsWiring(
   database: SqliteDatabase,
   hosts: IHosts,
+  listingActors: IListingActors,
   provider: IPaymentProvider,
   webhookSecret: string | undefined,
 ): { module: Module; webhookSignatures: IWebhookSignatures } {
@@ -78,6 +84,10 @@ export function paymentsWiring(
         event: RequestOwedRefundsCommandEvent,
         handlers: [new RequestOwedRefundsCommandHandler(payments, provider)],
       },
+      {
+        event: RefundBookingCommandEvent,
+        handlers: [new RefundBookingCommandHandler(payments, listingActors)],
+      },
     ],
     domainEvents: [
       {
@@ -107,7 +117,10 @@ export function paymentsWiring(
         handlers: [new BookingCancelledIntegrationEventHandler(payments)],
       },
     ],
-    queries: [new GetPayoutAccountQueryHandler(accountQueries, hosts)],
+    queries: [
+      new GetPayoutAccountQueryHandler(accountQueries, hosts),
+      new GetBookingRefundsQueryHandler(new SqlitePaymentQueries(database), listingActors),
+    ],
   });
 
   return { module, webhookSignatures: new HmacWebhookSignatures(webhookSecret) };

@@ -1,9 +1,16 @@
-import { Payment } from './Payment';
-import { InvalidProviderRefund } from './PaymentExceptions';
+import { Payment, PaymentRefund } from './Payment';
+import {
+  InvalidProviderRefund,
+  InvalidRefundAmount,
+  InvalidRefundReason,
+  PaymentNotPaid,
+  RefundExceedsPaid,
+} from './PaymentExceptions';
 
 const booking = {
   bookingId: 'booking-1',
   travellerId: 'traveller-1',
+  listingId: 'listing-1',
   amount: 12000,
   dueBy: '2027-01-01T01:00:00.000Z',
 };
@@ -44,6 +51,13 @@ const providerRefund = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+/** The refund the aggregate owes first: the cancellation's or a lapse's, or the one given first. */
+function first(payment: Payment): PaymentRefund {
+  const refund = payment.refunds[0];
+  if (!refund) throw new Error('a refund should be owed');
+  return refund;
+}
+
 const eventsOf = (payment: Payment) => payment.pullDomainEvents().map(event => event.constructor.name);
 
 describe('A booking that lapses, and the payment it made (ADR 34)', () => {
@@ -52,7 +66,7 @@ describe('A booking that lapses, and the payment it made (ADR 34)', () => {
     payment.lapse();
 
     expect(payment.lapsed).toBe(true);
-    expect(payment.refund).toBeNull();
+    expect(payment.refunds).toEqual([]);
     expect(eventsOf(payment)).toEqual(['PaymentDueEvent']);
   });
 
@@ -62,7 +76,9 @@ describe('A booking that lapses, and the payment it made (ADR 34)', () => {
     payment.receiveSucceeded({ amount: booking.amount, fee: 360 });
 
     expect(payment.status).toBe('paid');
-    expect(payment.refund).toEqual({ amount: booking.amount, status: 'owed', providerRefundId: null, attempt: 1 });
+    expect(payment.refunds).toEqual([
+      expect.objectContaining({ amount: booking.amount, status: 'owed', by: null, providerRefundId: null, attempt: 1 }),
+    ]);
     expect(eventsOf(payment)).toEqual([
       'PaymentDueEvent',
       'PaymentStartedEvent',
@@ -76,18 +92,19 @@ describe('A booking that lapses, and the payment it made (ADR 34)', () => {
     payment.lapse();
     payment.lapse();
 
-    expect(payment.refund).toEqual({ amount: booking.amount, status: 'owed', providerRefundId: null, attempt: 1 });
+    expect(payment.refunds).toEqual([expect.objectContaining({ amount: booking.amount, status: 'owed', by: null })]);
     expect(eventsOf(payment).filter(name => name === 'RefundOwedEvent')).toEqual(['RefundOwedEvent']);
   });
 
-  it('keeps its lapse and its refund through the snapshot', () => {
+  it('keeps its lapse, its refund and its listing through the snapshot', () => {
     const payment = paid(due());
     payment.lapse();
     const restored = Payment.fromSnapshot(payment.toSnapshot());
 
     expect(restored.lapsed).toBe(true);
-    expect(restored.refund).toEqual({ amount: booking.amount, status: 'owed', providerRefundId: null, attempt: 1 });
+    expect(restored.refunds).toEqual(payment.refunds);
     expect(restored.dueBy).toBe(booking.dueBy);
+    expect(restored.listingId).toBe('listing-1');
   });
 });
 
@@ -100,12 +117,17 @@ describe('The refund of a lapsed booking, as the provider says it (ADR 34)', () 
 
   it('is pending once the provider accepts it for the whole payment, and refunded when the provider says so', () => {
     const payment = owing();
-    expect(payment.requestRefund(providerRefund()).isSuccess()).toBe(true);
-    expect(payment.refund).toEqual({ amount: booking.amount, status: 'pending', providerRefundId: 're_1', attempt: 1 });
+    const id = first(payment).id;
+    expect(payment.requestRefund(id, providerRefund()).isSuccess()).toBe(true);
+    expect(first(payment)).toEqual(
+      expect.objectContaining({ amount: booking.amount, status: 'pending', providerRefundId: 're_1', attempt: 1 }),
+    );
     expect(eventsOf(payment)).toContain('RefundRequestedEvent');
 
-    expect(payment.receiveRefundSucceeded({ payment: 'pay_1', amount: booking.amount }).isSuccess()).toBe(true);
-    expect(payment.refund?.status).toBe('refunded');
+    expect(payment.receiveRefundSucceeded({ id: 're_1', payment: 'pay_1', amount: booking.amount }).isSuccess()).toBe(
+      true,
+    );
+    expect(first(payment).status).toBe('refunded');
     expect(payment.refunded).toBe(booking.amount);
     expect(eventsOf(payment)).toContain('RefundSucceededEvent');
   });
@@ -120,19 +142,21 @@ describe('The refund of a lapsed booking, as the provider says it (ADR 34)', () 
     ];
     for (const answer of cases) {
       const payment = owing();
-      expect(payment.requestRefund(answer).error).toBeInstanceOf(InvalidProviderRefund);
-      expect(payment.refund?.status).toBe('owed');
+      expect(payment.requestRefund(first(payment).id, answer).error).toBeInstanceOf(InvalidProviderRefund);
+      expect(first(payment).status).toBe('owed');
     }
   });
 
   it('is owed again when the provider says the refund failed, and asked under a new key', () => {
     const payment = owing();
-    const firstKey = payment.refundIdempotencyKey;
-    payment.requestRefund(providerRefund());
+    const firstKey = payment.refundIdempotencyKey(first(payment));
+    payment.requestRefund(first(payment).id, providerRefund());
 
-    payment.receiveRefundFailed();
-    expect(payment.refund).toEqual({ amount: booking.amount, status: 'owed', providerRefundId: null, attempt: 2 });
-    expect(payment.refundIdempotencyKey).not.toBe(firstKey);
+    payment.receiveRefundFailed({ id: 're_1', amount: booking.amount });
+    expect(first(payment)).toEqual(
+      expect.objectContaining({ amount: booking.amount, status: 'owed', providerRefundId: null, attempt: 2 }),
+    );
+    expect(payment.refundIdempotencyKey(first(payment))).not.toBe(firstKey);
     expect(eventsOf(payment)).toContain('RefundFailedEvent');
   });
 
@@ -140,22 +164,22 @@ describe('The refund of a lapsed booking, as the provider says it (ADR 34)', () 
     const payment = owing();
 
     expect(payment.receiveRefundSucceeded({ payment: 'pay_1', amount: booking.amount }).isSuccess()).toBe(true);
-    expect(payment.refund?.status).toBe('refunded');
+    expect(first(payment).status).toBe('refunded');
   });
 
   it('refuses a refund made of another amount or payment, and owes nothing for a payment that was not lapsed', () => {
     const payment = owing();
-    expect(payment.receiveRefundSucceeded({ payment: 'pay_other', amount: booking.amount }).error).toBeInstanceOf(
+    expect(
+      payment.receiveRefundSucceeded({ id: 're_1', payment: 'pay_other', amount: booking.amount }).error,
+    ).toBeInstanceOf(InvalidProviderRefund);
+    expect(payment.receiveRefundSucceeded({ id: 're_1', payment: 'pay_1', amount: 100 }).error).toBeInstanceOf(
       InvalidProviderRefund,
     );
-    expect(payment.receiveRefundSucceeded({ payment: 'pay_1', amount: 100 }).error).toBeInstanceOf(
-      InvalidProviderRefund,
-    );
-    expect(payment.refund?.status).toBe('owed');
+    expect(first(payment).status).toBe('owed');
 
     const plain = paid(due());
     expect(plain.receiveRefundSucceeded({ payment: 'pay_1', amount: booking.amount }).isSuccess()).toBe(true);
-    expect(plain.refund).toBeNull();
+    expect(plain.refunds).toEqual([]);
   });
 });
 
@@ -163,22 +187,22 @@ describe('The refund of a cancelled booking, as the cancellation says it (ADR 35
   it('owes what the cancellation refunds at once when the payment was made, and never more than was paid', () => {
     const payment = paid(due());
     payment.cancel(9000);
-    expect(payment.refund).toEqual({ amount: 9000, status: 'owed', providerRefundId: null, attempt: 1 });
+    expect(payment.refunds).toEqual([expect.objectContaining({ amount: 9000, status: 'owed', by: null })]);
     expect(eventsOf(payment)).toContain('RefundOwedEvent');
 
     const whole = paid(due());
     whole.cancel(booking.amount + 500);
-    expect(whole.refund?.amount).toBe(booking.amount);
+    expect(whole.refunds[0]?.amount).toBe(booking.amount);
   });
 
   it('owes nothing when the refundable amount is zero, or the payment was never made', () => {
     const zero = paid(due());
     zero.cancel(0);
-    expect(zero.refund).toBeNull();
+    expect(zero.refunds).toEqual([]);
 
     const unpaid = due();
     unpaid.cancel(9000);
-    expect(unpaid.refund).toBeNull();
+    expect(unpaid.refunds).toEqual([]);
     expect(unpaid.status).toBe('due');
   });
 
@@ -186,35 +210,152 @@ describe('The refund of a cancelled booking, as the cancellation says it (ADR 35
     const payment = pending(due());
     payment.cancel(9000);
     payment.receiveFailed('declined');
-    expect(payment.refund).toBeNull();
+    expect(payment.refunds).toEqual([]);
     expect(payment.status).toBe('due');
   });
 
   it('owes its refund when a payment under way succeeds after the cancellation', () => {
     const payment = pending(due());
     payment.cancel(9000);
-    expect(payment.refund).toBeNull();
+    expect(payment.refunds).toEqual([]);
 
     expect(payment.receiveSucceeded({ amount: booking.amount, fee: 360 }).isSuccess()).toBe(true);
-    expect(payment.refund).toEqual({ amount: 9000, status: 'owed', providerRefundId: null, attempt: 1 });
+    expect(payment.refunds).toEqual([expect.objectContaining({ amount: 9000, status: 'owed', by: null })]);
   });
 
   it('is refunded when the provider says so, and cancelling twice is nothing new', () => {
     const payment = paid(due());
     payment.cancel(9000);
     payment.cancel(1000);
-    expect(payment.refund?.amount).toBe(9000);
+    expect(payment.refunds).toHaveLength(1);
 
-    expect(payment.requestRefund(providerRefund({ amount: 9000 })).isSuccess()).toBe(true);
-    expect(payment.receiveRefundSucceeded({ payment: 'pay_1', amount: 9000 }).isSuccess()).toBe(true);
-    expect(payment.refund?.status).toBe('refunded');
+    expect(payment.requestRefund(first(payment).id, providerRefund({ amount: 9000 })).isSuccess()).toBe(true);
+    expect(payment.receiveRefundSucceeded({ id: 're_1', payment: 'pay_1', amount: 9000 }).isSuccess()).toBe(true);
+    expect(first(payment).status).toBe('refunded');
     expect(payment.refunded).toBe(9000);
   });
 
   it('refuses a refund of another amount than the cancellation owes', () => {
     const payment = paid(due());
     payment.cancel(9000);
-    expect(payment.requestRefund(providerRefund()).error).toBeInstanceOf(InvalidProviderRefund);
-    expect(payment.refund?.status).toBe('owed');
+    expect(payment.requestRefund(first(payment).id, providerRefund()).error).toBeInstanceOf(InvalidProviderRefund);
+    expect(first(payment).status).toBe('owed');
+  });
+});
+
+describe('A host refunds part of a paid booking (ADR 36)', () => {
+  const refundFor = (payment: Payment, amount: number, reason = 'A broken shower') =>
+    payment.refundByHost({ amount, reason, by: 'host-1' }, new Date('2027-02-01T10:00:00.000Z'));
+
+  it('owes a refund of any amount of at least 1 cent, by the account, with its reason, oldest first', () => {
+    const payment = paid(due());
+    const made = refundFor(payment, 2500);
+
+    expect(made.isSuccess()).toBe(true);
+    expect(payment.refunds).toEqual([
+      {
+        id: made.isSuccess() ? made.data.id : '',
+        amount: 2500,
+        reason: 'A broken shower',
+        by: 'host-1',
+        status: 'owed',
+        providerRefundId: null,
+        attempt: 1,
+        at: '2027-02-01T10:00:00.000Z',
+      },
+    ]);
+    expect(eventsOf(payment)).toContain('RefundOwedEvent');
+  });
+
+  it('keeps the reason as given, without its surrounding spaces, and takes one of 200 characters', () => {
+    const payment = paid(due());
+    expect(refundFor(payment, 1, '  a day lost  ').isSuccess()).toBe(true);
+    expect(payment.refunds[0]?.reason).toBe('a day lost');
+
+    const longest = paid(due());
+    expect(refundFor(longest, 1, 'é'.repeat(200)).isSuccess()).toBe(true);
+  });
+
+  it('is refused unless the booking is paid, for a whole amount of at least 1, with a reason of 1 to 200 characters', () => {
+    expect(refundFor(due(), 1000).error).toBeInstanceOf(PaymentNotPaid);
+    expect(refundFor(pending(due()), 1000).error).toBeInstanceOf(PaymentNotPaid);
+
+    const payment = paid(due());
+    expect(refundFor(payment, 0).error).toBeInstanceOf(InvalidRefundAmount);
+    expect(refundFor(payment, 10.5).error).toBeInstanceOf(InvalidRefundAmount);
+    expect(refundFor(payment, '1000' as unknown as number).error).toBeInstanceOf(InvalidRefundAmount);
+    expect(refundFor(payment, 1000, '   ').error).toBeInstanceOf(InvalidRefundReason);
+    expect(refundFor(payment, 1000, 'x'.repeat(201)).error).toBeInstanceOf(InvalidRefundReason);
+    expect(payment.refunds).toEqual([]);
+  });
+
+  it('never refunds more than was paid, in all of the refunds of the booking together', () => {
+    const payment = paid(due());
+    expect(refundFor(payment, booking.amount).isSuccess()).toBe(true);
+
+    const again = refundFor(payment, 1);
+    expect(again.error).toBeInstanceOf(RefundExceedsPaid);
+    expect(payment.refunds).toHaveLength(1);
+  });
+
+  it('counts the cancellation together with the host, and caps what a cancellation owes at what is left', () => {
+    const payment = paid(due());
+    expect(refundFor(payment, 5000).isSuccess()).toBe(true);
+    payment.cancel(9000);
+    expect(payment.refunds.map(refund => [refund.by, refund.amount])).toEqual([
+      ['host-1', 5000],
+      [null, 7000],
+    ]);
+
+    expect(refundFor(payment, 1).error).toBeInstanceOf(RefundExceedsPaid);
+  });
+
+  it('refunds the rest of a payment after a lapse, not the whole again', () => {
+    const payment = paid(due());
+    expect(refundFor(payment, 4000).isSuccess()).toBe(true);
+    payment.lapse();
+    expect(payment.refunds.map(refund => [refund.by, refund.amount])).toEqual([
+      ['host-1', 4000],
+      [null, booking.amount - 4000],
+    ]);
+  });
+
+  it('matches each provider answer to its own refund, so two of one amount are told apart', () => {
+    const payment = paid(due());
+    refundFor(payment, 1000);
+    refundFor(payment, 1000);
+    const [a, b] = payment.refunds.map(refund => refund.id);
+
+    expect(payment.requestRefund(a!, providerRefund({ id: 're_a', amount: 1000 })).isSuccess()).toBe(true);
+    expect(payment.requestRefund(b!, providerRefund({ id: 're_b', amount: 1000 })).isSuccess()).toBe(true);
+    expect(payment.receiveRefundSucceeded({ id: 're_b', payment: 'pay_1', amount: 1000 }).isSuccess()).toBe(true);
+
+    expect(payment.refunds.map(refund => refund.status)).toEqual(['pending', 'refunded']);
+    expect(payment.refunded).toBe(1000);
+
+    payment.receiveRefundFailed({ id: 're_a', amount: 1000 });
+    expect(payment.refunds.map(refund => [refund.status, refund.attempt])).toEqual([
+      ['owed', 2],
+      ['refunded', 1],
+    ]);
+  });
+
+  it('is owed again, under a new key, when the provider refuses it', () => {
+    const payment = paid(due());
+    refundFor(payment, 1000);
+    const id = payment.refunds[0]!.id;
+    payment.requestRefund(id, providerRefund({ amount: 1000 }));
+
+    payment.receiveRefundFailed({ id: 're_1', amount: 1000 });
+    expect(payment.owedRefunds).toEqual([expect.objectContaining({ id, status: 'owed', attempt: 2 })]);
+  });
+
+  it('is kept through the snapshot, with its reason and its account', () => {
+    const payment = paid(due());
+    refundFor(payment, 1000);
+    const restored = Payment.fromSnapshot(payment.toSnapshot());
+
+    expect(restored.refunds).toEqual(payment.refunds);
+    expect(restored.listingId).toBe('listing-1');
   });
 });

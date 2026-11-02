@@ -12,3 +12,52 @@ export const PayBookingResSchema = {
     properties: { message: { type: 'string' } },
   },
 } as const;
+
+/** The body of a host's refund: an amount in cents and a reason. What they may be is the domain's to refuse (ADR 36). */
+export const RefundBookingBodySchema = {
+  type: 'object',
+  required: ['amount', 'reason'],
+  properties: {
+    amount: { type: 'number' },
+    reason: { type: 'string' },
+  },
+} as const;
+
+/** Accepted at once: the refund's id is the operation's result, at GET /v1/operations/{operationId} (ADR 36). */
+export const RefundBookingResSchema = {
+  202: {
+    description: 'Accepted: the refund id is the operation result at GET /v1/operations/{operationId}',
+    type: 'object',
+    required: ['operationId'],
+    properties: { operationId: { type: 'string' } },
+  },
+  401: {
+    type: 'object',
+    required: ['message'],
+    properties: { message: { type: 'string' } },
+  },
+} as const;
+
+/** The refunds of a booking, oldest first; `by` is null for the one a cancellation or a lapse owes (ADR 36). */
+export const BookingRefundsResSchema = {
+  200: {
+    type: 'array',
+    items: {
+      type: 'object',
+      required: ['id', 'amount', 'reason', 'by', 'status', 'at'],
+      properties: {
+        id: { type: 'string' },
+        amount: { type: 'number' },
+        reason: { type: ['string', 'null'] },
+        by: { type: ['string', 'null'] },
+        status: { type: 'string', enum: ['owed', 'pending', 'refunded'] },
+        at: { type: 'string' },
+      },
+    },
+  },
+  401: {
+    type: 'object',
+    required: ['message'],
+    properties: { message: { type: 'string' } },
+  },
+} as const;

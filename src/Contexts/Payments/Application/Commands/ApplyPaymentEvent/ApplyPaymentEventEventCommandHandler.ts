@@ -48,16 +48,16 @@ export class ApplyPaymentEventEventCommandHandler extends CommandHandler<ApplyPa
 
   /** A refund is about the booking it refunds, which is the reference the provider was given (ADR 34). */
   private async applyRefund(payload: ProviderEvent, context: ExecutionContext): Promise<IResult<unknown>> {
-    const { reference, amount, payment: providerPaymentId } = payload.data;
+    const { id, reference, amount, payment: providerPaymentId } = payload.data;
     if (typeof reference !== 'string') return Result.ok();
 
     const payment = await this.payments.findByBooking(reference);
     if (!payment) return Result.ok();
 
     if (payload.type === 'refund.failed') {
-      payment.receiveRefundFailed();
+      payment.receiveRefundFailed({ id, amount });
     } else {
-      const made = payment.receiveRefundSucceeded({ payment: providerPaymentId, amount });
+      const made = payment.receiveRefundSucceeded({ id, payment: providerPaymentId, amount });
       if (made.isFailure()) return made;
     }
     const saved = await this.payments.save(payment);

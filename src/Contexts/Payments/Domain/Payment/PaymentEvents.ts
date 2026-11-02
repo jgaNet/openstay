@@ -32,23 +32,42 @@ export class PaymentFailedEvent extends DomainEvent<{ paymentId: string; booking
 
 /**
  * A refund is owed back to the traveller, `amount` in cents: the booking lapsed or was cancelled and what it owes back is owed now, or
- * once the payment under way succeeds (ADR 34, ADR 35). Recorded once per payment.
+ * once the payment under way succeeds, or a host refunds part of the paid booking (ADR 34, ADR 35, ADR 36). Recorded once per refund.
  */
-export class RefundOwedEvent extends DomainEvent<{ paymentId: string; bookingId: string; amount: number }> {}
-
-/** OpenStay asked the provider for the refund and the provider accepted it: the refund is pending, under the provider's `refundId`. */
-export class RefundRequestedEvent extends DomainEvent<{
+export class RefundOwedEvent extends DomainEvent<{
   paymentId: string;
   bookingId: string;
   refundId: string;
   amount: number;
 }> {}
 
+/**
+ * OpenStay asked the provider for the refund and the provider accepted it: the refund is pending, under the provider's
+ * `providerRefundId`.
+ */
+export class RefundRequestedEvent extends DomainEvent<{
+  paymentId: string;
+  bookingId: string;
+  refundId: string;
+  providerRefundId: string;
+  amount: number;
+}> {}
+
 /** The provider said the refund was made: the traveller has their money back (ADR 34, ADR 35). */
-export class RefundSucceededEvent extends DomainEvent<{ paymentId: string; bookingId: string; amount: number }> {}
+export class RefundSucceededEvent extends DomainEvent<{
+  paymentId: string;
+  bookingId: string;
+  refundId: string;
+  amount: number;
+}> {}
 
 /** The provider said the refund failed: it is owed again, and the next run asks for it again (ADR 35). */
-export class RefundFailedEvent extends DomainEvent<{ paymentId: string; bookingId: string; amount: number }> {}
+export class RefundFailedEvent extends DomainEvent<{
+  paymentId: string;
+  bookingId: string;
+  refundId: string;
+  amount: number;
+}> {}
 
 /** The provider said the payment succeeded: the booking is paid, and the fee is the provider's, as it gave it. */
 export class PaymentSucceededEvent extends DomainEvent<{

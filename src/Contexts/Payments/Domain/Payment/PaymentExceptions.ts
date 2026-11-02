@@ -71,3 +71,45 @@ export class InvalidProviderPayment extends Exception {
     });
   }
 }
+
+/** Only a paid booking is refunded: its payment is paid, and nothing is paid yet (ADR 36). */
+export class PaymentNotPaid extends Exception {
+  constructor() {
+    super({ service: 'Payments', type: 'PaymentNotPaid', message: 'Only a paid booking can be refunded' });
+  }
+}
+
+/** A refund is a whole number of cents, at least 1 (ADR 36). */
+export class InvalidRefundAmount extends Exception {
+  constructor(amount: unknown) {
+    super({
+      service: 'Payments',
+      type: 'InvalidRefundAmount',
+      message: 'A refund is for a whole number of cents, at least 1',
+      context: { amount: String(amount) },
+    });
+  }
+}
+
+/** A refund gives a reason of 1 to 200 characters (ADR 36). */
+export class InvalidRefundReason extends Exception {
+  constructor() {
+    super({
+      service: 'Payments',
+      type: 'InvalidRefundReason',
+      message: 'A refund gives a reason of 1 to 200 characters',
+    });
+  }
+}
+
+/** The refunds of a booking, together, would be more than was paid: what is left to refund is `refundable`, in cents (ADR 36). */
+export class RefundExceedsPaid extends Exception {
+  constructor(refundable: number) {
+    super({
+      service: 'Payments',
+      type: 'RefundExceedsPaid',
+      message: 'The refunds of this booking would be more than was paid',
+      context: { refundable },
+    });
+  }
+}
