@@ -2,7 +2,7 @@ import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Dom
 import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
 
 import { Payment, PaymentSnapshot } from '@Contexts/Payments/Domain/Payment/Payment';
-import { PaymentStatus } from '@Contexts/Payments/Domain/Payment/PaymentReadModels';
+import { PaymentStatus, RefundStatus } from '@Contexts/Payments/Domain/Payment/PaymentReadModels';
 import { IPaymentRepository } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentRepository';
 
 /**
@@ -25,8 +25,21 @@ export const PAYMENTS_SCHEMA = `
   );
 `;
 
-/** The action came after the first payments: a payment made before it waits for no action (ADR 33). */
-const ACTION_URL_COLUMN = `ALTER TABLE payments ADD COLUMN action_url TEXT;`;
+/**
+ * The columns that came after the first payments, each added once to a database that has not got it: a payment made before one
+ * has none of it. `action_url` came with strong authentication (ADR 33); the deadline, the lapse and the refund with ADR 34.
+ */
+const LATER_COLUMNS: [string, string][] = [
+  ['action_url', 'ALTER TABLE payments ADD COLUMN action_url TEXT;'],
+  ['due_by', 'ALTER TABLE payments ADD COLUMN due_by TEXT;'],
+  ['lapsed', 'ALTER TABLE payments ADD COLUMN lapsed INTEGER NOT NULL DEFAULT 0;'],
+  ['refund_status', 'ALTER TABLE payments ADD COLUMN refund_status TEXT;'],
+  ['refund_id', 'ALTER TABLE payments ADD COLUMN refund_id TEXT;'],
+  ['refund_attempt', 'ALTER TABLE payments ADD COLUMN refund_attempt INTEGER NOT NULL DEFAULT 1;'],
+];
+
+/** The refunds owed are looked up by their status: an index on it (ADR 34). */
+const REFUND_INDEX = `CREATE INDEX IF NOT EXISTS payments_refund_status ON payments (refund_status);`;
 
 type PaymentRow = {
   id: string;
@@ -39,6 +52,11 @@ type PaymentRow = {
   pay_url: string | null;
   action_url: string | null;
   fee: number;
+  due_by: string | null;
+  lapsed: number;
+  refund_status: RefundStatus | null;
+  refund_id: string | null;
+  refund_attempt: number;
   version: number;
 };
 
@@ -51,7 +69,10 @@ export class SqlitePayments implements IPaymentRepository {
     const { connection } = database;
     connection.exec(PAYMENTS_SCHEMA);
     const columns = (connection.prepare('PRAGMA table_info(payments)').all() as { name: string }[]).map(c => c.name);
-    if (!columns.includes('action_url')) connection.exec(ACTION_URL_COLUMN);
+    for (const [column, statement] of LATER_COLUMNS) {
+      if (!columns.includes(column)) connection.exec(statement);
+    }
+    connection.exec(REFUND_INDEX);
   }
 
   async findByBooking(bookingId: string): Promise<Payment | null> {
@@ -67,13 +88,21 @@ export class SqlitePayments implements IPaymentRepository {
     return row ? Payment.fromSnapshot(toSnapshot(row)) : null;
   }
 
+  async findOwedRefunds(limit: number): Promise<Payment[]> {
+    const rows = this.database.connection
+      .prepare("SELECT * FROM payments WHERE refund_status = 'owed' ORDER BY seq ASC LIMIT ?")
+      .all(limit) as PaymentRow[];
+    return rows.map(row => Payment.fromSnapshot(toSnapshot(row)));
+  }
+
   async save(payment: Payment): Promise<IResult<undefined>> {
     const s = payment.toSnapshot();
+    const refund = s.refund;
     try {
       if (payment.version === 0) {
         this.database.connection
           .prepare(
-            'INSERT INTO payments (id, booking_id, traveller_id, amount, status, attempt, provider_payment_id, pay_url, action_url, fee, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
+            'INSERT INTO payments (id, booking_id, traveller_id, amount, status, attempt, provider_payment_id, pay_url, action_url, fee, due_by, lapsed, refund_status, refund_id, refund_attempt, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
           )
           .run(
             s.id,
@@ -86,6 +115,11 @@ export class SqlitePayments implements IPaymentRepository {
             s.payUrl,
             s.actionUrl,
             s.fee,
+            s.dueBy,
+            s.lapsed ? 1 : 0,
+            refund?.status ?? null,
+            refund?.providerRefundId ?? null,
+            refund?.attempt ?? 1,
           );
         return Result.ok();
       }
@@ -93,7 +127,8 @@ export class SqlitePayments implements IPaymentRepository {
       const { changes } = this.database.connection
         .prepare(
           `UPDATE payments
-              SET amount = ?, status = ?, attempt = ?, provider_payment_id = ?, pay_url = ?, action_url = ?, fee = ?, version = ?
+              SET amount = ?, status = ?, attempt = ?, provider_payment_id = ?, pay_url = ?, action_url = ?, fee = ?,
+                  due_by = ?, lapsed = ?, refund_status = ?, refund_id = ?, refund_attempt = ?, version = ?
             WHERE id = ? AND version = ?`,
         )
         .run(
@@ -104,6 +139,11 @@ export class SqlitePayments implements IPaymentRepository {
           s.payUrl,
           s.actionUrl,
           s.fee,
+          s.dueBy,
+          s.lapsed ? 1 : 0,
+          refund?.status ?? null,
+          refund?.providerRefundId ?? null,
+          refund?.attempt ?? 1,
           payment.version + 1,
           s.id,
           payment.version,
@@ -132,6 +172,12 @@ function toSnapshot(row: PaymentRow): PaymentSnapshot {
     payUrl: row.pay_url,
     actionUrl: row.action_url,
     fee: row.fee,
+    dueBy: row.due_by,
+    lapsed: row.lapsed === 1,
+    refund:
+      row.refund_status === null
+        ? null
+        : { status: row.refund_status, providerRefundId: row.refund_id, attempt: row.refund_attempt },
     version: row.version,
   };
 }

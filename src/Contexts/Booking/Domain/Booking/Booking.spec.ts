@@ -56,14 +56,28 @@ const quote = (): Quote =>
   }).data as Quote;
 
 const DAY = 86400;
+const PAY = 3600;
 const at = new Date('2027-03-01T10:10:00Z');
 const made = (bookingListing: BookedListing, madeAt: Date = at) =>
-  Booking.book({ quote: quote(), listing: bookingListing, traveller, at: madeAt, requestTtlSeconds: DAY })
-    .data as Booking;
+  Booking.book({
+    quote: quote(),
+    listing: bookingListing,
+    traveller,
+    at: madeAt,
+    requestTtlSeconds: DAY,
+    paymentTtlSeconds: PAY,
+  }).data as Booking;
 
 describe('Booking', () => {
   it('is confirmed at once from the traveller’s valid quote at an instant listing, keeps its lines and policy, and records that it was confirmed', () => {
-    const result = Booking.book({ quote: quote(), listing: instant, traveller, at, requestTtlSeconds: DAY });
+    const result = Booking.book({
+      quote: quote(),
+      listing: instant,
+      traveller,
+      at,
+      requestTtlSeconds: DAY,
+      paymentTtlSeconds: PAY,
+    });
     expect(result.isSuccess()).toBe(true);
     const booking = result.data as Booking;
     const s = booking.toSnapshot();
@@ -91,6 +105,7 @@ describe('Booking', () => {
           idempotencyKey: key,
           at,
           requestTtlSeconds: DAY,
+          paymentTtlSeconds: PAY,
         }).data as Booking
       ).toSnapshot().idempotencyKey,
     ).toBe('abc');
@@ -104,6 +119,7 @@ describe('Booking', () => {
         traveller,
         at,
         requestTtlSeconds: DAY,
+        paymentTtlSeconds: PAY,
         ...overrides,
       });
     expect(book({ traveller: new Id('other') }).isFailure()).toBe(true);
@@ -137,9 +153,9 @@ describe('Booking', () => {
   it('is accepted by the host while it waits, and confirmed; the host decides only while it waits', () => {
     const booking = made(onRequest);
     booking.pullDomainEvents();
-    expect(booking.accept({ id: host, managesOrganisation: false }, new Date(at.getTime() + 1000)).isSuccess()).toBe(
-      true,
-    );
+    expect(
+      booking.accept({ id: host, managesOrganisation: false }, new Date(at.getTime() + 1000), PAY).isSuccess(),
+    ).toBe(true);
     expect(booking.toSnapshot()).toMatchObject({ status: 'confirmed', expiresAt: null });
     expect(booking.pullDomainEvents().map(event => event.constructor.name)).toEqual(['BookingRequestAcceptedEvent']);
     expect(
@@ -157,13 +173,15 @@ describe('Booking', () => {
 
   it('is decided only by the host of its listing, and never once it expired', () => {
     const booking = made(onRequest);
-    expect(booking.accept({ id: traveller, managesOrganisation: false }, at).error).toBeInstanceOf(NotTheBookingHost);
+    expect(booking.accept({ id: traveller, managesOrganisation: false }, at, PAY).error).toBeInstanceOf(
+      NotTheBookingHost,
+    );
     expect(booking.decline({ id: new Id('other'), managesOrganisation: false }, at).error).toBeInstanceOf(
       NotTheBookingHost,
     );
 
     const late = new Date(at.getTime() + DAY * 1000);
-    expect(booking.accept({ id: host, managesOrganisation: false }, late).error).toBeInstanceOf(RequestExpired);
+    expect(booking.accept({ id: host, managesOrganisation: false }, late, PAY).error).toBeInstanceOf(RequestExpired);
     expect(booking.decline({ id: host, managesOrganisation: false }, late).error).toBeInstanceOf(RequestExpired);
   });
 
@@ -175,7 +193,7 @@ describe('Booking', () => {
     expect(booking.expire(new Date(at.getTime() + DAY * 1000)).isSuccess()).toBe(true);
     expect(booking.toSnapshot().status).toBe('expired');
     expect(booking.pullDomainEvents().map(event => event.constructor.name)).toEqual(['BookingRequestExpiredEvent']);
-    expect(booking.accept({ id: host, managesOrganisation: false }, at).error).toBeInstanceOf(BookingNotRequested);
+    expect(booking.accept({ id: host, managesOrganisation: false }, at, PAY).error).toBeInstanceOf(BookingNotRequested);
   });
 
   it('accepts a key of 1 to 255 characters only', () => {

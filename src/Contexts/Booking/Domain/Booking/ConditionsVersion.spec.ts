@@ -51,6 +51,7 @@ const bookingAt = (): Booking =>
     traveller,
     at: bookedAt,
     requestTtlSeconds: 3600,
+    paymentTtlSeconds: 3600,
   }).data as Booking;
 
 describe('The conditions a booking is under', () => {
@@ -103,8 +104,9 @@ describe('The conditions a booking is under', () => {
       traveller,
       at: bookedAt,
       requestTtlSeconds: 3600,
+      paymentTtlSeconds: 3600,
     }).data as Booking;
-    expect(request.accept({ id: host, managesOrganisation: false } as never, bookedAt).isFailure()).toBe(false);
+    expect(request.accept({ id: host, managesOrganisation: false } as never, bookedAt, 3600).isFailure()).toBe(false);
     expect(request.toSnapshot().conditions.map(v => v.version)).toEqual([1]);
   });
 

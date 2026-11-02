@@ -37,6 +37,29 @@ export class PaymentAlreadyPaid extends Exception {
   }
 }
 
+/** The booking lapsed: it can no longer be paid, and a payment that succeeds for it is refunded instead (ADR 34). */
+export class PaymentBookingLapsed extends Exception {
+  constructor() {
+    super({
+      service: 'Payments',
+      type: 'PaymentBookingLapsed',
+      message: 'This booking lapsed before it was paid, and cannot be paid now',
+    });
+  }
+}
+
+/** The provider's answer, or a webhook's, is not the refund this booking's payment asked for; it is refused and nothing changes. */
+export class InvalidProviderRefund extends Exception {
+  constructor(reason: string) {
+    super({
+      service: 'Payments',
+      type: 'InvalidProviderRefund',
+      message: 'The provider did not answer with the refund this payment asked for',
+      context: { reason },
+    });
+  }
+}
+
 /** The provider's answer, or a webhook's, is not the payment this booking asked for; it is refused and nothing changes. */
 export class InvalidProviderPayment extends Exception {
   constructor(reason: string) {

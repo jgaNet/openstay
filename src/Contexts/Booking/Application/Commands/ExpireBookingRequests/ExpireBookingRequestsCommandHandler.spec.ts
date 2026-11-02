@@ -65,6 +65,7 @@ function requestMadeAt(
     traveller,
     at: madeAt,
     requestTtlSeconds: ttlSeconds,
+    paymentTtlSeconds: 3600,
   }).data as Booking;
   return { booking, nights: quote.stay.nightList };
 }

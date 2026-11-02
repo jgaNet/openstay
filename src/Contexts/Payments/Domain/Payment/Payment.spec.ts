@@ -1,6 +1,11 @@
 import { Payment } from './Payment';
 
-const booking = { bookingId: 'booking-1', travellerId: 'traveller-1', amount: 12000 };
+const booking = {
+  bookingId: 'booking-1',
+  travellerId: 'traveller-1',
+  amount: 12000,
+  dueBy: '2027-01-01T01:00:00.000Z',
+};
 
 function due(): Payment {
   const result = Payment.due(booking);

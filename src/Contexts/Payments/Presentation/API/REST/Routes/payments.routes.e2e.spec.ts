@@ -173,7 +173,7 @@ describe('Paying a booking', () => {
 
     const due = await until(bookingId, traveller, booking => booking.payment !== null);
     expect(due.status).toBe('confirmed');
-    expect(due.payment).toEqual({ status: 'due', amount: due.total, fee: 0 });
+    expect(due.payment).toEqual({ status: 'due', amount: due.total, fee: 0, dueBy: expect.any(String) });
     expect(due.total).toBeGreaterThan(0);
 
     expect((await command('POST', `/bookings/${bookingId}/pay`, undefined, someoneElse)).status).not.toBe('SUCCESS');
@@ -190,7 +190,7 @@ describe('Paying a booking', () => {
     expect(providerCalls.length).toBe(callsBefore + 1);
 
     const pending = await readBooking(bookingId, traveller);
-    expect(pending.payment).toEqual({ status: 'pending', amount: due.total, fee: 0 });
+    expect(pending.payment).toEqual({ status: 'pending', amount: due.total, fee: 0, dueBy: expect.any(String) });
 
     const moved = await command(
       'POST',
@@ -210,7 +210,7 @@ describe('Paying a booking', () => {
     ).toBe(200);
     const paid = await readBooking(bookingId, traveller);
     expect(paid.status).toBe('confirmed');
-    expect(paid.payment).toEqual({ status: 'paid', amount: due.total, fee: 360 });
+    expect(paid.payment).toEqual({ status: 'paid', amount: due.total, fee: 360, dueBy: expect.any(String) });
 
     expect(
       await webhook({
@@ -220,7 +220,12 @@ describe('Paying a booking', () => {
         data: { id: 'pay_1', amount: due.total, reference: bookingId, status: 'succeeded', fee: 360 },
       }),
     ).toBe(200);
-    expect((await readBooking(bookingId, traveller)).payment).toEqual({ status: 'paid', amount: due.total, fee: 360 });
+    expect((await readBooking(bookingId, traveller)).payment).toEqual({
+      status: 'paid',
+      amount: due.total,
+      fee: 360,
+      dueBy: expect.any(String),
+    });
 
     expect((await command('POST', `/bookings/${bookingId}/pay`, undefined, traveller)).status).not.toBe('SUCCESS');
     const movedPaid = await command(
@@ -290,7 +295,12 @@ describe('Paying a booking', () => {
         data: { id: first.paymentId, amount: due.total, reference: bookingId, status: 'requires_action' },
       }),
     ).toBe(500);
-    expect((await readBooking(bookingId, traveller)).payment).toEqual({ status: 'pending', amount: due.total, fee: 0 });
+    expect((await readBooking(bookingId, traveller)).payment).toEqual({
+      status: 'pending',
+      amount: due.total,
+      fee: 0,
+      dueBy: expect.any(String),
+    });
 
     expect(
       await webhook({
@@ -312,6 +322,7 @@ describe('Paying a booking', () => {
       amount: due.total,
       fee: 0,
       actionUrl: 'https://bank.test/act/pay_4',
+      dueBy: expect.any(String),
     });
 
     const again = (await command('POST', `/bookings/${bookingId}/pay`, undefined, traveller)).result!;
@@ -338,7 +349,12 @@ describe('Paying a booking', () => {
         data: { id: first.paymentId, amount: due.total, reference: bookingId, status: 'succeeded', fee: 300 },
       }),
     ).toBe(200);
-    expect((await readBooking(bookingId, traveller)).payment).toEqual({ status: 'paid', amount: due.total, fee: 300 });
+    expect((await readBooking(bookingId, traveller)).payment).toEqual({
+      status: 'paid',
+      amount: due.total,
+      fee: 300,
+      dueBy: expect.any(String),
+    });
   });
 
   it('owes nothing for a request until its host accepts it, and then owes the stay', async () => {
@@ -351,7 +367,7 @@ describe('Paying a booking', () => {
 
     expect((await command('POST', `/bookings/${bookingId}/accept`, undefined, host)).status).toBe('SUCCESS');
     const due = await until(bookingId, traveller, booking => booking.payment !== null);
-    expect(due.payment).toEqual({ status: 'due', amount: due.total, fee: 0 });
+    expect(due.payment).toEqual({ status: 'due', amount: due.total, fee: 0, dueBy: expect.any(String) });
   });
 
   it('owes the new total of a moved booking while its payment is still due', async () => {
@@ -371,7 +387,7 @@ describe('Paying a booking', () => {
 
     const after = await until(bookingId, traveller, booking => booking.payment?.amount === booking.total);
     expect(after.total).toBeGreaterThan(0);
-    expect(after.payment).toEqual({ status: 'due', amount: after.total, fee: 0 });
+    expect(after.payment).toEqual({ status: 'due', amount: after.total, fee: 0, dueBy: expect.any(String) });
   });
 });
 
@@ -421,7 +437,12 @@ describe('Webhooks, as they come', () => {
 
     expect(await webhook(failed)).toBe(200);
 
-    expect((await readBooking(bookingId, traveller)).payment).toEqual({ status: 'pending', amount: total, fee: 0 });
+    expect((await readBooking(bookingId, traveller)).payment).toEqual({
+      status: 'pending',
+      amount: total,
+      fee: 0,
+      dueBy: expect.any(String),
+    });
     expect((await command('POST', `/bookings/${bookingId}/pay`, undefined, traveller)).result).toEqual(next);
   });
 
@@ -438,7 +459,12 @@ describe('Webhooks, as they come', () => {
     expect(await webhook(succeeded)).toBe(200);
     expect(await webhook({ ...succeeded, data: { id: paymentId, amount: total, fee: 999 } })).toBe(200);
 
-    expect((await readBooking(bookingId, traveller)).payment).toEqual({ status: 'paid', amount: total, fee: 360 });
+    expect((await readBooking(bookingId, traveller)).payment).toEqual({
+      status: 'paid',
+      amount: total,
+      fee: 360,
+      dueBy: expect.any(String),
+    });
   });
 
   it('never moves a paid payment back, whatever order the webhooks came in', async () => {
@@ -476,7 +502,7 @@ describe('Webhooks, as they come', () => {
     ).toBe(200);
 
     const after = await readBooking(bookingId, traveller);
-    expect(after.payment).toEqual({ status: 'paid', amount: total, fee: 300 });
+    expect(after.payment).toEqual({ status: 'paid', amount: total, fee: 300, dueBy: expect.any(String) });
     expect(after.status).toBe('confirmed');
   });
 
@@ -500,7 +526,12 @@ describe('Webhooks, as they come', () => {
       }),
     ).toBe(200);
 
-    expect((await readBooking(bookingId, traveller)).payment).toEqual({ status: 'pending', amount: total, fee: 0 });
+    expect((await readBooking(bookingId, traveller)).payment).toEqual({
+      status: 'pending',
+      amount: total,
+      fee: 0,
+      dueBy: expect.any(String),
+    });
   });
 
   it('answers 400 and changes nothing for a webhook with no signature, a wrong one, or one more than five minutes old', async () => {
@@ -520,6 +551,11 @@ describe('Webhooks, as they come', () => {
     expect(await rawWebhook(event, sign(now, 'whsec_someone_else'))).toBe(400);
     expect(await rawWebhook(event, sign(now - 301, WEBHOOK_SECRET))).toBe(400);
 
-    expect((await readBooking(bookingId, traveller)).payment).toEqual({ status: 'pending', amount: total, fee: 0 });
+    expect((await readBooking(bookingId, traveller)).payment).toEqual({
+      status: 'pending',
+      amount: total,
+      fee: 0,
+      dueBy: expect.any(String),
+    });
   });
 });

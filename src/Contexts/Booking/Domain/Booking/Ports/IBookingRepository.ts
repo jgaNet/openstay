@@ -9,6 +9,8 @@ export interface IBookingRepository {
   findByTravellerAndKey(travellerId: string, key: string): Promise<Booking | null>;
   /** The requests still waiting whose time has passed by `at`, the oldest first: at most `limit` of them. */
   findRequestsPastTime(at: Date, limit: number): Promise<Booking[]>;
+  /** The confirmed bookings not paid whose payment is past its deadline by `at`, the earliest deadline first: at most `limit`. */
+  findUnpaidPastDue(at: Date, limit: number): Promise<Booking[]>;
   /**
    * Saves a new booking, made at version 0, or a booking read at its version: stored at version + 1 only if the stored
    * one is still at that version, and otherwise a conflict the handler re-decides.

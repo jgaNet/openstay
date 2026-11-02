@@ -135,6 +135,8 @@ contexts:
         meaning: the nights a request takes while it waits, free again once it runs out, when it is declined or when it expires.
       - term: Refundable
         meaning: what a cancellation owes back; never the same thing as refunded.
+      - term: Lapsed
+        meaning: a confirmed booking not paid by its deadline; no longer cancelled, changed or paid, and its nights are free again (ADR 34).
       - term: Hold
         meaning: nights a traveller keeps from everyone else for a little while, until released, used or past its time.
       - term: Conditions
@@ -229,10 +231,11 @@ relationships:
     patterns: [published-language, anti-corruption-layer]
     mechanism: integration-event
     why: >-
-      A confirmed booking, or a request its host accepts, owes its total, and a moved one owes its new total. Booking says
-      so in its public words (BookingConfirmed, BookingAccepted, BookingDatesChanged); Payments opens or moves the payment
-      through the provider, which keeps an unreliable outside system out of the core's transactions (ADR 32, J4 session,
-      U1). A cancelled one's refund and a lapsed one's nothing-more are later features.
+      A confirmed booking, or a request its host accepts, owes its total by its deadline, and a moved one owes its new total.
+      Booking says so in its public words (BookingConfirmed, BookingAccepted, BookingDatesChanged); Payments opens or moves
+      the payment through the provider, which keeps an unreliable outside system out of the core's transactions (ADR 32,
+      J4 session, U1). A booking not paid by its deadline lapses, and Booking says so (BookingLapsed); Payments refunds in
+      full a payment that succeeds for it later (ADR 34). A cancelled one's refund is a later feature.
   - upstream: Payments
     downstream: Booking
     patterns: [published-language, anti-corruption-layer]

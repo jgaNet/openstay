@@ -31,6 +31,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     private readonly bookings: IBookingRepository,
     private readonly holds: IHoldRepository,
     private readonly requestTtlSeconds: number,
+    private readonly paymentTtlSeconds: number,
   ) {
     super();
   }
@@ -63,6 +64,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
       idempotencyKey: key,
       at,
       requestTtlSeconds: this.requestTtlSeconds,
+      paymentTtlSeconds: this.paymentTtlSeconds,
     });
     if (booking.isFailure()) return booking;
 

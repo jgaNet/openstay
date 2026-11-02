@@ -1,13 +1,22 @@
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
 
+import { ProviderEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderEvent/ApplyProviderEventEventCommandEvent';
 import { IProviderEvents } from '@Contexts/Payments/Application/Ports/IProviderEvents';
 import { IPaymentRepository } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentRepository';
 
 import { ApplyPaymentEventEventCommandEvent } from './ApplyPaymentEventEventCommandEvent';
 
-/** The provider's webhooks about a payment under way, the only ones this command applies (ADR 32, ADR 33). */
-const PAYMENT_EVENTS = ['payment.requires_action', 'payment.succeeded', 'payment.failed'];
+/**
+ * The provider's webhooks about a payment under way and about its refund, the only ones this command applies (ADR 32, ADR 33, ADR 34).
+ */
+const PAYMENT_EVENTS = [
+  'payment.requires_action',
+  'payment.succeeded',
+  'payment.failed',
+  'refund.succeeded',
+  'refund.failed',
+];
 
 /**
  * Applies a payment webhook, once (ADR 32). `payment.requires_action` makes the payment under way wait for the traveller's
@@ -28,6 +37,36 @@ export class ApplyPaymentEventEventCommandHandler extends CommandHandler<ApplyPa
     if (!PAYMENT_EVENTS.includes(payload.type)) return Result.ok();
     if (await this.events.has(payload.id)) return Result.ok();
 
+    const applied = payload.type.startsWith('refund.')
+      ? await this.applyRefund(payload, context)
+      : await this.applyPayment(payload, context);
+    if (applied.isFailure()) return applied;
+
+    await this.events.record(payload.id);
+    return Result.ok();
+  }
+
+  /** A refund is about the booking it refunds, which is the reference the provider was given (ADR 34). */
+  private async applyRefund(payload: ProviderEvent, context: ExecutionContext): Promise<IResult<unknown>> {
+    const { reference, amount, payment: providerPaymentId } = payload.data;
+    if (typeof reference !== 'string') return Result.ok();
+
+    const payment = await this.payments.findByBooking(reference);
+    if (!payment) return Result.ok();
+
+    if (payload.type === 'refund.failed') {
+      payment.receiveRefundFailed();
+    } else {
+      const made = payment.receiveRefundSucceeded({ payment: providerPaymentId, amount });
+      if (made.isFailure()) return made;
+    }
+    const saved = await this.payments.save(payment);
+    if (saved.isFailure()) return saved;
+    this.publishDomainEvents(payment, context);
+    return Result.ok();
+  }
+
+  private async applyPayment(payload: ProviderEvent, context: ExecutionContext): Promise<IResult<unknown>> {
     const { id, amount, fee, reason, actionUrl } = payload.data;
     if (typeof id === 'string') {
       const payment = await this.payments.findByProviderPaymentId(id);
@@ -46,8 +85,6 @@ export class ApplyPaymentEventEventCommandHandler extends CommandHandler<ApplyPa
         this.publishDomainEvents(payment, context);
       }
     }
-
-    await this.events.record(payload.id);
     return Result.ok();
   }
 }

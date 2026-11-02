@@ -38,12 +38,16 @@ import { BookingRequestedHandler } from '@Contexts/Booking/Application/Events/Bo
 import {
   BookingConfirmedEvent,
   BookingDatesChangedEvent,
+  BookingLapsedEvent,
   BookingRequestAcceptedEvent,
   BookingRequestedEvent,
 } from '@Contexts/Booking/Domain/Booking/BookingEvents';
 import { BookingAcceptedHandler } from '@Contexts/Booking/Application/Events/BookingAcceptedHandler';
 import { BookingDatesChangedHandler } from '@Contexts/Booking/Application/Events/BookingDatesChangedHandler';
 import { BookingPaidIntegrationEventHandler } from '@Contexts/Booking/Application/Events/BookingPaidIntegrationEventHandler';
+import { BookingLapsedHandler } from '@Contexts/Booking/Application/Events/BookingLapsedHandler';
+import { LapseUnpaidBookingsCommandEvent } from '@Contexts/Booking/Application/Commands/LapseUnpaidBookings/LapseUnpaidBookingsCommandEvent';
+import { LapseUnpaidBookingsCommandHandler } from '@Contexts/Booking/Application/Commands/LapseUnpaidBookings/LapseUnpaidBookingsCommandHandler';
 import { BookingPaidIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/PaymentIntegrationEvents';
 import { IPaymentStatus } from '@Contexts/Booking/Application/Ports/IPaymentStatus';
 import { GetBookingQueryHandler } from '@Contexts/Booking/Application/Queries/GetBooking/GetBookingQueryHandler';
@@ -79,6 +83,8 @@ import { SqliteQuotes } from '@Contexts/Booking/Infrastructure/SqliteQuotes';
  * theirs that shares a night uses the hold up (docs/adr/0023-a-hold-takes-its-nights-for-everyone-but-its-traveller.md).
  * A booking's conditions are kept as versions, one for each change of dates, and a traveller lists their quotes with whether each is still valid
  * (docs/adr/0028-a-booking-keeps-each-version-of-its-conditions-and-a-traveller-lists-their-quotes.md).
+ * A confirmed booking owes its payment by `paymentTtlSeconds` (ADR 34), decided here at confirmation; a sweep lapses the bookings not paid
+ * by then, with nobody acting, and frees their nights (docs/adr/0034-an-unpaid-booking-lapses-and-a-late-payment-is-refunded.md).
  * A host's dashboard reads the bookings of all their listings and each listing's occupancy over a range of nights; who is
  * a host is asked of Accounts through `hosts`, and the listings come through `listingTerms` (docs/adr/0024-a-host-reads-the-bookings-and-occupancy-of-their-listings.md).
  */
@@ -93,6 +99,7 @@ export function bookingWiring(
   quoteTtlSeconds: number,
   requestTtlSeconds: number,
   holdTtlSeconds: number,
+  paymentTtlSeconds: number,
 ): Module {
   if (!Number.isInteger(quoteTtlSeconds) || quoteTtlSeconds < 1) {
     throw new Error('QUOTE_TTL_SECONDS is a whole number of seconds, 1 or more');
@@ -103,6 +110,10 @@ export function bookingWiring(
 
   if (!Number.isInteger(holdTtlSeconds) || holdTtlSeconds < 1) {
     throw new Error('HOLD_TTL_SECONDS is a whole number of seconds, 1 or more');
+  }
+
+  if (!Number.isInteger(paymentTtlSeconds) || paymentTtlSeconds < 1) {
+    throw new Error('PAYMENT_TTL_SECONDS is a whole number of seconds, 1 or more');
   }
 
   const calendars = new SqliteListingCalendars(database);
@@ -133,11 +144,23 @@ export function bookingWiring(
       },
       {
         event: BookStayCommandEvent,
-        handlers: [new BookStayCommandHandler(listingTerms, quotes, calendars, bookings, holds, requestTtlSeconds)],
+        handlers: [
+          new BookStayCommandHandler(
+            listingTerms,
+            quotes,
+            calendars,
+            bookings,
+            holds,
+            requestTtlSeconds,
+            paymentTtlSeconds,
+          ),
+        ],
       },
       {
         event: AcceptBookingRequestCommandEvent,
-        handlers: [new AcceptBookingRequestCommandHandler(bookings, calendars, listingTerms, collaborators)],
+        handlers: [
+          new AcceptBookingRequestCommandHandler(bookings, calendars, listingTerms, collaborators, paymentTtlSeconds),
+        ],
       },
       {
         event: DeclineBookingRequestCommandEvent,
@@ -163,6 +186,10 @@ export function bookingWiring(
         event: ExpireBookingRequestsCommandEvent,
         handlers: [new ExpireBookingRequestsCommandHandler(bookings, calendars)],
       },
+      {
+        event: LapseUnpaidBookingsCommandEvent,
+        handlers: [new LapseUnpaidBookingsCommandHandler(bookings, calendars)],
+      },
     ],
     domainEvents: [
       {
@@ -180,6 +207,10 @@ export function bookingWiring(
       {
         event: BookingDatesChangedEvent,
         handlers: [new BookingDatesChangedHandler()],
+      },
+      {
+        event: BookingLapsedEvent,
+        handlers: [new BookingLapsedHandler()],
       },
     ],
     integrationEvents: [

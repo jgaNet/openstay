@@ -29,11 +29,13 @@ export class FastifyWebhookController {
     const event = parseProviderEvent(rawBody);
     if (!event) return reply.code(400).send({ message: 'The body is not an event of the provider' });
 
-    // A payment's webhook is applied to the payment first, which records it; the account command then finds it applied.
+    // A payment's or a refund's webhook is applied to the payment first, which records it; the account command then finds it applied.
     if (
       event.type === 'payment.requires_action' ||
       event.type === 'payment.succeeded' ||
-      event.type === 'payment.failed'
+      event.type === 'payment.failed' ||
+      event.type === 'refund.succeeded' ||
+      event.type === 'refund.failed'
     ) {
       const payment = req.executionContext.eventBus.publish(
         ApplyPaymentEventEventCommandEvent.set(event),

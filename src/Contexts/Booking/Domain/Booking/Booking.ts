@@ -7,6 +7,7 @@ import { HouseRules, QuoteLine, totalOf } from '@Contexts/Booking/Domain/Quote/Q
 import {
   BookingCancelledEvent,
   BookingConfirmedEvent,
+  BookingLapsedEvent,
   BookingMarkedPaidEvent,
   BookingDatesChangedEvent,
   BookingDeclinedEvent,
@@ -16,13 +17,16 @@ import {
 } from './BookingEvents';
 import {
   BookingDatesNotChangeable,
+  BookingIsPaid,
   BookingNotConfirmed,
+  BookingNotLapsable,
   BookingNotRequested,
   BookingPaymentStarted,
   ListingNoLongerPublished,
   NotABookingParty,
   NotTheBookingHost,
   NotTheBookingTraveller,
+  PaymentNotOverdue,
   QuoteExpired,
   QuoteNotTheTravellers,
   RequestExpired,
@@ -82,6 +86,11 @@ export interface BookingSnapshot {
   expiresAt: string | null;
   /** When Payments said the booking was paid, an ISO instant; null until then. Its status does not change (ADR 32). */
   paidAt: string | null;
+  /**
+   * When the payment is due by, an ISO instant: `paymentTtlSeconds` after the booking was confirmed. Null while a request waits
+   * for its host, and for a booking made before deadlines were kept (ADR 34).
+   */
+  dueBy: string | null;
   /** Set once a confirmed booking is cancelled; null for any other booking. */
   cancellation: Cancellation | null;
   /** Every version of the conditions the booking was under, oldest first: the first is its own (ADR 28). */
@@ -124,8 +133,9 @@ export class Booking extends AggregateRoot {
   /**
    * Books a stay from the traveller's own quote, if it is still valid at `at` and the listing is still published. At a
    * listing in request mode it is made as a request, which expires `requestTtlSeconds` after `at`; otherwise it is
-   * confirmed at once. Whether every night can still be taken is the calendar's rule, decided in the same transaction.
-   * Records the fact of what was made: a request, or a booking confirmed at once.
+   * confirmed at once, and owes its payment by `paymentTtlSeconds` after `at` (ADR 34). Whether every night can still be taken
+   * is the calendar's rule, decided in the same transaction. Records the fact of what was made: a request, or a booking
+   * confirmed at once.
    */
   static book({
     quote,
@@ -134,6 +144,7 @@ export class Booking extends AggregateRoot {
     idempotencyKey,
     at = new Date(),
     requestTtlSeconds,
+    paymentTtlSeconds,
   }: {
     quote: Quote;
     listing: BookedListing;
@@ -141,6 +152,7 @@ export class Booking extends AggregateRoot {
     idempotencyKey?: IdempotencyKey;
     at?: Date;
     requestTtlSeconds: number;
+    paymentTtlSeconds: number;
   }): IResult<Booking> {
     if (!quote.travellerId.equals(traveller)) return Result.fail(new QuoteNotTheTravellers());
     if (quote.validUntil.getTime() <= at.getTime())
@@ -150,6 +162,7 @@ export class Booking extends AggregateRoot {
     const requested = listing.bookingMode === 'request';
     const expiresAt = requested ? new Date(at.getTime() + requestTtlSeconds * 1000) : null;
     const status: BookingStatus = requested ? 'requested' : 'confirmed';
+    const dueBy = requested ? null : new Date(at.getTime() + paymentTtlSeconds * 1000).toISOString();
 
     const booking = new Booking(
       Id.generate(),
@@ -168,6 +181,7 @@ export class Booking extends AggregateRoot {
         status,
         expiresAt: expiresAt ? expiresAt.toISOString() : null,
         paidAt: null,
+        dueBy,
         cancellation: null,
       },
       [],
@@ -191,7 +205,7 @@ export class Booking extends AggregateRoot {
     if (expiresAt) {
       booking.record(BookingRequestedEvent.set({ ...stay, expiresAt: expiresAt.toISOString() }));
     } else {
-      booking.record(BookingConfirmedEvent.set(stay));
+      booking.record(BookingConfirmedEvent.set({ ...stay, dueBy: dueBy as string }));
     }
     return Result.ok(booking);
   }
@@ -238,12 +252,21 @@ export class Booking extends AggregateRoot {
     return this.#snapshot.expiresAt ? new Date(this.#snapshot.expiresAt) : null;
   }
 
-  /** The host of the listing accepts a request waiting for them: the booking is confirmed. Refused once it expired. */
-  accept(by: ListingCaller, at: Date = new Date()): IResult<undefined> {
+  /** The moment the payment is due by; null for a request still waiting for its host (ADR 34). */
+  get dueBy(): Date | null {
+    return this.#snapshot.dueBy ? new Date(this.#snapshot.dueBy) : null;
+  }
+
+  /**
+   * The host of the listing accepts a request waiting for them: the booking is confirmed, and owes its payment by
+   * `paymentTtlSeconds` after `at` (ADR 34). Refused once it expired.
+   */
+  accept(by: ListingCaller, at: Date, paymentTtlSeconds: number): IResult<undefined> {
     const waiting = this.waitingFor(by, at);
     if (waiting.isFailure()) return waiting;
 
-    this.#snapshot = { ...this.#snapshot, status: 'confirmed', expiresAt: null };
+    const dueBy = new Date(at.getTime() + paymentTtlSeconds * 1000).toISOString();
+    this.#snapshot = { ...this.#snapshot, status: 'confirmed', expiresAt: null, dueBy };
     this.#changes.push({ status: 'confirmed', by: by.id.value, at: at.toISOString() });
     this.record(
       BookingRequestAcceptedEvent.set({
@@ -254,8 +277,30 @@ export class Booking extends AggregateRoot {
         checkIn: this.#snapshot.checkIn,
         checkOut: this.#snapshot.checkOut,
         total: this.total,
+        dueBy,
       }),
     );
+    return Result.ok();
+  }
+
+  /**
+   * The sweep lapses a confirmed booking that is not paid once its payment is past its deadline, with nobody acting: its status is
+   * `lapsed`, its history gains a step by nobody at the deadline, and its nights are freed by the calendar in the same transaction.
+   * It is no longer cancelled, changed or paid (ADR 34). Records `BookingLapsed`.
+   */
+  lapse(at: Date = new Date()): IResult<undefined> {
+    if (this.#snapshot.status !== 'confirmed') return Result.fail(new BookingNotLapsable(this.#snapshot.status));
+    if (this.#snapshot.paidAt !== null) return Result.fail(new BookingIsPaid());
+
+    const dueBy = this.#snapshot.dueBy;
+    if (dueBy === null || new Date(dueBy).getTime() > at.getTime()) {
+      return Result.fail(new PaymentNotOverdue(dueBy ?? 'no deadline'));
+    }
+
+    this.#snapshot = { ...this.#snapshot, status: 'lapsed' };
+    // The booking lapsed at its deadline, whenever the sweep got to it: that is when the change happened.
+    this.#changes.push({ status: 'lapsed', by: null, at: dueBy });
+    this.record(BookingLapsedEvent.set({ bookingId: this._id.value, listingId: this.listingId }));
     return Result.ok();
   }
 

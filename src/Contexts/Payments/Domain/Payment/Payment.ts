@@ -6,15 +6,29 @@ import {
   PaymentRequiresActionEvent,
   PaymentStartedEvent,
   PaymentSucceededEvent,
+  RefundedEvent,
+  RefundOwedEvent,
 } from './PaymentEvents';
 import {
   InvalidPaymentAmount,
   InvalidProviderPayment,
+  InvalidProviderRefund,
   NotTheTraveller,
   PaymentAlreadyPaid,
   PaymentNotDue,
 } from './PaymentExceptions';
-import { PaymentStatus } from './PaymentReadModels';
+import { PaymentStatus, RefundStatus } from './PaymentReadModels';
+
+/**
+ * The refund of a payment, when one is owed: the whole payment goes back to the traveller (ADR 34). `attempt` counts the requests
+ * the provider refused, so that each asking carries its own idempotency key.
+ */
+export interface PaymentRefund {
+  status: RefundStatus;
+  /** The provider's id of the refund, once it has one. */
+  providerRefundId: string | null;
+  attempt: number;
+}
 
 /** A payment as it is stored: one per booking, with the provider payment that is under way, if any. */
 export interface PaymentSnapshot {
@@ -30,6 +44,12 @@ export interface PaymentSnapshot {
   /** The page the traveller acts on while the payment requires their action (strong authentication); null otherwise. */
   actionUrl: string | null;
   fee: number;
+  /** When the payment is due by, an ISO instant, as the booking decided it; null for a payment opened before deadlines (ADR 34). */
+  dueBy: string | null;
+  /** Whether the booking lapsed: a payment that then succeeds is refunded in full (ADR 34). */
+  lapsed: boolean;
+  /** The refund owed for the payment, or null when none is. */
+  refund: PaymentRefund | null;
   version: number;
 }
 
@@ -50,6 +70,9 @@ export class Payment extends AggregateRoot {
   #payUrl: string | null;
   #actionUrl: string | null;
   #fee: number;
+  #dueBy: string | null;
+  #lapsed: boolean;
+  #refund: PaymentRefund | null;
 
   private constructor(id: Id, fields: Omit<PaymentSnapshot, 'id' | 'version'>, version: number) {
     super(id, version);
@@ -62,17 +85,25 @@ export class Payment extends AggregateRoot {
     this.#payUrl = fields.payUrl;
     this.#actionUrl = fields.actionUrl;
     this.#fee = fields.fee;
+    this.#dueBy = fields.dueBy;
+    this.#lapsed = fields.lapsed;
+    this.#refund = fields.refund ? { ...fields.refund } : null;
   }
 
-  /** The payment a booking owes its total for: due, with nothing paid and nothing under way. Records `PaymentDue`. */
+  /**
+   * The payment a booking owes its total for: due, with nothing paid and nothing under way, and due by `dueBy`, the moment the
+   * booking decided it owes it by (ADR 34). Records `PaymentDue`.
+   */
   static due({
     bookingId,
     travellerId,
     amount,
+    dueBy,
   }: {
     bookingId: string;
     travellerId: string;
     amount: unknown;
+    dueBy: string;
   }): IResult<Payment> {
     if (!isWholeAmount(amount) || amount <= 0) return Result.fail(new InvalidPaymentAmount(amount));
 
@@ -88,6 +119,9 @@ export class Payment extends AggregateRoot {
         payUrl: null,
         actionUrl: null,
         fee: 0,
+        dueBy,
+        lapsed: false,
+        refund: null,
       },
       0,
     );
@@ -216,7 +250,87 @@ export class Payment extends AggregateRoot {
         fee: answer.fee,
       }),
     );
+    // The booking lapsed before this money came in: the whole payment goes back (ADR 34).
+    if (this.#lapsed && this.#refund === null) {
+      this.#refund = { status: 'owed', providerRefundId: null, attempt: 1 };
+      this.record(RefundOwedEvent.set({ paymentId: this._id.value, bookingId: this.#bookingId, amount: this.#amount }));
+    }
     return Result.ok();
+  }
+
+  /**
+   * The booking lapsed, with nobody acting (ADR 34): it can no longer be paid. A payment already paid is refunded in full; one not
+   * yet paid is marked, so that a payment that succeeds for it later is refunded too. Lapsing twice is nothing new.
+   */
+  lapse(): void {
+    if (this.#lapsed) return;
+
+    this.#lapsed = true;
+    if (this.#status === 'paid' && this.#refund === null) {
+      this.#refund = { status: 'owed', providerRefundId: null, attempt: 1 };
+      this.record(RefundOwedEvent.set({ paymentId: this._id.value, bookingId: this.#bookingId, amount: this.#amount }));
+    }
+  }
+
+  /**
+   * The provider accepted the refund of the whole payment, for the booking as its reference. The refund is owed until then, and
+   * a refund already under way or made is nothing new. A refund of another amount, reference or payment is refused (ADR 34).
+   * Records nothing: the refund is pending until the provider says it is made.
+   */
+  requestRefund(answer: {
+    id: unknown;
+    payment: unknown;
+    amount: unknown;
+    reference: unknown;
+    status: unknown;
+  }): IResult<undefined> {
+    if (this.#refund === null || this.#refund.status !== 'owed') return Result.ok();
+    if (typeof answer.id !== 'string' || answer.id.trim() === '') {
+      return Result.fail(new InvalidProviderRefund('no refund id'));
+    }
+    if (answer.payment !== this.#providerPaymentId) {
+      return Result.fail(new InvalidProviderRefund('a refund of another payment'));
+    }
+    if (answer.amount !== this.#amount) {
+      return Result.fail(new InvalidProviderRefund('an amount other than the whole payment'));
+    }
+    if (answer.reference !== this.#bookingId) {
+      return Result.fail(new InvalidProviderRefund('a reference other than the booking'));
+    }
+    if (answer.status !== 'pending') {
+      return Result.fail(new InvalidProviderRefund('a refund that is not pending'));
+    }
+
+    this.#refund = { ...this.#refund, status: 'pending', providerRefundId: answer.id };
+    return Result.ok();
+  }
+
+  /**
+   * The provider says the refund was made: the traveller has their money back. Taken from the provider's word, whether it was
+   * asked for here or not. Refunds nothing that is not owed, and a refund already made is nothing new. Records `Refunded`.
+   */
+  receiveRefundSucceeded(answer: { payment: unknown; amount: unknown }): IResult<undefined> {
+    if (this.#refund === null || this.#refund.status === 'refunded') return Result.ok();
+    if (answer.payment !== this.#providerPaymentId) {
+      return Result.fail(new InvalidProviderRefund('a refund of another payment'));
+    }
+    if (answer.amount !== this.#amount) {
+      return Result.fail(new InvalidProviderRefund('an amount other than the whole payment'));
+    }
+
+    this.#refund = { ...this.#refund, status: 'refunded' };
+    this.record(RefundedEvent.set({ paymentId: this._id.value, bookingId: this.#bookingId, amount: this.#amount }));
+    return Result.ok();
+  }
+
+  /**
+   * The provider refused the refund: it is owed again, and asked again by the next run, under a new key (ADR 34). A refund that is
+   * not pending is nothing new.
+   */
+  receiveRefundFailed(): void {
+    if (this.#refund === null || this.#refund.status !== 'pending') return;
+
+    this.#refund = { status: 'owed', providerRefundId: null, attempt: this.#refund.attempt + 1 };
   }
 
   /**
@@ -278,6 +392,26 @@ export class Payment extends AggregateRoot {
     return this.#fee;
   }
 
+  /** When the payment is due by, as the booking decided it; null for a payment opened before deadlines were kept (ADR 34). */
+  get dueBy(): string | null {
+    return this.#dueBy;
+  }
+
+  /** Whether the booking lapsed: it can no longer be paid (ADR 34). */
+  get lapsed(): boolean {
+    return this.#lapsed;
+  }
+
+  /** The refund owed for the payment, or null when none is. */
+  get refund(): PaymentRefund | null {
+    return this.#refund ? { ...this.#refund } : null;
+  }
+
+  /** The key the refund request carries: per asking, so that a refusal and a new asking are two refunds, never one doubled. */
+  get refundIdempotencyKey(): string {
+    return `refund:${this._id.value}:${this.#refund?.attempt ?? 1}`;
+  }
+
   /** A payment under way: asked of the provider and not yet decided, whether it waits for the traveller or not. */
   #isUnderWay(): boolean {
     return this.#status === 'pending' || this.#status === 'requires_action';
@@ -295,6 +429,9 @@ export class Payment extends AggregateRoot {
       payUrl: this.#payUrl,
       actionUrl: this.#actionUrl,
       fee: this.#fee,
+      dueBy: this.#dueBy,
+      lapsed: this.#lapsed,
+      refund: this.#refund ? { ...this.#refund } : null,
       version: this.version,
     };
   }

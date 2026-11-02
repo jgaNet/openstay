@@ -1,10 +1,9 @@
 import { IntegrationEvent } from '@Architecture/Domain/EventTypes';
 
 /**
- * A stay was booked and is confirmed at once. Published by Booking in its own words, for the contexts that tell people of it,
- * and for Payments, which opens the payment the stay owes: `total` is what it costs, in cents (ADR 32).
+ * What a booking's stay is, as Booking says it to the other contexts: the parties, the dates and what it costs, in cents.
  */
-export interface BookingConfirmedPayload {
+export interface BookedStayPayload {
   bookingId: string;
   listingId: string;
   travellerId: string;
@@ -14,18 +13,35 @@ export interface BookingConfirmedPayload {
   total: number;
 }
 
+/**
+ * A stay was booked and is confirmed at once. Published by Booking in its own words, for the contexts that tell people of it,
+ * and for Payments, which opens the payment the stay owes: `total` is what it costs, in cents (ADR 32). `dueBy` is the moment
+ * the payment is due by, an ISO instant, which Booking decided at confirmation (ADR 34).
+ */
+export interface BookingConfirmedPayload extends BookedStayPayload {
+  dueBy: string;
+}
+
 /** A stay was requested at a listing in request mode: it waits for its host until `expiresAt`. */
-export interface BookingRequestedPayload extends BookingConfirmedPayload {
+export interface BookingRequestedPayload extends BookedStayPayload {
   expiresAt: string;
 }
 
-/** A request waiting for its host was accepted: the booking is confirmed, and owes its total (ADR 32). */
+/** A request waiting for its host was accepted: the booking is confirmed, and owes its total by `dueBy` (ADR 32, ADR 34). */
 export type BookingAcceptedPayload = BookingConfirmedPayload;
 
 /** A confirmed booking moved to other dates: what it owes is now `total`, the new stay's (ADR 32). */
 export interface BookingDatesChangedPayload {
   bookingId: string;
   total: number;
+}
+
+/**
+ * A confirmed booking was not paid by its deadline and lapsed, with nobody acting: its nights are free again (ADR 34). Payments
+ * refunds it in full if its payment succeeds later.
+ */
+export interface BookingLapsedPayload {
+  bookingId: string;
 }
 
 export class BookingConfirmedIntegrationEvent extends IntegrationEvent<BookingConfirmedPayload> {}
@@ -35,3 +51,5 @@ export class BookingRequestedIntegrationEvent extends IntegrationEvent<BookingRe
 export class BookingAcceptedIntegrationEvent extends IntegrationEvent<BookingAcceptedPayload> {}
 
 export class BookingDatesChangedIntegrationEvent extends IntegrationEvent<BookingDatesChangedPayload> {}
+
+export class BookingLapsedIntegrationEvent extends IntegrationEvent<BookingLapsedPayload> {}

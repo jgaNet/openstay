@@ -155,3 +155,34 @@ export class BookingPaymentStarted extends Exception {
     });
   }
 }
+
+/** A booking is paid, so it cannot lapse: its payment reached the provider's word first (ADR 34). */
+export class BookingIsPaid extends Exception {
+  constructor() {
+    super({ service: 'Booking', type: 'BookingIsPaid', message: 'A paid booking does not lapse' });
+  }
+}
+
+/** A booking lapses only once its payment's deadline has passed (ADR 34). */
+export class PaymentNotOverdue extends Exception {
+  constructor(dueBy: string) {
+    super({
+      service: 'Booking',
+      type: 'PaymentNotOverdue',
+      message: 'A booking lapses only once its payment is past its deadline',
+      context: { dueBy },
+    });
+  }
+}
+
+/** Only a confirmed booking lapses, and only once: a request, a cancelled or an already lapsed booking does not (ADR 34). */
+export class BookingNotLapsable extends Exception {
+  constructor(status: string) {
+    super({
+      service: 'Booking',
+      type: 'BookingNotLapsable',
+      message: 'Only a confirmed booking that is not paid lapses',
+      context: { status },
+    });
+  }
+}

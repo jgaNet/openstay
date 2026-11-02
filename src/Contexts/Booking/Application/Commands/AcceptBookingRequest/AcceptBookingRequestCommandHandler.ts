@@ -22,6 +22,7 @@ export class AcceptBookingRequestCommandHandler extends CommandHandler<AcceptBoo
     private readonly calendars: IListingCalendarRepository,
     private readonly listings: IListingTerms,
     private readonly collaborators: ICollaborators,
+    private readonly paymentTtlSeconds: number,
   ) {
     super();
   }
@@ -37,7 +38,11 @@ export class AcceptBookingRequestCommandHandler extends CommandHandler<AcceptBoo
     if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
 
     const at = new Date();
-    const accepted = booking.accept(await callerOf(listing.organisationId, by.data, this.collaborators), at);
+    const accepted = booking.accept(
+      await callerOf(listing.organisationId, by.data, this.collaborators),
+      at,
+      this.paymentTtlSeconds,
+    );
     if (accepted.isFailure()) return accepted;
 
     const calendar = await this.calendars.findByListing(booking.listingId);

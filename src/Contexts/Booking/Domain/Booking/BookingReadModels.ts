@@ -3,9 +3,10 @@ import { HouseRules, QuoteLine } from '@Contexts/Booking/Domain/Quote/QuoteReadM
 /**
  * Where a booking is. `requested` is a request waiting for its host; `confirmed` is a stay that is kept; `declined` is a
  * request its host declined; `expired` is a request nobody decided in time; `cancelled` is a confirmed stay cancelled
- * by its traveller or its host. A request past its time reads as `expired`.
+ * by its traveller or its host; `lapsed` is a confirmed stay not paid by its deadline, whose nights are free again (ADR 34).
+ * A request past its time reads as `expired`.
  */
-export type BookingStatus = 'requested' | 'confirmed' | 'declined' | 'expired' | 'cancelled';
+export type BookingStatus = 'requested' | 'confirmed' | 'declined' | 'expired' | 'cancelled' | 'lapsed';
 
 /**
  * What a booking's history records: a state it became, or `changed`, a confirmed booking the traveller moved to other
@@ -105,4 +106,6 @@ export interface PaymentStatusView {
   amount: number;
   fee: number;
   actionUrl?: string;
+  /** When the payment is due by, an ISO instant, as Booking decided it at confirmation (ADR 34). */
+  dueBy?: string;
 }

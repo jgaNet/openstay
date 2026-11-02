@@ -3,7 +3,11 @@ import { IResult, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { IPaymentProvider } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
-import { PaymentAlreadyPaid, PaymentNotDue } from '@Contexts/Payments/Domain/Payment/PaymentExceptions';
+import {
+  PaymentAlreadyPaid,
+  PaymentBookingLapsed,
+  PaymentNotDue,
+} from '@Contexts/Payments/Domain/Payment/PaymentExceptions';
 import { PaymentOffer } from '@Contexts/Payments/Domain/Payment/PaymentReadModels';
 import { Payment } from '@Contexts/Payments/Domain/Payment/Payment';
 import { IPaymentRepository } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentRepository';
@@ -34,6 +38,8 @@ export class PayBookingCommandHandler extends CommandHandler<PayBookingCommandEv
 
     const may = payment.checkPayBy(by.data.value);
     if (may.isFailure()) return may;
+    // A booking that lapsed is no longer paid: a payment that succeeds for it is refunded (ADR 34).
+    if (payment.lapsed) return Result.fail(new PaymentBookingLapsed());
     if (payment.status === 'paid') return Result.fail(new PaymentAlreadyPaid());
     if (payment.status === 'pending' || payment.status === 'requires_action') return Result.ok(offerOf(payment));
 

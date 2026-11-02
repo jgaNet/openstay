@@ -16,6 +16,15 @@ export interface ProviderPayment {
   payUrl: string;
 }
 
+/** The refund as the provider answers it, as it is: the payment aggregate checks it, and nothing here decides a rule (ADR 34). */
+export interface ProviderRefund {
+  id: string;
+  payment: string;
+  amount: number;
+  reference: string;
+  status: string;
+}
+
 /**
  * The payment provider, the only one who knows what happened to money (ADR 29). Its answers are plain values; a refusal, a
  * silence or an answer that cannot be read is a failed Result.
@@ -35,4 +44,15 @@ export interface IPaymentProvider {
     reference: string;
     idempotencyKey: string;
   }): Promise<IResult<ProviderPayment>>;
+
+  /**
+   * Asks for the refund of `amount` (cents) of the provider payment `payment`, under `reference`, which is the booking's id: the whole
+   * payment, when a booking that lapsed is paid late (ADR 34). A refusal, a silence or an answer that cannot be read is a failed Result.
+   */
+  refund(request: {
+    payment: string;
+    amount: number;
+    reference: string;
+    idempotencyKey: string;
+  }): Promise<IResult<ProviderRefund>>;
 }

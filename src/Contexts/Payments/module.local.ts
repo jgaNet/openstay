@@ -9,7 +9,10 @@ import { OpenPayoutAccountCommandEvent } from '@Contexts/Payments/Application/Co
 import { OpenPayoutAccountCommandHandler } from '@Contexts/Payments/Application/Commands/OpenPayoutAccount/OpenPayoutAccountCommandHandler';
 import { PayBookingCommandEvent } from '@Contexts/Payments/Application/Commands/PayBooking/PayBookingCommandEvent';
 import { PayBookingCommandHandler } from '@Contexts/Payments/Application/Commands/PayBooking/PayBookingCommandHandler';
+import { RequestOwedRefundsCommandEvent } from '@Contexts/Payments/Application/Commands/RequestOwedRefunds/RequestOwedRefundsCommandEvent';
+import { RequestOwedRefundsCommandHandler } from '@Contexts/Payments/Application/Commands/RequestOwedRefunds/RequestOwedRefundsCommandHandler';
 import { BookingAcceptedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/BookingAcceptedIntegrationEventHandler';
+import { BookingLapsedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/BookingLapsedIntegrationEventHandler';
 import { BookingConfirmedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/BookingConfirmedIntegrationEventHandler';
 import { BookingDatesChangedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/BookingDatesChangedIntegrationEventHandler';
 import { PaymentSucceededHandler } from '@Contexts/Payments/Application/Events/PaymentSucceededHandler';
@@ -27,6 +30,7 @@ import {
   BookingAcceptedIntegrationEvent,
   BookingConfirmedIntegrationEvent,
   BookingDatesChangedIntegrationEvent,
+  BookingLapsedIntegrationEvent,
 } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
 
 /**
@@ -34,7 +38,8 @@ import {
  * is a host: the composition root gives the adapter over Accounts' read model. `provider` is the one provider OpenStay works
  * with, or a refusal when the server has none. `webhookSecret` is what the provider's signatures are checked with; without one,
  * no webhook is accepted. A booking's payment is due from the moment it is confirmed or its request accepted, follows the booking's
- * total while it is due, and is paid when the provider says so (ADR 32). It returns the module, and the webhook check the routes
+ * total while it is due, and is paid when the provider says so (ADR 32). A booking that lapses is marked, and a payment that then
+ * succeeds for it is refunded in full: a sweep asks the provider for each owed refund until it accepts (ADR 34). It returns the module, and the webhook check the routes
  * of the webhook use.
  */
 export function paymentsWiring(
@@ -67,6 +72,10 @@ export function paymentsWiring(
         event: PayBookingCommandEvent,
         handlers: [new PayBookingCommandHandler(payments, provider)],
       },
+      {
+        event: RequestOwedRefundsCommandEvent,
+        handlers: [new RequestOwedRefundsCommandHandler(payments, provider)],
+      },
     ],
     domainEvents: [
       {
@@ -86,6 +95,10 @@ export function paymentsWiring(
       {
         event: BookingDatesChangedIntegrationEvent,
         handlers: [new BookingDatesChangedIntegrationEventHandler(payments)],
+      },
+      {
+        event: BookingLapsedIntegrationEvent,
+        handlers: [new BookingLapsedIntegrationEventHandler(payments)],
       },
     ],
     queries: [new GetPayoutAccountQueryHandler(accountQueries, hosts)],

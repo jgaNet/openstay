@@ -118,7 +118,7 @@ export const BookingSchema = {
     total: { type: 'number' },
     cancellationPolicy: { type: 'string' },
     houseRules: HouseRulesSchema,
-    status: { type: 'string', enum: ['requested', 'confirmed', 'declined', 'expired', 'cancelled'] },
+    status: { type: 'string', enum: ['requested', 'confirmed', 'declined', 'expired', 'cancelled', 'lapsed'] },
     expiresAt: { type: 'string', description: 'Only a request waiting for its host has one' },
     payment: {
       type: ['object', 'null'],
@@ -135,6 +135,10 @@ export const BookingSchema = {
         actionUrl: {
           type: 'string',
           description: 'The page the traveller acts on; present only while the payment requires their action',
+        },
+        dueBy: {
+          type: 'string',
+          description: 'When the payment is due by, an ISO 8601 time; present once the booking is confirmed',
         },
       },
       description:
@@ -169,8 +173,9 @@ const HistoryEntrySchema = {
   properties: {
     status: {
       type: 'string',
-      enum: ['requested', 'confirmed', 'declined', 'expired', 'cancelled', 'changed'],
-      description: '`changed`: a confirmed booking the traveller moved to other dates',
+      enum: ['requested', 'confirmed', 'declined', 'expired', 'cancelled', 'lapsed', 'changed'],
+      description:
+        '`changed`: a confirmed booking the traveller moved to other dates; `lapsed`: a confirmed booking not paid by its deadline, by nobody',
     },
     by: { type: ['string', 'null'], description: 'The account that made the change, or null when nobody did' },
     at: { type: 'string', description: 'When the change happened, an ISO instant' },

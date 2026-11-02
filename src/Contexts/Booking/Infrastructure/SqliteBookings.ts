@@ -58,6 +58,12 @@ const PAID_COLUMN = `ALTER TABLE bookings ADD COLUMN paid_at TEXT;`;
 /** The sweep looks for the requests still waiting, by when they expire: an index on the two. */
 const WAITING_INDEX = `CREATE INDEX IF NOT EXISTS bookings_waiting ON bookings (status, expires_at);`;
 
+/** The deadline came last: a booking made before it has none, and never lapses (ADR 34). */
+const DUE_BY_COLUMN = `ALTER TABLE bookings ADD COLUMN due_by TEXT;`;
+
+/** The lapse sweep looks for the confirmed bookings past their deadline: an index on the status and the deadline. */
+const DUE_INDEX = `CREATE INDEX IF NOT EXISTS bookings_due ON bookings (status, due_by);`;
+
 /**
  * Every change of a booking's state, with the account that made it (null for nobody) and when, in the order it happened
  * (the rowid). Written with the booking, in the same transaction. A read model of the booking's own facts (ADR 10).
@@ -189,6 +195,7 @@ export type BookingRow = {
   cancelled_at: string | null;
   refundable: number | null;
   paid_at: string | null;
+  due_by: string | null;
   version: number;
 };
 
@@ -206,7 +213,9 @@ export class SqliteBookings implements IBookingRepository {
     if (!columns.includes('house_rules_json')) connection.exec(HOUSE_RULES_COLUMN);
     if (!columns.includes('cancelled_by')) connection.exec(CANCELLATION_COLUMNS);
     if (!columns.includes('paid_at')) connection.exec(PAID_COLUMN);
+    if (!columns.includes('due_by')) connection.exec(DUE_BY_COLUMN);
     connection.exec(WAITING_INDEX);
+    connection.exec(DUE_INDEX);
     const hadHistory = connection
       .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'booking_history'")
       .get();
@@ -244,6 +253,18 @@ export class SqliteBookings implements IBookingRepository {
     return rows.map(row => this.#booking(row));
   }
 
+  async findUnpaidPastDue(at: Date, limit: number): Promise<Booking[]> {
+    const rows = this.database.connection
+      .prepare(
+        `SELECT * FROM bookings
+          WHERE status = 'confirmed' AND paid_at IS NULL AND due_by IS NOT NULL AND due_by <= ?
+          ORDER BY due_by ASC, rowid ASC
+          LIMIT ?`,
+      )
+      .all(at.toISOString(), limit) as BookingRow[];
+    return rows.map(row => this.#booking(row));
+  }
+
   async save(booking: Booking): Promise<IResult<undefined>> {
     const { connection } = this.database;
     const s = booking.toSnapshot();
@@ -254,7 +275,7 @@ export class SqliteBookings implements IBookingRepository {
       try {
         connection
           .prepare(
-            'INSERT INTO bookings (id, listing_id, traveller_id, host_id, check_in, check_out, guests, cancellation_policy, house_rules_json, lines_json, idempotency_key, made_at, status, expires_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
+            'INSERT INTO bookings (id, listing_id, traveller_id, host_id, check_in, check_out, guests, cancellation_policy, house_rules_json, lines_json, idempotency_key, made_at, status, expires_at, due_by, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
           )
           .run(
             s.id,
@@ -271,6 +292,7 @@ export class SqliteBookings implements IBookingRepository {
             s.madeAt,
             s.status,
             s.expiresAt,
+            s.dueBy,
           );
       } catch (error) {
         if (error instanceof Error && /UNIQUE constraint failed/.test(error.message)) {
@@ -286,7 +308,7 @@ export class SqliteBookings implements IBookingRepository {
     const { changes } = connection
       .prepare(
         `UPDATE bookings
-            SET status = ?, expires_at = ?, cancelled_by = ?, cancelled_at = ?, refundable = ?, paid_at = ?,
+            SET status = ?, expires_at = ?, cancelled_by = ?, cancelled_at = ?, refundable = ?, paid_at = ?, due_by = ?,
                 check_in = ?, check_out = ?, lines_json = ?, version = ?
           WHERE id = ? AND version = ?`,
       )
@@ -297,6 +319,7 @@ export class SqliteBookings implements IBookingRepository {
         s.cancellation?.at ?? null,
         s.cancellation?.refundable ?? null,
         s.paidAt,
+        s.dueBy,
         s.checkIn,
         s.checkOut,
         JSON.stringify(s.lines),
@@ -361,6 +384,7 @@ function toSnapshot(row: BookingRow, conditions: ConditionsVersionSnapshot[]): B
     status: row.status,
     expiresAt: row.expires_at,
     paidAt: row.paid_at,
+    dueBy: row.due_by,
     cancellation:
       row.cancelled_by === null || row.cancelled_at === null || row.refundable === null
         ? null

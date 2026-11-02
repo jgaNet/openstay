@@ -11,6 +11,8 @@ export class BookingConfirmedEvent extends DomainEvent<{
   checkIn: string;
   checkOut: string;
   total: number;
+  /** When the payment is due by, an ISO instant (ADR 34). */
+  dueBy: string;
 }> {}
 
 /**
@@ -40,10 +42,18 @@ export class BookingRequestAcceptedEvent extends DomainEvent<{
   checkIn: string;
   checkOut: string;
   total: number;
+  /** When the payment is due by, an ISO instant, from the moment of acceptance (ADR 34). */
+  dueBy: string;
 }> {}
 
 /** The payment of a booking was made, as Payments says: the booking is paid. Its status does not change (ADR 32). */
 export class BookingMarkedPaidEvent extends DomainEvent<{ bookingId: string; listingId: string }> {}
+
+/**
+ * A confirmed booking was not paid by its deadline: it lapsed, with nobody acting. Its nights are free again, and Payments
+ * refunds it in full if its payment succeeds later (ADR 34). Recorded by the sweep that finds it, by nobody.
+ */
+export class BookingLapsedEvent extends DomainEvent<{ bookingId: string; listingId: string }> {}
 
 /** The host declined a request waiting for them: the booking is declined and its nights are free again. */
 export class BookingDeclinedEvent extends DomainEvent<{ bookingId: string; listingId: string }> {}

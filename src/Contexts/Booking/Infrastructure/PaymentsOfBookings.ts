@@ -14,6 +14,7 @@ export class PaymentsOfBookings implements IPaymentStatus {
     const payment = await this.payments.findByBooking(bookingId);
     if (!payment) return null;
     const view: PaymentStatusView = { status: payment.status, amount: payment.amount, fee: payment.fee };
-    return payment.actionUrl === undefined ? view : { ...view, actionUrl: payment.actionUrl };
+    const withAction = payment.actionUrl === undefined ? view : { ...view, actionUrl: payment.actionUrl };
+    return payment.dueBy === undefined ? withAction : { ...withAction, dueBy: payment.dueBy };
   }
 }

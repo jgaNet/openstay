@@ -41,11 +41,10 @@ import { AccountsTravellers } from '@Contexts/Booking/Infrastructure/AccountsTra
 import { AccountsContactDetails } from '@Contexts/Booking/Infrastructure/AccountsContactDetails';
 
 import { ExpireBookingRequestsCommandEvent } from '@Contexts/Booking/Application/Commands/ExpireBookingRequests/ExpireBookingRequestsCommandEvent';
+import { LapseUnpaidBookingsCommandEvent } from '@Contexts/Booking/Application/Commands/LapseUnpaidBookings/LapseUnpaidBookingsCommandEvent';
+import { RequestOwedRefundsCommandEvent } from '@Contexts/Payments/Application/Commands/RequestOwedRefunds/RequestOwedRefundsCommandEvent';
 
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
-
-/** How often the sweep looks for requests whose time has passed. Each run is an operation of its own, sent by nobody. */
-const BOOKING_REQUEST_SWEEP_MS = 60_000;
 
 /** How often the notices the outside service has not accepted are offered to it again (a retry comes within a second of a failure). */
 const NOTICE_DELIVERY_MS = 1_000;
@@ -63,6 +62,8 @@ const NOTICE_DELIVERY_MS = 1_000;
  * A booking at a listing in request mode waits for its host for `BOOKING_REQUEST_TTL_SECONDS` (86400 when not set), and a
  * sweep expires the requests nobody decided (docs/adr/0008-requests-hold-their-nights-until-decided.md).
  * A traveller's hold of nights runs for `HOLD_TTL_SECONDS` (900 when not set), and ends by itself with no sweep (ADR 23).
+ * A confirmed booking owes its payment by `PAYMENT_TTL_SECONDS` (3600 when not set), and a sweep lapses the ones not paid by then
+ * (docs/adr/0034-an-unpaid-booking-lapses-and-a-late-payment-is-refunded.md). The work nobody asks for runs every `JOBS_INTERVAL_SECONDS` (60 when not set).
  * A new context is wired here as those are: its module after the others, its routes as full paths from the root, as
  * Booking's and Listings' are (docs/adr/0016-listings-mounts-its-routes-from-the-root.md).
  */
@@ -77,6 +78,8 @@ export async function createApplication({
   quoteTtlSeconds = Number(process.env.QUOTE_TTL_SECONDS || 1800),
   requestTtlSeconds = Number(process.env.BOOKING_REQUEST_TTL_SECONDS || 86400),
   holdTtlSeconds = Number(process.env.HOLD_TTL_SECONDS || 900),
+  paymentTtlSeconds = Number(process.env.PAYMENT_TTL_SECONDS || 3600),
+  jobsIntervalSeconds = Number(process.env.JOBS_INTERVAL_SECONDS || 60),
   notifyUrl = process.env.NOTIFY_URL || undefined,
   paymentProviderUrl = process.env.PAYMENT_PROVIDER_URL || undefined,
   paymentProviderKey = process.env.PAYMENT_PROVIDER_KEY || '',
@@ -90,6 +93,8 @@ export async function createApplication({
   quoteTtlSeconds?: number;
   requestTtlSeconds?: number;
   holdTtlSeconds?: number;
+  paymentTtlSeconds?: number;
+  jobsIntervalSeconds?: number;
   notifyUrl?: string;
   paymentProviderUrl?: string;
   paymentProviderKey?: string;
@@ -117,6 +122,7 @@ export async function createApplication({
     quoteTtlSeconds,
     requestTtlSeconds,
     holdTtlSeconds,
+    paymentTtlSeconds,
   );
   // Payments believes the provider, and asks Accounts whether the caller is a host (docs/adr/0031). Without a provider URL
   // it is wired all the same: what needs the provider is refused, and the rest runs as before.
@@ -159,13 +165,24 @@ export async function createApplication({
     .registerRoutes('/', paymentRoutes, {})
     .registerRoutes('/', webhookRoutes, { webhookSignatures: payments.webhookSignatures });
 
-  // The sweep sends its command on a timer, as nobody: the Tracker records each run like any operation. The timer does not
-  // keep the process alive, and it is stopped before the file is closed.
-  const sweep = setInterval(() => {
-    app.getEventBus().publish(ExpireBookingRequestsCommandEvent.set({}), app.executionContext('sweep'));
-  }, BOOKING_REQUEST_SWEEP_MS);
-  sweep.unref();
-  app.fastify.addHook('onClose', async () => clearInterval(sweep));
+  if (!Number.isInteger(jobsIntervalSeconds) || jobsIntervalSeconds < 1) {
+    throw new Error('JOBS_INTERVAL_SECONDS is a whole number of seconds, 1 or more');
+  }
+  // The jobs send their commands on a timer, as nobody, every `jobsIntervalSeconds`: the requests whose time has passed expire, the
+  // bookings not paid by their deadline lapse, and the refunds owed are asked of the provider again. The Tracker records each run
+  // like any operation. The timer does not keep the process alive, and it is stopped before the file is closed (ADR 34).
+  const jobs = setInterval(() => {
+    const context = app.executionContext('jobs');
+    for (const command of [
+      ExpireBookingRequestsCommandEvent.set({}),
+      LapseUnpaidBookingsCommandEvent.set({}),
+      RequestOwedRefundsCommandEvent.set({}),
+    ]) {
+      app.getEventBus().publish(command, context);
+    }
+  }, jobsIntervalSeconds * 1000);
+  jobs.unref();
+  app.fastify.addHook('onClose', async () => clearInterval(jobs));
 
   // The scheduled sender offers the owed notices to the outside service, one round per tick. A round that is still
   // running is not doubled: a notice is offered again only after its attempt has ended (docs/adr/0012-a-booking-owes-its-host-one-notice-sent-until-accepted.md).
