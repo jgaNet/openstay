@@ -20,6 +20,8 @@ import {
   searchRoutes,
 } from '@Contexts/Booking/Presentation/API/REST/Routes';
 import { createNoticeSender, createNotificationsModule } from '@Contexts/Notifications/module.local';
+import { localPaymentsModule } from '@Contexts/Payments/module.local';
+import { localPricingModule } from '@Contexts/Pricing/module.local';
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
 
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
@@ -71,6 +73,8 @@ export async function createApplication({
     .registerModule(localListingsModule)
     .registerModule(bookingModule)
     .registerModule(createNotificationsModule({ notifyUrl }))
+    .registerModule(localPaymentsModule)
+    .registerModule(localPricingModule)
     .registerRoutes('', accountRoutes, { accountsModule: localAccountsModule })
     .registerRoutes('', organisationRoutes, { accountsModule: localAccountsModule })
     .registerRoutes('', listingRoutes, { listingsModule: localListingsModule })
