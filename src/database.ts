@@ -287,6 +287,20 @@ export function openDatabase(path: string): DatabaseSync {
       type TEXT NOT NULL,
       received_at TEXT NOT NULL
     );
+    -- A payout OpenStay asked the provider to pay a host for one booking, under the provider's id, of the amount the
+    -- provider gave back. It is pending until the provider says it is paid or failed, and both are final. A failed one
+    -- is owed again and asked with a key of its own, so a booking can have several; at most one is pending or paid.
+    CREATE TABLE IF NOT EXISTS payouts (
+      id TEXT PRIMARY KEY,
+      booking_id TEXT NOT NULL REFERENCES bookings(id),
+      host_id TEXT NOT NULL REFERENCES accounts(id),
+      account_id TEXT NOT NULL REFERENCES payout_accounts(id),
+      amount INTEGER NOT NULL,
+      status TEXT NOT NULL CHECK (status IN ('pending', 'paid', 'failed')),
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS payouts_by_booking ON payouts (booking_id);
+    CREATE INDEX IF NOT EXISTS payouts_by_host ON payouts (host_id, created_at);
   `);
   // A payments table made before strong authentication refuses the status `requires_action`, and its check cannot be
   // changed in place: it is made again with the check and the action column, and its rows are copied across. Foreign keys

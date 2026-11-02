@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { isRecord } from '../listings/listing-description';
 import type { PaymentStore } from './payment-store';
 import type { PayoutAccountStore } from './payout-account-store';
+import type { PayoutStore } from './payout-store';
 import type { RefundStore } from './refund-store';
 import type { WebhookEventStore } from './webhook-events';
 import { verifyWebhookSignature } from './webhook-signature';
@@ -11,8 +12,8 @@ type Reading = { kind: 'change'; change: () => void } | { kind: 'refused'; reaso
 
 /**
  * Reads the change `type` with `data` makes. Only the events OpenStay acts on make one: an account's enabling or
- * disabling, a payment's requires action, success or failure, and a refund's success or failure. The change is made only
- * once it is recorded (see the webhook route), so reading it changes nothing.
+ * disabling, a payment's requires action, success or failure, a refund's success or failure, and a payout's being paid or
+ * failing. The change is made only once it is recorded (see the webhook route), so reading it changes nothing.
  */
 function readEvent(
   type: string,
@@ -20,6 +21,7 @@ function readEvent(
   payouts: PayoutAccountStore,
   payments: PaymentStore,
   refunds: RefundStore,
+  payoutRecords: PayoutStore,
 ): Reading {
   if (type === 'account.updated') {
     const { id, status } = data;
@@ -28,6 +30,16 @@ function readEvent(
       return { kind: 'change', change: () => payouts.setStatus(id, status) };
     }
     return { kind: 'none' };
+  }
+  if (type === 'payout.paid' || type === 'payout.failed') {
+    const payout = data.id;
+    if (typeof payout !== 'string') {
+      return { kind: 'refused', reason: 'the payout event names no payout' };
+    }
+    return {
+      kind: 'change',
+      change: () => (type === 'payout.paid' ? payoutRecords.markPaid(payout) : payoutRecords.markFailed(payout)),
+    };
   }
   if (type === 'refund.succeeded' || type === 'refund.failed') {
     const refund = data.id;
@@ -69,7 +81,8 @@ function readEvent(
  * Registers the payment provider's webhook on `api`, which is already under the API prefix. A webhook is refused with 400
  * and changes nothing unless its signature is valid under `secret` and it is recent. A valid one is answered 2xx, whether
  * it changes anything or not, except one that cannot be read: it names no event, a payment event names no payment, its
- * fee is not a whole number of cents, or it requires action with no action URL, and a refund event names no refund.
+ * fee is not a whole number of cents, or it requires action with no action URL, a refund event names no refund, and a
+ * payout event names no payout.
  *
  * An event is handled once: its id is recorded in the same transaction as its change, so a delivery of it again, whether
  * the provider repeats it or it arrives after a crash while it was handled, changes nothing. The payment moves forward
@@ -82,6 +95,7 @@ export async function registerPaymentWebhookRoutes(
   payouts: PayoutAccountStore,
   payments: PaymentStore,
   refunds: RefundStore,
+  payoutRecords: PayoutStore,
   events: WebhookEventStore,
   secret: string | undefined,
   settle: () => void,
@@ -110,7 +124,14 @@ export async function registerPaymentWebhookRoutes(
       if (!isRecord(event) || typeof event.id !== 'string' || typeof event.type !== 'string') {
         return reply.code(400).send({ error: 'the webhook names no event' });
       }
-      const reading = readEvent(event.type, isRecord(event.data) ? event.data : {}, payouts, payments, refunds);
+      const reading = readEvent(
+        event.type,
+        isRecord(event.data) ? event.data : {},
+        payouts,
+        payments,
+        refunds,
+        payoutRecords,
+      );
       if (reading.kind === 'refused') {
         return reply.code(400).send({ error: reading.reason });
       }

@@ -241,6 +241,18 @@ export class RefundStore {
     this.db.prepare("UPDATE refunds SET status = 'failed' WHERE id = ? AND status = 'pending'").run(id);
   }
 
+  /**
+   * Whether a refund of the booking is still to settle: one pending at the provider, or one owed and not yet asked for, of
+   * either kind. Until it does, what the booking has refunded is not known for sure.
+   */
+  isUnsettled(bookingId: string): boolean {
+    return (
+      this.totals(bookingId).pending > 0 ||
+      this.owed().some(owed => owed.bookingId === bookingId) ||
+      this.hostOwed().some(owed => owed.bookingId === bookingId)
+    );
+  }
+
   /** What the refunds of the booking `bookingId` stand at, of both kinds: what the provider has refunded, and what is pending. */
   totals(bookingId: string): RefundTotals {
     return this.totalsWhere('booking_id = ?', bookingId);

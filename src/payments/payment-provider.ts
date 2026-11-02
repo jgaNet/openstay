@@ -35,6 +35,13 @@ export interface ProviderRefund {
   readonly status: 'pending';
 }
 
+/** The payout the provider opened, as it answered: it is `pending` until the provider says otherwise. */
+export interface ProviderPayout {
+  readonly id: string;
+  readonly amount: number;
+  readonly status: 'pending';
+}
+
 /** The payment provider's API, at `url`, with the key `key` as the bearer token of every request. */
 export class PaymentProvider {
   private readonly url: string;
@@ -91,6 +98,25 @@ export class PaymentProvider {
       throw new ProviderError('the payment provider answered without a refund');
     }
     return { id: answer.id, status: 'pending' };
+  }
+
+  /**
+   * Asks the provider to pay `amount` cents to the payout account `account` (the provider's id of it), for the booking
+   * `reference`. The same `idempotencyKey` sent again gets the payout made first, not a second one. A refusal, such as an
+   * account that is not enabled, is a `ProviderError`.
+   */
+  async payout(account: string, amount: number, reference: string, idempotencyKey: string): Promise<ProviderPayout> {
+    const answer = await this.post('/payouts', { account, amount, reference }, idempotencyKey);
+    if (
+      !isRecord(answer) ||
+      typeof answer.id !== 'string' ||
+      typeof answer.amount !== 'number' ||
+      !Number.isInteger(answer.amount) ||
+      answer.status !== 'pending'
+    ) {
+      throw new ProviderError('the payment provider answered without a payout');
+    }
+    return { id: answer.id, amount: answer.amount, status: 'pending' };
   }
 
   /** Posts `body` to `path` with the key as the idempotency key, and reads the JSON answer, whatever it is. */

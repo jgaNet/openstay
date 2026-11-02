@@ -11,6 +11,9 @@ import { WebhookEventStore } from './payments/webhook-events';
 import { PaymentStore } from './payments/payment-store';
 import { registerPayoutAccountRoutes } from './payments/payout-accounts.routes';
 import { registerPaymentWebhookRoutes } from './payments/webhook.routes';
+import { payOwedHosts } from './payments/payout-job';
+import { PayoutStore } from './payments/payout-store';
+import { registerPayoutRoutes } from './payments/payouts.routes';
 import { refundOwedPayments } from './payments/refund-job';
 import { RefundStore } from './payments/refund-store';
 import { JobRunner } from './jobs/job-runner';
@@ -61,7 +64,8 @@ export interface Application {
  * webhooks at `/payments/webhook` are checked with `paymentWebhookSecret` (`PAYMENT_WEBHOOK_SECRET`); without one, none
  * is accepted. A confirmed booking is paid within `paymentTtlSeconds` seconds of its confirmation (`PAYMENT_TTL_SECONDS`,
  * or 3600), or it lapses. Money owed back, for a late payment of a lapsed booking or for a cancelled booking, is refunded
- * through the provider. Work nobody asks for (lapses, and refunds) runs at once when the server starts and then every
+ * through the provider. A host is paid what their stay earned them, through the provider, once its check-in has begun:
+ * see the payout job. Work nobody asks for (lapses, refunds and payouts) runs at once when the server starts and then every
  * `jobsIntervalSeconds` seconds (`JOBS_INTERVAL_SECONDS`, or 60); `Application.runJobs` runs it now.
  */
 export async function createApplication({
@@ -130,12 +134,19 @@ export async function createApplication({
   const payments = new PaymentStore(db);
   const webhookEvents = new WebhookEventStore(db);
   const refunds = new RefundStore(db);
+  const payoutRecords = new PayoutStore(db);
   const provider =
     paymentProviderUrl === undefined || paymentProviderKey === undefined
       ? undefined
       : new PaymentProvider(paymentProviderUrl, paymentProviderKey);
+  // The refunds run before the payouts, so that a refund asked for now holds back the payout of its booking, not the next.
   const jobs = new JobRunner(
-    [() => bookings.settle(), ...(provider === undefined ? [] : [() => refundOwedPayments(refunds, provider)])],
+    [
+      () => bookings.settle(),
+      ...(provider === undefined
+        ? []
+        : [() => refundOwedPayments(refunds, provider), () => payOwedHosts(payoutRecords, refunds, provider)]),
+    ],
     jobsIntervalSeconds * 1000,
     error => process.stderr.write(`a job failed: ${error instanceof Error ? error.message : String(error)}\n`),
   );
@@ -172,8 +183,16 @@ export async function createApplication({
       registerHostRoutes(api, bookings, listings, accounts, payments);
       registerOrganisationRoutes(api, organisations, listings, accounts);
       registerPayoutAccountRoutes(api, payouts, provider, accounts);
-      await registerPaymentWebhookRoutes(api, payouts, payments, refunds, webhookEvents, paymentWebhookSecret, () =>
-        bookings.settle(),
+      registerPayoutRoutes(api, payoutRecords, accounts);
+      await registerPaymentWebhookRoutes(
+        api,
+        payouts,
+        payments,
+        refunds,
+        payoutRecords,
+        webhookEvents,
+        paymentWebhookSecret,
+        () => bookings.settle(),
       );
     },
     { prefix: `/${apiPrefix}` },
