@@ -141,7 +141,16 @@ relationships:
     mechanism: owned-port
     why: >-
       Only a host creates and changes a listing, and only Accounts knows who is a host. Listings asks in its own
-      words, through a port it owns (Hosts).
+      words, through ports it owns: Hosts, and Collaborators, which says whether the caller owns the organisation a
+      listing is moved into (ADR 3, ADR 26).
+  - upstream: Listings
+    downstream: Accounts
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      An organisation is a set of accounts and what each may do; the listings it holds are Listings' fact, kept on the
+      listing. Accounts asks which listings an organisation holds through a port it owns (OrganisationListings),
+      answered from Listings' read model when the organisation is read (ADR 26).
   - upstream: Accounts
     downstream: Booking
     patterns: [customer-supplier, anti-corruption-layer]

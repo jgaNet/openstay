@@ -47,3 +47,6 @@ export class BookingWindowSetEvent extends DomainEvent<{ listingId: string }> {}
 
 /** A host set the weekdays a stay may start on, and the weekdays it may end on: the ones a quote given from now on checks. */
 export class ArrivalDaysSetEvent extends DomainEvent<{ listingId: string }> {}
+
+/** A host moved a listing into an organisation: from then on it belongs to that organisation, and to no other. */
+export class ListingMovedToOrganisationEvent extends DomainEvent<{ listingId: string; organisationId: string }> {}

@@ -30,6 +30,8 @@ export interface ListingView {
   bookingWindow: { minNoticeDays: number; maxAdvanceDays: number };
   /** The weekdays a stay may start on and may end on, each in the order of the week; every day until its host sets them. */
   arrivalDays: { checkInDays: string[]; checkOutDays: string[] };
+  /** The organisation the listing belongs to, or `null` while it belongs to none. */
+  organisationId: string | null;
 }
 
 /** The house rules as a screen reads them: what is allowed, and the times of arrival and departure, as HH:MM. */

@@ -21,6 +21,7 @@ import { SetDiscountsCommandEvent } from '@Contexts/Listings/Application/Command
 import { SetBookingWindowCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingWindow/SetBookingWindowCommandEvent';
 import { SetArrivalDaysCommandEvent } from '@Contexts/Listings/Application/Commands/SetArrivalDays/SetArrivalDaysCommandEvent';
 import { SuspendListingCommandEvent } from '@Contexts/Listings/Application/Commands/SuspendListing/SuspendListingCommandEvent';
+import { MoveListingToOrganisationCommandEvent } from '@Contexts/Listings/Application/Commands/MoveListingToOrganisation/MoveListingToOrganisationCommandEvent';
 import { GetListingQueryHandler } from '@Contexts/Listings/Application/Queries/GetListing/GetListingQueryHandler';
 import { GetMyListingsQueryHandler } from '@Contexts/Listings/Application/Queries/GetMyListings/GetMyListingsQueryHandler';
 import { GetNightlyPricesQueryHandler } from '@Contexts/Listings/Application/Queries/GetNightlyPrices/GetNightlyPricesQueryHandler';
@@ -275,6 +276,20 @@ export class FastifyListingController {
   }
 
   /** A listing that is not visible to the caller answers 404, the same as one that is not there. */
+  /** Accepted at once: the listing moves when the operation runs; a listing already in an organisation, or one the caller does not own, is its error. */
+  async moveToOrganisation(
+    req: FastifyRequest<{ Params: { id: string }; Body: { organisationId: string } }>,
+    reply: FastifyReply,
+  ) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const operation = req.executionContext.eventBus.publish(
+      MoveListingToOrganisationCommandEvent.set({ listingId: req.params.id, organisationId: req.body.organisationId }),
+      req.executionContext,
+    );
+    return reply.code(202).send({ operationId: operation.id });
+  }
+
   async get(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
     const result = await this.#module
       .getQuery(GetListingQueryHandler)

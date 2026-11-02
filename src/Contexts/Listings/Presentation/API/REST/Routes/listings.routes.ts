@@ -21,6 +21,7 @@ import {
   GetNightlyPricesQuerySchema,
   GetNightlyPricesResSchema,
   DraftListingBodySchema,
+  MoveListingToOrganisationBodySchema,
   DraftListingResSchema,
   GetListingResSchema,
   GetMyListingsResSchema,
@@ -133,6 +134,12 @@ export const listingRoutes = function (
     '/listings/:id/archive',
     { schema: { tags: ['listings'], response: ActionResSchema } },
     controller.archive.bind(controller),
+  );
+
+  fastify.post(
+    '/listings/:id/move-to-organisation',
+    { schema: { tags: ['listings'], body: MoveListingToOrganisationBodySchema, response: ActionResSchema } },
+    controller.moveToOrganisation.bind(controller),
   );
 
   fastify.post(

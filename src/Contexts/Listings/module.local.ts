@@ -42,6 +42,9 @@ import { SetArrivalDaysCommandEvent } from '@Contexts/Listings/Application/Comma
 import { SetArrivalDaysCommandHandler } from '@Contexts/Listings/Application/Commands/SetArrivalDays/SetArrivalDaysCommandHandler';
 import { SuspendListingCommandEvent } from '@Contexts/Listings/Application/Commands/SuspendListing/SuspendListingCommandEvent';
 import { SuspendListingCommandHandler } from '@Contexts/Listings/Application/Commands/SuspendListing/SuspendListingCommandHandler';
+import { MoveListingToOrganisationCommandEvent } from '@Contexts/Listings/Application/Commands/MoveListingToOrganisation/MoveListingToOrganisationCommandEvent';
+import { MoveListingToOrganisationCommandHandler } from '@Contexts/Listings/Application/Commands/MoveListingToOrganisation/MoveListingToOrganisationCommandHandler';
+import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborators';
 import { IHosts } from '@Contexts/Listings/Application/Ports/IHosts';
 import { IListingQueries } from '@Contexts/Listings/Domain/Listing/Ports/IListingQueries';
 import { GetListingQueryHandler } from '@Contexts/Listings/Application/Queries/GetListing/GetListingQueryHandler';
@@ -52,12 +55,14 @@ import { SqliteListings } from '@Contexts/Listings/Infrastructure/SqliteListings
 
 /**
  * The Listings context, wired to the database the application keeps its state in. `hosts` answers whether
- * an account is a host: the composition root gives the adapter over Accounts' read model (ADR 3). It returns
- * the module and the read model, which the composition root gives to Booking's search (ADR 4).
+ * an account is a host: the composition root gives the adapter over Accounts' read model (ADR 3). `collaborators`
+ * answers whether an account owns an organisation, for a move into it (ADR 26). It returns the module and the read
+ * model, which the composition root gives to Booking's search (ADR 4).
  */
 export function listingsWiring(
   database: SqliteDatabase,
   hosts: IHosts,
+  collaborators: ICollaborators,
 ): { module: Module; listingQueries: IListingQueries } {
   const listings = new SqliteListings(database);
   const listingQueries = new SqliteListingQueries(database);
@@ -87,6 +92,10 @@ export function listingsWiring(
       { event: DeclareHouseRulesCommandEvent, handlers: [new DeclareHouseRulesCommandHandler(listings)] },
       { event: LocateListingCommandEvent, handlers: [new LocateListingCommandHandler(listings)] },
       { event: ArchiveListingCommandEvent, handlers: [new ArchiveListingCommandHandler(listings)] },
+      {
+        event: MoveListingToOrganisationCommandEvent,
+        handlers: [new MoveListingToOrganisationCommandHandler(listings, collaborators)],
+      },
       { event: FavouriteListingCommandEvent, handlers: [new FavouriteListingCommandHandler(listings, favourites)] },
       { event: UnfavouriteListingCommandEvent, handlers: [new UnfavouriteListingCommandHandler(favourites)] },
     ],

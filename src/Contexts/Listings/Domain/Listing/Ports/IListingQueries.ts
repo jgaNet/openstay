@@ -48,4 +48,6 @@ export interface IListingQueries {
    * range is the caller's to have checked (a day to a later one).
    */
   findNightlyPrices(listingId: string, from: string, to: string): Promise<NightlyPrice[] | null>;
+  /** The ids of the listings an organisation holds, in the order they were created; none when it holds none. */
+  findIdsByOrganisation(organisationId: string): Promise<string[]>;
 }

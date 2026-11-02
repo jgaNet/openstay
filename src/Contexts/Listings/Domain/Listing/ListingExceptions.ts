@@ -329,6 +329,29 @@ export class UnknownWeekday extends Exception {
   }
 }
 
+/** A listing moves into an organisation only when the caller owns it: an organisation they do not own, or none, is refused alike. */
+export class NotYourOrganisation extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'NotYourOrganisation',
+      message: 'Only the owner of an organisation moves a listing into it',
+    });
+  }
+}
+
+/** A listing belongs to one organisation at most: one already in an organisation is refused a second. */
+export class ListingAlreadyInOrganisation extends Exception {
+  constructor(organisationId: string) {
+    super({
+      service: 'Listings',
+      type: 'ListingAlreadyInOrganisation',
+      message: 'The listing already belongs to an organisation',
+      context: { organisationId },
+    });
+  }
+}
+
 /** A bulk change names no listing at all: there is nothing to change, so the request is refused rather than done. */
 export class NoListingNamed extends Exception {
   constructor() {

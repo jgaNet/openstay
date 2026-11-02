@@ -5,10 +5,17 @@ import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDataba
 
 import { SignUpCommandEvent } from '@Contexts/Accounts/Application/Commands/SignUp/SignUpCommandEvent';
 import { SignUpCommandHandler } from '@Contexts/Accounts/Application/Commands/SignUp/SignUpCommandHandler';
+import { CreateOrganisationCommandEvent } from '@Contexts/Accounts/Application/Commands/CreateOrganisation/CreateOrganisationCommandEvent';
+import { CreateOrganisationCommandHandler } from '@Contexts/Accounts/Application/Commands/CreateOrganisation/CreateOrganisationCommandHandler';
 import { GetMyAccountQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyAccount/GetMyAccountQueryHandler';
+import { GetOrganisationQueryHandler } from '@Contexts/Accounts/Application/Queries/GetOrganisation/GetOrganisationQueryHandler';
+import { GetMyOrganisationsQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyOrganisations/GetMyOrganisationsQueryHandler';
 import { SignInQueryHandler } from '@Contexts/Accounts/Application/Queries/SignIn/SignInQueryHandler';
+import { IOrganisationListings } from '@Contexts/Accounts/Application/Ports/IOrganisationListings';
 import { SqliteAccountQueries } from '@Contexts/Accounts/Infrastructure/SqliteAccountQueries';
 import { SqliteAccounts } from '@Contexts/Accounts/Infrastructure/SqliteAccounts';
+import { SqliteOrganisationQueries } from '@Contexts/Accounts/Infrastructure/SqliteOrganisationQueries';
+import { SqliteOrganisations } from '@Contexts/Accounts/Infrastructure/SqliteOrganisations';
 import { ScryptPasswordHasher } from '@Contexts/Accounts/Infrastructure/ScryptPasswordHasher';
 import { HmacTokens } from '@Contexts/Accounts/Infrastructure/HmacTokens';
 import { bearerAuthenticator } from '@Contexts/Accounts/Presentation/API/REST/authenticate';
@@ -16,19 +23,33 @@ import { bearerAuthenticator } from '@Contexts/Accounts/Presentation/API/REST/au
 /**
  * The Accounts context, wired to the database the application keeps its state in. The signing key
  * is made on the first start and kept there, so the tokens issued before a restart still hold.
- * `authenticate` is what the transport calls to say who is signed in.
+ * `authenticate` is what the transport calls to say who is signed in. `organisationListings` answers which
+ * listings an organisation holds: the composition root gives the adapter over Listings' read model (ADR 26).
  */
-export function accountsWiring(database: SqliteDatabase) {
+export function accountsWiring(database: SqliteDatabase, organisationListings: IOrganisationListings) {
   const accounts = new SqliteAccounts(database);
   const accountQueries = new SqliteAccountQueries(database);
+  const organisations = new SqliteOrganisations(database);
+  const organisationQueries = new SqliteOrganisationQueries(database);
   const hasher = new ScryptPasswordHasher();
   const tokens = new HmacTokens(database.setting('accounts.token-key', () => randomBytes(32).toString('hex')));
 
   const module = new Module({
     name: 'Accounts',
-    commands: [{ event: SignUpCommandEvent, handlers: [new SignUpCommandHandler(accounts, hasher)] }],
-    queries: [new GetMyAccountQueryHandler(accountQueries), new SignInQueryHandler(accountQueries, hasher, tokens)],
+    commands: [
+      { event: SignUpCommandEvent, handlers: [new SignUpCommandHandler(accounts, hasher)] },
+      {
+        event: CreateOrganisationCommandEvent,
+        handlers: [new CreateOrganisationCommandHandler(organisations, accountQueries)],
+      },
+    ],
+    queries: [
+      new GetMyAccountQueryHandler(accountQueries),
+      new SignInQueryHandler(accountQueries, hasher, tokens),
+      new GetOrganisationQueryHandler(organisationQueries, organisationListings),
+      new GetMyOrganisationsQueryHandler(organisationQueries, organisationListings),
+    ],
   });
 
-  return { module, authenticate: bearerAuthenticator(tokens), accountQueries };
+  return { module, authenticate: bearerAuthenticator(tokens), accountQueries, organisationQueries };
 }

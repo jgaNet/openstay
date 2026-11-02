@@ -22,6 +22,13 @@ export const DraftListingBodySchema = {
 
 export const DescribeListingBodySchema = DraftListingBodySchema;
 
+/** The shape only: the organisation is an id, which is the domain's to refuse when the caller does not own it. */
+export const MoveListingToOrganisationBodySchema = {
+  type: 'object',
+  required: ['organisationId'],
+  properties: { organisationId: { type: 'string' } },
+} as const;
+
 /** The shape only: the values (1 to 365, the shortest not above the longest) are the domain's to refuse. */
 export const SetStayLimitsBodySchema = {
   type: 'object',
@@ -205,6 +212,7 @@ const ListingProperties = {
   discounts: DiscountsSchema,
   bookingWindow: BookingWindowSchema,
   arrivalDays: ArrivalDaysSchema,
+  organisationId: { type: ['string', 'null'] },
 } as const;
 
 const ListingSchema = {

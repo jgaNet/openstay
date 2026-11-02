@@ -3,6 +3,7 @@ import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 import { ArrivalDays } from './ArrivalDays';
 import { ListingDescription } from './ListingDescription';
 import {
+  ListingAlreadyInOrganisation,
   ListingIsArchived,
   ListingCannotBePublished,
   ListingCannotBeSuspended,
@@ -22,6 +23,7 @@ import {
   ListingDescribedEvent,
   ListingDraftedEvent,
   ListingLocatedEvent,
+  ListingMovedToOrganisationEvent,
   ListingPublishedEvent,
   ArrivalDaysSetEvent,
   BookingWindowSetEvent,
@@ -77,6 +79,8 @@ export interface ListingSnapshot {
   bookingWindow: { minNoticeDays: number; maxAdvanceDays: number };
   /** The weekdays a stay may start on and may end on; every day until the host sets them. */
   arrivalDays: { checkInDays: string[]; checkOutDays: string[] };
+  /** The organisation the listing belongs to, or `null` while it belongs to none: a listing belongs to one at most. */
+  organisationId: string | null;
   /** As stored: validated by `fromSnapshot`, never trusted. */
   version: number;
 }
@@ -101,6 +105,7 @@ export class Listing extends AggregateRoot {
   #discounts: Discounts;
   #bookingWindow: BookingWindow;
   #arrivalDays: ArrivalDays;
+  #organisationId: Id | null;
 
   private constructor(
     id: Id,
@@ -118,9 +123,11 @@ export class Listing extends AggregateRoot {
     discounts: Discounts,
     bookingWindow: BookingWindow,
     arrivalDays: ArrivalDays,
+    organisationId: Id | null,
     version: number,
   ) {
     super(id, version);
+    this.#organisationId = organisationId;
     this.#discounts = discounts;
     this.#bookingWindow = bookingWindow;
     this.#arrivalDays = arrivalDays;
@@ -155,6 +162,7 @@ export class Listing extends AggregateRoot {
       Discounts.unset(),
       BookingWindow.unset(),
       ArrivalDays.unset(),
+      null,
       0,
     );
     listing.record(ListingDraftedEvent.set({ listingId: listing._id.value, hostId: hostId.value }));
@@ -220,6 +228,7 @@ export class Listing extends AggregateRoot {
       discounts.data,
       bookingWindow.data,
       arrivalDays.data,
+      snapshot.organisationId ? new Id(snapshot.organisationId) : null,
       snapshot.version,
     );
   }
@@ -274,6 +283,10 @@ export class Listing extends AggregateRoot {
 
   get bookingWindow(): BookingWindow {
     return this.#bookingWindow;
+  }
+
+  get organisationId(): Id | null {
+    return this.#organisationId;
   }
 
   get arrivalDays(): ArrivalDays {
@@ -455,6 +468,20 @@ export class Listing extends AggregateRoot {
     return Result.ok();
   }
 
+  /** The host moves the listing into an organisation, once: a listing belongs to one organisation at most, and an archived one changes no more. */
+  moveToOrganisation(by: Id, organisationId: Id): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+    if (this.#organisationId) return Result.fail(new ListingAlreadyInOrganisation(this.#organisationId.value));
+
+    this.#organisationId = organisationId;
+    this.record(
+      ListingMovedToOrganisationEvent.set({ listingId: this._id.value, organisationId: organisationId.value }),
+    );
+    return Result.ok();
+  }
+
   /** Archiving is possible from any state, and an archived listing changes no more. */
   archive(by: Id): IResult<undefined> {
     const owned = this.ownedBy(by);
@@ -499,6 +526,7 @@ export class Listing extends AggregateRoot {
         checkInDays: this.#arrivalDays.checkInDays,
         checkOutDays: this.#arrivalDays.checkOutDays,
       },
+      organisationId: this.#organisationId?.value ?? null,
       version: this.version,
     };
   }

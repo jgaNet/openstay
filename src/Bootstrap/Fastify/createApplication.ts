@@ -7,11 +7,15 @@ import { SqliteUnitOfWork } from '@Architecture/Infrastructure/Sqlite/SqliteUnit
 import { trackerWiring } from '@Contexts/Tracker/module.local';
 import { accountsWiring } from '@Contexts/Accounts/module.local';
 import { listingsWiring } from '@Contexts/Listings/module.local';
+import { SqliteListingQueries } from '@Contexts/Listings/Infrastructure/SqliteListingQueries';
 import { bookingWiring } from '@Contexts/Booking/module.local';
 import { notificationsWiring } from '@Contexts/Notifications/module.local';
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
 import { accountRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/accounts.routes';
+import { organisationRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/organisations.routes';
+import { ListingsOfOrganisations } from '@Contexts/Accounts/Infrastructure/ListingsOfOrganisations';
 import { AccountsHosts } from '@Contexts/Listings/Infrastructure/AccountsHosts';
+import { AccountsCollaborators } from '@Contexts/Listings/Infrastructure/AccountsCollaborators';
 import { listingRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes/listings.routes';
 import { favouriteRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes/favourites.routes';
 import { ListingsTerms } from '@Contexts/Booking/Infrastructure/ListingsTerms';
@@ -76,8 +80,14 @@ export async function createApplication({
 } = {}): Promise<FastifyApplication> {
   const database = new SqliteDatabase(databasePath);
   const tracker = trackerWiring(database);
-  const accounts = accountsWiring(database);
-  const listings = listingsWiring(database, new AccountsHosts(accounts.accountQueries));
+  // Accounts asks Listings which listings an organisation holds, over Listings' read model; Listings asks Accounts whether
+  // the caller owns an organisation, over Accounts' read model. Each read model is stateless over the one database (ADR 26).
+  const accounts = accountsWiring(database, new ListingsOfOrganisations(new SqliteListingQueries(database)));
+  const listings = listingsWiring(
+    database,
+    new AccountsHosts(accounts.accountQueries),
+    new AccountsCollaborators(accounts.organisationQueries),
+  );
   const booking = bookingWiring(
     database,
     new ListingsTerms(listings.listingQueries),
@@ -105,7 +115,8 @@ export async function createApplication({
     .registerModule(listings.module)
     .registerModule(booking)
     .registerRoutes('/operations', operationRoutes, { operationsModule: tracker.module })
-    .registerRoutes('/accounts', accountRoutes, { accountsModule: accounts.module })
+    .registerRoutes('/', accountRoutes, { accountsModule: accounts.module })
+    .registerRoutes('/', organisationRoutes, { accountsModule: accounts.module })
     .registerRoutes('/', listingRoutes, { listingsModule: listings.module })
     .registerRoutes('/', favouriteRoutes, { listingsModule: listings.module })
     .registerRoutes('/', searchRoutes, { bookingModule: booking })

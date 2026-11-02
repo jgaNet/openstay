@@ -37,6 +37,7 @@ type Row = {
   max_advance_days: number;
   check_in_days_json: string;
   check_out_days_json: string;
+  organisation_id: string | null;
 };
 
 /** The listings' read models, read from the table the aggregates are saved to. Created by SqliteListings. */
@@ -46,6 +47,13 @@ export class SqliteListingQueries implements IListingQueries {
   async findView(id: string): Promise<ListingView | null> {
     const row = this.database.connection.prepare('SELECT * FROM listings WHERE id = ?').get(id) as Row | undefined;
     return row ? toView(row) : null;
+  }
+
+  async findIdsByOrganisation(organisationId: string): Promise<string[]> {
+    const rows = this.database.connection
+      .prepare('SELECT id FROM listings WHERE organisation_id = ? ORDER BY seq')
+      .all(organisationId) as { id: string }[];
+    return rows.map(row => row.id);
   }
 
   async findNightlyPrices(listingId: string, from: string, to: string): Promise<NightlyPrice[] | null> {
@@ -129,6 +137,7 @@ function toView(row: Row): ListingView {
       checkInDays: JSON.parse(row.check_in_days_json) as string[],
       checkOutDays: JSON.parse(row.check_out_days_json) as string[],
     },
+    organisationId: row.organisation_id,
   };
 }
 

@@ -11,6 +11,7 @@ import {
   SignUpResSchema,
 } from '@Contexts/Accounts/Presentation/API/REST/Routes/accounts.routes.schema';
 
+/** Mounted from the root, with full paths, as Listings' and Booking's are (ADR 16, ADR 26). */
 export const accountRoutes = function (
   fastify: FastifyInstance,
   { accountsModule }: { accountsModule: Module },
@@ -19,19 +20,19 @@ export const accountRoutes = function (
   const controller = new FastifyAccountController({ module: accountsModule });
 
   fastify.post(
-    '/',
+    '/accounts',
     { schema: { tags: ['accounts'], body: SignUpBodySchema, response: SignUpResSchema } },
     controller.signUp.bind(controller),
   );
 
   fastify.post(
-    '/login',
+    '/accounts/login',
     { schema: { tags: ['accounts'], body: SignInBodySchema, response: SignInResSchema } },
     controller.signIn.bind(controller),
   );
 
   fastify.get(
-    '/me',
+    '/accounts/me',
     { schema: { tags: ['accounts'], response: GetMyAccountResSchema } },
     controller.getMyAccount.bind(controller),
   );
