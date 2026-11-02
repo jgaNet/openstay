@@ -46,7 +46,7 @@ export class HostDashboard {
            (SELECT COUNT(*) FROM blocked_nights n
              WHERE n.listing_id = l.id AND n.night >= ? AND n.night < ?) AS blocked,
            (SELECT COUNT(*) FROM booked_nights n JOIN bookings k ON k.id = n.booking_id
-             WHERE n.listing_id = l.id AND n.night >= ? AND n.night < ? AND k.status = 'confirmed'
+             WHERE n.listing_id = l.id AND n.night >= ? AND n.night < ? AND k.id IN (SELECT id FROM live_confirmed)
                AND NOT EXISTS (SELECT 1 FROM blocked_nights b WHERE b.listing_id = n.listing_id AND b.night = n.night)
            ) AS booked
          FROM listings l

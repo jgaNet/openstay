@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { DEFAULT_ARRIVAL_DAYS } from './listings/arrival-days';
 import { DEFAULT_HOUSE_RULES } from './listings/house-rules';
 import { cityKey } from './listings/listings';
+import { DEFAULT_PAYMENT_TTL_SECONDS } from './payments/booking-payments';
 
 /** The house rules as a column holds them until a host declares some: the defaults, as JSON (which has no quote marks). */
 const DEFAULT_HOUSE_RULES_JSON = JSON.stringify(DEFAULT_HOUSE_RULES);
@@ -18,9 +19,11 @@ function addColumnIfMissing(database: DatabaseSync, table: string, column: strin
 
 /**
  * Opens the SQLite database at `path` (or `:memory:`) and makes sure its tables exist. Every write
- * is committed when its statement finishes, so a server stopped abruptly keeps what it answered.
+ * is committed when its statement finishes, so a server stopped abruptly keeps what it answered. A confirmed
+ * booking is due its payment `paymentTtlSeconds` after its confirmation, which is what its rows are given when
+ * they are written without one (see `payment_due_at`).
  */
-export function openDatabase(path: string): DatabaseSync {
+export function openDatabase(path: string, paymentTtlSeconds = DEFAULT_PAYMENT_TTL_SECONDS): DatabaseSync {
   const database = new DatabaseSync(path);
   // Several servers may share the file: a server that finds it locked waits up to 5 seconds rather than failing.
   database.exec('PRAGMA busy_timeout = 5000;');
@@ -209,6 +212,19 @@ export function openDatabase(path: string): DatabaseSync {
       type TEXT NOT NULL,
       received_at TEXT NOT NULL
     );
+    -- A refund of the whole of a payment made after its booking lapsed, asked of the provider with the booking as its
+    -- reference. Its status is opening (not yet answered with its id), pending (under way at the provider), succeeded or
+    -- failed. A payment has at most one live refund (opening, pending or succeeded); a failed one leaves the way to ask again.
+    CREATE TABLE IF NOT EXISTS refunds (
+      id TEXT PRIMARY KEY,
+      payment_id TEXT NOT NULL REFERENCES payments(id),
+      booking_id TEXT NOT NULL REFERENCES bookings(id),
+      provider_id TEXT UNIQUE,
+      amount INTEGER NOT NULL,
+      status TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS refunds_by_payment ON refunds (payment_id);
     -- Dropped and made again, so a database made before requires_action was a status keeps the same rule as a new one.
     DROP INDEX IF EXISTS payments_one_live_per_booking;
     CREATE UNIQUE INDEX payments_one_live_per_booking ON payments (booking_id)
@@ -234,6 +250,8 @@ export function openDatabase(path: string): DatabaseSync {
   addColumnIfMissing(database, 'bookings', 'cancelled_by', 'TEXT');
   addColumnIfMissing(database, 'bookings', 'cancelled_at', 'TEXT');
   addColumnIfMissing(database, 'bookings', 'refundable', 'INTEGER');
+  // When a confirmed booking's payment is due: PAYMENT_TTL_SECONDS after its confirmation. NULL while it is a request or declined.
+  addColumnIfMissing(database, 'bookings', 'payment_due_at', 'TEXT');
   // A listing's amenities (a JSON list, none until declared) and house rules (JSON, the defaults until declared).
   addColumnIfMissing(database, 'listings', 'amenities', "TEXT NOT NULL DEFAULT '[]'");
   addColumnIfMissing(database, 'listings', 'house_rules', `TEXT NOT NULL DEFAULT '${DEFAULT_HOUSE_RULES_JSON}'`);
@@ -285,11 +303,19 @@ export function openDatabase(path: string): DatabaseSync {
     DROP VIEW IF EXISTS unavailable_nights;
     DROP VIEW IF EXISTS held_nights_now;
     DROP VIEW IF EXISTS taken_nights;
+    DROP VIEW IF EXISTS live_confirmed;
+    -- The confirmed bookings that still hold their nights: not one whose payment is overdue and unpaid, which has lapsed
+    -- (or will, at the next run). A payment that succeeded holds them whatever its deadline.
+    CREATE VIEW live_confirmed AS
+      SELECT id FROM bookings
+       WHERE status = 'confirmed'
+         AND (payment_due_at IS NULL OR payment_due_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+              OR EXISTS (SELECT 1 FROM payments p WHERE p.booking_id = bookings.id AND p.status = 'succeeded'));
     CREATE VIEW taken_nights AS
       SELECT listing_id, night FROM blocked_nights
       UNION
       SELECT b.listing_id, b.night FROM booked_nights b JOIN bookings k ON k.id = b.booking_id
-       WHERE k.status = 'confirmed'
+       WHERE k.id IN (SELECT id FROM live_confirmed)
           OR (k.status = 'requested' AND k.expires_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
     CREATE VIEW held_nights_now AS
       SELECT n.listing_id, n.night, h.traveller_id FROM held_nights n JOIN holds h ON h.id = n.hold_id
@@ -328,5 +354,20 @@ export function openDatabase(path: string): DatabaseSync {
        AND h.seq = (SELECT MAX(seq) FROM booking_history WHERE booking_id = b.id AND status = 'changed')
        AND NOT EXISTS (SELECT 1 FROM booking_conditions c WHERE c.booking_id = b.id AND c.version = 2);
   `);
+
+  // A booking confirmed before payment deadlines were kept is due its payment `paymentTtlSeconds` after the time it was
+  // confirmed: its history's `confirmed` step, or when it was made when no such step is kept.
+  const undated = database
+    .prepare(
+      `SELECT b.id, COALESCE((SELECT MIN(h.at) FROM booking_history h
+                               WHERE h.booking_id = b.id AND h.status = 'confirmed'), b.created_at) AS confirmed_at
+         FROM bookings b
+        WHERE b.payment_due_at IS NULL AND b.status IN ('confirmed', 'cancelled')`,
+    )
+    .all() as unknown as { id: string; confirmed_at: string }[];
+  const dueAt = database.prepare('UPDATE bookings SET payment_due_at = ? WHERE id = ?');
+  for (const row of undated) {
+    dueAt.run(new Date(Date.parse(row.confirmed_at) + paymentTtlSeconds * 1000).toISOString(), row.id);
+  }
   return database;
 }

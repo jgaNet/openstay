@@ -196,7 +196,7 @@ describe('a webhook delivered twice', () => {
     const read = (await (await send(app, 'GET', `/bookings/${id}`, undefined, guest.token)).json()) as {
       payment: { status: string; fee: number };
     };
-    expect(read.payment).toEqual({ status: 'paid', amount: expect.any(Number), fee: 40 });
+    expect(read.payment).toEqual({ status: 'paid', amount: expect.any(Number), fee: 40, dueBy: expect.any(String) });
   });
 });
 

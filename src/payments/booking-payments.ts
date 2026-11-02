@@ -1,9 +1,21 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Booking, Bookings } from '../bookings/bookings';
+import { lapseUnpaid } from '../bookings/expiry';
 import { Refusal } from '../errors';
 import { inTransaction } from '../transactions';
 import { PaymentProvider } from './provider';
+
+/** The seconds a confirmed booking's payment is due after its confirmation, until the application says otherwise: an hour. */
+export const DEFAULT_PAYMENT_TTL_SECONDS = 3600;
+
+/** Checks how long a booking has to be paid: a whole number of seconds, at least 1. Returns it. */
+export function checkPaymentTtl(seconds: number): number {
+  if (!Number.isSafeInteger(seconds) || seconds < 1) {
+    throw new Error('PAYMENT_TTL_SECONDS is a whole number of seconds, at least 1');
+  }
+  return seconds;
+}
 
 /**
  * The statuses a booking's payment reads as: `due` until it is paid, `pending` while a payment is under way, `requires_action`
@@ -15,12 +27,14 @@ export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 /**
  * A booking's payment as its readers see it: its status, the amount (the booking's total, cents), and the fee the provider
  * took for the payment, which is 0 until it is paid. While it `requires_action`, it also carries the `actionUrl` the provider
- * gave, where the traveller acts.
+ * gave, where the traveller acts. `dueBy` is the time the booking's payment is due: `PAYMENT_TTL_SECONDS` after the booking was
+ * confirmed. A booking unpaid past it lapses (see `lapseUnpaid`).
  */
 export interface BookingPayment {
   status: PaymentStatus;
   amount: number;
   fee: number;
+  dueBy: string;
   actionUrl?: string;
 }
 
@@ -82,24 +96,35 @@ export class BookingPayments {
 
   /**
    * The payment of a booking as its reader sees it: `null` for a booking that owes nothing (a request waiting for its host,
-   * or one declined or expired, or one cancelled before it was paid). Otherwise `due` for the booking's total, `pending` while
-   * a payment is under way, or `paid` with the fee the provider took.
+   * or one declined or expired, or one cancelled before it was paid, or one lapsed unpaid). Otherwise `due` for the booking's
+   * total, `pending` while a payment is under way, or `paid` with the fee the provider took. Each carries its `dueBy`.
    */
   of(booking: Booking): BookingPayment | null {
+    const dueBy = this.dueBy(booking.id);
+    if (dueBy === undefined) {
+      return null;
+    }
     const row = this.latest(booking.id);
     if (row?.status === 'succeeded') {
-      return { status: 'paid', amount: row.amount, fee: row.fee };
+      return { status: 'paid', amount: row.amount, fee: row.fee, dueBy };
     }
     if (row?.status === 'pending') {
-      return { status: 'pending', amount: row.amount, fee: 0 };
+      return { status: 'pending', amount: row.amount, fee: 0, dueBy };
     }
     if (row?.status === 'requires_action') {
-      return { status: 'requires_action', amount: row.amount, fee: 0, actionUrl: row.action_url! };
+      return { status: 'requires_action', amount: row.amount, fee: 0, dueBy, actionUrl: row.action_url! };
     }
     if (booking.status !== 'confirmed') {
       return null;
     }
-    return { status: 'due', amount: booking.total, fee: 0 };
+    return { status: 'due', amount: booking.total, fee: 0, dueBy };
+  }
+
+  /** When the booking's payment is due, or `undefined` when the booking was never confirmed. */
+  private dueBy(bookingId: string): string | undefined {
+    const row = this.database.prepare('SELECT payment_due_at FROM bookings WHERE id = ?').get(bookingId) as unknown as
+      { payment_due_at: string | null } | undefined;
+    return row?.payment_due_at ?? undefined;
   }
 
   /**
@@ -204,6 +229,9 @@ export class BookingPayments {
    * not hold is left alone.
    */
   applySucceeded(providerPaymentId: string, fee: number): void {
+    // A payment that succeeds once its booking's deadline has passed is paid too late: the booking lapses first, and stays
+    // lapsed, so the payment is one to refund (see `Refunds`). Called inside the webhook's transaction.
+    lapseUnpaid(this.database, Date.now());
     this.database
       .prepare(
         "UPDATE payments SET status = 'succeeded', fee = ? WHERE provider_id = ? AND status IN ('pending', 'requires_action')",

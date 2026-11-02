@@ -20,9 +20,13 @@ import { checkQuoteTtl, DEFAULT_QUOTE_TTL_SECONDS, Quotes } from './quotes/quote
 import { quoteRoutes } from './quotes/routes';
 import { checkPaymentProviderUrl, PaymentProvider } from './payments/provider';
 import { PayoutAccounts } from './payments/payout-accounts';
-import { BookingPayments } from './payments/booking-payments';
+import { BookingPayments, checkPaymentTtl, DEFAULT_PAYMENT_TTL_SECONDS } from './payments/booking-payments';
 import { paymentWebhookRoutes, payoutAccountRoutes } from './payments/routes';
+import { Refunds } from './payments/refunds';
 import { WebhookEvents } from './payments/webhook-events';
+import { lapseUnpaid } from './bookings/expiry';
+import { inTransaction } from './transactions';
+import { checkJobsInterval, DEFAULT_JOBS_INTERVAL_SECONDS, Jobs } from './jobs';
 
 /** The running application: what the server entry point and the tests start and stop. */
 export interface Application {
@@ -43,7 +47,10 @@ export interface Application {
  * A hold keeps its nights for `holdTtlSeconds` (`HOLD_TTL_SECONDS` by default, 900) unless it is released or used first.
  * The payment provider is at `paymentProviderUrl` (`PAYMENT_PROVIDER_URL`), called with `paymentProviderKey` (`PAYMENT_PROVIDER_KEY`,
  * required with the URL). Its webhooks are checked with `paymentWebhookSecret` (`PAYMENT_WEBHOOK_SECRET`). Without a URL the
- * application starts, and what needs the provider is refused.
+ * application starts, and what needs the provider is refused. A confirmed booking is due its payment `paymentTtlSeconds`
+ * after its confirmation (`PAYMENT_TTL_SECONDS` by default, 3600); one still unpaid then lapses, and a payment that succeeds
+ * for it afterwards is refunded in full. The work nobody asks for (lapses, and the refunds) runs when the application starts
+ * and then every `jobsIntervalSeconds` (`JOBS_INTERVAL_SECONDS` by default, 60), and at once after a provider webhook.
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
@@ -56,6 +63,8 @@ export async function createApplication({
   paymentProviderUrl = process.env.PAYMENT_PROVIDER_URL || undefined,
   paymentProviderKey = process.env.PAYMENT_PROVIDER_KEY || undefined,
   paymentWebhookSecret = process.env.PAYMENT_WEBHOOK_SECRET || undefined,
+  paymentTtlSeconds = Number(process.env.PAYMENT_TTL_SECONDS || DEFAULT_PAYMENT_TTL_SECONDS),
+  jobsIntervalSeconds = Number(process.env.JOBS_INTERVAL_SECONDS || DEFAULT_JOBS_INTERVAL_SECONDS),
 }: {
   apiPrefix?: string;
   port?: number;
@@ -67,12 +76,16 @@ export async function createApplication({
   paymentProviderUrl?: string;
   paymentProviderKey?: string;
   paymentWebhookSecret?: string;
+  paymentTtlSeconds?: number;
+  jobsIntervalSeconds?: number;
 } = {}): Promise<Application> {
   // Body fields keep their JSON types: a number sent where a string is due is refused, not converted.
   const server = Fastify({ ajv: { customOptions: { coerceTypes: false } } });
   checkQuoteTtl(quoteTtlSeconds);
   checkBookingRequestTtl(bookingRequestTtlSeconds);
   checkHoldTtl(holdTtlSeconds);
+  checkPaymentTtl(paymentTtlSeconds);
+  checkJobsInterval(jobsIntervalSeconds);
   if (notifyUrl !== undefined) {
     checkNotifyUrl(notifyUrl);
   }
@@ -82,13 +95,13 @@ export async function createApplication({
       throw new Error('PAYMENT_PROVIDER_KEY is needed with PAYMENT_PROVIDER_URL');
     }
   }
-  const database = openDatabase(databasePath);
+  const database = openDatabase(databasePath, paymentTtlSeconds);
 
   const accounts = new Accounts(database);
   const listings = new Listings(database);
   const quotes = new Quotes(database, listings, quoteTtlSeconds);
   const notices = new Notices(database, notifyUrl);
-  const bookings = new Bookings(database, listings, quotes, notices, bookingRequestTtlSeconds);
+  const bookings = new Bookings(database, listings, quotes, notices, bookingRequestTtlSeconds, paymentTtlSeconds);
   const favourites = new Favourites(database, listings);
   const holds = new Holds(database, listings, holdTtlSeconds);
   const dashboard = new HostDashboard(database, bookings);
@@ -100,8 +113,19 @@ export async function createApplication({
       ? undefined
       : new PaymentProvider(paymentProviderUrl, paymentProviderKey);
   const bookingPayments = new BookingPayments(database, bookings, provider);
-  // Senders finish before the database closes, so no notice is written to a closed database.
+  const refunds = new Refunds(database, provider);
+  // The background work: lapses, then the refunds. A run that fails is logged, and the next run still happens.
+  const jobs = new Jobs(
+    async () => {
+      inTransaction(database, () => lapseUnpaid(database, Date.now()), 'IMMEDIATE');
+      await refunds.send();
+    },
+    jobsIntervalSeconds,
+    error => server.log.error(error),
+  );
+  // Senders and the background work finish before the database closes, so nothing is written to a closed database.
   server.addHook('onClose', async () => {
+    await jobs.stop();
     await notices.stop();
     database.close();
   });
@@ -120,8 +144,10 @@ export async function createApplication({
       await routes.register(paymentWebhookRoutes, {
         payoutAccounts,
         bookingPayments,
+        refunds,
         webhookEvents,
         webhookSecret: paymentWebhookSecret,
+        afterChange: () => jobs.nudge(),
       });
     },
     { prefix: `/${apiPrefix}` },
@@ -138,6 +164,7 @@ export async function createApplication({
       address = await server.listen({ port: listenOn, host: '127.0.0.1' });
       // Notices a previous run recorded and never saw accepted are sent again now.
       notices.resume();
+      jobs.start();
     },
     async stop() {
       await server.close();

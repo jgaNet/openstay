@@ -21,6 +21,11 @@ export interface ProviderPayment {
   payUrl: string;
 }
 
+/** A refund as the provider answers its creation: its id there. */
+export interface ProviderRefund {
+  id: string;
+}
+
 /** The longest the provider may take to answer one request, in milliseconds. */
 const PROVIDER_TIMEOUT_MS = 10_000;
 
@@ -73,6 +78,21 @@ export class PaymentProvider {
     return paymentOf(answer);
   }
 
+  /**
+   * Asks the provider to refund `amount` (cents) of its payment `payment` (the provider's id), with `reference` (the booking's
+   * id). The `idempotencyKey` is sent with it, so asking again with the same key gives the refund the first answer made, and
+   * never a second refund. A refund the provider refuses (for an amount over what is left to refund, say) is unavailable.
+   */
+  async createRefund(
+    payment: string,
+    amount: number,
+    reference: string,
+    idempotencyKey: string,
+  ): Promise<ProviderRefund> {
+    const answer = await this.call('POST', '/refunds', { payment, amount, reference }, idempotencyKey);
+    return refundOf(answer);
+  }
+
   private async call(method: string, path: string, body: unknown, idempotencyKey?: string): Promise<unknown> {
     const headers: Record<string, string> = { authorization: `Bearer ${this.key}`, accept: 'application/json' };
     if (body !== undefined) headers['content-type'] = 'application/json';
@@ -122,4 +142,13 @@ function paymentOf(value: unknown): ProviderPayment {
     throw new Refusal(503, UNAVAILABLE);
   }
   return { id: answer.id, payUrl: answer.payUrl };
+}
+
+/** Reads a refund out of the provider's answer. Anything the API does not say is unavailable, not stored. */
+function refundOf(value: unknown): ProviderRefund {
+  const answer = value as Partial<Record<keyof ProviderRefund, unknown>> | null;
+  if (typeof answer !== 'object' || answer === null || typeof answer.id !== 'string') {
+    throw new Refusal(503, UNAVAILABLE);
+  }
+  return { id: answer.id };
 }

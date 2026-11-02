@@ -16,6 +16,15 @@ export interface FakePayment {
   payUrl: string;
 }
 
+/** A refund the fake provider holds: the payment it refunds, what was asked for, its status there, and the booking it is for. */
+export interface FakeRefund {
+  id: string;
+  payment: string;
+  amount: number;
+  reference: string;
+  status: string;
+}
+
 /** One request the provider received: its method, path, headers and parsed body. */
 export interface ReceivedRequest {
   method: string;
@@ -42,6 +51,7 @@ export interface FakeProvider {
   readonly requests: ReceivedRequest[];
   readonly accounts: Map<string, FakeAccount>;
   readonly payments: Map<string, FakePayment>;
+  readonly refunds: Map<string, FakeRefund>;
   mode: ProviderMode;
   setStatus(id: string, status: string): void;
   close(): Promise<void>;
@@ -51,9 +61,11 @@ export async function startFakeProvider(key: string): Promise<FakeProvider> {
   const requests: ReceivedRequest[] = [];
   const accounts = new Map<string, FakeAccount>();
   const payments = new Map<string, FakePayment>();
+  const refunds = new Map<string, FakeRefund>();
   const answers = new Map<string, { code: number; body: unknown }>();
   let opened = 0;
   let paid = 0;
+  let refunded = 0;
   const provider: { mode: ProviderMode } = { mode: 'ok' };
 
   const server: Server = createServer((request, response) => {
@@ -81,7 +93,10 @@ export async function startFakeProvider(key: string): Promise<FakeProvider> {
       return send(401, { message: 'the key is wrong' });
     }
     const idempotencyKey = request.headers['idempotency-key'];
-    if (request.method === 'POST' && (request.url === '/accounts' || request.url === '/payments')) {
+    if (
+      request.method === 'POST' &&
+      (request.url === '/accounts' || request.url === '/payments' || request.url === '/refunds')
+    ) {
       if (typeof idempotencyKey === 'string' && answers.has(idempotencyKey)) {
         const first = answers.get(idempotencyKey)!;
         return send(first.code, first.body);
@@ -92,7 +107,7 @@ export async function startFakeProvider(key: string): Promise<FakeProvider> {
       if (provider.mode === 'malformed') {
         return send(201, { id: 'malformed' });
       }
-      const asked = JSON.parse(text) as { reference: string; amount?: number };
+      const asked = JSON.parse(text) as { reference: string; amount?: number; payment?: string };
       let answered: { code: number; body: unknown };
       if (request.url === '/accounts') {
         opened += 1;
@@ -105,6 +120,28 @@ export async function startFakeProvider(key: string): Promise<FakeProvider> {
         };
         accounts.set(id, account);
         answered = { code: 201, body: account };
+      } else if (request.url === '/refunds') {
+        const payment = payments.get(asked.payment ?? '');
+        if (payment === undefined) {
+          return send(404, { message: 'no such payment' });
+        }
+        // What is left to refund is the payment less every refund not failed.
+        const refundedSoFar = [...refunds.values()]
+          .filter(refund => refund.payment === payment.id && refund.status !== 'failed')
+          .reduce((sum, refund) => sum + refund.amount, 0);
+        if ((asked.amount ?? 0) > payment.amount - refundedSoFar) {
+          return send(400, { message: 'the amount exceeds what is left to refund' });
+        }
+        refunded += 1;
+        const refund: FakeRefund = {
+          id: `re_${refunded}`,
+          payment: payment.id,
+          amount: asked.amount ?? 0,
+          reference: asked.reference,
+          status: 'pending',
+        };
+        refunds.set(refund.id, refund);
+        answered = { code: 201, body: refund };
       } else {
         paid += 1;
         const id = `pay_${paid}`;
@@ -141,6 +178,7 @@ export async function startFakeProvider(key: string): Promise<FakeProvider> {
     requests,
     accounts,
     payments,
+    refunds,
     get mode() {
       return provider.mode;
     },

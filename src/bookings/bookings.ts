@@ -11,17 +11,18 @@ import { inTransaction } from '../transactions';
 import { Canceller, refundableOf } from './cancellation';
 import { expireHolds } from '../holds/expiry';
 import { useUpHolds } from '../holds/holds';
-import { expireRequests } from './expiry';
+import { expireRequests, lapseUnpaid } from './expiry';
 import { historyOf, HistoryEntry, recordStatus } from './history';
 import { Conditions, conditionsOf, recordConditions } from './conditions';
-import { abandonAsked, paymentStarted } from '../payments/booking-payments';
+import { abandonAsked, DEFAULT_PAYMENT_TTL_SECONDS, paymentStarted } from '../payments/booking-payments';
 
 /**
  * `requested` waits for the host to accept or decline; `confirmed` is a stay the host accepted, or booked at once;
  * `declined` is a request the host refused; `expired` is a request the host did not decide in time; `cancelled` is a
- * confirmed stay cancelled by its traveller or its host.
+ * confirmed stay cancelled by its traveller or its host; `lapsed` is a confirmed stay its traveller did not pay for by
+ * its payment deadline.
  */
-export const BOOKING_STATUSES = ['requested', 'confirmed', 'declined', 'expired', 'cancelled'] as const;
+export const BOOKING_STATUSES = ['requested', 'confirmed', 'declined', 'expired', 'cancelled', 'lapsed'] as const;
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
 /** The longest `Idempotency-Key` a booking takes. */
@@ -152,7 +153,24 @@ export class Bookings {
     private readonly quotes: Quotes,
     private readonly notices: Notices,
     private readonly requestTtlSeconds: number = DEFAULT_BOOKING_REQUEST_TTL_SECONDS,
+    private readonly paymentTtlSeconds: number = DEFAULT_PAYMENT_TTL_SECONDS,
   ) {}
+
+  /**
+   * Runs `work` with the time it is, after the bookings whose payment is overdue are lapsed as of that time. A read
+   * uses it, so a booking reads as lapsed from its deadline, whether or not the background run has come round yet.
+   */
+  private lapsing<T>(work: (now: number) => T): T {
+    return inTransaction(
+      this.database,
+      () => {
+        const now = Date.now();
+        lapseUnpaid(this.database, now);
+        return work(now);
+      },
+      'IMMEDIATE',
+    );
+  }
 
   /**
    * Books the stay of a quote the traveller asked for. Refused when the quote is someone else's (a 404, as for any
@@ -170,6 +188,7 @@ export class Bookings {
         const now = Date.now();
         expireRequests(this.database, now);
         expireHolds(this.database, now);
+        lapseUnpaid(this.database, now);
         if (idempotencyKey !== undefined) {
           const earlier = this.database
             .prepare('SELECT id FROM bookings WHERE traveller_id = ? AND idempotency_key = ?')
@@ -200,8 +219,9 @@ export class Bookings {
         this.database
           .prepare(
             `INSERT INTO bookings (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, lines,
-                                   total, cancellation_policy, house_rules, status, idempotency_key, created_at, expires_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                                   total, cancellation_policy, house_rules, status, idempotency_key, created_at, expires_at,
+                                   payment_due_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
           .run(
             id,
@@ -221,6 +241,8 @@ export class Bookings {
             idempotencyKey ?? null,
             at,
             expiresAt,
+            // A booking confirmed at once is due its payment a TTL after now; a request is due one when its host accepts it.
+            requested ? null : new Date(now + this.paymentTtlSeconds * 1000).toISOString(),
           );
         const holdNight = this.database.prepare(
           'INSERT INTO booked_nights (listing_id, night, booking_id) VALUES (?, ?, ?)',
@@ -289,6 +311,7 @@ export class Bookings {
       this.database,
       () => {
         const now = Date.now();
+        lapseUnpaid(this.database, now);
         const row = this.visible(id, viewerId);
         if (row.traveller_id !== viewerId && !this.decides(row, viewerId)) {
           throw new Refusal(403, 'only the traveller or the host of a listing cancels a booking');
@@ -341,6 +364,7 @@ export class Bookings {
         const now = Date.now();
         expireRequests(this.database, now);
         expireHolds(this.database, now);
+        lapseUnpaid(this.database, now);
         const row = this.visible(id, travellerId);
         if (row.traveller_id !== travellerId) {
           throw new Refusal(403, 'only the traveller of a booking changes its dates');
@@ -396,8 +420,10 @@ export class Bookings {
    * its organisation. Anyone else, or an unknown id, gets a 404.
    */
   get(id: string, viewerId: string): Booking {
-    const row = this.visible(id, viewerId);
-    return this.withContact(row, viewerId, toBooking(row, Date.now()));
+    return this.lapsing(now => {
+      const row = this.visible(id, viewerId);
+      return this.withContact(row, viewerId, toBooking(row, now));
+    });
   }
 
   /** The booking row, when `viewerId` may see it (see `get`). Anyone else, or an unknown id, gets a 404. */
@@ -432,6 +458,7 @@ export class Bookings {
       () => {
         const now = Date.now();
         expireRequests(this.database, now);
+        lapseUnpaid(this.database, now);
         const rows = this.database
           .prepare(
             `SELECT * FROM bookings
@@ -450,7 +477,7 @@ export class Bookings {
    * was confirmed, shows that email; any other booking is returned as it is.
    */
   private withContact(row: Row, viewerId: string, booking: Booking): Booking {
-    if (booking.status !== 'confirmed' && booking.status !== 'cancelled') {
+    if (booking.status !== 'confirmed' && booking.status !== 'cancelled' && booking.status !== 'lapsed') {
       return booking;
     }
     const otherId = viewerId === row.traveller_id ? row.host_id : row.traveller_id;
@@ -469,6 +496,7 @@ export class Bookings {
       this.database,
       () => {
         expireRequests(this.database, Date.now());
+        lapseUnpaid(this.database, Date.now());
         this.visible(id, viewerId);
         return historyOf(this.database, id);
       },
@@ -487,20 +515,22 @@ export class Bookings {
 
   /** The traveller's own bookings, the most recently made first. */
   mine(travellerId: string): Booking[] {
-    const rows = this.database
-      .prepare('SELECT * FROM bookings WHERE traveller_id = ? ORDER BY created_at DESC, rowid DESC')
-      .all(travellerId) as unknown as Row[];
-    const now = Date.now();
-    return rows.map(row => toBooking(row, now));
+    return this.lapsing(now => {
+      const rows = this.database
+        .prepare('SELECT * FROM bookings WHERE traveller_id = ? ORDER BY created_at DESC, rowid DESC')
+        .all(travellerId) as unknown as Row[];
+      return rows.map(row => toBooking(row, now));
+    });
   }
 
   /** The bookings of a listing, the most recently made first. The caller checks the host owns the listing. */
   ofListing(listingId: string): Booking[] {
-    const rows = this.database
-      .prepare('SELECT * FROM bookings WHERE listing_id = ? ORDER BY created_at DESC, rowid DESC')
-      .all(listingId) as unknown as Row[];
-    const now = Date.now();
-    return rows.map(row => toBooking(row, now));
+    return this.lapsing(now => {
+      const rows = this.database
+        .prepare('SELECT * FROM bookings WHERE listing_id = ? ORDER BY created_at DESC, rowid DESC')
+        .all(listingId) as unknown as Row[];
+      return rows.map(row => toBooking(row, now));
+    });
   }
 
   /**
@@ -514,6 +544,7 @@ export class Bookings {
       () => {
         const now = Date.now();
         expireRequests(this.database, now);
+        lapseUnpaid(this.database, now);
         const row = this.visible(id, hostId);
         if (!this.decides(row, hostId)) {
           throw new Refusal(403, 'only the host of a listing decides its requests');
@@ -525,7 +556,14 @@ export class Bookings {
         if (status !== 'requested') {
           throw new Refusal(409, 'the booking is not waiting for a decision');
         }
-        this.database.prepare('UPDATE bookings SET status = ?, expires_at = NULL WHERE id = ?').run(outcome, id);
+        // Accepted now: its payment is due a TTL after this time. A declined request was never confirmed, so is due nothing.
+        this.database
+          .prepare('UPDATE bookings SET status = ?, expires_at = NULL, payment_due_at = ? WHERE id = ?')
+          .run(
+            outcome,
+            outcome === 'confirmed' ? new Date(now + this.paymentTtlSeconds * 1000).toISOString() : null,
+            id,
+          );
         recordStatus(this.database, id, outcome, hostId, new Date(now).toISOString());
         if (outcome === 'declined') {
           this.database.prepare('DELETE FROM booked_nights WHERE booking_id = ?').run(id);
