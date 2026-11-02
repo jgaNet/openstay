@@ -5,6 +5,7 @@ import { lapseUnpaid } from '../bookings/expiry';
 import { Refusal } from '../errors';
 import { inTransaction } from '../transactions';
 import { PaymentProvider } from './provider';
+import { refundedOf } from './refunds';
 
 /** The seconds a confirmed booking's payment is due after its confirmation, until the application says otherwise: an hour. */
 export const DEFAULT_PAYMENT_TTL_SECONDS = 3600;
@@ -26,14 +27,16 @@ export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 
 /**
  * A booking's payment as its readers see it: its status, the amount (the booking's total, cents), and the fee the provider
- * took for the payment, which is 0 until it is paid. While it `requires_action`, it also carries the `actionUrl` the provider
- * gave, where the traveller acts. `dueBy` is the time the booking's payment is due: `PAYMENT_TTL_SECONDS` after the booking was
- * confirmed. A booking unpaid past it lapses (see `lapseUnpaid`).
+ * took for the payment, which is 0 until it is paid. `refunded` is the amount the provider has said it refunded so far (0 until
+ * a refund succeeds). While it `requires_action`, it also carries the `actionUrl` the provider gave, where the traveller acts.
+ * `dueBy` is the time the booking's payment is due: `PAYMENT_TTL_SECONDS` after the booking was confirmed. A booking unpaid past
+ * it lapses (see `lapseUnpaid`).
  */
 export interface BookingPayment {
   status: PaymentStatus;
   amount: number;
   fee: number;
+  refunded: number;
   dueBy: string;
   actionUrl?: string;
 }
@@ -104,20 +107,21 @@ export class BookingPayments {
     if (dueBy === undefined) {
       return null;
     }
+    const refunded = refundedOf(this.database, booking.id);
     const row = this.latest(booking.id);
     if (row?.status === 'succeeded') {
-      return { status: 'paid', amount: row.amount, fee: row.fee, dueBy };
+      return { status: 'paid', amount: row.amount, fee: row.fee, refunded, dueBy };
     }
     if (row?.status === 'pending') {
-      return { status: 'pending', amount: row.amount, fee: 0, dueBy };
+      return { status: 'pending', amount: row.amount, fee: 0, refunded, dueBy };
     }
     if (row?.status === 'requires_action') {
-      return { status: 'requires_action', amount: row.amount, fee: 0, dueBy, actionUrl: row.action_url! };
+      return { status: 'requires_action', amount: row.amount, fee: 0, refunded, dueBy, actionUrl: row.action_url! };
     }
     if (booking.status !== 'confirmed') {
       return null;
     }
-    return { status: 'due', amount: booking.total, fee: 0, dueBy };
+    return { status: 'due', amount: booking.total, fee: 0, refunded, dueBy };
   }
 
   /** When the booking's payment is due, or `undefined` when the booking was never confirmed. */

@@ -216,7 +216,7 @@ describe('changing the dates of a confirmed booking', () => {
     // Reading the booking afterwards shows the same, and the new total is what is due.
     expect(await read(app, id, guest)).toEqual({
       ...changed,
-      payment: { status: 'due', amount: 26500, fee: 0, dueBy: expect.any(String) },
+      payment: { status: 'due', amount: 26500, fee: 0, refunded: 0, dueBy: expect.any(String) },
     });
   });
 

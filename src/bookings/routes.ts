@@ -23,7 +23,8 @@ const changeDatesSchema = {
  * they host or belong to an organisation of. A host, or a manager of the organisation of a listing, reads its bookings
  * and accepts or declines its requests; a viewer reads them and changes nothing. The traveller, or the host or a manager
  * of a confirmed booking's listing, may cancel it, and its traveller may change its dates. A booking reads with its payment,
- * and its traveller pays it.
+ * and its traveller pays it. After a cancellation `afterChange` is called, so the refund it owes is asked of the provider
+ * without waiting for the background work's next time.
  */
 export async function bookingRoutes(
   app: FastifyInstance,
@@ -32,7 +33,14 @@ export async function bookingRoutes(
     listings,
     bookings,
     payments,
-  }: { accounts: Accounts; listings: Listings; bookings: Bookings; payments: BookingPayments },
+    afterChange,
+  }: {
+    accounts: Accounts;
+    listings: Listings;
+    bookings: Bookings;
+    payments: BookingPayments;
+    afterChange: () => void;
+  },
 ) {
   app.setErrorHandler(answerErrors);
 
@@ -98,7 +106,9 @@ export async function bookingRoutes(
 
   // The traveller or the host cancels a confirmed stay: its nights are free again and what it owes back is worked out.
   app.post<{ Params: { id: string } }>('/bookings/:id/cancel', { preValidation: signedIn }, async (request, reply) => {
-    return reply.code(200).send(bookings.cancel(request.params.id, request.account!.id));
+    const cancelled = bookings.cancel(request.params.id, request.account!.id);
+    afterChange();
+    return reply.code(200).send(cancelled);
   });
 
   // The traveller changes the dates of a confirmed stay: the new stay is priced and replaces the lines and total. Answers the booking as it now stands.

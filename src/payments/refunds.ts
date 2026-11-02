@@ -13,12 +13,77 @@ export interface ProviderRefundEvent {
   payment: string;
 }
 
+/** A refund's status as a booking reads it: `owed` (not yet asked), `pending` (asked, not yet said succeeded), or `refunded`. */
+export type BookingRefundStatus = 'owed' | 'pending' | 'refunded';
+
+/** The payment rows `send` works from: a payment that succeeded, its booking's state, and what was already refunded of it. */
+interface PaidRow {
+  id: string;
+  booking_id: string;
+  amount: number;
+  booking_status: 'lapsed' | 'cancelled';
+  refundable: number | null;
+  refunded: number;
+}
+
 /**
- * The refunds of payments made after their booking lapsed. A payment that succeeds for a lapsed booking is refunded in full:
- * `send` opens a refund for each such payment that has no live refund (one opening, pending or succeeded), and asks the
- * provider for every refund not yet answered. A request the provider refuses leaves its refund opening, and the next `send`
- * asks again with the same key, so the provider makes one refund however many times it is asked. A refund the provider
- * reports failed leaves its payment without a live refund, so the next `send` asks again, for a new refund.
+ * What is still to refund of a paid payment, in cents. A payment of a lapsed booking is refunded in full. A payment of a
+ * cancelled booking is refunded what the cancellation left refundable, or what was paid if less. Either way, what was already
+ * refunded is taken off, so the total never exceeds what was paid.
+ */
+function stillOwed(row: PaidRow): number {
+  const due = row.booking_status === 'lapsed' ? row.amount : Math.min(row.refundable ?? 0, row.amount);
+  return due - row.refunded;
+}
+
+/** The amount refunded so far for a booking: the refunds the provider said succeeded. */
+export function refundedOf(database: DatabaseSync, bookingId: string): number {
+  const row = database
+    .prepare("SELECT COALESCE(SUM(amount), 0) AS total FROM refunds WHERE booking_id = ? AND status = 'succeeded'")
+    .get(bookingId) as unknown as { total: number };
+  return row.total;
+}
+
+/**
+ * What a cancelled booking's refund reads, as `{ amount, status }`. A booking with no succeeded payment has nothing to refund
+ * through the application: it is `owed` the refundable amount, as the cancellation left it. A paid one is owed its refundable
+ * amount, or what was paid if less. It reads `refunded` only once the refunds of that amount have succeeded at the provider,
+ * `pending` while a refund is asked for or under way, and `owed` otherwise (a zero amount is owed nothing, and sends nothing).
+ */
+export function refundStateOf(
+  database: DatabaseSync,
+  bookingId: string,
+  refundable: number,
+): { amount: number; status: BookingRefundStatus } {
+  const paid = database
+    .prepare(
+      "SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS total FROM payments WHERE booking_id = ? AND status = 'succeeded'",
+    )
+    .get(bookingId) as unknown as { n: number; total: number };
+  if (paid.n === 0) {
+    return { amount: refundable, status: 'owed' };
+  }
+  const amount = Math.min(refundable, paid.total);
+  if (amount === 0) {
+    return { amount, status: 'owed' };
+  }
+  if (refundedOf(database, bookingId) >= amount) {
+    return { amount, status: 'refunded' };
+  }
+  const live = database
+    .prepare("SELECT 1 FROM refunds WHERE booking_id = ? AND status IN ('opening', 'pending')")
+    .get(bookingId);
+  return { amount, status: live === undefined ? 'owed' : 'pending' };
+}
+
+/**
+ * The refunds of paid bookings that were lapsed or cancelled. A payment that succeeds for a lapsed booking is refunded in full;
+ * a paid booking that is cancelled is refunded its refundable amount, or what was paid if less (see `stillOwed`). `send` opens a
+ * refund, of what is still owed, for each such payment that has no live refund (one opening or pending), and asks the provider
+ * for every refund not yet answered. A request the provider refuses leaves its refund opening, and the next `send` asks again
+ * with the same key, so the provider makes one refund however many times it is asked. A refund the provider reports failed
+ * leaves its payment without a live refund, so the next `send` asks again, for a new refund. A refund the provider reports
+ * succeeded counts towards what was refunded, so nothing is refunded twice.
  */
 export class Refunds {
   constructor(
@@ -34,20 +99,26 @@ export class Refunds {
     const asks = inTransaction(
       this.database,
       () => {
-        const owed = this.database
+        const paid = this.database
           .prepare(
-            `SELECT p.id, p.booking_id, p.amount FROM payments p JOIN bookings b ON b.id = p.booking_id
-              WHERE p.status = 'succeeded' AND b.status = 'lapsed'
-                AND NOT EXISTS (SELECT 1 FROM refunds r WHERE r.payment_id = p.id AND r.status IN ('opening', 'pending', 'succeeded'))
+            `SELECT p.id, p.booking_id, p.amount, b.status AS booking_status, b.refundable,
+                    (SELECT COALESCE(SUM(r.amount), 0) FROM refunds r
+                      WHERE r.payment_id = p.id AND r.status = 'succeeded') AS refunded
+               FROM payments p JOIN bookings b ON b.id = p.booking_id
+              WHERE p.status = 'succeeded' AND b.status IN ('lapsed', 'cancelled')
+                AND NOT EXISTS (SELECT 1 FROM refunds r WHERE r.payment_id = p.id AND r.status IN ('opening', 'pending'))
               ORDER BY p.rowid`,
           )
-          .all() as unknown as { id: string; booking_id: string; amount: number }[];
+          .all() as unknown as PaidRow[];
         const open = this.database.prepare(
           'INSERT INTO refunds (id, payment_id, booking_id, provider_id, amount, status, created_at) VALUES (?, ?, ?, NULL, ?, ?, ?)',
         );
         const at = new Date().toISOString();
-        for (const payment of owed) {
-          open.run(randomUUID(), payment.id, payment.booking_id, payment.amount, 'opening', at);
+        for (const payment of paid) {
+          const amount = stillOwed(payment);
+          if (amount > 0) {
+            open.run(randomUUID(), payment.id, payment.booking_id, amount, 'opening', at);
+          }
         }
         return this.database
           .prepare(

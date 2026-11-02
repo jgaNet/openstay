@@ -49,8 +49,9 @@ export interface Application {
  * required with the URL). Its webhooks are checked with `paymentWebhookSecret` (`PAYMENT_WEBHOOK_SECRET`). Without a URL the
  * application starts, and what needs the provider is refused. A confirmed booking is due its payment `paymentTtlSeconds`
  * after its confirmation (`PAYMENT_TTL_SECONDS` by default, 3600); one still unpaid then lapses, and a payment that succeeds
- * for it afterwards is refunded in full. The work nobody asks for (lapses, and the refunds) runs when the application starts
- * and then every `jobsIntervalSeconds` (`JOBS_INTERVAL_SECONDS` by default, 60), and at once after a provider webhook.
+ * for it afterwards is refunded in full. A paid booking that is cancelled is refunded what its cancellation left refundable.
+ * The work nobody asks for (lapses, and the refunds) runs when the application starts and then every `jobsIntervalSeconds`
+ * (`JOBS_INTERVAL_SECONDS` by default, 60), and at once after a provider webhook or a cancellation.
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
@@ -135,7 +136,13 @@ export async function createApplication({
       await routes.register(accountRoutes, { accounts });
       await routes.register(listingRoutes, { accounts, listings });
       await routes.register(quoteRoutes, { accounts, quotes });
-      await routes.register(bookingRoutes, { accounts, listings, bookings, payments: bookingPayments });
+      await routes.register(bookingRoutes, {
+        accounts,
+        listings,
+        bookings,
+        payments: bookingPayments,
+        afterChange: () => jobs.nudge(),
+      });
       await routes.register(favouriteRoutes, { accounts, favourites });
       await routes.register(holdRoutes, { accounts, holds });
       await routes.register(hostRoutes, { accounts, listings, dashboard });

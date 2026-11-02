@@ -15,6 +15,7 @@ import { expireRequests, lapseUnpaid } from './expiry';
 import { historyOf, HistoryEntry, recordStatus } from './history';
 import { Conditions, conditionsOf, recordConditions } from './conditions';
 import { abandonAsked, DEFAULT_PAYMENT_TTL_SECONDS, paymentStarted } from '../payments/booking-payments';
+import { BookingRefundStatus, refundStateOf } from '../payments/refunds';
 
 /**
  * `requested` waits for the host to accept or decline; `confirmed` is a stay the host accepted, or booked at once;
@@ -42,9 +43,10 @@ export function checkBookingRequestTtl(seconds: number): number {
 /**
  * A booking as its traveller and its host read it. The lines, total, policy and house rules are those of the quote it
  * came from. `expiresAt` is set only while the booking is a request waiting for its host's decision. A cancelled booking also
- * says who cancelled it, when, and what it owes back; `refund.status` is `owed` because nothing is paid through the
- * application yet, so nothing is ever refunded. `contact` is the other party's email, set once the booking has been
- * confirmed (a cancelled booking was confirmed first), and absent before that.
+ * says who cancelled it, when, and what it owes back. Its `refund` says where that money is: `owed` until the refund is asked of
+ * the provider, `pending` while the provider works on it, `refunded` once the provider says so (see `refundStateOf`). `contact`
+ * is the other party's email, set once the booking has been confirmed (a cancelled booking was confirmed first), and absent
+ * before that.
  */
 export interface Booking {
   id: string;
@@ -61,7 +63,7 @@ export interface Booking {
   status: BookingStatus;
   expiresAt?: string;
   cancellation?: { by: Canceller; at: string; refundable: number };
-  refund?: { amount: number; status: 'owed' };
+  refund?: { amount: number; status: BookingRefundStatus };
   contact?: { email: string };
 }
 
@@ -103,33 +105,6 @@ function statusAt(row: Row, now: number): BookingStatus {
   return row.status;
 }
 
-function toBooking(row: Row, now: number): Booking {
-  const status = statusAt(row, now);
-  const cancelled = status === 'cancelled' && row.cancelled_by !== null && row.cancelled_at !== null;
-  const refundable = row.refundable ?? 0;
-  return {
-    id: row.id,
-    listingId: row.listing_id,
-    travellerId: row.traveller_id,
-    hostId: row.host_id,
-    checkIn: row.check_in,
-    checkOut: row.check_out,
-    guests: row.guests,
-    lines: JSON.parse(row.lines) as QuoteLine[],
-    total: row.total,
-    cancellationPolicy: row.cancellation_policy,
-    houseRules: JSON.parse(row.house_rules) as HouseRules,
-    status,
-    ...(status === 'requested' ? { expiresAt: row.expires_at ?? undefined } : {}),
-    ...(cancelled
-      ? {
-          cancellation: { by: row.cancelled_by!, at: row.cancelled_at!, refundable },
-          refund: { amount: refundable, status: 'owed' as const },
-        }
-      : {}),
-  };
-}
-
 /** Checks an `Idempotency-Key` header: 1 to `MAX_IDEMPOTENCY_KEY_LENGTH` characters once trimmed. Returns the key trimmed. */
 export function checkIdempotencyKey(key: string): string {
   const trimmed = key.trim();
@@ -155,6 +130,37 @@ export class Bookings {
     private readonly requestTtlSeconds: number = DEFAULT_BOOKING_REQUEST_TTL_SECONDS,
     private readonly paymentTtlSeconds: number = DEFAULT_PAYMENT_TTL_SECONDS,
   ) {}
+
+  /**
+   * A booking row as its readers see it at `now`. A cancelled one says what it owes back, and where that money is: its refund
+   * is read from the refunds the provider has been asked for (see `refundStateOf`).
+   */
+  private toBooking(row: Row, now: number): Booking {
+    const status = statusAt(row, now);
+    const cancelled = status === 'cancelled' && row.cancelled_by !== null && row.cancelled_at !== null;
+    const refundable = row.refundable ?? 0;
+    return {
+      id: row.id,
+      listingId: row.listing_id,
+      travellerId: row.traveller_id,
+      hostId: row.host_id,
+      checkIn: row.check_in,
+      checkOut: row.check_out,
+      guests: row.guests,
+      lines: JSON.parse(row.lines) as QuoteLine[],
+      total: row.total,
+      cancellationPolicy: row.cancellation_policy,
+      houseRules: JSON.parse(row.house_rules) as HouseRules,
+      status,
+      ...(status === 'requested' ? { expiresAt: row.expires_at ?? undefined } : {}),
+      ...(cancelled
+        ? {
+            cancellation: { by: row.cancelled_by!, at: row.cancelled_at!, refundable },
+            refund: refundStateOf(this.database, row.id, refundable),
+          }
+        : {}),
+    };
+  }
 
   /**
    * Runs `work` with the time it is, after the bookings whose payment is overdue are lapsed as of that time. A read
@@ -304,7 +310,8 @@ export class Bookings {
    * Cancels a confirmed booking. Only its traveller or its host may cancel it (anyone else gets a 404). A booking that
    * is not confirmed, or is already cancelled, is refused (409), and so is a stay whose check-in date has passed.
    * What is owed back is worked out now, by who cancels and, for a traveller, by the policy the booking was made under
-   * and the days to the check-in. The booking's nights are free again. Nothing is refunded: the refund stays `owed`.
+   * and the days to the check-in. The booking's nights are free again. Nothing is refunded here: the refund is asked of the
+   * provider in the background (see `Refunds`), and reads `owed` until it is.
    */
   cancel(id: string, viewerId: string): Booking {
     inTransaction(
@@ -422,7 +429,7 @@ export class Bookings {
   get(id: string, viewerId: string): Booking {
     return this.lapsing(now => {
       const row = this.visible(id, viewerId);
-      return this.withContact(row, viewerId, toBooking(row, now));
+      return this.withContact(row, viewerId, this.toBooking(row, now));
     });
   }
 
@@ -466,7 +473,7 @@ export class Bookings {
               ORDER BY check_in ASC, listing_id ASC, id ASC`,
           )
           .all(hostId, range.to, range.from) as unknown as Row[];
-        return rows.map(row => this.withContact(row, hostId, toBooking(row, now)));
+        return rows.map(row => this.withContact(row, hostId, this.toBooking(row, now)));
       },
       'IMMEDIATE',
     );
@@ -519,7 +526,7 @@ export class Bookings {
       const rows = this.database
         .prepare('SELECT * FROM bookings WHERE traveller_id = ? ORDER BY created_at DESC, rowid DESC')
         .all(travellerId) as unknown as Row[];
-      return rows.map(row => toBooking(row, now));
+      return rows.map(row => this.toBooking(row, now));
     });
   }
 
@@ -529,7 +536,7 @@ export class Bookings {
       const rows = this.database
         .prepare('SELECT * FROM bookings WHERE listing_id = ? ORDER BY created_at DESC, rowid DESC')
         .all(listingId) as unknown as Row[];
-      return rows.map(row => toBooking(row, now));
+      return rows.map(row => this.toBooking(row, now));
     });
   }
 

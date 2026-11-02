@@ -204,7 +204,13 @@ describe('what a booking owes', () => {
 
     const booking = await read(app, id, guest);
     expect(booking.status).toBe('confirmed');
-    expect(booking.payment).toEqual({ status: 'due', amount: booking.total, fee: 0, dueBy: expect.any(String) });
+    expect(booking.payment).toEqual({
+      status: 'due',
+      amount: booking.total,
+      fee: 0,
+      refunded: 0,
+      dueBy: expect.any(String),
+    });
   });
 
   it('a request waiting for its host owes nothing, and owes its total once the host accepts it', async () => {
@@ -216,7 +222,13 @@ describe('what a booking owes', () => {
     expect((await read(app, id, guest)).payment).toBeNull();
     expect((await send(app, 'POST', `/bookings/${id}/accept`, undefined, owner.token)).status).toBe(200);
     const accepted = await read(app, id, guest);
-    expect(accepted.payment).toEqual({ status: 'due', amount: accepted.total, fee: 0, dueBy: expect.any(String) });
+    expect(accepted.payment).toEqual({
+      status: 'due',
+      amount: accepted.total,
+      fee: 0,
+      refunded: 0,
+      dueBy: expect.any(String),
+    });
   });
 
   it('a request declined owes nothing', async () => {
@@ -251,6 +263,7 @@ describe('what a booking owes', () => {
       dueBy: expect.any(String),
       amount: (await read(app, id, guest)).total,
       fee: 0,
+      refunded: 0,
     });
     expect((await send(app, 'GET', `/bookings/${id}`, undefined, stranger.token)).status).toBe(404);
   });
@@ -292,6 +305,7 @@ describe('paying a booking', () => {
       dueBy: expect.any(String),
       amount: (await read(app, id, guest)).total,
       fee: 0,
+      refunded: 0,
     });
   });
 
@@ -323,7 +337,13 @@ describe('paying a booking', () => {
 
     const booking = await read(app, id, guest);
     expect(booking.status).toBe('confirmed');
-    expect(booking.payment).toEqual({ status: 'paid', amount: booking.total, fee: 312, dueBy: expect.any(String) });
+    expect(booking.payment).toEqual({
+      status: 'paid',
+      amount: booking.total,
+      fee: 312,
+      refunded: 0,
+      dueBy: expect.any(String),
+    });
   });
 
   it('shows the provider’s fee to the cent, as it gave it, and adds nothing to the total the traveller pays', async () => {
@@ -336,7 +356,7 @@ describe('paying a booking', () => {
 
     await succeed(app, paymentId, 1);
     const booking = await read(app, id, guest);
-    expect(booking.payment).toEqual({ status: 'paid', amount: total, fee: 1, dueBy: expect.any(String) });
+    expect(booking.payment).toEqual({ status: 'paid', amount: total, fee: 1, refunded: 0, dueBy: expect.any(String) });
     expect(booking.total).toBe(total);
   });
 
@@ -371,6 +391,7 @@ describe('paying a booking', () => {
       dueBy: expect.any(String),
       amount: (await read(app, id, guest)).total,
       fee: 300,
+      refunded: 0,
     });
     expect(provider.payments.size).toBe(1);
   });
@@ -441,7 +462,13 @@ describe('paying a booking', () => {
     expect(changed.status).toBe(200);
     const booking = await read(app, id, guest);
     expect(booking.total).not.toBe(before);
-    expect(booking.payment).toEqual({ status: 'due', amount: booking.total, fee: 0, dueBy: expect.any(String) });
+    expect(booking.payment).toEqual({
+      status: 'due',
+      amount: booking.total,
+      fee: 0,
+      refunded: 0,
+      dueBy: expect.any(String),
+    });
   });
 
   it('a payment the provider failed to answer with an address does not hold the dates: they can change', async () => {
@@ -549,6 +576,7 @@ describe('paying a booking', () => {
       dueBy: expect.any(String),
       amount: (await read(restarted, id, guest)).total,
       fee: 99,
+      refunded: 0,
     });
   });
 });
@@ -626,6 +654,7 @@ describe('strong authentication', () => {
       dueBy: expect.any(String),
       amount: booking.total,
       fee: 0,
+      refunded: 0,
       actionUrl: ACTION_URL,
     });
   });
@@ -678,7 +707,13 @@ describe('strong authentication', () => {
     expect(await succeed(app, paymentId, 250)).toBe(200);
     const booking = await read(app, id, guest);
     expect(booking.status).toBe('confirmed');
-    expect(booking.payment).toEqual({ status: 'paid', amount: booking.total, fee: 250, dueBy: expect.any(String) });
+    expect(booking.payment).toEqual({
+      status: 'paid',
+      amount: booking.total,
+      fee: 250,
+      refunded: 0,
+      dueBy: expect.any(String),
+    });
   });
 
   it('the provider says it failed: the booking is due again, and paying again makes a new payment', async () => {
@@ -742,6 +777,7 @@ describe('strong authentication', () => {
       dueBy: expect.any(String),
       amount: (await read(app, id, guest)).total,
       fee: 60,
+      refunded: 0,
     });
   });
 
