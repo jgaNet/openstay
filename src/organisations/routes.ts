@@ -16,9 +16,16 @@ const moveSchema = {
   properties: { organisationId: { type: 'string' } },
 } as const;
 
+const memberSchema = {
+  type: 'object',
+  required: ['email', 'role'],
+  properties: { email: { type: 'string' }, role: { type: 'string' } },
+} as const;
+
 /**
- * The organisation routes. Only a signed-in host creates an organisation, and its owner alone reads it; a listing moves
- * into one only at the hand of its host, who is also its owner.
+ * The organisation routes. Only a signed-in host creates an organisation; its owner and its members read it, and only
+ * its owner brings members in and takes them out. A listing moves into one only at the hand of its host, who is also its
+ * owner.
  */
 export async function organisationRoutes(
   app: FastifyInstance,
@@ -46,6 +53,33 @@ export async function organisationRoutes(
   app.get<{ Params: { id: string } }>('/organisations/:id', { preValidation: signedIn }, async (request, reply) => {
     return reply.code(200).send(organisations.get(request.params.id, request.account!.id));
   });
+
+  // The owner brings an account in as a manager or a viewer, or changes the role of a member by adding it again. A new
+  // member answers 201, a member whose role changed answers 200; each answers the member as it now stands.
+  app.post<{ Params: { id: string }; Body: { email: string; role: string } }>(
+    '/organisations/:id/members',
+    { schema: { body: memberSchema }, preValidation: signedIn },
+    async (request, reply) => {
+      const { member, added } = organisations.addMember(
+        request.params.id,
+        request.account!.id,
+        request.body.email,
+        request.body.role,
+      );
+      return reply.code(added ? 201 : 200).send(member);
+    },
+  );
+
+  // The owner takes a member out: it loses what its role gave it at once. Answers the account removed.
+  app.post<{ Params: { id: string; accountId: string } }>(
+    '/organisations/:id/members/:accountId/remove',
+    { preValidation: signedIn },
+    async (request, reply) => {
+      return reply.code(200).send({
+        accountId: organisations.removeMember(request.params.id, request.account!.id, request.params.accountId),
+      });
+    },
+  );
 
   app.post<{ Params: { id: string }; Body: { organisationId: string } }>(
     '/listings/:id/move-to-organisation',

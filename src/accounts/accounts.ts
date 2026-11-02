@@ -41,7 +41,8 @@ export function checkNewAccount({ email, password, roles }: NewAccount): { email
   return { email: trimmed, roles: chosen };
 }
 
-function emailKey(email: string): string {
+/** The form an email is looked up in: trimmed and in lower case, so an account is found whatever the case. */
+export function emailKey(email: string): string {
   return email.trim().toLowerCase();
 }
 

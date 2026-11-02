@@ -110,7 +110,7 @@ describe('creating an organisation', () => {
     const { id } = (await response.json()) as { id: string };
 
     const read = await send(app, 'GET', `/organisations/${id}`, undefined, owner.token);
-    expect(await read.json()).toEqual({ id, name: 'Harbour Co', ownerId: owner.id, listingIds: [] });
+    expect(await read.json()).toEqual({ id, name: 'Harbour Co', ownerId: owner.id, listingIds: [], members: [] });
   });
 
   it('trims the name', async () => {
@@ -161,7 +161,13 @@ describe('reading an organisation', () => {
 
     const response = await send(app, 'GET', `/organisations/${id}`, undefined, owner.token);
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ id, name: 'Harbour Co', ownerId: owner.id, listingIds: [first, second] });
+    expect(await response.json()).toEqual({
+      id,
+      name: 'Harbour Co',
+      ownerId: owner.id,
+      listingIds: [first, second],
+      members: [],
+    });
   });
 
   it('hides it from anyone else, as if it did not exist', async () => {

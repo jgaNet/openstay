@@ -145,6 +145,15 @@ export function openDatabase(path: string): DatabaseSync {
       created_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS organisations_by_owner ON organisations (owner_id, created_at);
+    -- The accounts an organisation's owner brings in, each as a manager or a viewer. The owner is no member.
+    CREATE TABLE IF NOT EXISTS organisation_members (
+      organisation_id TEXT NOT NULL REFERENCES organisations(id),
+      account_id TEXT NOT NULL REFERENCES accounts(id),
+      role TEXT NOT NULL,
+      added_at TEXT NOT NULL,
+      PRIMARY KEY (organisation_id, account_id)
+    );
+    CREATE INDEX IF NOT EXISTS organisation_members_by_account ON organisation_members (account_id);
     -- The nights a hold holds: one hold per night, whoever holds it.
     CREATE TABLE IF NOT EXISTS held_nights (
       listing_id TEXT NOT NULL REFERENCES listings(id),

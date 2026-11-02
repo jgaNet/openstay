@@ -195,8 +195,20 @@ function toListing(row: Row): Listing {
 }
 
 /**
- * The listings the application keeps, in the database it was given. Only a host changes a listing;
- * anyone sees a published one, and the host alone sees the others.
+ * What an account is over a listing: its `host`, a `manager` or a `viewer` of the organisation it is in. An account that is
+ * none of these has no standing over it.
+ */
+export type Standing = 'host' | 'manager' | 'viewer';
+
+/**
+ * How far a change reaches: a host alone (the bulk changes of `/hosts/me`), or any manager of the listing's organisation
+ * as well (every other change to a listing).
+ */
+type Scope = 'host' | 'manager';
+
+/**
+ * The listings the application keeps, in the database it was given. Only a host, or a manager of its organisation,
+ * changes a listing; anyone sees a published one, and the host and the members of its organisation see the others.
  */
 export class Listings {
   constructor(private readonly database: DatabaseSync) {}
@@ -259,24 +271,25 @@ export class Listings {
   }
 
   /**
-   * Blocks the nights from `from` up to `to` on a listing its host owns, so nobody can book them.
+   * Blocks the nights from `from` up to `to` on a listing the account may change, so nobody can book them.
    * Blocking a night that is already blocked changes nothing.
    */
-  blockNights(id: string, hostId: string, input: NightRange): void {
-    this.changeNights([id], hostId, input, 'block');
+  blockNights(id: string, accountId: string, input: NightRange): void {
+    this.changeNights([id], accountId, input, 'block', 'manager');
   }
 
   /**
-   * Blocks the nights from `from` up to `to` on each listing named, all or none: when one of them is not the host's,
-   * does not exist, is archived, or has a night booked, requested or held in the range, nothing is blocked at all.
+   * Blocks the nights from `from` up to `to` on each listing named, all or none, for its host alone: when one of them is
+   * not the host's, does not exist, is archived, or has a night booked, requested or held in the range, nothing is
+   * blocked at all.
    */
   blockNightsOf(ids: string[], hostId: string, input: NightRange): void {
-    this.changeNights(checkListingIds(ids), hostId, input, 'block');
+    this.changeNights(checkListingIds(ids), hostId, input, 'block', 'host');
   }
 
-  /** Frees the nights from `from` up to `to` on a listing its host owns. Freeing a night that is not blocked changes nothing. */
-  freeNights(id: string, hostId: string, input: NightRange): void {
-    this.changeNights([id], hostId, input, 'free');
+  /** Frees the nights from `from` up to `to` on a listing the account may change. Freeing a night that is not blocked changes nothing. */
+  freeNights(id: string, accountId: string, input: NightRange): void {
+    this.changeNights([id], accountId, input, 'free', 'manager');
   }
 
   /**
@@ -392,16 +405,20 @@ export class Listings {
    * Sets the nightly price of the nights from `from` up to `to` on a listing its host owns, at least 100 cents. A later
    * season replaces an earlier one on the nights they share. Answers the prices of the range as they now stand.
    */
-  setSeasonalPrice(id: string, hostId: string, input: SeasonalPriceInput): NightPrice[] {
-    return this.setSeasonalPricesOf([id], hostId, input)[0].prices;
+  setSeasonalPrice(id: string, accountId: string, input: SeasonalPriceInput): NightPrice[] {
+    return this.seasonalPrices([id], accountId, input, 'manager')[0].prices;
   }
 
   /**
-   * Sets the season of the nights from `from` up to `to` on each listing named, all or none, under the refusals of
-   * `blockNightsOf` and the price rule of `setSeasonalPrice`. Answers, for each listing in the order named, the prices
-   * of the range as they now stand.
+   * Sets the season of the nights from `from` up to `to` on each listing named, for its host alone, all or none, under the
+   * refusals of `blockNightsOf` and the price rule of `setSeasonalPrice`. Answers, for each listing in the order named,
+   * the prices of the range as they now stand.
    */
   setSeasonalPricesOf(ids: string[], hostId: string, input: SeasonalPriceInput): ListingPrices[] {
+    return this.seasonalPrices(ids, hostId, input, 'host');
+  }
+
+  private seasonalPrices(ids: string[], accountId: string, input: SeasonalPriceInput, scope: Scope): ListingPrices[] {
     const range = checkRange(input, 422);
     const { nightlyPrice } = input;
     if (!Number.isSafeInteger(nightlyPrice) || nightlyPrice < MIN_NIGHTLY_PRICE) {
@@ -416,7 +433,7 @@ export class Listings {
           'INSERT OR REPLACE INTO seasonal_prices (listing_id, night, nightly_price) VALUES (?, ?, ?)',
         );
         return named.map(id => {
-          const listing = this.changeable(id, hostId);
+          const listing = this.changeable(id, accountId, scope);
           for (const night of nights) {
             statement.run(id, night, nightlyPrice);
           }
@@ -431,8 +448,8 @@ export class Listings {
    * Clears the season of the nights from `from` up to `to` on a listing its host owns: those nights go back to the
    * listing's nightly price. Answers the prices of the range as they now stand.
    */
-  clearSeasonalPrices(id: string, hostId: string, input: NightRange): NightPrice[] {
-    const listing = this.changeable(id, hostId);
+  clearSeasonalPrices(id: string, accountId: string, input: NightRange): NightPrice[] {
+    const listing = this.changeable(id, accountId);
     const range = checkRange(input, 422);
     this.database
       .prepare('DELETE FROM seasonal_prices WHERE listing_id = ? AND night >= ? AND night < ?')
@@ -516,11 +533,19 @@ export class Listings {
     return this.move(id, hostId, ['draft', 'published', 'suspended'], 'archived');
   }
 
-  /** The host's own listings, whatever their status, the most recently created first. */
-  mine(hostId: string): Listing[] {
+  /**
+   * The listings the account hosts, and those of the organisations it is a member of, whatever their status, the most
+   * recently created first.
+   */
+  mine(accountId: string): Listing[] {
     const rows = this.database
-      .prepare('SELECT * FROM listings WHERE host_id = ? ORDER BY created_at DESC, rowid DESC')
-      .all(hostId) as unknown as Row[];
+      .prepare(
+        `SELECT * FROM listings
+          WHERE host_id = ?
+             OR organisation_id IN (SELECT organisation_id FROM organisation_members WHERE account_id = ?)
+          ORDER BY created_at DESC, rowid DESC`,
+      )
+      .all(accountId, accountId) as unknown as Row[];
     return rows.map(toListing);
   }
 
@@ -603,7 +628,7 @@ export class Listings {
    * Blocks or frees the nights of a range on each listing named, in one transaction: every listing changes or none does.
    * The range is checked after the ownership of each listing, as a single listing always was.
    */
-  private changeNights(ids: string[], hostId: string, input: NightRange, change: 'block' | 'free') {
+  private changeNights(ids: string[], accountId: string, input: NightRange, change: 'block' | 'free', scope: Scope) {
     const range = checkRange(input, 422);
     const nights = nightsOf(range);
     inTransaction(
@@ -618,7 +643,7 @@ export class Listings {
             ? this.database.prepare('INSERT OR IGNORE INTO blocked_nights (listing_id, night) VALUES (?, ?)')
             : this.database.prepare('DELETE FROM blocked_nights WHERE listing_id = ? AND night = ?');
         for (const id of ids) {
-          this.changeable(id, hostId);
+          this.changeable(id, accountId, scope);
           if (change === 'block' && this.hasBookedNight(id, range)) {
             throw new Refusal(409, 'a booked or requested night cannot be blocked');
           }
@@ -651,17 +676,20 @@ export class Listings {
     return row !== undefined;
   }
 
-  /** The listing, when the host owns it and it is not archived: an archived listing changes no more. */
-  private changeable(id: string, hostId: string): Listing {
-    const listing = this.owned(id, hostId);
+  /**
+   * The listing, when the account may change it and it is not archived: an archived listing changes no more. Who may
+   * change it is `allowed`'s rule, by `scope`.
+   */
+  private changeable(id: string, accountId: string, scope: Scope = 'manager'): Listing {
+    const listing = this.allowed(id, accountId, scope);
     if (listing.status === 'archived') {
       throw new Refusal(409, 'an archived listing cannot be changed');
     }
     return listing;
   }
 
-  private move(id: string, hostId: string, from: ListingStatus[], to: ListingStatus): Listing {
-    const listing = this.owned(id, hostId);
+  private move(id: string, accountId: string, from: ListingStatus[], to: ListingStatus): Listing {
+    const listing = this.allowed(id, accountId, 'manager');
     if (!from.includes(listing.status)) {
       throw new Refusal(409, `the listing cannot be ${to} from ${listing.status}`);
     }
@@ -673,19 +701,75 @@ export class Listings {
     return { ...listing, status: to };
   }
 
-  /** The listing, when the host owns it. A listing the host cannot see is a 404; one only another host may see is a 403. */
+  /**
+   * The listing, when the account is its host alone (not a manager of its organisation). A listing the account cannot see
+   * is a 404; one it may see but not as its host is a 403. Used for what only a host does: moving a listing into an
+   * organisation, and the bulk changes of `/hosts/me`.
+   */
   owned(id: string, hostId: string): Listing {
-    const listing = this.seen(id, hostId);
-    if (listing.hostId !== hostId) {
-      throw new Refusal(403, 'only the host of a listing can change it');
+    return this.allowed(id, hostId, 'host');
+  }
+
+  /**
+   * The listing, when the account may change it under `scope`. A listing the account cannot see is a 404; one it may see
+   * but may not change is a 403.
+   */
+  private allowed(id: string, accountId: string, scope: Scope): Listing {
+    const listing = this.seen(id, accountId);
+    const standing = this.standingOf(listing, accountId);
+    const permitted = scope === 'host' ? standing === 'host' : standing === 'host' || standing === 'manager';
+    if (!permitted) {
+      throw new Refusal(
+        403,
+        scope === 'host'
+          ? 'only the host of a listing can change it'
+          : 'only the host or a manager of a listing can change it',
+      );
     }
     return listing;
+  }
+
+  /**
+   * The account's standing over a listing: its host, a manager or a viewer of its organisation, or `undefined` when it
+   * has none. Read again on each call, so a member removed, or a manager made a viewer, loses it at once.
+   */
+  standingOn(id: string, accountId: string): Standing | undefined {
+    const row = this.database.prepare('SELECT * FROM listings WHERE id = ?').get(id) as unknown as Row | undefined;
+    return row === undefined ? undefined : this.standingOf(toListing(row), accountId);
+  }
+
+  /**
+   * The listing, when its bookings may be read by the account: its host or a member of its organisation. A listing the
+   * account cannot see is a 404; one it sees but may not read the bookings of is a 403.
+   */
+  readableBy(id: string, viewerId: string): Listing {
+    const listing = this.seen(id, viewerId);
+    if (this.standingOf(listing, viewerId) === undefined) {
+      throw new Refusal(403, 'only the host or a member of the organisation of a listing can read its bookings');
+    }
+    return listing;
+  }
+
+  private standingOf(listing: Listing, accountId: string | undefined): Standing | undefined {
+    if (accountId === undefined) {
+      return undefined;
+    }
+    if (listing.hostId === accountId) {
+      return 'host';
+    }
+    if (listing.organisationId === null) {
+      return undefined;
+    }
+    const row = this.database
+      .prepare('SELECT role FROM organisation_members WHERE organisation_id = ? AND account_id = ?')
+      .get(listing.organisationId, accountId) as unknown as { role: 'manager' | 'viewer' } | undefined;
+    return row?.role;
   }
 
   private seen(id: string, viewerId: string | undefined): Listing {
     const row = this.database.prepare('SELECT * FROM listings WHERE id = ?').get(id) as unknown as Row | undefined;
     const listing = row && toListing(row);
-    if (!listing || (listing.status !== 'published' && listing.hostId !== viewerId)) {
+    if (!listing || (listing.status !== 'published' && this.standingOf(listing, viewerId) === undefined)) {
       throw new Refusal(404, 'there is no such listing');
     }
     return listing;

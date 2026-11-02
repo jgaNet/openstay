@@ -275,11 +275,9 @@ export class Bookings {
       this.database,
       () => {
         const now = Date.now();
-        const row = this.database
-          .prepare('SELECT * FROM bookings WHERE id = ? AND (traveller_id = ? OR host_id = ?)')
-          .get(id, viewerId, viewerId) as unknown as Row | undefined;
-        if (!row) {
-          throw new Refusal(404, 'there is no such booking');
+        const row = this.visible(id, viewerId);
+        if (row.traveller_id !== viewerId && !this.decides(row, viewerId)) {
+          throw new Refusal(403, 'only the traveller or the host of a listing cancels a booking');
         }
         if (row.status === 'cancelled') {
           throw new Refusal(409, 'the booking is already cancelled');
@@ -292,7 +290,7 @@ export class Bookings {
         if (days < 0) {
           throw new Refusal(409, 'the check-in date has passed');
         }
-        const by: Canceller = row.host_id === viewerId ? 'host' : 'traveller';
+        const by: Canceller = row.traveller_id === viewerId ? 'traveller' : 'host';
         const refundable = refundableOf(
           { lines: JSON.parse(row.lines) as QuoteLine[], cancellationPolicy: row.cancellation_policy },
           by,
@@ -329,12 +327,7 @@ export class Bookings {
         const now = Date.now();
         expireRequests(this.database, now);
         expireHolds(this.database, now);
-        const row = this.database
-          .prepare('SELECT * FROM bookings WHERE id = ? AND (traveller_id = ? OR host_id = ?)')
-          .get(id, travellerId, travellerId) as unknown as Row | undefined;
-        if (!row) {
-          throw new Refusal(404, 'there is no such booking');
-        }
+        const row = this.visible(id, travellerId);
         if (row.traveller_id !== travellerId) {
           throw new Refusal(403, 'only the traveller of a booking changes its dates');
         }
@@ -367,15 +360,34 @@ export class Bookings {
     return this.get(id, travellerId);
   }
 
-  /** The booking, when `viewerId` is its traveller or its host. Anyone else, or an unknown id, gets a 404. */
+  /**
+   * The booking, when `viewerId` may see it: its traveller, or anyone who may read its listing as its host or a member of
+   * its organisation. Anyone else, or an unknown id, gets a 404.
+   */
   get(id: string, viewerId: string): Booking {
-    const row = this.database
-      .prepare('SELECT * FROM bookings WHERE id = ? AND (traveller_id = ? OR host_id = ?)')
-      .get(id, viewerId, viewerId) as unknown as Row | undefined;
-    if (!row) {
+    const row = this.visible(id, viewerId);
+    return this.withContact(row, viewerId, toBooking(row, Date.now()));
+  }
+
+  /** The booking row, when `viewerId` may see it (see `get`). Anyone else, or an unknown id, gets a 404. */
+  private visible(id: string, viewerId: string): Row {
+    const row = this.database.prepare('SELECT * FROM bookings WHERE id = ?').get(id) as unknown as Row | undefined;
+    if (!row || (row.traveller_id !== viewerId && this.listings.standingOn(row.listing_id, viewerId) === undefined)) {
       throw new Refusal(404, 'there is no such booking');
     }
-    return this.withContact(row, viewerId, toBooking(row, Date.now()));
+    return row;
+  }
+
+  /**
+   * Whether `viewerId` decides the requests of a booking, and cancels it as its host: the host of its listing or a manager
+   * of the listing's organisation. A traveller decides nothing of its own booking, even when it manages the listing.
+   */
+  private decides(row: Row, viewerId: string): boolean {
+    if (row.traveller_id === viewerId) {
+      return false;
+    }
+    const standing = this.listings.standingOn(row.listing_id, viewerId);
+    return standing === 'host' || standing === 'manager';
   }
 
   /**
@@ -426,12 +438,7 @@ export class Bookings {
       this.database,
       () => {
         expireRequests(this.database, Date.now());
-        const visible = this.database
-          .prepare('SELECT id FROM bookings WHERE id = ? AND (traveller_id = ? OR host_id = ?)')
-          .get(id, viewerId, viewerId);
-        if (!visible) {
-          throw new Refusal(404, 'there is no such booking');
-        }
+        this.visible(id, viewerId);
         return historyOf(this.database, id);
       },
       'IMMEDIATE',
@@ -467,13 +474,8 @@ export class Bookings {
       () => {
         const now = Date.now();
         expireRequests(this.database, now);
-        const row = this.database
-          .prepare('SELECT * FROM bookings WHERE id = ? AND (traveller_id = ? OR host_id = ?)')
-          .get(id, hostId, hostId) as unknown as Row | undefined;
-        if (!row) {
-          throw new Refusal(404, 'there is no such booking');
-        }
-        if (row.host_id !== hostId) {
+        const row = this.visible(id, hostId);
+        if (!this.decides(row, hostId)) {
           throw new Refusal(403, 'only the host of a listing decides its requests');
         }
         const status = statusAt(row, now);

@@ -18,9 +18,10 @@ const changeDatesSchema = {
 } as const;
 
 /**
- * The booking routes. Anyone signed in may book from their own quote, and reads the bookings they made or host;
- * a host reads the bookings of a listing they own, and accepts or declines the requests on it. The traveller or the host
- * of a confirmed booking may cancel it, and its traveller may change its dates.
+ * The booking routes. Anyone signed in may book from their own quote, and reads the bookings they made or whose listing
+ * they host or belong to an organisation of. A host, or a manager of the organisation of a listing, reads its bookings
+ * and accepts or declines its requests; a viewer reads them and changes nothing. The traveller, or the host or a manager
+ * of a confirmed booking's listing, may cancel it, and its traveller may change its dates.
  */
 export async function bookingRoutes(
   app: FastifyInstance,
@@ -81,9 +82,9 @@ export async function bookingRoutes(
     },
   );
 
+  // The bookings of a listing: read by its host and the members of its organisation, never by anyone else.
   app.get<{ Params: { id: string } }>('/listings/:id/bookings', { preValidation: signedIn }, async (request, reply) => {
-    const hostId = request.account!.id;
-    listings.owned(request.params.id, hostId);
+    listings.readableBy(request.params.id, request.account!.id);
     return reply.code(200).send(bookings.ofListing(request.params.id));
   });
 }
