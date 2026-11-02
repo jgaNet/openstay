@@ -12,7 +12,8 @@ import { PayBookingCommandEvent } from './PayBookingCommandEvent';
 
 /**
  * Asks the provider for the payment of the booking's total, for the traveller who made the booking, and answers the provider's
- * payment id and the page to pay on. A payment under way is the same payment: asking again asks the provider for nothing. The
+ * payment id and the page to pay on, and the page to act on while the payment waits for the traveller's action (ADR 33). A
+ * payment under way is the same payment: asking again asks the provider for nothing. The
  * provider is asked under the payment's attempt key, so a retry after a crash finds its first payment and never a second one
  * (ADR 32). A booking that owes nothing, or is paid, is refused.
  */
@@ -34,7 +35,7 @@ export class PayBookingCommandHandler extends CommandHandler<PayBookingCommandEv
     const may = payment.checkPayBy(by.data.value);
     if (may.isFailure()) return may;
     if (payment.status === 'paid') return Result.fail(new PaymentAlreadyPaid());
-    if (payment.status === 'pending') return Result.ok(offerOf(payment));
+    if (payment.status === 'pending' || payment.status === 'requires_action') return Result.ok(offerOf(payment));
 
     const asked = await this.provider.createPayment({
       amount: payment.amount,
@@ -55,5 +56,6 @@ export class PayBookingCommandHandler extends CommandHandler<PayBookingCommandEv
 }
 
 function offerOf(payment: Payment): PaymentOffer {
-  return { paymentId: payment.providerPaymentId ?? '', payUrl: payment.payUrl ?? '' };
+  const offer: PaymentOffer = { paymentId: payment.providerPaymentId ?? '', payUrl: payment.payUrl ?? '' };
+  return payment.actionUrl === null ? offer : { ...offer, actionUrl: payment.actionUrl };
 }

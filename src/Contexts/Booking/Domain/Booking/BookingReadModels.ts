@@ -96,11 +96,13 @@ export interface BookingHistoryView {
 
 /**
  * A booking's payment as a screen reads it (ADR 32): `due` until it is paid, `pending` while a payment is under way at the
- * provider, `paid` once Payments says so. `amount` is what the booking owes, in cents; `fee` is what the provider took for the
- * payment, and is 0 until it is paid.
+ * provider, `requires_action` while the traveller must act at the bank (ADR 33), `paid` once Payments says so. `amount` is what
+ * the booking owes, in cents; `fee` is what the provider took for the payment, and is 0 until it is paid. `actionUrl` is the
+ * page the traveller acts on, present only while the payment requires their action.
  */
 export interface PaymentStatusView {
-  status: 'due' | 'pending' | 'paid';
+  status: 'due' | 'pending' | 'requires_action' | 'paid';
   amount: number;
   fee: number;
+  actionUrl?: string;
 }

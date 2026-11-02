@@ -9,6 +9,7 @@ type PaymentViewRow = {
   status: PaymentStatus;
   amount: number;
   fee: number;
+  action_url: string | null;
 };
 
 /** The payments as read models, straight from the table the payments are kept in (ADR 32). */
@@ -17,8 +18,17 @@ export class SqlitePaymentQueries implements IPaymentQueries {
 
   async findByBooking(bookingId: string): Promise<PaymentView | null> {
     const row = this.database.connection
-      .prepare('SELECT id, booking_id, status, amount, fee FROM payments WHERE booking_id = ?')
+      .prepare('SELECT id, booking_id, status, amount, fee, action_url FROM payments WHERE booking_id = ?')
       .get(bookingId) as PaymentViewRow | undefined;
-    return row ? { id: row.id, bookingId: row.booking_id, status: row.status, amount: row.amount, fee: row.fee } : null;
+    if (!row) return null;
+    const view: PaymentView = {
+      id: row.id,
+      bookingId: row.booking_id,
+      status: row.status,
+      amount: row.amount,
+      fee: row.fee,
+    };
+    // The page to act on is in the view only while the traveller must act: otherwise the view has none (ADR 33).
+    return row.status === 'requires_action' && row.action_url !== null ? { ...view, actionUrl: row.action_url } : view;
   }
 }

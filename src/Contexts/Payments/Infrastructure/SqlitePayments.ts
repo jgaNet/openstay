@@ -25,6 +25,9 @@ export const PAYMENTS_SCHEMA = `
   );
 `;
 
+/** The action came after the first payments: a payment made before it waits for no action (ADR 33). */
+const ACTION_URL_COLUMN = `ALTER TABLE payments ADD COLUMN action_url TEXT;`;
+
 type PaymentRow = {
   id: string;
   booking_id: string;
@@ -34,6 +37,7 @@ type PaymentRow = {
   attempt: number;
   provider_payment_id: string | null;
   pay_url: string | null;
+  action_url: string | null;
   fee: number;
   version: number;
 };
@@ -44,7 +48,10 @@ type PaymentRow = {
  */
 export class SqlitePayments implements IPaymentRepository {
   constructor(private readonly database: SqliteDatabase) {
-    database.connection.exec(PAYMENTS_SCHEMA);
+    const { connection } = database;
+    connection.exec(PAYMENTS_SCHEMA);
+    const columns = (connection.prepare('PRAGMA table_info(payments)').all() as { name: string }[]).map(c => c.name);
+    if (!columns.includes('action_url')) connection.exec(ACTION_URL_COLUMN);
   }
 
   async findByBooking(bookingId: string): Promise<Payment | null> {
@@ -66,16 +73,27 @@ export class SqlitePayments implements IPaymentRepository {
       if (payment.version === 0) {
         this.database.connection
           .prepare(
-            'INSERT INTO payments (id, booking_id, traveller_id, amount, status, attempt, provider_payment_id, pay_url, fee, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
+            'INSERT INTO payments (id, booking_id, traveller_id, amount, status, attempt, provider_payment_id, pay_url, action_url, fee, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
           )
-          .run(s.id, s.bookingId, s.travellerId, s.amount, s.status, s.attempt, s.providerPaymentId, s.payUrl, s.fee);
+          .run(
+            s.id,
+            s.bookingId,
+            s.travellerId,
+            s.amount,
+            s.status,
+            s.attempt,
+            s.providerPaymentId,
+            s.payUrl,
+            s.actionUrl,
+            s.fee,
+          );
         return Result.ok();
       }
 
       const { changes } = this.database.connection
         .prepare(
           `UPDATE payments
-              SET amount = ?, status = ?, attempt = ?, provider_payment_id = ?, pay_url = ?, fee = ?, version = ?
+              SET amount = ?, status = ?, attempt = ?, provider_payment_id = ?, pay_url = ?, action_url = ?, fee = ?, version = ?
             WHERE id = ? AND version = ?`,
         )
         .run(
@@ -84,6 +102,7 @@ export class SqlitePayments implements IPaymentRepository {
           s.attempt,
           s.providerPaymentId,
           s.payUrl,
+          s.actionUrl,
           s.fee,
           payment.version + 1,
           s.id,
@@ -111,6 +130,7 @@ function toSnapshot(row: PaymentRow): PaymentSnapshot {
     attempt: row.attempt,
     providerPaymentId: row.provider_payment_id,
     payUrl: row.pay_url,
+    actionUrl: row.action_url,
     fee: row.fee,
     version: row.version,
   };

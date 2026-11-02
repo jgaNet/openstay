@@ -126,11 +126,16 @@ export const BookingSchema = {
       properties: {
         status: {
           type: 'string',
-          enum: ['due', 'pending', 'paid'],
-          description: 'Due until paid; pending while a payment is under way',
+          enum: ['due', 'pending', 'requires_action', 'paid'],
+          description:
+            'Due until paid; pending while a payment is under way; requires_action while the traveller must act at the bank',
         },
         amount: { type: 'number', description: 'What the booking owes, in cents' },
         fee: { type: 'number', description: "The provider's fee for the payment, in cents; 0 until it is paid" },
+        actionUrl: {
+          type: 'string',
+          description: 'The page the traveller acts on; present only while the payment requires their action',
+        },
       },
       description:
         'The payment of the booking; null for a request still waiting for its host (single booking reads only)',

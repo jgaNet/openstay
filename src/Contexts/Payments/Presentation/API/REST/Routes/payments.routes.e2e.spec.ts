@@ -272,6 +272,75 @@ describe('Paying a booking', () => {
     expect((await readBooking(bookingId, traveller)).payment?.status).toBe('paid');
   });
 
+  it("waits for the traveller's action at the bank, where the pay answer and the booking name the page, and is paid after it", async () => {
+    const host = await account('host-pay-4@example.com', ['host']);
+    const traveller = await account('traveller-pay-4@example.com', ['traveller']);
+    const id = await listing(host);
+    const bookingId = await bookStay(traveller, id, '2027-05-02', '2027-05-05');
+    const due = await until(bookingId, traveller, booking => booking.payment !== null);
+
+    const first = (await command('POST', `/bookings/${bookingId}/pay`, undefined, traveller)).result!;
+    expect(first).toEqual({ paymentId: first.paymentId, payUrl: `https://provider.test/pay/${first.paymentId}` });
+
+    expect(
+      await webhook({
+        id: 'evt_pay_4_action_without_page',
+        type: 'payment.requires_action',
+        created: 4,
+        data: { id: first.paymentId, amount: due.total, reference: bookingId, status: 'requires_action' },
+      }),
+    ).toBe(500);
+    expect((await readBooking(bookingId, traveller)).payment).toEqual({ status: 'pending', amount: due.total, fee: 0 });
+
+    expect(
+      await webhook({
+        id: 'evt_pay_4_action',
+        type: 'payment.requires_action',
+        created: 5,
+        data: {
+          id: first.paymentId,
+          amount: due.total,
+          reference: bookingId,
+          status: 'requires_action',
+          actionUrl: 'https://bank.test/act/pay_4',
+        },
+      }),
+    ).toBe(200);
+    const waiting = await readBooking(bookingId, traveller);
+    expect(waiting.payment).toEqual({
+      status: 'requires_action',
+      amount: due.total,
+      fee: 0,
+      actionUrl: 'https://bank.test/act/pay_4',
+    });
+
+    const again = (await command('POST', `/bookings/${bookingId}/pay`, undefined, traveller)).result!;
+    expect(again).toEqual({
+      paymentId: first.paymentId,
+      payUrl: first.payUrl,
+      actionUrl: 'https://bank.test/act/pay_4',
+    });
+    expect(providerCalls.filter(call => call.reference === bookingId)).toHaveLength(1);
+
+    const moved = await command(
+      'POST',
+      `/bookings/${bookingId}/change-dates`,
+      { checkIn: '2027-05-10', checkOut: '2027-05-12' },
+      traveller,
+    );
+    expect(moved.status).not.toBe('SUCCESS');
+
+    expect(
+      await webhook({
+        id: 'evt_pay_4_succeeded',
+        type: 'payment.succeeded',
+        created: 6,
+        data: { id: first.paymentId, amount: due.total, reference: bookingId, status: 'succeeded', fee: 300 },
+      }),
+    ).toBe(200);
+    expect((await readBooking(bookingId, traveller)).payment).toEqual({ status: 'paid', amount: due.total, fee: 300 });
+  });
+
   it('owes nothing for a request until its host accepts it, and then owes the stay', async () => {
     const host = await account('host-pay-3@example.com', ['host']);
     const traveller = await account('traveller-pay-3@example.com', ['traveller']);

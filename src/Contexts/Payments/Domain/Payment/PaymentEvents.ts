@@ -16,6 +16,17 @@ export class PaymentStartedEvent extends DomainEvent<{
   amount: number;
 }> {}
 
+/**
+ * The provider says the payment waits for the traveller's action at the bank (strong authentication): the traveller acts at the
+ * page the provider named, and the payment stays so until the provider says it succeeded or failed (ADR 33).
+ */
+export class PaymentRequiresActionEvent extends DomainEvent<{
+  paymentId: string;
+  bookingId: string;
+  providerPaymentId: string;
+  actionUrl: string;
+}> {}
+
 /** The provider said the payment failed: it is due again, and the traveller may pay again, with a new payment. */
 export class PaymentFailedEvent extends DomainEvent<{ paymentId: string; bookingId: string; reason: string }> {}
 

@@ -162,4 +162,98 @@ describe('Payment', () => {
     expect(restored.providerPaymentId).toBe('pay_1');
     expect(restored.pullDomainEvents()).toEqual([]);
   });
+
+  it("waits for the traveller's action at the page the provider names, and records it", () => {
+    const payment = due();
+    asked(payment);
+    payment.pullDomainEvents();
+
+    expect(payment.receiveRequiresAction({ amount: 12000, actionUrl: 'https://bank.test/act/pay_1' }).isFailure()).toBe(
+      false,
+    );
+
+    expect(payment.status).toBe('requires_action');
+    expect(payment.actionUrl).toBe('https://bank.test/act/pay_1');
+    expect(payment.payUrl).toBe('https://provider.test/pay/pay_1');
+    expect(payment.pullDomainEvents()).toEqual([
+      expect.objectContaining({
+        name: 'PaymentRequiresActionEvent',
+        payload: expect.objectContaining({
+          providerPaymentId: 'pay_1',
+          actionUrl: 'https://bank.test/act/pay_1',
+        }),
+      }),
+    ]);
+  });
+
+  it('refuses an action for another amount or with no page to act on, and changes nothing', () => {
+    const payment = due();
+    asked(payment);
+
+    expect(payment.receiveRequiresAction({ amount: 1, actionUrl: 'https://bank.test/act' }).isFailure()).toBe(true);
+    expect(payment.receiveRequiresAction({ amount: 12000, actionUrl: '' }).isFailure()).toBe(true);
+    expect(payment.receiveRequiresAction({ amount: 12000, actionUrl: undefined }).isFailure()).toBe(true);
+    expect(payment.status).toBe('pending');
+    expect(payment.actionUrl).toBeNull();
+  });
+
+  it('is nothing new for an action that is not about a payment under way, or one already waiting', () => {
+    const payment = due();
+    expect(payment.receiveRequiresAction({ actionUrl: 'https://bank.test/act' }).isFailure()).toBe(false);
+    expect(payment.status).toBe('due');
+
+    asked(payment);
+    payment.receiveRequiresAction({ actionUrl: 'https://bank.test/act/1' });
+    payment.pullDomainEvents();
+    expect(payment.receiveRequiresAction({ actionUrl: 'https://bank.test/act/2' }).isFailure()).toBe(false);
+    expect(payment.actionUrl).toBe('https://bank.test/act/1');
+    expect(payment.pullDomainEvents()).toEqual([]);
+  });
+
+  it("is not started again while it waits for the traveller's action", () => {
+    const payment = due();
+    asked(payment);
+    payment.receiveRequiresAction({ amount: 12000, actionUrl: 'https://bank.test/act' });
+
+    expect(asked(payment).isFailure()).toBe(true);
+    expect(payment.providerPaymentId).toBe('pay_1');
+  });
+
+  it('is paid when the provider says so after the traveller acted, and forgets the page to act on', () => {
+    const payment = due();
+    asked(payment);
+    payment.receiveRequiresAction({ amount: 12000, actionUrl: 'https://bank.test/act' });
+
+    expect(payment.receiveSucceeded({ amount: 12000, fee: 360 }).isFailure()).toBe(false);
+
+    expect(payment.status).toBe('paid');
+    expect(payment.actionUrl).toBeNull();
+    expect(payment.fee).toBe(360);
+  });
+
+  it('is due again when the provider says the payment failed after the traveller acted, with a new attempt', () => {
+    const payment = due();
+    asked(payment);
+    payment.receiveRequiresAction({ amount: 12000, actionUrl: 'https://bank.test/act' });
+    const firstKey = payment.providerIdempotencyKey;
+    payment.pullDomainEvents();
+
+    payment.receiveFailed('authentication failed');
+
+    expect(payment.status).toBe('due');
+    expect(payment.actionUrl).toBeNull();
+    expect(payment.providerIdempotencyKey).not.toBe(firstKey);
+    expect(payment.pullDomainEvents()[0]?.name).toBe('PaymentFailedEvent');
+  });
+
+  it('keeps the page to act on through its snapshot', () => {
+    const payment = due();
+    asked(payment);
+    payment.receiveRequiresAction({ amount: 12000, actionUrl: 'https://bank.test/act' });
+    const restored = Payment.fromSnapshot({ ...payment.toSnapshot(), version: 4 });
+
+    expect(restored.status).toBe('requires_action');
+    expect(restored.actionUrl).toBe('https://bank.test/act');
+    expect(restored.pullDomainEvents()).toEqual([]);
+  });
 });

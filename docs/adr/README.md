@@ -36,6 +36,7 @@ why, what it costs, and when to revisit it.
 | [30](0030-the-routes-under-hosts-me-act-for-the-host-alone.md) | The bulk routes under `/hosts/me` act for the host alone, and a manager changes each listing through its own route |
 | [31](0031-a-host-has-one-payout-account-and-only-the-provider-moves-it.md) | A host has one payout account, opened with the provider, and only the provider's word moves it |
 | [32](0032-a-booking-owes-its-total-and-payments-holds-the-payment-due-until-the-provider-says-paid.md) | A booking owes its total: Payments holds the payment due until the provider says it is paid, and Booking shows it and keeps "paid" as a fact of its own |
+| [33](0033-a-payment-waits-for-the-traveller-s-action-and-keeps-the-page-to-act-on.md) | A payment waits for the traveller's action at the bank and keeps the page they act on; the provider's word moves it on, and Booking shows the page |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link
