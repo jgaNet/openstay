@@ -20,7 +20,8 @@ import {
   searchRoutes,
 } from '@Contexts/Booking/Presentation/API/REST/Routes';
 import { createNoticeSender, createNotificationsModule } from '@Contexts/Notifications/module.local';
-import { localPaymentsModule } from '@Contexts/Payments/module.local';
+import { createPaymentsModule } from '@Contexts/Payments/module.local';
+import { payoutAccountRoutes, webhookRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes';
 import { localPricingModule } from '@Contexts/Pricing/module.local';
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
 
@@ -47,7 +48,10 @@ export async function createApplication({
   quoteTtlSeconds = quoteTtlFromEnv(process.env.QUOTE_TTL_SECONDS),
   requestTtlSeconds = requestTtlFromEnv(process.env.BOOKING_REQUEST_TTL_SECONDS),
   holdTtlSeconds = holdTtlFromEnv(process.env.HOLD_TTL_SECONDS),
-  notifyUrl = notifyUrlFromEnv(process.env.NOTIFY_URL),
+  notifyUrl = urlFromEnv('NOTIFY_URL', process.env.NOTIFY_URL),
+  paymentProviderUrl = urlFromEnv('PAYMENT_PROVIDER_URL', process.env.PAYMENT_PROVIDER_URL),
+  paymentProviderKey = process.env.PAYMENT_PROVIDER_KEY ?? '',
+  paymentWebhookSecret = process.env.PAYMENT_WEBHOOK_SECRET || undefined,
 }: {
   logger?: Logger;
   apiPrefix?: string;
@@ -57,8 +61,12 @@ export async function createApplication({
   requestTtlSeconds?: number;
   holdTtlSeconds?: number;
   notifyUrl?: string;
+  paymentProviderUrl?: string;
+  paymentProviderKey?: string;
+  paymentWebhookSecret?: string;
 } = {}): Promise<FastifyApplication> {
   const bookingModule = createBookingModule({ quoteTtlSeconds, requestTtlSeconds, holdTtlSeconds });
+  const paymentsModule = createPaymentsModule({ providerUrl: paymentProviderUrl, providerKey: paymentProviderKey });
   const app = new FastifyApplication({
     logger,
     apiPrefix,
@@ -73,12 +81,14 @@ export async function createApplication({
     .registerModule(localListingsModule)
     .registerModule(bookingModule)
     .registerModule(createNotificationsModule({ notifyUrl }))
-    .registerModule(localPaymentsModule)
+    .registerModule(paymentsModule)
     .registerModule(localPricingModule)
     .registerRoutes('', accountRoutes, { accountsModule: localAccountsModule })
     .registerRoutes('', organisationRoutes, { accountsModule: localAccountsModule })
     .registerRoutes('', listingRoutes, { listingsModule: localListingsModule })
     .registerRoutes('', favouriteRoutes, { listingsModule: localListingsModule })
+    .registerRoutes('', payoutAccountRoutes, { paymentsModule })
+    .registerRoutes('', webhookRoutes, { paymentsModule, webhookSecret: paymentWebhookSecret })
     .registerRoutes('', searchRoutes, { bookingModule })
     .registerRoutes('', calendarRoutes, { bookingModule })
     .registerRoutes('', quoteRoutes, { bookingModule })
@@ -135,10 +145,10 @@ const REQUEST_SWEEP_MS = 60_000;
 const NOTICE_SENDER_MS = 250;
 
 /**
- * The URL of the outside notification service, NOTIFY_URL (ADR 11). Unset or empty, no service is configured and nothing is sent.
+ * The URL of an outside service, NOTIFY_URL (ADR 11) or PAYMENT_PROVIDER_URL (ADR 31). Unset or empty, no service is configured and nothing is sent.
  * A value that is not an absolute http or https URL is a deployment error, refused at start rather than given to each notice.
  */
-function notifyUrlFromEnv(raw: string | undefined): string | undefined {
+function urlFromEnv(name: string, raw: string | undefined): string | undefined {
   if (raw === undefined || raw === '') return undefined;
   try {
     const url = new URL(raw);
@@ -146,7 +156,7 @@ function notifyUrlFromEnv(raw: string | undefined): string | undefined {
   } catch {
     // refused below, with the value named
   }
-  throw new Error(`NOTIFY_URL is an absolute http or https URL: got "${raw}"`);
+  throw new Error(`${name} is an absolute http or https URL: got "${raw}"`);
 }
 
 /**
