@@ -79,7 +79,8 @@ export async function presentBooking(db: Database, row: Row, viewer: Caller) {
     ...(refund && { refund }),
     // A cancelled booking was confirmed first: only a confirmed booking is cancelled.
     ...((status === 'confirmed' || status === 'cancelled') && {
-      contact: { email: viewer.id === row.traveller_id ? row.host_email : row.traveller_email },
+      // A closed account's contact is never shown (request 50).
+      contact: contactOf(viewer.id === row.traveller_id ? row.host_email : row.traveller_email),
     }),
     payment: await paymentOf(db, row),
   };
@@ -102,7 +103,42 @@ export async function visibleBooking(db: Database, id: string, caller: Caller) {
   return { row, traveller: row.traveller_id === caller.id, access };
 }
 
-function presentQuote(row: Row) {
+const contactOf = (email: unknown) => (email ? { email } : null);
+
+/** A booking's history (request 9), a request nobody decided in time ending `expired`. */
+export async function historyOf(db: Database, booking: Row) {
+  const history = (
+    await all(
+      db,
+      'SELECT status, by_account, at FROM booking_history WHERE booking_id = ? ORDER BY seq',
+      String(booking.id),
+    )
+  ).map(row => ({
+    status: String(row.status),
+    by: (row.by_account as string | null) ?? null,
+    at: iso(Number(row.at)),
+  }));
+  if (statusOf(booking) === 'expired')
+    history.push({ status: 'expired', by: null, at: iso(Number(booking.expires_at)) });
+  return history;
+}
+
+/** Every version of the conditions a booking was under (requests 19 and 25). */
+export const conditionsOf = async (db: Database, bookingId: string) =>
+  (await all(db, 'SELECT * FROM booking_conditions WHERE booking_id = ? ORDER BY version', bookingId)).map(row => ({
+    version: row.version,
+    since: iso(Number(row.since)),
+    by: row.by_account,
+    checkIn: row.check_in,
+    checkOut: row.check_out,
+    guests: row.guests,
+    lines: JSON.parse(String(row.lines)) as Line[],
+    total: row.total,
+    cancellationPolicy: row.cancellation_policy,
+    houseRules: rulesOf(row),
+  }));
+
+export function presentQuote(row: Row) {
   return {
     id: row.id,
     listingId: row.listing_id,
@@ -321,17 +357,7 @@ export function bookingRoutes(app: FastifyInstance, db: Database, settings: Sett
   app.get('/bookings/:id/history', async request => {
     const caller = await signedIn(db, request);
     const { id } = request.params as { id: string };
-    const { row: booking } = await visibleBooking(db, id, caller);
-    const history = (
-      await all(db, 'SELECT status, by_account, at FROM booking_history WHERE booking_id = ? ORDER BY seq', id)
-    ).map(row => ({
-      status: String(row.status),
-      by: (row.by_account as string | null) ?? null,
-      at: iso(Number(row.at)),
-    }));
-    if (statusOf(booking) === 'expired')
-      history.push({ status: 'expired', by: null, at: iso(Number(booking.expires_at)) });
-    return history;
+    return historyOf(db, (await visibleBooking(db, id, caller)).row);
   });
 
   /** The host decides a request that is still waiting. */
@@ -433,18 +459,7 @@ export function bookingRoutes(app: FastifyInstance, db: Database, settings: Sett
     const caller = await signedIn(db, request);
     const { id } = request.params as { id: string };
     await visibleBooking(db, id, caller);
-    return (await all(db, 'SELECT * FROM booking_conditions WHERE booking_id = ? ORDER BY version', id)).map(row => ({
-      version: row.version,
-      since: iso(Number(row.since)),
-      by: row.by_account,
-      checkIn: row.check_in,
-      checkOut: row.check_out,
-      guests: row.guests,
-      lines: JSON.parse(String(row.lines)) as Line[],
-      total: row.total,
-      cancellationPolicy: row.cancellation_policy,
-      houseRules: rulesOf(row),
-    }));
+    return conditionsOf(db, id);
   });
 
   app.get('/quotes/mine', async request => {

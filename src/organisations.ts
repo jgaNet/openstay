@@ -29,7 +29,7 @@ export function organisationRoutes(app: FastifyInstance, db: Database) {
        WHERE m.organisation_id = ? ORDER BY m.added_at, m.seq`,
         String(organisation.id),
       )
-    ).map(row => ({ accountId: row.account_id, email: row.email, role: row.role })),
+    ).map(row => ({ accountId: row.account_id, email: row.email || null, role: row.role })),
   });
 
   /** The organisation, when the caller is its owner or a member; a 404 otherwise. */

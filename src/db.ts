@@ -329,6 +329,8 @@ const columns: [table: string, column: string, definition: string][] = [
   ['quotes', 'code_id', 'TEXT'],
   ['quotes', 'nightly_prices', 'TEXT'],
   ['bookings', 'nightly_prices', 'TEXT'],
+  // request 50: when an account was closed
+  ['accounts', 'closed_at', 'BIGINT'],
 ];
 
 /** Every transaction takes this lock first: writers never decide on the same state, in one server or two. */
