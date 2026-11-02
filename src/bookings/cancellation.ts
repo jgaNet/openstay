@@ -22,7 +22,7 @@ export interface Refund {
 }
 
 /** The sum of the lines that are for `party`, in cents. */
-function amountFor(lines: QuoteLine[], party: QuoteLine['for']): number {
+export function amountFor(lines: QuoteLine[], party: QuoteLine['for']): number {
   return lines.filter(line => line.for === party).reduce((sum, line) => sum + line.amount, 0);
 }
 

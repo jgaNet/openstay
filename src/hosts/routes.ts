@@ -5,6 +5,7 @@ import { Bookings } from '../bookings/bookings';
 import { Listings } from '../listings/listings';
 import { Dashboard } from './dashboard';
 import type { HostStatement } from './statement';
+import type { HostTouristTax } from './tourist-tax';
 
 export function registerHostRoutes(
   server: FastifyInstance,
@@ -13,6 +14,7 @@ export function registerHostRoutes(
   dashboard: Dashboard,
   listings: Listings,
   statement: HostStatement,
+  touristTax: HostTouristTax,
 ): void {
   const signIn = (authorization: string | undefined) =>
     signedInAccount(accounts, authorization, 'sign in to see your dashboard');
@@ -43,5 +45,11 @@ export function registerHostRoutes(
   server.get('/hosts/me/statement', async (request, reply) => {
     const actor = signIn(request.headers.authorization);
     return reply.code(200).send(statement.read(actor, request.query as Record<string, unknown>));
+  });
+
+  // The tourist tax a host collected in each city over a month (`month=YYYY-MM`), by check-in. See `HostTouristTax`.
+  server.get('/hosts/me/tourist-tax', async (request, reply) => {
+    const actor = signIn(request.headers.authorization);
+    return reply.code(200).send(touristTax.collected(actor, request.query as Record<string, unknown>));
   });
 }
