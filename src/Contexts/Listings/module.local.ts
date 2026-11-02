@@ -63,9 +63,14 @@ import { PostgresFavouritesRepository } from '@Contexts/Listings/Infrastructure/
 import { PostgresFavouriteQueries } from '@Contexts/Listings/Infrastructure/Postgres/PostgresFavouriteQueries';
 import { AccountsHosts } from '@Contexts/Listings/Infrastructure/Accounts/AccountsHosts';
 import { AccountsCollaborators } from '@Contexts/Listings/Infrastructure/Accounts/AccountsCollaborators';
-import { ExtraGuestFeeSetIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/PricingIntegrationEvents';
+import {
+  ExtraGuestFeeSetIntegrationEvent,
+  LastMinuteDiscountSetIntegrationEvent,
+} from '@SharedKernel/Application/IntegrationEvents/PricingIntegrationEvents';
 import { ExtraGuestFeeSetIntegrationEventHandler } from '@Contexts/Listings/Application/Events/ExtraGuestFeeSetIntegrationEventHandler';
 import { PostgresExtraGuestFeeCopies } from '@Contexts/Listings/Infrastructure/Postgres/PostgresExtraGuestFeeCopies';
+import { LastMinuteDiscountSetIntegrationEventHandler } from '@Contexts/Listings/Application/Events/LastMinuteDiscountSetIntegrationEventHandler';
+import { PostgresLastMinuteDiscountCopies } from '@Contexts/Listings/Infrastructure/Postgres/PostgresLastMinuteDiscountCopies';
 
 /** The listings' repository and read side, over the application's database. */
 const listings = new PostgresListingRepository(applicationDatabase);
@@ -73,6 +78,9 @@ const queries = new PostgresListingQueries(applicationDatabase);
 
 /** Listings' copy of each extra-guest fee Pricing set, kept for its own page (docs/adr/0043-the-extra-guest-fee.md). */
 const extraGuestFeeCopies = new PostgresExtraGuestFeeCopies(applicationDatabase);
+
+/** Listings' copy of each last-minute discount Pricing set, kept for its own page (docs/adr/0044-the-last-minute-discount.md). */
+const lastMinuteDiscountCopies = new PostgresLastMinuteDiscountCopies(applicationDatabase);
 
 /** A traveller's favourites: their repository and their read side, over the same database. */
 const favourites = new PostgresFavouritesRepository(applicationDatabase);
@@ -140,6 +148,10 @@ export const localListingsModule = new Module({
     {
       event: ExtraGuestFeeSetIntegrationEvent,
       handlers: [new ExtraGuestFeeSetIntegrationEventHandler(extraGuestFeeCopies)],
+    },
+    {
+      event: LastMinuteDiscountSetIntegrationEvent,
+      handlers: [new LastMinuteDiscountSetIntegrationEventHandler(lastMinuteDiscountCopies)],
     },
   ],
   queries: [

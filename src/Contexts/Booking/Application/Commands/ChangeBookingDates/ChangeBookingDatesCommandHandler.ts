@@ -4,7 +4,7 @@ import { Id, IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
-import { termsOfStay } from '@Contexts/Booking/Application/Commands/termsOfStay';
+import { stayPriceAsk, termsOfStay } from '@Contexts/Booking/Application/Commands/termsOfStay';
 import { ChangeBookingDatesCommandEvent } from '@Contexts/Booking/Application/Commands/ChangeBookingDates/ChangeBookingDatesCommandEvent';
 import { IBookingRepository } from '@Contexts/Booking/Domain/Booking/Ports/IBookingRepository';
 import { ListingNotPublished, NotTheTraveller } from '@Contexts/Booking/Domain/Booking/BookingExceptions';
@@ -81,7 +81,10 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
       terms: termsOfStay(
         listing,
         nightlyPrices,
-        await this.stayPrices.linesOf(listingId, { guests: booking.guests, nights: stay.data.nights.length }),
+        await this.stayPrices.linesOf(
+          listingId,
+          stayPriceAsk({ listing, guests: booking.guests, stay: stay.data, nightlyPrices, at }),
+        ),
       ),
       blockedNights: calendar.unavailableFor(id, stay.data, at),
       at,

@@ -4,9 +4,16 @@ import { applicationDatabase } from '@Bootstrap/Fastify/database';
 
 import { organisationMembers, organisationOwners } from '@Contexts/Accounts/module.local';
 import { listingHostQueries } from '@Contexts/Listings/module.local';
-import { SetExtraGuestFeeCommandEvent, SetExtraGuestFeeCommandHandler } from '@Contexts/Pricing/Application/Commands';
+import {
+  SetExtraGuestFeeCommandEvent,
+  SetExtraGuestFeeCommandHandler,
+  SetLastMinuteDiscountCommandEvent,
+  SetLastMinuteDiscountCommandHandler,
+} from '@Contexts/Pricing/Application/Commands';
 import { ExtraGuestFeeSetHandler } from '@Contexts/Pricing/Application/Events/ExtraGuestFeeSetHandler';
+import { LastMinuteDiscountSetHandler } from '@Contexts/Pricing/Application/Events/LastMinuteDiscountSetHandler';
 import { ExtraGuestFeeSetEvent } from '@Contexts/Pricing/Domain/ListingPrices/Events/ExtraGuestFeeEvents';
+import { LastMinuteDiscountSetEvent } from '@Contexts/Pricing/Domain/ListingPrices/Events/LastMinuteDiscountEvents';
 import { PostgresListingPricesRepository } from '@Contexts/Pricing/Infrastructure/Postgres/PostgresListingPricesRepository';
 import { PostgresStayPriceQueries } from '@Contexts/Pricing/Infrastructure/Postgres/PostgresStayPriceQueries';
 import { ListingsHosts } from '@Contexts/Pricing/Infrastructure/Listings/ListingsHosts';
@@ -25,9 +32,10 @@ const collaborators = new AccountsCollaborators(organisationOwners, organisation
 export const stayPriceQueries = new PostgresStayPriceQueries(applicationDatabase);
 
 /**
- * The Pricing context: its first rule is the extra-guest fee of a listing, set by its host or a manager of its
- * organisation (docs/adr/0043-the-extra-guest-fee.md). The seasons and the discounts are still Listings' and move here in a
- * later step.
+ * The Pricing context: its rules are the terms of a listing's price: the extra-guest fee and the last-minute discount, each
+ * set by its host or a manager of its organisation (docs/adr/0043-the-extra-guest-fee.md, docs/adr/0044-the-last-minute-discount.md).
+ * It also decides which discount a stay takes. The seasons and the weekly and monthly discounts are still Listings' and move
+ * here in a later step.
  */
 export const localPricingModule = new Module({
   name: 'Pricing',
@@ -36,6 +44,13 @@ export const localPricingModule = new Module({
       event: SetExtraGuestFeeCommandEvent,
       handlers: [new SetExtraGuestFeeCommandHandler(prices, listingHosts, collaborators)],
     },
+    {
+      event: SetLastMinuteDiscountCommandEvent,
+      handlers: [new SetLastMinuteDiscountCommandHandler(prices, listingHosts, collaborators)],
+    },
   ],
-  domainEvents: [{ event: ExtraGuestFeeSetEvent, handlers: [new ExtraGuestFeeSetHandler()] }],
+  domainEvents: [
+    { event: ExtraGuestFeeSetEvent, handlers: [new ExtraGuestFeeSetHandler()] },
+    { event: LastMinuteDiscountSetEvent, handlers: [new LastMinuteDiscountSetHandler()] },
+  ],
 });

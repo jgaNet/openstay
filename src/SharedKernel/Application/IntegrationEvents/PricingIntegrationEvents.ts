@@ -9,3 +9,13 @@ export interface ExtraGuestFeeSetPayload {
 
 /** Published by Pricing when a host, or a manager of the listing's organisation, sets the extra-guest fee of a listing. */
 export class ExtraGuestFeeSetIntegrationEvent extends IntegrationEvent<ExtraGuestFeeSetPayload> {}
+
+/** What Pricing tells other contexts when a host sets a listing's last-minute discount, in its public words. */
+export interface LastMinuteDiscountSetPayload {
+  listingId: string;
+  withinDays: number;
+  percent: number;
+}
+
+/** Published by Pricing when a host, or a manager of the listing's organisation, sets the last-minute discount of a listing. */
+export class LastMinuteDiscountSetIntegrationEvent extends IntegrationEvent<LastMinuteDiscountSetPayload> {}

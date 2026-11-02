@@ -2,6 +2,11 @@ import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 
 import { ExtraGuestFeeFields, extraGuestFeeOf } from '@Contexts/Pricing/Domain/ListingPrices/ExtraGuestFee';
 import { ExtraGuestFeeSetEvent } from '@Contexts/Pricing/Domain/ListingPrices/Events/ExtraGuestFeeEvents';
+import {
+  LastMinuteDiscountFields,
+  lastMinuteDiscountOf,
+} from '@Contexts/Pricing/Domain/ListingPrices/LastMinuteDiscount';
+import { LastMinuteDiscountSetEvent } from '@Contexts/Pricing/Domain/ListingPrices/Events/LastMinuteDiscountEvents';
 
 /** The prices of one listing as Pricing keeps them, in plain values. */
 export interface ListingPricesSnapshot {
@@ -9,36 +14,48 @@ export interface ListingPricesSnapshot {
   listingId: string;
   version: number;
   extraGuestFee: ExtraGuestFeeFields | null;
+  lastMinuteDiscount: LastMinuteDiscountFields | null;
 }
 
 /**
- * The prices of one listing that Pricing owns: its extra-guest fee, none until its host sets one. The fee is a term of
- * the listing's price, decided here and nowhere else (docs/adr/0043-the-extra-guest-fee.md). Who may set it is decided by
- * the command that asks, from the listing's host and organisation; the aggregate checks the fee itself.
+ * The prices of one listing that Pricing owns: its extra-guest fee and its last-minute discount, each none until its host
+ * sets one. They are terms of the listing's price, decided here and nowhere else (docs/adr/0043-the-extra-guest-fee.md,
+ * docs/adr/0044-the-last-minute-discount.md). Who may set them is decided by the command that asks, from the listing's host
+ * and organisation; the aggregate checks the values themselves.
  */
 export class ListingPrices extends AggregateRoot {
   readonly #listingId: string;
   #extraGuestFee: ExtraGuestFeeFields | undefined;
+  #lastMinuteDiscount: LastMinuteDiscountFields | undefined;
 
   private constructor({
     id,
     version,
     listingId,
     extraGuestFee,
+    lastMinuteDiscount,
   }: {
     id: Id;
     version: number;
     listingId: string;
     extraGuestFee: ExtraGuestFeeFields | undefined;
+    lastMinuteDiscount: LastMinuteDiscountFields | undefined;
   }) {
     super(id, version);
     this.#listingId = listingId;
     this.#extraGuestFee = extraGuestFee;
+    this.#lastMinuteDiscount = lastMinuteDiscount;
   }
 
   /** The prices of a listing with none set yet: its Id is generated here. Nothing is recorded, as nothing is set. */
   static create({ listingId }: { listingId: string }): ListingPrices {
-    return new ListingPrices({ id: Id.generate(), version: 0, listingId, extraGuestFee: undefined });
+    return new ListingPrices({
+      id: Id.generate(),
+      version: 0,
+      listingId,
+      extraGuestFee: undefined,
+      lastMinuteDiscount: undefined,
+    });
   }
 
   /** Rebuilds the prices from storage. Records nothing. */
@@ -48,6 +65,7 @@ export class ListingPrices extends AggregateRoot {
       version: snapshot.version,
       listingId: snapshot.listingId,
       extraGuestFee: snapshot.extraGuestFee ? { ...snapshot.extraGuestFee } : undefined,
+      lastMinuteDiscount: snapshot.lastMinuteDiscount ? { ...snapshot.lastMinuteDiscount } : undefined,
     });
   }
 
@@ -57,6 +75,7 @@ export class ListingPrices extends AggregateRoot {
       listingId: this.#listingId,
       version: this.version,
       extraGuestFee: this.#extraGuestFee ? { ...this.#extraGuestFee } : null,
+      lastMinuteDiscount: this.#lastMinuteDiscount ? { ...this.#lastMinuteDiscount } : null,
     };
   }
 
@@ -82,6 +101,24 @@ export class ListingPrices extends AggregateRoot {
     return Result.ok();
   }
 
+  /**
+   * Sets the last-minute discount, if it is one that can be set (`lastMinuteDiscountOf` says which). Setting the discount the
+   * listing already has changes nothing and records nothing; any other discount records LastMinuteDiscountSet.
+   */
+  setLastMinuteDiscount(fields: LastMinuteDiscountFields): IResult<unknown> {
+    const discount = lastMinuteDiscountOf(fields);
+    if (discount.isFailure()) return discount;
+
+    const current = this.#lastMinuteDiscount;
+    if (current && current.withinDays === discount.data.withinDays && current.percent === discount.data.percent) {
+      return Result.ok();
+    }
+
+    this.#lastMinuteDiscount = discount.data;
+    this.record(LastMinuteDiscountSetEvent.set({ listingId: this.#listingId, ...discount.data }));
+    return Result.ok();
+  }
+
   get listingId(): string {
     return this.#listingId;
   }
@@ -89,5 +126,10 @@ export class ListingPrices extends AggregateRoot {
   /** The fee the listing has, or undefined while its host has set none. */
   get extraGuestFee(): ExtraGuestFeeFields | undefined {
     return this.#extraGuestFee ? { ...this.#extraGuestFee } : undefined;
+  }
+
+  /** The last-minute discount the listing has, or undefined while its host has set none. */
+  get lastMinuteDiscount(): LastMinuteDiscountFields | undefined {
+    return this.#lastMinuteDiscount ? { ...this.#lastMinuteDiscount } : undefined;
   }
 }

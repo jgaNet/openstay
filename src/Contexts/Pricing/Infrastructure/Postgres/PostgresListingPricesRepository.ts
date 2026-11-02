@@ -11,6 +11,8 @@ type PricesRow = {
   version: number;
   extra_from_guests: number | null;
   extra_per_guest_per_night: number | null;
+  last_minute_within_days: number | null;
+  last_minute_percent: number | null;
 };
 
 /** Listings' prices in the application's database. The version check is the write itself (UPDATE ... WHERE version = ?). */
@@ -19,7 +21,7 @@ export class PostgresListingPricesRepository implements IListingPricesRepository
 
   async findByListing(listingId: string): Promise<ListingPrices | undefined> {
     const row = (await this.db.writer.get(
-      'SELECT id, listing_id, version, extra_from_guests, extra_per_guest_per_night FROM listing_prices WHERE listing_id = ?',
+      'SELECT id, listing_id, version, extra_from_guests, extra_per_guest_per_night, last_minute_within_days, last_minute_percent FROM listing_prices WHERE listing_id = ?',
       listingId,
     )) as PricesRow | undefined;
     if (!row) return undefined;
@@ -35,32 +37,45 @@ export class PostgresListingPricesRepository implements IListingPricesRepository
               fromGuests: Number(row.extra_from_guests),
               perGuestPerNight: Number(row.extra_per_guest_per_night),
             },
+      lastMinuteDiscount:
+        row.last_minute_within_days === null || row.last_minute_percent === null
+          ? null
+          : {
+              withinDays: Number(row.last_minute_within_days),
+              percent: Number(row.last_minute_percent),
+            },
     });
   }
 
   async save(prices: ListingPrices): Promise<IResult<unknown>> {
     const snapshot = prices.toSnapshot();
-    const { id, listingId, version, extraGuestFee } = snapshot;
+    const { id, listingId, version, extraGuestFee, lastMinuteDiscount } = snapshot;
     const fromGuests = extraGuestFee?.fromGuests ?? null;
     const perGuestPerNight = extraGuestFee?.perGuestPerNight ?? null;
+    const withinDays = lastMinuteDiscount?.withinDays ?? null;
+    const lastMinutePercent = lastMinuteDiscount?.percent ?? null;
     try {
       if (version === 0) {
         await this.db.writer.run(
-          'INSERT INTO listing_prices (id, listing_id, version, extra_from_guests, extra_per_guest_per_night) VALUES (?, ?, ?, ?, ?)',
+          'INSERT INTO listing_prices (id, listing_id, version, extra_from_guests, extra_per_guest_per_night, last_minute_within_days, last_minute_percent) VALUES (?, ?, ?, ?, ?, ?, ?)',
           id,
           listingId,
           1,
           fromGuests,
           perGuestPerNight,
+          withinDays,
+          lastMinutePercent,
         );
         return Result.ok();
       }
 
       const { changes } = await this.db.writer.run(
-        'UPDATE listing_prices SET version = ?, extra_from_guests = ?, extra_per_guest_per_night = ? WHERE id = ? AND version = ?',
+        'UPDATE listing_prices SET version = ?, extra_from_guests = ?, extra_per_guest_per_night = ?, last_minute_within_days = ?, last_minute_percent = ? WHERE id = ? AND version = ?',
         version + 1,
         fromGuests,
         perGuestPerNight,
+        withinDays,
+        lastMinutePercent,
         id,
         version,
       );

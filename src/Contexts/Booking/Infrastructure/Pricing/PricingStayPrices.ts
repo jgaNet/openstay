@@ -1,4 +1,4 @@
-import { IStayPrices } from '@Contexts/Booking/Application/Ports/IStayPrices';
+import { IStayPrices, StayPriceAsk } from '@Contexts/Booking/Application/Ports/IStayPrices';
 import { QuoteLine } from '@Contexts/Booking/Domain/Quote/Quote';
 import { IStayPriceQueries } from '@Contexts/Pricing/Domain/ListingPrices/Ports/IStayPriceQueries';
 
@@ -6,8 +6,15 @@ import { IStayPriceQueries } from '@Contexts/Pricing/Domain/ListingPrices/Ports/
 export class PricingStayPrices implements IStayPrices {
   constructor(private readonly prices: IStayPriceQueries) {}
 
-  async linesOf(listingId: string, stay: { guests: number; nights: number }): Promise<QuoteLine[]> {
-    const lines = await this.prices.extraGuestLines(listingId, stay);
+  async linesOf(listingId: string, stay: StayPriceAsk): Promise<QuoteLine[]> {
+    const lines = await this.prices.stayLines(listingId, {
+      guests: stay.guests,
+      nights: stay.nights,
+      checkIn: stay.checkIn,
+      today: stay.today,
+      nightsAmount: stay.nightsAmount,
+      standing: { weeklyPercent: stay.discounts.weeklyPercent, monthlyPercent: stay.discounts.monthlyPercent },
+    });
     return lines.map(line => ({ label: line.label, for: line.for, amount: line.amount }));
   }
 }

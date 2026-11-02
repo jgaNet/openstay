@@ -128,6 +128,7 @@ export const ListingResSchema = {
     'location',
     'organisationId',
     'extraGuests',
+    'lastMinute',
   ],
   properties: {
     id: { type: 'string' },
@@ -137,6 +138,11 @@ export const ListingResSchema = {
       type: ['object', 'null'],
       required: ['fromGuests', 'perGuestPerNight'],
       properties: { fromGuests: { type: 'number' }, perGuestPerNight: { type: 'number' } },
+    },
+    lastMinute: {
+      type: ['object', 'null'],
+      required: ['withinDays', 'percent'],
+      properties: { withinDays: { type: 'number' }, percent: { type: 'number' } },
     },
     ...DescriptionProperties,
     status: { type: 'string' },

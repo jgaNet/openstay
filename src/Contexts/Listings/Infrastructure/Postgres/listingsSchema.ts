@@ -51,4 +51,9 @@ export const listingsSchema = `
     from_guests BIGINT NOT NULL,
     per_guest_per_night BIGINT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS listing_last_minute_discounts (
+    listing_id TEXT PRIMARY KEY,
+    within_days BIGINT NOT NULL,
+    percent BIGINT NOT NULL
+  );
 `;

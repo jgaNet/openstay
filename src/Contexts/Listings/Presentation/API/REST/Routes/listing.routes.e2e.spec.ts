@@ -78,6 +78,7 @@ describe('the listings API', () => {
       id,
       hostId: expect.any(String),
       extraGuests: null,
+      lastMinute: null,
       ...flat,
       organisationId: null,
       status: 'draft',

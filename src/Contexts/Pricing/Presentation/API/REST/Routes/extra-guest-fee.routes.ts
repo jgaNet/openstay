@@ -15,7 +15,7 @@ export const extraGuestFeeRoutes = function (
   fastify.put(
     '/listings/:id/extra-guests',
     { schema: { tags: ['pricing'], body: ExtraGuestFeeBodySchema } },
-    controller.set.bind(controller),
+    controller.setExtraGuestFee.bind(controller),
   );
 
   done();

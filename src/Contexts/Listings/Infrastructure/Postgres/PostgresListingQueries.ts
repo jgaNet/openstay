@@ -47,6 +47,8 @@ type ViewRow = {
   organisation_id: string | null;
   extra_from_guests: number | null;
   extra_per_guest_per_night: number | null;
+  last_minute_within_days: number | null;
+  last_minute_percent: number | null;
 };
 
 type SeasonRow = {
@@ -60,7 +62,7 @@ function toSeason(row: SeasonRow): SeasonFields {
 }
 
 const COLUMNS =
-  'id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, min_nights, max_nights, tourist_tax, booking_mode, amenities, house_pets, house_smoking, house_events, house_check_in_from, house_check_out_before, latitude, longitude, weekly_discount, monthly_discount, booking_window_min_notice, booking_window_max_advance, arrival_check_in_days, arrival_check_out_days, organisation_id, (SELECT from_guests FROM listing_extra_guest_fees WHERE listing_id = listings.id) AS extra_from_guests, (SELECT per_guest_per_night FROM listing_extra_guest_fees WHERE listing_id = listings.id) AS extra_per_guest_per_night';
+  'id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, min_nights, max_nights, tourist_tax, booking_mode, amenities, house_pets, house_smoking, house_events, house_check_in_from, house_check_out_before, latitude, longitude, weekly_discount, monthly_discount, booking_window_min_notice, booking_window_max_advance, arrival_check_in_days, arrival_check_out_days, organisation_id, (SELECT from_guests FROM listing_extra_guest_fees WHERE listing_id = listings.id) AS extra_from_guests, (SELECT per_guest_per_night FROM listing_extra_guest_fees WHERE listing_id = listings.id) AS extra_per_guest_per_night, (SELECT within_days FROM listing_last_minute_discounts WHERE listing_id = listings.id) AS last_minute_within_days, (SELECT percent FROM listing_last_minute_discounts WHERE listing_id = listings.id) AS last_minute_percent';
 
 /** What screens read of listings, from the reader connection: committed rows only. */
 export class PostgresListingQueries
@@ -240,5 +242,9 @@ function toView(row: ViewRow): ListingView {
       row.extra_from_guests === null || row.extra_per_guest_per_night === null
         ? null
         : { fromGuests: Number(row.extra_from_guests), perGuestPerNight: Number(row.extra_per_guest_per_night) },
+    lastMinute:
+      row.last_minute_within_days === null || row.last_minute_percent === null
+        ? null
+        : { withinDays: Number(row.last_minute_within_days), percent: Number(row.last_minute_percent) },
   };
 }

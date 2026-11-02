@@ -7,7 +7,7 @@ import { IListingCalendarQueries } from '@Contexts/Booking/Application/Ports/ILi
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { ITravellers } from '@Contexts/Booking/Application/Ports/ITravellers';
 import { HoldNightsCommandEvent } from '@Contexts/Booking/Application/Commands/HoldNights/HoldNightsCommandEvent';
-import { termsOfStay } from '@Contexts/Booking/Application/Commands/termsOfStay';
+import { stayPriceAsk, termsOfStay } from '@Contexts/Booking/Application/Commands/termsOfStay';
 import { Hold } from '@Contexts/Booking/Domain/Hold/Hold';
 import { HoldLimit } from '@Contexts/Booking/Domain/Hold/HoldLimit';
 import { IHoldRepository } from '@Contexts/Booking/Domain/Hold/Ports/IHoldRepository';
@@ -70,7 +70,7 @@ export class HoldNightsCommandHandler extends CommandHandler<HoldNightsCommandEv
       terms: termsOfStay(
         listing,
         nightlyPrices,
-        await this.stayPrices.linesOf(listingId, { guests, nights: stay.data.nights.length }),
+        await this.stayPrices.linesOf(listingId, stayPriceAsk({ listing, guests, stay: stay.data, nightlyPrices, at })),
       ),
       blockedNights,
       at,

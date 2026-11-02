@@ -125,6 +125,7 @@ describe('PostgresListingQueries.publishedIn', () => {
       hostId: 'host',
       organisationId: null,
       extraGuests: null,
+      lastMinute: null,
       title: 'A place',
       city: 'Lisbon',
       capacity: 3,

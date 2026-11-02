@@ -28,6 +28,7 @@ describe('ListingPrices', () => {
       listingId: 'listing-1',
       version: 3,
       extraGuestFee: { fromGuests: 2, perGuestPerNight: 1500 },
+      lastMinuteDiscount: null,
     });
 
     expect(prices.setExtraGuestFee({ fromGuests: 2, perGuestPerNight: 1500 }).isFailure()).toBe(false);
@@ -40,6 +41,7 @@ describe('ListingPrices', () => {
       listingId: 'listing-1',
       version: 1,
       extraGuestFee: { fromGuests: 2, perGuestPerNight: 1500 },
+      lastMinuteDiscount: null,
     });
 
     for (const bad of [
@@ -64,12 +66,14 @@ describe('ListingPrices', () => {
       listingId: 'listing-1',
       version: 7,
       extraGuestFee: null,
+      lastMinuteDiscount: null,
     });
     expect(prices.toSnapshot()).toEqual({
       id: 'prices-1',
       listingId: 'listing-1',
       version: 7,
       extraGuestFee: null,
+      lastMinuteDiscount: null,
     });
   });
 });

@@ -33,4 +33,6 @@ export interface ListingView {
   organisationId: string | null;
   /** The extra-guest fee Pricing set for it (docs/adr/0043-the-extra-guest-fee.md): the guests it includes and the fee per guest per night, or null until set. */
   extraGuests: { fromGuests: number; perGuestPerNight: number } | null;
+  /** The last-minute discount Pricing set for it (docs/adr/0044-the-last-minute-discount.md): the days it reaches and the percentage, or null until set. */
+  lastMinute: { withinDays: number; percent: number } | null;
 }

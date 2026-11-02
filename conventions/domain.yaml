@@ -173,8 +173,9 @@ contexts:
   - id: Pricing
     purpose: >-
       What a stay costs, night by night, and which discount applies. Declared by the J4 session; its first rule is
-      the extra-guest fee (feature 41, docs/adr/0043-the-extra-guest-fee.md). The seasons and discounts are still
-      Listings' and move here in a later step, as that ADR records.
+      the extra-guest fee (feature 41, docs/adr/0043-the-extra-guest-fee.md), and its second the last-minute discount,
+      which Pricing chooses among the discounts a stay could take (feature 42, docs/adr/0044-the-last-minute-discount.md).
+      The seasons and the weekly and monthly percentages are still Listings' and move here in a later step.
     language:
       - term: Nightly price
         meaning: what one night costs, from a season or the listing's base price.
@@ -184,6 +185,8 @@ contexts:
         meaning: a host's code giving a discount, with a number of uses that never goes below zero.
       - term: Extra-guest fee
         meaning: a host's fee per guest per night above the guests the price includes (from 1 to 20), in cents; none until set. A stay above it gets a line of its own, not discounted.
+      - term: Last-minute discount
+        meaning: a host's percentage (0 to 50) off the nights of a stay whose check-in is at most a number of days (1 to 30) from today; none until set. It is one of the discounts a stay could take, and the largest applies.
 relationships:
   - upstream: Accounts
     downstream: Listings
@@ -262,8 +265,9 @@ relationships:
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port
     why: >-
-      A quote's price lines come from Pricing, the extra-guest fee from feature 41 on, through a port Booking owns
-      (StayPrices; J4 session, U8; docs/adr/0043-the-extra-guest-fee.md).
+      A quote's price lines come from Pricing, the discount that applies and the extra-guest fee from features 41 and 42
+      on, through a port Booking owns (StayPrices; J4 session, U8; docs/adr/0043-the-extra-guest-fee.md;
+      docs/adr/0044-the-last-minute-discount.md).
   - upstream: Listings
     downstream: Pricing
     patterns: [customer-supplier, anti-corruption-layer]
@@ -330,6 +334,6 @@ relationships:
     patterns: [published-language, anti-corruption-layer]
     mechanism: integration-event
     why: >-
-      A listing's page shows its extra-guest fee, which is Pricing's fact: Pricing says ExtraGuestFeeSet in its public
-      words, and Listings keeps a copy for its read side, without importing Pricing
-      (docs/adr/0043-the-extra-guest-fee.md).
+      A listing's page shows its extra-guest fee and its last-minute discount, which are Pricing's facts: Pricing says
+      ExtraGuestFeeSet and LastMinuteDiscountSet in its public words, and Listings keeps a copy for its read side, without
+      importing Pricing (docs/adr/0043-the-extra-guest-fee.md, docs/adr/0044-the-last-minute-discount.md).

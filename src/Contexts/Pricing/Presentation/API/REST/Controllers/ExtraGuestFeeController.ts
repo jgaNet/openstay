@@ -22,7 +22,7 @@ export class ExtraGuestFeeController {
     this.#module = module;
   }
 
-  async set(
+  async setExtraGuestFee(
     req: FastifyRequest<{ Params: { id: string }; Body: { fromGuests: number; perGuestPerNight: number } }>,
     reply: FastifyReply,
   ) {

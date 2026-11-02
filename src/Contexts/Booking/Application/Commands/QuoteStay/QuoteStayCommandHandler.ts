@@ -7,7 +7,7 @@ import { IListingCalendarQueries } from '@Contexts/Booking/Application/Ports/ILi
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { ITravellers } from '@Contexts/Booking/Application/Ports/ITravellers';
 import { QuoteStayCommandEvent } from '@Contexts/Booking/Application/Commands/QuoteStay/QuoteStayCommandEvent';
-import { termsOfStay } from '@Contexts/Booking/Application/Commands/termsOfStay';
+import { stayPriceAsk, termsOfStay } from '@Contexts/Booking/Application/Commands/termsOfStay';
 import { NightRange } from '@Contexts/Booking/Domain/ListingCalendar/NightRange';
 import { Quote } from '@Contexts/Booking/Domain/Quote/Quote';
 import { IQuoteRepository } from '@Contexts/Booking/Domain/Quote/Ports/IQuoteRepository';
@@ -55,13 +55,8 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
     if (!nightlyPrices) return Result.fail(new NotFoundException('Booking', 'Listing not found', { id: listingId }));
 
     // The traveller's own holds are not unavailable to them: a quote for nights they hold is theirs to give.
-    const blockedNights = await this.calendars.blockedNights(
-      listingId,
-      stay.data.from,
-      stay.data.to,
-      new Date(),
-      travellerId,
-    );
+    const at = new Date();
+    const blockedNights = await this.calendars.blockedNights(listingId, stay.data.from, stay.data.to, at, travellerId);
     const quote = Quote.create({
       listingId,
       travellerId,
@@ -70,10 +65,11 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
       terms: termsOfStay(
         listing,
         nightlyPrices,
-        await this.stayPrices.linesOf(listingId, { guests, nights: stay.data.nights.length }),
+        await this.stayPrices.linesOf(listingId, stayPriceAsk({ listing, guests, stay: stay.data, nightlyPrices, at })),
       ),
       blockedNights,
       ttlSeconds: this.ttlSeconds,
+      at,
     });
     if (quote.isFailure()) return quote;
 

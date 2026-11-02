@@ -39,12 +39,6 @@ export interface StayDiscounts {
   monthlyPercent: number;
 }
 
-/** A stay of this many nights or more takes the weekly discount. */
-export const WEEKLY_STAY_NIGHTS = 7;
-
-/** A stay of this many nights or more takes the monthly discount instead of the weekly one. */
-export const MONTHLY_STAY_NIGHTS = 28;
-
 /** The terms of the listing a quote reads: plain values, as Booking's port gives them. */
 export interface QuoteTerms {
   published: boolean;
@@ -57,15 +51,13 @@ export interface QuoteTerms {
   minNights: number;
   maxNights: number;
   houseRules: HouseRules;
-  /** The discounts of the listing as it states them now: the stay takes the one that applies to its length. */
-  discounts: StayDiscounts;
   /** How soon a stay may start and how far ahead, as the listing states it now. */
   bookingWindow: BookingWindowTerms;
   /** The weekdays a stay may start on and end on, as the listing states them now. */
   arrivalDays: ArrivalDaysTerms;
   /**
-   * The lines the listing adds for this stay beyond its nights, as Pricing states them (the extra guests); none when no line
-   * applies. They are never discounted (docs/adr/0043-the-extra-guest-fee.md).
+   * The lines Pricing adds for this stay beyond its nights, in order: the discount that applies, then the extra guests; none
+   * when no line applies (docs/adr/0043-the-extra-guest-fee.md, docs/adr/0044-the-last-minute-discount.md). A quote keeps them.
    */
   extraLines?: QuoteLine[];
 }
@@ -211,8 +203,8 @@ export interface StayRequest {
  * What a stay would cost, line by line, if the stay can be given: the listing is published, the guests fit, the stay
  * starts today or later and within the listing's booking window, its check-in and check-out days are allowed, it is as
  * long as the listing takes, and no night of it is blocked or taken. A quote gives it, and a booking that changes its
- * dates is priced by the same rules. The lines are the nights, the discount that applies to them when there is one, the
- * extra guests when the listing's fee applies, the cleaning fee, the tourist tax and the platform's share.
+ * dates is priced by the same rules. The lines are the nights, the discount and the extra guests Pricing gives for the stay
+ * (`terms.extraLines`), the cleaning fee, the tourist tax and the platform's share.
  */
 export function priceStay({
   listingId,
@@ -266,28 +258,11 @@ export function priceStay({
     return total + price;
   }, 0);
 
-  const discount = discountLine(nights, nightsAmount, terms.discounts);
   return Result.ok([
     { label: 'Nights', for: 'host', amount: nightsAmount },
-    ...(discount ? [discount] : []),
     ...(terms.extraLines ?? []),
     { label: 'Cleaning fee', for: 'host', amount: terms.cleaningFee },
     { label: 'Tourist tax', for: 'external', amount: guests * nights * terms.touristTax },
     { label: 'OpenStay share', for: 'platform', amount: 0 },
   ]);
-}
-
-/**
- * The line of the discount that applies to a stay, or none. A stay of 28 nights or more takes the monthly discount
- * instead of the weekly one; one of 7 nights or more the weekly one; a shorter stay none. The discount is on the nights
- * only, never on the cleaning fee or the tourist tax. Its amount is rounded down to the cent before it is made
- * negative, so 10 % of 70 007 cents is −7 000. A discount of zero percent is no discount, so it has no line.
- */
-function discountLine(nights: number, nightsAmount: number, discounts: StayDiscounts): QuoteLine | undefined {
-  const monthly = nights >= MONTHLY_STAY_NIGHTS;
-  const percent = monthly ? discounts.monthlyPercent : nights >= WEEKLY_STAY_NIGHTS ? discounts.weeklyPercent : 0;
-  if (percent === 0) return undefined;
-  // `0 - x` rather than `-x`: a discount of nothing is zero, never negative zero.
-  const amount = 0 - Math.floor((nightsAmount * percent) / 100);
-  return { label: monthly ? 'Monthly discount' : 'Weekly discount', for: 'host', amount };
 }
