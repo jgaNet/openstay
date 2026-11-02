@@ -128,12 +128,16 @@ export const BookingSchema = {
     payment: {
       type: ['object', 'null'],
       description:
-        'Given by the booking read: due, pending (a payment under way) or paid, with its fee once paid; null for a request still waiting',
+        'Given by the booking read: due, pending (a payment under way), requires_action (the traveller must act at actionUrl) or paid, with its fee once paid; null for a request still waiting',
       required: ['status', 'amount', 'fee'],
       properties: {
         status: { type: 'string' },
         amount: { type: 'number' },
         fee: { type: 'number' },
+        actionUrl: {
+          type: 'string',
+          description: 'Where the traveller acts, given by the provider while the payment requires action',
+        },
       },
     },
   },

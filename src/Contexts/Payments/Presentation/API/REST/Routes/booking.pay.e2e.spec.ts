@@ -272,3 +272,76 @@ describe('paying a booking', () => {
     });
   });
 });
+
+describe("a payment the provider holds for the traveller's action", () => {
+  const ACTION = 'https://bank.test/act';
+  let host: string;
+  let traveller: string;
+  let booking: string;
+  let total: number;
+  let paymentId: string;
+
+  beforeAll(async () => {
+    host = await accountWith('ines.action@example.org', ['host']);
+    traveller = await accountWith('uma.action@example.org', ['traveller']);
+    booking = await bookedStay(traveller, await listing(host), 40);
+    total = (await readBooking(booking, traveller)).total;
+  });
+
+  it('reads requires_action with the actionUrl the provider gave, and answers asking to pay with it', async () => {
+    const first = await command('POST', `/bookings/${booking}/pay`, undefined, traveller);
+    expect(first.status).toBe('SUCCESS');
+    paymentId = (first.result as { paymentId: string }).paymentId;
+
+    const waiting = {
+      id: 'evt_action_1',
+      type: 'payment.requires_action',
+      created: Math.floor(Date.now() / 1000),
+      data: {
+        id: paymentId,
+        amount: total,
+        reference: booking,
+        status: 'requires_action',
+        actionUrl: `${ACTION}/${paymentId}`,
+      },
+    };
+    expect((await webhook(waiting)).status).toBe(202);
+    expect(await paymentIs(booking, traveller, 'requires_action')).toEqual({
+      status: 'requires_action',
+      amount: total,
+      fee: 0,
+      actionUrl: `${ACTION}/${paymentId}`,
+    });
+
+    // Asking again is the same payment, with its action url, and no second payment is opened.
+    const again = await command('POST', `/bookings/${booking}/pay`, undefined, traveller);
+    expect(again.result).toEqual({
+      paymentId,
+      payUrl: `https://provider.test/pay/${paymentId}`,
+      actionUrl: `${ACTION}/${paymentId}`,
+    });
+    expect(opened.filter(o => o.reference === booking)).toHaveLength(1);
+
+    // The same word again changes nothing.
+    expect((await webhook(waiting)).status).toBe(202);
+    expect((await readBooking(booking, traveller)).payment).toEqual({
+      status: 'requires_action',
+      amount: total,
+      fee: 0,
+      actionUrl: `${ACTION}/${paymentId}`,
+    });
+  });
+
+  it('stays so until the provider says it succeeded, and then is paid', async () => {
+    expect((await readBooking(booking, traveller)).payment.status).toBe('requires_action');
+
+    const succeeded = {
+      id: 'evt_action_succeeded',
+      type: 'payment.succeeded',
+      created: Math.floor(Date.now() / 1000),
+      data: { id: paymentId, amount: total, reference: booking, status: 'succeeded', fee: 600 },
+    };
+    expect((await webhook(succeeded)).status).toBe(202);
+    expect(await paymentIs(booking, traveller, 'paid')).toEqual({ status: 'paid', amount: total, fee: 600 });
+  });
+});

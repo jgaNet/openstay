@@ -14,6 +14,7 @@ type Row = {
   status: string;
   provider_payment_id: string | null;
   pay_url: string | null;
+  action_url: string | null;
   attempts: number;
   fee: number;
   version: number;
@@ -36,9 +37,15 @@ export class SqlitePayments implements IPayments, IPaymentStatuses {
         pay_url TEXT,
         attempts INTEGER NOT NULL DEFAULT 0,
         fee INTEGER NOT NULL DEFAULT 0,
-        version INTEGER NOT NULL
+        version INTEGER NOT NULL,
+        action_url TEXT
       );
     `);
+    // A payment stored before the provider could hold it for action has no action url (ADR 33).
+    const columns = (database.connection.prepare('PRAGMA table_info(payments)').all() as { name: string }[]).map(
+      column => column.name,
+    );
+    if (!columns.includes('action_url')) database.connection.exec('ALTER TABLE payments ADD COLUMN action_url TEXT;');
   }
 
   async loadForBooking(bookingId: string): Promise<Payment | null> {
@@ -57,8 +64,8 @@ export class SqlitePayments implements IPayments, IPaymentStatuses {
       try {
         connection
           .prepare(
-            `INSERT INTO payments (id, booking_id, payer_id, amount, status, provider_payment_id, pay_url, attempts, fee, version)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO payments (id, booking_id, payer_id, amount, status, provider_payment_id, pay_url, action_url, attempts, fee, version)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
           .run(
             s.id,
@@ -68,6 +75,7 @@ export class SqlitePayments implements IPayments, IPaymentStatuses {
             s.status,
             s.providerPaymentId,
             s.payUrl,
+            s.actionUrl,
             s.attempts,
             s.fee,
             s.version + 1,
@@ -81,19 +89,23 @@ export class SqlitePayments implements IPayments, IPaymentStatuses {
 
     const updated = connection
       .prepare(
-        `UPDATE payments SET status = ?, provider_payment_id = ?, pay_url = ?, attempts = ?, fee = ?, version = ?
+        `UPDATE payments SET status = ?, provider_payment_id = ?, pay_url = ?, action_url = ?, attempts = ?, fee = ?, version = ?
          WHERE id = ? AND version = ?`,
       )
-      .run(s.status, s.providerPaymentId, s.payUrl, s.attempts, s.fee, s.version + 1, s.id, s.version);
+      .run(s.status, s.providerPaymentId, s.payUrl, s.actionUrl, s.attempts, s.fee, s.version + 1, s.id, s.version);
     return updated.changes === 0 ? conflict() : Result.ok();
   }
 
   async statusOf(bookingId: string): Promise<PaymentStatusView | null> {
     const row = this.database.connection
-      .prepare('SELECT status, amount, fee FROM payments WHERE booking_id = ?')
-      .get(bookingId) as Pick<Row, 'status' | 'amount' | 'fee'> | undefined;
+      .prepare('SELECT status, amount, fee, action_url FROM payments WHERE booking_id = ?')
+      .get(bookingId) as Pick<Row, 'status' | 'amount' | 'fee' | 'action_url'> | undefined;
     if (!row) return null;
-    return { status: row.status as PaymentStatusView['status'], amount: row.amount, fee: row.fee };
+    const view = { status: row.status as PaymentStatusView['status'], amount: row.amount, fee: row.fee };
+    // Only a payment waiting for the traveller's action says where they act (ADR 33).
+    return row.status === PaymentStatus.REQUIRES_ACTION && row.action_url !== null
+      ? { ...view, actionUrl: row.action_url }
+      : view;
   }
 }
 
@@ -106,6 +118,7 @@ function toSnapshot(row: Row): PaymentSnapshot {
     status: row.status as PaymentStatus,
     providerPaymentId: row.provider_payment_id,
     payUrl: row.pay_url,
+    actionUrl: row.action_url,
     attempts: row.attempts,
     fee: row.fee,
     version: row.version,

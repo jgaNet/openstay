@@ -96,6 +96,67 @@ describe('Payment', () => {
     expect(payment.status).toBe(PaymentStatus.PENDING);
   });
 
+  it('waits for the traveller at the action url the provider gave, and says so once, until the provider decides', () => {
+    const payment = underWay(owed());
+    payment.pullDomainEvents();
+
+    const waiting = payment.requiresAction({ providerPaymentId: 'pay_1', actionUrl: 'https://bank.test/act/pay_1' });
+    expect(waiting.isSuccess()).toBe(true);
+    expect(payment.status).toBe(PaymentStatus.REQUIRES_ACTION);
+    expect(payment.underWay()).toEqual({
+      paymentId: 'pay_1',
+      payUrl: 'https://provider.test/pay/pay_1',
+      actionUrl: 'https://bank.test/act/pay_1',
+    });
+    expect(payment.pullDomainEvents()).toEqual([expect.objectContaining({ name: 'PaymentRequiresActionEvent' })]);
+
+    // The same word again changes nothing and records nothing.
+    expect(
+      payment.requiresAction({ providerPaymentId: 'pay_1', actionUrl: 'https://bank.test/act/pay_1' }).isSuccess(),
+    ).toBe(true);
+    expect(payment.pullDomainEvents()).toEqual([]);
+  });
+
+  it('refuses an action url that is empty, and ignores action for a payment it did not give or not under way', () => {
+    const payment = underWay(owed());
+    expect(payment.requiresAction({ providerPaymentId: 'pay_1', actionUrl: ' ' }).isFailure()).toBe(true);
+    expect(payment.status).toBe(PaymentStatus.PENDING);
+
+    expect(payment.requiresAction({ providerPaymentId: 'pay_9', actionUrl: 'https://bank.test/act' }).isSuccess()).toBe(
+      true,
+    );
+    expect(payment.status).toBe(PaymentStatus.PENDING);
+
+    expect(owed().requiresAction({ providerPaymentId: 'pay_1', actionUrl: 'https://bank.test/act' }).isSuccess()).toBe(
+      true,
+    );
+  });
+
+  it('is paid, or due again, from waiting for the traveller as from pending', () => {
+    const paid = underWay(owed());
+    paid.requiresAction({ providerPaymentId: 'pay_1', actionUrl: 'https://bank.test/act/pay_1' });
+    expect(paid.providerSucceeded({ providerPaymentId: 'pay_1', fee: 480 }).isSuccess()).toBe(true);
+    expect(paid.status).toBe(PaymentStatus.PAID);
+    expect(paid.fee).toBe(480);
+    expect(paid.underWay()).toBeNull();
+
+    const failed = underWay(owed());
+    failed.requiresAction({ providerPaymentId: 'pay_1', actionUrl: 'https://bank.test/act/pay_1' });
+    expect(failed.providerFailed({ providerPaymentId: 'pay_1', reason: 'declined' }).isSuccess()).toBe(true);
+    expect(failed.status).toBe(PaymentStatus.DUE);
+    expect(failed.underWay()).toBeNull();
+    expect(failed.toSnapshot().actionUrl).toBeNull();
+  });
+
+  it('keeps its action url when rebuilt from storage', () => {
+    const payment = underWay(owed());
+    payment.requiresAction({ providerPaymentId: 'pay_1', actionUrl: 'https://bank.test/act/pay_1' });
+    const rebuilt = Payment.fromSnapshot(payment.toSnapshot());
+
+    expect(rebuilt.status).toBe(PaymentStatus.REQUIRES_ACTION);
+    expect(rebuilt.underWay()?.actionUrl).toBe('https://bank.test/act/pay_1');
+  });
+
   it('is rebuilt from storage without recording anything', () => {
     const payment = underWay(owed());
     const restored = Payment.fromSnapshot({ ...payment.toSnapshot(), version: 1 });

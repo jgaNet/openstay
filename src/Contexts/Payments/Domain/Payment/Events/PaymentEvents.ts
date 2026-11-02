@@ -18,6 +18,15 @@ export interface PaymentStartedPayload {
 
 export class PaymentStartedEvent extends DomainEvent<PaymentStartedPayload> {}
 
+/** The provider holds the payment for the traveller's action, at `actionUrl`: the traveller acts there, and it stays so until the provider says it succeeded or failed (ADR 33). */
+export interface PaymentRequiresActionPayload {
+  bookingId: string;
+  paymentId: string;
+  actionUrl: string;
+}
+
+export class PaymentRequiresActionEvent extends DomainEvent<PaymentRequiresActionPayload> {}
+
 /** The provider said the payment succeeded, with the fee it charged: the booking is paid (ADR 32). */
 export interface PaymentSucceededPayload {
   bookingId: string;

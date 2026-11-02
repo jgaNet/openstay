@@ -7,8 +7,9 @@ import { IPayments } from '@Contexts/Payments/Application/Ports/IPayments';
 import { IProviderEvents } from '@Contexts/Payments/Application/Ports/IProviderEvents';
 
 /**
- * The provider's word about a payment, believed and applied once (ADR 32). A payment.succeeded or payment.failed moves the payment of
- * the booking it names, if OpenStay owes one; anything else, or a payment OpenStay does not owe, is ignored and answered as handled.
+ * The provider's word about a payment, believed and applied once (ADR 32, ADR 33). A payment.requires_action, payment.succeeded or
+ * payment.failed moves the payment of the booking it names, if OpenStay owes one; anything else, or a payment OpenStay does not owe,
+ * is ignored and answered as handled.
  * The event's id is kept in the transaction that applies it, so a second delivery changes nothing (ADR 31).
  */
 export class ApplyPaymentEventCommandHandler extends CommandHandler<ApplyPaymentEventCommandEvent> {
@@ -32,7 +33,8 @@ export class ApplyPaymentEventCommandHandler extends CommandHandler<ApplyPayment
     payload: ApplyPaymentEventCommandEvent['payload'],
     context: ExecutionContext,
   ): Promise<IResult<unknown>> {
-    if (payload.type !== 'payment.succeeded' && payload.type !== 'payment.failed') return Result.ok();
+    const moves = ['payment.requires_action', 'payment.succeeded', 'payment.failed'];
+    if (!moves.includes(payload.type)) return Result.ok();
 
     const data = payload.data ?? {};
     // The provider's payment names the booking it is for as its reference (ADR 32).
@@ -41,9 +43,14 @@ export class ApplyPaymentEventCommandHandler extends CommandHandler<ApplyPayment
 
     const providerPaymentId = typeof data.id === 'string' ? data.id : '';
     const applied =
-      payload.type === 'payment.succeeded'
-        ? payment.providerSucceeded({ providerPaymentId, fee: typeof data.fee === 'number' ? data.fee : Number.NaN })
-        : payment.providerFailed({ providerPaymentId, reason: typeof data.reason === 'string' ? data.reason : null });
+      payload.type === 'payment.requires_action'
+        ? payment.requiresAction({
+            providerPaymentId,
+            actionUrl: typeof data.actionUrl === 'string' ? data.actionUrl : '',
+          })
+        : payload.type === 'payment.succeeded'
+          ? payment.providerSucceeded({ providerPaymentId, fee: typeof data.fee === 'number' ? data.fee : Number.NaN })
+          : payment.providerFailed({ providerPaymentId, reason: typeof data.reason === 'string' ? data.reason : null });
     if (applied.isFailure()) return applied;
 
     const saved = await this.payments.save(payment);

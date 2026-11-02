@@ -1,8 +1,12 @@
-/** A booking's payment as its traveller and host read it (ADR 32): due, pending or paid, with the fee once paid. */
+/**
+ * A booking's payment as its traveller and host read it (ADR 32, ADR 33): due, pending, requires_action or paid, with the fee once
+ * paid and the action url while the traveller must act.
+ */
 export interface PaymentStatusView {
-  status: 'due' | 'pending' | 'paid';
+  status: 'due' | 'pending' | 'requires_action' | 'paid';
   amount: number;
   fee: number;
+  actionUrl?: string;
 }
 
 /**
