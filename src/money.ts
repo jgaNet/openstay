@@ -1,5 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { iso } from './dates';
-import { Database, one, Row } from './db';
+import { Database, one, Row, run } from './db';
 
 /** The provider's payment of a booking that is under way: asked for, and neither succeeded nor failed. */
 export const openPayment = (db: Database, bookingId: string) =>
@@ -17,7 +18,7 @@ export const openPayment = (db: Database, bookingId: string) =>
  */
 export async function paymentOf(db: Database, booking: Row) {
   if (booking.due_by === null || booking.due_by === undefined) return null;
-  const common = { dueBy: iso(Number(booking.due_by)) };
+  const common = { dueBy: iso(Number(booking.due_by)), refunded: Number(booking.refunded) };
   if (booking.payment_id)
     return { status: 'paid', amount: Number(booking.paid_amount), fee: Number(booking.fee), ...common };
   const open = await openPayment(db, String(booking.id));
@@ -30,4 +31,89 @@ export async function paymentOf(db: Database, booking: Row) {
       ...(open.status === 'requires_action' && { actionUrl: open.action_url }),
     };
   return { status: 'due', amount: Number(booking.total), fee: 0, ...common };
+}
+
+/** A booking's step in its history (request 9). */
+export const recordStep = (db: Database, bookingId: string, status: string, by: string | null, at: number) =>
+  run(
+    db,
+    'INSERT INTO booking_history (booking_id, status, by_account, at) VALUES (?, ?, ?, ?)',
+    bookingId,
+    status,
+    by,
+    at,
+  );
+
+/**
+ * Lapses the booking, by nobody, when it is still confirmed and unpaid past its deadline (request 30):
+ * its nights are free again, since only a confirmed booking holds them. Gives whether it lapsed.
+ */
+export async function lapseIfOverdue(db: Database, bookingId: string, now = Date.now()): Promise<boolean> {
+  const lapsed = await run(
+    db,
+    `UPDATE bookings SET status = 'lapsed' WHERE id = ? AND status = 'confirmed' AND payment_id IS NULL
+       AND due_by IS NOT NULL AND due_by <= ? AND declared = 0`,
+    bookingId,
+    now,
+  );
+  if (lapsed > 0) await recordStep(db, bookingId, 'lapsed', null, now);
+  return lapsed > 0;
+}
+
+/** What the refunds of a booking add up to, whatever their state: none of it may be refunded twice. */
+export const refundsTotal = async (db: Database, bookingId: string) =>
+  Number(
+    (await one(db, 'SELECT COALESCE(SUM(amount), 0) AS total FROM refunds WHERE booking_id = ?', bookingId))?.total,
+  );
+
+/**
+ * Records a refund OpenStay owes (requests 30 to 32): `owed` until the work nobody asks for asks the
+ * provider, which it does once the booking's payment is known.
+ */
+export async function addRefund(
+  db: Database,
+  refund: { bookingId: string; kind: string; amount: number; reason?: string; by?: string; paymentId?: string },
+) {
+  const id = randomUUID();
+  await run(
+    db,
+    `INSERT INTO refunds (id, booking_id, kind, amount, reason, by_account, payment_id, status, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'owed', ?)`,
+    id,
+    refund.bookingId,
+    refund.kind,
+    refund.amount,
+    refund.reason ?? null,
+    refund.by ?? null,
+    refund.paymentId ?? null,
+    Date.now(),
+  );
+  return id;
+}
+
+/**
+ * The cancellation's refund of a paid booking (request 31): what the cancellation made refundable, or
+ * what is left of what was paid when the host's own refunds left less. Nothing when that is nothing,
+ * or when the payment was declared by the host (request 36).
+ */
+export async function refundCancellation(db: Database, bookingId: string) {
+  const booking = (await one(db, 'SELECT * FROM bookings WHERE id = ?', bookingId))!;
+  if (booking.status !== 'cancelled' || !booking.payment_id) return;
+  if (await one(db, `SELECT id FROM refunds WHERE booking_id = ? AND kind = 'cancellation'`, bookingId)) return;
+  const left = Number(booking.paid_amount) - (await refundsTotal(db, bookingId));
+  const amount = Math.min(Number(booking.refundable), left);
+  if (amount > 0) await addRefund(db, { bookingId, kind: 'cancellation', amount });
+}
+
+/** The refund a cancelled (or lapsed) booking shows: where the money it owes back is (request 31). */
+export async function refundOf(db: Database, booking: Row) {
+  const kind = booking.status === 'lapsed' ? 'lapse' : 'cancellation';
+  const row = await one(
+    db,
+    'SELECT amount, status FROM refunds WHERE booking_id = ? AND kind = ? ORDER BY created_at LIMIT 1',
+    String(booking.id),
+    kind,
+  );
+  if (row) return { amount: Number(row.amount), status: String(row.status) };
+  return booking.status === 'cancelled' ? { amount: booking.refundable, status: 'owed' } : undefined;
 }

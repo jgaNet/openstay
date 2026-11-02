@@ -11,6 +11,7 @@ import { startNotifier } from './notifier';
 import { organisationRoutes } from './organisations';
 import { paymentRoutes } from './payments';
 import { paymentProvider } from './provider';
+import { startJobs } from './jobs';
 
 /** The running application: what the server entry point and the tests start and stop. */
 export interface Application {
@@ -40,6 +41,7 @@ export async function createApplication({
   requestTtlSeconds = seconds(process.env.BOOKING_REQUEST_TTL_SECONDS, 86400),
   holdTtlSeconds = seconds(process.env.HOLD_TTL_SECONDS, 900),
   paymentTtlSeconds = seconds(process.env.PAYMENT_TTL_SECONDS, 3600),
+  jobsIntervalSeconds = seconds(process.env.JOBS_INTERVAL_SECONDS, 60),
   paymentProviderUrl = process.env.PAYMENT_PROVIDER_URL || undefined,
   paymentProviderKey = process.env.PAYMENT_PROVIDER_KEY || undefined,
   webhookSecret = process.env.PAYMENT_WEBHOOK_SECRET || undefined,
@@ -52,12 +54,16 @@ export async function createApplication({
   requestTtlSeconds?: number;
   holdTtlSeconds?: number;
   paymentTtlSeconds?: number;
+  jobsIntervalSeconds?: number;
   paymentProviderUrl?: string;
   paymentProviderKey?: string;
   webhookSecret?: string;
 } = {}): Promise<Application> {
   const db = await openDatabase(databasePath);
   let notifier: ReturnType<typeof startNotifier> | undefined;
+  let jobs: ReturnType<typeof startJobs> | undefined;
+  const provider = paymentProvider(paymentProviderUrl, paymentProviderKey);
+  const wake = () => jobs?.wake();
 
   const server = Fastify();
   await server.register(cors);
@@ -78,14 +84,15 @@ export async function createApplication({
         notify: notifyUrl !== undefined,
         onNotice: () => notifier?.wake(),
         paymentTtlSeconds,
+        onMoney: wake,
       });
       holdRoutes(app, db, { holdTtlSeconds });
       hostRoutes(app, db);
       organisationRoutes(app, db);
       paymentRoutes(app, db, {
-        provider: paymentProvider(paymentProviderUrl, paymentProviderKey),
+        provider,
         webhookSecret,
-        wake: () => undefined,
+        wake,
       });
     },
     { prefix: `/${apiPrefix}` },
@@ -101,9 +108,11 @@ export async function createApplication({
     async start(listenOn = port) {
       address = await server.listen({ port: listenOn, host: '127.0.0.1' });
       if (notifyUrl) notifier = startNotifier(db, notifyUrl);
+      jobs = startJobs(db, provider, jobsIntervalSeconds);
     },
     async stop() {
       await notifier?.stop();
+      await jobs?.stop();
       await server.close();
       await db.close();
     },

@@ -184,6 +184,26 @@ CREATE TABLE IF NOT EXISTS payments (
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS payments_by_booking ON payments (booking_id);
+CREATE TABLE IF NOT EXISTS refunds (
+  id TEXT PRIMARY KEY,
+  booking_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  amount INTEGER NOT NULL,
+  reason TEXT,
+  by_account TEXT,
+  payment_id TEXT,
+  status TEXT NOT NULL,
+  attempt INTEGER NOT NULL DEFAULT 0,
+  provider_id TEXT,
+  created_at INTEGER NOT NULL,
+  refunded_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS refunds_by_booking ON refunds (booking_id);
+CREATE INDEX IF NOT EXISTS refunds_by_status ON refunds (status);
+CREATE TABLE IF NOT EXISTS refund_attempts (
+  provider_id TEXT PRIMARY KEY,
+  refund_id TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS webhook_events (
   id TEXT PRIMARY KEY,
   type TEXT NOT NULL,
@@ -225,6 +245,9 @@ const columns: [table: string, column: string, definition: string][] = [
   ['bookings', 'paid_amount', 'INTEGER'],
   ['bookings', 'fee', 'INTEGER NOT NULL DEFAULT 0'],
   ['bookings', 'paid_at', 'INTEGER'],
+  // request 31: what was refunded of its payment; request 36: a payment the host declared
+  ['bookings', 'refunded', 'INTEGER NOT NULL DEFAULT 0'],
+  ['bookings', 'declared', 'INTEGER NOT NULL DEFAULT 0'],
 ];
 
 function migrate(db: DatabaseSync) {

@@ -4,7 +4,7 @@ import { daysBetween, isDate, iso, today } from './dates';
 import { all, Database, one, Row, run, transaction } from './db';
 import { bodyOf, Caller, forbidden, integer, notAllowed, notFound, signedIn, string } from './http';
 import { accessTo, DEFAULT_HOUSE_RULES, findListing, HouseRules, houseRulesOf, RUNNING, takenNights } from './listings';
-import { openPayment, paymentOf } from './money';
+import { lapseIfOverdue, openPayment, paymentOf, refundCancellation, refundOf } from './money';
 import { assessStay, Line } from './stays';
 
 export type { Line } from './stays';
@@ -18,6 +18,8 @@ export interface Settings {
   onNotice: () => void;
   /** How long a confirmed booking has to be paid (request 30). */
   paymentTtlSeconds: number;
+  /** Wakes the work that moves money (request 30), after a refund was recorded. */
+  onMoney: () => void;
 }
 
 /**
@@ -50,6 +52,7 @@ export const BOOKING = `SELECT b.*, t.email AS traveller_email, h.email AS host_
 
 export async function presentBooking(db: Database, row: Row, viewer: Caller) {
   const status = statusOf(row);
+  const refund = status === 'cancelled' || status === 'lapsed' ? await refundOf(db, row) : undefined;
   return {
     id: row.id,
     listingId: row.listing_id,
@@ -67,8 +70,8 @@ export async function presentBooking(db: Database, row: Row, viewer: Caller) {
     ...(status === 'requested' && { expiresAt: iso(Number(row.expires_at)) }),
     ...(status === 'cancelled' && {
       cancellation: { by: row.cancelled_by, at: iso(Number(row.cancelled_at)), refundable: row.refundable },
-      refund: { amount: row.refundable, status: 'owed' },
     }),
+    ...(refund && { refund }),
     // A cancelled booking was confirmed first: only a confirmed booking is cancelled.
     ...((status === 'confirmed' || status === 'cancelled') && {
       contact: { email: viewer.id === row.traveller_id ? row.host_email : row.traveller_email },
@@ -342,6 +345,8 @@ export function bookingRoutes(app: FastifyInstance, db: Database, settings: Sett
     const caller = await signedIn(db, request);
     const { id } = request.params as { id: string };
     await transaction(db, async () => {
+      // A booking unpaid past its deadline has lapsed, and is no longer cancelled or changed (request 30).
+      await lapseIfOverdue(db, id);
       const { row: booking, traveller, access } = await visibleBooking(db, id, caller);
       if (!traveller && access !== 'manage') throw forbidden('not-the-traveller-or-the-host');
       if (statusOf(booking) !== 'confirmed') throw notAllowed('not-confirmed');
@@ -362,7 +367,9 @@ export function bookingRoutes(app: FastifyInstance, db: Database, settings: Sett
         id,
       );
       await record(db, id, 'cancelled', caller.id, now);
+      await refundCancellation(db, id);
     });
+    settings.onMoney();
     return reply.code(204).send();
   });
 
@@ -374,6 +381,7 @@ export function bookingRoutes(app: FastifyInstance, db: Database, settings: Sett
     const checkOut = string(body, 'checkOut');
     if (!isDate(checkIn) || !isDate(checkOut)) throw notAllowed('invalid-date');
     await transaction(db, async () => {
+      await lapseIfOverdue(db, id);
       const { row: booking, traveller } = await visibleBooking(db, id, caller);
       if (!traveller) throw forbidden('not-the-traveller');
       if (statusOf(booking) !== 'confirmed') throw notAllowed('not-confirmed');

@@ -106,6 +106,115 @@ describe('payments', () => {
   });
 });
 
+describe('lapses and refunds', () => {
+  let t: TestApplication;
+  let provider: FakeProvider;
+  beforeAll(async () => {
+    provider = await fakeProvider();
+    t = await testApplication({ ...provider.settings, paymentTtlSeconds: 1, jobsIntervalSeconds: 1 });
+    provider.attach(t.app.address);
+  });
+  afterAll(async () => {
+    await t.stop();
+    await provider.close();
+  });
+  const read = async (bookingId: string, token: string) => (await t.call('GET', `/bookings/${bookingId}`, token)).body;
+  const booked = async (fields: Record<string, unknown> = {}) => {
+    const host = await t.account(['host']);
+    const traveller = await t.account();
+    const listingId = await t.listing(host.token, fields);
+    const bookingId = String((await t.book(traveller.token, listingId, day(3), day(5))).body.id);
+    return { host, traveller, listingId, bookingId };
+  };
+  const paid = async (bookingId: string, token: string) => {
+    await t.call('POST', `/bookings/${bookingId}/pay`, token);
+    const [payment] = provider.payments(bookingId);
+    await provider.pay(String(payment.id));
+    return payment;
+  };
+
+  it('lapses a booking unpaid past its deadline, by nobody, and refunds in full a payment too late (request 30)', async () => {
+    const { traveller, bookingId } = await booked();
+    await t.call('POST', `/bookings/${bookingId}/pay`, traveller.token);
+    const lapsed = await until(
+      () => read(bookingId, traveller.token),
+      booking => booking.status === 'lapsed',
+    );
+    expect(lapsed.status).toBe('lapsed');
+    expect(
+      (await t.list(`/bookings/${bookingId}/history`, traveller.token)).map(step => [step.status, step.by]),
+    ).toEqual([
+      ['confirmed', null],
+      ['lapsed', null],
+    ]);
+    expect((await t.call('POST', `/bookings/${bookingId}/cancel`, traveller.token)).status).toBe(409);
+    await provider.pay(String(provider.payments(bookingId)[0].id));
+    const refunds = await until(
+      async () => provider.refunds(bookingId),
+      found => found.length > 0,
+    );
+    expect(refunds.map(each => each.amount)).toEqual([22000]);
+    expect((await read(bookingId, traveller.token)).status).toBe('lapsed');
+  });
+
+  it('refunds a cancelled paid booking through the provider, again after a failure (request 31)', async () => {
+    const { host, traveller, bookingId } = await booked({ cancellationPolicy: 'moderate' });
+    await paid(bookingId, traveller.token);
+    expect((await t.call('POST', `/bookings/${bookingId}/cancel`, traveller.token)).status).toBe(204);
+    const [first] = await until(
+      async () => provider.refunds(bookingId),
+      found => found.length > 0,
+    );
+    // Moderate, three days before: half of the 22 000 of the host's lines.
+    expect(first.amount).toBe(11000);
+    expect(
+      (
+        await until(
+          () => read(bookingId, host.token),
+          b => (b.refund as Json).status === 'pending',
+        )
+      ).refund,
+    ).toEqual({
+      amount: 11000,
+      status: 'pending',
+    });
+    await provider.settle(String(first.id), false);
+    const retried = await until(
+      async () => provider.refunds(bookingId),
+      found => found.length > 1,
+    );
+    expect((await read(bookingId, host.token)).refund).not.toMatchObject({ status: 'refunded' });
+    await provider.settle(String(retried[1].id));
+    expect(await read(bookingId, traveller.token)).toMatchObject({
+      status: 'cancelled',
+      refund: { amount: 11000, status: 'refunded' },
+      payment: { status: 'paid', refunded: 11000 },
+    });
+  });
+
+  it('refunds what the host gives, never past what was paid, and lists every refund (request 32)', async () => {
+    const { host, traveller, bookingId } = await booked();
+    const path = `/bookings/${bookingId}/refunds`;
+    expect((await t.call('POST', path, host.token, { amount: 100, reason: 'Shower' })).status).toBe(409);
+    await paid(bookingId, traveller.token);
+    expect((await t.call('POST', path, traveller.token, { amount: 100, reason: 'Shower' })).status).toBe(403);
+    expect((await t.call('POST', path, host.token, { amount: 0, reason: 'Shower' })).status).toBe(409);
+    expect((await t.call('POST', path, host.token, { amount: 100, reason: '' })).status).toBe(409);
+    expect((await t.call('POST', path, host.token, { amount: '1', reason: 'Shower' })).status).toBe(400);
+    const pair = await Promise.all(
+      [1, 2].map(() => t.call('POST', path, host.token, { amount: 15000, reason: 'Two at once' })),
+    );
+    expect(pair.map(each => each.status).sort()).toEqual([201, 409]);
+    expect((await t.call('POST', `/bookings/${bookingId}/cancel`, host.token)).status).toBe(204);
+    // The host cancels: all 22 000 refundable, but only 7 000 is left of what was paid.
+    const refunds = await t.list(path, traveller.token);
+    expect(refunds.map(each => [each.amount, each.by === null])).toEqual([
+      [15000, false],
+      [7000, true],
+    ]);
+  });
+});
+
 describe('without a provider', () => {
   it('starts, and refuses only what needs the provider (request 26)', async () => {
     const t = await testApplication();

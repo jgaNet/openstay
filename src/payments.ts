@@ -2,8 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { FastifyInstance, FastifyRequest } from 'fastify';
 import { statusOf, visibleBooking } from './bookings';
 import { all, Database, one, Row, run, transaction } from './db';
-import { Caller, forbidden, notAllowed, notFound, Refused, signedIn } from './http';
-import { openPayment } from './money';
+import { iso } from './dates';
+import { bodyOf, Caller, forbidden, integer, notAllowed, notFound, Refused, signedIn, string } from './http';
+import { addRefund, lapseIfOverdue, openPayment, refundCancellation, refundsTotal } from './money';
 import { Json, PaymentProvider, signedBy } from './provider';
 
 export interface PaymentSettings {
@@ -42,6 +43,7 @@ const presentAccount = (row: Row) => ({ id: row.id, status: row.status, onboardi
 async function handle(db: Database, event: ProviderEvent) {
   const data = event.data;
   if (event.type.startsWith('payment.')) await paymentEvent(db, event);
+  if (event.type.startsWith('refund.')) await refundEvent(db, event);
   if (event.type === 'account.updated') {
     const status = String(data.status);
     if (!ACCOUNT_STATUSES.includes(status)) return;
@@ -99,10 +101,22 @@ async function paymentEvent(db: Database, event: ProviderEvent) {
   }
 }
 
-/** The booking is paid when the provider says its payment succeeded, and not before (request 27). */
+/**
+ * The booking's payment is paid when the provider says its payment succeeded, and not before (request
+ * 27). A booking unpaid past its deadline has lapsed first (request 30), and a payment that comes too
+ * late, or a second payment of a booking already paid, is refunded in full; a booking cancelled while
+ * its payment was under way owes the cancellation's refund now (request 31).
+ */
 async function paymentSucceeded(db: Database, payment: Row) {
   const now = Date.now();
-  const booking = (await one(db, 'SELECT * FROM bookings WHERE id = ?', String(payment.booking_id)))!;
+  const bookingId = String(payment.booking_id);
+  await lapseIfOverdue(db, bookingId, now);
+  const booking = (await one(db, 'SELECT * FROM bookings WHERE id = ?', bookingId))!;
+  const whole = { bookingId, amount: Number(payment.amount), paymentId: String(payment.id) };
+  if (booking.payment_id || booking.declared) {
+    await addRefund(db, { ...whole, kind: 'excess' });
+    return;
+  }
   if (!booking.payment_id)
     await run(
       db,
@@ -111,7 +125,57 @@ async function paymentSucceeded(db: Database, payment: Row) {
       Number(payment.amount),
       Number(payment.fee),
       now,
-      String(booking.id),
+      bookingId,
+    );
+  if (booking.status === 'lapsed') await addRefund(db, { ...whole, kind: 'lapse' });
+  if (booking.status === 'cancelled') await refundCancellation(db, bookingId);
+}
+
+/**
+ * A refund's word (requests 31 and 29): `refunded` when the provider says it succeeded, and that is
+ * final; a failure of the attempt under way makes it owed again, and it is asked again.
+ */
+async function refundEvent(db: Database, event: ProviderEvent) {
+  const data = event.data;
+  const providerId = String(data.id);
+  let attempt = await one(db, 'SELECT refund_id FROM refund_attempts WHERE provider_id = ?', providerId);
+  if (!attempt) {
+    // One OpenStay asked for, whose answer it did not keep yet: its booking, by the reference, and its amount.
+    const refund = await one(
+      db,
+      `SELECT id FROM refunds WHERE booking_id = ? AND amount = ? AND status IN ('owed', 'pending') AND provider_id IS NULL
+       ORDER BY created_at LIMIT 1`,
+      String(data.reference),
+      Number(data.amount),
+    );
+    if (!refund) return;
+    await run(db, 'INSERT INTO refund_attempts (provider_id, refund_id) VALUES (?, ?)', providerId, String(refund.id));
+    await run(db, `UPDATE refunds SET status = 'pending', provider_id = ? WHERE id = ?`, providerId, String(refund.id));
+    attempt = { refund_id: refund.id };
+  }
+  const refund = (await one(db, 'SELECT * FROM refunds WHERE id = ?', String(attempt.refund_id)))!;
+  if (refund.status === 'refunded') return;
+  if (event.type === 'refund.succeeded') {
+    const now = Date.now();
+    await run(
+      db,
+      `UPDATE refunds SET status = 'refunded', refunded_at = ?, provider_id = ? WHERE id = ?`,
+      now,
+      providerId,
+      String(refund.id),
+    );
+    await run(
+      db,
+      'UPDATE bookings SET refunded = refunded + ? WHERE id = ?',
+      Number(refund.amount),
+      String(refund.booking_id),
+    );
+  }
+  if (event.type === 'refund.failed' && refund.status === 'pending' && refund.provider_id === providerId)
+    await run(
+      db,
+      `UPDATE refunds SET status = 'owed', attempt = attempt + 1, provider_id = NULL WHERE id = ?`,
+      String(refund.id),
     );
 }
 
@@ -157,9 +221,12 @@ export function paymentRoutes(app: FastifyInstance, db: Database, settings: Paym
   app.post('/bookings/:id/pay', async request => {
     const caller = await signedIn(db, request);
     const { id } = request.params as { id: string };
-    const { row: booking, traveller } = await visibleBooking(db, id, caller);
+    const { traveller } = await visibleBooking(db, id, caller);
     if (!traveller) throw forbidden('not-the-traveller');
+    await transaction(db, () => lapseIfOverdue(db, id));
+    const { row: booking } = await visibleBooking(db, id, caller);
     if (statusOf(booking) !== 'confirmed') throw notAllowed('not-confirmed');
+    if (booking.declared) throw notAllowed('declared-paid');
     if (booking.due_by === null || booking.due_by === undefined) throw notAllowed('nothing-due');
     if (booking.payment_id) throw notAllowed('already-paid');
     let open = await openPayment(db, id);
@@ -188,6 +255,44 @@ export function paymentRoutes(app: FastifyInstance, db: Database, settings: Paym
       payUrl: open.pay_url,
       ...(open.status === 'requires_action' && { actionUrl: open.action_url }),
     };
+  });
+
+  /**
+   * The host (or a manager) gives money back of their own accord (request 32): at least a cent, with a
+   * reason, never past what was paid with every other refund of the booking, whatever its status.
+   */
+  app.post('/bookings/:id/refunds', async (request, reply) => {
+    const caller = await signedIn(db, request);
+    const { id } = request.params as { id: string };
+    const body = bodyOf(request);
+    const amount = integer(body, 'amount');
+    const reason = string(body, 'reason');
+    const refundId = await transaction(db, async () => {
+      const { row: booking, access } = await visibleBooking(db, id, caller);
+      if (access !== 'manage') throw forbidden('not-the-host');
+      if (amount < 1) throw notAllowed('invalid-amount');
+      const length = [...reason].length;
+      if (length < 1 || length > 200 || reason.trim() === '') throw notAllowed('invalid-reason');
+      if (!booking.payment_id) throw notAllowed('not-paid');
+      if ((await refundsTotal(db, id)) + amount > Number(booking.paid_amount)) throw notAllowed('more-than-paid');
+      return addRefund(db, { bookingId: id, kind: 'host', amount, reason, by: caller.id });
+    });
+    settings.wake();
+    return reply.code(201).send({ id: refundId });
+  });
+
+  app.get('/bookings/:id/refunds', async request => {
+    const caller = await signedIn(db, request);
+    const { id } = request.params as { id: string };
+    await visibleBooking(db, id, caller);
+    return (await all(db, 'SELECT * FROM refunds WHERE booking_id = ? ORDER BY created_at, rowid', id)).map(row => ({
+      id: row.id,
+      amount: row.amount,
+      reason: row.reason ?? null,
+      by: row.by_account ?? null,
+      status: row.status,
+      at: iso(Number(row.created_at)),
+    }));
   });
 
   app.get('/hosts/me/payout-account', async request => {
