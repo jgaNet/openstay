@@ -6,7 +6,7 @@ export const CANCELLERS = ['traveller', 'host'] as const;
 export type Canceller = (typeof CANCELLERS)[number];
 
 /** The line recipient of the tourist tax: the city, which is refunded in full whenever a stay is cancelled. */
-const TAX_RECIPIENT = 'external';
+export const TAX_RECIPIENT = 'external';
 
 /** How much of the rest of a total a cancellation gives back: all of it, half of it (rounded down to the cent), or none. */
 type Share = 'all' | 'half' | 'none';

@@ -6,11 +6,18 @@ import { NightRange } from '../listings/calendar';
 import { Listings, SeasonalPriceInput } from '../listings/listings';
 import { HostDashboard } from './dashboard';
 import { HostStatement } from './statement';
+import { HostTouristTax } from './tourist-tax';
 
 const rangeSchema = {
   type: 'object',
   required: ['from', 'to'],
   properties: { from: { type: 'string' }, to: { type: 'string' } },
+} as const;
+
+const monthSchema = {
+  type: 'object',
+  required: ['month'],
+  properties: { month: { type: 'string' } },
 } as const;
 
 /** A bulk change: the listings it names, and the range of nights it changes on each of them. */
@@ -40,9 +47,9 @@ const bulkSeasonalPriceSchema = {
 } as const;
 
 /**
- * The host dashboard routes, the host statement and the bulk calendar routes. Only a signed-in host uses them, and each host
- * reads its own listings only: the bookings of all of them over a range of nights, the occupancy of each, and the money of
- * their bookings over a range of dates. A bulk change to several listings is all or nothing: every listing named changes, or
+ * The host dashboard routes, the host statement, the tourist tax collected and the bulk calendar routes. Only a signed-in host
+ * uses them, and each host reads its own listings only: the bookings of all of them over a range of nights, the occupancy of
+ * each, the money of their bookings over a range of dates, and the tourist tax they collected in a month, per city. A bulk change to several listings is all or nothing: every listing named changes, or
  * none does.
  */
 export async function hostRoutes(
@@ -52,7 +59,14 @@ export async function hostRoutes(
     listings,
     dashboard,
     statement,
-  }: { accounts: Accounts; listings: Listings; dashboard: HostDashboard; statement: HostStatement },
+    touristTax,
+  }: {
+    accounts: Accounts;
+    listings: Listings;
+    dashboard: HostDashboard;
+    statement: HostStatement;
+    touristTax: HostTouristTax;
+  },
 ) {
   app.setErrorHandler(answerErrors);
 
@@ -63,6 +77,14 @@ export async function hostRoutes(
     { schema: { querystring: rangeSchema }, preValidation: host },
     async (request, reply) => {
       return reply.code(200).send(statement.statementOf(request.account!.id, request.query));
+    },
+  );
+
+  app.get<{ Querystring: { month: string } }>(
+    '/hosts/me/tourist-tax',
+    { schema: { querystring: monthSchema }, preValidation: host },
+    async (request, reply) => {
+      return reply.code(200).send(touristTax.collectedOf(request.account!.id, request.query.month));
     },
   );
 
