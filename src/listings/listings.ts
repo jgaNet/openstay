@@ -30,6 +30,12 @@ export interface NightPrice {
 }
 
 /** A season as a host sends it: a range of nights and the nightly price for each of them. */
+/** The prices of a range of nights on one listing, as a bulk seasonal change answers them. */
+export interface ListingPrices {
+  listingId: string;
+  prices: NightPrice[];
+}
+
 export interface SeasonalPriceInput extends NightRange {
   nightlyPrice: number;
 }
@@ -81,6 +87,22 @@ const MIN_CLEANING_FEE = 0;
 const MIN_TOURIST_TAX = 0;
 const MIN_DISCOUNT_PERCENT = 0;
 const MAX_DISCOUNT_PERCENT = 50;
+/** The most listings one bulk change names. */
+export const MAX_BULK_LISTINGS = 100;
+
+/**
+ * Checks the listings a bulk change names: from 1 to `MAX_BULK_LISTINGS` of them, each named once. A list that fails
+ * is refused (422) before anything is read or changed.
+ */
+export function checkListingIds(ids: string[]): string[] {
+  if (ids.length === 0 || ids.length > MAX_BULK_LISTINGS) {
+    throw new Refusal(422, `a change names from 1 to ${MAX_BULK_LISTINGS} listings`);
+  }
+  if (new Set(ids).size !== ids.length) {
+    throw new Refusal(422, 'each listing is named once');
+  }
+  return ids;
+}
 
 /** Checks a description. Returns it with the title and city trimmed. */
 export function checkDescription(input: DescriptionInput): Description {
@@ -237,12 +259,20 @@ export class Listings {
    * Blocking a night that is already blocked changes nothing.
    */
   blockNights(id: string, hostId: string, input: NightRange): void {
-    this.changeNights(id, hostId, input, 'block');
+    this.changeNights([id], hostId, input, 'block');
+  }
+
+  /**
+   * Blocks the nights from `from` up to `to` on each listing named, all or none: when one of them is not the host's,
+   * does not exist, is archived, or has a night booked, requested or held in the range, nothing is blocked at all.
+   */
+  blockNightsOf(ids: string[], hostId: string, input: NightRange): void {
+    this.changeNights(checkListingIds(ids), hostId, input, 'block');
   }
 
   /** Frees the nights from `from` up to `to` on a listing its host owns. Freeing a night that is not blocked changes nothing. */
   freeNights(id: string, hostId: string, input: NightRange): void {
-    this.changeNights(id, hostId, input, 'free');
+    this.changeNights([id], hostId, input, 'free');
   }
 
   /**
@@ -359,25 +389,38 @@ export class Listings {
    * season replaces an earlier one on the nights they share. Answers the prices of the range as they now stand.
    */
   setSeasonalPrice(id: string, hostId: string, input: SeasonalPriceInput): NightPrice[] {
-    const listing = this.changeable(id, hostId);
+    return this.setSeasonalPricesOf([id], hostId, input)[0].prices;
+  }
+
+  /**
+   * Sets the season of the nights from `from` up to `to` on each listing named, all or none, under the refusals of
+   * `blockNightsOf` and the price rule of `setSeasonalPrice`. Answers, for each listing in the order named, the prices
+   * of the range as they now stand.
+   */
+  setSeasonalPricesOf(ids: string[], hostId: string, input: SeasonalPriceInput): ListingPrices[] {
     const range = checkRange(input, 422);
     const { nightlyPrice } = input;
     if (!Number.isSafeInteger(nightlyPrice) || nightlyPrice < MIN_NIGHTLY_PRICE) {
       throw new Refusal(422, `the nightly price is at least ${MIN_NIGHTLY_PRICE} cents`);
     }
-    inTransaction(
+    const named = checkListingIds(ids);
+    const nights = nightsOf(range);
+    return inTransaction(
       this.database,
       () => {
         const statement = this.database.prepare(
           'INSERT OR REPLACE INTO seasonal_prices (listing_id, night, nightly_price) VALUES (?, ?, ?)',
         );
-        for (const night of nightsOf(range)) {
-          statement.run(id, night, nightlyPrice);
-        }
+        return named.map(id => {
+          const listing = this.changeable(id, hostId);
+          for (const night of nights) {
+            statement.run(id, night, nightlyPrice);
+          }
+          return { listingId: id, prices: this.nightPrices(listing, range) };
+        });
       },
       'IMMEDIATE',
     );
-    return this.nightPrices(listing, range);
   }
 
   /**
@@ -552,9 +595,11 @@ export class Listings {
     return rows.map(toListing);
   }
 
-  /** Blocks or frees the nights of a range on a listing its host owns. The range is checked after the ownership. */
-  private changeNights(id: string, hostId: string, input: NightRange, change: 'block' | 'free') {
-    this.changeable(id, hostId);
+  /**
+   * Blocks or frees the nights of a range on each listing named, in one transaction: every listing changes or none does.
+   * The range is checked after the ownership of each listing, as a single listing always was.
+   */
+  private changeNights(ids: string[], hostId: string, input: NightRange, change: 'block' | 'free') {
     const range = checkRange(input, 422);
     const nights = nightsOf(range);
     inTransaction(
@@ -564,19 +609,22 @@ export class Listings {
         // nothing at all. A request whose time has passed holds nothing, so it is ended first.
         expireRequests(this.database, Date.now());
         expireHolds(this.database, Date.now());
-        if (change === 'block' && this.hasBookedNight(id, range)) {
-          throw new Refusal(409, 'a booked or requested night cannot be blocked');
-        }
-        // A night a hold keeps is taken for everyone, the host included, until the hold ends.
-        if (change === 'block' && this.hasHeldNight(id, range)) {
-          throw new Refusal(409, 'a held night cannot be blocked');
-        }
         const statement =
           change === 'block'
             ? this.database.prepare('INSERT OR IGNORE INTO blocked_nights (listing_id, night) VALUES (?, ?)')
             : this.database.prepare('DELETE FROM blocked_nights WHERE listing_id = ? AND night = ?');
-        for (const night of nights) {
-          statement.run(id, night);
+        for (const id of ids) {
+          this.changeable(id, hostId);
+          if (change === 'block' && this.hasBookedNight(id, range)) {
+            throw new Refusal(409, 'a booked or requested night cannot be blocked');
+          }
+          // A night a hold keeps is taken for everyone, the host included, until the hold ends.
+          if (change === 'block' && this.hasHeldNight(id, range)) {
+            throw new Refusal(409, 'a held night cannot be blocked');
+          }
+          for (const night of nights) {
+            statement.run(id, night);
+          }
         }
       },
       'IMMEDIATE',

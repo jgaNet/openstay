@@ -3,6 +3,7 @@ import { Accounts } from '../accounts/accounts';
 import { requireAccount, requireRole } from '../accounts/routes';
 import { answerErrors } from '../errors';
 import { NightRange } from '../listings/calendar';
+import { Listings, SeasonalPriceInput } from '../listings/listings';
 import { HostDashboard } from './dashboard';
 
 const rangeSchema = {
@@ -11,13 +12,40 @@ const rangeSchema = {
   properties: { from: { type: 'string' }, to: { type: 'string' } },
 } as const;
 
+/** A bulk change: the listings it names, and the range of nights it changes on each of them. */
+interface BulkNights extends NightRange {
+  listingIds: string[];
+}
+
+const bulkBlockSchema = {
+  type: 'object',
+  required: ['listingIds', 'from', 'to'],
+  properties: {
+    listingIds: { type: 'array', items: { type: 'string' } },
+    from: { type: 'string' },
+    to: { type: 'string' },
+  },
+} as const;
+
+const bulkSeasonalPriceSchema = {
+  type: 'object',
+  required: ['listingIds', 'from', 'to', 'nightlyPrice'],
+  properties: {
+    listingIds: { type: 'array', items: { type: 'string' } },
+    from: { type: 'string' },
+    to: { type: 'string' },
+    nightlyPrice: { type: 'integer' },
+  },
+} as const;
+
 /**
- * The host dashboard routes. Only a signed-in host reads them, and each host reads its own listings only: the bookings
- * of all of them over a range of nights, and the occupancy of each.
+ * The host dashboard routes and the bulk calendar routes. Only a signed-in host uses them, and each host reads its own
+ * listings only: the bookings of all of them over a range of nights, and the occupancy of each. A bulk change to several
+ * listings is all or nothing: every listing named changes, or none does.
  */
 export async function hostRoutes(
   app: FastifyInstance,
-  { accounts, dashboard }: { accounts: Accounts; dashboard: HostDashboard },
+  { accounts, listings, dashboard }: { accounts: Accounts; listings: Listings; dashboard: HostDashboard },
 ) {
   app.setErrorHandler(answerErrors);
 
@@ -36,6 +64,35 @@ export async function hostRoutes(
     { schema: { querystring: rangeSchema }, preValidation: host },
     async (request, reply) => {
       return reply.code(200).send(dashboard.occupancy(request.account!.id, request.query));
+    },
+  );
+
+  // Blocks the nights on every listing named, and answers each listing's calendar of the range, in the order named.
+  app.post<{ Body: BulkNights }>(
+    '/hosts/me/block',
+    { schema: { body: bulkBlockSchema }, preValidation: host },
+    async (request, reply) => {
+      const hostId = request.account!.id;
+      const { listingIds, from, to } = request.body;
+      listings.blockNightsOf(listingIds, hostId, { from, to });
+      return reply.code(200).send(
+        listingIds.map(listingId => ({
+          listingId,
+          calendar: listings.calendar(listingId, hostId, { from, to }),
+        })),
+      );
+    },
+  );
+
+  // Sets the season's price on every listing named, and answers each listing's prices of the range, in the order named.
+  app.post<{ Body: BulkNights & Pick<SeasonalPriceInput, 'nightlyPrice'> }>(
+    '/hosts/me/seasonal-prices',
+    { schema: { body: bulkSeasonalPriceSchema }, preValidation: host },
+    async (request, reply) => {
+      const { listingIds, from, to, nightlyPrice } = request.body;
+      return reply
+        .code(200)
+        .send(listings.setSeasonalPricesOf(listingIds, request.account!.id, { from, to, nightlyPrice }));
     },
   );
 }

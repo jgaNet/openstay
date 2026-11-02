@@ -84,7 +84,7 @@ export async function createApplication({
       await routes.register(bookingRoutes, { accounts, listings, bookings });
       await routes.register(favouriteRoutes, { accounts, favourites });
       await routes.register(holdRoutes, { accounts, holds });
-      await routes.register(hostRoutes, { accounts, dashboard });
+      await routes.register(hostRoutes, { accounts, listings, dashboard });
     },
     { prefix: `/${apiPrefix}` },
   );
