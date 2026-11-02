@@ -48,7 +48,9 @@ interface DueRow {
  * booking cancelled after it was paid is owed what was not refunded of it; a lapsed one is owed nothing, its payment being refunded
  * in full. A booking is not paid while a refund of its payment is still open or under way at the provider, nor while what its
  * cancellation owes back is not yet refunded: the money is not the host's yet, so paying it now could pay more than is owed. The
- * host is paid only through its payout account once enabled at the provider; a host without one waits for it.
+ * host is paid only through its payout account once enabled at the provider; a host without one waits for it. A payment with a
+ * dispute open is not paid while it is open, and one whose dispute was lost is never paid: its disputed amount is taken back
+ * (see `movements`). A dispute won leaves the payment owed as before. A payout already made is not changed by a dispute.
  *
  * `send` opens a payout for each booking that is due and has no live payout (opening, pending or paid), in the same immediate
  * transaction that checks it, so a booking has at most one live payout, however many runs or servers ask. The payout is then asked
@@ -84,6 +86,7 @@ export class Payouts {
                 AND b.check_in <= ?
                 AND NOT EXISTS (SELECT 1 FROM payouts o WHERE o.booking_id = b.id AND o.status IN ('opening', 'pending', 'paid'))
                 AND NOT EXISTS (SELECT 1 FROM refunds r WHERE r.payment_id = p.id AND r.status IN ('opening', 'pending'))
+                AND NOT EXISTS (SELECT 1 FROM disputes d WHERE d.payment_id = p.id AND d.status IN ('open', 'lost'))
                 AND (SELECT COALESCE(SUM(r.amount), 0) FROM refunds r
                       WHERE r.payment_id = p.id AND r.status = 'succeeded' AND r.by_account IS NULL)
                     >= CASE WHEN b.status = 'cancelled' THEN MIN(COALESCE(b.refundable, 0), p.amount) ELSE 0 END

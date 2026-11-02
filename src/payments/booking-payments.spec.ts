@@ -211,6 +211,7 @@ describe('what a booking owes', () => {
       refunded: 0,
       dueBy: expect.any(String),
       verified: false,
+      disputed: false,
     });
   });
 
@@ -230,6 +231,7 @@ describe('what a booking owes', () => {
       refunded: 0,
       dueBy: expect.any(String),
       verified: false,
+      disputed: false,
     });
   });
 
@@ -264,6 +266,7 @@ describe('what a booking owes', () => {
       status: 'due',
       dueBy: expect.any(String),
       verified: false,
+      disputed: false,
       amount: (await read(app, id, guest)).total,
       fee: 0,
       refunded: 0,
@@ -307,6 +310,7 @@ describe('paying a booking', () => {
       status: 'pending',
       dueBy: expect.any(String),
       verified: false,
+      disputed: false,
       amount: (await read(app, id, guest)).total,
       fee: 0,
       refunded: 0,
@@ -348,6 +352,7 @@ describe('paying a booking', () => {
       refunded: 0,
       dueBy: expect.any(String),
       verified: true,
+      disputed: false,
     });
   });
 
@@ -368,6 +373,7 @@ describe('paying a booking', () => {
       refunded: 0,
       dueBy: expect.any(String),
       verified: true,
+      disputed: false,
     });
     expect(booking.total).toBe(total);
   });
@@ -402,6 +408,7 @@ describe('paying a booking', () => {
       status: 'paid',
       dueBy: expect.any(String),
       verified: true,
+      disputed: false,
       amount: (await read(app, id, guest)).total,
       fee: 300,
       refunded: 0,
@@ -482,6 +489,7 @@ describe('paying a booking', () => {
       refunded: 0,
       dueBy: expect.any(String),
       verified: false,
+      disputed: false,
     });
   });
 
@@ -589,6 +597,7 @@ describe('paying a booking', () => {
       status: 'paid',
       dueBy: expect.any(String),
       verified: true,
+      disputed: false,
       amount: (await read(restarted, id, guest)).total,
       fee: 99,
       refunded: 0,
@@ -668,6 +677,7 @@ describe('strong authentication', () => {
       status: 'requires_action',
       dueBy: expect.any(String),
       verified: false,
+      disputed: false,
       amount: booking.total,
       fee: 0,
       refunded: 0,
@@ -730,6 +740,7 @@ describe('strong authentication', () => {
       refunded: 0,
       dueBy: expect.any(String),
       verified: true,
+      disputed: false,
     });
   });
 
@@ -793,6 +804,7 @@ describe('strong authentication', () => {
       status: 'paid',
       dueBy: expect.any(String),
       verified: true,
+      disputed: false,
       amount: (await read(app, id, guest)).total,
       fee: 60,
       refunded: 0,

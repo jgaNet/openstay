@@ -1,12 +1,13 @@
-/** A movement of money: a payment (`charge`), the provider's fee for it (`fee`), a refund, or a payout. */
-export type MovementType = 'charge' | 'fee' | 'refund' | 'payout';
+/** A movement of money: a payment (`charge`), the provider's fee for it (`fee`), a refund, a payout, or a lost dispute (`dispute`). */
+export type MovementType = 'charge' | 'fee' | 'refund' | 'payout' | 'dispute';
 
 /**
  * Every movement of money OpenStay has seen, as a union with the columns `host_id` (the host of the booking it is for), `at`
  * (when the provider said it happened), `ord` (the order of kinds at one time: a charge before its fee), `id`, `type`,
  * `booking_id` (the booking it is for, which is also the reference the provider was given) and `amount` (in cents, money
  * coming to the host positive, money leaving it negative). A payment is listed once it succeeded, its fee only when the
- * provider took one; a refund once it succeeded; a payout once it was paid. Each is dated by the provider's webhook
+ * provider took one; a refund once it succeeded; a payout once it was paid; a dispute once it closed lost, for the disputed
+ * amount, taken back. Each is dated by the provider's webhook
  * (`settled_at`), or by its creation for a row settled before that was kept.
  */
 export const MOVEMENTS = `
@@ -26,4 +27,8 @@ export const MOVEMENTS = `
   SELECT o.host_id, COALESCE(o.settled_at, o.created_at), 3, o.id, 'payout', o.booking_id, -o.amount
     FROM payouts o
    WHERE o.status = 'paid'
+  UNION ALL
+  SELECT b.host_id, COALESCE(d.settled_at, d.created_at), 4, d.id, 'dispute', d.booking_id, -d.amount
+    FROM disputes d JOIN bookings b ON b.id = d.booking_id
+   WHERE d.status = 'lost'
 `;

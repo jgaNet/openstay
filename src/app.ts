@@ -27,6 +27,7 @@ import { paymentWebhookRoutes, payoutAccountRoutes } from './payments/routes';
 import { Refunds } from './payments/refunds';
 import { refundRoutes } from './payments/refund-routes';
 import { Payouts } from './payments/payouts';
+import { Disputes } from './payments/disputes';
 import { payoutRoutes } from './payments/payout-routes';
 import { WebhookEvents } from './payments/webhook-events';
 import { lapseUnpaid } from './bookings/expiry';
@@ -132,6 +133,7 @@ export async function createApplication({
   const bookingPayments = new BookingPayments(database, bookings, provider);
   const refunds = new Refunds(database, provider);
   const payouts = new Payouts(database, provider);
+  const disputes = new Disputes(database);
   const reconciler = new Reconciler(database, provider);
   // The background work: lapses, then the refunds, then the payouts they leave due. A run that fails is logged, and the next run still happens.
   const jobs = new Jobs(
@@ -180,6 +182,7 @@ export async function createApplication({
         bookingPayments,
         refunds,
         payouts,
+        disputes,
         webhookEvents,
         webhookSecret: paymentWebhookSecret,
         afterChange: () => jobs.nudge(),

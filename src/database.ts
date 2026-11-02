@@ -244,6 +244,20 @@ export function openDatabase(path: string, paymentTtlSeconds = DEFAULT_PAYMENT_T
     CREATE UNIQUE INDEX IF NOT EXISTS payouts_one_live_per_booking ON payouts (booking_id)
       WHERE status IN ('opening', 'pending', 'paid');
     CREATE INDEX IF NOT EXISTS payouts_by_host ON payouts (host_id, created_at);
+    -- A dispute of a payment, raised by the traveller's bank and reported by the provider, with the provider's own id. Its status is
+    -- open (the provider said it was created), won or lost (the provider said it closed so). A dispute reported closed before it
+    -- was reported created is kept as closed, and a dispute created after it was closed does not reopen it.
+    CREATE TABLE IF NOT EXISTS disputes (
+      id TEXT PRIMARY KEY,
+      payment_id TEXT NOT NULL REFERENCES payments(id),
+      booking_id TEXT NOT NULL REFERENCES bookings(id),
+      provider_id TEXT NOT NULL UNIQUE,
+      amount INTEGER NOT NULL,
+      status TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      settled_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS disputes_by_payment ON disputes (payment_id);
     -- Dropped and made again, so a database made before declared was a status keeps the same rule as a new one.
     DROP INDEX IF EXISTS payments_one_live_per_booking;
     CREATE UNIQUE INDEX payments_one_live_per_booking ON payments (booking_id)

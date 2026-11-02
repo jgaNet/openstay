@@ -246,6 +246,7 @@ describe('a host declares a due payment paid directly', () => {
       refunded: 0,
       dueBy: expect.any(String),
       verified: false,
+      disputed: false,
     });
 
     const seen = await read(app, id, guest);

@@ -5,6 +5,7 @@ import { lapseUnpaid } from '../bookings/expiry';
 import { Refusal } from '../errors';
 import { inTransaction } from '../transactions';
 import { PaymentProvider } from './provider';
+import { disputedOf, disputeOutcomeOf, DisputeOutcome } from './disputes';
 import { refundedOf } from './refunds';
 
 /** The seconds a confirmed booking's payment is due after its confirmation, until the application says otherwise: an hour. */
@@ -32,7 +33,9 @@ export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
  * a refund succeeds). While it `requires_action`, it also carries the `actionUrl` the provider gave, where the traveller acts.
  * `dueBy` is the time the booking's payment is due: `PAYMENT_TTL_SECONDS` after the booking was confirmed. A booking unpaid past
  * it lapses (see `lapseUnpaid`), unless it is `declared`. `verified` is `true` only for a payment the provider said succeeded:
- * a `declared` payment is never verified, OpenStay having no proof of it.
+ * a `declared` payment is never verified, OpenStay having no proof of it. `disputed` is `true` while the traveller's bank has a
+ * dispute of the payment open at the provider. `dispute` is set, with the outcome, once a dispute of it has closed (the most
+ * recent one): `won` or `lost`.
  */
 export interface BookingPayment {
   status: PaymentStatus;
@@ -42,6 +45,8 @@ export interface BookingPayment {
   dueBy: string;
   verified: boolean;
   actionUrl?: string;
+  disputed: boolean;
+  dispute?: { outcome: DisputeOutcome };
 }
 
 /**
@@ -114,6 +119,24 @@ export class BookingPayments {
    * total, `pending` while a payment is under way, or `paid` with the fee the provider took. Each carries its `dueBy`.
    */
   of(booking: Booking): BookingPayment | null {
+    const payment = this.stateOf(booking);
+    if (payment === null) {
+      return null;
+    }
+    const row = this.latest(booking.id);
+    if (row === undefined) {
+      return { ...payment, disputed: false };
+    }
+    const outcome = disputeOutcomeOf(this.database, row.id);
+    return {
+      ...payment,
+      disputed: disputedOf(this.database, row.id),
+      ...(outcome === undefined ? {} : { dispute: { outcome } }),
+    };
+  }
+
+  /** The payment of a booking as `of` reads it, before any dispute is read. */
+  private stateOf(booking: Booking): Omit<BookingPayment, 'disputed' | 'dispute'> | null {
     const dueBy = this.dueBy(booking.id);
     if (dueBy === undefined) {
       return null;

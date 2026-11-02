@@ -7,6 +7,7 @@ import { PayoutAccounts } from './payout-accounts';
 import type { BookingPayments } from './booking-payments';
 import { checkSignature, eventOf, type ProviderEvent } from './webhook';
 import type { Refunds } from './refunds';
+import type { Disputes, DisputeOutcome, ProviderDisputeEvent } from './disputes';
 import type { Payouts } from './payouts';
 import type { WebhookEvents } from './webhook-events';
 
@@ -50,7 +51,8 @@ export async function payoutAccountRoutes(
  * anything is applied. A valid one is applied once per event id (see `WebhookEvents`): one delivered again changes nothing. It
  * is answered 2xx whether it is acted on or not, so the provider does not send it again. A refund event whose data does not
  * name the refund and its payment is refused (400) the same way, and a payout event whose data does not name the payout and its
- * booking reference is refused (400) likewise. After an event is applied, `afterChange` is called, so the
+ * booking reference is refused (400) likewise. A dispute event whose data does not name the dispute, its payment and its amount
+ * (and, for a close, its outcome, `won` or `lost`) is refused (400) likewise. After an event is applied, `afterChange` is called, so the
  * background work that follows (a refund of a payment paid too late, say) runs without waiting for its next time.
  */
 export async function paymentWebhookRoutes(
@@ -60,6 +62,7 @@ export async function paymentWebhookRoutes(
     bookingPayments,
     refunds,
     payouts,
+    disputes,
     webhookEvents,
     webhookSecret,
     afterChange,
@@ -68,6 +71,7 @@ export async function paymentWebhookRoutes(
     bookingPayments: BookingPayments;
     refunds: Refunds;
     payouts: Payouts;
+    disputes: Disputes;
     webhookEvents: WebhookEvents;
     webhookSecret: string | undefined;
     afterChange: () => void;
@@ -86,7 +90,7 @@ export async function paymentWebhookRoutes(
     const body = typeof request.body === 'string' ? request.body : '';
     checkSignature(body, request.headers['provider-signature'] as string | undefined, webhookSecret, new Date());
     const event = eventOf(body);
-    const apply = changeOf(event, { payoutAccounts, bookingPayments, refunds, payouts });
+    const apply = changeOf(event, { payoutAccounts, bookingPayments, refunds, payouts, disputes });
     webhookEvents.receive(event, apply);
     afterChange();
     return reply.code(200).send({ received: true });
@@ -104,7 +108,14 @@ function changeOf(
     bookingPayments,
     refunds,
     payouts,
-  }: { payoutAccounts: PayoutAccounts; bookingPayments: BookingPayments; refunds: Refunds; payouts: Payouts },
+    disputes,
+  }: {
+    payoutAccounts: PayoutAccounts;
+    bookingPayments: BookingPayments;
+    refunds: Refunds;
+    payouts: Payouts;
+    disputes: Disputes;
+  },
 ): () => void {
   if (event.type === 'account.updated') {
     const update = accountUpdateOf(event.data);
@@ -152,7 +163,43 @@ function changeOf(
     const outcome = event.type === 'payout.paid' ? 'paid' : 'failed';
     return () => payouts.applyReport(report, outcome, settledAt);
   }
+  if (event.type === 'dispute.created') {
+    const report = disputeOf(event.data);
+    if (report === undefined) {
+      throw new Refusal(400, 'the dispute does not name its id, its payment and its amount');
+    }
+    return () => disputes.applyCreated(report);
+  }
+  if (event.type === 'dispute.closed') {
+    const report = disputeOf(event.data);
+    const outcome = disputeOutcomeOfEvent(event.data);
+    if (report === undefined || outcome === undefined) {
+      throw new Refusal(400, 'the dispute does not name its id, its payment, its amount and its outcome');
+    }
+    return () => disputes.applyClosed(report, outcome, settledAt);
+  }
   return () => undefined;
+}
+
+/** The id, payment and amount (whole cents, more than 0) of a dispute event's dispute, or `undefined` when any is missing. */
+function disputeOf(data: object): ProviderDisputeEvent | undefined {
+  const dispute = data as { id?: unknown; payment?: unknown; amount?: unknown };
+  if (
+    typeof dispute.id !== 'string' ||
+    typeof dispute.payment !== 'string' ||
+    typeof dispute.amount !== 'number' ||
+    !Number.isSafeInteger(dispute.amount) ||
+    dispute.amount <= 0
+  ) {
+    return undefined;
+  }
+  return { id: dispute.id, payment: dispute.payment, amount: dispute.amount };
+}
+
+/** The outcome a `dispute.closed` event carries, `won` or `lost`, or `undefined` when it carries neither. */
+function disputeOutcomeOfEvent(data: object): DisputeOutcome | undefined {
+  const outcome = (data as { outcome?: unknown }).outcome;
+  return outcome === 'won' || outcome === 'lost' ? outcome : undefined;
 }
 
 /** The ISO time of a webhook's `created` (unix seconds). Refuses (400) a time no date can hold, which no provider sends. */

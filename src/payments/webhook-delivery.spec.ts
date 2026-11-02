@@ -203,6 +203,7 @@ describe('a webhook delivered twice', () => {
       refunded: 0,
       dueBy: expect.any(String),
       verified: true,
+      disputed: false,
     });
   });
 });
