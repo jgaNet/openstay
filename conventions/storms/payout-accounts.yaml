@@ -18,7 +18,7 @@ contexts:
     aggregate: PayoutAccount
     events:
     - PayoutAccountOpened
-  - name: ApplyProviderWebhook
+  - name: ApplyProviderEvent
     actor: anyone
     route: POST /payments/webhook
     aggregate: PayoutAccount

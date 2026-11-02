@@ -5,7 +5,7 @@ import { IProviderEvents } from '@Contexts/Payments/Application/Ports/IProviderE
 import { isPayoutAccountStatus } from '@Contexts/Payments/Domain/PayoutAccount/DTOs';
 import { IPayoutAccountRepository } from '@Contexts/Payments/Domain/PayoutAccount/Ports/IPayoutAccountRepository';
 
-import { ApplyProviderWebhookCommandEvent } from './ApplyProviderWebhookCommandEvent';
+import { ApplyProviderEventEventCommandEvent } from './ApplyProviderEventEventCommandEvent';
 
 /**
  * Applies a webhook of the provider, once. An event applied before is nothing new. An `account.updated` moves the payout
@@ -13,7 +13,7 @@ import { ApplyProviderWebhookCommandEvent } from './ApplyProviderWebhookCommandE
  * know, says nothing OpenStay keeps, and is answered as applied all the same. The event is recorded in the transaction that
  * applies it, so a failure leaves nothing applied and the provider sends the event again (docs/adr/0031, ADR 29).
  */
-export class ApplyProviderWebhookCommandHandler extends CommandHandler<ApplyProviderWebhookCommandEvent> {
+export class ApplyProviderEventEventCommandHandler extends CommandHandler<ApplyProviderEventEventCommandEvent> {
   constructor(
     private readonly accounts: IPayoutAccountRepository,
     private readonly events: IProviderEvents,
@@ -21,7 +21,10 @@ export class ApplyProviderWebhookCommandHandler extends CommandHandler<ApplyProv
     super();
   }
 
-  async execute({ payload }: ApplyProviderWebhookCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
+  async execute(
+    { payload }: ApplyProviderEventEventCommandEvent,
+    context: ExecutionContext,
+  ): Promise<IResult<unknown>> {
     if (await this.events.has(payload.id)) return Result.ok();
 
     if (payload.type === 'account.updated') {

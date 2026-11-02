@@ -1,8 +1,8 @@
 import { Module } from '@Architecture/Application';
 import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
 
-import { ApplyProviderWebhookCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderWebhook/ApplyProviderWebhookCommandEvent';
-import { ApplyProviderWebhookCommandHandler } from '@Contexts/Payments/Application/Commands/ApplyProviderWebhook/ApplyProviderWebhookCommandHandler';
+import { ApplyProviderEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderEvent/ApplyProviderEventEventCommandEvent';
+import { ApplyProviderEventEventCommandHandler } from '@Contexts/Payments/Application/Commands/ApplyProviderEvent/ApplyProviderEventEventCommandHandler';
 import { OpenPayoutAccountCommandEvent } from '@Contexts/Payments/Application/Commands/OpenPayoutAccount/OpenPayoutAccountCommandEvent';
 import { OpenPayoutAccountCommandHandler } from '@Contexts/Payments/Application/Commands/OpenPayoutAccount/OpenPayoutAccountCommandHandler';
 import { GetPayoutAccountQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutAccount/GetPayoutAccountQueryHandler';
@@ -38,8 +38,8 @@ export function paymentsWiring(
         handlers: [new OpenPayoutAccountCommandHandler(accounts, hosts, provider)],
       },
       {
-        event: ApplyProviderWebhookCommandEvent,
-        handlers: [new ApplyProviderWebhookCommandHandler(accounts, providerEvents)],
+        event: ApplyProviderEventEventCommandEvent,
+        handlers: [new ApplyProviderEventEventCommandHandler(accounts, providerEvents)],
       },
     ],
     queries: [new GetPayoutAccountQueryHandler(accountQueries, hosts)],

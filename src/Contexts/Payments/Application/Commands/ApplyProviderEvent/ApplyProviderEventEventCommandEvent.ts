@@ -9,4 +9,4 @@ export interface ProviderEvent {
 }
 
 /** Applies one webhook of the provider. Anyone may send it: the signature is what decides (docs/adr/0031). */
-export class ApplyProviderWebhookCommandEvent extends CommandEvent<ProviderEvent> {}
+export class ApplyProviderEventEventCommandEvent extends CommandEvent<ProviderEvent> {}

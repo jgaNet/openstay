@@ -27,7 +27,7 @@ reason is narrowed to the question the feature asks.
 - **The webhook is Payments' presentation and anyone may call it; its signature decides.** A body whose
   `Provider-Signature` does not match `PAYMENT_WEBHOOK_SECRET` (or with no secret configured), or whose timestamp is more
   than five minutes old, is refused with `400` and changes nothing. A valid event is applied synchronously, through the
-  command `ApplyProviderWebhook`, and answered `200` once it is applied or ignored. A failure to apply it is answered `500`,
+  command `ApplyProviderEventEvent`, and answered `200` once it is applied or ignored. A failure to apply it is answered `500`,
   so that the provider sends it again. A command published on the bus alone is not durable, so the webhook does not answer
   `202` before the event is handled.
 - **Each webhook changes things once.** The applied event ids are stored in the transaction that applies them
@@ -42,10 +42,11 @@ reason is narrowed to the question the feature asks.
 - An event the provider sends for an account OpenStay does not know is ignored and answered `200`; the provider is not asked
   again. An account whose opening committed nowhere but at the provider is opened again with the same key, so it is the same
   account.
-- **The webhook command is named `ApplyProviderWebhook`, not the storm's `ApplyProviderEvent`.** The conventions check
-  names a command from its wiring with the `Event` suffix stripped, and then strips it again from the route it finds in
-  the controller, so a command whose name ends in `Event` is never carried by the storm. The storm's command was renamed to
-  match, and its hot spots, events and route are unchanged. The check is the one to fix, and until it is, the name is this.
+- **The webhook command is the storm's `ApplyProviderEvent`, and its class is `ApplyProviderEventEventCommandEvent`.** The
+  conventions check names a command from its wiring with the `Event` suffix stripped, and then strips it once more, so a
+  class named `ApplyProviderEventCommandEvent` is read as `ApplyProvider`. The extra `Event` in the class name is what makes
+  the check read the storm's name. The storm itself is unchanged. The check is the thing to fix; until it is, the class name
+  is this.
 - The status is only as current as the webhooks: OpenStay does not poll the provider. A missed webhook is sent again by the
   provider for up to twenty attempts, which is the provider's retry, not OpenStay's.
 

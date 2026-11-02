@@ -1,9 +1,9 @@
 import { FastifyReply, FastifyRequest } from 'fastify';
 
 import {
-  ApplyProviderWebhookCommandEvent,
+  ApplyProviderEventEventCommandEvent,
   ProviderEvent,
-} from '@Contexts/Payments/Application/Commands/ApplyProviderWebhook/ApplyProviderWebhookCommandEvent';
+} from '@Contexts/Payments/Application/Commands/ApplyProviderEvent/ApplyProviderEventEventCommandEvent';
 import { IWebhookSignatures } from '@Contexts/Payments/Application/Ports/IWebhookSignatures';
 
 /**
@@ -29,7 +29,7 @@ export class FastifyWebhookController {
     if (!event) return reply.code(400).send({ message: 'The body is not an event of the provider' });
 
     const operation = req.executionContext.eventBus.publish(
-      ApplyProviderWebhookCommandEvent.set(event),
+      ApplyProviderEventEventCommandEvent.set(event),
       req.executionContext,
     );
     const applied = await operation.settled;
