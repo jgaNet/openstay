@@ -5,7 +5,7 @@ import type { PayoutStore } from './payout-store';
 
 /**
  * Registers the host's payout routes on `api`, which is already under the API prefix. A host lists their own payouts only,
- * the most recent first; nothing else changes them, as the provider's webhooks do.
+ * the most recent first, each with its status: `failed` ones too. Nothing else changes them, as the provider's webhooks do.
  */
 export function registerPayoutRoutes(api: FastifyInstance, payouts: PayoutStore, accounts: AccountStore): void {
   api.get('/hosts/me/payouts', async (request, reply) => {

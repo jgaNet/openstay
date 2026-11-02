@@ -385,14 +385,19 @@ describe('payouts to hosts, through the provider', () => {
 
   it('owes a payout again when it fails, asks with a key of its own, and reads paid only when the provider says so', async () => {
     await enable();
-    const { id } = await booking();
+    const { id, total } = await booking();
     await app.runJobs();
     expect(await deliver('payout.failed', { id: 'po_1', amount: 0, status: 'failed' })).toBe(204);
-    expect(await payoutsOf(host.token)).toEqual([]);
+    expect(await payoutsOf(host.token)).toEqual([
+      { id: 'po_1', bookingIds: [id], amount: total - FEE, status: 'failed', at: expect.any(String) },
+    ]);
 
     await app.runJobs();
     expect(provider.payoutCalls.map(call => call.key)).toEqual([`payout:${id}`, `payout:${id}:1`]);
-    expect((await payoutsOf(host.token)).map((payout: Body) => payout.id)).toEqual(['po_2']);
+    expect((await payoutsOf(host.token)).map((payout: Body) => [payout.id, payout.status])).toEqual([
+      ['po_2', 'pending'],
+      ['po_1', 'failed'],
+    ]);
 
     expect(await deliver('payout.paid', { id: 'po_2', status: 'paid' })).toBe(204);
     // Paid is final: a failure for the same payout afterwards changes nothing, and nothing is asked again.
@@ -400,6 +405,64 @@ describe('payouts to hosts, through the provider', () => {
     await app.runJobs();
     expect(provider.payoutCalls).toHaveLength(2);
     expect((await payoutsOf(host.token))[0]).toMatchObject({ id: 'po_2', status: 'paid' });
+  });
+
+  it('never reads a failed payout and its replacement both paid, however the provider orders its events', async () => {
+    await enable();
+    const { total } = await booking();
+    await app.runJobs();
+    await deliver('payout.failed', { id: 'po_1', status: 'failed' });
+    await app.runJobs();
+
+    // The provider says the replacement is paid, then (late, out of order) that the failed one is paid too.
+    expect(await deliver('payout.paid', { id: 'po_2', status: 'paid' })).toBe(204);
+    expect(await deliver('payout.paid', { id: 'po_1', status: 'paid' })).toBe(204);
+
+    const listed = await payoutsOf(host.token);
+    expect(listed.map((payout: Body) => [payout.id, payout.status])).toEqual([
+      ['po_2', 'paid'],
+      ['po_1', 'failed'],
+    ]);
+    expect(listed.filter((payout: Body) => payout.status === 'paid').map((payout: Body) => payout.amount)).toEqual([
+      total - FEE,
+    ]);
+    // A booking with a payout paid is never asked for again.
+    await app.runJobs();
+    expect(provider.payoutCalls).toHaveLength(2);
+  });
+
+  it('pays nothing while the payout account is disabled, and pays what is due once the provider enables it again', async () => {
+    await enable();
+    expect(await deliver('account.updated', { id: 'acct_1', status: 'disabled' })).toBe(204);
+    const { id, total } = await booking();
+
+    await app.runJobs();
+    expect(provider.payoutCalls).toEqual([]);
+    expect(await payoutsOf(host.token)).toEqual([]);
+
+    expect(await enable()).toBe(204);
+    await app.runJobs();
+    expect(provider.payoutCalls).toEqual([
+      { body: { account: 'acct_1', amount: total - FEE, reference: id }, key: `payout:${id}` },
+    ]);
+  });
+
+  it('holds a failed payout’s replacement while the account is disabled, and asks for it once enabled again', async () => {
+    await enable();
+    const { id, total } = await booking();
+    await app.runJobs();
+    await deliver('payout.failed', { id: 'po_1', status: 'failed' });
+    expect(await deliver('account.updated', { id: 'acct_1', status: 'disabled' })).toBe(204);
+
+    await app.runJobs();
+    expect(provider.payoutCalls).toHaveLength(1);
+
+    await enable();
+    await app.runJobs();
+    expect(provider.payoutCalls.map(call => [call.key, call.body.amount])).toEqual([
+      [`payout:${id}`, total - FEE],
+      [`payout:${id}:1`, total - FEE],
+    ]);
   });
 
   it('refuses a payout event that names no payout', async () => {

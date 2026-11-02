@@ -117,12 +117,12 @@ export class PayoutStore {
   }
 
   /**
-   * The payouts of a host, the most recent first, without the failed ones: a failed payout is owed again, and the payout
-   * that replaces it is the one the host sees.
+   * The payouts of a host, the most recent first, failed ones included: a failed payout is owed again and paid by the one
+   * that replaces it, which is listed too, so the host sees both and only the replacement can read paid.
    */
   forHost(hostId: string): Payout[] {
     const rows = this.db
-      .prepare("SELECT * FROM payouts WHERE host_id = ? AND status != 'failed' ORDER BY created_at DESC, rowid DESC")
+      .prepare('SELECT * FROM payouts WHERE host_id = ? ORDER BY created_at DESC, rowid DESC')
       .all(hostId) as unknown as PayoutRow[];
     return rows.map(toPayout);
   }
