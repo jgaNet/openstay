@@ -18,6 +18,9 @@ import { Organisations } from './organisations/organisations';
 import { checkNotifyUrl, Notices } from './notices/notices';
 import { checkQuoteTtl, DEFAULT_QUOTE_TTL_SECONDS, Quotes } from './quotes/quotes';
 import { quoteRoutes } from './quotes/routes';
+import { checkPaymentProviderUrl, PaymentProvider } from './payments/provider';
+import { PayoutAccounts } from './payments/payout-accounts';
+import { paymentWebhookRoutes, payoutAccountRoutes } from './payments/routes';
 
 /** The running application: what the server entry point and the tests start and stop. */
 export interface Application {
@@ -36,6 +39,9 @@ export interface Application {
  * `bookingRequestTtlSeconds` (`BOOKING_REQUEST_TTL_SECONDS` by default, 86400) before it expires. When `notifyUrl` is
  * given (`NOTIFY_URL` by default), every new booking sends its host a notice to that address until it is accepted.
  * A hold keeps its nights for `holdTtlSeconds` (`HOLD_TTL_SECONDS` by default, 900) unless it is released or used first.
+ * The payment provider is at `paymentProviderUrl` (`PAYMENT_PROVIDER_URL`), called with `paymentProviderKey` (`PAYMENT_PROVIDER_KEY`,
+ * required with the URL). Its webhooks are checked with `paymentWebhookSecret` (`PAYMENT_WEBHOOK_SECRET`). Without a URL the
+ * application starts, and what needs the provider is refused.
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
@@ -45,6 +51,9 @@ export async function createApplication({
   bookingRequestTtlSeconds = Number(process.env.BOOKING_REQUEST_TTL_SECONDS || DEFAULT_BOOKING_REQUEST_TTL_SECONDS),
   holdTtlSeconds = Number(process.env.HOLD_TTL_SECONDS || DEFAULT_HOLD_TTL_SECONDS),
   notifyUrl = process.env.NOTIFY_URL || undefined,
+  paymentProviderUrl = process.env.PAYMENT_PROVIDER_URL || undefined,
+  paymentProviderKey = process.env.PAYMENT_PROVIDER_KEY || undefined,
+  paymentWebhookSecret = process.env.PAYMENT_WEBHOOK_SECRET || undefined,
 }: {
   apiPrefix?: string;
   port?: number;
@@ -53,6 +62,9 @@ export async function createApplication({
   bookingRequestTtlSeconds?: number;
   holdTtlSeconds?: number;
   notifyUrl?: string;
+  paymentProviderUrl?: string;
+  paymentProviderKey?: string;
+  paymentWebhookSecret?: string;
 } = {}): Promise<Application> {
   // Body fields keep their JSON types: a number sent where a string is due is refused, not converted.
   const server = Fastify({ ajv: { customOptions: { coerceTypes: false } } });
@@ -61,6 +73,12 @@ export async function createApplication({
   checkHoldTtl(holdTtlSeconds);
   if (notifyUrl !== undefined) {
     checkNotifyUrl(notifyUrl);
+  }
+  if (paymentProviderUrl !== undefined) {
+    checkPaymentProviderUrl(paymentProviderUrl);
+    if (paymentProviderKey === undefined) {
+      throw new Error('PAYMENT_PROVIDER_KEY is needed with PAYMENT_PROVIDER_URL');
+    }
   }
   const database = openDatabase(databasePath);
 
@@ -73,6 +91,11 @@ export async function createApplication({
   const holds = new Holds(database, listings, holdTtlSeconds);
   const dashboard = new HostDashboard(database, bookings);
   const organisations = new Organisations(database, listings);
+  const payoutAccounts = new PayoutAccounts(database);
+  const provider =
+    paymentProviderUrl === undefined || paymentProviderKey === undefined
+      ? undefined
+      : new PaymentProvider(paymentProviderUrl, paymentProviderKey);
   // Senders finish before the database closes, so no notice is written to a closed database.
   server.addHook('onClose', async () => {
     await notices.stop();
@@ -89,6 +112,8 @@ export async function createApplication({
       await routes.register(holdRoutes, { accounts, holds });
       await routes.register(hostRoutes, { accounts, listings, dashboard });
       await routes.register(organisationRoutes, { accounts, organisations });
+      await routes.register(payoutAccountRoutes, { accounts, payoutAccounts, provider });
+      await routes.register(paymentWebhookRoutes, { payoutAccounts, webhookSecret: paymentWebhookSecret });
     },
     { prefix: `/${apiPrefix}` },
   );

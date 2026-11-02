@@ -1,0 +1,98 @@
+import { Refusal } from '../errors';
+
+/** The statuses a payout account can have at the payment provider. */
+export const ACCOUNT_STATUSES = ['pending', 'enabled', 'disabled'] as const;
+export type AccountStatus = (typeof ACCOUNT_STATUSES)[number];
+
+export function isAccountStatus(value: unknown): value is AccountStatus {
+  return typeof value === 'string' && (ACCOUNT_STATUSES as readonly string[]).includes(value);
+}
+
+/** An account as the payment provider answers it: its id there, its status, and where the host finishes onboarding. */
+export interface ProviderAccount {
+  id: string;
+  status: AccountStatus;
+  onboardingUrl: string;
+}
+
+/** The longest the provider may take to answer one request, in milliseconds. */
+const PROVIDER_TIMEOUT_MS = 10_000;
+
+const UNAVAILABLE = 'the payment provider did not answer, try again';
+
+/** Checks the provider's address (`PAYMENT_PROVIDER_URL`): an http or https address. Returns it. */
+export function checkPaymentProviderUrl(url: string): string {
+  let protocol: string;
+  try {
+    protocol = new URL(url).protocol;
+  } catch {
+    throw new Error('PAYMENT_PROVIDER_URL is an http or https address');
+  }
+  if (protocol !== 'http:' && protocol !== 'https:') {
+    throw new Error('PAYMENT_PROVIDER_URL is an http or https address');
+  }
+  return url;
+}
+
+/**
+ * The payment provider's API, as the application calls it. Every request carries the provider's key. A request the provider
+ * does not answer with a 2xx, or answers with something that is not what the API says, is refused as unavailable: the caller
+ * may try again.
+ */
+export class PaymentProvider {
+  private readonly base: string;
+
+  constructor(
+    url: string,
+    private readonly key: string,
+  ) {
+    this.base = url.replace(/\/+$/, '');
+  }
+
+  /**
+   * Opens an account for `reference` (the host's id) at the provider. The `idempotencyKey` is sent with it, so asking again
+   * with the same key gives the account the first answer opened, and never a second one.
+   */
+  async openAccount(reference: string, idempotencyKey: string): Promise<ProviderAccount> {
+    const answer = await this.call('POST', '/accounts', { reference }, idempotencyKey);
+    return accountOf(answer);
+  }
+
+  private async call(method: string, path: string, body: unknown, idempotencyKey?: string): Promise<unknown> {
+    const headers: Record<string, string> = { authorization: `Bearer ${this.key}`, accept: 'application/json' };
+    if (body !== undefined) headers['content-type'] = 'application/json';
+    if (idempotencyKey !== undefined) headers['idempotency-key'] = idempotencyKey;
+    let response: Response;
+    try {
+      response = await fetch(`${this.base}${path}`, {
+        method,
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+      });
+    } catch {
+      throw new Refusal(503, UNAVAILABLE);
+    }
+    const text = await response.text();
+    if (!response.ok) {
+      throw new Refusal(503, UNAVAILABLE);
+    }
+    try {
+      return JSON.parse(text) as unknown;
+    } catch {
+      throw new Refusal(503, UNAVAILABLE);
+    }
+  }
+}
+
+/** Reads an account out of the provider's answer. Anything the API does not say is unavailable, not stored. */
+function accountOf(value: unknown): ProviderAccount {
+  const answer = value as Partial<Record<keyof ProviderAccount, unknown>> | null;
+  if (typeof answer !== 'object' || answer === null) {
+    throw new Refusal(503, UNAVAILABLE);
+  }
+  if (typeof answer.id !== 'string' || !isAccountStatus(answer.status) || typeof answer.onboardingUrl !== 'string') {
+    throw new Refusal(503, UNAVAILABLE);
+  }
+  return { id: answer.id, status: answer.status, onboardingUrl: answer.onboardingUrl };
+}

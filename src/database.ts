@@ -27,6 +27,16 @@ export function openDatabase(path: string): DatabaseSync {
   database.exec('PRAGMA journal_mode = WAL;');
   database.exec('PRAGMA foreign_keys = ON;');
   database.exec(`
+    -- The payout account a host opened with the payment provider: one per host, kept as the provider gave it. Its status
+    -- changes only when the provider says so, by a webhook; status_at is the time of the last such event applied.
+    CREATE TABLE IF NOT EXISTS payout_accounts (
+      host_id TEXT PRIMARY KEY REFERENCES accounts(id),
+      id TEXT NOT NULL UNIQUE,
+      status TEXT NOT NULL,
+      onboarding_url TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      status_at INTEGER
+    );
     CREATE TABLE IF NOT EXISTS accounts (
       id TEXT PRIMARY KEY,
       email TEXT NOT NULL,

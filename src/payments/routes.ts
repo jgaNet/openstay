@@ -1,0 +1,82 @@
+import type { FastifyInstance } from 'fastify';
+import { Accounts } from '../accounts/accounts';
+import { requireAccount, requireRole } from '../accounts/routes';
+import { answerErrors, Refusal } from '../errors';
+import { isAccountStatus, AccountStatus, PaymentProvider } from './provider';
+import { PayoutAccounts } from './payout-accounts';
+import { checkSignature, eventOf } from './webhook';
+
+/**
+ * The payout account routes. Only a signed-in host has one, and reads only their own. Opening it needs the payment provider:
+ * on a server without one the request is refused (503), while reading the account needs nothing from the provider.
+ */
+export async function payoutAccountRoutes(
+  app: FastifyInstance,
+  {
+    accounts,
+    payoutAccounts,
+    provider,
+  }: { accounts: Accounts; payoutAccounts: PayoutAccounts; provider: PaymentProvider | undefined },
+) {
+  app.setErrorHandler(answerErrors);
+
+  const host = [requireAccount(accounts), requireRole('host')];
+
+  app.post('/hosts/me/payout-account', { preValidation: host }, async (request, reply) => {
+    if (provider === undefined) {
+      throw new Refusal(503, 'payments are not set up on this server');
+    }
+    const { account, opened } = await payoutAccounts.open(request.account!.id, provider);
+    return reply.code(opened ? 201 : 200).send(account);
+  });
+
+  app.get('/hosts/me/payout-account', { preValidation: host }, async (request, reply) => {
+    const account = payoutAccounts.forHost(request.account!.id);
+    if (account === undefined) {
+      throw new Refusal(404, 'the host has no payout account yet');
+    }
+    return reply.code(200).send(account);
+  });
+}
+
+/**
+ * The payment provider's webhooks. Each one is checked against `PAYMENT_WEBHOOK_SECRET` before anything else: one not signed
+ * as the provider signs them, or not fresh, is refused (400) and changes nothing. A valid one is answered 2xx whether it is
+ * acted on or not, so the provider does not send it again.
+ */
+export async function paymentWebhookRoutes(
+  app: FastifyInstance,
+  { payoutAccounts, webhookSecret }: { payoutAccounts: PayoutAccounts; webhookSecret: string | undefined },
+) {
+  app.setErrorHandler(answerErrors);
+
+  // The body is kept exactly as it was sent: the signature is over those bytes, and parsing them would lose them. The JSON
+  // parser of the application is replaced here, for this plugin's routes only, and so is the parser of any other type.
+  const keepBody = (_request: unknown, body: string, done: (error: Error | null, body?: string) => void) =>
+    done(null, body);
+  app.addContentTypeParser('application/json', { parseAs: 'string' }, keepBody);
+  app.addContentTypeParser('*', { parseAs: 'string' }, keepBody);
+
+  app.post<{ Body: string }>('/payments/webhook', async (request, reply) => {
+    const body = typeof request.body === 'string' ? request.body : '';
+    checkSignature(body, request.headers['provider-signature'] as string | undefined, webhookSecret, new Date());
+    const event = eventOf(body);
+    if (event.type === 'account.updated') {
+      const update = accountUpdateOf(event.data);
+      if (update === undefined) {
+        throw new Refusal(400, 'the account update does not name an account and its status');
+      }
+      payoutAccounts.applyProviderStatus(update.id, update.status, event.created);
+    }
+    return reply.code(200).send({ received: true });
+  });
+}
+
+/** The account and status an `account.updated` event carries, or `undefined` when it carries neither as the API says. */
+function accountUpdateOf(data: object): { id: string; status: AccountStatus } | undefined {
+  const account = data as { id?: unknown; status?: unknown };
+  if (typeof account.id !== 'string' || !isAccountStatus(account.status)) {
+    return undefined;
+  }
+  return { id: account.id, status: account.status };
+}
