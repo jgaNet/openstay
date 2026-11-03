@@ -65,6 +65,18 @@ export interface ExtraGuests {
   perGuestPerNight: number;
 }
 
+/**
+ * The last-minute discount: `percent` (a whole percentage from 0 to 50) off a stay whose check-in is at most
+ * `withinDays` (1 to 30) days from today.
+ */
+export interface LastMinute {
+  withinDays: number;
+  percent: number;
+}
+
+const MIN_LAST_MINUTE_WITHIN_DAYS = 1;
+const MAX_LAST_MINUTE_WITHIN_DAYS = 30;
+
 export interface Listing extends Description, StayLimits {
   id: string;
   hostId: string;
@@ -75,6 +87,8 @@ export interface Listing extends Description, StayLimits {
   discounts: Discounts;
   /** The fee per extra guest; `null` until the host sets it. */
   extraGuests: ExtraGuests | null;
+  /** The last-minute discount; `null` until the host sets it. */
+  lastMinute: LastMinute | null;
   bookingMode: BookingMode;
   /** The amenities the host declared, in the order of `AMENITIES`; none until declared. */
   amenities: Amenity[];
@@ -163,6 +177,8 @@ interface Row {
   monthly_discount: number;
   extra_from_guests: number | null;
   extra_guest_fee: number | null;
+  last_minute_within_days: number | null;
+  last_minute_percent: number | null;
   booking_mode: BookingMode;
   amenities: string;
   house_rules: string;
@@ -194,6 +210,10 @@ function toListing(row: Row): Listing {
       row.extra_from_guests === null || row.extra_guest_fee === null
         ? null
         : { fromGuests: row.extra_from_guests, perGuestPerNight: row.extra_guest_fee },
+    lastMinute:
+      row.last_minute_within_days === null || row.last_minute_percent === null
+        ? null
+        : { withinDays: row.last_minute_within_days, percent: row.last_minute_percent },
     bookingMode: row.booking_mode,
     amenities: JSON.parse(row.amenities) as Amenity[],
     houseRules: JSON.parse(row.house_rules) as HouseRules,
@@ -408,6 +428,36 @@ export class Listings {
       .prepare('UPDATE listings SET extra_from_guests = ?, extra_guest_fee = ? WHERE id = ?')
       .run(fromGuests, perGuestPerNight, id);
     return { ...listing, extraGuests: { fromGuests, perGuestPerNight } };
+  }
+
+  /**
+   * Sets the last-minute discount of a listing its host or a manager of its organisation may change: `percent`, a whole
+   * percentage from 0 to 50, off a stay whose check-in is at most `withinDays` (1 to 30) days from today. Refused (422)
+   * otherwise, and nothing is changed then.
+   */
+  async setLastMinute(id: string, accountId: string, input: LastMinute): Promise<Listing> {
+    const listing = await this.changeable(id, accountId);
+    const { withinDays, percent } = input;
+    if (
+      !Number.isSafeInteger(withinDays) ||
+      withinDays < MIN_LAST_MINUTE_WITHIN_DAYS ||
+      withinDays > MAX_LAST_MINUTE_WITHIN_DAYS
+    ) {
+      throw new Refusal(
+        422,
+        `the days within which a last-minute discount applies are a whole number from ${MIN_LAST_MINUTE_WITHIN_DAYS} to ${MAX_LAST_MINUTE_WITHIN_DAYS}`,
+      );
+    }
+    if (!Number.isSafeInteger(percent) || percent < MIN_DISCOUNT_PERCENT || percent > MAX_DISCOUNT_PERCENT) {
+      throw new Refusal(
+        422,
+        `a discount is a whole percentage from ${MIN_DISCOUNT_PERCENT} to ${MAX_DISCOUNT_PERCENT}`,
+      );
+    }
+    await this.database
+      .prepare('UPDATE listings SET last_minute_within_days = ?, last_minute_percent = ? WHERE id = ?')
+      .run(withinDays, percent, id);
+    return { ...listing, lastMinute: { withinDays, percent } };
   }
 
   /**

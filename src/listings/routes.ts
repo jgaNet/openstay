@@ -6,7 +6,7 @@ import { ArrivalDaysInput } from './arrival-days';
 import { BookingWindow } from './booking-window';
 import { NightRange, StayLimits } from './calendar';
 import { HouseRules } from './house-rules';
-import { Discounts, DescriptionInput, Listings, SeasonalPriceInput } from './listings';
+import { Discounts, DescriptionInput, LastMinute, Listings, SeasonalPriceInput } from './listings';
 import { parseSearch, SearchQuery } from './search';
 
 const rangeSchema = {
@@ -58,6 +58,12 @@ const extraGuestsSchema = {
   type: 'object',
   required: ['fromGuests', 'perGuestPerNight'],
   properties: { fromGuests: { type: 'integer' }, perGuestPerNight: { type: 'integer' } },
+} as const;
+
+const lastMinuteSchema = {
+  type: 'object',
+  required: ['withinDays', 'percent'],
+  properties: { withinDays: { type: 'integer' }, percent: { type: 'integer' } },
 } as const;
 
 const seasonalPriceSchema = {
@@ -264,6 +270,18 @@ export async function listingRoutes(
       return reply
         .code(200)
         .send(await listings.setExtraGuests(request.params.id, request.account!.id, { fromGuests, perGuestPerNight }));
+    },
+  );
+
+  // The last-minute discount: a percentage off a stay whose check-in is at most `withinDays` days from today; none until set.
+  app.put<{ Params: { id: string }; Body: LastMinute }>(
+    '/listings/:id/last-minute',
+    { schema: { body: lastMinuteSchema }, preValidation: signedIn },
+    async (request, reply) => {
+      const { withinDays, percent } = request.body;
+      return reply
+        .code(200)
+        .send(await listings.setLastMinute(request.params.id, request.account!.id, { withinDays, percent }));
     },
   );
 

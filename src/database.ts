@@ -206,10 +206,14 @@ const SCHEMA = `
     organisation_id TEXT REFERENCES organisations(id),
     extra_from_guests INTEGER,
     extra_guest_fee INTEGER,
+    last_minute_within_days INTEGER,
+    last_minute_percent INTEGER,
     seq BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
   );
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS extra_from_guests INTEGER;
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS extra_guest_fee INTEGER;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS last_minute_within_days INTEGER;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS last_minute_percent INTEGER;
   CREATE INDEX IF NOT EXISTS listings_by_location ON listings (latitude, longitude);
   CREATE INDEX IF NOT EXISTS listings_by_organisation ON listings (organisation_id);
   CREATE TABLE IF NOT EXISTS blocked_nights (

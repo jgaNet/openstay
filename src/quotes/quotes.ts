@@ -89,23 +89,36 @@ export const WEEKLY_DISCOUNT_NIGHTS = 7;
 export const MONTHLY_DISCOUNT_NIGHTS = 28;
 
 /**
- * The discount line of a stay, or none. A stay of 28 nights or more gets the monthly discount, one of 7 or more the
- * weekly one, and a shorter stay none. The discount applies to the nights only: it is their sum times the percentage,
- * rounded down to the cent, and made negative. A discount of 0 per cent is no discount, so no line.
+ * The discount line of a stay, or none. The discounts that apply to a stay are the length one (a stay of 28 nights or
+ * more gets the monthly discount, one of 7 or more the weekly one, a shorter stay none) and the last-minute one (a stay
+ * whose check-in is at most its `withinDays` days from today). Only the largest of them is given, as one line. The
+ * discount applies to the nights only: it is their sum times the percentage, rounded down to the cent, and made negative.
+ * A discount of 0 per cent is no discount, so no line. `daysAhead` is the days from today to the check-in.
  */
-function discountLine(listing: Listing, nights: number, nightsTotal: number): QuoteLine | undefined {
+function discountLine(listing: Listing, nights: number, nightsTotal: number, daysAhead: number): QuoteLine | undefined {
+  const applicable: { label: string; percent: number }[] = [];
   const monthly = nights >= MONTHLY_DISCOUNT_NIGHTS;
-  if (!monthly && nights < WEEKLY_DISCOUNT_NIGHTS) {
-    return undefined;
+  if (monthly) {
+    applicable.push({ label: 'Monthly discount', percent: listing.discounts.monthlyPercent });
+  } else if (nights >= WEEKLY_DISCOUNT_NIGHTS) {
+    applicable.push({ label: 'Weekly discount', percent: listing.discounts.weeklyPercent });
   }
-  const percent = monthly ? listing.discounts.monthlyPercent : listing.discounts.weeklyPercent;
-  if (percent === 0) {
+  if (listing.lastMinute && daysAhead <= listing.lastMinute.withinDays) {
+    applicable.push({ label: 'Last-minute discount', percent: listing.lastMinute.percent });
+  }
+  // The nights are the same for each, so the largest percentage takes off the largest amount (rounding down never
+  // reverses that). Of two equal percentages the length discount, listed first, is given.
+  const largest = applicable.reduce<{ label: string; percent: number } | undefined>(
+    (best, candidate) => (best === undefined || candidate.percent > best.percent ? candidate : best),
+    undefined,
+  );
+  if (largest === undefined || largest.percent === 0) {
     return undefined;
   }
   return {
-    label: monthly ? 'Monthly discount' : 'Weekly discount',
+    label: largest.label,
     for: 'host',
-    amount: -Math.floor((nightsTotal * percent) / 100),
+    amount: -Math.floor((nightsTotal * largest.percent) / 100),
   };
 }
 
@@ -124,17 +137,18 @@ function extraGuestsLine(listing: Listing, guests: number, nights: number): Quot
 
 /**
  * The lines of a quote for a stay: the nights at their own prices (`nightPrices`, one per night, in cents), the discount
- * for a longer stay when one applies, the cleaning fee, the tourist tax (guests times nights times the tax), and the
- * platform's share, which is zero. The total is the sum of the lines.
+ * for a stay that gets one (see `discountLine`), the cleaning fee, the tourist tax (guests times nights times the tax), and
+ * the platform's share, which is zero. The total is the sum of the lines. `daysAhead` is the days from today to check-in.
  */
 export function priceLines(
   listing: Listing,
   guests: number,
   nightPrices: number[],
+  daysAhead: number,
 ): { lines: QuoteLine[]; total: number } {
   const nights = nightPrices.length;
   const nightsTotal = nightPrices.reduce((sum, price) => sum + price, 0);
-  const discount = discountLine(listing, nights, nightsTotal);
+  const discount = discountLine(listing, nights, nightsTotal, daysAhead);
   const extra = extraGuestsLine(listing, guests, nights);
   const lines: QuoteLine[] = [
     { label: 'Nights', for: 'host', amount: nightsTotal },
@@ -214,7 +228,7 @@ export async function priceStay(
     throw new Refusal(409, 'one of the nights cannot be booked');
   }
   const nightPrices = (await listings.nightPrices(listing, range)).map(night => night.nightlyPrice);
-  return { nights, ...priceLines(listing, guests, nightPrices) };
+  return { nights, ...priceLines(listing, guests, nightPrices, days) };
 }
 
 /**
