@@ -46,6 +46,8 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
     const at = new Date().toISOString();
     // The nights a traveller's own holds take are free to them (ADR 24); nobody else's are.
     const calendar = await this.calendars.load(listing.id);
+    // A code the traveller gave is asked of Pricing as it is now: the quote refuses one that is unknown or has no use left (feature 43).
+    const code = payload.code ?? null;
     const ownHoldIds = (await this.holds.findRunning(travellerId, at)).map(hold => hold._id.value);
     const quote = Quote.create({
       request: {
@@ -57,6 +59,8 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
         nightsFree: calendar?.free({ range: range.data, at, ownHoldIds }) ?? true,
         extraGuests: await this.stayPrices.extraGuestsOf(listing.id),
         lastMinute: await this.stayPrices.lastMinuteOf(listing.id),
+        code,
+        promotionCode: code === null ? null : await this.stayPrices.promotionCodeOf(listing.id, code),
       },
       ttlSeconds: this.ttlSeconds,
       at,

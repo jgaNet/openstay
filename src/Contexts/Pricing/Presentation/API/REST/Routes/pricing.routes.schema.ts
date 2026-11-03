@@ -42,3 +42,36 @@ export const LastMinuteBodySchema = {
     percent: { type: 'number' },
   },
 } as const;
+
+/** A promotion code as the host gives it: the shapes only; which text, percentage and uses are allowed is the domain's to refuse (feature 43). */
+export const PromotionCodeBodySchema = {
+  type: 'object',
+  required: ['code', 'percent', 'uses'],
+  properties: {
+    code: { type: 'string' },
+    percent: { type: 'number' },
+    uses: { type: 'number' },
+  },
+} as const;
+
+/** A promotion code as its host reads it, with the uses it has left. */
+export const PromotionCodeListSchema = {
+  200: {
+    description: 'Success, the codes of the listing in the order they were created',
+    type: 'array',
+    items: {
+      type: 'object',
+      required: ['id', 'code', 'percent', 'uses', 'usesLeft'],
+      properties: {
+        id: { type: 'string' },
+        code: { type: 'string' },
+        percent: { type: 'number' },
+        uses: { type: 'number' },
+        usesLeft: { type: 'number' },
+      },
+    },
+  },
+  400: RefusedSchema,
+  401: RefusedSchema,
+  404: RefusedSchema,
+} as const;

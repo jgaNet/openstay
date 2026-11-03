@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: promotion-codes
 intent: A host's codes, whose last use cannot be used twice.
-done: false
+done: true
 hotSpots:
 - question: The last use?
   decision: A PromotionCode aggregate in Pricing; the booking takes a use through StayPrices in its own transaction, behind

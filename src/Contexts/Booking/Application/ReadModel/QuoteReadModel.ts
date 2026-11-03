@@ -14,4 +14,6 @@ export interface QuoteReadModel {
   cancellationPolicy: string;
   houseRules: HouseRules;
   validUntil: string;
+  /** The promotion code the quote applied, in capitals, or null when its discount is not the code's (feature 43). */
+  code: string | null;
 }

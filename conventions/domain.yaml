@@ -297,6 +297,8 @@ relationships:
       A quote's price lines come from Pricing from feature 41 on, through a port Booking owns (J4 session, U8). Carried by the
       code since ADR 45 for the fee per extra guest (StayPrices); the other price lines follow as they move to Pricing. Carried by the
       code since ADR 46 for the last-minute discount, which a quote takes when it is the largest discount that applies.
+      Carried by the code since ADR 47 for promotion codes: a quote asks whether a code is known on the listing with a use left, and a
+      booking takes one use through the same port, in its own transaction, last (feature 43).
   - upstream: Listings
     downstream: Pricing
     patterns: [customer-supplier, anti-corruption-layer]
@@ -312,6 +314,7 @@ relationships:
       A listing shows the fee per extra guest its host set; the fee is Pricing's, so Listings asks in its own words, through a
       port it owns (ExtraGuests), answered by an adapter over Pricing's read port, when the listing is read (ADR 45). The last-minute
       discount is asked through the same kind of port it owns (LastMinute), answered over Pricing's second read port (ADR 46).
+      Carried by the code since ADR 47 for promotion codes: a host or a manager creates and lists them through the same port (ListingHosts).
   - upstream: Booking
     downstream: Accounts
     patterns: [customer-supplier, anti-corruption-layer]

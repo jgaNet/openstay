@@ -97,3 +97,13 @@ export class CheckOutDayNotAllowed extends Exception {
     });
   }
 }
+
+export class PromotionCodeNotUsable extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'PromotionCodeNotUsable',
+      message: 'The promotion code is not known on this listing, or it has no use left',
+    });
+  }
+}

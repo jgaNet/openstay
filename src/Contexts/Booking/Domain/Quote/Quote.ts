@@ -15,6 +15,7 @@ import {
   NightsNotBookable,
   NoticeTooShort,
   NotATraveller,
+  PromotionCodeNotUsable,
   StayTooLong,
   StayTooShort,
   TooManyGuests,
@@ -66,6 +67,8 @@ export interface QuoteSnapshot {
   houseRules: HouseRules;
   createdAt: string;
   validUntil: string;
+  /** The promotion code the quote applied, in capitals, or null when its discount is not the code's (feature 43). A quote stored before codes has none. */
+  code?: string | null;
 }
 
 /** The price of one night, in cents: its season's, or the listing's nightly price (ADR 19). */
@@ -89,6 +92,15 @@ export const MONTHLY_DISCOUNT_FROM_NIGHTS = 28;
 export const WEEKLY_DISCOUNT_LABEL = 'Weekly discount';
 export const MONTHLY_DISCOUNT_LABEL = 'Monthly discount';
 export const LAST_MINUTE_DISCOUNT_LABEL = 'Last-minute discount';
+export const PROMOTION_CODE_LABEL = 'Promotion code discount';
+
+/** A promotion code a listing has, as a quote reads it: its text in capitals, the percentage it gives and the uses left (feature 43). */
+export interface PromotionCodeTerms {
+  code: string;
+  percent: number;
+  /** A quote given with a code that has no use left is refused. */
+  usesLeft: number;
+}
 
 /** The terms of a listing a quote freezes: its prices, its tax, its policy, and what it takes. */
 export interface QuotedTerms {
@@ -153,6 +165,10 @@ export interface QuoteRequest {
   extraGuests?: ExtraGuestFeeTerms | null;
   /** The last-minute discount Pricing gave, or none until the host sets one. */
   lastMinute?: LastMinuteTerms | null;
+  /** The promotion code the traveller gave, as they gave it, or null when none was given. */
+  code?: string | null;
+  /** The code's terms on the listing: null when no code of that text, when the text is not a code, or none was given. */
+  promotionCode?: PromotionCodeTerms | null;
 }
 
 /**
@@ -169,8 +185,9 @@ export const PLATFORM_LINE_LABEL = 'Platform share';
 /**
  * The one discount a stay takes off its nights, as a line of its own for the host, or no line. Each discount that applies to the
  * stay is a candidate: the monthly one from 28 nights, the weekly one from 7 nights, and the last-minute one when the check-in is at
- * most its days from today (`notice`). A discount of 0 percent is no candidate. The largest percentage wins; on a tie the earlier
- * candidate does (monthly, then weekly, then last-minute), so a stay whose discounts are equal shows the line it always showed.
+ * most its days from today (`notice`), and the promotion code's when the traveller gave one that has a use left. A discount of 0
+ * percent is no candidate. The largest percentage wins; on a tie the earlier candidate does (monthly, then weekly, then last-minute,
+ * then the code), so a stay whose discounts are equal shows the line it always showed.
  * It applies to the nights only, and its amount is rounded down to the cent before it is made negative: 10 % of 70 007 cents is
  * −7 000 (ADR 20, feature 42).
  */
@@ -180,6 +197,7 @@ function discountLines(
   nightsAmount: number,
   discounts: StayDiscounts,
   lastMinute: LastMinuteTerms | null | undefined,
+  promotionCode: PromotionCodeTerms | null | undefined,
 ): QuoteLine[] {
   const candidates: { label: string; percent: number }[] = [];
   if (nights >= MONTHLY_DISCOUNT_FROM_NIGHTS) {
@@ -190,6 +208,9 @@ function discountLines(
   }
   if (lastMinute && notice <= lastMinute.withinDays) {
     candidates.push({ label: LAST_MINUTE_DISCOUNT_LABEL, percent: lastMinute.percent });
+  }
+  if (promotionCode && promotionCode.usesLeft >= 1) {
+    candidates.push({ label: PROMOTION_CODE_LABEL, percent: promotionCode.percent });
   }
 
   let largest: { label: string; percent: number } | undefined;
@@ -222,6 +243,7 @@ export class Quote extends AggregateRoot {
   readonly houseRules: HouseRules;
   readonly createdAt: string;
   readonly validUntil: string;
+  readonly code: string | null;
 
   private constructor(state: Omit<QuoteSnapshot, 'id'> & { id: Id; version: number }) {
     super(state.id, state.version);
@@ -237,6 +259,7 @@ export class Quote extends AggregateRoot {
     this.houseRules = state.houseRules;
     this.createdAt = state.createdAt;
     this.validUntil = state.validUntil;
+    this.code = state.code ?? null;
   }
 
   /**
@@ -266,6 +289,11 @@ export class Quote extends AggregateRoot {
     if (nights < listing.minNights) return Result.fail(new StayTooShort());
     if (nights > listing.maxNights) return Result.fail(new StayTooLong());
     if (!nightsFree) return Result.fail(new NightsNotBookable());
+    // A code the traveller gave must be known on the listing and have a use left; a quote never takes an unknown code's discount (feature 43).
+    if (request.code !== undefined && request.code !== null) {
+      if (!request.promotionCode || request.promotionCode.usesLeft < 1)
+        return Result.fail(new PromotionCodeNotUsable());
+    }
     return Result.ok();
   }
 
@@ -295,13 +323,22 @@ export class Quote extends AggregateRoot {
 
     const lines: QuoteLine[] = [
       { label: 'Nights', for: 'host', amount: nightsAmount },
-      ...discountLines(nights, noticeDays(from, at), nightsAmount, listing.discounts, request.lastMinute),
+      ...discountLines(
+        nights,
+        noticeDays(from, at),
+        nightsAmount,
+        listing.discounts,
+        request.lastMinute,
+        request.promotionCode,
+      ),
       ...extraGuestLines(guests, nights, request.extraGuests),
       { label: 'Cleaning fee', for: 'host', amount: listing.cleaningFee },
       { label: 'Tourist tax', for: 'external', amount: guests * nights * listing.touristTax },
       { label: PLATFORM_LINE_LABEL, for: 'platform', amount: 0 },
     ];
     const total = lines.reduce((sum, line) => sum + line.amount, 0);
+    // The code is kept only when its discount is the one the quote applied: a larger discount takes its place, and the code is then none.
+    const codeApplied = lines.some(line => line.label === PROMOTION_CODE_LABEL);
 
     const quote = new Quote({
       id: Id.generate(),
@@ -318,6 +355,7 @@ export class Quote extends AggregateRoot {
       houseRules: { ...listing.houseRules },
       createdAt: at,
       validUntil: new Date(Date.parse(at) + ttlSeconds * 1000).toISOString(),
+      code: codeApplied && request.promotionCode ? request.promotionCode.code : null,
     });
     quote.record(StayQuotedEvent.set({ quoteId: quote._id.value, listingId: listing.id, travellerId }));
     return Result.ok(quote);
@@ -343,6 +381,7 @@ export class Quote extends AggregateRoot {
       houseRules: { ...this.houseRules },
       createdAt: this.createdAt,
       validUntil: this.validUntil,
+      code: this.code,
     };
   }
 }

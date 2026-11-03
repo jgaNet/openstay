@@ -8,11 +8,17 @@ import {
   ExtraGuestsBodySchema,
   LastMinuteBodySchema,
   ListingParamsSchema,
+  PromotionCodeBodySchema,
+  PromotionCodeListSchema,
 } from '@Contexts/Pricing/Presentation/API/REST/Routes/pricing.routes.schema';
 
-/** The prices of a listing under /v1/listings/:id: changes are commands answered 202. */
-export const pricingRoutes = function (fastify: FastifyInstance, _: { pricingModule: Module }, done: () => void) {
-  const controller = new FastifyPricingController();
+/** The prices of a listing under /v1/listings/:id: changes are commands answered 202; a listing's codes are read at once. */
+export const pricingRoutes = function (
+  fastify: FastifyInstance,
+  { pricingModule }: { pricingModule: Module },
+  done: () => void,
+) {
+  const controller = new FastifyPricingController({ module: pricingModule });
 
   fastify.put(
     '/listings/:id/extra-guests',
@@ -38,6 +44,31 @@ export const pricingRoutes = function (fastify: FastifyInstance, _: { pricingMod
       },
     },
     controller.setLastMinuteDiscount.bind(controller),
+  );
+
+  fastify.post(
+    '/listings/:id/codes',
+    {
+      schema: {
+        tags: ['pricing'],
+        params: ListingParamsSchema,
+        body: PromotionCodeBodySchema,
+        response: AcceptedResSchema,
+      },
+    },
+    controller.createPromotionCode.bind(controller),
+  );
+
+  fastify.get(
+    '/listings/:id/codes',
+    {
+      schema: {
+        tags: ['pricing'],
+        params: ListingParamsSchema,
+        response: PromotionCodeListSchema,
+      },
+    },
+    controller.listPromotionCodes.bind(controller),
   );
 
   done();

@@ -8,7 +8,9 @@ import { GetMyQuotesQueryHandler } from '@Contexts/Booking/Application/Queries/G
 import { GetQuoteQueryHandler } from '@Contexts/Booking/Application/Queries/GetQuote/GetQuoteQueryHandler';
 
 type IdParams = { Params: { id: string } };
-type QuoteBody = { Body: { listingId: string; checkIn: string; checkOut: string; guests: number } };
+type QuoteBody = {
+  Body: { listingId: string; checkIn: string; checkOut: string; guests: number; code?: string | null };
+};
 
 /**
  * The quotes' HTTP face: asking for a quote is a command answered 202 with its operation id (the quote's id is its
@@ -22,8 +24,12 @@ export class FastifyQuoteController {
   }
 
   async quote(req: FastifyRequest<QuoteBody>, reply: FastifyReply) {
-    const { listingId, checkIn, checkOut, guests } = req.body;
-    return this.accept(reply, QuoteStayCommandEvent.set({ listingId, checkIn, checkOut, guests }), req);
+    const { listingId, checkIn, checkOut, guests, code } = req.body;
+    return this.accept(
+      reply,
+      QuoteStayCommandEvent.set({ listingId, checkIn, checkOut, guests, code: code ?? null }),
+      req,
+    );
   }
 
   async get(req: FastifyRequest<IdParams>, reply: FastifyReply) {

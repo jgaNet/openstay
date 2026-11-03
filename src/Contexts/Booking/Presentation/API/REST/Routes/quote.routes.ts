@@ -18,6 +18,7 @@ const QuoteBodySchema = {
     checkIn: { type: 'string' },
     checkOut: { type: 'string' },
     guests: { type: 'number' },
+    code: { type: ['string', 'null'], description: 'A promotion code of the listing, given or not (feature 43)' },
   },
 } as const;
 
@@ -91,6 +92,7 @@ const QuoteResSchema = {
       'cancellationPolicy',
       'houseRules',
       'validUntil',
+      'code',
     ],
     properties: {
       id: { type: 'string' },
@@ -104,6 +106,7 @@ const QuoteResSchema = {
       cancellationPolicy: { type: 'string' },
       houseRules: HouseRulesSchema,
       validUntil: { type: 'string' },
+      code: { type: ['string', 'null'], description: 'The promotion code the quote applied, in capitals, or null' },
     },
   },
   401: RefusedSchema,

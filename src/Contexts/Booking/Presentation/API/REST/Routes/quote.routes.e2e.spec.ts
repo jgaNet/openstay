@@ -121,6 +121,7 @@ describe('a quote', () => {
       cancellationPolicy: 'moderate',
       houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
       validUntil: expect.any(String),
+      code: null,
     });
   });
 

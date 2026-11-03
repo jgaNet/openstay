@@ -20,10 +20,11 @@ type QuoteRow = {
   house_rules: string;
   created_at: string;
   valid_until: string;
+  promotion_code: string | null;
 };
 
 const COLUMNS = `id, traveller_id, listing_id, check_in, check_out, guests, nights, lines, total,
-  cancellation_policy, house_rules, created_at, valid_until`;
+  cancellation_policy, house_rules, created_at, valid_until, promotion_code`;
 
 /**
  * The quotes in the application's database: one row per quote, written once. Its lines are kept as they were given, so a
@@ -52,6 +53,8 @@ export class PostgresQuotes implements IQuotes, IQuoteQueries {
       'CREATE INDEX IF NOT EXISTS quotes_by_traveller ON booking.quotes (traveller_id)',
       // A quote made before house rules existed was given to a listing with none declared: the rules it has until its host declares them.
       `ALTER TABLE booking.quotes ADD COLUMN IF NOT EXISTS house_rules TEXT NOT NULL DEFAULT '${JSON.stringify(DEFAULT_HOUSE_RULES)}'`,
+      // A quote made before promotion codes applied none (feature 43).
+      'ALTER TABLE booking.quotes ADD COLUMN IF NOT EXISTS promotion_code TEXT',
     );
   }
 
@@ -59,8 +62,8 @@ export class PostgresQuotes implements IQuotes, IQuoteQueries {
     const s = quote.toSnapshot();
     await this.database.query(
       `INSERT INTO booking.quotes (id, traveller_id, listing_id, check_in, check_out, guests, nights, lines, total,
-         cancellation_policy, house_rules, created_at, valid_until)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+         cancellation_policy, house_rules, created_at, valid_until, promotion_code)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
       [
         s.id,
         s.travellerId,
@@ -75,6 +78,7 @@ export class PostgresQuotes implements IQuotes, IQuoteQueries {
         JSON.stringify(s.houseRules),
         s.createdAt,
         s.validUntil,
+        s.code,
       ],
     );
     return Result.ok();
@@ -119,6 +123,7 @@ function toReadModel(row: QuoteRow): QuoteReadModel {
     cancellationPolicy: row.cancellation_policy,
     houseRules: JSON.parse(row.house_rules) as HouseRules,
     validUntil: row.valid_until,
+    code: row.promotion_code,
   };
 }
 
@@ -137,5 +142,6 @@ function toSnapshot(row: QuoteRow): QuoteSnapshot {
     houseRules: JSON.parse(row.house_rules) as HouseRules,
     createdAt: row.created_at,
     validUntil: row.valid_until,
+    code: row.promotion_code,
   };
 }

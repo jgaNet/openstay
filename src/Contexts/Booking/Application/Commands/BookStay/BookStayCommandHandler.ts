@@ -9,6 +9,7 @@ import { IListingCalendars } from '@Contexts/Booking/Application/Ports/IListingC
 import { IHolds } from '@Contexts/Booking/Application/Ports/IHolds';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { IQuotes } from '@Contexts/Booking/Application/Ports/IQuotes';
+import { IStayPrices } from '@Contexts/Booking/Application/Ports/IStayPrices';
 import { PUBLISHED_STATUS, REQUEST_MODE } from '@Contexts/Booking/Application/ReadModel/ListingTerms';
 import { Booking } from '@Contexts/Booking/Domain/Booking/Booking';
 import { ListingCalendar } from '@Contexts/Booking/Domain/Calendar/ListingCalendar';
@@ -31,6 +32,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     private quotes: IQuotes,
     private bookings: IBookings,
     private holds: IHolds,
+    private stayPrices: IStayPrices,
     private requestTtlSeconds: number,
     private paymentTtlSeconds: number,
   ) {
@@ -98,6 +100,14 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     }
     const savedCalendar = await this.calendars.save(calendar);
     if (savedCalendar.isFailure()) return savedCalendar;
+
+    // The code's use is taken in this booking's own transaction, last (feature 43, ADR 47): a refusal here, with no use left, or a race
+    // lost, is the booking's refusal, and what the booking wrote above is rolled back with it. A retry runs from a fresh read, so the use
+    // is never taken twice.
+    if (quote.code !== null) {
+      const used = await this.stayPrices.usePromotionCode({ listingId: quote.listingId, code: quote.code }, context);
+      if (used.isFailure()) return used;
+    }
 
     this.publishDomainEvents(booking.data, context);
     for (const hold of used) this.publishDomainEvents(hold, context);
