@@ -18,8 +18,12 @@ const OWN_LISTING: Problem = { status: 403, error: 'the host of a listing cannot
  * one not published (which its host may see, but no one else), is no listing to the account (404). The host of a listing
  * asks for no stay at it (403).
  */
-export function listingForStay(listings: ListingStore, listingId: string, account: Account): Listing | Problem {
-  const listing = listings.find(listingId);
+export async function listingForStay(
+  listings: ListingStore,
+  listingId: string,
+  account: Account,
+): Promise<Listing | Problem> {
+  const listing = await listings.find(listingId);
   if (!listing) {
     return NOT_FOUND;
   }
@@ -84,12 +88,12 @@ export function refuseStay(
  * The lines and total of a stay of `range` for `guests` guests, at the listing's terms as they are now. Each night costs
  * its own price: its season's, or the listing's nightly price where no season covers it.
  */
-export function priceFor(
+export async function priceFor(
   listings: ListingStore,
   listing: Listing,
   range: NightRange,
   guests: number,
-): { lines: QuoteLine[]; total: number } {
-  const seasons = listings.seasonalPricesOf(listing.id, range.from, range.to);
+): Promise<{ lines: QuoteLine[]; total: number }> {
+  const seasons = await listings.seasonalPricesOf(listing.id, range.from, range.to);
   return priceStay(listing, nightPrices(range.nights, listing.nightlyPrice, seasons), guests);
 }

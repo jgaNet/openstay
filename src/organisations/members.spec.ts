@@ -1,10 +1,6 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { testDatabaseUrl } from '../testing/test-database';
 import { Application, createApplication } from '../app';
-import { openDatabase } from '../database';
 import { DAYS_OF_WEEK } from '../listings/arrival-days';
-import { OrganisationStore } from './organisation-store';
 
 interface Reply {
   status: number;
@@ -41,7 +37,7 @@ describe('collaborators and permissions', () => {
   let organisation: string;
 
   async function start(): Promise<Application> {
-    const started = await createApplication({ databasePath: ':memory:' });
+    const started = await createApplication({ databaseUrl: await testDatabaseUrl() });
     await started.start(0);
     return started;
   }
@@ -655,43 +651,5 @@ describe('collaborators and permissions', () => {
       expect((await change(draft, 'tourist-tax', { perGuestPerNight: 4 }, owner.token)).status).toBe(200);
       expect((await send('POST', `/listings/${draft}/publish`, undefined, owner.token)).status).toBe(200);
     });
-  });
-});
-
-describe('the members of an organisation made before members', () => {
-  let directory: string;
-
-  beforeEach(() => {
-    directory = mkdtempSync(join(tmpdir(), 'openstay-members-'));
-  });
-
-  afterEach(() => {
-    rmSync(directory, { recursive: true, force: true });
-  });
-
-  it('is none: the members table is created on opening, and the organisation keeps its owner', () => {
-    const path = join(directory, 'openstay.db');
-    const first = openDatabase(path);
-    first.exec(`
-      INSERT INTO accounts (id, email, password_hash, roles, created_at) VALUES ('owner', 'owner@example.com', 'x', '["host"]', '2026-01-01T00:00:00.000Z');
-      INSERT INTO organisations (id, owner_id, name, created_at) VALUES ('org', 'owner', 'Coastal Stays', '2026-01-01T00:00:00.000Z');
-      DROP TABLE organisation_members;
-    `);
-    first.close();
-
-    const db = openDatabase(path);
-    expect(
-      db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'organisation_members'").get(),
-    ).toEqual({
-      name: 'organisation_members',
-    });
-    expect(new OrganisationStore(db).findVisible('org', 'owner')).toEqual({
-      id: 'org',
-      name: 'Coastal Stays',
-      ownerId: 'owner',
-      listingIds: [],
-      members: [],
-    });
-    db.close();
   });
 });

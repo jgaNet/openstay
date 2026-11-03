@@ -1,7 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { testDatabaseUrl } from '../testing/test-database';
 import { Application, createApplication } from '../app';
 
 interface Reply {
@@ -39,8 +36,8 @@ describe('the house rules', () => {
   let otherHost: Signed;
   let traveller: Signed;
 
-  async function start(databasePath: string, options: { bookingRequestTtlSeconds?: number } = {}) {
-    const started = await createApplication({ databasePath, ...options });
+  async function start(databaseUrl: string, options: { bookingRequestTtlSeconds?: number } = {}) {
+    const started = await createApplication({ databaseUrl, ...options });
     await started.start(0);
     return started;
   }
@@ -95,7 +92,7 @@ describe('the house rules', () => {
   }
 
   beforeEach(async () => {
-    app = await start(':memory:');
+    app = await start(await testDatabaseUrl());
     host = await signIn('host@example.com', ['host']);
     otherHost = await signIn('other@example.com', ['host']);
     traveller = await signIn('traveller@example.com', ['traveller']);
@@ -228,51 +225,15 @@ describe('the house rules', () => {
   });
 
   it('is kept across a restart on the same file', async () => {
-    const directory = mkdtempSync(join(tmpdir(), 'openstay-rules-'));
-    const databasePath = join(directory, 'openstay.db');
-    try {
-      await app.stop();
-      app = await start(databasePath);
-      host = await signIn('host@example.com', ['host']);
-      const id = (await create()).body.id;
-      await declare(id, RULES);
-      await app.stop();
+    const databaseUrl = await testDatabaseUrl();
+    await app.stop();
+    app = await start(databaseUrl);
+    host = await signIn('host@example.com', ['host']);
+    const id = (await create()).body.id;
+    await declare(id, RULES);
+    await app.stop();
 
-      app = await start(databasePath);
-      expect(await read(id)).toEqual(RULES);
-    } finally {
-      rmSync(directory, { recursive: true, force: true });
-    }
-  });
-
-  it('is the defaults for listings, quotes and bookings made before house rules were kept', async () => {
-    const directory = mkdtempSync(join(tmpdir(), 'openstay-rules-'));
-    const databasePath = join(directory, 'openstay.db');
-    try {
-      await app.stop();
-      app = await start(databasePath);
-      host = await signIn('host@example.com', ['host']);
-      traveller = await signIn('traveller@example.com', ['traveller']);
-      const id = await publishedListing('instant', host);
-      await declare(id, RULES);
-      const { quoteId, bookingId } = await quoteAndBook(id);
-      await app.stop();
-
-      // Takes the columns away again, as a database from before they existed has them.
-      const db = new DatabaseSync(databasePath);
-      db.exec('ALTER TABLE listings DROP COLUMN house_rules;');
-      db.exec('ALTER TABLE quotes DROP COLUMN house_rules;');
-      db.exec('ALTER TABLE bookings DROP COLUMN house_rules;');
-      db.close();
-
-      app = await start(databasePath);
-      expect(await read(id)).toEqual(DEFAULTS);
-      expect((await send('GET', `/quotes/${quoteId}`, undefined, traveller.token)).body.houseRules).toEqual(DEFAULTS);
-      expect((await send('GET', `/bookings/${bookingId}`, undefined, traveller.token)).body.houseRules).toEqual(
-        DEFAULTS,
-      );
-    } finally {
-      rmSync(directory, { recursive: true, force: true });
-    }
+    app = await start(databaseUrl);
+    expect(await read(id)).toEqual(RULES);
   });
 });

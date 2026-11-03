@@ -1,3 +1,4 @@
+import { testDatabaseUrl } from '../testing/test-database';
 import { Application, createApplication } from '../app';
 
 interface Reply {
@@ -38,7 +39,7 @@ describe('requests to book', () => {
   let otherTraveller: Signed;
 
   async function start(options: { bookingRequestTtlSeconds?: number } = {}): Promise<Application> {
-    const started = await createApplication({ databasePath: ':memory:', ...options });
+    const started = await createApplication({ databaseUrl: await testDatabaseUrl(), ...options });
     await started.start(0);
     return started;
   }
@@ -194,7 +195,7 @@ describe('requests to book', () => {
       process.env.BOOKING_REQUEST_TTL_SECONDS = '120';
       try {
         await app.stop();
-        app = await createApplication({ databasePath: ':memory:' });
+        app = await createApplication({ databaseUrl: await testDatabaseUrl() });
         await app.start(0);
         await signInEveryone();
 
@@ -215,9 +216,9 @@ describe('requests to book', () => {
 
     it('refuses to start with a BOOKING_REQUEST_TTL_SECONDS that is not a whole number of seconds, at least 1', async () => {
       for (const bookingRequestTtlSeconds of [0, 1.5, NaN]) {
-        await expect(createApplication({ databasePath: ':memory:', bookingRequestTtlSeconds })).rejects.toThrow(
-          'BOOKING_REQUEST_TTL_SECONDS',
-        );
+        await expect(
+          createApplication({ databaseUrl: await testDatabaseUrl(), bookingRequestTtlSeconds }),
+        ).rejects.toThrow('BOOKING_REQUEST_TTL_SECONDS');
       }
     });
 

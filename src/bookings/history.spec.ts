@@ -1,7 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { testDatabaseUrl } from '../testing/test-database';
 import { Application, createApplication } from '../app';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the tests read the JSON they expect
@@ -59,8 +56,8 @@ async function signInAt(on: Application, email: string, roles: string[]): Promis
   return { id: me.body.id, token: login.body.token };
 }
 
-async function start(options: { databasePath?: string; bookingRequestTtlSeconds?: number } = {}): Promise<Application> {
-  const started = await createApplication({ databasePath: ':memory:', ...options });
+async function start(options: { bookingRequestTtlSeconds?: number } = {}): Promise<Application> {
+  const started = await createApplication({ databaseUrl: await testDatabaseUrl(), ...options });
   await started.start(0);
   return started;
 }
@@ -164,7 +161,7 @@ describe("a booking's history", () => {
   });
 
   it('adds expired, made by nobody and dated at its expiry, when the host does not decide in time', async () => {
-    const expiring = await start({ databasePath: ':memory:', bookingRequestTtlSeconds: 1 });
+    const expiring = await start({ bookingRequestTtlSeconds: 1 });
     try {
       const travellerAt = await signInAt(expiring, 'late@example.com', ['traveller']);
       const hostAt = await signInAt(expiring, 'slow@example.com', ['host']);
@@ -227,107 +224,5 @@ describe("a booking's history", () => {
       'requested',
       'confirmed',
     ]);
-  });
-});
-
-describe("a booking's history made before it was kept", () => {
-  let directory: string;
-  let databasePath: string;
-
-  beforeEach(() => {
-    directory = mkdtempSync(join(tmpdir(), 'openstay-history-'));
-    databasePath = join(directory, 'openstay.db');
-  });
-
-  afterEach(() => {
-    rmSync(directory, { recursive: true, force: true });
-  });
-
-  /** Drops the history table, as a database made before there was one has it: its bookings have no entries. */
-  function forgetHistory(): void {
-    const raw = new DatabaseSync(databasePath);
-    raw.exec('DROP TABLE booking_history');
-    raw.close();
-  }
-
-  it('starts each booking from the state it is in, made by whoever the booking records as having made it', async () => {
-    const first = await start({ databasePath });
-    const host = await signInAt(first, 'host@example.com', ['host']);
-    const traveller = await signInAt(first, 'traveller@example.com', ['traveller']);
-    const send = (method: string, path: string, body?: unknown, token?: string) =>
-      call(first, method, path, body, token);
-
-    const listingId = (await send('POST', '/listings', description, host.token)).body.id;
-    await send('PUT', `/listings/${listingId}/tourist-tax`, { perGuestPerNight: 300 }, host.token);
-    await send('POST', `/listings/${listingId}/publish`, undefined, host.token);
-    const stayAt = async (mode: 'instant' | 'request', from: number) => {
-      await send('PUT', `/listings/${listingId}/booking-mode`, { mode }, host.token);
-      const quote = await send(
-        'POST',
-        '/quotes',
-        { listingId, checkIn: dayFromToday(from), checkOut: dayFromToday(from + 2), guests: 1 },
-        traveller.token,
-      );
-      return (await send('POST', '/bookings', { quoteId: quote.body.id }, traveller.token)).body.id as string;
-    };
-    const instant = await stayAt('instant', 10);
-    const cancelled = await stayAt('instant', 20);
-    const requested = await stayAt('request', 30);
-    const accepted = await stayAt('request', 40);
-    const declined = await stayAt('request', 50);
-    await send('POST', `/bookings/${accepted}/accept`, undefined, host.token);
-    await send('POST', `/bookings/${declined}/decline`, undefined, host.token);
-    await send('POST', `/bookings/${cancelled}/cancel`, undefined, host.token);
-    await first.stop();
-
-    forgetHistory();
-
-    const again = await start({ databasePath });
-    try {
-      const read = (id: string) => call(again, 'GET', `/bookings/${id}/history`, undefined, traveller.token);
-      expect((await read(instant)).body).toEqual([{ status: 'confirmed', by: null, at: expect.any(String) }]);
-      expect((await read(requested)).body).toEqual([{ status: 'requested', by: traveller.id, at: expect.any(String) }]);
-      expect((await read(accepted)).body).toEqual([{ status: 'confirmed', by: host.id, at: expect.any(String) }]);
-      expect((await read(declined)).body).toEqual([{ status: 'declined', by: host.id, at: expect.any(String) }]);
-      expect((await read(cancelled)).body).toEqual([{ status: 'cancelled', by: host.id, at: expect.any(String) }]);
-    } finally {
-      await again.stop();
-    }
-  });
-
-  it('gives a request that expired while there was no history its request, then its expiry', async () => {
-    const first = await start({ databasePath, bookingRequestTtlSeconds: 1 });
-    const host = await signInAt(first, 'host@example.com', ['host']);
-    const traveller = await signInAt(first, 'traveller@example.com', ['traveller']);
-    const send = (method: string, path: string, body?: unknown, token?: string) =>
-      call(first, method, path, body, token);
-
-    const listingId = (await send('POST', '/listings', description, host.token)).body.id;
-    await send('PUT', `/listings/${listingId}/tourist-tax`, { perGuestPerNight: 300 }, host.token);
-    await send('PUT', `/listings/${listingId}/booking-mode`, { mode: 'request' }, host.token);
-    await send('POST', `/listings/${listingId}/publish`, undefined, host.token);
-    const quote = await send(
-      'POST',
-      '/quotes',
-      { listingId, checkIn: dayFromToday(10), checkOut: dayFromToday(12), guests: 1 },
-      traveller.token,
-    );
-    const id = (await send('POST', '/bookings', { quoteId: quote.body.id }, traveller.token)).body.id as string;
-    const { expiresAt } = (await send('GET', `/bookings/${id}`, undefined, traveller.token)).body;
-    await first.stop();
-    forgetHistory();
-
-    await pastOneSecond();
-    const again = await start({ databasePath });
-    try {
-      // The request is still stored as waiting, so it has its entry for that; reading it expires it.
-      const read = await call(again, 'GET', `/bookings/${id}/history`, undefined, traveller.token);
-      expect(read.body).toEqual([
-        { status: 'requested', by: traveller.id, at: expect.any(String) },
-        { status: 'expired', by: null, at: expiresAt },
-      ]);
-    } finally {
-      await again.stop();
-    }
   });
 });

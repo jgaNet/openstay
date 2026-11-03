@@ -24,7 +24,7 @@ export function registerReconciliationRoutes(
   provider: PaymentProvider | undefined,
 ): void {
   api.get<{ Querystring: Record<string, unknown> }>('/admin/reconciliation', async (request, reply) => {
-    const account = accountOf(accounts, request.headers.authorization);
+    const account = await accountOf(accounts, request.headers.authorization);
     if (!account) {
       return fail(reply, 401, 'a valid bearer token is required');
     }
@@ -43,7 +43,7 @@ export function registerReconciliationRoutes(
     }
     try {
       const transactions = await provider.transactions(date);
-      const { matched, mismatches } = reconcile(transactions, statements.settledOn(date));
+      const { matched, mismatches } = reconcile(transactions, await statements.settledOn(date));
       return reply.code(200).send({ date, matched, mismatches });
     } catch (error) {
       if (error instanceof ProviderError) {

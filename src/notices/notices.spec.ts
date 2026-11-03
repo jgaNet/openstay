@@ -1,9 +1,7 @@
-import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { Application, createApplication } from '../app';
+import { openDatabase } from '../database';
+import { testDatabaseUrl } from '../testing/test-database';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the tests read the JSON they expect
 type Body = any;
@@ -41,9 +39,9 @@ function dayFromToday(days: number): string {
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 /** Waits until `condition` holds, or fails after `withinMs`. */
-async function until(condition: () => boolean, withinMs = 6000): Promise<void> {
+async function until(condition: () => boolean | Promise<boolean>, withinMs = 6000): Promise<void> {
   const end = Date.now() + withinMs;
-  while (!condition()) {
+  while (!(await condition())) {
     if (Date.now() > end) {
       throw new Error('the condition did not hold in time');
     }
@@ -122,8 +120,7 @@ async function signInAt(on: Application, email: string, roles: string[]): Promis
 }
 
 describe('notices to the host of a new booking', () => {
-  let directory: string;
-  let databasePath: string;
+  let databaseUrl: string;
   let service: Service;
   let app: Application | undefined;
   let host: Signed;
@@ -138,7 +135,7 @@ describe('notices to the host of a new booking', () => {
   }
 
   async function start(options: { notifyUrl?: string; bookingRequestTtlSeconds?: number } = {}): Promise<Application> {
-    const started = await createApplication({ databasePath, notifyUrl: service.url, ...options });
+    const started = await createApplication({ databaseUrl, notifyUrl: service.url, ...options });
     await started.start(0);
     app = started;
     return started;
@@ -191,10 +188,9 @@ describe('notices to the host of a new booking', () => {
   }
 
   beforeEach(async () => {
-    directory = mkdtempSync(join(tmpdir(), 'openstay-notices-'));
-    databasePath = join(directory, 'openstay.db');
+    databaseUrl = await testDatabaseUrl();
     service = await startService();
-    const first = await createApplication({ databasePath, notifyUrl: service.url });
+    const first = await createApplication({ databaseUrl, notifyUrl: service.url });
     await first.start(0);
     app = first;
     host = await signInAt(first, 'host@example.com', ['host']);
@@ -206,7 +202,6 @@ describe('notices to the host of a new booking', () => {
   afterEach(async () => {
     await stopApp();
     await service.close();
-    rmSync(directory, { recursive: true, force: true });
   });
 
   it('tells the host of a stay confirmed at once, with the notice id, its kind, the host and the booking', async () => {
@@ -326,8 +321,8 @@ describe('notices to the host of a new booking', () => {
   });
 
   it('refuses a NOTIFY_URL that is not an http or https URL', async () => {
-    await expect(createApplication({ databasePath, notifyUrl: 'not a url' })).rejects.toThrow('NOTIFY_URL');
-    await expect(createApplication({ databasePath, notifyUrl: 'ftp://example.com/notify' })).rejects.toThrow(
+    await expect(createApplication({ databaseUrl, notifyUrl: 'not a url' })).rejects.toThrow('NOTIFY_URL');
+    await expect(createApplication({ databaseUrl, notifyUrl: 'ftp://example.com/notify' })).rejects.toThrow(
       'NOTIFY_URL',
     );
   });
@@ -342,7 +337,7 @@ describe('notices to the host of a new booking', () => {
 
     service.answer = 200;
     await start();
-    await until(() => acceptedNotices() === 1);
+    await until(async () => (await acceptedNotices()) === 1);
     const sends = service.received.map(entry => entry.body);
     for (const body of sends) {
       expect(body).toEqual(sends[0]);
@@ -366,18 +361,18 @@ describe('notices to the host of a new booking', () => {
 
     service.answer = 200;
     await start();
-    await until(() => acceptedNotices() === 1);
+    await until(async () => (await acceptedNotices()) === 1);
     const ids = new Set(service.received.map(entry => entry.body.id));
     expect(ids.size).toBe(1);
   });
 
   /** How many notices the database shows as accepted by the service. */
-  function acceptedNotices(): number {
-    const raw = new DatabaseSync(databasePath);
+  async function acceptedNotices(): Promise<number> {
+    const db = await openDatabase(databaseUrl);
     try {
-      return (raw.prepare('SELECT COUNT(*) AS n FROM notices WHERE accepted_at IS NOT NULL').get() as { n: number }).n;
+      return (await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM notices WHERE accepted_at IS NOT NULL'))?.n ?? 0;
     } finally {
-      raw.close();
+      await db.close();
     }
   }
 });

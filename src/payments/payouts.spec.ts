@@ -1,3 +1,4 @@
+import { testDatabaseUrl } from '../testing/test-database';
 import { createHmac } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import { Application, createApplication } from '../app';
@@ -154,7 +155,7 @@ describe('payouts to hosts, through the provider', () => {
   async function setUp(overrides: { paymentTtlSeconds?: number } = {}): Promise<void> {
     provider = await startProvider();
     app = await createApplication({
-      databasePath: ':memory:',
+      databaseUrl: await testDatabaseUrl(),
       jobsIntervalSeconds: 3600,
       paymentProviderUrl: provider.url,
       paymentProviderKey: 'sk_test_provider',

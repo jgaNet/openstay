@@ -1,3 +1,4 @@
+import { testDatabaseUrl } from '../testing/test-database';
 import { Application, createApplication } from '../app';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the tests read the JSON they expect
@@ -38,7 +39,7 @@ describe('cancelling a booking', () => {
   let otherTraveller: Signed;
 
   async function start(options: { bookingRequestTtlSeconds?: number } = {}): Promise<Application> {
-    const started = await createApplication({ databasePath: ':memory:', ...options });
+    const started = await createApplication({ databaseUrl: await testDatabaseUrl(), ...options });
     await started.start(0);
     return started;
   }

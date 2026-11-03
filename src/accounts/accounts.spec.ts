@@ -1,7 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { Application, createApplication } from '../app';
+import { testDatabaseUrl } from '../testing/test-database';
 
 interface Reply {
   status: number;
@@ -12,8 +10,8 @@ interface Reply {
 describe('accounts', () => {
   let app: Application;
 
-  async function start(databasePath: string): Promise<Application> {
-    const started = await createApplication({ databasePath });
+  async function start(databaseUrl: string): Promise<Application> {
+    const started = await createApplication({ databaseUrl });
     await started.start(0);
     return started;
   }
@@ -42,7 +40,7 @@ describe('accounts', () => {
   const valid = { email: 'ada@example.com', password: 'correct horse', roles: ['traveller'] };
 
   beforeEach(async () => {
-    app = await start(':memory:');
+    app = await start(await testDatabaseUrl());
   });
 
   afterEach(async () => {
@@ -160,26 +158,16 @@ describe('accounts', () => {
   });
 
   describe('keeping what it knows', () => {
-    let dir: string;
-
-    beforeEach(() => {
-      dir = mkdtempSync(join(tmpdir(), 'openstay-'));
-    });
-
-    afterEach(() => {
-      rmSync(dir, { recursive: true, force: true });
-    });
-
-    it('finds the accounts, sessions and emails again after a restart on the same file', async () => {
-      const databasePath = join(dir, 'openstay.db');
+    it('finds the accounts, sessions and emails again after a restart on the same database', async () => {
+      const databaseUrl = await testDatabaseUrl();
       await app.stop();
 
-      app = await start(databasePath);
+      app = await start(databaseUrl);
       const created = await signUp({ ...valid, roles: ['host', 'traveller'] });
       const token = (await logIn(valid.email, valid.password)).body.token;
       await app.stop();
 
-      app = await start(databasePath);
+      app = await start(databaseUrl);
       expect(await me(token)).toEqual({
         status: 200,
         body: { id: created.body.id, email: valid.email, roles: ['host', 'traveller'] },

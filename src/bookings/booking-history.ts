@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../database';
 import type { BookingStatus } from './booking';
 
 /**
@@ -27,25 +27,26 @@ interface HistoryRow {
  * Appends a change to the history of a booking. Call it inside the write transaction that makes the change, so that the
  * change and its entry are kept or undone together.
  */
-export function recordChange(
-  db: DatabaseSync,
+export async function recordChange(
+  db: Database,
   bookingId: string,
   status: HistoryStatus,
   by: string | null,
   at: string,
-): void {
-  db.prepare('INSERT INTO booking_history (booking_id, status, by_account_id, at) VALUES (?, ?, ?, ?)').run(
+): Promise<void> {
+  await db.run('INSERT INTO booking_history (booking_id, status, by_account_id, at) VALUES ($1, $2, $3, $4)', [
     bookingId,
     status,
     by,
     at,
-  );
+  ]);
 }
 
 /** The changes of a booking, the oldest first, in the order they were made. */
-export function historyOf(db: DatabaseSync, bookingId: string): HistoryEntry[] {
-  const rows = db
-    .prepare('SELECT status, by_account_id, at FROM booking_history WHERE booking_id = ? ORDER BY seq')
-    .all(bookingId) as unknown as HistoryRow[];
+export async function historyOf(db: Database, bookingId: string): Promise<HistoryEntry[]> {
+  const rows = await db.all<HistoryRow>(
+    'SELECT status, by_account_id, at FROM booking_history WHERE booking_id = $1 ORDER BY seq',
+    [bookingId],
+  );
   return rows.map(row => ({ status: row.status, by: row.by_account_id, at: row.at }));
 }

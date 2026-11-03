@@ -1,3 +1,4 @@
+import { testDatabaseUrl } from '../testing/test-database';
 import { Application, createApplication } from '../app';
 
 interface Reply {
@@ -35,7 +36,7 @@ describe('the host dashboard', () => {
   let otherTraveller: Signed;
 
   async function setUp(options: { bookingRequestTtlSeconds?: number } = {}): Promise<void> {
-    app = await createApplication({ databasePath: ':memory:', ...options });
+    app = await createApplication({ databaseUrl: await testDatabaseUrl(), ...options });
     await app.start(0);
     host = await signIn('host@example.com', ['host']);
     otherHost = await signIn('other@example.com', ['host']);

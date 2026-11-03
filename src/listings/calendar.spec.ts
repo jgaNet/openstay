@@ -1,3 +1,4 @@
+import { testDatabaseUrl } from '../testing/test-database';
 import { Application, createApplication } from '../app';
 import { daysBetween } from '../listings/dates';
 
@@ -88,7 +89,7 @@ describe('the host calendar', () => {
     (await send('GET', `/listings${query}`)).body.map((listing: { id: string }) => listing.id);
 
   beforeEach(async () => {
-    app = await createApplication({ databasePath: ':memory:' });
+    app = await createApplication({ databaseUrl: await testDatabaseUrl() });
     await app.start(0);
     host = await signIn('host@example.com', ['host']);
     otherHost = await signIn('other@example.com', ['host']);

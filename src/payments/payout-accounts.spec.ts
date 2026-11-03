@@ -1,3 +1,4 @@
+import { testDatabaseUrl } from '../testing/test-database';
 import { createHmac } from 'node:crypto';
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 import { Application, createApplication } from '../app';
@@ -95,7 +96,7 @@ describe('payout accounts', () => {
   async function setUp(): Promise<void> {
     provider = await startProvider();
     app = await createApplication({
-      databasePath: ':memory:',
+      databaseUrl: await testDatabaseUrl(),
       paymentProviderUrl: provider.url,
       paymentProviderKey: PROVIDER_KEY,
       paymentWebhookSecret: 'whsec_test',
@@ -270,7 +271,7 @@ describe('payout accounts', () => {
 
   it('answers 503 to opening an account on a server with no provider, which still answers reads', async () => {
     await app?.stop();
-    app = await createApplication({ databasePath: ':memory:' });
+    app = await createApplication({ databaseUrl: await testDatabaseUrl() });
     await app.start(0);
     host = await signIn('host@example.com', ['host']);
 

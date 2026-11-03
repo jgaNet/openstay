@@ -1,3 +1,4 @@
+import { testDatabaseUrl } from '../testing/test-database';
 import { Application, createApplication } from '../app';
 
 interface Reply {
@@ -37,7 +38,7 @@ describe('holds', () => {
   let thirdTraveller: Signed;
 
   async function start(options: { holdTtlSeconds?: number } = {}): Promise<Application> {
-    const started = await createApplication({ databasePath: ':memory:', ...options });
+    const started = await createApplication({ databaseUrl: await testDatabaseUrl(), ...options });
     await started.start(0);
     return started;
   }
@@ -408,13 +409,13 @@ describe('holds', () => {
 
   describe('configuration', () => {
     it('refuses to start with a HOLD_TTL_SECONDS that is not a whole number of seconds, at least 1', async () => {
-      await expect(createApplication({ databasePath: ':memory:', holdTtlSeconds: 0 })).rejects.toThrow(
+      await expect(createApplication({ databaseUrl: await testDatabaseUrl(), holdTtlSeconds: 0 })).rejects.toThrow(
         'HOLD_TTL_SECONDS',
       );
-      await expect(createApplication({ databasePath: ':memory:', holdTtlSeconds: 1.5 })).rejects.toThrow(
+      await expect(createApplication({ databaseUrl: await testDatabaseUrl(), holdTtlSeconds: 1.5 })).rejects.toThrow(
         'HOLD_TTL_SECONDS',
       );
-      await expect(createApplication({ databasePath: ':memory:', holdTtlSeconds: NaN })).rejects.toThrow(
+      await expect(createApplication({ databaseUrl: await testDatabaseUrl(), holdTtlSeconds: NaN })).rejects.toThrow(
         'HOLD_TTL_SECONDS',
       );
     });

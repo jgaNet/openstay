@@ -1,6 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { testDatabaseUrl } from '../testing/test-database';
 import { Application, createApplication } from '../app';
 
 interface Reply {
@@ -25,7 +23,6 @@ const description = {
 };
 
 describe('the location of a listing', () => {
-  let directory: string;
   let app: Application;
   let host: Signed;
   let otherHost: Signed;
@@ -61,8 +58,7 @@ describe('the location of a listing', () => {
   const place = (id: string, body: unknown, token = host.token) => send('PUT', `/listings/${id}/location`, body, token);
 
   beforeEach(async () => {
-    directory = mkdtempSync(join(tmpdir(), 'openstay-location-'));
-    app = await createApplication({ databasePath: join(directory, 'openstay.db') });
+    app = await createApplication({ databaseUrl: await testDatabaseUrl() });
     await app.start(0);
     host = await signIn('host@example.com', ['host']);
     otherHost = await signIn('other-host@example.com', ['host']);
@@ -71,7 +67,6 @@ describe('the location of a listing', () => {
 
   afterEach(async () => {
     await app.stop();
-    rmSync(directory, { recursive: true, force: true });
   });
 
   describe('reading it', () => {

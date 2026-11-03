@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { DatabaseSync } from 'node:sqlite';
-import { transaction } from '../database';
+import type { Database } from '../database';
 import { nightsBetween } from '../listings/dates';
 import type { HouseRules } from '../listings/house-rules';
 import type { CancellationPolicy } from '../listings/listing';
@@ -80,34 +79,38 @@ export class BookingStore {
   private readonly refunds: RefundStore;
 
   constructor(
-    private readonly db: DatabaseSync,
+    private readonly db: Database,
     private readonly paymentTtlSeconds: number,
   ) {
     this.refunds = new RefundStore(db);
   }
 
   /** The booking as it is read: a cancelled one with where its refund stands, as the provider's refunds say. */
-  private view(row: BookingRow): Booking {
+  private async view(row: BookingRow): Promise<Booking> {
     const booking = toBooking(row);
     if (booking.cancellation === undefined) {
       return booking;
     }
-    const refund = refundOf(booking.cancellation.refundable, booking.total, this.refunds.automaticTotals(booking.id));
+    const refund = refundOf(
+      booking.cancellation.refundable,
+      booking.total,
+      await this.refunds.automaticTotals(booking.id),
+    );
     return { ...booking, refund };
   }
 
   /** The amount the provider has refunded of the booking's payments so far, of either kind, in cents. */
-  refundedOf(id: string): number {
-    return this.refunds.totals(id).refunded;
+  async refundedOf(id: string): Promise<number> {
+    return (await this.refunds.totals(id)).refunded;
   }
 
   /** The total of the host refunds of the payment `paymentId`, in cents, whatever their status. */
-  hostAmountOn(paymentId: string): number {
+  async hostAmountOn(paymentId: string): Promise<number> {
     return this.refunds.hostAmountOn(paymentId);
   }
 
   /** The total of the host refunds of the booking `id`, in cents, whatever their status. */
-  hostAmountOf(id: string): number {
+  async hostAmountOf(id: string): Promise<number> {
     return this.refunds.hostAmountOf(id);
   }
 
@@ -115,9 +118,9 @@ export class BookingStore {
    * Keeps a refund a host asked for, owed until the provider takes it. Call it inside `transaction`, once the refund is
    * checked against what the booking was paid.
    */
-  addHostRefund(refund: Omit<NewHostRefund, 'id' | 'createdAt'>): string {
+  async addHostRefund(refund: Omit<NewHostRefund, 'id' | 'createdAt'>): Promise<string> {
     const id = randomUUID();
-    this.refunds.addHost({ ...refund, id, createdAt: new Date().toISOString() });
+    await this.refunds.addHost({ ...refund, id, createdAt: new Date().toISOString() });
     return id;
   }
 
@@ -125,13 +128,13 @@ export class BookingStore {
    * The refunds of the booking `id`, the oldest first: its cancellation's, when it was cancelled, under the id that
    * `cancellationRefundId` gives, and each host refund. An empty list for no booking.
    */
-  refundsOf(id: string): BookingRefund[] {
-    this.settle();
-    const row = this.db.prepare('SELECT * FROM bookings WHERE id = ?').get(id) as BookingRow | undefined;
+  async refundsOf(id: string): Promise<BookingRefund[]> {
+    await this.settle();
+    const row = await this.db.get<BookingRow>('SELECT * FROM bookings WHERE id = $1', [id]);
     if (row === undefined) {
       return [];
     }
-    const booking = this.view(row);
+    const booking = await this.view(row);
     const entries: BookingRefund[] = [];
     if (booking.cancellation !== undefined && booking.refund !== undefined) {
       entries.push({
@@ -143,7 +146,7 @@ export class BookingStore {
         at: booking.cancellation.at,
       });
     }
-    for (const host of this.refunds.hostRefunds(id)) {
+    for (const host of await this.refunds.hostRefunds(id)) {
       entries.push({
         id: host.id,
         amount: host.amount,
@@ -158,20 +161,21 @@ export class BookingStore {
   }
 
   /** Brings the bookings up to date with the time: expires the requests and lapses the unpaid bookings that are due. */
-  settle(): void {
-    settleBookings(this.db, this.paymentTtlSeconds);
+  async settle(): Promise<void> {
+    await settleBookings(this.db, this.paymentTtlSeconds);
   }
 
   /**
    * The time the booking owes its payment by, when it is confirmed or lapsed: `PAYMENT_TTL_SECONDS` after its confirmation.
    * Undefined for any other booking.
    */
-  dueBy(booking: Booking): string | undefined {
+  async dueBy(booking: Booking): Promise<string | undefined> {
     if (booking.status !== 'confirmed' && booking.status !== 'lapsed') {
       return undefined;
     }
-    const row = this.db.prepare('SELECT confirmed_at FROM bookings WHERE id = ?').get(booking.id) as
-      { confirmed_at: string | null } | undefined;
+    const row = await this.db.get<{ confirmed_at: string | null }>('SELECT confirmed_at FROM bookings WHERE id = $1', [
+      booking.id,
+    ]);
     return row?.confirmed_at == null ? undefined : dueByOf(row.confirmed_at, this.paymentTtlSeconds);
   }
 
@@ -179,8 +183,8 @@ export class BookingStore {
    * Runs `work` in one write transaction, so that what `work` checks about the nights, the listing and the keys is still
    * true when it writes. Within it, `create` may throw a unique violation when a night was taken in the meantime.
    */
-  transaction<T>(work: () => T): T {
-    return transaction(this.db, work);
+  transaction<T>(work: () => Promise<T>): Promise<T> {
+    return this.db.transaction(work);
   }
 
   /**
@@ -188,19 +192,17 @@ export class BookingStore {
    * or expires. Call it inside `transaction`. A night already booked for the listing makes it throw a unique violation,
    * and then nothing is kept.
    */
-  create(booking: NewBooking): string {
-    this.settle();
+  async create(booking: NewBooking): Promise<string> {
+    await this.settle();
     const id = randomUUID();
     const { quote } = booking;
     const createdAt = new Date().toISOString();
     const isRequest = booking.requestExpiresAt !== undefined;
-    this.db
-      .prepare(
-        `INSERT INTO bookings (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, lines, total,
-                               cancellation_policy, status, idempotency_key, created_at, expires_at, house_rules, confirmed_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
+    await this.db.run(
+      `INSERT INTO bookings (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, lines, total,
+                             cancellation_policy, status, idempotency_key, created_at, expires_at, house_rules, confirmed_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
+      [
         id,
         quote.id,
         quote.listingId,
@@ -219,19 +221,29 @@ export class BookingStore {
         JSON.stringify(quote.houseRules),
         // A stay confirmed at once is confirmed when it is made; a request is confirmed when its host accepts it.
         isRequest ? null : createdAt,
-      );
+      ],
+    );
     // A request is made by its traveller; a stay confirmed at once is made by nobody.
-    recordChange(this.db, id, isRequest ? 'requested' : 'confirmed', isRequest ? booking.travellerId : null, createdAt);
-    recordConditions(this.db, id, booking.travellerId, createdAt);
+    await recordChange(
+      this.db,
+      id,
+      isRequest ? 'requested' : 'confirmed',
+      isRequest ? booking.travellerId : null,
+      createdAt,
+    );
+    await recordConditions(this.db, id, booking.travellerId, createdAt);
     // The host is told of every new booking, once: a request, or a stay confirmed at once.
-    recordNotice(
+    await recordNotice(
       this.db,
       { bookingId: id, hostId: booking.hostId, kind: isRequest ? 'booking-requested' : 'booking-confirmed' },
       createdAt,
     );
-    const takeNight = this.db.prepare('INSERT INTO booked_nights (listing_id, night, booking_id) VALUES (?, ?, ?)');
     for (const night of nightsBetween(quote.checkIn, quote.checkOut)) {
-      takeNight.run(quote.listingId, night, id);
+      await this.db.run('INSERT INTO booked_nights (listing_id, night, booking_id) VALUES ($1, $2, $3)', [
+        quote.listingId,
+        night,
+        id,
+      ]);
     }
     return id;
   }
@@ -240,17 +252,17 @@ export class BookingStore {
    * Confirms a waiting request, made by `by`: the stay is booked, and keeps its nights. Its payment deadline counts from
    * now. Call it inside `transaction`.
    */
-  confirm(id: string, by: string): void {
+  async confirm(id: string, by: string): Promise<void> {
     const at = new Date().toISOString();
-    this.db.prepare("UPDATE bookings SET status = 'confirmed', confirmed_at = ? WHERE id = ?").run(at, id);
-    recordChange(this.db, id, 'confirmed', by, at);
+    await this.db.run("UPDATE bookings SET status = 'confirmed', confirmed_at = $1 WHERE id = $2", [at, id]);
+    await recordChange(this.db, id, 'confirmed', by, at);
   }
 
   /** Declines a waiting request, made by `by`: its nights are free again. Call it inside `transaction`. */
-  decline(id: string, by: string): void {
-    this.db.prepare('DELETE FROM booked_nights WHERE booking_id = ?').run(id);
-    this.db.prepare("UPDATE bookings SET status = 'declined' WHERE id = ?").run(id);
-    recordChange(this.db, id, 'declined', by, new Date().toISOString());
+  async decline(id: string, by: string): Promise<void> {
+    await this.db.run('DELETE FROM booked_nights WHERE booking_id = $1', [id]);
+    await this.db.run("UPDATE bookings SET status = 'declined' WHERE id = $1", [id]);
+    await recordChange(this.db, id, 'declined', by, new Date().toISOString());
   }
 
   /**
@@ -258,71 +270,79 @@ export class BookingStore {
    * the new stay are its own, and its dates, lines and total are the new stay's. Its status does not change. Call it
    * inside `transaction`: a night another booking holds makes it throw a unique violation, and then nothing is kept.
    */
-  changeDates(
+  async changeDates(
     id: string,
     stay: { listingId: string; checkIn: string; checkOut: string; lines: readonly QuoteLine[]; total: number },
     by: string,
-  ): void {
-    this.db.prepare('DELETE FROM booked_nights WHERE booking_id = ?').run(id);
-    this.db
-      .prepare('UPDATE bookings SET check_in = ?, check_out = ?, lines = ?, total = ? WHERE id = ?')
-      .run(stay.checkIn, stay.checkOut, JSON.stringify(stay.lines), stay.total, id);
-    const takeNight = this.db.prepare('INSERT INTO booked_nights (listing_id, night, booking_id) VALUES (?, ?, ?)');
+  ): Promise<void> {
+    await this.db.run('DELETE FROM booked_nights WHERE booking_id = $1', [id]);
+    await this.db.run('UPDATE bookings SET check_in = $1, check_out = $2, lines = $3, total = $4 WHERE id = $5', [
+      stay.checkIn,
+      stay.checkOut,
+      JSON.stringify(stay.lines),
+      stay.total,
+      id,
+    ]);
     for (const night of nightsBetween(stay.checkIn, stay.checkOut)) {
-      takeNight.run(stay.listingId, night, id);
+      await this.db.run('INSERT INTO booked_nights (listing_id, night, booking_id) VALUES ($1, $2, $3)', [
+        stay.listingId,
+        night,
+        id,
+      ]);
     }
     const at = new Date().toISOString();
-    recordChange(this.db, id, 'changed', by, at);
-    recordConditions(this.db, id, by, at);
+    await recordChange(this.db, id, 'changed', by, at);
+    await recordConditions(this.db, id, by, at);
   }
 
   /**
    * Cancels a confirmed booking, made by `by`: its nights are free again, and the cancellation, with what is owed back, is
    * kept. Call it inside `transaction`.
    */
-  cancel(id: string, cancellation: Cancellation, by: string): void {
-    this.db.prepare('DELETE FROM booked_nights WHERE booking_id = ?').run(id);
-    this.db
-      .prepare(
-        "UPDATE bookings SET status = 'cancelled', cancelled_by = ?, cancelled_at = ?, refundable = ? WHERE id = ?",
-      )
-      .run(cancellation.by, cancellation.at, cancellation.refundable, id);
-    recordChange(this.db, id, 'cancelled', by, cancellation.at);
+  async cancel(id: string, cancellation: Cancellation, by: string): Promise<void> {
+    await this.db.run('DELETE FROM booked_nights WHERE booking_id = $1', [id]);
+    await this.db.run(
+      "UPDATE bookings SET status = 'cancelled', cancelled_by = $1, cancelled_at = $2, refundable = $3 WHERE id = $4",
+      [cancellation.by, cancellation.at, cancellation.refundable, id],
+    );
+    await recordChange(this.db, id, 'cancelled', by, cancellation.at);
   }
 
-  find(id: string): Booking | undefined {
-    this.settle();
-    const row = this.db.prepare('SELECT * FROM bookings WHERE id = ?').get(id) as BookingRow | undefined;
+  async find(id: string): Promise<Booking | undefined> {
+    await this.settle();
+    const row = await this.db.get<BookingRow>('SELECT * FROM bookings WHERE id = $1', [id]);
     return row && this.view(row);
   }
 
   /** The changes of a booking's state, the oldest first. */
-  history(id: string): HistoryEntry[] {
-    this.settle();
+  async history(id: string): Promise<HistoryEntry[]> {
+    await this.settle();
     return historyOf(this.db, id);
   }
 
   /** The versions of a booking's conditions, the oldest first. */
-  conditions(id: string): Conditions[] {
+  async conditions(id: string): Promise<Conditions[]> {
     return conditionsOf(this.db, id);
   }
 
   /** The booking the traveller made with `key`, if there is one. Keys are the traveller's own: another's are not seen. */
-  findByIdempotencyKey(travellerId: string, key: string): Booking | undefined {
-    this.settle();
-    const row = this.db
-      .prepare('SELECT * FROM bookings WHERE traveller_id = ? AND idempotency_key = ?')
-      .get(travellerId, key) as BookingRow | undefined;
+  async findByIdempotencyKey(travellerId: string, key: string): Promise<Booking | undefined> {
+    await this.settle();
+    const row = await this.db.get<BookingRow>(
+      'SELECT * FROM bookings WHERE traveller_id = $1 AND idempotency_key = $2',
+      [travellerId, key],
+    );
     return row && this.view(row);
   }
 
   /** The traveller's bookings, the most recently made first. */
-  listByTraveller(travellerId: string): Booking[] {
-    this.settle();
-    const rows = this.db
-      .prepare('SELECT * FROM bookings WHERE traveller_id = ? ORDER BY created_at DESC, rowid DESC')
-      .all(travellerId) as unknown as BookingRow[];
-    return rows.map(row => this.view(row));
+  async listByTraveller(travellerId: string): Promise<Booking[]> {
+    await this.settle();
+    const rows = await this.db.all<BookingRow>(
+      'SELECT * FROM bookings WHERE traveller_id = $1 ORDER BY created_at DESC, seq DESC',
+      [travellerId],
+    );
+    return Promise.all(rows.map(row => this.view(row)));
   }
 
   /**
@@ -330,24 +350,24 @@ export class BookingStore {
    * the night before `to`, in check-in order, then by listing, then by booking id. Declined, expired and cancelled bookings
    * are left out, as their nights are free.
    */
-  listForHost(hostId: string, from: string, to: string): Booking[] {
-    this.settle();
-    const rows = this.db
-      .prepare(
-        `SELECT * FROM bookings
-         WHERE host_id = ? AND status IN ('requested', 'confirmed') AND check_in < ? AND check_out > ?
-         ORDER BY check_in ASC, listing_id ASC, id ASC`,
-      )
-      .all(hostId, to, from) as unknown as BookingRow[];
-    return rows.map(row => this.view(row));
+  async listForHost(hostId: string, from: string, to: string): Promise<Booking[]> {
+    await this.settle();
+    const rows = await this.db.all<BookingRow>(
+      `SELECT * FROM bookings
+       WHERE host_id = $1 AND status IN ('requested', 'confirmed') AND check_in < $2 AND check_out > $3
+       ORDER BY check_in ASC, listing_id ASC, id ASC`,
+      [hostId, to, from],
+    );
+    return Promise.all(rows.map(row => this.view(row)));
   }
 
   /** The bookings of a listing, the most recently made first. */
-  listByListing(listingId: string): Booking[] {
-    this.settle();
-    const rows = this.db
-      .prepare('SELECT * FROM bookings WHERE listing_id = ? ORDER BY created_at DESC, rowid DESC')
-      .all(listingId) as unknown as BookingRow[];
-    return rows.map(row => this.view(row));
+  async listByListing(listingId: string): Promise<Booking[]> {
+    await this.settle();
+    const rows = await this.db.all<BookingRow>(
+      'SELECT * FROM bookings WHERE listing_id = $1 ORDER BY created_at DESC, seq DESC',
+      [listingId],
+    );
+    return Promise.all(rows.map(row => this.view(row)));
   }
 }

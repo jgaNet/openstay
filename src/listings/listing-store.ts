@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { DatabaseSync } from 'node:sqlite';
 import { settleBookings } from '../bookings/lapse';
-import { transaction } from '../database';
+import type { Database } from '../database';
 import { expireHolds, heldNightsOf, isNightHeld } from '../holds/hold-store';
 import type { StayLimits } from './calendar';
 import { todayUtc } from './dates';
@@ -73,7 +72,7 @@ function toListing(row: ListingRow): Listing {
 /** Reads and writes listings in the database. A new listing is a draft. */
 export class ListingStore {
   constructor(
-    private readonly db: DatabaseSync,
+    private readonly db: Database,
     private readonly paymentTtlSeconds: number,
   ) {}
 
@@ -81,18 +80,16 @@ export class ListingStore {
    * Runs `work` in one write transaction, so that what it checks about the listings and their nights is still true when it
    * writes. Nothing it writes is kept if it throws.
    */
-  transaction<T>(work: () => T): T {
-    return transaction(this.db, work);
+  transaction<T>(work: () => Promise<T>): Promise<T> {
+    return this.db.transaction(work);
   }
 
-  create(hostId: string, description: ListingDescription): string {
+  async create(hostId: string, description: ListingDescription): Promise<string> {
     const id = randomUUID();
-    this.db
-      .prepare(
-        `INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)`,
-      )
-      .run(
+    await this.db.run(
+      `INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'draft', $9)`,
+      [
         id,
         hostId,
         description.title,
@@ -102,21 +99,20 @@ export class ListingStore {
         description.cleaningFee,
         description.cancellationPolicy,
         new Date().toISOString(),
-      );
+      ],
+    );
     return id;
   }
 
-  find(id: string): Listing | undefined {
-    const row = this.db.prepare('SELECT * FROM listings WHERE id = ?').get(id) as ListingRow | undefined;
+  async find(id: string): Promise<Listing | undefined> {
+    const row = await this.db.get<ListingRow>('SELECT * FROM listings WHERE id = $1', [id]);
     return row && toListing(row);
   }
 
-  replaceDescription(id: string, description: ListingDescription): void {
-    this.db
-      .prepare(
-        'UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ? WHERE id = ?',
-      )
-      .run(
+  async replaceDescription(id: string, description: ListingDescription): Promise<void> {
+    await this.db.run(
+      'UPDATE listings SET title = $1, city = $2, capacity = $3, nightly_price = $4, cleaning_fee = $5, cancellation_policy = $6 WHERE id = $7',
+      [
         description.title,
         description.city,
         description.capacity,
@@ -124,70 +120,83 @@ export class ListingStore {
         description.cleaningFee,
         description.cancellationPolicy,
         id,
-      );
+      ],
+    );
   }
 
   /** Sets the status. The first publication is kept: a listing suspended and published again keeps its place in the search. */
-  setStatus(id: string, status: ListingStatus): void {
-    this.db
-      .prepare('UPDATE listings SET status = ?, published_at = COALESCE(published_at, ?) WHERE id = ?')
-      .run(status, status === 'published' ? new Date().toISOString() : null, id);
+  async setStatus(id: string, status: ListingStatus): Promise<void> {
+    await this.db.run('UPDATE listings SET status = $1, published_at = COALESCE(published_at, $2) WHERE id = $3', [
+      status,
+      status === 'published' ? new Date().toISOString() : null,
+      id,
+    ]);
   }
 
   /** Records the stay limits of a listing. */
-  setStayLimits(id: string, limits: StayLimits): void {
-    this.db
-      .prepare('UPDATE listings SET min_nights = ?, max_nights = ? WHERE id = ?')
-      .run(limits.minNights, limits.maxNights, id);
+  async setStayLimits(id: string, limits: StayLimits): Promise<void> {
+    await this.db.run('UPDATE listings SET min_nights = $1, max_nights = $2 WHERE id = $3', [
+      limits.minNights,
+      limits.maxNights,
+      id,
+    ]);
   }
 
   /** Records how a stay of the listing is booked. A request already made stays a request. */
-  setBookingMode(id: string, mode: BookingMode): void {
-    this.db.prepare('UPDATE listings SET booking_mode = ? WHERE id = ?').run(mode, id);
+  async setBookingMode(id: string, mode: BookingMode): Promise<void> {
+    await this.db.run('UPDATE listings SET booking_mode = $1 WHERE id = $2', [mode, id]);
   }
 
   /** Records the tourist tax per guest and per night, in cents. */
-  setTouristTax(id: string, perGuestPerNight: number): void {
-    this.db.prepare('UPDATE listings SET tourist_tax = ? WHERE id = ?').run(perGuestPerNight, id);
+  async setTouristTax(id: string, perGuestPerNight: number): Promise<void> {
+    await this.db.run('UPDATE listings SET tourist_tax = $1 WHERE id = $2', [perGuestPerNight, id]);
   }
 
   /** Records the long-stay discounts of a listing, both at once. */
-  setDiscounts(id: string, discounts: Discounts): void {
-    this.db
-      .prepare('UPDATE listings SET weekly_discount_percent = ?, monthly_discount_percent = ? WHERE id = ?')
-      .run(discounts.weeklyPercent, discounts.monthlyPercent, id);
+  async setDiscounts(id: string, discounts: Discounts): Promise<void> {
+    await this.db.run('UPDATE listings SET weekly_discount_percent = $1, monthly_discount_percent = $2 WHERE id = $3', [
+      discounts.weeklyPercent,
+      discounts.monthlyPercent,
+      id,
+    ]);
   }
 
   /** Records the booking window of a listing, both values at once. */
-  setBookingWindow(id: string, window: BookingWindow): void {
-    this.db
-      .prepare('UPDATE listings SET min_notice_days = ?, max_advance_days = ? WHERE id = ?')
-      .run(window.minNoticeDays, window.maxAdvanceDays, id);
+  async setBookingWindow(id: string, window: BookingWindow): Promise<void> {
+    await this.db.run('UPDATE listings SET min_notice_days = $1, max_advance_days = $2 WHERE id = $3', [
+      window.minNoticeDays,
+      window.maxAdvanceDays,
+      id,
+    ]);
   }
 
   /** Records the days a stay of a listing may start on and end on, both lists at once, each in the order of the week. */
-  setArrivalDays(id: string, days: ArrivalDays): void {
-    this.db
-      .prepare('UPDATE listings SET check_in_days = ?, check_out_days = ? WHERE id = ?')
-      .run(JSON.stringify(days.checkInDays), JSON.stringify(days.checkOutDays), id);
+  async setArrivalDays(id: string, days: ArrivalDays): Promise<void> {
+    await this.db.run('UPDATE listings SET check_in_days = $1, check_out_days = $2 WHERE id = $3', [
+      JSON.stringify(days.checkInDays),
+      JSON.stringify(days.checkOutDays),
+      id,
+    ]);
   }
 
   /** Replaces the amenities of a listing. They are kept in the order of `AMENITIES`. */
-  setAmenities(id: string, amenities: readonly Amenity[]): void {
+  async setAmenities(id: string, amenities: readonly Amenity[]): Promise<void> {
     const ordered = AMENITIES.filter(amenity => amenities.includes(amenity));
-    this.db.prepare('UPDATE listings SET amenities = ? WHERE id = ?').run(JSON.stringify(ordered), id);
+    await this.db.run('UPDATE listings SET amenities = $1 WHERE id = $2', [JSON.stringify(ordered), id]);
   }
 
   /** Records where a listing is. It is placed again, and the place it had before is gone. */
-  setLocation(id: string, location: Location): void {
-    this.db
-      .prepare('UPDATE listings SET latitude = ?, longitude = ? WHERE id = ?')
-      .run(location.latitude, location.longitude, id);
+  async setLocation(id: string, location: Location): Promise<void> {
+    await this.db.run('UPDATE listings SET latitude = $1, longitude = $2 WHERE id = $3', [
+      location.latitude,
+      location.longitude,
+      id,
+    ]);
   }
 
   /** Replaces the house rules of a listing. */
-  setHouseRules(id: string, rules: HouseRules): void {
-    this.db.prepare('UPDATE listings SET house_rules = ? WHERE id = ?').run(JSON.stringify(rules), id);
+  async setHouseRules(id: string, rules: HouseRules): Promise<void> {
+    await this.db.run('UPDATE listings SET house_rules = $1 WHERE id = $2', [JSON.stringify(rules), id]);
   }
 
   /**
@@ -195,20 +204,33 @@ export class ListingStore {
    * blocked. If any of the listings has a night that is booked, or held by a traveller, nothing is blocked in any of them,
    * and this answers which of the two it is. Call it inside `transaction` when the listings were checked first.
    */
-  blockNightsIn(ids: readonly string[], nights: readonly string[]): 'blocked' | 'booked' | 'held' {
-    const booked = this.db.prepare('SELECT 1 FROM booked_nights WHERE listing_id = ? AND night = ?');
-    const insert = this.db.prepare('INSERT OR IGNORE INTO blocked_nights (listing_id, night) VALUES (?, ?)');
-    return transaction(this.db, () => {
-      settleBookings(this.db, this.paymentTtlSeconds);
-      if (ids.some(id => nights.some(night => booked.get(id, night) !== undefined))) {
-        return 'booked';
-      }
-      if (ids.some(id => nights.some(night => isNightHeld(this.db, id, night)))) {
-        return 'held';
+  blockNightsIn(ids: readonly string[], nights: readonly string[]): Promise<'blocked' | 'booked' | 'held'> {
+    return this.db.transaction(async () => {
+      await settleBookings(this.db, this.paymentTtlSeconds);
+      for (const id of ids) {
+        for (const night of nights) {
+          const booked = await this.db.get('SELECT 1 FROM booked_nights WHERE listing_id = $1 AND night = $2', [
+            id,
+            night,
+          ]);
+          if (booked !== undefined) {
+            return 'booked';
+          }
+        }
       }
       for (const id of ids) {
         for (const night of nights) {
-          insert.run(id, night);
+          if (await isNightHeld(this.db, id, night)) {
+            return 'held';
+          }
+        }
+      }
+      for (const id of ids) {
+        for (const night of nights) {
+          await this.db.run('INSERT INTO blocked_nights (listing_id, night) VALUES ($1, $2) ON CONFLICT DO NOTHING', [
+            id,
+            night,
+          ]);
         }
       }
       return 'blocked';
@@ -216,50 +238,57 @@ export class ListingStore {
   }
 
   /** Blocks each of `nights` in the listing `id`: see `blockNightsIn`. */
-  blockNights(id: string, nights: readonly string[]): 'blocked' | 'booked' | 'held' {
+  blockNights(id: string, nights: readonly string[]): Promise<'blocked' | 'booked' | 'held'> {
     return this.blockNightsIn([id], nights);
   }
 
   /** Frees the blocked nights from `from` up to the night before `to`. A night not blocked is left as it is. */
-  unblockNights(id: string, from: string, to: string): void {
-    this.db.prepare('DELETE FROM blocked_nights WHERE listing_id = ? AND night >= ? AND night < ?').run(id, from, to);
+  async unblockNights(id: string, from: string, to: string): Promise<void> {
+    await this.db.run('DELETE FROM blocked_nights WHERE listing_id = $1 AND night >= $2 AND night < $3', [
+      id,
+      from,
+      to,
+    ]);
   }
 
   /**
    * Sets the nightly price of each of `nights`, in cents, in each of the listings `ids`, replacing the price a night had
    * from an earlier season.
    */
-  setSeasonalPricesIn(ids: readonly string[], nights: readonly string[], nightlyPrice: number): void {
-    const upsert = this.db.prepare(
-      `INSERT INTO seasonal_prices (listing_id, night, nightly_price) VALUES (?, ?, ?)
-       ON CONFLICT (listing_id, night) DO UPDATE SET nightly_price = excluded.nightly_price`,
-    );
-    transaction(this.db, () => {
+  setSeasonalPricesIn(ids: readonly string[], nights: readonly string[], nightlyPrice: number): Promise<void> {
+    return this.db.transaction(async () => {
       for (const id of ids) {
         for (const night of nights) {
-          upsert.run(id, night, nightlyPrice);
+          await this.db.run(
+            `INSERT INTO seasonal_prices (listing_id, night, nightly_price) VALUES ($1, $2, $3)
+             ON CONFLICT (listing_id, night) DO UPDATE SET nightly_price = excluded.nightly_price`,
+            [id, night, nightlyPrice],
+          );
         }
       }
     });
   }
 
   /** Sets the nightly price of each of `nights`, in cents, in the listing `id`: see `setSeasonalPricesIn`. */
-  setSeasonalPrices(id: string, nights: readonly string[], nightlyPrice: number): void {
-    this.setSeasonalPricesIn([id], nights, nightlyPrice);
+  setSeasonalPrices(id: string, nights: readonly string[], nightlyPrice: number): Promise<void> {
+    return this.setSeasonalPricesIn([id], nights, nightlyPrice);
   }
 
   /** Clears the seasons of the nights from `from` up to the night before `to`: those nights cost the nightly price again. */
-  clearSeasonalPrices(id: string, from: string, to: string): void {
-    this.db.prepare('DELETE FROM seasonal_prices WHERE listing_id = ? AND night >= ? AND night < ?').run(id, from, to);
+  async clearSeasonalPrices(id: string, from: string, to: string): Promise<void> {
+    await this.db.run('DELETE FROM seasonal_prices WHERE listing_id = $1 AND night >= $2 AND night < $3', [
+      id,
+      from,
+      to,
+    ]);
   }
 
   /** The nightly price of each night from `from` up to the night before `to` that a season covers, by night. */
-  seasonalPricesOf(id: string, from: string, to: string): Map<string, number> {
-    const rows = this.db
-      .prepare(
-        'SELECT night, nightly_price FROM seasonal_prices WHERE listing_id = ? AND night >= ? AND night < ? ORDER BY night',
-      )
-      .all(id, from, to) as unknown as { night: string; nightly_price: number }[];
+  async seasonalPricesOf(id: string, from: string, to: string): Promise<Map<string, number>> {
+    const rows = await this.db.all<{ night: string; nightly_price: number }>(
+      'SELECT night, nightly_price FROM seasonal_prices WHERE listing_id = $1 AND night >= $2 AND night < $3 ORDER BY night',
+      [id, from, to],
+    );
     return new Map(rows.map(row => [row.night, row.nightly_price]));
   }
 
@@ -268,20 +297,26 @@ export class ListingStore {
    * booking takes. A requested stay takes its nights too, but it is not counted: only a confirmed one is booked. A night
    * both blocked and booked is counted as blocked only.
    */
-  nightCountsOf(id: string, from: string, to: string): { blocked: number; booked: number } {
-    const { blocked } = this.db
-      .prepare('SELECT COUNT(*) AS blocked FROM blocked_nights WHERE listing_id = ? AND night >= ? AND night < ?')
-      .get(id, from, to) as unknown as { blocked: number };
-    const { booked } = this.db
-      .prepare(
-        `SELECT COUNT(*) AS booked FROM booked_nights
+  async nightCountsOf(id: string, from: string, to: string): Promise<{ blocked: number; booked: number }> {
+    const blocked =
+      (
+        await this.db.get<{ blocked: number }>(
+          'SELECT COUNT(*) AS blocked FROM blocked_nights WHERE listing_id = $1 AND night >= $2 AND night < $3',
+          [id, from, to],
+        )
+      )?.blocked ?? 0;
+    const booked =
+      (
+        await this.db.get<{ booked: number }>(
+          `SELECT COUNT(*) AS booked FROM booked_nights
          JOIN bookings ON bookings.id = booked_nights.booking_id
-         WHERE booked_nights.listing_id = ? AND bookings.status = 'confirmed'
-           AND booked_nights.night >= ? AND booked_nights.night < ?
+         WHERE booked_nights.listing_id = $1 AND bookings.status = 'confirmed'
+           AND booked_nights.night >= $2 AND booked_nights.night < $3
            AND NOT EXISTS (SELECT 1 FROM blocked_nights
              WHERE blocked_nights.listing_id = booked_nights.listing_id AND blocked_nights.night = booked_nights.night)`,
-      )
-      .get(id, from, to) as unknown as { booked: number };
+          [id, from, to],
+        )
+      )?.booked ?? 0;
     return { blocked, booked };
   }
 
@@ -290,17 +325,16 @@ export class ListingStore {
    * or held by a traveller. The holds of `viewerId` do not count: a hold does not take nights for the traveller who holds
    * them. Without a `viewerId`, every running hold counts.
    */
-  unavailableNights(id: string, from: string, to: string, viewerId?: string): Set<string> {
-    settleBookings(this.db, this.paymentTtlSeconds);
-    const rows = this.db
-      .prepare(
-        `SELECT night FROM blocked_nights WHERE listing_id = ? AND night >= ? AND night < ?
-         UNION
-         SELECT night FROM booked_nights WHERE listing_id = ? AND night >= ? AND night < ?`,
-      )
-      .all(id, from, to, id, from, to) as unknown as { night: string }[];
+  async unavailableNights(id: string, from: string, to: string, viewerId?: string): Promise<Set<string>> {
+    await settleBookings(this.db, this.paymentTtlSeconds);
+    const rows = await this.db.all<{ night: string }>(
+      `SELECT night FROM blocked_nights WHERE listing_id = $1 AND night >= $2 AND night < $3
+       UNION
+       SELECT night FROM booked_nights WHERE listing_id = $4 AND night >= $5 AND night < $6`,
+      [id, from, to, id, from, to],
+    );
     const unavailable = new Set(rows.map(row => row.night));
-    for (const night of heldNightsOf(this.db, id, from, to, viewerId)) {
+    for (const night of await heldNightsOf(this.db, id, from, to, viewerId)) {
       unavailable.add(night);
     }
     return unavailable;
@@ -316,82 +350,74 @@ export class ListingStore {
    * a request that has expired is free. The filters leave out more: a listing whose nightly price is
    * above `maxPrice`, one that lacks any of the `amenities`, and, when `pets` is asked, one that does not allow pets.
    */
-  searchPublished(search: ListingSearch): Listing[] {
-    settleBookings(this.db, this.paymentTtlSeconds);
-    expireHolds(this.db);
+  async searchPublished(search: ListingSearch): Promise<Listing[]> {
+    await settleBookings(this.db, this.paymentTtlSeconds);
+    await expireHolds(this.db);
     const { city, area, guests, stay, maxPrice, amenities, pets } = search;
     const today = todayUtc();
-    const conditions = ["status = 'published'", 'capacity >= ?'];
-    const values: (string | number)[] = [guests];
+    // Each parameter is numbered as it is added, so the numbers follow the order of the conditions.
+    const values: (string | number)[] = [];
+    const param = (value: string | number): string => {
+      values.push(value);
+      return `$${values.length}`;
+    };
+    const conditions = ["status = 'published'", `capacity >= ${param(guests)}`];
     if (city !== undefined) {
-      conditions.push('fold_case(city) = fold_case(?)');
-      values.push(city);
+      conditions.push(`fold_case(city) = fold_case(${param(city)})`);
     }
     if (area !== undefined) {
       // A listing with no location has null coordinates, which no comparison holds for: an area never finds it.
-      conditions.push('latitude BETWEEN ? AND ?', 'longitude BETWEEN ? AND ?');
-      values.push(area.south, area.north, area.west, area.east);
+      conditions.push(`latitude BETWEEN ${param(area.south)} AND ${param(area.north)}`);
+      conditions.push(`longitude BETWEEN ${param(area.west)} AND ${param(area.east)}`);
     }
     if (stay !== undefined) {
+      const checkIn = param(stay.checkIn);
+      const checkOut = param(stay.checkOut);
+      conditions.push(`min_nights <= ${param(stay.nights)}`);
+      conditions.push(`max_nights >= ${param(stay.nights)}`);
+      conditions.push(`NOT EXISTS (SELECT 1 FROM blocked_nights
+           WHERE blocked_nights.listing_id = listings.id AND blocked_nights.night >= ${checkIn} AND blocked_nights.night < ${checkOut})`);
+      conditions.push(`NOT EXISTS (SELECT 1 FROM booked_nights
+           WHERE booked_nights.listing_id = listings.id AND booked_nights.night >= ${checkIn} AND booked_nights.night < ${checkOut})`);
+      conditions.push(`NOT EXISTS (SELECT 1 FROM holds
+           WHERE holds.listing_id = listings.id AND holds.check_in < ${checkOut} AND holds.check_out > ${checkIn})`);
+      // The check-in is no earlier than today plus the notice, and no later than today plus the most days ahead.
+      conditions.push(`${param(today)}::date + listings.min_notice_days <= ${checkIn}::date`);
+      conditions.push(`${checkIn}::date <= ${param(today)}::date + listings.max_advance_days`);
+      // The days of the week are those of the dates, in UTC: a listing lists the days its stays may start and end on.
       conditions.push(
-        'min_nights <= ?',
-        'max_nights >= ?',
-        `NOT EXISTS (SELECT 1 FROM blocked_nights
-           WHERE blocked_nights.listing_id = listings.id AND blocked_nights.night >= ? AND blocked_nights.night < ?)`,
-        `NOT EXISTS (SELECT 1 FROM booked_nights
-           WHERE booked_nights.listing_id = listings.id AND booked_nights.night >= ? AND booked_nights.night < ?)`,
-        `NOT EXISTS (SELECT 1 FROM holds
-           WHERE holds.listing_id = listings.id AND holds.check_in < ? AND holds.check_out > ?)`,
-        // The check-in is no earlier than today plus the notice, and no later than today plus the most days ahead.
-        "date(?, '+' || min_notice_days || ' days') <= ?",
-        "? <= date(?, '+' || max_advance_days || ' days')",
-        // The days of the week are those of the dates, in UTC: a listing lists the days its stays may start and end on.
-        'EXISTS (SELECT 1 FROM json_each(listings.check_in_days) WHERE json_each.value = ?)',
-        'EXISTS (SELECT 1 FROM json_each(listings.check_out_days) WHERE json_each.value = ?)',
+        `EXISTS (SELECT 1 FROM json_array_elements_text(listings.check_in_days::json) AS j(value) WHERE j.value = ${param(dayOfWeekOf(stay.checkIn))})`,
       );
-      values.push(
-        stay.nights,
-        stay.nights,
-        stay.checkIn,
-        stay.checkOut,
-        stay.checkIn,
-        stay.checkOut,
-        stay.checkOut,
-        stay.checkIn,
-        today,
-        stay.checkIn,
-        stay.checkIn,
-        today,
-        dayOfWeekOf(stay.checkIn),
-        dayOfWeekOf(stay.checkOut),
+      conditions.push(
+        `EXISTS (SELECT 1 FROM json_array_elements_text(listings.check_out_days::json) AS j(value) WHERE j.value = ${param(dayOfWeekOf(stay.checkOut))})`,
       );
     }
     if (maxPrice !== undefined) {
-      conditions.push('nightly_price <= ?');
-      values.push(maxPrice);
+      conditions.push(`nightly_price <= ${param(maxPrice)}`);
     }
     for (const amenity of amenities) {
-      conditions.push('EXISTS (SELECT 1 FROM json_each(listings.amenities) WHERE json_each.value = ?)');
-      values.push(amenity);
+      conditions.push(
+        `EXISTS (SELECT 1 FROM json_array_elements_text(listings.amenities::json) AS j(value) WHERE j.value = ${param(amenity)})`,
+      );
     }
     if (pets) {
-      conditions.push("json_extract(listings.house_rules, '$.pets') = 1");
+      conditions.push("(listings.house_rules::json ->> 'pets') = 'true'");
     }
-    const rows = this.db
-      .prepare(
-        `SELECT * FROM listings
-         WHERE ${conditions.join(' AND ')}
-         ORDER BY nightly_price ASC, COALESCE(published_at, created_at) ASC, id ASC`,
-      )
-      .all(...values) as unknown as ListingRow[];
+    const rows = await this.db.all<ListingRow>(
+      `SELECT * FROM listings
+       WHERE ${conditions.join(' AND ')}
+       ORDER BY nightly_price ASC, COALESCE(published_at, created_at) ASC, id ASC`,
+      values,
+    );
     return rows.map(toListing);
   }
 
   /** The host's listings in every status, the most recently created first. */
-  listByHost(hostId: string): Listing[] {
-    const rows = this.db
-      .prepare('SELECT * FROM listings WHERE host_id = ? ORDER BY created_at DESC, rowid DESC')
-      .all(hostId) as unknown as ListingRow[];
+  async listByHost(hostId: string): Promise<Listing[]> {
+    const rows = await this.db.all<ListingRow>(
+      'SELECT * FROM listings WHERE host_id = $1 ORDER BY created_at DESC, seq DESC',
+      [hostId],
+    );
     return rows.map(toListing);
   }
 
@@ -399,14 +425,13 @@ export class ListingStore {
    * The listings an account hosts, and those of the organisations it is a member of, in every status, the most recently
    * created first.
    */
-  listForAccount(accountId: string): Listing[] {
-    const rows = this.db
-      .prepare(
-        `SELECT * FROM listings WHERE host_id = ? OR organisation_id IN (
-           SELECT organisation_id FROM organisation_members WHERE account_id = ?
-         ) ORDER BY created_at DESC, rowid DESC`,
-      )
-      .all(accountId, accountId) as unknown as ListingRow[];
+  async listForAccount(accountId: string): Promise<Listing[]> {
+    const rows = await this.db.all<ListingRow>(
+      `SELECT * FROM listings WHERE host_id = $1 OR organisation_id IN (
+         SELECT organisation_id FROM organisation_members WHERE account_id = $2
+       ) ORDER BY created_at DESC, seq DESC`,
+      [accountId, accountId],
+    );
     return rows.map(toListing);
   }
 }

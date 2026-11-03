@@ -24,14 +24,14 @@ export function registerPayoutAccountRoutes(
   // Opening: an account the host has is given back as it is, with 200. Otherwise the provider opens one, keyed by the
   // host so that asking again, even at once, gets the same account from the provider, and it is kept: 201.
   api.post('/hosts/me/payout-account', async (request, reply) => {
-    const account = accountOf(accounts, request.headers.authorization);
+    const account = await accountOf(accounts, request.headers.authorization);
     if (!account) {
       return reply.code(401).send({ error: 'a valid bearer token is required' });
     }
     if (!account.roles.includes('host')) {
       return reply.code(403).send({ error: 'only a host can do this' });
     }
-    const existing = payouts.findByHost(account.id);
+    const existing = await payouts.findByHost(account.id);
     if (existing) {
       return reply.code(200).send(viewOf(existing));
     }
@@ -40,7 +40,7 @@ export function registerPayoutAccountRoutes(
     }
     try {
       const opened = await provider.openAccount(account.id, `payout-account:${account.id}`);
-      const kept = payouts.keep({
+      const kept = await payouts.keep({
         id: opened.id,
         hostId: account.id,
         status: opened.status,
@@ -59,14 +59,14 @@ export function registerPayoutAccountRoutes(
 
   // Reading: the host's own account, as the provider last said its status was. Nothing else changes it.
   api.get('/hosts/me/payout-account', async (request, reply) => {
-    const account = accountOf(accounts, request.headers.authorization);
+    const account = await accountOf(accounts, request.headers.authorization);
     if (!account) {
       return reply.code(401).send({ error: 'a valid bearer token is required' });
     }
     if (!account.roles.includes('host')) {
       return reply.code(403).send({ error: 'only a host can do this' });
     }
-    const existing = payouts.findByHost(account.id);
+    const existing = await payouts.findByHost(account.id);
     if (!existing) {
       return reply.code(404).send({ error: 'the host has no payout account' });
     }

@@ -1,7 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { testDatabaseUrl } from '../testing/test-database';
 import { Application, createApplication } from '../app';
 
 interface Reply {
@@ -31,8 +28,8 @@ describe('the amenities', () => {
   let otherHost: Signed;
   let traveller: Signed;
 
-  async function start(databasePath: string): Promise<Application> {
-    const started = await createApplication({ databasePath });
+  async function start(databaseUrl: string): Promise<Application> {
+    const started = await createApplication({ databaseUrl });
     await started.start(0);
     return started;
   }
@@ -74,7 +71,7 @@ describe('the amenities', () => {
   }
 
   beforeEach(async () => {
-    app = await start(':memory:');
+    app = await start(await testDatabaseUrl());
     host = await signIn('host@example.com', ['host']);
     otherHost = await signIn('other@example.com', ['host']);
     traveller = await signIn('traveller@example.com', ['traveller']);
@@ -169,42 +166,15 @@ describe('the amenities', () => {
   });
 
   it('is kept across a restart on the same file', async () => {
-    const directory = mkdtempSync(join(tmpdir(), 'openstay-amenities-'));
-    const databasePath = join(directory, 'openstay.db');
-    try {
-      await app.stop();
-      app = await start(databasePath);
-      host = await signIn('host@example.com', ['host']);
-      const id = (await create()).body.id;
-      await declare(id, { amenities: ['parking', 'washer'] });
-      await app.stop();
+    const databaseUrl = await testDatabaseUrl();
+    await app.stop();
+    app = await start(databaseUrl);
+    host = await signIn('host@example.com', ['host']);
+    const id = (await create()).body.id;
+    await declare(id, { amenities: ['parking', 'washer'] });
+    await app.stop();
 
-      app = await start(databasePath);
-      expect(await read(id)).toEqual(['parking', 'washer']);
-    } finally {
-      rmSync(directory, { recursive: true, force: true });
-    }
-  });
-
-  it('is none for a listing made before amenities were kept', async () => {
-    const directory = mkdtempSync(join(tmpdir(), 'openstay-amenities-'));
-    const databasePath = join(directory, 'openstay.db');
-    try {
-      await app.stop();
-      app = await start(databasePath);
-      host = await signIn('host@example.com', ['host']);
-      const id = (await create()).body.id;
-      await app.stop();
-
-      // Takes the column away again, as a database from before it existed has it.
-      const db = new DatabaseSync(databasePath);
-      db.exec('ALTER TABLE listings DROP COLUMN amenities;');
-      db.close();
-
-      app = await start(databasePath);
-      expect(await read(id)).toEqual([]);
-    } finally {
-      rmSync(directory, { recursive: true, force: true });
-    }
+    app = await start(databaseUrl);
+    expect(await read(id)).toEqual(['parking', 'washer']);
   });
 });

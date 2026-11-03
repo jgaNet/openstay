@@ -1,6 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { testDatabaseUrl } from '../testing/test-database';
 import { Application, createApplication } from '../app';
 
 interface Reply {
@@ -32,8 +30,8 @@ describe('listings', () => {
   let otherHost: Signed;
   let traveller: Signed;
 
-  async function start(databasePath: string): Promise<Application> {
-    const started = await createApplication({ databasePath });
+  async function start(databaseUrl: string): Promise<Application> {
+    const started = await createApplication({ databaseUrl });
     await started.start(0);
     return started;
   }
@@ -81,7 +79,7 @@ describe('listings', () => {
   }
 
   beforeEach(async () => {
-    app = await start(':memory:');
+    app = await start(await testDatabaseUrl());
     host = await signIn('host@example.com', ['host']);
     otherHost = await signIn('other@example.com', ['host']);
     traveller = await signIn('traveller@example.com', ['traveller']);
@@ -379,27 +377,17 @@ describe('listings', () => {
   });
 
   describe('keeping listings', () => {
-    let dir: string;
-
-    beforeEach(() => {
-      dir = mkdtempSync(join(tmpdir(), 'openstay-'));
-    });
-
-    afterEach(() => {
-      rmSync(dir, { recursive: true, force: true });
-    });
-
     it('keeps listings, their statuses and their hosts across a restart on the same file', async () => {
-      const databasePath = join(dir, 'openstay.db');
+      const databaseUrl = await testDatabaseUrl();
       await app.stop();
 
-      app = await start(databasePath);
+      app = await start(databaseUrl);
       const host2 = await signIn('ada@example.com', ['host']);
       const id = (await create(description, host2)).body.id;
       await act(id, 'publish', host2);
       await app.stop();
 
-      app = await start(databasePath);
+      app = await start(databaseUrl);
       expect((await read(id)).body).toEqual({
         id,
         hostId: host2.id,

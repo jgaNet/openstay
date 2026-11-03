@@ -1,6 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { testDatabaseUrl } from '../testing/test-database';
 import { Application, createApplication } from '../app';
 
 interface Reply {
@@ -70,8 +68,8 @@ describe('bookings', () => {
   let traveller: Signed;
   let otherTraveller: Signed;
 
-  async function start(options: { quoteTtlSeconds?: number; databasePath?: string } = {}): Promise<Application> {
-    const started = await createApplication({ databasePath: ':memory:', ...options });
+  async function start(options: { quoteTtlSeconds?: number } = {}): Promise<Application> {
+    const started = await createApplication({ databaseUrl: await testDatabaseUrl(), ...options });
     await started.start(0);
     return started;
   }
@@ -257,10 +255,9 @@ describe('bookings', () => {
     });
 
     it('confirms exactly one of the bookings when two servers share the database and book at the same moment', async () => {
-      const directory = mkdtempSync(join(tmpdir(), 'openstay-bookings-'));
-      const databasePath = join(directory, 'openstay.db');
-      const first = await createApplication({ databasePath });
-      const second = await createApplication({ databasePath });
+      const databaseUrl = await testDatabaseUrl();
+      const first = await createApplication({ databaseUrl });
+      const second = await createApplication({ databaseUrl });
       try {
         await first.start(0);
         await second.start(0);
@@ -281,7 +278,6 @@ describe('bookings', () => {
       } finally {
         await first.stop();
         await second.stop();
-        rmSync(directory, { recursive: true, force: true });
       }
     });
   });

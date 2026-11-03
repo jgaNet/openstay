@@ -1,6 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import type { DatabaseSync } from 'node:sqlite';
-import { isUniqueViolation } from '../database';
+import { Database, isUniqueViolation } from '../database';
 
 export const ROLES = ['traveller', 'host'] as const;
 export type Role = (typeof ROLES)[number];
@@ -36,14 +35,15 @@ function hashToken(token: string): string {
 
 /** Reads and writes accounts and sessions in the database. Tokens are kept only as hashes. */
 export class AccountStore {
-  constructor(private readonly db: DatabaseSync) {}
+  constructor(private readonly db: Database) {}
 
-  create(email: string, passwordHash: string, roles: Role[]): string {
+  async create(email: string, passwordHash: string, roles: Role[]): Promise<string> {
     const id = randomUUID();
     try {
-      this.db
-        .prepare('INSERT INTO accounts (id, email, password_hash, roles, created_at) VALUES (?, ?, ?, ?, ?)')
-        .run(id, email, passwordHash, JSON.stringify(roles), new Date().toISOString());
+      await this.db.run(
+        'INSERT INTO accounts (id, email, password_hash, roles, created_at) VALUES ($1, $2, $3, $4, $5)',
+        [id, email, passwordHash, JSON.stringify(roles), new Date().toISOString()],
+      );
     } catch (error) {
       if (isUniqueViolation(error)) {
         throw new EmailTakenError();
@@ -53,31 +53,33 @@ export class AccountStore {
     return id;
   }
 
-  findById(id: string): Account | undefined {
-    const row = this.db.prepare('SELECT * FROM accounts WHERE id = ?').get(id) as AccountRow | undefined;
+  async findById(id: string): Promise<Account | undefined> {
+    const row = await this.db.get<AccountRow>('SELECT * FROM accounts WHERE id = $1', [id]);
     return row && toAccount(row);
   }
 
-  findByEmail(email: string): Account | undefined {
-    const row = this.db.prepare('SELECT * FROM accounts WHERE email = ?').get(email) as AccountRow | undefined;
+  /** The account whose email is `email`, whatever its case. */
+  async findByEmail(email: string): Promise<Account | undefined> {
+    const row = await this.db.get<AccountRow>('SELECT * FROM accounts WHERE lower(email) = lower($1)', [email]);
     return row && toAccount(row);
   }
 
   /** Opens a session for the account and returns its token. The token is shown once; only its hash is stored. */
-  createSession(accountId: string): string {
+  async createSession(accountId: string): Promise<string> {
     const token = randomBytes(32).toString('base64url');
-    this.db
-      .prepare('INSERT INTO sessions (token_hash, account_id, created_at) VALUES (?, ?, ?)')
-      .run(hashToken(token), accountId, new Date().toISOString());
+    await this.db.run('INSERT INTO sessions (token_hash, account_id, created_at) VALUES ($1, $2, $3)', [
+      hashToken(token),
+      accountId,
+      new Date().toISOString(),
+    ]);
     return token;
   }
 
-  findByToken(token: string): Account | undefined {
-    const row = this.db
-      .prepare(
-        'SELECT accounts.* FROM sessions JOIN accounts ON accounts.id = sessions.account_id WHERE sessions.token_hash = ?',
-      )
-      .get(hashToken(token)) as AccountRow | undefined;
+  async findByToken(token: string): Promise<Account | undefined> {
+    const row = await this.db.get<AccountRow>(
+      'SELECT accounts.* FROM sessions JOIN accounts ON accounts.id = sessions.account_id WHERE sessions.token_hash = $1',
+      [hashToken(token)],
+    );
     return row && toAccount(row);
   }
 }

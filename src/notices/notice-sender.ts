@@ -31,11 +31,11 @@ export class NoticeSender {
    * Starts sending every notice not yet accepted and not already being sent. Call it when the server starts, so that
    * notices left by a stop are sent, and after each booking is recorded.
    */
-  wake(): void {
+  async wake(): Promise<void> {
     if (this.url === undefined || this.stopped) {
       return;
     }
-    for (const notice of this.store.unaccepted()) {
+    for (const notice of await this.store.unaccepted()) {
       if (!this.loops.has(notice.id)) {
         this.loops.set(
           notice.id,
@@ -55,7 +55,7 @@ export class NoticeSender {
   private async sendUntilAccepted(notice: NoticeBody): Promise<void> {
     for (let failures = 0; ; failures++) {
       if (await this.deliver(notice)) {
-        this.store.markAccepted(notice.id, new Date().toISOString());
+        await this.store.markAccepted(notice.id, new Date().toISOString());
         return;
       }
       if (this.stopped) {

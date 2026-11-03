@@ -45,7 +45,7 @@ export function registerAccountRoutes(api: FastifyInstance, store: AccountStore)
     }
 
     try {
-      const id = store.create(email, await hashPassword(password), roleNames as Role[]);
+      const id = await store.create(email, await hashPassword(password), roleNames as Role[]);
       return reply.code(201).send({ id });
     } catch (error) {
       if (error instanceof EmailTakenError) {
@@ -65,16 +65,16 @@ export function registerAccountRoutes(api: FastifyInstance, store: AccountStore)
       return reply.code(400).send({ error: 'email and password must be strings' });
     }
 
-    const account = store.findByEmail(email);
+    const account = await store.findByEmail(email);
     const passwordMatches = await verifyPassword(password, account?.passwordHash ?? (await UNUSABLE_HASH));
     if (!account || !passwordMatches) {
       return reply.code(401).send({ error: 'the email or the password is wrong' });
     }
-    return reply.code(200).send({ token: store.createSession(account.id) });
+    return reply.code(200).send({ token: await store.createSession(account.id) });
   });
 
   api.get('/accounts/me', async (request, reply) => {
-    const account = accountOf(store, request.headers.authorization);
+    const account = await accountOf(store, request.headers.authorization);
     if (!account) {
       return reply.code(401).send({ error: 'a valid bearer token is required' });
     }

@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../database';
 import type { Dispute } from './dispute';
 import type { Payment, PaymentStatus } from './payment';
 
@@ -50,13 +50,13 @@ function toPayment(row: PaymentRow): Payment {
 
 /** Reads and writes payments in the database. */
 export class PaymentStore {
-  constructor(private readonly db: DatabaseSync) {}
+  constructor(private readonly db: Database) {}
 
   /** The payments of a booking, the oldest first. */
-  forBooking(bookingId: string): Payment[] {
-    const rows = this.db
-      .prepare('SELECT * FROM payments WHERE booking_id = ? ORDER BY rowid ASC')
-      .all(bookingId) as unknown as PaymentRow[];
+  async forBooking(bookingId: string): Promise<Payment[]> {
+    const rows = await this.db.all<PaymentRow>('SELECT * FROM payments WHERE booking_id = $1 ORDER BY seq ASC', [
+      bookingId,
+    ]);
     return rows.map(toPayment);
   }
 
@@ -64,12 +64,10 @@ export class PaymentStore {
    * Keeps a payment the provider made, as `requires_payment`. A payment kept already, by its id, is kept as it is, so that
    * asking the provider again for the same payment changes nothing. Answers the payment kept.
    */
-  keep(payment: Payment): Payment {
-    this.db
-      .prepare(
-        'INSERT OR IGNORE INTO payments (id, booking_id, amount, status, pay_url, action_url, fee, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      )
-      .run(
+  async keep(payment: Payment): Promise<Payment> {
+    await this.db.run(
+      'INSERT INTO payments (id, booking_id, amount, status, pay_url, action_url, fee, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING',
+      [
         payment.id,
         payment.bookingId,
         payment.amount,
@@ -78,8 +76,9 @@ export class PaymentStore {
         payment.actionUrl ?? null,
         payment.fee ?? null,
         payment.createdAt,
-      );
-    const row = this.db.prepare('SELECT * FROM payments WHERE id = ?').get(payment.id) as PaymentRow | undefined;
+      ],
+    );
+    const row = await this.db.get<PaymentRow>('SELECT * FROM payments WHERE id = $1', [payment.id]);
     if (row === undefined) {
       throw new Error(`the payment ${payment.id} was not kept`);
     }
@@ -91,12 +90,11 @@ export class PaymentStore {
    * for payment or for action takes it: a later one carries the page the provider gives then. An unknown payment changes
    * nothing.
    */
-  markRequiresAction(id: string, actionUrl: string): void {
-    this.db
-      .prepare(
-        "UPDATE payments SET status = 'requires_action', action_url = ? WHERE id = ? AND status IN ('requires_payment', 'requires_action')",
-      )
-      .run(actionUrl, id);
+  async markRequiresAction(id: string, actionUrl: string): Promise<void> {
+    await this.db.run(
+      "UPDATE payments SET status = 'requires_action', action_url = $1 WHERE id = $2 AND status IN ('requires_payment', 'requires_action')",
+      [actionUrl, id],
+    );
   }
 
   /**
@@ -104,34 +102,32 @@ export class PaymentStore {
    * payment already succeeded is left as it is, with the time it first succeeded, and one that failed may still succeed.
    * An unknown payment changes nothing.
    */
-  markSucceeded(id: string, fee: number, at: string): void {
-    this.db
-      .prepare(
-        "UPDATE payments SET status = 'succeeded', action_url = NULL, fee = ?, paid_at = ? WHERE id = ? AND status != 'succeeded'",
-      )
-      .run(fee, at, id);
+  async markSucceeded(id: string, fee: number, at: string): Promise<void> {
+    await this.db.run(
+      "UPDATE payments SET status = 'succeeded', action_url = NULL, fee = $1, paid_at = $2 WHERE id = $3 AND status != 'succeeded'",
+      [fee, at, id],
+    );
   }
 
   /**
    * The provider says the payment failed. Only a payment still waiting for payment or for action can fail: a succeeded one
    * stays paid.
    */
-  markFailed(id: string): void {
-    this.db
-      .prepare(
-        "UPDATE payments SET status = 'failed', action_url = NULL WHERE id = ? AND status IN ('requires_payment', 'requires_action')",
-      )
-      .run(id);
+  async markFailed(id: string): Promise<void> {
+    await this.db.run(
+      "UPDATE payments SET status = 'failed', action_url = NULL WHERE id = $1 AND status IN ('requires_payment', 'requires_action')",
+      [id],
+    );
   }
 
   /**
    * The disputes of a booking's payments, the oldest first. A dispute the provider closed before it was seen open is listed
    * too, with its outcome.
    */
-  disputesOf(bookingId: string): Dispute[] {
-    const rows = this.db
-      .prepare('SELECT * FROM disputes WHERE booking_id = ? ORDER BY rowid ASC')
-      .all(bookingId) as unknown as DisputeRow[];
+  async disputesOf(bookingId: string): Promise<Dispute[]> {
+    const rows = await this.db.all<DisputeRow>('SELECT * FROM disputes WHERE booking_id = $1 ORDER BY seq ASC', [
+      bookingId,
+    ]);
     return rows.map(toDispute);
   }
 
@@ -140,12 +136,11 @@ export class PaymentStore {
    * dispute kept already, by its id, is kept as it is, so a dispute closed is never opened again. An unknown payment
    * changes nothing.
    */
-  openDispute(id: string, paymentId: string, amount: number, at: string): void {
-    this.db
-      .prepare(
-        "INSERT OR IGNORE INTO disputes (id, payment_id, booking_id, amount, status, created_at) SELECT ?, payments.id, payments.booking_id, ?, 'open', ? FROM payments WHERE payments.id = ?",
-      )
-      .run(id, amount, at, paymentId);
+  async openDispute(id: string, paymentId: string, amount: number, at: string): Promise<void> {
+    await this.db.run(
+      "INSERT INTO disputes (id, payment_id, booking_id, amount, status, created_at) SELECT $1, payments.id, payments.booking_id, $2::integer, 'open', $3 FROM payments WHERE payments.id = $4 ON CONFLICT DO NOTHING",
+      [id, amount, at, paymentId],
+    );
   }
 
   /**
@@ -153,22 +148,28 @@ export class PaymentStore {
    * outcome. A dispute the provider closes before it was seen open is kept closed, if its payment is known; an unknown
    * payment changes nothing.
    */
-  closeDispute(id: string, paymentId: string, amount: number, outcome: 'won' | 'lost', at: string): void {
-    const result = this.db
-      .prepare("UPDATE disputes SET status = ?, closed_at = ? WHERE id = ? AND status = 'open'")
-      .run(outcome, at, id);
-    if (Number(result.changes) === 0) {
-      this.db
-        .prepare(
-          'INSERT OR IGNORE INTO disputes (id, payment_id, booking_id, amount, status, created_at, closed_at) SELECT ?, payments.id, payments.booking_id, ?, ?, ?, ? FROM payments WHERE payments.id = ?',
-        )
-        .run(id, amount, outcome, at, at, paymentId);
+  async closeDispute(
+    id: string,
+    paymentId: string,
+    amount: number,
+    outcome: 'won' | 'lost',
+    at: string,
+  ): Promise<void> {
+    const changed = await this.db.run(
+      "UPDATE disputes SET status = $1, closed_at = $2 WHERE id = $3 AND status = 'open'",
+      [outcome, at, id],
+    );
+    if (changed === 0) {
+      await this.db.run(
+        'INSERT INTO disputes (id, payment_id, booking_id, amount, status, created_at, closed_at) SELECT $1, payments.id, payments.booking_id, $2::integer, $3, $4, $5 FROM payments WHERE payments.id = $6 ON CONFLICT DO NOTHING',
+        [id, amount, outcome, at, at, paymentId],
+      );
     }
   }
 
   /** Whether the host declared the booking `bookingId` paid directly. */
-  isDeclared(bookingId: string): boolean {
-    return this.db.prepare('SELECT 1 FROM declared_payments WHERE booking_id = ?').get(bookingId) !== undefined;
+  async isDeclared(bookingId: string): Promise<boolean> {
+    return (await this.db.get('SELECT 1 FROM declared_payments WHERE booking_id = $1', [bookingId])) !== undefined;
   }
 
   /**
@@ -176,10 +177,11 @@ export class PaymentStore {
    * its first declaration, so this answers `true` only when it was not declared before. Call it inside a transaction with
    * the checks that make a declaration allowed.
    */
-  declare(bookingId: string, byAccountId: string, at: string): boolean {
-    const result = this.db
-      .prepare('INSERT OR IGNORE INTO declared_payments (booking_id, declared_by, declared_at) VALUES (?, ?, ?)')
-      .run(bookingId, byAccountId, at);
-    return Number(result.changes) === 1;
+  async declare(bookingId: string, byAccountId: string, at: string): Promise<boolean> {
+    const changed = await this.db.run(
+      'INSERT INTO declared_payments (booking_id, declared_by, declared_at) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING',
+      [bookingId, byAccountId, at],
+    );
+    return changed === 1;
   }
 }

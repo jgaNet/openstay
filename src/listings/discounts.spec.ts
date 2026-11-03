@@ -1,7 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { testDatabaseUrl } from '../testing/test-database';
 import { Application, createApplication } from '../app';
 
 interface Reply {
@@ -31,8 +28,8 @@ describe('the long-stay discounts', () => {
   let otherHost: Signed;
   let traveller: Signed;
 
-  async function start(databasePath: string): Promise<Application> {
-    const started = await createApplication({ databasePath });
+  async function start(databaseUrl: string): Promise<Application> {
+    const started = await createApplication({ databaseUrl });
     await started.start(0);
     return started;
   }
@@ -74,7 +71,7 @@ describe('the long-stay discounts', () => {
   }
 
   beforeEach(async () => {
-    app = await start(':memory:');
+    app = await start(await testDatabaseUrl());
     host = await signIn('host@example.com', ['host']);
     otherHost = await signIn('other@example.com', ['host']);
     traveller = await signIn('traveller@example.com', ['traveller']);
@@ -170,43 +167,15 @@ describe('the long-stay discounts', () => {
   });
 
   it('are kept across a restart on the same file', async () => {
-    const directory = mkdtempSync(join(tmpdir(), 'openstay-discounts-'));
-    const databasePath = join(directory, 'openstay.db');
-    try {
-      await app.stop();
-      app = await start(databasePath);
-      host = await signIn('host@example.com', ['host']);
-      const id = (await create()).body.id;
-      await setDiscounts(id, { weeklyPercent: 12, monthlyPercent: 34 });
-      await app.stop();
+    const databaseUrl = await testDatabaseUrl();
+    await app.stop();
+    app = await start(databaseUrl);
+    host = await signIn('host@example.com', ['host']);
+    const id = (await create()).body.id;
+    await setDiscounts(id, { weeklyPercent: 12, monthlyPercent: 34 });
+    await app.stop();
 
-      app = await start(databasePath);
-      expect((await read(id)).body.discounts).toEqual({ weeklyPercent: 12, monthlyPercent: 34 });
-    } finally {
-      rmSync(directory, { recursive: true, force: true });
-    }
-  });
-
-  it('are 0 for both for a listing made before the discounts were kept', async () => {
-    const directory = mkdtempSync(join(tmpdir(), 'openstay-discounts-'));
-    const databasePath = join(directory, 'openstay.db');
-    try {
-      await app.stop();
-      app = await start(databasePath);
-      host = await signIn('host@example.com', ['host']);
-      const id = (await create()).body.id;
-      await app.stop();
-
-      // Takes the columns away again, as a database from before they existed has it.
-      const db = new DatabaseSync(databasePath);
-      db.exec('ALTER TABLE listings DROP COLUMN weekly_discount_percent;');
-      db.exec('ALTER TABLE listings DROP COLUMN monthly_discount_percent;');
-      db.close();
-
-      app = await start(databasePath);
-      expect((await read(id)).body.discounts).toEqual({ weeklyPercent: 0, monthlyPercent: 0 });
-    } finally {
-      rmSync(directory, { recursive: true, force: true });
-    }
+    app = await start(databaseUrl);
+    expect((await read(id)).body.discounts).toEqual({ weeklyPercent: 12, monthlyPercent: 34 });
   });
 });

@@ -1,3 +1,4 @@
+import { testDatabaseUrl } from '../testing/test-database';
 import { Application, createApplication } from '../app';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the tests read the JSON they expect
@@ -56,7 +57,7 @@ describe('the contact of a booking', () => {
   let otherTraveller: Signed;
 
   async function start(options: { bookingRequestTtlSeconds?: number } = {}): Promise<Application> {
-    const started = await createApplication({ databasePath: ':memory:', ...options });
+    const started = await createApplication({ databaseUrl: await testDatabaseUrl(), ...options });
     await started.start(0);
     return started;
   }
@@ -178,7 +179,7 @@ describe('the contact of a request that expires', () => {
   });
 
   it('is never shown: neither party sees the other once the request has expired', async () => {
-    app = await createApplication({ databasePath: ':memory:', bookingRequestTtlSeconds: 1 });
+    app = await createApplication({ databaseUrl: await testDatabaseUrl(), bookingRequestTtlSeconds: 1 });
     await app.start(0);
     const send = (method: string, path: string, body?: unknown, token?: string) => call(app, method, path, body, token);
 

@@ -27,7 +27,7 @@ export function registerQuoteRoutes(
   quoteTtlSeconds: number,
 ): void {
   api.post('/quotes', async (request, reply) => {
-    const account = accountOf(accounts, request.headers.authorization);
+    const account = await accountOf(accounts, request.headers.authorization);
     if (!account) {
       return fail(reply, SIGN_IN_REQUIRED);
     }
@@ -35,7 +35,7 @@ export function registerQuoteRoutes(
     if (isProblem(asked)) {
       return fail(reply, asked);
     }
-    const listing = listingForStay(listings, asked.listingId, account);
+    const listing = await listingForStay(listings, asked.listingId, account);
     if (isProblem(listing)) {
       return fail(reply, listing);
     }
@@ -45,15 +45,15 @@ export function registerQuoteRoutes(
       range,
       guests,
       todayUtc(),
-      listings.unavailableNights(listing.id, range.from, range.to, account.id),
+      await listings.unavailableNights(listing.id, range.from, range.to, account.id),
     );
     if (refusal) {
       return fail(reply, refusal);
     }
 
-    const { lines, total } = priceFor(listings, listing, range, guests);
+    const { lines, total } = await priceFor(listings, listing, range, guests);
     const validUntil = new Date(Date.now() + quoteTtlSeconds * 1000).toISOString();
-    const id = quotes.create(account.id, {
+    const id = await quotes.create(account.id, {
       listingId: listing.id,
       checkIn: range.from,
       checkOut: range.to,
@@ -70,13 +70,13 @@ export function registerQuoteRoutes(
 
   // The account's own quotes, the most recently given first, each saying whether it is still valid.
   api.get('/quotes/mine', async (request, reply) => {
-    const account = accountOf(accounts, request.headers.authorization);
+    const account = await accountOf(accounts, request.headers.authorization);
     if (!account) {
       return fail(reply, SIGN_IN_REQUIRED);
     }
     const now = Date.now();
     return reply.code(200).send(
-      quotes.listByRequester(account.id).map(q => ({
+      (await quotes.listByRequester(account.id)).map(q => ({
         id: q.id,
         listingId: q.listingId,
         checkIn: q.checkIn,
@@ -90,11 +90,11 @@ export function registerQuoteRoutes(
   });
 
   api.get<{ Params: { id: string } }>('/quotes/:id', async (request, reply) => {
-    const account = accountOf(accounts, request.headers.authorization);
+    const account = await accountOf(accounts, request.headers.authorization);
     if (!account) {
       return fail(reply, SIGN_IN_REQUIRED);
     }
-    const stored = quotes.find(request.params.id);
+    const stored = await quotes.find(request.params.id);
     if (!stored || stored.requesterId !== account.id) {
       return fail(reply, NO_SUCH_QUOTE);
     }

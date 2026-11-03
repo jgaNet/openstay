@@ -12,11 +12,11 @@ import type { RefundStore } from './refund-store';
  * its own, since the provider would answer the failed one again for the same key.
  */
 export async function refundOwedPayments(refunds: RefundStore, provider: PaymentProvider): Promise<void> {
-  for (const owed of refunds.owed()) {
+  for (const owed of await refunds.owed()) {
     const key = owed.attempts === 0 ? `refund:${owed.paymentId}` : `refund:${owed.paymentId}:${owed.attempts}`;
     try {
       const opened = await provider.refund(owed.paymentId, owed.amount, owed.bookingId, key);
-      refunds.keep({
+      await refunds.keep({
         id: opened.id,
         paymentId: owed.paymentId,
         bookingId: owed.bookingId,
@@ -29,11 +29,11 @@ export async function refundOwedPayments(refunds: RefundStore, provider: Payment
       }
     }
   }
-  for (const owed of refunds.hostOwed()) {
+  for (const owed of await refunds.hostOwed()) {
     const key = owed.attempts === 0 ? `host-refund:${owed.id}` : `host-refund:${owed.id}:${owed.attempts}`;
     try {
       const opened = await provider.refund(owed.paymentId, owed.amount, owed.bookingId, key);
-      refunds.keep({
+      await refunds.keep({
         id: opened.id,
         paymentId: owed.paymentId,
         bookingId: owed.bookingId,

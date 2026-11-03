@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../database';
 import type { PayoutStatus } from './payment-provider';
 
 /** A host's payout account: the one the provider opened for them, with its status as the provider last said it. */
@@ -22,11 +22,10 @@ function toPayoutAccount(row: PayoutAccountRow): PayoutAccount {
 
 /** Reads and writes payout accounts in the database. */
 export class PayoutAccountStore {
-  constructor(private readonly db: DatabaseSync) {}
+  constructor(private readonly db: Database) {}
 
-  findByHost(hostId: string): PayoutAccount | undefined {
-    const row = this.db.prepare('SELECT * FROM payout_accounts WHERE host_id = ?').get(hostId) as
-      PayoutAccountRow | undefined;
+  async findByHost(hostId: string): Promise<PayoutAccount | undefined> {
+    const row = await this.db.get<PayoutAccountRow>('SELECT * FROM payout_accounts WHERE host_id = $1', [hostId]);
     return row && toPayoutAccount(row);
   }
 
@@ -34,13 +33,12 @@ export class PayoutAccountStore {
    * Keeps the account the provider opened for its host. A host has one account: when one is kept already, it is kept and
    * `account` is not. Answers the account the host has.
    */
-  keep(account: PayoutAccount): PayoutAccount {
-    this.db
-      .prepare(
-        'INSERT OR IGNORE INTO payout_accounts (id, host_id, status, onboarding_url, created_at) VALUES (?, ?, ?, ?, ?)',
-      )
-      .run(account.id, account.hostId, account.status, account.onboardingUrl, new Date().toISOString());
-    const kept = this.findByHost(account.hostId);
+  async keep(account: PayoutAccount): Promise<PayoutAccount> {
+    await this.db.run(
+      'INSERT INTO payout_accounts (id, host_id, status, onboarding_url, created_at) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING',
+      [account.id, account.hostId, account.status, account.onboardingUrl, new Date().toISOString()],
+    );
+    const kept = await this.findByHost(account.hostId);
     if (kept === undefined) {
       throw new Error(`the payout account of host ${account.hostId} was not kept`);
     }
@@ -48,7 +46,7 @@ export class PayoutAccountStore {
   }
 
   /** Sets the status of the account the provider names. An account it does not know changes nothing. */
-  setStatus(id: string, status: PayoutStatus): void {
-    this.db.prepare('UPDATE payout_accounts SET status = ? WHERE id = ?').run(status, id);
+  async setStatus(id: string, status: PayoutStatus): Promise<void> {
+    await this.db.run('UPDATE payout_accounts SET status = $1 WHERE id = $2', [status, id]);
   }
 }

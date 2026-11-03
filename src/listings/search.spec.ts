@@ -1,7 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { openDatabase } from '../database';
+import { testDatabaseUrl } from '../testing/test-database';
 import { Application, createApplication } from '../app';
 
 interface Reply {
@@ -34,8 +32,7 @@ const description = {
 };
 
 describe('searching listings', () => {
-  let directory: string;
-  let databasePath: string;
+  let databaseUrl: string;
   let app: Application;
   let host: Signed;
   let traveller: Signed;
@@ -85,16 +82,15 @@ describe('searching listings', () => {
   }
 
   /** Sets a listing's publication time directly, so that two listings can share one. */
-  function setPublishedAt(id: string, publishedAt: string): void {
-    const other = new DatabaseSync(databasePath);
-    other.prepare('UPDATE listings SET published_at = ? WHERE id = ?').run(publishedAt, id);
-    other.close();
+  async function setPublishedAt(id: string, publishedAt: string): Promise<void> {
+    const other = await openDatabase(databaseUrl);
+    await other.run('UPDATE listings SET published_at = $1 WHERE id = $2', [publishedAt, id]);
+    await other.close();
   }
 
   beforeEach(async () => {
-    directory = mkdtempSync(join(tmpdir(), 'openstay-search-'));
-    databasePath = join(directory, 'openstay.db');
-    app = await createApplication({ databasePath });
+    databaseUrl = await testDatabaseUrl();
+    app = await createApplication({ databaseUrl });
     await app.start(0);
     host = await signIn('host@example.com', ['host']);
     traveller = await signIn('traveller@example.com', ['traveller']);
@@ -102,7 +98,6 @@ describe('searching listings', () => {
 
   afterEach(async () => {
     await app.stop();
-    rmSync(directory, { recursive: true, force: true });
   });
 
   describe('what it finds', () => {
@@ -235,8 +230,8 @@ describe('searching listings', () => {
     it('then gives the lower id when the price and the publication are the same', async () => {
       const a = await listing({ title: 'a' });
       const b = await listing({ title: 'b' });
-      setPublishedAt(a, '2026-01-01T00:00:00.000Z');
-      setPublishedAt(b, '2026-01-01T00:00:00.000Z');
+      await setPublishedAt(a, '2026-01-01T00:00:00.000Z');
+      await setPublishedAt(b, '2026-01-01T00:00:00.000Z');
       expect(await found('?city=Lisbon')).toEqual([a, b].sort());
     });
 

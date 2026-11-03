@@ -1,3 +1,4 @@
+import { testDatabaseUrl } from '../testing/test-database';
 import { Application, createApplication } from '../app';
 
 interface Reply {
@@ -35,7 +36,7 @@ describe('quotes', () => {
   let otherTraveller: Signed;
 
   async function start(options: { quoteTtlSeconds?: number } = {}): Promise<Application> {
-    const started = await createApplication({ databasePath: ':memory:', ...options });
+    const started = await createApplication({ databaseUrl: await testDatabaseUrl(), ...options });
     await started.start(0);
     return started;
   }
@@ -184,13 +185,13 @@ describe('quotes', () => {
     });
 
     it('refuses to start with a QUOTE_TTL_SECONDS that is not a whole number of seconds, at least 1', async () => {
-      await expect(createApplication({ databasePath: ':memory:', quoteTtlSeconds: 0 })).rejects.toThrow(
+      await expect(createApplication({ databaseUrl: await testDatabaseUrl(), quoteTtlSeconds: 0 })).rejects.toThrow(
         'QUOTE_TTL_SECONDS',
       );
-      await expect(createApplication({ databasePath: ':memory:', quoteTtlSeconds: 1.5 })).rejects.toThrow(
+      await expect(createApplication({ databaseUrl: await testDatabaseUrl(), quoteTtlSeconds: 1.5 })).rejects.toThrow(
         'QUOTE_TTL_SECONDS',
       );
-      await expect(createApplication({ databasePath: ':memory:', quoteTtlSeconds: NaN })).rejects.toThrow(
+      await expect(createApplication({ databaseUrl: await testDatabaseUrl(), quoteTtlSeconds: NaN })).rejects.toThrow(
         'QUOTE_TTL_SECONDS',
       );
     });

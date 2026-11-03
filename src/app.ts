@@ -60,7 +60,7 @@ export interface Application {
 
 /**
  * Builds the application. Every route is served under `/<apiPrefix>` (`/v1` by default). What the application
- * knows is kept in the SQLite file at `databasePath` (`DATABASE_PATH`, or `openstay.db`; `:memory:` for none). A quote
+ * knows is kept in the PostgreSQL database at `databaseUrl` (`DATABASE_URL`, required). A quote
  * is valid for `quoteTtlSeconds` seconds (`QUOTE_TTL_SECONDS`, or 1800). A request waits for its host for
  * `bookingRequestTtlSeconds` seconds (`BOOKING_REQUEST_TTL_SECONDS`, or 86400). Each new booking tells its host through
  * the notification service at `notifyUrl` (`NOTIFY_URL`), until the service accepts it; without one, nothing is sent.
@@ -80,7 +80,7 @@ export interface Application {
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
   port = Number(process.env.PORT || 10000),
-  databasePath = process.env.DATABASE_PATH || 'openstay.db',
+  databaseUrl = process.env.DATABASE_URL,
   quoteTtlSeconds = Number(process.env.QUOTE_TTL_SECONDS || 1800),
   bookingRequestTtlSeconds = Number(process.env.BOOKING_REQUEST_TTL_SECONDS || 86400),
   notifyUrl = process.env.NOTIFY_URL || undefined,
@@ -94,7 +94,7 @@ export async function createApplication({
 }: {
   apiPrefix?: string;
   port?: number;
-  databasePath?: string;
+  databaseUrl?: string;
   quoteTtlSeconds?: number;
   bookingRequestTtlSeconds?: number;
   notifyUrl?: string;
@@ -106,6 +106,9 @@ export async function createApplication({
   jobsIntervalSeconds?: number;
   adminEmails?: string;
 } = {}): Promise<Application> {
+  if (databaseUrl === undefined || databaseUrl === '') {
+    throw new Error('DATABASE_URL must be set to the PostgreSQL database OpenStay keeps its state in');
+  }
   if (!Number.isInteger(quoteTtlSeconds) || quoteTtlSeconds < 1) {
     throw new Error(`QUOTE_TTL_SECONDS must be a whole number of seconds, at least 1 (got ${quoteTtlSeconds})`);
   }
@@ -132,7 +135,7 @@ export async function createApplication({
   if (paymentProviderUrl !== undefined && paymentProviderKey === undefined) {
     throw new Error('PAYMENT_PROVIDER_KEY must be set when PAYMENT_PROVIDER_URL is');
   }
-  const db = openDatabase(databasePath);
+  const db = await openDatabase(databaseUrl);
   const accounts = new AccountStore(db);
   const listings = new ListingStore(db, paymentTtlSeconds);
   const quotes = new QuoteStore(db);
@@ -170,7 +173,7 @@ export async function createApplication({
     // as it stops is marked before it does.
     await jobs.stop();
     await notices.stop();
-    db.close();
+    await db.close();
   });
   await server.register(cors);
   await server.register(

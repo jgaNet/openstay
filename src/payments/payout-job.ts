@@ -28,11 +28,11 @@ export async function payOwedHosts(
   provider: PaymentProvider,
   now: Date = new Date(),
 ): Promise<void> {
-  for (const candidate of payouts.candidates()) {
-    if (!checkInBegun(candidate.checkIn, now) || refunds.isUnsettled(candidate.bookingId)) {
+  for (const candidate of await payouts.candidates()) {
+    if (!checkInBegun(candidate.checkIn, now) || (await refunds.isUnsettled(candidate.bookingId))) {
       continue;
     }
-    const refunded = refunds.totals(candidate.bookingId).refunded;
+    const refunded = (await refunds.totals(candidate.bookingId)).refunded;
     const due = candidate.total - candidate.fee - refunded;
     if (due <= 0) {
       continue;
@@ -43,7 +43,7 @@ export async function payOwedHosts(
         : `payout:${candidate.bookingId}:${candidate.attempts}`;
     try {
       const opened = await provider.payout(candidate.accountId, due, candidate.bookingId, key);
-      payouts.keep({
+      await payouts.keep({
         id: opened.id,
         bookingId: candidate.bookingId,
         hostId: candidate.hostId,

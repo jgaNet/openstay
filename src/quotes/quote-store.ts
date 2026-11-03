@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../database';
 import type { HouseRules } from '../listings/house-rules';
 import type { CancellationPolicy } from '../listings/listing';
 import type { Quote, QuoteLine } from './quote';
@@ -43,18 +43,16 @@ function toQuote(row: QuoteRow): Quote {
 
 /** Reads and writes quotes in the database. A quote is written once and never changed. */
 export class QuoteStore {
-  constructor(private readonly db: DatabaseSync) {}
+  constructor(private readonly db: Database) {}
 
   /** Keeps `quote` as the requester's, and returns its id. `quote` carries no id yet. */
-  create(requesterId: string, quote: Omit<Quote, 'id'>): string {
+  async create(requesterId: string, quote: Omit<Quote, 'id'>): Promise<string> {
     const id = randomUUID();
-    this.db
-      .prepare(
-        `INSERT INTO quotes (id, listing_id, requester_id, check_in, check_out, guests, nights, lines, total,
-                             cancellation_policy, created_at, valid_until, house_rules)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
+    await this.db.run(
+      `INSERT INTO quotes (id, listing_id, requester_id, check_in, check_out, guests, nights, lines, total,
+                           cancellation_policy, created_at, valid_until, house_rules)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+      [
         id,
         quote.listingId,
         requesterId,
@@ -68,20 +66,22 @@ export class QuoteStore {
         new Date().toISOString(),
         quote.validUntil,
         JSON.stringify(quote.houseRules),
-      );
+      ],
+    );
     return id;
   }
 
   /** The quotes the account asked for, the most recently given first. */
-  listByRequester(requesterId: string): Quote[] {
-    const rows = this.db
-      .prepare('SELECT * FROM quotes WHERE requester_id = ? ORDER BY created_at DESC, rowid DESC')
-      .all(requesterId) as unknown as QuoteRow[];
+  async listByRequester(requesterId: string): Promise<Quote[]> {
+    const rows = await this.db.all<QuoteRow>(
+      'SELECT * FROM quotes WHERE requester_id = $1 ORDER BY created_at DESC, seq DESC',
+      [requesterId],
+    );
     return rows.map(toQuote);
   }
 
-  find(id: string): StoredQuote | undefined {
-    const row = this.db.prepare('SELECT * FROM quotes WHERE id = ?').get(id) as QuoteRow | undefined;
+  async find(id: string): Promise<StoredQuote | undefined> {
+    const row = await this.db.get<QuoteRow>('SELECT * FROM quotes WHERE id = $1', [id]);
     if (!row) {
       return undefined;
     }

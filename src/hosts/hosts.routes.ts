@@ -32,9 +32,13 @@ function byId(a: Listing, b: Listing): number {
  * The first of `ids` that `account` may not change, as its problem, in the order given; undefined when it may change every
  * one. Called inside a write transaction, before anything is written.
  */
-function firstRefusal(listings: ListingStore, account: Account, ids: readonly string[]): Problem | undefined {
+async function firstRefusal(
+  listings: ListingStore,
+  account: Account,
+  ids: readonly string[],
+): Promise<Problem | undefined> {
   for (const id of ids) {
-    const found = changeableHostedListingOf(listings, account, id);
+    const found = await changeableHostedListingOf(listings, account, id);
     if (isProblem(found)) {
       return found;
     }
@@ -57,7 +61,7 @@ export function registerHostRoutes(
   // The requested and confirmed bookings whose stay shares a night with the range, in the order the store gives them.
   // Each is seen as its host sees a booking, so the contact of a confirmed stay is there.
   api.get<{ Querystring: Record<string, unknown> }>('/hosts/me/bookings', async (request, reply) => {
-    const account = accountOf(accounts, request.headers.authorization);
+    const account = await accountOf(accounts, request.headers.authorization);
     if (!account) {
       return fail(reply, SIGN_IN_REQUIRED);
     }
@@ -68,14 +72,16 @@ export function registerHostRoutes(
     if (isProblem(range)) {
       return fail(reply, range);
     }
-    const found = bookings.listForHost(account.id, range.from, range.to);
-    return reply.code(200).send(found.map(booking => seenBy(booking, account, accounts, payments, bookings)));
+    const found = await bookings.listForHost(account.id, range.from, range.to);
+    return reply
+      .code(200)
+      .send(await Promise.all(found.map(booking => seenBy(booking, account, accounts, payments, bookings))));
   });
 
   // Each listing the host hosts, whatever its status, by id: how many of the range's nights it could be booked, how many
   // confirmed bookings take, and the occupancy between the two.
   api.get<{ Querystring: Record<string, unknown> }>('/hosts/me/occupancy', async (request, reply) => {
-    const account = accountOf(accounts, request.headers.authorization);
+    const account = await accountOf(accounts, request.headers.authorization);
     if (!account) {
       return fail(reply, SIGN_IN_REQUIRED);
     }
@@ -86,13 +92,11 @@ export function registerHostRoutes(
     if (isProblem(range)) {
       return fail(reply, range);
     }
-    const rows = listings
-      .listByHost(account.id)
-      .sort(byId)
-      .map(listing => {
-        const { blocked, booked } = listings.nightCountsOf(listing.id, range.from, range.to);
-        return occupancyOf(listing.id, range.nights.length, blocked, booked);
-      });
+    const rows: ReturnType<typeof occupancyOf>[] = [];
+    for (const listing of (await listings.listByHost(account.id)).sort(byId)) {
+      const { blocked, booked } = await listings.nightCountsOf(listing.id, range.from, range.to);
+      rows.push(occupancyOf(listing.id, range.nights.length, blocked, booked));
+    }
     return reply.code(200).send(rows);
   });
 
@@ -100,7 +104,7 @@ export function registerHostRoutes(
   // All or nothing: when one of them is not the host's, does not exist, is archived, or has a night booked or held, none
   // changes. Checked and written in one write transaction, so a booking of the same nights cannot slip in between.
   api.post('/hosts/me/block', async (request, reply) => {
-    const account = accountOf(accounts, request.headers.authorization);
+    const account = await accountOf(accounts, request.headers.authorization);
     if (!account) {
       return fail(reply, SIGN_IN_REQUIRED);
     }
@@ -118,9 +122,9 @@ export function registerHostRoutes(
     if (isProblem(range)) {
       return fail(reply, range);
     }
-    const outcome = listings.transaction(
-      (): Problem | 'blocked' | 'booked' | 'held' =>
-        firstRefusal(listings, account, ids) ?? listings.blockNightsIn(ids, range.nights),
+    const outcome = await listings.transaction(
+      async (): Promise<Problem | 'blocked' | 'booked' | 'held'> =>
+        (await firstRefusal(listings, account, ids)) ?? listings.blockNightsIn(ids, range.nights),
     );
     if (isProblem(outcome)) {
       return fail(reply, outcome);
@@ -134,7 +138,7 @@ export function registerHostRoutes(
   // Bulk seasons: the nightly price of each night from `from` up to the night before `to` is set in each listing named,
   // as `POST /listings/:id/seasonal-prices` sets it in one. All or nothing, as for blocking.
   api.post('/hosts/me/seasonal-prices', async (request, reply) => {
-    const account = accountOf(accounts, request.headers.authorization);
+    const account = await accountOf(accounts, request.headers.authorization);
     if (!account) {
       return fail(reply, SIGN_IN_REQUIRED);
     }
@@ -152,12 +156,12 @@ export function registerHostRoutes(
     if (isProblem(ids)) {
       return fail(reply, ids);
     }
-    const refusal = listings.transaction((): Problem | undefined => {
-      const first = firstRefusal(listings, account, ids);
+    const refusal = await listings.transaction(async (): Promise<Problem | undefined> => {
+      const first = await firstRefusal(listings, account, ids);
       if (first) {
         return first;
       }
-      listings.setSeasonalPricesIn(ids, season.range.nights, season.nightlyPrice);
+      await listings.setSeasonalPricesIn(ids, season.range.nights, season.nightlyPrice);
       return undefined;
     });
     if (refusal) {

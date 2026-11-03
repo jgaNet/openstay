@@ -1,9 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { testDatabaseUrl } from '../testing/test-database';
 import { Application, createApplication } from '../app';
-import { openDatabase } from '../database';
 
 interface Reply {
   status: number;
@@ -33,7 +29,7 @@ describe('organisations', () => {
   let traveller: Signed;
 
   async function start(): Promise<Application> {
-    const started = await createApplication({ databasePath: ':memory:' });
+    const started = await createApplication({ databaseUrl: await testDatabaseUrl() });
     await started.start(0);
     return started;
   }
@@ -287,41 +283,5 @@ describe('organisations', () => {
 
     expect((await readListing(listing)).body.organisationId).toBeNull();
     expect((await move(listing, { organisationId: organisation })).status).toBe(200);
-  });
-});
-
-describe('the organisation of a listing made before organisations', () => {
-  let directory: string;
-
-  beforeEach(() => {
-    directory = mkdtempSync(join(tmpdir(), 'openstay-organisations-'));
-  });
-
-  afterEach(() => {
-    rmSync(directory, { recursive: true, force: true });
-  });
-
-  it('is none: the column is added and keeps the listing, and the organisations table is created', () => {
-    const path = join(directory, 'openstay.db');
-    const old = new DatabaseSync(path);
-    old.exec(`
-      CREATE TABLE listings (
-        id TEXT PRIMARY KEY, host_id TEXT NOT NULL, title TEXT NOT NULL, city TEXT NOT NULL,
-        capacity INTEGER NOT NULL, nightly_price INTEGER NOT NULL, cleaning_fee INTEGER NOT NULL,
-        cancellation_policy TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL, published_at TEXT
-      );
-      INSERT INTO listings VALUES ('old', 'host', 'Old place', 'Lisbon', 2, 12000, 0, 'flexible', 'published', '2026-01-01T00:00:00.000Z', NULL);
-    `);
-    old.close();
-
-    const db = openDatabase(path);
-    expect(db.prepare("SELECT title, organisation_id FROM listings WHERE id = 'old'").get()).toEqual({
-      title: 'Old place',
-      organisation_id: null,
-    });
-    expect(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'organisations'").get()).toEqual({
-      name: 'organisations',
-    });
-    db.close();
   });
 });

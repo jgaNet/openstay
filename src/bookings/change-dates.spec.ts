@@ -1,8 +1,6 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { testDatabaseUrl } from '../testing/test-database';
 import { Application, createApplication } from '../app';
+import { openDatabase } from '../database';
 import { DAYS_OF_WEEK, dayOfWeekOf } from '../listings/arrival-days';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the tests read the JSON they expect
@@ -63,8 +61,7 @@ async function signInAt(on: Application, email: string, roles: string[]): Promis
 }
 
 describe('changing the dates of a booking', () => {
-  let directory: string;
-  let databasePath: string;
+  let databaseUrl: string;
   let app: Application;
   let host: Signed;
   let otherHost: Signed;
@@ -111,20 +108,19 @@ describe('changing the dates of a booking', () => {
   const read = (id: string, token = traveller.token) => send('GET', `/bookings/${id}`, undefined, token);
 
   /** The number of notices kept for a booking, read from the database the server keeps. */
-  const noticesFor = (id: string): number => {
-    const db = new DatabaseSync(databasePath);
+  const noticesFor = async (id: string): Promise<number> => {
+    const db = await openDatabase(databaseUrl);
     try {
-      return (db.prepare('SELECT COUNT(*) AS count FROM notices WHERE booking_id = ?').get(id) as { count: number })
-        .count;
+      const row = await db.get<{ count: number }>('SELECT COUNT(*) AS count FROM notices WHERE booking_id = $1', [id]);
+      return row?.count ?? 0;
     } finally {
-      db.close();
+      await db.close();
     }
   };
 
   beforeEach(async () => {
-    directory = mkdtempSync(join(tmpdir(), 'openstay-change-dates-'));
-    databasePath = join(directory, 'openstay.db');
-    app = await createApplication({ databasePath });
+    databaseUrl = await testDatabaseUrl();
+    app = await createApplication({ databaseUrl });
     await app.start(0);
     host = await signInAt(app, 'host@example.com', ['host']);
     otherHost = await signInAt(app, 'other@example.com', ['host']);
@@ -134,7 +130,6 @@ describe('changing the dates of a booking', () => {
 
   afterEach(async () => {
     await app.stop();
-    rmSync(directory, { recursive: true, force: true });
   });
 
   describe('when the listing can give the new nights', () => {
@@ -256,9 +251,9 @@ describe('changing the dates of a booking', () => {
 
     it('does not tell the host again: no new notice is kept for the booking', async () => {
       const id = await confirmedBooking(await listing());
-      expect(noticesFor(id)).toBe(1);
+      expect(await noticesFor(id)).toBe(1);
       await changeTo(id, dayFromToday(10), dayFromToday(14));
-      expect(noticesFor(id)).toBe(1);
+      expect(await noticesFor(id)).toBe(1);
     });
 
     it('keeps the booking a confirmed one: its traveller and its host read the same booking', async () => {

@@ -1,3 +1,4 @@
+import { testDatabaseUrl } from '../testing/test-database';
 import { createHmac } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import { Application, createApplication } from '../app';
@@ -69,7 +70,7 @@ describe('the payment provider webhook', () => {
     const withProvider = options.withProvider ?? true;
     provider = withProvider ? await startProvider() : undefined;
     app = await createApplication({
-      databasePath: ':memory:',
+      databaseUrl: await testDatabaseUrl(),
       paymentProviderUrl: provider?.url,
       paymentProviderKey: provider ? 'sk_test_provider' : undefined,
       paymentWebhookSecret: options.withSecret === false ? undefined : SECRET,

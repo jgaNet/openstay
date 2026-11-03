@@ -6,7 +6,7 @@ export function bearerToken(header: string | undefined): string | undefined {
 }
 
 /** The account the header's bearer token belongs to, or undefined when there is no such account. */
-export function accountOf(store: AccountStore, header: string | undefined): Account | undefined {
+export async function accountOf(store: AccountStore, header: string | undefined): Promise<Account | undefined> {
   const token = bearerToken(header);
   return token === undefined ? undefined : store.findByToken(token);
 }

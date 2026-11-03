@@ -1,3 +1,4 @@
+import { testDatabaseUrl } from '../testing/test-database';
 import { createHmac } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import { Application, createApplication } from '../app';
@@ -124,7 +125,7 @@ describe('a payment that succeeds after its booking lapsed', () => {
   beforeEach(async () => {
     provider = await startProvider();
     app = await createApplication({
-      databasePath: ':memory:',
+      databaseUrl: await testDatabaseUrl(),
       paymentTtlSeconds: TTL_SECONDS,
       jobsIntervalSeconds: 3600,
       paymentProviderUrl: provider.url,

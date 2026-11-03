@@ -1,3 +1,4 @@
+import { testDatabaseUrl } from '../testing/test-database';
 import { Application, createApplication } from '../app';
 import { refundableAmount } from '../bookings/cancellation';
 import type { QuoteLine } from './quote';
@@ -83,7 +84,7 @@ describe('the long-stay discounts on a quote', () => {
   const amountOf = (lines: QuoteLine[], label: string) => lines.find(line => line.label === label)?.amount;
 
   beforeEach(async () => {
-    app = await createApplication({ databasePath: ':memory:' });
+    app = await createApplication({ databaseUrl: await testDatabaseUrl() });
     await app.start(0);
     host = await signIn('host@example.com', ['host']);
     traveller = await signIn('traveller@example.com', ['traveller']);

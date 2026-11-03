@@ -10,7 +10,11 @@ export type Standing = 'host' | MemberRole | undefined;
  * How `account` (undefined when nobody is signed in) stands to `listing`, read from the database each time, so that a
  * member removed, or made a viewer, loses what they lost at once. A listing in no organisation is its host's alone.
  */
-export function standingOn(listing: Listing, account: Account | undefined, organisations: OrganisationStore): Standing {
+export async function standingOn(
+  listing: Listing,
+  account: Account | undefined,
+  organisations: OrganisationStore,
+): Promise<Standing> {
   if (account === undefined) {
     return undefined;
   }

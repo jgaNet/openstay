@@ -1,3 +1,4 @@
+import { testDatabaseUrl } from '../testing/test-database';
 import { createHmac } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import { Application, createApplication } from '../app';
@@ -121,7 +122,7 @@ describe('refunds of a cancelled booking, through the provider', () => {
   beforeEach(async () => {
     provider = await startProvider();
     app = await createApplication({
-      databasePath: ':memory:',
+      databaseUrl: await testDatabaseUrl(),
       jobsIntervalSeconds: 3600,
       paymentProviderUrl: provider.url,
       paymentProviderKey: 'sk_test_provider',

@@ -1,3 +1,4 @@
+import { testDatabaseUrl } from '../testing/test-database';
 import { createHmac } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import { Application, createApplication } from '../app';
@@ -90,7 +91,7 @@ describe('an unpaid booking lapses', () => {
   async function start(options: Record<string, unknown> = {}): Promise<void> {
     provider = await startProvider();
     app = await createApplication({
-      databasePath: ':memory:',
+      databaseUrl: await testDatabaseUrl(),
       paymentTtlSeconds: TTL_SECONDS,
       // The jobs run only when a test asks: the reads settle the bookings with the time on their own.
       jobsIntervalSeconds: 3600,
@@ -271,13 +272,13 @@ describe('an unpaid booking lapses', () => {
   });
 
   it('refuses a deadline that is not a whole number of seconds, at least 1', async () => {
-    await expect(createApplication({ databasePath: ':memory:', paymentTtlSeconds: 0 })).rejects.toThrow(
+    await expect(createApplication({ databaseUrl: await testDatabaseUrl(), paymentTtlSeconds: 0 })).rejects.toThrow(
       'PAYMENT_TTL_SECONDS must be a whole number of seconds, at least 1 (got 0)',
     );
   });
 
   it('refuses a jobs interval that is not a whole number of seconds, at least 1', async () => {
-    await expect(createApplication({ databasePath: ':memory:', jobsIntervalSeconds: 1.5 })).rejects.toThrow(
+    await expect(createApplication({ databaseUrl: await testDatabaseUrl(), jobsIntervalSeconds: 1.5 })).rejects.toThrow(
       'JOBS_INTERVAL_SECONDS must be a whole number of seconds, at least 1 (got 1.5)',
     );
   });

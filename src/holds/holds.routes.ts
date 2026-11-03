@@ -32,7 +32,7 @@ export function registerHoldRoutes(
   holdTtlSeconds: number,
 ): void {
   api.post('/holds', async (request, reply) => {
-    const account = accountOf(accounts, request.headers.authorization);
+    const account = await accountOf(accounts, request.headers.authorization);
     if (!account) {
       return fail(reply, SIGN_IN_REQUIRED);
     }
@@ -40,25 +40,25 @@ export function registerHoldRoutes(
     if (isProblem(asked)) {
       return fail(reply, asked);
     }
-    const listing = listingForStay(listings, asked.listingId, account);
+    const listing = await listingForStay(listings, asked.listingId, account);
     if (isProblem(listing)) {
       return fail(reply, listing);
     }
     const { range, guests } = asked;
     const expiresAt = new Date(Date.now() + holdTtlSeconds * 1000).toISOString();
     // Checked and kept in one write transaction, so that two holds cannot both take the same nights, nor pass the limit.
-    const outcome = holds.transaction((): string | Problem => {
+    const outcome = await holds.transaction(async (): Promise<string | Problem> => {
       const refusal = refuseStay(
         listing,
         range,
         guests,
         todayUtc(),
-        listings.unavailableNights(listing.id, range.from, range.to, account.id),
+        await listings.unavailableNights(listing.id, range.from, range.to, account.id),
       );
       if (refusal) {
         return refusal;
       }
-      if (holds.countRunning(account.id) >= MAX_HOLDS) {
+      if ((await holds.countRunning(account.id)) >= MAX_HOLDS) {
         return TOO_MANY_HOLDS;
       }
       return holds.create(
@@ -75,21 +75,21 @@ export function registerHoldRoutes(
 
   // Registered before any `/holds/:id` route, so that `mine` is not taken for an id.
   api.get('/holds/mine', async (request, reply) => {
-    const account = accountOf(accounts, request.headers.authorization);
+    const account = await accountOf(accounts, request.headers.authorization);
     if (!account) {
       return fail(reply, SIGN_IN_REQUIRED);
     }
-    return reply.code(200).send(holds.listOf(account.id));
+    return reply.code(200).send(await holds.listOf(account.id));
   });
 
   // Releasing a hold that is still running frees its nights at once. One that is not theirs, or already ended, is no
   // hold to release.
   api.post<{ Params: { id: string } }>('/holds/:id/release', async (request, reply) => {
-    const account = accountOf(accounts, request.headers.authorization);
+    const account = await accountOf(accounts, request.headers.authorization);
     if (!account) {
       return fail(reply, SIGN_IN_REQUIRED);
     }
-    if (!holds.release(account.id, request.params.id)) {
+    if (!(await holds.release(account.id, request.params.id))) {
       return fail(reply, NO_SUCH_HOLD);
     }
     return reply.code(204).send();

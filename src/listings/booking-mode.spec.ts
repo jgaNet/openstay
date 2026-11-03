@@ -1,3 +1,4 @@
+import { testDatabaseUrl } from '../testing/test-database';
 import { Application, createApplication } from '../app';
 
 interface Reply {
@@ -28,7 +29,7 @@ describe('the booking mode of a listing', () => {
   let traveller: Signed;
 
   async function start(): Promise<Application> {
-    const started = await createApplication({ databasePath: ':memory:' });
+    const started = await createApplication({ databaseUrl: await testDatabaseUrl() });
     await started.start(0);
     return started;
   }

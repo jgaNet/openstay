@@ -8,7 +8,7 @@ import type { WebhookEventStore } from './webhook-events';
 import { verifyWebhookSignature } from './webhook-signature';
 
 /** What a valid event changes: the change itself, or the reason the event is refused, which changes nothing. */
-type Reading = { kind: 'change'; change: () => void } | { kind: 'refused'; reason: string } | { kind: 'none' };
+type Reading = { kind: 'change'; change: () => Promise<void> } | { kind: 'refused'; reason: string } | { kind: 'none' };
 
 /**
  * Reads the change `type` with `data` makes. Only the events OpenStay acts on make one: an account's enabling or
@@ -135,7 +135,7 @@ export async function registerPaymentWebhookRoutes(
   payoutRecords: PayoutStore,
   events: WebhookEventStore,
   secret: string | undefined,
-  settle: () => void,
+  settle: () => Promise<void>,
 ): Promise<void> {
   await api.register(async webhooks => {
     // The body is kept as it was sent, since the signature is over those exact bytes, whatever its content type: the
@@ -173,14 +173,14 @@ export async function registerPaymentWebhookRoutes(
         return reply.code(400).send({ error: reading.reason });
       }
       const { id, type } = event;
-      events.transaction(() => {
+      await events.transaction(async () => {
         // Recorded already: it was handled, so nothing is changed again.
-        if (!events.keep(id, type)) {
+        if (!(await events.keep(id, type))) {
           return;
         }
         if (reading.kind === 'change') {
-          settle();
-          reading.change();
+          await settle();
+          await reading.change();
         }
       });
       return reply.code(204).send();

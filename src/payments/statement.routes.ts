@@ -20,7 +20,7 @@ export function registerStatementRoutes(
   accounts: AccountStore,
 ): void {
   api.get<{ Querystring: Record<string, unknown> }>('/hosts/me/statement', async (request, reply) => {
-    const account = accountOf(accounts, request.headers.authorization);
+    const account = await accountOf(accounts, request.headers.authorization);
     if (!account) {
       return fail(reply, { status: 401, error: 'a valid bearer token is required' });
     }
@@ -31,7 +31,7 @@ export function registerStatementRoutes(
     if (isProblem(range)) {
       return fail(reply, range);
     }
-    const { lines, balance } = statementOf(statements.movementsOf(account.id, range.to), range.from, range.to);
+    const { lines, balance } = statementOf(await statements.movementsOf(account.id, range.to), range.from, range.to);
     return reply.code(200).send({ lines, balance });
   });
 }

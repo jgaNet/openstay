@@ -1,3 +1,4 @@
+import { testDatabaseUrl } from '../testing/test-database';
 import { createHmac } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import { Application, createApplication } from '../app';
@@ -141,7 +142,7 @@ describe('paying a booking', () => {
   async function setUp(options: { withProvider?: boolean } = {}): Promise<void> {
     provider = options.withProvider === false ? undefined : await startProvider();
     app = await createApplication({
-      databasePath: ':memory:',
+      databaseUrl: await testDatabaseUrl(),
       paymentProviderUrl: provider?.url,
       paymentProviderKey: provider ? 'sk_test_provider' : undefined,
       paymentWebhookSecret: SECRET,
@@ -626,7 +627,7 @@ describe('webhooks as they come', () => {
   async function setUp(): Promise<void> {
     provider = await startProvider();
     app = await createApplication({
-      databasePath: ':memory:',
+      databaseUrl: await testDatabaseUrl(),
       paymentProviderUrl: provider.url,
       paymentProviderKey: 'sk_test_provider',
       paymentWebhookSecret: SECRET,

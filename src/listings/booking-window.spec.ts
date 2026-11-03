@@ -1,3 +1,4 @@
+import { testDatabaseUrl } from '../testing/test-database';
 import { Application, createApplication } from '../app';
 
 interface Reply {
@@ -94,7 +95,7 @@ describe('the booking window of a listing', () => {
   };
 
   beforeEach(async () => {
-    app = await createApplication({ databasePath: ':memory:' });
+    app = await createApplication({ databaseUrl: await testDatabaseUrl() });
     await app.start(0);
     host = await signIn('host@example.com', ['host']);
     otherHost = await signIn('other@example.com', ['host']);

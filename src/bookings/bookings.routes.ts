@@ -95,16 +95,16 @@ interface Stance {
   readonly standing: Standing;
 }
 
-function stanceOn(
+async function stanceOn(
   booking: Booking,
   account: Account,
   listings: ListingStore,
   organisations: OrganisationStore,
-): Stance {
-  const listing = listings.find(booking.listingId);
+): Promise<Stance> {
+  const listing = await listings.find(booking.listingId);
   return {
     traveller: booking.travellerId === account.id,
-    standing: listing ? standingOn(listing, account, organisations) : undefined,
+    standing: listing ? await standingOn(listing, account, organisations) : undefined,
   };
 }
 
@@ -119,36 +119,36 @@ function isHostSide(stance: Stance): boolean {
 }
 
 /** The booking `id`, when `account` may see it: undefined otherwise, which is the same answer as for no booking. */
-function bookingSeenBy(
+async function bookingSeenBy(
   bookings: BookingStore,
   listings: ListingStore,
   organisations: OrganisationStore,
   id: string,
   account: Account,
-): Booking | undefined {
-  const booking = bookings.find(id);
-  return booking && isParty(stanceOn(booking, account, listings, organisations)) ? booking : undefined;
+): Promise<Booking | undefined> {
+  const booking = await bookings.find(id);
+  return booking && isParty(await stanceOn(booking, account, listings, organisations)) ? booking : undefined;
 }
 
 /**
  * The booking as `account` sees it: with the other party's contact, once the stay is agreed, and its payment, which is
  * `null` while a request still waits for its host, and with the deadline it owes its payment by.
  */
-export function seenBy(
+export async function seenBy(
   booking: Booking,
   account: Account,
   accounts: AccountStore,
   payments: PaymentStore,
   bookings: BookingStore,
-): Booking & { contact?: Contact; payment: BookingPayment | null } {
-  const contact = contactFor(booking, account, accounts);
+): Promise<Booking & { contact?: Contact; payment: BookingPayment | null }> {
+  const contact = await contactFor(booking, account, accounts);
   const payment = bookingPaymentOf(
     booking,
-    payments.forBooking(booking.id),
-    bookings.dueBy(booking),
-    bookings.refundedOf(booking.id),
-    payments.isDeclared(booking.id),
-    payments.disputesOf(booking.id),
+    await payments.forBooking(booking.id),
+    await bookings.dueBy(booking),
+    await bookings.refundedOf(booking.id),
+    await payments.isDeclared(booking.id),
+    await payments.disputesOf(booking.id),
   );
   return contact === undefined ? { ...booking, payment } : { ...booking, contact, payment };
 }
@@ -188,21 +188,21 @@ function describeIdempotencyKey(header: unknown): string | undefined | Problem {
  * request mode the stay is a request, waiting `requestTtlSeconds` seconds for its host; otherwise it is confirmed at once.
  * The traveller's own holds that share a night with the stay are used up.
  */
-function bookFromQuote(
+async function bookFromQuote(
   stores: { quotes: QuoteStore; listings: ListingStore; bookings: BookingStore; holds: HoldStore },
   traveller: Account,
   quoteId: string,
   key: string | undefined,
   requestTtlSeconds: number,
-): { id: string } | Problem {
+): Promise<{ id: string } | Problem> {
   const { quotes, listings, bookings, holds } = stores;
   if (key !== undefined) {
-    const earlier = bookings.findByIdempotencyKey(traveller.id, key);
+    const earlier = await bookings.findByIdempotencyKey(traveller.id, key);
     if (earlier) {
       return { id: earlier.id };
     }
   }
-  const stored = quotes.find(quoteId);
+  const stored = await quotes.find(quoteId);
   if (!stored || stored.requesterId !== traveller.id) {
     return NO_SUCH_QUOTE;
   }
@@ -210,23 +210,23 @@ function bookFromQuote(
   if (Date.parse(quote.validUntil) <= Date.now()) {
     return QUOTE_EXPIRED;
   }
-  const listing = listings.find(quote.listingId);
+  const listing = await listings.find(quote.listingId);
   if (!listing || listing.status !== 'published') {
     return NOT_PUBLISHED;
   }
-  if (listings.unavailableNights(listing.id, quote.checkIn, quote.checkOut, traveller.id).size > 0) {
+  if ((await listings.unavailableNights(listing.id, quote.checkIn, quote.checkOut, traveller.id)).size > 0) {
     return NOT_BOOKABLE;
   }
   const requestExpiresAt =
     listing.bookingMode === 'request' ? new Date(Date.now() + requestTtlSeconds * 1000).toISOString() : undefined;
-  const id = bookings.create({
+  const id = await bookings.create({
     quote,
     travellerId: traveller.id,
     hostId: listing.hostId,
     idempotencyKey: key,
     requestExpiresAt,
   });
-  holds.useUp(traveller.id, listing.id, quote.checkIn, quote.checkOut);
+  await holds.useUp(traveller.id, listing.id, quote.checkIn, quote.checkOut);
   return { id };
 }
 
@@ -236,18 +236,18 @@ function bookFromQuote(
  * decided already, is refused. The traveller and a viewer see the booking but cannot decide on it; anyone else is told
  * there is no such booking.
  */
-function decideRequest(
+async function decideRequest(
   stores: { bookings: BookingStore; listings: ListingStore; organisations: OrganisationStore },
   account: Account,
   id: string,
   decision: 'accept' | 'decline',
-): Booking | Problem {
+): Promise<Booking | Problem> {
   const { bookings, listings, organisations } = stores;
-  const booking = bookings.find(id);
+  const booking = await bookings.find(id);
   if (!booking) {
     return NO_SUCH_BOOKING;
   }
-  const stance = stanceOn(booking, account, listings, organisations);
+  const stance = await stanceOn(booking, account, listings, organisations);
   if (!isParty(stance)) {
     return NO_SUCH_BOOKING;
   }
@@ -261,11 +261,11 @@ function decideRequest(
     return NOT_WAITING;
   }
   if (decision === 'accept') {
-    bookings.confirm(id, account.id);
+    await bookings.confirm(id, account.id);
   } else {
-    bookings.decline(id, account.id);
+    await bookings.decline(id, account.id);
   }
-  return bookings.find(id) ?? NO_SUCH_BOOKING;
+  return (await bookings.find(id)) ?? NO_SUCH_BOOKING;
 }
 
 /**
@@ -275,7 +275,7 @@ function decideRequest(
  * out from today, and its nights are free again. A booking its host declared paid owes nothing back through the provider,
  * as the money never went through it.
  */
-function cancelBooking(
+async function cancelBooking(
   stores: {
     bookings: BookingStore;
     listings: ListingStore;
@@ -284,13 +284,13 @@ function cancelBooking(
   },
   account: Account,
   id: string,
-): Booking | Problem {
+): Promise<Booking | Problem> {
   const { bookings, listings, organisations, payments } = stores;
-  const booking = bookings.find(id);
+  const booking = await bookings.find(id);
   if (!booking) {
     return NO_SUCH_BOOKING;
   }
-  const stance = stanceOn(booking, account, listings, organisations);
+  const stance = await stanceOn(booking, account, listings, organisations);
   if (!isParty(stance)) {
     return NO_SUCH_BOOKING;
   }
@@ -306,11 +306,11 @@ function cancelBooking(
   const by: CancelledBy = isHostSide(stance) ? 'host' : 'traveller';
   // A declared booking was paid outside OpenStay, so nothing is refunded through the provider. What a host already refunded
   // is not owed again: the cancellation refunds at most what the booking's total leaves.
-  const refundable = payments.isDeclared(id)
+  const refundable = (await payments.isDeclared(id))
     ? 0
-    : Math.min(refundableAmount(booking, by, todayUtc()), booking.total - bookings.hostAmountOf(id));
-  bookings.cancel(id, { by, at: new Date().toISOString(), refundable }, account.id);
-  return bookings.find(id) ?? NO_SUCH_BOOKING;
+    : Math.min(refundableAmount(booking, by, todayUtc()), booking.total - (await bookings.hostAmountOf(id)));
+  await bookings.cancel(id, { by, at: new Date().toISOString(), refundable }, account.id);
+  return (await bookings.find(id)) ?? NO_SUCH_BOOKING;
 }
 
 /** The refund a host asks for: a body with an integer `amount` of at least 1 cent and a `reason` of 1 to 200 characters. */
@@ -341,7 +341,7 @@ function describeHostRefund(body: unknown): { amount: number; reason: string } |
  * together never exceed what was paid, and a refund that would is refused. Anyone who is not a party to the booking is
  * told there is no such booking; its traveller and a viewer see it but may not refund it.
  */
-function askHostRefund(
+async function askHostRefund(
   stores: {
     bookings: BookingStore;
     listings: ListingStore;
@@ -351,13 +351,13 @@ function askHostRefund(
   account: Account,
   id: string,
   body: unknown,
-): { id: string } | Problem {
+): Promise<{ id: string } | Problem> {
   const { bookings, listings, organisations, payments } = stores;
-  const booking = bookings.find(id);
+  const booking = await bookings.find(id);
   if (!booking) {
     return NO_SUCH_BOOKING;
   }
-  const stance = stanceOn(booking, account, listings, organisations);
+  const stance = await stanceOn(booking, account, listings, organisations);
   if (!isParty(stance)) {
     return NO_SUCH_BOOKING;
   }
@@ -368,14 +368,14 @@ function askHostRefund(
   if (isProblem(request)) {
     return request;
   }
-  const succeeded = payments.forBooking(id).filter(payment => payment.status === 'succeeded');
+  const succeeded = (await payments.forBooking(id)).filter(payment => payment.status === 'succeeded');
   if (succeeded.length === 0) {
     return NOT_PAID_TO_REFUND;
   }
   for (const payment of succeeded) {
-    const room = payment.amount - automaticDue(booking, payment.amount) - bookings.hostAmountOn(payment.id);
+    const room = payment.amount - automaticDue(booking, payment.amount) - (await bookings.hostAmountOn(payment.id));
     if (request.amount <= room) {
-      const refund = bookings.addHostRefund({
+      const refund = await bookings.addHostRefund({
         bookingId: id,
         paymentId: payment.id,
         amount: request.amount,
@@ -395,7 +395,7 @@ function askHostRefund(
  * at the provider. OpenStay has no proof of the money, so the payment reads `declared`, never verified: the booking no
  * longer lapses, cannot be paid at the provider, and pays out and refunds nothing through it.
  */
-function declarePaid(
+async function declarePaid(
   stores: {
     bookings: BookingStore;
     listings: ListingStore;
@@ -404,13 +404,13 @@ function declarePaid(
   },
   account: Account,
   id: string,
-): Booking | Problem {
+): Promise<Booking | Problem> {
   const { bookings, listings, organisations, payments } = stores;
-  const booking = bookings.find(id);
+  const booking = await bookings.find(id);
   if (!booking) {
     return NO_SUCH_BOOKING;
   }
-  const stance = stanceOn(booking, account, listings, organisations);
+  const stance = await stanceOn(booking, account, listings, organisations);
   if (!isParty(stance)) {
     return NO_SUCH_BOOKING;
   }
@@ -420,18 +420,18 @@ function declarePaid(
   if (booking.status !== 'confirmed') {
     return NOT_CONFIRMED_TO_DECLARE;
   }
-  if (payments.isDeclared(id)) {
+  if (await payments.isDeclared(id)) {
     return ALREADY_DECLARED;
   }
-  const made = payments.forBooking(id);
+  const made = await payments.forBooking(id);
   if (made.some(payment => payment.status === 'succeeded')) {
     return ALREADY_PAID;
   }
   if (made.some(payment => payment.status === 'requires_payment' || payment.status === 'requires_action')) {
     return PAYMENT_UNDER_WAY;
   }
-  payments.declare(id, account.id, new Date().toISOString());
-  return bookings.find(id) ?? NO_SUCH_BOOKING;
+  await payments.declare(id, account.id, new Date().toISOString());
+  return (await bookings.find(id)) ?? NO_SUCH_BOOKING;
 }
 
 /** The new dates of a booking: a body with a `checkIn` and a `checkOut`, read as a range of nights. */
@@ -449,7 +449,7 @@ function describeDateChange(body: unknown): NightRange | Problem {
  * It is priced at the listing's terms today, and its lines and total replace the booking's. The cancellation policy and
  * the house rules stay the booking's own, and the host is not told again: the booking is the same booking.
  */
-function changeBookingDates(
+async function changeBookingDates(
   stores: {
     bookings: BookingStore;
     listings: ListingStore;
@@ -460,13 +460,13 @@ function changeBookingDates(
   account: Account,
   id: string,
   body: unknown,
-): Booking | Problem {
+): Promise<Booking | Problem> {
   const { bookings, listings, holds, organisations, payments } = stores;
-  const booking = bookings.find(id);
+  const booking = await bookings.find(id);
   if (!booking) {
     return NO_SUCH_BOOKING;
   }
-  const stance = stanceOn(booking, account, listings, organisations);
+  const stance = await stanceOn(booking, account, listings, organisations);
   if (!isParty(stance)) {
     return NO_SUCH_BOOKING;
   }
@@ -481,29 +481,34 @@ function changeBookingDates(
     return NOT_CONFIRMED_FOR_DATES;
   }
   // A payment under way or made, or declared paid, is for the total of these dates: they cannot change until it has failed.
-  if (payments.isDeclared(id) || payments.forBooking(id).some(payment => payment.status !== 'failed')) {
+  if (await payments.isDeclared(id)) {
     return DATES_PAID;
   }
-  const listing = listings.find(booking.listingId);
+  if ((await payments.forBooking(id)).some(payment => payment.status !== 'failed')) {
+    return DATES_PAID;
+  }
+  const listing = await listings.find(booking.listingId);
   if (!listing || listing.status !== 'published') {
     return NOT_PUBLISHED;
   }
   const ownNights = new Set(nightsBetween(booking.checkIn, booking.checkOut));
   const taken = new Set(
-    [...listings.unavailableNights(listing.id, range.from, range.to, account.id)].filter(n => !ownNights.has(n)),
+    [...(await listings.unavailableNights(listing.id, range.from, range.to, account.id))].filter(
+      n => !ownNights.has(n),
+    ),
   );
   const refusal = refuseStay(listing, range, booking.guests, todayUtc(), taken);
   if (refusal) {
     return refusal;
   }
-  const { lines, total } = priceFor(listings, listing, range, booking.guests);
-  bookings.changeDates(
+  const { lines, total } = await priceFor(listings, listing, range, booking.guests);
+  await bookings.changeDates(
     id,
     { listingId: listing.id, checkIn: range.from, checkOut: range.to, lines, total },
     account.id,
   );
-  holds.useUp(account.id, listing.id, range.from, range.to);
-  return bookings.find(id) ?? NO_SUCH_BOOKING;
+  await holds.useUp(account.id, listing.id, range.from, range.to);
+  return (await bookings.find(id)) ?? NO_SUCH_BOOKING;
 }
 
 /**
@@ -527,7 +532,7 @@ export function registerBookingRoutes(
   provider: PaymentProvider | undefined,
 ): void {
   api.post('/bookings', async (request, reply) => {
-    const traveller = accountOf(accounts, request.headers.authorization);
+    const traveller = await accountOf(accounts, request.headers.authorization);
     if (!traveller) {
       return fail(reply, SIGN_IN_REQUIRED);
     }
@@ -540,7 +545,7 @@ export function registerBookingRoutes(
       return fail(reply, key);
     }
     try {
-      const outcome = bookings.transaction(() =>
+      const outcome = await bookings.transaction(() =>
         bookFromQuote({ quotes, listings, bookings, holds }, traveller, quoteId, key, requestTtlSeconds),
       );
       if (isProblem(outcome)) {
@@ -560,93 +565,93 @@ export function registerBookingRoutes(
 
   // Registered before `/bookings/:id` so that `mine` is not taken for an id.
   api.get('/bookings/mine', async (request, reply) => {
-    const account = accountOf(accounts, request.headers.authorization);
+    const account = await accountOf(accounts, request.headers.authorization);
     if (!account) {
       return fail(reply, SIGN_IN_REQUIRED);
     }
-    return reply.code(200).send(bookings.listByTraveller(account.id));
+    return reply.code(200).send(await bookings.listByTraveller(account.id));
   });
 
   api.get<{ Params: { id: string } }>('/bookings/:id', async (request, reply) => {
-    const account = accountOf(accounts, request.headers.authorization);
+    const account = await accountOf(accounts, request.headers.authorization);
     if (!account) {
       return fail(reply, SIGN_IN_REQUIRED);
     }
-    const booking = bookingSeenBy(bookings, listings, organisations, request.params.id, account);
+    const booking = await bookingSeenBy(bookings, listings, organisations, request.params.id, account);
     if (!booking) {
       return fail(reply, NO_SUCH_BOOKING);
     }
-    return reply.code(200).send(seenBy(booking, account, accounts, payments, bookings));
+    return reply.code(200).send(await seenBy(booking, account, accounts, payments, bookings));
   });
 
   // The changes of a booking's state, the oldest first. Its traveller and its host read them; anyone else is told there
   // is no such booking.
   api.get<{ Params: { id: string } }>('/bookings/:id/history', async (request, reply) => {
-    const account = accountOf(accounts, request.headers.authorization);
+    const account = await accountOf(accounts, request.headers.authorization);
     if (!account) {
       return fail(reply, SIGN_IN_REQUIRED);
     }
-    const booking = bookingSeenBy(bookings, listings, organisations, request.params.id, account);
+    const booking = await bookingSeenBy(bookings, listings, organisations, request.params.id, account);
     if (!booking) {
       return fail(reply, NO_SUCH_BOOKING);
     }
-    return reply.code(200).send(bookings.history(booking.id));
+    return reply.code(200).send(await bookings.history(booking.id));
   });
 
   // Every version of the conditions the booking was under, the oldest first, for whoever may read the booking.
   api.get<{ Params: { id: string } }>('/bookings/:id/conditions', async (request, reply) => {
-    const account = accountOf(accounts, request.headers.authorization);
+    const account = await accountOf(accounts, request.headers.authorization);
     if (!account) {
       return fail(reply, SIGN_IN_REQUIRED);
     }
-    const booking = bookingSeenBy(bookings, listings, organisations, request.params.id, account);
+    const booking = await bookingSeenBy(bookings, listings, organisations, request.params.id, account);
     if (!booking) {
       return fail(reply, NO_SUCH_BOOKING);
     }
-    return reply.code(200).send(bookings.conditions(booking.id));
+    return reply.code(200).send(await bookings.conditions(booking.id));
   });
 
   // The host accepts or declines a waiting request. Each answers the booking as it now is.
   for (const decision of ['accept', 'decline'] as const) {
     api.post<{ Params: { id: string } }>(`/bookings/:id/${decision}`, async (request, reply) => {
-      const account = accountOf(accounts, request.headers.authorization);
+      const account = await accountOf(accounts, request.headers.authorization);
       if (!account) {
         return fail(reply, SIGN_IN_REQUIRED);
       }
-      const outcome = bookings.transaction(() =>
+      const outcome = await bookings.transaction(() =>
         decideRequest({ bookings, listings, organisations }, account, request.params.id, decision),
       );
       if (isProblem(outcome)) {
         return fail(reply, outcome);
       }
-      return reply.code(200).send(seenBy(outcome, account, accounts, payments, bookings));
+      return reply.code(200).send(await seenBy(outcome, account, accounts, payments, bookings));
     });
   }
 
   // The traveller or the host cancels a confirmed booking. The answer is the booking as it now is.
   api.post<{ Params: { id: string } }>('/bookings/:id/cancel', async (request, reply) => {
-    const account = accountOf(accounts, request.headers.authorization);
+    const account = await accountOf(accounts, request.headers.authorization);
     if (!account) {
       return fail(reply, SIGN_IN_REQUIRED);
     }
-    const outcome = bookings.transaction(() =>
+    const outcome = await bookings.transaction(() =>
       cancelBooking({ bookings, listings, organisations, payments }, account, request.params.id),
     );
     if (isProblem(outcome)) {
       return fail(reply, outcome);
     }
-    return reply.code(200).send(seenBy(outcome, account, accounts, payments, bookings));
+    return reply.code(200).send(await seenBy(outcome, account, accounts, payments, bookings));
   });
 
   // The traveller changes the dates of a confirmed booking. The answer is the booking as it now is. A night another
   // booking took first is refused, as it is for a new booking.
   api.post<{ Params: { id: string } }>('/bookings/:id/change-dates', async (request, reply) => {
-    const account = accountOf(accounts, request.headers.authorization);
+    const account = await accountOf(accounts, request.headers.authorization);
     if (!account) {
       return fail(reply, SIGN_IN_REQUIRED);
     }
     try {
-      const outcome = bookings.transaction(() =>
+      const outcome = await bookings.transaction(() =>
         changeBookingDates(
           { bookings, listings, holds, organisations, payments },
           account,
@@ -657,7 +662,7 @@ export function registerBookingRoutes(
       if (isProblem(outcome)) {
         return fail(reply, outcome);
       }
-      return reply.code(200).send(seenBy(outcome, account, accounts, payments, bookings));
+      return reply.code(200).send(await seenBy(outcome, account, accounts, payments, bookings));
     } catch (error) {
       if (isUniqueViolation(error)) {
         return fail(reply, NOT_BOOKABLE);
@@ -670,11 +675,11 @@ export function registerBookingRoutes(
   // with 200, so that asking again never makes a second one; a new payment is made with 201. Its idempotency key counts
   // the payments the booking has had, so a payment that failed is followed by a new one, and two asks at once get one.
   api.post<{ Params: { id: string } }>('/bookings/:id/pay', async (request, reply) => {
-    const account = accountOf(accounts, request.headers.authorization);
+    const account = await accountOf(accounts, request.headers.authorization);
     if (!account) {
       return fail(reply, SIGN_IN_REQUIRED);
     }
-    const booking = bookingSeenBy(bookings, listings, organisations, request.params.id, account);
+    const booking = await bookingSeenBy(bookings, listings, organisations, request.params.id, account);
     if (!booking) {
       return fail(reply, NO_SUCH_BOOKING);
     }
@@ -684,11 +689,11 @@ export function registerBookingRoutes(
     if (booking.status !== 'confirmed') {
       return fail(reply, NOT_CONFIRMED_FOR_PAYMENT);
     }
-    const made = payments.forBooking(booking.id);
+    const made = await payments.forBooking(booking.id);
     if (made.some(payment => payment.status === 'succeeded')) {
       return fail(reply, ALREADY_PAID);
     }
-    if (payments.isDeclared(booking.id)) {
+    if (await payments.isDeclared(booking.id)) {
       return fail(reply, DECLARED_NOT_PAYABLE);
     }
     // A payment waiting for the traveller, to pay or to act, is given back, with the page to act at if it has one.
@@ -702,7 +707,7 @@ export function registerBookingRoutes(
     }
     try {
       const opened = await provider.createPayment(booking.total, booking.id, `payment:${booking.id}:${made.length}`);
-      const kept = payments.keep({
+      const kept = await payments.keep({
         id: opened.id,
         bookingId: booking.id,
         amount: booking.total,
@@ -722,25 +727,25 @@ export function registerBookingRoutes(
   // The refunds of a booking, the oldest first: its cancellation's, when it was cancelled, and each a host asked for. Its
   // traveller, host, managers and viewers read them; anyone else is told there is no such booking.
   api.get<{ Params: { id: string } }>('/bookings/:id/refunds', async (request, reply) => {
-    const account = accountOf(accounts, request.headers.authorization);
+    const account = await accountOf(accounts, request.headers.authorization);
     if (!account) {
       return fail(reply, SIGN_IN_REQUIRED);
     }
-    const booking = bookingSeenBy(bookings, listings, organisations, request.params.id, account);
+    const booking = await bookingSeenBy(bookings, listings, organisations, request.params.id, account);
     if (!booking) {
       return fail(reply, NO_SUCH_BOOKING);
     }
-    return reply.code(200).send(bookings.refundsOf(booking.id));
+    return reply.code(200).send(await bookings.refundsOf(booking.id));
   });
 
   // The host, or a manager of its organisation, refunds part or all of a booking's payment. The answer is the refund's id,
   // and the refund is sent to the provider by the refunds job.
   api.post<{ Params: { id: string } }>('/bookings/:id/refunds', async (request, reply) => {
-    const account = accountOf(accounts, request.headers.authorization);
+    const account = await accountOf(accounts, request.headers.authorization);
     if (!account) {
       return fail(reply, SIGN_IN_REQUIRED);
     }
-    const outcome = bookings.transaction(() =>
+    const outcome = await bookings.transaction(() =>
       askHostRefund({ bookings, listings, organisations, payments }, account, request.params.id, request.body),
     );
     if (isProblem(outcome)) {
@@ -752,29 +757,29 @@ export function registerBookingRoutes(
   // The host, or a manager of its organisation, declares a confirmed booking's payment paid directly, which OpenStay never
   // saw. The answer is the booking as it now is, its payment `declared` and not verified.
   api.post<{ Params: { id: string } }>('/bookings/:id/declare-paid', async (request, reply) => {
-    const account = accountOf(accounts, request.headers.authorization);
+    const account = await accountOf(accounts, request.headers.authorization);
     if (!account) {
       return fail(reply, SIGN_IN_REQUIRED);
     }
-    const outcome = bookings.transaction(() =>
+    const outcome = await bookings.transaction(() =>
       declarePaid({ bookings, listings, organisations, payments }, account, request.params.id),
     );
     if (isProblem(outcome)) {
       return fail(reply, outcome);
     }
-    return reply.code(200).send(seenBy(outcome, account, accounts, payments, bookings));
+    return reply.code(200).send(await seenBy(outcome, account, accounts, payments, bookings));
   });
 
   // The bookings of a listing, for its host, its managers and its viewers: a stranger sees none of them.
   api.get<{ Params: { id: string } }>('/listings/:id/bookings', async (request, reply) => {
-    const account = accountOf(accounts, request.headers.authorization);
+    const account = await accountOf(accounts, request.headers.authorization);
     if (!account) {
       return fail(reply, SIGN_IN_REQUIRED);
     }
-    const found = seenListing(listings, organisations, request.params.id, account);
+    const found = await seenListing(listings, organisations, request.params.id, account);
     if (isProblem(found)) {
       return fail(reply, found);
     }
-    return reply.code(200).send(bookings.listByListing(found.id));
+    return reply.code(200).send(await bookings.listByListing(found.id));
   });
 }

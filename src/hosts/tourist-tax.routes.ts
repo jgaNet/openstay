@@ -15,7 +15,7 @@ function fail(reply: FastifyReply, problem: Problem) {
  */
 export function registerTouristTaxRoutes(api: FastifyInstance, taxes: TouristTaxStore, accounts: AccountStore): void {
   api.get<{ Querystring: Record<string, unknown> }>('/hosts/me/tourist-tax', async (request, reply) => {
-    const account = accountOf(accounts, request.headers.authorization);
+    const account = await accountOf(accounts, request.headers.authorization);
     if (!account) {
       return fail(reply, { status: 401, error: 'a valid bearer token is required' });
     }
@@ -26,6 +26,6 @@ export function registerTouristTaxRoutes(api: FastifyInstance, taxes: TouristTax
     if (isProblem(month)) {
       return fail(reply, month);
     }
-    return reply.code(200).send(collectedByCity(taxes.paidStaysIn(account.id, month)));
+    return reply.code(200).send(collectedByCity(await taxes.paidStaysIn(account.id, month)));
   });
 }

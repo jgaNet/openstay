@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../database';
 
 /**
  * A payment that is owed money back now, by a cancellation or a lapse, and how much: more than 0, and no such refund of it
@@ -91,7 +91,7 @@ interface HostRow {
  * for it. A payment's refunds of both kinds count together toward what it was paid.
  */
 export class RefundStore {
-  constructor(private readonly db: DatabaseSync) {}
+  constructor(private readonly db: Database) {}
 
   /**
    * The payments owed money back by a cancellation or a lapse, the oldest first. A payment that succeeded for a lapsed
@@ -99,24 +99,22 @@ export class RefundStore {
    * it. Either is less what the provider has refunded of that kind already. A payment with such a refund pending is left
    * alone until the provider says how it went.
    */
-  owed(): OwedRefund[] {
-    const rows = this.db
-      .prepare(
-        `SELECT payments.id AS payment_id, payments.booking_id, payments.amount, bookings.status AS booking_status,
+  async owed(): Promise<OwedRefund[]> {
+    const rows = await this.db.all<OwedRow>(
+      `SELECT payments.id AS payment_id, payments.booking_id, payments.amount, bookings.status AS booking_status,
            bookings.refundable,
            COALESCE((SELECT SUM(refunds.amount) FROM refunds
              WHERE refunds.payment_id = payments.id AND refunds.status = 'succeeded' AND refunds.host_refund_id IS NULL), 0)
              AS refunded,
-           EXISTS (SELECT 1 FROM refunds WHERE refunds.payment_id = payments.id AND refunds.status = 'pending'
-             AND refunds.host_refund_id IS NULL) AS pending,
+           (EXISTS (SELECT 1 FROM refunds WHERE refunds.payment_id = payments.id AND refunds.status = 'pending'
+             AND refunds.host_refund_id IS NULL))::integer AS pending,
            (SELECT COUNT(*) FROM refunds WHERE refunds.payment_id = payments.id AND refunds.host_refund_id IS NULL)
              AS attempts
          FROM payments
          JOIN bookings ON bookings.id = payments.booking_id
          WHERE payments.status = 'succeeded' AND bookings.status IN ('lapsed', 'cancelled')
-         ORDER BY payments.rowid`,
-      )
-      .all() as unknown as OwedRow[];
+         ORDER BY payments.seq`,
+    );
     const owed: OwedRefund[] = [];
     for (const row of rows) {
       if (row.pending !== 0) {
@@ -135,23 +133,21 @@ export class RefundStore {
    * The host refunds the provider has not taken yet, the oldest first: those with no refund of theirs pending or succeeded.
    * A failed refund leaves its host refund owed again.
    */
-  hostOwed(): OwedHostRefund[] {
-    const rows = this.db
-      .prepare(
-        `SELECT host_refunds.id, host_refunds.payment_id, host_refunds.booking_id, host_refunds.amount,
-           (SELECT COUNT(*) FROM refunds WHERE refunds.host_refund_id = host_refunds.id) AS attempts
-         FROM host_refunds
-         WHERE NOT EXISTS (SELECT 1 FROM refunds WHERE refunds.host_refund_id = host_refunds.id
-           AND refunds.status IN ('pending', 'succeeded'))
-         ORDER BY host_refunds.rowid`,
-      )
-      .all() as unknown as {
+  async hostOwed(): Promise<OwedHostRefund[]> {
+    const rows = await this.db.all<{
       id: string;
       payment_id: string;
       booking_id: string;
       amount: number;
       attempts: number;
-    }[];
+    }>(
+      `SELECT host_refunds.id, host_refunds.payment_id, host_refunds.booking_id, host_refunds.amount,
+           (SELECT COUNT(*) FROM refunds WHERE refunds.host_refund_id = host_refunds.id) AS attempts
+         FROM host_refunds
+         WHERE NOT EXISTS (SELECT 1 FROM refunds WHERE refunds.host_refund_id = host_refunds.id
+           AND refunds.status IN ('pending', 'succeeded'))
+         ORDER BY host_refunds.seq`,
+    );
     return rows.map(row => ({
       id: row.id,
       paymentId: row.payment_id,
@@ -162,12 +158,10 @@ export class RefundStore {
   }
 
   /** Keeps a host refund, owed until the provider takes it. Keeping one already kept is an error: each has its own id. */
-  addHost(refund: NewHostRefund): void {
-    this.db
-      .prepare(
-        'INSERT INTO host_refunds (id, booking_id, payment_id, amount, reason, by_account_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      )
-      .run(
+  async addHost(refund: NewHostRefund): Promise<void> {
+    await this.db.run(
+      'INSERT INTO host_refunds (id, booking_id, payment_id, amount, reason, by_account_id, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)',
+      [
         refund.id,
         refund.bookingId,
         refund.paymentId,
@@ -175,21 +169,21 @@ export class RefundStore {
         refund.reason,
         refund.byAccountId,
         refund.createdAt,
-      );
+      ],
+    );
   }
 
   /** The host refunds of a booking, the oldest first, each with its status as the provider's refunds say. */
-  hostRefunds(bookingId: string): HostRefund[] {
-    const rows = this.db
-      .prepare(
-        `SELECT host_refunds.id, host_refunds.amount, host_refunds.reason, host_refunds.by_account_id, host_refunds.created_at,
-           EXISTS (SELECT 1 FROM refunds WHERE refunds.host_refund_id = host_refunds.id AND refunds.status = 'succeeded')
+  async hostRefunds(bookingId: string): Promise<HostRefund[]> {
+    const rows = await this.db.all<HostRow>(
+      `SELECT host_refunds.id, host_refunds.amount, host_refunds.reason, host_refunds.by_account_id, host_refunds.created_at,
+           (EXISTS (SELECT 1 FROM refunds WHERE refunds.host_refund_id = host_refunds.id AND refunds.status = 'succeeded'))::integer
              AS refunded,
-           EXISTS (SELECT 1 FROM refunds WHERE refunds.host_refund_id = host_refunds.id AND refunds.status = 'pending')
+           (EXISTS (SELECT 1 FROM refunds WHERE refunds.host_refund_id = host_refunds.id AND refunds.status = 'pending'))::integer
              AS pending
-         FROM host_refunds WHERE host_refunds.booking_id = ? ORDER BY host_refunds.created_at, host_refunds.rowid`,
-      )
-      .all(bookingId) as unknown as HostRow[];
+         FROM host_refunds WHERE host_refunds.booking_id = $1 ORDER BY host_refunds.created_at, host_refunds.seq`,
+      [bookingId],
+    );
     return rows.map(row => ({
       id: row.id,
       amount: row.amount,
@@ -201,78 +195,79 @@ export class RefundStore {
   }
 
   /** The total of the host refunds of a payment, in cents, each counted once whatever its status. */
-  hostAmountOn(paymentId: string): number {
-    const row = this.db
-      .prepare('SELECT COALESCE(SUM(amount), 0) AS total FROM host_refunds WHERE payment_id = ?')
-      .get(paymentId) as unknown as { total: number };
-    return row.total;
+  async hostAmountOn(paymentId: string): Promise<number> {
+    const row = await this.db.get<{ total: number }>(
+      'SELECT COALESCE(SUM(amount), 0) AS total FROM host_refunds WHERE payment_id = $1',
+      [paymentId],
+    );
+    return row?.total ?? 0;
   }
 
   /** The total of the host refunds of a booking, in cents, each counted once whatever its status. */
-  hostAmountOf(bookingId: string): number {
-    const row = this.db
-      .prepare('SELECT COALESCE(SUM(amount), 0) AS total FROM host_refunds WHERE booking_id = ?')
-      .get(bookingId) as unknown as { total: number };
-    return row.total;
+  async hostAmountOf(bookingId: string): Promise<number> {
+    const row = await this.db.get<{ total: number }>(
+      'SELECT COALESCE(SUM(amount), 0) AS total FROM host_refunds WHERE booking_id = $1',
+      [bookingId],
+    );
+    return row?.total ?? 0;
   }
 
   /** Keeps a refund the provider accepted, as `pending`. Keeping one already kept changes nothing. */
-  keep(refund: KeptRefund): void {
-    this.db
-      .prepare(
-        "INSERT OR IGNORE INTO refunds (id, payment_id, booking_id, amount, status, created_at, host_refund_id) VALUES (?, ?, ?, ?, 'pending', ?, ?)",
-      )
-      .run(refund.id, refund.paymentId, refund.bookingId, refund.amount, refund.createdAt, refund.hostRefundId ?? null);
+  async keep(refund: KeptRefund): Promise<void> {
+    await this.db.run(
+      "INSERT INTO refunds (id, payment_id, booking_id, amount, status, created_at, host_refund_id) VALUES ($1, $2, $3, $4, 'pending', $5, $6) ON CONFLICT DO NOTHING",
+      [refund.id, refund.paymentId, refund.bookingId, refund.amount, refund.createdAt, refund.hostRefundId ?? null],
+    );
   }
 
   /**
    * The provider says the refund succeeded, at `at`, when its webhook was handled. Success is final for a refund, and a
    * failed one may still succeed. An unknown refund changes nothing.
    */
-  markSucceeded(id: string, at: string): void {
-    this.db
-      .prepare("UPDATE refunds SET status = 'succeeded', succeeded_at = ? WHERE id = ? AND status != 'succeeded'")
-      .run(at, id);
+  async markSucceeded(id: string, at: string): Promise<void> {
+    await this.db.run(
+      "UPDATE refunds SET status = 'succeeded', succeeded_at = $1 WHERE id = $2 AND status != 'succeeded'",
+      [at, id],
+    );
   }
 
   /**
    * The provider says the refund failed. Only a pending refund can fail: a succeeded one stays refunded. An unknown refund
    * changes nothing.
    */
-  markFailed(id: string): void {
-    this.db.prepare("UPDATE refunds SET status = 'failed' WHERE id = ? AND status = 'pending'").run(id);
+  async markFailed(id: string): Promise<void> {
+    await this.db.run("UPDATE refunds SET status = 'failed' WHERE id = $1 AND status = 'pending'", [id]);
   }
 
   /**
    * Whether a refund of the booking is still to settle: one pending at the provider, or one owed and not yet asked for, of
    * either kind. Until it does, what the booking has refunded is not known for sure.
    */
-  isUnsettled(bookingId: string): boolean {
+  async isUnsettled(bookingId: string): Promise<boolean> {
     return (
-      this.totals(bookingId).pending > 0 ||
-      this.owed().some(owed => owed.bookingId === bookingId) ||
-      this.hostOwed().some(owed => owed.bookingId === bookingId)
+      (await this.totals(bookingId)).pending > 0 ||
+      (await this.owed()).some(owed => owed.bookingId === bookingId) ||
+      (await this.hostOwed()).some(owed => owed.bookingId === bookingId)
     );
   }
 
   /** What the refunds of the booking `bookingId` stand at, of both kinds: what the provider has refunded, and what is pending. */
-  totals(bookingId: string): RefundTotals {
-    return this.totalsWhere('booking_id = ?', bookingId);
+  async totals(bookingId: string): Promise<RefundTotals> {
+    return this.totalsWhere('booking_id = $1', bookingId);
   }
 
   /** What the refunds of the booking `bookingId` stand at, of the kind a cancellation or a lapse owes: no host refund's. */
-  automaticTotals(bookingId: string): RefundTotals {
-    return this.totalsWhere('booking_id = ? AND host_refund_id IS NULL', bookingId);
+  async automaticTotals(bookingId: string): Promise<RefundTotals> {
+    return this.totalsWhere('booking_id = $1 AND host_refund_id IS NULL', bookingId);
   }
 
-  private totalsWhere(condition: string, bookingId: string): RefundTotals {
-    const row = this.db
-      .prepare(
-        `SELECT COALESCE(SUM(CASE WHEN status = 'succeeded' THEN amount END), 0) AS refunded,
+  private async totalsWhere(condition: string, bookingId: string): Promise<RefundTotals> {
+    const row = await this.db.get<{ refunded: number; pending: number }>(
+      `SELECT COALESCE(SUM(CASE WHEN status = 'succeeded' THEN amount END), 0) AS refunded,
            COALESCE(SUM(CASE WHEN status = 'pending' THEN amount END), 0) AS pending
          FROM refunds WHERE ${condition}`,
-      )
-      .get(bookingId) as unknown as { refunded: number; pending: number };
-    return { refunded: row.refunded, pending: row.pending };
+      [bookingId],
+    );
+    return { refunded: row?.refunded ?? 0, pending: row?.pending ?? 0 };
   }
 }

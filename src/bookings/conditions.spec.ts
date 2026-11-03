@@ -1,3 +1,4 @@
+import { testDatabaseUrl } from '../testing/test-database';
 import { Application, createApplication } from '../app';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the tests read the JSON they expect
@@ -55,8 +56,8 @@ async function signInAt(on: Application, email: string, roles: string[]): Promis
   return { id: me.body.id, token: login.body.token };
 }
 
-async function start(options: { databasePath?: string; bookingRequestTtlSeconds?: number } = {}): Promise<Application> {
-  const started = await createApplication({ databasePath: ':memory:', ...options });
+async function start(options: { bookingRequestTtlSeconds?: number } = {}): Promise<Application> {
+  const started = await createApplication({ databaseUrl: await testDatabaseUrl(), ...options });
   await started.start(0);
   return started;
 }
@@ -199,7 +200,7 @@ describe('the conditions a booking was under, and the traveller quotes', () => {
   });
 
   it('keeps a booked quote valid until its time, and calls a past one not valid', async () => {
-    const short = await createApplication({ databasePath: ':memory:', quoteTtlSeconds: 1 });
+    const short = await createApplication({ databaseUrl: await testDatabaseUrl(), quoteTtlSeconds: 1 });
     await short.start(0);
     try {
       const h = await signInAt(short, 'h@example.com', ['host']);

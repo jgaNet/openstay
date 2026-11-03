@@ -33,7 +33,7 @@ export function registerOrganisationRoutes(
 ): void {
   // Creating one: only a host creates an organisation, and its creator is its owner.
   api.post('/organisations', async (request, reply) => {
-    const account = accountOf(accounts, request.headers.authorization);
+    const account = await accountOf(accounts, request.headers.authorization);
     if (!account) {
       return fail(reply, SIGN_IN_REQUIRED);
     }
@@ -44,29 +44,29 @@ export function registerOrganisationRoutes(
     if (isProblem(name)) {
       return fail(reply, name);
     }
-    return reply.code(201).send({ id: organisations.create(account.id, name) });
+    return reply.code(201).send({ id: await organisations.create(account.id, name) });
   });
 
   // Registered before `/organisations/:id` so that `mine` is not taken for an id. The owner's organisations, the most
   // recently created first.
   api.get('/organisations/mine', async (request, reply) => {
-    const account = accountOf(accounts, request.headers.authorization);
+    const account = await accountOf(accounts, request.headers.authorization);
     if (!account) {
       return fail(reply, SIGN_IN_REQUIRED);
     }
     if (!account.roles.includes('host')) {
       return fail(reply, HOSTS_ONLY);
     }
-    return reply.code(200).send(organisations.listOwnedBy(account.id));
+    return reply.code(200).send(await organisations.listOwnedBy(account.id));
   });
 
   // The organisation, with its members, to its owner and its members.
   api.get<{ Params: { id: string } }>('/organisations/:id', async (request, reply) => {
-    const account = accountOf(accounts, request.headers.authorization);
+    const account = await accountOf(accounts, request.headers.authorization);
     if (!account) {
       return fail(reply, SIGN_IN_REQUIRED);
     }
-    const organisation = organisations.findVisible(request.params.id, account.id);
+    const organisation = await organisations.findVisible(request.params.id, account.id);
     if (!organisation) {
       return fail(reply, NOT_FOUND);
     }
@@ -76,11 +76,11 @@ export function registerOrganisationRoutes(
   // Adding an account as a member, or changing the role of one already in: only the owner does it, by the account's email.
   // Answers the member as it now is, 201 when it was added and 200 when its role was changed. The owner is no member.
   api.post<{ Params: { id: string } }>('/organisations/:id/members', async (request, reply) => {
-    const account = accountOf(accounts, request.headers.authorization);
+    const account = await accountOf(accounts, request.headers.authorization);
     if (!account) {
       return fail(reply, SIGN_IN_REQUIRED);
     }
-    const organisation = organisations.findVisible(request.params.id, account.id);
+    const organisation = await organisations.findVisible(request.params.id, account.id);
     if (!organisation) {
       return fail(reply, NOT_FOUND);
     }
@@ -91,14 +91,14 @@ export function registerOrganisationRoutes(
     if (isProblem(member)) {
       return fail(reply, member);
     }
-    const added = accounts.findByEmail(member.email);
+    const added = await accounts.findByEmail(member.email);
     if (!added) {
       return fail(reply, NO_SUCH_ACCOUNT);
     }
     if (added.id === organisation.ownerId) {
       return fail(reply, OWNER_IS_NO_MEMBER);
     }
-    const outcome = organisations.setMember(organisation.id, added.id, member.role);
+    const outcome = await organisations.setMember(organisation.id, added.id, member.role);
     return reply
       .code(outcome === 'added' ? 201 : 200)
       .send({ accountId: added.id, email: added.email, role: member.role });
@@ -108,18 +108,18 @@ export function registerOrganisationRoutes(
   api.post<{ Params: { id: string; accountId: string } }>(
     '/organisations/:id/members/:accountId/remove',
     async (request, reply) => {
-      const account = accountOf(accounts, request.headers.authorization);
+      const account = await accountOf(accounts, request.headers.authorization);
       if (!account) {
         return fail(reply, SIGN_IN_REQUIRED);
       }
-      const organisation = organisations.findVisible(request.params.id, account.id);
+      const organisation = await organisations.findVisible(request.params.id, account.id);
       if (!organisation) {
         return fail(reply, NOT_FOUND);
       }
       if (organisation.ownerId !== account.id) {
         return fail(reply, OWNER_ONLY);
       }
-      if (!organisations.removeMember(organisation.id, request.params.accountId)) {
+      if (!(await organisations.removeMember(organisation.id, request.params.accountId))) {
         return fail(reply, NO_SUCH_MEMBER);
       }
       return reply.code(204).send();
@@ -130,11 +130,11 @@ export function registerOrganisationRoutes(
   // stays its host's; nothing else changes for anyone. A listing already in an organisation is refused, even for the one
   // it is in. Answers the listing as it now is.
   api.post<{ Params: { id: string } }>('/listings/:id/move-to-organisation', async (request, reply) => {
-    const account = accountOf(accounts, request.headers.authorization);
+    const account = await accountOf(accounts, request.headers.authorization);
     if (!account) {
       return fail(reply, SIGN_IN_REQUIRED);
     }
-    const listing = changeableHostedListingOf(listings, account, request.params.id);
+    const listing = await changeableHostedListingOf(listings, account, request.params.id);
     if (isProblem(listing)) {
       return fail(reply, listing);
     }
@@ -142,15 +142,15 @@ export function registerOrganisationRoutes(
     if (isProblem(organisationId)) {
       return fail(reply, organisationId);
     }
-    const organisation = organisations.findOwned(organisationId, account.id);
+    const organisation = await organisations.findOwned(organisationId, account.id);
     if (!organisation) {
       return fail(reply, NOT_FOUND);
     }
-    const outcome = organisations.moveListing(listing.id, organisation.id);
+    const outcome = await organisations.moveListing(listing.id, organisation.id);
     if (outcome === 'already-in-organisation') {
       return fail(reply, ALREADY_IN_ORGANISATION);
     }
-    return reply.code(200).send(listings.find(listing.id));
+    return reply.code(200).send(await listings.find(listing.id));
   });
 }
 

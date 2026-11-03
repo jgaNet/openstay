@@ -1,3 +1,4 @@
+import { testDatabaseUrl } from '../testing/test-database';
 import { createHmac } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import { Application, createApplication } from '../app';
@@ -114,7 +115,7 @@ describe('the tourist tax a host collected, per city and month', () => {
   beforeEach(async () => {
     provider = await startProvider();
     app = await createApplication({
-      databasePath: ':memory:',
+      databaseUrl: await testDatabaseUrl(),
       jobsIntervalSeconds: 3600,
       paymentTtlSeconds: 1,
       paymentProviderUrl: provider.url,
