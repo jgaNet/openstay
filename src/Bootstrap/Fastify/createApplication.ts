@@ -24,6 +24,7 @@ import { NoPaymentProvider } from '@Contexts/Payments/Infrastructure/NoPaymentPr
 import { payoutRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/payouts.routes';
 import { receiptRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/receipts.routes';
 import { statementRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/statement.routes';
+import { earningsRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/earnings.routes';
 import { touristTaxRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/tourist-tax.routes';
 import { webhookRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/webhooks.routes';
 import { pricingWiring } from '@Contexts/Pricing/module.local';
@@ -202,6 +203,7 @@ export async function createApplication({
     .registerRoutes('/', payoutRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', receiptRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', statementRoutes, { paymentsModule: payments.module })
+    .registerRoutes('/', earningsRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', touristTaxRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', paymentRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', reconciliationRoutes, { paymentsModule: payments.module })

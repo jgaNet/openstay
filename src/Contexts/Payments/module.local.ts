@@ -32,6 +32,8 @@ import { PaymentSucceededHandler } from '@Contexts/Payments/Application/Events/P
 import { GetBookingRefundsQueryHandler } from '@Contexts/Payments/Application/Queries/GetBookingRefunds/GetBookingRefundsQueryHandler';
 import { GetMyPayoutsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyPayouts/GetMyPayoutsQueryHandler';
 import { GetMyStatementQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyStatement/GetMyStatementQueryHandler';
+import { GetMyEarningsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyEarnings/GetMyEarningsQueryHandler';
+import { PostgresEarningsQueries } from '@Contexts/Payments/Infrastructure/PostgresEarningsQueries';
 import { GetTouristTaxCollectedQueryHandler } from '@Contexts/Payments/Application/Queries/GetTouristTaxCollected/GetTouristTaxCollectedQueryHandler';
 import { ITouristTaxLedger } from '@Contexts/Payments/Application/Ports/ITouristTaxLedger';
 import { PostgresTouristTaxLedger } from '@Contexts/Payments/Infrastructure/PostgresTouristTaxLedger';
@@ -188,6 +190,7 @@ export function paymentsWiring(
       new GetPayoutScheduleQueryHandler(accountQueries, hosts),
       new GetMyPayoutsQueryHandler(payoutQueries, hosts),
       new GetMyStatementQueryHandler(new PostgresStatementQueries(database), hosts),
+      new GetMyEarningsQueryHandler(new PostgresEarningsQueries(database), hosts),
       new GetTouristTaxCollectedQueryHandler(new PostgresTouristTaxQueries(database), hosts),
       new GetBookingRefundsQueryHandler(new PostgresPaymentQueries(database), listingActors),
       new ReconcileQueryHandler(new PostgresLedgerMovements(database), administrators, provider),

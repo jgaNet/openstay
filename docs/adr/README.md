@@ -53,6 +53,7 @@ why, what it costs, and when to revisit it.
 | [47](0047-a-host-gives-promotion-codes-and-a-booking-takes-a-use-in-its-own-transaction.md) | A host gives promotion codes, a quote applies one as a candidate for the largest discount, and a booking takes a use in a transaction of Pricing's own, given back when the booking is refused |
 | [48](0048-a-quote-keeps-the-price-of-each-night-and-a-booking-keeps-the-nights-of-its-quote.md) | A quote keeps the price of each night it priced, and a booking keeps the nights of the quote it was made from; the nights of a quote before this feature are not guessed |
 | [49](0049-a-host-is-paid-daily-or-weekly-and-a-weekly-payout-pays-several-bookings.md) | A host is paid per booking or once a week, and a weekly payout pays several bookings under a reference of its own |
+| [50](0050-a-host-reads-earnings-by-month-from-the-ledger-and-a-lost-dispute-counts-as-refunded.md) | A host reads their earnings by month from the statement ledger, and a lost dispute counts with the refunds |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link
