@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { Account, AccountStore } from '../accounts/account-store';
 import { accountOf } from '../accounts/authentication';
 import { calendarOf, describeNights, describeStayLimits } from './calendar';
+import { todayUtc } from './dates';
 import { describeBookingWindow } from './booking-window';
 import { describeArrivalDays } from './arrival-days';
 import {
@@ -19,7 +20,7 @@ import { describeExtraGuests } from './extra-guests';
 import { describeLastMinute } from './last-minute';
 import { isEditable, LifecycleAction, statusAfter } from './listing-lifecycle';
 import { describeSearch } from './listing-search';
-import { describeSeason, nightPrices } from './seasonal-prices';
+import { describeNightPrices, describeSeason, nightPrices } from './seasonal-prices';
 import { describeLocation } from './location';
 import { Listing } from './listing';
 import { ListingStore } from './listing-store';
@@ -382,6 +383,28 @@ export function registerListingRoutes(
       return fail(reply, range);
     }
     await listings.clearSeasonalPrices(found.id, range.from, range.to);
+    return reply.code(204).send();
+  });
+
+  // Bulk prices: the host, or a manager of its organisation, sets the nightly price of each night given, in one request. Each
+  // night is a season of that one night, replacing what an earlier season said for it. All or nothing: a refused list
+  // changes no night. Quotes and bookings already given keep their prices. Answers 204 with no body.
+  api.put<{ Params: { id: string } }>('/listings/:id/prices', async (request, reply) => {
+    const found = await changeableListing(
+      listings,
+      accounts,
+      organisations,
+      request.params.id,
+      request.headers.authorization,
+    );
+    if (isProblem(found)) {
+      return fail(reply, found);
+    }
+    const prices = describeNightPrices(request.body, todayUtc());
+    if (isProblem(prices)) {
+      return fail(reply, prices);
+    }
+    await listings.setNightPrices(found.id, prices);
     return reply.code(204).send();
   });
 

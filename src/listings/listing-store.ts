@@ -14,6 +14,7 @@ import type { Location } from './location';
 import { HouseRules } from './house-rules';
 import { BookingMode, CancellationPolicy, Listing, ListingDescription, ListingStatus } from './listing';
 import type { ListingSearch } from './listing-search';
+import type { NightPrice } from './seasonal-prices';
 
 interface ListingRow {
   id: string;
@@ -304,6 +305,22 @@ export class ListingStore {
   /** Sets the nightly price of each of `nights`, in cents, in the listing `id`: see `setSeasonalPricesIn`. */
   setSeasonalPrices(id: string, nights: readonly string[], nightlyPrice: number): Promise<void> {
     return this.setSeasonalPricesIn([id], nights, nightlyPrice);
+  }
+
+  /**
+   * Sets the nightly price of each night given in the listing `id`, each as a season of that one night, replacing what an
+   * earlier season said for it. The nights not given keep their prices. Written in one transaction.
+   */
+  setNightPrices(id: string, prices: readonly NightPrice[]): Promise<void> {
+    return this.db.transaction(async () => {
+      for (const { night, nightlyPrice } of prices) {
+        await this.db.run(
+          `INSERT INTO seasonal_prices (listing_id, night, nightly_price) VALUES ($1, $2, $3)
+           ON CONFLICT (listing_id, night) DO UPDATE SET nightly_price = excluded.nightly_price`,
+          [id, night, nightlyPrice],
+        );
+      }
+    });
   }
 
   /** Clears the seasons of the nights from `from` up to the night before `to`: those nights cost the nightly price again. */
