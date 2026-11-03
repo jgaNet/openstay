@@ -154,6 +154,7 @@ describe('quotes', () => {
         cancellationPolicy: 'moderate',
         houseRules: UNDECLARED_HOUSE_RULES,
         validUntil: expect.any(String),
+        code: null,
       });
     });
 

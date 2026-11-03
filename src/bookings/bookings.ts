@@ -10,6 +10,7 @@ import { CancellationPolicy, Listings } from '../listings/listings';
 import { HouseRules, houseRulesOf } from '../listings/house-rules';
 import { checkStayTerms, parseStayDates, QuoteLine, Quotes, stayLines } from '../quotes/quotes';
 import { endHoldsUsedBy } from '../holds/holds';
+import { useOfPromotionCode } from '../listings/promotion-codes';
 import { secondsFromEnvironment } from '../seconds';
 import { Cancellation, CancelledBy, Refund, refundableOf } from './cancellation';
 import { releaseExpiredRequests } from './expiry';
@@ -217,6 +218,10 @@ export class Bookings {
         await this.listings.hasUnavailableNight(listing.id, quote.checkIn, quote.checkOut, { exceptHolderId: actor.id })
       ) {
         throw new HttpError(409, 'one of the nights has been taken');
+      }
+      // A quote that kept a promotion code takes one use of it: refused, with the whole booking, when none is left.
+      if (quote.code !== null) {
+        await useOfPromotionCode(this.database, listing.id, quote.code);
       }
 
       const id = randomUUID();

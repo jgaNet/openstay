@@ -19,6 +19,7 @@ import { HostStatement } from './hosts/statement';
 import { HostTouristTax } from './hosts/tourist-tax';
 import { registerHostRoutes } from './hosts/routes';
 import { Listings } from './listings/listings';
+import { PromotionCodes } from './listings/promotion-codes';
 import { registerListingRoutes } from './listings/routes';
 import { Notices, notifyUrlFromEnvironment } from './notices/notices';
 import { Organisations } from './organisations/organisations';
@@ -110,6 +111,7 @@ export async function createApplication({
   const database = await openDatabase(databaseUrl);
   const accounts = new Accounts(database);
   const listings = new Listings(database);
+  const promotionCodes = new PromotionCodes(database, listings);
   const quotes = new Quotes(database, listings, quoteTtlSeconds);
   const notices = new Notices(database, notifyService);
   const bookings = new Bookings(database, listings, quotes, notices, bookingRequestTtlSeconds, paymentTtlSeconds);
@@ -134,7 +136,7 @@ export async function createApplication({
     async instance => {
       useErrorHandler(instance);
       registerAccountRoutes(instance, accounts);
-      registerListingRoutes(instance, accounts, listings);
+      registerListingRoutes(instance, accounts, listings, promotionCodes);
       registerQuoteRoutes(instance, accounts, quotes);
       registerBookingRoutes(instance, accounts, bookings);
       registerFavouriteRoutes(instance, accounts, favourites);

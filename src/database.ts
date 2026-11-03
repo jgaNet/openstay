@@ -393,6 +393,22 @@ export const MIGRATIONS: readonly string[] = [
      ADD COLUMN last_minute_percent     INTEGER CHECK (last_minute_percent BETWEEN 0 AND 50),
      ADD CONSTRAINT last_minute_set_together
        CHECK ((last_minute_within_days IS NULL) = (last_minute_percent IS NULL));`,
+  // A host's promotion code on a listing: 4 to 20 letters and digits, kept in capitals and unique on the listing, a percentage of 1 to
+  // 50 off the nights, and a number of uses. `uses_left` counts down with each booking made from a quote that gave the code, and is
+  // never given back, not even when such a booking is cancelled.
+  `CREATE TABLE promotion_codes (
+     seq        BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE,
+     id         TEXT PRIMARY KEY,
+     listing_id TEXT NOT NULL REFERENCES listings (id),
+     code       TEXT NOT NULL CHECK (code ~ '^[A-Z0-9]{4,20}$'),
+     percent    INTEGER NOT NULL CHECK (percent BETWEEN 1 AND 50),
+     uses       INTEGER NOT NULL CHECK (uses BETWEEN 1 AND 2147483647),
+     uses_left  INTEGER NOT NULL CHECK (uses_left BETWEEN 0 AND uses),
+     created_at TEXT NOT NULL,
+     UNIQUE (listing_id, code)
+   );
+   -- The promotion code a quote gave, in capitals: null when it gave none, or when its discount was not the one the quote applied.
+   ALTER TABLE quotes ADD COLUMN code TEXT CHECK (code ~ '^[A-Z0-9]{4,20}$');`,
 ];
 
 /**

@@ -3,8 +3,14 @@ import { Accounts } from '../accounts/accounts';
 import { currentAccount, signedInAccount } from '../accounts/authentication';
 import { HttpError } from '../http';
 import { Listings, parseSearch } from './listings';
+import { PromotionCodes } from './promotion-codes';
 
-export function registerListingRoutes(server: FastifyInstance, accounts: Accounts, listings: Listings): void {
+export function registerListingRoutes(
+  server: FastifyInstance,
+  accounts: Accounts,
+  listings: Listings,
+  promotionCodes: PromotionCodes,
+): void {
   const signIn = (authorization: string | undefined) =>
     signedInAccount(accounts, authorization, 'sign in to manage listings');
 
@@ -109,6 +115,17 @@ export function registerListingRoutes(server: FastifyInstance, accounts: Account
     return reply
       .code(200)
       .send(await listings.setExtraGuests(await signIn(request.headers.authorization), id, request.body));
+  });
+
+  server.post('/listings/:id/codes', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const created = await promotionCodes.create(await signIn(request.headers.authorization), id, request.body);
+    return reply.code(201).send({ id: created });
+  });
+
+  server.get('/listings/:id/codes', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    return reply.code(200).send(await promotionCodes.list(await signIn(request.headers.authorization), id));
   });
 
   server.put('/listings/:id/amenities', async (request, reply) => {

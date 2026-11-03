@@ -9,6 +9,7 @@ import { weekdayOf } from '../listings/arrival-days';
 import { HouseRules, houseRulesOf } from '../listings/house-rules';
 import { discountOf } from '../listings/discounts';
 import { extraGuestsLineOf } from '../listings/extra-guests';
+import { codeGivenTo, discountForCode } from '../listings/promotion-codes';
 import { secondsFromEnvironment } from '../seconds';
 
 export const DEFAULT_QUOTE_TTL_SECONDS = 1800;
@@ -45,6 +46,8 @@ export interface Quote {
   /** The house rules and arrival and departure times the listing had when the quote was given. */
   houseRules: HouseRules;
   validUntil: string;
+  /** The promotion code whose discount the quote applied, in capitals, or `null` when none did. */
+  code: string | null;
 }
 
 interface QuoteRequest {
@@ -53,6 +56,8 @@ interface QuoteRequest {
   checkOut: string;
   guests: number;
   nights: number;
+  /** The promotion code the traveller gave, in capitals, if any. */
+  code?: string;
 }
 
 /** The day, as a count of days since 1970-01-01, of a date that must be real. Anything else is `422`. */
@@ -98,12 +103,14 @@ export function parseQuoteRequest(body: unknown, today: number): QuoteRequest {
   const checkIn = requireString(fields, 'checkIn');
   const checkOut = requireString(fields, 'checkOut');
   const guests = requireNumber(fields, 'guests');
+  // Optional: a promotion code, if the traveller gives one. Its existence on the listing is checked when the quote is given.
+  const code = codeGivenTo(fields.code);
 
   const stay = parseStayDates(checkIn, checkOut, today);
   if (!Number.isInteger(guests) || guests < 1) {
     throw new HttpError(422, 'guests must be a whole number, 1 or more');
   }
-  return { listingId, checkIn, checkOut, guests, nights: stay.nights };
+  return { listingId, checkIn, checkOut, guests, nights: stay.nights, ...(code === undefined ? {} : { code }) };
 }
 
 /**
@@ -137,28 +144,30 @@ export function checkStayTerms(listing: Listing, stay: StayDates & { guests: num
 }
 
 /**
- * The lines of a stay at the listing's terms of `today`. Each night costs its own price: a season's where one prices it,
- * the listing's nightly price elsewhere. A stay that gets a discount (see `discountOf`) has the largest one of them as a
- * line of its own, after the nights, and only the nights are discounted. A stay with guests above the listing's
- * `fromGuests` (see `extraGuestsLineOf`) has a line for them after the discount, which is not discounted. The platform's
- * line is always 0.
+ * The lines of a stay at the listing's terms of `today`, and whether the promotion code given (if any) is the discount
+ * applied. Each night costs its own price: a season's where one prices it, the listing's nightly price elsewhere. A stay
+ * that gets a discount (see `discountOf`) has the largest one of them as a line of its own, after the nights, and only the
+ * nights are discounted. A stay with guests above the listing's `fromGuests` (see `extraGuestsLineOf`) has a line for them
+ * after the discount, which is not discounted. The platform's line is always 0.
  */
-export async function stayLines(
+export async function stayPricing(
   listings: Listings,
   listing: Listing,
   stay: StayDates & { guests: number },
   today: number,
-): Promise<QuoteLine[]> {
+  promotion?: { code: string; percent: number },
+): Promise<{ lines: QuoteLine[]; promotionApplied: boolean }> {
   const nightsAmount = (
     await listings.nightlyPricesOf(listing, { from: stay.checkIn, to: stay.checkOut, nights: stay.nights })
   ).reduce((sum, night) => sum + night.nightlyPrice, 0);
-  const discount = discountOf(listing.discounts, listing.lastMinute, {
-    nights: stay.nights,
-    daysAhead: dayOf(stay.checkIn)! - today,
-    nightsAmount,
-  });
+  const discount = discountOf(
+    listing.discounts,
+    listing.lastMinute,
+    { nights: stay.nights, daysAhead: dayOf(stay.checkIn)! - today, nightsAmount },
+    promotion,
+  );
   const extraGuests = extraGuestsLineOf(listing.extraGuests, stay.guests, stay.nights);
-  return [
+  const lines: QuoteLine[] = [
     { label: 'Nights', for: 'host', amount: nightsAmount },
     ...(discount === undefined ? [] : [{ label: discount.label, for: 'host' as const, amount: discount.amount }]),
     ...(extraGuests === undefined
@@ -168,6 +177,17 @@ export async function stayLines(
     { label: 'Tourist tax', for: 'external', amount: stay.guests * stay.nights * listing.touristTax },
     { label: 'Platform share', for: 'platform', amount: 0 },
   ];
+  return { lines, promotionApplied: discount?.fromPromotion === true };
+}
+
+/** The lines of a stay at the listing's terms of `today`, with no promotion code (see `stayPricing`). */
+export async function stayLines(
+  listings: Listings,
+  listing: Listing,
+  stay: StayDates & { guests: number },
+  today: number,
+): Promise<QuoteLine[]> {
+  return (await stayPricing(listings, listing, stay, today)).lines;
 }
 
 interface QuoteRow {
@@ -182,6 +202,7 @@ interface QuoteRow {
   cancellation_policy: CancellationPolicy;
   house_rules_json: string;
   valid_until: string;
+  code: string | null;
 }
 
 function toQuote(row: QuoteRow): Quote {
@@ -197,6 +218,7 @@ function toQuote(row: QuoteRow): Quote {
     cancellationPolicy: row.cancellation_policy,
     houseRules: houseRulesOf(row.house_rules_json),
     validUntil: row.valid_until,
+    code: row.code,
   };
 }
 
@@ -230,7 +252,8 @@ export class Quotes {
    * is `403`. Then: a stay the listing does not take, guests it does not take, a stay that starts with less notice
    * or further ahead than its booking window allows, or a stay that starts or ends on a day the listing does not allow,
    * is `422`; a stay with a night blocked, booked, or held by someone else is `409`. The traveller's own holds do not
-   * take their nights.
+   * take their nights. A promotion code given (see `discountForCode`) must be one of the listing's, else `422`, and have
+   * a use left, else `409`; the quote keeps it only when its discount is the one applied.
    */
   async create(actor: Account, body: unknown): Promise<string> {
     const today = todayAsDay();
@@ -251,7 +274,10 @@ export class Quotes {
       throw new HttpError(409, 'one of the nights cannot be booked');
     }
 
-    const lines = await stayLines(this.listings, listing, request, today);
+    // A promotion code the traveller gave must exist on the listing and have a use left; it is then one discount among the others.
+    const promotion =
+      request.code === undefined ? undefined : await discountForCode(this.database, listing.id, request.code);
+    const { lines, promotionApplied } = await stayPricing(this.listings, listing, request, today, promotion);
     const total = lines.reduce((sum, line) => sum + line.amount, 0);
     const createdAt = Date.now();
     const validUntil = new Date(createdAt + this.ttlSeconds * 1000).toISOString();
@@ -260,8 +286,8 @@ export class Quotes {
     await this.database.run(
       `INSERT INTO quotes
          (id, listing_id, viewer_id, check_in, check_out, guests, nights, lines_json, total,
-          cancellation_policy, house_rules_json, valid_until, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          cancellation_policy, house_rules_json, valid_until, created_at, code)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         listing.id,
@@ -276,6 +302,7 @@ export class Quotes {
         JSON.stringify(listing.houseRules),
         validUntil,
         new Date(createdAt).toISOString(),
+        promotionApplied && promotion !== undefined ? promotion.code : null,
       ],
     );
     return id;

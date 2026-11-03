@@ -73,35 +73,41 @@ export interface DiscountedStay {
 }
 
 /**
- * The discount a stay gets, as a quote's line: its name and its amount in cents, negative. A stay can have several
- * discounts: the length one (the monthly discount from `MONTHLY_NIGHTS` nights, else the weekly one from
- * `WEEKLY_NIGHTS`) and the last-minute one, when the stay checks in at most `withinDays` days ahead. Only the largest
- * of them is given. Each is a share of the nights' amount alone, rounded down to the cent before it is made negative.
- * A stay that gets no discount, or only discounts of 0, gives `undefined`. On a tie the length discount is given.
+ * The discount a stay gets, as a quote's line: its name, its amount in cents, negative, and whether it is a promotion
+ * code's (`fromPromotion`). A stay can have several discounts: the length one (the monthly discount from `MONTHLY_NIGHTS`
+ * nights, else the weekly one from `WEEKLY_NIGHTS`), the last-minute one, when the stay checks in at most `withinDays`
+ * days ahead, and the promotion code's, when the stay is given one (`promotion`, its percentage). Only the largest of
+ * them is given. Each is a share of the nights' amount alone, rounded down to the cent before it is made negative.
+ * A stay that gets no discount, or only discounts of 0, gives `undefined`. On a tie the earlier of them is given: the
+ * length discount, then the last-minute one, then the promotion code's, so a code gives way to an equal discount.
  */
 export function discountOf(
   discounts: Discounts,
   lastMinute: LastMinute | null,
   stay: DiscountedStay,
-): { label: string; amount: number } | undefined {
-  const candidates: { label: string; percent: number }[] = [];
+  promotion?: { code: string; percent: number },
+): { label: string; amount: number; fromPromotion: boolean } | undefined {
+  const candidates: { label: string; percent: number; fromPromotion: boolean }[] = [];
   if (stay.nights >= MONTHLY_NIGHTS) {
-    candidates.push({ label: 'Monthly discount', percent: discounts.monthlyPercent });
+    candidates.push({ label: 'Monthly discount', percent: discounts.monthlyPercent, fromPromotion: false });
   } else if (stay.nights >= WEEKLY_NIGHTS) {
-    candidates.push({ label: 'Weekly discount', percent: discounts.weeklyPercent });
+    candidates.push({ label: 'Weekly discount', percent: discounts.weeklyPercent, fromPromotion: false });
   }
   if (lastMinute !== null && stay.daysAhead <= lastMinute.withinDays) {
-    candidates.push({ label: 'Last-minute discount', percent: lastMinute.percent });
+    candidates.push({ label: 'Last-minute discount', percent: lastMinute.percent, fromPromotion: false });
+  }
+  if (promotion !== undefined) {
+    candidates.push({ label: 'Promotion code discount', percent: promotion.percent, fromPromotion: true });
   }
 
-  let largest: { label: string; amount: number } | undefined;
-  for (const { label, percent } of candidates) {
+  let largest: { label: string; amount: number; fromPromotion: boolean } | undefined;
+  for (const { label, percent, fromPromotion } of candidates) {
     if (percent === 0) {
       continue;
     }
     const amount = 0 - Math.floor((stay.nightsAmount * percent) / 100);
     if (largest === undefined || amount < largest.amount) {
-      largest = { label, amount };
+      largest = { label, amount, fromPromotion };
     }
   }
   return largest;
