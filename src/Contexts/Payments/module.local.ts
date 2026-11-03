@@ -31,6 +31,9 @@ import { GetMyPayoutsQueryHandler } from '@Contexts/Payments/Application/Queries
 import { GetMyStatementQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyStatement/GetMyStatementQueryHandler';
 import { GetPayoutAccountQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutAccount/GetPayoutAccountQueryHandler';
 import { IHosts } from '@Contexts/Payments/Application/Ports/IHosts';
+import { IAdministrators } from '@Contexts/Payments/Application/Ports/IAdministrators';
+import { ReconcileQueryHandler } from '@Contexts/Payments/Application/Queries/Reconcile/ReconcileQueryHandler';
+import { SqliteLedgerMovements } from '@Contexts/Payments/Infrastructure/SqliteLedgerMovements';
 import { IListingActors } from '@Contexts/Payments/Application/Ports/IListingActors';
 import { IPaymentProvider } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
 import { IStatementLedger } from '@Contexts/Payments/Application/Ports/IStatementLedger';
@@ -60,13 +63,15 @@ import {
  * with, or a refusal when the server has none. `webhookSecret` is what the provider's signatures are checked with; without one,
  * no webhook is accepted. A booking's payment is due from the moment it is confirmed or its request accepted, follows the booking's
  * total while it is due, and is paid when the provider says so (ADR 32). A booking that lapses is marked, and a payment that then
- * succeeds for it is refunded in full: a sweep asks the provider for each owed refund until it accepts (ADR 34). It returns the module, and the webhook check the routes
- * of the webhook use.
+ * succeeds for it is refunded in full: a sweep asks the provider for each owed refund until it accepts (ADR 34). `administrators` answers
+ * whether the caller is an administrator, who alone reconciles the provider's transactions with the ledger (ADR 41). It returns the module,
+ * and the webhook check the routes of the webhook use.
  */
 export function paymentsWiring(
   database: SqliteDatabase,
   hosts: IHosts,
   listingActors: IListingActors,
+  administrators: IAdministrators,
   provider: IPaymentProvider,
   webhookSecret: string | undefined,
 ): { module: Module; webhookSignatures: IWebhookSignatures } {
@@ -155,6 +160,7 @@ export function paymentsWiring(
       new GetMyPayoutsQueryHandler(payoutQueries, hosts),
       new GetMyStatementQueryHandler(new SqliteStatementQueries(database), hosts),
       new GetBookingRefundsQueryHandler(new SqlitePaymentQueries(database), listingActors),
+      new ReconcileQueryHandler(new SqliteLedgerMovements(database), administrators, provider),
     ],
   });
 

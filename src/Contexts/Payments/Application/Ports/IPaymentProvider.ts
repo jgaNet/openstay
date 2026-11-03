@@ -34,6 +34,16 @@ export interface ProviderPayout {
   status: string;
 }
 
+/** A movement of money as the provider's transactions of a day list it (request 26): money in positive, out negative. */
+export interface ProviderTransaction {
+  id: string;
+  type: string;
+  amount: number;
+  reference: string;
+  object: string;
+  at: string;
+}
+
 /**
  * The payment provider, the only one who knows what happened to money (ADR 29). Its answers are plain values; a refusal, a
  * silence or an answer that cannot be read is a failed Result.
@@ -75,4 +85,10 @@ export interface IPaymentProvider {
     reference: string;
     idempotencyKey: string;
   }): Promise<IResult<ProviderPayout>>;
+
+  /**
+   * The transactions the provider made on `date` (YYYY-MM-DD), as it lists them: what reconciliation compares with the ledger
+   * (ADR 41). A refusal, a silence or an answer that cannot be read is a failed Result.
+   */
+  transactions(request: { date: string }): Promise<IResult<ProviderTransaction[]>>;
 }

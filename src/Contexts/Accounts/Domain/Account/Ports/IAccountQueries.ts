@@ -12,4 +12,6 @@ export interface IAccountQueries {
   /** The account with this email, or null when none has it: how a member is brought in by its email. */
   findViewByEmail(email: Email): Promise<AccountView | null>;
   findCredentials(email: Email): Promise<AccountCredentials | null>;
+  /** Whether the account is one of OpenStay's administrators: Accounts decides it, from ADMIN_EMAILS (ADR 41). */
+  isAdministrator(id: string): Promise<boolean>;
 }

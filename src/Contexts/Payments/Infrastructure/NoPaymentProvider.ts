@@ -6,6 +6,7 @@ import {
   ProviderPayment,
   ProviderPayout,
   ProviderRefund,
+  ProviderTransaction,
 } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
 import { PaymentProviderNotConfigured } from '@Contexts/Payments/Application/PaymentExceptions';
 
@@ -24,6 +25,10 @@ export class NoPaymentProvider implements IPaymentProvider {
   }
 
   async payout(): Promise<IResult<ProviderPayout>> {
+    return Result.fail(new PaymentProviderNotConfigured());
+  }
+
+  async transactions(): Promise<IResult<ProviderTransaction[]>> {
     return Result.fail(new PaymentProviderNotConfigured());
   }
 }

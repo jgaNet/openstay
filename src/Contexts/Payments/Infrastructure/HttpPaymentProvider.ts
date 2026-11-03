@@ -6,8 +6,23 @@ import {
   ProviderPayment,
   ProviderPayout,
   ProviderRefund,
+  ProviderTransaction,
 } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
 import { PaymentProviderUnavailable } from '@Contexts/Payments/Application/PaymentExceptions';
+
+/** A transaction the provider lists is an object with its id, type, amount, reference, object and moment, and nothing else is read. */
+function isProviderTransaction(value: unknown): value is ProviderTransaction {
+  if (value === null || typeof value !== 'object') return false;
+  const t = value as Record<string, unknown>;
+  return (
+    typeof t.id === 'string' &&
+    typeof t.type === 'string' &&
+    typeof t.amount === 'number' &&
+    typeof t.reference === 'string' &&
+    typeof t.object === 'string' &&
+    typeof t.at === 'string'
+  );
+}
 
 /**
  * The payment provider over HTTP, at `baseUrl`, with the key as a bearer token. A refusal, an answer that is not an account,
@@ -178,6 +193,39 @@ export class HttpPaymentProvider implements IPaymentProvider {
         reference: body.reference as string,
         status: body.status as string,
       });
+    } catch (error) {
+      return Result.fail(new PaymentProviderUnavailable(error instanceof Error ? error.message : 'no answer'));
+    }
+  }
+
+  async transactions({ date }: { date: string }): Promise<IResult<ProviderTransaction[]>> {
+    try {
+      const response = await fetch(
+        `${this.baseUrl.replace(/\/+$/, '')}/transactions?date=${encodeURIComponent(date)}`,
+        {
+          headers: { authorization: `Bearer ${this.key}` },
+          signal: AbortSignal.timeout(this.timeoutMs),
+        },
+      );
+      if (!response.ok) {
+        await response.body?.cancel().catch(() => undefined);
+        return Result.fail(new PaymentProviderUnavailable(`the provider answered ${response.status}`));
+      }
+
+      const body = (await response.json()) as unknown;
+      if (!Array.isArray(body) || !body.every(isProviderTransaction)) {
+        return Result.fail(new PaymentProviderUnavailable('the provider answered transactions it did not describe'));
+      }
+      return Result.ok(
+        body.map(t => ({
+          id: t.id,
+          type: t.type,
+          amount: t.amount,
+          reference: t.reference,
+          object: t.object,
+          at: t.at,
+        })),
+      );
     } catch (error) {
       return Result.fail(new PaymentProviderUnavailable(error instanceof Error ? error.message : 'no answer'));
     }

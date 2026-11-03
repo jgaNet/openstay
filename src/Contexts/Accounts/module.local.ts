@@ -23,16 +23,22 @@ import { SqliteOrganisations } from '@Contexts/Accounts/Infrastructure/SqliteOrg
 import { ScryptPasswordHasher } from '@Contexts/Accounts/Infrastructure/ScryptPasswordHasher';
 import { HmacTokens } from '@Contexts/Accounts/Infrastructure/HmacTokens';
 import { bearerAuthenticator } from '@Contexts/Accounts/Presentation/API/REST/authenticate';
+import { Administrators } from '@Contexts/Accounts/Domain/Account/Administrators';
 
 /**
  * The Accounts context, wired to the database the application keeps its state in. The signing key
  * is made on the first start and kept there, so the tokens issued before a restart still hold.
  * `authenticate` is what the transport calls to say who is signed in. `organisationListings` answers which
  * listings an organisation holds: the composition root gives the adapter over Listings' read model (ADR 26).
+ * `administratorEmails` is ADMIN_EMAILS, the comma-separated emails of the administrators; Accounts decides who they are (ADR 41).
  */
-export function accountsWiring(database: SqliteDatabase, organisationListings: IOrganisationListings) {
+export function accountsWiring(
+  database: SqliteDatabase,
+  organisationListings: IOrganisationListings,
+  administratorEmails: string,
+) {
   const accounts = new SqliteAccounts(database);
-  const accountQueries = new SqliteAccountQueries(database);
+  const accountQueries = new SqliteAccountQueries(database, new Administrators(administratorEmails));
   const organisations = new SqliteOrganisations(database);
   const organisationQueries = new SqliteOrganisationQueries(database);
   const hasher = new ScryptPasswordHasher();

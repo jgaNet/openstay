@@ -15,6 +15,8 @@ import { ListingsActors } from '@Contexts/Payments/Infrastructure/ListingsActors
 import { AccountsHosts as PaymentsAccountsHosts } from '@Contexts/Payments/Infrastructure/AccountsHosts';
 import { SqlitePaymentQueries } from '@Contexts/Payments/Infrastructure/SqlitePaymentQueries';
 import { paymentRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/payments.routes';
+import { reconciliationRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/reconciliation.routes';
+import { AccountsAdministrators } from '@Contexts/Payments/Infrastructure/AccountsAdministrators';
 import { PaymentsOfBookings } from '@Contexts/Booking/Infrastructure/PaymentsOfBookings';
 import { HttpPaymentProvider } from '@Contexts/Payments/Infrastructure/HttpPaymentProvider';
 import { NoPaymentProvider } from '@Contexts/Payments/Infrastructure/NoPaymentProvider';
@@ -67,6 +69,8 @@ const NOTICE_DELIVERY_MS = 1_000;
  * A traveller's hold of nights runs for `HOLD_TTL_SECONDS` (900 when not set), and ends by itself with no sweep (ADR 23).
  * A confirmed booking owes its payment by `PAYMENT_TTL_SECONDS` (3600 when not set), and a sweep lapses the ones not paid by then
  * (docs/adr/0034-an-unpaid-booking-lapses-and-a-late-payment-is-refunded.md). The work nobody asks for runs every `JOBS_INTERVAL_SECONDS` (60 when not set).
+ * ADMIN_EMAILS names the administrators, a comma-separated list of emails; Accounts decides who they are, and Payments reconciles
+ * the provider's transactions with the ledger for them alone (docs/adr/0041).
  * A new context is wired here as those are: its module after the others, its routes as full paths from the root, as
  * Booking's and Listings' are (docs/adr/0016-listings-mounts-its-routes-from-the-root.md).
  */
@@ -87,6 +91,7 @@ export async function createApplication({
   paymentProviderUrl = process.env.PAYMENT_PROVIDER_URL || undefined,
   paymentProviderKey = process.env.PAYMENT_PROVIDER_KEY || '',
   paymentWebhookSecret = process.env.PAYMENT_WEBHOOK_SECRET || undefined,
+  adminEmails = process.env.ADMIN_EMAILS || '',
 }: {
   logger?: Logger;
   apiPrefix?: string;
@@ -102,12 +107,17 @@ export async function createApplication({
   paymentProviderUrl?: string;
   paymentProviderKey?: string;
   paymentWebhookSecret?: string;
+  adminEmails?: string;
 } = {}): Promise<FastifyApplication> {
   const database = new SqliteDatabase(databasePath);
   const tracker = trackerWiring(database);
   // Accounts asks Listings which listings an organisation holds, over Listings' read model; Listings asks Accounts whether
   // the caller owns an organisation, over Accounts' read model. Each read model is stateless over the one database (ADR 26).
-  const accounts = accountsWiring(database, new ListingsOfOrganisations(new SqliteListingQueries(database)));
+  const accounts = accountsWiring(
+    database,
+    new ListingsOfOrganisations(new SqliteListingQueries(database)),
+    adminEmails,
+  );
   const listings = listingsWiring(
     database,
     new AccountsHosts(accounts.accountQueries),
@@ -134,6 +144,8 @@ export async function createApplication({
     database,
     new PaymentsAccountsHosts(accounts.accountQueries),
     new ListingsActors(listings.listingQueries, accounts.organisationQueries),
+    // Reconciliation asks whether the caller is an administrator, which Accounts decides from ADMIN_EMAILS (ADR 41).
+    new AccountsAdministrators(accounts.accountQueries),
     paymentProviderUrl ? new HttpPaymentProvider(paymentProviderUrl, paymentProviderKey) : new NoPaymentProvider(),
     paymentWebhookSecret,
   );
@@ -169,6 +181,7 @@ export async function createApplication({
     .registerRoutes('/', payoutRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', statementRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', paymentRoutes, { paymentsModule: payments.module })
+    .registerRoutes('/', reconciliationRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', webhookRoutes, { webhookSignatures: payments.webhookSignatures });
 
   if (!Number.isInteger(jobsIntervalSeconds) || jobsIntervalSeconds < 1) {

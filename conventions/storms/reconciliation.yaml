@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: reconciliation
 intent: An administrator compares the provider's transactions with OpenStay's, by day.
-done: false
+done: true
 hotSpots:
 - question: Who is an administrator?
   decision: Accounts decides from ADMIN_EMAILS; Payments asks through a port it owns (U6).
