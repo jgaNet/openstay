@@ -1,5 +1,28 @@
 import type { DatabaseSync } from 'node:sqlite';
+import type { Dispute } from './dispute';
 import type { Payment, PaymentStatus } from './payment';
+
+interface DisputeRow {
+  id: string;
+  payment_id: string;
+  booking_id: string;
+  amount: number;
+  status: Dispute['status'];
+  created_at: string;
+  closed_at: string | null;
+}
+
+function toDispute(row: DisputeRow): Dispute {
+  const dispute: Dispute = {
+    id: row.id,
+    paymentId: row.payment_id,
+    bookingId: row.booking_id,
+    amount: row.amount,
+    status: row.status,
+    createdAt: row.created_at,
+  };
+  return row.closed_at === null ? dispute : { ...dispute, closedAt: row.closed_at };
+}
 
 interface PaymentRow {
   id: string;
@@ -99,6 +122,48 @@ export class PaymentStore {
         "UPDATE payments SET status = 'failed', action_url = NULL WHERE id = ? AND status IN ('requires_payment', 'requires_action')",
       )
       .run(id);
+  }
+
+  /**
+   * The disputes of a booking's payments, the oldest first. A dispute the provider closed before it was seen open is listed
+   * too, with its outcome.
+   */
+  disputesOf(bookingId: string): Dispute[] {
+    const rows = this.db
+      .prepare('SELECT * FROM disputes WHERE booking_id = ? ORDER BY rowid ASC')
+      .all(bookingId) as unknown as DisputeRow[];
+    return rows.map(toDispute);
+  }
+
+  /**
+   * The provider says a dispute of the payment `paymentId`, of `amount` cents, was created, at `at`. It is kept open. A
+   * dispute kept already, by its id, is kept as it is, so a dispute closed is never opened again. An unknown payment
+   * changes nothing.
+   */
+  openDispute(id: string, paymentId: string, amount: number, at: string): void {
+    this.db
+      .prepare(
+        "INSERT OR IGNORE INTO disputes (id, payment_id, booking_id, amount, status, created_at) SELECT ?, payments.id, payments.booking_id, ?, 'open', ? FROM payments WHERE payments.id = ?",
+      )
+      .run(id, amount, at, paymentId);
+  }
+
+  /**
+   * The provider says the dispute `id` closed, `won` or `lost`, at `at`. Closing is final: a dispute already closed keeps its
+   * outcome. A dispute the provider closes before it was seen open is kept closed, if its payment is known; an unknown
+   * payment changes nothing.
+   */
+  closeDispute(id: string, paymentId: string, amount: number, outcome: 'won' | 'lost', at: string): void {
+    const result = this.db
+      .prepare("UPDATE disputes SET status = ?, closed_at = ? WHERE id = ? AND status = 'open'")
+      .run(outcome, at, id);
+    if (Number(result.changes) === 0) {
+      this.db
+        .prepare(
+          'INSERT OR IGNORE INTO disputes (id, payment_id, booking_id, amount, status, created_at, closed_at) SELECT ?, payments.id, payments.booking_id, ?, ?, ?, ? FROM payments WHERE payments.id = ?',
+        )
+        .run(id, amount, outcome, at, at, paymentId);
+    }
   }
 
   /** Whether the host declared the booking `bookingId` paid directly. */

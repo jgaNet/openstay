@@ -1,4 +1,5 @@
 import type { Booking } from '../bookings/booking';
+import type { Dispute } from './dispute';
 
 /**
  * Where a payment stands: `requires_payment` while the traveller may still pay it at the provider, `requires_action` while
@@ -29,7 +30,8 @@ export interface Payment {
  * until paid, then the provider's fee for the payment that succeeded. `verified` is true only when the provider said a
  * payment succeeded: `paid`, never `declared`. `refunded` is the amount the provider has refunded so far, 0 until
  * something is. `dueBy` is the time the booking owes its payment by: it is shown while the payment is still owed, on a
- * confirmed or lapsed booking, and not once it is paid or declared.
+ * confirmed or lapsed booking, and not once it is paid or declared. `disputed` is true while a dispute of the payment is
+ * open, and `dispute` shows how the last closed one ended, once one is closed.
  */
 export interface BookingPayment {
   readonly status: 'due' | 'pending' | 'requires_action' | 'paid' | 'declared';
@@ -37,6 +39,9 @@ export interface BookingPayment {
   readonly fee: number;
   readonly verified: boolean;
   readonly refunded: number;
+  readonly disputed: boolean;
+  /** How the last closed dispute of the payment ended. Only once one is closed. */
+  readonly dispute?: { readonly outcome: 'won' | 'lost' };
   /** Where the traveller acts. Only while the payment requires action. */
   readonly actionUrl?: string;
   /** The payment deadline. Only while the payment is owed, on a confirmed or lapsed booking. */
@@ -45,11 +50,12 @@ export interface BookingPayment {
 
 /**
  * The payment of `booking`, given its `payments`, the oldest first, the time it is `dueBy` (see the booking store), the
- * `refunded` amount so far, and whether its host declared it paid directly (`declaredPaid`). A booking confirmed at once,
- * or a request once accepted, owes its total; a waiting, declined or expired request owes nothing yet, so it has none. A
- * paid booking shows the fee of the payment that succeeded. A payment that requires action shows the page the traveller
- * acts at. A declared booking shows `declared`, even once cancelled, as its host declared it before. A cancelled booking
- * has a payment only if one was made before it was cancelled, and a lapsed booking only if one was made before it lapsed.
+ * `refunded` amount so far, whether its host declared it paid directly (`declaredPaid`), and its `disputes`. A booking
+ * confirmed at once, or a request once accepted, owes its total; a waiting, declined or expired request owes nothing yet,
+ * so it has none. A paid booking shows the fee of the payment that succeeded. A payment that requires action shows the
+ * page the traveller acts at. A declared booking shows `declared`, even once cancelled, as its host declared it before. A
+ * cancelled booking has a payment only if one was made before it was cancelled, and a lapsed booking only if one was made
+ * before it lapsed. A disputed payment stays `paid`: a dispute shows as `disputed`, and as the outcome of the last one closed.
  */
 export function bookingPaymentOf(
   booking: Booking,
@@ -57,23 +63,47 @@ export function bookingPaymentOf(
   dueBy?: string,
   refunded = 0,
   declaredPaid = false,
+  disputes: readonly Dispute[] = [],
 ): BookingPayment | null {
   const payment = paymentStateOf(booking, payments, declaredPaid);
   if (payment === null) {
     return null;
   }
-  const withRefunds = { ...payment, verified: payment.status === 'paid', refunded };
+  const withRefunds = {
+    ...payment,
+    verified: payment.status === 'paid',
+    refunded,
+    ...disputeViewOf(disputes),
+  };
   if (payment.status === 'paid' || payment.status === 'declared' || dueBy === undefined) {
     return withRefunds;
   }
   return { ...withRefunds, dueBy };
 }
 
+/**
+ * Whether a dispute is open, and the outcome of the last one closed: the one closed latest, or the later of two closed at
+ * the same time. A dispute with no outcome yet shows no `dispute`.
+ */
+function disputeViewOf(disputes: readonly Dispute[]): { disputed: boolean; dispute?: { outcome: 'won' | 'lost' } } {
+  const disputed = disputes.some(dispute => dispute.status === 'open');
+  let last: Dispute | undefined;
+  for (const dispute of disputes) {
+    if (dispute.status !== 'open' && (last === undefined || (dispute.closedAt ?? '') >= (last.closedAt ?? ''))) {
+      last = dispute;
+    }
+  }
+  if (last === undefined || last.status === 'open') {
+    return { disputed };
+  }
+  return { disputed, dispute: { outcome: last.status } };
+}
+
 function paymentStateOf(
   booking: Booking,
   payments: readonly Payment[],
   declaredPaid: boolean,
-): Omit<BookingPayment, 'refunded' | 'verified'> | null {
+): Omit<BookingPayment, 'refunded' | 'verified' | 'disputed' | 'dispute'> | null {
   const paid = payments.find(payment => payment.status === 'succeeded');
   if (paid) {
     return { status: 'paid', amount: booking.total, fee: paid.fee ?? 0 };

@@ -149,6 +149,7 @@ describe('bookings', () => {
           amount: quote.total,
           fee: 0,
           verified: false,
+          disputed: false,
           refunded: 0,
           dueBy: expect.any(String),
         },

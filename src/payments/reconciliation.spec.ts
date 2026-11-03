@@ -191,7 +191,7 @@ describe('reconciliation through the API', () => {
    * An instant booking of the traveller's at `by`'s listing, checking in today, paid through the provider and settled with
    * `FEE` as its fee.
    */
-  async function booking(by: { token: string } = host): Promise<{ id: string; total: number }> {
+  async function booking(by: { token: string } = host): Promise<{ id: string; total: number; paymentId: string }> {
     const id = (await send('POST', '/listings', description, by.token)).body.id;
     await send('PUT', `/listings/${id}/booking-mode`, { mode: 'instant' }, by.token);
     await send('POST', `/listings/${id}/publish`, undefined, by.token);
@@ -208,7 +208,7 @@ describe('reconciliation through the API', () => {
     expect(paid.status).toBe(201);
     expect(await deliver('payment.succeeded', { id: paid.body.paymentId, fee: FEE })).toBe(204);
     const total = (await send('GET', `/bookings/${bookingId}`, undefined, traveller.token)).body.total;
-    return { id: bookingId, total };
+    return { id: bookingId, total, paymentId: paid.body.paymentId };
   }
 
   it('answers 401 to a stranger, 403 to a host and a traveller, and 200 to an administrator', async () => {
@@ -270,6 +270,24 @@ describe('reconciliation through the API', () => {
         { type: 'dispute', reference: id, provider: -500, openstay: null },
       ]),
     );
+  });
+
+  it('matches a dispute the provider closed as lost with the same dispute on the day it was closed', async () => {
+    const { id, total, paymentId } = await booking();
+    expect(await deliver('dispute.created', { id: 'dp_1', payment: paymentId, amount: total })).toBe(204);
+    expect(await deliver('dispute.closed', { id: 'dp_1', payment: paymentId, amount: total, outcome: 'lost' })).toBe(
+      204,
+    );
+    const today = dayFromToday(0);
+    provider.list(today, [
+      { id: 'tx_1', type: 'charge', amount: total, reference: id },
+      { id: 'tx_2', type: 'fee', amount: -FEE, reference: id },
+      { id: 'tx_3', type: 'dispute', amount: -total, reference: id },
+    ]);
+
+    const { body } = await reconciliation(today);
+
+    expect(body).toEqual({ date: today, matched: 3, mismatches: [] });
   });
 
   it('compares a day only with the movements of that day, and the provider’s listing of it', async () => {

@@ -68,7 +68,8 @@ export class PayoutStore {
   /**
    * The bookings that may be paid out, the oldest first: confirmed or cancelled, paid at least once, of a host whose payout
    * account is enabled, and with no payout of theirs pending or paid. A lapsed booking is never one: its payment is refunded
-   * in full.
+   * in full. Nor is one with a dispute open, which is held until it closes, or one with a dispute lost, which is paid nothing
+   * more: a dispute won leaves it one as before.
    */
   candidates(): PayoutCandidate[] {
     const rows = this.db
@@ -83,6 +84,7 @@ export class PayoutStore {
          WHERE bookings.status IN ('confirmed', 'cancelled')
            AND EXISTS (SELECT 1 FROM payments WHERE payments.booking_id = bookings.id AND payments.status = 'succeeded')
            AND NOT EXISTS (SELECT 1 FROM payouts WHERE payouts.booking_id = bookings.id AND payouts.status IN ('pending', 'paid'))
+           AND NOT EXISTS (SELECT 1 FROM disputes WHERE disputes.booking_id = bookings.id AND disputes.status IN ('open', 'lost'))
          ORDER BY bookings.rowid`,
       )
       .all() as unknown as CandidateRow[];

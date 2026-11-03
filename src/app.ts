@@ -71,7 +71,8 @@ export interface Application {
  * is accepted. A confirmed booking is paid within `paymentTtlSeconds` seconds of its confirmation (`PAYMENT_TTL_SECONDS`,
  * or 3600), or it lapses. Money owed back, for a late payment of a lapsed booking or for a cancelled booking, is refunded
  * through the provider. A host is paid what their stay earned them, through the provider, once its check-in has begun:
- * see the payout job. Work nobody asks for (lapses, refunds and payouts) runs at once when the server starts and then every
+ * see the payout job. A booking whose payment is disputed is not paid while the dispute is open, nor once it is lost, and
+ * a lost dispute is taken from the host's statement. Work nobody asks for (lapses, refunds and payouts) runs at once when the server starts and then every
  * `jobsIntervalSeconds` seconds (`JOBS_INTERVAL_SECONDS`, or 60); `Application.runJobs` runs it now. The administrators are
  * the accounts whose email is in `adminEmails` (`ADMIN_EMAILS`, a comma-separated list); only they reconcile a day's money
  * with the provider's transactions.

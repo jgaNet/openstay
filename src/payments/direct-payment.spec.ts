@@ -275,7 +275,14 @@ describe('a payment declared paid by its host', () => {
 
     expect(declared.status).toBe(200);
     expect(declared.body).toMatchObject({ id, status: 'confirmed' });
-    expect(declared.body.payment).toEqual({ status: 'declared', amount: total, fee: 0, verified: false, refunded: 0 });
+    expect(declared.body.payment).toEqual({
+      status: 'declared',
+      amount: total,
+      fee: 0,
+      verified: false,
+      refunded: 0,
+      disputed: false,
+    });
     expect(await read(id)).toMatchObject({ payment: { status: 'declared', verified: false } });
     expect(await read(id, host.token)).toMatchObject({ payment: { status: 'declared', verified: false } });
   });

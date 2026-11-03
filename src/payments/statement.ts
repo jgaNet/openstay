@@ -1,8 +1,8 @@
 /**
  * The kinds of movement of money a statement shows: a payment of a booking (`charge`), the provider's fee for it (`fee`), a
- * refund (`refund`) and a payout to the host (`payout`).
+ * refund (`refund`), a dispute the provider closed as lost (`dispute`) and a payout to the host (`payout`).
  */
-export const MOVEMENT_TYPES = ['charge', 'fee', 'refund', 'payout'] as const;
+export const MOVEMENT_TYPES = ['charge', 'fee', 'refund', 'dispute', 'payout'] as const;
 export type MovementType = (typeof MOVEMENT_TYPES)[number];
 
 /**
@@ -22,7 +22,7 @@ export interface Statement {
   readonly balance: number;
 }
 
-const RANK: Record<MovementType, number> = { charge: 0, fee: 1, refund: 2, payout: 3 };
+const RANK: Record<MovementType, number> = { charge: 0, fee: 1, refund: 2, dispute: 3, payout: 4 };
 
 /**
  * Orders movements oldest first. Movements at the same time are grouped by booking, and within a booking a charge comes

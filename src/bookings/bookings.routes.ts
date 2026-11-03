@@ -148,6 +148,7 @@ export function seenBy(
     bookings.dueBy(booking),
     bookings.refundedOf(booking.id),
     payments.isDeclared(booking.id),
+    payments.disputesOf(booking.id),
   );
   return contact === undefined ? { ...booking, payment } : { ...booking, contact, payment };
 }

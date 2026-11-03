@@ -223,6 +223,7 @@ describe('paying a booking', () => {
       amount: booking.total,
       fee: 0,
       verified: false,
+      disputed: false,
       refunded: 0,
       dueBy: expect.any(String),
     });
@@ -252,6 +253,7 @@ describe('paying a booking', () => {
       amount: total,
       fee: 0,
       verified: false,
+      disputed: false,
       refunded: 0,
       dueBy: expect.any(String),
     });
@@ -284,7 +286,14 @@ describe('paying a booking', () => {
 
     expect((await deliver(event('payment.succeeded', paymentData(paid.body.paymentId, 287)))).status).toBe(204);
     const booking = (await read(id)).body;
-    expect(booking.payment).toEqual({ status: 'paid', amount: booking.total, fee: 287, verified: true, refunded: 0 });
+    expect(booking.payment).toEqual({
+      status: 'paid',
+      amount: booking.total,
+      fee: 287,
+      verified: true,
+      refunded: 0,
+      disputed: false,
+    });
     expect(booking.status).toBe('confirmed');
   });
 
@@ -470,6 +479,7 @@ describe('paying a booking', () => {
         amount: booking.total,
         fee: 0,
         verified: false,
+        disputed: false,
         refunded: 0,
         actionUrl: actionPage(paid.body.paymentId),
         dueBy: expect.any(String),
@@ -488,7 +498,14 @@ describe('paying a booking', () => {
 
       await deliver(event('payment.succeeded', paymentData(paid.body.paymentId, 310)));
       const booking = (await read(id)).body;
-      expect(booking.payment).toEqual({ status: 'paid', amount: booking.total, fee: 310, verified: true, refunded: 0 });
+      expect(booking.payment).toEqual({
+        status: 'paid',
+        amount: booking.total,
+        fee: 310,
+        verified: true,
+        refunded: 0,
+        disputed: false,
+      });
     });
 
     it('is due again when the provider says the payment failed after action, and a new payment is made', async () => {
@@ -531,6 +548,7 @@ describe('paying a booking', () => {
         amount: (await read(id)).body.total,
         fee: 0,
         verified: false,
+        disputed: false,
         refunded: 0,
         dueBy: expect.any(String),
       });
@@ -554,7 +572,14 @@ describe('paying a booking', () => {
       await requiresAction(paid.body.paymentId);
 
       const booking = (await read(id)).body;
-      expect(booking.payment).toEqual({ status: 'paid', amount: booking.total, fee: 300, verified: true, refunded: 0 });
+      expect(booking.payment).toEqual({
+        status: 'paid',
+        amount: booking.total,
+        fee: 300,
+        verified: true,
+        refunded: 0,
+        disputed: false,
+      });
     });
 
     it('keeps the dates of a booking whose payment requires action', async () => {
@@ -683,6 +708,7 @@ describe('webhooks as they come', () => {
       amount: (await read(id)).body.total,
       fee: 300,
       verified: true,
+      disputed: false,
       refunded: 0,
     });
   });

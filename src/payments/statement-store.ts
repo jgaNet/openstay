@@ -7,8 +7,9 @@ export class StatementStore {
 
   /**
    * The movements of money of the bookings `hostId` hosts, on the days before `to` (`YYYY-MM-DD`), in no order. Only what the
-   * provider has settled counts: a payment that succeeded (its charge and its fee), a refund that succeeded, and a payout that
-   * was paid. Each is at the time the provider settled it. A pending or failed refund or payout is not one.
+   * provider has settled counts: a payment that succeeded (its charge and its fee), a refund that succeeded, a dispute closed
+   * as lost, and a payout that was paid. Each is at the time the provider settled it. A pending or failed refund or payout,
+   * and a dispute open or won, is not one.
    */
   movementsOf(hostId: string, to: string): Movement[] {
     const rows = this.db
@@ -25,11 +26,15 @@ export class StatementStore {
            FROM refunds JOIN bookings ON bookings.id = refunds.booking_id
            WHERE bookings.host_id = ? AND refunds.status = 'succeeded' AND substr(refunds.succeeded_at, 1, 10) < ?
          UNION ALL
+         SELECT disputes.closed_at, 'dispute', disputes.booking_id, -disputes.amount
+           FROM disputes JOIN bookings ON bookings.id = disputes.booking_id
+           WHERE bookings.host_id = ? AND disputes.status = 'lost' AND substr(disputes.closed_at, 1, 10) < ?
+         UNION ALL
          SELECT payouts.paid_at, 'payout', payouts.booking_id, -payouts.amount
            FROM payouts
            WHERE payouts.host_id = ? AND payouts.status = 'paid' AND substr(payouts.paid_at, 1, 10) < ?`,
       )
-      .all(hostId, to, hostId, to, hostId, to, hostId, to) as unknown as {
+      .all(hostId, to, hostId, to, hostId, to, hostId, to, hostId, to) as unknown as {
       at: string;
       type: MovementType;
       booking_id: string;
@@ -54,10 +59,13 @@ export class StatementStore {
          SELECT refunds.succeeded_at, 'refund', refunds.booking_id, -refunds.amount
            FROM refunds WHERE refunds.status = 'succeeded' AND substr(refunds.succeeded_at, 1, 10) = ?
          UNION ALL
+         SELECT disputes.closed_at, 'dispute', disputes.booking_id, -disputes.amount
+           FROM disputes WHERE disputes.status = 'lost' AND substr(disputes.closed_at, 1, 10) = ?
+         UNION ALL
          SELECT payouts.paid_at, 'payout', payouts.booking_id, -payouts.amount
            FROM payouts WHERE payouts.status = 'paid' AND substr(payouts.paid_at, 1, 10) = ?`,
       )
-      .all(day, day, day, day) as unknown as {
+      .all(day, day, day, day, day) as unknown as {
       at: string;
       type: MovementType;
       booking_id: string;

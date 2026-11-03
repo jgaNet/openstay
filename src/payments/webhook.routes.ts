@@ -12,8 +12,9 @@ type Reading = { kind: 'change'; change: () => void } | { kind: 'refused'; reaso
 
 /**
  * Reads the change `type` with `data` makes. Only the events OpenStay acts on make one: an account's enabling or
- * disabling, a payment's requires action, success or failure, a refund's success or failure, and a payout's being paid or
- * failing. The change is made only once it is recorded (see the webhook route), so reading it changes nothing.
+ * disabling, a payment's requires action, success or failure, a refund's success or failure, a payout's being paid or
+ * failing, and a dispute's being created or closed. The change is made only once it is recorded (see the webhook route), so
+ * reading it changes nothing.
  */
 function readEvent(
   type: string,
@@ -57,6 +58,35 @@ function readEvent(
           : refunds.markFailed(refund),
     };
   }
+  if (type === 'dispute.created' || type === 'dispute.closed') {
+    const dispute = data.id;
+    const payment = data.payment;
+    const amount = data.amount;
+    if (typeof dispute !== 'string') {
+      return { kind: 'refused', reason: 'the dispute event names no dispute' };
+    }
+    if (typeof payment !== 'string') {
+      return { kind: 'refused', reason: 'the dispute event names no payment' };
+    }
+    // The disputed amount is the provider's, to the cent: an amount that is not a whole number of cents is not recorded.
+    if (typeof amount !== 'number' || !Number.isInteger(amount) || amount <= 0) {
+      return { kind: 'refused', reason: 'the disputed amount must be a whole number of cents, more than 0' };
+    }
+    if (type === 'dispute.created') {
+      return {
+        kind: 'change',
+        change: () => payments.openDispute(dispute, payment, amount, new Date().toISOString()),
+      };
+    }
+    const outcome = data.outcome;
+    if (outcome !== 'won' && outcome !== 'lost') {
+      return { kind: 'refused', reason: 'the dispute outcome must be won or lost' };
+    }
+    return {
+      kind: 'change',
+      change: () => payments.closeDispute(dispute, payment, amount, outcome, new Date().toISOString()),
+    };
+  }
   if (type !== 'payment.requires_action' && type !== 'payment.succeeded' && type !== 'payment.failed') {
     return { kind: 'none' };
   }
@@ -87,8 +117,9 @@ function readEvent(
  * Registers the payment provider's webhook on `api`, which is already under the API prefix. A webhook is refused with 400
  * and changes nothing unless its signature is valid under `secret` and it is recent. A valid one is answered 2xx, whether
  * it changes anything or not, except one that cannot be read: it names no event, a payment event names no payment, its
- * fee is not a whole number of cents, or it requires action with no action URL, a refund event names no refund, and a
- * payout event names no payout.
+ * fee is not a whole number of cents, or it requires action with no action URL, a refund event names no refund, a payout
+ * event names no payout, a dispute event names no dispute or no payment, its amount is not a whole number of cents more
+ * than 0, or a closed dispute's outcome is neither `won` nor `lost`.
  *
  * An event is handled once: its id is recorded in the same transaction as its change, so a delivery of it again, whether
  * the provider repeats it or it arrives after a crash while it was handled, changes nothing. The payment moves forward

@@ -17,7 +17,7 @@ export function checkInBegun(checkIn: string, now: Date): boolean {
  * Asks the provider to pay each host what their paid bookings earned them, once the booking's check-in date has begun in
  * UTC. What is due is the booking's total, less the provider's fee for its payment, less what was refunded of it. A
  * booking is held while a refund of it is still to settle (see the refund store), so that what is refunded is known, and
- * a booking whose due amount is nothing is not paid. The payout is asked for with the booking's id as the reference, and
+ * while a dispute of it is open or lost (see the payout store), and a booking whose due amount is nothing is not paid. The payout is asked for with the booking's id as the reference, and
  * with the key `payout:<booking>`, so the provider opens one payout however many times it is asked, even after a crash
  * before its answer was kept. A payout the provider refuses, such as to an account that is not enabled, is asked again on
  * the next run. A payout that failed is owed again, and asked with a key of its own.

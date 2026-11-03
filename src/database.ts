@@ -308,6 +308,18 @@ export function openDatabase(path: string): DatabaseSync {
       declared_by TEXT NOT NULL REFERENCES accounts(id),
       declared_at TEXT NOT NULL
     );
+    -- A dispute of a payment the traveller's bank took back, under the provider's id. It is open until the provider says it
+    -- closed, won or lost, and both are final. A lost one takes its amount from the host, and the booking is not paid out.
+    CREATE TABLE IF NOT EXISTS disputes (
+      id TEXT PRIMARY KEY,
+      payment_id TEXT NOT NULL REFERENCES payments(id),
+      booking_id TEXT NOT NULL REFERENCES bookings(id),
+      amount INTEGER NOT NULL,
+      status TEXT NOT NULL CHECK (status IN ('open', 'won', 'lost')),
+      created_at TEXT NOT NULL,
+      closed_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS disputes_by_booking ON disputes (booking_id);
   `);
   // A payments table made before strong authentication refuses the status `requires_action`, and its check cannot be
   // changed in place: it is made again with the check and the action column, and its rows are copied across. Foreign keys
