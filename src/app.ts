@@ -26,6 +26,8 @@ import { registerFavouriteRoutes } from './favourites/favourites.routes';
 import { HoldStore } from './holds/hold-store';
 import { registerHoldRoutes } from './holds/holds.routes';
 import { registerHostRoutes } from './hosts/hosts.routes';
+import { TouristTaxStore } from './hosts/tourist-tax-store';
+import { registerTouristTaxRoutes } from './hosts/tourist-tax.routes';
 import { OrganisationStore } from './organisations/organisation-store';
 import { registerOrganisationRoutes } from './organisations/organisations.routes';
 import { NoticeSender } from './notices/notice-sender';
@@ -144,6 +146,7 @@ export async function createApplication({
   const refunds = new RefundStore(db);
   const payoutRecords = new PayoutStore(db);
   const statements = new StatementStore(db);
+  const touristTaxes = new TouristTaxStore(db);
   const provider =
     paymentProviderUrl === undefined || paymentProviderKey === undefined
       ? undefined
@@ -194,6 +197,7 @@ export async function createApplication({
       registerPayoutAccountRoutes(api, payouts, provider, accounts);
       registerPayoutRoutes(api, payoutRecords, accounts);
       registerStatementRoutes(api, statements, accounts);
+      registerTouristTaxRoutes(api, touristTaxes, accounts);
       registerReconciliationRoutes(api, parseAdminEmails(adminEmails), statements, accounts, provider);
       await registerPaymentWebhookRoutes(
         api,
