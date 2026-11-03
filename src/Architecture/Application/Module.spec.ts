@@ -33,15 +33,15 @@ describe('Module', () => {
     queries: [count],
   });
 
-  it('finds a command handler by its class', () => {
+  it('finds a command handler by its class', async () => {
     expect(module.getCommand(GreetHandler)).toBe(greet);
   });
 
-  it('finds a query handler by its class', () => {
+  it('finds a query handler by its class', async () => {
     expect(module.getQuery(CountGreetings)).toBe(count);
   });
 
-  it('names what is missing', () => {
+  it('names what is missing', async () => {
     class Bow extends CommandHandler<Wave> {
       async execute(): Promise<IResult> {
         return Result.ok();

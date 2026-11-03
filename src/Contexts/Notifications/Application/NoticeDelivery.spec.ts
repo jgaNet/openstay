@@ -3,13 +3,14 @@ import { expect } from '@jest/globals';
 
 import { ExecutionContext } from '@Architecture/Application';
 import { InMemoryEventBus } from '@Architecture/Infrastructure/EventBus/InMemoryEventBus';
-import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
-import { SqliteUnitOfWork } from '@Architecture/Infrastructure/Sqlite/SqliteUnitOfWork';
+import { openEphemeralDatabase } from '@Architecture/Infrastructure/Postgres/ephemeral';
+import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
+import { PostgresUnitOfWork } from '@Architecture/Infrastructure/Postgres/PostgresUnitOfWork';
 
 import { INoticeService, NoticeToSend } from '@Contexts/Notifications/Application/Ports/INoticeService';
 import { NoticeDelivery } from '@Contexts/Notifications/Application/NoticeDelivery';
 import { NoticeOwing } from '@Contexts/Notifications/Domain/Notice/NoticeOwing';
-import { SqliteNotices } from '@Contexts/Notifications/Infrastructure/SqliteNotices';
+import { PostgresNotices } from '@Contexts/Notifications/Infrastructure/PostgresNotices';
 
 /** A service that answers each offer with the next answer of the script, and accepts once the script is spent. */
 class ScriptedService implements INoticeService {
@@ -26,8 +27,8 @@ class ScriptedService implements INoticeService {
 const booking = { kind: 'booking-confirmed' as const, hostId: 'host-1', bookingId: 'booking-1' };
 
 describe('a booking owes its host one notice, offered until the service accepts it', () => {
-  let database: SqliteDatabase;
-  let notices: SqliteNotices;
+  let database: PostgresDatabase;
+  let notices: PostgresNotices;
   let owing: NoticeOwing;
   let bus: InMemoryEventBus;
 
@@ -36,14 +37,15 @@ describe('a booking owes its host one notice, offered until the service accepts 
       traceId: 'notices',
       auth: {},
       eventBus: bus,
-      unitOfWork: new SqliteUnitOfWork(database),
+      unitOfWork: new PostgresUnitOfWork(database),
     });
 
-  beforeEach(() => {
-    database = new SqliteDatabase(':memory:');
-    notices = new SqliteNotices(database);
+  beforeEach(async () => {
+    database = await openEphemeralDatabase();
+    notices = new PostgresNotices(database);
     owing = new NoticeOwing(notices);
     bus = new InMemoryEventBus({ eventEmitter: new EventEmitter() });
+    await database.migrate();
   });
 
   afterEach(() => database.close());

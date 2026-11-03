@@ -1,5 +1,5 @@
 import { Module } from '@Architecture/Application';
-import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
+import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
 import { AcceptBookingRequestCommandEvent } from '@Contexts/Booking/Application/Commands/AcceptBookingRequest/AcceptBookingRequestCommandEvent';
 import { AcceptBookingRequestCommandHandler } from '@Contexts/Booking/Application/Commands/AcceptBookingRequest/AcceptBookingRequestCommandHandler';
@@ -22,8 +22,8 @@ import { HoldNightsCommandHandler } from '@Contexts/Booking/Application/Commands
 import { ReleaseHoldCommandEvent } from '@Contexts/Booking/Application/Commands/ReleaseHold/ReleaseHoldCommandEvent';
 import { ReleaseHoldCommandHandler } from '@Contexts/Booking/Application/Commands/ReleaseHold/ReleaseHoldCommandHandler';
 import { GetMyHoldsQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyHolds/GetMyHoldsQueryHandler';
-import { SqliteHoldQueries } from '@Contexts/Booking/Infrastructure/SqliteHoldQueries';
-import { SqliteHolds } from '@Contexts/Booking/Infrastructure/SqliteHolds';
+import { PostgresHoldQueries } from '@Contexts/Booking/Infrastructure/PostgresHoldQueries';
+import { PostgresHolds } from '@Contexts/Booking/Infrastructure/PostgresHolds';
 import { QuoteStayCommandEvent } from '@Contexts/Booking/Application/Commands/QuoteStay/QuoteStayCommandEvent';
 import { QuoteStayCommandHandler } from '@Contexts/Booking/Application/Commands/QuoteStay/QuoteStayCommandHandler';
 import { UnblockNightsCommandEvent } from '@Contexts/Booking/Application/Commands/UnblockNights/UnblockNightsCommandEvent';
@@ -67,12 +67,12 @@ import { GetQuoteQueryHandler } from '@Contexts/Booking/Application/Queries/GetQ
 import { GetMyQuotesQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyQuotes/GetMyQuotesQueryHandler';
 import { GetBookingConditionsQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingConditions/GetBookingConditionsQueryHandler';
 import { SearchListingsQueryHandler } from '@Contexts/Booking/Application/Queries/SearchListings/SearchListingsQueryHandler';
-import { SqliteBookingQueries } from '@Contexts/Booking/Infrastructure/SqliteBookingQueries';
-import { SqliteBookings } from '@Contexts/Booking/Infrastructure/SqliteBookings';
+import { PostgresBookingQueries } from '@Contexts/Booking/Infrastructure/PostgresBookingQueries';
+import { PostgresBookings } from '@Contexts/Booking/Infrastructure/PostgresBookings';
 import { CalendarsOfListings } from '@Contexts/Booking/Infrastructure/CalendarsOfListings';
-import { SqliteListingCalendars } from '@Contexts/Booking/Infrastructure/SqliteListingCalendars';
-import { SqliteQuoteQueries } from '@Contexts/Booking/Infrastructure/SqliteQuoteQueries';
-import { SqliteQuotes } from '@Contexts/Booking/Infrastructure/SqliteQuotes';
+import { PostgresListingCalendars } from '@Contexts/Booking/Infrastructure/PostgresListingCalendars';
+import { PostgresQuoteQueries } from '@Contexts/Booking/Infrastructure/PostgresQuoteQueries';
+import { PostgresQuotes } from '@Contexts/Booking/Infrastructure/PostgresQuotes';
 
 /**
  * The Booking context, wired to the database the application keeps its state in, to the terms of the listings it asks
@@ -95,7 +95,7 @@ import { SqliteQuotes } from '@Contexts/Booking/Infrastructure/SqliteQuotes';
  * a host is asked of Accounts through `hosts`, and the listings come through `listingTerms` (docs/adr/0024-a-host-reads-the-bookings-and-occupancy-of-their-listings.md).
  */
 export function bookingWiring(
-  database: SqliteDatabase,
+  database: PostgresDatabase,
   listingTerms: IListingTerms,
   travellers: ITravellers,
   contacts: IContactDetails,
@@ -122,12 +122,12 @@ export function bookingWiring(
     throw new Error('PAYMENT_TTL_SECONDS is a whole number of seconds, 1 or more');
   }
 
-  const calendars = new SqliteListingCalendars(database);
-  const holds = new SqliteHolds(database);
-  const quotes = new SqliteQuotes(database);
-  const bookings = new SqliteBookings(database);
-  const bookingQueries = new SqliteBookingQueries(database);
-  const quoteQueries = new SqliteQuoteQueries(database);
+  const calendars = new PostgresListingCalendars(database);
+  const holds = new PostgresHolds(database);
+  const quotes = new PostgresQuotes(database);
+  const bookings = new PostgresBookings(database);
+  const bookingQueries = new PostgresBookingQueries(database);
+  const quoteQueries = new PostgresQuoteQueries(database);
 
   return new Module({
     name: 'Booking',
@@ -243,7 +243,7 @@ export function bookingWiring(
       new GetBookingConditionsQueryHandler(bookingQueries, listingTerms, collaborators),
       new GetMyBookingsQueryHandler(bookingQueries),
       new GetListingBookingsQueryHandler(bookingQueries, listingTerms, collaborators),
-      new GetMyHoldsQueryHandler(new SqliteHoldQueries(database)),
+      new GetMyHoldsQueryHandler(new PostgresHoldQueries(database)),
       new GetHostBookingsQueryHandler(bookingQueries, hosts),
       new GetHostOccupancyQueryHandler(listingTerms, calendars, hosts),
     ],

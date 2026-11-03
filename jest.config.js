@@ -22,6 +22,8 @@ export default {
     '^.+\\.ts$': ['ts-jest', { useESM: true, tsconfig: './tsconfig.test.json' }],
   },
   testMatch: ['**/?(*.)+(spec|test).[jt]s?(x)'],
+  // Drops the test databases of the run once every file has finished (jest.teardown.ts).
+  globalTeardown: '<rootDir>/jest.teardown.ts',
   // The end-to-end suites boot the whole application (bcrypt seed included) in beforeAll.
   testTimeout: 20000,
   moduleNameMapper: pathsToModuleNameMapper(tsconfig.compilerOptions.paths),

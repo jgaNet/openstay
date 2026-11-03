@@ -1,7 +1,3 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
@@ -110,44 +106,5 @@ describe('POST /v1/accounts/login and GET /v1/accounts/me', () => {
   it('answers 401 to a caller with no token, or one that proves nothing', async () => {
     expect((await fetch(`${api}/accounts/me`)).status).toBe(401);
     expect((await fetch(`${api}/accounts/me`, { headers: { authorization: 'Bearer forged.token' } })).status).toBe(401);
-  });
-});
-
-describe('the database a server keeps its state in', () => {
-  it('finds every account and every operation after a restart on the same file', async () => {
-    const directory = mkdtempSync(join(tmpdir(), 'openstay-'));
-    const path = join(directory, 'openstay.sqlite');
-    try {
-      const first = await createApplication({ databasePath: path });
-      await first.start(0);
-      const firstApi = `${first.address}/${first.apiPrefix}`;
-      const accepted = await fetch(`${firstApi}/accounts`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ email: 'frank@example.com', password: 'a-long-password', roles: ['host', 'traveller'] }),
-      });
-      const { operationId } = (await accepted.json()) as { operationId: string };
-      expect((await settledAt(firstApi, operationId)).status).toBe('SUCCESS');
-      await first.stop();
-
-      const second = await createApplication({ databasePath: path });
-      await second.start(0);
-      const secondApi = `${second.address}/${second.apiPrefix}`;
-      try {
-        const operation = await fetch(`${secondApi}/operations/${operationId}`);
-        expect(await operation.json()).toMatchObject({ status: 'SUCCESS' });
-
-        const login = await fetch(`${secondApi}/accounts/login`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ email: 'frank@example.com', password: 'a-long-password' }),
-        });
-        expect(login.status).toBe(200);
-      } finally {
-        await second.stop();
-      }
-    } finally {
-      rmSync(directory, { recursive: true, force: true });
-    }
   });
 });

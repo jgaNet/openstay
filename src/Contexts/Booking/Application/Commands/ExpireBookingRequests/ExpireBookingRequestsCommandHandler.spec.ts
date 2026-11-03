@@ -3,7 +3,8 @@ import { jest } from '@jest/globals';
 import { EventBus } from '@Architecture/Application/EventBus';
 import { ExecutionContext } from '@Architecture/Application/ExecutionContext';
 import { Id } from '@Architecture/Domain';
-import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
+import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
+import { openEphemeralDatabase } from '@Architecture/Infrastructure/Postgres/ephemeral';
 import { InMemoryOutbox } from '@Architecture/Infrastructure/Outbox/InMemoryOutbox';
 import { InMemoryUnitOfWork } from '@Architecture/Infrastructure/UnitOfWork/InMemoryUnitOfWork';
 
@@ -11,8 +12,8 @@ import { Booking, BookedListing } from '@Contexts/Booking/Domain/Booking/Booking
 import { ListingCalendar } from '@Contexts/Booking/Domain/Calendar/ListingCalendar';
 import { Quote, QuotedListing } from '@Contexts/Booking/Domain/Quote/Quote';
 import { QuoteStay } from '@Contexts/Booking/Domain/Quote/QuoteStay';
-import { SqliteBookings } from '@Contexts/Booking/Infrastructure/SqliteBookings';
-import { SqliteListingCalendars } from '@Contexts/Booking/Infrastructure/SqliteListingCalendars';
+import { PostgresBookings } from '@Contexts/Booking/Infrastructure/PostgresBookings';
+import { PostgresListingCalendars } from '@Contexts/Booking/Infrastructure/PostgresListingCalendars';
 
 import { ExpireBookingRequestsCommandEvent } from './ExpireBookingRequestsCommandEvent';
 import { ExpireBookingRequestsCommandHandler } from './ExpireBookingRequestsCommandHandler';
@@ -71,17 +72,22 @@ function requestMadeAt(
   return { booking, nights: quote.stay.nightList };
 }
 
-let database: SqliteDatabase;
-let bookings: SqliteBookings;
-let calendars: SqliteListingCalendars;
+let database: PostgresDatabase;
+let bookings: PostgresBookings;
+let calendars: PostgresListingCalendars;
 let outbox: InMemoryOutbox;
 const eventBus = { connect: jest.fn(), publish: jest.fn(), subscribe: jest.fn() } as unknown as EventBus;
 
-beforeEach(() => {
-  database = new SqliteDatabase(':memory:');
-  bookings = new SqliteBookings(database);
-  calendars = new SqliteListingCalendars(database);
+beforeEach(async () => {
+  database = await openEphemeralDatabase();
+  bookings = new PostgresBookings(database);
+  calendars = new PostgresListingCalendars(database);
+  await database.migrate();
   outbox = new InMemoryOutbox();
+});
+
+afterEach(async () => {
+  await database.close();
 });
 
 const context = () =>

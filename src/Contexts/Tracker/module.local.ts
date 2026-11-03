@@ -2,18 +2,18 @@ import { EventEmitter } from 'events';
 
 import { Module } from '@Architecture/Application';
 import { InMemoryEventBus } from '@Architecture/Infrastructure/EventBus/InMemoryEventBus';
-import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
+import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
 import { GetOperationQueryHandler, GetOperationsQueryHandler } from '@Contexts/Tracker/Application/Queries';
-import { SqliteOperationRecords } from '@Contexts/Tracker/Infrastructure/SqliteOperationRecords';
+import { PostgresOperationRecords } from '@Contexts/Tracker/Infrastructure/PostgresOperationRecords';
 import { TrackedEventBus } from '@Contexts/Tracker/Infrastructure/TrackedEventBus';
 
 /**
  * The Tracker, wired to the database the application keeps its state in. The bus is the
  * application's: the in-process bus, decorated so that every operation is recorded.
  */
-export function trackerWiring(database: SqliteDatabase) {
-  const operationRecords = new SqliteOperationRecords(database);
+export function trackerWiring(database: PostgresDatabase) {
+  const operationRecords = new PostgresOperationRecords(database);
 
   const eventBus = new TrackedEventBus(new InMemoryEventBus({ eventEmitter: new EventEmitter() }), operationRecords);
 

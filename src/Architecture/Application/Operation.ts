@@ -20,6 +20,11 @@ export interface IOperation<T extends IEvent<unknown>, S extends OperationStatus
   success: (value?: unknown) => IOperation<T>;
   sent: () => IOperation<T>;
   /**
+   * The subscriber this delivery is for, when the message came from the bus's subscriptions: the key the
+   * unit of work's inbox records it under (ADR 24), so a subscriber that already handled the message does not again.
+   */
+  subscriber?: string;
+  /**
    * Resolves once every subscriber has finished with the message, its reaction committed or failed
    * (ADR 11), with whether every one succeeded (ADR 13). The outbox relay waits for it before it
    * marks the entry published, and marks it only when every reaction succeeded, so a crash while a

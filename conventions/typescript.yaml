@@ -43,6 +43,7 @@ libraries:
   - jose
   - bcryptjs
   - ws
+  - pg
 enforcers:
   linter: ESLint, generated from `architecture.yaml`
   check: '`yarn check:conventions`'

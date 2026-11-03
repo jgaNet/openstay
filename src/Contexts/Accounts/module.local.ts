@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 
 import { Module } from '@Architecture/Application';
-import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
+import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
 import { SignUpCommandEvent } from '@Contexts/Accounts/Application/Commands/SignUp/SignUpCommandEvent';
 import { SignUpCommandHandler } from '@Contexts/Accounts/Application/Commands/SignUp/SignUpCommandHandler';
@@ -16,10 +16,10 @@ import { GetOrganisationQueryHandler } from '@Contexts/Accounts/Application/Quer
 import { GetMyOrganisationsQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyOrganisations/GetMyOrganisationsQueryHandler';
 import { SignInQueryHandler } from '@Contexts/Accounts/Application/Queries/SignIn/SignInQueryHandler';
 import { IOrganisationListings } from '@Contexts/Accounts/Application/Ports/IOrganisationListings';
-import { SqliteAccountQueries } from '@Contexts/Accounts/Infrastructure/SqliteAccountQueries';
-import { SqliteAccounts } from '@Contexts/Accounts/Infrastructure/SqliteAccounts';
-import { SqliteOrganisationQueries } from '@Contexts/Accounts/Infrastructure/SqliteOrganisationQueries';
-import { SqliteOrganisations } from '@Contexts/Accounts/Infrastructure/SqliteOrganisations';
+import { PostgresAccountQueries } from '@Contexts/Accounts/Infrastructure/PostgresAccountQueries';
+import { PostgresAccounts } from '@Contexts/Accounts/Infrastructure/PostgresAccounts';
+import { PostgresOrganisationQueries } from '@Contexts/Accounts/Infrastructure/PostgresOrganisationQueries';
+import { PostgresOrganisations } from '@Contexts/Accounts/Infrastructure/PostgresOrganisations';
 import { ScryptPasswordHasher } from '@Contexts/Accounts/Infrastructure/ScryptPasswordHasher';
 import { HmacTokens } from '@Contexts/Accounts/Infrastructure/HmacTokens';
 import { bearerAuthenticator } from '@Contexts/Accounts/Presentation/API/REST/authenticate';
@@ -33,16 +33,16 @@ import { Administrators } from '@Contexts/Accounts/Domain/Account/Administrators
  * `administratorEmails` is ADMIN_EMAILS, the comma-separated emails of the administrators; Accounts decides who they are (ADR 41).
  */
 export function accountsWiring(
-  database: SqliteDatabase,
+  database: PostgresDatabase,
   organisationListings: IOrganisationListings,
   administratorEmails: string,
 ) {
-  const accounts = new SqliteAccounts(database);
-  const accountQueries = new SqliteAccountQueries(database, new Administrators(administratorEmails));
-  const organisations = new SqliteOrganisations(database);
-  const organisationQueries = new SqliteOrganisationQueries(database);
+  const accounts = new PostgresAccounts(database);
+  const accountQueries = new PostgresAccountQueries(database, new Administrators(administratorEmails));
+  const organisations = new PostgresOrganisations(database);
+  const organisationQueries = new PostgresOrganisationQueries(database);
   const hasher = new ScryptPasswordHasher();
-  const tokens = new HmacTokens(database.setting('accounts.token-key', () => randomBytes(32).toString('hex')));
+  const tokens = new HmacTokens(() => database.setting('accounts.token-key', () => randomBytes(32).toString('hex')));
 
   const module = new Module({
     name: 'Accounts',

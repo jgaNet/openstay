@@ -1,5 +1,7 @@
 # 2. What the application knows is kept in SQLite, and a person proves who they are with a token
 
+> Superseded by [ADR 44](0044-the-state-is-kept-in-postgresql.md): the state is kept in PostgreSQL. The tokens and the password hashing below still hold.
+
 ## Context
 
 The reference keeps everything in memory: its stores are maps, and its unit of work snapshots them to undo a

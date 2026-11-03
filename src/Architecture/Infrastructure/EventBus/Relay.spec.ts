@@ -48,20 +48,20 @@ describe('relayOutbox', () => {
   });
 
   it('keeps the fact pending while its reaction runs, and marks it published once the reaction has finished', async () => {
-    outbox.append([Stored.set({ n: 1 })]);
+    await outbox.append([Stored.set({ n: 1 })]);
 
     const relay = relayOutbox(outbox, bus, context);
     await settle();
     expect(reaction.handled).toBe(1);
-    expect(outbox.pending()).toHaveLength(1);
+    expect(await outbox.pending()).toHaveLength(1);
 
     reaction.finish();
     await relay;
-    expect(outbox.pending()).toHaveLength(0);
+    expect(await outbox.pending()).toHaveLength(0);
   });
 
   it('does not hand a fact to its reaction a second time while the first delivery is still running', async () => {
-    outbox.append([Stored.set({ n: 1 })]);
+    await outbox.append([Stored.set({ n: 1 })]);
 
     const first = relayOutbox(outbox, bus, context);
     await settle();
@@ -72,7 +72,7 @@ describe('relayOutbox', () => {
 
     reaction.finish();
     await Promise.all([first, second]);
-    expect(outbox.pending()).toHaveLength(0);
+    expect(await outbox.pending()).toHaveLength(0);
   });
 
   it('keeps a fact whose reaction failed pending, and hands it again to that subscriber only', async () => {
@@ -83,24 +83,24 @@ describe('relayOutbox', () => {
     await both.subscribe(Stored.name, refused);
     told.finish();
     refused.finish();
-    outbox.append([Stored.set({ n: 3 })]);
+    await outbox.append([Stored.set({ n: 3 })]);
 
     refused.failing = true;
     await relayOutbox(outbox, both, context);
-    expect(outbox.pending()).toHaveLength(1);
+    expect(await outbox.pending()).toHaveLength(1);
 
     refused.failing = false;
     await relayOutbox(outbox, both, context);
-    expect(outbox.pending()).toHaveLength(0);
+    expect(await outbox.pending()).toHaveLength(0);
     expect([told.handled, refused.handled]).toEqual([1, 2]);
   });
 
   it('drops a fact that nobody subscribed to once it is relayed', async () => {
     const alone = new InMemoryEventBus({ eventEmitter: new EventEmitter() });
-    outbox.append([Stored.set({ n: 2 })]);
+    await outbox.append([Stored.set({ n: 2 })]);
 
     await relayOutbox(outbox, alone, context);
-    expect(outbox.pending()).toHaveLength(0);
+    expect(await outbox.pending()).toHaveLength(0);
     expect(reaction.handled).toBe(0);
   });
 });

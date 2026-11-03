@@ -1,10 +1,8 @@
-import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer, Server } from 'node:http';
 import { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { createEphemeralUrl } from '@Architecture/Infrastructure/Postgres/ephemeral';
 
 import { createApplication } from './createApplication';
 
@@ -167,9 +165,9 @@ describe('Notifying the host', () => {
   }, 20_000);
 
   it('still owes the notice after the server is killed and started again on the same database, and accepts it under its id', async () => {
-    const databasePath = join(mkdtempSync(join(tmpdir(), 'openstay-notify-')), 'openstay.sqlite');
-    try {
-      const before = await createApplication({ notifyUrl, databasePath });
+    const databaseUrl = await createEphemeralUrl();
+    {
+      const before = await createApplication({ notifyUrl, databaseUrl });
       await before.start(0);
       api = `${before.address}/${before.apiPrefix}`;
       const host = await account('host-notify-3@example.com', ['host']);
@@ -181,7 +179,7 @@ describe('Notifying the host', () => {
       await untilOffered(bookingId, 503);
       await before.stop();
 
-      const after = await createApplication({ notifyUrl, databasePath });
+      const after = await createApplication({ notifyUrl, databaseUrl });
       await after.start(0);
       await untilAccepted(bookingId);
       await after.stop();
@@ -189,8 +187,6 @@ describe('Notifying the host', () => {
       const mine = offers.filter(offer => offer.bookingId === bookingId);
       expect(mine.map(offer => offer.answered)).toEqual([503, 202]);
       expect(new Set(mine.map(offer => offer.id)).size).toBe(1);
-    } finally {
-      rmSync(join(databasePath, '..'), { recursive: true, force: true });
     }
   }, 30_000);
 });

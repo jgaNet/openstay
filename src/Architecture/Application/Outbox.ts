@@ -28,11 +28,11 @@ export interface OutboxEntry {
 
 export interface Outbox {
   /** Stores the events with the transaction's writes, to be rolled back with them. The entries, in order. */
-  append(events: Event<unknown>[]): OutboxEntry[];
+  append(events: Event<unknown>[]): Promise<OutboxEntry[]>;
   /** What is durable and not yet published, oldest first. */
-  pending(): OutboxEntry[];
+  pending(): Promise<OutboxEntry[]>;
   /** Acknowledges a delivery: the entry will not be published again. */
-  markPublished(id: string): void;
+  markPublished(id: string): Promise<void>;
 }
 
 /**
@@ -58,14 +58,14 @@ export async function relayOutbox(
   context: ExecutionContext,
 ): Promise<OutboxEntry[]> {
   const published: OutboxEntry[] = [];
-  for (const entry of outbox.pending()) {
+  for (const entry of await outbox.pending()) {
     if (inDelivery.has(entry.id)) continue;
     inDelivery.add(entry.id);
     try {
       const operation = eventBus.publish(entry.event, context, entry.id);
       const everyOne = await operation.settled;
       if (everyOne !== false) {
-        outbox.markPublished(entry.id);
+        await outbox.markPublished(entry.id);
         published.push(entry);
       }
     } catch (error) {

@@ -1,19 +1,20 @@
 import { Logger, relayOutbox } from '@Architecture/Application';
 import { ConsoleLogger } from '@Architecture/Infrastructure/Logging/ConsoleLogger';
-import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
-import { SqliteOutbox } from '@Architecture/Infrastructure/Sqlite/SqliteOutbox';
-import { SqliteUnitOfWork } from '@Architecture/Infrastructure/Sqlite/SqliteUnitOfWork';
+import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
+import { PostgresOutbox } from '@Architecture/Infrastructure/Postgres/PostgresOutbox';
+import { PostgresUnitOfWork } from '@Architecture/Infrastructure/Postgres/PostgresUnitOfWork';
+import { createEphemeralUrl } from '@Architecture/Infrastructure/Postgres/ephemeral';
 
 import { trackerWiring } from '@Contexts/Tracker/module.local';
 import { accountsWiring } from '@Contexts/Accounts/module.local';
 import { listingsWiring } from '@Contexts/Listings/module.local';
-import { SqliteListingQueries } from '@Contexts/Listings/Infrastructure/SqliteListingQueries';
+import { PostgresListingQueries } from '@Contexts/Listings/Infrastructure/PostgresListingQueries';
 import { bookingWiring } from '@Contexts/Booking/module.local';
 import { notificationsWiring } from '@Contexts/Notifications/module.local';
 import { paymentsWiring } from '@Contexts/Payments/module.local';
 import { ListingsActors } from '@Contexts/Payments/Infrastructure/ListingsActors';
 import { AccountsHosts as PaymentsAccountsHosts } from '@Contexts/Payments/Infrastructure/AccountsHosts';
-import { SqlitePaymentQueries } from '@Contexts/Payments/Infrastructure/SqlitePaymentQueries';
+import { PostgresPaymentQueries } from '@Contexts/Payments/Infrastructure/PostgresPaymentQueries';
 import { paymentRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/payments.routes';
 import { reconciliationRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/reconciliation.routes';
 import { AccountsAdministrators } from '@Contexts/Payments/Infrastructure/AccountsAdministrators';
@@ -57,8 +58,8 @@ const NOTICE_DELIVERY_MS = 1_000;
 
 /**
  * The composition root an application starts from (ADR 27): every context is wired here to the one
- * database the application keeps its state in (ADR 2), in the file `databasePath` names. The entry
- * point gives the file `DATABASE_PATH`; the tests give none, and get a database of their own in memory.
+ * database the application keeps its state in (docs/adr/0044-the-state-is-kept-in-postgresql.md), in the one `databaseUrl` names. The entry
+ * point gives the URL `DATABASE_URL`; the tests give none, and get a database of their own on the test server.
  *
  * The Tracker is what a command's `202 { operationId }` is followed at, Accounts is who may sign in and be
  * read, and Listings is the places hosts let, which asks Accounts whether an account is a host (ADR 3).
@@ -82,7 +83,7 @@ export async function createApplication({
   webOrigins = String(process.env.WEB_ORIGINS || '')
     .split(',')
     .filter(Boolean),
-  databasePath = ':memory:',
+  databaseUrl,
   quoteTtlSeconds = Number(process.env.QUOTE_TTL_SECONDS || 1800),
   requestTtlSeconds = Number(process.env.BOOKING_REQUEST_TTL_SECONDS || 86400),
   holdTtlSeconds = Number(process.env.HOLD_TTL_SECONDS || 900),
@@ -98,7 +99,7 @@ export async function createApplication({
   apiPrefix?: string;
   port?: number;
   webOrigins?: string[];
-  databasePath?: string;
+  databaseUrl?: string;
   quoteTtlSeconds?: number;
   requestTtlSeconds?: number;
   holdTtlSeconds?: number;
@@ -110,13 +111,15 @@ export async function createApplication({
   paymentWebhookSecret?: string;
   adminEmails?: string;
 } = {}): Promise<FastifyApplication> {
-  const database = new SqliteDatabase(databasePath);
+  // The state is kept in the PostgreSQL database `databaseUrl` names; without one, the application gets a database of its own
+  // on the test server (the tests give none). Every adapter is constructed before the database is migrated (ADR 44).
+  const database = await PostgresDatabase.open(databaseUrl ?? (await createEphemeralUrl()));
   const tracker = trackerWiring(database);
   // Accounts asks Listings which listings an organisation holds, over Listings' read model; Listings asks Accounts whether
   // the caller owns an organisation, over Accounts' read model. Each read model is stateless over the one database (ADR 26).
   const accounts = accountsWiring(
     database,
-    new ListingsOfOrganisations(new SqliteListingQueries(database)),
+    new ListingsOfOrganisations(new PostgresListingQueries(database)),
     adminEmails,
   );
   const listings = listingsWiring(
@@ -132,7 +135,7 @@ export async function createApplication({
     new BookingAccountsHosts(accounts.accountQueries),
     new BookingAccountsCollaborators(accounts.organisationQueries),
     // Booking shows a booking's payment from Payments' read model, which is stateless over the one database (ADR 32).
-    new PaymentsOfBookings(new SqlitePaymentQueries(database)),
+    new PaymentsOfBookings(new PostgresPaymentQueries(database)),
     quoteTtlSeconds,
     requestTtlSeconds,
     holdTtlSeconds,
@@ -159,7 +162,7 @@ export async function createApplication({
     port,
     webOrigins,
     authenticate: accounts.authenticate,
-    unitOfWork: () => new SqliteUnitOfWork(database),
+    unitOfWork: () => new PostgresUnitOfWork(database),
   })
     .setEventBus(tracker.eventBus)
     .registerModule(tracker.module)
@@ -193,15 +196,15 @@ export async function createApplication({
   // bookings not paid by their deadline lapse, the refunds owed are asked of the provider again, and the payouts owed to hosts are asked
   // of the provider (ADR 37). The Tracker records each run
   // like any operation. The timer does not keep the process alive, and it is stopped before the file is closed (ADR 34).
+  // Each command gets a context of its own: a context runs one transaction at a time, and the commands run concurrently.
   const jobs = setInterval(() => {
-    const context = app.executionContext('jobs');
     for (const command of [
       ExpireBookingRequestsCommandEvent.set({}),
       LapseUnpaidBookingsCommandEvent.set({}),
       RequestOwedRefundsCommandEvent.set({}),
       RequestOwedPayoutsCommandEvent.set({}),
     ]) {
-      app.getEventBus().publish(command, context);
+      app.getEventBus().publish(command, app.executionContext('jobs'));
     }
   }, jobsIntervalSeconds * 1000);
   jobs.unref();
@@ -229,10 +232,12 @@ export async function createApplication({
   // The file is closed when the server stops, so that a new application can open it again.
   app.fastify.addHook('onClose', async () => database.close());
 
+  // The tables of every context are made before anything reads or writes them, once, under the database's lock (ADR 44).
+  await database.migrate();
   await app.startModules();
   // What a previous run made durable and did not publish goes out now (ADR 24): the entries the
   // database holds as pending. The context is one a request would get, with a unit of work of its
   // own, so that each reaction it delivers runs in a transaction of its own.
-  await relayOutbox(new SqliteOutbox(database), app.getEventBus(), app.executionContext('startup'));
+  await relayOutbox(new PostgresOutbox(database), app.getEventBus(), app.executionContext('startup'));
   return app;
 }

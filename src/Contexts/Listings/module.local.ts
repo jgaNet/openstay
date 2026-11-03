@@ -1,5 +1,5 @@
 import { Module } from '@Architecture/Application';
-import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
+import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
 import { ArchiveListingCommandEvent } from '@Contexts/Listings/Application/Commands/ArchiveListing/ArchiveListingCommandEvent';
 import { ArchiveListingCommandHandler } from '@Contexts/Listings/Application/Commands/ArchiveListing/ArchiveListingCommandHandler';
@@ -12,8 +12,8 @@ import { FavouriteListingCommandHandler } from '@Contexts/Listings/Application/C
 import { UnfavouriteListingCommandEvent } from '@Contexts/Listings/Application/Commands/UnfavouriteListing/UnfavouriteListingCommandEvent';
 import { UnfavouriteListingCommandHandler } from '@Contexts/Listings/Application/Commands/UnfavouriteListing/UnfavouriteListingCommandHandler';
 import { GetMyFavouritesQueryHandler } from '@Contexts/Listings/Application/Queries/GetMyFavourites/GetMyFavouritesQueryHandler';
-import { SqliteFavouriteQueries } from '@Contexts/Listings/Infrastructure/SqliteFavouriteQueries';
-import { SqliteFavourites } from '@Contexts/Listings/Infrastructure/SqliteFavourites';
+import { PostgresFavouriteQueries } from '@Contexts/Listings/Infrastructure/PostgresFavouriteQueries';
+import { PostgresFavourites } from '@Contexts/Listings/Infrastructure/PostgresFavourites';
 import { DeclareHouseRulesCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareHouseRules/DeclareHouseRulesCommandEvent';
 import { DeclareHouseRulesCommandHandler } from '@Contexts/Listings/Application/Commands/DeclareHouseRules/DeclareHouseRulesCommandHandler';
 import { DeclareTouristTaxCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareTouristTax/DeclareTouristTaxCommandEvent';
@@ -50,8 +50,8 @@ import { IListingQueries } from '@Contexts/Listings/Domain/Listing/Ports/IListin
 import { GetListingQueryHandler } from '@Contexts/Listings/Application/Queries/GetListing/GetListingQueryHandler';
 import { GetMyListingsQueryHandler } from '@Contexts/Listings/Application/Queries/GetMyListings/GetMyListingsQueryHandler';
 import { GetNightlyPricesQueryHandler } from '@Contexts/Listings/Application/Queries/GetNightlyPrices/GetNightlyPricesQueryHandler';
-import { SqliteListingQueries } from '@Contexts/Listings/Infrastructure/SqliteListingQueries';
-import { SqliteListings } from '@Contexts/Listings/Infrastructure/SqliteListings';
+import { PostgresListingQueries } from '@Contexts/Listings/Infrastructure/PostgresListingQueries';
+import { PostgresListings } from '@Contexts/Listings/Infrastructure/PostgresListings';
 
 /**
  * The Listings context, wired to the database the application keeps its state in. `hosts` answers whether
@@ -60,14 +60,14 @@ import { SqliteListings } from '@Contexts/Listings/Infrastructure/SqliteListings
  * model, which the composition root gives to Booking's search (ADR 4).
  */
 export function listingsWiring(
-  database: SqliteDatabase,
+  database: PostgresDatabase,
   hosts: IHosts,
   collaborators: ICollaborators,
 ): { module: Module; listingQueries: IListingQueries } {
-  const listings = new SqliteListings(database);
-  const listingQueries = new SqliteListingQueries(database);
-  const favourites = new SqliteFavourites(database);
-  const favouriteQueries = new SqliteFavouriteQueries(database);
+  const listings = new PostgresListings(database);
+  const listingQueries = new PostgresListingQueries(database);
+  const favourites = new PostgresFavourites(database);
+  const favouriteQueries = new PostgresFavouriteQueries(database);
 
   const module = new Module({
     name: 'Listings',

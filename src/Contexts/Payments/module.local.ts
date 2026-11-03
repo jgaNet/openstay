@@ -1,5 +1,5 @@
 import { Module } from '@Architecture/Application';
-import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
+import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
 import { ApplyProviderEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderEvent/ApplyProviderEventEventCommandEvent';
 import { ApplyProviderEventEventCommandHandler } from '@Contexts/Payments/Application/Commands/ApplyProviderEvent/ApplyProviderEventEventCommandHandler';
@@ -31,28 +31,28 @@ import { GetMyPayoutsQueryHandler } from '@Contexts/Payments/Application/Queries
 import { GetMyStatementQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyStatement/GetMyStatementQueryHandler';
 import { GetTouristTaxCollectedQueryHandler } from '@Contexts/Payments/Application/Queries/GetTouristTaxCollected/GetTouristTaxCollectedQueryHandler';
 import { ITouristTaxLedger } from '@Contexts/Payments/Application/Ports/ITouristTaxLedger';
-import { SqliteTouristTaxLedger } from '@Contexts/Payments/Infrastructure/SqliteTouristTaxLedger';
-import { SqliteTouristTaxQueries } from '@Contexts/Payments/Infrastructure/SqliteTouristTaxQueries';
+import { PostgresTouristTaxLedger } from '@Contexts/Payments/Infrastructure/PostgresTouristTaxLedger';
+import { PostgresTouristTaxQueries } from '@Contexts/Payments/Infrastructure/PostgresTouristTaxQueries';
 import { GetPayoutAccountQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutAccount/GetPayoutAccountQueryHandler';
 import { IHosts } from '@Contexts/Payments/Application/Ports/IHosts';
 import { IAdministrators } from '@Contexts/Payments/Application/Ports/IAdministrators';
 import { ReconcileQueryHandler } from '@Contexts/Payments/Application/Queries/Reconcile/ReconcileQueryHandler';
-import { SqliteLedgerMovements } from '@Contexts/Payments/Infrastructure/SqliteLedgerMovements';
+import { PostgresLedgerMovements } from '@Contexts/Payments/Infrastructure/PostgresLedgerMovements';
 import { IListingActors } from '@Contexts/Payments/Application/Ports/IListingActors';
 import { IPaymentProvider } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
 import { IStatementLedger } from '@Contexts/Payments/Application/Ports/IStatementLedger';
 import { IWebhookSignatures } from '@Contexts/Payments/Application/Ports/IWebhookSignatures';
 import { PaymentDeclaredEvent, PaymentSucceededEvent } from '@Contexts/Payments/Domain/Payment/PaymentEvents';
 import { HmacWebhookSignatures } from '@Contexts/Payments/Infrastructure/HmacWebhookSignatures';
-import { SqliteProviderEvents } from '@Contexts/Payments/Infrastructure/SqliteProviderEvents';
-import { SqlitePayoutAccountQueries } from '@Contexts/Payments/Infrastructure/SqlitePayoutAccountQueries';
-import { SqliteStatementLedger } from '@Contexts/Payments/Infrastructure/SqliteStatementLedger';
-import { SqliteStatementQueries } from '@Contexts/Payments/Infrastructure/SqliteStatementQueries';
-import { SqlitePayoutQueries } from '@Contexts/Payments/Infrastructure/SqlitePayoutQueries';
-import { SqlitePaymentQueries } from '@Contexts/Payments/Infrastructure/SqlitePaymentQueries';
-import { SqlitePayoutAccounts } from '@Contexts/Payments/Infrastructure/SqlitePayoutAccounts';
-import { SqlitePayouts } from '@Contexts/Payments/Infrastructure/SqlitePayouts';
-import { SqlitePayments } from '@Contexts/Payments/Infrastructure/SqlitePayments';
+import { PostgresProviderEvents } from '@Contexts/Payments/Infrastructure/PostgresProviderEvents';
+import { PostgresPayoutAccountQueries } from '@Contexts/Payments/Infrastructure/PostgresPayoutAccountQueries';
+import { PostgresStatementLedger } from '@Contexts/Payments/Infrastructure/PostgresStatementLedger';
+import { PostgresStatementQueries } from '@Contexts/Payments/Infrastructure/PostgresStatementQueries';
+import { PostgresPayoutQueries } from '@Contexts/Payments/Infrastructure/PostgresPayoutQueries';
+import { PostgresPaymentQueries } from '@Contexts/Payments/Infrastructure/PostgresPaymentQueries';
+import { PostgresPayoutAccounts } from '@Contexts/Payments/Infrastructure/PostgresPayoutAccounts';
+import { PostgresPayouts } from '@Contexts/Payments/Infrastructure/PostgresPayouts';
+import { PostgresPayments } from '@Contexts/Payments/Infrastructure/PostgresPayments';
 import {
   BookingAcceptedIntegrationEvent,
   BookingConfirmedIntegrationEvent,
@@ -72,21 +72,21 @@ import {
  * and the webhook check the routes of the webhook use.
  */
 export function paymentsWiring(
-  database: SqliteDatabase,
+  database: PostgresDatabase,
   hosts: IHosts,
   listingActors: IListingActors,
   administrators: IAdministrators,
   provider: IPaymentProvider,
   webhookSecret: string | undefined,
 ): { module: Module; webhookSignatures: IWebhookSignatures } {
-  const accounts = new SqlitePayoutAccounts(database);
-  const accountQueries = new SqlitePayoutAccountQueries(database);
-  const payments = new SqlitePayments(database);
-  const payouts = new SqlitePayouts(database);
-  const payoutQueries = new SqlitePayoutQueries(database);
-  const providerEvents = new SqliteProviderEvents(database);
-  const ledger: IStatementLedger = new SqliteStatementLedger(database);
-  const taxLedger: ITouristTaxLedger = new SqliteTouristTaxLedger(database);
+  const accounts = new PostgresPayoutAccounts(database);
+  const accountQueries = new PostgresPayoutAccountQueries(database);
+  const payments = new PostgresPayments(database);
+  const payouts = new PostgresPayouts(database);
+  const payoutQueries = new PostgresPayoutQueries(database);
+  const providerEvents = new PostgresProviderEvents(database);
+  const ledger: IStatementLedger = new PostgresStatementLedger(database);
+  const taxLedger: ITouristTaxLedger = new PostgresTouristTaxLedger(database);
 
   const module = new Module({
     name: 'Payments',
@@ -163,10 +163,10 @@ export function paymentsWiring(
     queries: [
       new GetPayoutAccountQueryHandler(accountQueries, hosts),
       new GetMyPayoutsQueryHandler(payoutQueries, hosts),
-      new GetMyStatementQueryHandler(new SqliteStatementQueries(database), hosts),
-      new GetTouristTaxCollectedQueryHandler(new SqliteTouristTaxQueries(database), hosts),
-      new GetBookingRefundsQueryHandler(new SqlitePaymentQueries(database), listingActors),
-      new ReconcileQueryHandler(new SqliteLedgerMovements(database), administrators, provider),
+      new GetMyStatementQueryHandler(new PostgresStatementQueries(database), hosts),
+      new GetTouristTaxCollectedQueryHandler(new PostgresTouristTaxQueries(database), hosts),
+      new GetBookingRefundsQueryHandler(new PostgresPaymentQueries(database), listingActors),
+      new ReconcileQueryHandler(new PostgresLedgerMovements(database), administrators, provider),
     ],
   });
 

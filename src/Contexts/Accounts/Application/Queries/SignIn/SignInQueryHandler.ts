@@ -37,6 +37,6 @@ export class SignInQueryHandler extends QueryHandler<
     const matches = await this.hasher.verify(password, credentials?.passwordHash ?? null);
 
     if (!credentials || !matches) return Result.fail(new SignInRefused());
-    return Result.ok({ token: this.tokens.issue(credentials.id) });
+    return Result.ok({ token: await this.tokens.issue(credentials.id) });
   }
 }

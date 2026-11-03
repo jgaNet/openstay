@@ -28,6 +28,8 @@ export class InMemoryEventBus implements EventBus {
   /** Per published operation, the reactions it is waiting on (see `settled`). */
   #handling = new WeakMap<object, Promise<boolean>[]>();
   #subscriptions = 0;
+  /** How many subscribers each channel and handler class has had: part of a subscriber's key, stable across restarts. */
+  #subscribers = new Map<string, number>();
 
   constructor({ eventEmitter }: { eventEmitter: IEventEmitter }) {
     this.#eventEmitter = eventEmitter;
@@ -74,6 +76,10 @@ export class InMemoryEventBus implements EventBus {
     const subscription = this.#subscriptions++;
     const inbox = new Set<string>();
     this.#delivered.set(subscription, inbox);
+    const base = `${channel}>${eventHandler.constructor.name}`;
+    const ordinal = this.#subscribers.get(base) ?? 0;
+    this.#subscribers.set(base, ordinal + 1);
+    const subscriber = `${base}#${ordinal}`;
     // The channel is the event's name: what arrives on it is that event, which the emitter cannot know.
     this.#eventEmitter.addListener(channel, emitted => {
       const operation = emitted as IOperation<Event<T>>;
@@ -88,6 +94,7 @@ export class InMemoryEventBus implements EventBus {
       // with `failed` noting that this subscriber failed.
       let succeeded = true;
       const delivery: IOperation<Event<T>> = Object.assign(Object.create(operation) as IOperation<Event<T>>, {
+        subscriber,
         failed: (error: unknown) => {
           succeeded = false;
           return operation.failed(error);

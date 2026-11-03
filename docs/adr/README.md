@@ -6,7 +6,7 @@ why, what it costs, and when to revisit it.
 | # | Decision |
 |---|---|
 | [1](0001-four-contexts-for-the-pilot.md) | Four contexts for the pilot, and how they relate |
-| [2](0002-state-in-sqlite-and-tokens.md) | What the application knows is kept in SQLite, and a person proves who they are with a token |
+| [2](0002-state-in-sqlite-and-tokens.md) | What the application knows is kept in SQLite, and a person proves who they are with a token (the state superseded by 44) |
 | [3](0003-listings-asks-accounts-whether-a-host.md) | Listings asks Accounts whether an account is a host, through a port it owns, answered from Accounts' read model |
 | [4](0004-booking-searches-listings-through-a-port.md) | Search is Booking's: it asks Listings for the published listings of a city through a port it owns, and keeps those its calendars allow |
 | [5](0005-booking-keeps-the-calendar-and-listings-the-stay-limits.md) | Booking keeps each listing's calendar of blocked nights; the stay limits are a term of the listing that Booking reads through its port |
@@ -47,6 +47,7 @@ why, what it costs, and when to revisit it.
 | [41](0041-an-administrator-reconciles-the-provider-with-the-ledger-and-accounts-decides-who-may.md) | An administrator reconciles a day of the provider's transactions with the ledger, matched by type and booking; Accounts decides who an administrator is, from ADMIN_EMAILS, and Payments asks through a port it owns |
 | [42](0042-a-host-reads-the-tourist-tax-collected-per-city-from-a-ledger-the-booking-events-carry.md) | A host reads the tourist tax collected per city and month from a ledger the booking events carry the tax into: the tax is counted once the provider confirms the payment, refunded tax first, and read by check-in month |
 | [43](0043-a-disputed-payment-holds-the-host-s-payout-and-a-lost-dispute-takes-its-amount-from-the-statement.md) | A disputed payment reads disputed and holds its host's payout until the dispute closes; a lost dispute takes the disputed amount out of the host's statement, and the payment reads the outcome |
+| [44](0044-the-state-is-kept-in-postgresql.md) | The state is kept in PostgreSQL, one schema per context; a write takes the database's lock, so servers sharing it write one at a time, and a reaction records its message in its own transaction |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

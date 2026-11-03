@@ -13,7 +13,7 @@ export function bearerAuthenticator(tokens: ITokens) {
     const match = /^Bearer (\S+)$/.exec(request.headers.authorization ?? '');
     if (!match) return;
 
-    const subjectId = tokens.verify(match[1]);
+    const subjectId = await tokens.verify(match[1]);
     if (subjectId) request.auth = { subjectId, role: Role.USER };
   };
 }
