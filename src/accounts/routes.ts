@@ -2,8 +2,13 @@ import type { FastifyInstance } from 'fastify';
 import { HttpError } from '../http';
 import { Accounts, parseCredentials } from './accounts';
 import { signedInAccount } from './authentication';
+import type { TravellerDataExport } from './traveller-data';
 
-export function registerAccountRoutes(server: FastifyInstance, accounts: Accounts): void {
+export function registerAccountRoutes(
+  server: FastifyInstance,
+  accounts: Accounts,
+  travellerData: TravellerDataExport,
+): void {
   server.post('/accounts', async (request, reply) => {
     const id = await accounts.create(request.body);
     return reply.code(201).send({ id });
@@ -22,5 +27,11 @@ export function registerAccountRoutes(server: FastifyInstance, accounts: Account
   server.get('/accounts/me', async (request, reply) => {
     const account = await signedInAccount(accounts, request.headers.authorization, 'sign in to read your account');
     return reply.code(200).send(account);
+  });
+
+  // Registered as a sub-path of `me`, so it is never taken for anything else under `/accounts`.
+  server.get('/accounts/me/export', async (request, reply) => {
+    const account = await signedInAccount(accounts, request.headers.authorization, 'sign in to export your data');
+    return reply.code(200).send(await travellerData.of(account));
   });
 }

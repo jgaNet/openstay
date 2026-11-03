@@ -38,6 +38,7 @@ import { WebhookEvents } from './payments/webhook-events';
 import { Quotes, quoteTtlFromEnvironment } from './quotes/quotes';
 import { registerQuoteRoutes } from './quotes/routes';
 import { Jobs, jobsIntervalFromEnvironment } from './jobs';
+import { TravellerDataExport } from './accounts/traveller-data';
 
 /** The running application: what the server entry point and the tests start and stop. */
 export interface Application {
@@ -72,6 +73,7 @@ export interface Application {
  * payout account is enabled and a booking's check-in has begun. A host is paid each booking as it is due (`daily`, the default),
  * or everything due on a weekday of its choice, in UTC, in one payout (`weekly`); see `PUT /hosts/me/payout-schedule`. The work nobody asks for runs every `jobsIntervalSeconds`
  * (`JOBS_INTERVAL_SECONDS`, 60 by default), and asks for the refunds still owed and the payouts still due.
+ * A traveller may export everything held about them, for themselves alone, at `GET /accounts/me/export`.
  * The administrators are the accounts whose emails are in `ADMIN_EMAILS`, a comma-separated list. Only they may reconcile a day's
  * movements of money against the provider's transactions of that day.
  */
@@ -136,13 +138,14 @@ export async function createApplication({
   const webhookEvents = new WebhookEvents(database, [payoutAccounts, bookingPayments, refunds, payouts, disputes]);
   const jobs = new Jobs(database, refunds, payouts, jobsIntervalSeconds);
   const reconciliations = new Reconciliations(database, provider, administrators);
+  const travellerData = new TravellerDataExport(bookings, quotes, holds, favourites, receipts);
 
   const server = Fastify();
   await server.register(cors);
   await server.register(
     async instance => {
       useErrorHandler(instance);
-      registerAccountRoutes(instance, accounts);
+      registerAccountRoutes(instance, accounts, travellerData);
       registerListingRoutes(instance, accounts, listings, promotionCodes);
       registerQuoteRoutes(instance, accounts, quotes);
       registerBookingRoutes(instance, accounts, bookings);
