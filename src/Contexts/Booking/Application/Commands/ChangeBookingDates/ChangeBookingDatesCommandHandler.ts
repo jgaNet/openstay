@@ -7,6 +7,7 @@ import { ChangeBookingDatesCommandEvent } from '@Contexts/Booking/Application/Co
 import { IPaymentStatus } from '@Contexts/Booking/Application/Ports/IPaymentStatus';
 import { IBookings } from '@Contexts/Booking/Application/Ports/IBookings';
 import { IListingCalendars } from '@Contexts/Booking/Application/Ports/IListingCalendars';
+import { withOwnNightPrices } from '@Contexts/Booking/Application/ReadModel/ListingTerms';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { IStayPrices } from '@Contexts/Booking/Application/Ports/IStayPrices';
 import { ITravellers } from '@Contexts/Booking/Application/Ports/ITravellers';
@@ -49,8 +50,10 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
 
     // The time is asked once, and given to every rule that depends on it (DOMAIN-NON-DETERMINISM).
     const at = new Date().toISOString();
-    const listing = await this.terms.findListing(booking.listingId, stay.data.nights());
-    if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
+    const found = await this.terms.findListing(booking.listingId, stay.data.nights());
+    if (!found) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
+    // A night its host priced one by one in Pricing takes that price over its season's (feature 45).
+    const listing = withOwnNightPrices(found, await this.stayPrices.nightPricesOf(found.id, stay.data.nights()));
 
     const calendar = await this.calendars.load(booking.listingId);
     if (!calendar) return Result.fail(new NotFoundException('Booking', 'Calendar not found'));

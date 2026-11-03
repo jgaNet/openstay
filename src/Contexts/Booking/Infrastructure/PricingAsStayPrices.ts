@@ -5,10 +5,12 @@ import {
   ExtraGuestTerms,
   IStayPrices,
   LastMinuteTerms,
+  OwnNightPrice,
   PromotionCodeTerms,
 } from '@Contexts/Booking/Application/Ports/IStayPrices';
 import { IExtraGuestFees } from '@Contexts/Pricing/Domain/Ports/IExtraGuestFees';
 import { ILastMinuteDiscounts } from '@Contexts/Pricing/Domain/Ports/ILastMinuteDiscounts';
+import { INightlyPrices } from '@Contexts/Pricing/Domain/Ports/INightlyPrices';
 import { IPromotionCodeTerms } from '@Contexts/Pricing/Domain/Ports/IPromotionCodeTerms';
 import { IPromotionCodeUses } from '@Contexts/Pricing/Domain/Ports/IPromotionCodeUses';
 
@@ -19,7 +21,13 @@ export class PricingAsStayPrices implements IStayPrices {
     private discounts: ILastMinuteDiscounts,
     private codes: IPromotionCodeTerms,
     private codeUses: IPromotionCodeUses<ExecutionContext>,
+    private nights: INightlyPrices,
   ) {}
+
+  async nightPricesOf(listingId: string, nights: string[]): Promise<OwnNightPrice[]> {
+    const priced = await this.nights.findNightlyPricesOf(listingId, nights);
+    return priced.map(night => ({ date: night.date, nightlyPrice: night.nightlyPrice }));
+  }
 
   async extraGuestsOf(listingId: string): Promise<ExtraGuestTerms | null> {
     const fee = await this.fees.findOfListing(listingId);

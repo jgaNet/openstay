@@ -7,11 +7,14 @@ import { SetExtraGuestFeeCommandEvent } from '@Contexts/Pricing/Application/Comm
 import { SetExtraGuestFeeCommandHandler } from '@Contexts/Pricing/Application/Commands/SetExtraGuestFee/SetExtraGuestFeeCommandHandler';
 import { SetLastMinuteDiscountCommandEvent } from '@Contexts/Pricing/Application/Commands/SetLastMinuteDiscount/SetLastMinuteDiscountCommandEvent';
 import { SetLastMinuteDiscountCommandHandler } from '@Contexts/Pricing/Application/Commands/SetLastMinuteDiscount/SetLastMinuteDiscountCommandHandler';
+import { SetNightlyPricesCommandEvent } from '@Contexts/Pricing/Application/Commands/SetNightlyPrices/SetNightlyPricesCommandEvent';
+import { SetNightlyPricesCommandHandler } from '@Contexts/Pricing/Application/Commands/SetNightlyPrices/SetNightlyPricesCommandHandler';
 import { GetPromotionCodesQueryHandler } from '@Contexts/Pricing/Application/Queries/GetPromotionCodes/GetPromotionCodesQueryHandler';
 import { PromotionCodeUsage } from '@Contexts/Pricing/Application/Services/PromotionCodeUsage';
 import { IPromotionCodeUses } from '@Contexts/Pricing/Domain/Ports/IPromotionCodeUses';
 import { IExtraGuestFees } from '@Contexts/Pricing/Domain/Ports/IExtraGuestFees';
 import { ILastMinuteDiscounts } from '@Contexts/Pricing/Domain/Ports/ILastMinuteDiscounts';
+import { INightlyPrices } from '@Contexts/Pricing/Domain/Ports/INightlyPrices';
 import { IPromotionCodeTerms } from '@Contexts/Pricing/Domain/Ports/IPromotionCodeTerms';
 import { ListingsAsHosts } from '@Contexts/Pricing/Infrastructure/ListingsAsHosts';
 import { PostgresListingPrices } from '@Contexts/Pricing/Infrastructure/PostgresListingPrices';
@@ -25,6 +28,9 @@ export const extraGuestFees: IExtraGuestFees = prices;
 
 /** What a quote and a listing ask Pricing for: the last-minute discount a listing gives, read when it is asked (feature 42). */
 export const lastMinuteDiscounts: ILastMinuteDiscounts = prices;
+
+/** What a quote and a listing's nightly prices ask Pricing for: the nights its host priced one by one (feature 45). */
+export const nightlyPrices: INightlyPrices = prices;
 
 /** What a quote asks Pricing for: a promotion code of a listing, as its text, percentage and uses left (feature 43). */
 export const promotionCodeTerms: IPromotionCodeTerms = codes;
@@ -53,6 +59,10 @@ export function createPricingModule({
       {
         event: SetLastMinuteDiscountCommandEvent,
         handlers: [new SetLastMinuteDiscountCommandHandler(prices, hosts)],
+      },
+      {
+        event: SetNightlyPricesCommandEvent,
+        handlers: [new SetNightlyPricesCommandHandler(prices, hosts)],
       },
       {
         event: CreatePromotionCodeCommandEvent,

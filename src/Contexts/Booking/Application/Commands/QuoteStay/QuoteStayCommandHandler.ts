@@ -6,6 +6,7 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 import { QuoteStayCommandEvent } from '@Contexts/Booking/Application/Commands/QuoteStay/QuoteStayCommandEvent';
 import { IHolds } from '@Contexts/Booking/Application/Ports/IHolds';
 import { IListingCalendars } from '@Contexts/Booking/Application/Ports/IListingCalendars';
+import { withOwnNightPrices } from '@Contexts/Booking/Application/ReadModel/ListingTerms';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { IStayPrices } from '@Contexts/Booking/Application/Ports/IStayPrices';
 import { IQuotes } from '@Contexts/Booking/Application/Ports/IQuotes';
@@ -38,9 +39,11 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
 
     // The price of each night comes with the terms (ADR 19); a range that is not one asks for no night's price.
     const range = NightRange.create({ from: payload.checkIn, to: payload.checkOut });
-    const listing = await this.terms.findListing(payload.listingId, range.isFailure() ? [] : range.data.nights());
-    if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
+    const found = await this.terms.findListing(payload.listingId, range.isFailure() ? [] : range.data.nights());
+    if (!found) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
     if (range.isFailure()) return range;
+    // A night its host priced one by one in Pricing takes that price over its season's (feature 45).
+    const listing = withOwnNightPrices(found, await this.stayPrices.nightPricesOf(found.id, range.data.nights()));
 
     // The time is asked once, and given to every rule that depends on it (DOMAIN-NON-DETERMINISM).
     const at = new Date().toISOString();

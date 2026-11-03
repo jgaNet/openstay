@@ -17,3 +17,11 @@ export interface LastMinuteDiscountSetPayload {
 }
 
 export class LastMinuteDiscountSetEvent extends DomainEvent<LastMinuteDiscountSetPayload> {}
+
+/** A host (or a manager of its organisation) set the price of many nights at once, each a season of one night (feature 45). */
+export interface NightlyPricesSetPayload {
+  listingId: string;
+  prices: { date: string; nightlyPrice: number }[];
+}
+
+export class NightlyPricesSetEvent extends DomainEvent<NightlyPricesSetPayload> {}

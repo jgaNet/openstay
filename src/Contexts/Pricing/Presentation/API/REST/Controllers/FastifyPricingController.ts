@@ -6,6 +6,7 @@ import { CommandEvent, NotAllowedException, NotFoundException } from '@Architect
 import { CreatePromotionCodeCommandEvent } from '@Contexts/Pricing/Application/Commands/CreatePromotionCode/CreatePromotionCodeCommandEvent';
 import { GetPromotionCodesQueryHandler } from '@Contexts/Pricing/Application/Queries/GetPromotionCodes/GetPromotionCodesQueryHandler';
 import { SetExtraGuestFeeCommandEvent } from '@Contexts/Pricing/Application/Commands/SetExtraGuestFee/SetExtraGuestFeeCommandEvent';
+import { SetNightlyPricesCommandEvent } from '@Contexts/Pricing/Application/Commands/SetNightlyPrices/SetNightlyPricesCommandEvent';
 import { SetLastMinuteDiscountCommandEvent } from '@Contexts/Pricing/Application/Commands/SetLastMinuteDiscount/SetLastMinuteDiscountCommandEvent';
 
 type IdParams = { Params: { id: string } };
@@ -40,6 +41,14 @@ export class FastifyPricingController {
       SetLastMinuteDiscountCommandEvent.set({ listingId: req.params.id, withinDays, percent }),
       req,
     );
+  }
+
+  async setNightlyPrices(
+    req: FastifyRequest<IdParams & { Body: { prices: { date: string; nightlyPrice: number }[] } }>,
+    reply: FastifyReply,
+  ) {
+    const prices = req.body.prices.map(({ date, nightlyPrice }) => ({ date, nightlyPrice }));
+    return this.accept(reply, SetNightlyPricesCommandEvent.set({ listingId: req.params.id, prices }), req);
   }
 
   async createPromotionCode(

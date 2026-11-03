@@ -5,9 +5,11 @@ import {
   LastMinuteDiscount,
   LastMinuteDiscountFields,
 } from '@Contexts/Pricing/Domain/ListingPrices/LastMinuteDiscount';
+import { NightlyPrices, NightPriceFields } from '@Contexts/Pricing/Domain/ListingPrices/NightlyPrices';
 import {
   ExtraGuestFeeSetEvent,
   LastMinuteDiscountSetEvent,
+  NightlyPricesSetEvent,
 } from '@Contexts/Pricing/Domain/ListingPrices/Events/ListingPricesEvents';
 
 /** What the database holds of the terms of one listing's price, as last written. */
@@ -16,6 +18,8 @@ export interface ListingPricesSnapshot {
   listingId: string;
   extraGuests: ExtraGuestFeeFields | null;
   lastMinute: LastMinuteDiscountFields | null;
+  /** The nights priced one by one (feature 45), in date order; none for a listing priced before them. */
+  nights: NightPriceFields[];
   version: number;
 }
 
@@ -28,23 +32,26 @@ export class ListingPrices extends AggregateRoot {
   readonly listingId: string;
   #extraGuests: ExtraGuestFee | null;
   #lastMinute: LastMinuteDiscount | null;
+  #nights: NightlyPrices;
 
   private constructor(
     id: Id,
     listingId: string,
     extraGuests: ExtraGuestFee | null,
     lastMinute: LastMinuteDiscount | null,
+    nights: NightlyPrices,
     version: number,
   ) {
     super(id, version);
     this.listingId = listingId;
     this.#extraGuests = extraGuests;
     this.#lastMinute = lastMinute;
+    this.#nights = nights;
   }
 
   /** The terms of a listing nobody has priced yet: no fee and no last-minute discount. */
   static create({ listingId }: { listingId: string }): ListingPrices {
-    return new ListingPrices(Id.generate(), listingId, null, null, 0);
+    return new ListingPrices(Id.generate(), listingId, null, null, NightlyPrices.none(), 0);
   }
 
   static fromSnapshot(snapshot: ListingPricesSnapshot): ListingPrices {
@@ -53,6 +60,7 @@ export class ListingPrices extends AggregateRoot {
       snapshot.listingId,
       snapshot.extraGuests ? ExtraGuestFee.fromSnapshot(snapshot.extraGuests) : null,
       snapshot.lastMinute ? LastMinuteDiscount.fromSnapshot(snapshot.lastMinute) : null,
+      NightlyPrices.fromSnapshot(snapshot.nights),
       snapshot.version,
     );
   }
@@ -63,6 +71,21 @@ export class ListingPrices extends AggregateRoot {
 
   get lastMinute(): LastMinuteDiscountFields | null {
     return this.#lastMinute ? { ...this.#lastMinute.details } : null;
+  }
+
+  /** The nights priced one by one, in date order. */
+  get nights(): NightPriceFields[] {
+    return this.#nights.details;
+  }
+
+  /**
+   * Prices many nights at once, each a season of one night: a night given replaces the price it had; the others keep theirs. The
+   * nights come checked as a whole (NightlyPrices), so either all of them take their price or, refused before, none does.
+   */
+  setNightlyPrices({ prices }: { prices: NightlyPrices }): IResult<unknown> {
+    this.#nights = this.#nights.with(prices);
+    this.record(NightlyPricesSetEvent.set({ listingId: this.listingId, prices: prices.details }));
+    return Result.ok();
   }
 
   /** Sets the fee per extra guest, replacing the one before. */
@@ -85,6 +108,7 @@ export class ListingPrices extends AggregateRoot {
       listingId: this.listingId,
       extraGuests: this.extraGuests,
       lastMinute: this.lastMinute,
+      nights: this.nights,
       version: this.version,
     };
   }

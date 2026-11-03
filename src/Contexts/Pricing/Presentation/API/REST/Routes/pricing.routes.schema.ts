@@ -43,6 +43,25 @@ export const LastMinuteBodySchema = {
   },
 } as const;
 
+/** The prices of many nights as the host gives them: the shapes only; how many, which dates and which prices are the domain's (feature 45). */
+export const NightlyPricesBodySchema = {
+  type: 'object',
+  required: ['prices'],
+  properties: {
+    prices: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['date', 'nightlyPrice'],
+        properties: {
+          date: { type: 'string' },
+          nightlyPrice: { type: 'number' },
+        },
+      },
+    },
+  },
+} as const;
+
 /** A promotion code as the host gives it: the shapes only; which text, percentage and uses are allowed is the domain's to refuse (feature 43). */
 export const PromotionCodeBodySchema = {
   type: 'object',

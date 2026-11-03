@@ -24,6 +24,12 @@ export interface PromotionCodeTerms {
   usesLeft: number;
 }
 
+/** A night a host priced one by one, as a quote reads it (feature 45). */
+export interface OwnNightPrice {
+  date: string;
+  nightlyPrice: number;
+}
+
 /**
  * What a quote asks Pricing for the price of a stay beyond the nights: the fee per extra guest, the last-minute discount and a
  * promotion code. Pricing decides them; Booking asks in its own words, through this port, answered by an adapter over Pricing's ports,
@@ -36,6 +42,9 @@ export interface IStayPrices {
 
   /** The last-minute discount of the listing, or null until its host sets one. */
   lastMinuteOf(listingId: string): Promise<LastMinuteTerms | null>;
+
+  /** The nights asked for that the host priced one by one: each replaces what a season said for it (feature 45). */
+  nightPricesOf(listingId: string, nights: string[]): Promise<OwnNightPrice[]>;
 
   /** The code of the listing with this text (any case), or null when it has none with it. */
   promotionCodeOf(listingId: string, code: string): Promise<PromotionCodeTerms | null>;

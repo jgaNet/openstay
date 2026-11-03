@@ -52,8 +52,9 @@ import { MoveListingToOrganisationCommandHandler } from '@Contexts/Listings/Appl
 import { PublishListingMovedToOrganisationHandler } from '@Contexts/Listings/Application/Events/PublishListingMovedToOrganisationHandler';
 import { ListingMovedToOrganisationEvent } from '@Contexts/Listings/Domain/Listing/Events/ListingEvents';
 import { PricingAsExtraGuests } from '@Contexts/Listings/Infrastructure/PricingAsExtraGuests';
+import { PricingAsOwnNightPrices } from '@Contexts/Listings/Infrastructure/PricingAsOwnNightPrices';
 import { PricingAsLastMinute } from '@Contexts/Listings/Infrastructure/PricingAsLastMinute';
-import { extraGuestFees, lastMinuteDiscounts } from '@Contexts/Pricing/module.local';
+import { extraGuestFees, lastMinuteDiscounts, nightlyPrices } from '@Contexts/Pricing/module.local';
 import { PostgresListings } from '@Contexts/Listings/Infrastructure/PostgresListings';
 import { PostgresFavourites } from '@Contexts/Listings/Infrastructure/PostgresFavourites';
 import { IPublishedListings } from '@Contexts/Listings/Domain/Ports/IPublishedListings';
@@ -71,6 +72,8 @@ const favourites = new PostgresFavourites(PostgresDatabase.shared);
 const extraGuests = new PricingAsExtraGuests(extraGuestFees);
 // The last-minute discount a listing shows is Pricing's fact too, asked through the port Listings owns (feature 42).
 const lastMinute = new PricingAsLastMinute(lastMinuteDiscounts);
+// The nights a host priced one by one are Pricing's fact, asked through the port Listings owns (feature 45).
+const ownNightPrices = new PricingAsOwnNightPrices(nightlyPrices);
 
 /** What Booking's search reads of the published listings, in Listings' own words (ADR 4). */
 export const publishedListings: IPublishedListings = listings;
@@ -121,7 +124,7 @@ export const localListingsModule = new Module({
   queries: [
     new GetListingQueryHandler(listings, collaborators, extraGuests, lastMinute),
     new GetMyListingsQueryHandler(listings, collaborators),
-    new GetNightlyPricesQueryHandler(listings, collaborators),
+    new GetNightlyPricesQueryHandler(listings, collaborators, ownNightPrices),
     new GetMyFavouritesQueryHandler(favourites),
   ],
 });

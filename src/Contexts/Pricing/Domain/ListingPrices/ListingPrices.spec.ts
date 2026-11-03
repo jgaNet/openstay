@@ -1,6 +1,7 @@
 import { ExtraGuestFee } from '@Contexts/Pricing/Domain/ListingPrices/ExtraGuestFee';
 import { LastMinuteDiscount } from '@Contexts/Pricing/Domain/ListingPrices/LastMinuteDiscount';
 import { ListingPrices } from '@Contexts/Pricing/Domain/ListingPrices/ListingPrices';
+import { NightlyPrices } from '@Contexts/Pricing/Domain/ListingPrices/NightlyPrices';
 
 describe('ExtraGuestFee', () => {
   it('takes 1 to 20 guests and a fee of 0 or more cents', () => {
@@ -53,6 +54,7 @@ describe('ListingPrices', () => {
       listingId: 'loft-1',
       extraGuests: { fromGuests: 2, perGuestPerNight: 5 },
       lastMinute: null,
+      nights: [],
       version: 3,
     });
     expect(prices.toSnapshot()).toEqual({
@@ -60,6 +62,7 @@ describe('ListingPrices', () => {
       listingId: 'loft-1',
       extraGuests: { fromGuests: 2, perGuestPerNight: 5 },
       lastMinute: null,
+      nights: [],
       version: 3,
     });
     expect(prices.pullDomainEvents()).toHaveLength(0);
@@ -69,6 +72,7 @@ describe('ListingPrices', () => {
         listingId: 'loft-1',
         extraGuests: { fromGuests: 0, perGuestPerNight: 5 },
         lastMinute: null,
+        nights: [],
         version: 1,
       }),
     ).toThrow();
@@ -128,6 +132,7 @@ describe('ListingPrices last-minute discount', () => {
       listingId: 'loft-1',
       extraGuests: null,
       lastMinute: { withinDays: 4, percent: 15 },
+      nights: [],
       version: 2,
     });
     expect(prices.toSnapshot()).toEqual({
@@ -135,6 +140,7 @@ describe('ListingPrices last-minute discount', () => {
       listingId: 'loft-1',
       extraGuests: null,
       lastMinute: { withinDays: 4, percent: 15 },
+      nights: [],
       version: 2,
     });
     expect(() =>
@@ -143,8 +149,83 @@ describe('ListingPrices last-minute discount', () => {
         listingId: 'loft-1',
         extraGuests: null,
         lastMinute: { withinDays: 4, percent: 60 },
+        nights: [],
         version: 1,
       }),
     ).toThrow();
+  });
+});
+
+describe('NightlyPrices', () => {
+  const today = '2098-12-15';
+
+  it('takes 1 to 366 nights from today, each once, at 100 cents or more, in date order', () => {
+    const prices = NightlyPrices.create(
+      [
+        { date: '2098-12-20', nightlyPrice: 15000 },
+        { date: '2098-12-15', nightlyPrice: 100 },
+      ],
+      today,
+    );
+    expect(prices.isSuccess() && prices.data.details).toEqual([
+      { date: '2098-12-15', nightlyPrice: 100 },
+      { date: '2098-12-20', nightlyPrice: 15000 },
+    ]);
+  });
+
+  it('refuses them all for one night given twice, in the past, or under 100 cents', () => {
+    const refusal = (nights: { date: string; nightlyPrice: number }[]) => {
+      const prices = NightlyPrices.create(nights, today);
+      return prices.isFailure() && prices.error.type;
+    };
+    const fine = { date: '2098-12-20', nightlyPrice: 12000 };
+    expect(refusal([fine, { date: '2098-12-20', nightlyPrice: 13000 }])).toBe('NightGivenTwice');
+    expect(refusal([fine, { date: '2098-12-14', nightlyPrice: 13000 }])).toBe('NightInThePast');
+    expect(refusal([fine, { date: '2098-12-21', nightlyPrice: 99 }])).toBe('InvalidNightlyPrices');
+    expect(refusal([fine, { date: '2098-02-30', nightlyPrice: 12000 }])).toBe('InvalidNightlyPrices');
+    expect(refusal([])).toBe('InvalidNightlyPrices');
+    const year = Array.from({ length: 367 }, (_, day) => ({
+      date: new Date(Date.UTC(2099, 0, 1 + day)).toISOString().slice(0, 10),
+      nightlyPrice: 12000,
+    }));
+    expect(refusal(year)).toBe('InvalidNightlyPrices');
+    expect(NightlyPrices.create(year.slice(0, 366), today).isSuccess()).toBe(true);
+  });
+});
+
+describe('ListingPrices.setNightlyPrices', () => {
+  const nights = (list: [string, number][]) => {
+    const created = NightlyPrices.create(
+      list.map(([date, nightlyPrice]) => ({ date, nightlyPrice })),
+      '2098-12-15',
+    );
+    if (created.isFailure()) throw new Error('the fixture is valid');
+    return created.data;
+  };
+
+  it('replaces the price of the nights given, keeps the others, and records NightlyPricesSet', () => {
+    const prices = ListingPrices.create({ listingId: 'loft-1' });
+    prices.setNightlyPrices({
+      prices: nights([
+        ['2098-12-20', 12000],
+        ['2098-12-21', 13000],
+      ]),
+    });
+    prices.setNightlyPrices({ prices: nights([['2098-12-21', 9000]]) });
+    expect(prices.nights).toEqual([
+      { date: '2098-12-20', nightlyPrice: 12000 },
+      { date: '2098-12-21', nightlyPrice: 9000 },
+    ]);
+    const events = prices.pullDomainEvents();
+    expect(events.map(event => event.constructor.name)).toEqual(['NightlyPricesSetEvent', 'NightlyPricesSetEvent']);
+    expect(events[1].payload).toEqual({ listingId: 'loft-1', prices: [{ date: '2098-12-21', nightlyPrice: 9000 }] });
+  });
+
+  it('is rebuilt from its snapshot with its nights, recording nothing', () => {
+    const prices = ListingPrices.create({ listingId: 'loft-1' });
+    prices.setNightlyPrices({ prices: nights([['2098-12-20', 12000]]) });
+    const again = ListingPrices.fromSnapshot(prices.toSnapshot());
+    expect(again.nights).toEqual([{ date: '2098-12-20', nightlyPrice: 12000 }]);
+    expect(again.pullDomainEvents()).toHaveLength(0);
   });
 });

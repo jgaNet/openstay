@@ -64,6 +64,7 @@ import { PricingAsStayPrices } from '@Contexts/Booking/Infrastructure/PricingAsS
 import {
   extraGuestFees,
   lastMinuteDiscounts,
+  nightlyPrices,
   promotionCodeTerms,
   promotionCodeUses,
 } from '@Contexts/Pricing/module.local';
@@ -91,7 +92,13 @@ const collaborators = new AccountsCollaborators(organisationMemberships);
 // What a booking's payment is, as Payments says it: asked through a port Booking owns (ADR 32).
 const paymentStatus = new PaymentsForBookings(paymentStatuses);
 // What a stay costs beyond its nights is Pricing's fact, asked through a port Booking owns (StayPrices).
-const stayPrices = new PricingAsStayPrices(extraGuestFees, lastMinuteDiscounts, promotionCodeTerms, promotionCodeUses);
+const stayPrices = new PricingAsStayPrices(
+  extraGuestFees,
+  lastMinuteDiscounts,
+  promotionCodeTerms,
+  promotionCodeUses,
+  nightlyPrices,
+);
 
 /**
  * The sweep that expires the requests nobody decided in time (ADR 8). It is not a command: the composition root runs it on a

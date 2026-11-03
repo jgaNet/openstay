@@ -38,3 +38,19 @@ export interface ListingTerms {
   /** The days of the week a stay may start on and end on: a quote refuses a stay on any other day (ADR 22). */
   arrivalDays: ArrivalDaysTerms;
 }
+
+/**
+ * The terms with the nights the host priced one by one in Pricing (feature 45) in place of what Listings' seasons said for them:
+ * each is a season of one night, and replaces an earlier season's price for its night.
+ */
+export function withOwnNightPrices(listing: ListingTerms, own: NightPrice[]): ListingTerms {
+  if (own.length === 0) return listing;
+  const priced = new Map(own.map(night => [night.date, night.nightlyPrice]));
+  return {
+    ...listing,
+    nightPrices: listing.nightPrices.map(night => ({
+      date: night.date,
+      nightlyPrice: priced.get(night.date) ?? night.nightlyPrice,
+    })),
+  };
+}

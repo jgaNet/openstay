@@ -8,6 +8,7 @@ import {
   ExtraGuestsBodySchema,
   LastMinuteBodySchema,
   ListingParamsSchema,
+  NightlyPricesBodySchema,
   PromotionCodeBodySchema,
   PromotionCodeListSchema,
 } from '@Contexts/Pricing/Presentation/API/REST/Routes/pricing.routes.schema';
@@ -44,6 +45,19 @@ export const pricingRoutes = function (
       },
     },
     controller.setLastMinuteDiscount.bind(controller),
+  );
+
+  fastify.put(
+    '/listings/:id/prices',
+    {
+      schema: {
+        tags: ['pricing'],
+        params: ListingParamsSchema,
+        body: NightlyPricesBodySchema,
+        response: AcceptedResSchema,
+      },
+    },
+    controller.setNightlyPrices.bind(controller),
   );
 
   fastify.post(
