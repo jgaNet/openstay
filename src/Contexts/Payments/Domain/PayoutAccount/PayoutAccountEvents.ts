@@ -12,3 +12,11 @@ export class PayoutAccountEnabledEvent extends DomainEvent<{ payoutAccountId: st
 
 /** The provider said the account is disabled: the host cannot be paid until the provider enables it again. */
 export class PayoutAccountDisabledEvent extends DomainEvent<{ payoutAccountId: string; hostId: string }> {}
+
+/** The host chose how they are paid: `daily`, or `weekly` on a weekday (ADR 49). `weekday` is null for a daily schedule. */
+export class PayoutScheduleSetEvent extends DomainEvent<{
+  payoutAccountId: string;
+  hostId: string;
+  schedule: string;
+  weekday: string | null;
+}> {}

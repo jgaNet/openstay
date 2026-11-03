@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: weekly-payouts
 intent: A host may be paid once a week.
-done: false
+done: true
 hotSpots:
 - question: Where?
   decision: On the PayoutAccount, read by the payout sweep.

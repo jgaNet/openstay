@@ -70,3 +70,58 @@ describe('PayoutAccount', () => {
     expect(() => PayoutAccount.fromSnapshot(snapshot)).toThrow();
   });
 });
+
+describe('PayoutAccount schedule (ADR 49)', () => {
+  it('is paid daily, with no weekday, until the host chooses otherwise', () => {
+    const account = opened();
+
+    expect(account.schedule).toBe('daily');
+    expect(account.weekday).toBeNull();
+  });
+
+  it('is weekly on the weekday the host names, and records that it was set', () => {
+    const account = opened();
+    account.pullDomainEvents();
+
+    expect(account.setSchedule('weekly', 'friday').isSuccess()).toBe(true);
+
+    expect(account.schedule).toBe('weekly');
+    expect(account.weekday).toBe('friday');
+    const events = account.pullDomainEvents();
+    expect(events.map(event => event.name)).toEqual(['PayoutScheduleSetEvent']);
+    expect(events[0]?.payload).toMatchObject({ hostId: 'host-1', schedule: 'weekly', weekday: 'friday' });
+  });
+
+  it('refuses a weekly schedule with no weekday, or one that is not a weekday, and keeps the schedule it had', () => {
+    const account = opened();
+    account.pullDomainEvents();
+
+    expect(account.setSchedule('weekly', undefined).error?.type).toBe('InvalidWeekday');
+    expect(account.setSchedule('weekly', 'funday').error?.type).toBe('InvalidWeekday');
+    expect(account.setSchedule('hourly', null).error?.type).toBe('InvalidPayoutSchedule');
+    expect(account.schedule).toBe('daily');
+    expect(account.pullDomainEvents()).toEqual([]);
+  });
+
+  it('is daily with no weekday, whatever weekday was sent with it, and the same schedule twice is nothing new', () => {
+    const account = opened();
+    account.setSchedule('weekly', 'monday');
+    account.pullDomainEvents();
+
+    expect(account.setSchedule('daily', 'monday').isSuccess()).toBe(true);
+    expect(account.weekday).toBeNull();
+    expect(account.setSchedule('daily', null).isSuccess()).toBe(true);
+    expect(account.pullDomainEvents().map(event => event.name)).toEqual(['PayoutScheduleSetEvent']);
+  });
+
+  it('is rebuilt from storage with its schedule and weekday', () => {
+    const account = opened();
+    account.setSchedule('weekly', 'sunday');
+
+    const restored = PayoutAccount.fromSnapshot({ ...account.toSnapshot(), version: 2 });
+
+    expect(restored.schedule).toBe('weekly');
+    expect(restored.weekday).toBe('sunday');
+    expect(restored.pullDomainEvents()).toEqual([]);
+  });
+});

@@ -44,3 +44,27 @@ export class InvalidOnboardingUrl extends Exception {
     });
   }
 }
+
+/** The schedule is `daily` or `weekly`, and nothing else (ADR 49). */
+export class InvalidPayoutSchedule extends Exception {
+  constructor(schedule: unknown) {
+    super({
+      service: 'Payments',
+      type: 'InvalidPayoutSchedule',
+      message: 'A host is paid daily or weekly',
+      context: { schedule: String(schedule) },
+    });
+  }
+}
+
+/** A weekly schedule is paid on a weekday, Monday to Sunday: a weekly schedule with none is refused (ADR 49). */
+export class InvalidWeekday extends Exception {
+  constructor(weekday: unknown) {
+    super({
+      service: 'Payments',
+      type: 'InvalidWeekday',
+      message: 'A weekly payout is paid on a weekday, from monday to sunday',
+      context: { weekday: String(weekday) },
+    });
+  }
+}

@@ -23,3 +23,15 @@ export class InvalidProviderPayout extends Exception {
     });
   }
 }
+
+/** A payout pays one booking or several, each given once (ADR 49): an empty list, or a booking given twice, is refused. */
+export class InvalidPayoutBookings extends Exception {
+  constructor(bookingIds: unknown[]) {
+    super({
+      service: 'Payments',
+      type: 'InvalidPayoutBookings',
+      message: 'A payout pays at least one booking, each given once',
+      context: { bookingIds: bookingIds.map(String) },
+    });
+  }
+}

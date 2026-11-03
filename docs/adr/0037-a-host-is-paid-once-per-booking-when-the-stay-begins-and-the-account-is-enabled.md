@@ -1,4 +1,5 @@
 # 37. A host is paid once per booking, when the stay has begun and the host's account is enabled
+> Amended by ADR 49: a payout may pay several bookings (a weekly host, once a week), under an id of its own; the booking-level rules here stand for a payout of one booking.
 
 > Amended by ADR 38: a payout the provider failed reads `failed` and gives way to a new payout under the next key, so a booking has one
 > live payout at a time, not one payout ever; and `payout.failed` records `PayoutFailed`.

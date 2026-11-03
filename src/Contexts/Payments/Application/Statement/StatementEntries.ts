@@ -70,10 +70,22 @@ export function disputeEntries(
   ];
 }
 
-/** The line a payout the provider said paid adds, out of the host's money, at the moment the provider said so (ADR 39). */
+/**
+ * The lines a payout the provider said paid adds, out of the host's money, at the moment the provider said so (ADR 39): one per booking
+ * the payout pays, with what of it is paid, under the provider's reference for the payout, so that a weekly payout reconciles as one
+ * movement while the host's statement still reads each booking (ADR 49).
+ */
 export function payoutEntries(payout: Payout, at: string): StatementEntry[] {
-  const { hostId, bookingId, providerPayoutId, amount } = payout.toSnapshot();
+  const { hostId, reference, bookings, providerPayoutId } = payout.toSnapshot();
   if (providerPayoutId === null) return [];
 
-  return [{ fact: `payout:${providerPayoutId}`, hostId, at, type: 'payout', bookingId, amount: -amount }];
+  return bookings.map(({ bookingId, amount }) => ({
+    fact: `payout:${providerPayoutId}:${bookingId}`,
+    hostId,
+    at,
+    type: 'payout',
+    bookingId,
+    reference,
+    amount: -amount,
+  }));
 }

@@ -1,4 +1,5 @@
 # 38. A failed payout reads `failed` and gives way to a new one; a booking has one live payout at a time
+> Amended by ADR 49: a booking has one live row of a payout, not one payout; a failed payout frees its rows, and a weekly payout is one of several bookings.
 
 ## Context
 

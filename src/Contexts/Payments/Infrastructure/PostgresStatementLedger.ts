@@ -14,6 +14,7 @@ export const STATEMENT_LINES_SCHEMA = `
     at TEXT NOT NULL,
     type TEXT NOT NULL,
     booking_id TEXT NOT NULL,
+    reference TEXT,
     amount INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS statement_lines_by_host ON statement_lines (host_id, at, seq);
@@ -28,14 +29,15 @@ export class PostgresStatementLedger implements IStatementLedger {
   async record(entries: StatementEntry[]): Promise<void> {
     for (const entry of entries) {
       await this.database.run(
-        `INSERT INTO statement_lines (fact, host_id, at, type, booking_id, amount)
-         VALUES (?, ?, ?, ?, ?, ?)
+        `INSERT INTO statement_lines (fact, host_id, at, type, booking_id, reference, amount)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT DO NOTHING`,
         entry.fact,
         entry.hostId,
         entry.at,
         entry.type,
         entry.bookingId,
+        entry.reference ?? null,
         entry.amount,
       );
     }

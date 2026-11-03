@@ -6,17 +6,20 @@ import { PayoutStatus } from '@Contexts/Payments/Domain/Payout/PayoutReadModels'
 import { IPayoutRepository } from '@Contexts/Payments/Domain/Payout/Ports/IPayoutRepository';
 
 /**
- * One row a payout. A booking has at most one payout that is not failed: the partial unique index refuses a second live payout for
- * it, whatever the sweep finds, and a failed payout leaves the index free for the one that gives way to it (ADR 37, ADR 38). The
- * provider's payout id is unique where there is one, and is looked up by a webhook.
+ * A payout is a row, and the bookings it pays are rows of their own (ADR 49): a daily payout pays one, a weekly one several. A booking
+ * has at most one payout that is not failed: `live` is 1 while the payout is owed, pending or paid, and a partial unique index on the
+ * booking refuses a second live row for it, whatever the sweep finds. A failed payout clears its rows' `live`, which leaves the bookings
+ * free for the payout that gives way to it (ADR 37, ADR 38). The provider's payout id is unique where there is one, and is looked up by
+ * a webhook.
  */
 export const PAYOUTS_SCHEMA = `
   CREATE TABLE IF NOT EXISTS payouts (
     seq SERIAL PRIMARY KEY,
     id TEXT NOT NULL UNIQUE,
-    booking_id TEXT NOT NULL,
+    reference TEXT NOT NULL,
     host_id TEXT NOT NULL,
     provider_account_id TEXT NOT NULL,
+    owed_on TEXT NOT NULL,
     amount INTEGER NOT NULL,
     status TEXT NOT NULL,
     attempt INTEGER NOT NULL,
@@ -25,17 +28,28 @@ export const PAYOUTS_SCHEMA = `
     paid_at TEXT,
     version INTEGER NOT NULL
   );
-  CREATE UNIQUE INDEX IF NOT EXISTS payouts_one_live_per_booking ON payouts (booking_id) WHERE status <> 'failed';
+  CREATE TABLE IF NOT EXISTS payout_bookings (
+    seq SERIAL PRIMARY KEY,
+    payout_id TEXT NOT NULL,
+    booking_id TEXT NOT NULL,
+    amount INTEGER NOT NULL,
+    live INTEGER NOT NULL DEFAULT 1,
+    UNIQUE (payout_id, booking_id)
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS payout_bookings_one_live ON payout_bookings (booking_id) WHERE live = 1;
+  CREATE INDEX IF NOT EXISTS payout_bookings_by_payout ON payout_bookings (payout_id, seq);
   CREATE INDEX IF NOT EXISTS payouts_by_host ON payouts (host_id, status, requested_at);
+  CREATE INDEX IF NOT EXISTS payouts_by_host_day ON payouts (host_id, owed_on);
+  CREATE INDEX IF NOT EXISTS payouts_by_reference ON payouts (reference, seq);
   CREATE INDEX IF NOT EXISTS payouts_by_status ON payouts (status, seq);
-  CREATE INDEX IF NOT EXISTS payouts_by_booking ON payouts (booking_id, status);
 `;
 
 type PayoutRow = {
   id: string;
-  booking_id: string;
+  reference: string;
   host_id: string;
   provider_account_id: string;
+  owed_on: string;
   amount: number;
   status: PayoutStatus;
   attempt: number;
@@ -45,9 +59,11 @@ type PayoutRow = {
   version: number;
 };
 
+type PayoutBookingRow = { payout_id: string; booking_id: string; amount: number };
+
 /**
- * The payouts in the database. A new payout is written at version 0 and stored at 1; each change after that is stored at the version
- * it was read at plus one, and only if the row is still at that version (a conflict otherwise).
+ * The payouts in the database. A new payout is written at version 0 and stored at 1, with its bookings; each change after that is stored
+ * at the version it was read at plus one, and only if the row is still at that version (a conflict otherwise).
  */
 export class PostgresPayouts implements IPayoutRepository {
   constructor(private readonly database: PostgresDatabase) {
@@ -59,26 +75,41 @@ export class PostgresPayouts implements IPayoutRepository {
       'SELECT * FROM payouts WHERE provider_payout_id = ?',
       providerPayoutId,
     );
-    return row ? Payout.fromSnapshot(toSnapshot(row)) : null;
+    const [payout] = await this.#hydrate(row ? [row] : []);
+    return payout ?? null;
   }
 
   async findOwed(limit: number): Promise<Payout[]> {
+    // A payout is held while any of its bookings is disputed or its dispute was lost (ADR 43).
     const rows = await this.database.all<PayoutRow>(
       `SELECT o.* FROM payouts o
-         JOIN payments p ON p.booking_id = o.booking_id
-        WHERE o.status = 'owed' AND p.disputed = 0 AND COALESCE(p.dispute_outcome, '') <> 'lost'
+        WHERE o.status = 'owed'
+          AND NOT EXISTS (
+            SELECT 1 FROM payout_bookings b
+              JOIN payments p ON p.booking_id = b.booking_id
+             WHERE b.payout_id = o.id AND (p.disputed = 1 OR COALESCE(p.dispute_outcome, '') = 'lost')
+          )
         ORDER BY o.seq ASC LIMIT ?`,
       limit,
     );
-    return rows.map(row => Payout.fromSnapshot(toSnapshot(row)));
+    return this.#hydrate(rows);
   }
 
-  async countFailedByBooking(bookingId: string): Promise<number> {
-    const row = await this.database.get<{ failed: number }>(
-      "SELECT COUNT(*) AS failed FROM payouts WHERE booking_id = ? AND status = 'failed'",
-      bookingId,
+  async findByReference(reference: string): Promise<Payout[]> {
+    const rows = await this.database.all<PayoutRow>(
+      'SELECT * FROM payouts WHERE reference = ? ORDER BY seq ASC',
+      reference,
     );
-    return row?.failed ?? 0;
+    return this.#hydrate(rows);
+  }
+
+  async findByHostOn(hostId: string, owedOn: string): Promise<Payout[]> {
+    const rows = await this.database.all<PayoutRow>(
+      'SELECT * FROM payouts WHERE host_id = ? AND owed_on = ? ORDER BY seq ASC',
+      hostId,
+      owedOn,
+    );
+    return this.#hydrate(rows);
   }
 
   async save(payout: Payout): Promise<IResult<undefined>> {
@@ -86,12 +117,13 @@ export class PostgresPayouts implements IPayoutRepository {
     try {
       if (payout.version === 0) {
         await this.database.run(
-          `INSERT INTO payouts (id, booking_id, host_id, provider_account_id, amount, status, attempt, provider_payout_id, requested_at, paid_at, version)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+          `INSERT INTO payouts (id, reference, host_id, provider_account_id, owed_on, amount, status, attempt, provider_payout_id, requested_at, paid_at, version)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
           s.id,
-          s.bookingId,
+          s.reference,
           s.hostId,
           s.providerAccountId,
+          s.owedOn,
           s.amount,
           s.status,
           s.attempt,
@@ -99,6 +131,14 @@ export class PostgresPayouts implements IPayoutRepository {
           s.requestedAt,
           s.paidAt,
         );
+        for (const booking of s.bookings) {
+          await this.database.run(
+            'INSERT INTO payout_bookings (payout_id, booking_id, amount, live) VALUES (?, ?, ?, 1)',
+            s.id,
+            booking.bookingId,
+            booking.amount,
+          );
+        }
         return Result.ok();
       }
 
@@ -120,19 +160,45 @@ export class PostgresPayouts implements IPayoutRepository {
           new ConcurrencyConflictException('Payments', 'A payout changed under this write', { id: s.id }),
         );
       }
+      if (s.status === 'failed') {
+        await this.database.run('UPDATE payout_bookings SET live = 0 WHERE payout_id = ?', s.id);
+      }
       return Result.ok();
     } catch (error) {
       return Result.fail(error);
     }
   }
+
+  /** The payouts with their bookings, in the order they were given. */
+  async #hydrate(rows: PayoutRow[]): Promise<Payout[]> {
+    if (rows.length === 0) return [];
+
+    const placeholders = rows.map(() => '?').join(', ');
+    const bookings = await this.database.all<PayoutBookingRow>(
+      `SELECT payout_id, booking_id, amount FROM payout_bookings WHERE payout_id IN (${placeholders}) ORDER BY seq ASC`,
+      ...rows.map(row => row.id),
+    );
+    return rows.map(row =>
+      Payout.fromSnapshot(
+        toSnapshot(
+          row,
+          bookings
+            .filter(booking => booking.payout_id === row.id)
+            .map(booking => ({ bookingId: booking.booking_id, amount: booking.amount })),
+        ),
+      ),
+    );
+  }
 }
 
-function toSnapshot(row: PayoutRow): PayoutSnapshot {
+function toSnapshot(row: PayoutRow, bookings: PayoutSnapshot['bookings']): PayoutSnapshot {
   return {
     id: row.id,
-    bookingId: row.booking_id,
+    reference: row.reference,
     hostId: row.host_id,
     providerAccountId: row.provider_account_id,
+    owedOn: row.owed_on,
+    bookings,
     amount: row.amount,
     status: row.status,
     attempt: row.attempt,

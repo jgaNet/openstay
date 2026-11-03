@@ -1,7 +1,9 @@
+import { v5 as uuidv5 } from 'uuid';
+
 import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 
 import { PayoutFailedEvent, PayoutPaidEvent, PayoutRequestedEvent } from './PayoutEvents';
-import { InvalidPayoutAmount, InvalidProviderPayout } from './PayoutExceptions';
+import { InvalidPayoutAmount, InvalidPayoutBookings, InvalidProviderPayout } from './PayoutExceptions';
 import { PayoutStatus } from './PayoutReadModels';
 
 /** The provider's answer to a payout, as it is: the aggregate checks it, and nothing here decides a rule. */
@@ -13,20 +15,34 @@ export interface ProviderPayoutAnswer {
   status: unknown;
 }
 
+/** A booking a payout pays, and what of it is paid: a whole number of cents above zero (ADR 37). */
+export interface PayoutBooking {
+  bookingId: string;
+  amount: number;
+}
+
 /**
- * A payout as it is stored: paid to the host's account once the stay has begun (ADR 37). A booking has at most one payout that is not
- * failed; a failed one gives way to a new payout for the booking (ADR 38).
+ * A payout as it is stored: paid to the host's account once the stay has begun (ADR 37). It pays one booking, or, weekly, several
+ * (ADR 49). A booking has at most one payout that is not failed; a failed one gives way to a new payout (ADR 38).
  */
 export interface PayoutSnapshot {
   id: string;
-  bookingId: string;
+  /**
+   * The reference the provider is asked for: the booking's id when the payout pays one booking, or an id of OpenStay's own for a
+   * payout of several (ADR 49). It is the provider's key for the payout, and what a reconciliation matches it by.
+   */
+  reference: string;
   hostId: string;
   providerAccountId: string;
+  /** The day the sweep owed the payout, YYYY-MM-DD in UTC. */
+  owedOn: string;
+  bookings: PayoutBooking[];
+  /** What the provider is asked to pay: the sum of the bookings, in cents. */
   amount: number;
   status: PayoutStatus;
   /**
-   * Which payout of the booking this is, from 1: the provider request carries it in its key, so a payout given way to by a failed one
-   * is asked under the next key. Refusals of a request do not count: the same payout is asked again under the same key.
+   * Which payout of its reference this is, from 1: the provider request carries it in its key, so a payout given way to by a failed
+   * one is asked under the next key. Refusals of a request do not count: the same payout is asked again under the same key.
    */
   attempt: number;
   providerPayoutId: string | null;
@@ -37,30 +53,35 @@ export interface PayoutSnapshot {
   version: number;
 }
 
+/** The namespace of the references of weekly payouts: a fixed UUID, so the same host and day always give the same reference (ADR 49). */
+const BATCH_NAMESPACE = '3f0c7a52-9d1e-4b8a-8c2f-6e5d4a3b2c10';
+
 /**
- * What a host is paid for a booking (ADR 37, ADR 38). It is opened `owed` by the sweep, and at most one payout of a booking is live at a
- * time: the sweep opens no second one while a payout is owed, pending or paid. The provider accepts it as `pending`, and only the
- * provider's word makes it `paid`. A payout the provider refused is asked again under the same key. A payout the provider says failed
- * is `failed`, which is final: a new payout for the booking, under the next key, is what is owed again. Each change that is a fact is
- * a domain event.
+ * What a host is paid (ADR 37, ADR 38, ADR 49). It is opened `owed` by the sweep, for one booking (a daily host's payout) or for several
+ * (a weekly host's payout, on the host's weekday). At most one payout of a booking is live at a time: the sweep opens no second one while
+ * a payout is owed, pending or paid. The provider accepts it as `pending`, and only the provider's word makes it `paid`. A payout the
+ * provider refused is asked again under the same key. A payout the provider says failed is `failed`, which is final: a new payout is what
+ * is owed again. Each change that is a fact is a domain event.
  */
 export class Payout extends AggregateRoot {
-  readonly #bookingId: string;
+  readonly #reference: string;
   readonly #hostId: string;
   readonly #providerAccountId: string;
-  readonly #amount: number;
+  readonly #owedOn: string;
+  readonly #bookings: PayoutBooking[];
   #status: PayoutStatus;
-  #attempt: number;
+  readonly #attempt: number;
   #providerPayoutId: string | null;
   #requestedAt: string | null;
   #paidAt: string | null;
 
   private constructor(id: Id, fields: Omit<PayoutSnapshot, 'id' | 'version'>, version: number) {
     super(id, version);
-    this.#bookingId = fields.bookingId;
+    this.#reference = fields.reference;
     this.#hostId = fields.hostId;
     this.#providerAccountId = fields.providerAccountId;
-    this.#amount = fields.amount;
+    this.#owedOn = fields.owedOn;
+    this.#bookings = fields.bookings.map(booking => ({ ...booking }));
     this.#status = fields.status;
     this.#attempt = fields.attempt;
     this.#providerPayoutId = fields.providerPayoutId;
@@ -69,25 +90,43 @@ export class Payout extends AggregateRoot {
   }
 
   /**
-   * Opens the payout a booking's stay earned the host, `owed`, to be asked of the provider. The amount is what `Payment.hostPayoutOn`
-   * computed; it must be a whole number of cents above zero. `attempt` is which payout of the booking this is: one more than the
-   * booking's failed payouts (ADR 38). Nothing is recorded: owing a payout is not yet a fact the provider made.
+   * The reference a payout of these bookings is asked under: the booking's id when it pays one booking (request 33), or else an id of
+   * OpenStay's own, the same for a host and a day (ADR 49). The sweep reads the payouts that carry it before it opens one.
+   */
+  static referenceFor(hostId: string, owedOn: string, bookingIds: string[]): string {
+    if (bookingIds.length === 1) return bookingIds[0] as string;
+    return uuidv5(`payout:${hostId}:${owedOn}`, BATCH_NAMESPACE);
+  }
+
+  /**
+   * Opens the payout the bookings' stays earned the host, `owed`, to be asked of the provider. Each booking's amount is what
+   * `Payment.hostPayoutOn` computed; each must be a whole number of cents above zero, and the bookings must be given once each. `attempt`
+   * is which payout of the reference this is: one more than the payouts of it that failed (ADR 38). Nothing is recorded: owing a payout
+   * is not yet a fact the provider made.
    */
   static owe({
-    bookingId,
     hostId,
     providerAccountId,
-    amount,
+    owedOn,
+    bookings,
     attempt,
   }: {
-    bookingId: string;
     hostId: string;
     providerAccountId: string;
-    amount: unknown;
+    owedOn: string;
+    bookings: PayoutBooking[];
     attempt: number;
   }): IResult<Payout> {
-    if (typeof amount !== 'number' || !Number.isInteger(amount) || amount <= 0) {
-      return Result.fail(new InvalidPayoutAmount(amount));
+    const ids = bookings.map(booking => booking.bookingId);
+    if (
+      bookings.length === 0 ||
+      new Set(ids).size !== ids.length ||
+      ids.some(id => typeof id !== 'string' || id === '')
+    ) {
+      return Result.fail(new InvalidPayoutBookings(ids));
+    }
+    for (const booking of bookings) {
+      if (!isWholeCents(booking.amount)) return Result.fail(new InvalidPayoutAmount(booking.amount));
     }
     if (!Number.isInteger(attempt) || attempt < 1) {
       return Result.fail(new InvalidPayoutAmount(attempt));
@@ -97,10 +136,12 @@ export class Payout extends AggregateRoot {
       new Payout(
         Id.generate(),
         {
-          bookingId,
+          reference: Payout.referenceFor(hostId, owedOn, ids),
           hostId,
           providerAccountId,
-          amount,
+          owedOn,
+          bookings: bookings.map(booking => ({ bookingId: booking.bookingId, amount: booking.amount })),
+          amount: bookings.reduce((sum, booking) => sum + booking.amount, 0),
           status: 'owed',
           attempt,
           providerPayoutId: null,
@@ -119,17 +160,16 @@ export class Payout extends AggregateRoot {
   }
 
   /**
-   * The key the provider request for this payout carries. It is per booking and per asking, not per row: a payout owed in a transaction
-   * that a crash rolled back is owed again under the same key, so the provider answers with the payout it already made.
+   * The key the provider request for this payout carries. It is per reference and per asking, not per row: a payout owed in a
+   * transaction that a crash rolled back is owed again under the same key, so the provider answers with the payout it already made.
    */
   get idempotencyKey(): string {
-    return `payout:${this.#bookingId}:${this.#attempt}`;
+    return `payout:${this.#reference}:${this.#attempt}`;
   }
 
   /**
-   * The provider accepted the payout for the booking, to the account and amount asked, pending. Its answer is checked here: the
-   * account, the amount and the booking must be the ones owed, and it must be pending. A payout that is not owed is nothing new.
-   * Records `PayoutRequested`.
+   * The provider accepted the payout, to the account and amount asked, pending. Its answer is checked here: the account, the amount,
+   * the reference must be the ones owed, and it must be pending. A payout that is not owed is nothing new. Records `PayoutRequested`.
    */
   requestPayout(answer: ProviderPayoutAnswer, at: Date = new Date()): IResult<undefined> {
     if (this.#status !== 'owed') return Result.ok();
@@ -139,11 +179,11 @@ export class Payout extends AggregateRoot {
     if (answer.account !== this.#providerAccountId) {
       return Result.fail(new InvalidProviderPayout('a payout to another account'));
     }
-    if (answer.amount !== this.#amount) {
+    if (answer.amount !== this.amount) {
       return Result.fail(new InvalidProviderPayout('an amount other than the one owed'));
     }
-    if (answer.reference !== this.#bookingId) {
-      return Result.fail(new InvalidProviderPayout('a reference other than the booking'));
+    if (answer.reference !== this.#reference) {
+      return Result.fail(new InvalidProviderPayout('a reference other than the one owed'));
     }
     if (answer.status !== 'pending') {
       return Result.fail(new InvalidProviderPayout('a payout that is not pending'));
@@ -155,10 +195,11 @@ export class Payout extends AggregateRoot {
     this.record(
       PayoutRequestedEvent.set({
         payoutId: this._id.value,
-        bookingId: this.#bookingId,
+        reference: this.#reference,
+        bookingIds: this.bookingIds,
         hostId: this.#hostId,
         providerPayoutId: answer.id,
-        amount: this.#amount,
+        amount: this.amount,
       }),
     );
     return Result.ok();
@@ -170,7 +211,7 @@ export class Payout extends AggregateRoot {
    */
   receivePaid(answer: { amount?: unknown }, at: Date = new Date()): IResult<undefined> {
     if (this.#status !== 'pending') return Result.ok();
-    if (answer.amount !== undefined && answer.amount !== this.#amount) {
+    if (answer.amount !== undefined && answer.amount !== this.amount) {
       return Result.fail(new InvalidProviderPayout('an amount other than the one owed'));
     }
 
@@ -179,9 +220,10 @@ export class Payout extends AggregateRoot {
     this.record(
       PayoutPaidEvent.set({
         payoutId: this._id.value,
-        bookingId: this.#bookingId,
+        reference: this.#reference,
+        bookingIds: this.bookingIds,
         hostId: this.#hostId,
-        amount: this.#amount,
+        amount: this.amount,
       }),
     );
     return Result.ok();
@@ -189,8 +231,8 @@ export class Payout extends AggregateRoot {
 
   /**
    * The provider says the payout failed, and no money moved. It reads `failed`, which is final: what it carried is owed again by a new
-   * payout for the booking, opened by the next run under the next key (ADR 38). Only a pending payout fails; one that is not pending is
-   * nothing new. Records `PayoutFailed`.
+   * payout, opened by the next run under the next key (ADR 38). Only a pending payout fails; one that is not pending is nothing new.
+   * Records `PayoutFailed`.
    */
   receiveFailed(): void {
     // A pending payout always carries the provider's id (requestPayout sets both): the guard only narrows the type.
@@ -200,16 +242,17 @@ export class Payout extends AggregateRoot {
     this.record(
       PayoutFailedEvent.set({
         payoutId: this._id.value,
-        bookingId: this.#bookingId,
+        reference: this.#reference,
+        bookingIds: this.bookingIds,
         hostId: this.#hostId,
         providerPayoutId: this.#providerPayoutId,
-        amount: this.#amount,
+        amount: this.amount,
       }),
     );
   }
 
-  get bookingId(): string {
-    return this.#bookingId;
+  get reference(): string {
+    return this.#reference;
   }
 
   get hostId(): string {
@@ -220,8 +263,22 @@ export class Payout extends AggregateRoot {
     return this.#providerAccountId;
   }
 
+  get owedOn(): string {
+    return this.#owedOn;
+  }
+
+  /** The bookings the payout pays, with what of each is paid. */
+  get bookings(): PayoutBooking[] {
+    return this.#bookings.map(booking => ({ ...booking }));
+  }
+
+  get bookingIds(): string[] {
+    return this.#bookings.map(booking => booking.bookingId);
+  }
+
+  /** What the provider is asked to pay: the sum of the bookings, in cents. */
   get amount(): number {
-    return this.#amount;
+    return this.#bookings.reduce((sum, booking) => sum + booking.amount, 0);
   }
 
   get status(): PayoutStatus {
@@ -235,10 +292,12 @@ export class Payout extends AggregateRoot {
   toSnapshot(): PayoutSnapshot {
     return {
       id: this._id.value,
-      bookingId: this.#bookingId,
+      reference: this.#reference,
       hostId: this.#hostId,
       providerAccountId: this.#providerAccountId,
-      amount: this.#amount,
+      owedOn: this.#owedOn,
+      bookings: this.bookings,
+      amount: this.amount,
       status: this.#status,
       attempt: this.#attempt,
       providerPayoutId: this.#providerPayoutId,
@@ -247,4 +306,8 @@ export class Payout extends AggregateRoot {
       version: this.version,
     };
   }
+}
+
+function isWholeCents(amount: unknown): amount is number {
+  return typeof amount === 'number' && Number.isInteger(amount) && amount > 0;
 }

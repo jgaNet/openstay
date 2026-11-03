@@ -1,7 +1,12 @@
 import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Domain';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
-import { PayoutAccountSnapshot, PayoutAccountStatus } from '@Contexts/Payments/Domain/PayoutAccount/DTOs';
+import {
+  PayoutAccountSnapshot,
+  PayoutAccountStatus,
+  PayoutSchedule,
+  Weekday,
+} from '@Contexts/Payments/Domain/PayoutAccount/DTOs';
 import { PayoutAccount } from '@Contexts/Payments/Domain/PayoutAccount/PayoutAccount';
 import { IPayoutAccountRepository } from '@Contexts/Payments/Domain/PayoutAccount/Ports/IPayoutAccountRepository';
 
@@ -17,6 +22,8 @@ export const PAYOUT_ACCOUNTS_SCHEMA = `
     provider_account_id TEXT NOT NULL UNIQUE,
     status TEXT NOT NULL,
     onboarding_url TEXT NOT NULL,
+    schedule TEXT NOT NULL DEFAULT 'daily',
+    weekday TEXT,
     version INTEGER NOT NULL
   );
 `;
@@ -27,11 +34,13 @@ type PayoutAccountRow = {
   provider_account_id: string;
   status: PayoutAccountStatus;
   onboarding_url: string;
+  schedule: PayoutSchedule;
+  weekday: Weekday | null;
   version: number;
 };
 
 /**
- * The payout accounts in the database. A new account is written at version 0 and stored at 1; its status is stored at the
+ * The payout accounts in the database. A new account is written at version 0 and stored at 1; its status and schedule are stored at the
  * version it was read at plus one, and only if the row is still at that version (a conflict otherwise).
  */
 export class PostgresPayoutAccounts implements IPayoutAccountRepository {
@@ -57,19 +66,23 @@ export class PostgresPayoutAccounts implements IPayoutAccountRepository {
     try {
       if (account.version === 0) {
         await this.database.run(
-          'INSERT INTO payout_accounts (id, host_id, provider_account_id, status, onboarding_url, version) VALUES (?, ?, ?, ?, ?, 1)',
+          'INSERT INTO payout_accounts (id, host_id, provider_account_id, status, onboarding_url, schedule, weekday, version) VALUES (?, ?, ?, ?, ?, ?, ?, 1)',
           s.id,
           s.hostId,
           s.providerAccountId,
           s.status,
           s.onboardingUrl,
+          s.schedule,
+          s.weekday,
         );
         return Result.ok();
       }
 
       const changes = await this.database.run(
-        'UPDATE payout_accounts SET status = ?, version = ? WHERE id = ? AND version = ?',
+        'UPDATE payout_accounts SET status = ?, schedule = ?, weekday = ?, version = ? WHERE id = ? AND version = ?',
         s.status,
+        s.schedule,
+        s.weekday,
         account.version + 1,
         s.id,
         account.version,
@@ -93,6 +106,8 @@ function toSnapshot(row: PayoutAccountRow): PayoutAccountSnapshot {
     providerAccountId: row.provider_account_id,
     status: row.status,
     onboardingUrl: row.onboarding_url,
+    schedule: row.schedule,
+    weekday: row.weekday,
     version: row.version,
   };
 }

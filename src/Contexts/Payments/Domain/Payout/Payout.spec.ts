@@ -1,12 +1,26 @@
 import { Payout } from './Payout';
 
+const BOOKING = { bookingId: 'booking-1', amount: 9000 };
+
 const owed = () => {
   const result = Payout.owe({
-    bookingId: 'booking-1',
     hostId: 'host-1',
     providerAccountId: 'acct_1',
-    amount: 9000,
+    owedOn: '2026-11-02',
+    bookings: [BOOKING],
     attempt: 1,
+  });
+  if (result.isFailure()) throw new Error('the payout should be owed');
+  return result.data;
+};
+
+const weekly = (bookings = [BOOKING, { bookingId: 'booking-2', amount: 4000 }], attempt = 1) => {
+  const result = Payout.owe({
+    hostId: 'host-1',
+    providerAccountId: 'acct_1',
+    owedOn: '2026-11-02',
+    bookings,
+    attempt,
   });
   if (result.isFailure()) throw new Error('the payout should be owed');
   return result.data;
@@ -27,6 +41,8 @@ describe('Payout', () => {
 
     expect(payout.status).toBe('owed');
     expect(payout.amount).toBe(9000);
+    expect(payout.reference).toBe('booking-1');
+    expect(payout.bookingIds).toEqual(['booking-1']);
     expect(payout.idempotencyKey).toBe('payout:booking-1:1');
     expect(payout.toSnapshot().requestedAt).toBeNull();
     expect(payout.pullDomainEvents()).toEqual([]);
@@ -34,10 +50,52 @@ describe('Payout', () => {
 
   it('is refused for an amount that is not a whole number of cents above zero', () => {
     for (const amount of [0, -5, 10.5, '9000', null]) {
-      expect(Payout.owe({ bookingId: 'b', hostId: 'h', providerAccountId: 'a', amount, attempt: 1 }).isFailure()).toBe(
-        true,
-      );
+      expect(
+        Payout.owe({
+          hostId: 'h',
+          providerAccountId: 'a',
+          owedOn: '2026-11-02',
+          bookings: [{ bookingId: 'b', amount: amount as number }],
+          attempt: 1,
+        }).isFailure(),
+      ).toBe(true);
     }
+  });
+
+  it('is refused for no booking, or a booking given twice (ADR 49)', () => {
+    expect(
+      Payout.owe({ hostId: 'h', providerAccountId: 'a', owedOn: '2026-11-02', bookings: [], attempt: 1 }).error?.type,
+    ).toBe('InvalidPayoutBookings');
+    expect(
+      Payout.owe({
+        hostId: 'h',
+        providerAccountId: 'a',
+        owedOn: '2026-11-02',
+        bookings: [BOOKING, BOOKING],
+        attempt: 1,
+      }).error?.type,
+    ).toBe('InvalidPayoutBookings');
+  });
+
+  it('pays a weekly list of bookings under an id of its own, the sum of their amounts, once for the host and day (ADR 49)', () => {
+    const payout = weekly();
+
+    expect(payout.bookingIds).toEqual(['booking-1', 'booking-2']);
+    expect(payout.amount).toBe(13000);
+    expect(payout.reference).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(payout.reference).not.toBe('booking-1');
+    expect(payout.idempotencyKey).toBe(`payout:${payout.reference}:1`);
+    expect(
+      weekly([
+        { bookingId: 'booking-9', amount: 1 },
+        { bookingId: 'booking-8', amount: 2 },
+      ]).reference,
+    ).toBe(payout.reference);
+    expect(Payout.referenceFor('host-1', '2026-11-09', ['booking-1', 'booking-2'])).not.toBe(payout.reference);
+  });
+
+  it('keeps the booking as the reference of a payout of one booking, weekly or not (request 33)', () => {
+    expect(Payout.referenceFor('host-1', '2026-11-02', ['booking-1'])).toBe('booking-1');
   });
 
   it('is pending once the provider accepts the payout asked for, and records that it was requested', () => {
@@ -51,9 +109,18 @@ describe('Payout', () => {
     expect(payout.toSnapshot().requestedAt).toBe('2026-11-02T10:00:00.000Z');
     const events = payout.pullDomainEvents();
     expect(events.map(event => event.name)).toEqual(['PayoutRequestedEvent']);
+    expect(events[0]?.payload).toMatchObject({ reference: 'booking-1', bookingIds: ['booking-1'] });
   });
 
-  it('refuses an answer about another account, amount, booking or status, and stays owed', () => {
+  it('is accepted for a weekly payout only under its own reference', () => {
+    const payout = weekly();
+    const reference = payout.reference;
+
+    expect(payout.requestPayout({ ...answer({ amount: 13000, reference }) }).isSuccess()).toBe(true);
+    expect(payout.status).toBe('pending');
+  });
+
+  it('refuses an answer about another account, amount, reference or status, and stays owed', () => {
     for (const wrong of [
       answer({ account: 'acct_2' }),
       answer({ amount: 8000 }),
@@ -103,10 +170,10 @@ describe('Payout', () => {
 
   it('numbers a new payout for a booking after its failed ones, under the next key (ADR 38)', () => {
     const second = Payout.owe({
-      bookingId: 'booking-1',
       hostId: 'host-1',
       providerAccountId: 'acct_1',
-      amount: 9000,
+      owedOn: '2026-11-02',
+      bookings: [BOOKING],
       attempt: 2,
     });
     if (second.isFailure()) throw new Error('the payout should be owed');
@@ -114,23 +181,24 @@ describe('Payout', () => {
     expect(second.data.idempotencyKey).toBe('payout:booking-1:2');
     expect(
       Payout.owe({
-        bookingId: 'booking-1',
         hostId: 'host-1',
         providerAccountId: 'acct_1',
-        amount: 9000,
+        owedOn: '2026-11-02',
+        bookings: [BOOKING],
         attempt: 0,
       }).isFailure(),
     ).toBe(true);
   });
 
   it('is rebuilt from storage without recording anything', () => {
-    const payout = owed();
-    payout.requestPayout(answer());
-    payout.receivePaid({ amount: 9000 });
+    const payout = weekly();
+    payout.requestPayout(answer({ amount: 13000, reference: payout.reference }));
+    payout.receivePaid({ amount: 13000 });
 
     const restored = Payout.fromSnapshot({ ...payout.toSnapshot(), version: 2 });
 
     expect(restored.status).toBe('paid');
+    expect(restored.bookingIds).toEqual(['booking-1', 'booking-2']);
     expect(restored.toSnapshot().paidAt).not.toBeNull();
     expect(restored.pullDomainEvents()).toEqual([]);
   });

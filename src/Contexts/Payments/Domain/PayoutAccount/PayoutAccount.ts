@@ -1,8 +1,27 @@
 import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 
-import { isPayoutAccountStatus, PayoutAccountSnapshot, PayoutAccountStatus } from './DTOs';
-import { InvalidOnboardingUrl, InvalidProviderAccount, ProviderAccountNotPending } from './PayoutAccountExceptions';
-import { PayoutAccountDisabledEvent, PayoutAccountEnabledEvent, PayoutAccountOpenedEvent } from './PayoutAccountEvents';
+import {
+  isPayoutAccountStatus,
+  isPayoutSchedule,
+  isWeekday,
+  PayoutAccountSnapshot,
+  PayoutAccountStatus,
+  PayoutSchedule,
+  Weekday,
+} from './DTOs';
+import {
+  InvalidOnboardingUrl,
+  InvalidPayoutSchedule,
+  InvalidProviderAccount,
+  InvalidWeekday,
+  ProviderAccountNotPending,
+} from './PayoutAccountExceptions';
+import {
+  PayoutAccountDisabledEvent,
+  PayoutAccountEnabledEvent,
+  PayoutAccountOpenedEvent,
+  PayoutScheduleSetEvent,
+} from './PayoutAccountEvents';
 
 /**
  * A host's account with the payment provider, through which the host is paid (docs/adr/0031). One per host. It is opened
@@ -13,6 +32,8 @@ export class PayoutAccount extends AggregateRoot {
   readonly #providerAccountId: string;
   readonly #onboardingUrl: string;
   #status: PayoutAccountStatus;
+  #schedule: PayoutSchedule;
+  #weekday: Weekday | null;
 
   private constructor(id: Id, fields: Omit<PayoutAccountSnapshot, 'id' | 'version'>, version: number) {
     super(id, version);
@@ -20,6 +41,8 @@ export class PayoutAccount extends AggregateRoot {
     this.#providerAccountId = fields.providerAccountId;
     this.#onboardingUrl = fields.onboardingUrl;
     this.#status = fields.status;
+    this.#schedule = fields.schedule;
+    this.#weekday = fields.weekday;
   }
 
   /**
@@ -47,6 +70,8 @@ export class PayoutAccount extends AggregateRoot {
         providerAccountId: opened.providerAccountId,
         status: 'pending',
         onboardingUrl: opened.onboardingUrl,
+        schedule: 'daily',
+        weekday: null,
       },
       0,
     );
@@ -64,6 +89,11 @@ export class PayoutAccount extends AggregateRoot {
   static fromSnapshot(snapshot: PayoutAccountSnapshot): PayoutAccount {
     if (!isPayoutAccountStatus(snapshot.status)) {
       throw new Error(`A stored payout account has the status ${String(snapshot.status)}`);
+    }
+    if (!isPayoutSchedule(snapshot.schedule) || (snapshot.schedule === 'weekly') !== isWeekday(snapshot.weekday)) {
+      throw new Error(
+        `A stored payout account has the schedule ${String(snapshot.schedule)} on ${String(snapshot.weekday)}`,
+      );
     }
     const { id, version, ...fields } = snapshot;
     return new PayoutAccount(new Id(id), fields, version);
@@ -98,6 +128,42 @@ export class PayoutAccount extends AggregateRoot {
     return this.#status;
   }
 
+  get schedule(): PayoutSchedule {
+    return this.#schedule;
+  }
+
+  get weekday(): Weekday | null {
+    return this.#weekday;
+  }
+
+  /**
+   * The host chooses how they are paid (ADR 49): `daily`, paid per booking, or `weekly` on a weekday, which a weekly schedule must name.
+   * A daily schedule keeps no weekday, whatever was sent with it. The same schedule twice is nothing new. Records `PayoutScheduleSet`.
+   * A change of schedule moves no money: what is owed is paid on the next run that the new schedule allows.
+   */
+  setSchedule(schedule: unknown, weekday: unknown): IResult<undefined> {
+    if (!isPayoutSchedule(schedule)) return Result.fail(new InvalidPayoutSchedule(schedule));
+
+    let next: Weekday | null = null;
+    if (schedule === 'weekly') {
+      if (!isWeekday(weekday)) return Result.fail(new InvalidWeekday(weekday));
+      next = weekday;
+    }
+    if (schedule === this.#schedule && next === this.#weekday) return Result.ok();
+
+    this.#schedule = schedule;
+    this.#weekday = next;
+    this.record(
+      PayoutScheduleSetEvent.set({
+        payoutAccountId: this._id.value,
+        hostId: this.#hostId,
+        schedule,
+        weekday: next,
+      }),
+    );
+    return Result.ok();
+  }
+
   toSnapshot(): PayoutAccountSnapshot {
     return {
       id: this._id.value,
@@ -105,6 +171,8 @@ export class PayoutAccount extends AggregateRoot {
       providerAccountId: this.#providerAccountId,
       status: this.#status,
       onboardingUrl: this.#onboardingUrl,
+      schedule: this.#schedule,
+      weekday: this.#weekday,
       version: this.version,
     };
   }

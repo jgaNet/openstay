@@ -42,3 +42,34 @@ export const GetMyPayoutsResSchema = {
     },
   },
 } as const;
+
+/** A host sets how they are paid: `schedule`, and the `weekday` a weekly one is paid on. Which values are allowed is the domain's (ADR 49). */
+export const SetPayoutScheduleBodySchema = {
+  type: 'object',
+  required: ['schedule'],
+  properties: {
+    schedule: { type: 'string' },
+    weekday: { type: ['string', 'null'] },
+  },
+} as const;
+
+export const SetPayoutScheduleResSchema = {
+  202: {
+    description: 'Accepted: the schedule is the operation result at GET /v1/operations/{operationId}',
+    type: 'object',
+    required: ['operationId'],
+    properties: { operationId: { type: 'string' } },
+  },
+} as const;
+
+/** How a host is paid: `weekday` is null for a daily schedule (ADR 49). */
+export const GetPayoutScheduleResSchema = {
+  200: {
+    type: 'object',
+    required: ['schedule', 'weekday'],
+    properties: {
+      schedule: { type: 'string' },
+      weekday: { type: ['string', 'null'] },
+    },
+  },
+} as const;

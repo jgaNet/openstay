@@ -11,6 +11,9 @@ import { OpenPayoutAccountCommandEvent } from '@Contexts/Payments/Application/Co
 import { RequestOwedPayoutsCommandEvent } from '@Contexts/Payments/Application/Commands/RequestOwedPayouts/RequestOwedPayoutsCommandEvent';
 import { RequestOwedPayoutsCommandHandler } from '@Contexts/Payments/Application/Commands/RequestOwedPayouts/RequestOwedPayoutsCommandHandler';
 import { OpenPayoutAccountCommandHandler } from '@Contexts/Payments/Application/Commands/OpenPayoutAccount/OpenPayoutAccountCommandHandler';
+import { SetPayoutScheduleCommandEvent } from '@Contexts/Payments/Application/Commands/SetPayoutSchedule/SetPayoutScheduleCommandEvent';
+import { SetPayoutScheduleCommandHandler } from '@Contexts/Payments/Application/Commands/SetPayoutSchedule/SetPayoutScheduleCommandHandler';
+import { GetPayoutScheduleQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutSchedule/GetPayoutScheduleQueryHandler';
 import { DeclarePaidDirectlyCommandEvent } from '@Contexts/Payments/Application/Commands/DeclarePaidDirectly/DeclarePaidDirectlyCommandEvent';
 import { DeclarePaidDirectlyCommandHandler } from '@Contexts/Payments/Application/Commands/DeclarePaidDirectly/DeclarePaidDirectlyCommandHandler';
 import { PayBookingCommandEvent } from '@Contexts/Payments/Application/Commands/PayBooking/PayBookingCommandEvent';
@@ -71,7 +74,8 @@ import {
  * with, or a refusal when the server has none. `webhookSecret` is what the provider's signatures are checked with; without one,
  * no webhook is accepted. A booking's payment is due from the moment it is confirmed or its request accepted, follows the booking's
  * total while it is due, and is paid when the provider says so (ADR 32). A booking that lapses is marked, and a payment that then
- * succeeds for it is refunded in full: a sweep asks the provider for each owed refund until it accepts (ADR 34). `administrators` answers
+ * succeeds for it is refunded in full: a sweep asks the provider for each owed refund until it accepts (ADR 34). A host is paid per booking,
+ * or weekly on a weekday (ADR 49): the schedule is kept on the payout account, and the sweep pays by it. `administrators` answers
  * whether the caller is an administrator, who alone reconciles the provider's transactions with the ledger (ADR 41). It returns the module,
  * and the webhook check the routes of the webhook use.
  */
@@ -100,6 +104,10 @@ export function paymentsWiring(
       {
         event: OpenPayoutAccountCommandEvent,
         handlers: [new OpenPayoutAccountCommandHandler(accounts, hosts, provider)],
+      },
+      {
+        event: SetPayoutScheduleCommandEvent,
+        handlers: [new SetPayoutScheduleCommandHandler(accounts, hosts)],
       },
       {
         event: ApplyProviderEventEventCommandEvent,
@@ -177,6 +185,7 @@ export function paymentsWiring(
     ],
     queries: [
       new GetPayoutAccountQueryHandler(accountQueries, hosts),
+      new GetPayoutScheduleQueryHandler(accountQueries, hosts),
       new GetMyPayoutsQueryHandler(payoutQueries, hosts),
       new GetMyStatementQueryHandler(new PostgresStatementQueries(database), hosts),
       new GetTouristTaxCollectedQueryHandler(new PostgresTouristTaxQueries(database), hosts),

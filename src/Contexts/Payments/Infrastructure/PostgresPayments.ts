@@ -2,6 +2,7 @@ import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Dom
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
 import { Payment, PaymentRefund, PaymentSnapshot } from '@Contexts/Payments/Domain/Payment/Payment';
+import { Weekday } from '@Contexts/Payments/Domain/PayoutAccount/DTOs';
 import { DisputeOutcome, PaymentStatus, RefundStatus } from '@Contexts/Payments/Domain/Payment/PaymentReadModels';
 import { IPaymentRepository } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentRepository';
 
@@ -120,20 +121,23 @@ export class PostgresPayments implements IPaymentRepository {
     return row ? this.#hydrate(row) : null;
   }
 
-  /** The paid payments of hosts with an enabled payout account, whose stay has begun by `day` and that owe the host something, oldest first. */
-  async findPayableToHosts(day: string, limit: number): Promise<Payment[]> {
+  /**
+   * The paid payments of hosts with an enabled payout account that is paid on `weekday` (a daily account every day, a weekly one on its
+   * weekday), whose stay has begun by `day` and that owe the host something, oldest first. A payment with a live payout is left out.
+   */
+  async findPayableToHosts(day: string, weekday: Weekday): Promise<Payment[]> {
     const rows = await this.database.all<PaymentRow>(
       `SELECT p.* FROM payments p
          JOIN payout_accounts a ON a.host_id = p.host_id AND a.status = 'enabled'
         WHERE p.status = 'paid'
           AND p.check_in IS NOT NULL AND p.check_in <= ?
+          AND (a.schedule = 'daily' OR (a.schedule = 'weekly' AND a.weekday = ?))
           AND p.disputed = 0 AND COALESCE(p.dispute_outcome, '') <> 'lost'
-          AND NOT EXISTS (SELECT 1 FROM payouts o WHERE o.booking_id = p.booking_id AND o.status <> 'failed')
+          AND NOT EXISTS (SELECT 1 FROM payout_bookings b WHERE b.booking_id = p.booking_id AND b.live = 1)
           AND p.amount - p.fee - COALESCE((SELECT SUM(r.amount) FROM payment_refunds r WHERE r.payment_id = p.id), 0) > 0
-        ORDER BY p.seq ASC
-        LIMIT ?`,
+        ORDER BY p.seq ASC`,
       day,
-      limit,
+      weekday,
     );
     return Promise.all(rows.map(row => this.#hydrate(row)));
   }
