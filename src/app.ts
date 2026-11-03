@@ -16,6 +16,8 @@ import { registerPaymentWebhookRoutes } from './payments/webhook.routes';
 import { payOwedHosts } from './payments/payout-job';
 import { PayoutStore } from './payments/payout-store';
 import { registerPayoutRoutes } from './payments/payouts.routes';
+import { ReceiptStore } from './payments/receipt-store';
+import { registerReceiptRoutes } from './payments/receipts.routes';
 import { StatementStore } from './payments/statement-store';
 import { registerStatementRoutes } from './payments/statement.routes';
 import { refundOwedPayments } from './payments/refund-job';
@@ -152,6 +154,7 @@ export async function createApplication({
   const webhookEvents = new WebhookEventStore(db);
   const refunds = new RefundStore(db);
   const payoutRecords = new PayoutStore(db);
+  const receipts = new ReceiptStore(db);
   const statements = new StatementStore(db);
   const touristTaxes = new TouristTaxStore(db);
   const provider =
@@ -205,6 +208,7 @@ export async function createApplication({
       registerOrganisationRoutes(api, organisations, listings, accounts);
       registerPayoutAccountRoutes(api, payouts, provider, accounts);
       registerPayoutRoutes(api, payoutRecords, accounts);
+      registerReceiptRoutes(api, receipts, accounts);
       registerStatementRoutes(api, statements, accounts);
       registerTouristTaxRoutes(api, touristTaxes, accounts);
       registerReconciliationRoutes(api, parseAdminEmails(adminEmails), statements, accounts, provider);

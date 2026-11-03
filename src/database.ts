@@ -332,6 +332,19 @@ const SCHEMA = `
       seq INTEGER GENERATED ALWAYS AS IDENTITY
     );
     CREATE INDEX IF NOT EXISTS disputes_by_booking ON disputes (booking_id);
+    -- A receipt for a movement of a traveller's money that succeeded: a payment, or a refund, of the booking. Numbered from 1
+    -- across OpenStay, with no gap and no number given twice: each is the next after the highest kept, made in the write
+    -- transaction that records the success, so it is kept if and only if the success is. One success has one receipt.
+    CREATE TABLE IF NOT EXISTS receipts (
+      number INTEGER PRIMARY KEY,
+      kind TEXT NOT NULL CHECK (kind IN ('payment', 'refund')),
+      source_id TEXT NOT NULL,
+      booking_id TEXT NOT NULL REFERENCES bookings(id),
+      amount INTEGER NOT NULL,
+      at TEXT NOT NULL,
+      UNIQUE (kind, source_id)
+    );
+    CREATE INDEX IF NOT EXISTS receipts_by_booking ON receipts (booking_id);
 `;
 
 /**

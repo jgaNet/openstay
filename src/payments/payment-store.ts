@@ -1,6 +1,7 @@
 import type { Database } from '../database';
 import type { Dispute } from './dispute';
 import type { Payment, PaymentStatus } from './payment';
+import { issueReceipt } from './receipt-store';
 
 interface DisputeRow {
   id: string;
@@ -103,10 +104,16 @@ export class PaymentStore {
    * An unknown payment changes nothing.
    */
   async markSucceeded(id: string, fee: number, at: string): Promise<void> {
-    await this.db.run(
-      "UPDATE payments SET status = 'succeeded', action_url = NULL, fee = $1, paid_at = $2 WHERE id = $3 AND status != 'succeeded'",
-      [fee, at, id],
-    );
+    // The receipt of a success is kept with it, in one transaction, and only for a success that is new.
+    await this.db.transaction(async () => {
+      const changed = await this.db.run(
+        "UPDATE payments SET status = 'succeeded', action_url = NULL, fee = $1, paid_at = $2 WHERE id = $3 AND status != 'succeeded'",
+        [fee, at, id],
+      );
+      if (changed === 1) {
+        await issueReceipt(this.db, 'payment', id, at);
+      }
+    });
   }
 
   /**

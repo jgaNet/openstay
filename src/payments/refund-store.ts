@@ -1,4 +1,5 @@
 import type { Database } from '../database';
+import { issueReceipt } from './receipt-store';
 
 /**
  * A payment that is owed money back now, by a cancellation or a lapse, and how much: more than 0, and no such refund of it
@@ -225,10 +226,16 @@ export class RefundStore {
    * failed one may still succeed. An unknown refund changes nothing.
    */
   async markSucceeded(id: string, at: string): Promise<void> {
-    await this.db.run(
-      "UPDATE refunds SET status = 'succeeded', succeeded_at = $1 WHERE id = $2 AND status != 'succeeded'",
-      [at, id],
-    );
+    // The receipt of a success is kept with it, in one transaction, and only for a success that is new.
+    await this.db.transaction(async () => {
+      const changed = await this.db.run(
+        "UPDATE refunds SET status = 'succeeded', succeeded_at = $1 WHERE id = $2 AND status != 'succeeded'",
+        [at, id],
+      );
+      if (changed === 1) {
+        await issueReceipt(this.db, 'refund', id, at);
+      }
+    });
   }
 
   /**
