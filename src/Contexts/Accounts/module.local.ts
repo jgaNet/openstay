@@ -17,10 +17,12 @@ import {
   RemoveMemberCommandHandler,
 } from '@Contexts/Accounts/Application/Commands';
 import {
+  ExportMyDataQueryHandler,
   GetMyAccountQueryHandler,
   GetMyOrganisationsQueryHandler,
   GetOrganisationQueryHandler,
 } from '@Contexts/Accounts/Application/Queries';
+import { travellerBookings, travellerFavourites, travellerReceipts } from '@Bootstrap/Fastify/travellerExport';
 import { ListingMovedToOrganisationIntegrationEventHandler } from '@Contexts/Accounts/Application/Events/ListingMovedToOrganisationIntegrationEventHandler';
 import { ListingMovedToOrganisationIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ListingsIntegrationEvents';
 import { PostgresOrganisationRepository } from '@Contexts/Accounts/Infrastructure/Postgres/PostgresOrganisationRepository';
@@ -74,6 +76,7 @@ export const localAccountsModule = new Module({
     new GetMyAccountQueryHandler(queries),
     new GetOrganisationQueryHandler(organisationQueries),
     new GetMyOrganisationsQueryHandler(organisationQueries),
+    new ExportMyDataQueryHandler(queries, travellerBookings, travellerFavourites, travellerReceipts),
   ],
   integrationEvents: [
     {

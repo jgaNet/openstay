@@ -285,7 +285,6 @@ relationships:
     downstream: Accounts
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port
-    planned: true
     why: >-
       A traveller's export gathers their bookings, and closing an account is refused while a stay is to come;
       Accounts asks Booking through ports it owns (J4 session, features 49 and 50).
@@ -293,14 +292,12 @@ relationships:
     downstream: Accounts
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port
-    planned: true
     why: >-
       A traveller's export gathers their favourites; Accounts asks Listings through a port it owns (feature 49).
   - upstream: Payments
     downstream: Accounts
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port
-    planned: true
     why: >-
       A traveller's export gathers their receipts; Accounts asks Payments through a port it owns (feature 49).
   - upstream: Listings

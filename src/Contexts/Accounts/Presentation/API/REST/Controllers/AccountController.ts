@@ -16,7 +16,7 @@ import {
   SignUpCommandEvent,
   SignUpCommandHandler,
 } from '@Contexts/Accounts/Application/Commands';
-import { GetMyAccountQueryHandler } from '@Contexts/Accounts/Application/Queries';
+import { ExportMyDataQueryHandler, GetMyAccountQueryHandler } from '@Contexts/Accounts/Application/Queries';
 import { answerAtOnce } from '@Architecture/Presentation/answerAtOnce';
 
 /** The accounts' requests. Each answers at once: a refusal is the Result's error, mapped to its status here. */
@@ -54,6 +54,12 @@ export class AccountController {
 
   async me(req: FastifyRequest, reply: FastifyReply) {
     const result = await this.#module.getQuery(GetMyAccountQueryHandler).handle(undefined, req.executionContext);
+
+    return result.isFailure() ? this.refuse(reply, result.error) : result.data;
+  }
+
+  async exportMyData(req: FastifyRequest, reply: FastifyReply) {
+    const result = await this.#module.getQuery(ExportMyDataQueryHandler).handle(undefined, req.executionContext);
 
     return result.isFailure() ? this.refuse(reply, result.error) : result.data;
   }

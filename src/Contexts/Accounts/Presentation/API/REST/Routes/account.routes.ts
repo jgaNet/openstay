@@ -6,6 +6,7 @@ import { AccountController } from '@Contexts/Accounts/Presentation/API/REST/Cont
 import {
   AccountResSchema,
   IdResSchema,
+  TravellerExportResSchema,
   SignInBodySchema,
   SignUpBodySchema,
   TokenResSchema,
@@ -51,6 +52,17 @@ export const accountRoutes = function (
       },
     },
     accountController.me.bind(accountController),
+  );
+
+  fastify.get(
+    '/accounts/me/export',
+    {
+      schema: {
+        tags: ['accounts'],
+        response: { 200: TravellerExportResSchema },
+      },
+    },
+    accountController.exportMyData.bind(accountController),
   );
 
   done();

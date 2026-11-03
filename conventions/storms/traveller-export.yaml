@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: traveller-export
 intent: A traveller exports everything OpenStay holds about them.
-done: false
+done: true
 hotSpots:
 - question: Who assembles it?
   decision: Accounts, through ports it owns over Booking, Listings and Payments' read models.
