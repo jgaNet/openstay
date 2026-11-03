@@ -1,9 +1,10 @@
 import { DomainEvent } from '@Architecture/Domain';
 
-/** The facts of one payout, as every event of it names them: the booking it pays for, the host, the amount in cents. */
+/** The facts of one payout, as every event of it names them: the bookings it pays for (each with its amount), the reference the provider knows it by, the host, the total in cents. */
 export interface PayoutFacts {
   payoutId: string;
-  bookingId: string;
+  reference: string;
+  bookings: { bookingId: string; amount: number }[];
   hostId: string;
   amount: number;
   providerPayoutId: string;

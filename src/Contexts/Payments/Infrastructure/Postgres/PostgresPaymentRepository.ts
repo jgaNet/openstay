@@ -68,7 +68,7 @@ export class PostgresPaymentRepository implements IPaymentRepository {
   async findPaidCheckedInBy(day: string): Promise<Payment[]> {
     const rows = (await this.db.writer.all(
       `SELECT ${COLUMNS} FROM payments
-         WHERE status = ? AND check_in <= ? AND NOT EXISTS (SELECT 1 FROM payouts p WHERE p.booking_id = payments.booking_id AND p.status != 'failed')
+         WHERE status = ? AND check_in <= ? AND NOT EXISTS (SELECT 1 FROM payout_bookings pb WHERE pb.booking_id = payments.booking_id AND pb.live = 1)
          ORDER BY seq ASC`,
       PaymentStatus.PAID,
       day,

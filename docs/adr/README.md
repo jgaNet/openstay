@@ -55,3 +55,4 @@ why, what it costs, and when to revisit it.
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link
 it from this table and from wherever the rule is stated.
+| [48](0048-weekly-payouts.md) | Weekly payouts: the schedule is on the payout account, a payout may pay several bookings |

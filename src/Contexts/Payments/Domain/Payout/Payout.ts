@@ -13,10 +13,20 @@ import {
 export const PayoutStatus = { OWED: 'owed', PENDING: 'pending', PAID: 'paid', FAILED: 'failed' } as const;
 export type PayoutStatus = (typeof PayoutStatus)[keyof typeof PayoutStatus];
 
-/** A payout as it is stored: plain values. `attempts` counts the payouts of this booking the provider failed before this one. */
+/** What one booking adds to a payout: the booking and its amount in cents. */
+export interface PayoutLine {
+  bookingId: string;
+  amount: number;
+}
+
+/**
+ * A payout as it is stored: plain values. `reference` is what the provider is told it pays (derived, never read back);
+ * `attempts` counts the payouts of this booking the provider failed before this one (a single-booking payout only).
+ */
 export interface PayoutSnapshot {
   id: string;
-  bookingId: string;
+  reference: string;
+  bookings: PayoutLine[];
   hostId: string;
   providerAccountId: string;
   amount: number;
@@ -28,25 +38,28 @@ export interface PayoutSnapshot {
   version: number;
 }
 
-/** A payout the provider is to be asked for: its account there, its amount in cents, the booking it pays and its attempt. */
+/** A payout the provider is to be asked for: its account there, its amount in cents, the bookings it pays, its reference and its attempt. */
 export interface PayoutAsk {
   hostId: string;
-  bookingId: string;
+  reference: string;
+  bookingIds: string[];
   providerAccountId: string;
   amount: number;
   attempt: number;
 }
 
 /**
- * What one booking's host is paid through the provider: one live payout per booking, opened by the sweep, so that the booking is
- * paid once whatever the provider or a crash does (docs/adr/0035-payouts-once-per-booking.md).
+ * What a host is paid through the provider, for one booking (a daily schedule) or for everything due on their weekday (a weekly one,
+ * docs/adr/0048-weekly-payouts.md): a booking is in one live payout at most, opened by the sweep, so that it is
+ * paid once whatever the provider or a crash does (docs/adr/0035-payouts-once-per-booking.md). The provider is told the booking's id
+ * as the reference of a payout of one booking, and the payout's own id as the reference of a payout of several.
  * It is asked of the provider while owed, and the provider's word moves it on: `requested` when the provider took it,
  * `paid` when the provider says it was paid, `failed` when it says it was not. Paid and failed are final: a failed payout
  * gives way to a new one for the booking, opened by the next sweep, so that a failed payout and its replacement never both
  * read paid (docs/adr/0036-failed-payouts-give-way.md).
  */
 export class Payout extends AggregateRoot {
-  readonly #bookingId: string;
+  readonly #bookings: PayoutLine[];
   readonly #hostId: string;
   readonly #providerAccountId: string;
   readonly #amount: number;
@@ -58,7 +71,7 @@ export class Payout extends AggregateRoot {
   private constructor(fields: {
     id: Id;
     version: number;
-    bookingId: string;
+    bookings: PayoutLine[];
     hostId: string;
     providerAccountId: string;
     amount: number;
@@ -68,7 +81,7 @@ export class Payout extends AggregateRoot {
     at: string;
   }) {
     super(fields.id, fields.version);
-    this.#bookingId = fields.bookingId;
+    this.#bookings = fields.bookings;
     this.#hostId = fields.hostId;
     this.#providerAccountId = fields.providerAccountId;
     this.#amount = fields.amount;
@@ -78,29 +91,28 @@ export class Payout extends AggregateRoot {
     this.#at = fields.at;
   }
 
-  /** Opens the payout of a booking's host, owed, for the amount the payment decided at `at`. Records nothing: it is asked next. */
+  /** Opens the payout of a host, owed, for the bookings and the amounts the payments decided at `at`. Records nothing: it is asked next. */
   static open({
-    bookingId,
+    bookings,
     hostId,
     providerAccountId,
-    amount,
     attempts = 0,
     at = new Date(),
   }: {
-    bookingId: string;
+    bookings: PayoutLine[];
     hostId: string;
     providerAccountId: string;
-    amount: number;
     attempts?: number;
     at?: Date;
   }): Payout {
+    if (bookings.length === 0) throw new Error('A payout pays at least one booking');
     return new Payout({
       id: Id.generate(),
       version: 0,
-      bookingId,
+      bookings: bookings.map(line => ({ ...line })),
       hostId,
       providerAccountId,
-      amount,
+      amount: bookings.reduce((sum, line) => sum + line.amount, 0),
       status: PayoutStatus.OWED,
       providerPayoutId: null,
       attempts,
@@ -113,7 +125,7 @@ export class Payout extends AggregateRoot {
     return new Payout({
       id: new Id(snapshot.id),
       version: snapshot.version,
-      bookingId: snapshot.bookingId,
+      bookings: snapshot.bookings.map(line => ({ ...line })),
       hostId: snapshot.hostId,
       providerAccountId: snapshot.providerAccountId,
       amount: snapshot.amount,
@@ -127,7 +139,8 @@ export class Payout extends AggregateRoot {
   toSnapshot(): PayoutSnapshot {
     return {
       id: this.id.value,
-      bookingId: this.#bookingId,
+      reference: this.reference,
+      bookings: this.#bookings.map(line => ({ ...line })),
       hostId: this.#hostId,
       providerAccountId: this.#providerAccountId,
       amount: this.#amount,
@@ -144,7 +157,8 @@ export class Payout extends AggregateRoot {
     if (this.#status !== PayoutStatus.OWED) return undefined;
     return {
       hostId: this.#hostId,
-      bookingId: this.#bookingId,
+      reference: this.reference,
+      bookingIds: this.#bookings.map(line => line.bookingId),
       providerAccountId: this.#providerAccountId,
       amount: this.#amount,
       attempt: this.#attempts,
@@ -198,8 +212,13 @@ export class Payout extends AggregateRoot {
     return this._id;
   }
 
-  get bookingId(): string {
-    return this.#bookingId;
+  /** What the provider is told this payout pays: the booking's id for one booking, the payout's own id for several. */
+  get reference(): string {
+    return this.#bookings.length === 1 ? this.#bookings[0].bookingId : this.id.value;
+  }
+
+  get bookings(): PayoutLine[] {
+    return this.#bookings.map(line => ({ ...line }));
   }
 
   get hostId(): string {
@@ -221,7 +240,8 @@ export class Payout extends AggregateRoot {
   private facts(providerPayoutId: string) {
     return {
       payoutId: this.id.value,
-      bookingId: this.#bookingId,
+      reference: this.reference,
+      bookings: this.#bookings.map(line => ({ ...line })),
       hostId: this.#hostId,
       amount: this.#amount,
       providerPayoutId,

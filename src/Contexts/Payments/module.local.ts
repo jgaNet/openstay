@@ -18,6 +18,8 @@ import {
   PayBookingCommandHandler,
   RefundBookingCommandEvent,
   RefundBookingCommandHandler,
+  SetPayoutScheduleCommandEvent,
+  SetPayoutScheduleCommandHandler,
 } from '@Contexts/Payments/Application/Commands';
 import {
   BookingCancelledIntegrationEventHandler,
@@ -38,6 +40,7 @@ import {
   GetMyReceiptsQueryHandler,
   GetMyStatementQueryHandler,
   GetPayoutAccountQueryHandler,
+  GetPayoutScheduleQueryHandler,
   GetTouristTaxCollectedQueryHandler,
   ReconcileQueryHandler,
 } from '@Contexts/Payments/Application/Queries';
@@ -137,7 +140,7 @@ const reconciliationQueries = new PostgresReconciliationQueries(applicationDatab
 export const owedRefundsSweep = new AskOwedRefundsSweep(payments, provider);
 
 /**
- * The sweep that pays the hosts: one payout per paid booking whose check-in has begun, once the host's account is enabled, asked
+ * The sweep that pays the hosts: one payout per paid booking whose check-in has begun (or one a week for a host who chose weekly, docs/adr/0048-weekly-payouts.md), once the host's account is enabled, asked
  * of the provider until it takes it (docs/adr/0035-payouts-once-per-booking.md). Like the refunds' sweep, it runs on the jobs' timer.
  */
 export const payoutsSweep = new AskPayoutsSweep(payments, payouts, payoutAccounts, provider);
@@ -153,6 +156,10 @@ export const localPaymentsModule = new Module({
     {
       event: OpenPayoutAccountCommandEvent,
       handlers: [new OpenPayoutAccountCommandHandler(payoutAccounts, hosts, provider)],
+    },
+    {
+      event: SetPayoutScheduleCommandEvent,
+      handlers: [new SetPayoutScheduleCommandHandler(payoutAccounts, hosts)],
     },
     {
       event: ApplyProviderEventEventCommandEvent,
@@ -212,6 +219,7 @@ export const localPaymentsModule = new Module({
   ],
   queries: [
     new GetPayoutAccountQueryHandler(payoutAccountQueries, hosts),
+    new GetPayoutScheduleQueryHandler(payoutAccountQueries, hosts),
     new GetBookingRefundsQueryHandler(paymentQueries, listingActors),
     new GetMyPayoutsQueryHandler(payoutQueries),
     new GetMyStatementQueryHandler(statementQueries),

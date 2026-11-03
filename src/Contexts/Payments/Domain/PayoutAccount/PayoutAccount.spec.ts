@@ -45,4 +45,29 @@ describe('PayoutAccount', () => {
     expect(account.toSnapshot().status).toBe(PayoutAccountStatus.DISABLED);
     expect(account.pullDomainEvents()).toEqual([]);
   });
+
+  describe('schedule', () => {
+    it('is daily until the host chooses, and weekly pays only on its weekday (UTC)', () => {
+      const account = opened();
+      expect(account.toSnapshot()).toEqual(expect.objectContaining({ schedule: 'daily', weekday: null }));
+      expect(account.paysAt(new Date('2026-11-03T12:00:00Z'))).toBe(true);
+
+      expect(account.setSchedule({ schedule: 'weekly', weekday: 'tuesday' }).isSuccess()).toBe(true);
+      expect(account.pullDomainEvents().map(event => event.constructor.name)).toEqual(['PayoutScheduleSetEvent']);
+      expect(account.paysAt(new Date('2026-11-03T23:59:59Z'))).toBe(true);
+      expect(account.paysAt(new Date('2026-11-04T00:00:00Z'))).toBe(false);
+
+      expect(account.setSchedule({ schedule: 'daily', weekday: 'monday' }).isSuccess()).toBe(true);
+      expect(account.toSnapshot()).toEqual(expect.objectContaining({ schedule: 'daily', weekday: null }));
+    });
+
+    it('refuses what is not a schedule, and a weekly one without a weekday', () => {
+      const account = opened();
+      expect(account.setSchedule({ schedule: 'monthly' }).isFailure()).toBe(true);
+      expect(account.setSchedule({ schedule: 'weekly' }).isFailure()).toBe(true);
+      expect(account.setSchedule({ schedule: 'weekly', weekday: 'funday' }).isFailure()).toBe(true);
+      expect(account.pullDomainEvents()).toEqual([]);
+      expect(account.toSnapshot()).toEqual(expect.objectContaining({ schedule: 'daily', weekday: null }));
+    });
+  });
 });

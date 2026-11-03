@@ -310,4 +310,70 @@ describe('payouts over the API', () => {
     const listed = (await call(api, 'GET', '/hosts/me/payouts', undefined, host)).body;
     expect(listed.map((each: { status: string }) => each.status).sort()).toEqual(['failed', 'pending']);
   });
+
+  it('pays a weekly host everything due in one payout on their weekday, and chooses the schedule over the API', async () => {
+    const { api, sweep } = await boot();
+    const host = await tokenFor(api, 'payout-host3@example.test', ['host']);
+    const traveller = await tokenFor(api, 'payout-traveller3@example.test', ['traveller']);
+    const id = await listing(api, host);
+    const first = (await bookStay(api, traveller, id, 40, 42)).body.id as string;
+    const second = (await bookStay(api, traveller, id, 45, 47)).body.id as string;
+    const firstTotal = (await readBooking(api, traveller, first)).body.total as number;
+    const secondTotal = (await readBooking(api, traveller, second)).body.total as number;
+    await pay(api, traveller, first, firstTotal);
+    await pay(api, traveller, second, secondTotal);
+
+    // Daily until chosen; a schedule needs the account, a weekday, and a host.
+    expect((await call(api, 'GET', '/hosts/me/payout-schedule', undefined, host)).body).toEqual({
+      schedule: 'daily',
+      weekday: null,
+    });
+    expect((await call(api, 'PUT', '/hosts/me/payout-schedule', { schedule: 'daily' }, host)).status).toBe(409);
+    await enabled(api, host);
+    expect((await call(api, 'PUT', '/hosts/me/payout-schedule', { schedule: 'weekly' }, host)).status).toBe(422);
+    expect((await call(api, 'PUT', '/hosts/me/payout-schedule', { schedule: 'monthly' }, host)).status).toBe(422);
+    expect((await call(api, 'PUT', '/hosts/me/payout-schedule', {}, host)).status).toBe(400);
+    expect((await call(api, 'PUT', '/hosts/me/payout-schedule', { schedule: 'daily' }, traveller)).status).toBe(403);
+
+    const days = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+    const payday = startOf(ahead(50));
+    const weekday = days[payday.getUTCDay()];
+    const otherDay = startOf(ahead(51));
+    expect((await call(api, 'PUT', '/hosts/me/payout-schedule', { schedule: 'weekly', weekday }, host)).status).toBe(
+      204,
+    );
+    expect((await call(api, 'GET', '/hosts/me/payout-schedule', undefined, host)).body).toEqual({
+      schedule: 'weekly',
+      weekday,
+    });
+
+    // Not on the weekday: nothing is paid out. On it: one payout lists both bookings, under an id of OpenStay's own.
+    expect(await sweep(otherDay)).toBe(0);
+    expect(payouts).toHaveLength(0);
+    expect(await sweep(payday)).toBe(1);
+    const listed = (await call(api, 'GET', '/hosts/me/payouts', undefined, host)).body;
+    expect(listed).toHaveLength(1);
+    expect(listed[0].bookingIds.sort()).toEqual([first, second].sort());
+    expect(payouts).toEqual([
+      {
+        account: 'acct_1',
+        amount: firstTotal + secondTotal - 600,
+        reference: listed[0].id,
+        key: `payout:${listed[0].id}:0`,
+      },
+    ]);
+    expect(await sweep(payday)).toBe(0);
+
+    // The provider's word, by that reference, makes the whole payout paid; switching to daily pays nothing twice.
+    await webhook(
+      api,
+      'payout.paid',
+      { id: 'po_1', account: 'acct_1', amount: firstTotal + secondTotal - 600, reference: listed[0].id },
+      'evt_paid_weekly',
+    );
+    expect((await call(api, 'GET', '/hosts/me/payouts', undefined, host)).body[0].status).toBe('paid');
+    await call(api, 'PUT', '/hosts/me/payout-schedule', { schedule: 'daily' }, host);
+    expect(await sweep(otherDay)).toBe(0);
+    expect(payouts).toHaveLength(1);
+  });
 });

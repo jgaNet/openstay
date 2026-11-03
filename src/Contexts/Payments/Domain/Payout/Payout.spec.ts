@@ -1,7 +1,11 @@
 import { Payout, PayoutStatus } from '@Contexts/Payments/Domain/Payout/Payout';
 
 const opened = () =>
-  Payout.open({ bookingId: 'booking-1', hostId: 'host-1', providerAccountId: 'acct_1', amount: 19400 });
+  Payout.open({
+    bookings: [{ bookingId: 'booking-1', amount: 19400 }],
+    hostId: 'host-1',
+    providerAccountId: 'acct_1',
+  });
 
 describe('Payout', () => {
   it('is opened owed, records nothing, and is asked of the provider with its attempt', () => {
@@ -10,7 +14,8 @@ describe('Payout', () => {
     expect(payout.status).toBe(PayoutStatus.OWED);
     expect(payout.ask()).toEqual({
       hostId: 'host-1',
-      bookingId: 'booking-1',
+      reference: 'booking-1',
+      bookingIds: ['booking-1'],
       providerAccountId: 'acct_1',
       amount: 19400,
       attempt: 0,
@@ -74,6 +79,27 @@ describe('Payout', () => {
     payout.paid({ providerPayoutId: 'po_1', amount: 19400 });
     expect(payout.status).toBe(PayoutStatus.FAILED);
     expect(payout.pullDomainEvents()).toEqual([]);
+  });
+
+  it("pays several bookings in one payout, told to the provider by the payout's own id", () => {
+    const payout = Payout.open({
+      bookings: [
+        { bookingId: 'booking-1', amount: 19400 },
+        { bookingId: 'booking-2', amount: 600 },
+      ],
+      hostId: 'host-1',
+      providerAccountId: 'acct_1',
+    });
+    expect(payout.amount).toBe(20000);
+    expect(payout.reference).toBe(payout.id.value);
+    expect(payout.ask()).toEqual(
+      expect.objectContaining({ reference: payout.id.value, bookingIds: ['booking-1', 'booking-2'], amount: 20000 }),
+    );
+
+    payout.paid({ providerPayoutId: 'po_1', amount: 19400 });
+    expect(payout.status).toBe(PayoutStatus.OWED);
+    payout.paid({ providerPayoutId: 'po_1', amount: 20000 });
+    expect(payout.status).toBe(PayoutStatus.PAID);
   });
 
   it('is rebuilt from storage without recording anything', () => {

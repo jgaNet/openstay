@@ -8,3 +8,4 @@ export type { GetMyStatementQuery } from '@Contexts/Payments/Application/Queries
 export { GetMyReceiptsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyReceipts/GetMyReceiptsQueryHandler';
 export { ReconcileQueryHandler } from '@Contexts/Payments/Application/Queries/Reconcile/ReconcileQueryHandler';
 export type { ReconcileQuery } from '@Contexts/Payments/Application/Queries/Reconcile/ReconcileQueryHandler';
+export { GetPayoutScheduleQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutSchedule/GetPayoutScheduleQueryHandler';

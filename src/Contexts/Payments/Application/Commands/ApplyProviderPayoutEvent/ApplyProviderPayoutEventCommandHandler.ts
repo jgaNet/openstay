@@ -10,7 +10,7 @@ import { Payout } from '@Contexts/Payments/Domain/Payout/Payout';
 
 /**
  * The provider's word about a payout becomes what OpenStay believes: `payout.paid` makes the payout paid, and `payout.failed` makes
- * it failed, and a new payout replaces it. The payout is the one the webhook's `reference` names, the booking it pays for. A word whose body does not say
+ * it failed, and a new payout replaces it. The payout is the one the webhook's `reference` names: the booking it pays for, or the payout's own id when it pays several. A word whose body does not say
  * what it must, a payout nobody here opened, or any other event is ignored, not refused: the provider is told it was handled.
  * Each event is applied once, by its id, in the transaction that applies it (docs/adr/0031-webhooks-as-they-come.md).
  */
@@ -33,7 +33,7 @@ export class ApplyProviderPayoutEventCommandHandler extends CommandHandler<Apply
     const { id, amount, reference } = data as { id?: unknown; amount?: unknown; reference?: unknown };
     if (typeof id !== 'string' || typeof reference !== 'string') return Result.ok();
 
-    const payout = await this.payouts.findLiveByBooking(reference);
+    const payout = await this.payouts.findLiveByReference(reference);
     if (!payout) return Result.ok();
 
     if (!(await this.events.recordOnce(eventId, type))) return Result.ok();

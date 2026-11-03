@@ -6,6 +6,8 @@ import {
   PayoutAccount,
   PayoutAccountSnapshot,
   PayoutAccountStatus,
+  PayoutSchedule,
+  Weekday,
 } from '@Contexts/Payments/Domain/PayoutAccount/PayoutAccount';
 import { IPayoutAccountRepository } from '@Contexts/Payments/Domain/PayoutAccount/Ports/IPayoutAccountRepository';
 
@@ -16,10 +18,12 @@ type Row = {
   onboarding_url: string;
   status: PayoutAccountStatus;
   status_at: number | null;
+  schedule: PayoutSchedule;
+  weekday: Weekday | null;
   version: number;
 };
 
-const COLUMNS = 'id, host_id, provider_account_id, onboarding_url, status, status_at, version';
+const COLUMNS = 'id, host_id, provider_account_id, onboarding_url, status, status_at, schedule, weekday, version';
 
 /** Payout accounts in the application's database. Each write is `UPDATE ... WHERE version = ?`; an added account is unique per host. */
 export class PostgresPayoutAccountRepository implements IPayoutAccountRepository {
@@ -42,20 +46,24 @@ export class PostgresPayoutAccountRepository implements IPayoutAccountRepository
     try {
       if (s.version === 0) {
         await this.db.writer.run(
-          `INSERT INTO payout_accounts (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO payout_accounts (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           s.id,
           s.hostId,
           s.providerAccountId,
           s.onboardingUrl,
           s.status,
           s.statusAt,
+          s.schedule,
+          s.weekday,
           1,
         );
       } else {
         const { changes } = await this.db.writer.run(
-          'UPDATE payout_accounts SET status = ?, status_at = ?, version = ? WHERE id = ? AND version = ?',
+          'UPDATE payout_accounts SET status = ?, status_at = ?, schedule = ?, weekday = ?, version = ? WHERE id = ? AND version = ?',
           s.status,
           s.statusAt,
+          s.schedule,
+          s.weekday,
           s.version + 1,
           s.id,
           s.version,
@@ -87,6 +95,8 @@ function toSnapshot(row: Row): PayoutAccountSnapshot {
     onboardingUrl: row.onboarding_url,
     status: row.status,
     statusAt: row.status_at === null ? null : Number(row.status_at),
+    schedule: row.schedule,
+    weekday: row.weekday,
     version: Number(row.version),
   };
 }

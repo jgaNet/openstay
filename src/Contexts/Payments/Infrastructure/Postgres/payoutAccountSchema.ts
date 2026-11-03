@@ -1,6 +1,6 @@
 /**
  * The payout accounts' table, created with the application's database (Bootstrap/Fastify/database.ts). A host has one
- * account, and the provider's account is one host's: both are unique, so a second opening is a conflict.
+ * account, and the provider's account is one host's: both are unique, so a second opening is a conflict. `schedule` is how the host is paid, `daily` or `weekly`, and `weekday` the day a weekly one pays.
  */
 export const payoutAccountSchema = `
   CREATE TABLE IF NOT EXISTS payout_accounts (
@@ -11,6 +11,8 @@ export const payoutAccountSchema = `
     onboarding_url TEXT NOT NULL,
     status TEXT NOT NULL,
     status_at DOUBLE PRECISION,
+    schedule TEXT NOT NULL DEFAULT 'daily',
+    weekday TEXT,
     version BIGINT NOT NULL
   );
 `;

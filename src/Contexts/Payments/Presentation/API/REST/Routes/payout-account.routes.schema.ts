@@ -9,3 +9,16 @@ export const PayoutAccountResSchema = {
     onboardingUrl: { type: 'string' },
   },
 };
+
+// The schedule and the weekday are strings (the weekday may be null); which are allowed is the domain's to say.
+export const PayoutScheduleBodySchema = {
+  type: 'object',
+  required: ['schedule'],
+  properties: { schedule: { type: 'string' }, weekday: { type: ['string', 'null'] } },
+};
+
+export const PayoutScheduleResSchema = {
+  type: 'object',
+  required: ['schedule', 'weekday'],
+  properties: { schedule: { type: 'string' }, weekday: { type: ['string', 'null'] } },
+};
