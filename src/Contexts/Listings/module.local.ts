@@ -44,6 +44,7 @@ import { SetSeasonalPriceInListingsCommandHandler } from '@Contexts/Listings/App
 import { ClearSeasonalPricesCommandEvent } from '@Contexts/Listings/Application/Commands/ClearSeasonalPrices/ClearSeasonalPricesCommandEvent';
 import { ClearSeasonalPricesCommandHandler } from '@Contexts/Listings/Application/Commands/ClearSeasonalPrices/ClearSeasonalPricesCommandHandler';
 import { GetNightlyPricesQueryHandler } from '@Contexts/Listings/Application/Queries/GetNightlyPrices/GetNightlyPricesQueryHandler';
+import { ActorsOfListings } from '@Contexts/Listings/Infrastructure/ActorsOfListings';
 import { AccountsHosts } from '@Contexts/Listings/Infrastructure/AccountsHosts';
 import { AccountsCollaborators } from '@Contexts/Listings/Infrastructure/AccountsCollaborators';
 import { MoveListingToOrganisationCommandEvent } from '@Contexts/Listings/Application/Commands/MoveListingToOrganisation/MoveListingToOrganisationCommandEvent';
@@ -54,6 +55,7 @@ import { SqliteListings } from '@Contexts/Listings/Infrastructure/SqliteListings
 import { SqliteFavourites } from '@Contexts/Listings/Infrastructure/SqliteFavourites';
 import { IPublishedListings } from '@Contexts/Listings/Domain/Ports/IPublishedListings';
 import { ITermsOfListings } from '@Contexts/Listings/Domain/Ports/ITermsOfListings';
+import { IActorsOfListings } from '@Contexts/Listings/Domain/Ports/IActorsOfListings';
 
 const listings = new SqliteListings(SqliteDatabase.shared);
 const hosts = new AccountsHosts(accountRoles);
@@ -68,6 +70,9 @@ export const publishedListings: IPublishedListings = listings;
 
 /** What Booking reads of any listing's terms: its host, its state and its stay limits (ADR 5). */
 export const termsOfListings: ITermsOfListings = listings;
+
+/** What Payments reads of who acts for a listing: its host, or a member of its organisation (ADR 36). */
+export const actorsOfListings: IActorsOfListings = new ActorsOfListings(listings, collaborators);
 
 /** The Listings context: its commands, its queries, and the port it asks Accounts through (ADR 3). */
 export const localListingsModule = new Module({

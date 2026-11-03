@@ -2,13 +2,17 @@ import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Dom
 import { SqliteDatabase } from '@Architecture/Infrastructure/SQLite/SqliteDatabase';
 
 import { IPayments } from '@Contexts/Payments/Application/Ports/IPayments';
+import { IPaymentRefunds } from '@Contexts/Payments/Application/Ports/IPaymentRefunds';
+import { BookingRefund, BookingRefunds } from '@Contexts/Payments/Application/ReadModel/BookingRefund';
 import { IPaymentStatuses, PaymentStatusView } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentStatuses';
-import { Payment, PaymentSnapshot, RefundStatus } from '@Contexts/Payments/Domain/Payment/Payment';
+import { Payment, PaymentSnapshot } from '@Contexts/Payments/Domain/Payment/Payment';
 import { PaymentStatus } from '@Contexts/Payments/Domain/Payment/PaymentStatus';
+import { RefundKind, RefundSnapshot, RefundStatus } from '@Contexts/Payments/Domain/Payment/Refund';
 
 type Row = {
   id: string;
   booking_id: string;
+  listing_id: string | null;
   payer_id: string;
   amount: number;
   status: string;
@@ -19,19 +23,29 @@ type Row = {
   fee: number;
   booking_lapsed: number;
   cancelled_refundable: number | null;
-  refund_status: string;
-  refund_amount: number;
-  refunded: number;
-  refund_id: string | null;
-  refund_attempts: number;
   version: number;
 };
 
+type RefundRow = {
+  id: string;
+  payment_id: string;
+  position: number;
+  kind: string;
+  amount: number;
+  reason: string;
+  by_account: string | null;
+  status: string;
+  provider_refund_id: string | null;
+  attempts: number;
+  at: string;
+};
+
 /**
- * The payments in the application's database: one row per booking, written at the version it was read at (ADR 8, ADR 32). A booking
- * owes one payment, so a second one for it is a lost race, and the handler re-reads and answers the first.
+ * The payments in the application's database: one row per booking, written at the version it was read at (ADR 8, ADR 32), and one row
+ * per refund of it (ADR 36). A booking owes one payment, so a second one for it is a lost race, and the handler re-reads and answers the
+ * first. The refunds are written with the payment, after its version check has passed, in the transaction the handler runs in.
  */
-export class SqlitePayments implements IPayments, IPaymentStatuses {
+export class SqlitePayments implements IPayments, IPaymentStatuses, IPaymentRefunds {
   constructor(private database: SqliteDatabase) {
     database.connection.exec(`
       CREATE TABLE IF NOT EXISTS payments (
@@ -49,8 +63,8 @@ export class SqlitePayments implements IPayments, IPaymentStatuses {
       );
     `);
     // A payment stored before the provider could hold it for action has no action url (ADR 33), and one stored before a booking could
-    // lapse, or before its refund, has none of those (ADR 34). One stored before cancellations has no cancelled refundable and no refund
-    // amount: a refund it has is the whole payment, as a lapse made it (ADR 35).
+    // lapse, or before its refund, has none of those (ADR 34). One stored before cancellations has no cancelled refundable. The refund
+    // columns of the first version of a refund are no longer written: their refund is moved into `payment_refunds` below (ADR 36).
     const columns = (database.connection.prepare('PRAGMA table_info(payments)').all() as { name: string }[]).map(
       column => column.name,
     );
@@ -63,6 +77,7 @@ export class SqlitePayments implements IPayments, IPaymentStatuses {
       ['cancelled_refundable', 'INTEGER'],
       ['refund_amount', 'INTEGER NOT NULL DEFAULT 0'],
       ['refunded', 'INTEGER NOT NULL DEFAULT 0'],
+      ['listing_id', 'TEXT'],
     ];
     for (const [name, type] of added) {
       if (!columns.includes(name)) database.connection.exec(`ALTER TABLE payments ADD COLUMN ${name} ${type};`);
@@ -71,20 +86,49 @@ export class SqlitePayments implements IPayments, IPaymentStatuses {
       database.connection.exec(`UPDATE payments SET refund_amount = amount WHERE refund_status <> 'none';`);
       database.connection.exec(`UPDATE payments SET refunded = amount WHERE refund_status = 'refunded';`);
     }
+    database.connection.exec(`
+      CREATE TABLE IF NOT EXISTS payment_refunds (
+        id TEXT PRIMARY KEY,
+        payment_id TEXT NOT NULL REFERENCES payments(id),
+        position INTEGER NOT NULL,
+        kind TEXT NOT NULL,
+        amount INTEGER NOT NULL,
+        reason TEXT NOT NULL,
+        by_account TEXT,
+        status TEXT NOT NULL,
+        provider_refund_id TEXT,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        at TEXT NOT NULL
+      );
+    `);
+    // A refund the first version of a payment held in its own columns is the payment's one refund, owed by a lapse or a cancellation
+    // (ADR 34, ADR 35); it becomes a row of its own once, and its time is when it was moved, since the first version kept none.
+    database.connection.exec(`
+      INSERT INTO payment_refunds (id, payment_id, position, kind, amount, reason, by_account, status, provider_refund_id, attempts, at)
+      SELECT lower(hex(randomblob(16))), id, 0,
+        CASE WHEN cancelled_refundable IS NOT NULL THEN 'cancellation' ELSE 'lapse' END,
+        refund_amount,
+        CASE WHEN cancelled_refundable IS NOT NULL THEN 'Booking cancelled' ELSE 'Booking lapsed' END,
+        NULL, refund_status, refund_id, refund_attempts, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+      FROM payments
+      WHERE refund_status <> 'none' AND NOT EXISTS (SELECT 1 FROM payment_refunds r WHERE r.payment_id = payments.id);
+    `);
   }
 
   async loadForBooking(bookingId: string): Promise<Payment | null> {
     const row = this.database.connection.prepare('SELECT * FROM payments WHERE booking_id = ?').get(bookingId) as
       Row | undefined;
-    return row ? Payment.fromSnapshot(toSnapshot(row)) : null;
+    return row ? Payment.fromSnapshot(this.toSnapshot(row)) : null;
   }
 
-  /** The payments whose refund the provider has yet to accept, oldest first (ADR 34). */
+  /** The payments with a refund the provider has yet to accept, oldest first (ADR 34, ADR 36). */
   async findOwedRefunds(): Promise<Payment[]> {
     const rows = this.database.connection
-      .prepare("SELECT * FROM payments WHERE refund_status = 'owed' ORDER BY rowid")
+      .prepare(
+        `SELECT * FROM payments WHERE id IN (SELECT payment_id FROM payment_refunds WHERE status = 'owed') ORDER BY rowid`,
+      )
       .all() as Row[];
-    return rows.map(row => Payment.fromSnapshot(toSnapshot(row)));
+    return rows.map(row => Payment.fromSnapshot(this.toSnapshot(row)));
   }
 
   async save(payment: Payment): Promise<IResult<unknown>> {
@@ -97,13 +141,14 @@ export class SqlitePayments implements IPayments, IPaymentStatuses {
       try {
         connection
           .prepare(
-            `INSERT INTO payments (id, booking_id, payer_id, amount, status, provider_payment_id, pay_url, action_url, attempts, fee,
-               booking_lapsed, cancelled_refundable, refund_status, refund_amount, refunded, refund_id, refund_attempts, version)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO payments (id, booking_id, listing_id, payer_id, amount, status, provider_payment_id, pay_url, action_url, attempts,
+               fee, booking_lapsed, cancelled_refundable, version)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
           .run(
             s.id,
             s.bookingId,
+            s.listingId,
             s.payerId,
             s.amount,
             s.status,
@@ -114,87 +159,127 @@ export class SqlitePayments implements IPayments, IPaymentStatuses {
             s.fee,
             s.bookingLapsed ? 1 : 0,
             s.cancelledRefundable,
-            s.refundStatus,
-            s.refundAmount,
-            s.refunded,
-            s.refundId,
-            s.refundAttempts,
             s.version + 1,
           );
       } catch {
         // Another writer owed the booking its payment since it was read: a lost race, re-decided from a fresh read.
         return conflict();
       }
-      return Result.ok();
+    } else {
+      const updated = connection
+        .prepare(
+          `UPDATE payments SET status = ?, provider_payment_id = ?, pay_url = ?, action_url = ?, attempts = ?, fee = ?,
+             booking_lapsed = ?, cancelled_refundable = ?, version = ?
+           WHERE id = ? AND version = ?`,
+        )
+        .run(
+          s.status,
+          s.providerPaymentId,
+          s.payUrl,
+          s.actionUrl,
+          s.attempts,
+          s.fee,
+          s.bookingLapsed ? 1 : 0,
+          s.cancelledRefundable,
+          s.version + 1,
+          s.id,
+          s.version,
+        );
+      if (updated.changes === 0) return conflict();
     }
 
-    const updated = connection
-      .prepare(
-        `UPDATE payments SET status = ?, provider_payment_id = ?, pay_url = ?, action_url = ?, attempts = ?, fee = ?,
-           booking_lapsed = ?, cancelled_refundable = ?, refund_status = ?, refund_amount = ?, refunded = ?, refund_id = ?,
-           refund_attempts = ?, version = ?
-         WHERE id = ? AND version = ?`,
-      )
-      .run(
-        s.status,
-        s.providerPaymentId,
-        s.payUrl,
-        s.actionUrl,
-        s.attempts,
-        s.fee,
-        s.bookingLapsed ? 1 : 0,
-        s.cancelledRefundable,
-        s.refundStatus,
-        s.refundAmount,
-        s.refunded,
-        s.refundId,
-        s.refundAttempts,
-        s.version + 1,
-        s.id,
-        s.version,
-      );
-    return updated.changes === 0 ? conflict() : Result.ok();
+    this.saveRefunds(s.id, s.refunds);
+    return Result.ok();
+  }
+
+  /** Writes every refund of the payment, in the order the payment holds them; a refund is written once, then its state is updated. */
+  private saveRefunds(paymentId: string, refunds: RefundSnapshot[]): void {
+    const upsert = this.database.connection.prepare(
+      `INSERT INTO payment_refunds (id, payment_id, position, kind, amount, reason, by_account, status, provider_refund_id, attempts, at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET status = excluded.status, provider_refund_id = excluded.provider_refund_id,
+         attempts = excluded.attempts`,
+    );
+    refunds.forEach((refund, position) =>
+      upsert.run(
+        refund.id,
+        paymentId,
+        position,
+        refund.kind,
+        refund.amount,
+        refund.reason,
+        refund.by,
+        refund.status,
+        refund.providerRefundId,
+        refund.attempts,
+        refund.at,
+      ),
+    );
   }
 
   async statusOf(bookingId: string): Promise<PaymentStatusView | null> {
-    const row = this.database.connection
-      .prepare('SELECT status, amount, fee, action_url, refund_status, refunded FROM payments WHERE booking_id = ?')
-      .get(bookingId) as
-      Pick<Row, 'status' | 'amount' | 'fee' | 'action_url' | 'refund_status' | 'refunded'> | undefined;
-    if (!row) return null;
-    const view = {
-      status: row.status as PaymentStatusView['status'],
-      amount: row.amount,
-      fee: row.fee,
-      refunded: row.refunded,
-      refundStatus: row.refund_status as RefundStatus,
+    const payment = await this.loadForBooking(bookingId);
+    if (!payment) return null;
+    const automatic = payment.automaticRefund;
+    const view: PaymentStatusView = {
+      status: payment.status as PaymentStatusView['status'],
+      amount: payment.amount,
+      fee: payment.fee,
+      refunded: payment.refunded,
+      refundStatus: automatic ? automatic.status : 'none',
     };
     // Only a payment waiting for the traveller's action says where they act (ADR 33).
-    return row.status === PaymentStatus.REQUIRES_ACTION && row.action_url !== null
-      ? { ...view, actionUrl: row.action_url }
-      : view;
+    return payment.actionUrl !== null ? { ...view, actionUrl: payment.actionUrl } : view;
+  }
+
+  async refundsOf(bookingId: string): Promise<BookingRefunds | null> {
+    const payment = await this.loadForBooking(bookingId);
+    if (!payment) return null;
+    const refunds: BookingRefund[] = payment.refunds.map(refund => ({
+      id: refund.id,
+      amount: refund.amount,
+      reason: refund.reason,
+      by: refund.by,
+      status: refund.status === 'requested' ? 'pending' : refund.status,
+      at: refund.at,
+    }));
+    return { payerId: payment.payerId, listingId: payment.listingId, refunds };
+  }
+
+  private toSnapshot(row: Row): PaymentSnapshot {
+    const refunds = this.database.connection
+      .prepare('SELECT * FROM payment_refunds WHERE payment_id = ? ORDER BY position')
+      .all(row.id) as RefundRow[];
+    return {
+      id: row.id,
+      bookingId: row.booking_id,
+      listingId: row.listing_id,
+      payerId: row.payer_id,
+      amount: row.amount,
+      status: row.status as PaymentStatus,
+      providerPaymentId: row.provider_payment_id,
+      payUrl: row.pay_url,
+      actionUrl: row.action_url,
+      attempts: row.attempts,
+      fee: row.fee,
+      bookingLapsed: row.booking_lapsed === 1,
+      cancelledRefundable: row.cancelled_refundable,
+      refunds: refunds.map(toRefund),
+      version: row.version,
+    };
   }
 }
 
-function toSnapshot(row: Row): PaymentSnapshot {
+function toRefund(row: RefundRow): RefundSnapshot {
   return {
     id: row.id,
-    bookingId: row.booking_id,
-    payerId: row.payer_id,
+    kind: row.kind as RefundKind,
     amount: row.amount,
-    status: row.status as PaymentStatus,
-    providerPaymentId: row.provider_payment_id,
-    payUrl: row.pay_url,
-    actionUrl: row.action_url,
+    reason: row.reason,
+    by: row.by_account,
+    status: row.status as RefundStatus,
+    providerRefundId: row.provider_refund_id,
     attempts: row.attempts,
-    fee: row.fee,
-    bookingLapsed: row.booking_lapsed === 1,
-    cancelledRefundable: row.cancelled_refundable,
-    refundStatus: row.refund_status as RefundStatus,
-    refundAmount: row.refund_amount,
-    refunded: row.refunded,
-    refundId: row.refund_id,
-    refundAttempts: row.refund_attempts,
-    version: row.version,
+    at: row.at,
   };
 }

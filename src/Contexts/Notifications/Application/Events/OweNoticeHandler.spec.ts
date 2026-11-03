@@ -24,6 +24,7 @@ describe('OweNoticeHandler', () => {
     });
     const confirmed = BookingConfirmedIntegrationEvent.set({
       bookingId: 'b-1',
+      listingId: 'l-1',
       hostId: 'ines',
       travellerId: 'tom',
       total: 42000,

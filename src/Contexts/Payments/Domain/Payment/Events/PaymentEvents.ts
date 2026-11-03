@@ -1,5 +1,7 @@
 import { DomainEvent } from '@Architecture/Domain';
 
+import type { RefundKind } from '@Contexts/Payments/Domain/Payment/Refund';
+
 /** A booking owes its traveller its total: a payment is due, until the provider says it is paid (ADR 32). */
 export interface PaymentDuePayload {
   bookingId: string;
@@ -46,16 +48,21 @@ export interface PaymentFailedPayload {
 
 export class PaymentFailedEvent extends DomainEvent<PaymentFailedPayload> {}
 
-/** A refund of the whole payment is owed: its booking lapsed and the payment came in, or was paid already (ADR 34). */
+/**
+ * A refund is owed: the payment's booking lapsed or was cancelled and the payment is paid (ADR 34, ADR 35), or a host refunds part
+ * of the paid booking (ADR 36). The refund is OpenStay's to ask the provider for, until it is accepted.
+ */
 export interface RefundOwedPayload {
   bookingId: string;
   paymentId: string;
+  refundId: string;
   amount: number;
+  kind: RefundKind;
 }
 
 export class RefundOwedEvent extends DomainEvent<RefundOwedPayload> {}
 
-/** The refund of the payment is asked of the provider, and the provider holds it pending at `refundId` (ADR 35). */
+/** The refund is asked of the provider, and the provider holds it pending (ADR 35, ADR 36): `refundId` is OpenStay's own id of it. */
 export interface RefundRequestedPayload {
   bookingId: string;
   paymentId: string;

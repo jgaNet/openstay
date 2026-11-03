@@ -51,9 +51,9 @@ export class ApplyPaymentEventCommandHandler extends CommandHandler<ApplyPayment
     // A refund's word carries the refund's id as its data's id (ADR 34).
     const applied =
       payload.type === 'refund.succeeded'
-        ? payment.refundSucceeded({ refundId: providerPaymentId })
+        ? payment.refundSucceeded({ providerRefundId: providerPaymentId })
         : payload.type === 'refund.failed'
-          ? payment.refundFailed({ refundId: providerPaymentId })
+          ? payment.refundFailed({ providerRefundId: providerPaymentId })
           : payload.type === 'payment.requires_action'
             ? payment.requiresAction({
                 providerPaymentId,

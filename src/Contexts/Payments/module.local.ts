@@ -7,10 +7,13 @@ import {
 } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
 
 import { accountRoles } from '@Contexts/Accounts/module.local';
+import { actorsOfListings } from '@Contexts/Listings/module.local';
 import { ApplyProviderEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderEvent/ApplyProviderEventEventCommandEvent';
 import { ApplyProviderEventCommandHandler } from '@Contexts/Payments/Application/Commands/ApplyProviderEvent/ApplyProviderEventCommandHandler';
 import { ApplyPaymentEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyPaymentEvent/ApplyPaymentEventCommandEvent';
 import { ApplyPaymentEventCommandHandler } from '@Contexts/Payments/Application/Commands/ApplyPaymentEvent/ApplyPaymentEventCommandHandler';
+import { RefundBookingCommandEvent } from '@Contexts/Payments/Application/Commands/RefundBooking/RefundBookingCommandEvent';
+import { RefundBookingCommandHandler } from '@Contexts/Payments/Application/Commands/RefundBooking/RefundBookingCommandHandler';
 import { OpenPayoutAccountCommandEvent } from '@Contexts/Payments/Application/Commands/OpenPayoutAccount/OpenPayoutAccountCommandEvent';
 import { OpenPayoutAccountCommandHandler } from '@Contexts/Payments/Application/Commands/OpenPayoutAccount/OpenPayoutAccountCommandHandler';
 import { PayBookingCommandEvent } from '@Contexts/Payments/Application/Commands/PayBooking/PayBookingCommandEvent';
@@ -19,11 +22,13 @@ import { MarkBookingCancelledHandler } from '@Contexts/Payments/Application/Even
 import { MarkBookingLapsedHandler } from '@Contexts/Payments/Application/Events/MarkBookingLapsedHandler';
 import { OpenPaymentDueHandler } from '@Contexts/Payments/Application/Events/OpenPaymentDueHandler';
 import { PublishBookingPaidHandler } from '@Contexts/Payments/Application/Events/PublishBookingPaidHandler';
+import { GetBookingRefundsQueryHandler } from '@Contexts/Payments/Application/Queries/GetBookingRefunds/GetBookingRefundsQueryHandler';
 import { GetPayoutAccountQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutAccount/GetPayoutAccountQueryHandler';
 import { IPaymentProvider } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
 import { RequestRefundsSweep } from '@Contexts/Payments/Application/Sweeps/RequestRefundsSweep';
 import { PaymentSucceededEvent } from '@Contexts/Payments/Domain/Payment/Events/PaymentEvents';
 import { AccountsHosts } from '@Contexts/Payments/Infrastructure/AccountsHosts';
+import { ListingsAsActors } from '@Contexts/Payments/Infrastructure/ListingsAsActors';
 import {
   HttpPaymentProvider,
   UnconfiguredPaymentProvider,
@@ -54,6 +59,8 @@ export function createPaymentsModule({
   const hosts = new AccountsHosts(accountRoles);
   const providerEvents = new SqliteProviderEvents(SqliteDatabase.shared);
   const provider = paymentProvider({ providerUrl, providerKey });
+  // Who acts for a booking's listing is Listings' fact, asked through the port Payments owns (ADR 36).
+  const listingActors = new ListingsAsActors(actorsOfListings);
 
   return new Module({
     name: 'Payments',
@@ -74,6 +81,10 @@ export function createPaymentsModule({
         event: PayBookingCommandEvent,
         handlers: [new PayBookingCommandHandler(paymentStatuses, provider)],
       },
+      {
+        event: RefundBookingCommandEvent,
+        handlers: [new RefundBookingCommandHandler(paymentStatuses, listingActors)],
+      },
     ],
     // A booking confirmed at once, or accepted by its host, owes its total from its traveller (ADR 32). A booking that lapsed takes no
     // payment, and a payment that comes in for it is refunded (ADR 34). A booking cancelled takes none either, and refunds what its
@@ -85,7 +96,10 @@ export function createPaymentsModule({
     ],
     // A payment the provider confirmed tells Booking the booking is paid, in the same transaction's outbox (ADR 32).
     domainEvents: [{ event: PaymentSucceededEvent, handlers: [new PublishBookingPaidHandler()] }],
-    queries: [new GetPayoutAccountQueryHandler(accounts)],
+    queries: [
+      new GetPayoutAccountQueryHandler(accounts),
+      new GetBookingRefundsQueryHandler(paymentStatuses, listingActors),
+    ],
   });
 }
 

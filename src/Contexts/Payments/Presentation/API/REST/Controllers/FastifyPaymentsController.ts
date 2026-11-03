@@ -7,6 +7,8 @@ import { ApplyProviderEventEventCommandEvent } from '@Contexts/Payments/Applicat
 import { ApplyPaymentEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyPaymentEvent/ApplyPaymentEventCommandEvent';
 import { OpenPayoutAccountCommandEvent } from '@Contexts/Payments/Application/Commands/OpenPayoutAccount/OpenPayoutAccountCommandEvent';
 import { PayBookingCommandEvent } from '@Contexts/Payments/Application/Commands/PayBooking/PayBookingCommandEvent';
+import { RefundBookingCommandEvent } from '@Contexts/Payments/Application/Commands/RefundBooking/RefundBookingCommandEvent';
+import { GetBookingRefundsQueryHandler } from '@Contexts/Payments/Application/Queries/GetBookingRefunds/GetBookingRefundsQueryHandler';
 import { GetPayoutAccountQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutAccount/GetPayoutAccountQueryHandler';
 
 /** The payments' HTTP face: opening an account and the provider's webhooks are commands answered 202; reading is a query. */
@@ -24,6 +26,31 @@ export class FastifyPaymentsController {
   /** A traveller pays what their booking owes: accepted, and the provider's payment is the operation's answer (ADR 32). */
   async payBooking(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
     return this.accept(reply, PayBookingCommandEvent.set({ bookingId: req.params.id }), req);
+  }
+
+  /** A host refunds part of a paid booking: accepted, and the refund's id is the operation's answer (ADR 36). */
+  async refundBooking(
+    req: FastifyRequest<{ Params: { id: string }; Body: { amount: number; reason: string } }>,
+    reply: FastifyReply,
+  ) {
+    const { amount, reason } = req.body;
+    return this.accept(reply, RefundBookingCommandEvent.set({ bookingId: req.params.id, amount, reason }), req);
+  }
+
+  /** A booking's refunds, for its traveller and for whoever may read its listing (ADR 36). */
+  async bookingRefunds(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    if (!req.executionContext.auth.subjectId) {
+      return reply.code(401).send({ message: 'Authentication required' });
+    }
+
+    const result = await this.#module
+      .getQuery(GetBookingRefundsQueryHandler)
+      .handle(req.params.id, req.executionContext);
+
+    if (result.isFailure()) {
+      return reply.code(result.error instanceof NotFoundException ? 404 : 401).send({ message: result.error.message });
+    }
+    return result.data;
   }
 
   async payoutAccount(req: FastifyRequest, reply: FastifyReply) {

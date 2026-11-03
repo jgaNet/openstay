@@ -71,3 +71,33 @@ export class PaymentBookingCancelled extends Exception {
     });
   }
 }
+
+export class RefundNotPaid extends Exception {
+  constructor() {
+    super({
+      service: 'Payments',
+      type: 'RefundNotPaid',
+      message: 'The booking is not paid, so there is nothing to refund',
+    });
+  }
+}
+
+export class InvalidRefund extends Exception {
+  constructor() {
+    super({
+      service: 'Payments',
+      type: 'InvalidRefund',
+      message: 'A refund is a whole amount of at least one cent, with a reason of 1 to 200 characters',
+    });
+  }
+}
+
+export class RefundExceedsPaid extends Exception {
+  constructor() {
+    super({
+      service: 'Payments',
+      type: 'RefundExceedsPaid',
+      message: 'The refunds of the booking would be more than what was paid',
+    });
+  }
+}

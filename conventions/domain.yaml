@@ -157,7 +157,7 @@ contexts:
       - term: Payment
         meaning: what a traveller pays for one booking through the provider; due, under way, waiting for the traveller's action, paid, or declared by the host.
       - term: Refund
-        meaning: money going back to a traveller, owed, pending at the provider, then refunded.
+        meaning: money going back to a traveller, owed, pending at the provider, then refunded; owed by a cancellation or a lapse, or by a host, and a payment may hold several.
       - term: Payout
         meaning: money paid to a host's account, pending then paid, never twice for what it carries.
       - term: Payout account
@@ -241,7 +241,8 @@ relationships:
     patterns: [published-language, anti-corruption-layer]
     mechanism: integration-event
     why: >-
-      A confirmed booking owes its total, a cancelled one is refunded what it says is refundable, a lapsed one
+      A confirmed booking owes its total, and the listing it is for, which a host's refund is asked of; a cancelled one
+      is refunded what it says is refundable, a lapsed one
       owes nothing more, and a payment that comes in for it is refunded in full. Booking says so in its public
       words; Payments turns each into money through the provider, which keeps an unreliable outside system out of
       the core's transactions (J4 session, U1, U2, U5). Carried by the code since ADR 32: a confirmed booking, or an
@@ -311,10 +312,12 @@ relationships:
     downstream: Payments
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port
-    planned: true
     why: >-
       A host or a manager of the listing's organisation refunds a booking and declares a direct payment; whose
       listing it is and who acts for it are Listings' facts, asked through a port Payments owns (features 32, 36).
+      Carried by the code since ADR 36 for the refunds: Payments asks for the role an account holds on the listing of
+      a booking, and reads it when a refund is made and when the refunds are read, never cached. The direct payment
+      of feature 36 asks the same port.
   - upstream: Accounts
     downstream: Listings
     patterns: [published-language, anti-corruption-layer]

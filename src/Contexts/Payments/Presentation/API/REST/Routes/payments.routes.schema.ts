@@ -39,3 +39,32 @@ export const WebhookBodySchema = {
     data: { type: 'object' },
   },
 } as const;
+
+/** A host's refund of a paid booking: its amount and its reason are read as sent; whether they are allowed is the domain's (ADR 36). */
+export const RefundBodySchema = {
+  type: 'object',
+  required: ['amount', 'reason'],
+  properties: { amount: { type: 'number' }, reason: { type: 'string' } },
+} as const;
+
+/** A booking's refunds, oldest first (ADR 36). `by` is the account that refunded, and null for a refund OpenStay owes on its own. */
+export const BookingRefundsResSchema = {
+  200: {
+    description: 'Success',
+    type: 'array',
+    items: {
+      type: 'object',
+      required: ['id', 'amount', 'reason', 'by', 'status', 'at'],
+      properties: {
+        id: { type: 'string' },
+        amount: { type: 'number' },
+        reason: { type: 'string' },
+        by: { type: ['string', 'null'] },
+        status: { type: 'string', enum: ['owed', 'pending', 'refunded'] },
+        at: { type: 'string' },
+      },
+    },
+  },
+  401: RefusedSchema,
+  404: RefusedSchema,
+} as const;

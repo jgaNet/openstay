@@ -4,8 +4,10 @@ import { Module } from '@Architecture/Application';
 
 import { FastifyPaymentsController } from '@Contexts/Payments/Presentation/API/REST/Controllers/FastifyPaymentsController';
 import {
+  BookingRefundsResSchema,
   OperationAcceptedSchema,
   PayoutAccountResSchema,
+  RefundBodySchema,
   WebhookBodySchema,
 } from '@Contexts/Payments/Presentation/API/REST/Routes/payments.routes.schema';
 import { isSignedByProvider } from '@Contexts/Payments/Presentation/API/REST/signature';
@@ -40,7 +42,8 @@ const BookingParamsSchema = {
 
 /**
  * A booking's payment under /v1/bookings/:id/pay: paying is a command, accepted at once; the provider's payment and its payUrl are
- * the operation's answer (ADR 32).
+ * the operation's answer (ADR 32). A booking's refunds under /v1/bookings/:id/refunds: a host's refund is a command, and reading them a query
+ * (ADR 36).
  */
 export const bookingPaymentRoutes = function (
   fastify: FastifyInstance,
@@ -53,6 +56,23 @@ export const bookingPaymentRoutes = function (
     '/bookings/:id/pay',
     { schema: { tags: ['payments'], params: BookingParamsSchema, response: OperationAcceptedSchema } },
     controller.payBooking.bind(controller),
+  );
+  fastify.post(
+    '/bookings/:id/refunds',
+    {
+      schema: {
+        tags: ['payments'],
+        params: BookingParamsSchema,
+        body: RefundBodySchema,
+        response: OperationAcceptedSchema,
+      },
+    },
+    controller.refundBooking.bind(controller),
+  );
+  fastify.get(
+    '/bookings/:id/refunds',
+    { schema: { tags: ['payments'], params: BookingParamsSchema, response: BookingRefundsResSchema } },
+    controller.bookingRefunds.bind(controller),
   );
 
   done();

@@ -16,6 +16,7 @@ export class PublishBookingConfirmedHandler extends EventHandler<BookingConfirme
     publishIntegrationEvent(
       BookingConfirmedIntegrationEvent.set({
         bookingId: event.payload.bookingId,
+        listingId: event.payload.listingId,
         hostId: event.payload.hostId,
         travellerId: event.payload.travellerId,
         total: event.payload.total,

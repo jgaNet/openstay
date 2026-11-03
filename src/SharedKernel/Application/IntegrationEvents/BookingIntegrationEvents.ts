@@ -11,9 +11,11 @@ export interface HostBookingPayload {
 
 /**
  * A booking that is confirmed owes its total: what Payments opens a payment for, and the traveller who pays it (ADR 32). A host
- * hears of it as of any booking; the total is what the traveller owes, in cents.
+ * hears of it as of any booking; the total is what the traveller owes, in cents. Its listing is what a host or a manager of the
+ * listing's organisation is asked about when it refunds the booking (ADR 36).
  */
 export interface ConfirmedBookingPayload extends HostBookingPayload {
+  listingId: string;
   travellerId: string;
   total: number;
 }
