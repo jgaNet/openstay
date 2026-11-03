@@ -36,6 +36,7 @@ import {
 } from '@Contexts/Payments/Application/Events';
 import {
   GetBookingRefundsQueryHandler,
+  GetMyEarningsQueryHandler,
   GetMyPayoutsQueryHandler,
   GetMyReceiptsQueryHandler,
   GetMyStatementQueryHandler,
@@ -63,6 +64,7 @@ import { AccountsHosts } from '@Contexts/Payments/Infrastructure/Accounts/Accoun
 import { ListingsActors } from '@Contexts/Payments/Infrastructure/Listings/ListingsActors';
 import { listingTermsQueries } from '@Contexts/Listings/module.local';
 import { HttpPaymentProvider } from '@Contexts/Payments/Infrastructure/Http/HttpPaymentProvider';
+import { PostgresEarningsQueries } from '@Contexts/Payments/Infrastructure/Postgres/PostgresEarningsQueries';
 import { PostgresPaymentQueries } from '@Contexts/Payments/Infrastructure/Postgres/PostgresPaymentQueries';
 import { PostgresPaymentRepository } from '@Contexts/Payments/Infrastructure/Postgres/PostgresPaymentRepository';
 import { PostgresProviderEvents } from '@Contexts/Payments/Infrastructure/Postgres/PostgresProviderEvents';
@@ -116,6 +118,9 @@ const payoutQueries = new PostgresPayoutQueries(applicationDatabase);
  */
 const statementLedger = new PostgresStatementLedger(applicationDatabase);
 const statementQueries = new PostgresStatementQueries(applicationDatabase);
+
+/** The host's earnings per month, read from the same committed statement lines (docs/adr/0049-earnings-by-month.md). */
+const earningsQueries = new PostgresEarningsQueries(applicationDatabase);
 
 /**
  * The tourist tax the hosts collect: a ledger written by each payment the provider confirmed (the tax it carried) and each cancellation
@@ -223,6 +228,7 @@ export const localPaymentsModule = new Module({
     new GetBookingRefundsQueryHandler(paymentQueries, listingActors),
     new GetMyPayoutsQueryHandler(payoutQueries),
     new GetMyStatementQueryHandler(statementQueries),
+    new GetMyEarningsQueryHandler(earningsQueries),
     new GetMyReceiptsQueryHandler(receiptQueries),
     new GetTouristTaxCollectedQueryHandler(touristTaxQueries),
     new ReconcileQueryHandler(reconciliationQueries, administrators, provider),

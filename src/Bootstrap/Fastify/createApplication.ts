@@ -21,6 +21,7 @@ import {
 import { localNotificationsModule, noticeSender } from '@Contexts/Notifications/module.local';
 import { localPaymentsModule, owedRefundsSweep, payoutsSweep } from '@Contexts/Payments/module.local';
 import {
+  earningsRoutes,
   paymentRoutes,
   payoutAccountRoutes,
   payoutRoutes,
@@ -103,6 +104,7 @@ export async function createApplication({
     .registerRoutes('/', payoutAccountRoutes, { paymentsModule: localPaymentsModule })
     .registerRoutes('/', payoutRoutes, { paymentsModule: localPaymentsModule })
     .registerRoutes('/', statementRoutes, { paymentsModule: localPaymentsModule })
+    .registerRoutes('/', earningsRoutes, { paymentsModule: localPaymentsModule })
     .registerRoutes('/', receiptRoutes, { paymentsModule: localPaymentsModule })
     .registerRoutes('/', touristTaxRoutes, { paymentsModule: localPaymentsModule })
     .registerRoutes('/', reconciliationRoutes, { paymentsModule: localPaymentsModule })

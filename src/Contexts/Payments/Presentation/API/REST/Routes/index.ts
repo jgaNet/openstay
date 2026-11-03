@@ -13,3 +13,5 @@ export * from './tourist-tax.routes.schema';
 export * from './webhook.routes';
 export * from './reconciliation.routes';
 export * from './reconciliation.routes.schema';
+export * from './earnings.routes';
+export * from './earnings.routes.schema';

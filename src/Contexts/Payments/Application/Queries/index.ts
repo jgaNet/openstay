@@ -9,3 +9,5 @@ export { GetMyReceiptsQueryHandler } from '@Contexts/Payments/Application/Querie
 export { ReconcileQueryHandler } from '@Contexts/Payments/Application/Queries/Reconcile/ReconcileQueryHandler';
 export type { ReconcileQuery } from '@Contexts/Payments/Application/Queries/Reconcile/ReconcileQueryHandler';
 export { GetPayoutScheduleQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutSchedule/GetPayoutScheduleQueryHandler';
+export { GetMyEarningsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyEarnings/GetMyEarningsQueryHandler';
+export type { GetMyEarningsQuery } from '@Contexts/Payments/Application/Queries/GetMyEarnings/GetMyEarningsQueryHandler';

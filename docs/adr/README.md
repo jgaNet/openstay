@@ -56,3 +56,4 @@ The decisions behind the building blocks themselves are recorded in the referenc
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link
 it from this table and from wherever the rule is stated.
 | [48](0048-weekly-payouts.md) | Weekly payouts: the schedule is on the payout account, a payout may pay several bookings |
+| [49](0049-earnings-by-month.md) | Earnings by month: the statement's lines, summed per month of the year |
