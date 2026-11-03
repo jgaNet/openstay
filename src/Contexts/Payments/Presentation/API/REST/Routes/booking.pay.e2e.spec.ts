@@ -172,7 +172,7 @@ describe('paying a booking', () => {
 
     const payment = await paymentIs(booking, traveller, 'due');
     total = (await readBooking(booking, traveller)).total;
-    expect(payment).toEqual({ status: 'due', amount: total, fee: 0, dueBy: expect.any(String) });
+    expect(payment).toEqual({ status: 'due', amount: total, fee: 0, refunded: 0, dueBy: expect.any(String) });
     expect((await readBooking(booking, traveller)).status).toBe('confirmed');
   });
 
@@ -190,6 +190,7 @@ describe('paying a booking', () => {
       status: 'pending',
       amount: total,
       fee: 0,
+      refunded: 0,
       dueBy: expect.any(String),
     });
   });
@@ -222,6 +223,7 @@ describe('paying a booking', () => {
       status: 'due',
       amount: total,
       fee: 0,
+      refunded: 0,
       dueBy: expect.any(String),
     });
 
@@ -239,6 +241,7 @@ describe('paying a booking', () => {
       status: 'paid',
       amount: total,
       fee: 480,
+      refunded: 0,
       dueBy: expect.any(String),
     });
 
@@ -249,6 +252,7 @@ describe('paying a booking', () => {
       status: 'paid',
       amount: total,
       fee: 480,
+      refunded: 0,
       dueBy: expect.any(String),
     });
   });
@@ -279,6 +283,7 @@ describe('paying a booking', () => {
       status: 'paid',
       amount: total,
       fee: 480,
+      refunded: 0,
       dueBy: expect.any(String),
     });
   });
@@ -294,6 +299,7 @@ describe('paying a booking', () => {
       status: 'due',
       amount: (await readBooking(requested, traveller)).total,
       fee: 0,
+      refunded: 0,
       dueBy: expect.any(String),
     });
   });
@@ -336,6 +342,7 @@ describe("a payment the provider holds for the traveller's action", () => {
       status: 'requires_action',
       amount: total,
       fee: 0,
+      refunded: 0,
       dueBy: expect.any(String),
       actionUrl: `${ACTION}/${paymentId}`,
     });
@@ -355,6 +362,7 @@ describe("a payment the provider holds for the traveller's action", () => {
       status: 'requires_action',
       amount: total,
       fee: 0,
+      refunded: 0,
       dueBy: expect.any(String),
       actionUrl: `${ACTION}/${paymentId}`,
     });
@@ -374,6 +382,7 @@ describe("a payment the provider holds for the traveller's action", () => {
       status: 'paid',
       amount: total,
       fee: 600,
+      refunded: 0,
       dueBy: expect.any(String),
     });
   });

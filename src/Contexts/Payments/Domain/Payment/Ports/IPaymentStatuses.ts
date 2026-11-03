@@ -7,6 +7,10 @@ export interface PaymentStatusView {
   amount: number;
   fee: number;
   actionUrl?: string;
+  /** What the provider refunded so far, in cents (ADR 35). */
+  refunded: number;
+  /** Where the refund is: none, owed, requested (pending at the provider) or refunded (ADR 35). */
+  refundStatus: 'none' | 'owed' | 'requested' | 'refunded';
 }
 
 /**

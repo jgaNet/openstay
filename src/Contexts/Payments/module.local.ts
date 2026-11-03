@@ -1,6 +1,7 @@
 import { Module } from '@Architecture/Application';
 import { SqliteDatabase } from '@Architecture/Infrastructure/SQLite/SqliteDatabase';
 import {
+  BookingCancelledIntegrationEvent,
   BookingConfirmedIntegrationEvent,
   BookingLapsedIntegrationEvent,
 } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
@@ -14,6 +15,7 @@ import { OpenPayoutAccountCommandEvent } from '@Contexts/Payments/Application/Co
 import { OpenPayoutAccountCommandHandler } from '@Contexts/Payments/Application/Commands/OpenPayoutAccount/OpenPayoutAccountCommandHandler';
 import { PayBookingCommandEvent } from '@Contexts/Payments/Application/Commands/PayBooking/PayBookingCommandEvent';
 import { PayBookingCommandHandler } from '@Contexts/Payments/Application/Commands/PayBooking/PayBookingCommandHandler';
+import { MarkBookingCancelledHandler } from '@Contexts/Payments/Application/Events/MarkBookingCancelledHandler';
 import { MarkBookingLapsedHandler } from '@Contexts/Payments/Application/Events/MarkBookingLapsedHandler';
 import { OpenPaymentDueHandler } from '@Contexts/Payments/Application/Events/OpenPaymentDueHandler';
 import { PublishBookingPaidHandler } from '@Contexts/Payments/Application/Events/PublishBookingPaidHandler';
@@ -74,10 +76,12 @@ export function createPaymentsModule({
       },
     ],
     // A booking confirmed at once, or accepted by its host, owes its total from its traveller (ADR 32). A booking that lapsed takes no
-    // payment, and a payment that comes in for it is refunded (ADR 34).
+    // payment, and a payment that comes in for it is refunded (ADR 34). A booking cancelled takes none either, and refunds what its
+    // cancellation says is refundable (ADR 35).
     integrationEvents: [
       { event: BookingConfirmedIntegrationEvent, handlers: [new OpenPaymentDueHandler(paymentStatuses)] },
       { event: BookingLapsedIntegrationEvent, handlers: [new MarkBookingLapsedHandler(paymentStatuses)] },
+      { event: BookingCancelledIntegrationEvent, handlers: [new MarkBookingCancelledHandler(paymentStatuses)] },
     ],
     // A payment the provider confirmed tells Booking the booking is paid, in the same transaction's outbox (ADR 32).
     domainEvents: [{ event: PaymentSucceededEvent, handlers: [new PublishBookingPaidHandler()] }],

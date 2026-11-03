@@ -270,3 +270,122 @@ describe('Payment and a lapsed booking (ADR 34)', () => {
     );
   });
 });
+
+function paid(payment: Payment): Payment {
+  const succeeded = payment.providerSucceeded({ providerPaymentId: 'pay_1', fee: 300 });
+  if (succeeded.isFailure()) throw succeeded.error;
+  return payment;
+}
+
+function requested(payment: Payment, refundId: string, amount: number): Payment {
+  const asked = payment.refundRequested({ refundId, providerStatus: 'pending', amount });
+  if (asked.isFailure()) throw asked.error;
+  return payment;
+}
+
+describe("A cancelled booking's refund (ADR 35)", () => {
+  it('owes what the cancellation says is refundable, once a paid payment is cancelled, and records the owing', () => {
+    const payment = paid(underWay(owed()));
+    payment.pullDomainEvents();
+
+    expect(payment.bookingCancelled({ refundable: 20_000 }).isSuccess()).toBe(true);
+
+    expect(payment.refundStatus).toBe('owed');
+    expect(payment.refundAmount).toBe(20_000);
+    expect(payment.pullDomainEvents()).toEqual([
+      expect.objectContaining({ name: 'RefundOwedEvent', payload: expect.objectContaining({ amount: 20_000 }) }),
+    ]);
+  });
+
+  it('owes nothing when the cancellation says nothing is refundable: nothing is owed, asked or recorded', () => {
+    const payment = paid(underWay(owed()));
+    payment.pullDomainEvents();
+
+    payment.bookingCancelled({ refundable: 0 });
+
+    expect(payment.refundStatus).toBe('none');
+    expect(payment.refundOwed).toBe(false);
+    expect(payment.pullDomainEvents()).toEqual([]);
+  });
+
+  it('owes the refund once the payment is paid, when the booking was cancelled while the payment was still under way', () => {
+    const payment = underWay(owed());
+    payment.bookingCancelled({ refundable: 12_000 });
+    expect(payment.refundStatus).toBe('none');
+
+    paid(payment);
+
+    expect(payment.refundStatus).toBe('owed');
+    expect(payment.refundAmount).toBe(12_000);
+  });
+
+  it('is never more than what was paid', () => {
+    const payment = paid(underWay(owed()));
+
+    payment.bookingCancelled({ refundable: TOTAL + 5_000 });
+
+    expect(payment.refundAmount).toBe(TOTAL);
+  });
+
+  it('is refunded by its amount when the provider accepts and succeeds, and the provider id is the one asked for', () => {
+    const payment = paid(underWay(owed()));
+    payment.bookingCancelled({ refundable: 20_000 });
+    payment.pullDomainEvents();
+
+    requested(payment, 're_1', 20_000);
+    expect(payment.refundStatus).toBe('requested');
+    expect(payment.pullDomainEvents()).toEqual([
+      expect.objectContaining({ name: 'RefundRequestedEvent', payload: expect.objectContaining({ amount: 20_000 }) }),
+    ]);
+
+    payment.refundSucceeded({ refundId: 're_1' });
+    expect(payment.refundStatus).toBe('refunded');
+    expect(payment.refunded).toBe(20_000);
+    expect(payment.pullDomainEvents()).toEqual([
+      expect.objectContaining({ name: 'RefundSucceededEvent', payload: expect.objectContaining({ amount: 20_000 }) }),
+    ]);
+  });
+
+  it('is refused for an amount other than the one owed, and a refund that fails is owed again and recorded as failed', () => {
+    const payment = paid(underWay(owed()));
+    payment.bookingCancelled({ refundable: 20_000 });
+
+    expect(payment.refundRequested({ refundId: 're_1', providerStatus: 'pending', amount: TOTAL }).isFailure()).toBe(
+      true,
+    );
+
+    requested(payment, 're_1', 20_000);
+    payment.pullDomainEvents();
+    payment.refundFailed({ refundId: 're_1' });
+
+    expect(payment.refundStatus).toBe('owed');
+    expect(payment.refunded).toBe(0);
+    expect(payment.pullDomainEvents()).toEqual([expect.objectContaining({ name: 'RefundFailedEvent' })]);
+  });
+
+  it('is kept once: a second cancellation changes nothing', () => {
+    const payment = paid(underWay(owed()));
+    payment.bookingCancelled({ refundable: 20_000 });
+    payment.pullDomainEvents();
+
+    payment.bookingCancelled({ refundable: 40_000 });
+
+    expect(payment.refundAmount).toBe(20_000);
+    expect(payment.pullDomainEvents()).toEqual([]);
+  });
+
+  it('takes no payment: a cancelled booking refuses one before the provider is asked', () => {
+    const payment = owed();
+    payment.bookingCancelled({ refundable: 0 });
+
+    const started = payment.start({
+      providerPaymentId: 'pay_1',
+      payUrl: 'https://provider.test/pay/pay_1',
+      providerStatus: 'requires_payment',
+      amount: TOTAL,
+    });
+
+    expect(started.isFailure()).toBe(true);
+    expect(payment.status).toBe(PaymentStatus.DUE);
+  });
+});

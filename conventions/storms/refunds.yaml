@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: refunds
 intent: 'A cancelled paid booking is refunded through the provider: owed, pending, refunded.'
-done: false
+done: true
 hotSpots:
 - question: Whose aggregate?
   decision: A Refund in Payments, opened by Booking's cancellation event, which carries the refundable amount.

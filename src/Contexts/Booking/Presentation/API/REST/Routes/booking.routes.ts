@@ -113,7 +113,8 @@ export const BookingSchema = {
     },
     refund: {
       type: 'object',
-      description: 'Given only to a cancelled booking: what is owed back; its status is owed, nothing is paid yet',
+      description:
+        'Given only to a cancelled booking: what is owed back, and its status: owed until OpenStay asks the provider, pending while the provider works on it, refunded once it says so (ADR 35)',
       properties: {
         amount: { type: 'number' },
         status: { type: 'string' },
@@ -129,11 +130,15 @@ export const BookingSchema = {
       type: ['object', 'null'],
       description:
         'Given by the booking read: due, pending (a payment under way), requires_action (the traveller must act at actionUrl) or paid, with its fee once paid; null for a request still waiting. Its dueBy is the deadline a confirmed booking owes its payment by (ADR 34)',
-      required: ['status', 'amount', 'fee'],
+      required: ['status', 'amount', 'fee', 'refunded'],
       properties: {
         status: { type: 'string' },
         amount: { type: 'number' },
         fee: { type: 'number' },
+        refunded: {
+          type: 'number',
+          description: 'What the provider refunded so far, in cents (ADR 35)',
+        },
         dueBy: {
           type: 'string',
           description: 'When the payment is due, ISO 8601: a confirmed booking unpaid past it lapses (ADR 34)',

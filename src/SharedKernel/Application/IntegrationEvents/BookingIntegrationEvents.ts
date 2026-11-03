@@ -37,3 +37,14 @@ export class BookingLapsedIntegrationEvent extends IntegrationEvent<LapsedBookin
 
 /** A traveller asked to book a request listing: its host hears of a new request (ADR 11). */
 export class BookingRequestedIntegrationEvent extends IntegrationEvent<HostBookingPayload> {}
+
+/**
+ * A confirmed booking was cancelled, by its traveller or its host: `refundable` is what the cancellation says is owed back, in cents
+ * (ADR 35). Payments hears of it, so that the payment owed for the booking refunds that much, once it is paid.
+ */
+export interface CancelledBookingPayload {
+  bookingId: string;
+  refundable: number;
+}
+
+export class BookingCancelledIntegrationEvent extends IntegrationEvent<CancelledBookingPayload> {}

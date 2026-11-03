@@ -6,14 +6,18 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 import { PayBookingCommandEvent } from '@Contexts/Payments/Application/Commands/PayBooking/PayBookingCommandEvent';
 import { IPaymentProvider } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
 import { IPayments } from '@Contexts/Payments/Application/Ports/IPayments';
-import { PaymentAlreadyPaid, PaymentBookingLapsed } from '@Contexts/Payments/Domain/Payment/PaymentExceptions';
+import {
+  PaymentAlreadyPaid,
+  PaymentBookingCancelled,
+  PaymentBookingLapsed,
+} from '@Contexts/Payments/Domain/Payment/PaymentExceptions';
 import { PaymentStatus } from '@Contexts/Payments/Domain/Payment/PaymentStatus';
 
 /**
  * The traveller pays what their booking owes. A payment under way is the one they are given again, and no second one is opened; a
  * paid one is refused, and so is one for a booking that lapsed (ADR 34). Otherwise the provider is asked for a payment of the total, with
  * the booking as its reference, under a key of OpenStay's own for this attempt, so two asks at once get one payment. Answers the
- * provider's payment id and its payUrl (ADR 32).
+ * provider's payment id and its payUrl (ADR 32). A cancelled booking takes no payment either, not even one under way (ADR 35).
  */
 export class PayBookingCommandHandler extends CommandHandler<PayBookingCommandEvent> {
   constructor(
@@ -35,6 +39,7 @@ export class PayBookingCommandHandler extends CommandHandler<PayBookingCommandEv
     if (payment.status === PaymentStatus.PAID) return Result.fail(new PaymentAlreadyPaid());
     // A booking that lapsed takes no payment, and the provider is not asked for one (ADR 34).
     if (payment.lapsed) return Result.fail(new PaymentBookingLapsed());
+    if (payment.cancelled) return Result.fail(new PaymentBookingCancelled());
 
     const underWay = payment.underWay();
     if (underWay) return Result.ok(underWay);

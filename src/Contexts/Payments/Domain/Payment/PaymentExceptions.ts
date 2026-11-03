@@ -61,3 +61,13 @@ export class InvalidProviderRefund extends Exception {
     });
   }
 }
+
+export class PaymentBookingCancelled extends Exception {
+  constructor() {
+    super({
+      service: 'Payments',
+      type: 'PaymentBookingCancelled',
+      message: 'The booking was cancelled, so it takes no payment now',
+    });
+  }
+}

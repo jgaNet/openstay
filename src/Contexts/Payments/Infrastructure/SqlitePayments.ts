@@ -18,7 +18,10 @@ type Row = {
   attempts: number;
   fee: number;
   booking_lapsed: number;
+  cancelled_refundable: number | null;
   refund_status: string;
+  refund_amount: number;
+  refunded: number;
   refund_id: string | null;
   refund_attempts: number;
   version: number;
@@ -46,7 +49,8 @@ export class SqlitePayments implements IPayments, IPaymentStatuses {
       );
     `);
     // A payment stored before the provider could hold it for action has no action url (ADR 33), and one stored before a booking could
-    // lapse, or before its refund, has none of those (ADR 34).
+    // lapse, or before its refund, has none of those (ADR 34). One stored before cancellations has no cancelled refundable and no refund
+    // amount: a refund it has is the whole payment, as a lapse made it (ADR 35).
     const columns = (database.connection.prepare('PRAGMA table_info(payments)').all() as { name: string }[]).map(
       column => column.name,
     );
@@ -56,9 +60,16 @@ export class SqlitePayments implements IPayments, IPaymentStatuses {
       ['refund_status', "TEXT NOT NULL DEFAULT 'none'"],
       ['refund_id', 'TEXT'],
       ['refund_attempts', 'INTEGER NOT NULL DEFAULT 0'],
+      ['cancelled_refundable', 'INTEGER'],
+      ['refund_amount', 'INTEGER NOT NULL DEFAULT 0'],
+      ['refunded', 'INTEGER NOT NULL DEFAULT 0'],
     ];
     for (const [name, type] of added) {
       if (!columns.includes(name)) database.connection.exec(`ALTER TABLE payments ADD COLUMN ${name} ${type};`);
+    }
+    if (!columns.includes('refund_amount')) {
+      database.connection.exec(`UPDATE payments SET refund_amount = amount WHERE refund_status <> 'none';`);
+      database.connection.exec(`UPDATE payments SET refunded = amount WHERE refund_status = 'refunded';`);
     }
   }
 
@@ -87,8 +98,8 @@ export class SqlitePayments implements IPayments, IPaymentStatuses {
         connection
           .prepare(
             `INSERT INTO payments (id, booking_id, payer_id, amount, status, provider_payment_id, pay_url, action_url, attempts, fee,
-               booking_lapsed, refund_status, refund_id, refund_attempts, version)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+               booking_lapsed, cancelled_refundable, refund_status, refund_amount, refunded, refund_id, refund_attempts, version)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
           .run(
             s.id,
@@ -102,7 +113,10 @@ export class SqlitePayments implements IPayments, IPaymentStatuses {
             s.attempts,
             s.fee,
             s.bookingLapsed ? 1 : 0,
+            s.cancelledRefundable,
             s.refundStatus,
+            s.refundAmount,
+            s.refunded,
             s.refundId,
             s.refundAttempts,
             s.version + 1,
@@ -117,7 +131,8 @@ export class SqlitePayments implements IPayments, IPaymentStatuses {
     const updated = connection
       .prepare(
         `UPDATE payments SET status = ?, provider_payment_id = ?, pay_url = ?, action_url = ?, attempts = ?, fee = ?,
-           booking_lapsed = ?, refund_status = ?, refund_id = ?, refund_attempts = ?, version = ?
+           booking_lapsed = ?, cancelled_refundable = ?, refund_status = ?, refund_amount = ?, refunded = ?, refund_id = ?,
+           refund_attempts = ?, version = ?
          WHERE id = ? AND version = ?`,
       )
       .run(
@@ -128,7 +143,10 @@ export class SqlitePayments implements IPayments, IPaymentStatuses {
         s.attempts,
         s.fee,
         s.bookingLapsed ? 1 : 0,
+        s.cancelledRefundable,
         s.refundStatus,
+        s.refundAmount,
+        s.refunded,
         s.refundId,
         s.refundAttempts,
         s.version + 1,
@@ -140,10 +158,17 @@ export class SqlitePayments implements IPayments, IPaymentStatuses {
 
   async statusOf(bookingId: string): Promise<PaymentStatusView | null> {
     const row = this.database.connection
-      .prepare('SELECT status, amount, fee, action_url FROM payments WHERE booking_id = ?')
-      .get(bookingId) as Pick<Row, 'status' | 'amount' | 'fee' | 'action_url'> | undefined;
+      .prepare('SELECT status, amount, fee, action_url, refund_status, refunded FROM payments WHERE booking_id = ?')
+      .get(bookingId) as
+      Pick<Row, 'status' | 'amount' | 'fee' | 'action_url' | 'refund_status' | 'refunded'> | undefined;
     if (!row) return null;
-    const view = { status: row.status as PaymentStatusView['status'], amount: row.amount, fee: row.fee };
+    const view = {
+      status: row.status as PaymentStatusView['status'],
+      amount: row.amount,
+      fee: row.fee,
+      refunded: row.refunded,
+      refundStatus: row.refund_status as RefundStatus,
+    };
     // Only a payment waiting for the traveller's action says where they act (ADR 33).
     return row.status === PaymentStatus.REQUIRES_ACTION && row.action_url !== null
       ? { ...view, actionUrl: row.action_url }
@@ -164,7 +189,10 @@ function toSnapshot(row: Row): PaymentSnapshot {
     attempts: row.attempts,
     fee: row.fee,
     bookingLapsed: row.booking_lapsed === 1,
+    cancelledRefundable: row.cancelled_refundable,
     refundStatus: row.refund_status as RefundStatus,
+    refundAmount: row.refund_amount,
+    refunded: row.refunded,
     refundId: row.refund_id,
     refundAttempts: row.refund_attempts,
     version: row.version,

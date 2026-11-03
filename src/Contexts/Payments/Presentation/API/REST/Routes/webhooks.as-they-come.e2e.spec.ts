@@ -177,6 +177,7 @@ describe('the provider’s webhooks, as they come', () => {
       status: 'paid',
       amount: total,
       fee: 300,
+      refunded: 0,
       dueBy: expect.any(String),
     });
 
@@ -197,6 +198,7 @@ describe('the provider’s webhooks, as they come', () => {
       status: 'paid',
       amount: total,
       fee: 300,
+      refunded: 0,
       dueBy: expect.any(String),
     });
   });
@@ -213,6 +215,7 @@ describe('the provider’s webhooks, as they come', () => {
       status: 'paid',
       amount: total,
       fee: 300,
+      refunded: 0,
       dueBy: expect.any(String),
     });
     expect((await readBooking(booking, traveller)).status).toBe('confirmed');
@@ -230,6 +233,7 @@ describe('the provider’s webhooks, as they come', () => {
       status: 'paid',
       amount: total,
       fee: 300,
+      refunded: 0,
       dueBy: expect.any(String),
     });
   });
@@ -255,6 +259,7 @@ describe('the provider’s webhooks, as they come', () => {
       status: 'paid',
       amount: total,
       fee: 300,
+      refunded: 0,
       dueBy: expect.any(String),
     });
   });
@@ -271,6 +276,7 @@ describe('the provider’s webhooks, as they come', () => {
       status: 'paid',
       amount: total,
       fee: 300,
+      refunded: 0,
       dueBy: expect.any(String),
     });
   });
@@ -294,6 +300,7 @@ describe('a webhook that arrives before the payment it is about is under way', (
       status: 'due',
       amount: total,
       fee: 0,
+      refunded: 0,
       dueBy: expect.any(String),
     });
   });

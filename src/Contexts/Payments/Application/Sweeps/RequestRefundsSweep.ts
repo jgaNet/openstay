@@ -5,8 +5,8 @@ import { IPaymentProvider } from '@Contexts/Payments/Application/Ports/IPaymentP
 import { IPayments } from '@Contexts/Payments/Application/Ports/IPayments';
 
 /**
- * The sweep that asks the provider for the refunds owed (ADR 34): a payment that came in for a lapsed booking is refunded in full, by
- * `POST /refunds` with the booking as its reference. The provider may refuse; the refund then stays owed, and the next run asks again,
+ * The sweep that asks the provider for the refunds owed (ADR 34, ADR 35): a payment refunds what is owed for its booking, the whole payment
+ * when it lapsed and what the cancellation says is refundable when it was cancelled, by `POST /refunds` with the booking as its reference. The provider may refuse; the refund then stays owed, and the next run asks again,
  * under a new key, until the provider accepts it. The composition root runs it on the jobs timer, so it is no command.
  *
  * Each refund is asked in a transaction of its own, read afresh, so a refund that was asked meanwhile is left as it is.
@@ -42,7 +42,7 @@ export class RequestRefundsSweep {
 
     const asked = await this.provider.createRefund({
       payment: payment.providerPaymentId,
-      amount: payment.amount,
+      amount: payment.refundAmount,
       reference: payment.bookingId,
       idempotencyKey: `refund:${payment._id.value}:${payment.nextRefundAttempt()}`,
     });

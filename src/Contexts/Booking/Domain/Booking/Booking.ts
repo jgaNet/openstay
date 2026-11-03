@@ -45,10 +45,13 @@ export interface Cancellation {
   refundable: number;
 }
 
-/** A refund of a cancelled booking. Nothing is paid through OpenStay yet, so it is `owed`, never `refunded` (ADR 9). */
+/**
+ * A refund of a cancelled booking (ADR 9): `owed` until OpenStay has asked the provider, `pending` while it works on it, `refunded` once it
+ * says so (ADR 35). The aggregate knows only that it was owed; the rest is Payments' word, read with the payment.
+ */
 export interface Refund {
   amount: number;
-  status: 'owed';
+  status: 'owed' | 'pending' | 'refunded';
 }
 
 /** What the database holds of a booking, as it was last written. */

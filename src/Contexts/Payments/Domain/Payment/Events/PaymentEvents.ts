@@ -54,3 +54,30 @@ export interface RefundOwedPayload {
 }
 
 export class RefundOwedEvent extends DomainEvent<RefundOwedPayload> {}
+
+/** The refund of the payment is asked of the provider, and the provider holds it pending at `refundId` (ADR 35). */
+export interface RefundRequestedPayload {
+  bookingId: string;
+  paymentId: string;
+  refundId: string;
+  amount: number;
+}
+
+export class RefundRequestedEvent extends DomainEvent<RefundRequestedPayload> {}
+
+/** The provider said the refund succeeded: the money went back to the traveller, and the payment is refunded (ADR 35). */
+export interface RefundSucceededPayload {
+  bookingId: string;
+  refundId: string;
+  amount: number;
+}
+
+export class RefundSucceededEvent extends DomainEvent<RefundSucceededPayload> {}
+
+/** The provider said the refund failed: it is owed again, and is asked for again (ADR 35). */
+export interface RefundFailedPayload {
+  bookingId: string;
+  refundId: string;
+}
+
+export class RefundFailedEvent extends DomainEvent<RefundFailedPayload> {}
