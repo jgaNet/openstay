@@ -32,3 +32,13 @@ export const ExtraGuestsBodySchema = {
     perGuestPerNight: { type: 'number' },
   },
 } as const;
+
+/** The last-minute discount as the host gives it. */
+export const LastMinuteBodySchema = {
+  type: 'object',
+  required: ['withinDays', 'percent'],
+  properties: {
+    withinDays: { type: 'number' },
+    percent: { type: 'number' },
+  },
+} as const;

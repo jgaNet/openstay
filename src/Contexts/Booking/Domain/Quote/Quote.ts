@@ -88,6 +88,7 @@ export const MONTHLY_DISCOUNT_FROM_NIGHTS = 28;
 
 export const WEEKLY_DISCOUNT_LABEL = 'Weekly discount';
 export const MONTHLY_DISCOUNT_LABEL = 'Monthly discount';
+export const LAST_MINUTE_DISCOUNT_LABEL = 'Last-minute discount';
 
 /** The terms of a listing a quote freezes: its prices, its tax, its policy, and what it takes. */
 export interface QuotedTerms {
@@ -118,6 +119,14 @@ export interface ExtraGuestFeeTerms {
   perGuestPerNight: number;
 }
 
+/** The last-minute discount a listing gives, as a quote reads it: a percentage for the stays that start within some days of today. */
+export interface LastMinuteTerms {
+  /** A stay whose check-in is at most this many days from today takes the discount. */
+  withinDays: number;
+  /** The percentage taken off the nights of such a stay. */
+  percent: number;
+}
+
 export const EXTRA_GUESTS_LABEL = 'Extra guests';
 
 /**
@@ -142,6 +151,8 @@ export interface QuoteRequest {
   nightsFree: boolean;
   /** The fee per extra guest Pricing gave, or none until the host sets one. */
   extraGuests?: ExtraGuestFeeTerms | null;
+  /** The last-minute discount Pricing gave, or none until the host sets one. */
+  lastMinute?: LastMinuteTerms | null;
 }
 
 /**
@@ -156,22 +167,37 @@ export function quoteValidAt(quote: { validUntil: string }, at: string): boolean
 export const PLATFORM_LINE_LABEL = 'Platform share';
 
 /**
- * The discount a stay takes off its nights, as a line of its own for the host, or no line. A stay of 28 nights or more
- * takes the monthly discount instead of the weekly one, a stay of 7 nights or more the weekly one, and a shorter stay
- * none; a discount of 0 percent is no discount. It applies to the nights only, and its amount is rounded down to the
- * cent before it is made negative: 10 % of 70 007 cents is −7 000 (ADR 20).
+ * The one discount a stay takes off its nights, as a line of its own for the host, or no line. Each discount that applies to the
+ * stay is a candidate: the monthly one from 28 nights, the weekly one from 7 nights, and the last-minute one when the check-in is at
+ * most its days from today (`notice`). A discount of 0 percent is no candidate. The largest percentage wins; on a tie the earlier
+ * candidate does (monthly, then weekly, then last-minute), so a stay whose discounts are equal shows the line it always showed.
+ * It applies to the nights only, and its amount is rounded down to the cent before it is made negative: 10 % of 70 007 cents is
+ * −7 000 (ADR 20, feature 42).
  */
-function discountLines(nights: number, nightsAmount: number, discounts: StayDiscounts): QuoteLine[] {
-  const monthly = nights >= MONTHLY_DISCOUNT_FROM_NIGHTS;
-  const percent = monthly
-    ? discounts.monthlyPercent
-    : nights >= WEEKLY_DISCOUNT_FROM_NIGHTS
-      ? discounts.weeklyPercent
-      : 0;
-  if (percent === 0) return [];
+function discountLines(
+  nights: number,
+  notice: number,
+  nightsAmount: number,
+  discounts: StayDiscounts,
+  lastMinute: LastMinuteTerms | null | undefined,
+): QuoteLine[] {
+  const candidates: { label: string; percent: number }[] = [];
+  if (nights >= MONTHLY_DISCOUNT_FROM_NIGHTS) {
+    candidates.push({ label: MONTHLY_DISCOUNT_LABEL, percent: discounts.monthlyPercent });
+  }
+  if (nights >= WEEKLY_DISCOUNT_FROM_NIGHTS) {
+    candidates.push({ label: WEEKLY_DISCOUNT_LABEL, percent: discounts.weeklyPercent });
+  }
+  if (lastMinute && notice <= lastMinute.withinDays) {
+    candidates.push({ label: LAST_MINUTE_DISCOUNT_LABEL, percent: lastMinute.percent });
+  }
 
-  const label = monthly ? MONTHLY_DISCOUNT_LABEL : WEEKLY_DISCOUNT_LABEL;
-  return [{ label, for: 'host', amount: -Math.floor((nightsAmount * percent) / 100) }];
+  let largest: { label: string; percent: number } | undefined;
+  for (const candidate of candidates) {
+    if (candidate.percent > 0 && (!largest || candidate.percent > largest.percent)) largest = candidate;
+  }
+  if (!largest) return [];
+  return [{ label: largest.label, for: 'host', amount: -Math.floor((nightsAmount * largest.percent) / 100) }];
 }
 
 /**
@@ -269,7 +295,7 @@ export class Quote extends AggregateRoot {
 
     const lines: QuoteLine[] = [
       { label: 'Nights', for: 'host', amount: nightsAmount },
-      ...discountLines(nights, nightsAmount, listing.discounts),
+      ...discountLines(nights, noticeDays(from, at), nightsAmount, listing.discounts, request.lastMinute),
       ...extraGuestLines(guests, nights, request.extraGuests),
       { label: 'Cleaning fee', for: 'host', amount: listing.cleaningFee },
       { label: 'Tourist tax', for: 'external', amount: guests * nights * listing.touristTax },

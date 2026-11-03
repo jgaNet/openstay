@@ -203,6 +203,10 @@ const ListingItemSchema = {
       type: ['object', 'null'],
       properties: { fromGuests: { type: 'number' }, perGuestPerNight: { type: 'number' } },
     },
+    lastMinute: {
+      type: ['object', 'null'],
+      properties: { withinDays: { type: 'number' }, percent: { type: 'number' } },
+    },
     id: { type: 'string' },
     hostId: { type: 'string' },
     organisationId: { type: ['string', 'null'] },

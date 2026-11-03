@@ -3,6 +3,7 @@ import { FastifyReply, FastifyRequest } from 'fastify';
 import { CommandEvent } from '@Architecture/Domain';
 
 import { SetExtraGuestFeeCommandEvent } from '@Contexts/Pricing/Application/Commands/SetExtraGuestFee/SetExtraGuestFeeCommandEvent';
+import { SetLastMinuteDiscountCommandEvent } from '@Contexts/Pricing/Application/Commands/SetLastMinuteDiscount/SetLastMinuteDiscountCommandEvent';
 
 type IdParams = { Params: { id: string } };
 
@@ -16,6 +17,18 @@ export class FastifyPricingController {
     return this.accept(
       reply,
       SetExtraGuestFeeCommandEvent.set({ listingId: req.params.id, fromGuests, perGuestPerNight }),
+      req,
+    );
+  }
+
+  async setLastMinuteDiscount(
+    req: FastifyRequest<IdParams & { Body: { withinDays: number; percent: number } }>,
+    reply: FastifyReply,
+  ) {
+    const { withinDays, percent } = req.body;
+    return this.accept(
+      reply,
+      SetLastMinuteDiscountCommandEvent.set({ listingId: req.params.id, withinDays, percent }),
       req,
     );
   }

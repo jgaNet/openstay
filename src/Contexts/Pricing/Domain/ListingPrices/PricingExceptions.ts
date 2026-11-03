@@ -20,3 +20,14 @@ export class NotTheHost extends Exception {
     });
   }
 }
+
+export class InvalidLastMinuteDiscount extends Exception {
+  constructor() {
+    super({
+      service: 'Pricing',
+      type: 'InvalidLastMinuteDiscount',
+      message:
+        'A last-minute discount has a number of days, a whole number from 1 to 30, and a percentage, a whole number from 0 to 50',
+    });
+  }
+}

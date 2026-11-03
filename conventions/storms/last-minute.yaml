@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: last-minute
 intent: A last-minute discount; the largest discount only.
-done: false
+done: true
 hotSpots:
 - question: Which discount?
   decision: 'Pricing''s rule: the largest that applies, one line.'

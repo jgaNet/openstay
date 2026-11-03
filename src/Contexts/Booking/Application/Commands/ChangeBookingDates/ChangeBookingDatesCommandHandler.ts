@@ -65,6 +65,7 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
         guests: booking.guests,
         nightsFree: calendar.free({ range: stay.data, at }),
         extraGuests: await this.stayPrices.extraGuestsOf(listing.id),
+        lastMinute: await this.stayPrices.lastMinuteOf(listing.id),
       },
       ttlSeconds: this.ttlSeconds,
       at,

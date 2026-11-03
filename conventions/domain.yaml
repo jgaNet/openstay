@@ -181,6 +181,10 @@ contexts:
         meaning: what one night costs, from a season or the listing's base price.
       - term: Discount
         meaning: a percentage off the nights of a stay; the largest that applies, only.
+      - term: Last-minute discount
+        meaning: >-
+          a percentage off the nights of a stay whose check-in is at most its days from today (`withinDays`, 1 to 30; the percentage
+          0 to 50); none until set, and a percentage of 0 gives nothing. A quote takes it as one of its discounts, the largest only.
       - term: Promotion code
         meaning: a host's code giving a discount, with a number of uses that never goes below zero.
       - term: Extra guest fee
@@ -291,7 +295,8 @@ relationships:
     mechanism: owned-port
     why: >-
       A quote's price lines come from Pricing from feature 41 on, through a port Booking owns (J4 session, U8). Carried by the
-      code since ADR 45 for the fee per extra guest (StayPrices); the other price lines follow as they move to Pricing.
+      code since ADR 45 for the fee per extra guest (StayPrices); the other price lines follow as they move to Pricing. Carried by the
+      code since ADR 46 for the last-minute discount, which a quote takes when it is the largest discount that applies.
   - upstream: Listings
     downstream: Pricing
     patterns: [customer-supplier, anti-corruption-layer]
@@ -305,7 +310,8 @@ relationships:
     mechanism: owned-port
     why: >-
       A listing shows the fee per extra guest its host set; the fee is Pricing's, so Listings asks in its own words, through a
-      port it owns (ExtraGuests), answered by an adapter over Pricing's read port, when the listing is read (ADR 45).
+      port it owns (ExtraGuests), answered by an adapter over Pricing's read port, when the listing is read (ADR 45). The last-minute
+      discount is asked through the same kind of port it owns (LastMinute), answered over Pricing's second read port (ADR 46).
   - upstream: Booking
     downstream: Accounts
     patterns: [customer-supplier, anti-corruption-layer]

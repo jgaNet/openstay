@@ -1,5 +1,12 @@
 import { NightRange } from '@Contexts/Booking/Domain/Calendar/NightRange';
-import { DEFAULT_HOUSE_RULES, Quote, QuotedTerms, QuoteLine, QuoteRequest } from '@Contexts/Booking/Domain/Quote/Quote';
+import {
+  DEFAULT_HOUSE_RULES,
+  LastMinuteTerms,
+  Quote,
+  QuotedTerms,
+  QuoteLine,
+  QuoteRequest,
+} from '@Contexts/Booking/Domain/Quote/Quote';
 
 /** A date a number of nights after 15 November 2026, the day the fixed moment of these tests is 14 days before. */
 const checkOutAfter = (nights: number) => new Date(Date.UTC(2026, 10, 15 + nights)).toISOString().slice(0, 10);
@@ -26,7 +33,7 @@ function listing(changes: Partial<QuotedTerms> = {}): QuotedTerms {
   };
 }
 
-function quoteOf(nights: number, terms: QuotedTerms): QuoteLine[] {
+function quoteOf(nights: number, terms: QuotedTerms, lastMinute?: LastMinuteTerms | null): QuoteLine[] {
   const range = NightRange.create({ from: '2026-11-15', to: checkOutAfter(nights) });
   if (range.isFailure()) throw new Error('the fixture is valid');
   const request: QuoteRequest = {
@@ -36,6 +43,7 @@ function quoteOf(nights: number, terms: QuotedTerms): QuoteLine[] {
     range: range.data,
     guests: 2,
     nightsFree: true,
+    lastMinute,
   };
   const quote = Quote.create({ request, ttlSeconds: 1800, at: AT });
   if (quote.isFailure()) throw new Error(`the quote is given: ${quote.error.type}`);
@@ -60,9 +68,15 @@ describe('Quote discounts', () => {
     ]);
   });
 
-  it('take the monthly discount instead of the weekly one from 28 nights', () => {
+  it('take the monthly discount from 28 nights, when it is the largest of the discounts that apply', () => {
     const lines = quoteOf(28, listing());
     expect(discountOf(lines)).toEqual({ label: 'Monthly discount', for: 'host', amount: -56000 });
+    expect(lines.filter(line => line.label.includes('discount'))).toHaveLength(1);
+  });
+
+  it('take the largest of the weekly and monthly discounts only, even when the monthly one is smaller', () => {
+    const lines = quoteOf(28, listing({ discounts: { weeklyPercent: 25, monthlyPercent: 10 } }));
+    expect(discountOf(lines)).toEqual({ label: 'Weekly discount', for: 'host', amount: -70000 });
     expect(lines.filter(line => line.label.includes('discount'))).toHaveLength(1);
   });
 
@@ -81,7 +95,66 @@ describe('Quote discounts', () => {
 
   it('take no line when the discount that applies is 0 percent', () => {
     expect(discountOf(quoteOf(7, listing({ discounts: { weeklyPercent: 0, monthlyPercent: 20 } })))).toBeUndefined();
-    expect(discountOf(quoteOf(28, listing({ discounts: { weeklyPercent: 10, monthlyPercent: 0 } })))).toBeUndefined();
+    expect(discountOf(quoteOf(27, listing({ discounts: { weeklyPercent: 0, monthlyPercent: 20 } })))).toBeUndefined();
+    expect(discountOf(quoteOf(7, listing({ discounts: { weeklyPercent: 0, monthlyPercent: 0 } })))).toBeUndefined();
+  });
+});
+
+describe('Quote last-minute discount', () => {
+  // The check-in is 14 days after the moment of the fixture (AT): the notice of every stay here is 14 days.
+  const NOTICE = 14;
+  const noDiscounts = listing({ discounts: { weeklyPercent: 0, monthlyPercent: 0 } });
+
+  it('takes the percentage off the nights of a stay whose check-in is at most its days from today', () => {
+    const lines = quoteOf(7, noDiscounts, { withinDays: NOTICE, percent: 30 });
+    expect(discountOf(lines)).toEqual({ label: 'Last-minute discount', for: 'host', amount: -21000 });
+  });
+
+  it('takes nothing off a stay whose check-in is further from today than its days', () => {
+    expect(discountOf(quoteOf(7, noDiscounts, { withinDays: NOTICE - 1, percent: 30 }))).toBeUndefined();
+  });
+
+  it('applies to a stay of any length, and is one line of its own', () => {
+    const lines = quoteOf(1, listing(), { withinDays: 30, percent: 10 });
+    expect(discountOf(lines)).toEqual({ label: 'Last-minute discount', for: 'host', amount: -1000 });
+    expect(lines.filter(line => line.label.includes('discount'))).toHaveLength(1);
+  });
+
+  it('is the one discount taken when it is larger than the weekly one, and the weekly one when it is not', () => {
+    const larger = quoteOf(7, listing({ discounts: { weeklyPercent: 10, monthlyPercent: 0 } }), {
+      withinDays: NOTICE,
+      percent: 15,
+    });
+    expect(discountOf(larger)).toEqual({ label: 'Last-minute discount', for: 'host', amount: -10500 });
+    expect(larger.filter(line => line.label.includes('discount'))).toHaveLength(1);
+
+    const smaller = quoteOf(7, listing({ discounts: { weeklyPercent: 10, monthlyPercent: 0 } }), {
+      withinDays: NOTICE,
+      percent: 5,
+    });
+    expect(discountOf(smaller)).toEqual({ label: 'Weekly discount', for: 'host', amount: -7000 });
+  });
+
+  it('keeps the discount the stay showed when the two are equal, so an equal last-minute one is no new line', () => {
+    const lines = quoteOf(7, listing({ discounts: { weeklyPercent: 10, monthlyPercent: 0 } }), {
+      withinDays: NOTICE,
+      percent: 10,
+    });
+    expect(discountOf(lines)).toEqual({ label: 'Weekly discount', for: 'host', amount: -7000 });
+  });
+
+  it('takes no line for a percentage of 0, and none for a listing with no last-minute discount', () => {
+    expect(discountOf(quoteOf(7, noDiscounts, { withinDays: NOTICE, percent: 0 }))).toBeUndefined();
+    expect(discountOf(quoteOf(7, noDiscounts, null))).toBeUndefined();
+  });
+
+  it('is not taken off the cleaning fee, and a total is the sum of the lines', () => {
+    const lines = quoteOf(7, listing({ cleaningFee: 5000, discounts: { weeklyPercent: 0, monthlyPercent: 0 } }), {
+      withinDays: NOTICE,
+      percent: 20,
+    });
+    expect(lines.find(line => line.label === 'Cleaning fee')?.amount).toBe(5000);
+    expect(lines.reduce((sum, line) => sum + line.amount, 0)).toBe(70000 - 14000 + 5000);
   });
 });
 

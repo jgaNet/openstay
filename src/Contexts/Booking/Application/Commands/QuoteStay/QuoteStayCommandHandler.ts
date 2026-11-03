@@ -56,6 +56,7 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
         guests: payload.guests,
         nightsFree: calendar?.free({ range: range.data, at, ownHoldIds }) ?? true,
         extraGuests: await this.stayPrices.extraGuestsOf(listing.id),
+        lastMinute: await this.stayPrices.lastMinuteOf(listing.id),
       },
       ttlSeconds: this.ttlSeconds,
       at,

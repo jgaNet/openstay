@@ -6,6 +6,7 @@ import { FastifyPricingController } from '@Contexts/Pricing/Presentation/API/RES
 import {
   AcceptedResSchema,
   ExtraGuestsBodySchema,
+  LastMinuteBodySchema,
   ListingParamsSchema,
 } from '@Contexts/Pricing/Presentation/API/REST/Routes/pricing.routes.schema';
 
@@ -24,6 +25,19 @@ export const pricingRoutes = function (fastify: FastifyInstance, _: { pricingMod
       },
     },
     controller.setExtraGuests.bind(controller),
+  );
+
+  fastify.put(
+    '/listings/:id/last-minute',
+    {
+      schema: {
+        tags: ['pricing'],
+        params: ListingParamsSchema,
+        body: LastMinuteBodySchema,
+        response: AcceptedResSchema,
+      },
+    },
+    controller.setLastMinuteDiscount.bind(controller),
   );
 
   done();
