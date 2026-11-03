@@ -137,20 +137,26 @@ export function checkStayTerms(listing: Listing, stay: StayDates & { guests: num
 }
 
 /**
- * The lines of a stay at the listing's terms of today. Each night costs its own price: a season's where one prices it,
- * the listing's nightly price elsewhere. A stay that gets a discount (see `discountOf`) has it as a line of its own,
- * after the nights, and only the nights are discounted. A stay with guests above the listing's `fromGuests` (see
- * `extraGuestsLineOf`) has a line for them after the discount, which is not discounted. The platform's line is always 0.
+ * The lines of a stay at the listing's terms of `today`. Each night costs its own price: a season's where one prices it,
+ * the listing's nightly price elsewhere. A stay that gets a discount (see `discountOf`) has the largest one of them as a
+ * line of its own, after the nights, and only the nights are discounted. A stay with guests above the listing's
+ * `fromGuests` (see `extraGuestsLineOf`) has a line for them after the discount, which is not discounted. The platform's
+ * line is always 0.
  */
 export async function stayLines(
   listings: Listings,
   listing: Listing,
   stay: StayDates & { guests: number },
+  today: number,
 ): Promise<QuoteLine[]> {
   const nightsAmount = (
     await listings.nightlyPricesOf(listing, { from: stay.checkIn, to: stay.checkOut, nights: stay.nights })
   ).reduce((sum, night) => sum + night.nightlyPrice, 0);
-  const discount = discountOf(listing.discounts, stay.nights, nightsAmount);
+  const discount = discountOf(listing.discounts, listing.lastMinute, {
+    nights: stay.nights,
+    daysAhead: dayOf(stay.checkIn)! - today,
+    nightsAmount,
+  });
   const extraGuests = extraGuestsLineOf(listing.extraGuests, stay.guests, stay.nights);
   return [
     { label: 'Nights', for: 'host', amount: nightsAmount },
@@ -219,7 +225,7 @@ export class Quotes {
 
   /**
    * Gives a quote to a signed-in account for a listing, a stay and a number of guests, and returns its id.
-   * A stay that gets a discount (see `discountOf`) has it as a line of its own.
+   * A stay that gets a discount (see `discountOf`) has the largest of its discounts as a line of its own.
    * A listing the account cannot see is `404`, as it is everywhere else; a host asking about their own listing
    * is `403`. Then: a stay the listing does not take, guests it does not take, a stay that starts with less notice
    * or further ahead than its booking window allows, or a stay that starts or ends on a day the listing does not allow,
@@ -245,7 +251,7 @@ export class Quotes {
       throw new HttpError(409, 'one of the nights cannot be booked');
     }
 
-    const lines = await stayLines(this.listings, listing, request);
+    const lines = await stayLines(this.listings, listing, request, today);
     const total = lines.reduce((sum, line) => sum + line.amount, 0);
     const createdAt = Date.now();
     const validUntil = new Date(createdAt + this.ttlSeconds * 1000).toISOString();

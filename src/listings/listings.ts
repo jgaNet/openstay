@@ -12,7 +12,7 @@ import { CalendarNight, NightRange, nightsOf, parseCalendarRange, parseNightRang
 import { AMENITIES, Amenity, parseAmenities } from './amenities';
 import { parseSeason, PriceNight } from './seasonal-prices';
 import { HouseRules, houseRulesOf, parseHouseRules } from './house-rules';
-import { Discounts, parseDiscounts } from './discounts';
+import { Discounts, LastMinute, parseDiscounts, parseLastMinute } from './discounts';
 import { ExtraGuests, parseExtraGuests } from './extra-guests';
 import { Area, Location, parseArea, parseLocation } from './location';
 import { BookingWindow, parseBookingWindow } from './booking-window';
@@ -59,6 +59,8 @@ export interface Listing {
   location: Location | null;
   /** The weekly and the monthly discount for a longer stay, each a percentage from 0 to 50. Both 0 until set. */
   discounts: Discounts;
+  /** The last-minute discount: a stay checking in soon gets it. `null` until the host sets it. See `LastMinute`. */
+  lastMinute: LastMinute | null;
   /** The fee for guests above the ones the price includes. `null` until the host sets it. See `ExtraGuests`. */
   extraGuests: ExtraGuests | null;
   /** How much notice a stay needs and how far ahead it may start, in days. See `BookingWindow`. */
@@ -168,6 +170,8 @@ interface ListingRow {
   longitude: number | null;
   weekly_percent: number;
   monthly_percent: number;
+  last_minute_within_days: number | null;
+  last_minute_percent: number | null;
   extra_guests_from: number | null;
   extra_guests_per_night: number | null;
   min_notice_days: number;
@@ -197,6 +201,10 @@ function toListing(row: ListingRow): Listing {
     location:
       row.latitude === null || row.longitude === null ? null : { latitude: row.latitude, longitude: row.longitude },
     discounts: { weeklyPercent: row.weekly_percent, monthlyPercent: row.monthly_percent },
+    lastMinute:
+      row.last_minute_within_days === null || row.last_minute_percent === null
+        ? null
+        : { withinDays: row.last_minute_within_days, percent: row.last_minute_percent },
     extraGuests:
       row.extra_guests_from === null || row.extra_guests_per_night === null
         ? null
@@ -630,6 +638,23 @@ export class Listings {
     await this.database.run('UPDATE listings SET weekly_percent = ?, monthly_percent = ? WHERE id = ?', [
       discounts.weeklyPercent,
       discounts.monthlyPercent,
+      id,
+    ]);
+    return (await this.find(id))!;
+  }
+
+  /**
+   * Sets the last-minute discount: `withinDays` and `percent` together, both replaced, so a 0 percent switches it off.
+   * Only its host or a manager may, and not once it is archived. A quote or booking given before keeps what it showed.
+   * Answers the listing.
+   */
+  async setLastMinute(actor: Account, id: string, body: unknown): Promise<Listing> {
+    const listing = await this.forChange(id, actor);
+    const lastMinute = parseLastMinute(body);
+    this.refuseIfArchived(listing, 'change its last-minute discount');
+    await this.database.run('UPDATE listings SET last_minute_within_days = ?, last_minute_percent = ? WHERE id = ?', [
+      lastMinute.withinDays,
+      lastMinute.percent,
       id,
     ]);
     return (await this.find(id))!;

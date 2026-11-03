@@ -97,6 +97,13 @@ export function registerListingRoutes(server: FastifyInstance, accounts: Account
       .send(await listings.setDiscounts(await signIn(request.headers.authorization), id, request.body));
   });
 
+  server.put('/listings/:id/last-minute', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    return reply
+      .code(200)
+      .send(await listings.setLastMinute(await signIn(request.headers.authorization), id, request.body));
+  });
+
   server.put('/listings/:id/extra-guests', async (request, reply) => {
     const { id } = request.params as { id: string };
     return reply

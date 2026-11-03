@@ -387,6 +387,12 @@ export const MIGRATIONS: readonly string[] = [
      ADD COLUMN extra_guests_per_night INTEGER CHECK (extra_guests_per_night >= 0),
      ADD CONSTRAINT extra_guests_set_together
        CHECK ((extra_guests_from IS NULL) = (extra_guests_per_night IS NULL));`,
+  // The last-minute discount of a listing: both columns are null until its host sets it, and are set together.
+  `ALTER TABLE listings
+     ADD COLUMN last_minute_within_days INTEGER CHECK (last_minute_within_days BETWEEN 1 AND 30),
+     ADD COLUMN last_minute_percent     INTEGER CHECK (last_minute_percent BETWEEN 0 AND 50),
+     ADD CONSTRAINT last_minute_set_together
+       CHECK ((last_minute_within_days IS NULL) = (last_minute_percent IS NULL));`,
 ];
 
 /**

@@ -421,7 +421,7 @@ export class Bookings {
         throw new HttpError(409, 'one of the nights cannot be booked');
       }
 
-      const lines = await stayLines(this.listings, listing, request);
+      const lines = await stayLines(this.listings, listing, request, todayAsDay(at));
       const total = lines.reduce((sum, line) => sum + line.amount, 0);
       await this.database.run('DELETE FROM booked_nights WHERE booking_id = ?', [id]);
       await this.holdNights(listing.id, id, checkIn, checkOut, stay.nights);

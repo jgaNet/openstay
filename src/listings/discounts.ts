@@ -7,6 +7,8 @@ export const WEEKLY_NIGHTS = 7;
 export const MONTHLY_NIGHTS = 28;
 /** The highest discount a host may give, as a whole percentage. */
 export const MAX_DISCOUNT_PERCENT = 50;
+/** The most days ahead a last-minute discount may reach, so a stay checking in at most this many days from today. */
+export const MAX_LAST_MINUTE_DAYS = 30;
 
 /** The discounts a listing gives for longer stays, each a whole percentage from 0 to 50. Both are 0 until set. */
 export interface Discounts {
@@ -16,6 +18,15 @@ export interface Discounts {
 
 /** The discounts of a listing no host has set them for. */
 export const UNDECLARED_DISCOUNTS: Discounts = { weeklyPercent: 0, monthlyPercent: 0 };
+
+/**
+ * The last-minute discount of a listing: a stay that checks in at most `withinDays` days from today gets `percent`
+ * off its nights. `withinDays` is 1 to `MAX_LAST_MINUTE_DAYS`, and `percent` a whole percentage from 0 to 50.
+ */
+export interface LastMinute {
+  withinDays: number;
+  percent: number;
+}
 
 /**
  * The discounts a host sets: `weeklyPercent` and `monthlyPercent` in the body, each a whole percentage from 0 to
@@ -37,29 +48,61 @@ export function parseDiscounts(body: unknown): Discounts {
 }
 
 /**
- * The discount a stay gets, as a quote's line: its name and its amount in cents, negative. A stay of `MONTHLY_NIGHTS`
- * or more gets the monthly discount, one of `WEEKLY_NIGHTS` or more the weekly one, and a shorter stay none. The
- * discount is a share of the nights' amount alone, rounded down to the cent before it is made negative. A stay that
- * gets no discount, or a discount of 0, gives `undefined`.
+ * The last-minute discount a host sets: `withinDays` and `percent` in the body. `withinDays` is a whole number of days
+ * from 1 to `MAX_LAST_MINUTE_DAYS`, `percent` a whole percentage from 0 to `MAX_DISCOUNT_PERCENT`. A missing or
+ * mistyped field is `400`; a value not allowed is `422`.
+ */
+export function parseLastMinute(body: unknown): LastMinute {
+  const fields = requireObject(body);
+  const withinDays = requireNumber(fields, 'withinDays');
+  const percent = requireNumber(fields, 'percent');
+  if (!Number.isInteger(withinDays) || withinDays < 1 || withinDays > MAX_LAST_MINUTE_DAYS) {
+    throw new HttpError(422, `withinDays must be a whole number of days from 1 to ${MAX_LAST_MINUTE_DAYS}`);
+  }
+  if (!Number.isInteger(percent) || percent < 0 || percent > MAX_DISCOUNT_PERCENT) {
+    throw new HttpError(422, `percent must be a whole percentage from 0 to ${MAX_DISCOUNT_PERCENT}`);
+  }
+  return { withinDays, percent };
+}
+
+/** The stay a discount is worked out for: its nights, how many days ahead it checks in, and its nights' amount in cents. */
+export interface DiscountedStay {
+  nights: number;
+  daysAhead: number;
+  nightsAmount: number;
+}
+
+/**
+ * The discount a stay gets, as a quote's line: its name and its amount in cents, negative. A stay can have several
+ * discounts: the length one (the monthly discount from `MONTHLY_NIGHTS` nights, else the weekly one from
+ * `WEEKLY_NIGHTS`) and the last-minute one, when the stay checks in at most `withinDays` days ahead. Only the largest
+ * of them is given. Each is a share of the nights' amount alone, rounded down to the cent before it is made negative.
+ * A stay that gets no discount, or only discounts of 0, gives `undefined`. On a tie the length discount is given.
  */
 export function discountOf(
   discounts: Discounts,
-  nights: number,
-  nightsAmount: number,
+  lastMinute: LastMinute | null,
+  stay: DiscountedStay,
 ): { label: string; amount: number } | undefined {
-  let label: string;
-  let percent: number;
-  if (nights >= MONTHLY_NIGHTS) {
-    label = 'Monthly discount';
-    percent = discounts.monthlyPercent;
-  } else if (nights >= WEEKLY_NIGHTS) {
-    label = 'Weekly discount';
-    percent = discounts.weeklyPercent;
-  } else {
-    return undefined;
+  const candidates: { label: string; percent: number }[] = [];
+  if (stay.nights >= MONTHLY_NIGHTS) {
+    candidates.push({ label: 'Monthly discount', percent: discounts.monthlyPercent });
+  } else if (stay.nights >= WEEKLY_NIGHTS) {
+    candidates.push({ label: 'Weekly discount', percent: discounts.weeklyPercent });
   }
-  if (percent === 0) {
-    return undefined;
+  if (lastMinute !== null && stay.daysAhead <= lastMinute.withinDays) {
+    candidates.push({ label: 'Last-minute discount', percent: lastMinute.percent });
   }
-  return { label, amount: -Math.floor((nightsAmount * percent) / 100) };
+
+  let largest: { label: string; amount: number } | undefined;
+  for (const { label, percent } of candidates) {
+    if (percent === 0) {
+      continue;
+    }
+    const amount = 0 - Math.floor((stay.nightsAmount * percent) / 100);
+    if (largest === undefined || amount < largest.amount) {
+      largest = { label, amount };
+    }
+  }
+  return largest;
 }
