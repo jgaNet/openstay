@@ -100,4 +100,21 @@ export class PaymentStore {
       )
       .run(id);
   }
+
+  /** Whether the host declared the booking `bookingId` paid directly. */
+  isDeclared(bookingId: string): boolean {
+    return this.db.prepare('SELECT 1 FROM declared_payments WHERE booking_id = ?').get(bookingId) !== undefined;
+  }
+
+  /**
+   * Keeps the host `byAccountId` declaring the booking `bookingId` paid directly, at `at`. A booking declared already keeps
+   * its first declaration, so this answers `true` only when it was not declared before. Call it inside a transaction with
+   * the checks that make a declaration allowed.
+   */
+  declare(bookingId: string, byAccountId: string, at: string): boolean {
+    const result = this.db
+      .prepare('INSERT OR IGNORE INTO declared_payments (booking_id, declared_by, declared_at) VALUES (?, ?, ?)')
+      .run(bookingId, byAccountId, at);
+    return Number(result.changes) === 1;
+  }
 }

@@ -10,16 +10,21 @@ export function dueByOf(confirmedAt: string, ttlSeconds: number): string {
   return new Date(Date.parse(confirmedAt) + ttlSeconds * 1000).toISOString();
 }
 
-/** The confirmed bookings whose deadline has passed by `cutoff` (`confirmed_at <= cutoff`) and that no payment succeeded for. */
+/**
+ * The confirmed bookings whose deadline has passed by `cutoff` (`confirmed_at <= cutoff`), that no payment succeeded for and
+ * that their host did not declare paid directly.
+ */
 const DUE_SQL = `SELECT id, confirmed_at FROM bookings
   WHERE status = 'confirmed' AND confirmed_at <= ?
-    AND NOT EXISTS (SELECT 1 FROM payments WHERE payments.booking_id = bookings.id AND payments.status = 'succeeded')`;
+    AND NOT EXISTS (SELECT 1 FROM payments WHERE payments.booking_id = bookings.id AND payments.status = 'succeeded')
+    AND NOT EXISTS (SELECT 1 FROM declared_payments WHERE declared_payments.booking_id = bookings.id)`;
 
 /**
  * Lapses every confirmed booking not paid by its deadline: its status becomes `lapsed`, its nights are free again, and the
  * lapse is recorded in its history, made by nobody and dated at the deadline. Nobody has to act first. A booking whose
- * payment succeeded is never lapsed, and a payment that succeeds later is refunded instead (see the refunds job).
- * Inside a transaction already it joins that one.
+ * payment succeeded is never lapsed, and a payment that succeeds later is refunded instead (see the refunds job). Nor is
+ * one its host declared paid directly: that money was never OpenStay's to wait for. Inside a transaction already it joins
+ * that one.
  */
 export function lapseUnpaid(db: DatabaseSync, paymentTtlSeconds: number): void {
   const cutoff = new Date(Date.now() - paymentTtlSeconds * 1000).toISOString();

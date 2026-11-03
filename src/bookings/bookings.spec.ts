@@ -144,7 +144,14 @@ describe('bookings', () => {
         cancellationPolicy: 'moderate',
         houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
         status: 'confirmed',
-        payment: { status: 'due', amount: quote.total, fee: 0, refunded: 0, dueBy: expect.any(String) },
+        payment: {
+          status: 'due',
+          amount: quote.total,
+          fee: 0,
+          verified: false,
+          refunded: 0,
+          dueBy: expect.any(String),
+        },
         contact: { email: 'host@example.com' },
       });
     });

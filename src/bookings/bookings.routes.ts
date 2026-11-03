@@ -49,6 +49,20 @@ const DATES_PAID: Problem = {
   status: 409,
   error: 'the booking is being paid or is paid, so its dates cannot change',
 };
+const DECLARED_NOT_PAYABLE: Problem = {
+  status: 409,
+  error: 'the booking is declared paid by its host, so it cannot be paid at the payment provider',
+};
+const NOT_THE_HOST_TO_DECLARE: Problem = {
+  status: 403,
+  error: 'only the host of the listing, or a manager of its organisation, can declare a booking paid',
+};
+const NOT_CONFIRMED_TO_DECLARE: Problem = { status: 409, error: 'only a confirmed booking can be declared paid' };
+const ALREADY_DECLARED: Problem = { status: 409, error: 'the booking is already declared paid' };
+const PAYMENT_UNDER_WAY: Problem = {
+  status: 409,
+  error: 'a payment of the booking is under way at the payment provider',
+};
 const PAYMENTS_NOT_SET_UP: Problem = { status: 503, error: 'payments are not set up on this server' };
 const PAYMENT_NOT_MADE: Problem = {
   status: 502,
@@ -133,6 +147,7 @@ export function seenBy(
     payments.forBooking(booking.id),
     bookings.dueBy(booking),
     bookings.refundedOf(booking.id),
+    payments.isDeclared(booking.id),
   );
   return contact === undefined ? { ...booking, payment } : { ...booking, contact, payment };
 }
@@ -256,14 +271,20 @@ function decideRequest(
  * Cancels a confirmed booking, inside a write transaction. Its traveller, the host of its listing or a manager of its
  * organisation may cancel it; a viewer may not. Anyone else is told there is no such booking. It is cancelled once: one
  * already cancelled, or not confirmed (a waiting, declined or expired request), is refused. What is owed back is worked
- * out from today, and its nights are free again.
+ * out from today, and its nights are free again. A booking its host declared paid owes nothing back through the provider,
+ * as the money never went through it.
  */
 function cancelBooking(
-  stores: { bookings: BookingStore; listings: ListingStore; organisations: OrganisationStore },
+  stores: {
+    bookings: BookingStore;
+    listings: ListingStore;
+    organisations: OrganisationStore;
+    payments: PaymentStore;
+  },
   account: Account,
   id: string,
 ): Booking | Problem {
-  const { bookings, listings, organisations } = stores;
+  const { bookings, listings, organisations, payments } = stores;
   const booking = bookings.find(id);
   if (!booking) {
     return NO_SUCH_BOOKING;
@@ -282,8 +303,11 @@ function cancelBooking(
     return NOT_CONFIRMED;
   }
   const by: CancelledBy = isHostSide(stance) ? 'host' : 'traveller';
-  // What a host already refunded is not owed again: the cancellation refunds at most what the booking's total leaves.
-  const refundable = Math.min(refundableAmount(booking, by, todayUtc()), booking.total - bookings.hostAmountOf(id));
+  // A declared booking was paid outside OpenStay, so nothing is refunded through the provider. What a host already refunded
+  // is not owed again: the cancellation refunds at most what the booking's total leaves.
+  const refundable = payments.isDeclared(id)
+    ? 0
+    : Math.min(refundableAmount(booking, by, todayUtc()), booking.total - bookings.hostAmountOf(id));
   bookings.cancel(id, { by, at: new Date().toISOString(), refundable }, account.id);
   return bookings.find(id) ?? NO_SUCH_BOOKING;
 }
@@ -363,6 +387,52 @@ function askHostRefund(
   return OVER_PAID;
 }
 
+/**
+ * Declares a confirmed booking's payment paid directly by its host, in cash or by a transfer they arranged, inside a write
+ * transaction. Only the host of its listing or a manager of its organisation may: its traveller and a viewer are refused,
+ * and anyone else is told there is no such booking. It is declared once, and only while nothing was paid or is being paid
+ * at the provider. OpenStay has no proof of the money, so the payment reads `declared`, never verified: the booking no
+ * longer lapses, cannot be paid at the provider, and pays out and refunds nothing through it.
+ */
+function declarePaid(
+  stores: {
+    bookings: BookingStore;
+    listings: ListingStore;
+    organisations: OrganisationStore;
+    payments: PaymentStore;
+  },
+  account: Account,
+  id: string,
+): Booking | Problem {
+  const { bookings, listings, organisations, payments } = stores;
+  const booking = bookings.find(id);
+  if (!booking) {
+    return NO_SUCH_BOOKING;
+  }
+  const stance = stanceOn(booking, account, listings, organisations);
+  if (!isParty(stance)) {
+    return NO_SUCH_BOOKING;
+  }
+  if (!isHostSide(stance)) {
+    return NOT_THE_HOST_TO_DECLARE;
+  }
+  if (booking.status !== 'confirmed') {
+    return NOT_CONFIRMED_TO_DECLARE;
+  }
+  if (payments.isDeclared(id)) {
+    return ALREADY_DECLARED;
+  }
+  const made = payments.forBooking(id);
+  if (made.some(payment => payment.status === 'succeeded')) {
+    return ALREADY_PAID;
+  }
+  if (made.some(payment => payment.status === 'requires_payment' || payment.status === 'requires_action')) {
+    return PAYMENT_UNDER_WAY;
+  }
+  payments.declare(id, account.id, new Date().toISOString());
+  return bookings.find(id) ?? NO_SUCH_BOOKING;
+}
+
 /** The new dates of a booking: a body with a `checkIn` and a `checkOut`, read as a range of nights. */
 function describeDateChange(body: unknown): NightRange | Problem {
   if (!isRecord(body)) {
@@ -409,8 +479,8 @@ function changeBookingDates(
   if (booking.status !== 'confirmed') {
     return NOT_CONFIRMED_FOR_DATES;
   }
-  // A payment under way or made is for the total of these dates: they cannot change until it has failed.
-  if (payments.forBooking(id).some(payment => payment.status !== 'failed')) {
+  // A payment under way or made, or declared paid, is for the total of these dates: they cannot change until it has failed.
+  if (payments.isDeclared(id) || payments.forBooking(id).some(payment => payment.status !== 'failed')) {
     return DATES_PAID;
   }
   const listing = listings.find(booking.listingId);
@@ -559,7 +629,7 @@ export function registerBookingRoutes(
       return fail(reply, SIGN_IN_REQUIRED);
     }
     const outcome = bookings.transaction(() =>
-      cancelBooking({ bookings, listings, organisations }, account, request.params.id),
+      cancelBooking({ bookings, listings, organisations, payments }, account, request.params.id),
     );
     if (isProblem(outcome)) {
       return fail(reply, outcome);
@@ -617,6 +687,9 @@ export function registerBookingRoutes(
     if (made.some(payment => payment.status === 'succeeded')) {
       return fail(reply, ALREADY_PAID);
     }
+    if (payments.isDeclared(booking.id)) {
+      return fail(reply, DECLARED_NOT_PAYABLE);
+    }
     // A payment waiting for the traveller, to pay or to act, is given back, with the page to act at if it has one.
     const open = made.find(payment => payment.status === 'requires_payment' || payment.status === 'requires_action');
     if (open) {
@@ -673,6 +746,22 @@ export function registerBookingRoutes(
       return fail(reply, outcome);
     }
     return reply.code(201).send({ id: outcome.id });
+  });
+
+  // The host, or a manager of its organisation, declares a confirmed booking's payment paid directly, which OpenStay never
+  // saw. The answer is the booking as it now is, its payment `declared` and not verified.
+  api.post<{ Params: { id: string } }>('/bookings/:id/declare-paid', async (request, reply) => {
+    const account = accountOf(accounts, request.headers.authorization);
+    if (!account) {
+      return fail(reply, SIGN_IN_REQUIRED);
+    }
+    const outcome = bookings.transaction(() =>
+      declarePaid({ bookings, listings, organisations, payments }, account, request.params.id),
+    );
+    if (isProblem(outcome)) {
+      return fail(reply, outcome);
+    }
+    return reply.code(200).send(seenBy(outcome, account, accounts, payments, bookings));
   });
 
   // The bookings of a listing, for its host, its managers and its viewers: a stranger sees none of them.

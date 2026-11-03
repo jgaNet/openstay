@@ -301,6 +301,13 @@ export function openDatabase(path: string): DatabaseSync {
     );
     CREATE INDEX IF NOT EXISTS payouts_by_booking ON payouts (booking_id);
     CREATE INDEX IF NOT EXISTS payouts_by_host ON payouts (host_id, created_at);
+    -- A booking whose host declared its payment made directly, in cash or by a transfer they arranged: at most one, kept
+    -- once. OpenStay never moved that money, so it is never paid through the provider, lapses, pays out or refunds.
+    CREATE TABLE IF NOT EXISTS declared_payments (
+      booking_id TEXT PRIMARY KEY REFERENCES bookings(id),
+      declared_by TEXT NOT NULL REFERENCES accounts(id),
+      declared_at TEXT NOT NULL
+    );
   `);
   // A payments table made before strong authentication refuses the status `requires_action`, and its check cannot be
   // changed in place: it is made again with the check and the action column, and its rows are copied across. Foreign keys
