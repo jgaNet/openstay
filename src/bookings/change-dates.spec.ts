@@ -324,6 +324,60 @@ describe('changing the dates of a booking', () => {
     });
   });
 
+  describe('the nights of a booking', () => {
+    it('shows the nights of its quote, each at the price the quote gave it', async () => {
+      await start();
+      const { guest, id } = await confirmedBooking();
+      const read = await readBooking(guest, id);
+      expect(read.body.nightlyPrices).toEqual([
+        { date: daysFromToday(10), price: 12000 },
+        { date: daysFromToday(11), price: 12000 },
+        { date: daysFromToday(12), price: 12000 },
+      ]);
+    });
+
+    it('shows the nights of the new stay after a change of dates, and they add up to its nights line', async () => {
+      await start();
+      const { guest, id } = await confirmedBooking(300);
+      const changed = await changeDates(guest, id, dates(20, 2));
+      expect(changed.status).toBe(200);
+      expect(changed.body.nightlyPrices).toEqual([
+        { date: daysFromToday(20), price: 12000 },
+        { date: daysFromToday(21), price: 12000 },
+      ]);
+      const nightsLine = changed.body.lines.find((line: { label: string }) => line.label === 'Nights');
+      const sum = changed.body.nightlyPrices.reduce(
+        (total: number, night: { price: number }) => total + night.price,
+        0,
+      );
+      expect(sum).toBe(nightsLine.amount);
+      expect((await readBooking(guest, id)).body.nightlyPrices).toEqual(changed.body.nightlyPrices);
+    });
+
+    it('prices the nights of the new stay at the season that prices them', async () => {
+      await start();
+      const hostToken = await host();
+      const listing = await publishedListing(hostToken);
+      const guest = await traveller();
+      const id = await bookedStay(guest, listing);
+      expect(
+        (
+          await request('POST', `/listings/${listing}/seasonal-prices`, {
+            token: hostToken,
+            body: { from: daysFromToday(21), to: daysFromToday(22), nightlyPrice: 20000 },
+          })
+        ).status,
+      ).toBe(200);
+      const changed = await changeDates(guest, id, dates(20, 3));
+      expect(changed.status).toBe(200);
+      expect(changed.body.nightlyPrices).toEqual([
+        { date: daysFromToday(20), price: 12000 },
+        { date: daysFromToday(21), price: 20000 },
+        { date: daysFromToday(22), price: 12000 },
+      ]);
+    });
+  });
+
   describe('what it refuses', () => {
     it('refuses nights another booking holds, with 409, and leaves the booking as it was', async () => {
       await start();

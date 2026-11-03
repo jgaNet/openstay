@@ -409,6 +409,10 @@ export const MIGRATIONS: readonly string[] = [
    );
    -- The promotion code a quote gave, in capitals: null when it gave none, or when its discount was not the one the quote applied.
    ALTER TABLE quotes ADD COLUMN code TEXT CHECK (code ~ '^[A-Z0-9]{4,20}$');`,
+  // Each night of a quote and of its booking, in date order, at the price the quote gave it: a JSON list of { date, price }. A
+  // quote or booking made before this kept no nights, so its list is empty: its nights were not kept when it was given.
+  `ALTER TABLE quotes ADD COLUMN nightly_prices_json TEXT NOT NULL DEFAULT '[]' CHECK (is_json(nightly_prices_json));
+   ALTER TABLE bookings ADD COLUMN nightly_prices_json TEXT NOT NULL DEFAULT '[]' CHECK (is_json(nightly_prices_json));`,
 ];
 
 /**

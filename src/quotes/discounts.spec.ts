@@ -110,7 +110,7 @@ describe('discounts in a quote', () => {
     expect(asked.status).toBe(201);
     const read = await request('GET', `/quotes/${asked.body.id}`, { token });
     expect(read.status).toBe(200);
-    return read.body as { id: string; total: number; lines: Line[] };
+    return read.body as { id: string; total: number; lines: Line[]; nightlyPrices: { date: string; price: number }[] };
   }
 
   const lineNamed = (lines: Line[], label: string) => lines.find(line => line.label === label);
@@ -224,6 +224,10 @@ describe('discounts in a quote', () => {
       const quote = await quoteFor(await traveller(), id, 7);
       expect(lineNamed(quote.lines, 'Nights')!.amount).toBe(108000);
       expect(lineNamed(quote.lines, 'Weekly discount')!.amount).toBe(-10800);
+      // The nights are shown as they were priced, before the discount.
+      expect(quote.nightlyPrices.map((night: { price: number }) => night.price)).toEqual([
+        20000, 20000, 20000, 12000, 12000, 12000, 12000,
+      ]);
     });
   });
 

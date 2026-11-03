@@ -150,6 +150,11 @@ describe('quotes', () => {
           { label: 'Tourist tax', for: 'external', amount: 1800 },
           { label: 'Platform share', for: 'platform', amount: 0 },
         ],
+        nightlyPrices: [
+          { date: daysFromToday(10), price: 12000 },
+          { date: daysFromToday(11), price: 12000 },
+          { date: daysFromToday(12), price: 12000 },
+        ],
         total: 40300,
         cancellationPolicy: 'moderate',
         houseRules: UNDECLARED_HOUSE_RULES,
@@ -188,6 +193,72 @@ describe('quotes', () => {
       const listing = await publishedListing(await host(), { cancellationPolicy: 'strict' });
       const quote = (await quoteFor(await traveller(), stay(listing))).body;
       expect(quote.cancellationPolicy).toBe('strict');
+    });
+  });
+
+  describe('the nights of a quote', () => {
+    it('lists each night of the stay in date order, at the listing price when no season prices it', async () => {
+      await start();
+      const listing = await publishedListing(await host());
+      const quote = (await quoteFor(await traveller(), stay(listing, { nights: 3 }))).body;
+      expect(quote.nightlyPrices).toEqual([
+        { date: daysFromToday(10), price: 12000 },
+        { date: daysFromToday(11), price: 12000 },
+        { date: daysFromToday(12), price: 12000 },
+      ]);
+    });
+
+    it('prices each night at its season, where one prices it, and the listing price elsewhere', async () => {
+      await start();
+      const token = await host();
+      const listing = await publishedListing(token);
+      expect(
+        (
+          await request('POST', `/listings/${listing}/seasonal-prices`, {
+            token,
+            body: { from: daysFromToday(11), to: daysFromToday(12), nightlyPrice: 20000 },
+          })
+        ).status,
+      ).toBe(200);
+      const quote = (await quoteFor(await traveller(), stay(listing, { nights: 3 }))).body;
+      expect(quote.nightlyPrices).toEqual([
+        { date: daysFromToday(10), price: 12000 },
+        { date: daysFromToday(11), price: 20000 },
+        { date: daysFromToday(12), price: 12000 },
+      ]);
+    });
+
+    it('adds up to the amount of the nights line', async () => {
+      await start();
+      const token = await host();
+      const listing = await publishedListing(token);
+      await request('POST', `/listings/${listing}/seasonal-prices`, {
+        token,
+        body: { from: daysFromToday(10), to: daysFromToday(12), nightlyPrice: 9950 },
+      });
+      const quote = (await quoteFor(await traveller(), stay(listing, { nights: 4 }))).body;
+      const nightsLine = quote.lines.find((line: { label: string }) => line.label === 'Nights');
+      const sum = quote.nightlyPrices.reduce((total: number, night: { price: number }) => total + night.price, 0);
+      expect(quote.nightlyPrices).toHaveLength(4);
+      expect(sum).toBe(nightsLine.amount);
+    });
+
+    it('keeps the nights as they were priced when a season is set afterwards', async () => {
+      await start();
+      const token = await host();
+      const listing = await publishedListing(token);
+      const travellerToken = await traveller();
+      const asked = await ask(travellerToken, stay(listing, { nights: 2 }));
+      expect(asked.status).toBe(201);
+      await request('POST', `/listings/${listing}/seasonal-prices`, {
+        token,
+        body: { from: daysFromToday(10), to: daysFromToday(12), nightlyPrice: 30000 },
+      });
+
+      const kept = await request('GET', `/quotes/${asked.body.id}`, { token: travellerToken });
+      expect(kept.body.nightlyPrices.map((night: { price: number }) => night.price)).toEqual([12000, 12000]);
+      const later = await quoteFor(await traveller(), stay(listing, { nights: 2 }));
+      expect(later.body.nightlyPrices.map((night: { price: number }) => night.price)).toEqual([30000, 30000]);
     });
   });
 

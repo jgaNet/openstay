@@ -174,6 +174,7 @@ describe('booking a quote', () => {
         checkOut: quote.checkOut,
         guests: 2,
         lines: quote.lines,
+        nightlyPrices: quote.nightlyPrices,
         total: quote.total,
         cancellationPolicy: 'moderate',
         houseRules: UNDECLARED_HOUSE_RULES,

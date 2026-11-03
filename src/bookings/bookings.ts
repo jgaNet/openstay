@@ -8,7 +8,7 @@ import { requireObject, requireString } from '../fields';
 import { HttpError } from '../http';
 import { CancellationPolicy, Listings } from '../listings/listings';
 import { HouseRules, houseRulesOf } from '../listings/house-rules';
-import { checkStayTerms, parseStayDates, QuoteLine, Quotes, stayLines } from '../quotes/quotes';
+import { checkStayTerms, NightlyPrice, parseStayDates, QuoteLine, Quotes, stayPricing } from '../quotes/quotes';
 import { endHoldsUsedBy } from '../holds/holds';
 import { useOfPromotionCode } from '../listings/promotion-codes';
 import { secondsFromEnvironment } from '../seconds';
@@ -53,6 +53,8 @@ export interface Booking {
   checkOut: string;
   guests: number;
   lines: QuoteLine[];
+  /** Each night of the stay in date order, at the price its quote gave it, before any discount. A change of dates replaces them. */
+  nightlyPrices: NightlyPrice[];
   total: number;
   cancellationPolicy: CancellationPolicy;
   /** The house rules and arrival and departure times its quote showed. They never change. */
@@ -106,6 +108,7 @@ interface BookingRow {
   check_out: string;
   guests: number;
   lines_json: string;
+  nightly_prices_json: string;
   total: number;
   cancellation_policy: CancellationPolicy;
   house_rules_json: string;
@@ -146,6 +149,7 @@ async function toBooking(database: Database, row: BookingRow, at: string, viewer
     checkOut: row.check_out,
     guests: row.guests,
     lines: JSON.parse(row.lines_json) as QuoteLine[],
+    nightlyPrices: JSON.parse(row.nightly_prices_json) as NightlyPrice[],
     total: row.total,
     cancellationPolicy: row.cancellation_policy,
     houseRules: houseRulesOf(row.house_rules_json),
@@ -233,9 +237,9 @@ export class Bookings {
       await this.database.run(
         `INSERT INTO bookings
            (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, nights, lines_json,
-            total, cancellation_policy, house_rules_json, status, expires_at, payment_due_by, idempotency_key,
-            created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            nightly_prices_json, total, cancellation_policy, house_rules_json, status, expires_at, payment_due_by,
+            idempotency_key, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           id,
           quote.id,
@@ -247,6 +251,7 @@ export class Bookings {
           quote.guests,
           quote.nights,
           JSON.stringify(quote.lines),
+          JSON.stringify(quote.nightlyPrices),
           quote.total,
           quote.cancellationPolicy,
           JSON.stringify(quote.houseRules),
@@ -379,7 +384,7 @@ export class Bookings {
   /**
    * Changes the dates of a confirmed booking to `checkIn` and `checkOut` (`YYYY-MM-DD`), made by its traveller, and
    * returns the booking. The new stay is checked and priced as a quote for those dates would be, at the listing's terms
-   * of today, and the booking's lines, total and nights are replaced. The nights the booking held count as its own, so
+   * of today, and the booking's lines, nightly prices, total and nights are replaced. The nights the booking held count as its own, so
    * a stay may keep them; the nights it does not keep are free again. Its guests, cancellation policy and house rules
    * stay its own. Its history gains a `changed` step made by the traveller, and its host is not notified again.
    * The traveller's own holds do not take the new nights, and a hold of theirs that shares a night with them is used up.
@@ -426,13 +431,13 @@ export class Bookings {
         throw new HttpError(409, 'one of the nights cannot be booked');
       }
 
-      const lines = await stayLines(this.listings, listing, request, todayAsDay(at));
+      const { lines, nightlyPrices } = await stayPricing(this.listings, listing, request, todayAsDay(at));
       const total = lines.reduce((sum, line) => sum + line.amount, 0);
       await this.database.run('DELETE FROM booked_nights WHERE booking_id = ?', [id]);
       await this.holdNights(listing.id, id, checkIn, checkOut, stay.nights);
       await this.database.run(
-        'UPDATE bookings SET check_in = ?, check_out = ?, nights = ?, lines_json = ?, total = ? WHERE id = ?',
-        [checkIn, checkOut, stay.nights, JSON.stringify(lines), total, id],
+        'UPDATE bookings SET check_in = ?, check_out = ?, nights = ?, lines_json = ?, nightly_prices_json = ?, total = ? WHERE id = ?',
+        [checkIn, checkOut, stay.nights, JSON.stringify(lines), JSON.stringify(nightlyPrices), total, id],
       );
       await endHoldsUsedBy(this.database, actor.id, listing.id, checkIn, checkOut);
       await recordBookingEvent(this.database, id, { status: 'changed', by: actor.id, at: at.toISOString() });
