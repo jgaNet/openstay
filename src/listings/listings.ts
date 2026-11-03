@@ -10,7 +10,7 @@ import { releaseExpiredHolds } from '../holds/expiry';
 import { HttpError } from '../http';
 import { CalendarNight, NightRange, nightsOf, parseCalendarRange, parseNightRange, parseStayLimits } from './calendar';
 import { AMENITIES, Amenity, parseAmenities } from './amenities';
-import { parseSeason, PriceNight } from './seasonal-prices';
+import { parsePrices, parseSeason, PriceNight } from './seasonal-prices';
 import { HouseRules, houseRulesOf, parseHouseRules } from './house-rules';
 import { Discounts, LastMinute, parseDiscounts, parseLastMinute } from './discounts';
 import { ExtraGuests, parseExtraGuests } from './extra-guests';
@@ -551,6 +551,28 @@ export class Listings {
       range.to,
     ]);
     return (await this.find(id))!;
+  }
+
+  /**
+   * Sets a price for each of many nights of the listing in one write, each night one season of one night: a night given
+   * takes its price, replacing what an earlier season said for it, or none does (see `parsePrices`). Only its host or a
+   * manager may, and not once it is archived. Nights already quoted or booked keep their prices. Answers the listing.
+   */
+  async setPrices(actor: Account, id: string, body: unknown): Promise<Listing> {
+    return inWriteTransaction(this.database, async () => {
+      const listing = await this.forChange(id, actor);
+      const prices = parsePrices(body, todayAsDay());
+      this.refuseIfArchived(listing, 'change its seasonal prices');
+      // One statement for every night, so the nights are set whole or not at all.
+      await this.database.run(
+        `INSERT INTO seasonal_prices (listing_id, night, nightly_price)
+           SELECT ?, night_price.night, night_price.price
+             FROM unnest(?::text[], ?::integer[]) AS night_price (night, price)
+         ON CONFLICT (listing_id, night) DO UPDATE SET nightly_price = EXCLUDED.nightly_price`,
+        [id, prices.map(price => price.date), prices.map(price => price.nightlyPrice)],
+      );
+      return (await this.findAll([id]))[0];
+    });
   }
 
   /** Sets the shortest and the longest stay the listing takes. Only its host or a manager may, and not once it is archived. */

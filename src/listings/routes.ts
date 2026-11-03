@@ -170,6 +170,14 @@ export function registerListingRoutes(
       .send(await listings.setSeason(await signIn(request.headers.authorization), id, request.body));
   });
 
+  // Sets a price for each of many nights at once, all or none. See `Listings.setPrices`.
+  server.put('/listings/:id/prices', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    return reply
+      .code(200)
+      .send(await listings.setPrices(await signIn(request.headers.authorization), id, request.body));
+  });
+
   server.post('/listings/:id/seasonal-prices/clear', async (request, reply) => {
     const { id } = request.params as { id: string };
     return reply
