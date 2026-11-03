@@ -3,6 +3,7 @@ import { FastifyReply, FastifyRequest } from 'fastify';
 import { Module } from '@Architecture/Application';
 
 import { SignUpCommandEvent, SignUpPayload } from '@Contexts/Accounts/Application/Commands/SignUp/SignUpCommandEvent';
+import { ExportMyDataQueryHandler } from '@Contexts/Accounts/Application/Queries/ExportMyData/ExportMyDataQueryHandler';
 import { GetMyAccountQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyAccount/GetMyAccountQueryHandler';
 import { SignInInput, SignInQueryHandler } from '@Contexts/Accounts/Application/Queries/SignIn/SignInQueryHandler';
 
@@ -32,6 +33,18 @@ export class FastifyAccountController {
     }
 
     const result = await this.#module.getQuery(GetMyAccountQueryHandler).handle(undefined, req.executionContext);
+
+    if (result.isFailure()) return reply.code(404).send({ message: result.error.message });
+    return result.data;
+  }
+
+  /** Everything OpenStay holds about the signed-in person, for themselves only (feature 49). */
+  async exportMyData(req: FastifyRequest, reply: FastifyReply) {
+    if (!req.executionContext.auth.subjectId) {
+      return reply.code(401).send({ message: 'Authentication required' });
+    }
+
+    const result = await this.#module.getQuery(ExportMyDataQueryHandler).handle(undefined, req.executionContext);
 
     if (result.isFailure()) return reply.code(404).send({ message: result.error.message });
     return result.data;

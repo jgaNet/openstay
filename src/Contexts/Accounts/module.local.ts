@@ -11,6 +11,10 @@ import { AddMemberCommandHandler } from '@Contexts/Accounts/Application/Commands
 import { RemoveMemberCommandEvent } from '@Contexts/Accounts/Application/Commands/RemoveMember/RemoveMemberCommandEvent';
 import { RemoveMemberCommandHandler } from '@Contexts/Accounts/Application/Commands/RemoveMember/RemoveMemberCommandHandler';
 import { GetMyAccountQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyAccount/GetMyAccountQueryHandler';
+import { ExportMyDataQueryHandler } from '@Contexts/Accounts/Application/Queries/ExportMyData/ExportMyDataQueryHandler';
+import { BookingAsTravellerBookings } from '@Contexts/Accounts/Infrastructure/BookingAsTravellerBookings';
+import { ListingsAsTravellerFavourites } from '@Contexts/Accounts/Infrastructure/ListingsAsTravellerFavourites';
+import { PaymentsAsTravellerReceipts } from '@Contexts/Accounts/Infrastructure/PaymentsAsTravellerReceipts';
 import { SignInQueryHandler } from '@Contexts/Accounts/Application/Queries/SignIn/SignInQueryHandler';
 import { GetOrganisationQueryHandler } from '@Contexts/Accounts/Application/Queries/GetOrganisation/GetOrganisationQueryHandler';
 import { GetMyOrganisationsQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyOrganisations/GetMyOrganisationsQueryHandler';
@@ -52,36 +56,57 @@ export const organisationOwners: IOrganisationOwners = organisations;
 /** What a member may do on an organisation's listings: the read port Listings and Booking ask through (ADR 28). */
 export const organisationMemberships: IOrganisationMemberships = organisations;
 
-export const localAccountsModule = new Module({
-  name: 'Accounts',
-  commands: [
-    {
-      event: SignUpCommandEvent,
-      handlers: [new SignUpCommandHandler(accounts, passwordHasher)],
-    },
-    {
-      event: CreateOrganisationCommandEvent,
-      handlers: [new CreateOrganisationCommandHandler(organisations)],
-    },
-    {
-      event: AddMemberCommandEvent,
-      handlers: [new AddMemberCommandHandler(organisations, accounts)],
-    },
-    {
-      event: RemoveMemberCommandEvent,
-      handlers: [new RemoveMemberCommandHandler(organisations)],
-    },
-  ],
-  queries: [
-    new GetMyAccountQueryHandler(accounts),
-    new SignInQueryHandler(accounts, passwordHasher, sessionTokens),
-    new GetOrganisationQueryHandler(organisations),
-    new GetMyOrganisationsQueryHandler(organisations),
-  ],
-  integrationEvents: [
-    {
-      event: ListingMovedToOrganisationIntegrationEvent,
-      handlers: [new RecordListingInOrganisationHandler(organisations)],
-    },
-  ],
-});
+/**
+ * The Accounts context. The export of a traveller's data (feature 49) reads Booking, Listings and Payments through the ports Accounts
+ * owns, answered by adapters over their read ports (ADR 53). The composition root gives those read ports here: Booking, Listings and
+ * Payments already import this wiring for the roles they read, so this one must not import theirs back, or the two would cycle.
+ */
+export function createAccountsModule({
+  travellerBookings,
+  travellerFavourites,
+  travellerReceipts,
+}: {
+  travellerBookings: ConstructorParameters<typeof BookingAsTravellerBookings>[0];
+  travellerFavourites: ConstructorParameters<typeof ListingsAsTravellerFavourites>[0];
+  travellerReceipts: ConstructorParameters<typeof PaymentsAsTravellerReceipts>[0];
+}): Module {
+  return new Module({
+    name: 'Accounts',
+    commands: [
+      {
+        event: SignUpCommandEvent,
+        handlers: [new SignUpCommandHandler(accounts, passwordHasher)],
+      },
+      {
+        event: CreateOrganisationCommandEvent,
+        handlers: [new CreateOrganisationCommandHandler(organisations)],
+      },
+      {
+        event: AddMemberCommandEvent,
+        handlers: [new AddMemberCommandHandler(organisations, accounts)],
+      },
+      {
+        event: RemoveMemberCommandEvent,
+        handlers: [new RemoveMemberCommandHandler(organisations)],
+      },
+    ],
+    queries: [
+      new GetMyAccountQueryHandler(accounts),
+      new SignInQueryHandler(accounts, passwordHasher, sessionTokens),
+      new GetOrganisationQueryHandler(organisations),
+      new GetMyOrganisationsQueryHandler(organisations),
+      new ExportMyDataQueryHandler(
+        accounts,
+        new BookingAsTravellerBookings(travellerBookings),
+        new ListingsAsTravellerFavourites(travellerFavourites),
+        new PaymentsAsTravellerReceipts(travellerReceipts),
+      ),
+    ],
+    integrationEvents: [
+      {
+        event: ListingMovedToOrganisationIntegrationEvent,
+        handlers: [new RecordListingInOrganisationHandler(organisations)],
+      },
+    ],
+  });
+}

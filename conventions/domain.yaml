@@ -322,24 +322,24 @@ relationships:
     downstream: Accounts
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port
-    planned: true
     why: >-
-      A traveller's export gathers their bookings, and closing an account is refused while a stay is to come;
-      Accounts asks Booking through ports it owns (J4 session, features 49 and 50).
+      A traveller's export gathers their bookings, quotes and holds, and closing an account is refused while a stay is to come;
+      Accounts asks Booking through a port it owns (TravellerBookings), answered by an adapter over Booking's read port, when the export
+      is made. Carried by the code since ADR 53 for the export (feature 49); closing an account (feature 50) follows the same port.
   - upstream: Listings
     downstream: Accounts
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port
-    planned: true
     why: >-
-      A traveller's export gathers their favourites; Accounts asks Listings through a port it owns (feature 49).
+      A traveller's export gathers their favourites; Accounts asks Listings through a port it owns (TravellerFavourites), answered by an
+      adapter over Listings' read port, when the export is made. Carried by the code since ADR 53 (feature 49).
   - upstream: Payments
     downstream: Accounts
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port
-    planned: true
     why: >-
-      A traveller's export gathers their receipts; Accounts asks Payments through a port it owns (feature 49).
+      A traveller's export gathers their receipts; Accounts asks Payments through a port it owns (TravellerReceipts), answered by an
+      adapter over Payments' read port, when the export is made. Carried by the code since ADR 53 (feature 49).
   - upstream: Listings
     downstream: Payments
     patterns: [customer-supplier, anti-corruption-layer]

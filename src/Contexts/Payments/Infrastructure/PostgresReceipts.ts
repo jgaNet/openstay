@@ -5,6 +5,7 @@ import { IReceipts } from '@Contexts/Payments/Application/Ports/IReceipts';
 import { IReceiptQueries } from '@Contexts/Payments/Application/Ports/IReceiptQueries';
 import { ReceiptReadModel } from '@Contexts/Payments/Application/ReadModel/ReceiptReadModel';
 import { Receipt } from '@Contexts/Payments/Domain/Receipt/Receipt';
+import { IReceiptRecords } from '@Contexts/Payments/Domain/Receipt/Ports/IReceiptRecords';
 
 type Row = {
   number: number;
@@ -19,7 +20,7 @@ type Row = {
  * statement locks that row until the transaction ends, so the numbers are taken one transaction at a time, and a transaction that rolls
  * back gives its number back. Nothing is numbered from a database sequence, which a rollback would leave with a gap.
  */
-export class PostgresReceipts implements IReceipts, IReceiptQueries {
+export class PostgresReceipts implements IReceipts, IReceiptQueries, IReceiptRecords {
   constructor(private database: PostgresDatabase) {
     database.declare(
       'CREATE SCHEMA IF NOT EXISTS payments',

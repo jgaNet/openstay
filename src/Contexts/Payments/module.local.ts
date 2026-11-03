@@ -58,6 +58,7 @@ import { PostgresPayouts } from '@Contexts/Payments/Infrastructure/PostgresPayou
 import { PostgresLedger } from '@Contexts/Payments/Infrastructure/PostgresLedger';
 import { PostgresProviderEvents } from '@Contexts/Payments/Infrastructure/PostgresProviderEvents';
 import { PostgresReceipts } from '@Contexts/Payments/Infrastructure/PostgresReceipts';
+import { IReceiptRecords } from '@Contexts/Payments/Domain/Receipt/Ports/IReceiptRecords';
 
 /** The payments of the bookings, read by Booking through its own port (ADR 32). Made here, so that Booking's wiring can give it to its adapter. */
 export const paymentStatuses = new PostgresPayments(PostgresDatabase.shared);
@@ -70,6 +71,8 @@ export const ledgerStore = new PostgresLedger(PostgresDatabase.shared);
 
 /** The receipts of the movements of money the provider confirmed, numbered from one across OpenStay (feature 46, ADR 50). */
 export const receiptStore = new PostgresReceipts(PostgresDatabase.shared);
+/** What Accounts' export reads of a traveller's receipts, as Payments' read port (ADR 53). */
+export const receiptRecords: IReceiptRecords = receiptStore;
 
 /**
  * The Payments context (ADR 30, ADR 31, ADR 32): money through the payment provider, which it believes and nobody else. A host's

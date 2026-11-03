@@ -58,6 +58,7 @@ import { AccountsCollaborators } from '@Contexts/Booking/Infrastructure/Accounts
 import { AccountsContactDetails } from '@Contexts/Booking/Infrastructure/AccountsContactDetails';
 import { AccountsHosts } from '@Contexts/Booking/Infrastructure/AccountsHosts';
 import { AccountsTravellers } from '@Contexts/Booking/Infrastructure/AccountsTravellers';
+import { BookingRecordsOfTravellers } from '@Contexts/Booking/Infrastructure/BookingRecordsOfTravellers';
 import { ListingsAsTerms } from '@Contexts/Booking/Infrastructure/ListingsAsTerms';
 import { PaymentsForBookings } from '@Contexts/Booking/Infrastructure/PaymentsForBookings';
 import { PricingAsStayPrices } from '@Contexts/Booking/Infrastructure/PricingAsStayPrices';
@@ -84,6 +85,8 @@ const calendars = new PostgresCalendars(PostgresDatabase.shared);
 const quotes = new PostgresQuotes(PostgresDatabase.shared);
 const bookings = new PostgresBookings(PostgresDatabase.shared);
 const holds = new PostgresHolds(PostgresDatabase.shared);
+/** What Accounts' export reads of a traveller's bookings, quotes and holds, as Booking's read port (ADR 53). */
+export const bookingRecordsOfTravellers = new BookingRecordsOfTravellers(bookings, quotes, holds);
 const travellers = new AccountsTravellers(accountRoles);
 const hosts = new AccountsHosts(accountRoles);
 const contactDetails = new AccountsContactDetails(accountContacts);

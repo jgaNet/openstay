@@ -5,6 +5,7 @@ import { IFavourites } from '@Contexts/Listings/Application/Ports/IFavourites';
 import { IFavouriteQueries } from '@Contexts/Listings/Application/Ports/IFavouriteQueries';
 import { FavouriteReadModel } from '@Contexts/Listings/Application/ReadModel/FavouriteReadModel';
 import { Favourites } from '@Contexts/Listings/Domain/Favourites/Favourites';
+import { IFavouriteRecords } from '@Contexts/Listings/Domain/Ports/IFavouriteRecords';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 
 type FavouritesRow = { id: string; traveller_id: string; version: number };
@@ -16,7 +17,7 @@ type FavouriteRow = { id: string; title: string; city: string; nightly_price: nu
  * moment it was saved. The write side saves a whole list at the version it was read at (ADR 8). The read side joins each
  * saved listing to the listings table, so the list shows what each listing says now, its state included (ADR 17).
  */
-export class PostgresFavourites implements IFavourites, IFavouriteQueries {
+export class PostgresFavourites implements IFavourites, IFavouriteQueries, IFavouriteRecords {
   constructor(private database: PostgresDatabase) {
     database.declare(
       'CREATE SCHEMA IF NOT EXISTS listings',

@@ -60,6 +60,7 @@ import { PostgresFavourites } from '@Contexts/Listings/Infrastructure/PostgresFa
 import { IPublishedListings } from '@Contexts/Listings/Domain/Ports/IPublishedListings';
 import { ITermsOfListings } from '@Contexts/Listings/Domain/Ports/ITermsOfListings';
 import { IActorsOfListings } from '@Contexts/Listings/Domain/Ports/IActorsOfListings';
+import { IFavouriteRecords } from '@Contexts/Listings/Domain/Ports/IFavouriteRecords';
 
 const listings = new PostgresListings(PostgresDatabase.shared);
 const hosts = new AccountsHosts(accountRoles);
@@ -68,6 +69,8 @@ const hosts = new AccountsHosts(accountRoles);
 const collaborators = new AccountsCollaborators(organisationOwners, organisationMemberships);
 // The favourites are in the same database as the listings they point at, so the list is read through a join (ADR 17).
 const favourites = new PostgresFavourites(PostgresDatabase.shared);
+/** What Accounts' export reads of a traveller's favourites, as Listings' read port (ADR 53). */
+export const favouriteRecords: IFavouriteRecords = favourites;
 // The fee per extra guest a listing shows is Pricing's fact, asked through the port Listings owns.
 const extraGuests = new PricingAsExtraGuests(extraGuestFees);
 // The last-minute discount a listing shows is Pricing's fact too, asked through the port Listings owns (feature 42).

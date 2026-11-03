@@ -5,14 +5,19 @@ import { PostgresOutbox } from '@Architecture/Infrastructure/PostgreSQL/Postgres
 import { PostgresUnitOfWork } from '@Architecture/Infrastructure/PostgreSQL/PostgresUnitOfWork';
 
 import { localTrackerModule, trackedEventBus } from '@Contexts/Tracker/module.local';
-import { localAccountsModule, sessionTokens } from '@Contexts/Accounts/module.local';
+import { createAccountsModule, sessionTokens } from '@Contexts/Accounts/module.local';
 import { accountRoutes, organisationRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes';
 import { bearerAuthentication } from '@Contexts/Accounts/Presentation/API/REST/authenticate';
-import { actorsOfListings, localListingsModule } from '@Contexts/Listings/module.local';
+import { actorsOfListings, favouriteRecords, localListingsModule } from '@Contexts/Listings/module.local';
 import { createPricingModule } from '@Contexts/Pricing/module.local';
 import { pricingRoutes } from '@Contexts/Pricing/Presentation/API/REST/Routes';
 import { favouriteRoutes, listingRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes';
-import { createBookingModule, expireBookingRequests, lapseUnpaidBookings } from '@Contexts/Booking/module.local';
+import {
+  bookingRecordsOfTravellers,
+  createBookingModule,
+  expireBookingRequests,
+  lapseUnpaidBookings,
+} from '@Contexts/Booking/module.local';
 import {
   bookingRoutes,
   holdRoutes,
@@ -22,7 +27,12 @@ import {
   searchRoutes,
 } from '@Contexts/Booking/Presentation/API/REST/Routes';
 import { createNoticeSender, createNotificationsModule } from '@Contexts/Notifications/module.local';
-import { createPaymentsModule, createPayoutsSweep, createRequestRefundsSweep } from '@Contexts/Payments/module.local';
+import {
+  createPaymentsModule,
+  createPayoutsSweep,
+  createRequestRefundsSweep,
+  receiptRecords,
+} from '@Contexts/Payments/module.local';
 import {
   bookingPaymentRoutes,
   payoutAccountRoutes,
@@ -83,6 +93,12 @@ export async function createApplication({
   // The schema is made before anything is served: a server started on an empty database is ready at once (ADR 44).
   await PostgresDatabase.shared.prepare();
   const bookingModule = createBookingModule({ quoteTtlSeconds, requestTtlSeconds, holdTtlSeconds, paymentTtlSeconds });
+  // Accounts builds a traveller's export from the read ports of Booking, Listings and Payments: none of them imports Accounts' wiring back (ADR 53).
+  const accountsModule = createAccountsModule({
+    travellerBookings: bookingRecordsOfTravellers,
+    travellerFavourites: favouriteRecords,
+    travellerReceipts: receiptRecords,
+  });
   const pricingModule = createPricingModule({ actorsOfListings });
   const paymentsModule = createPaymentsModule({ providerUrl: paymentProviderUrl, providerKey: paymentProviderKey });
   const requestRefunds = createRequestRefundsSweep({
@@ -100,14 +116,14 @@ export async function createApplication({
   })
     .setEventBus(trackedEventBus)
     .registerModule(localTrackerModule)
-    .registerModule(localAccountsModule)
+    .registerModule(accountsModule)
     .registerModule(localListingsModule)
     .registerModule(bookingModule)
     .registerModule(createNotificationsModule({ notifyUrl }))
     .registerModule(paymentsModule)
     .registerModule(pricingModule)
-    .registerRoutes('', accountRoutes, { accountsModule: localAccountsModule })
-    .registerRoutes('', organisationRoutes, { accountsModule: localAccountsModule })
+    .registerRoutes('', accountRoutes, { accountsModule })
+    .registerRoutes('', organisationRoutes, { accountsModule })
     .registerRoutes('', listingRoutes, { listingsModule: localListingsModule })
     .registerRoutes('', pricingRoutes, { pricingModule })
     .registerRoutes('', favouriteRoutes, { listingsModule: localListingsModule })
