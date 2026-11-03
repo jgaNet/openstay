@@ -81,3 +81,25 @@ export class InvalidExtraGuestFee extends Exception {
     });
   }
 }
+
+export class InvalidLastMinuteDays extends Exception {
+  constructor(withinDays: unknown) {
+    super({
+      service: 'Pricing',
+      type: 'InvalidLastMinuteDays',
+      message: 'A last-minute discount applies to the stays that start within 1 to 30 days, a whole number of days',
+      context: { withinDays },
+    });
+  }
+}
+
+export class InvalidLastMinutePercent extends Exception {
+  constructor(percent: unknown) {
+    super({
+      service: 'Pricing',
+      type: 'InvalidLastMinutePercent',
+      message: 'A last-minute discount is a whole percentage from 0 to 50',
+      context: { percent },
+    });
+  }
+}

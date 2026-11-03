@@ -5,6 +5,7 @@ import { Module } from '@Architecture/Application';
 import { ClearSeasonalPricesCommandEvent } from '@Contexts/Pricing/Application/Commands/ClearSeasonalPrices/ClearSeasonalPricesCommandEvent';
 import { SetDiscountsCommandEvent } from '@Contexts/Pricing/Application/Commands/SetDiscounts/SetDiscountsCommandEvent';
 import { SetExtraGuestFeeCommandEvent } from '@Contexts/Pricing/Application/Commands/SetExtraGuestFee/SetExtraGuestFeeCommandEvent';
+import { SetLastMinuteDiscountCommandEvent } from '@Contexts/Pricing/Application/Commands/SetLastMinuteDiscount/SetLastMinuteDiscountCommandEvent';
 import { SetSeasonalPriceCommandEvent } from '@Contexts/Pricing/Application/Commands/SetSeasonalPrice/SetSeasonalPriceCommandEvent';
 import { SetSeasonalPriceInListingsCommandEvent } from '@Contexts/Pricing/Application/Commands/SetSeasonalPriceInListings/SetSeasonalPriceInListingsCommandEvent';
 import { GetNightlyPricesQueryHandler } from '@Contexts/Pricing/Application/Queries/GetNightlyPrices/GetNightlyPricesQueryHandler';
@@ -82,6 +83,20 @@ export class FastifyPricingController {
 
     const operation = req.executionContext.eventBus.publish(
       SetExtraGuestFeeCommandEvent.set({ listingId: req.params.id, ...req.body }),
+      req.executionContext,
+    );
+    return reply.code(202).send({ operationId: operation.id });
+  }
+
+  /** Accepted at once: the days and the percentage are checked by the domain when the operation runs; a value it does not hold is its error. */
+  async setLastMinuteDiscount(
+    req: FastifyRequest<{ Params: { id: string }; Body: { withinDays: number; percent: number } }>,
+    reply: FastifyReply,
+  ) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const operation = req.executionContext.eventBus.publish(
+      SetLastMinuteDiscountCommandEvent.set({ listingId: req.params.id, ...req.body }),
       req.executionContext,
     );
     return reply.code(202).send({ operationId: operation.id });

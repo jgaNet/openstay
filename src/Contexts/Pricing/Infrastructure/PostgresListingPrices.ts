@@ -21,6 +21,8 @@ export const PRICING_SCHEMA = `
     extra_guest_fee INTEGER,
     version INTEGER NOT NULL
   );
+  ALTER TABLE listing_prices ADD COLUMN IF NOT EXISTS last_minute_within_days INTEGER;
+  ALTER TABLE listing_prices ADD COLUMN IF NOT EXISTS last_minute_percent INTEGER;
   CREATE TABLE IF NOT EXISTS listing_priced_nights (
     listing_id TEXT NOT NULL,
     night TEXT NOT NULL,
@@ -49,6 +51,8 @@ type Row = {
   monthly_discount_percent: number;
   extra_guests_from: number | null;
   extra_guest_fee: number | null;
+  last_minute_within_days: number | null;
+  last_minute_percent: number | null;
   version: number;
 };
 
@@ -79,6 +83,10 @@ export class PostgresListingPrices implements IListingPricesRepository {
         row.extra_guests_from === null || row.extra_guest_fee === null
           ? null
           : { fromGuests: row.extra_guests_from, perGuestPerNight: row.extra_guest_fee },
+      lastMinute:
+        row.last_minute_within_days === null || row.last_minute_percent === null
+          ? null
+          : { withinDays: row.last_minute_within_days, percent: row.last_minute_percent },
       version: row.version,
     });
   }
@@ -89,13 +97,15 @@ export class PostgresListingPrices implements IListingPricesRepository {
 
     if (prices.version === 0) {
       const inserted = await this.database.run(
-        'INSERT INTO listing_prices (id, listing_id, weekly_discount_percent, monthly_discount_percent, extra_guests_from, extra_guest_fee, version) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (listing_id) DO NOTHING',
+        'INSERT INTO listing_prices (id, listing_id, weekly_discount_percent, monthly_discount_percent, extra_guests_from, extra_guest_fee, last_minute_within_days, last_minute_percent, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (listing_id) DO NOTHING',
         s.id,
         s.listingId,
         s.discounts.weeklyPercent,
         s.discounts.monthlyPercent,
         extraGuests?.fromGuests ?? null,
         extraGuests?.perGuestPerNight ?? null,
+        s.lastMinute?.withinDays ?? null,
+        s.lastMinute?.percent ?? null,
         1,
       );
       if (inserted === 0) return conflict(s.listingId);
@@ -104,11 +114,13 @@ export class PostgresListingPrices implements IListingPricesRepository {
     }
 
     const changes = await this.database.run(
-      'UPDATE listing_prices SET weekly_discount_percent = ?, monthly_discount_percent = ?, extra_guests_from = ?, extra_guest_fee = ?, version = ? WHERE id = ? AND version = ?',
+      'UPDATE listing_prices SET weekly_discount_percent = ?, monthly_discount_percent = ?, extra_guests_from = ?, extra_guest_fee = ?, last_minute_within_days = ?, last_minute_percent = ?, version = ? WHERE id = ? AND version = ?',
       s.discounts.weeklyPercent,
       s.discounts.monthlyPercent,
       extraGuests?.fromGuests ?? null,
       extraGuests?.perGuestPerNight ?? null,
+      s.lastMinute?.withinDays ?? null,
+      s.lastMinute?.percent ?? null,
       prices.version + 1,
       s.id,
       prices.version,

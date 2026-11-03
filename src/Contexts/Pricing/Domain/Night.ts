@@ -13,3 +13,16 @@ export function nightsBetween(from: string, to: string): string[] {
   const count = ((parseDay(to) as Date).getTime() - first.getTime()) / DAY_MS;
   return Array.from({ length: count }, (_, i) => new Date(first.getTime() + i * DAY_MS).toISOString().slice(0, 10));
 }
+
+/** The day `at` falls on, as its UTC day, written YYYY-MM-DD: the form the nights of a stay are kept in. */
+export function dayOf(at: Date): string {
+  return at.toISOString().slice(0, 10);
+}
+
+/**
+ * The whole days from the UTC day of `at` to the check-in (YYYY-MM-DD): 0 for a stay that starts today, and negative for one
+ * that started before. Counted as Booking counts the notice of a stay (request 17), so the two contexts agree on the day.
+ */
+export function daysToCheckIn(checkIn: string, at: Date): number {
+  return ((parseDay(checkIn) as Date).getTime() - (parseDay(dayOf(at)) as Date).getTime()) / DAY_MS;
+}

@@ -52,6 +52,13 @@ export const SetExtraGuestFeeBodySchema = {
   properties: { fromGuests: { type: 'number' }, perGuestPerNight: { type: 'number' } },
 } as const;
 
+/** The shape only: the days and the percentage are numbers, which is the domain's to refuse when out of their ranges. */
+export const SetLastMinuteDiscountBodySchema = {
+  type: 'object',
+  required: ['withinDays', 'percent'],
+  properties: { withinDays: { type: 'number' }, percent: { type: 'number' } },
+} as const;
+
 const RefusedSchema = {
   type: 'object',
   properties: { message: { type: 'string' } },

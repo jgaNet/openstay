@@ -157,6 +157,13 @@ const ExtraGuestsSchema = {
   properties: { fromGuests: { type: 'number' }, perGuestPerNight: { type: 'number' } },
 } as const;
 
+/** The last-minute discount a listing shows: none, null, until its host sets it (Pricing's, ADR 46). */
+const LastMinuteSchema = {
+  type: ['object', 'null'],
+  required: ['withinDays', 'percent'],
+  properties: { withinDays: { type: 'number' }, percent: { type: 'number' } },
+} as const;
+
 const ListingProperties = {
   id: { type: 'string' },
   hostId: { type: 'string' },
@@ -176,6 +183,7 @@ const ListingProperties = {
   location: LocationSchema,
   discounts: DiscountsSchema,
   extraGuests: ExtraGuestsSchema,
+  lastMinute: LastMinuteSchema,
   bookingWindow: BookingWindowSchema,
   arrivalDays: ArrivalDaysSchema,
   organisationId: { type: ['string', 'null'] },

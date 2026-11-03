@@ -11,3 +11,6 @@ export class DiscountsSetEvent extends DomainEvent<{ listingId: string }> {}
 
 /** A host set the extra guest fee of a listing: the guests it includes, and the fee for each guest above them. */
 export class ExtraGuestFeeSetEvent extends DomainEvent<{ listingId: string }> {}
+
+/** A host set the last-minute discount of a listing: the stays that start within its days take it from now on. */
+export class LastMinuteDiscountSetEvent extends DomainEvent<{ listingId: string }> {}

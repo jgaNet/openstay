@@ -1,6 +1,6 @@
 import { PriceLine } from '@Contexts/Pricing/Domain/ListingPrices/PricingReadModels';
 
-import { stayDiscountLine, StayDiscounts } from './StayDiscount';
+import { LastMinuteTerms, stayDiscountLine, StayDiscounts } from './StayDiscount';
 
 /** The extra guest fee a listing states, as a stay reads it. */
 export interface StayExtraGuests {
@@ -9,25 +9,29 @@ export interface StayExtraGuests {
 }
 
 /**
- * What a stay costs, as the lines Pricing states: the nights for the host, the discount that applies to them (ADR 19), and
- * the extra guests above the number the listing includes (ADR 45). The discount is on the nights only, and the extra guests
- * are never discounted. A stay whose guests do not pass the number the listing includes, or a fee of 0, has no extra line.
+ * What a stay costs, as the lines Pricing states: the nights for the host, the discount that applies to them (ADR 19, ADR 46), and
+ * the extra guests above the number the listing includes (ADR 45). The discount is on the nights only, and the extra guests are
+ * never discounted. A stay whose guests do not pass the number the listing includes, or a fee of 0, has no extra line.
  */
 export function stayPriceLines({
   nights,
   guests,
+  daysToCheckIn,
   nightsAmount,
   discounts,
+  lastMinute,
   extraGuests,
 }: {
   nights: number;
   guests: number;
+  daysToCheckIn: number;
   nightsAmount: number;
   discounts: StayDiscounts;
+  lastMinute: LastMinuteTerms | null;
   extraGuests: StayExtraGuests | null;
 }): PriceLine[] {
   const lines: PriceLine[] = [{ label: 'Nights', for: 'host', amount: nightsAmount }];
-  const discount = stayDiscountLine(nights, nightsAmount, discounts);
+  const discount = stayDiscountLine({ nights, daysToCheckIn, nightsAmount, discounts, lastMinute });
   if (discount) lines.push(discount);
 
   const extra = extraGuestsLine({ nights, guests, extraGuests });

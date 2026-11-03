@@ -9,12 +9,17 @@ import { IListingPriceQueries } from '@Contexts/Pricing/Domain/ListingPrices/Por
 export class PricingStayPrices implements IStayPrices {
   constructor(private readonly prices: IListingPriceQueries) {}
 
-  async linesOf(listingId: string, nightlyPrice: number, stay: PricedStay): Promise<QuoteLine[]> {
-    const lines = await this.prices.findStayLines(listingId, nightlyPrice, {
-      checkIn: stay.checkIn,
-      checkOut: stay.checkOut,
-      guests: stay.guests,
-    });
+  async linesOf(listingId: string, nightlyPrice: number, stay: PricedStay, at: Date): Promise<QuoteLine[]> {
+    const lines = await this.prices.findStayLines(
+      listingId,
+      nightlyPrice,
+      {
+        checkIn: stay.checkIn,
+        checkOut: stay.checkOut,
+        guests: stay.guests,
+      },
+      at,
+    );
     return lines.map(line => ({ label: line.label, for: line.for, amount: line.amount }));
   }
 }

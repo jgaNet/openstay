@@ -2,6 +2,7 @@ import { Id } from '@Architecture/Domain';
 
 import { Discounts } from './Discounts';
 import { ExtraGuestFee } from './ExtraGuestFee';
+import { LastMinuteDiscount } from './LastMinuteDiscount';
 import { ListingPrices } from './ListingPrices';
 import { NightRange } from './NightRange';
 import { Season } from './SeasonalPrices';
@@ -76,5 +77,48 @@ describe('ListingPrices', () => {
       { night: '2027-08-02', nightlyPrice: 20000 },
     ]);
     expect(rebuilt.extraGuests?.perGuestPerNight).toBe(1500);
+  });
+});
+
+describe('ListingPrices: the last-minute discount', () => {
+  const lastMinute = (withinDays: number, percent: number) =>
+    LastMinuteDiscount.create({ withinDays, percent }).data as LastMinuteDiscount;
+
+  it('is none until its host sets it, and then the host has set it and it is recorded', () => {
+    const prices = ListingPrices.create({ listingId: 'listing-1' });
+    expect(prices.lastMinute).toBeNull();
+    prices.pullDomainEvents();
+
+    expect(prices.setLastMinuteDiscount(access(host), lastMinute(3, 15)).isSuccess()).toBe(true);
+    expect(prices.lastMinute?.withinDays).toBe(3);
+    expect(prices.lastMinute?.percent).toBe(15);
+    expect(prices.pullDomainEvents().map(event => event.name)).toEqual(['LastMinuteDiscountSetEvent']);
+  });
+
+  it('is set by a manager of the organisation the listing is in, and by no one else', () => {
+    const prices = ListingPrices.create({ listingId: 'listing-1' });
+    const manager = new Id('manager-1');
+
+    expect(prices.setLastMinuteDiscount(access(manager), lastMinute(3, 15)).isFailure()).toBe(true);
+    expect(
+      prices.setLastMinuteDiscount(access(manager, { managesOrganisation: true }), lastMinute(3, 15)).isSuccess(),
+    ).toBe(true);
+  });
+
+  it('is refused once the listing is archived, and keeps the discount it had', () => {
+    const prices = ListingPrices.create({ listingId: 'listing-1' });
+    prices.setLastMinuteDiscount(access(host), lastMinute(3, 15));
+
+    expect(prices.setLastMinuteDiscount(access(host, { archived: true }), lastMinute(5, 20)).isFailure()).toBe(true);
+    expect(prices.lastMinute?.percent).toBe(15);
+  });
+
+  it('is stored as it was set, and a rebuilt copy keeps it', () => {
+    const prices = ListingPrices.create({ listingId: 'listing-1' });
+    prices.setLastMinuteDiscount(access(host), lastMinute(3, 15));
+
+    const rebuilt = ListingPrices.fromSnapshot({ ...prices.toSnapshot(), version: 1 });
+    expect(rebuilt.toSnapshot().lastMinute).toEqual({ withinDays: 3, percent: 15 });
+    expect(ListingPrices.create({ listingId: 'listing-2' }).toSnapshot().lastMinute).toBeNull();
   });
 });

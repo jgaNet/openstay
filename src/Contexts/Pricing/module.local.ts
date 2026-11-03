@@ -7,6 +7,8 @@ import { SetDiscountsCommandEvent } from '@Contexts/Pricing/Application/Commands
 import { SetDiscountsCommandHandler } from '@Contexts/Pricing/Application/Commands/SetDiscounts/SetDiscountsCommandHandler';
 import { SetExtraGuestFeeCommandEvent } from '@Contexts/Pricing/Application/Commands/SetExtraGuestFee/SetExtraGuestFeeCommandEvent';
 import { SetExtraGuestFeeCommandHandler } from '@Contexts/Pricing/Application/Commands/SetExtraGuestFee/SetExtraGuestFeeCommandHandler';
+import { SetLastMinuteDiscountCommandEvent } from '@Contexts/Pricing/Application/Commands/SetLastMinuteDiscount/SetLastMinuteDiscountCommandEvent';
+import { SetLastMinuteDiscountCommandHandler } from '@Contexts/Pricing/Application/Commands/SetLastMinuteDiscount/SetLastMinuteDiscountCommandHandler';
 import { SetSeasonalPriceCommandEvent } from '@Contexts/Pricing/Application/Commands/SetSeasonalPrice/SetSeasonalPriceCommandEvent';
 import { SetSeasonalPriceCommandHandler } from '@Contexts/Pricing/Application/Commands/SetSeasonalPrice/SetSeasonalPriceCommandHandler';
 import { SetSeasonalPriceInListingsCommandEvent } from '@Contexts/Pricing/Application/Commands/SetSeasonalPriceInListings/SetSeasonalPriceInListingsCommandEvent';
@@ -42,6 +44,10 @@ export function pricingWiring(database: PostgresDatabase, listings: IListingHost
       },
       { event: SetDiscountsCommandEvent, handlers: [new SetDiscountsCommandHandler(prices, listings)] },
       { event: SetExtraGuestFeeCommandEvent, handlers: [new SetExtraGuestFeeCommandHandler(prices, listings)] },
+      {
+        event: SetLastMinuteDiscountCommandEvent,
+        handlers: [new SetLastMinuteDiscountCommandHandler(prices, listings)],
+      },
     ],
     queries: [new GetNightlyPricesQueryHandler(queries, listings)],
   });

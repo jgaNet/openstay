@@ -26,9 +26,16 @@ export interface ExtraGuestFeeView {
   perGuestPerNight: number;
 }
 
-/** The pricing terms of a listing as a read model: what its discounts and its extra guest fee say today. */
+/** The last-minute discount as a screen reads it, or `null` until the host sets one. */
+export interface LastMinuteView {
+  withinDays: number;
+  percent: number;
+}
+
+/** The pricing terms of a listing as a read model: what its discounts, its extra guest fee and its last-minute discount say today. */
 export interface PricingTermsView {
   listingId: string;
   discounts: DiscountsView;
   extraGuests: ExtraGuestFeeView | null;
+  lastMinute: LastMinuteView | null;
 }

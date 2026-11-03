@@ -1,6 +1,6 @@
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
-import { nightsBetween } from '@Contexts/Pricing/Domain/Night';
+import { daysToCheckIn, nightsBetween } from '@Contexts/Pricing/Domain/Night';
 import { IListingPriceQueries, StayOfListing } from '@Contexts/Pricing/Domain/ListingPrices/Ports/IListingPriceQueries';
 import { NightlyPrice, PriceLine, PricingTermsView } from '@Contexts/Pricing/Domain/ListingPrices/PricingReadModels';
 import { SeasonalPrices, PricedNight } from '@Contexts/Pricing/Domain/ListingPrices/SeasonalPrices';
@@ -12,6 +12,8 @@ type Row = {
   monthly_discount_percent: number;
   extra_guests_from: number | null;
   extra_guest_fee: number | null;
+  last_minute_within_days: number | null;
+  last_minute_percent: number | null;
 };
 
 /**
@@ -38,6 +40,10 @@ export class PostgresListingPriceQueries implements IListingPriceQueries {
           row.extra_guests_from === null || row.extra_guest_fee === null
             ? null
             : { fromGuests: row.extra_guests_from, perGuestPerNight: row.extra_guest_fee },
+        lastMinute:
+          row.last_minute_within_days === null || row.last_minute_percent === null
+            ? null
+            : { withinDays: row.last_minute_within_days, percent: row.last_minute_percent },
       });
     }
     return terms;
@@ -48,7 +54,7 @@ export class PostgresListingPriceQueries implements IListingPriceQueries {
     return SeasonalPrices.fromNights(seasonal).pricesOf(nightsBetween(from, to), nightlyPrice);
   }
 
-  async findStayLines(listingId: string, nightlyPrice: number, stay: StayOfListing): Promise<PriceLine[]> {
+  async findStayLines(listingId: string, nightlyPrice: number, stay: StayOfListing, at: Date): Promise<PriceLine[]> {
     const nights = nightsBetween(stay.checkIn, stay.checkOut);
     const seasonal = await this.#seasonalNightsBetween(listingId, stay.checkIn, stay.checkOut);
     const nightsAmount = SeasonalPrices.fromNights(seasonal)
@@ -59,8 +65,10 @@ export class PostgresListingPriceQueries implements IListingPriceQueries {
     return stayPriceLines({
       nights: nights.length,
       guests: stay.guests,
+      daysToCheckIn: daysToCheckIn(stay.checkIn, at),
       nightsAmount,
       discounts: terms.discounts,
+      lastMinute: terms.lastMinute,
       extraGuests: terms.extraGuests,
     });
   }
@@ -77,5 +85,5 @@ export class PostgresListingPriceQueries implements IListingPriceQueries {
 }
 
 function unsetTerms(listingId: string): PricingTermsView {
-  return { listingId, discounts: { weeklyPercent: 0, monthlyPercent: 0 }, extraGuests: null };
+  return { listingId, discounts: { weeklyPercent: 0, monthlyPercent: 0 }, extraGuests: null, lastMinute: null };
 }

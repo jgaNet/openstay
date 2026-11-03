@@ -42,11 +42,12 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
     const listing = await this.listings.findById(payload.listingId);
     if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
 
+    const at = new Date();
     const calendar = await this.calendars.findByListing(payload.listingId);
     // The nights the caller's own hold keeps are free for them, and for them only.
-    const nightsFree = calendar ? calendar.givesEveryNight(stay.data.nightList, new Date(), { for: by.data }) : true;
+    const nightsFree = calendar ? calendar.givesEveryNight(stay.data.nightList, at, { for: by.data }) : true;
 
-    const prices = await this.stayPrices.linesOf(listing.id, listing.nightlyPrice, stay.data);
+    const prices = await this.stayPrices.linesOf(listing.id, listing.nightlyPrice, stay.data, at);
     const quote = Quote.create({
       listing,
       traveller: by.data,
@@ -54,6 +55,7 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
       nightsFree,
       prices,
       ttlSeconds: this.ttlSeconds,
+      at,
     });
     if (quote.isFailure()) return quote;
 

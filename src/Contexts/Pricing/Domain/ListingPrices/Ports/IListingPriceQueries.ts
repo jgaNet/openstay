@@ -13,10 +13,13 @@ export interface StayOfListing {
  * keeps no copy of it.
  */
 export interface IListingPriceQueries {
-  /** The pricing terms of each listing asked: a listing never priced carries no discount and no extra guest fee. */
+  /** The pricing terms of each listing asked: a listing never priced carries no discount, no extra guest fee and no last-minute discount. */
   findTerms(listingIds: string[]): Promise<Map<string, PricingTermsView>>;
   /** The price of each night from `from` up to `to` (not included), in date order, with the nightly price where none is set. */
   findNightlyPrices(listingId: string, from: string, to: string, nightlyPrice: number): Promise<NightlyPrice[]>;
-  /** The lines a stay costs: its nights, the discount that applies to them and the extra guests, as Pricing states them. */
-  findStayLines(listingId: string, nightlyPrice: number, stay: StayOfListing): Promise<PriceLine[]>;
+  /**
+   * The lines a stay costs: its nights, the discount that applies to them and the extra guests, as Pricing states them. `at` is the
+   * moment the stay is priced: a last-minute discount counts the days from its UTC day to the check-in.
+   */
+  findStayLines(listingId: string, nightlyPrice: number, stay: StayOfListing, at: Date): Promise<PriceLine[]>;
 }

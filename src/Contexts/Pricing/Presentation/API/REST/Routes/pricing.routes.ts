@@ -10,6 +10,7 @@ import {
   GetNightlyPricesResSchema,
   SetDiscountsBodySchema,
   SetExtraGuestFeeBodySchema,
+  SetLastMinuteDiscountBodySchema,
   SetSeasonalPriceBodySchema,
   SetSeasonalPricesBodySchema,
 } from '@Contexts/Pricing/Presentation/API/REST/Routes/pricing.routes.schema';
@@ -50,6 +51,12 @@ export const pricingRoutes = function (
     '/listings/:id/extra-guests',
     { schema: { tags: ['listings'], body: SetExtraGuestFeeBodySchema, response: ActionResSchema } },
     controller.setExtraGuestFee.bind(controller),
+  );
+
+  fastify.put(
+    '/listings/:id/last-minute',
+    { schema: { tags: ['listings'], body: SetLastMinuteDiscountBodySchema, response: ActionResSchema } },
+    controller.setLastMinuteDiscount.bind(controller),
   );
 
   fastify.get(

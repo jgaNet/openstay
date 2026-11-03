@@ -3,9 +3,11 @@ import { ListingCaller } from '@SharedKernel/Domain';
 
 import { Discounts } from './Discounts';
 import { ExtraGuestFee } from './ExtraGuestFee';
+import { LastMinuteDiscount } from './LastMinuteDiscount';
 import {
   ExtraGuestFeeSetEvent,
   DiscountsSetEvent,
+  LastMinuteDiscountSetEvent,
   SeasonalPriceSetEvent,
   SeasonalPricesClearedEvent,
 } from './ListingPricesEvents';
@@ -31,21 +33,24 @@ export interface ListingPricesSnapshot {
   discounts: { weeklyPercent: number; monthlyPercent: number };
   /** The extra guest fee, or `null` until the host sets one. */
   extraGuests: { fromGuests: number; perGuestPerNight: number } | null;
+  /** The last-minute discount, or `null` until the host sets one. */
+  lastMinute: { withinDays: number; percent: number } | null;
   /** As stored: validated by `fromSnapshot`, never trusted. */
   version: number;
 }
 
 /**
- * The prices of one listing: its seasons, its weekly and monthly discounts, and its extra guest fee. The host of the listing
- * sets them, or a manager of the organisation it is in; a viewer and anyone else sets nothing. The nightly price itself is
- * the listing's own, read from Listings. A refused change is a failed Result, and a quote or a booking given before keeps
- * the prices it showed.
+ * The prices of one listing: its seasons, its weekly and monthly discounts, its extra guest fee and its last-minute discount.
+ * The host of the listing sets them, or a manager of the organisation it is in; a viewer and anyone else sets nothing. The
+ * nightly price itself is the listing's own, read from Listings. A refused change is a failed Result, and a quote or a booking
+ * given before keeps the prices it showed.
  */
 export class ListingPrices extends AggregateRoot {
   readonly #listingId: string;
   #seasonalPrices: SeasonalPrices;
   #discounts: Discounts;
   #extraGuests: ExtraGuestFee | null;
+  #lastMinute: LastMinuteDiscount | null;
 
   private constructor(
     id: Id,
@@ -53,6 +58,7 @@ export class ListingPrices extends AggregateRoot {
     seasonalPrices: SeasonalPrices,
     discounts: Discounts,
     extraGuests: ExtraGuestFee | null,
+    lastMinute: LastMinuteDiscount | null,
     version: number,
   ) {
     super(id, version);
@@ -60,11 +66,12 @@ export class ListingPrices extends AggregateRoot {
     this.#seasonalPrices = seasonalPrices;
     this.#discounts = discounts;
     this.#extraGuests = extraGuests;
+    this.#lastMinute = lastMinute;
   }
 
-  /** The prices of a listing that has none set yet: its nightly price on every night, no discount and no extra guest fee. */
+  /** The prices of a listing that has none set yet: its nightly price on every night, and no discount, fee or last-minute discount. */
   static create({ listingId }: { listingId: string }): ListingPrices {
-    return new ListingPrices(Id.generate(), listingId, SeasonalPrices.unset(), Discounts.unset(), null, 0);
+    return new ListingPrices(Id.generate(), listingId, SeasonalPrices.unset(), Discounts.unset(), null, null, 0);
   }
 
   /** Rebuilds the prices from storage. It records nothing: a stored price is not a new fact. */
@@ -77,12 +84,18 @@ export class ListingPrices extends AggregateRoot {
       throw new Error(`Listing prices ${snapshot.id} hold an invalid extra guest fee`);
     }
 
+    const lastMinute = snapshot.lastMinute ? LastMinuteDiscount.create(snapshot.lastMinute) : null;
+    if (lastMinute && lastMinute.isFailure()) {
+      throw new Error(`Listing prices ${snapshot.id} hold an invalid last-minute discount`);
+    }
+
     return new ListingPrices(
       new Id(snapshot.id),
       snapshot.listingId,
       SeasonalPrices.fromNights(snapshot.seasonalPrices),
       discounts.data,
       extraGuests ? extraGuests.data : null,
+      lastMinute ? lastMinute.data : null,
       snapshot.version,
     );
   }
@@ -101,6 +114,10 @@ export class ListingPrices extends AggregateRoot {
 
   get extraGuests(): ExtraGuestFee | null {
     return this.#extraGuests;
+  }
+
+  get lastMinute(): LastMinuteDiscount | null {
+    return this.#lastMinute;
   }
 
   /**
@@ -156,6 +173,20 @@ export class ListingPrices extends AggregateRoot {
     return Result.ok();
   }
 
+  /**
+   * The host sets the last-minute discount, at any time until the listing is archived. A stay priced from now on takes it on
+   * the stays that start within its days; a quote or a booking given before keeps the discount it showed.
+   */
+  setLastMinuteDiscount(access: ListingAccess, discount: LastMinuteDiscount): IResult<undefined> {
+    const owned = this.ownedBy(access);
+    if (owned.isFailure()) return owned;
+    if (access.archived) return Result.fail(new ListingIsArchived());
+
+    this.#lastMinute = discount;
+    this.record(LastMinuteDiscountSetEvent.set({ listingId: this.#listingId }));
+    return Result.ok();
+  }
+
   toSnapshot(): ListingPricesSnapshot {
     return {
       id: this._id.value,
@@ -170,6 +201,9 @@ export class ListingPrices extends AggregateRoot {
             fromGuests: this.#extraGuests.fromGuests,
             perGuestPerNight: this.#extraGuests.perGuestPerNight,
           }
+        : null,
+      lastMinute: this.#lastMinute
+        ? { withinDays: this.#lastMinute.withinDays, percent: this.#lastMinute.percent }
         : null,
       version: this.version,
     };
