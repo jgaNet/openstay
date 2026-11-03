@@ -45,6 +45,31 @@ export function refundEntries(payment: Payment, providerRefundId: unknown, at: s
   ];
 }
 
+/**
+ * The line a dispute the provider said was lost adds, out of the host's money, at the moment the provider said so: the disputed amount,
+ * whether the host was paid for the booking or not (ADR 43). A payment with no host, or a dispute with no id or amount, has no line.
+ */
+export function disputeEntries(
+  payment: Payment,
+  providerDisputeId: unknown,
+  amount: unknown,
+  at: string,
+): StatementEntry[] {
+  if (payment.hostId === null || typeof providerDisputeId !== 'string') return [];
+  if (typeof amount !== 'number' || !Number.isInteger(amount) || amount <= 0) return [];
+
+  return [
+    {
+      fact: `dispute:${providerDisputeId}`,
+      hostId: payment.hostId,
+      at,
+      type: 'dispute',
+      bookingId: payment.bookingId,
+      amount: -amount,
+    },
+  ];
+}
+
 /** The line a payout the provider said paid adds, out of the host's money, at the moment the provider said so (ADR 39). */
 export function payoutEntries(payout: Payout, at: string): StatementEntry[] {
   const { hostId, bookingId, providerPayoutId, amount } = payout.toSnapshot();

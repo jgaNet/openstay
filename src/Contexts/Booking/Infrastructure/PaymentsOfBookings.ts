@@ -19,8 +19,10 @@ export class PaymentsOfBookings implements IPaymentStatus {
       fee: payment.fee,
       refunded: payment.refunded,
       verified: payment.verified,
+      disputed: payment.disputed,
     };
-    const withRefund = payment.refund === undefined ? view : { ...view, refund: payment.refund };
+    const withDispute = payment.dispute === undefined ? view : { ...view, dispute: payment.dispute };
+    const withRefund = payment.refund === undefined ? withDispute : { ...withDispute, refund: payment.refund };
     const withAction = payment.actionUrl === undefined ? withRefund : { ...withRefund, actionUrl: payment.actionUrl };
     return payment.dueBy === undefined ? withAction : { ...withAction, dueBy: payment.dueBy };
   }

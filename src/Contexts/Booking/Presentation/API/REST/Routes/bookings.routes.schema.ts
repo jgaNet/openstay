@@ -122,7 +122,7 @@ export const BookingSchema = {
     expiresAt: { type: 'string', description: 'Only a request waiting for its host has one' },
     payment: {
       type: ['object', 'null'],
-      required: ['status', 'amount', 'fee', 'verified'],
+      required: ['status', 'amount', 'fee', 'verified', 'disputed'],
       properties: {
         status: {
           type: 'string',
@@ -133,6 +133,23 @@ export const BookingSchema = {
         verified: {
           type: 'boolean',
           description: 'True only when the provider said the payment succeeded; a declared payment is never verified',
+        },
+        disputed: {
+          type: 'boolean',
+          description:
+            "True while the traveller's bank disputes the payment; the host's payout is held until the dispute closes",
+        },
+        dispute: {
+          type: 'object',
+          required: ['outcome'],
+          properties: {
+            outcome: {
+              type: 'string',
+              enum: ['won', 'lost'],
+              description: 'How the dispute closed: won lets the payout go ahead, lost takes the disputed amount back',
+            },
+          },
+          description: 'Only once a dispute on the payment has closed',
         },
         amount: { type: 'number', description: 'What the booking owes, in cents' },
         fee: { type: 'number', description: "The provider's fee for the payment, in cents; 0 until it is paid" },

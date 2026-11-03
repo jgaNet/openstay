@@ -2,6 +2,7 @@ import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDataba
 
 import {
   BookingRefundsView,
+  DisputeOutcome,
   PaymentStatus,
   PaymentView,
   RefundStatus,
@@ -19,6 +20,8 @@ type PaymentViewRow = {
   fee: number;
   action_url: string | null;
   due_by: string | null;
+  disputed: number;
+  dispute_outcome: DisputeOutcome | null;
 };
 
 type RefundViewRow = {
@@ -37,7 +40,7 @@ export class SqlitePaymentQueries implements IPaymentQueries {
   async findByBooking(bookingId: string): Promise<PaymentView | null> {
     const row = this.database.connection
       .prepare(
-        'SELECT id, booking_id, traveller_id, listing_id, status, amount, fee, action_url, due_by FROM payments WHERE booking_id = ?',
+        'SELECT id, booking_id, traveller_id, listing_id, status, amount, fee, action_url, due_by, disputed, dispute_outcome FROM payments WHERE booking_id = ?',
       )
       .get(bookingId) as PaymentViewRow | undefined;
     if (!row) return null;
@@ -53,8 +56,10 @@ export class SqlitePaymentQueries implements IPaymentQueries {
       refunded,
       // Only the provider's word verifies a payment: a payment declared directly is not (ADR 40).
       verified: row.status === 'paid',
+      disputed: row.disputed === 1,
     };
-    const withDueBy = row.due_by === null ? view : { ...view, dueBy: row.due_by };
+    const withDispute = row.dispute_outcome === null ? view : { ...view, dispute: { outcome: row.dispute_outcome } };
+    const withDueBy = row.due_by === null ? withDispute : { ...withDispute, dueBy: row.due_by };
     // The refund a cancellation or a lapse owes is the one a booking shows; a refund a host gave is not (ADR 35, ADR 36).
     const owedBack = refunds.find(refund => refund.by === null);
     const withRefund = owedBack

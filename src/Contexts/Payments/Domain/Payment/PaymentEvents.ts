@@ -1,4 +1,5 @@
 import { DomainEvent } from '@Architecture/Domain';
+import { DisputeOutcome } from './PaymentReadModels';
 
 /** A booking owes its total, and the payment for it is due until it is paid. One per booking (ADR 32). */
 export class PaymentDueEvent extends DomainEvent<{
@@ -85,4 +86,21 @@ export class PaymentSucceededEvent extends DomainEvent<{
   bookingId: string;
   amount: number;
   fee: number;
+}> {}
+
+/** The provider says the traveller's bank disputes the payment: its payout is held until the dispute closes (ADR 43). */
+export class DisputeOpenedEvent extends DomainEvent<{
+  paymentId: string;
+  bookingId: string;
+  disputeId: string;
+  amount: number;
+}> {}
+
+/** The provider says the dispute closed: `won` lets the payout go ahead, `lost` takes the disputed amount out of the host's money (ADR 43). */
+export class DisputeClosedEvent extends DomainEvent<{
+  paymentId: string;
+  bookingId: string;
+  disputeId: string;
+  outcome: DisputeOutcome;
+  amount: number;
 }> {}

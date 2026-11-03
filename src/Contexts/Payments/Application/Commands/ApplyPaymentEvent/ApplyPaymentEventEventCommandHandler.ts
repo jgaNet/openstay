@@ -6,6 +6,7 @@ import { IProviderEvents } from '@Contexts/Payments/Application/Ports/IProviderE
 import { IStatementLedger } from '@Contexts/Payments/Application/Ports/IStatementLedger';
 import { ITouristTaxLedger } from '@Contexts/Payments/Application/Ports/ITouristTaxLedger';
 import {
+  disputeEntries,
   paymentEntries,
   providerMoment,
   refundEntries,
@@ -25,6 +26,8 @@ const PAYMENT_EVENTS = [
   'payment.failed',
   'refund.succeeded',
   'refund.failed',
+  'dispute.created',
+  'dispute.closed',
 ];
 
 /**
@@ -34,7 +37,8 @@ const PAYMENT_EVENTS = [
  * nothing to move. The money a success or a refund confirms is taken down in the host's ledger, in the same transaction, at the
  * moment the provider gave (ADR 39). The event is recorded in the transaction that applies it, as every webhook is (ADR 29), so
  * that the provider's sending it again changes nothing. The tourist tax a paid booking carries is taken down in the same transaction, as
- * the money is (ADR 42).
+ * the money is (ADR 42). `dispute.created` holds the payment's payout (ADR 43); `dispute.closed` releases it when won, and takes the
+ * disputed amount out of the host's money when lost, in the same transaction as the outcome.
  */
 export class ApplyPaymentEventEventCommandHandler extends CommandHandler<ApplyPaymentEventEventCommandEvent> {
   constructor(
@@ -52,7 +56,9 @@ export class ApplyPaymentEventEventCommandHandler extends CommandHandler<ApplyPa
 
     const applied = payload.type.startsWith('refund.')
       ? await this.applyRefund(payload, context)
-      : await this.applyPayment(payload, context);
+      : payload.type.startsWith('dispute.')
+        ? await this.applyDispute(payload, context)
+        : await this.applyPayment(payload, context);
     if (applied.isFailure()) return applied;
 
     await this.events.record(payload.id);
@@ -79,6 +85,30 @@ export class ApplyPaymentEventEventCommandHandler extends CommandHandler<ApplyPa
     if (payload.type === 'refund.succeeded') {
       await this.ledger.record(refundEntries(payment, id, providerMoment(payload.created).toISOString()));
       await this.recordTax(payment);
+    }
+    return Result.ok();
+  }
+
+  /** A dispute is about the payment the provider took, which is the provider's id of it, not the booking's reference (ADR 43). */
+  private async applyDispute(payload: ProviderEvent, context: ExecutionContext): Promise<IResult<unknown>> {
+    const { id, payment: providerPaymentId, amount, outcome } = payload.data;
+    if (typeof providerPaymentId !== 'string') return Result.ok();
+
+    const payment = await this.payments.findByProviderPaymentId(providerPaymentId);
+    if (!payment) return Result.ok();
+
+    if (payload.type === 'dispute.created') {
+      const opened = payment.openDispute({ id, amount });
+      if (opened.isFailure()) return opened;
+    } else {
+      const closed = payment.closeDispute({ id, amount, outcome });
+      if (closed.isFailure()) return closed;
+    }
+    const saved = await this.payments.save(payment);
+    if (saved.isFailure()) return saved;
+    this.publishDomainEvents(payment, context);
+    if (payload.type === 'dispute.closed' && outcome === 'lost') {
+      await this.ledger.record(disputeEntries(payment, id, amount, providerMoment(payload.created).toISOString()));
     }
     return Result.ok();
   }

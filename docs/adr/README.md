@@ -46,6 +46,7 @@ why, what it costs, and when to revisit it.
 | [40](0040-a-host-declares-a-payment-paid-directly-and-it-is-never-verified.md) | A host declares a payment paid directly: a state of the payment that is never verified, that the provider never moves, that stops the lapse and gives no payout |
 | [41](0041-an-administrator-reconciles-the-provider-with-the-ledger-and-accounts-decides-who-may.md) | An administrator reconciles a day of the provider's transactions with the ledger, matched by type and booking; Accounts decides who an administrator is, from ADMIN_EMAILS, and Payments asks through a port it owns |
 | [42](0042-a-host-reads-the-tourist-tax-collected-per-city-from-a-ledger-the-booking-events-carry.md) | A host reads the tourist tax collected per city and month from a ledger the booking events carry the tax into: the tax is counted once the provider confirms the payment, refunded tax first, and read by check-in month |
+| [43](0043-a-disputed-payment-holds-the-host-s-payout-and-a-lost-dispute-takes-its-amount-from-the-statement.md) | A disputed payment reads disputed and holds its host's payout until the dispute closes; a lost dispute takes the disputed amount out of the host's statement, and the payment reads the outcome |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

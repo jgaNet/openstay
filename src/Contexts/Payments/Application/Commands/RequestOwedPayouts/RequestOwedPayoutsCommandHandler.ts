@@ -18,7 +18,8 @@ export const PAYOUT_BATCH = 20;
  * booking's failed payouts are counted first: the new one is numbered after them, so it is asked under its own key. Then each payout
  * owed is asked of the provider, to the host's account, under its key for this asking, with the booking as the reference: the
  * provider's answer is checked by the payout, and recorded in the same transaction. A refusal or a silence leaves the payout owed, and
- * the next run asks again; one payout's failure does not stop the others.
+ * the next run asks again; one payout's failure does not stop the others. A payment disputed, or whose dispute was lost, is left out of both
+ * steps: its payout is held (ADR 43).
  */
 export class RequestOwedPayoutsCommandHandler extends CommandHandler<RequestOwedPayoutsCommandEvent> {
   constructor(

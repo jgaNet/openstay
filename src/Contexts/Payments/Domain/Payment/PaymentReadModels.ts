@@ -13,6 +13,12 @@ export type PaymentStatus = 'due' | 'pending' | 'requires_action' | 'paid' | 'de
 export type RefundStatus = 'owed' | 'pending' | 'refunded';
 
 /**
+ * How a dispute the traveller's bank opened ended: `won` lets the payout go ahead, `lost` takes the disputed amount out of the host's
+ * money (ADR 43).
+ */
+export type DisputeOutcome = 'won' | 'lost';
+
+/**
  * A booking's payment as a screen reads it: the amount the booking owes, the status, and the fee the provider took (0 until paid).
  * `actionUrl` is the page the traveller acts on, present only while the payment requires the traveller's action.
  */
@@ -31,6 +37,10 @@ export interface PaymentView {
   refund?: { amount: number; status: RefundStatus };
   /** True only when the provider said the payment succeeded: a payment declared directly is never verified (ADR 40). */
   verified: boolean;
+  /** True while the traveller's bank disputes the payment: its payout is held until the dispute closes (ADR 43). */
+  disputed: boolean;
+  /** How the last dispute closed, once one has; absent while none has, or while one is open (ADR 43). */
+  dispute?: { outcome: DisputeOutcome };
 }
 
 /**

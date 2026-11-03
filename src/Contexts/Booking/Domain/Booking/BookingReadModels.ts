@@ -114,4 +114,8 @@ export interface PaymentStatusView {
   refund?: { amount: number; status: RefundStatus };
   /** True only when the provider said the payment succeeded: a payment the host declared paid directly is never verified (ADR 40). */
   verified: boolean;
+  /** True while the traveller's bank disputes the payment: its payout is held until the dispute closes (ADR 43). */
+  disputed: boolean;
+  /** How the payment's dispute closed, once it has closed; absent while it is open or none has been (ADR 43). */
+  dispute?: { outcome: 'won' | 'lost' };
 }

@@ -18,7 +18,7 @@ export const GetMyStatementResSchema = {
           required: ['at', 'type', 'bookingId', 'amount'],
           properties: {
             at: { type: 'string' },
-            type: { type: 'string', enum: ['charge', 'fee', 'refund', 'payout'] },
+            type: { type: 'string', enum: ['charge', 'fee', 'refund', 'payout', 'dispute'] },
             bookingId: { type: 'string' },
             amount: { type: 'number' },
           },

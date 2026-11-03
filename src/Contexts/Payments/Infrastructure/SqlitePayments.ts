@@ -2,7 +2,7 @@ import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Dom
 import { SqliteDatabase } from '@Architecture/Infrastructure/Sqlite/SqliteDatabase';
 
 import { Payment, PaymentRefund, PaymentSnapshot } from '@Contexts/Payments/Domain/Payment/Payment';
-import { PaymentStatus, RefundStatus } from '@Contexts/Payments/Domain/Payment/PaymentReadModels';
+import { DisputeOutcome, PaymentStatus, RefundStatus } from '@Contexts/Payments/Domain/Payment/PaymentReadModels';
 import { IPaymentRepository } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentRepository';
 
 /**
@@ -28,8 +28,8 @@ export const PAYMENTS_SCHEMA = `
 /**
  * The columns that came after the first payments, each added once to a database that has not got it: a payment made before one
  * has none of it. `action_url` came with strong authentication (ADR 33); the deadline, the lapse and the first refund with ADR 34;
- * the cancellation's refund amount with ADR 35; the listing with ADR 36. The refund_* columns hold one refund per payment: they are
- * read once, to move that refund into payment_refunds, and written no more.
+ * the cancellation's refund amount with ADR 35; the listing with ADR 36; the dispute with ADR 43. The refund_* columns hold one refund
+ * per payment: they are read once, to move that refund into payment_refunds, and written no more.
  */
 const LATER_COLUMNS: [string, string][] = [
   ['action_url', 'ALTER TABLE payments ADD COLUMN action_url TEXT;'],
@@ -45,6 +45,9 @@ const LATER_COLUMNS: [string, string][] = [
   ['check_in', 'ALTER TABLE payments ADD COLUMN check_in TEXT;'],
   ['city', 'ALTER TABLE payments ADD COLUMN city TEXT;'],
   ['tourist_tax', 'ALTER TABLE payments ADD COLUMN tourist_tax INTEGER NOT NULL DEFAULT 0;'],
+  ['disputed', 'ALTER TABLE payments ADD COLUMN disputed INTEGER NOT NULL DEFAULT 0;'],
+  ['dispute_id', 'ALTER TABLE payments ADD COLUMN dispute_id TEXT;'],
+  ['dispute_outcome', 'ALTER TABLE payments ADD COLUMN dispute_outcome TEXT;'],
 ];
 
 /**
@@ -100,6 +103,9 @@ type PaymentRow = {
   due_by: string | null;
   lapsed: number;
   cancelled_refund: number;
+  disputed: number;
+  dispute_id: string | null;
+  dispute_outcome: DisputeOutcome | null;
   version: number;
 };
 
@@ -155,6 +161,7 @@ export class SqlitePayments implements IPaymentRepository {
            JOIN payout_accounts a ON a.host_id = p.host_id AND a.status = 'enabled'
           WHERE p.status = 'paid'
             AND p.check_in IS NOT NULL AND p.check_in <= ?
+            AND p.disputed = 0 AND COALESCE(p.dispute_outcome, '') <> 'lost'
             AND NOT EXISTS (SELECT 1 FROM payouts o WHERE o.booking_id = p.booking_id AND o.status <> 'failed')
             AND p.amount - p.fee - COALESCE((SELECT SUM(r.amount) FROM payment_refunds r WHERE r.payment_id = p.id), 0) > 0
           ORDER BY p.seq ASC
@@ -184,7 +191,7 @@ export class SqlitePayments implements IPaymentRepository {
       if (payment.version === 0) {
         this.database.connection
           .prepare(
-            'INSERT INTO payments (id, booking_id, traveller_id, listing_id, host_id, check_in, city, tourist_tax, amount, status, attempt, provider_payment_id, pay_url, action_url, fee, due_by, lapsed, cancelled_refund, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
+            'INSERT INTO payments (id, booking_id, traveller_id, listing_id, host_id, check_in, city, tourist_tax, amount, status, attempt, provider_payment_id, pay_url, action_url, fee, due_by, lapsed, cancelled_refund, disputed, dispute_id, dispute_outcome, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
           )
           .run(
             s.id,
@@ -205,6 +212,9 @@ export class SqlitePayments implements IPaymentRepository {
             s.dueBy,
             s.lapsed ? 1 : 0,
             s.cancelledRefund,
+            s.disputed ? 1 : 0,
+            s.disputeId,
+            s.disputeOutcome,
           );
         this.#saveRefunds(s);
         return Result.ok();
@@ -214,7 +224,8 @@ export class SqlitePayments implements IPaymentRepository {
         .prepare(
           `UPDATE payments
               SET amount = ?, status = ?, attempt = ?, provider_payment_id = ?, pay_url = ?, action_url = ?, fee = ?,
-                  due_by = ?, lapsed = ?, cancelled_refund = ?, check_in = ?, tourist_tax = ?, version = ?
+                  due_by = ?, lapsed = ?, cancelled_refund = ?, check_in = ?, tourist_tax = ?,
+                  disputed = ?, dispute_id = ?, dispute_outcome = ?, version = ?
             WHERE id = ? AND version = ?`,
         )
         .run(
@@ -230,6 +241,9 @@ export class SqlitePayments implements IPaymentRepository {
           s.cancelledRefund,
           s.checkIn,
           s.touristTax,
+          s.disputed ? 1 : 0,
+          s.disputeId,
+          s.disputeOutcome,
           payment.version + 1,
           s.id,
           payment.version,
@@ -313,6 +327,9 @@ function toSnapshot(row: PaymentRow, refunds: PaymentRefund[]): PaymentSnapshot 
     lapsed: row.lapsed === 1,
     refunds,
     cancelledRefund: row.cancelled_refund,
+    disputed: row.disputed === 1,
+    disputeId: row.dispute_id,
+    disputeOutcome: row.dispute_outcome,
     version: row.version,
   };
 }

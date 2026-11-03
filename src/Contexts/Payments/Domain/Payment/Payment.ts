@@ -1,6 +1,8 @@
 import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 
 import {
+  DisputeClosedEvent,
+  DisputeOpenedEvent,
   PaymentDeclaredEvent,
   PaymentDueEvent,
   PaymentFailedEvent,
@@ -14,6 +16,7 @@ import {
 } from './PaymentEvents';
 import {
   InvalidPaymentAmount,
+  InvalidProviderDispute,
   InvalidProviderPayment,
   InvalidProviderRefund,
   InvalidRefundAmount,
@@ -25,7 +28,7 @@ import {
   PaymentNotPaid,
   RefundExceedsPaid,
 } from './PaymentExceptions';
-import { PaymentStatus, RefundStatus } from './PaymentReadModels';
+import { DisputeOutcome, PaymentStatus, RefundStatus } from './PaymentReadModels';
 
 /** The longest reason a host gives for a refund, in characters (ADR 36). */
 export const MAX_REFUND_REASON = 200;
@@ -83,6 +86,12 @@ export interface PaymentSnapshot {
    * succeeds (ADR 35). 0 otherwise.
    */
   cancelledRefund: number;
+  /** Whether the traveller's bank disputes the payment now: its payout is held while it does (ADR 43). */
+  disputed: boolean;
+  /** The provider's id of the payment's dispute, open or closed; null while it has none (ADR 43). */
+  disputeId: string | null;
+  /** How the dispute closed, once it has; null while it is open, or while there is none (ADR 43). */
+  disputeOutcome: DisputeOutcome | null;
   version: number;
 }
 
@@ -113,6 +122,9 @@ export class Payment extends AggregateRoot {
   #lapsed: boolean;
   #refunds: PaymentRefund[];
   #cancelledRefund: number;
+  #disputed: boolean;
+  #disputeId: string | null;
+  #disputeOutcome: DisputeOutcome | null;
 
   private constructor(id: Id, fields: Omit<PaymentSnapshot, 'id' | 'version'>, version: number) {
     super(id, version);
@@ -134,6 +146,9 @@ export class Payment extends AggregateRoot {
     this.#lapsed = fields.lapsed;
     this.#refunds = fields.refunds.map(refund => ({ ...refund }));
     this.#cancelledRefund = fields.cancelledRefund;
+    this.#disputed = fields.disputed;
+    this.#disputeId = fields.disputeId;
+    this.#disputeOutcome = fields.disputeOutcome;
   }
 
   /**
@@ -184,6 +199,9 @@ export class Payment extends AggregateRoot {
         lapsed: false,
         refunds: [],
         cancelledRefund: 0,
+        disputed: false,
+        disputeId: null,
+        disputeOutcome: null,
       },
       0,
     );
@@ -512,6 +530,74 @@ export class Payment extends AggregateRoot {
   }
 
   /**
+   * The provider says the traveller's bank disputes the paid payment (ADR 43): the payment reads disputed, and its payout is held until
+   * the dispute closes. A dispute already known is nothing new, open or closed. A dispute on a payment not paid, or with an id or an
+   * amount that is not a whole number of cents above zero, is refused. Records `DisputeOpened`.
+   */
+  openDispute(dispute: { id: unknown; amount: unknown }): IResult<undefined> {
+    if (typeof dispute.id !== 'string' || dispute.id.trim() === '') {
+      return Result.fail(new InvalidProviderDispute('no dispute id'));
+    }
+    if (this.#disputeId === dispute.id) return Result.ok();
+    if (this.#status !== 'paid')
+      return Result.fail(new InvalidProviderDispute('a dispute on a payment that is not paid'));
+    if (!isWholeAmount(dispute.amount) || dispute.amount <= 0 || dispute.amount > this.#amount) {
+      return Result.fail(new InvalidProviderDispute('an amount that is not a part of the payment'));
+    }
+
+    this.#disputed = true;
+    this.#disputeId = dispute.id;
+    this.#disputeOutcome = null;
+    this.record(
+      DisputeOpenedEvent.set({
+        paymentId: this._id.value,
+        bookingId: this.#bookingId,
+        disputeId: dispute.id,
+        amount: dispute.amount,
+      }),
+    );
+    return Result.ok();
+  }
+
+  /**
+   * The provider says the dispute closed, `won` or `lost` (ADR 43). A dispute that closed is nothing new. One whose opening was never
+   * seen (the provider's events arrived out of order) is opened and closed in turn, so that it is never lost. The outcome is refused
+   * if it is neither `won` nor `lost`, and so is an amount that is not a whole number of cents above zero. Records `DisputeOpened`
+   * when it had to open the dispute first, and `DisputeClosed`.
+   */
+  closeDispute(dispute: { id: unknown; amount: unknown; outcome: unknown }): IResult<undefined> {
+    if (dispute.outcome !== 'won' && dispute.outcome !== 'lost') {
+      return Result.fail(new InvalidProviderDispute('an outcome that is neither won nor lost'));
+    }
+    if (typeof dispute.id !== 'string' || dispute.id.trim() === '') {
+      return Result.fail(new InvalidProviderDispute('no dispute id'));
+    }
+    if (!isWholeAmount(dispute.amount) || dispute.amount <= 0 || dispute.amount > this.#amount) {
+      return Result.fail(new InvalidProviderDispute('an amount that is not a part of the payment'));
+    }
+
+    if (this.#disputeId !== dispute.id) {
+      const opened = this.openDispute({ id: dispute.id, amount: dispute.amount });
+      if (opened.isFailure()) return opened;
+    } else if (!this.#disputed) {
+      return Result.ok();
+    }
+
+    this.#disputed = false;
+    this.#disputeOutcome = dispute.outcome;
+    this.record(
+      DisputeClosedEvent.set({
+        paymentId: this._id.value,
+        bookingId: this.#bookingId,
+        disputeId: dispute.id,
+        outcome: dispute.outcome,
+        amount: dispute.amount,
+      }),
+    );
+    return Result.ok();
+  }
+
+  /**
    * The host says the booking was paid directly, outside OpenStay (ADR 40). Only a due payment is declared: one under way, paid or
    * lapsed is refused, and one already declared is nothing new. A declared payment is never verified, and the provider never moves it.
    * Records `PaymentDeclared`.
@@ -593,6 +679,7 @@ export class Payment extends AggregateRoot {
   hostPayoutOn(day: string): number {
     if (this.#status !== 'paid' || this.#hostId === null || this.#checkIn === null) return 0;
     if (this.#checkIn > day) return 0;
+    if (this.payoutHeld) return 0;
 
     const refunded = this.#refunds.reduce((sum, refund) => sum + refund.amount, 0);
     return Math.max(0, this.#amount - this.#fee - refunded);
@@ -600,6 +687,24 @@ export class Payment extends AggregateRoot {
 
   get amount(): number {
     return this.#amount;
+  }
+
+  /** Whether the traveller's bank disputes the payment now: true from `dispute.created` until `dispute.closed` (ADR 43). */
+  get disputed(): boolean {
+    return this.#disputed;
+  }
+
+  /** How the payment's dispute closed, or null while it is open or none has been (ADR 43). */
+  get disputeOutcome(): DisputeOutcome | null {
+    return this.#disputeOutcome;
+  }
+
+  /**
+   * Whether the host's payout is held for this payment: a dispute is open, or was lost, so that the host is paid nothing more for it.
+   * A payout the sweep has not asked for yet is not asked while this holds (ADR 43).
+   */
+  get payoutHeld(): boolean {
+    return this.#disputed || this.#disputeOutcome === 'lost';
   }
 
   get status(): PaymentStatus {
@@ -723,6 +828,9 @@ export class Payment extends AggregateRoot {
       lapsed: this.#lapsed,
       refunds: this.refunds,
       cancelledRefund: this.#cancelledRefund,
+      disputed: this.#disputed,
+      disputeId: this.#disputeId,
+      disputeOutcome: this.#disputeOutcome,
       version: this.version,
     };
   }

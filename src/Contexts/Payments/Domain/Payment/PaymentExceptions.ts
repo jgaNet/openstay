@@ -124,3 +124,15 @@ export class RefundExceedsPaid extends Exception {
     });
   }
 }
+
+/** The provider's dispute is not one a payment can take: an id, an amount or an outcome it does not give, or a payment not paid (ADR 43). */
+export class InvalidProviderDispute extends Exception {
+  constructor(reason: string) {
+    super({
+      service: 'Payments',
+      type: 'InvalidProviderDispute',
+      message: 'The provider said a dispute this payment cannot take',
+      context: { reason },
+    });
+  }
+}

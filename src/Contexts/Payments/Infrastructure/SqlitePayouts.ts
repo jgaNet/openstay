@@ -63,7 +63,12 @@ export class SqlitePayouts implements IPayoutRepository {
 
   async findOwed(limit: number): Promise<Payout[]> {
     const rows = this.database.connection
-      .prepare("SELECT * FROM payouts WHERE status = 'owed' ORDER BY seq ASC LIMIT ?")
+      .prepare(
+        `SELECT o.* FROM payouts o
+           JOIN payments p ON p.booking_id = o.booking_id
+          WHERE o.status = 'owed' AND p.disputed = 0 AND COALESCE(p.dispute_outcome, '') <> 'lost'
+          ORDER BY o.seq ASC LIMIT ?`,
+      )
       .all(limit) as PayoutRow[];
     return rows.map(row => Payout.fromSnapshot(toSnapshot(row)));
   }

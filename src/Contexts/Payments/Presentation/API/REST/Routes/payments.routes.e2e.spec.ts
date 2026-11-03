@@ -180,6 +180,7 @@ describe('Paying a booking', () => {
       dueBy: expect.any(String),
       refunded: 0,
       verified: false,
+      disputed: false,
     });
     expect(due.total).toBeGreaterThan(0);
 
@@ -204,6 +205,7 @@ describe('Paying a booking', () => {
       dueBy: expect.any(String),
       refunded: 0,
       verified: false,
+      disputed: false,
     });
 
     const moved = await command(
@@ -231,6 +233,7 @@ describe('Paying a booking', () => {
       dueBy: expect.any(String),
       refunded: 0,
       verified: true,
+      disputed: false,
     });
 
     expect(
@@ -248,6 +251,7 @@ describe('Paying a booking', () => {
       dueBy: expect.any(String),
       refunded: 0,
       verified: true,
+      disputed: false,
     });
 
     expect((await command('POST', `/bookings/${bookingId}/pay`, undefined, traveller)).status).not.toBe('SUCCESS');
@@ -325,6 +329,7 @@ describe('Paying a booking', () => {
       dueBy: expect.any(String),
       refunded: 0,
       verified: false,
+      disputed: false,
     });
 
     expect(
@@ -350,6 +355,7 @@ describe('Paying a booking', () => {
       dueBy: expect.any(String),
       refunded: 0,
       verified: false,
+      disputed: false,
     });
 
     const again = (await command('POST', `/bookings/${bookingId}/pay`, undefined, traveller)).result!;
@@ -383,6 +389,7 @@ describe('Paying a booking', () => {
       dueBy: expect.any(String),
       refunded: 0,
       verified: true,
+      disputed: false,
     });
   });
 
@@ -403,6 +410,7 @@ describe('Paying a booking', () => {
       dueBy: expect.any(String),
       refunded: 0,
       verified: false,
+      disputed: false,
     });
   });
 
@@ -430,6 +438,7 @@ describe('Paying a booking', () => {
       dueBy: expect.any(String),
       refunded: 0,
       verified: false,
+      disputed: false,
     });
   });
 });
@@ -487,6 +496,7 @@ describe('Webhooks, as they come', () => {
       dueBy: expect.any(String),
       refunded: 0,
       verified: false,
+      disputed: false,
     });
     expect((await command('POST', `/bookings/${bookingId}/pay`, undefined, traveller)).result).toEqual(next);
   });
@@ -511,6 +521,7 @@ describe('Webhooks, as they come', () => {
       dueBy: expect.any(String),
       refunded: 0,
       verified: true,
+      disputed: false,
     });
   });
 
@@ -556,6 +567,7 @@ describe('Webhooks, as they come', () => {
       dueBy: expect.any(String),
       refunded: 0,
       verified: true,
+      disputed: false,
     });
     expect(after.status).toBe('confirmed');
   });
@@ -587,6 +599,7 @@ describe('Webhooks, as they come', () => {
       dueBy: expect.any(String),
       refunded: 0,
       verified: false,
+      disputed: false,
     });
   });
 
@@ -614,6 +627,7 @@ describe('Webhooks, as they come', () => {
       dueBy: expect.any(String),
       refunded: 0,
       verified: false,
+      disputed: false,
     });
   });
 });
