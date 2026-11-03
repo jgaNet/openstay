@@ -1,6 +1,6 @@
 import { BookingPayment } from '@Contexts/Booking/Application/ReadModel/BookingPayment';
 import { BookingStatus, Cancellation, Refund, statusShownAt } from '@Contexts/Booking/Domain/Booking/Booking';
-import { HouseRules, QuoteLine } from '@Contexts/Booking/Domain/Quote/Quote';
+import { HouseRules, QuotedNight, QuoteLine } from '@Contexts/Booking/Domain/Quote/Quote';
 
 /**
  * A booking as the traveller and the host read it: its stay, its lines, its total, its policy and its status. `expiresAt`
@@ -17,6 +17,8 @@ export interface BookingReadModel {
   guests: number;
   lines: QuoteLine[];
   total: number;
+  /** The price of each night of the stay, before any discount: the quote's, or the new stay's after a change of dates (feature 44). */
+  nightlyPrices: QuotedNight[];
   cancellationPolicy: string;
   houseRules: HouseRules;
   status: BookingStatus;

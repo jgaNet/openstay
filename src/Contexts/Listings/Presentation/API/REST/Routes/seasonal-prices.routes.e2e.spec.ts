@@ -213,6 +213,12 @@ describe('seasonal prices', () => {
     expect(first.status).toBe('SUCCESS');
     const quote = await (await call('GET', `/quotes/${first.result}`, undefined, traveller)).json();
     expect(quote.lines[0]).toEqual({ label: 'Nights', for: 'host', amount: 12000 + 30000 + 12000 });
+    // Each night is shown at its own price, in date order, before any discount (feature 44).
+    expect(quote.nightlyPrices).toEqual([
+      { date: '2099-10-01', price: 12000 },
+      { date: '2099-10-02', price: 30000 },
+      { date: '2099-10-03', price: 12000 },
+    ]);
 
     await command(
       'POST',
@@ -222,6 +228,7 @@ describe('seasonal prices', () => {
     );
     const again = await (await call('GET', `/quotes/${first.result}`, undefined, traveller)).json();
     expect(again.lines[0].amount).toBe(54000);
+    expect(again.nightlyPrices).toEqual(quote.nightlyPrices);
 
     const second = await command(
       'POST',
@@ -231,6 +238,7 @@ describe('seasonal prices', () => {
     );
     const fresh = await (await call('GET', `/quotes/${second.result}`, undefined, traveller)).json();
     expect(fresh.lines[0].amount).toBe(150000);
+    expect(fresh.nightlyPrices.map((night: { price: number }) => night.price)).toEqual([50000, 50000, 50000]);
   });
 
   it('leave the highest-price filter of a search on the nightly price', async () => {

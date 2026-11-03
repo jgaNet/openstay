@@ -59,6 +59,17 @@ const HistoryEntrySchema = {
   },
 } as const;
 
+const NightlyPriceSchema = {
+  type: 'object',
+  description:
+    'The price of one night of the stay, in cents, before any discount; the prices add up to the nights line (feature 44)',
+  required: ['date', 'price'],
+  properties: {
+    date: { type: 'string' },
+    price: { type: 'number' },
+  },
+} as const;
+
 const HouseRulesSchema = {
   type: 'object',
   description: 'The house rules the quote showed when this booking was made, kept as they were',
@@ -84,6 +95,7 @@ export const BookingSchema = {
     'guests',
     'lines',
     'total',
+    'nightlyPrices',
     'cancellationPolicy',
     'houseRules',
     'status',
@@ -98,6 +110,7 @@ export const BookingSchema = {
     guests: { type: 'number' },
     lines: { type: 'array', items: BookingLineSchema },
     total: { type: 'number' },
+    nightlyPrices: { type: 'array', items: NightlyPriceSchema },
     cancellationPolicy: { type: 'string' },
     houseRules: HouseRulesSchema,
     status: { type: 'string' },

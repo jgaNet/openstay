@@ -17,7 +17,7 @@ import {
   StatusChange,
 } from '@Contexts/Booking/Domain/Booking/Booking';
 import { CancelledBy } from '@Contexts/Booking/Domain/Booking/Refund';
-import { DEFAULT_HOUSE_RULES, HouseRules, QuoteLine } from '@Contexts/Booking/Domain/Quote/Quote';
+import { DEFAULT_HOUSE_RULES, HouseRules, QuotedNight, QuoteLine } from '@Contexts/Booking/Domain/Quote/Quote';
 
 type BookingRow = {
   id: string;
@@ -31,6 +31,7 @@ type BookingRow = {
   nights: number;
   lines: string;
   total: number;
+  nightly_prices: string;
   cancellation_policy: string;
   house_rules: string;
   status: BookingStatus;
@@ -63,7 +64,7 @@ type ConditionsRow = {
 
 const COLUMNS = `id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, nights, lines, total,
   cancellation_policy, status, expires_at, cancelled_by, cancelled_at, refundable, refund_owed, idempotency_key,
-  created_at, version, house_rules, paid, payment_due_by`;
+  created_at, version, house_rules, paid, payment_due_by, nightly_prices`;
 
 /**
  * The bookings in the application's database: one row per booking, saved over the version it was read at (ADR 8), and one row per
@@ -141,6 +142,8 @@ export class PostgresBookings implements IBookings, IBookingQueries {
       'ALTER TABLE booking.bookings ADD COLUMN IF NOT EXISTS paid INTEGER NOT NULL DEFAULT 0',
       // A booking made before its payment had a deadline has none, and is never lapsed for it (ADR 34).
       'ALTER TABLE booking.bookings ADD COLUMN IF NOT EXISTS payment_due_by TEXT',
+      // A booking made before each night's price was kept has none: it reads with no nights, as it was made (feature 44).
+      "ALTER TABLE booking.bookings ADD COLUMN IF NOT EXISTS nightly_prices TEXT NOT NULL DEFAULT '[]'",
 
       // A booking made before its history was kept has no history: it gets one entry, the state it is in now, so that its history
       // starts from there (ADR 10). The time is the one the database knows: a cancellation's, or else the creation's; who acted is the
@@ -196,7 +199,7 @@ export class PostgresBookings implements IBookings, IBookingQueries {
     if (s.version === 0) {
       // The traveller's key was used by another request that committed first: that is a lost race, not a crash.
       const inserted = await this.database.query(
-        `INSERT INTO booking.bookings (${COLUMNS}) VALUES (${numbered(24)}) ON CONFLICT DO NOTHING`,
+        `INSERT INTO booking.bookings (${COLUMNS}) VALUES (${numbered(25)}) ON CONFLICT DO NOTHING`,
         [
           s.id,
           s.quoteId,
@@ -222,6 +225,7 @@ export class PostgresBookings implements IBookings, IBookingQueries {
           JSON.stringify(s.houseRules),
           s.paid ? 1 : 0,
           s.paymentDueBy,
+          JSON.stringify(s.nightlyPrices),
         ],
       );
       if (inserted.rowCount === 0) {
@@ -230,8 +234,9 @@ export class PostgresBookings implements IBookings, IBookingQueries {
     } else {
       const updated = await this.database.query(
         `UPDATE booking.bookings SET check_in = $1, check_out = $2, nights = $3, lines = $4, total = $5, status = $6, expires_at = $7,
-          cancelled_by = $8, cancelled_at = $9, refundable = $10, refund_owed = $11, paid = $12, payment_due_by = $13, version = $14
-         WHERE id = $15 AND version = $16`,
+          cancelled_by = $8, cancelled_at = $9, refundable = $10, refund_owed = $11, paid = $12, payment_due_by = $13,
+          nightly_prices = $14, version = $15
+         WHERE id = $16 AND version = $17`,
         [
           s.checkIn,
           s.checkOut,
@@ -246,6 +251,7 @@ export class PostgresBookings implements IBookings, IBookingQueries {
           s.refundOwed ? 1 : 0,
           s.paid ? 1 : 0,
           s.paymentDueBy,
+          JSON.stringify(s.nightlyPrices),
           s.version + 1,
           s.id,
           s.version,
@@ -418,6 +424,7 @@ function toSnapshot(row: BookingRow): BookingSnapshot {
     nights: row.nights,
     lines: JSON.parse(row.lines) as QuoteLine[],
     total: row.total,
+    nightlyPrices: JSON.parse(row.nightly_prices) as QuotedNight[],
     cancellationPolicy: row.cancellation_policy,
     houseRules: JSON.parse(row.house_rules) as HouseRules,
     status: row.status,
@@ -447,6 +454,7 @@ function toReadModel(row: BookingRow): BookingReadModel {
     guests: row.guests,
     lines: JSON.parse(row.lines) as QuoteLine[],
     total: row.total,
+    nightlyPrices: JSON.parse(row.nightly_prices) as QuotedNight[],
     cancellationPolicy: row.cancellation_policy,
     houseRules: JSON.parse(row.house_rules) as HouseRules,
     status: row.status,

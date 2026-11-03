@@ -4,7 +4,14 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/PostgreSQL/Postgr
 import { IQuoteQueries } from '@Contexts/Booking/Application/Ports/IQuoteQueries';
 import { IQuotes } from '@Contexts/Booking/Application/Ports/IQuotes';
 import { QuoteReadModel } from '@Contexts/Booking/Application/ReadModel/QuoteReadModel';
-import { DEFAULT_HOUSE_RULES, HouseRules, Quote, QuoteLine, QuoteSnapshot } from '@Contexts/Booking/Domain/Quote/Quote';
+import {
+  DEFAULT_HOUSE_RULES,
+  HouseRules,
+  Quote,
+  QuotedNight,
+  QuoteLine,
+  QuoteSnapshot,
+} from '@Contexts/Booking/Domain/Quote/Quote';
 
 type QuoteRow = {
   id: string;
@@ -16,6 +23,7 @@ type QuoteRow = {
   nights: number;
   lines: string;
   total: number;
+  nightly_prices: string;
   cancellation_policy: string;
   house_rules: string;
   created_at: string;
@@ -24,7 +32,7 @@ type QuoteRow = {
 };
 
 const COLUMNS = `id, traveller_id, listing_id, check_in, check_out, guests, nights, lines, total,
-  cancellation_policy, house_rules, created_at, valid_until, promotion_code`;
+  nightly_prices, cancellation_policy, house_rules, created_at, valid_until, promotion_code`;
 
 /**
  * The quotes in the application's database: one row per quote, written once. Its lines are kept as they were given, so a
@@ -55,6 +63,8 @@ export class PostgresQuotes implements IQuotes, IQuoteQueries {
       `ALTER TABLE booking.quotes ADD COLUMN IF NOT EXISTS house_rules TEXT NOT NULL DEFAULT '${JSON.stringify(DEFAULT_HOUSE_RULES)}'`,
       // A quote made before promotion codes applied none (feature 43).
       'ALTER TABLE booking.quotes ADD COLUMN IF NOT EXISTS promotion_code TEXT',
+      // A quote made before each night's price was kept has none: it reads with no nights, as it was frozen (feature 44).
+      "ALTER TABLE booking.quotes ADD COLUMN IF NOT EXISTS nightly_prices TEXT NOT NULL DEFAULT '[]'",
     );
   }
 
@@ -62,8 +72,8 @@ export class PostgresQuotes implements IQuotes, IQuoteQueries {
     const s = quote.toSnapshot();
     await this.database.query(
       `INSERT INTO booking.quotes (id, traveller_id, listing_id, check_in, check_out, guests, nights, lines, total,
-         cancellation_policy, house_rules, created_at, valid_until, promotion_code)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+         cancellation_policy, house_rules, created_at, valid_until, promotion_code, nightly_prices)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
       [
         s.id,
         s.travellerId,
@@ -79,6 +89,7 @@ export class PostgresQuotes implements IQuotes, IQuoteQueries {
         s.createdAt,
         s.validUntil,
         s.code,
+        JSON.stringify(s.nightlyPrices),
       ],
     );
     return Result.ok();
@@ -120,6 +131,7 @@ function toReadModel(row: QuoteRow): QuoteReadModel {
     nights: row.nights,
     lines: JSON.parse(row.lines) as QuoteLine[],
     total: row.total,
+    nightlyPrices: JSON.parse(row.nightly_prices) as QuotedNight[],
     cancellationPolicy: row.cancellation_policy,
     houseRules: JSON.parse(row.house_rules) as HouseRules,
     validUntil: row.valid_until,
@@ -138,6 +150,7 @@ function toSnapshot(row: QuoteRow): QuoteSnapshot {
     nights: row.nights,
     lines: JSON.parse(row.lines) as QuoteLine[],
     total: row.total,
+    nightlyPrices: JSON.parse(row.nightly_prices) as QuotedNight[],
     cancellationPolicy: row.cancellation_policy,
     houseRules: JSON.parse(row.house_rules) as HouseRules,
     createdAt: row.created_at,

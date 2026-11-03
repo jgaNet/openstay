@@ -137,6 +137,7 @@ describe('a booking', () => {
       guests: 2,
       lines: quote.lines,
       total: quote.total,
+      nightlyPrices: quote.nightlyPrices,
       cancellationPolicy: 'moderate',
       houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
       status: 'confirmed',

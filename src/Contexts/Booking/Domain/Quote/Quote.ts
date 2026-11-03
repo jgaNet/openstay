@@ -52,6 +52,12 @@ export const DEFAULT_HOUSE_RULES: HouseRules = {
   checkOutBefore: '11:00',
 };
 
+/** The price of one night of a quote, in cents, before any discount: its season's, or the listing's nightly price (feature 44). */
+export interface QuotedNight {
+  date: string;
+  price: number;
+}
+
 /** What the database holds of a quote: written once, never changed. */
 export interface QuoteSnapshot {
   id: string;
@@ -63,6 +69,8 @@ export interface QuoteSnapshot {
   nights: number;
   lines: QuoteLine[];
   total: number;
+  /** The price of each night of the stay, in date order, before any discount; they add up to the nights line (feature 44). A quote stored before it was kept has none. */
+  nightlyPrices: QuotedNight[];
   cancellationPolicy: string;
   houseRules: HouseRules;
   createdAt: string;
@@ -239,6 +247,7 @@ export class Quote extends AggregateRoot {
   readonly nights: number;
   readonly lines: QuoteLine[];
   readonly total: number;
+  readonly nightlyPrices: QuotedNight[];
   readonly cancellationPolicy: string;
   readonly houseRules: HouseRules;
   readonly createdAt: string;
@@ -255,6 +264,7 @@ export class Quote extends AggregateRoot {
     this.nights = state.nights;
     this.lines = state.lines;
     this.total = state.total;
+    this.nightlyPrices = state.nightlyPrices;
     this.cancellationPolicy = state.cancellationPolicy;
     this.houseRules = state.houseRules;
     this.createdAt = state.createdAt;
@@ -317,9 +327,12 @@ export class Quote extends AggregateRoot {
     const { from, to } = range.details;
     const nights = range.nights().length;
 
-    // Each night costs its own price, and the nights line is their sum (ADR 19).
+    // Each night costs its own price, and the nights line is their sum (ADR 19). The prices are kept on the quote, night by night (feature 44).
     const own = new Map((listing.nightPrices ?? []).map(night => [night.date, night.nightlyPrice]));
-    const nightsAmount = range.nights().reduce((sum, night) => sum + (own.get(night) ?? listing.nightlyPrice), 0);
+    const nightlyPrices: QuotedNight[] = range
+      .nights()
+      .map(date => ({ date, price: own.get(date) ?? listing.nightlyPrice }));
+    const nightsAmount = nightlyPrices.reduce((sum, night) => sum + night.price, 0);
 
     const lines: QuoteLine[] = [
       { label: 'Nights', for: 'host', amount: nightsAmount },
@@ -351,6 +364,7 @@ export class Quote extends AggregateRoot {
       nights,
       lines,
       total,
+      nightlyPrices,
       cancellationPolicy: listing.cancellationPolicy,
       houseRules: { ...listing.houseRules },
       createdAt: at,
@@ -377,6 +391,7 @@ export class Quote extends AggregateRoot {
       nights: this.nights,
       lines: this.lines.map(line => ({ ...line })),
       total: this.total,
+      nightlyPrices: this.nightlyPrices.map(night => ({ ...night })),
       cancellationPolicy: this.cancellationPolicy,
       houseRules: { ...this.houseRules },
       createdAt: this.createdAt,

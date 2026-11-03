@@ -118,6 +118,10 @@ describe('a quote', () => {
         { label: 'Platform share', for: 'platform', amount: 0 },
       ],
       total: 27000,
+      nightlyPrices: [
+        { date: '2099-07-02', price: 12000 },
+        { date: '2099-07-03', price: 12000 },
+      ],
       cancellationPolicy: 'moderate',
       houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
       validUntil: expect.any(String),

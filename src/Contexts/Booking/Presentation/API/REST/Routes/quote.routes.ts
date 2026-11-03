@@ -48,6 +48,17 @@ const QuoteLineSchema = {
   },
 } as const;
 
+const NightlyPriceSchema = {
+  type: 'object',
+  description:
+    'The price of one night of the stay, in cents, before any discount; the prices add up to the nights line (feature 44)',
+  required: ['date', 'price'],
+  properties: {
+    date: { type: 'string' },
+    price: { type: 'number' },
+  },
+} as const;
+
 const HouseRulesSchema = {
   type: 'object',
   description: 'The house rules the listing stated when this quote was given, kept as they were',
@@ -89,6 +100,7 @@ const QuoteResSchema = {
       'nights',
       'lines',
       'total',
+      'nightlyPrices',
       'cancellationPolicy',
       'houseRules',
       'validUntil',
@@ -103,6 +115,7 @@ const QuoteResSchema = {
       nights: { type: 'number' },
       lines: { type: 'array', items: QuoteLineSchema },
       total: { type: 'number' },
+      nightlyPrices: { type: 'array', items: NightlyPriceSchema },
       cancellationPolicy: { type: 'string' },
       houseRules: HouseRulesSchema,
       validUntil: { type: 'string' },

@@ -51,6 +51,7 @@ why, what it costs, and when to revisit it.
 | [45](0045-pricing-is-a-context-and-an-extra-guest-fee-is-its-first-term.md) | Pricing is a context and the fee per extra guest is its first term; a quote adds a line for the extra guests, outside the discounts, and a listing shows the fee |
 | [46](0046-last-minute-discount-is-pricing-s-second-term-and-the-quote-takes-the-largest-discount.md) | The last-minute discount is Pricing's second term; a quote takes the largest discount that applies, one line, named for it, and a listing shows the discount |
 | [47](0047-promotion-codes-are-pricing-s-and-a-booking-takes-its-use-in-its-own-transaction.md) | A promotion code is Pricing's aggregate; a quote takes a code's discount when it is the largest, and a booking takes its use in its own transaction, last, behind the code's version check |
+| [48](0048-each-night-s-price-is-frozen-on-the-quote-and-carried-by-the-booking.md) | Each night's price is frozen on the quote, in date order, before any discount, and the booking carries the nights of its stay, replaced on a change of dates |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

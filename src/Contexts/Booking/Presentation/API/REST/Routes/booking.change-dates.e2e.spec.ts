@@ -129,6 +129,13 @@ describe('changing the dates of a booking', () => {
     expect(after.lines.find((line: { label: string }) => line.label === 'Nights').amount).toBe(3 * LOFT.nightlyPrice);
     expect(after.total).toBe(after.lines.reduce((sum: number, line: { amount: number }) => sum + line.amount, 0));
     expect(after.total).not.toBe(before.total);
+    // The nights shown are the new stay's, one per night, each at its price, and they add up to the nights line (feature 44).
+    expect(after.nightlyPrices).toEqual([
+      { date: dayFromToday(11), price: LOFT.nightlyPrice },
+      { date: dayFromToday(12), price: LOFT.nightlyPrice },
+      { date: dayFromToday(13), price: LOFT.nightlyPrice },
+    ]);
+    expect(before.nightlyPrices).toHaveLength(2);
 
     const history = await readHistory(booking, traveller);
     expect(history.at(-1)).toEqual({ status: 'changed', by: expect.any(String), at: expect.any(String) });

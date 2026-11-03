@@ -25,7 +25,7 @@ import {
   RequestExpired,
 } from '@Contexts/Booking/Domain/Booking/BookingExceptions';
 import { CancelledBy, refundableOf } from '@Contexts/Booking/Domain/Booking/Refund';
-import { HouseRules, Quote, quoteValidAt, QuoteLine } from '@Contexts/Booking/Domain/Quote/Quote';
+import { HouseRules, Quote, quoteValidAt, QuotedNight, QuoteLine } from '@Contexts/Booking/Domain/Quote/Quote';
 
 /**
  * Where a booking is. `confirmed`: booked at once, or accepted by its host. `requested`: waiting for its host until its
@@ -67,6 +67,8 @@ export interface BookingSnapshot {
   nights: number;
   lines: QuoteLine[];
   total: number;
+  /** The price of each night of the stay, as the quote (or the change of dates) gave them (feature 44). */
+  nightlyPrices: QuotedNight[];
   cancellationPolicy: string;
   houseRules: HouseRules;
   status: BookingStatus;
@@ -167,6 +169,8 @@ export class Booking extends AggregateRoot {
   #nights: number;
   #lines: QuoteLine[];
   #total: number;
+  /** The price of each night of the stay, before any discount: the quote's, or the new stay's after a change of dates (feature 44). */
+  #nightlyPrices: QuotedNight[];
   /** The house rules the quote showed: a booking keeps them whatever the listing says afterwards (ADR 15). */
   readonly houseRules: HouseRules;
   readonly idempotencyKey: string | null;
@@ -196,6 +200,7 @@ export class Booking extends AggregateRoot {
     this.#nights = state.nights;
     this.#lines = state.lines;
     this.#total = state.total;
+    this.#nightlyPrices = state.nightlyPrices;
     this.cancellationPolicy = state.cancellationPolicy;
     this.houseRules = state.houseRules;
     this.idempotencyKey = state.idempotencyKey;
@@ -246,6 +251,7 @@ export class Booking extends AggregateRoot {
       nights: quote.nights,
       lines: quote.lines.map(line => ({ ...line })),
       total: quote.total,
+      nightlyPrices: quote.nightlyPrices.map(night => ({ ...night })),
       cancellationPolicy: quote.cancellationPolicy,
       houseRules: { ...quote.houseRules },
       status: waits ? 'requested' : 'confirmed',
@@ -309,6 +315,11 @@ export class Booking extends AggregateRoot {
 
   get total(): number {
     return this.#total;
+  }
+
+  /** The price of each night of the stay, in date order, before any discount (feature 44). */
+  get nightlyPrices(): QuotedNight[] {
+    return this.#nightlyPrices;
   }
 
   /** The city's tourist tax the stay's lines include, in cents: the external line, which the host collects (feature 38). */
@@ -404,6 +415,7 @@ export class Booking extends AggregateRoot {
     this.#nights = quote.nights;
     this.#lines = quote.lines.map(line => ({ ...line }));
     this.#total = quote.total;
+    this.#nightlyPrices = quote.nightlyPrices.map(night => ({ ...night }));
     this.changeTo('changed', actorId, at);
     this.keepConditions(at, actorId);
     this.record(
@@ -552,6 +564,7 @@ export class Booking extends AggregateRoot {
       nights: this.nights,
       lines: this.lines.map(line => ({ ...line })),
       total: this.total,
+      nightlyPrices: this.nightlyPrices.map(night => ({ ...night })),
       cancellationPolicy: this.cancellationPolicy,
       houseRules: { ...this.houseRules },
       status: this.#status,

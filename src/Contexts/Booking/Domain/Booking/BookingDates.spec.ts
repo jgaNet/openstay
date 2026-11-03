@@ -19,6 +19,7 @@ function confirmed(overrides: Partial<BookingSnapshot> = {}): Booking {
     nights: 2,
     lines: [{ label: 'Nights', for: 'host', amount: 24000 }],
     total: 24000,
+    nightlyPrices: [],
     cancellationPolicy: 'strict',
     houseRules: HOUSE_RULES,
     status: 'confirmed',
@@ -49,6 +50,7 @@ function quoteFor(checkIn: string, checkOut: string, overrides: Partial<QuoteSna
       { label: 'Platform share', for: 'platform', amount: 0 },
     ],
     total: 36000,
+    nightlyPrices: [],
     cancellationPolicy: 'flexible',
     houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
     createdAt: AT,
@@ -58,6 +60,23 @@ function quoteFor(checkIn: string, checkOut: string, overrides: Partial<QuoteSna
 }
 
 describe('Booking.changeDates', () => {
+  it('shows the nights of the new stay, and no others (feature 44)', () => {
+    const booking = confirmed();
+    const nights = [
+      { date: '2026-12-11', price: 12000 },
+      { date: '2026-12-12', price: 9000 },
+      { date: '2026-12-13', price: 12000 },
+    ];
+    const result = booking.changeDates({
+      actorId: TRAVELLER,
+      quote: quoteFor('2026-12-11', '2026-12-14', { nightlyPrices: nights }),
+      at: AT,
+    });
+
+    expect(result.isSuccess()).toBe(true);
+    expect(booking.nightlyPrices).toEqual(nights);
+  });
+
   it('replaces the stay, its lines and its total, keeps its policy and house rules, and records BookingDatesChanged', () => {
     const booking = confirmed();
     const result = booking.changeDates({
