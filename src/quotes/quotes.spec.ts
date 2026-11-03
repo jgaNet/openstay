@@ -24,6 +24,7 @@ interface Quote {
   checkOut: string;
   guests: number;
   nights: number;
+  nightlyPrices: { date: string; price: number }[];
   lines: { label: string; for: string; amount: number }[];
   total: number;
   cancellationPolicy: string;
@@ -136,6 +137,7 @@ describe('asking for a quote', () => {
       checkOut: daysFromToday(13),
       guests: 2,
       nights: 3,
+      nightlyPrices: quote.nightlyPrices,
       lines: quote.lines,
       total: quote.total,
       cancellationPolicy: 'moderate',

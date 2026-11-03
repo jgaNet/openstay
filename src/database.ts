@@ -239,6 +239,8 @@ const SCHEMA = `
     seq BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
   );
   ALTER TABLE quotes ADD COLUMN IF NOT EXISTS promotion_code TEXT;
+  -- The price of each night of the stay, as JSON, in date order. A quote made before this column existed has none.
+  ALTER TABLE quotes ADD COLUMN IF NOT EXISTS nightly_prices TEXT NOT NULL DEFAULT '[]';
   -- A promotion code a host gives on a listing: a percentage off the nights of a quote that asks with it, for uses uses.
   -- used counts the bookings made from quotes that applied it; a use is never given back, not even by a cancellation.
   CREATE TABLE IF NOT EXISTS promotion_codes (
@@ -276,6 +278,8 @@ const SCHEMA = `
     seq BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE,
     UNIQUE (traveller_id, idempotency_key)
   );
+  -- The price of each night of the booking's stay, as JSON, in date order: its quote's, or the new stay's after a change of dates.
+  ALTER TABLE bookings ADD COLUMN IF NOT EXISTS nightly_prices TEXT NOT NULL DEFAULT '[]';
   CREATE TABLE IF NOT EXISTS booked_nights (
     listing_id TEXT NOT NULL REFERENCES listings(id),
     night TEXT NOT NULL,

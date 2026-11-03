@@ -20,6 +20,15 @@ export interface QuoteLine {
   amount: number;
 }
 
+/**
+ * The price of one night of a stay, in cents, as the quote priced it: the season's price where a season sets one, else the
+ * listing's nightly price. Before any discount.
+ */
+export interface NightlyPrice {
+  date: string;
+  price: number;
+}
+
 /** What a traveller asks a quote for. */
 export interface QuoteInput {
   listingId: string;
@@ -31,9 +40,10 @@ export interface QuoteInput {
 }
 
 /**
- * A quote as its traveller reads it. The lines, the total and the house rules (with the arrival and departure times)
- * are as they were when it was made. `code` is the promotion code whose discount the quote applies, in capitals, or
- * `null` when no code was given or the code's discount is not the one the quote gives.
+ * A quote as its traveller reads it. The nightly prices, the lines, the total and the house rules (with the arrival and
+ * departure times) are as they were when it was made; the nightly prices are in date order, one per night, and add up to
+ * the nights line. `code` is the promotion code whose discount the quote applies, in capitals, or `null` when no code
+ * was given or the code's discount is not the one the quote gives.
  */
 export interface Quote {
   id: string;
@@ -42,6 +52,7 @@ export interface Quote {
   checkOut: string;
   guests: number;
   nights: number;
+  nightlyPrices: NightlyPrice[];
   lines: QuoteLine[];
   total: number;
   cancellationPolicy: CancellationPolicy;
@@ -87,6 +98,7 @@ interface Row {
   house_rules: string;
   valid_until: string;
   promotion_code: string | null;
+  nightly_prices: string;
 }
 
 /** The shortest stay that gets the weekly discount, in nights. */
@@ -187,11 +199,12 @@ export function priceLines(
 }
 
 /**
- * A stay checked and priced: its nights, and its lines and total at the listing's terms of the time it was priced. `code` is
- * the promotion code whose discount the stay's line is, or `null`.
+ * A stay checked and priced: its nights, the price of each night, and its lines and total at the listing's terms of the
+ * time it was priced. `code` is the promotion code whose discount the stay's line is, or `null`.
  */
 export interface PricedStay {
   nights: number;
+  nightlyPrices: NightlyPrice[];
   lines: QuoteLine[];
   total: number;
   code: string | null;
@@ -257,8 +270,10 @@ export async function priceStay(
   if (await listings.hasUnavailableNight(listing.id, range, viewerId)) {
     throw new Refusal(409, 'one of the nights cannot be booked');
   }
-  const nightPrices = (await listings.nightPrices(listing, range)).map(night => night.nightlyPrice);
-  return { nights, ...priceLines(listing, guests, nightPrices, days, promotion) };
+  const nightly = await listings.nightPrices(listing, range);
+  const nightlyPrices = nightly.map(night => ({ date: night.date, price: night.nightlyPrice }));
+  const nightPrices = nightly.map(night => night.nightlyPrice);
+  return { nights, nightlyPrices, ...priceLines(listing, guests, nightPrices, days, promotion) };
 }
 
 /**
@@ -291,7 +306,7 @@ export class Quotes {
       throw new Refusal(403, 'the host of a listing cannot quote its own stay');
     }
     const promotion = input.code === undefined ? undefined : await promotionOf(this.database, listing.id, input.code);
-    const { nights, lines, total, code } = await priceStay(
+    const { nights, nightlyPrices, lines, total, code } = await priceStay(
       this.listings,
       listing,
       range,
@@ -304,8 +319,8 @@ export class Quotes {
     await this.database
       .prepare(
         `INSERT INTO quotes (id, traveller_id, listing_id, check_in, check_out, guests, nights, lines, total,
-                             cancellation_policy, house_rules, created_at, valid_until, promotion_code)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                             cancellation_policy, house_rules, created_at, valid_until, promotion_code, nightly_prices)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -322,6 +337,7 @@ export class Quotes {
         new Date(now).toISOString(),
         new Date(now + this.ttlSeconds * 1000).toISOString(),
         code,
+        JSON.stringify(nightlyPrices),
       );
     return id;
   }
@@ -362,6 +378,7 @@ export class Quotes {
       checkOut: row.check_out,
       guests: row.guests,
       nights: row.nights,
+      nightlyPrices: JSON.parse(row.nightly_prices) as NightlyPrice[],
       lines: JSON.parse(row.lines) as QuoteLine[],
       total: row.total,
       cancellationPolicy: row.cancellation_policy,

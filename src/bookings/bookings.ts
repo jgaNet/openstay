@@ -6,7 +6,7 @@ import { CancellationPolicy, Listings } from '../listings/listings';
 import { Refusal } from '../errors';
 import { HouseRules } from '../listings/house-rules';
 import { Notice, Notices } from '../notices/notices';
-import { priceStay, Quotes, QuoteLine } from '../quotes/quotes';
+import { NightlyPrice, priceStay, Quotes, QuoteLine } from '../quotes/quotes';
 import { useUpPromotionCode } from '../quotes/promotion-codes';
 import { inTransaction } from '../transactions';
 import { Canceller, refundableOf } from './cancellation';
@@ -42,8 +42,8 @@ export function checkBookingRequestTtl(seconds: number): number {
 }
 
 /**
- * A booking as its traveller and its host read it. The lines, total, policy and house rules are those of the quote it
- * came from. `expiresAt` is set only while the booking is a request waiting for its host's decision. A cancelled booking also
+ * A booking as its traveller and its host read it. The nightly prices, lines, total, policy and house rules are those of the
+ * quote it came from, or of the new stay once its dates changed. `expiresAt` is set only while the booking is a request waiting for its host's decision. A cancelled booking also
  * says who cancelled it, when, and what it owes back. Its `refund` says where that money is: `owed` until the refund is asked of
  * the provider, `pending` while the provider works on it, `refunded` once the provider says so (see `refundStateOf`). `contact`
  * is the other party's email, set once the booking has been confirmed (a cancelled booking was confirmed first), and absent
@@ -57,6 +57,7 @@ export interface Booking {
   checkIn: string;
   checkOut: string;
   guests: number;
+  nightlyPrices: NightlyPrice[];
   lines: QuoteLine[];
   total: number;
   cancellationPolicy: CancellationPolicy;
@@ -87,6 +88,7 @@ interface Row {
   check_in: string;
   check_out: string;
   guests: number;
+  nightly_prices: string;
   lines: string;
   total: number;
   cancellation_policy: CancellationPolicy;
@@ -148,6 +150,7 @@ export class Bookings {
       checkIn: row.check_in,
       checkOut: row.check_out,
       guests: row.guests,
+      nightlyPrices: JSON.parse(row.nightly_prices) as NightlyPrice[],
       lines: JSON.parse(row.lines) as QuoteLine[],
       total: row.total,
       cancellationPolicy: row.cancellation_policy,
@@ -227,8 +230,8 @@ export class Bookings {
         .prepare(
           `INSERT INTO bookings (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, lines,
                                    total, cancellation_policy, house_rules, status, idempotency_key, created_at, expires_at,
-                                   payment_due_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                                   payment_due_at, nightly_prices)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           id,
@@ -250,6 +253,7 @@ export class Bookings {
           expiresAt,
           // A booking confirmed at once is due its payment a TTL after now; a request is due one when its host accepts it.
           requested ? null : new Date(now + this.paymentTtlSeconds * 1000).toISOString(),
+          JSON.stringify(quote.nightlyPrices),
         );
       const holdNight = this.database.prepare(
         'INSERT INTO booked_nights (listing_id, night, booking_id) VALUES (?, ?, ?)',
@@ -385,8 +389,17 @@ export class Bookings {
       await this.database.prepare('DELETE FROM booked_nights WHERE booking_id = ?').run(id);
       const priced = await priceStay(this.listings, listing, range, row.guests, travellerId);
       await this.database
-        .prepare('UPDATE bookings SET check_in = ?, check_out = ?, lines = ?, total = ? WHERE id = ?')
-        .run(range.from, range.to, JSON.stringify(priced.lines), priced.total, id);
+        .prepare(
+          'UPDATE bookings SET check_in = ?, check_out = ?, nightly_prices = ?, lines = ?, total = ? WHERE id = ?',
+        )
+        .run(
+          range.from,
+          range.to,
+          JSON.stringify(priced.nightlyPrices),
+          JSON.stringify(priced.lines),
+          priced.total,
+          id,
+        );
       const holdNight = this.database.prepare(
         'INSERT INTO booked_nights (listing_id, night, booking_id) VALUES (?, ?, ?)',
       );

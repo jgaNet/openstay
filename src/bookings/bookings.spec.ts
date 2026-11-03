@@ -19,6 +19,7 @@ interface Account {
 
 interface Quote {
   id: string;
+  nightlyPrices: { date: string; price: number }[];
   lines: { label: string; for: string; amount: number }[];
   total: number;
   cancellationPolicy: string;
@@ -186,6 +187,7 @@ describe('booking from a quote', () => {
       checkIn: daysFromToday(10),
       checkOut: daysFromToday(13),
       guests: 2,
+      nightlyPrices: quote.nightlyPrices,
       lines: quote.lines,
       total: quote.total,
       cancellationPolicy: 'moderate',
