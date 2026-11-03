@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { answerErrors } from '../errors';
 import { Account, Accounts, NewAccount, Role } from './accounts';
 import { Administrators } from './administrators';
+import { AccountClosings } from './closing';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -59,8 +60,11 @@ const credentials = {
   properties: { email: { type: 'string' }, password: { type: 'string' } },
 } as const;
 
-/** The account routes: sign-up, sign-in, and reading one's own account. */
-export async function accountRoutes(app: FastifyInstance, { accounts }: { accounts: Accounts }) {
+/** The account routes: sign-up, sign-in, reading and closing one's own account. */
+export async function accountRoutes(
+  app: FastifyInstance,
+  { accounts, closings }: { accounts: Accounts; closings: AccountClosings },
+) {
   app.setErrorHandler(answerErrors);
 
   app.post<{ Body: NewAccount }>(
@@ -99,5 +103,12 @@ export async function accountRoutes(app: FastifyInstance, { accounts }: { accoun
   app.get('/accounts/me', { preHandler: requireAccount(accounts) }, async (request, reply) => {
     const { id, email, roles } = request.account!;
     return reply.code(200).send({ id, email, roles });
+  });
+
+  // Closing ends the account's sign-ins: its token proves nothing from now on, and its email is free for a new account.
+  app.post('/accounts/me/close', { preValidation: requireAccount(accounts) }, async (request, reply) => {
+    const { id } = request.account!;
+    await closings.close(id);
+    return reply.code(200).send({ id });
   });
 }

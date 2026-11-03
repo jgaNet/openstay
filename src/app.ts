@@ -1,6 +1,7 @@
 import cors from '@fastify/cors';
 import Fastify, { FastifyInstance } from 'fastify';
 import { Accounts } from './accounts/accounts';
+import { AccountClosings } from './accounts/closing';
 import { accountRoutes } from './accounts/routes';
 import { bookingRoutes } from './bookings/routes';
 import { Bookings, checkBookingRequestTtl, DEFAULT_BOOKING_REQUEST_TTL_SECONDS } from './bookings/bookings';
@@ -125,6 +126,7 @@ export async function createApplication({
   const database = await openDatabase(databaseUrl);
 
   const accounts = new Accounts(database);
+  const closings = new AccountClosings(database);
   const listings = new Listings(database);
   const quotes = new Quotes(database, listings, quoteTtlSeconds);
   const notices = new Notices(database, notifyUrl);
@@ -169,7 +171,7 @@ export async function createApplication({
   await server.register(cors);
   await server.register(
     async routes => {
-      await routes.register(accountRoutes, { accounts });
+      await routes.register(accountRoutes, { accounts, closings });
       await routes.register(listingRoutes, { accounts, listings });
       await routes.register(quoteRoutes, { accounts, quotes });
       await routes.register(promotionCodeRoutes, { accounts, promotionCodes });

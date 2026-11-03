@@ -141,6 +141,9 @@ const SCHEMA = `
     roles TEXT NOT NULL,
     created_at TEXT NOT NULL
   );
+  -- An account closed by its owner: its email and password are cleared, its email key is a placeholder, and the row stays,
+  -- because its bookings, payments and receipts still refer to it. A closed account signs in no more.
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS closed_at TEXT;
   CREATE TABLE IF NOT EXISTS sessions (
     token_hash TEXT PRIMARY KEY,
     account_id TEXT NOT NULL REFERENCES accounts(id),

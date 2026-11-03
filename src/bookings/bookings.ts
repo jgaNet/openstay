@@ -485,15 +485,16 @@ export class Bookings {
 
   /**
    * Adds the other party's email to a booking as `viewerId` reads it. Only a confirmed booking, or one cancelled after it
-   * was confirmed, shows that email; any other booking is returned as it is.
+   * was confirmed, shows that email, and only while that account is open: a closed account is never a contact.
    */
   private async withContact(row: Row, viewerId: string, booking: Booking): Promise<Booking> {
     if (booking.status !== 'confirmed' && booking.status !== 'cancelled' && booking.status !== 'lapsed') {
       return booking;
     }
     const otherId = viewerId === row.traveller_id ? row.host_id : row.traveller_id;
-    const other = (await this.database.prepare('SELECT email FROM accounts WHERE id = ?').get(otherId)) as
-      { email: string } | undefined;
+    const other = (await this.database
+      .prepare('SELECT email FROM accounts WHERE id = ? AND closed_at IS NULL')
+      .get(otherId)) as { email: string } | undefined;
     return other ? { ...booking, contact: { email: other.email } } : booking;
   }
 

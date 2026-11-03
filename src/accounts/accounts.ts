@@ -84,7 +84,7 @@ export class Accounts {
   /** Returns a new token for the account with these credentials, or `undefined` when they are refused. */
   async login(email: string, password: string): Promise<string | undefined> {
     const row = (await this.database
-      .prepare('SELECT id, password_hash FROM accounts WHERE email_key = ?')
+      .prepare('SELECT id, password_hash FROM accounts WHERE email_key = ? AND closed_at IS NULL')
       .get(emailKey(email))) as { id: string; password_hash: string } | undefined;
     decoyHash ??= hashPassword('decoy password');
     const valid = await verifyPassword(password, row ? row.password_hash : await decoyHash);
@@ -104,7 +104,7 @@ export class Accounts {
       .prepare(
         `SELECT accounts.id, accounts.email, accounts.roles
            FROM sessions JOIN accounts ON accounts.id = sessions.account_id
-          WHERE sessions.token_hash = ?`,
+          WHERE sessions.token_hash = ? AND accounts.closed_at IS NULL`,
       )
       .get(tokenHash(token))) as { id: string; email: string; roles: string } | undefined;
     if (!row) {
