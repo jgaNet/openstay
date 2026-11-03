@@ -41,6 +41,8 @@ import { Administrators, checkAdminEmails } from './accounts/administrators';
 import { Reconciler } from './reconciliation/reconciliation';
 import { reconciliationRoutes } from './reconciliation/routes';
 import { receiptRoutes } from './receipts/routes';
+import { TravellerExport } from './export/traveller-export';
+import { exportRoutes } from './export/routes';
 
 /** The running application: what the server entry point and the tests start and stop. */
 export interface Application {
@@ -147,6 +149,7 @@ export async function createApplication({
   const payoutSchedules = new PayoutSchedules(database);
   const disputes = new Disputes(database);
   const reconciler = new Reconciler(database, provider);
+  const travellerExport = new TravellerExport(database, bookings, bookingPayments, quotes, holds, favourites);
   // The background work: lapses, then the refunds, then the payouts they leave due. A run that fails is logged, and the next run still happens.
   const jobs = new Jobs(
     async () => {
@@ -191,6 +194,7 @@ export async function createApplication({
       });
       await routes.register(reconciliationRoutes, { accounts, administrators, reconciler });
       await routes.register(receiptRoutes, { accounts, database });
+      await routes.register(exportRoutes, { accounts, travellerExport });
       await routes.register(paymentWebhookRoutes, {
         payoutAccounts,
         bookingPayments,
