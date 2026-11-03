@@ -6,6 +6,7 @@ import {
   ProviderPayment,
   ProviderPayout,
   ProviderRefund,
+  ProviderTransaction,
 } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
 import { PaymentProviderUnavailable } from '@Contexts/Payments/Domain/PayoutAccount/PayoutAccountExceptions';
 
@@ -98,6 +99,35 @@ export class HttpPaymentProvider implements IPaymentProvider {
     });
   }
 
+  async transactionsOn({ day }: { day: string }): Promise<IResult<ProviderTransaction[]>> {
+    const body = await this.get<Partial<ProviderTransaction>[]>(`/transactions?date=${encodeURIComponent(day)}`);
+    if (body.isFailure()) return body;
+    if (!Array.isArray(body.data)) return Result.fail(new PaymentProviderUnavailable('The provider sent no list'));
+    return Result.ok(
+      body.data.map(transaction => ({
+        id: String(transaction.id ?? ''),
+        type: String(transaction.type ?? ''),
+        amount: Number(transaction.amount),
+        reference: String(transaction.reference ?? ''),
+        object: String(transaction.object ?? ''),
+        at: String(transaction.at ?? ''),
+      })),
+    );
+  }
+
+  private async get<T>(path: string): Promise<IResult<T>> {
+    try {
+      const response = await fetch(`${this.url.replace(/\/+$/, '')}${path}`, {
+        headers: { authorization: `Bearer ${this.key}` },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      if (!response.ok) return Result.fail(new PaymentProviderUnavailable(`The provider answered ${response.status}`));
+      return Result.ok((await response.json()) as T);
+    } catch {
+      return Result.fail(new PaymentProviderUnavailable());
+    }
+  }
+
   private async post<T>(path: string, payload: unknown, idempotencyKey: string): Promise<IResult<T>> {
     try {
       const response = await fetch(`${this.url.replace(/\/+$/, '')}${path}`, {
@@ -133,6 +163,10 @@ export class UnconfiguredPaymentProvider implements IPaymentProvider {
   }
 
   async createPayout(): Promise<IResult<ProviderPayout>> {
+    return Result.fail(new PaymentProviderUnavailable('No payment provider is configured'));
+  }
+
+  async transactionsOn(): Promise<IResult<ProviderTransaction[]>> {
     return Result.fail(new PaymentProviderUnavailable('No payment provider is configured'));
   }
 }

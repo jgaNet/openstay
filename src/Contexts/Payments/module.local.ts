@@ -7,7 +7,7 @@ import {
   BookingLapsedIntegrationEvent,
 } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
 
-import { accountRoles } from '@Contexts/Accounts/module.local';
+import { accountAdministrators, accountRoles } from '@Contexts/Accounts/module.local';
 import { actorsOfListings } from '@Contexts/Listings/module.local';
 import { ApplyProviderEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderEvent/ApplyProviderEventEventCommandEvent';
 import { ApplyProviderEventCommandHandler } from '@Contexts/Payments/Application/Commands/ApplyProviderEvent/ApplyProviderEventCommandHandler';
@@ -32,12 +32,14 @@ import { GetBookingRefundsQueryHandler } from '@Contexts/Payments/Application/Qu
 import { GetMyPayoutsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyPayouts/GetMyPayoutsQueryHandler';
 import { GetMyStatementQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyStatement/GetMyStatementQueryHandler';
 import { GetPayoutAccountQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutAccount/GetPayoutAccountQueryHandler';
+import { ReconcileQueryHandler } from '@Contexts/Payments/Application/Queries/Reconcile/ReconcileQueryHandler';
 import { IPaymentProvider } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
 import { RecordBookingDatesHandler } from '@Contexts/Payments/Application/Events/RecordBookingDatesHandler';
 import { PayoutsSweep } from '@Contexts/Payments/Application/Sweeps/PayoutsSweep';
 import { RequestRefundsSweep } from '@Contexts/Payments/Application/Sweeps/RequestRefundsSweep';
 import { PaymentDeclaredEvent, PaymentSucceededEvent } from '@Contexts/Payments/Domain/Payment/Events/PaymentEvents';
 import { AccountsHosts } from '@Contexts/Payments/Infrastructure/AccountsHosts';
+import { AccountsAdministrators } from '@Contexts/Payments/Infrastructure/AccountsAdministrators';
 import { ListingsAsActors } from '@Contexts/Payments/Infrastructure/ListingsAsActors';
 import {
   HttpPaymentProvider,
@@ -136,6 +138,8 @@ export function createPaymentsModule({
       new GetBookingRefundsQueryHandler(paymentStatuses, listingActors),
       new GetMyPayoutsQueryHandler(payoutsStore),
       new GetMyStatementQueryHandler(ledgerStore),
+      // Only an administrator reconciles the provider's money with the ledger, and only administrators are asked through Accounts (ADR 41).
+      new ReconcileQueryHandler(ledgerStore, provider, new AccountsAdministrators(accountAdministrators)),
     ],
   });
 }

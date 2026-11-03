@@ -2,6 +2,7 @@ import { SqliteDatabase } from '@Architecture/Infrastructure/SQLite/SqliteDataba
 
 import { ILedger, LedgerEntry } from '@Contexts/Payments/Application/Ports/ILedger';
 import { ILedgerQueries } from '@Contexts/Payments/Application/Ports/ILedgerQueries';
+import { ILedgerMovements, LedgerMovement } from '@Contexts/Payments/Application/Ports/ILedgerMovements';
 import {
   StatementLineReadModel,
   StatementLineType,
@@ -36,7 +37,7 @@ const TABLE = `
  * written by the provider's confirmed facts, in the transaction that applies each word. A line is kept with the day the provider said it
  * happened (`at`, an ISO time in UTC), so a statement's range compares days as text.
  */
-export class SqliteLedger implements ILedger, ILedgerQueries {
+export class SqliteLedger implements ILedger, ILedgerQueries, ILedgerMovements {
   constructor(private database: SqliteDatabase) {
     database.connection.exec(TABLE);
   }
@@ -48,6 +49,13 @@ export class SqliteLedger implements ILedger, ILedgerQueries {
     for (const entry of entries) {
       insert.run(entry.hostId, entry.bookingId, entry.type, entry.amount, entry.at, entry.eventId);
     }
+  }
+
+  async movementsOn(day: string): Promise<LedgerMovement[]> {
+    const rows = this.database.connection
+      .prepare('SELECT type, booking_id, amount FROM ledger_lines WHERE substr(at, 1, 10) = ? ORDER BY at, id')
+      .all(day) as { type: string; booking_id: string; amount: number }[];
+    return rows.map(row => ({ type: row.type as StatementLineType, reference: row.booking_id, amount: row.amount }));
   }
 
   async statementFor(hostId: string, range: StatementRange): Promise<StatementReadModel> {

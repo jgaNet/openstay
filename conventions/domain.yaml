@@ -92,6 +92,8 @@ contexts:
         meaning: an account its owner brought into an organisation, with a permission.
       - term: Permission
         meaning: "manager or viewer, what a member may do on the organisation's listings; not a role, which is traveller or host."
+      - term: Administrator
+        meaning: an account whose email is listed in ADMIN_EMAILS; it may reconcile the provider's money, and nothing else is granted by it.
   - id: Listings
     purpose: >-
       The places hosts let: what each one is, what it costs, its terms, and whether it can be found and booked.
@@ -168,6 +170,8 @@ contexts:
         meaning: a payment the traveller's bank takes back, open until won or lost.
       - term: Receipt
         meaning: the numbered record of a payment or a refund that succeeded; numbers run with no gap.
+      - term: Reconciliation
+        meaning: the comparison of one day's movements of money the provider reports with the ledger's, pair by pair, by type and reference; run by an administrator.
   - id: Pricing
     purpose: >-
       What a stay costs, night by night, and which discount applies. Declared by the J4 session; the prices move
@@ -272,7 +276,9 @@ relationships:
     mechanism: owned-port
     why: >-
       Only administrators reconcile, and only a host has a payout account; both are Accounts' facts, asked
-      through ports Payments owns (J4 session, U6). Carried by the code since ADR 31 for Hosts.
+      through ports Payments owns (J4 session, U6). Carried by the code since ADR 31 for Hosts, and since ADR 41 for
+      Administrators: Accounts decides who is an administrator from ADMIN_EMAILS, and Payments asks through its own port
+      (feature 37).
   - upstream: Pricing
     downstream: Booking
     patterns: [customer-supplier, anti-corruption-layer]

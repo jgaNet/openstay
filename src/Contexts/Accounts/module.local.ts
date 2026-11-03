@@ -23,6 +23,8 @@ import { IAccountContacts } from '@Contexts/Accounts/Domain/Ports/IAccountContac
 import { IAccountRoles } from '@Contexts/Accounts/Domain/Ports/IAccountRoles';
 import { IOrganisationMemberships } from '@Contexts/Accounts/Domain/Ports/IOrganisationMemberships';
 import { IOrganisationOwners } from '@Contexts/Accounts/Domain/Ports/IOrganisationOwners';
+import { IAccountAdministrators } from '@Contexts/Accounts/Domain/Ports/IAccountAdministrators';
+import { AdministratorEmails } from '@Contexts/Accounts/Infrastructure/AdministratorEmails';
 
 const database = SqliteDatabase.shared;
 const accounts = new SqliteAccounts(database);
@@ -37,6 +39,12 @@ export const accountRoles: IAccountRoles = accounts;
 
 /** What another context reads of an account's contact details: the email its owner signed up with (ADR 10). */
 export const accountContacts: IAccountContacts = accounts;
+
+/** Who is an administrator: the read port Payments asks through, decided from ADMIN_EMAILS (ADR 41). */
+export const accountAdministrators: IAccountAdministrators = new AdministratorEmails(
+  accountContacts,
+  () => process.env.ADMIN_EMAILS ?? '',
+);
 
 /** Who owns an organisation: the read port Listings asks through, to decide a move into one (ADR 27). */
 export const organisationOwners: IOrganisationOwners = organisations;

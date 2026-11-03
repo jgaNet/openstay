@@ -123,3 +123,45 @@ export const StatementResSchema = {
   400: RefusedSchema,
   401: RefusedSchema,
 } as const;
+
+export const ReconciliationQuerySchema = {
+  type: 'object',
+  required: ['date'],
+  properties: { date: { type: 'string' } },
+} as const;
+
+const ReconciliationRefusedSchema = {
+  description: 'Refused',
+  type: 'object',
+  properties: { message: { type: 'string' } },
+} as const;
+
+/** The reconciliation of a day for an administrator (ADR 41): a count of the pairs that agree, and every mismatch. */
+export const ReconciliationResSchema = {
+  200: {
+    description: 'Success',
+    type: 'object',
+    required: ['date', 'matched', 'mismatches'],
+    properties: {
+      date: { type: 'string' },
+      matched: { type: 'integer' },
+      mismatches: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['type', 'reference', 'provider', 'openstay'],
+          properties: {
+            type: { type: 'string' },
+            reference: { type: 'string' },
+            provider: { type: ['integer', 'null'] },
+            openstay: { type: ['integer', 'null'] },
+          },
+        },
+      },
+    },
+  },
+  400: ReconciliationRefusedSchema,
+  401: ReconciliationRefusedSchema,
+  403: ReconciliationRefusedSchema,
+  503: ReconciliationRefusedSchema,
+} as const;

@@ -1,7 +1,7 @@
 import { FastifyReply, FastifyRequest } from 'fastify';
 
 import { Module } from '@Architecture/Application';
-import { CommandEvent, NotFoundException } from '@Architecture/Domain';
+import { CommandEvent, NotAllowedException, NotFoundException } from '@Architecture/Domain';
 
 import { ApplyProviderEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderEvent/ApplyProviderEventEventCommandEvent';
 import { ApplyPayoutEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyPayoutEvent/ApplyPayoutEventCommandEvent';
@@ -14,6 +14,8 @@ import { GetBookingRefundsQueryHandler } from '@Contexts/Payments/Application/Qu
 import { GetMyPayoutsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyPayouts/GetMyPayoutsQueryHandler';
 import { GetPayoutAccountQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutAccount/GetPayoutAccountQueryHandler';
 import { GetMyStatementQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyStatement/GetMyStatementQueryHandler';
+import { ReconcileQueryHandler } from '@Contexts/Payments/Application/Queries/Reconcile/ReconcileQueryHandler';
+import { PaymentProviderUnavailable } from '@Contexts/Payments/Domain/PayoutAccount/PayoutAccountExceptions';
 
 /** The payments' HTTP face: opening an account and the provider's webhooks are commands answered 202; reading is a query. */
 export class FastifyPaymentsController {
@@ -99,6 +101,29 @@ export class FastifyPaymentsController {
     const result = await this.#module.getQuery(GetMyStatementQueryHandler).handle({ from, to }, req.executionContext);
 
     if (result.isFailure()) {
+      return reply.code(400).send({ message: result.error.message });
+    }
+    return result.data;
+  }
+
+  /**
+   * The day's reconciliation for an administrator (ADR 41): 401 when no one is signed in, 403 for anyone else, 400 for a day that is not
+   * a real day, and 503 when the provider cannot say what it moved.
+   */
+  async reconcile(req: FastifyRequest<{ Querystring: { date: string } }>, reply: FastifyReply) {
+    if (!req.executionContext.auth.subjectId) {
+      return reply.code(401).send({ message: 'Authentication required' });
+    }
+
+    const result = await this.#module
+      .getQuery(ReconcileQueryHandler)
+      .handle({ date: req.query.date }, req.executionContext);
+
+    if (result.isFailure()) {
+      if (result.error instanceof NotAllowedException) return reply.code(403).send({ message: result.error.message });
+      if (result.error instanceof PaymentProviderUnavailable) {
+        return reply.code(503).send({ message: result.error.message });
+      }
       return reply.code(400).send({ message: result.error.message });
     }
     return result.data;

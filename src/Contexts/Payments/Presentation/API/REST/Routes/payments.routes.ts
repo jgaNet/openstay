@@ -8,6 +8,8 @@ import {
   OperationAcceptedSchema,
   PayoutAccountResSchema,
   PayoutsResSchema,
+  ReconciliationQuerySchema,
+  ReconciliationResSchema,
   RefundBodySchema,
   StatementQuerySchema,
   StatementResSchema,
@@ -66,6 +68,23 @@ export const statementRoutes = function (
     '/hosts/me/statement',
     { schema: { tags: ['payments'], querystring: StatementQuerySchema, response: StatementResSchema } },
     controller.statement.bind(controller),
+  );
+
+  done();
+};
+
+/** The administrators' reconciliation under /v1/admin/reconciliation: a query, over one day, for an administrator (ADR 41). */
+export const reconciliationRoutes = function (
+  fastify: FastifyInstance,
+  { paymentsModule }: { paymentsModule: Module },
+  done: () => void,
+) {
+  const controller = new FastifyPaymentsController({ module: paymentsModule });
+
+  fastify.get(
+    '/admin/reconciliation',
+    { schema: { tags: ['payments'], querystring: ReconciliationQuerySchema, response: ReconciliationResSchema } },
+    controller.reconcile.bind(controller),
   );
 
   done();

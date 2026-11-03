@@ -34,6 +34,16 @@ export interface ProviderPayout {
   status: string;
 }
 
+/** A movement of money as the provider reports it on a day: money in positive, out negative, in cents (ADR 41). */
+export interface ProviderTransaction {
+  id: string;
+  type: string;
+  amount: number;
+  reference: string;
+  object: string;
+  at: string;
+}
+
 /**
  * The payment provider, as Payments needs it: the only one who knows what happened to money. A call that fails, or a
  * provider that is not configured, is a failed Result, never a throw.
@@ -68,4 +78,9 @@ export interface IPaymentProvider {
     reference: string;
     idempotencyKey: string;
   }): Promise<IResult<ProviderPayout>>;
+  /**
+   * The provider's movements of money on a day, YYYY-MM-DD, of every type it reports (ADR 41). Read for a reconciliation, and never
+   * stored: a refusal is a failed Result, and the reconciliation is asked for again.
+   */
+  transactionsOn(request: { day: string }): Promise<IResult<ProviderTransaction[]>>;
 }
