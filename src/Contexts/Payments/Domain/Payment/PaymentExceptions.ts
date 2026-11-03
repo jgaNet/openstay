@@ -111,3 +111,14 @@ export class RefundExceedsPaid extends Exception {
     });
   }
 }
+
+export class InvalidProviderDispute extends Exception {
+  constructor() {
+    super({
+      service: 'Payments',
+      type: 'InvalidProviderDispute',
+      message:
+        'The provider gave a dispute that is not about a paid payment OpenStay holds, or has no amount it can keep',
+    });
+  }
+}

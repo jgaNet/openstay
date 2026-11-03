@@ -130,13 +130,24 @@ export const BookingSchema = {
       type: ['object', 'null'],
       description:
         'Given by the booking read: due, pending (a payment under way), requires_action (the traveller must act at actionUrl) or paid, with its fee once paid; declared when the host says it was paid directly, which is never verified; null for a request still waiting. Its dueBy is the deadline a confirmed booking owes its payment by (ADR 34)',
-      required: ['status', 'verified', 'amount', 'fee', 'refunded'],
+      required: ['status', 'verified', 'amount', 'fee', 'refunded', 'disputed'],
       properties: {
         status: { type: 'string' },
         verified: {
           type: 'boolean',
           description:
             'True only for a payment the provider said succeeded; a declared payment is never verified (feature 36)',
+        },
+        disputed: {
+          type: 'boolean',
+          description:
+            "True while a dispute the traveller's bank opened on the payment is open: the host's payout waits for it (feature 39)",
+        },
+        dispute: {
+          type: 'object',
+          description: 'Given once the provider closed a dispute on the payment: its outcome, won or lost (feature 39)',
+          required: ['outcome'],
+          properties: { outcome: { type: 'string' } },
         },
         amount: { type: 'number' },
         fee: { type: 'number' },

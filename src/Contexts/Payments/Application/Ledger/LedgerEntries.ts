@@ -1,4 +1,5 @@
 import { LedgerEntry, TouristTaxLine } from '@Contexts/Payments/Application/Ports/ILedger';
+import { Dispute } from '@Contexts/Payments/Domain/Payment/Dispute';
 import { Payment } from '@Contexts/Payments/Domain/Payment/Payment';
 import { Refund } from '@Contexts/Payments/Domain/Payment/Refund';
 import { Payout } from '@Contexts/Payments/Domain/Payout/Payout';
@@ -25,6 +26,17 @@ export function refundEntries(payment: Payment, refund: Refund, at: string, even
   if (payment.hostId === null) return [];
   return [
     { hostId: payment.hostId, bookingId: payment.bookingId, type: 'refund', amount: -refund.amount, at, eventId },
+  ];
+}
+
+/**
+ * The line a dispute the provider closed as lost makes: the disputed amount is gone, so it is negative for the host. A dispute won makes no
+ * line, and a payment stored before its host was kept makes none either (feature 39).
+ */
+export function disputeEntries(payment: Payment, dispute: Dispute, at: string, eventId: string): LedgerEntry[] {
+  if (payment.hostId === null) return [];
+  return [
+    { hostId: payment.hostId, bookingId: payment.bookingId, type: 'dispute', amount: -dispute.amount, at, eventId },
   ];
 }
 

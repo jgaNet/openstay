@@ -176,6 +176,7 @@ describe('the provider’s webhooks, as they come', () => {
     expect((await readBooking(booking, traveller)).payment).toEqual({
       status: 'paid',
       verified: true,
+      disputed: false,
       amount: total,
       fee: 300,
       refunded: 0,
@@ -198,6 +199,7 @@ describe('the provider’s webhooks, as they come', () => {
     expect((await readBooking(booking, traveller)).payment).toEqual({
       status: 'paid',
       verified: true,
+      disputed: false,
       amount: total,
       fee: 300,
       refunded: 0,
@@ -216,6 +218,7 @@ describe('the provider’s webhooks, as they come', () => {
     expect((await readBooking(booking, traveller)).payment).toEqual({
       status: 'paid',
       verified: true,
+      disputed: false,
       amount: total,
       fee: 300,
       refunded: 0,
@@ -235,6 +238,7 @@ describe('the provider’s webhooks, as they come', () => {
     expect((await readBooking(booking, traveller)).payment).toEqual({
       status: 'paid',
       verified: true,
+      disputed: false,
       amount: total,
       fee: 300,
       refunded: 0,
@@ -262,6 +266,7 @@ describe('the provider’s webhooks, as they come', () => {
     expect((await readBooking(booking, traveller)).payment).toEqual({
       status: 'paid',
       verified: true,
+      disputed: false,
       amount: total,
       fee: 300,
       refunded: 0,
@@ -280,6 +285,7 @@ describe('the provider’s webhooks, as they come', () => {
     expect((await readBooking(booking, traveller)).payment).toEqual({
       status: 'paid',
       verified: true,
+      disputed: false,
       amount: total,
       fee: 300,
       refunded: 0,
@@ -305,6 +311,7 @@ describe('a webhook that arrives before the payment it is about is under way', (
     expect((await readBooking(booking, traveller)).payment).toEqual({
       status: 'due',
       verified: false,
+      disputed: false,
       amount: total,
       fee: 0,
       refunded: 0,

@@ -5,6 +5,7 @@ import { IPayments } from '@Contexts/Payments/Application/Ports/IPayments';
 import { IPaymentRefunds } from '@Contexts/Payments/Application/Ports/IPaymentRefunds';
 import { BookingRefund, BookingRefunds } from '@Contexts/Payments/Application/ReadModel/BookingRefund';
 import { IPaymentStatuses, PaymentStatusView } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentStatuses';
+import { Dispute, DisputeOutcome } from '@Contexts/Payments/Domain/Payment/Dispute';
 import { Payment, PaymentSnapshot } from '@Contexts/Payments/Domain/Payment/Payment';
 import { PaymentStatus } from '@Contexts/Payments/Domain/Payment/PaymentStatus';
 import { RefundKind, RefundSnapshot, RefundStatus } from '@Contexts/Payments/Domain/Payment/Refund';
@@ -28,6 +29,14 @@ type Row = {
   booking_lapsed: number;
   cancelled_refundable: number | null;
   version: number;
+};
+
+type DisputeRow = {
+  provider_dispute_id: string;
+  payment_id: string;
+  position: number;
+  amount: number;
+  outcome: string | null;
 };
 
 type RefundRow = {
@@ -111,6 +120,16 @@ export class SqlitePayments implements IPayments, IPaymentStatuses, IPaymentRefu
     `);
     // A refund the first version of a payment held in its own columns is the payment's one refund, owed by a lapse or a cancellation
     // (ADR 34, ADR 35); it becomes a row of its own once, and its time is when it was moved, since the first version kept none.
+    // A dispute the provider opened on a paid payment, with its outcome once it closed; kept by the provider's id of it (feature 39).
+    database.connection.exec(`
+      CREATE TABLE IF NOT EXISTS payment_disputes (
+        provider_dispute_id TEXT PRIMARY KEY,
+        payment_id TEXT NOT NULL REFERENCES payments(id),
+        position INTEGER NOT NULL,
+        amount INTEGER NOT NULL,
+        outcome TEXT
+      );
+    `);
     database.connection.exec(`
       INSERT INTO payment_refunds (id, payment_id, position, kind, amount, reason, by_account, status, provider_refund_id, attempts, at)
       SELECT lower(hex(randomblob(16))), id, 0,
@@ -126,6 +145,14 @@ export class SqlitePayments implements IPayments, IPaymentStatuses, IPaymentRefu
   async loadForBooking(bookingId: string): Promise<Payment | null> {
     const row = this.database.connection.prepare('SELECT * FROM payments WHERE booking_id = ?').get(bookingId) as
       Row | undefined;
+    return row ? Payment.fromSnapshot(this.toSnapshot(row)) : null;
+  }
+
+  /** The payment the provider holds under this id: the paid one a dispute is about, since the provider names its payment (feature 39). */
+  async loadForProviderPayment(providerPaymentId: string): Promise<Payment | null> {
+    const row = this.database.connection
+      .prepare('SELECT * FROM payments WHERE provider_payment_id = ?')
+      .get(providerPaymentId) as Row | undefined;
     return row ? Payment.fromSnapshot(this.toSnapshot(row)) : null;
   }
 
@@ -218,7 +245,20 @@ export class SqlitePayments implements IPayments, IPaymentStatuses, IPaymentRefu
     }
 
     this.saveRefunds(s.id, s.refunds);
+    this.saveDisputes(s.id, s.disputes);
     return Result.ok();
+  }
+
+  /** Writes every dispute of the payment, in the order the payment holds them; a dispute is written once, then its outcome is kept (feature 39). */
+  private saveDisputes(paymentId: string, disputes: Dispute[]): void {
+    const upsert = this.database.connection.prepare(
+      `INSERT INTO payment_disputes (provider_dispute_id, payment_id, position, amount, outcome)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(provider_dispute_id) DO UPDATE SET outcome = excluded.outcome`,
+    );
+    disputes.forEach((dispute, position) =>
+      upsert.run(dispute.providerDisputeId, paymentId, position, dispute.amount, dispute.outcome),
+    );
   }
 
   /** Writes every refund of the payment, in the order the payment holds them; a refund is written once, then its state is updated. */
@@ -250,6 +290,7 @@ export class SqlitePayments implements IPayments, IPaymentStatuses, IPaymentRefu
     const payment = await this.loadForBooking(bookingId);
     if (!payment) return null;
     const automatic = payment.automaticRefund;
+    const closed = payment.dispute;
     const view: PaymentStatusView = {
       status: payment.status as PaymentStatusView['status'],
       verified: payment.status === PaymentStatus.PAID,
@@ -257,6 +298,8 @@ export class SqlitePayments implements IPayments, IPaymentStatuses, IPaymentRefu
       fee: payment.fee,
       refunded: payment.refunded,
       refundStatus: automatic ? automatic.status : 'none',
+      disputed: payment.disputed,
+      ...(closed ? { dispute: closed } : {}),
     };
     // Only a payment waiting for the traveller's action says where they act (ADR 33).
     return payment.actionUrl !== null ? { ...view, actionUrl: payment.actionUrl } : view;
@@ -280,6 +323,9 @@ export class SqlitePayments implements IPayments, IPaymentStatuses, IPaymentRefu
     const refunds = this.database.connection
       .prepare('SELECT * FROM payment_refunds WHERE payment_id = ? ORDER BY position')
       .all(row.id) as RefundRow[];
+    const disputes = this.database.connection
+      .prepare('SELECT * FROM payment_disputes WHERE payment_id = ? ORDER BY position')
+      .all(row.id) as DisputeRow[];
     return {
       id: row.id,
       bookingId: row.booking_id,
@@ -299,6 +345,7 @@ export class SqlitePayments implements IPayments, IPaymentStatuses, IPaymentRefu
       bookingLapsed: row.booking_lapsed === 1,
       cancelledRefundable: row.cancelled_refundable,
       refunds: refunds.map(toRefund),
+      disputes: disputes.map(toDispute),
       version: row.version,
     };
   }
@@ -315,5 +362,13 @@ function toRefund(row: RefundRow): RefundSnapshot {
     providerRefundId: row.provider_refund_id,
     attempts: row.attempts,
     at: row.at,
+  };
+}
+
+function toDispute(row: DisputeRow): Dispute {
+  return {
+    providerDisputeId: row.provider_dispute_id,
+    amount: row.amount,
+    outcome: row.outcome as DisputeOutcome | null,
   };
 }

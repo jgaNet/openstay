@@ -86,13 +86,17 @@ export class PayoutsSweep {
     return Result.ok(true);
   }
 
-  /** A payment whose host is owed something now: paid, not lapsed, its refunds settled, and what is left to pay positive. */
+  /**
+   * A payment whose host is owed something now: paid, not lapsed, its refunds settled, no dispute holding its payout (feature 39), and what
+   * is left to pay positive.
+   */
   private due(payment: Payment): boolean {
     return (
       payment.status === PaymentStatus.PAID &&
       payment.hostId !== null &&
       !payment.lapsed &&
       payment.refundsSettled &&
+      !payment.payoutHeldByDispute &&
       payment.payable > 0
     );
   }

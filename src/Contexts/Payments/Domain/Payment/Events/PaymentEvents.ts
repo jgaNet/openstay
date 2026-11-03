@@ -1,5 +1,6 @@
 import { DomainEvent } from '@Architecture/Domain';
 
+import type { DisputeOutcome } from '@Contexts/Payments/Domain/Payment/Dispute';
 import type { RefundKind } from '@Contexts/Payments/Domain/Payment/Refund';
 
 /** A booking owes its traveller its total: a payment is due, until the provider says it is paid (ADR 32). */
@@ -100,3 +101,27 @@ export interface RefundFailedPayload {
 }
 
 export class RefundFailedEvent extends DomainEvent<RefundFailedPayload> {}
+
+/**
+ * The provider said a dispute was opened on the paid payment (feature 39): the payment reads disputed, and its payout waits until the
+ * dispute closes. `disputeId` is the provider's id of the dispute, and `amount` what it disputes, in cents.
+ */
+export interface DisputeOpenedPayload {
+  bookingId: string;
+  paymentId: string;
+  disputeId: string;
+  amount: number;
+}
+
+export class DisputeOpenedEvent extends DomainEvent<DisputeOpenedPayload> {}
+
+/** The provider said the dispute closed, won or lost: a lost one takes the disputed amount and the payout of the booking for good (feature 39). */
+export interface DisputeClosedPayload {
+  bookingId: string;
+  paymentId: string;
+  disputeId: string;
+  amount: number;
+  outcome: DisputeOutcome;
+}
+
+export class DisputeClosedEvent extends DomainEvent<DisputeClosedPayload> {}

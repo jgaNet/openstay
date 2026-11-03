@@ -1,6 +1,8 @@
 import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 
 import {
+  DisputeClosedEvent,
+  DisputeOpenedEvent,
   PaymentDeclaredEvent,
   PaymentDueEvent,
   PaymentFailedEvent,
@@ -14,6 +16,7 @@ import {
 } from '@Contexts/Payments/Domain/Payment/Events/PaymentEvents';
 import {
   InvalidPayment,
+  InvalidProviderDispute,
   InvalidProviderPayment,
   InvalidProviderRefund,
   InvalidRefund,
@@ -25,6 +28,7 @@ import {
   RefundNotOwed,
   RefundNotPaid,
 } from '@Contexts/Payments/Domain/Payment/PaymentExceptions';
+import { Dispute, DisputeOutcome } from '@Contexts/Payments/Domain/Payment/Dispute';
 import { isPaymentStatus, PaymentStatus } from '@Contexts/Payments/Domain/Payment/PaymentStatus';
 import { Refund, RefundKind, RefundSnapshot, RefundStatus } from '@Contexts/Payments/Domain/Payment/Refund';
 
@@ -37,6 +41,8 @@ const REASON_MAX = 200;
 const isDay = (value: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(value);
 
 const REFUND_STATUSES: readonly RefundStatus[] = ['owed', 'requested', 'refunded'];
+
+const DISPUTE_OUTCOMES: readonly DisputeOutcome[] = ['won', 'lost'];
 
 /** What the database holds of a payment, as it was last written. */
 export interface PaymentSnapshot {
@@ -70,6 +76,8 @@ export interface PaymentSnapshot {
   cancelledRefundable: number | null;
   /** Every refund of the payment, oldest first (ADR 36). */
   refunds: RefundSnapshot[];
+  /** Every dispute the provider opened on the payment, oldest first; each is open until its outcome is kept (feature 39). */
+  disputes: Dispute[];
   version: number;
 }
 
@@ -102,6 +110,7 @@ export class Payment extends AggregateRoot {
   #bookingLapsed: boolean;
   #cancelledRefundable: number | null;
   #refunds: Refund[];
+  #disputes: Dispute[];
 
   private constructor(id: Id, version: number, state: Omit<PaymentSnapshot, 'id' | 'version'>) {
     super(id, version);
@@ -122,6 +131,7 @@ export class Payment extends AggregateRoot {
     this.#bookingLapsed = state.bookingLapsed;
     this.#cancelledRefundable = state.cancelledRefundable;
     this.#refunds = state.refunds.map(refund => new Refund(refund));
+    this.#disputes = state.disputes.map(dispute => ({ ...dispute }));
   }
 
   /** The payment a booking's total owes its traveller. Refuses a total that is not a whole, not negative, amount of cents. */
@@ -175,6 +185,7 @@ export class Payment extends AggregateRoot {
       bookingLapsed: false,
       cancelledRefundable: null,
       refunds: [],
+      disputes: [],
     });
     payment.record(PaymentDueEvent.set({ bookingId, payerId, amount }));
     return Result.ok(payment);
@@ -184,6 +195,9 @@ export class Payment extends AggregateRoot {
   static fromSnapshot(snapshot: PaymentSnapshot): Payment {
     if (!isPaymentStatus(snapshot.status)) throw new Error(`Corrupted payment ${snapshot.id}`);
     if (snapshot.refunds.some(refund => !REFUND_STATUSES.includes(refund.status))) {
+      throw new Error(`Corrupted payment ${snapshot.id}`);
+    }
+    if (snapshot.disputes.some(dispute => dispute.outcome !== null && !DISPUTE_OUTCOMES.includes(dispute.outcome))) {
       throw new Error(`Corrupted payment ${snapshot.id}`);
     }
     return new Payment(new Id(snapshot.id), snapshot.version, {
@@ -204,6 +218,7 @@ export class Payment extends AggregateRoot {
       bookingLapsed: snapshot.bookingLapsed,
       cancelledRefundable: snapshot.cancelledRefundable,
       refunds: snapshot.refunds,
+      disputes: snapshot.disputes,
     });
   }
 
@@ -632,6 +647,116 @@ export class Payment extends AggregateRoot {
     return Result.ok();
   }
 
+  /** Whether a dispute the provider opened on this payment is still open: its payout waits for it (feature 39). */
+  get disputed(): boolean {
+    return this.#disputes.some(dispute => dispute.outcome === null);
+  }
+
+  /** The outcome of the latest dispute the provider closed on this payment, or null while none is closed (feature 39). */
+  get dispute(): { outcome: DisputeOutcome } | null {
+    const closed = this.#disputes.filter(dispute => dispute.outcome !== null).at(-1);
+    return closed?.outcome ? { outcome: closed.outcome } : null;
+  }
+
+  /**
+   * Whether a dispute holds this payment's payout: while one is open, and for good once one is lost, since the host is then paid nothing
+   * more for the booking (feature 39). A dispute won holds nothing.
+   */
+  get payoutHeldByDispute(): boolean {
+    return this.#disputes.some(dispute => dispute.outcome === null || dispute.outcome === 'lost');
+  }
+
+  /** The dispute the provider gave this id, or null (feature 39): its amount, and its outcome once closed, null while open. */
+  disputeOf(providerDisputeId: string): Dispute | null {
+    const found = this.#disputes.find(dispute => dispute.providerDisputeId === providerDisputeId);
+    return found ? { ...found } : null;
+  }
+
+  /**
+   * The provider says a dispute was opened on the paid payment (feature 39): the payment reads disputed, and its payout waits. Only a paid
+   * payment is disputed; a word about a payment it did not give, one not paid, or a dispute already known is no change. The disputed
+   * amount is a whole number of cents of at least one, and no more than what was paid. Records DisputeOpened.
+   */
+  disputeOpened({
+    providerDisputeId,
+    providerPaymentId,
+    amount,
+  }: {
+    providerDisputeId: string;
+    providerPaymentId: string;
+    amount: number;
+  }): IResult<unknown> {
+    if (this.#status !== PaymentStatus.PAID || providerPaymentId !== this.#providerPaymentId) return Result.ok();
+    if (this.#disputes.some(dispute => dispute.providerDisputeId === providerDisputeId)) return Result.ok();
+    if (!this.validDispute(providerDisputeId, amount)) return Result.fail(new InvalidProviderDispute());
+
+    this.#disputes.push({ providerDisputeId, amount, outcome: null });
+    this.record(
+      DisputeOpenedEvent.set({
+        bookingId: this.bookingId,
+        paymentId: providerPaymentId,
+        disputeId: providerDisputeId,
+        amount,
+      }),
+    );
+    return Result.ok();
+  }
+
+  /**
+   * The provider says the dispute closed, `won` or `lost` (feature 39). A dispute already closed is no change, and so is one about a payment
+   * it did not give. A close whose opening word has not been heard yet opens the dispute first, so that no close is lost, and the same
+   * amount must be given as it was opened with. Records DisputeOpened when it opens here, and DisputeClosed.
+   */
+  disputeClosed({
+    providerDisputeId,
+    providerPaymentId,
+    amount,
+    outcome,
+  }: {
+    providerDisputeId: string;
+    providerPaymentId: string;
+    amount: number;
+    outcome: string;
+  }): IResult<unknown> {
+    if (this.#status !== PaymentStatus.PAID || providerPaymentId !== this.#providerPaymentId) return Result.ok();
+    const known = this.#disputes.find(dispute => dispute.providerDisputeId === providerDisputeId);
+    if (known && known.outcome !== null) return Result.ok();
+
+    const won = outcome === 'won';
+    if (!won && outcome !== 'lost') return Result.fail(new InvalidProviderDispute());
+    if (!this.validDispute(providerDisputeId, amount)) return Result.fail(new InvalidProviderDispute());
+    if (known && known.amount !== amount) return Result.fail(new InvalidProviderDispute());
+
+    const dispute: Dispute = known ?? { providerDisputeId, amount, outcome: null };
+    if (!known) {
+      this.#disputes.push(dispute);
+      this.record(
+        DisputeOpenedEvent.set({
+          bookingId: this.bookingId,
+          paymentId: providerPaymentId,
+          disputeId: providerDisputeId,
+          amount,
+        }),
+      );
+    }
+    dispute.outcome = won ? 'won' : 'lost';
+    this.record(
+      DisputeClosedEvent.set({
+        bookingId: this.bookingId,
+        paymentId: providerPaymentId,
+        disputeId: providerDisputeId,
+        amount,
+        outcome: dispute.outcome,
+      }),
+    );
+    return Result.ok();
+  }
+
+  /** A dispute's id and amount are kept only when the id is named and the amount is a whole number of cents, at least one, and no more than paid. */
+  private validDispute(providerDisputeId: string, amount: number): boolean {
+    return providerDisputeId.trim() !== '' && Number.isInteger(amount) && amount >= 1 && amount <= this.amount;
+  }
+
   toSnapshot(): PaymentSnapshot {
     return {
       id: this._id.value,
@@ -652,6 +777,7 @@ export class Payment extends AggregateRoot {
       bookingLapsed: this.#bookingLapsed,
       cancelledRefundable: this.#cancelledRefundable,
       refunds: this.#refunds.map(refund => refund.toSnapshot()),
+      disputes: this.#disputes.map(dispute => ({ ...dispute })),
       version: this.version,
     };
   }

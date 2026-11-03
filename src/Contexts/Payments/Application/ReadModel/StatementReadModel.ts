@@ -1,5 +1,5 @@
 /** The kinds of movement of money a statement lists: a payment, the provider's fee for it, a refund, and a payout (feature 35). */
-export type StatementLineType = 'charge' | 'fee' | 'refund' | 'payout';
+export type StatementLineType = 'charge' | 'fee' | 'refund' | 'payout' | 'dispute';
 
 /**
  * One movement of money on a host's statement: when the provider said it happened, which booking it is for, and the amount in cents.

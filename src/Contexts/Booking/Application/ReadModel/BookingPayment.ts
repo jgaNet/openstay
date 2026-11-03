@@ -9,6 +9,10 @@ export interface BookingPayment {
   status: 'due' | 'pending' | 'requires_action' | 'paid' | 'declared';
   /** Whether the provider said the payment succeeded: only a paid payment is verified (feature 36). */
   verified: boolean;
+  /** Whether a dispute the traveller's bank opened on the payment is still open: its payout waits for it (feature 39). */
+  disputed: boolean;
+  /** The outcome of the dispute once the provider closed it, won or lost (feature 39). */
+  dispute?: { outcome: 'won' | 'lost' };
   amount: number;
   fee: number;
   refunded: number;

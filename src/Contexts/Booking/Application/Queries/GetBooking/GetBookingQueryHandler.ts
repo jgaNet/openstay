@@ -71,6 +71,8 @@ function paymentShown(payment: BookingPaymentStatus, dueBy: string | undefined):
     amount: payment.amount,
     fee: payment.fee,
     refunded: payment.refunded,
+    disputed: payment.disputed,
+    ...(payment.dispute === undefined ? {} : { dispute: payment.dispute }),
     ...(payment.actionUrl === undefined ? {} : { actionUrl: payment.actionUrl }),
   };
   return dueBy === undefined ? shown : { ...shown, dueBy };

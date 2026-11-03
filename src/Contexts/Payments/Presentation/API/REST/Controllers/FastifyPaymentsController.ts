@@ -152,8 +152,8 @@ export class FastifyPaymentsController {
   ) {
     const { id, type, created, data } = req.body;
     const payload = { id, type, created, data };
-    // The provider's payment words, its payout words and its account words are applied by the commands that own them; the route is the same.
-    if (type.startsWith('payment.') || type.startsWith('refund.')) {
+    // The provider's payment words, its dispute words, its payout words and its account words are applied by the commands that own them; the route is the same.
+    if (type.startsWith('payment.') || type.startsWith('refund.') || type.startsWith('dispute.')) {
       return this.accept(reply, ApplyPaymentEventCommandEvent.set(payload), req);
     }
     if (type.startsWith('payout.')) {

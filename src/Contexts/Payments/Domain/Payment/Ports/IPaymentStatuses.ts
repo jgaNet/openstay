@@ -13,6 +13,10 @@ export interface PaymentStatusView {
   refunded: number;
   /** Where the refund is: none, owed, requested (pending at the provider) or refunded (ADR 35). */
   refundStatus: 'none' | 'owed' | 'requested' | 'refunded';
+  /** Whether a dispute the provider opened on the payment is still open: its payout waits for it (feature 39). */
+  disputed: boolean;
+  /** The outcome of the latest dispute the provider closed on the payment, once one is closed (feature 39). */
+  dispute?: { outcome: 'won' | 'lost' };
 }
 
 /**

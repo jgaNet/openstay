@@ -175,6 +175,7 @@ describe('paying a booking', () => {
     expect(payment).toEqual({
       status: 'due',
       verified: false,
+      disputed: false,
       amount: total,
       fee: 0,
       refunded: 0,
@@ -196,6 +197,7 @@ describe('paying a booking', () => {
     expect(await paymentIs(booking, traveller, 'pending')).toEqual({
       status: 'pending',
       verified: false,
+      disputed: false,
       amount: total,
       fee: 0,
       refunded: 0,
@@ -230,6 +232,7 @@ describe('paying a booking', () => {
     expect(await paymentIs(booking, traveller, 'due')).toEqual({
       status: 'due',
       verified: false,
+      disputed: false,
       amount: total,
       fee: 0,
       refunded: 0,
@@ -249,6 +252,7 @@ describe('paying a booking', () => {
     expect(await paymentIs(booking, traveller, 'paid')).toEqual({
       status: 'paid',
       verified: true,
+      disputed: false,
       amount: total,
       fee: 480,
       refunded: 0,
@@ -261,6 +265,7 @@ describe('paying a booking', () => {
     expect((await readBooking(booking, traveller)).payment).toEqual({
       status: 'paid',
       verified: true,
+      disputed: false,
       amount: total,
       fee: 480,
       refunded: 0,
@@ -293,6 +298,7 @@ describe('paying a booking', () => {
     expect((await readBooking(booking, traveller)).payment).toEqual({
       status: 'paid',
       verified: true,
+      disputed: false,
       amount: total,
       fee: 480,
       refunded: 0,
@@ -310,6 +316,7 @@ describe('paying a booking', () => {
     expect(await paymentIs(requested, traveller, 'due')).toEqual({
       status: 'due',
       verified: false,
+      disputed: false,
       amount: (await readBooking(requested, traveller)).total,
       fee: 0,
       refunded: 0,
@@ -354,6 +361,7 @@ describe("a payment the provider holds for the traveller's action", () => {
     expect(await paymentIs(booking, traveller, 'requires_action')).toEqual({
       status: 'requires_action',
       verified: false,
+      disputed: false,
       amount: total,
       fee: 0,
       refunded: 0,
@@ -375,6 +383,7 @@ describe("a payment the provider holds for the traveller's action", () => {
     expect((await readBooking(booking, traveller)).payment).toEqual({
       status: 'requires_action',
       verified: false,
+      disputed: false,
       amount: total,
       fee: 0,
       refunded: 0,
@@ -396,6 +405,7 @@ describe("a payment the provider holds for the traveller's action", () => {
     expect(await paymentIs(booking, traveller, 'paid')).toEqual({
       status: 'paid',
       verified: true,
+      disputed: false,
       amount: total,
       fee: 600,
       refunded: 0,

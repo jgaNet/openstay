@@ -525,3 +525,109 @@ describe('A payment declared paid directly by its host (feature 36)', () => {
     expect(rebuilt.status).toBe(PaymentStatus.DECLARED);
   });
 });
+
+describe('Payment disputes (feature 39)', () => {
+  function paid(): Payment {
+    const payment = underWay(owed());
+    const succeeded = payment.providerSucceeded({ providerPaymentId: 'pay_1', fee: 1_000 });
+    if (succeeded.isFailure()) throw succeeded.error;
+    return payment;
+  }
+
+  it('reads disputed while a dispute the provider opened is open, and holds the payout', () => {
+    const payment = paid();
+    payment.pullDomainEvents();
+
+    payment.disputeOpened({ providerDisputeId: 'dp_1', providerPaymentId: 'pay_1', amount: 48_000 });
+
+    expect(payment.disputed).toBe(true);
+    expect(payment.payoutHeldByDispute).toBe(true);
+    expect(payment.dispute).toBeNull();
+    expect(payment.pullDomainEvents()).toEqual([expect.objectContaining({ name: 'DisputeOpenedEvent' })]);
+  });
+
+  it('is no longer disputed once it is won, and the payout goes ahead', () => {
+    const payment = paid();
+    payment.disputeOpened({ providerDisputeId: 'dp_1', providerPaymentId: 'pay_1', amount: 48_000 });
+
+    payment.disputeClosed({ providerDisputeId: 'dp_1', providerPaymentId: 'pay_1', amount: 48_000, outcome: 'won' });
+
+    expect(payment.disputed).toBe(false);
+    expect(payment.dispute).toEqual({ outcome: 'won' });
+    expect(payment.payoutHeldByDispute).toBe(false);
+  });
+
+  it('holds the payout for good once it is lost, and says so', () => {
+    const payment = paid();
+    payment.disputeOpened({ providerDisputeId: 'dp_1', providerPaymentId: 'pay_1', amount: 20_000 });
+    payment.pullDomainEvents();
+
+    payment.disputeClosed({ providerDisputeId: 'dp_1', providerPaymentId: 'pay_1', amount: 20_000, outcome: 'lost' });
+
+    expect(payment.disputed).toBe(false);
+    expect(payment.dispute).toEqual({ outcome: 'lost' });
+    expect(payment.payoutHeldByDispute).toBe(true);
+    expect(payment.disputeOf('dp_1')).toEqual({ providerDisputeId: 'dp_1', amount: 20_000, outcome: 'lost' });
+    expect(payment.pullDomainEvents()).toEqual([expect.objectContaining({ name: 'DisputeClosedEvent' })]);
+  });
+
+  it('opens a dispute whose opening word was not heard yet, so that its close is kept', () => {
+    const payment = paid();
+
+    payment.disputeClosed({ providerDisputeId: 'dp_2', providerPaymentId: 'pay_1', amount: 5_000, outcome: 'lost' });
+
+    expect(payment.dispute).toEqual({ outcome: 'lost' });
+    expect(payment.disputeOf('dp_2')?.amount).toBe(5_000);
+  });
+
+  it('is no change for a dispute already closed, a word about another payment, or a payment not paid', () => {
+    const payment = paid();
+    payment.disputeOpened({ providerDisputeId: 'dp_1', providerPaymentId: 'pay_1', amount: 48_000 });
+    payment.disputeClosed({ providerDisputeId: 'dp_1', providerPaymentId: 'pay_1', amount: 48_000, outcome: 'won' });
+    payment.disputeClosed({ providerDisputeId: 'dp_1', providerPaymentId: 'pay_1', amount: 48_000, outcome: 'lost' });
+    payment.disputeOpened({ providerDisputeId: 'dp_3', providerPaymentId: 'pay_other', amount: 1_000 });
+
+    expect(payment.dispute).toEqual({ outcome: 'won' });
+    expect(payment.disputeOf('dp_3')).toBeNull();
+
+    const due = owed();
+    due.disputeOpened({ providerDisputeId: 'dp_4', providerPaymentId: 'pay_1', amount: 1_000 });
+    expect(due.disputed).toBe(false);
+  });
+
+  it('refuses a dispute for an amount that is not whole cents, or more than was paid, or an outcome that is neither won nor lost', () => {
+    const payment = paid();
+
+    expect(
+      payment.disputeOpened({ providerDisputeId: 'dp_1', providerPaymentId: 'pay_1', amount: 10.5 }).isFailure(),
+    ).toBe(true);
+    expect(
+      payment.disputeOpened({ providerDisputeId: 'dp_1', providerPaymentId: 'pay_1', amount: 48_001 }).isFailure(),
+    ).toBe(true);
+    payment.disputeOpened({ providerDisputeId: 'dp_1', providerPaymentId: 'pay_1', amount: 48_000 });
+    expect(
+      payment
+        .disputeClosed({ providerDisputeId: 'dp_1', providerPaymentId: 'pay_1', amount: 48_000, outcome: 'maybe' })
+        .isFailure(),
+    ).toBe(true);
+    expect(payment.disputed).toBe(true);
+  });
+
+  it('keeps its disputes when rebuilt from storage, and refuses a dispute outcome it does not know', () => {
+    const payment = paid();
+    payment.disputeOpened({ providerDisputeId: 'dp_1', providerPaymentId: 'pay_1', amount: 48_000 });
+    payment.disputeClosed({ providerDisputeId: 'dp_1', providerPaymentId: 'pay_1', amount: 48_000, outcome: 'lost' });
+
+    const rebuilt = Payment.fromSnapshot({ ...payment.toSnapshot(), version: 3 });
+    expect(rebuilt.dispute).toEqual({ outcome: 'lost' });
+    expect(rebuilt.payoutHeldByDispute).toBe(true);
+
+    const snapshot = payment.toSnapshot();
+    expect(() =>
+      Payment.fromSnapshot({
+        ...snapshot,
+        disputes: [{ providerDisputeId: 'dp_1', amount: 1, outcome: 'maybe' as never }],
+      }),
+    ).toThrow();
+  });
+});

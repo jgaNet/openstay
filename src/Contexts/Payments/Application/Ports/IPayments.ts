@@ -6,6 +6,8 @@ import { Payment } from '@Contexts/Payments/Domain/Payment/Payment';
 export interface IPayments {
   /** The payment the booking owes, or null when none is owed. */
   loadForBooking(bookingId: string): Promise<Payment | null>;
+  /** The payment the provider holds under this id, or null: a dispute names the provider's payment, not the booking (feature 39). */
+  loadForProviderPayment(providerPaymentId: string): Promise<Payment | null>;
   /** Stores a new payment, or saves one over the version it was read at; refused as a concurrency conflict otherwise. */
   save(payment: Payment): Promise<IResult<unknown>>;
   /** The payments with a refund owed and not yet accepted by the provider, oldest first (ADR 34, ADR 36). */
