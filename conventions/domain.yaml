@@ -255,7 +255,9 @@ relationships:
       Carried by the code since ADR 35 for the cancellation: BookingCancelled says what a cancelled booking's cancellation
       says is refundable, and Payments refunds that much of the payment, once it is paid. Carried by the code since ADR 37
       for the payouts: BookingConfirmed says the host and the first night, and BookingDatesChanged says a moved booking's
-      first night, so that Payments pays each host from the day its stay begins.
+      first night, so that Payments pays each host from the day its stay begins. Carried by the code since ADR 42 for the
+      tourist tax: BookingConfirmed and BookingRequestAccepted carry the stay's tax, its external line, frozen with the total,
+      so that the tax is collected for the stay and the city it was booked in (feature 38).
   - upstream: Payments
     downstream: Booking
     patterns: [published-language, anti-corruption-layer]
@@ -326,6 +328,8 @@ relationships:
       Carried by the code since ADR 36 for the refunds: Payments asks for the role an account holds on the listing of
       a booking, and reads it when a refund is made and when the refunds are read, never cached. The direct payment
       of feature 36 asks the same port.
+      Carried by the code since ADR 42 for the tourist tax: Payments reads the city of a listing once, when its booking
+      is confirmed, through the same owned-port style (Listings' terms), and keeps it on the payment (feature 38).
   - upstream: Accounts
     downstream: Listings
     patterns: [published-language, anti-corruption-layer]

@@ -27,6 +27,7 @@ import {
   payoutRoutes,
   reconciliationRoutes,
   statementRoutes,
+  touristTaxRoutes,
   webhookRoutes,
 } from '@Contexts/Payments/Presentation/API/REST/Routes';
 import { localPricingModule } from '@Contexts/Pricing/module.local';
@@ -106,6 +107,7 @@ export async function createApplication({
     .registerRoutes('', payoutAccountRoutes, { paymentsModule })
     .registerRoutes('', payoutRoutes, { paymentsModule })
     .registerRoutes('', statementRoutes, { paymentsModule })
+    .registerRoutes('', touristTaxRoutes, { paymentsModule })
     .registerRoutes('', reconciliationRoutes, { paymentsModule })
     .registerRoutes('', webhookRoutes, { paymentsModule, webhookSecret: paymentWebhookSecret })
     .registerRoutes('', bookingPaymentRoutes, { paymentsModule })

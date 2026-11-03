@@ -48,6 +48,10 @@ export interface PaymentSnapshot {
   hostId: string | null;
   /** The first night of the stay, YYYY-MM-DD, as the booking has it now; null for a payment stored before it was kept (ADR 37). */
   checkIn: string | null;
+  /** The city the booking is in, as the booking said when it was confirmed; null for a payment stored before it was kept (feature 38). */
+  city: string | null;
+  /** The city's tourist tax the total includes, in cents, as the booking said when it was confirmed; null for a payment stored before it was kept (feature 38). */
+  touristTax: number | null;
   payerId: string;
   amount: number;
   status: PaymentStatus;
@@ -87,6 +91,8 @@ export class Payment extends AggregateRoot {
   readonly payerId: string;
   readonly amount: number;
   #checkIn: string | null;
+  #city: string | null;
+  #touristTax: number | null;
   #status: PaymentStatus;
   #providerPaymentId: string | null;
   #payUrl: string | null;
@@ -103,6 +109,8 @@ export class Payment extends AggregateRoot {
     this.listingId = state.listingId;
     this.hostId = state.hostId;
     this.#checkIn = state.checkIn;
+    this.#city = state.city;
+    this.#touristTax = state.touristTax;
     this.payerId = state.payerId;
     this.amount = state.amount;
     this.#status = state.status;
@@ -124,6 +132,8 @@ export class Payment extends AggregateRoot {
     checkIn,
     payerId,
     amount,
+    city = null,
+    touristTax = null,
   }: {
     bookingId: string;
     listingId: string;
@@ -131,6 +141,10 @@ export class Payment extends AggregateRoot {
     checkIn: string;
     payerId: string;
     amount: number;
+    /** The city the booking is in, or null when it is not known (feature 38). */
+    city?: string | null;
+    /** The city's tourist tax the total includes, in cents, or null when it is not known (feature 38). */
+    touristTax?: number | null;
   }): IResult<Payment> {
     const valid =
       bookingId.trim() !== '' &&
@@ -139,7 +153,8 @@ export class Payment extends AggregateRoot {
       isDay(checkIn) &&
       payerId.trim() !== '' &&
       Number.isInteger(amount) &&
-      amount >= 0;
+      amount >= 0 &&
+      (touristTax === null || (Number.isInteger(touristTax) && touristTax >= 0));
     if (!valid) return Result.fail(new InvalidPayment());
 
     const payment = new Payment(Id.generate(), 0, {
@@ -147,6 +162,8 @@ export class Payment extends AggregateRoot {
       listingId,
       hostId,
       checkIn,
+      city,
+      touristTax,
       payerId,
       amount,
       status: PaymentStatus.DUE,
@@ -174,6 +191,8 @@ export class Payment extends AggregateRoot {
       listingId: snapshot.listingId,
       hostId: snapshot.hostId,
       checkIn: snapshot.checkIn,
+      city: snapshot.city,
+      touristTax: snapshot.touristTax,
       payerId: snapshot.payerId,
       amount: snapshot.amount,
       status: snapshot.status,
@@ -186,6 +205,24 @@ export class Payment extends AggregateRoot {
       cancelledRefundable: snapshot.cancelledRefundable,
       refunds: snapshot.refunds,
     });
+  }
+
+  /** The city the booking is in, or null for a payment stored before it was kept (feature 38). */
+  get city(): string | null {
+    return this.#city;
+  }
+
+  /** The city's tourist tax the total includes, in cents, or null for a payment stored before it was kept (feature 38). */
+  get touristTax(): number | null {
+    return this.#touristTax;
+  }
+
+  /**
+   * Whether the stay's tourist tax is collected by the host: a payment for a lapsed booking is refunded, and one for a cancelled
+   * booking is refunded what is owed back, so neither collects it (feature 38, ADR 34, ADR 35). Read when the payment is paid.
+   */
+  get touristTaxCollected(): boolean {
+    return !this.#bookingLapsed && this.#cancelledRefundable === null;
   }
 
   get status(): PaymentStatus {
@@ -602,6 +639,8 @@ export class Payment extends AggregateRoot {
       listingId: this.listingId,
       hostId: this.hostId,
       checkIn: this.#checkIn,
+      city: this.#city,
+      touristTax: this.#touristTax,
       payerId: this.payerId,
       amount: this.amount,
       status: this.#status,

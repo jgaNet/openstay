@@ -14,6 +14,7 @@ import { GetBookingRefundsQueryHandler } from '@Contexts/Payments/Application/Qu
 import { GetMyPayoutsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyPayouts/GetMyPayoutsQueryHandler';
 import { GetPayoutAccountQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutAccount/GetPayoutAccountQueryHandler';
 import { GetMyStatementQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyStatement/GetMyStatementQueryHandler';
+import { GetTouristTaxCollectedQueryHandler } from '@Contexts/Payments/Application/Queries/GetTouristTaxCollected/GetTouristTaxCollectedQueryHandler';
 import { ReconcileQueryHandler } from '@Contexts/Payments/Application/Queries/Reconcile/ReconcileQueryHandler';
 import { PaymentProviderUnavailable } from '@Contexts/Payments/Domain/PayoutAccount/PayoutAccountExceptions';
 
@@ -87,6 +88,22 @@ export class FastifyPaymentsController {
 
     if (result.isFailure()) {
       return reply.code(401).send({ message: result.error.message });
+    }
+    return result.data;
+  }
+
+  /** A host's tourist tax collected per city over a month (feature 38). A month that is not a real month answers 400. */
+  async touristTax(req: FastifyRequest<{ Querystring: { month: string } }>, reply: FastifyReply) {
+    if (!req.executionContext.auth.subjectId) {
+      return reply.code(401).send({ message: 'Authentication required' });
+    }
+
+    const result = await this.#module
+      .getQuery(GetTouristTaxCollectedQueryHandler)
+      .handle({ month: req.query.month }, req.executionContext);
+
+    if (result.isFailure()) {
+      return reply.code(400).send({ message: result.error.message });
     }
     return result.data;
   }

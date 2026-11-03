@@ -20,6 +20,8 @@ export interface ConfirmedBookingPayload extends HostBookingPayload {
   total: number;
   /** The first night of the stay, as YYYY-MM-DD: the day from which the host of the booking is paid (ADR 37). */
   checkIn: string;
+  /** The city's tourist tax the total includes, in cents: the external line of the stay, collected for the host (feature 38). */
+  touristTax: number;
 }
 
 /**

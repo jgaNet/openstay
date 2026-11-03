@@ -15,6 +15,8 @@ type Row = {
   listing_id: string | null;
   host_id: string | null;
   check_in: string | null;
+  city: string | null;
+  tourist_tax: number | null;
   payer_id: string;
   amount: number;
   status: string;
@@ -82,6 +84,8 @@ export class SqlitePayments implements IPayments, IPaymentStatuses, IPaymentRefu
       ['listing_id', 'TEXT'],
       ['host_id', 'TEXT'],
       ['check_in', 'TEXT'],
+      ['city', 'TEXT'],
+      ['tourist_tax', 'INTEGER'],
     ];
     for (const [name, type] of added) {
       if (!columns.includes(name)) database.connection.exec(`ALTER TABLE payments ADD COLUMN ${name} ${type};`);
@@ -161,9 +165,9 @@ export class SqlitePayments implements IPayments, IPaymentStatuses, IPaymentRefu
       try {
         connection
           .prepare(
-            `INSERT INTO payments (id, booking_id, listing_id, host_id, check_in, payer_id, amount, status, provider_payment_id, pay_url,
-               action_url, attempts, fee, booking_lapsed, cancelled_refundable, version)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO payments (id, booking_id, listing_id, host_id, check_in, city, tourist_tax, payer_id, amount, status, provider_payment_id,
+               pay_url, action_url, attempts, fee, booking_lapsed, cancelled_refundable, version)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
           .run(
             s.id,
@@ -171,6 +175,8 @@ export class SqlitePayments implements IPayments, IPaymentStatuses, IPaymentRefu
             s.listingId,
             s.hostId,
             s.checkIn,
+            s.city,
+            s.touristTax,
             s.payerId,
             s.amount,
             s.status,
@@ -280,6 +286,8 @@ export class SqlitePayments implements IPayments, IPaymentStatuses, IPaymentRefu
       listingId: row.listing_id,
       hostId: row.host_id,
       checkIn: row.check_in,
+      city: row.city,
+      touristTax: row.tourist_tax,
       payerId: row.payer_id,
       amount: row.amount,
       status: row.status as PaymentStatus,

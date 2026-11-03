@@ -14,9 +14,23 @@ export interface LedgerEntry {
 }
 
 /**
+ * The tourist tax one paid stay collected for its city (feature 38). It is the city's money, not the host's, so it is kept apart from the
+ * statement's lines. `checkIn` is the first night of the stay: the month the tax is collected in.
+ */
+export interface TouristTaxLine {
+  hostId: string;
+  bookingId: string;
+  city: string;
+  checkIn: string;
+  amount: number;
+}
+
+/**
  * The ledger's writes, made in the transaction that applies the provider's word, so a line is on the ledger exactly when the fact is
  * stored (ADR 39). Only the lines a fact makes are written; nothing else is kept.
  */
 export interface ILedger {
   record(entries: LedgerEntry[]): Promise<void>;
+  /** The tourist tax a paid stay collected, once per booking (feature 38). */
+  recordTouristTax(lines: TouristTaxLine[]): Promise<void>;
 }

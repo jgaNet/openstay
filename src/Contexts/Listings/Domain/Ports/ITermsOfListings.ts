@@ -25,6 +25,8 @@ export interface TermsOfListing {
   cleaningFee: number;
   cancellationPolicy: CancellationPolicy;
   touristTax: number;
+  /** The city the listing is in, as its host states it: the city its tourist tax is collected for (feature 38). */
+  city: string;
   minNights: number;
   maxNights: number;
   houseRules: HouseRulesFields;

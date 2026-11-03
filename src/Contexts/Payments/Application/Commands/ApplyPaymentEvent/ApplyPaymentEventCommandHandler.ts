@@ -3,7 +3,12 @@ import { CommandHandler } from '@Architecture/Application/CommandHandler';
 import { IResult, Result } from '@Architecture/Domain';
 
 import { ApplyPaymentEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyPaymentEvent/ApplyPaymentEventCommandEvent';
-import { paidEntries, providerTime, refundEntries } from '@Contexts/Payments/Application/Ledger/LedgerEntries';
+import {
+  paidEntries,
+  providerTime,
+  refundEntries,
+  touristTaxLines,
+} from '@Contexts/Payments/Application/Ledger/LedgerEntries';
 import { ILedger } from '@Contexts/Payments/Application/Ports/ILedger';
 import { IPayments } from '@Contexts/Payments/Application/Ports/IPayments';
 import { IProviderEvents } from '@Contexts/Payments/Application/Ports/IProviderEvents';
@@ -91,6 +96,8 @@ export class ApplyPaymentEventCommandHandler extends CommandHandler<ApplyPayment
       payment.status === PaymentStatus.PAID
     ) {
       await this.ledger.record(paidEntries(payment, at, payload.id));
+      // The city's tourist tax is collected by the same word, once per booking (feature 38).
+      await this.ledger.recordTouristTax(touristTaxLines(payment));
     }
     if (payload.type === 'refund.succeeded' && refundBefore === 'requested') {
       const refund = payment.refunds.find(item => item.providerRefundId === providerPaymentId);

@@ -8,7 +8,7 @@ import {
 } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
 
 import { accountAdministrators, accountRoles } from '@Contexts/Accounts/module.local';
-import { actorsOfListings } from '@Contexts/Listings/module.local';
+import { actorsOfListings, termsOfListings } from '@Contexts/Listings/module.local';
 import { ApplyProviderEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderEvent/ApplyProviderEventEventCommandEvent';
 import { ApplyProviderEventCommandHandler } from '@Contexts/Payments/Application/Commands/ApplyProviderEvent/ApplyProviderEventCommandHandler';
 import { ApplyPayoutEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyPayoutEvent/ApplyPayoutEventCommandEvent';
@@ -31,6 +31,7 @@ import { PublishBookingPaidHandler } from '@Contexts/Payments/Application/Events
 import { GetBookingRefundsQueryHandler } from '@Contexts/Payments/Application/Queries/GetBookingRefunds/GetBookingRefundsQueryHandler';
 import { GetMyPayoutsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyPayouts/GetMyPayoutsQueryHandler';
 import { GetMyStatementQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyStatement/GetMyStatementQueryHandler';
+import { GetTouristTaxCollectedQueryHandler } from '@Contexts/Payments/Application/Queries/GetTouristTaxCollected/GetTouristTaxCollectedQueryHandler';
 import { GetPayoutAccountQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutAccount/GetPayoutAccountQueryHandler';
 import { ReconcileQueryHandler } from '@Contexts/Payments/Application/Queries/Reconcile/ReconcileQueryHandler';
 import { IPaymentProvider } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
@@ -40,6 +41,7 @@ import { RequestRefundsSweep } from '@Contexts/Payments/Application/Sweeps/Reque
 import { PaymentDeclaredEvent, PaymentSucceededEvent } from '@Contexts/Payments/Domain/Payment/Events/PaymentEvents';
 import { AccountsHosts } from '@Contexts/Payments/Infrastructure/AccountsHosts';
 import { AccountsAdministrators } from '@Contexts/Payments/Infrastructure/AccountsAdministrators';
+import { ListingsAsCities } from '@Contexts/Payments/Infrastructure/ListingsAsCities';
 import { ListingsAsActors } from '@Contexts/Payments/Infrastructure/ListingsAsActors';
 import {
   HttpPaymentProvider,
@@ -81,6 +83,8 @@ export function createPaymentsModule({
   const provider = paymentProvider({ providerUrl, providerKey });
   // Who acts for a booking's listing is Listings' fact, asked through the port Payments owns (ADR 36).
   const listingActors = new ListingsAsActors(actorsOfListings);
+  // The city a booking is in is read when it is confirmed, and kept on its payment for the tourist tax (feature 38).
+  const listingCities = new ListingsAsCities(termsOfListings);
 
   return new Module({
     name: 'Payments',
@@ -118,7 +122,10 @@ export function createPaymentsModule({
     // payment, and a payment that comes in for it is refunded (ADR 34). A booking cancelled takes none either, and refunds what its
     // cancellation says is refundable (ADR 35).
     integrationEvents: [
-      { event: BookingConfirmedIntegrationEvent, handlers: [new OpenPaymentDueHandler(paymentStatuses)] },
+      {
+        event: BookingConfirmedIntegrationEvent,
+        handlers: [new OpenPaymentDueHandler(paymentStatuses, listingCities)],
+      },
       { event: BookingLapsedIntegrationEvent, handlers: [new MarkBookingLapsedHandler(paymentStatuses)] },
       { event: BookingCancelledIntegrationEvent, handlers: [new MarkBookingCancelledHandler(paymentStatuses)] },
       // A booking that moved to other dates before its payment is under way keeps its stay's first night, for its host's payout (ADR 37).
@@ -138,6 +145,7 @@ export function createPaymentsModule({
       new GetBookingRefundsQueryHandler(paymentStatuses, listingActors),
       new GetMyPayoutsQueryHandler(payoutsStore),
       new GetMyStatementQueryHandler(ledgerStore),
+      new GetTouristTaxCollectedQueryHandler(ledgerStore),
       // Only an administrator reconciles the provider's money with the ledger, and only administrators are asked through Accounts (ADR 41).
       new ReconcileQueryHandler(ledgerStore, provider, new AccountsAdministrators(accountAdministrators)),
     ],

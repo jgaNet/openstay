@@ -20,6 +20,7 @@ export class PublishBookingAcceptedHandler extends EventHandler<BookingRequestAc
         travellerId: event.payload.travellerId,
         total: event.payload.total,
         checkIn: event.payload.checkIn,
+        touristTax: event.payload.touristTax,
       }),
       context,
     );

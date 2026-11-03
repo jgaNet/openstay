@@ -29,6 +29,7 @@ describe('OweNoticeHandler', () => {
       travellerId: 'tom',
       total: 42000,
       checkIn: '2026-12-01',
+      touristTax: 0,
     });
 
     expect(await deliveries.hasNoticeFor('b-1')).toBe(false);

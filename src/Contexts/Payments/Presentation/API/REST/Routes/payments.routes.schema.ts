@@ -165,3 +165,28 @@ export const ReconciliationResSchema = {
   403: ReconciliationRefusedSchema,
   503: ReconciliationRefusedSchema,
 } as const;
+
+/** A host's tourist tax query: one month, YYYY-MM (feature 38). The shape only: a real month is the domain's to decide. */
+export const TouristTaxQuerySchema = {
+  type: 'object',
+  required: ['month'],
+  properties: {
+    month: { type: 'string' },
+  },
+} as const;
+
+/** The tourist tax collected per city over the month: only the cities that collected something, in alphabetical order (feature 38). */
+export const TouristTaxResSchema = {
+  200: {
+    description: 'Success',
+    type: 'array',
+    items: {
+      type: 'object',
+      required: ['city', 'collected'],
+      properties: {
+        city: { type: 'string' },
+        collected: { type: 'integer' },
+      },
+    },
+  },
+} as const;

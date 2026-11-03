@@ -21,6 +21,7 @@ export class PublishBookingConfirmedHandler extends EventHandler<BookingConfirme
         travellerId: event.payload.travellerId,
         total: event.payload.total,
         checkIn: event.payload.checkIn,
+        touristTax: event.payload.touristTax,
       }),
       context,
     );

@@ -1,5 +1,15 @@
 import { Exception } from '@Architecture/Domain';
 
+export class InvalidTaxMonth extends Exception {
+  constructor() {
+    super({
+      service: 'Payments',
+      type: 'InvalidTaxMonth',
+      message: 'A tourist tax month is a real month, written YYYY-MM',
+    });
+  }
+}
+
 export class InvalidStatementDay extends Exception {
   constructor() {
     super({

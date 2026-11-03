@@ -10,6 +10,8 @@ import {
   PayoutsResSchema,
   ReconciliationQuerySchema,
   ReconciliationResSchema,
+  TouristTaxQuerySchema,
+  TouristTaxResSchema,
   RefundBodySchema,
   StatementQuerySchema,
   StatementResSchema,
@@ -68,6 +70,23 @@ export const statementRoutes = function (
     '/hosts/me/statement',
     { schema: { tags: ['payments'], querystring: StatementQuerySchema, response: StatementResSchema } },
     controller.statement.bind(controller),
+  );
+
+  done();
+};
+
+/** A host's tourist tax collected under /v1/hosts/me/tourist-tax: a query, for the signed-in host, over one month (feature 38). */
+export const touristTaxRoutes = function (
+  fastify: FastifyInstance,
+  { paymentsModule }: { paymentsModule: Module },
+  done: () => void,
+) {
+  const controller = new FastifyPaymentsController({ module: paymentsModule });
+
+  fastify.get(
+    '/hosts/me/tourist-tax',
+    { schema: { tags: ['payments'], querystring: TouristTaxQuerySchema, response: TouristTaxResSchema } },
+    controller.touristTax.bind(controller),
   );
 
   done();

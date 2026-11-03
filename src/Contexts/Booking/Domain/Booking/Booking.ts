@@ -270,6 +270,7 @@ export class Booking extends AggregateRoot {
           quoteId: booking.quoteId,
           total: booking.total,
           checkIn: booking.checkIn,
+          touristTax: booking.touristTax,
         }),
       );
     }
@@ -308,6 +309,11 @@ export class Booking extends AggregateRoot {
 
   get total(): number {
     return this.#total;
+  }
+
+  /** The city's tourist tax the stay's lines include, in cents: the external line, which the host collects (feature 38). */
+  get touristTax(): number {
+    return this.#lines.filter(line => line.for === 'external').reduce((sum, line) => sum + line.amount, 0);
   }
 
   /** When a request waiting for its host stops waiting; null once the booking is decided, or was never a request. */
@@ -430,7 +436,14 @@ export class Booking extends AggregateRoot {
     this.#expiresAt = null;
     this.#paymentDueBy = after(at, paymentTtlSeconds);
     this.changeTo('confirmed', actorId, at);
-    this.record(BookingRequestAcceptedEvent.set({ ...this.fact(), total: this.#total, checkIn: this.#checkIn }));
+    this.record(
+      BookingRequestAcceptedEvent.set({
+        ...this.fact(),
+        total: this.#total,
+        checkIn: this.#checkIn,
+        touristTax: this.touristTax,
+      }),
+    );
     return Result.ok();
   }
 

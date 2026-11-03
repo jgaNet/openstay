@@ -1,4 +1,4 @@
-import { LedgerEntry } from '@Contexts/Payments/Application/Ports/ILedger';
+import { LedgerEntry, TouristTaxLine } from '@Contexts/Payments/Application/Ports/ILedger';
 import { Payment } from '@Contexts/Payments/Domain/Payment/Payment';
 import { Refund } from '@Contexts/Payments/Domain/Payment/Refund';
 import { Payout } from '@Contexts/Payments/Domain/Payout/Payout';
@@ -31,4 +31,15 @@ export function refundEntries(payment: Payment, refund: Refund, at: string, even
 /** The line a payout the provider paid makes: money leaving OpenStay for the host, so negative for the host (feature 35). */
 export function payoutEntries(payout: Payout, at: string, eventId: string): LedgerEntry[] {
   return [{ hostId: payout.hostId, bookingId: payout.bookingId, type: 'payout', amount: -payout.amount, at, eventId }];
+}
+
+/**
+ * The tourist tax a payment the provider confirmed collects for its city, once: none when the booking is lapsed or cancelled, when the
+ * payment was stored before its host, city or tax were kept, or when the tax is zero (feature 38).
+ */
+export function touristTaxLines(payment: Payment): TouristTaxLine[] {
+  const { hostId, city, touristTax, checkIn } = payment;
+  if (hostId === null || city === null || touristTax === null || touristTax <= 0 || checkIn === null) return [];
+  if (!payment.touristTaxCollected) return [];
+  return [{ hostId, bookingId: payment.bookingId, city, checkIn, amount: touristTax }];
 }

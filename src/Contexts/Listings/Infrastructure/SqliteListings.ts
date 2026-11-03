@@ -319,6 +319,7 @@ function termsOfRow(row: ListingRow, nights: string[]): TermsOfListing {
     cleaningFee: row.cleaning_fee,
     cancellationPolicy: row.cancellation_policy as CancellationPolicy,
     touristTax: row.tourist_tax,
+    city: row.city,
     minNights: row.min_nights,
     maxNights: row.max_nights,
     bookingMode: row.booking_mode as BookingMode,

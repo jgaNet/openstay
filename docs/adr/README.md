@@ -45,6 +45,7 @@ why, what it costs, and when to revisit it.
 | [39](0039-a-host-reads-a-ledger-of-the-money-of-their-bookings-written-by-the-provider-s-words.md) | A host reads a ledger of the money of their bookings, written by the provider's confirmed words in the transaction that applies them: charges, fees, refunds and payouts, by day, with the balance |
 | [40](0040-a-host-declares-a-booking-paid-directly-and-the-payment-never-reads-verified.md) | A host declares a booking paid directly: the payment reads `declared`, never verified, stops the lapse through Booking's paid fact, and owes no provider refund, payout or ledger line |
 | [41](0041-an-administrator-reconciles-a-day-of-the-provider-s-movements-with-the-ledger.md) | An administrator reconciles a day of the provider's movements with the ledger, matched by type and reference; Accounts decides who the administrators are from ADMIN_EMAILS, through a port Payments owns |
+| [42](0042-the-tourist-tax-a-paid-stay-collects-is-kept-per-city-and-month-on-the-ledger.md) | The tourist tax a paid stay collects is kept per city on the ledger, read by its check-in month, with the booking's city read once when it is confirmed |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link
