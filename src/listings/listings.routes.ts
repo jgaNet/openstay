@@ -15,6 +15,7 @@ import {
 import { describeAmenities } from './amenities';
 import { describeHouseRules } from './house-rules';
 import { describeDiscounts } from './discounts';
+import { describeExtraGuests } from './extra-guests';
 import { isEditable, LifecycleAction, statusAfter } from './listing-lifecycle';
 import { describeSearch } from './listing-search';
 import { describeSeason, nightPrices } from './seasonal-prices';
@@ -524,6 +525,27 @@ export function registerListingRoutes(
       return fail(reply, discounts);
     }
     await listings.setDiscounts(found.id, discounts);
+    return reply.code(200).send(await listings.find(found.id));
+  });
+
+  // The extra guests: the host declares the guests the price includes and the fee per guest above them and per night, both
+  // at once, and they replace the ones declared before. A quote for more guests than that gets the fee as a line of its own.
+  api.put<{ Params: { id: string } }>('/listings/:id/extra-guests', async (request, reply) => {
+    const found = await changeableListing(
+      listings,
+      accounts,
+      organisations,
+      request.params.id,
+      request.headers.authorization,
+    );
+    if (isProblem(found)) {
+      return fail(reply, found);
+    }
+    const extra = describeExtraGuests(request.body);
+    if (isProblem(extra)) {
+      return fail(reply, extra);
+    }
+    await listings.setExtraGuests(found.id, extra);
     return reply.code(200).send(await listings.find(found.id));
   });
 

@@ -7,6 +7,7 @@ import { todayUtc } from './dates';
 import { type ArrivalDays, type DayOfWeek, dayOfWeekOf } from './arrival-days';
 import type { BookingWindow } from './booking-window';
 import type { Discounts } from './discounts';
+import type { ExtraGuests } from './extra-guests';
 import { Amenity, AMENITIES } from './amenities';
 import type { Location } from './location';
 import { HouseRules } from './house-rules';
@@ -31,6 +32,8 @@ interface ListingRow {
   house_rules: string;
   weekly_discount_percent: number;
   monthly_discount_percent: number;
+  extra_guests_from: number | null;
+  extra_guest_fee: number | null;
   min_notice_days: number;
   max_advance_days: number;
   check_in_days: string;
@@ -58,6 +61,10 @@ function toListing(row: ListingRow): Listing {
     amenities: JSON.parse(row.amenities) as Amenity[],
     houseRules: JSON.parse(row.house_rules) as HouseRules,
     discounts: { weeklyPercent: row.weekly_discount_percent, monthlyPercent: row.monthly_discount_percent },
+    extraGuests:
+      row.extra_guests_from === null || row.extra_guest_fee === null
+        ? null
+        : { fromGuests: row.extra_guests_from, perGuestPerNight: row.extra_guest_fee },
     bookingWindow: { minNoticeDays: row.min_notice_days, maxAdvanceDays: row.max_advance_days },
     arrivalDays: {
       checkInDays: JSON.parse(row.check_in_days) as DayOfWeek[],
@@ -157,6 +164,15 @@ export class ListingStore {
     await this.db.run('UPDATE listings SET weekly_discount_percent = $1, monthly_discount_percent = $2 WHERE id = $3', [
       discounts.weeklyPercent,
       discounts.monthlyPercent,
+      id,
+    ]);
+  }
+
+  /** Records the extra guests of a listing, both values at once. */
+  async setExtraGuests(id: string, extra: ExtraGuests): Promise<void> {
+    await this.db.run('UPDATE listings SET extra_guests_from = $1, extra_guest_fee = $2 WHERE id = $3', [
+      extra.fromGuests,
+      extra.perGuestPerNight,
       id,
     ]);
   }

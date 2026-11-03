@@ -2,6 +2,7 @@ import type { Amenity } from './amenities';
 import type { ArrivalDays } from './arrival-days';
 import type { BookingWindow } from './booking-window';
 import type { Discounts } from './discounts';
+import type { ExtraGuests } from './extra-guests';
 import type { HouseRules } from './house-rules';
 import type { Location } from './location';
 
@@ -42,6 +43,8 @@ export interface Listing extends ListingDescription {
   readonly houseRules: HouseRules;
   /** The long-stay discounts the host declares. 0 for both until declared. */
   readonly discounts: Discounts;
+  /** The guests the price includes, and the fee per guest above them and per night. `null` until the host sets them. */
+  readonly extraGuests: ExtraGuests | null;
   /** How soon and how far ahead a stay may start. Notice 0 and 365 days ahead until the host sets them. */
   readonly bookingWindow: BookingWindow;
   /** The days a stay may start on and end on. Every day of the week until the host sets them. */

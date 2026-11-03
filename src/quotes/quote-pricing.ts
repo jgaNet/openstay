@@ -18,10 +18,28 @@ function discountLine(listing: Listing, nights: number, nightsAmount: number): Q
 }
 
 /**
+ * The extra-guest line of a stay of `nights` nights for `guests` guests at `listing`, or undefined when there is none: a
+ * listing with no extra guests declared, a fee of 0, or a stay for no more guests than the price includes. Its amount is
+ * the guests above the included ones, times the nights, times the fee. It is a host line, and no discount applies to it.
+ */
+function extraGuestsLine(listing: Listing, nights: number, guests: number): QuoteLine | undefined {
+  const extra = listing.extraGuests;
+  if (extra === null || extra.perGuestPerNight === 0 || guests <= extra.fromGuests) {
+    return undefined;
+  }
+  return {
+    label: 'Extra guests',
+    for: 'host',
+    amount: (guests - extra.fromGuests) * nights * extra.perGuestPerNight,
+  };
+}
+
+/**
  * The lines of a stay of one night for each of `nightPrices` (the price of each night, in cents) for `guests` guests,
  * and their total, in cents. The nights and the cleaning fee are for the host; the tourist tax is an external fee, per
  * guest and per night; the platform takes nothing. A long-stay discount the stay earns is a host line of its own, after
- * the nights. Every line is there, even when its amount is 0, except a discount: a stay with none has no such line.
+ * the nights, and so is the fee for extra guests the stay earns. Every line is there, even when its amount is 0, except a
+ * discount and an extra-guest fee: a stay with none has no such line.
  */
 export function priceStay(
   listing: Listing,
@@ -31,9 +49,11 @@ export function priceStay(
   const nights = nightPrices.length;
   const nightsAmount = nightPrices.reduce((sum, price) => sum + price, 0);
   const discount = discountLine(listing, nights, nightsAmount);
+  const extra = extraGuestsLine(listing, nights, guests);
   const lines: QuoteLine[] = [
     { label: 'Nights', for: 'host', amount: nightsAmount },
     ...(discount ? [discount] : []),
+    ...(extra ? [extra] : []),
     { label: 'Cleaning fee', for: 'host', amount: listing.cleaningFee },
     { label: 'Tourist tax', for: 'external', amount: guests * nights * listing.touristTax },
     { label: 'OpenStay fee', for: 'platform', amount: 0 },
