@@ -13,7 +13,6 @@ import {
 import { Amenities } from './Amenities';
 import { BookingMode } from './BookingMode';
 import { BookingWindow } from './BookingWindow';
-import { Discounts } from './Discounts';
 import { HouseRules } from './HouseRules';
 import { Location } from './Location';
 import {
@@ -28,16 +27,11 @@ import {
   ListingPublishedEvent,
   ArrivalDaysSetEvent,
   BookingWindowSetEvent,
-  DiscountsSetEvent,
   ListingSuspendedEvent,
-  SeasonalPriceSetEvent,
-  SeasonalPricesClearedEvent,
   StayLimitsSetEvent,
   TouristTaxDeclaredEvent,
 } from './ListingEvents';
 import { ListingStatus } from './ListingStatus';
-import { NightRange } from './NightRange';
-import { PricedNight, Season, SeasonalPrices } from './SeasonalPrices';
 import { StayLimits } from './StayLimits';
 import { TouristTax } from './TouristTax';
 
@@ -72,10 +66,6 @@ export interface ListingSnapshot {
   };
   /** Where the listing is on the map, in degrees; `null` until its host places it. */
   location: { latitude: number; longitude: number } | null;
-  /** The nights the host priced differently from the nightly price, one price each; none until the host sets a season. */
-  seasonalPrices: PricedNight[];
-  /** The weekly and the monthly discounts, each a whole percentage; 0 and 0 until the host sets them. */
-  discounts: { weeklyPercent: number; monthlyPercent: number };
   /** The fewest days of notice a stay needs and how many days ahead it may start; 0 and 365 until the host sets them. */
   bookingWindow: { minNoticeDays: number; maxAdvanceDays: number };
   /** The weekdays a stay may start on and may end on; every day until the host sets them. */
@@ -102,8 +92,6 @@ export class Listing extends AggregateRoot {
   #amenities: Amenities;
   #houseRules: HouseRules;
   #location: Location | null;
-  #seasonalPrices: SeasonalPrices;
-  #discounts: Discounts;
   #bookingWindow: BookingWindow;
   #arrivalDays: ArrivalDays;
   #organisationId: Id | null;
@@ -120,8 +108,6 @@ export class Listing extends AggregateRoot {
     amenities: Amenities,
     houseRules: HouseRules,
     location: Location | null,
-    seasonalPrices: SeasonalPrices,
-    discounts: Discounts,
     bookingWindow: BookingWindow,
     arrivalDays: ArrivalDays,
     organisationId: Id | null,
@@ -129,7 +115,6 @@ export class Listing extends AggregateRoot {
   ) {
     super(id, version);
     this.#organisationId = organisationId;
-    this.#discounts = discounts;
     this.#bookingWindow = bookingWindow;
     this.#arrivalDays = arrivalDays;
     this.#hostId = hostId;
@@ -142,7 +127,6 @@ export class Listing extends AggregateRoot {
     this.#amenities = amenities;
     this.#houseRules = houseRules;
     this.#location = location;
-    this.#seasonalPrices = seasonalPrices;
   }
 
   /** A new listing is a draft. It records that a host drafted it. */
@@ -159,8 +143,6 @@ export class Listing extends AggregateRoot {
       Amenities.unset(),
       HouseRules.unset(),
       null,
-      SeasonalPrices.unset(),
-      Discounts.unset(),
       BookingWindow.unset(),
       ArrivalDays.unset(),
       null,
@@ -202,11 +184,6 @@ export class Listing extends AggregateRoot {
     const location = snapshot.location ? Location.create(snapshot.location) : null;
     if (location && location.isFailure()) throw new Error(`Listing ${snapshot.id} holds an invalid location`);
 
-    const seasonalPrices = SeasonalPrices.fromNights(snapshot.seasonalPrices);
-
-    const discounts = Discounts.create(snapshot.discounts);
-    if (discounts.isFailure()) throw new Error(`Listing ${snapshot.id} holds invalid discounts`);
-
     const bookingWindow = BookingWindow.create(snapshot.bookingWindow);
     if (bookingWindow.isFailure()) throw new Error(`Listing ${snapshot.id} holds an invalid booking window`);
 
@@ -225,8 +202,6 @@ export class Listing extends AggregateRoot {
       amenities.data,
       houseRules.data,
       location ? location.data : null,
-      seasonalPrices,
-      discounts.data,
       bookingWindow.data,
       arrivalDays.data,
       snapshot.organisationId ? new Id(snapshot.organisationId) : null,
@@ -272,14 +247,6 @@ export class Listing extends AggregateRoot {
 
   get location(): Location | null {
     return this.#location;
-  }
-
-  get seasonalPrices(): SeasonalPrices {
-    return this.#seasonalPrices;
-  }
-
-  get discounts(): Discounts {
-    return this.#discounts;
   }
 
   get bookingWindow(): BookingWindow {
@@ -378,34 +345,6 @@ export class Listing extends AggregateRoot {
   }
 
   /**
-   * The host sets a nightly price for a range of nights, at any time until the listing is archived. Each night of the
-   * range takes the price, whatever price it had before: a later season replaces an earlier one on the nights they share.
-   */
-  setSeasonalPrice(by: ListingCaller, season: Season): IResult<undefined> {
-    const owned = this.ownedBy(by);
-    if (owned.isFailure()) return owned;
-    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
-
-    this.#seasonalPrices = this.#seasonalPrices.set(season);
-    this.record(SeasonalPriceSetEvent.set({ listingId: this._id.value }));
-    return Result.ok();
-  }
-
-  /**
-   * The host sets the weekly and the monthly discounts, at any time until the listing is archived. A quote given before
-   * keeps the discount it showed, and so does a booking made from it.
-   */
-  setDiscounts(by: ListingCaller, discounts: Discounts): IResult<undefined> {
-    const owned = this.ownedBy(by);
-    if (owned.isFailure()) return owned;
-    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
-
-    this.#discounts = discounts;
-    this.record(DiscountsSetEvent.set({ listingId: this._id.value }));
-    return Result.ok();
-  }
-
-  /**
    * The host sets the window a stay may start in, at any time until the listing is archived. A quote given before keeps
    * the window it was given under.
    */
@@ -430,17 +369,6 @@ export class Listing extends AggregateRoot {
 
     this.#arrivalDays = days;
     this.record(ArrivalDaysSetEvent.set({ listingId: this._id.value }));
-    return Result.ok();
-  }
-
-  /** The host clears a range of nights, at any time until the listing is archived: those nights go back to the nightly price. */
-  clearSeasonalPrices(by: ListingCaller, range: NightRange): IResult<undefined> {
-    const owned = this.ownedBy(by);
-    if (owned.isFailure()) return owned;
-    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
-
-    this.#seasonalPrices = this.#seasonalPrices.clear(range);
-    this.record(SeasonalPricesClearedEvent.set({ listingId: this._id.value }));
     return Result.ok();
   }
 
@@ -514,11 +442,6 @@ export class Listing extends AggregateRoot {
       amenities: this.#amenities.names,
       houseRules: { ...this.#houseRules.value },
       location: this.#location ? { ...this.#location.value } : null,
-      seasonalPrices: this.#seasonalPrices.nights,
-      discounts: {
-        weeklyPercent: this.#discounts.value.weeklyPercent,
-        monthlyPercent: this.#discounts.value.monthlyPercent,
-      },
       bookingWindow: {
         minNoticeDays: this.#bookingWindow.value.minNoticeDays,
         maxAdvanceDays: this.#bookingWindow.value.maxAdvanceDays,

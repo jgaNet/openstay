@@ -37,48 +37,6 @@ export const SetStayLimitsBodySchema = {
 } as const;
 
 /** The shape only: a day is text, and the range and the price are the domain's to refuse, as the operation's error. */
-const NightRangeProperties = {
-  from: { type: 'string' },
-  to: { type: 'string' },
-} as const;
-
-export const SetSeasonalPriceBodySchema = {
-  type: 'object',
-  required: ['from', 'to', 'nightlyPrice'],
-  properties: { ...NightRangeProperties, nightlyPrice: { type: 'number' } },
-} as const;
-
-/** The shape only: the listings are a list of ids, the season is as for one listing; the domain refuses what makes no sense. */
-export const SetSeasonalPricesBodySchema = {
-  type: 'object',
-  required: ['listingIds', 'from', 'to', 'nightlyPrice'],
-  properties: {
-    listingIds: { type: 'array', items: { type: 'string' } },
-    ...NightRangeProperties,
-    nightlyPrice: { type: 'number' },
-  },
-} as const;
-
-export const ClearSeasonalPricesBodySchema = {
-  type: 'object',
-  required: ['from', 'to'],
-  properties: NightRangeProperties,
-} as const;
-
-/** The shape only: a day is text; a range the domain refuses is a 400 that names the rule, for a read. */
-export const GetNightlyPricesQuerySchema = {
-  type: 'object',
-  required: ['from', 'to'],
-  properties: NightRangeProperties,
-} as const;
-
-/** The shape only: each discount is a whole percentage, which is the domain's to refuse when it is out of 0 to 50. */
-export const SetDiscountsBodySchema = {
-  type: 'object',
-  required: ['weeklyPercent', 'monthlyPercent'],
-  properties: { weeklyPercent: { type: 'number' }, monthlyPercent: { type: 'number' } },
-} as const;
-
 /** The shape only: the latitude and the longitude are numbers of degrees, which is the domain's to refuse when out of range. */
 export const LocateListingBodySchema = {
   type: 'object',
@@ -192,6 +150,13 @@ const DiscountsSchema = {
   properties: { weeklyPercent: { type: 'number' }, monthlyPercent: { type: 'number' } },
 } as const;
 
+/** The guests a listing's price includes and the fee for each guest above them: none, null, until its host sets them (ADR 45). */
+const ExtraGuestsSchema = {
+  type: ['object', 'null'],
+  required: ['fromGuests', 'perGuestPerNight'],
+  properties: { fromGuests: { type: 'number' }, perGuestPerNight: { type: 'number' } },
+} as const;
+
 const ListingProperties = {
   id: { type: 'string' },
   hostId: { type: 'string' },
@@ -210,6 +175,7 @@ const ListingProperties = {
   houseRules: HouseRulesSchema,
   location: LocationSchema,
   discounts: DiscountsSchema,
+  extraGuests: ExtraGuestsSchema,
   bookingWindow: BookingWindowSchema,
   arrivalDays: ArrivalDaysSchema,
   organisationId: { type: ['string', 'null'] },
@@ -234,20 +200,6 @@ export const ActionResSchema = {
 export const GetListingResSchema = {
   200: ListingSchema,
   403: RefusedSchema,
-  404: RefusedSchema,
-} as const;
-
-/** The price of each night of the range, in date order: a day and the price of that night in cents. */
-export const GetNightlyPricesResSchema = {
-  200: {
-    type: 'array',
-    items: {
-      type: 'object',
-      required: ['date', 'nightlyPrice'],
-      properties: { date: { type: 'string' }, nightlyPrice: { type: 'number' } },
-    },
-  },
-  400: RefusedSchema,
   404: RefusedSchema,
 } as const;
 

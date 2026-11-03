@@ -2,42 +2,40 @@ import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
-import { NightRange } from '@Contexts/Listings/Domain/Listing/NightRange';
-import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/IListingRepository';
-import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborators';
-import { callerOf } from '@Contexts/Listings/Application/ListingCallers';
+import { IListingPricesRepository } from '@Contexts/Pricing/Domain/ListingPrices/Ports/IListingPricesRepository';
+import { NightRange } from '@Contexts/Pricing/Domain/ListingPrices/NightRange';
+import { accessOf, pricesOf } from '@Contexts/Pricing/Application/ListingAccess';
+import { IListingHosts } from '@Contexts/Pricing/Application/Ports/IListingHosts';
 
 import { ClearSeasonalPricesCommandEvent } from './ClearSeasonalPricesCommandEvent';
 
 /** Clears a range of nights of the listing, when its host asks and it is not archived: those nights go back to its nightly price. */
 export class ClearSeasonalPricesCommandHandler extends CommandHandler<ClearSeasonalPricesCommandEvent> {
   constructor(
-    private readonly listings: IListingRepository,
-    private readonly collaborators: ICollaborators,
+    private readonly prices: IListingPricesRepository,
+    private readonly listings: IListingHosts,
   ) {
     super();
   }
 
   async execute({ payload }: ClearSeasonalPricesCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
-    const by = requireSignedIn(context, 'Listings');
+    const by = requireSignedIn(context, 'Pricing');
     if (by.isFailure()) return by;
 
     const range = NightRange.create({ from: payload.from, to: payload.to });
     if (range.isFailure()) return range;
 
-    const listing = await this.listings.findById(payload.listingId);
-    if (!listing) return Result.fail(new NotFoundException('Listings', 'Listing not found'));
+    const facts = await this.listings.findListing(payload.listingId, by.data.value);
+    if (!facts) return Result.fail(new NotFoundException('Pricing', 'Listing not found'));
 
-    const cleared = listing.clearSeasonalPrices(
-      await callerOf(listing.organisationId, by.data, this.collaborators),
-      range.data,
-    );
+    const prices = await pricesOf(this.prices, payload.listingId);
+    const cleared = prices.clearSeasonalPrices(accessOf(facts, by.data), range.data);
     if (cleared.isFailure()) return cleared;
 
-    const saved = await this.listings.save(listing);
+    const saved = await this.prices.save(prices);
     if (saved.isFailure()) return saved;
 
-    this.publishDomainEvents(listing, context);
+    this.publishDomainEvents(prices, context);
     return Result.ok();
   }
 }

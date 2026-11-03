@@ -15,13 +15,11 @@ import {
   RequestExpired,
   RequestNotExpired,
 } from './BookingExceptions';
-import { nightsFrom } from '@Contexts/Booking/Domain/Night';
 
 const quotedAt = new Date('2027-03-01T10:00:00Z');
 const traveller = new Id('traveller-1');
 const host = new Id('host-1');
 /** The price of each night of 2027, where the stays of these specs fall, at the listing's nightly price. */
-const nightlyPrices = nightsFrom(new Date('2027-01-01T00:00:00Z'), 365).map(date => ({ date, nightlyPrice: 10000 }));
 const listing: QuotedListing = {
   id: 'listing-1',
   hostId: 'host-1',
@@ -35,13 +33,11 @@ const listing: QuotedListing = {
   maxNights: 30,
   touristTax: 500,
   houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
-  discounts: { weeklyPercent: 0, monthlyPercent: 0 },
   bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
   arrivalDays: {
     checkInDays: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'],
     checkOutDays: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'],
   },
-  nightlyPrices,
 };
 const instant: BookedListing = { ...listing, bookingMode: 'instant' };
 const onRequest: BookedListing = { ...listing, bookingMode: 'request' };
@@ -52,6 +48,7 @@ const quote = (): Quote =>
     traveller,
     stay: QuoteStay.create({ checkIn: '2027-03-02', checkOut: '2027-03-05', guests: 2 }).data as QuoteStay,
     nightsFree: true,
+    prices: [{ label: 'Nights', for: 'host', amount: 30000 }],
     ttlSeconds: 1800,
     at: quotedAt,
   }).data as Quote;
@@ -270,6 +267,7 @@ describe("A change of a confirmed booking's dates", () => {
       traveller,
       stay: QuoteStay.create({ checkIn, checkOut, guests: 2 }).data as QuoteStay,
       nightsFree: true,
+      prices: [{ label: 'Nights', for: 'host', amount: 30000 }],
       ttlSeconds: 1800,
       at: quotedAt,
     }).data as Quote;

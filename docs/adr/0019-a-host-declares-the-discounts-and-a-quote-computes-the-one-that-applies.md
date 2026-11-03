@@ -48,3 +48,5 @@ carries the listing's terms across the relationship Listings → Booking (ADR 4,
 When a host sets a discount per season, or a discount that depends on the guests, the terms change shape and the port's
 contract says so. When the thresholds of the stay become a host's choice, the rule moves from Booking's `StayDiscount`
 to the listing's terms, and the storm says why.
+
+> Superseded in part by ADR 45: the discounts are Pricing's, and the rule that picks one (`StayDiscount`) lives in Pricing, which states the stay's price lines.

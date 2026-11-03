@@ -2,10 +2,12 @@ import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
-import { NoListingNamed } from '@Contexts/Listings/Domain/Listing/ListingExceptions';
-import { Listing } from '@Contexts/Listings/Domain/Listing/Listing';
-import { Season } from '@Contexts/Listings/Domain/Listing/SeasonalPrices';
-import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/IListingRepository';
+import { ListingPrices } from '@Contexts/Pricing/Domain/ListingPrices/ListingPrices';
+import { IListingPricesRepository } from '@Contexts/Pricing/Domain/ListingPrices/Ports/IListingPricesRepository';
+import { Season } from '@Contexts/Pricing/Domain/ListingPrices/SeasonalPrices';
+import { NoListingNamed } from '@Contexts/Pricing/Domain/ListingPrices/PricingExceptions';
+import { accessOf, pricesOf } from '@Contexts/Pricing/Application/ListingAccess';
+import { IListingHosts } from '@Contexts/Pricing/Application/Ports/IListingHosts';
 
 import { SetSeasonalPriceInListingsCommandEvent } from './SetSeasonalPriceInListingsCommandEvent';
 
@@ -18,7 +20,10 @@ import { SetSeasonalPriceInListingsCommandEvent } from './SetSeasonalPriceInList
  * named twice takes the season once.
  */
 export class SetSeasonalPriceInListingsCommandHandler extends CommandHandler<SetSeasonalPriceInListingsCommandEvent> {
-  constructor(private readonly listings: IListingRepository) {
+  constructor(
+    private readonly prices: IListingPricesRepository,
+    private readonly listings: IListingHosts,
+  ) {
     super();
   }
 
@@ -26,7 +31,7 @@ export class SetSeasonalPriceInListingsCommandHandler extends CommandHandler<Set
     { payload }: SetSeasonalPriceInListingsCommandEvent,
     context: ExecutionContext,
   ): Promise<IResult<unknown>> {
-    const by = requireSignedIn(context, 'Listings');
+    const by = requireSignedIn(context, 'Pricing');
     if (by.isFailure()) return by;
 
     const season = Season.create({ from: payload.from, to: payload.to, nightlyPrice: payload.nightlyPrice });
@@ -35,23 +40,24 @@ export class SetSeasonalPriceInListingsCommandHandler extends CommandHandler<Set
     const listingIds = [...new Set(payload.listingIds)];
     if (listingIds.length === 0) return Result.fail(new NoListingNamed());
 
-    const changed: Listing[] = [];
+    const changed: ListingPrices[] = [];
     for (const listingId of listingIds) {
-      const listing = await this.listings.findById(listingId);
-      if (!listing) return Result.fail(new NotFoundException('Listings', 'Listing not found'));
+      const facts = await this.listings.findListing(listingId, by.data.value);
+      if (!facts) return Result.fail(new NotFoundException('Pricing', 'Listing not found'));
 
       // The host alone: a manager of the listing's organisation is not the host, and the listing refuses it as such.
-      const set = listing.setSeasonalPrice({ id: by.data, managesOrganisation: false }, season.data);
+      const prices = await pricesOf(this.prices, listingId);
+      const set = prices.setSeasonalPrice(accessOf(facts, by.data, { hostOnly: true }), season.data);
       if (set.isFailure()) return set;
-      changed.push(listing);
+      changed.push(prices);
     }
 
-    for (const listing of changed) {
-      const saved = await this.listings.save(listing);
+    for (const prices of changed) {
+      const saved = await this.prices.save(prices);
       if (saved.isFailure()) return saved;
     }
 
-    changed.forEach(listing => this.publishDomainEvents(listing, context));
+    changed.forEach(prices => this.publishDomainEvents(prices, context));
     return Result.ok();
   }
 }

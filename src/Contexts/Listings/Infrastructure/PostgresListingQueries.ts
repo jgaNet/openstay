@@ -3,11 +3,9 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 import { AMENITIES, AmenityName } from '@SharedKernel/Domain/Amenities';
 
 import { IListingQueries, ListingFilters, ListingPlace } from '@Contexts/Listings/Domain/Listing/Ports/IListingQueries';
-import { ListingView, NightlyPrice } from '@Contexts/Listings/Domain/Listing/ListingReadModels';
+import { ListingView } from '@Contexts/Listings/Domain/Listing/ListingReadModels';
 import { CancellationPolicy } from '@Contexts/Listings/Domain/Listing/ListingDescription';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
-import { nightsBetween } from '@Contexts/Listings/Domain/Listing/Night';
-import { SeasonalPrices } from '@Contexts/Listings/Domain/Listing/SeasonalPrices';
 
 type Row = {
   id: string;
@@ -31,8 +29,6 @@ type Row = {
   check_out_before: string;
   latitude: number | null;
   longitude: number | null;
-  weekly_discount_percent: number;
-  monthly_discount_percent: number;
   min_notice_days: number;
   max_advance_days: number;
   check_in_days_json: string;
@@ -55,24 +51,6 @@ export class PostgresListingQueries implements IListingQueries {
       organisationId,
     );
     return rows.map(row => row.id);
-  }
-
-  async findNightlyPrices(listingId: string, from: string, to: string): Promise<NightlyPrice[] | null> {
-    const listing = await this.database.get<{ nightly_price: number }>(
-      'SELECT nightly_price FROM listings WHERE id = ?',
-      listingId,
-    );
-    if (!listing) return null;
-    const priced = await this.database.all<{ night: string; nightly_price: number }>(
-      'SELECT night, nightly_price FROM listing_seasonal_prices WHERE listing_id = ? AND night COLLATE "C" >= ? AND night COLLATE "C" < ?',
-      listingId,
-      from,
-      to,
-    );
-    const seasons = SeasonalPrices.fromNights(
-      priced.map(each => ({ night: each.night, nightlyPrice: each.nightly_price })),
-    );
-    return seasons.pricesOf(nightsBetween(from, to), listing.nightly_price);
   }
 
   async findByHost(hostId: string): Promise<ListingView[]> {
@@ -139,7 +117,6 @@ function toView(row: Row): ListingView {
     },
     location:
       row.latitude === null || row.longitude === null ? null : { latitude: row.latitude, longitude: row.longitude },
-    discounts: { weeklyPercent: row.weekly_discount_percent, monthlyPercent: row.monthly_discount_percent },
     bookingWindow: { minNoticeDays: row.min_notice_days, maxAdvanceDays: row.max_advance_days },
     arrivalDays: {
       checkInDays: JSON.parse(row.check_in_days_json) as string[],

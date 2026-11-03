@@ -16,13 +16,6 @@ import { HouseRules, QuoteLine } from './QuoteReadModels';
 import { QuoteStay } from './QuoteStay';
 import { ArrivalDaysTerms, staysOnArrivalDays } from './ArrivalDays';
 import { BookingWindowTerms, stayWithinWindow } from './BookingWindow';
-import { stayDiscountLine, StayDiscounts } from './StayDiscount';
-
-/** The price of one night of a stay, YYYY-MM-DD, in cents: what the listing takes for it when the quote is given. */
-export interface QuotedNight {
-  date: string;
-  nightlyPrice: number;
-}
 
 /** The terms of a listing a quote freezes: plain values Booking reads through its port, and nothing else of the listing. */
 export interface QuotedListing {
@@ -41,10 +34,6 @@ export interface QuotedListing {
   touristTax: number;
   /** The house rules as the listing states them today; the quote keeps the copy it is given with. */
   houseRules: HouseRules;
-  /** The price of each night of the stay, as the listing states them today: the quote sums them into its nights line. */
-  nightlyPrices: QuotedNight[];
-  /** The weekly and the monthly discounts as the listing states them today: the quote computes the one that applies. */
-  discounts: StayDiscounts;
   /** The window the listing takes a stay in, as the listing states it today: a quote refuses a stay outside it. */
   bookingWindow: BookingWindowTerms;
   /** The weekdays the listing takes a stay to start on and to end on, as it states them today: a quote refuses the rest. */
@@ -100,8 +89,9 @@ export function stayQuotable({
 }
 
 /**
- * What a stay would cost, given to one traveller and never changed afterwards. Its lines name every euro: the nights
- * and the cleaning fee for the host, the tourist tax for the city, and the platform's share, which is zero. It is not
+ * What a stay would cost, given to one traveller and never changed afterwards. Its lines name every euro: the nights, the
+ * discount that applies to them and the extra guests, as Pricing states them (ADR 45); the cleaning fee for the host, the
+ * tourist tax for the city, and the platform's share, which is zero. It is not
  * a booking: a quote never booked is a quote, not a stay that did not happen. A quote is valid until `validUntil`.
  */
 export class Quote extends AggregateRoot {
@@ -144,6 +134,7 @@ export class Quote extends AggregateRoot {
     traveller,
     stay,
     nightsFree,
+    prices,
     ttlSeconds,
     at = new Date(),
   }: {
@@ -151,6 +142,8 @@ export class Quote extends AggregateRoot {
     traveller: Id;
     stay: QuoteStay;
     nightsFree: boolean;
+    /** The lines Pricing states for the stay: its nights, the discount that applies and the extra guests (ADR 45). */
+    prices: QuoteLine[];
     ttlSeconds: number;
     at?: Date;
   }): IResult<Quote> {
@@ -158,17 +151,8 @@ export class Quote extends AggregateRoot {
     if (quotable.isFailure()) return Result.fail(quotable.error);
     const { nights } = stay;
 
-    const priceOf = new Map(listing.nightlyPrices.map(each => [each.date, each.nightlyPrice]));
-    const nightsAmount = stay.nightList.reduce((sum, night) => {
-      const price = priceOf.get(night);
-      if (price === undefined) throw new Error(`The terms of listing ${listing.id} do not price the night ${night}`);
-      return sum + price;
-    }, 0);
-
-    const discount = stayDiscountLine(nights, nightsAmount, listing.discounts);
     const lines: QuoteLine[] = [
-      { label: 'Nights', for: 'host', amount: nightsAmount },
-      ...(discount ? [discount] : []),
+      ...prices.map(line => ({ ...line })),
       { label: 'Cleaning fee', for: 'host', amount: listing.cleaningFee },
       { label: 'Tourist tax', for: 'external', amount: stay.guests * nights * listing.touristTax },
       { label: 'Platform share', for: 'platform', amount: 0 },

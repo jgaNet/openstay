@@ -2,14 +2,12 @@ import { Id } from '@Architecture/Domain';
 
 import { Quote, QuotedListing } from './Quote';
 import { QuoteStay } from './QuoteStay';
+import { QuoteLine } from './QuoteReadModels';
 import { CheckInDayNotAllowed, CheckOutDayNotAllowed, NoticeTooShort, StartsTooFarAhead } from './QuoteExceptions';
-import { nightsFrom } from '@Contexts/Booking/Domain/Night';
 
 const at = new Date('2027-03-01T10:00:00Z');
 const traveller = new Id('traveller-1');
 
-/** The price of each night of 2027, where the stays of these specs fall, at the listing's nightly price. */
-const nightlyPrices = nightsFrom(new Date('2027-01-01T00:00:00Z'), 365).map(date => ({ date, nightlyPrice: 10000 }));
 const listing: QuotedListing = {
   id: 'listing-1',
   hostId: 'host-1',
@@ -23,27 +21,29 @@ const listing: QuotedListing = {
   maxNights: 30,
   touristTax: 500,
   houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
-  discounts: { weeklyPercent: 0, monthlyPercent: 0 },
   bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
   arrivalDays: {
     checkInDays: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'],
     checkOutDays: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'],
   },
-  nightlyPrices,
 };
 
 const stay = (checkIn = '2027-03-02', checkOut = '2027-03-05', guests = 2): QuoteStay =>
   QuoteStay.create({ checkIn, checkOut, guests }).data as QuoteStay;
 
+/** The lines Pricing states for the default stay: three nights at 10 000 cents, and no discount or extra guest line. */
+const nightsLine: QuoteLine[] = [{ label: 'Nights', for: 'host', amount: 30000 }];
+
 function give(
   overrides: Partial<QuotedListing> = {},
-  options: { stay?: QuoteStay; nightsFree?: boolean; by?: Id } = {},
+  options: { stay?: QuoteStay; nightsFree?: boolean; by?: Id; prices?: QuoteLine[] } = {},
 ) {
   return Quote.create({
     listing: { ...listing, ...overrides },
     traveller: options.by ?? traveller,
     stay: options.stay ?? stay(),
     nightsFree: options.nightsFree ?? true,
+    prices: options.prices ?? nightsLine,
     ttlSeconds: 1800,
     at,
   });
@@ -63,20 +63,24 @@ describe('Quote', () => {
     expect(quote.cancellationPolicy).toBe('flexible');
   });
 
-  it('names the nights line as the sum of each night of the stay at its own price', () => {
-    const priced = give({
-      nightlyPrices: [
-        { date: '2027-03-02', nightlyPrice: 10000 },
-        { date: '2027-03-03', nightlyPrice: 15000 },
-        { date: '2027-03-04', nightlyPrice: 20000 },
-      ],
-    }).data as Quote;
+  it('has the lines Pricing states for the stay first, as they are given, before the cleaning fee and the tax', () => {
+    const priced = give(
+      {},
+      {
+        prices: [
+          { label: 'Nights', for: 'host', amount: 45000 },
+          { label: 'Extra guests', for: 'host', amount: 2000 },
+        ],
+      },
+    ).data as Quote;
 
-    expect(priced.lines[0]).toEqual({ label: 'Nights', for: 'host', amount: 45000 });
-  });
-
-  it('is refused to be given from terms that do not price one of its nights', () => {
-    expect(() => give({ nightlyPrices: [{ date: '2027-03-02', nightlyPrice: 10000 }] })).toThrow(/2027-03-03/);
+    expect(priced.lines).toEqual([
+      { label: 'Nights', for: 'host', amount: 45000 },
+      { label: 'Extra guests', for: 'host', amount: 2000 },
+      { label: 'Cleaning fee', for: 'host', amount: 2000 },
+      { label: 'Tourist tax', for: 'external', amount: 3000 },
+      { label: 'Platform share', for: 'platform', amount: 0 },
+    ]);
   });
 
   it('is valid for its validity from the moment it is given, and records that it was given', () => {
@@ -160,39 +164,6 @@ describe('QuoteStay', () => {
   it('counts its nights, from the check-in up to the check-out', () => {
     expect(stay('2027-03-02', '2027-03-05').nights).toBe(3);
     expect(stay('2027-03-02', '2027-03-05').nightList).toEqual(['2027-03-02', '2027-03-03', '2027-03-04']);
-  });
-});
-
-describe('Quote discounts', () => {
-  const sevenNights = stay('2027-03-02', '2027-03-09');
-  const twentyEightNights = stay('2027-03-02', '2027-03-30');
-  const discounted = { weeklyPercent: 10, monthlyPercent: 20 };
-
-  it('adds the discount that applies as a named line for the host, after the nights, and the total is the sum', () => {
-    const quote = give({ discounts: discounted }, { stay: sevenNights }).data as Quote;
-
-    expect(quote.lines).toEqual([
-      { label: 'Nights', for: 'host', amount: 70000 },
-      { label: 'Weekly discount', for: 'host', amount: -7000 },
-      { label: 'Cleaning fee', for: 'host', amount: 2000 },
-      { label: 'Tourist tax', for: 'external', amount: 2 * 7 * 500 },
-      { label: 'Platform share', for: 'platform', amount: 0 },
-    ]);
-    expect(quote.lines.reduce((sum, line) => sum + line.amount, 0)).toBe(70000 - 7000 + 2000 + 7000);
-  });
-
-  it('applies the monthly discount to a 28-night stay, and leaves the cleaning fee and the tourist tax alone', () => {
-    const quote = give({ discounts: discounted }, { stay: twentyEightNights }).data as Quote;
-
-    expect(quote.lines[1]).toEqual({ label: 'Monthly discount', for: 'host', amount: -56000 });
-    expect(quote.lines.find(line => line.label === 'Cleaning fee')?.amount).toBe(2000);
-    expect(quote.lines.find(line => line.label === 'Tourist tax')?.amount).toBe(2 * 28 * 500);
-  });
-
-  it('has no discount line for a stay shorter than 7 nights', () => {
-    const quote = give({ discounts: discounted }).data as Quote;
-
-    expect(quote.lines.map(line => line.label)).toEqual(['Nights', 'Cleaning fee', 'Tourist tax', 'Platform share']);
   });
 });
 

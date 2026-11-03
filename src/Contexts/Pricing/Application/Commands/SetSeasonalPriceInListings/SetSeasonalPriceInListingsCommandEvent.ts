@@ -1,9 +1,6 @@
 import { CommandEvent } from '@Architecture/Domain';
 
-/**
- * Asks for each of the listings named to take a nightly price on each night from `from` up to `to` (not included). All or
- * nothing: when one listing refuses, none of them takes the season.
- */
+/** Asks for the same season on each of the host's listings named: from `from` up to `to` (not included), at `nightlyPrice`. */
 export class SetSeasonalPriceInListingsCommandEvent extends CommandEvent<{
   listingIds: string[];
   from: string;

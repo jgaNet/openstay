@@ -48,6 +48,7 @@ why, what it costs, and when to revisit it.
 | [42](0042-a-host-reads-the-tourist-tax-collected-per-city-from-a-ledger-the-booking-events-carry.md) | A host reads the tourist tax collected per city and month from a ledger the booking events carry the tax into: the tax is counted once the provider confirms the payment, refunded tax first, and read by check-in month |
 | [43](0043-a-disputed-payment-holds-the-host-s-payout-and-a-lost-dispute-takes-its-amount-from-the-statement.md) | A disputed payment reads disputed and holds its host's payout until the dispute closes; a lost dispute takes the disputed amount out of the host's statement, and the payment reads the outcome |
 | [44](0044-the-state-is-kept-in-postgresql.md) | The state is kept in PostgreSQL, one schema per context; a write takes the database's lock, so servers sharing it write one at a time, and a reaction records its message in its own transaction |
+| [45](0045-pricing-becomes-a-context-and-a-stay-is-priced-through-it.md) | Pricing becomes a context: the seasons, the discounts and the extra guest fee of a listing move there, a stay's price lines are its rule, and a quote asks it for them through a port Booking owns |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

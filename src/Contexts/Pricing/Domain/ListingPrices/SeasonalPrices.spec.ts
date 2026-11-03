@@ -1,7 +1,3 @@
-import { Id } from '@Architecture/Domain';
-
-import { Listing } from './Listing';
-import { ListingDescription } from './ListingDescription';
 import { NightRange } from './NightRange';
 import { Season, SeasonalPrices } from './SeasonalPrices';
 
@@ -77,73 +73,5 @@ describe('SeasonalPrices', () => {
   it('rebuilt from storage, refuses a night that is not a day or a price below the floor', () => {
     expect(() => SeasonalPrices.fromNights([{ night: 'not-a-day', nightlyPrice: 20000 }])).toThrow();
     expect(() => SeasonalPrices.fromNights([{ night: '2027-08-01', nightlyPrice: 50 }])).toThrow();
-  });
-});
-
-describe('Listing seasonal prices', () => {
-  const host = new Id('host-1');
-  const description = ListingDescription.create({
-    title: 'A flat by the harbour',
-    city: 'Lisbon',
-    capacity: 4,
-    nightlyPrice: 12000,
-    cleaningFee: 0,
-    cancellationPolicy: 'flexible',
-  }).data as ListingDescription;
-
-  it('is set by its host, and records that it was set', () => {
-    const listing = Listing.create({ hostId: host, description });
-    listing.pullDomainEvents();
-
-    expect(
-      listing
-        .setSeasonalPrice({ id: host, managesOrganisation: false }, season('2027-08-01', '2027-08-03', 20000))
-        .isSuccess(),
-    ).toBe(true);
-    expect(listing.seasonalPrices.priceOn('2027-08-02', 12000)).toBe(20000);
-    expect(listing.pullDomainEvents().map(event => event.name)).toEqual(['SeasonalPriceSetEvent']);
-  });
-
-  it('is refused for anyone but its host, and once it is archived', () => {
-    const listing = Listing.create({ hostId: host, description });
-    expect(
-      listing
-        .setSeasonalPrice(
-          { id: new Id('someone-else'), managesOrganisation: false },
-          season('2027-08-01', '2027-08-03', 20000),
-        )
-        .isFailure(),
-    ).toBe(true);
-    expect(
-      listing
-        .clearSeasonalPrices(
-          { id: new Id('someone-else'), managesOrganisation: false },
-          range('2027-08-01', '2027-08-03'),
-        )
-        .isFailure(),
-    ).toBe(true);
-
-    listing.archive({ id: host, managesOrganisation: false });
-    expect(
-      listing
-        .setSeasonalPrice({ id: host, managesOrganisation: false }, season('2027-08-01', '2027-08-03', 20000))
-        .isFailure(),
-    ).toBe(true);
-    expect(
-      listing
-        .clearSeasonalPrices({ id: host, managesOrganisation: false }, range('2027-08-01', '2027-08-03'))
-        .isFailure(),
-    ).toBe(true);
-  });
-
-  it('is kept as a snapshot, and rebuilt from it', () => {
-    const listing = Listing.create({ hostId: host, description });
-    listing.setSeasonalPrice({ id: host, managesOrganisation: false }, season('2027-08-01', '2027-08-03', 20000));
-
-    const rebuilt = Listing.fromSnapshot(listing.toSnapshot());
-    expect(rebuilt.seasonalPrices.nights).toEqual([
-      { night: '2027-08-01', nightlyPrice: 20000 },
-      { night: '2027-08-02', nightlyPrice: 20000 },
-    ]);
   });
 });

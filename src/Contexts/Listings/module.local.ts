@@ -28,14 +28,6 @@ import { LocateListingCommandEvent } from '@Contexts/Listings/Application/Comman
 import { LocateListingCommandHandler } from '@Contexts/Listings/Application/Commands/LocateListing/LocateListingCommandHandler';
 import { SetStayLimitsCommandEvent } from '@Contexts/Listings/Application/Commands/SetStayLimits/SetStayLimitsCommandEvent';
 import { SetStayLimitsCommandHandler } from '@Contexts/Listings/Application/Commands/SetStayLimits/SetStayLimitsCommandHandler';
-import { SetSeasonalPriceCommandEvent } from '@Contexts/Listings/Application/Commands/SetSeasonalPrice/SetSeasonalPriceCommandEvent';
-import { SetSeasonalPriceCommandHandler } from '@Contexts/Listings/Application/Commands/SetSeasonalPrice/SetSeasonalPriceCommandHandler';
-import { SetSeasonalPriceInListingsCommandEvent } from '@Contexts/Listings/Application/Commands/SetSeasonalPriceInListings/SetSeasonalPriceInListingsCommandEvent';
-import { SetSeasonalPriceInListingsCommandHandler } from '@Contexts/Listings/Application/Commands/SetSeasonalPriceInListings/SetSeasonalPriceInListingsCommandHandler';
-import { ClearSeasonalPricesCommandEvent } from '@Contexts/Listings/Application/Commands/ClearSeasonalPrices/ClearSeasonalPricesCommandEvent';
-import { ClearSeasonalPricesCommandHandler } from '@Contexts/Listings/Application/Commands/ClearSeasonalPrices/ClearSeasonalPricesCommandHandler';
-import { SetDiscountsCommandEvent } from '@Contexts/Listings/Application/Commands/SetDiscounts/SetDiscountsCommandEvent';
-import { SetDiscountsCommandHandler } from '@Contexts/Listings/Application/Commands/SetDiscounts/SetDiscountsCommandHandler';
 import { SetBookingWindowCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingWindow/SetBookingWindowCommandEvent';
 import { SetBookingWindowCommandHandler } from '@Contexts/Listings/Application/Commands/SetBookingWindow/SetBookingWindowCommandHandler';
 import { SetArrivalDaysCommandEvent } from '@Contexts/Listings/Application/Commands/SetArrivalDays/SetArrivalDaysCommandEvent';
@@ -46,23 +38,25 @@ import { MoveListingToOrganisationCommandEvent } from '@Contexts/Listings/Applic
 import { MoveListingToOrganisationCommandHandler } from '@Contexts/Listings/Application/Commands/MoveListingToOrganisation/MoveListingToOrganisationCommandHandler';
 import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborators';
 import { IHosts } from '@Contexts/Listings/Application/Ports/IHosts';
+import { IListingPricing } from '@Contexts/Listings/Application/Ports/IListingPricing';
 import { IListingQueries } from '@Contexts/Listings/Domain/Listing/Ports/IListingQueries';
 import { GetListingQueryHandler } from '@Contexts/Listings/Application/Queries/GetListing/GetListingQueryHandler';
 import { GetMyListingsQueryHandler } from '@Contexts/Listings/Application/Queries/GetMyListings/GetMyListingsQueryHandler';
-import { GetNightlyPricesQueryHandler } from '@Contexts/Listings/Application/Queries/GetNightlyPrices/GetNightlyPricesQueryHandler';
 import { PostgresListingQueries } from '@Contexts/Listings/Infrastructure/PostgresListingQueries';
 import { PostgresListings } from '@Contexts/Listings/Infrastructure/PostgresListings';
 
 /**
  * The Listings context, wired to the database the application keeps its state in. `hosts` answers whether
  * an account is a host: the composition root gives the adapter over Accounts' read model (ADR 3). `collaborators`
- * answers whether an account owns an organisation, for a move into it (ADR 26). It returns the module and the read
- * model, which the composition root gives to Booking's search (ADR 4).
+ * answers whether an account owns an organisation, for a move into it (ADR 26). `pricing` answers the discounts and the
+ * extra guest fee a listing shows, from Pricing (ADR 45). It returns the module and the read model, which the composition
+ * root gives to Booking's search (ADR 4).
  */
 export function listingsWiring(
   database: PostgresDatabase,
   hosts: IHosts,
   collaborators: ICollaborators,
+  pricing: IListingPricing,
 ): { module: Module; listingQueries: IListingQueries } {
   const listings = new PostgresListings(database);
   const listingQueries = new PostgresListingQueries(database);
@@ -77,16 +71,6 @@ export function listingsWiring(
       { event: PublishListingCommandEvent, handlers: [new PublishListingCommandHandler(listings, collaborators)] },
       { event: SuspendListingCommandEvent, handlers: [new SuspendListingCommandHandler(listings, collaborators)] },
       { event: SetStayLimitsCommandEvent, handlers: [new SetStayLimitsCommandHandler(listings, collaborators)] },
-      { event: SetSeasonalPriceCommandEvent, handlers: [new SetSeasonalPriceCommandHandler(listings, collaborators)] },
-      {
-        event: SetSeasonalPriceInListingsCommandEvent,
-        handlers: [new SetSeasonalPriceInListingsCommandHandler(listings)],
-      },
-      {
-        event: ClearSeasonalPricesCommandEvent,
-        handlers: [new ClearSeasonalPricesCommandHandler(listings, collaborators)],
-      },
-      { event: SetDiscountsCommandEvent, handlers: [new SetDiscountsCommandHandler(listings, collaborators)] },
       { event: SetBookingWindowCommandEvent, handlers: [new SetBookingWindowCommandHandler(listings, collaborators)] },
       { event: SetArrivalDaysCommandEvent, handlers: [new SetArrivalDaysCommandHandler(listings, collaborators)] },
       {
@@ -109,10 +93,9 @@ export function listingsWiring(
       { event: UnfavouriteListingCommandEvent, handlers: [new UnfavouriteListingCommandHandler(favourites)] },
     ],
     queries: [
-      new GetListingQueryHandler(listingQueries, collaborators),
-      new GetMyListingsQueryHandler(listingQueries, collaborators),
+      new GetListingQueryHandler(listingQueries, collaborators, pricing),
+      new GetMyListingsQueryHandler(listingQueries, collaborators, pricing),
       new GetMyFavouritesQueryHandler(favouriteQueries),
-      new GetNightlyPricesQueryHandler(listingQueries, collaborators),
     ],
   });
   return { module, listingQueries };

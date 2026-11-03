@@ -9,6 +9,7 @@ import { Quote } from '@Contexts/Booking/Domain/Quote/Quote';
 import { QuoteStay } from '@Contexts/Booking/Domain/Quote/QuoteStay';
 import { ITravellers } from '@Contexts/Booking/Application/Ports/ITravellers';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import { IStayPrices } from '@Contexts/Booking/Application/Ports/IStayPrices';
 
 import { QuoteStayCommandEvent } from './QuoteStayCommandEvent';
 
@@ -24,6 +25,7 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
     private readonly calendars: IListingCalendarRepository,
     private readonly quotes: IQuoteRepository,
     private readonly ttlSeconds: number,
+    private readonly stayPrices: IStayPrices,
   ) {
     super();
   }
@@ -37,21 +39,20 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
 
     if (!(await this.travellers.isTraveller(by.data.value))) return Result.fail(new NotATraveller());
 
-    const listing = await this.listings.findById(payload.listingId, {
-      from: stay.data.checkIn,
-      to: stay.data.checkOut,
-    });
+    const listing = await this.listings.findById(payload.listingId);
     if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
 
     const calendar = await this.calendars.findByListing(payload.listingId);
     // The nights the caller's own hold keeps are free for them, and for them only.
     const nightsFree = calendar ? calendar.givesEveryNight(stay.data.nightList, new Date(), { for: by.data }) : true;
 
+    const prices = await this.stayPrices.linesOf(listing.id, listing.nightlyPrice, stay.data);
     const quote = Quote.create({
       listing,
       traveller: by.data,
       stay: stay.data,
       nightsFree,
+      prices,
       ttlSeconds: this.ttlSeconds,
     });
     if (quote.isFailure()) return quote;

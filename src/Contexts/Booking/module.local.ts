@@ -32,6 +32,7 @@ import { IContactDetails } from '@Contexts/Booking/Application/Ports/IContactDet
 import { IHosts } from '@Contexts/Booking/Application/Ports/IHosts';
 import { ICollaborators } from '@Contexts/Booking/Application/Ports/ICollaborators';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import { IStayPrices } from '@Contexts/Booking/Application/Ports/IStayPrices';
 import { ITravellers } from '@Contexts/Booking/Application/Ports/ITravellers';
 import { BookingConfirmedHandler } from '@Contexts/Booking/Application/Events/BookingConfirmedHandler';
 import { BookingRequestedHandler } from '@Contexts/Booking/Application/Events/BookingRequestedHandler';
@@ -102,6 +103,7 @@ export function bookingWiring(
   hosts: IHosts,
   collaborators: ICollaborators,
   payments: IPaymentStatus,
+  stayPrices: IStayPrices,
   quoteTtlSeconds: number,
   requestTtlSeconds: number,
   holdTtlSeconds: number,
@@ -146,7 +148,9 @@ export function bookingWiring(
       },
       {
         event: QuoteStayCommandEvent,
-        handlers: [new QuoteStayCommandHandler(listingTerms, travellers, calendars, quotes, quoteTtlSeconds)],
+        handlers: [
+          new QuoteStayCommandHandler(listingTerms, travellers, calendars, quotes, quoteTtlSeconds, stayPrices),
+        ],
       },
       {
         event: BookStayCommandEvent,
@@ -178,7 +182,16 @@ export function bookingWiring(
       },
       {
         event: ChangeBookingDatesCommandEvent,
-        handlers: [new ChangeBookingDatesCommandHandler(listingTerms, bookings, calendars, quoteTtlSeconds, payments)],
+        handlers: [
+          new ChangeBookingDatesCommandHandler(
+            listingTerms,
+            bookings,
+            calendars,
+            quoteTtlSeconds,
+            payments,
+            stayPrices,
+          ),
+        ],
       },
       {
         event: HoldNightsCommandEvent,

@@ -3,7 +3,6 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 
 import { Listing, ListingSnapshot } from '@Contexts/Listings/Domain/Listing/Listing';
 import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/IListingRepository';
-import { PricedNight } from '@Contexts/Listings/Domain/Listing/SeasonalPrices';
 
 /**
  * `seq` is the order the listings were created in: the host's list reads it newest first. The columns the later features
@@ -14,7 +13,8 @@ import { PricedNight } from '@Contexts/Listings/Domain/Listing/SeasonalPrices';
  * - the tourist tax: a listing made before it gets no tax, 0, until its host declares one;
  * - the booking mode: a listing made before it gets `instant`, the mode every listing has until its host sets one;
  * - the location: a listing made before it gets no place, `NULL`, until its host places it;
- * - the discounts: a listing made before them gets no discount, 0 and 0, until its host sets them;
+ * - the discounts and the seasons (ADR 45): they are Pricing's now. Their columns and their table stay, so that Pricing's copy
+ *   reads them once for each listing it has no prices of; Listings no longer writes or reads them;
  * - the booking window: a listing made before it gets 0 and 365, the window every listing has until its host sets one;
  * - the arrival days: a listing made before them gets every day, for a start and for an end, until its host sets them;
  * - the organisation: a listing made before it gets no organisation, `NULL`, until its host moves it into one;
@@ -105,8 +105,6 @@ type Row = {
   check_out_before: string;
   latitude: number | null;
   longitude: number | null;
-  weekly_discount_percent: number;
-  monthly_discount_percent: number;
   min_notice_days: number;
   max_advance_days: number;
   check_in_days_json: string;
@@ -128,14 +126,7 @@ export class PostgresListings implements IListingRepository {
   async findById(id: string): Promise<Listing | null> {
     const row = await this.database.get<Row>('SELECT * FROM listings WHERE id = ?', id);
     if (!row) return null;
-    const seasonal = await this.database.all<{ night: string; nightly_price: number }>(
-      'SELECT night, nightly_price FROM listing_seasonal_prices WHERE listing_id = ? ORDER BY night COLLATE "C"',
-      id,
-    );
-    return Listing.fromSnapshot({
-      ...toSnapshot(row),
-      seasonalPrices: seasonal.map(each => ({ night: each.night, nightlyPrice: each.nightly_price })),
-    });
+    return Listing.fromSnapshot(toSnapshot(row));
   }
 
   async save(listing: Listing): Promise<IResult<undefined>> {
@@ -143,7 +134,7 @@ export class PostgresListings implements IListingRepository {
 
     if (listing.version === 0) {
       await this.database.run(
-        'INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, first_published_at, min_nights, max_nights, tourist_tax, booking_mode, amenities_json, pets, smoking, events, check_in_from, check_out_before, latitude, longitude, weekly_discount_percent, monthly_discount_percent, min_notice_days, max_advance_days, check_in_days_json, check_out_days_json, organisation_id, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, first_published_at, min_nights, max_nights, tourist_tax, booking_mode, amenities_json, pets, smoking, events, check_in_from, check_out_before, latitude, longitude, min_notice_days, max_advance_days, check_in_days_json, check_out_days_json, organisation_id, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         s.id,
         s.hostId,
         s.title,
@@ -161,8 +152,6 @@ export class PostgresListings implements IListingRepository {
         JSON.stringify(s.amenities),
         ...houseRulesColumns(s.houseRules),
         ...locationColumns(s.location),
-        s.discounts.weeklyPercent,
-        s.discounts.monthlyPercent,
         s.bookingWindow.minNoticeDays,
         s.bookingWindow.maxAdvanceDays,
         JSON.stringify(s.arrivalDays.checkInDays),
@@ -170,12 +159,11 @@ export class PostgresListings implements IListingRepository {
         s.organisationId,
         1,
       );
-      await writeSeasonalPrices(this.database, s.id, s.seasonalPrices, { replace: false });
       return Result.ok();
     }
 
     const changes = await this.database.run(
-      'UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ?, status = ?, first_published_at = ?, min_nights = ?, max_nights = ?, tourist_tax = ?, booking_mode = ?, amenities_json = ?, pets = ?, smoking = ?, events = ?, check_in_from = ?, check_out_before = ?, latitude = ?, longitude = ?, weekly_discount_percent = ?, monthly_discount_percent = ?, min_notice_days = ?, max_advance_days = ?, check_in_days_json = ?, check_out_days_json = ?, organisation_id = ?, version = ? WHERE id = ? AND version = ?',
+      'UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ?, status = ?, first_published_at = ?, min_nights = ?, max_nights = ?, tourist_tax = ?, booking_mode = ?, amenities_json = ?, pets = ?, smoking = ?, events = ?, check_in_from = ?, check_out_before = ?, latitude = ?, longitude = ?, min_notice_days = ?, max_advance_days = ?, check_in_days_json = ?, check_out_days_json = ?, organisation_id = ?, version = ? WHERE id = ? AND version = ?',
       s.title,
       s.city,
       s.capacity,
@@ -191,8 +179,6 @@ export class PostgresListings implements IListingRepository {
       JSON.stringify(s.amenities),
       ...houseRulesColumns(s.houseRules),
       ...locationColumns(s.location),
-      s.discounts.weeklyPercent,
-      s.discounts.monthlyPercent,
       s.bookingWindow.minNoticeDays,
       s.bookingWindow.maxAdvanceDays,
       JSON.stringify(s.arrivalDays.checkInDays),
@@ -208,33 +194,11 @@ export class PostgresListings implements IListingRepository {
         new ConcurrencyConflictException('Listings', 'The listing changed since it was read', { id: s.id }),
       );
     }
-    await writeSeasonalPrices(this.database, s.id, s.seasonalPrices, { replace: true });
     return Result.ok();
   }
 }
 
-/**
- * The priced nights of a listing, one row each. Saved with the listing and in the same unit of work: a save that
- * the version check refuses writes none of them. A listing already stored has its rows replaced by the ones it holds.
- */
-async function writeSeasonalPrices(
-  database: PostgresDatabase,
-  listingId: string,
-  nights: PricedNight[],
-  { replace }: { replace: boolean },
-): Promise<void> {
-  if (replace) await database.run('DELETE FROM listing_seasonal_prices WHERE listing_id = ?', listingId);
-  for (const each of nights) {
-    await database.run(
-      'INSERT INTO listing_seasonal_prices (listing_id, night, nightly_price) VALUES (?, ?, ?)',
-      listingId,
-      each.night,
-      each.nightlyPrice,
-    );
-  }
-}
-
-function toSnapshot(row: Row): Omit<ListingSnapshot, 'seasonalPrices'> {
+function toSnapshot(row: Row): ListingSnapshot {
   return {
     id: row.id,
     hostId: row.host_id,
@@ -260,7 +224,6 @@ function toSnapshot(row: Row): Omit<ListingSnapshot, 'seasonalPrices'> {
     },
     location:
       row.latitude === null || row.longitude === null ? null : { latitude: row.latitude, longitude: row.longitude },
-    discounts: { weeklyPercent: row.weekly_discount_percent, monthlyPercent: row.monthly_discount_percent },
     bookingWindow: { minNoticeDays: row.min_notice_days, maxAdvanceDays: row.max_advance_days },
     arrivalDays: {
       checkInDays: JSON.parse(row.check_in_days_json) as string[],

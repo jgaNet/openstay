@@ -1,4 +1,6 @@
 # Feature 22 of OpenStay's J3 (../backlog/22-bulk-calendar.md), as the session decided it on 2026-11-01.
+# Moved by feature 41 (ADR 45): the commands, queries and events under `Pricing` here are Pricing's since then; the decision below
+# is the one the session made, and the context named Listings for them is now Pricing.
 schemaVersion: 1
 feature: bulk-calendar
 intent: A host blocks, or prices, the same nights in several listings in one request, all or nothing.
@@ -21,12 +23,12 @@ contexts:
   events:
   - NightsBlocked
   policies: []
-- id: Listings
+- id: Pricing
   commands:
   - name: SetSeasonalPriceInListings
     actor: a signed-in account
     route: POST /hosts/me/seasonal-prices
-    aggregate: Listing
+    aggregate: ListingPrices
     events:
     - SeasonalPriceSet
   queries: []

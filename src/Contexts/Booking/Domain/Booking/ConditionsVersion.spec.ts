@@ -2,7 +2,6 @@ import { Id } from '@Architecture/Domain';
 
 import { Quote, QuotedListing } from '@Contexts/Booking/Domain/Quote/Quote';
 import { QuoteStay } from '@Contexts/Booking/Domain/Quote/QuoteStay';
-import { nightsFrom } from '@Contexts/Booking/Domain/Night';
 
 import { Booking, BookedListing } from './Booking';
 
@@ -10,7 +9,6 @@ import { Booking, BookedListing } from './Booking';
 const quotedAt = new Date('2027-03-01T10:00:00Z');
 const traveller = new Id('traveller-1');
 const host = new Id('host-1');
-const nightlyPrices = nightsFrom(new Date('2027-01-01T00:00:00Z'), 365).map(date => ({ date, nightlyPrice: 10000 }));
 const listing: QuotedListing = {
   id: 'listing-1',
   hostId: 'host-1',
@@ -24,13 +22,11 @@ const listing: QuotedListing = {
   maxNights: 30,
   touristTax: 500,
   houseRules: { pets: true, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
-  discounts: { weeklyPercent: 0, monthlyPercent: 0 },
   bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
   arrivalDays: {
     checkInDays: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'],
     checkOutDays: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'],
   },
-  nightlyPrices,
 };
 const instant: BookedListing = { ...listing, bookingMode: 'instant' };
 
@@ -40,6 +36,7 @@ const quoteFor = (checkIn: string, checkOut: string): Quote =>
     traveller,
     stay: QuoteStay.create({ checkIn, checkOut, guests: 2 }).data as QuoteStay,
     nightsFree: true,
+    prices: [{ label: 'Nights', for: 'host', amount: 30000 }],
     ttlSeconds: 1800,
     at: quotedAt,
   }).data as Quote;

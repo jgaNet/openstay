@@ -1,9 +1,10 @@
 import { IResult, Result, ValueObject } from '@Architecture/Domain';
 
-import { InvalidSeasonalNightlyPrice } from './ListingExceptions';
+import { parseDay } from '@Contexts/Pricing/Domain/Night';
+
 import { NightRange } from './NightRange';
-import { NightlyPrice } from './ListingReadModels';
-import { parseDay } from './Night';
+import { InvalidSeasonalNightlyPrice } from './PricingExceptions';
+import { NightlyPrice } from './PricingReadModels';
 
 /** A night the host priced: its day, and the price of that night in cents. */
 export interface PricedNight {

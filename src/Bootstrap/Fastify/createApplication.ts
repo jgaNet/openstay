@@ -25,7 +25,12 @@ import { payoutRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/pa
 import { statementRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/statement.routes';
 import { touristTaxRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/tourist-tax.routes';
 import { webhookRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/webhooks.routes';
-import { localPricingModule } from '@Contexts/Pricing/module.local';
+import { pricingWiring } from '@Contexts/Pricing/module.local';
+import { ListingsHosts } from '@Contexts/Pricing/Infrastructure/ListingsHosts';
+import { PostgresListingPriceQueries } from '@Contexts/Pricing/Infrastructure/PostgresListingPriceQueries';
+import { pricingRoutes } from '@Contexts/Pricing/Presentation/API/REST/Routes/pricing.routes';
+import { PricingOfListings } from '@Contexts/Listings/Infrastructure/PricingOfListings';
+import { PricingStayPrices } from '@Contexts/Booking/Infrastructure/PricingStayPrices';
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
 import { accountRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/accounts.routes';
 import { organisationRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/organisations.routes';
@@ -122,11 +127,17 @@ export async function createApplication({
     new ListingsOfOrganisations(new PostgresListingQueries(database)),
     adminEmails,
   );
+  // Listings shows the discounts and the extra guest fee of a listing from Pricing's read model, which is stateless over the one database (ADR 45).
+  const collaborators = new AccountsCollaborators(accounts.organisationQueries);
   const listings = listingsWiring(
     database,
     new AccountsHosts(accounts.accountQueries),
-    new AccountsCollaborators(accounts.organisationQueries),
+    collaborators,
+    new PricingOfListings(new PostgresListingPriceQueries(database)),
   );
+  // Pricing is declared after Listings: its copy of the prices reads the listings' tables (ADR 45). It asks Listings whose listing it
+  // is, and Accounts who manages the organisation it is in, over their read models.
+  const pricing = pricingWiring(database, new ListingsHosts(listings.listingQueries, accounts.organisationQueries));
   const booking = bookingWiring(
     database,
     new ListingsTerms(listings.listingQueries),
@@ -136,6 +147,8 @@ export async function createApplication({
     new BookingAccountsCollaborators(accounts.organisationQueries),
     // Booking shows a booking's payment from Payments' read model, which is stateless over the one database (ADR 32).
     new PaymentsOfBookings(new PostgresPaymentQueries(database)),
+    // Booking asks Pricing for the price lines of a stay, from Pricing's read model (ADR 45).
+    new PricingStayPrices(new PostgresListingPriceQueries(database)),
     quoteTtlSeconds,
     requestTtlSeconds,
     holdTtlSeconds,
@@ -170,12 +183,13 @@ export async function createApplication({
     .registerModule(listings.module)
     .registerModule(booking)
     .registerModule(payments.module)
-    .registerModule(localPricingModule)
+    .registerModule(pricing)
     .registerRoutes('/operations', operationRoutes, { operationsModule: tracker.module })
     .registerRoutes('/', accountRoutes, { accountsModule: accounts.module })
     .registerRoutes('/', organisationRoutes, { accountsModule: accounts.module })
     .registerRoutes('/', listingRoutes, { listingsModule: listings.module })
     .registerRoutes('/', favouriteRoutes, { listingsModule: listings.module })
+    .registerRoutes('/', pricingRoutes, { pricingModule: pricing })
     .registerRoutes('/', searchRoutes, { bookingModule: booking })
     .registerRoutes('/', calendarRoutes, { bookingModule: booking })
     .registerRoutes('/', quoteRoutes, { bookingModule: booking })

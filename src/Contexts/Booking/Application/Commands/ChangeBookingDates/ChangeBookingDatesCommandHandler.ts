@@ -4,6 +4,7 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { IPaymentStatus } from '@Contexts/Booking/Application/Ports/IPaymentStatus';
+import { IStayPrices } from '@Contexts/Booking/Application/Ports/IStayPrices';
 import { IBookingRepository } from '@Contexts/Booking/Domain/Booking/Ports/IBookingRepository';
 import { ListingCalendar } from '@Contexts/Booking/Domain/Calendar/ListingCalendar';
 import { IListingCalendarRepository } from '@Contexts/Booking/Domain/Calendar/Ports/IListingCalendarRepository';
@@ -28,6 +29,7 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
     private readonly calendars: IListingCalendarRepository,
     private readonly quoteTtlSeconds: number,
     private readonly payments: IPaymentStatus,
+    private readonly stayPrices: IStayPrices,
   ) {
     super();
   }
@@ -45,10 +47,7 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
     const stay = QuoteStay.create({ checkIn: payload.checkIn, checkOut: payload.checkOut, guests: booking.guests });
     if (stay.isFailure()) return stay;
 
-    const listing = await this.listings.findById(booking.listingId, {
-      from: stay.data.checkIn,
-      to: stay.data.checkOut,
-    });
+    const listing = await this.listings.findById(booking.listingId);
     if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
 
     const at = new Date();
@@ -59,11 +58,13 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
     // The nights the booking holds are its own: freed here, so the new stay may keep any of them. Nothing is saved
     // unless the new stay is given and its nights taken.
     calendar.release(new Id(booking.id), { kept: true });
+    const prices = await this.stayPrices.linesOf(listing.id, listing.nightlyPrice, stay.data);
     const quote = Quote.create({
       listing,
       traveller: by.data,
       stay: stay.data,
       nightsFree: calendar.givesEveryNight(stay.data.nightList, at),
+      prices,
       ttlSeconds: this.quoteTtlSeconds,
       at,
     });

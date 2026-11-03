@@ -1,0 +1,83 @@
+/**
+ * The bodies are checked for their shape only: a field missing or of the wrong type is a 400. Which values are allowed (a
+ * range of nights, a price's floor, a discount's range, the guests a listing includes and its fee) is the domain's to refuse,
+ * as the operation's error.
+ */
+const NightRangeProperties = {
+  from: { type: 'string' },
+  to: { type: 'string' },
+} as const;
+
+export const SetSeasonalPriceBodySchema = {
+  type: 'object',
+  required: ['from', 'to', 'nightlyPrice'],
+  properties: { ...NightRangeProperties, nightlyPrice: { type: 'number' } },
+} as const;
+
+/** The shape only: the listings are a list of ids, the season is as for one listing; the domain refuses what makes no sense. */
+export const SetSeasonalPricesBodySchema = {
+  type: 'object',
+  required: ['listingIds', 'from', 'to', 'nightlyPrice'],
+  properties: {
+    listingIds: { type: 'array', items: { type: 'string' } },
+    ...NightRangeProperties,
+    nightlyPrice: { type: 'number' },
+  },
+} as const;
+
+export const ClearSeasonalPricesBodySchema = {
+  type: 'object',
+  required: ['from', 'to'],
+  properties: NightRangeProperties,
+} as const;
+
+/** The shape only: a day is text; a range the domain refuses is a 400 that names the rule, for a read. */
+export const GetNightlyPricesQuerySchema = {
+  type: 'object',
+  required: ['from', 'to'],
+  properties: NightRangeProperties,
+} as const;
+
+/** The shape only: each discount is a whole percentage, which is the domain's to refuse when it is out of 0 to 50. */
+export const SetDiscountsBodySchema = {
+  type: 'object',
+  required: ['weeklyPercent', 'monthlyPercent'],
+  properties: { weeklyPercent: { type: 'number' }, monthlyPercent: { type: 'number' } },
+} as const;
+
+/** The shape only: the guests and the fee are numbers, which is the domain's to refuse when out of its range. */
+export const SetExtraGuestFeeBodySchema = {
+  type: 'object',
+  required: ['fromGuests', 'perGuestPerNight'],
+  properties: { fromGuests: { type: 'number' }, perGuestPerNight: { type: 'number' } },
+} as const;
+
+const RefusedSchema = {
+  type: 'object',
+  properties: { message: { type: 'string' } },
+} as const;
+
+const AcceptedSchema = {
+  type: 'object',
+  required: ['operationId'],
+  properties: { operationId: { type: 'string' } },
+} as const;
+
+export const ActionResSchema = {
+  202: { ...AcceptedSchema, description: 'Accepted: the outcome is followed at GET /v1/operations/{operationId}' },
+  401: RefusedSchema,
+} as const;
+
+/** The price of each night of the range, in date order: a day and the price of that night in cents. */
+export const GetNightlyPricesResSchema = {
+  200: {
+    type: 'array',
+    items: {
+      type: 'object',
+      required: ['date', 'nightlyPrice'],
+      properties: { date: { type: 'string' }, nightlyPrice: { type: 'number' } },
+    },
+  },
+  400: RefusedSchema,
+  404: RefusedSchema,
+} as const;

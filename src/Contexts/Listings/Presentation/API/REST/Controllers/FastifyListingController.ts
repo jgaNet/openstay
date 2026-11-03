@@ -14,17 +14,12 @@ import { SetBookingModeCommandEvent } from '@Contexts/Listings/Application/Comma
 import { PublishListingCommandEvent } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandEvent';
 import { LocateListingCommandEvent } from '@Contexts/Listings/Application/Commands/LocateListing/LocateListingCommandEvent';
 import { SetStayLimitsCommandEvent } from '@Contexts/Listings/Application/Commands/SetStayLimits/SetStayLimitsCommandEvent';
-import { SetSeasonalPriceCommandEvent } from '@Contexts/Listings/Application/Commands/SetSeasonalPrice/SetSeasonalPriceCommandEvent';
-import { SetSeasonalPriceInListingsCommandEvent } from '@Contexts/Listings/Application/Commands/SetSeasonalPriceInListings/SetSeasonalPriceInListingsCommandEvent';
-import { ClearSeasonalPricesCommandEvent } from '@Contexts/Listings/Application/Commands/ClearSeasonalPrices/ClearSeasonalPricesCommandEvent';
-import { SetDiscountsCommandEvent } from '@Contexts/Listings/Application/Commands/SetDiscounts/SetDiscountsCommandEvent';
 import { SetBookingWindowCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingWindow/SetBookingWindowCommandEvent';
 import { SetArrivalDaysCommandEvent } from '@Contexts/Listings/Application/Commands/SetArrivalDays/SetArrivalDaysCommandEvent';
 import { SuspendListingCommandEvent } from '@Contexts/Listings/Application/Commands/SuspendListing/SuspendListingCommandEvent';
 import { MoveListingToOrganisationCommandEvent } from '@Contexts/Listings/Application/Commands/MoveListingToOrganisation/MoveListingToOrganisationCommandEvent';
 import { GetListingQueryHandler } from '@Contexts/Listings/Application/Queries/GetListing/GetListingQueryHandler';
 import { GetMyListingsQueryHandler } from '@Contexts/Listings/Application/Queries/GetMyListings/GetMyListingsQueryHandler';
-import { GetNightlyPricesQueryHandler } from '@Contexts/Listings/Application/Queries/GetNightlyPrices/GetNightlyPricesQueryHandler';
 
 type ListingBody = {
   title: string;
@@ -91,34 +86,6 @@ export class FastifyListingController {
     return reply.code(202).send({ operationId: operation.id });
   }
 
-  /** Accepted at once: the range and the price are checked by the domain when the operation runs; a range or a price it does not hold is its error. */
-  async setSeasonalPrice(
-    req: FastifyRequest<{ Params: { id: string }; Body: { from: string; to: string; nightlyPrice: number } }>,
-    reply: FastifyReply,
-  ) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      SetSeasonalPriceCommandEvent.set({ listingId: req.params.id, ...req.body }),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
-  }
-
-  /** Accepted at once: every listing named takes the season, or none does; a listing the caller does not own is the operation's error. */
-  async setSeasonalPrices(
-    req: FastifyRequest<{ Body: { listingIds: string[]; from: string; to: string; nightlyPrice: number } }>,
-    reply: FastifyReply,
-  ) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      SetSeasonalPriceInListingsCommandEvent.set({ ...req.body }),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
-  }
-
   /** Accepted at once: each day count is checked by the domain when the operation runs; a window it does not hold is its error. */
   async setBookingWindow(
     req: FastifyRequest<{ Params: { id: string }; Body: { minNoticeDays: number; maxAdvanceDays: number } }>,
@@ -145,48 +112,6 @@ export class FastifyListingController {
       req.executionContext,
     );
     return reply.code(202).send({ operationId: operation.id });
-  }
-
-  /** Accepted at once: each discount is checked by the domain when the operation runs; a percentage it does not hold is its error. */
-  async setDiscounts(
-    req: FastifyRequest<{ Params: { id: string }; Body: { weeklyPercent: number; monthlyPercent: number } }>,
-    reply: FastifyReply,
-  ) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      SetDiscountsCommandEvent.set({ listingId: req.params.id, ...req.body }),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
-  }
-
-  /** Accepted at once: the range is checked by the domain when the operation runs; a range it does not hold is its error. */
-  async clearSeasonalPrices(
-    req: FastifyRequest<{ Params: { id: string }; Body: { from: string; to: string } }>,
-    reply: FastifyReply,
-  ) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      ClearSeasonalPricesCommandEvent.set({ listingId: req.params.id, ...req.body }),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
-  }
-
-  /** A listing the caller may not see answers 404, the same as one that is not there; a range it does not hold is a 400 that names the rule. */
-  async nightlyPrices(
-    req: FastifyRequest<{ Params: { id: string }; Querystring: { from: string; to: string } }>,
-    reply: FastifyReply,
-  ) {
-    const result = await this.#module
-      .getQuery(GetNightlyPricesQueryHandler)
-      .handle({ listingId: req.params.id, from: req.query.from, to: req.query.to }, req.executionContext);
-
-    if (result.isFailure())
-      return reply.code(result.error.type === 'NotFound' ? 404 : 400).send({ message: result.error.message });
-    return result.data;
   }
 
   /** Accepted at once: the amenities are checked by the domain when the operation runs; a name it does not hold is its error. */

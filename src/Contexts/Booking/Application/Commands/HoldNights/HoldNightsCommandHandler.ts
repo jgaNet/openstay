@@ -43,10 +43,7 @@ export class HoldNightsCommandHandler extends CommandHandler<HoldNightsCommandEv
 
     if (!(await this.travellers.isTraveller(by.data.value))) return Result.fail(new NotATraveller());
 
-    const listing = await this.listings.findById(payload.listingId, {
-      from: stay.data.checkIn,
-      to: stay.data.checkOut,
-    });
+    const listing = await this.listings.findById(payload.listingId);
     if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
 
     const at = new Date();

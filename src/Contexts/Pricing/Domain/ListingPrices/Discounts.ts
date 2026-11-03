@@ -1,6 +1,6 @@
 import { IResult, Result, ValueObject } from '@Architecture/Domain';
 
-import { InvalidDiscountPercent } from './ListingExceptions';
+import { InvalidDiscountPercent } from './PricingExceptions';
 
 export interface DiscountsDetails {
   /** The discount a stay of 7 nights or more takes, as a whole percentage. */
@@ -11,16 +11,17 @@ export interface DiscountsDetails {
 
 /**
  * The weekly and the monthly discounts of a listing, each a whole percentage from 0 to 50, validated as a whole. Which
- * stay takes which discount is Booking's rule, decided by the quote; the listing only declares the percentages. Until the
- * host sets them both are 0.
+ * stay takes which discount is the pricing rule of a stay (StayDiscount): the host only declares the percentages. Until
+ * the host sets them both are 0.
  */
 export class Discounts extends ValueObject<DiscountsDetails> {
   static readonly PERCENT_MIN = 0;
   static readonly PERCENT_MAX = 50;
 
   static create(raw: { weeklyPercent: unknown; monthlyPercent: unknown }): IResult<Discounts> {
-    if (!isPercent(raw.weeklyPercent))
+    if (!isPercent(raw.weeklyPercent)) {
       return Result.fail(new InvalidDiscountPercent('weeklyPercent', raw.weeklyPercent));
+    }
     if (!isPercent(raw.monthlyPercent)) {
       return Result.fail(new InvalidDiscountPercent('monthlyPercent', raw.monthlyPercent));
     }

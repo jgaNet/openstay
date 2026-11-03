@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: extra-guest-fee
 intent: A fee per extra guest; and Pricing becomes a context.
-done: false
+done: true
 hotSpots:
 - question: Does Pricing become a context now?
   decision: 'Yes (U8): seasons, discounts, last-minute prices, extra guests, codes and bulk prices move from Listings to Pricing

@@ -24,8 +24,6 @@ export interface ListingView {
   houseRules: HouseRulesView;
   /** Where the listing is on the map, in degrees; `null` until its host places it. */
   location: { latitude: number; longitude: number } | null;
-  /** The weekly and the monthly discounts, each a whole percentage; 0 and 0 until its host sets them. */
-  discounts: { weeklyPercent: number; monthlyPercent: number };
   /** The fewest days of notice a stay needs and how many days ahead it may start; 0 and 365 until its host sets them. */
   bookingWindow: { minNoticeDays: number; maxAdvanceDays: number };
   /** The weekdays a stay may start on and may end on, each in the order of the week; every day until its host sets them. */
@@ -43,10 +41,13 @@ export interface HouseRulesView {
   checkOutBefore: string;
 }
 
-/** The price of one night of a listing: the season's price for it, or the listing's nightly price when no season prices it. */
-export interface NightlyPrice {
-  /** The night, YYYY-MM-DD. */
-  date: string;
-  /** The price of the night, in cents. */
-  nightlyPrice: number;
+/** The pricing terms of a listing, as Pricing keeps them: the discounts and the extra guest fee, each as a screen reads them. */
+export interface ListingPricingView {
+  /** The weekly and the monthly discounts, each a whole percentage; 0 and 0 until its host sets them. */
+  discounts: { weeklyPercent: number; monthlyPercent: number };
+  /** The guests the price includes and the fee for each guest above them, or `null` until its host sets one. */
+  extraGuests: { fromGuests: number; perGuestPerNight: number } | null;
 }
+
+/** A listing as a screen reads it: what the host said about it, its pricing terms, and where it is in its life. */
+export type ListingDetailView = ListingView & ListingPricingView;

@@ -59,3 +59,6 @@ The context map does not change: the relationship Listings → Booking is the on
 When a listing's seasons span years, store the seasons as ranges with their replacements applied at write time, and keep
 the nights only as the read model. When the search must find listings by their seasonal prices, the filter moves into the
 query as ADR 15 anticipates, and the port's contract says so.
+
+
+> Superseded in part by ADR 45: the seasons are Pricing's, and a quote asks Pricing for the lines of its stay through `IStayPrices`; `ListingTerms` no longer carries the nights.
