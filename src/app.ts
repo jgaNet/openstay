@@ -15,6 +15,7 @@ import { registerFavouriteRoutes } from './favourites/routes';
 import { Holds, holdTtlFromEnvironment } from './holds/holds';
 import { registerHoldRoutes } from './holds/routes';
 import { Dashboard } from './hosts/dashboard';
+import { HostEarnings } from './hosts/earnings';
 import { HostStatement } from './hosts/statement';
 import { HostTouristTax } from './hosts/tourist-tax';
 import { registerHostRoutes } from './hosts/routes';
@@ -123,6 +124,7 @@ export async function createApplication({
   const dashboard = new Dashboard(database);
   const statement = new HostStatement(database);
   const touristTax = new HostTouristTax(database);
+  const earnings = new HostEarnings(database);
   const organisations = new Organisations(database, listings);
   const payoutAccounts = new PayoutAccounts(database, provider);
   const bookingPayments = new BookingPayments(database, provider, bookings);
@@ -146,7 +148,7 @@ export async function createApplication({
       registerBookingRoutes(instance, accounts, bookings);
       registerFavouriteRoutes(instance, accounts, favourites);
       registerHoldRoutes(instance, accounts, holds);
-      registerHostRoutes(instance, accounts, bookings, dashboard, listings, statement, touristTax);
+      registerHostRoutes(instance, accounts, bookings, dashboard, listings, statement, touristTax, earnings);
       registerOrganisationRoutes(instance, accounts, organisations);
       registerAdminRoutes(instance, accounts, reconciliations);
       await registerPaymentRoutes(

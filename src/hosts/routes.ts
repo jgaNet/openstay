@@ -4,6 +4,7 @@ import { signedInAccount } from '../accounts/authentication';
 import { Bookings } from '../bookings/bookings';
 import { Listings } from '../listings/listings';
 import { Dashboard } from './dashboard';
+import type { HostEarnings } from './earnings';
 import type { HostStatement } from './statement';
 import type { HostTouristTax } from './tourist-tax';
 
@@ -15,6 +16,7 @@ export function registerHostRoutes(
   listings: Listings,
   statement: HostStatement,
   touristTax: HostTouristTax,
+  earnings: HostEarnings,
 ): void {
   const signIn = (authorization: string | undefined) =>
     signedInAccount(accounts, authorization, 'sign in to see your dashboard');
@@ -45,6 +47,12 @@ export function registerHostRoutes(
   server.get('/hosts/me/statement', async (request, reply) => {
     const actor = await signIn(request.headers.authorization);
     return reply.code(200).send(await statement.read(actor, request.query as Record<string, unknown>));
+  });
+
+  // What a host was charged, paid in fees, refunded and paid out in each month of a year (`year=YYYY`). See `HostEarnings`.
+  server.get('/hosts/me/earnings', async (request, reply) => {
+    const actor = await signIn(request.headers.authorization);
+    return reply.code(200).send(await earnings.byMonth(actor, request.query as Record<string, unknown>));
   });
 
   // The tourist tax a host collected in each city over a month (`month=YYYY-MM`), by check-in. See `HostTouristTax`.

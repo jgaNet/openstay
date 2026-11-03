@@ -30,7 +30,7 @@ export interface Statement {
  * here. A refund or payout that is pending or failed is not. A dispute is here once lost, dated when the provider closed it, for the
  * disputed amount. Positions are `?` for the host, given once for each of the five.
  */
-const MOVEMENTS = `WITH movements (at, type, booking_id, amount) AS (
+export const MOVEMENTS = `WITH movements (at, type, booking_id, amount) AS (
   SELECT p.paid_at, 'charge', p.booking_id, p.amount
     FROM payments AS p JOIN bookings AS b ON b.id = p.booking_id
    WHERE p.status = 'paid' AND b.host_id = ?
