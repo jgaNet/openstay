@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: receipts
 intent: Every payment and refund that succeeds gets a receipt, numbered with no gap.
-done: false
+done: true
 hotSpots:
 - question: No gap?
   decision: 'A sequence taken in the transaction that records the success: a counter behind the version check, never a database

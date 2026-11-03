@@ -53,6 +53,10 @@ import { PostgresPaymentQueries } from '@Contexts/Payments/Infrastructure/Postgr
 import { PostgresPayoutAccounts } from '@Contexts/Payments/Infrastructure/PostgresPayoutAccounts';
 import { PostgresPayouts } from '@Contexts/Payments/Infrastructure/PostgresPayouts';
 import { PostgresPayments } from '@Contexts/Payments/Infrastructure/PostgresPayments';
+import { GetMyReceiptsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyReceipts/GetMyReceiptsQueryHandler';
+import { PostgresReceipts } from '@Contexts/Payments/Infrastructure/PostgresReceipts';
+import { PostgresReceiptNumbers } from '@Contexts/Payments/Infrastructure/PostgresReceiptNumbers';
+import { PostgresReceiptQueries } from '@Contexts/Payments/Infrastructure/PostgresReceiptQueries';
 import {
   BookingAcceptedIntegrationEvent,
   BookingConfirmedIntegrationEvent,
@@ -87,6 +91,8 @@ export function paymentsWiring(
   const providerEvents = new PostgresProviderEvents(database);
   const ledger: IStatementLedger = new PostgresStatementLedger(database);
   const taxLedger: ITouristTaxLedger = new PostgresTouristTaxLedger(database);
+  const receipts = new PostgresReceipts(database);
+  const receiptNumbers = new PostgresReceiptNumbers(database);
 
   const module = new Module({
     name: 'Payments',
@@ -105,7 +111,16 @@ export function paymentsWiring(
       },
       {
         event: ApplyPaymentEventEventCommandEvent,
-        handlers: [new ApplyPaymentEventEventCommandHandler(payments, providerEvents, ledger, taxLedger)],
+        handlers: [
+          new ApplyPaymentEventEventCommandHandler(
+            payments,
+            providerEvents,
+            ledger,
+            taxLedger,
+            receipts,
+            receiptNumbers,
+          ),
+        ],
       },
       {
         event: PayBookingCommandEvent,
@@ -167,6 +182,7 @@ export function paymentsWiring(
       new GetTouristTaxCollectedQueryHandler(new PostgresTouristTaxQueries(database), hosts),
       new GetBookingRefundsQueryHandler(new PostgresPaymentQueries(database), listingActors),
       new ReconcileQueryHandler(new PostgresLedgerMovements(database), administrators, provider),
+      new GetMyReceiptsQueryHandler(new PostgresReceiptQueries(database)),
     ],
   });
 

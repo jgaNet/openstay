@@ -22,6 +22,7 @@ import { PaymentsOfBookings } from '@Contexts/Booking/Infrastructure/PaymentsOfB
 import { HttpPaymentProvider } from '@Contexts/Payments/Infrastructure/HttpPaymentProvider';
 import { NoPaymentProvider } from '@Contexts/Payments/Infrastructure/NoPaymentProvider';
 import { payoutRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/payouts.routes';
+import { receiptRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/receipts.routes';
 import { statementRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/statement.routes';
 import { touristTaxRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/tourist-tax.routes';
 import { webhookRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/webhooks.routes';
@@ -199,6 +200,7 @@ export async function createApplication({
     .registerRoutes('/', bookingRoutes, { bookingModule: booking })
     .registerRoutes('/', hostRoutes, { bookingModule: booking })
     .registerRoutes('/', payoutRoutes, { paymentsModule: payments.module })
+    .registerRoutes('/', receiptRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', statementRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', touristTaxRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', paymentRoutes, { paymentsModule: payments.module })

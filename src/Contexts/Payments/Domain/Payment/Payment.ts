@@ -469,10 +469,11 @@ export class Payment extends AggregateRoot {
   /**
    * The provider says the refund was made: the traveller has their money back. Taken from the provider's word, whether it was
    * asked for here or not. A refund already made, or none of this payment's, is nothing new. Records `RefundSucceeded`.
+   * The answer is the amount this refund made now, in cents, or null when it made nothing new: a receipt is issued for that amount only.
    */
-  receiveRefundSucceeded(answer: { id?: unknown; payment: unknown; amount: unknown }): IResult<undefined> {
+  receiveRefundSucceeded(answer: { id?: unknown; payment: unknown; amount: unknown }): IResult<number | null> {
     const refund = this.#refundFor(answer.id, answer.amount, ['owed', 'pending']);
-    if (!refund || refund.status === 'refunded') return Result.ok();
+    if (!refund || refund.status === 'refunded') return Result.ok(null);
     if (answer.payment !== this.#providerPaymentId) {
       return Result.fail(new InvalidProviderRefund('a refund of another payment'));
     }
@@ -490,7 +491,7 @@ export class Payment extends AggregateRoot {
         amount: refund.amount,
       }),
     );
-    return Result.ok();
+    return Result.ok(refund.amount);
   }
 
   /**
