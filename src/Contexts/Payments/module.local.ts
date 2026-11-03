@@ -29,6 +29,10 @@ import { PaymentSucceededHandler } from '@Contexts/Payments/Application/Events/P
 import { GetBookingRefundsQueryHandler } from '@Contexts/Payments/Application/Queries/GetBookingRefunds/GetBookingRefundsQueryHandler';
 import { GetMyPayoutsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyPayouts/GetMyPayoutsQueryHandler';
 import { GetMyStatementQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyStatement/GetMyStatementQueryHandler';
+import { GetTouristTaxCollectedQueryHandler } from '@Contexts/Payments/Application/Queries/GetTouristTaxCollected/GetTouristTaxCollectedQueryHandler';
+import { ITouristTaxLedger } from '@Contexts/Payments/Application/Ports/ITouristTaxLedger';
+import { SqliteTouristTaxLedger } from '@Contexts/Payments/Infrastructure/SqliteTouristTaxLedger';
+import { SqliteTouristTaxQueries } from '@Contexts/Payments/Infrastructure/SqliteTouristTaxQueries';
 import { GetPayoutAccountQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutAccount/GetPayoutAccountQueryHandler';
 import { IHosts } from '@Contexts/Payments/Application/Ports/IHosts';
 import { IAdministrators } from '@Contexts/Payments/Application/Ports/IAdministrators';
@@ -82,6 +86,7 @@ export function paymentsWiring(
   const payoutQueries = new SqlitePayoutQueries(database);
   const providerEvents = new SqliteProviderEvents(database);
   const ledger: IStatementLedger = new SqliteStatementLedger(database);
+  const taxLedger: ITouristTaxLedger = new SqliteTouristTaxLedger(database);
 
   const module = new Module({
     name: 'Payments',
@@ -100,7 +105,7 @@ export function paymentsWiring(
       },
       {
         event: ApplyPaymentEventEventCommandEvent,
-        handlers: [new ApplyPaymentEventEventCommandHandler(payments, providerEvents, ledger)],
+        handlers: [new ApplyPaymentEventEventCommandHandler(payments, providerEvents, ledger, taxLedger)],
       },
       {
         event: PayBookingCommandEvent,
@@ -159,6 +164,7 @@ export function paymentsWiring(
       new GetPayoutAccountQueryHandler(accountQueries, hosts),
       new GetMyPayoutsQueryHandler(payoutQueries, hosts),
       new GetMyStatementQueryHandler(new SqliteStatementQueries(database), hosts),
+      new GetTouristTaxCollectedQueryHandler(new SqliteTouristTaxQueries(database), hosts),
       new GetBookingRefundsQueryHandler(new SqlitePaymentQueries(database), listingActors),
       new ReconcileQueryHandler(new SqliteLedgerMovements(database), administrators, provider),
     ],

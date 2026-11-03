@@ -23,6 +23,7 @@ const nightlyPrices = nightsFrom(new Date('2027-01-01T00:00:00Z'), 365).map(date
 const listing: QuotedListing = {
   id: 'listing-1',
   hostId: 'host-1',
+  city: 'Lisbon',
   status: 'published',
   capacity: 2,
   nightlyPrice: 10000,

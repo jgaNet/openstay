@@ -2,7 +2,7 @@ import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 import { ListingCaller } from '@SharedKernel/Domain';
 
 import { Quote } from '@Contexts/Booking/Domain/Quote/Quote';
-import { HouseRules, QuoteLine, totalOf } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
+import { HouseRules, QuoteLine, touristTaxOf, totalOf } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
 
 import {
   BookingCancelledEvent,
@@ -41,6 +41,8 @@ import { CancelledBy, refundableOf } from './Refund';
 export interface BookedListing {
   id: string;
   hostId: string;
+  /** The city the listing is in, as it is when the booking is made: the tourist tax the stay carries is the city's (ADR 42). */
+  city: string;
   status: string;
   /** `instant`, or `request` when the stay waits for the host to accept or decline it. */
   bookingMode: string;
@@ -69,6 +71,8 @@ export interface BookingSnapshot {
   listingId: string;
   travellerId: string;
   hostId: string;
+  /** The city the listing was in when the booking was made; null for a booking made before cities were kept (ADR 42). */
+  city: string | null;
   checkIn: string;
   checkOut: string;
   guests: number;
@@ -170,6 +174,7 @@ export class Booking extends AggregateRoot {
         listingId: listing.id,
         travellerId: traveller.value,
         hostId: listing.hostId,
+        city: listing.city,
         checkIn: quote.stay.checkIn,
         checkOut: quote.stay.checkOut,
         guests: quote.stay.guests,
@@ -194,6 +199,8 @@ export class Booking extends AggregateRoot {
       hostId: listing.hostId,
       checkIn: quote.stay.checkIn,
       checkOut: quote.stay.checkOut,
+      city: listing.city,
+      touristTax: touristTaxOf(quote.lines),
       total: booking.total,
     };
     booking.#changes.push({
@@ -276,6 +283,8 @@ export class Booking extends AggregateRoot {
         hostId: this.#snapshot.hostId,
         checkIn: this.#snapshot.checkIn,
         checkOut: this.#snapshot.checkOut,
+        city: this.#snapshot.city,
+        touristTax: touristTaxOf(this.#snapshot.lines),
         total: this.total,
         dueBy,
       }),
@@ -418,6 +427,7 @@ export class Booking extends AggregateRoot {
         hostId: this.#snapshot.hostId,
         checkIn,
         checkOut,
+        touristTax: touristTaxOf(lines),
         total: this.total,
       }),
     );

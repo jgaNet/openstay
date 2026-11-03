@@ -28,6 +28,8 @@ export interface QuotedNight {
 export interface QuotedListing {
   id: string;
   hostId: string;
+  /** The city the listing is in: a booking made from the quote carries it, for the city's tourist tax (ADR 42). */
+  city: string;
   status: string;
   capacity: number;
   nightlyPrice: number;

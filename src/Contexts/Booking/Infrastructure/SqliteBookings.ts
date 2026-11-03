@@ -65,6 +65,12 @@ const DUE_BY_COLUMN = `ALTER TABLE bookings ADD COLUMN due_by TEXT;`;
 const DUE_INDEX = `CREATE INDEX IF NOT EXISTS bookings_due ON bookings (status, due_by);`;
 
 /**
+ * The city came with the tourist tax (ADR 42): a booking made before it has none, and its tax is counted for no city. Nothing
+ * else is known of its city, so none is guessed.
+ */
+const CITY_COLUMN = `ALTER TABLE bookings ADD COLUMN city TEXT;`;
+
+/**
  * Every change of a booking's state, with the account that made it (null for nobody) and when, in the order it happened
  * (the rowid). Written with the booking, in the same transaction. A read model of the booking's own facts (ADR 10).
  */
@@ -196,6 +202,7 @@ export type BookingRow = {
   refundable: number | null;
   paid_at: string | null;
   due_by: string | null;
+  city: string | null;
   version: number;
 };
 
@@ -214,6 +221,7 @@ export class SqliteBookings implements IBookingRepository {
     if (!columns.includes('cancelled_by')) connection.exec(CANCELLATION_COLUMNS);
     if (!columns.includes('paid_at')) connection.exec(PAID_COLUMN);
     if (!columns.includes('due_by')) connection.exec(DUE_BY_COLUMN);
+    if (!columns.includes('city')) connection.exec(CITY_COLUMN);
     connection.exec(WAITING_INDEX);
     connection.exec(DUE_INDEX);
     const hadHistory = connection
@@ -275,13 +283,14 @@ export class SqliteBookings implements IBookingRepository {
       try {
         connection
           .prepare(
-            'INSERT INTO bookings (id, listing_id, traveller_id, host_id, check_in, check_out, guests, cancellation_policy, house_rules_json, lines_json, idempotency_key, made_at, status, expires_at, due_by, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
+            'INSERT INTO bookings (id, listing_id, traveller_id, host_id, city, check_in, check_out, guests, cancellation_policy, house_rules_json, lines_json, idempotency_key, made_at, status, expires_at, due_by, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
           )
           .run(
             s.id,
             s.listingId,
             s.travellerId,
             s.hostId,
+            s.city,
             s.checkIn,
             s.checkOut,
             s.guests,
@@ -373,6 +382,7 @@ function toSnapshot(row: BookingRow, conditions: ConditionsVersionSnapshot[]): B
     listingId: row.listing_id,
     travellerId: row.traveller_id,
     hostId: row.host_id,
+    city: row.city,
     checkIn: row.check_in,
     checkOut: row.check_out,
     guests: row.guests,

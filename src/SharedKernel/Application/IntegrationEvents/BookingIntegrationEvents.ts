@@ -10,6 +10,10 @@ export interface BookedStayPayload {
   hostId: string;
   checkIn: string;
   checkOut: string;
+  /** The city the listing is in, or null for a booking made before cities were kept: its tourist tax is the city's (ADR 42). */
+  city: string | null;
+  /** The tourist tax the stay carries for the city, in cents: collected for the city, not for the host (ADR 42). */
+  touristTax: number;
   total: number;
 }
 
@@ -33,6 +37,10 @@ export type BookingAcceptedPayload = BookingConfirmedPayload;
 /** A confirmed booking moved to other dates: what it owes is now `total`, the new stay's (ADR 32). */
 export interface BookingDatesChangedPayload {
   bookingId: string;
+  /** The new stay's first night, YYYY-MM-DD: a payment still due follows it, as it follows the total (ADR 42). */
+  checkIn: string;
+  /** The new stay's tourist tax for the city, in cents (ADR 42). */
+  touristTax: number;
   total: number;
 }
 

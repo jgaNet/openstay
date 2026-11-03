@@ -44,6 +44,11 @@ export function totalOf(lines: QuoteLine[]): number {
   return lines.reduce((sum, line) => sum + line.amount, 0);
 }
 
+/** The tourist tax a quote carries for its city: the lines a city takes (`external`), in cents (ADR 42). */
+export function touristTaxOf(lines: QuoteLine[]): number {
+  return lines.reduce((sum, line) => sum + (line.for === 'external' ? line.amount : 0), 0);
+}
+
 /**
  * Whether a quote is still valid at `at`: it is not past its `validUntil`, whether or not it was booked. The same rule
  * that refuses to book an expired quote (`Booking.book`), so a list and a booking agree on what expired means.

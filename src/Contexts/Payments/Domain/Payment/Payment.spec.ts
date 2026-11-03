@@ -150,13 +150,23 @@ describe('Payment', () => {
 
   it('follows the booking total while it is due, and keeps its amount once under way', () => {
     const payment = due();
-    expect(payment.reprice(15000).isFailure()).toBe(false);
+    const stay = { checkIn: '2027-01-02', touristTax: 800 };
+    expect(payment.reprice(15000, stay).isFailure()).toBe(false);
     expect(payment.amount).toBe(15000);
-    expect(payment.reprice(0).isFailure()).toBe(true);
+    expect(payment.reprice(0, stay).isFailure()).toBe(true);
 
     asked(payment);
-    payment.reprice(16000);
+    payment.reprice(16000, { checkIn: '2027-01-09', touristTax: 1600 });
     expect(payment.amount).toBe(15000);
+    expect(payment.checkIn).toBe('2027-01-02');
+    expect(payment.touristTax).toBe(800);
+  });
+
+  it('follows the new stay while it is due: its check-in and the tourist tax it carries (ADR 42)', () => {
+    const payment = due();
+    payment.reprice(15000, { checkIn: '2027-02-10', touristTax: 1200 });
+    expect(payment.checkIn).toBe('2027-02-10');
+    expect(payment.touristTax).toBe(1200);
   });
 
   it('is read back from its snapshot without recording anything', () => {

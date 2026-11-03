@@ -59,6 +59,10 @@ export interface PaymentSnapshot {
   hostId: string | null;
   /** The first night of the stay, YYYY-MM-DD: the host is paid once it has begun, in UTC (ADR 37). Null as hostId is. */
   checkIn: string | null;
+  /** The city the booking's listing is in, or null for a payment opened before cities were kept (ADR 42). */
+  city: string | null;
+  /** The tourist tax the booking carries for the city, in cents, as the booking said it when it owed the total (ADR 42). */
+  touristTax: number;
   amount: number;
   status: PaymentStatus;
   /** Counts the payments the booking has asked for: a payment that failed is followed by a new one. */
@@ -95,7 +99,9 @@ export class Payment extends AggregateRoot {
   readonly #travellerId: string;
   readonly #listingId: string | null;
   readonly #hostId: string | null;
-  readonly #checkIn: string | null;
+  #checkIn: string | null;
+  readonly #city: string | null;
+  #touristTax: number;
   #amount: number;
   #status: PaymentStatus;
   #attempt: number;
@@ -115,6 +121,8 @@ export class Payment extends AggregateRoot {
     this.#listingId = fields.listingId;
     this.#hostId = fields.hostId;
     this.#checkIn = fields.checkIn;
+    this.#city = fields.city;
+    this.#touristTax = fields.touristTax;
     this.#amount = fields.amount;
     this.#status = fields.status;
     this.#attempt = fields.attempt;
@@ -138,6 +146,8 @@ export class Payment extends AggregateRoot {
     listingId,
     hostId = null,
     checkIn = null,
+    city = null,
+    touristTax = 0,
     amount,
     dueBy,
   }: {
@@ -146,6 +156,8 @@ export class Payment extends AggregateRoot {
     listingId: string;
     hostId?: string | null;
     checkIn?: string | null;
+    city?: string | null;
+    touristTax?: number;
     amount: unknown;
     dueBy: string;
   }): IResult<Payment> {
@@ -159,6 +171,8 @@ export class Payment extends AggregateRoot {
         listingId,
         hostId,
         checkIn,
+        city,
+        touristTax,
         amount,
         status: 'due',
         attempt: 1,
@@ -523,12 +537,18 @@ export class Payment extends AggregateRoot {
    * The booking's total changed while its payment is still due: the payment asks for the new total. A payment under way keeps the
    * amount the provider was asked for, and a paid one is paid; the dates of a booking with one of those do not change (ADR 32).
    */
-  reprice(amount: unknown): IResult<undefined> {
+  reprice(amount: unknown, stay: { checkIn: string; touristTax: number }): IResult<undefined> {
     if (this.#status !== 'due') return Result.ok();
     if (!isWholeAmount(amount) || amount <= 0) return Result.fail(new InvalidPaymentAmount(amount));
 
     this.#amount = amount;
+    this.#checkIn = stay.checkIn;
+    this.#touristTax = stay.touristTax;
     return Result.ok();
+  }
+
+  get id(): string {
+    return this._id.value;
   }
 
   get bookingId(): string {
@@ -552,6 +572,16 @@ export class Payment extends AggregateRoot {
   /** The first night of the stay, YYYY-MM-DD, or null for a payment opened before check-ins were kept (ADR 37). */
   get checkIn(): string | null {
     return this.#checkIn;
+  }
+
+  /** The city the booking's listing is in, or null for a payment opened before cities were kept (ADR 42). */
+  get city(): string | null {
+    return this.#city;
+  }
+
+  /** The tourist tax the booking carries for the city, in cents: collected for the city, never for the host (ADR 42). */
+  get touristTax(): number {
+    return this.#touristTax;
   }
 
   /**
@@ -680,6 +710,8 @@ export class Payment extends AggregateRoot {
       listingId: this.#listingId,
       hostId: this.#hostId,
       checkIn: this.#checkIn,
+      city: this.#city,
+      touristTax: this.#touristTax,
       amount: this.#amount,
       status: this.#status,
       attempt: this.#attempt,

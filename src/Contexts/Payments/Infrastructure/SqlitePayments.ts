@@ -43,6 +43,8 @@ const LATER_COLUMNS: [string, string][] = [
   ['listing_id', 'ALTER TABLE payments ADD COLUMN listing_id TEXT;'],
   ['host_id', 'ALTER TABLE payments ADD COLUMN host_id TEXT;'],
   ['check_in', 'ALTER TABLE payments ADD COLUMN check_in TEXT;'],
+  ['city', 'ALTER TABLE payments ADD COLUMN city TEXT;'],
+  ['tourist_tax', 'ALTER TABLE payments ADD COLUMN tourist_tax INTEGER NOT NULL DEFAULT 0;'],
 ];
 
 /**
@@ -86,6 +88,8 @@ type PaymentRow = {
   listing_id: string | null;
   host_id: string | null;
   check_in: string | null;
+  city: string | null;
+  tourist_tax: number;
   amount: number;
   status: PaymentStatus;
   attempt: number;
@@ -180,7 +184,7 @@ export class SqlitePayments implements IPaymentRepository {
       if (payment.version === 0) {
         this.database.connection
           .prepare(
-            'INSERT INTO payments (id, booking_id, traveller_id, listing_id, host_id, check_in, amount, status, attempt, provider_payment_id, pay_url, action_url, fee, due_by, lapsed, cancelled_refund, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
+            'INSERT INTO payments (id, booking_id, traveller_id, listing_id, host_id, check_in, city, tourist_tax, amount, status, attempt, provider_payment_id, pay_url, action_url, fee, due_by, lapsed, cancelled_refund, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
           )
           .run(
             s.id,
@@ -189,6 +193,8 @@ export class SqlitePayments implements IPaymentRepository {
             s.listingId,
             s.hostId,
             s.checkIn,
+            s.city,
+            s.touristTax,
             s.amount,
             s.status,
             s.attempt,
@@ -208,7 +214,7 @@ export class SqlitePayments implements IPaymentRepository {
         .prepare(
           `UPDATE payments
               SET amount = ?, status = ?, attempt = ?, provider_payment_id = ?, pay_url = ?, action_url = ?, fee = ?,
-                  due_by = ?, lapsed = ?, cancelled_refund = ?, version = ?
+                  due_by = ?, lapsed = ?, cancelled_refund = ?, check_in = ?, tourist_tax = ?, version = ?
             WHERE id = ? AND version = ?`,
         )
         .run(
@@ -222,6 +228,8 @@ export class SqlitePayments implements IPaymentRepository {
           s.dueBy,
           s.lapsed ? 1 : 0,
           s.cancelledRefund,
+          s.checkIn,
+          s.touristTax,
           payment.version + 1,
           s.id,
           payment.version,
@@ -292,6 +300,8 @@ function toSnapshot(row: PaymentRow, refunds: PaymentRefund[]): PaymentSnapshot 
     listingId: row.listing_id,
     hostId: row.host_id,
     checkIn: row.check_in,
+    city: row.city,
+    touristTax: row.tourist_tax,
     amount: row.amount,
     status: row.status,
     attempt: row.attempt,

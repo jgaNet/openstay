@@ -11,7 +11,12 @@ import { BookingDatesChangedEvent } from '@Contexts/Booking/Domain/Booking/Booki
 export class BookingDatesChangedHandler extends EventHandler<BookingDatesChangedEvent> {
   async execute(event: BookingDatesChangedEvent, context: ExecutionContext): Promise<IResult<unknown>> {
     publishIntegrationEvent(
-      BookingDatesChangedIntegrationEvent.set({ bookingId: event.payload.bookingId, total: event.payload.total }),
+      BookingDatesChangedIntegrationEvent.set({
+        bookingId: event.payload.bookingId,
+        checkIn: event.payload.checkIn,
+        touristTax: event.payload.touristTax,
+        total: event.payload.total,
+      }),
       context,
     );
     return Result.ok();

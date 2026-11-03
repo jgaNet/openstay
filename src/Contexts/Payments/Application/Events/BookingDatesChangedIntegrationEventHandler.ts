@@ -17,7 +17,8 @@ export class BookingDatesChangedIntegrationEventHandler extends EventHandler<Boo
     const payment = await this.payments.findByBooking(event.payload.bookingId);
     if (!payment || payment.status !== 'due') return Result.ok();
 
-    const repriced = payment.reprice(event.payload.total);
+    const { checkIn, touristTax, total } = event.payload;
+    const repriced = payment.reprice(total, { checkIn, touristTax });
     if (repriced.isFailure()) return repriced;
 
     const saved = await this.payments.save(payment);

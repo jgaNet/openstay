@@ -10,6 +10,10 @@ export class BookingConfirmedEvent extends DomainEvent<{
   hostId: string;
   checkIn: string;
   checkOut: string;
+  /** The city the listing is in, or null for a booking made before cities were kept (ADR 42). */
+  city: string | null;
+  /** The tourist tax the stay carries for the city, in cents (ADR 42). */
+  touristTax: number;
   total: number;
   /** When the payment is due by, an ISO instant (ADR 34). */
   dueBy: string;
@@ -26,6 +30,8 @@ export class BookingRequestedEvent extends DomainEvent<{
   hostId: string;
   checkIn: string;
   checkOut: string;
+  city: string | null;
+  touristTax: number;
   total: number;
   expiresAt: string;
 }> {}
@@ -41,6 +47,8 @@ export class BookingRequestAcceptedEvent extends DomainEvent<{
   hostId: string;
   checkIn: string;
   checkOut: string;
+  city: string | null;
+  touristTax: number;
   total: number;
   /** When the payment is due by, an ISO instant, from the moment of acceptance (ADR 34). */
   dueBy: string;
@@ -76,6 +84,8 @@ export class BookingDatesChangedEvent extends DomainEvent<{
   hostId: string;
   checkIn: string;
   checkOut: string;
+  /** The tourist tax the new stay carries for the city, in cents (ADR 42). */
+  touristTax: number;
   total: number;
 }> {}
 

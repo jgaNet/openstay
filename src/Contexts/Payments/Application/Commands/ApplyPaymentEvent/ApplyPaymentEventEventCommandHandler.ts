@@ -4,11 +4,14 @@ import { IResult, Result } from '@Architecture/Domain';
 import { ProviderEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderEvent/ApplyProviderEventEventCommandEvent';
 import { IProviderEvents } from '@Contexts/Payments/Application/Ports/IProviderEvents';
 import { IStatementLedger } from '@Contexts/Payments/Application/Ports/IStatementLedger';
+import { ITouristTaxLedger } from '@Contexts/Payments/Application/Ports/ITouristTaxLedger';
 import {
   paymentEntries,
   providerMoment,
   refundEntries,
 } from '@Contexts/Payments/Application/Statement/StatementEntries';
+import { touristTaxEntry } from '@Contexts/Payments/Application/TouristTax/TouristTaxEntries';
+import { Payment } from '@Contexts/Payments/Domain/Payment/Payment';
 import { IPaymentRepository } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentRepository';
 
 import { ApplyPaymentEventEventCommandEvent } from './ApplyPaymentEventEventCommandEvent';
@@ -30,13 +33,15 @@ const PAYMENT_EVENTS = [
  * `payment.failed` makes it due again, so that the traveller may pay with a new payment. A payment OpenStay does not know is
  * nothing to move. The money a success or a refund confirms is taken down in the host's ledger, in the same transaction, at the
  * moment the provider gave (ADR 39). The event is recorded in the transaction that applies it, as every webhook is (ADR 29), so
- * that the provider's sending it again changes nothing.
+ * that the provider's sending it again changes nothing. The tourist tax a paid booking carries is taken down in the same transaction, as
+ * the money is (ADR 42).
  */
 export class ApplyPaymentEventEventCommandHandler extends CommandHandler<ApplyPaymentEventEventCommandEvent> {
   constructor(
     private readonly payments: IPaymentRepository,
     private readonly events: IProviderEvents,
     private readonly ledger: IStatementLedger,
+    private readonly taxLedger: ITouristTaxLedger,
   ) {
     super();
   }
@@ -73,6 +78,7 @@ export class ApplyPaymentEventEventCommandHandler extends CommandHandler<ApplyPa
     this.publishDomainEvents(payment, context);
     if (payload.type === 'refund.succeeded') {
       await this.ledger.record(refundEntries(payment, id, providerMoment(payload.created).toISOString()));
+      await this.recordTax(payment);
     }
     return Result.ok();
   }
@@ -97,9 +103,16 @@ export class ApplyPaymentEventEventCommandHandler extends CommandHandler<ApplyPa
         this.publishDomainEvents(payment, context);
         if (before !== 'paid' && payment.status === 'paid') {
           await this.ledger.record(paymentEntries(payment, providerMoment(payload.created).toISOString()));
+          await this.recordTax(payment);
         }
       }
     }
     return Result.ok();
+  }
+
+  /** The tourist tax the payment makes for the ledger, if it makes any, in the transaction that confirmed the money (ADR 42). */
+  private async recordTax(payment: Payment): Promise<void> {
+    const entry = touristTaxEntry(payment);
+    if (entry) await this.taxLedger.record(entry);
   }
 }
