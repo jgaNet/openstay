@@ -84,7 +84,8 @@ export interface Application {
  * schedule (`PUT /hosts/me/payout-schedule`), everything due to them in one payout on their weekday, in UTC. Work nobody asks for (lapses, refunds and payouts) runs at once when the server starts and then every
  * `jobsIntervalSeconds` seconds (`JOBS_INTERVAL_SECONDS`, or 60); `Application.runJobs` runs it now. The administrators are
  * the accounts whose email is in `adminEmails` (`ADMIN_EMAILS`, a comma-separated list); only they reconcile a day's money
- * with the provider's transactions.
+ * with the provider's transactions. An account closes itself (`POST /accounts/me/close`), unless it has a stay to come: its
+ * email and password go, its listings are archived, and its bookings and their money are kept, without its contact.
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',

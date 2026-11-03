@@ -9,7 +9,8 @@ export interface Contact {
 /**
  * The contact of the other party of a booking, as `account` may see it. A stay is agreed once it is confirmed; a
  * cancelled or lapsed booking was confirmed first, since only a confirmed one is cancelled or lapses, so it stays agreed.
- * Before that, a waiting, declined or expired request shows no contact. Returns undefined when there is none to show.
+ * Before that, a waiting, declined or expired request shows no contact. A closed account is found by no lookup, so its
+ * contact is never shown. Returns undefined when there is none to show.
  */
 export async function contactFor(
   booking: Booking,

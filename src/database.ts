@@ -27,6 +27,9 @@ const SCHEMA = `
       seq INTEGER GENERATED ALWAYS AS IDENTITY
     );
     CREATE UNIQUE INDEX IF NOT EXISTS accounts_by_email ON accounts (lower(email));
+    -- An account closed by its own owner: its password is gone and its email is replaced by a placeholder that no sign-up
+    -- can use, so no lookup finds it and its email is free. Its bookings and their money stay, as they were.
+    ALTER TABLE accounts ADD COLUMN IF NOT EXISTS closed_at TEXT;
     CREATE TABLE IF NOT EXISTS sessions (
       token_hash TEXT PRIMARY KEY,
       account_id TEXT NOT NULL REFERENCES accounts(id),

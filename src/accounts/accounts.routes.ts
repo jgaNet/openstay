@@ -80,4 +80,17 @@ export function registerAccountRoutes(api: FastifyInstance, store: AccountStore)
     }
     return reply.code(200).send({ id: account.id, email: account.email, roles: account.roles });
   });
+
+  // The signed-in account closes itself. Refused while it has a stay to come. Once closed, its token and its email stop
+  // working.
+  api.post('/accounts/me/close', async (request, reply) => {
+    const account = await accountOf(store, request.headers.authorization);
+    if (!account) {
+      return reply.code(401).send({ error: 'a valid bearer token is required' });
+    }
+    if (!(await store.close(account.id))) {
+      return reply.code(409).send({ error: 'the account has a stay to come, so it cannot be closed' });
+    }
+    return reply.code(204).send();
+  });
 }
