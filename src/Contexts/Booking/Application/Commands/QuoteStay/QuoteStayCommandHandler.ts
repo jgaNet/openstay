@@ -14,7 +14,7 @@ import { IStayPrices } from '@Contexts/Booking/Application/Ports/IStayPrices';
 import { QuoteStayCommandEvent } from './QuoteStayCommandEvent';
 
 /**
- * Gives a traveller a quote for a stay at a listing. The caller must be a traveller (Accounts' answer, through a port);
+ * Gives a traveller a quote for a stay at a listing, with a promotion code of the listing when one is given (ADR 47). The caller must be a traveller (Accounts' answer, through a port);
  * the listing's terms and its calendar are read, and the quote decides the rest. The quote is saved once, and its
  * answer is its id, which the caller follows to the quote.
  */
@@ -47,13 +47,16 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
     // The nights the caller's own hold keeps are free for them, and for them only.
     const nightsFree = calendar ? calendar.givesEveryNight(stay.data.nightList, at, { for: by.data }) : true;
 
-    const prices = await this.stayPrices.linesOf(listing.id, listing.nightlyPrice, stay.data, at);
+    const priced = await this.stayPrices.linesOf(listing.id, listing.nightlyPrice, stay.data, at, payload.code ?? null);
+    if (priced.isFailure()) return priced;
+
     const quote = Quote.create({
       listing,
       traveller: by.data,
       stay: stay.data,
       nightsFree,
-      prices,
+      prices: priced.data.lines,
+      promotionCode: priced.data.promotionCode,
       ttlSeconds: this.ttlSeconds,
       at,
     });

@@ -183,6 +183,8 @@ contexts:
         meaning: a range of nights priced differently from the listing's nightly price; a later one replaces an earlier one on the nights they share.
       - term: Discount
         meaning: a weekly or monthly percentage off the nights of a stay; the largest that applies, only, and never off the extra guests.
+      - term: Promotion code
+        meaning: a code a host gives on one listing, a percentage off the nights of a stay for a number of uses; a quote takes it when it is the largest discount, and a booking takes one use of it (ADR 47).
       - term: Extra guests
         meaning: the guests a listing's price includes, and the fee for each guest above them, each night; a stay above them pays it, undiscounted.
       - term: Promotion code

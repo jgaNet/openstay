@@ -1,3 +1,5 @@
+import { IResult } from '@Architecture/Domain';
+
 import { NightlyPrice, PriceLine, PricingTermsView } from '@Contexts/Pricing/Domain/ListingPrices/PricingReadModels';
 
 /** A stay as a price is asked for it: its check-in, its check-out (not included) and its guests. */
@@ -5,6 +7,12 @@ export interface StayOfListing {
   checkIn: string;
   checkOut: string;
   guests: number;
+}
+
+/** What a stay costs as Pricing states it: its lines, and the promotion code (in capitals) when it is the discount that applies. */
+export interface StayPricingView {
+  lines: PriceLine[];
+  promotionCode: string | null;
 }
 
 /**
@@ -19,7 +27,14 @@ export interface IListingPriceQueries {
   findNightlyPrices(listingId: string, from: string, to: string, nightlyPrice: number): Promise<NightlyPrice[]>;
   /**
    * The lines a stay costs: its nights, the discount that applies to them and the extra guests, as Pricing states them. `at` is the
-   * moment the stay is priced: a last-minute discount counts the days from its UTC day to the check-in.
+   * moment the stay is priced: a last-minute discount counts the days from its UTC day to the check-in. `code`, when given, is a
+   * promotion code of the listing: a code the listing does not have, or with no use left, is a failed Result (ADR 47).
    */
-  findStayLines(listingId: string, nightlyPrice: number, stay: StayOfListing, at: Date): Promise<PriceLine[]>;
+  findStayLines(
+    listingId: string,
+    nightlyPrice: number,
+    stay: StayOfListing,
+    at: Date,
+    code: string | null,
+  ): Promise<IResult<StayPricingView>>;
 }

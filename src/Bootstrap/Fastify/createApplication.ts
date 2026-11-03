@@ -31,6 +31,7 @@ import { PostgresListingPriceQueries } from '@Contexts/Pricing/Infrastructure/Po
 import { pricingRoutes } from '@Contexts/Pricing/Presentation/API/REST/Routes/pricing.routes';
 import { PricingOfListings } from '@Contexts/Listings/Infrastructure/PricingOfListings';
 import { PricingStayPrices } from '@Contexts/Booking/Infrastructure/PricingStayPrices';
+import { PostgresPromotionCodeUses } from '@Contexts/Pricing/Infrastructure/PostgresPromotionCodeUses';
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
 import { accountRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/accounts.routes';
 import { organisationRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/organisations.routes';
@@ -147,8 +148,9 @@ export async function createApplication({
     new BookingAccountsCollaborators(accounts.organisationQueries),
     // Booking shows a booking's payment from Payments' read model, which is stateless over the one database (ADR 32).
     new PaymentsOfBookings(new PostgresPaymentQueries(database)),
-    // Booking asks Pricing for the price lines of a stay, from Pricing's read model (ADR 45).
-    new PricingStayPrices(new PostgresListingPriceQueries(database)),
+    // Booking asks Pricing for the price lines of a stay, from Pricing's read model (ADR 45), and takes the uses of a promotion code
+    // through Pricing's port, in a transaction of its own (ADR 47).
+    new PricingStayPrices(new PostgresListingPriceQueries(database), new PostgresPromotionCodeUses(database)),
     quoteTtlSeconds,
     requestTtlSeconds,
     holdTtlSeconds,

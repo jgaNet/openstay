@@ -163,6 +163,7 @@ export function bookingWiring(
             holds,
             requestTtlSeconds,
             paymentTtlSeconds,
+            stayPrices,
           ),
         ],
       },

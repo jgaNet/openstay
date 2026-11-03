@@ -11,6 +11,10 @@ export const QuoteBodySchema = {
     checkIn: { type: 'string' },
     checkOut: { type: 'string' },
     guests: { type: 'number' },
+    code: {
+      type: 'string',
+      description: 'A promotion code of the listing; a code it does not have, or with no use left, refuses the quote',
+    },
   },
 } as const;
 
@@ -102,6 +106,10 @@ export const GetQuoteResSchema = {
       cancellationPolicy: { type: 'string' },
       houseRules: HouseRulesSchema,
       validUntil: { type: 'string' },
+      code: {
+        type: ['string', 'null'],
+        description: 'The promotion code (in capitals) whose discount the quote applied, or null',
+      },
     },
   },
   401: RefusedSchema,

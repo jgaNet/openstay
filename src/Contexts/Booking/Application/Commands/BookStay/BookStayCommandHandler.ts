@@ -1,4 +1,4 @@
-import { CommandHandler, ExecutionContext } from '@Architecture/Application';
+import { CommandHandler, ExecutionContext, IOperation, OperationStatus } from '@Architecture/Application';
 import { Id, IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
@@ -11,6 +11,7 @@ import { IListingCalendarRepository } from '@Contexts/Booking/Domain/Calendar/Po
 import { HoldOnCalendar } from '@Contexts/Booking/Domain/Hold/HoldOnCalendar';
 import { IHoldRepository } from '@Contexts/Booking/Domain/Hold/Ports/IHoldRepository';
 import { IQuoteRepository } from '@Contexts/Booking/Domain/Quote/Ports/IQuoteRepository';
+import { IStayPrices } from '@Contexts/Booking/Application/Ports/IStayPrices';
 
 import { BookStayCommandEvent } from './BookStayCommandEvent';
 
@@ -22,6 +23,10 @@ import { BookStayCommandEvent } from './BookStayCommandEvent';
  * refuses them as nights not available. A key the caller already booked with answers that booking and changes nothing.
  * The nights the caller holds are theirs to book; each hold of theirs at the listing that shares a night with the stay is
  * used up, and the calendar frees its nights, before it takes the stay's, in the same transaction.
+ *
+ * A booking made from a quote with a promotion code takes one use of the code first, in a transaction of Pricing's own, begun
+ * before this one: this transaction holds the write turn, so the use cannot join it (ADR 47). A booking this command then refuses
+ * gives the use back, in a transaction of its own, so that a refused booking uses nothing.
  */
 export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent> {
   constructor(
@@ -32,8 +37,47 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     private readonly holds: IHoldRepository,
     private readonly requestTtlSeconds: number,
     private readonly paymentTtlSeconds: number,
+    private readonly stayPrices: IStayPrices,
   ) {
     super();
+  }
+
+  /**
+   * Takes the code's use before the booking's transaction and gives it back when the booking is refused. Nothing is taken when the
+   * caller is not signed in, when the key was already booked (the answer is that booking), or when the quote has no code: the command
+   * then decides as it always did.
+   */
+  override async handle(operation: IOperation<BookStayCommandEvent>): Promise<IOperation<BookStayCommandEvent>> {
+    const { event, context } = operation;
+    const code = await this.promotionCodeToTake(event, context);
+    if (!code) return super.handle(operation);
+
+    const taken = await this.stayPrices.takeCodeUse(code.listingId, code.code);
+    if (taken.isFailure()) return operation.failed(taken.error);
+
+    const booked = await super.handle(operation);
+    if (booked.status === OperationStatus.ERROR) {
+      await this.stayPrices.giveBackCodeUse(code.listingId, code.code);
+    }
+    return booked;
+  }
+
+  private async promotionCodeToTake(
+    { payload }: BookStayCommandEvent,
+    context: ExecutionContext,
+  ): Promise<{ listingId: string; code: string } | null> {
+    const travellerId = context.auth.subjectId;
+    if (!travellerId) return null;
+
+    if (payload.idempotencyKey !== undefined) {
+      const key = IdempotencyKey.from(payload.idempotencyKey);
+      if (key.isFailure()) return null;
+      if (await this.bookings.findByTravellerAndKey(travellerId, key.data.value)) return null;
+    }
+
+    const quote = await this.quotes.findById(payload.quoteId);
+    if (!quote || quote.code === null) return null;
+    return { listingId: quote.listingId, code: quote.code };
   }
 
   async execute({ payload }: BookStayCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {

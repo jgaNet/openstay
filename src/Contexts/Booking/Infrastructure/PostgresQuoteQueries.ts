@@ -45,5 +45,6 @@ function toView(row: QuoteRow): QuoteView {
     cancellationPolicy: row.cancellation_policy,
     houseRules: JSON.parse(row.house_rules_json) as HouseRules,
     validUntil: row.valid_until,
+    code: row.code,
   };
 }

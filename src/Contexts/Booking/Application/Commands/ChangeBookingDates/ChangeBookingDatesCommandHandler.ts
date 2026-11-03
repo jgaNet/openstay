@@ -58,13 +58,15 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
     // The nights the booking holds are its own: freed here, so the new stay may keep any of them. Nothing is saved
     // unless the new stay is given and its nights taken.
     calendar.release(new Id(booking.id), { kept: true });
-    const prices = await this.stayPrices.linesOf(listing.id, listing.nightlyPrice, stay.data, at);
+    // A promotion code is not given again when the dates change: the new stay is priced as the listing prices it today (ADR 47).
+    const priced = await this.stayPrices.linesOf(listing.id, listing.nightlyPrice, stay.data, at, null);
+    if (priced.isFailure()) return priced;
     const quote = Quote.create({
       listing,
       traveller: by.data,
       stay: stay.data,
       nightsFree: calendar.givesEveryNight(stay.data.nightList, at),
-      prices,
+      prices: priced.data.lines,
       ttlSeconds: this.quoteTtlSeconds,
       at,
     });

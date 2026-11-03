@@ -88,3 +88,30 @@ export const GetNightlyPricesResSchema = {
   400: RefusedSchema,
   404: RefusedSchema,
 } as const;
+
+/** The shape only: the code is text, the percentage and the uses are numbers; a name, a percentage or a number of uses the domain does not hold is its error (ADR 47). */
+export const CreatePromotionCodeBodySchema = {
+  type: 'object',
+  required: ['code', 'percent', 'uses'],
+  properties: { code: { type: 'string' }, percent: { type: 'number' }, uses: { type: 'number' } },
+} as const;
+
+/** The codes of a listing, in the order they were created, each with the uses it has left. */
+export const GetPromotionCodesResSchema = {
+  200: {
+    type: 'array',
+    items: {
+      type: 'object',
+      required: ['id', 'code', 'percent', 'uses', 'usesLeft'],
+      properties: {
+        id: { type: 'string' },
+        code: { type: 'string', description: 'In capitals' },
+        percent: { type: 'number' },
+        uses: { type: 'number' },
+        usesLeft: { type: 'number' },
+      },
+    },
+  },
+  401: RefusedSchema,
+  404: RefusedSchema,
+} as const;

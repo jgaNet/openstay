@@ -6,6 +6,8 @@ import { ClearSeasonalPricesCommandEvent } from '@Contexts/Pricing/Application/C
 import { SetDiscountsCommandEvent } from '@Contexts/Pricing/Application/Commands/SetDiscounts/SetDiscountsCommandEvent';
 import { SetExtraGuestFeeCommandEvent } from '@Contexts/Pricing/Application/Commands/SetExtraGuestFee/SetExtraGuestFeeCommandEvent';
 import { SetLastMinuteDiscountCommandEvent } from '@Contexts/Pricing/Application/Commands/SetLastMinuteDiscount/SetLastMinuteDiscountCommandEvent';
+import { CreatePromotionCodeCommandEvent } from '@Contexts/Pricing/Application/Commands/CreatePromotionCode/CreatePromotionCodeCommandEvent';
+import { GetPromotionCodesQueryHandler } from '@Contexts/Pricing/Application/Queries/GetPromotionCodes/GetPromotionCodesQueryHandler';
 import { SetSeasonalPriceCommandEvent } from '@Contexts/Pricing/Application/Commands/SetSeasonalPrice/SetSeasonalPriceCommandEvent';
 import { SetSeasonalPriceInListingsCommandEvent } from '@Contexts/Pricing/Application/Commands/SetSeasonalPriceInListings/SetSeasonalPriceInListingsCommandEvent';
 import { GetNightlyPricesQueryHandler } from '@Contexts/Pricing/Application/Queries/GetNightlyPrices/GetNightlyPricesQueryHandler';
@@ -100,6 +102,31 @@ export class FastifyPricingController {
       req.executionContext,
     );
     return reply.code(202).send({ operationId: operation.id });
+  }
+
+  /** Accepted at once: the name, the percentage and the uses are checked by the domain when the operation runs; the id of the code is its result. */
+  async createPromotionCode(
+    req: FastifyRequest<{ Params: { id: string }; Body: { code: string; percent: number; uses: number } }>,
+    reply: FastifyReply,
+  ) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const operation = req.executionContext.eventBus.publish(
+      CreatePromotionCodeCommandEvent.set({ listingId: req.params.id, ...req.body }),
+      req.executionContext,
+    );
+    return reply.code(202).send({ operationId: operation.id });
+  }
+
+  /** The codes of a listing, the host or a manager of its organisation only; anyone else, and a listing that is not there, is a 404. */
+  async listPromotionCodes(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const result = await this.#module
+      .getQuery(GetPromotionCodesQueryHandler)
+      .handle({ listingId: req.params.id }, req.executionContext);
+    if (result.isFailure()) return reply.code(404).send({ message: result.error.message });
+    return result.data;
   }
 
   /** A listing the caller may not see answers 404, the same as one that is not there; a range it does not hold is a 400 that names the rule. */

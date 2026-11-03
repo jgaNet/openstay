@@ -1,16 +1,29 @@
-import { IStayPrices, PricedStay } from '@Contexts/Booking/Application/Ports/IStayPrices';
-import { QuoteLine } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
+import { IResult, Result } from '@Architecture/Domain';
+
+import { IStayPrices, PricedLines, PricedStay } from '@Contexts/Booking/Application/Ports/IStayPrices';
+import { PromotionCodeNotAvailable } from '@Contexts/Booking/Domain/Quote/QuoteExceptions';
 import { IListingPriceQueries } from '@Contexts/Pricing/Domain/ListingPrices/Ports/IListingPriceQueries';
+import { IPromotionCodeUses } from '@Contexts/Pricing/Domain/PromotionCode/Ports/IPromotionCodeUses';
 
 /**
- * Answers Booking's IStayPrices from Pricing's read model: the lines a stay costs, as Pricing states them, the nights, the discount
- * that applies and the extra guests (ADR 45). Booking keeps what it is given in its quote, so a stay given is never priced again.
+ * Answers Booking's IStayPrices from Pricing: the lines a stay costs, read from Pricing's read model, and the uses of a promotion
+ * code, taken and given back through Pricing's port (ADR 45, ADR 47). Booking keeps what it is given in its quote, so a stay given
+ * is never priced again. Pricing's refusals reach Booking as Booking's own, so that Booking names what it refused.
  */
 export class PricingStayPrices implements IStayPrices {
-  constructor(private readonly prices: IListingPriceQueries) {}
+  constructor(
+    private readonly prices: IListingPriceQueries,
+    private readonly codes: IPromotionCodeUses,
+  ) {}
 
-  async linesOf(listingId: string, nightlyPrice: number, stay: PricedStay, at: Date): Promise<QuoteLine[]> {
-    const lines = await this.prices.findStayLines(
+  async linesOf(
+    listingId: string,
+    nightlyPrice: number,
+    stay: PricedStay,
+    at: Date,
+    code: string | null,
+  ): Promise<IResult<PricedLines>> {
+    const priced = await this.prices.findStayLines(
       listingId,
       nightlyPrice,
       {
@@ -19,7 +32,23 @@ export class PricingStayPrices implements IStayPrices {
         guests: stay.guests,
       },
       at,
+      code,
     );
-    return lines.map(line => ({ label: line.label, for: line.for, amount: line.amount }));
+    if (priced.isFailure()) return Result.fail(new PromotionCodeNotAvailable());
+
+    return Result.ok({
+      lines: priced.data.lines.map(line => ({ label: line.label, for: line.for, amount: line.amount })),
+      promotionCode: priced.data.promotionCode,
+    });
+  }
+
+  async takeCodeUse(listingId: string, code: string): Promise<IResult<undefined>> {
+    const taken = await this.codes.take(listingId, code);
+    return taken.isFailure() ? Result.fail(new PromotionCodeNotAvailable()) : Result.ok();
+  }
+
+  async giveBackCodeUse(listingId: string, code: string): Promise<IResult<undefined>> {
+    const given = await this.codes.giveBack(listingId, code);
+    return given.isFailure() ? Result.fail(new PromotionCodeNotAvailable()) : Result.ok();
   }
 }

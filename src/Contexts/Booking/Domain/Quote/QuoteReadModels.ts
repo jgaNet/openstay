@@ -37,6 +37,8 @@ export interface QuoteView {
   houseRules: HouseRules;
   /** When the quote stops being valid, as an ISO instant. */
   validUntil: string;
+  /** The promotion code (in capitals) whose discount the quote applied, or `null` (ADR 47). */
+  code: string | null;
 }
 
 /** The total of a quote: the sum of its lines, in cents. */

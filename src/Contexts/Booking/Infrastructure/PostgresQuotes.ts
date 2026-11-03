@@ -27,6 +27,7 @@ export const QUOTES_SCHEMA = `
     version INTEGER NOT NULL,
     seq BIGSERIAL
   );
+  ALTER TABLE quotes ADD COLUMN IF NOT EXISTS code TEXT;
   CREATE INDEX IF NOT EXISTS quotes_by_traveller ON quotes (traveller_id);
 `;
 
@@ -41,6 +42,7 @@ export type QuoteRow = {
   house_rules_json: string;
   lines_json: string;
   valid_until: string;
+  code: string | null;
   version: number;
   seq: number;
 };
@@ -68,7 +70,7 @@ export class PostgresQuotes implements IQuoteRepository {
     }
 
     await this.database.run(
-      'INSERT INTO quotes (id, listing_id, traveller_id, check_in, check_out, guests, cancellation_policy, house_rules_json, lines_json, valid_until, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO quotes (id, listing_id, traveller_id, check_in, check_out, guests, cancellation_policy, house_rules_json, lines_json, valid_until, code, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       s.id,
       s.listingId,
       s.travellerId,
@@ -79,6 +81,7 @@ export class PostgresQuotes implements IQuoteRepository {
       JSON.stringify(s.houseRules),
       JSON.stringify(s.lines),
       s.validUntil,
+      s.code,
       1,
     );
     return Result.ok();
@@ -97,6 +100,7 @@ function toSnapshot(row: QuoteRow): QuoteSnapshot {
     houseRules: JSON.parse(row.house_rules_json) as HouseRules,
     lines: JSON.parse(row.lines_json) as QuoteLine[],
     validUntil: row.valid_until,
+    code: row.code,
     version: row.version,
   };
 }

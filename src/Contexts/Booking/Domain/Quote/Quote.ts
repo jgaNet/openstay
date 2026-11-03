@@ -51,6 +51,8 @@ export interface QuoteSnapshot {
   houseRules: HouseRules;
   lines: QuoteLine[];
   validUntil: string;
+  /** The promotion code (in capitals) whose discount the quote applied, or `null` (ADR 47). */
+  code: string | null;
   /** As stored: validated by `fromSnapshot`, never trusted. */
   version: number;
 }
@@ -102,6 +104,7 @@ export class Quote extends AggregateRoot {
   readonly #houseRules: HouseRules;
   readonly #lines: QuoteLine[];
   readonly #validUntil: Date;
+  readonly #code: string | null;
 
   private constructor(
     id: Id,
@@ -112,6 +115,7 @@ export class Quote extends AggregateRoot {
     houseRules: HouseRules,
     lines: QuoteLine[],
     validUntil: Date,
+    code: string | null,
     version: number,
   ) {
     super(id, version);
@@ -122,6 +126,7 @@ export class Quote extends AggregateRoot {
     this.#houseRules = houseRules;
     this.#lines = lines;
     this.#validUntil = validUntil;
+    this.#code = code;
   }
 
   /**
@@ -135,6 +140,7 @@ export class Quote extends AggregateRoot {
     stay,
     nightsFree,
     prices,
+    promotionCode = null,
     ttlSeconds,
     at = new Date(),
   }: {
@@ -144,6 +150,8 @@ export class Quote extends AggregateRoot {
     nightsFree: boolean;
     /** The lines Pricing states for the stay: its nights, the discount that applies and the extra guests (ADR 45). */
     prices: QuoteLine[];
+    /** The promotion code whose discount the quote applied, in capitals, or `null` (ADR 47). */
+    promotionCode?: string | null;
     ttlSeconds: number;
     at?: Date;
   }): IResult<Quote> {
@@ -167,6 +175,7 @@ export class Quote extends AggregateRoot {
       { ...listing.houseRules },
       lines,
       new Date(at.getTime() + ttlSeconds * 1000),
+      promotionCode,
       0,
     );
     quote.record(
@@ -189,6 +198,7 @@ export class Quote extends AggregateRoot {
       { ...snapshot.houseRules },
       snapshot.lines.map(line => ({ ...line })),
       new Date(snapshot.validUntil),
+      snapshot.code,
       snapshot.version,
     );
   }
@@ -222,6 +232,11 @@ export class Quote extends AggregateRoot {
     return this.#validUntil;
   }
 
+  /** The promotion code whose discount the quote applied, in capitals, or `null`: a booking made from the quote takes one use of it. */
+  get code(): string | null {
+    return this.#code;
+  }
+
   toSnapshot(): QuoteSnapshot {
     return {
       id: this._id.value,
@@ -234,6 +249,7 @@ export class Quote extends AggregateRoot {
       houseRules: this.houseRules,
       lines: this.lines,
       validUntil: this.#validUntil.toISOString(),
+      code: this.#code,
       version: this.version,
     };
   }

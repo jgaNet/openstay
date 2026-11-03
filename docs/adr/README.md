@@ -50,6 +50,7 @@ why, what it costs, and when to revisit it.
 | [44](0044-the-state-is-kept-in-postgresql.md) | The state is kept in PostgreSQL, one schema per context; a write takes the database's lock, so servers sharing it write one at a time, and a reaction records its message in its own transaction |
 | [45](0045-pricing-becomes-a-context-and-a-stay-is-priced-through-it.md) | Pricing becomes a context: the seasons, the discounts and the extra guest fee of a listing move there, a stay's price lines are its rule, and a quote asks it for them through a port Booking owns |
 | [46](0046-a-host-declares-a-last-minute-discount-and-a-stay-takes-the-largest-one-only.md) | A host declares a last-minute discount, and a stay takes the largest discount it could take, alone; the port states the stay's price at the moment it is priced |
+| [47](0047-a-host-gives-promotion-codes-and-a-booking-takes-a-use-in-its-own-transaction.md) | A host gives promotion codes, a quote applies one as a candidate for the largest discount, and a booking takes a use in a transaction of Pricing's own, given back when the booking is refused |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

@@ -1,10 +1,20 @@
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
+import { IResult, Result } from '@Architecture/Domain';
+
 import { daysToCheckIn, nightsBetween } from '@Contexts/Pricing/Domain/Night';
-import { IListingPriceQueries, StayOfListing } from '@Contexts/Pricing/Domain/ListingPrices/Ports/IListingPriceQueries';
-import { NightlyPrice, PriceLine, PricingTermsView } from '@Contexts/Pricing/Domain/ListingPrices/PricingReadModels';
+import {
+  IListingPriceQueries,
+  StayOfListing,
+  StayPricingView,
+} from '@Contexts/Pricing/Domain/ListingPrices/Ports/IListingPriceQueries';
+import { NightlyPrice, PricingTermsView } from '@Contexts/Pricing/Domain/ListingPrices/PricingReadModels';
 import { SeasonalPrices, PricedNight } from '@Contexts/Pricing/Domain/ListingPrices/SeasonalPrices';
-import { stayPriceLines } from '@Contexts/Pricing/Domain/Stay/StayPriceLines';
+import { normaliseCode, usesLeftOf } from '@Contexts/Pricing/Domain/PromotionCode/PromotionCode';
+import { PromotionCodeNotAvailable } from '@Contexts/Pricing/Domain/PromotionCode/PromotionCodeExceptions';
+import { stayPricing } from '@Contexts/Pricing/Domain/Stay/StayPriceLines';
+
+type PromotionCodeLookup = { percent: number; uses: number; used: number };
 
 type Row = {
   listing_id: string;
@@ -54,15 +64,35 @@ export class PostgresListingPriceQueries implements IListingPriceQueries {
     return SeasonalPrices.fromNights(seasonal).pricesOf(nightsBetween(from, to), nightlyPrice);
   }
 
-  async findStayLines(listingId: string, nightlyPrice: number, stay: StayOfListing, at: Date): Promise<PriceLine[]> {
+  async findStayLines(
+    listingId: string,
+    nightlyPrice: number,
+    stay: StayOfListing,
+    at: Date,
+    code: string | null,
+  ): Promise<IResult<StayPricingView>> {
     const nights = nightsBetween(stay.checkIn, stay.checkOut);
     const seasonal = await this.#seasonalNightsBetween(listingId, stay.checkIn, stay.checkOut);
     const nightsAmount = SeasonalPrices.fromNights(seasonal)
       .pricesOf(nights, nightlyPrice)
       .reduce((sum, each) => sum + each.nightlyPrice, 0);
 
+    // A code the listing does not have, or has no use left, refuses the stay: it is not quoted with a code that cannot give its discount.
+    const name = code === null ? null : normaliseCode(code);
+    const promotion =
+      name === null
+        ? null
+        : await this.database.get<PromotionCodeLookup>(
+            'SELECT percent, uses, used FROM promotion_codes WHERE listing_id = ? AND code = ?',
+            listingId,
+            name,
+          );
+    if (code !== null && (!promotion || usesLeftOf(promotion) === 0)) {
+      return Result.fail(new PromotionCodeNotAvailable(code));
+    }
+
     const terms = (await this.findTerms([listingId])).get(listingId) ?? unsetTerms(listingId);
-    return stayPriceLines({
+    const priced = stayPricing({
       nights: nights.length,
       guests: stay.guests,
       daysToCheckIn: daysToCheckIn(stay.checkIn, at),
@@ -70,7 +100,9 @@ export class PostgresListingPriceQueries implements IListingPriceQueries {
       discounts: terms.discounts,
       lastMinute: terms.lastMinute,
       extraGuests: terms.extraGuests,
+      promotionCode: promotion ? { percent: promotion.percent } : null,
     });
+    return Result.ok({ lines: priced.lines, promotionCode: priced.promotionCodeApplied ? name : null });
   }
 
   async #seasonalNightsBetween(listingId: string, from: string, to: string): Promise<PricedNight[]> {

@@ -6,8 +6,10 @@ import { FastifyPricingController } from '@Contexts/Pricing/Presentation/API/RES
 import {
   ActionResSchema,
   ClearSeasonalPricesBodySchema,
+  CreatePromotionCodeBodySchema,
   GetNightlyPricesQuerySchema,
   GetNightlyPricesResSchema,
+  GetPromotionCodesResSchema,
   SetDiscountsBodySchema,
   SetExtraGuestFeeBodySchema,
   SetLastMinuteDiscountBodySchema,
@@ -57,6 +59,18 @@ export const pricingRoutes = function (
     '/listings/:id/last-minute',
     { schema: { tags: ['listings'], body: SetLastMinuteDiscountBodySchema, response: ActionResSchema } },
     controller.setLastMinuteDiscount.bind(controller),
+  );
+
+  fastify.post(
+    '/listings/:id/codes',
+    { schema: { tags: ['listings'], body: CreatePromotionCodeBodySchema, response: ActionResSchema } },
+    controller.createPromotionCode.bind(controller),
+  );
+
+  fastify.get(
+    '/listings/:id/codes',
+    { schema: { tags: ['listings'], response: GetPromotionCodesResSchema } },
+    controller.listPromotionCodes.bind(controller),
   );
 
   fastify.get(

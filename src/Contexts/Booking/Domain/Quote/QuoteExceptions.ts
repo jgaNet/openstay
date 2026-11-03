@@ -128,3 +128,14 @@ export class CheckOutDayNotAllowed extends Exception {
     });
   }
 }
+
+/** The promotion code is not one the listing has, or it has no use left: the stay is not quoted with it, and nothing is booked with it (ADR 47). */
+export class PromotionCodeNotAvailable extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'PromotionCodeNotAvailable',
+      message: 'The promotion code is not known at this listing, or has no use left',
+    });
+  }
+}
