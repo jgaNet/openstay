@@ -28,6 +28,7 @@ import { BookingPayments } from './payments/booking-payments';
 import { Disputes } from './payments/disputes';
 import { paymentProviderFromEnvironment } from './payments/provider';
 import { PayoutAccounts } from './payments/payout-accounts';
+import { PayoutSchedules } from './payments/payout-schedules';
 import { Payouts } from './payments/payouts';
 import { Receipts } from './payments/receipts';
 import { Refunds } from './payments/refunds';
@@ -46,8 +47,8 @@ export interface Application {
   /** Starts listening, and the work nobody asks for, which then runs at every interval. */
   start(port?: number): Promise<void>;
   stop(): Promise<void>;
-  /** Runs the work nobody asks for once, now, and resolves when it is done. */
-  runJobs(): Promise<void>;
+  /** Runs the work nobody asks for once, at `at` (now by default), and resolves when it is done. */
+  runJobs(at?: Date): Promise<void>;
 }
 
 /**
@@ -67,7 +68,8 @@ export interface Application {
  * provider too. A host, or a manager of the listing's organisation, may refund a paid booking in part, by hand, with a reason; the
  * refunds of a payment never come to more than it. Such a host may also declare a due booking paid, when it was paid outside
  * OpenStay: that payment reads `declared` and is never verified, so it does not lapse and is not paid, refunded or paid out. A host is paid what its paid bookings earned, through the provider, once its
- * payout account is enabled and a booking's check-in has begun. The work nobody asks for runs every `jobsIntervalSeconds`
+ * payout account is enabled and a booking's check-in has begun. A host is paid each booking as it is due (`daily`, the default),
+ * or everything due on a weekday of its choice, in UTC, in one payout (`weekly`); see `PUT /hosts/me/payout-schedule`. The work nobody asks for runs every `jobsIntervalSeconds`
  * (`JOBS_INTERVAL_SECONDS`, 60 by default), and asks for the refunds still owed and the payouts still due.
  * The administrators are the accounts whose emails are in `ADMIN_EMAILS`, a comma-separated list. Only they may reconcile a day's
  * movements of money against the provider's transactions of that day.
@@ -127,6 +129,7 @@ export async function createApplication({
   const refunds = new Refunds(database, provider, bookings);
   const receipts = new Receipts(database);
   const payouts = new Payouts(database, provider);
+  const payoutSchedules = new PayoutSchedules(database);
   const disputes = new Disputes(database);
   const webhookEvents = new WebhookEvents(database, [payoutAccounts, bookingPayments, refunds, payouts, disputes]);
   const jobs = new Jobs(database, refunds, payouts, jobsIntervalSeconds);
@@ -151,6 +154,7 @@ export async function createApplication({
         accounts,
         payoutAccounts,
         payouts,
+        payoutSchedules,
         bookingPayments,
         refunds,
         receipts,
@@ -179,8 +183,8 @@ export async function createApplication({
       await server.close();
       await database.close();
     },
-    runJobs() {
-      return jobs.run();
+    runJobs(at) {
+      return jobs.run(at);
     },
   };
 }

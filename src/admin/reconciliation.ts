@@ -30,8 +30,9 @@ interface Movement {
 /**
  * Every movement of money OpenStay saw on a day, signed as the provider signs it: a payment's `charge`, the provider's `fee` for it
  * (negative), a `succeeded` refund (negative), a lost `dispute` (negative), and a `paid` payout (negative). A movement is on the UTC
- * day the provider gave it, as the host statement dates them. Each is for its booking, so its reference is the booking's id, as it
- * is at the provider.
+ * day the provider gave it, as the host statement dates them. A charge, fee, refund or dispute is for its booking, so its reference is
+ * the booking's id. A payout is for what the provider was asked to pay, so its reference is the batch's: the booking's id when one
+ * booking is paid, else the batch's own id, as it is at the provider.
  */
 const MOVEMENTS_ON = `
   SELECT 'charge' AS type, booking_id AS reference, amount FROM payments
@@ -46,7 +47,7 @@ const MOVEMENTS_ON = `
   SELECT 'dispute', booking_id, -amount FROM disputes
    WHERE outcome = 'lost' AND substr(closed_at, 1, 10) = ?
   UNION ALL
-  SELECT 'payout', booking_id, -amount FROM payouts
+  SELECT 'payout', reference, -amount FROM payout_batches
    WHERE status = 'paid' AND substr(settled_at, 1, 10) = ?`;
 
 /** The order mismatches are listed in: the order the transaction types are declared in. */

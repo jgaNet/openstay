@@ -289,6 +289,50 @@ describe('reconciliation: a day of money as the provider says it moved, against 
     expect(result.body).toEqual({ date: DAY, matched: 4, mismatches: [] });
   });
 
+  it('matches a weekly payout of several bookings by the reference the provider was given, the payout’s own id', async () => {
+    const admin = await startWithAdmin();
+    const host = await hostWithListing();
+    const opened = await request('POST', '/hosts/me/payout-account', { token: host.token });
+    expect((await deliver(event('account.updated', { id: opened.body.id, status: 'enabled' }))).status).toBe(200);
+    const first = await paidOn(host.listing, 0, timeOn(-2, 10));
+    const second = await paidOn(await listingIn(host.token), 0, timeOn(-2, 11));
+    // The host is paid weekly on today's weekday, so the round that pays them is today's.
+    const weekday = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][
+      new Date().getUTCDay()
+    ];
+    const schedule = await request('PUT', '/hosts/me/payout-schedule', {
+      token: host.token,
+      body: { schedule: 'weekly', weekday },
+    });
+    expect(schedule.status).toBe(200);
+    await app!.runJobs();
+    const [sent] = provider.payouts();
+    const payout = first.total - FEE + (second.total - FEE);
+    expect(
+      (
+        await deliver(
+          event(
+            'payout.paid',
+            { id: 'po_1', account: opened.body.id, amount: payout, reference: sent.body.reference, status: 'paid' },
+            secondsOf(timeOn(-2, 15)),
+          ),
+        )
+      ).status,
+    ).toBe(200);
+
+    providerLists([
+      transaction('charge', first.total, first.id),
+      transaction('fee', -FEE, first.id),
+      transaction('charge', second.total, second.id),
+      transaction('fee', -FEE, second.id),
+      transaction('payout', -payout, sent.body.reference as string),
+    ]);
+
+    const result = await reconcile(admin.token);
+    expect(result.status).toBe(200);
+    expect(result.body).toEqual({ date: DAY, matched: 5, mismatches: [] });
+  });
+
   it('matches a dispute lost on the day it closed, as the provider lists it, and no dispute that was won', async () => {
     const admin = await startWithAdmin();
     const host = await hostWithListing();

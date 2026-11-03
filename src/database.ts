@@ -437,6 +437,39 @@ export const MIGRATIONS: readonly string[] = [
        SELECT 'refund', r.provider_id, r.booking_id, r.amount, COALESCE(r.settled_at, r.created_at)
          FROM refunds AS r WHERE r.status = 'succeeded' AND r.amount > 0
      ) AS successes;`,
+  // A host's payout schedule: `daily`, the default, pays each booking as it is due; `weekly` pays everything due on `weekday`
+  // (UTC) in one payout. A host has one at most, and `weekday` is null for a daily schedule.
+  `CREATE TABLE payout_schedules (
+     host_id  TEXT PRIMARY KEY REFERENCES accounts (id),
+     schedule TEXT NOT NULL CHECK (schedule IN ('daily', 'weekly')),
+     weekday  TEXT CHECK (weekday IN ('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday')),
+     CHECK ((schedule = 'weekly') = (weekday IS NOT NULL))
+   );
+   -- A payout the provider makes: one transfer to a host's account, for the payouts (below) it pays, which are one booking's
+   -- each or several. \`reference\` is what the provider is given: the booking's id when one booking is paid, else the batch's own
+   -- \`id\`. It is \`requested\` until the provider answers, and \`provider_id\` is the provider's id once it has.
+   CREATE TABLE payout_batches (
+     seq         BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE,
+     id          TEXT PRIMARY KEY,
+     provider_id TEXT UNIQUE,
+     host_id     TEXT NOT NULL REFERENCES accounts (id),
+     account_id  TEXT NOT NULL,
+     reference   TEXT NOT NULL,
+     amount      INTEGER NOT NULL CHECK (amount >= 1),
+     status      TEXT NOT NULL CHECK (status IN ('requested', 'pending', 'paid', 'failed')),
+     created_at  TEXT NOT NULL,
+     settled_at  TEXT
+   );
+   CREATE INDEX payout_batches_by_host ON payout_batches (host_id, created_at);
+   -- Each payout of a booking's earnings is in a batch, once it is sent: \`batch_id\` is null while it waits for its host's schedule.
+   -- Its \`status\` and \`settled_at\` are the batch's, kept in step with it. Each existing payout becomes a batch of its own.
+   INSERT INTO payout_batches (id, provider_id, host_id, account_id, reference, amount, status, created_at, settled_at)
+     SELECT id, provider_id, host_id, account_id, booking_id, amount, status, created_at, settled_at FROM payouts ORDER BY seq;
+   ALTER TABLE payouts
+     ADD COLUMN batch_id TEXT REFERENCES payout_batches (id),
+     DROP COLUMN provider_id;
+   UPDATE payouts SET batch_id = id;
+   CREATE INDEX payouts_by_batch ON payouts (batch_id);`,
 ];
 
 /**

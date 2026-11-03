@@ -72,6 +72,11 @@ export class Disputes implements EventApplier {
     }
     if (outcome === 'lost') {
       await this.database.run(`DELETE FROM payouts WHERE booking_id = ? AND status = 'requested'`, [kept.booking_id]);
+      // A batch not yet answered that is left with no payouts is dropped too.
+      await this.database.run(
+        `DELETE FROM payout_batches AS b WHERE b.status = 'requested' AND b.provider_id IS NULL
+           AND NOT EXISTS (SELECT 1 FROM payouts AS p WHERE p.batch_id = b.id)`,
+      );
     }
   }
 }

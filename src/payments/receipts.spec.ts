@@ -298,10 +298,15 @@ describe('receipts for the money that moves through the provider', () => {
       (await deliver(refundEvent('refund.succeeded', 're_1', later.paymentId, 1000, later.id, base - 100))).status,
     ).toBe(200);
 
-    // A database as it was before receipts: the table is gone and its migration is not yet applied.
+    // A database as it was before receipts: the table is gone, and so is what the migrations after it added, so that they are
+    // applied again with it. The payouts go back to the columns they had, and each keeps its provider's id.
+    const receiptsVersion = MIGRATIONS.findIndex(migration => migration.includes('CREATE TABLE receipts'));
     await withConnection(testDatabase.url, async database => {
       await database.run('DROP TABLE receipts');
-      await database.run('UPDATE schema_version SET version = ? WHERE id = 1', [MIGRATIONS.length - 1]);
+      await database.run('DROP TABLE payout_schedules');
+      await database.run('ALTER TABLE payouts DROP COLUMN batch_id, ADD COLUMN provider_id TEXT UNIQUE');
+      await database.run('DROP TABLE payout_batches');
+      await database.run('UPDATE schema_version SET version = ? WHERE id = 1', [receiptsVersion]);
     });
     await (await openDatabase(testDatabase.url)).close();
 

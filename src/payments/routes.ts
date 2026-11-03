@@ -3,6 +3,7 @@ import { Accounts } from '../accounts/accounts';
 import { signedInAccount } from '../accounts/authentication';
 import { BookingPayments } from './booking-payments';
 import { PayoutAccounts } from './payout-accounts';
+import { PayoutSchedules } from './payout-schedules';
 import { Payouts } from './payouts';
 import { Receipts } from './receipts';
 import { Refunds } from './refunds';
@@ -14,6 +15,7 @@ export async function registerPaymentRoutes(
   accounts: Accounts,
   payoutAccounts: PayoutAccounts,
   payouts: Payouts,
+  payoutSchedules: PayoutSchedules,
   bookingPayments: BookingPayments,
   refunds: Refunds,
   receipts: Receipts,
@@ -35,6 +37,17 @@ export async function registerPaymentRoutes(
   server.get('/hosts/me/payouts', async (request, reply) => {
     const actor = await signedInAccount(accounts, request.headers.authorization, 'sign in to see your payouts');
     return reply.code(200).send(await payouts.list(actor));
+  });
+
+  // How the host is paid: each booking as it is due (`daily`, the default), or everything due on a weekday in one payout (`weekly`).
+  server.get('/hosts/me/payout-schedule', async (request, reply) => {
+    const actor = await signedInAccount(accounts, request.headers.authorization, 'sign in to see your payout schedule');
+    return reply.code(200).send(await payoutSchedules.read(actor));
+  });
+
+  server.put('/hosts/me/payout-schedule', async (request, reply) => {
+    const actor = await signedInAccount(accounts, request.headers.authorization, 'sign in to set your payout schedule');
+    return reply.code(200).send(await payoutSchedules.set(actor, request.body));
   });
 
   server.post('/bookings/:id/pay', async (request, reply) => {
