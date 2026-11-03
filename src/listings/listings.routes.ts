@@ -16,6 +16,7 @@ import { describeAmenities } from './amenities';
 import { describeHouseRules } from './house-rules';
 import { describeDiscounts } from './discounts';
 import { describeExtraGuests } from './extra-guests';
+import { describeLastMinute } from './last-minute';
 import { isEditable, LifecycleAction, statusAfter } from './listing-lifecycle';
 import { describeSearch } from './listing-search';
 import { describeSeason, nightPrices } from './seasonal-prices';
@@ -546,6 +547,27 @@ export function registerListingRoutes(
       return fail(reply, extra);
     }
     await listings.setExtraGuests(found.id, extra);
+    return reply.code(200).send(await listings.find(found.id));
+  });
+
+  // The last-minute discount: the host declares the percentage and the days ahead it reaches, both at once, and they replace
+  // the ones declared before. A quote for a stay that checks in within those days gets the discount as a line of its own.
+  api.put<{ Params: { id: string } }>('/listings/:id/last-minute', async (request, reply) => {
+    const found = await changeableListing(
+      listings,
+      accounts,
+      organisations,
+      request.params.id,
+      request.headers.authorization,
+    );
+    if (isProblem(found)) {
+      return fail(reply, found);
+    }
+    const lastMinute = describeLastMinute(request.body);
+    if (isProblem(lastMinute)) {
+      return fail(reply, lastMinute);
+    }
+    await listings.setLastMinute(found.id, lastMinute);
     return reply.code(200).send(await listings.find(found.id));
   });
 

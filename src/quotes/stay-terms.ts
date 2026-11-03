@@ -1,6 +1,7 @@
 import type { Account } from '../accounts/account-store';
 import { dayOfWeekOf } from '../listings/arrival-days';
 import { startsInWindow } from '../listings/booking-window';
+import { daysBetween } from '../listings/dates';
 import type { NightRange } from '../listings/calendar';
 import type { Listing } from '../listings/listing';
 import type { ListingStore } from '../listings/listing-store';
@@ -85,15 +86,21 @@ export function refuseStay(
 }
 
 /**
- * The lines and total of a stay of `range` for `guests` guests, at the listing's terms as they are now. Each night costs
- * its own price: its season's, or the listing's nightly price where no season covers it.
+ * The lines and total of a stay of `range` for `guests` guests, on the day `today`, at the listing's terms as they are now.
+ * Each night costs its own price: its season's, or the listing's nightly price where no season covers it.
  */
 export async function priceFor(
   listings: ListingStore,
   listing: Listing,
   range: NightRange,
   guests: number,
+  today: string,
 ): Promise<{ lines: QuoteLine[]; total: number }> {
   const seasons = await listings.seasonalPricesOf(listing.id, range.from, range.to);
-  return priceStay(listing, nightPrices(range.nights, listing.nightlyPrice, seasons), guests);
+  return priceStay(
+    listing,
+    nightPrices(range.nights, listing.nightlyPrice, seasons),
+    guests,
+    daysBetween(today, range.from),
+  );
 }

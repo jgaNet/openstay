@@ -40,18 +40,19 @@ export function registerQuoteRoutes(
       return fail(reply, listing);
     }
     const { range, guests } = asked;
+    const today = todayUtc();
     const refusal = refuseStay(
       listing,
       range,
       guests,
-      todayUtc(),
+      today,
       await listings.unavailableNights(listing.id, range.from, range.to, account.id),
     );
     if (refusal) {
       return fail(reply, refusal);
     }
 
-    const { lines, total } = await priceFor(listings, listing, range, guests);
+    const { lines, total } = await priceFor(listings, listing, range, guests, today);
     const validUntil = new Date(Date.now() + quoteTtlSeconds * 1000).toISOString();
     const id = await quotes.create(account.id, {
       listingId: listing.id,

@@ -65,6 +65,8 @@ const SCHEMA = `
       monthly_discount_percent INTEGER NOT NULL DEFAULT 0,
       extra_guests_from INTEGER,
       extra_guest_fee INTEGER,
+      last_minute_within_days INTEGER,
+      last_minute_percent INTEGER,
       min_notice_days INTEGER NOT NULL DEFAULT 0,
       max_advance_days INTEGER NOT NULL DEFAULT 365,
       check_in_days TEXT NOT NULL DEFAULT '${JSON.stringify(DAYS_OF_WEEK)}',

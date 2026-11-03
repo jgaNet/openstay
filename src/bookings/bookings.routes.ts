@@ -497,11 +497,12 @@ async function changeBookingDates(
       n => !ownNights.has(n),
     ),
   );
-  const refusal = refuseStay(listing, range, booking.guests, todayUtc(), taken);
+  const today = todayUtc();
+  const refusal = refuseStay(listing, range, booking.guests, today, taken);
   if (refusal) {
     return refusal;
   }
-  const { lines, total } = await priceFor(listings, listing, range, booking.guests);
+  const { lines, total } = await priceFor(listings, listing, range, booking.guests, today);
   await bookings.changeDates(
     id,
     { listingId: listing.id, checkIn: range.from, checkOut: range.to, lines, total },

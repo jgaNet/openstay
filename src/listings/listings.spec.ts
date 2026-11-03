@@ -110,6 +110,7 @@ describe('listings', () => {
           houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
           discounts: { weeklyPercent: 0, monthlyPercent: 0 },
           extraGuests: null,
+          lastMinute: null,
           bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
           arrivalDays: {
             checkInDays: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'],
@@ -214,6 +215,7 @@ describe('listings', () => {
           houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
           discounts: { weeklyPercent: 0, monthlyPercent: 0 },
           extraGuests: null,
+          lastMinute: null,
           bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
           arrivalDays: {
             checkInDays: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'],
@@ -359,6 +361,7 @@ describe('listings', () => {
         houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
         discounts: { weeklyPercent: 0, monthlyPercent: 0 },
         extraGuests: null,
+        lastMinute: null,
         bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
         arrivalDays: {
           checkInDays: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'],
@@ -404,6 +407,7 @@ describe('listings', () => {
         houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
         discounts: { weeklyPercent: 0, monthlyPercent: 0 },
         extraGuests: null,
+        lastMinute: null,
         bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
         arrivalDays: {
           checkInDays: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'],

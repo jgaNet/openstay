@@ -8,6 +8,7 @@ import { type ArrivalDays, type DayOfWeek, dayOfWeekOf } from './arrival-days';
 import type { BookingWindow } from './booking-window';
 import type { Discounts } from './discounts';
 import type { ExtraGuests } from './extra-guests';
+import type { LastMinute } from './last-minute';
 import { Amenity, AMENITIES } from './amenities';
 import type { Location } from './location';
 import { HouseRules } from './house-rules';
@@ -34,6 +35,8 @@ interface ListingRow {
   monthly_discount_percent: number;
   extra_guests_from: number | null;
   extra_guest_fee: number | null;
+  last_minute_within_days: number | null;
+  last_minute_percent: number | null;
   min_notice_days: number;
   max_advance_days: number;
   check_in_days: string;
@@ -65,6 +68,10 @@ function toListing(row: ListingRow): Listing {
       row.extra_guests_from === null || row.extra_guest_fee === null
         ? null
         : { fromGuests: row.extra_guests_from, perGuestPerNight: row.extra_guest_fee },
+    lastMinute:
+      row.last_minute_within_days === null || row.last_minute_percent === null
+        ? null
+        : { withinDays: row.last_minute_within_days, percent: row.last_minute_percent },
     bookingWindow: { minNoticeDays: row.min_notice_days, maxAdvanceDays: row.max_advance_days },
     arrivalDays: {
       checkInDays: JSON.parse(row.check_in_days) as DayOfWeek[],
@@ -173,6 +180,15 @@ export class ListingStore {
     await this.db.run('UPDATE listings SET extra_guests_from = $1, extra_guest_fee = $2 WHERE id = $3', [
       extra.fromGuests,
       extra.perGuestPerNight,
+      id,
+    ]);
+  }
+
+  /** Records the last-minute discount of a listing, both values at once. */
+  async setLastMinute(id: string, lastMinute: LastMinute): Promise<void> {
+    await this.db.run('UPDATE listings SET last_minute_within_days = $1, last_minute_percent = $2 WHERE id = $3', [
+      lastMinute.withinDays,
+      lastMinute.percent,
       id,
     ]);
   }
