@@ -1,7 +1,13 @@
 import { Payout } from './Payout';
 
 const owed = () => {
-  const result = Payout.owe({ bookingId: 'booking-1', hostId: 'host-1', providerAccountId: 'acct_1', amount: 9000 });
+  const result = Payout.owe({
+    bookingId: 'booking-1',
+    hostId: 'host-1',
+    providerAccountId: 'acct_1',
+    amount: 9000,
+    attempt: 1,
+  });
   if (result.isFailure()) throw new Error('the payout should be owed');
   return result.data;
 };
@@ -28,7 +34,9 @@ describe('Payout', () => {
 
   it('is refused for an amount that is not a whole number of cents above zero', () => {
     for (const amount of [0, -5, 10.5, '9000', null]) {
-      expect(Payout.owe({ bookingId: 'b', hostId: 'h', providerAccountId: 'a', amount }).isFailure()).toBe(true);
+      expect(Payout.owe({ bookingId: 'b', hostId: 'h', providerAccountId: 'a', amount, attempt: 1 }).isFailure()).toBe(
+        true,
+      );
     }
   });
 
@@ -71,16 +79,48 @@ describe('Payout', () => {
     expect(events.map(event => event.name)).toEqual(['PayoutRequestedEvent', 'PayoutPaidEvent']);
   });
 
-  it('is owed again when the provider says it failed, under its next key, and records nothing', () => {
+  it('reads failed when the provider says it failed, records it, and is never paid afterwards (ADR 38)', () => {
     const payout = owed();
     payout.requestPayout(answer());
 
     payout.receiveFailed();
+    payout.receiveFailed();
+    expect(payout.receivePaid({ amount: 9000 }).isSuccess()).toBe(true);
+
+    expect(payout.status).toBe('failed');
+    expect(payout.providerPayoutId).toBe('po_1');
+    expect(payout.pullDomainEvents().map(event => event.name)).toEqual(['PayoutRequestedEvent', 'PayoutFailedEvent']);
+  });
+
+  it('does not fail a payout the provider has not accepted', () => {
+    const payout = owed();
+
+    payout.receiveFailed();
 
     expect(payout.status).toBe('owed');
-    expect(payout.providerPayoutId).toBeNull();
-    expect(payout.idempotencyKey).toBe('payout:booking-1:2');
-    expect(payout.pullDomainEvents().map(event => event.name)).toEqual(['PayoutRequestedEvent']);
+    expect(payout.pullDomainEvents()).toEqual([]);
+  });
+
+  it('numbers a new payout for a booking after its failed ones, under the next key (ADR 38)', () => {
+    const second = Payout.owe({
+      bookingId: 'booking-1',
+      hostId: 'host-1',
+      providerAccountId: 'acct_1',
+      amount: 9000,
+      attempt: 2,
+    });
+    if (second.isFailure()) throw new Error('the payout should be owed');
+
+    expect(second.data.idempotencyKey).toBe('payout:booking-1:2');
+    expect(
+      Payout.owe({
+        bookingId: 'booking-1',
+        hostId: 'host-1',
+        providerAccountId: 'acct_1',
+        amount: 9000,
+        attempt: 0,
+      }).isFailure(),
+    ).toBe(true);
   });
 
   it('is rebuilt from storage without recording anything', () => {

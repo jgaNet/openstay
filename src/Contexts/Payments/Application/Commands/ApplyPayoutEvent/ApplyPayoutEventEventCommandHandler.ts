@@ -10,8 +10,9 @@ import { ApplyPayoutEventEventCommandEvent } from './ApplyPayoutEventEventComman
 const PAYOUT_EVENTS = ['payout.paid', 'payout.failed'];
 
 /**
- * Applies a payout webhook, once (ADR 37). `payout.paid` makes the pending payout paid: the host has the money. `payout.failed` makes it
- * owed again, under its next key, so that the next run asks the provider once more. A payout OpenStay does not know is nothing to move.
+ * Applies a payout webhook, once (ADR 37, ADR 38). `payout.paid` makes the pending payout paid: the host has the money. `payout.failed`
+ * makes it failed, which is final; the next run opens a new payout for the booking, under its next key, and asks the provider for it.
+ * A payout OpenStay does not know is nothing to move.
  * The event is recorded in the transaction that applies it, as every webhook is (ADR 29), so that the provider's sending it again
  * changes nothing.
  */

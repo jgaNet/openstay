@@ -1,5 +1,8 @@
 # 37. A host is paid once per booking, when the stay has begun and the host's account is enabled
 
+> Amended by ADR 38: a payout the provider failed reads `failed` and gives way to a new payout under the next key, so a booking has one
+> live payout at a time, not one payout ever; and `payout.failed` records `PayoutFailed`.
+
 ## Context
 
 Feature 33 (the storm `payouts`) pays a host what each stay earned them, through the provider, once per booking. The storm decided two
@@ -29,7 +32,7 @@ that the map does not declare: the link Booking → Payments and the host questi
   provider's answer is checked by the aggregate (account, amount, reference, `pending`), and recorded in the transaction that makes the
   payout pending. `PayoutRequested` is recorded then.
 - **Paid by the provider's word only.** `payout.paid` makes a pending payout `paid` and records `PayoutPaid`. `payout.failed` makes a
-  pending payout owed again, under its next key, and records nothing, because no money moved and the storm names no event for it.
+  pending payout `failed`, and records `PayoutFailed` (ADR 38), where this decision first recorded nothing and reopened the payout.
 - **Who lists.** `GET /hosts/me/payouts` answers the host's payouts that the provider accepted, pending or paid, the most recent first,
   each with the booking it pays for in `bookingIds` (one, as a payout is one booking's), its amount in cents, its status and `at`, the
   moment the provider accepted it. A caller who is not a host is refused with 403, as the payout account is (ADR 31).

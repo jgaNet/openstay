@@ -264,3 +264,173 @@ describe('A host is paid what the stay earned (ADR 37)', () => {
     expect((await readPayouts(stranger)).status).toBe(403);
   });
 });
+
+let eventSeq = 0;
+const accountUpdated = (tag: string, providerAccount: string, status: 'enabled' | 'disabled') => {
+  eventSeq += 1;
+  return webhook({
+    id: `evt_account_${tag}_${eventSeq}`,
+    type: 'account.updated',
+    created: 100 + eventSeq,
+    data: { id: providerAccount, status },
+  });
+};
+const payoutEvent = (
+  type: 'payout.paid' | 'payout.failed',
+  providerPayoutId: string,
+  providerAccount: string,
+  amount: number,
+  bookingId: string,
+) => {
+  eventSeq += 1;
+  return webhook({
+    id: `evt_${type}_${eventSeq}`,
+    type,
+    created: 100 + eventSeq,
+    data: {
+      id: providerPayoutId,
+      account: providerAccount,
+      amount,
+      reference: bookingId,
+      status: type === 'payout.paid' ? 'paid' : 'failed',
+    },
+  });
+};
+
+/**
+ * A stay that has begun today (UTC), paid in full, whose host has opened an account the provider has not enabled yet. What the host
+ * is owed is the total less the provider's fee: `net`.
+ */
+async function paidStay(
+  tag: string,
+): Promise<{ host: string; bookingId: string; providerAccount: string; net: number }> {
+  const host = await account(`host-${tag}-e2e@example.com`, ['host']);
+  const traveller = await account(`traveller-${tag}-e2e@example.com`, ['traveller']);
+  const listingId = (
+    await command(
+      'POST',
+      '/listings',
+      {
+        title: `A flat for ${tag}`,
+        city: 'Porto',
+        capacity: 2,
+        nightlyPrice: 10000,
+        cleaningFee: 2000,
+        cancellationPolicy: 'flexible',
+      },
+      host,
+    )
+  ).result!.id as string;
+  await command('POST', `/listings/${listingId}/publish`, undefined, host);
+  expect((await command('POST', '/hosts/me/payout-account', undefined, host)).status).toBe('SUCCESS');
+  const providerAccount = last.account;
+
+  const today = new Date().toISOString().slice(0, 10);
+  const tomorrow = new Date(Date.now() + 2 * 86400_000).toISOString().slice(0, 10);
+  const quoteId = (
+    await command('POST', '/quotes', { listingId, checkIn: today, checkOut: tomorrow, guests: 2 }, traveller)
+  ).result!.id as string;
+  const bookingId = (await command('POST', '/bookings', { quoteId }, traveller)).result!.id as string;
+  const { total } = await readBooking(bookingId, traveller);
+  expect((await command('POST', `/bookings/${bookingId}/pay`, undefined, traveller)).status).toBe('SUCCESS');
+
+  const fee = 1000;
+  expect(
+    await webhook({
+      id: `evt_payment_succeeded_${tag}`,
+      type: 'payment.succeeded',
+      created: 1,
+      data: { id: last.payment, amount: total, fee, reference: bookingId },
+    }),
+  ).toBe(200);
+  return { host, bookingId, providerAccount, net: total - fee };
+}
+
+const asked = (bookingId: string) =>
+  payoutCalls.filter(call => call.reference === bookingId).map(call => call.idempotencyKey);
+
+describe('A failed payout gives way to a new one (ADR 38)', () => {
+  it('reads failed, is owed again under its next key, and is never paid twice', async () => {
+    const { host, bookingId, providerAccount, net } = await paidStay('failed-first');
+    enabledAccounts.add(providerAccount);
+    expect(await accountUpdated('failed-first', providerAccount, 'enabled')).toBe(200);
+
+    const first = await waitFor(
+      () => readPayouts(host),
+      listed => Array.isArray(listed.body) && listed.body.length === 1,
+    );
+    const firstId = (first.body as Payout[])[0].id;
+    const firstProvider = last.payout;
+    expect(asked(bookingId)).toEqual([`payout:${bookingId}:1`]);
+
+    // The provider says it failed: it reads failed, and the next run opens and asks a new payout for the same booking.
+    expect(await payoutEvent('payout.failed', firstProvider, providerAccount, net, bookingId)).toBe(200);
+    const replaced = await waitFor(
+      () => readPayouts(host),
+      listed => Array.isArray(listed.body) && listed.body.length === 2 && listed.body.some(p => p.status === 'pending'),
+    );
+    // The most recent first: the replacement, then the payout it gives way to.
+    expect(replaced.body).toEqual([
+      expect.objectContaining({ bookingIds: [bookingId], amount: net, status: 'pending' }),
+      expect.objectContaining({ id: firstId, bookingIds: [bookingId], amount: net, status: 'failed' }),
+    ]);
+    const second = (replaced.body as Payout[]).find(p => p.status === 'pending')!;
+    expect(second.id).not.toBe(firstId);
+    const secondProvider = last.payout;
+    expect(asked(bookingId)).toEqual([`payout:${bookingId}:1`, `payout:${bookingId}:2`]);
+
+    // A late word that the failed payout was paid changes nothing; the replacement is paid once, by its own word.
+    expect(await payoutEvent('payout.paid', firstProvider, providerAccount, net, bookingId)).toBe(200);
+    expect(await payoutEvent('payout.paid', secondProvider, providerAccount, net, bookingId)).toBe(200);
+    const paid = await waitFor(
+      () => readPayouts(host),
+      listed => Array.isArray(listed.body) && listed.body.some(p => p.id === second.id && p.status === 'paid'),
+    );
+    expect(paid.body).toEqual([
+      expect.objectContaining({ id: second.id, status: 'paid', amount: net }),
+      expect.objectContaining({ id: firstId, status: 'failed', amount: net }),
+    ]);
+    expect(asked(bookingId)).toHaveLength(2);
+  });
+
+  it('holds the replacement while the host’s account is disabled, and opens it once the provider enables it again', async () => {
+    const { host, bookingId, providerAccount, net } = await paidStay('disabled-after');
+    enabledAccounts.add(providerAccount);
+    expect(await accountUpdated('disabled-after', providerAccount, 'enabled')).toBe(200);
+    await waitFor(
+      () => readPayouts(host),
+      listed => Array.isArray(listed.body) && listed.body.length === 1 && listed.body[0].status === 'pending',
+    );
+    const firstProvider = last.payout;
+
+    // The provider disables the account, then says the payout failed: nothing is opened for the booking while it is disabled.
+    expect(await accountUpdated('disabled-after', providerAccount, 'disabled')).toBe(200);
+    enabledAccounts.delete(providerAccount);
+    expect(await payoutEvent('payout.failed', firstProvider, providerAccount, net, bookingId)).toBe(200);
+    await waitFor(
+      () => readPayouts(host),
+      listed => Array.isArray(listed.body) && listed.body.length === 1 && listed.body[0].status === 'failed',
+    );
+    await sleep(1500);
+    expect(await readPayouts(host)).toEqual({
+      status: 200,
+      body: [expect.objectContaining({ bookingIds: [bookingId], amount: net, status: 'failed' })],
+    });
+    expect(asked(bookingId)).toEqual([`payout:${bookingId}:1`]);
+
+    // The provider enables it again: the replacement is opened and asked under the next key, and is pending.
+    enabledAccounts.add(providerAccount);
+    expect(await accountUpdated('disabled-after', providerAccount, 'enabled')).toBe(200);
+    const replaced = await waitFor(
+      () => readPayouts(host),
+      listed => Array.isArray(listed.body) && listed.body.length === 2 && listed.body.some(p => p.status === 'pending'),
+    );
+    expect(replaced.body).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ status: 'failed', amount: net }),
+        expect.objectContaining({ status: 'pending', amount: net }),
+      ]),
+    );
+    expect(asked(bookingId)).toEqual([`payout:${bookingId}:1`, `payout:${bookingId}:2`]);
+  });
+});

@@ -41,6 +41,7 @@ why, what it costs, and when to revisit it.
 | [35](0035-a-cancelled-booking-is-refunded-what-its-cancellation-owes-back.md) | A cancelled booking is refunded what its cancellation owes back, never more than was paid: Payments owes it on Booking's integration event, and the provider settles it |
 | [36](0036-a-host-refunds-part-of-a-paid-booking-and-payments-asks-listings-who-may.md) | A host refunds part of a paid booking, never more than was paid: the payment holds its refunds, and Payments asks Listings who may, through a port it owns |
 | [37](0037-a-host-is-paid-once-per-booking-when-the-stay-begins-and-the-account-is-enabled.md) | A host is paid once per booking, when the stay has begun and the host's account is enabled: the payment carries the host and the first night, and the payout is opened once per booking and asked under a key per booking |
+| [38](0038-a-failed-payout-gives-way-to-a-new-one-and-a-booking-has-one-live-payout.md) | A failed payout reads `failed` and gives way to a new one under the next key; a booking has one live payout at a time, and a disabled account holds what is due (amends 37) |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

@@ -13,7 +13,8 @@ export interface IPaymentRepository {
   findOwedRefunds(limit: number): Promise<Payment[]>;
   /**
    * The paid payments whose stay has begun on or before `day` (YYYY-MM-DD, UTC), whose host has an enabled payout account and which
-   * have no payout yet, oldest first: at most `limit` of them (ADR 37). Whether anything is owed is the payment's to say.
+   * have no live payout (one owed, pending or paid; a failed one leaves the booking open, ADR 38), oldest first: at most `limit` of them
+   * (ADR 37). Whether anything is owed is the payment's to say.
    */
   findPayableToHosts(day: string, limit: number): Promise<Payment[]>;
   save(payment: Payment): Promise<IResult<undefined>>;

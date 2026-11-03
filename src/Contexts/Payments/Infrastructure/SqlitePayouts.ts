@@ -6,14 +6,15 @@ import { PayoutStatus } from '@Contexts/Payments/Domain/Payout/PayoutReadModels'
 import { IPayoutRepository } from '@Contexts/Payments/Domain/Payout/Ports/IPayoutRepository';
 
 /**
- * One row a payout. `booking_id` is unique: a booking is paid once, whatever the sweep finds, so storage refuses a second payout
- * for it as well (ADR 37). The provider's payout id is unique where there is one, and is looked up by a webhook.
+ * One row a payout. A booking has at most one payout that is not failed: the partial unique index refuses a second live payout for
+ * it, whatever the sweep finds, and a failed payout leaves the index free for the one that gives way to it (ADR 37, ADR 38). The
+ * provider's payout id is unique where there is one, and is looked up by a webhook.
  */
 export const PAYOUTS_SCHEMA = `
   CREATE TABLE IF NOT EXISTS payouts (
     seq INTEGER PRIMARY KEY AUTOINCREMENT,
     id TEXT NOT NULL UNIQUE,
-    booking_id TEXT NOT NULL UNIQUE,
+    booking_id TEXT NOT NULL,
     host_id TEXT NOT NULL,
     provider_account_id TEXT NOT NULL,
     amount INTEGER NOT NULL,
@@ -24,8 +25,10 @@ export const PAYOUTS_SCHEMA = `
     paid_at TEXT,
     version INTEGER NOT NULL
   );
+  CREATE UNIQUE INDEX IF NOT EXISTS payouts_one_live_per_booking ON payouts (booking_id) WHERE status <> 'failed';
   CREATE INDEX IF NOT EXISTS payouts_by_host ON payouts (host_id, status, requested_at);
   CREATE INDEX IF NOT EXISTS payouts_by_status ON payouts (status, seq);
+  CREATE INDEX IF NOT EXISTS payouts_by_booking ON payouts (booking_id, status);
 `;
 
 type PayoutRow = {
@@ -63,6 +66,13 @@ export class SqlitePayouts implements IPayoutRepository {
       .prepare("SELECT * FROM payouts WHERE status = 'owed' ORDER BY seq ASC LIMIT ?")
       .all(limit) as PayoutRow[];
     return rows.map(row => Payout.fromSnapshot(toSnapshot(row)));
+  }
+
+  async countFailedByBooking(bookingId: string): Promise<number> {
+    const row = this.database.connection
+      .prepare("SELECT COUNT(*) AS failed FROM payouts WHERE booking_id = ? AND status = 'failed'")
+      .get(bookingId) as { failed: number };
+    return row.failed;
   }
 
   async save(payout: Payout): Promise<IResult<undefined>> {

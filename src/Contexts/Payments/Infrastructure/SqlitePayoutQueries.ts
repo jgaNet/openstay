@@ -7,11 +7,11 @@ type PayoutViewRow = {
   id: string;
   booking_id: string;
   amount: number;
-  status: 'pending' | 'paid';
+  status: 'pending' | 'paid' | 'failed';
   requested_at: string;
 };
 
-/** The payouts a host reads, from the one database: pending and paid, the most recent first (ADR 37). */
+/** The payouts a host reads, from the one database: pending, paid and failed, the most recent first (ADR 37, ADR 38). */
 export class SqlitePayoutQueries implements IPayoutQueries {
   constructor(private readonly database: SqliteDatabase) {}
 
@@ -19,7 +19,7 @@ export class SqlitePayoutQueries implements IPayoutQueries {
     const rows = this.database.connection
       .prepare(
         `SELECT id, booking_id, amount, status, requested_at FROM payouts
-          WHERE host_id = ? AND status IN ('pending', 'paid')
+          WHERE host_id = ? AND status IN ('pending', 'paid', 'failed')
           ORDER BY requested_at DESC, seq DESC`,
       )
       .all(hostId) as PayoutViewRow[];

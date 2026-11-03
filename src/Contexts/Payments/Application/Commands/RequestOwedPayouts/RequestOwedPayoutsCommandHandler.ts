@@ -13,11 +13,12 @@ import { RequestOwedPayoutsCommandEvent } from './RequestOwedPayoutsCommandEvent
 export const PAYOUT_BATCH = 20;
 
 /**
- * Pays the hosts (ADR 37), in two steps of one transaction. First, each paid payment whose stay has begun, whose host has an enabled
- * payout account and that owes the host something is opened as a payout owed: once per booking, as the payouts table keeps it. Then
- * each payout owed is asked of the provider, to the host's account, under its key for this asking, with the booking as the reference:
- * the provider's answer is checked by the payout, and recorded in the same transaction. A refusal or a silence leaves the payout owed,
- * and the next run asks again; one payout's failure does not stop the others.
+ * Pays the hosts (ADR 37, ADR 38), in two steps of one transaction. First, each paid payment whose stay has begun, whose host has an
+ * enabled payout account and that owes the host something, and whose booking has no live payout, is opened as a payout owed. A
+ * booking's failed payouts are counted first: the new one is numbered after them, so it is asked under its own key. Then each payout
+ * owed is asked of the provider, to the host's account, under its key for this asking, with the booking as the reference: the
+ * provider's answer is checked by the payout, and recorded in the same transaction. A refusal or a silence leaves the payout owed, and
+ * the next run asks again; one payout's failure does not stop the others.
  */
 export class RequestOwedPayoutsCommandHandler extends CommandHandler<RequestOwedPayoutsCommandEvent> {
   constructor(
@@ -40,15 +41,17 @@ export class RequestOwedPayoutsCommandHandler extends CommandHandler<RequestOwed
       const account = await this.accounts.findByHost(hostId);
       if (amount <= 0 || !account || account.status !== 'enabled') continue;
 
+      const attempt = (await this.payouts.countFailedByBooking(payment.bookingId)) + 1;
       const owed = Payout.owe({
         bookingId: payment.bookingId,
         hostId,
         providerAccountId: account.providerAccountId,
         amount,
+        attempt,
       });
       if (owed.isFailure()) continue;
 
-      // A booking that has a payout already is refused by storage: a payout is opened once, whatever the sweep finds.
+      // A booking that has a live payout already is refused by storage: at most one payout is live for it, whatever the sweep finds.
       await this.payouts.save(owed.data);
     }
 

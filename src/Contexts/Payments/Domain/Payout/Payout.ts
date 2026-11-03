@@ -1,6 +1,6 @@
 import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 
-import { PayoutPaidEvent, PayoutRequestedEvent } from './PayoutEvents';
+import { PayoutFailedEvent, PayoutPaidEvent, PayoutRequestedEvent } from './PayoutEvents';
 import { InvalidPayoutAmount, InvalidProviderPayout } from './PayoutExceptions';
 import { PayoutStatus } from './PayoutReadModels';
 
@@ -13,7 +13,10 @@ export interface ProviderPayoutAnswer {
   status: unknown;
 }
 
-/** A payout as it is stored: one per booking, paid to the host's account once the stay has begun (ADR 37). */
+/**
+ * A payout as it is stored: paid to the host's account once the stay has begun (ADR 37). A booking has at most one payout that is not
+ * failed; a failed one gives way to a new payout for the booking (ADR 38).
+ */
 export interface PayoutSnapshot {
   id: string;
   bookingId: string;
@@ -21,7 +24,10 @@ export interface PayoutSnapshot {
   providerAccountId: string;
   amount: number;
   status: PayoutStatus;
-  /** Counts the provider requests the payout has been refused: a refused payout is asked again under a new key. */
+  /**
+   * Which payout of the booking this is, from 1: the provider request carries it in its key, so a payout given way to by a failed one
+   * is asked under the next key. Refusals of a request do not count: the same payout is asked again under the same key.
+   */
   attempt: number;
   providerPayoutId: string | null;
   /** When the provider accepted the payout, an ISO instant; null while it is owed. */
@@ -32,10 +38,11 @@ export interface PayoutSnapshot {
 }
 
 /**
- * What a host is paid for a booking (ADR 37). It is opened `owed` by the sweep, once per booking: the booking is its key, so a second
- * one is never opened, whatever the sweep finds. The provider accepts it as `pending`, and only the provider's word makes it `paid`. A
- * payout the provider refused, or that failed, is owed again and asked again under its next key. Each change that is a fact is a
- * domain event.
+ * What a host is paid for a booking (ADR 37, ADR 38). It is opened `owed` by the sweep, and at most one payout of a booking is live at a
+ * time: the sweep opens no second one while a payout is owed, pending or paid. The provider accepts it as `pending`, and only the
+ * provider's word makes it `paid`. A payout the provider refused is asked again under the same key. A payout the provider says failed
+ * is `failed`, which is final: a new payout for the booking, under the next key, is what is owed again. Each change that is a fact is
+ * a domain event.
  */
 export class Payout extends AggregateRoot {
   readonly #bookingId: string;
@@ -63,21 +70,27 @@ export class Payout extends AggregateRoot {
 
   /**
    * Opens the payout a booking's stay earned the host, `owed`, to be asked of the provider. The amount is what `Payment.hostPayoutOn`
-   * computed; it must be a whole number of cents above zero. Nothing is recorded: owing a payout is not yet a fact the provider made.
+   * computed; it must be a whole number of cents above zero. `attempt` is which payout of the booking this is: one more than the
+   * booking's failed payouts (ADR 38). Nothing is recorded: owing a payout is not yet a fact the provider made.
    */
   static owe({
     bookingId,
     hostId,
     providerAccountId,
     amount,
+    attempt,
   }: {
     bookingId: string;
     hostId: string;
     providerAccountId: string;
     amount: unknown;
+    attempt: number;
   }): IResult<Payout> {
     if (typeof amount !== 'number' || !Number.isInteger(amount) || amount <= 0) {
       return Result.fail(new InvalidPayoutAmount(amount));
+    }
+    if (!Number.isInteger(attempt) || attempt < 1) {
+      return Result.fail(new InvalidPayoutAmount(attempt));
     }
 
     return Result.ok(
@@ -89,7 +102,7 @@ export class Payout extends AggregateRoot {
           providerAccountId,
           amount,
           status: 'owed',
-          attempt: 1,
+          attempt,
           providerPayoutId: null,
           requestedAt: null,
           paidAt: null,
@@ -175,16 +188,24 @@ export class Payout extends AggregateRoot {
   }
 
   /**
-   * The provider says the payout failed, and no money moved: it is owed again, and asked again by the next run under its next key
-   * (ADR 37). A payout that is not pending is nothing new.
+   * The provider says the payout failed, and no money moved. It reads `failed`, which is final: what it carried is owed again by a new
+   * payout for the booking, opened by the next run under the next key (ADR 38). Only a pending payout fails; one that is not pending is
+   * nothing new. Records `PayoutFailed`.
    */
   receiveFailed(): void {
-    if (this.#status !== 'pending') return;
+    // A pending payout always carries the provider's id (requestPayout sets both): the guard only narrows the type.
+    if (this.#status !== 'pending' || this.#providerPayoutId === null) return;
 
-    this.#status = 'owed';
-    this.#providerPayoutId = null;
-    this.#requestedAt = null;
-    this.#attempt += 1;
+    this.#status = 'failed';
+    this.record(
+      PayoutFailedEvent.set({
+        payoutId: this._id.value,
+        bookingId: this.#bookingId,
+        hostId: this.#hostId,
+        providerPayoutId: this.#providerPayoutId,
+        amount: this.#amount,
+      }),
+    );
   }
 
   get bookingId(): string {

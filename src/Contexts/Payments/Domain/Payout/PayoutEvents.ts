@@ -9,6 +9,15 @@ export class PayoutRequestedEvent extends DomainEvent<{
   amount: number;
 }> {}
 
+/** The provider said the payout failed and no money moved: it reads `failed`, and what it carried is owed again by a new payout (ADR 38). */
+export class PayoutFailedEvent extends DomainEvent<{
+  payoutId: string;
+  bookingId: string;
+  hostId: string;
+  providerPayoutId: string;
+  amount: number;
+}> {}
+
 /** The provider said the payout was paid: the host has the money (ADR 37). */
 export class PayoutPaidEvent extends DomainEvent<{
   payoutId: string;

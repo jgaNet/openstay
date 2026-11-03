@@ -151,7 +151,7 @@ export class SqlitePayments implements IPaymentRepository {
            JOIN payout_accounts a ON a.host_id = p.host_id AND a.status = 'enabled'
           WHERE p.status = 'paid'
             AND p.check_in IS NOT NULL AND p.check_in <= ?
-            AND NOT EXISTS (SELECT 1 FROM payouts o WHERE o.booking_id = p.booking_id)
+            AND NOT EXISTS (SELECT 1 FROM payouts o WHERE o.booking_id = p.booking_id AND o.status <> 'failed')
             AND p.amount - p.fee - COALESCE((SELECT SUM(r.amount) FROM payment_refunds r WHERE r.payment_id = p.id), 0) > 0
           ORDER BY p.seq ASC
           LIMIT ?`,
