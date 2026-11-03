@@ -10,6 +10,7 @@ import { favouriteRoutes } from './favourites/routes';
 import { checkHoldTtl, DEFAULT_HOLD_TTL_SECONDS, Holds } from './holds/holds';
 import { holdRoutes } from './holds/routes';
 import { HostDashboard } from './hosts/dashboard';
+import { HostEarnings } from './hosts/earnings';
 import { HostStatement } from './hosts/statement';
 import { HostTouristTax } from './hosts/tourist-tax';
 import { hostRoutes } from './hosts/routes';
@@ -132,6 +133,7 @@ export async function createApplication({
   const dashboard = new HostDashboard(database, bookings);
   const statement = new HostStatement(database);
   const touristTax = new HostTouristTax(database);
+  const earnings = new HostEarnings(database);
   const organisations = new Organisations(database, listings);
   const payoutAccounts = new PayoutAccounts(database);
   const webhookEvents = new WebhookEvents(database);
@@ -177,7 +179,7 @@ export async function createApplication({
       });
       await routes.register(favouriteRoutes, { accounts, favourites });
       await routes.register(holdRoutes, { accounts, holds });
-      await routes.register(hostRoutes, { accounts, listings, dashboard, statement, touristTax });
+      await routes.register(hostRoutes, { accounts, listings, dashboard, statement, touristTax, earnings });
       await routes.register(organisationRoutes, { accounts, organisations });
       await routes.register(payoutAccountRoutes, { accounts, payoutAccounts, provider });
       await routes.register(payoutRoutes, { accounts, payouts, schedules: payoutSchedules });
