@@ -87,3 +87,39 @@ export const PayoutsResSchema = {
   },
   401: RefusedSchema,
 } as const;
+
+/** The shapes only: which days a statement may cover (a real day, at least one, at most 365) is the domain's to refuse (feature 35). */
+export const StatementQuerySchema = {
+  type: 'object',
+  required: ['from', 'to'],
+  properties: {
+    from: { type: 'string' },
+    to: { type: 'string' },
+  },
+} as const;
+
+export const StatementResSchema = {
+  200: {
+    description: 'Success',
+    type: 'object',
+    required: ['lines', 'balance'],
+    properties: {
+      lines: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['at', 'type', 'bookingId', 'amount'],
+          properties: {
+            at: { type: 'string' },
+            type: { type: 'string' },
+            bookingId: { type: 'string' },
+            amount: { type: 'integer' },
+          },
+        },
+      },
+      balance: { type: 'integer' },
+    },
+  },
+  400: RefusedSchema,
+  401: RefusedSchema,
+} as const;

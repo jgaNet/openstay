@@ -9,6 +9,8 @@ import {
   PayoutAccountResSchema,
   PayoutsResSchema,
   RefundBodySchema,
+  StatementQuerySchema,
+  StatementResSchema,
   WebhookBodySchema,
 } from '@Contexts/Payments/Presentation/API/REST/Routes/payments.routes.schema';
 import { isSignedByProvider } from '@Contexts/Payments/Presentation/API/REST/signature';
@@ -47,6 +49,23 @@ export const payoutRoutes = function (
     '/hosts/me/payouts',
     { schema: { tags: ['payments'], response: PayoutsResSchema } },
     controller.myPayouts.bind(controller),
+  );
+
+  done();
+};
+
+/** A host's statement under /v1/hosts/me/statement: a query, for the signed-in host, over a range of days (feature 35). */
+export const statementRoutes = function (
+  fastify: FastifyInstance,
+  { paymentsModule }: { paymentsModule: Module },
+  done: () => void,
+) {
+  const controller = new FastifyPaymentsController({ module: paymentsModule });
+
+  fastify.get(
+    '/hosts/me/statement',
+    { schema: { tags: ['payments'], querystring: StatementQuerySchema, response: StatementResSchema } },
+    controller.statement.bind(controller),
   );
 
   done();

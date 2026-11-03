@@ -12,6 +12,7 @@ import { RefundBookingCommandEvent } from '@Contexts/Payments/Application/Comman
 import { GetBookingRefundsQueryHandler } from '@Contexts/Payments/Application/Queries/GetBookingRefunds/GetBookingRefundsQueryHandler';
 import { GetMyPayoutsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyPayouts/GetMyPayoutsQueryHandler';
 import { GetPayoutAccountQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutAccount/GetPayoutAccountQueryHandler';
+import { GetMyStatementQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyStatement/GetMyStatementQueryHandler';
 
 /** The payments' HTTP face: opening an account and the provider's webhooks are commands answered 202; reading is a query. */
 export class FastifyPaymentsController {
@@ -78,6 +79,21 @@ export class FastifyPaymentsController {
 
     if (result.isFailure()) {
       return reply.code(401).send({ message: result.error.message });
+    }
+    return result.data;
+  }
+
+  /** A host's statement over a range of days, from `from` up to the day before `to` (feature 35). A range that is refused answers 400. */
+  async statement(req: FastifyRequest<{ Querystring: { from: string; to: string } }>, reply: FastifyReply) {
+    if (!req.executionContext.auth.subjectId) {
+      return reply.code(401).send({ message: 'Authentication required' });
+    }
+
+    const { from, to } = req.query;
+    const result = await this.#module.getQuery(GetMyStatementQueryHandler).handle({ from, to }, req.executionContext);
+
+    if (result.isFailure()) {
+      return reply.code(400).send({ message: result.error.message });
     }
     return result.data;
   }

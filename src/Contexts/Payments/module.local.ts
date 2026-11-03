@@ -27,6 +27,7 @@ import { OpenPaymentDueHandler } from '@Contexts/Payments/Application/Events/Ope
 import { PublishBookingPaidHandler } from '@Contexts/Payments/Application/Events/PublishBookingPaidHandler';
 import { GetBookingRefundsQueryHandler } from '@Contexts/Payments/Application/Queries/GetBookingRefunds/GetBookingRefundsQueryHandler';
 import { GetMyPayoutsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyPayouts/GetMyPayoutsQueryHandler';
+import { GetMyStatementQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyStatement/GetMyStatementQueryHandler';
 import { GetPayoutAccountQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutAccount/GetPayoutAccountQueryHandler';
 import { IPaymentProvider } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
 import { RecordBookingDatesHandler } from '@Contexts/Payments/Application/Events/RecordBookingDatesHandler';
@@ -42,6 +43,7 @@ import {
 import { SqlitePayments } from '@Contexts/Payments/Infrastructure/SqlitePayments';
 import { SqlitePayoutAccounts } from '@Contexts/Payments/Infrastructure/SqlitePayoutAccounts';
 import { SqlitePayouts } from '@Contexts/Payments/Infrastructure/SqlitePayouts';
+import { SqliteLedger } from '@Contexts/Payments/Infrastructure/SqliteLedger';
 import { SqliteProviderEvents } from '@Contexts/Payments/Infrastructure/SqliteProviderEvents';
 
 /** The payments of the bookings, read by Booking through its own port (ADR 32). Made here, so that Booking's wiring can give it to its adapter. */
@@ -49,6 +51,9 @@ export const paymentStatuses = new SqlitePayments(SqliteDatabase.shared);
 
 /** The payouts the hosts are paid for their bookings, kept in the same database (ADR 37). Made here, so that the sweep and the module share it. */
 export const payoutsStore = new SqlitePayouts(SqliteDatabase.shared);
+
+/** The movements of money of the hosts' bookings, written by the provider's confirmed words and read by a host's statement (feature 35). */
+export const ledgerStore = new SqliteLedger(SqliteDatabase.shared);
 
 /**
  * The Payments context (ADR 30, ADR 31, ADR 32): money through the payment provider, which it believes and nobody else. A host's
@@ -85,11 +90,11 @@ export function createPaymentsModule({
       },
       {
         event: ApplyPayoutEventCommandEvent,
-        handlers: [new ApplyPayoutEventCommandHandler(payoutsStore, providerEvents)],
+        handlers: [new ApplyPayoutEventCommandHandler(payoutsStore, providerEvents, ledgerStore)],
       },
       {
         event: ApplyPaymentEventCommandEvent,
-        handlers: [new ApplyPaymentEventCommandHandler(paymentStatuses, providerEvents)],
+        handlers: [new ApplyPaymentEventCommandHandler(paymentStatuses, providerEvents, ledgerStore)],
       },
       {
         event: PayBookingCommandEvent,
@@ -119,6 +124,7 @@ export function createPaymentsModule({
       new GetPayoutAccountQueryHandler(accounts),
       new GetBookingRefundsQueryHandler(paymentStatuses, listingActors),
       new GetMyPayoutsQueryHandler(payoutsStore),
+      new GetMyStatementQueryHandler(ledgerStore),
     ],
   });
 }

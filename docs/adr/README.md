@@ -42,6 +42,7 @@ why, what it costs, and when to revisit it.
 | [37](0037-a-host-is-paid-what-the-stay-earned-once-through-the-provider.md) | A host is paid what the stay earned, once, through the provider: a payout per booking, kept once the provider accepts it, and waiting for the host's enabled account; the check-in and the host ride on Booking's integration events |
 | [36](0036-a-host-refunds-part-of-a-paid-booking-and-the-listing-says-who-may.md) | A host refunds part of a paid booking through the provider, never more than was paid; Listings says who may refund it, through a port Payments owns |
 | [38](0038-a-failed-payout-is-owed-again-and-never-paid-twice.md) | A payout the provider fails is `failed`, never paid, and the booking is owed a new payout at the next sweep: one live payout per booking, enforced by the table |
+| [39](0039-a-host-reads-a-ledger-of-the-money-of-their-bookings-written-by-the-provider-s-words.md) | A host reads a ledger of the money of their bookings, written by the provider's confirmed words in the transaction that applies them: charges, fees, refunds and payouts, by day, with the balance |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

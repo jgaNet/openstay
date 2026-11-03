@@ -3,19 +3,24 @@ import { CommandHandler } from '@Architecture/Application/CommandHandler';
 import { IResult, Result } from '@Architecture/Domain';
 
 import { ApplyPaymentEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyPaymentEvent/ApplyPaymentEventCommandEvent';
+import { paidEntries, providerTime, refundEntries } from '@Contexts/Payments/Application/Ledger/LedgerEntries';
+import { ILedger } from '@Contexts/Payments/Application/Ports/ILedger';
 import { IPayments } from '@Contexts/Payments/Application/Ports/IPayments';
 import { IProviderEvents } from '@Contexts/Payments/Application/Ports/IProviderEvents';
+import { PaymentStatus } from '@Contexts/Payments/Domain/Payment/PaymentStatus';
 
 /**
  * The provider's word about a payment, believed and applied once (ADR 32, ADR 33). A payment.requires_action, payment.succeeded or
  * payment.failed moves the payment of the booking it names, if OpenStay owes one, and so does a refund.succeeded or refund.failed of
  * the refund asked for it (ADR 34); anything else, or a payment OpenStay does not owe, is ignored and answered as handled.
- * The event's id is kept in the transaction that applies it, so a second delivery changes nothing (ADR 31).
+ * The event's id is kept in the transaction that applies it, so a second delivery changes nothing (ADR 31). A word that makes a
+ * movement of money (a payment that is paid, a refund that is refunded) writes its lines to the ledger in the same transaction (feature 35).
  */
 export class ApplyPaymentEventCommandHandler extends CommandHandler<ApplyPaymentEventCommandEvent> {
   constructor(
     private payments: IPayments,
     private events: IProviderEvents,
+    private ledger: ILedger,
   ) {
     super();
   }
@@ -48,6 +53,11 @@ export class ApplyPaymentEventCommandHandler extends CommandHandler<ApplyPayment
     if (!payment) return Result.ok();
 
     const providerPaymentId = typeof data.id === 'string' ? data.id : '';
+    const at = providerTime(payload.created);
+    const statusBefore = payment.status;
+    const refundBefore = payload.type.startsWith('refund.')
+      ? payment.refunds.find(refund => refund.providerRefundId === providerPaymentId)?.status
+      : undefined;
     // A refund's word carries the refund's id as its data's id (ADR 34).
     const applied =
       payload.type === 'refund.succeeded'
@@ -73,6 +83,19 @@ export class ApplyPaymentEventCommandHandler extends CommandHandler<ApplyPayment
     const saved = await this.payments.save(payment);
     if (saved.isFailure()) return saved;
     this.publishDomainEvents(payment, context);
+
+    // A payment is paid once, and a refund is refunded once: a word that changes nothing writes no line (feature 35).
+    if (
+      payload.type === 'payment.succeeded' &&
+      statusBefore !== PaymentStatus.PAID &&
+      payment.status === PaymentStatus.PAID
+    ) {
+      await this.ledger.record(paidEntries(payment, at, payload.id));
+    }
+    if (payload.type === 'refund.succeeded' && refundBefore === 'requested') {
+      const refund = payment.refunds.find(item => item.providerRefundId === providerPaymentId);
+      if (refund?.status === 'refunded') await this.ledger.record(refundEntries(payment, refund, at, payload.id));
+    }
 
     return Result.ok();
   }
