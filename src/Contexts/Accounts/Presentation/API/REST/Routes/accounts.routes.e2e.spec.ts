@@ -108,3 +108,31 @@ describe('POST /v1/accounts/login and GET /v1/accounts/me', () => {
     expect((await fetch(`${api}/accounts/me`, { headers: { authorization: 'Bearer forged.token' } })).status).toBe(401);
   });
 });
+
+describe('GET /v1/accounts/me/export', () => {
+  const login = async (email: string) => {
+    const response = await post('/accounts/login', { email, password: 'a-long-password' });
+    return ((await response.json()) as { token: string }).token;
+  };
+  const exportOf = (token?: string) =>
+    fetch(`${api}/accounts/me/export`, { headers: token ? { authorization: `Bearer ${token}` } : {} });
+
+  it('answers the caller their account without a password, and an empty list of everything else they hold none of', async () => {
+    await signUp({ email: 'exporter@example.com', password: 'a-long-password', roles: ['traveller'] });
+    const response = await exportOf(await login('exporter@example.com'));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      account: { id: expect.any(String), email: 'exporter@example.com', roles: ['traveller'] },
+      bookings: [],
+      quotes: [],
+      holds: [],
+      favourites: [],
+      receipts: [],
+    });
+  });
+
+  it('answers 401 to a caller who is not signed in', async () => {
+    expect((await exportOf()).status).toBe(401);
+  });
+});

@@ -205,7 +205,8 @@ relationships:
     why: >-
       An organisation is a set of accounts and what each may do; the listings it holds are Listings' fact, kept on the
       listing. Accounts asks which listings an organisation holds through a port it owns (OrganisationListings),
-      answered from Listings' read model when the organisation is read (ADR 26).
+      answered from Listings' read model when the organisation is read (ADR 26). A traveller's export also gathers the listings they saved
+      (TravellerFavourites), asked the same way (ADR 51).
   - upstream: Accounts
     downstream: Booking
     patterns: [customer-supplier, anti-corruption-layer]
@@ -301,17 +302,16 @@ relationships:
     downstream: Accounts
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port
-    planned: true
     why: >-
-      A traveller's export gathers their bookings, and closing an account is refused while a stay is to come;
+      A traveller's export gathers their bookings, quotes and holds (TravellerBookings), and closing an account is refused while a stay is to come;
       Accounts asks Booking through ports it owns (J4 session, features 49 and 50).
   - upstream: Payments
     downstream: Accounts
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port
-    planned: true
     why: >-
-      A traveller's export gathers their receipts; Accounts asks Payments through a port it owns (feature 49).
+      A traveller's export gathers their receipts; Accounts asks Payments through a port it owns (TravellerReceipts),
+      answered from Payments' read model (ADR 51).
   - upstream: Listings
     downstream: Payments
     patterns: [customer-supplier, anti-corruption-layer]

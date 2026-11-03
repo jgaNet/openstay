@@ -58,3 +58,32 @@ export const GetMyAccountResSchema = {
   403: RefusedSchema,
   404: RefusedSchema,
 } as const;
+
+const ExportListSchema = { type: 'array', items: { type: 'object', additionalProperties: true } } as const;
+
+/** The export: the account, and what each context holds about it. The items are those the contexts' read models give (ADR 51). */
+export const ExportMyDataResSchema = {
+  200: {
+    type: 'object',
+    required: ['account', 'bookings', 'quotes', 'holds', 'favourites', 'receipts'],
+    properties: {
+      account: {
+        type: 'object',
+        required: ['id', 'email', 'roles'],
+        properties: {
+          id: { type: 'string' },
+          email: { type: 'string' },
+          roles: { type: 'array', items: { type: 'string', enum: ['traveller', 'host'] } },
+        },
+      },
+      bookings: ExportListSchema,
+      quotes: ExportListSchema,
+      holds: ExportListSchema,
+      favourites: ExportListSchema,
+      receipts: ExportListSchema,
+    },
+  },
+  401: RefusedSchema,
+  403: RefusedSchema,
+  404: RefusedSchema,
+} as const;

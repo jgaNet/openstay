@@ -3,6 +3,7 @@ import { FastifyReply, FastifyRequest } from 'fastify';
 import { Module } from '@Architecture/Application';
 
 import { SignUpCommandEvent } from '@Contexts/Accounts/Application/Commands/SignUp/SignUpCommandEvent';
+import { ExportMyDataQueryHandler } from '@Contexts/Accounts/Application/Queries/ExportMyData/ExportMyDataQueryHandler';
 import { GetMyAccountQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyAccount/GetMyAccountQueryHandler';
 import { SignInQueryHandler } from '@Contexts/Accounts/Application/Queries/SignIn/SignInQueryHandler';
 
@@ -33,6 +34,16 @@ export class FastifyAccountController {
     if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
 
     const result = await this.#module.getQuery(GetMyAccountQueryHandler).handle(undefined, req.executionContext);
+
+    if (result.isFailure())
+      return reply.code(result.error.type === 'NotFound' ? 404 : 403).send({ message: result.error.message });
+    return result.data;
+  }
+
+  async exportMyData(req: FastifyRequest, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const result = await this.#module.getQuery(ExportMyDataQueryHandler).handle({}, req.executionContext);
 
     if (result.isFailure())
       return reply.code(result.error.type === 'NotFound' ? 404 : 403).send({ message: result.error.message });

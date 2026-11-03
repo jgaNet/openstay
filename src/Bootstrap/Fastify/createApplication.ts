@@ -37,6 +37,14 @@ import { PostgresPromotionCodeUses } from '@Contexts/Pricing/Infrastructure/Post
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
 import { accountRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/accounts.routes';
 import { organisationRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/organisations.routes';
+import { BookingsOfTravellers } from '@Contexts/Accounts/Infrastructure/BookingsOfTravellers';
+import { FavouritesOfTravellers } from '@Contexts/Accounts/Infrastructure/FavouritesOfTravellers';
+import { ReceiptsOfTravellers } from '@Contexts/Accounts/Infrastructure/ReceiptsOfTravellers';
+import { PostgresBookingQueries } from '@Contexts/Booking/Infrastructure/PostgresBookingQueries';
+import { PostgresQuoteQueries } from '@Contexts/Booking/Infrastructure/PostgresQuoteQueries';
+import { PostgresHoldQueries } from '@Contexts/Booking/Infrastructure/PostgresHoldQueries';
+import { PostgresFavouriteQueries } from '@Contexts/Listings/Infrastructure/PostgresFavouriteQueries';
+import { PostgresReceiptQueries } from '@Contexts/Payments/Infrastructure/PostgresReceiptQueries';
 import { ListingsOfOrganisations } from '@Contexts/Accounts/Infrastructure/ListingsOfOrganisations';
 import { AccountsHosts } from '@Contexts/Listings/Infrastructure/AccountsHosts';
 import { AccountsCollaborators } from '@Contexts/Listings/Infrastructure/AccountsCollaborators';
@@ -128,6 +136,14 @@ export async function createApplication({
   const accounts = accountsWiring(
     database,
     new ListingsOfOrganisations(new PostgresListingQueries(database)),
+    // A traveller's export asks Booking, Listings and Payments what they hold, over their read models (ADR 51).
+    new BookingsOfTravellers(
+      new PostgresBookingQueries(database),
+      new PostgresQuoteQueries(database),
+      new PostgresHoldQueries(database),
+    ),
+    new FavouritesOfTravellers(new PostgresFavouriteQueries(database)),
+    new ReceiptsOfTravellers(new PostgresReceiptQueries(database)),
     adminEmails,
   );
   // Listings shows the discounts and the extra guest fee of a listing from Pricing's read model, which is stateless over the one database (ADR 45).

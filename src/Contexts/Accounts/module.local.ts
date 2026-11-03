@@ -16,6 +16,10 @@ import { GetOrganisationQueryHandler } from '@Contexts/Accounts/Application/Quer
 import { GetMyOrganisationsQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyOrganisations/GetMyOrganisationsQueryHandler';
 import { SignInQueryHandler } from '@Contexts/Accounts/Application/Queries/SignIn/SignInQueryHandler';
 import { IOrganisationListings } from '@Contexts/Accounts/Application/Ports/IOrganisationListings';
+import { ExportMyDataQueryHandler } from '@Contexts/Accounts/Application/Queries/ExportMyData/ExportMyDataQueryHandler';
+import { ITravellerBookings } from '@Contexts/Accounts/Application/Ports/ITravellerBookings';
+import { ITravellerFavourites } from '@Contexts/Accounts/Application/Ports/ITravellerFavourites';
+import { ITravellerReceipts } from '@Contexts/Accounts/Application/Ports/ITravellerReceipts';
 import { PostgresAccountQueries } from '@Contexts/Accounts/Infrastructure/PostgresAccountQueries';
 import { PostgresAccounts } from '@Contexts/Accounts/Infrastructure/PostgresAccounts';
 import { PostgresOrganisationQueries } from '@Contexts/Accounts/Infrastructure/PostgresOrganisationQueries';
@@ -30,11 +34,15 @@ import { Administrators } from '@Contexts/Accounts/Domain/Account/Administrators
  * is made on the first start and kept there, so the tokens issued before a restart still hold.
  * `authenticate` is what the transport calls to say who is signed in. `organisationListings` answers which
  * listings an organisation holds: the composition root gives the adapter over Listings' read model (ADR 26).
- * `administratorEmails` is ADMIN_EMAILS, the comma-separated emails of the administrators; Accounts decides who they are (ADR 41).
+ * `travellerBookings`, `travellerFavourites` and `travellerReceipts` answer what Booking, Listings and Payments hold about a traveller, for
+ * their export (ADR 51). `administratorEmails` is ADMIN_EMAILS, the comma-separated emails of the administrators; Accounts decides who they are (ADR 41).
  */
 export function accountsWiring(
   database: PostgresDatabase,
   organisationListings: IOrganisationListings,
+  travellerBookings: ITravellerBookings,
+  travellerFavourites: ITravellerFavourites,
+  travellerReceipts: ITravellerReceipts,
   administratorEmails: string,
 ) {
   const accounts = new PostgresAccounts(database);
@@ -58,6 +66,7 @@ export function accountsWiring(
     queries: [
       new GetMyAccountQueryHandler(accountQueries),
       new SignInQueryHandler(accountQueries, hasher, tokens),
+      new ExportMyDataQueryHandler(accountQueries, travellerBookings, travellerFavourites, travellerReceipts),
       new GetOrganisationQueryHandler(organisationQueries, organisationListings),
       new GetMyOrganisationsQueryHandler(organisationQueries, organisationListings),
     ],
