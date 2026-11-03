@@ -381,6 +381,7 @@ describe('a refund by the host', () => {
     expect(await attempt(app, id, host, 1001)).toBe(409);
     await hostRefund(app, id, host, 1000);
     expect(await attempt(app, id, host, 1)).toBe(409);
+    await until(() => refundAsks(provider).length === 2);
     expect(askedAmounts(provider).sort((a, b) => a - b)).toEqual([1000, total - 1000].sort((a, b) => a - b));
   });
 
