@@ -42,6 +42,8 @@ why, what it costs, and when to revisit it.
 | [36](0036-a-host-refunds-part-of-a-paid-booking-and-payments-asks-listings-who-may.md) | A host refunds part of a paid booking, never more than was paid: the payment holds its refunds, and Payments asks Listings who may, through a port it owns |
 | [37](0037-a-host-is-paid-once-per-booking-when-the-stay-begins-and-the-account-is-enabled.md) | A host is paid once per booking, when the stay has begun and the host's account is enabled: the payment carries the host and the first night, and the payout is opened once per booking and asked under a key per booking |
 | [38](0038-a-failed-payout-gives-way-to-a-new-one-and-a-booking-has-one-live-payout.md) | A failed payout reads `failed` and gives way to a new one under the next key; a booking has one live payout at a time, and a disabled account holds what is due (amends 37) |
+| [39](0039-a-host-reads-a-ledger-the-provider-confirmed-line-by-line.md) | A host reads a statement of the money the provider confirmed, one line per fact, and the balance up to the range's end |
+| [40](0040-a-host-declares-a-payment-paid-directly-and-it-is-never-verified.md) | A host declares a payment paid directly: a state of the payment that is never verified, that the provider never moves, that stops the lapse and gives no payout |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

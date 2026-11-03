@@ -18,6 +18,7 @@ export class PaymentsOfBookings implements IPaymentStatus {
       amount: payment.amount,
       fee: payment.fee,
       refunded: payment.refunded,
+      verified: payment.verified,
     };
     const withRefund = payment.refund === undefined ? view : { ...view, refund: payment.refund };
     const withAction = payment.actionUrl === undefined ? withRefund : { ...withRefund, actionUrl: payment.actionUrl };

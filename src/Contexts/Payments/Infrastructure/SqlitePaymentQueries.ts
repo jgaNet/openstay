@@ -51,6 +51,8 @@ export class SqlitePaymentQueries implements IPaymentQueries {
       amount: row.amount,
       fee: row.fee,
       refunded,
+      // Only the provider's word verifies a payment: a payment declared directly is not (ADR 40).
+      verified: row.status === 'paid',
     };
     const withDueBy = row.due_by === null ? view : { ...view, dueBy: row.due_by };
     // The refund a cancellation or a lapse owes is the one a booking shows; a refund a host gave is not (ADR 35, ADR 36).

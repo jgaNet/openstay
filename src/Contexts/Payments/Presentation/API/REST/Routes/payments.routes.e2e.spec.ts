@@ -173,7 +173,14 @@ describe('Paying a booking', () => {
 
     const due = await until(bookingId, traveller, booking => booking.payment !== null);
     expect(due.status).toBe('confirmed');
-    expect(due.payment).toEqual({ status: 'due', amount: due.total, fee: 0, dueBy: expect.any(String), refunded: 0 });
+    expect(due.payment).toEqual({
+      status: 'due',
+      amount: due.total,
+      fee: 0,
+      dueBy: expect.any(String),
+      refunded: 0,
+      verified: false,
+    });
     expect(due.total).toBeGreaterThan(0);
 
     expect((await command('POST', `/bookings/${bookingId}/pay`, undefined, someoneElse)).status).not.toBe('SUCCESS');
@@ -196,6 +203,7 @@ describe('Paying a booking', () => {
       fee: 0,
       dueBy: expect.any(String),
       refunded: 0,
+      verified: false,
     });
 
     const moved = await command(
@@ -222,6 +230,7 @@ describe('Paying a booking', () => {
       fee: 360,
       dueBy: expect.any(String),
       refunded: 0,
+      verified: true,
     });
 
     expect(
@@ -238,6 +247,7 @@ describe('Paying a booking', () => {
       fee: 360,
       dueBy: expect.any(String),
       refunded: 0,
+      verified: true,
     });
 
     expect((await command('POST', `/bookings/${bookingId}/pay`, undefined, traveller)).status).not.toBe('SUCCESS');
@@ -314,6 +324,7 @@ describe('Paying a booking', () => {
       fee: 0,
       dueBy: expect.any(String),
       refunded: 0,
+      verified: false,
     });
 
     expect(
@@ -338,6 +349,7 @@ describe('Paying a booking', () => {
       actionUrl: 'https://bank.test/act/pay_4',
       dueBy: expect.any(String),
       refunded: 0,
+      verified: false,
     });
 
     const again = (await command('POST', `/bookings/${bookingId}/pay`, undefined, traveller)).result!;
@@ -370,6 +382,7 @@ describe('Paying a booking', () => {
       fee: 300,
       dueBy: expect.any(String),
       refunded: 0,
+      verified: true,
     });
   });
 
@@ -383,7 +396,14 @@ describe('Paying a booking', () => {
 
     expect((await command('POST', `/bookings/${bookingId}/accept`, undefined, host)).status).toBe('SUCCESS');
     const due = await until(bookingId, traveller, booking => booking.payment !== null);
-    expect(due.payment).toEqual({ status: 'due', amount: due.total, fee: 0, dueBy: expect.any(String), refunded: 0 });
+    expect(due.payment).toEqual({
+      status: 'due',
+      amount: due.total,
+      fee: 0,
+      dueBy: expect.any(String),
+      refunded: 0,
+      verified: false,
+    });
   });
 
   it('owes the new total of a moved booking while its payment is still due', async () => {
@@ -409,6 +429,7 @@ describe('Paying a booking', () => {
       fee: 0,
       dueBy: expect.any(String),
       refunded: 0,
+      verified: false,
     });
   });
 });
@@ -465,6 +486,7 @@ describe('Webhooks, as they come', () => {
       fee: 0,
       dueBy: expect.any(String),
       refunded: 0,
+      verified: false,
     });
     expect((await command('POST', `/bookings/${bookingId}/pay`, undefined, traveller)).result).toEqual(next);
   });
@@ -488,6 +510,7 @@ describe('Webhooks, as they come', () => {
       fee: 360,
       dueBy: expect.any(String),
       refunded: 0,
+      verified: true,
     });
   });
 
@@ -526,7 +549,14 @@ describe('Webhooks, as they come', () => {
     ).toBe(200);
 
     const after = await readBooking(bookingId, traveller);
-    expect(after.payment).toEqual({ status: 'paid', amount: total, fee: 300, dueBy: expect.any(String), refunded: 0 });
+    expect(after.payment).toEqual({
+      status: 'paid',
+      amount: total,
+      fee: 300,
+      dueBy: expect.any(String),
+      refunded: 0,
+      verified: true,
+    });
     expect(after.status).toBe('confirmed');
   });
 
@@ -556,6 +586,7 @@ describe('Webhooks, as they come', () => {
       fee: 0,
       dueBy: expect.any(String),
       refunded: 0,
+      verified: false,
     });
   });
 
@@ -582,6 +613,7 @@ describe('Webhooks, as they come', () => {
       fee: 0,
       dueBy: expect.any(String),
       refunded: 0,
+      verified: false,
     });
   });
 });

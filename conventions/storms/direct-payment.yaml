@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: direct-payment
 intent: A host declares a booking paid directly; it is never shown as verified.
-done: false
+done: true
 hotSpots:
 - question: Where?
   decision: 'A state of the Payment: declared, never verified, and no payout.'

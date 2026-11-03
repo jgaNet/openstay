@@ -13,6 +13,21 @@ export const PayBookingResSchema = {
   },
 } as const;
 
+/** Accepted at once: the declaration has no result of its own; a refusal is the operation's error (ADR 40). */
+export const DeclarePaidResSchema = {
+  202: {
+    description: 'Accepted: a refusal is the operation error at GET /v1/operations/{operationId}',
+    type: 'object',
+    required: ['operationId'],
+    properties: { operationId: { type: 'string' } },
+  },
+  401: {
+    type: 'object',
+    required: ['message'],
+    properties: { message: { type: 'string' } },
+  },
+} as const;
+
 /** The body of a host's refund: an amount in cents and a reason. What they may be is the domain's to refuse (ADR 36). */
 export const RefundBookingBodySchema = {
   type: 'object',

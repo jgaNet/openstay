@@ -122,13 +122,17 @@ export const BookingSchema = {
     expiresAt: { type: 'string', description: 'Only a request waiting for its host has one' },
     payment: {
       type: ['object', 'null'],
-      required: ['status', 'amount', 'fee'],
+      required: ['status', 'amount', 'fee', 'verified'],
       properties: {
         status: {
           type: 'string',
-          enum: ['due', 'pending', 'requires_action', 'paid'],
+          enum: ['due', 'pending', 'requires_action', 'paid', 'declared'],
           description:
-            'Due until paid; pending while a payment is under way; requires_action while the traveller must act at the bank',
+            'Due until paid; pending while a payment is under way; requires_action while the traveller must act at the bank; declared when the host says it was paid directly, outside OpenStay',
+        },
+        verified: {
+          type: 'boolean',
+          description: 'True only when the provider said the payment succeeded; a declared payment is never verified',
         },
         amount: { type: 'number', description: 'What the booking owes, in cents' },
         fee: { type: 'number', description: "The provider's fee for the payment, in cents; 0 until it is paid" },

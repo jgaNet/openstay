@@ -37,6 +37,17 @@ export class PaymentAlreadyPaid extends Exception {
   }
 }
 
+/** The host declared the booking paid directly: the provider is not asked for a payment of it, and it is not paid through OpenStay (ADR 40). */
+export class PaymentDeclaredDirectly extends Exception {
+  constructor() {
+    super({
+      service: 'Payments',
+      type: 'PaymentDeclaredDirectly',
+      message: 'The host declared this booking paid directly, so it is not paid through OpenStay',
+    });
+  }
+}
+
 /** The booking lapsed: it can no longer be paid, and a payment that succeeds for it is refunded instead (ADR 34). */
 export class PaymentBookingLapsed extends Exception {
   constructor() {

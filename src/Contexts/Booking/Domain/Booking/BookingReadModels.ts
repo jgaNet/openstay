@@ -102,7 +102,7 @@ export interface BookingHistoryView {
  * page the traveller acts on, present only while the payment requires their action.
  */
 export interface PaymentStatusView {
-  status: 'due' | 'pending' | 'requires_action' | 'paid';
+  status: 'due' | 'pending' | 'requires_action' | 'paid' | 'declared';
   amount: number;
   fee: number;
   actionUrl?: string;
@@ -112,4 +112,6 @@ export interface PaymentStatusView {
   refunded: number;
   /** The refund Payments owes for the payment, when one is: its amount and where it is. Read for the booking's `refund`, not shown here. */
   refund?: { amount: number; status: RefundStatus };
+  /** True only when the provider said the payment succeeded: a payment the host declared paid directly is never verified (ADR 40). */
+  verified: boolean;
 }

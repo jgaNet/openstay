@@ -4,14 +4,15 @@ import { FastifyInstance } from 'fastify';
 import { FastifyPaymentController } from '@Contexts/Payments/Presentation/API/REST/Controllers/FastifyPaymentController';
 import {
   BookingRefundsResSchema,
+  DeclarePaidResSchema,
   PayBookingResSchema,
   RefundBookingBodySchema,
   RefundBookingResSchema,
 } from '@Contexts/Payments/Presentation/API/REST/Routes/payments.routes.schema';
 
 /**
- * Mounted at the root, with full paths (ADR 16): the traveller of a booking pays it, at the provider (ADR 32); a host refunds part of
- * it and every party that reads it reads its refunds (ADR 36).
+ * Mounted at the root, with full paths (ADR 16): the traveller of a booking pays it, at the provider (ADR 32); a host declares it paid
+ * directly, outside OpenStay (ADR 40); a host refunds part of it and every party that reads it reads its refunds (ADR 36).
  */
 export const paymentRoutes = function (
   fastify: FastifyInstance,
@@ -24,6 +25,11 @@ export const paymentRoutes = function (
     '/bookings/:id/pay',
     { schema: { tags: ['payments'], response: PayBookingResSchema } },
     controller.pay.bind(controller),
+  );
+  fastify.post(
+    '/bookings/:id/declare-paid',
+    { schema: { tags: ['payments'], response: DeclarePaidResSchema } },
+    controller.declarePaid.bind(controller),
   );
   fastify.post(
     '/bookings/:id/refunds',

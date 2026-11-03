@@ -243,7 +243,8 @@ relationships:
     mechanism: integration-event
     why: >-
       A booking that is paid no longer lapses: Booking keeps "paid" as a fact of its own, from Payments' public word
-      (BookingPaid), so that the lapse stays Booking's rule; the booking's status does not change (ADR 32, J4 session, U2).
+      (BookingPaid, or BookingDeclaredPaid when a host declares it paid directly, ADR 40), so that the lapse stays Booking's
+      rule; the booking's status does not change (ADR 32, J4 session, U2).
   - upstream: Payments
     downstream: Booking
     patterns: [customer-supplier, anti-corruption-layer]

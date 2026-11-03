@@ -3,6 +3,7 @@ import { IResult } from '@Architecture/Domain';
 import { FastifyReply, FastifyRequest } from 'fastify';
 
 import { GetBookingRefundsQueryHandler } from '@Contexts/Payments/Application/Queries/GetBookingRefunds/GetBookingRefundsQueryHandler';
+import { DeclarePaidDirectlyCommandEvent } from '@Contexts/Payments/Application/Commands/DeclarePaidDirectly/DeclarePaidDirectlyCommandEvent';
 import { PayBookingCommandEvent } from '@Contexts/Payments/Application/Commands/PayBooking/PayBookingCommandEvent';
 import { RefundBookingCommandEvent } from '@Contexts/Payments/Application/Commands/RefundBooking/RefundBookingCommandEvent';
 
@@ -23,6 +24,19 @@ export class FastifyPaymentController {
 
     const operation = req.executionContext.eventBus.publish(
       PayBookingCommandEvent.set({ bookingId: req.params.id }),
+      req.executionContext,
+    );
+    return reply.code(202).send({ operationId: operation.id });
+  }
+
+  /**
+   * Accepted at once. Whether the caller may declare the booking paid is the domain's to decide when the operation runs (ADR 40).
+   */
+  async declarePaid(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const operation = req.executionContext.eventBus.publish(
+      DeclarePaidDirectlyCommandEvent.set({ bookingId: req.params.id }),
       req.executionContext,
     );
     return reply.code(202).send({ operationId: operation.id });

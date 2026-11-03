@@ -1,6 +1,7 @@
 import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 
 import {
+  PaymentDeclaredEvent,
   PaymentDueEvent,
   PaymentFailedEvent,
   PaymentRequiresActionEvent,
@@ -19,6 +20,7 @@ import {
   InvalidRefundReason,
   NotTheTraveller,
   PaymentAlreadyPaid,
+  PaymentBookingLapsed,
   PaymentNotDue,
   PaymentNotPaid,
   RefundExceedsPaid,
@@ -493,6 +495,28 @@ export class Payment extends AggregateRoot {
     this.#actionUrl = null;
     this.#attempt += 1;
     this.record(PaymentFailedEvent.set({ paymentId: this._id.value, bookingId: this.#bookingId, reason }));
+  }
+
+  /**
+   * The host says the booking was paid directly, outside OpenStay (ADR 40). Only a due payment is declared: one under way, paid or
+   * lapsed is refused, and one already declared is nothing new. A declared payment is never verified, and the provider never moves it.
+   * Records `PaymentDeclared`.
+   */
+  declarePaid(): IResult<undefined> {
+    if (this.#status === 'declared') return Result.ok();
+    if (this.#status === 'paid') return Result.fail(new PaymentAlreadyPaid());
+    if (this.#lapsed) return Result.fail(new PaymentBookingLapsed());
+    if (this.#status !== 'due') return Result.fail(new PaymentNotDue());
+
+    this.#status = 'declared';
+    this.record(
+      PaymentDeclaredEvent.set({
+        paymentId: this._id.value,
+        bookingId: this.#bookingId,
+        amount: this.#amount,
+      }),
+    );
+    return Result.ok();
   }
 
   /**

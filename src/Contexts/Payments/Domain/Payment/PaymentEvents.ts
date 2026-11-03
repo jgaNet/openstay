@@ -27,6 +27,16 @@ export class PaymentRequiresActionEvent extends DomainEvent<{
   actionUrl: string;
 }> {}
 
+/**
+ * A host declared the booking's payment made directly, outside OpenStay (ADR 40). Payments does not verify it: the payment is
+ * `declared`, and the booking is marked paid for the lapse only.
+ */
+export class PaymentDeclaredEvent extends DomainEvent<{
+  paymentId: string;
+  bookingId: string;
+  amount: number;
+}> {}
+
 /** The provider said the payment failed: it is due again, and the traveller may pay again, with a new payment. */
 export class PaymentFailedEvent extends DomainEvent<{ paymentId: string; bookingId: string; reason: string }> {}
 

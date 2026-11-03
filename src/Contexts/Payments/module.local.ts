@@ -11,6 +11,8 @@ import { OpenPayoutAccountCommandEvent } from '@Contexts/Payments/Application/Co
 import { RequestOwedPayoutsCommandEvent } from '@Contexts/Payments/Application/Commands/RequestOwedPayouts/RequestOwedPayoutsCommandEvent';
 import { RequestOwedPayoutsCommandHandler } from '@Contexts/Payments/Application/Commands/RequestOwedPayouts/RequestOwedPayoutsCommandHandler';
 import { OpenPayoutAccountCommandHandler } from '@Contexts/Payments/Application/Commands/OpenPayoutAccount/OpenPayoutAccountCommandHandler';
+import { DeclarePaidDirectlyCommandEvent } from '@Contexts/Payments/Application/Commands/DeclarePaidDirectly/DeclarePaidDirectlyCommandEvent';
+import { DeclarePaidDirectlyCommandHandler } from '@Contexts/Payments/Application/Commands/DeclarePaidDirectly/DeclarePaidDirectlyCommandHandler';
 import { PayBookingCommandEvent } from '@Contexts/Payments/Application/Commands/PayBooking/PayBookingCommandEvent';
 import { PayBookingCommandHandler } from '@Contexts/Payments/Application/Commands/PayBooking/PayBookingCommandHandler';
 import { RefundBookingCommandEvent } from '@Contexts/Payments/Application/Commands/RefundBooking/RefundBookingCommandEvent';
@@ -22,6 +24,7 @@ import { BookingLapsedIntegrationEventHandler } from '@Contexts/Payments/Applica
 import { BookingCancelledIntegrationEventHandler } from '@Contexts/Payments/Application/Events/BookingCancelledIntegrationEventHandler';
 import { BookingConfirmedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/BookingConfirmedIntegrationEventHandler';
 import { BookingDatesChangedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/BookingDatesChangedIntegrationEventHandler';
+import { PaymentDeclaredHandler } from '@Contexts/Payments/Application/Events/PaymentDeclaredHandler';
 import { PaymentSucceededHandler } from '@Contexts/Payments/Application/Events/PaymentSucceededHandler';
 import { GetBookingRefundsQueryHandler } from '@Contexts/Payments/Application/Queries/GetBookingRefunds/GetBookingRefundsQueryHandler';
 import { GetMyPayoutsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyPayouts/GetMyPayoutsQueryHandler';
@@ -32,7 +35,7 @@ import { IListingActors } from '@Contexts/Payments/Application/Ports/IListingAct
 import { IPaymentProvider } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
 import { IStatementLedger } from '@Contexts/Payments/Application/Ports/IStatementLedger';
 import { IWebhookSignatures } from '@Contexts/Payments/Application/Ports/IWebhookSignatures';
-import { PaymentSucceededEvent } from '@Contexts/Payments/Domain/Payment/PaymentEvents';
+import { PaymentDeclaredEvent, PaymentSucceededEvent } from '@Contexts/Payments/Domain/Payment/PaymentEvents';
 import { HmacWebhookSignatures } from '@Contexts/Payments/Infrastructure/HmacWebhookSignatures';
 import { SqliteProviderEvents } from '@Contexts/Payments/Infrastructure/SqliteProviderEvents';
 import { SqlitePayoutAccountQueries } from '@Contexts/Payments/Infrastructure/SqlitePayoutAccountQueries';
@@ -99,6 +102,10 @@ export function paymentsWiring(
         handlers: [new PayBookingCommandHandler(payments, provider)],
       },
       {
+        event: DeclarePaidDirectlyCommandEvent,
+        handlers: [new DeclarePaidDirectlyCommandHandler(payments, listingActors)],
+      },
+      {
         event: RequestOwedRefundsCommandEvent,
         handlers: [new RequestOwedRefundsCommandHandler(payments, provider)],
       },
@@ -115,6 +122,10 @@ export function paymentsWiring(
       {
         event: PaymentSucceededEvent,
         handlers: [new PaymentSucceededHandler()],
+      },
+      {
+        event: PaymentDeclaredEvent,
+        handlers: [new PaymentDeclaredHandler()],
       },
     ],
     integrationEvents: [

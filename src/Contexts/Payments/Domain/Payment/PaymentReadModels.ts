@@ -1,8 +1,9 @@
 /**
  * Where a booking's payment is: `due` until it is paid, `pending` while a payment is under way at the provider, `requires_action`
- * while the traveller must act at the bank (strong authentication), `paid` once it is.
+ * while the traveller must act at the bank (strong authentication), `paid` once the provider says it is. `declared` is a payment the
+ * host says was paid directly, outside OpenStay: it is never verified, and the provider never moves it (ADR 40).
  */
-export type PaymentStatus = 'due' | 'pending' | 'requires_action' | 'paid';
+export type PaymentStatus = 'due' | 'pending' | 'requires_action' | 'paid' | 'declared';
 
 /**
  * Where a refund of a payment is: `owed` until it is asked of the provider, `pending` while the provider refunds it, `refunded`
@@ -28,6 +29,8 @@ export interface PaymentView {
   refunded: number;
   /** The refund owed for the payment, when one is: its amount, and where it is (ADR 35). */
   refund?: { amount: number; status: RefundStatus };
+  /** True only when the provider said the payment succeeded: a payment declared directly is never verified (ADR 40). */
+  verified: boolean;
 }
 
 /**

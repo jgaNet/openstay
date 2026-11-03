@@ -50,7 +50,11 @@ import { BookingPaidIntegrationEventHandler } from '@Contexts/Booking/Applicatio
 import { BookingLapsedHandler } from '@Contexts/Booking/Application/Events/BookingLapsedHandler';
 import { LapseUnpaidBookingsCommandEvent } from '@Contexts/Booking/Application/Commands/LapseUnpaidBookings/LapseUnpaidBookingsCommandEvent';
 import { LapseUnpaidBookingsCommandHandler } from '@Contexts/Booking/Application/Commands/LapseUnpaidBookings/LapseUnpaidBookingsCommandHandler';
-import { BookingPaidIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/PaymentIntegrationEvents';
+import {
+  BookingDeclaredPaidIntegrationEvent,
+  BookingPaidIntegrationEvent,
+} from '@SharedKernel/Application/IntegrationEvents/PaymentIntegrationEvents';
+import { BookingDeclaredPaidIntegrationEventHandler } from '@Contexts/Booking/Application/Events/BookingDeclaredPaidIntegrationEventHandler';
 import { IPaymentStatus } from '@Contexts/Booking/Application/Ports/IPaymentStatus';
 import { GetBookingQueryHandler } from '@Contexts/Booking/Application/Queries/GetBooking/GetBookingQueryHandler';
 import { GetBookingHistoryQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingHistory/GetBookingHistoryQueryHandler';
@@ -223,6 +227,10 @@ export function bookingWiring(
       {
         event: BookingPaidIntegrationEvent,
         handlers: [new BookingPaidIntegrationEventHandler(bookings)],
+      },
+      {
+        event: BookingDeclaredPaidIntegrationEvent,
+        handlers: [new BookingDeclaredPaidIntegrationEventHandler(bookings)],
       },
     ],
     queries: [
