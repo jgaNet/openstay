@@ -3,6 +3,7 @@ import Fastify, { FastifyInstance } from 'fastify';
 import { AccountStore } from './accounts/account-store';
 import { parseAdminEmails } from './accounts/administrators';
 import { registerAccountRoutes } from './accounts/accounts.routes';
+import { registerTravellerExportRoutes } from './accounts/traveller-export.routes';
 import { BookingStore } from './bookings/booking-store';
 import { registerBookingRoutes } from './bookings/bookings.routes';
 import { openDatabase } from './database';
@@ -190,6 +191,7 @@ export async function createApplication({
   await server.register(
     async api => {
       registerAccountRoutes(api, accounts);
+      registerTravellerExportRoutes(api, accounts, bookings, payments, quotes, holds, favourites, receipts);
       registerListingRoutes(api, listings, accounts, organisations);
       registerPromotionCodeRoutes(api, promotionCodes, listings, accounts, organisations);
       registerQuoteRoutes(api, quotes, listings, promotionCodes, accounts, quoteTtlSeconds);
