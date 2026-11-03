@@ -67,6 +67,7 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
       stay: stay.data,
       nightsFree: calendar.givesEveryNight(stay.data.nightList, at),
       prices: priced.data.lines,
+      nightlyPrices: priced.data.nightlyPrices,
       ttlSeconds: this.quoteTtlSeconds,
       at,
     });
@@ -78,6 +79,7 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
       checkIn: stay.data.checkIn,
       checkOut: stay.data.checkOut,
       lines: quote.data.lines,
+      nightlyPrices: quote.data.nightlyPrices,
       paymentStarted: payment !== null && payment.status !== 'due',
       at,
     });

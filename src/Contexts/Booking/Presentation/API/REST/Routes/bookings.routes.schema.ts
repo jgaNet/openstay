@@ -1,3 +1,5 @@
+import { NightlyPriceSchema } from './quotes.routes.schema';
+
 /** The body is checked for its shape only: a quote id missing or not text is a 400. Whether the quote can be booked is the domain's. */
 export const BookStayBodySchema = {
   type: 'object',
@@ -101,6 +103,7 @@ export const BookingSchema = {
     'checkOut',
     'guests',
     'lines',
+    'nightlyPrices',
     'total',
     'cancellationPolicy',
     'houseRules',
@@ -115,6 +118,11 @@ export const BookingSchema = {
     checkOut: { type: 'string' },
     guests: { type: 'number' },
     lines: { type: 'array', items: LineSchema },
+    nightlyPrices: {
+      type: 'array',
+      items: NightlyPriceSchema,
+      description: 'The price of each night, in date order, before any discount: they add up to the nights line',
+    },
     total: { type: 'number' },
     cancellationPolicy: { type: 'string' },
     houseRules: HouseRulesSchema,
@@ -230,6 +238,7 @@ const ConditionsVersionSchema = {
     'checkOut',
     'guests',
     'lines',
+    'nightlyPrices',
     'total',
     'cancellationPolicy',
     'houseRules',
@@ -248,6 +257,7 @@ const ConditionsVersionSchema = {
     checkOut: { type: 'string' },
     guests: { type: 'number' },
     lines: { type: 'array', items: LineSchema },
+    nightlyPrices: { type: 'array', items: NightlyPriceSchema },
     total: { type: 'number' },
     cancellationPolicy: { type: 'string' },
     houseRules: HouseRulesSchema,

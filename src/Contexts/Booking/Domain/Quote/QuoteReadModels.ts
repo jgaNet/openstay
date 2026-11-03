@@ -9,6 +9,17 @@ export interface QuoteLine {
 }
 
 /**
+ * The price of one night of a stay as the quote priced it, before any discount: a season's price for it, or the listing's nightly
+ * price. The nights of a quote add up to its nights line; a quote keeps them as they were given, like its lines.
+ */
+export interface QuoteNight {
+  /** The night, YYYY-MM-DD. */
+  date: string;
+  /** The price of the night, in cents. */
+  price: number;
+}
+
+/**
  * The house rules of a listing as a quote or a booking keeps them: whether pets, smoking and events are allowed, and the
  * times guests may arrive from and must leave before, as HH:MM. Copied as they were when the quote was given.
  */
@@ -31,6 +42,8 @@ export interface QuoteView {
   guests: number;
   nights: number;
   lines: QuoteLine[];
+  /** The price of each night of the stay, in date order, before any discount: they add up to the nights line. */
+  nightlyPrices: QuoteNight[];
   total: number;
   cancellationPolicy: string;
   /** The house rules the listing showed when the quote was given. */

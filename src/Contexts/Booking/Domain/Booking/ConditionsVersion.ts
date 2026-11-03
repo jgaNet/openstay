@@ -1,4 +1,4 @@
-import { HouseRules, QuoteLine } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
+import { HouseRules, QuoteLine, QuoteNight } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
 
 /** One version of a booking's conditions as it is stored: the dates, guests, lines, policy and house rules it was under. */
 export interface ConditionsVersionSnapshot {
@@ -12,6 +12,8 @@ export interface ConditionsVersionSnapshot {
   checkOut: string;
   guests: number;
   lines: QuoteLine[];
+  /** The price of each night of the stay under this version, before any discount: they add up to its nights line. */
+  nightlyPrices: QuoteNight[];
   cancellationPolicy: string;
   houseRules: HouseRules;
 }
@@ -27,6 +29,7 @@ export class ConditionsVersion {
     this.#snapshot = {
       ...snapshot,
       lines: snapshot.lines.map(line => ({ ...line })),
+      nightlyPrices: snapshot.nightlyPrices.map(night => ({ ...night })),
       houseRules: { ...snapshot.houseRules },
     };
   }
@@ -39,6 +42,7 @@ export class ConditionsVersion {
     return {
       ...this.#snapshot,
       lines: this.#snapshot.lines.map(line => ({ ...line })),
+      nightlyPrices: this.#snapshot.nightlyPrices.map(night => ({ ...night })),
       houseRules: { ...this.#snapshot.houseRules },
     };
   }

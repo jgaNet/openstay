@@ -2,7 +2,7 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 
 import { DAY_MS, parseDay } from '@Contexts/Booking/Domain/Night';
 import { IQuoteQueries } from '@Contexts/Booking/Domain/Quote/Ports/IQuoteQueries';
-import { HouseRules, QuoteLine, QuoteView, totalOf } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
+import { HouseRules, QuoteLine, QuoteNight, QuoteView, totalOf } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
 
 import { QuoteRow } from './PostgresQuotes';
 
@@ -41,6 +41,7 @@ function toView(row: QuoteRow): QuoteView {
     guests: row.guests,
     nights: (to.getTime() - from.getTime()) / DAY_MS,
     lines,
+    nightlyPrices: JSON.parse(row.nightly_prices_json) as QuoteNight[],
     total: totalOf(lines),
     cancellationPolicy: row.cancellation_policy,
     houseRules: JSON.parse(row.house_rules_json) as HouseRules,

@@ -62,6 +62,7 @@ export class FastifyQuoteController {
       guests: quote.guests,
       nights: quote.nights,
       lines: quote.lines,
+      nightlyPrices: quote.nightlyPrices,
       total: quote.total,
       cancellationPolicy: quote.cancellationPolicy,
       houseRules: quote.houseRules,

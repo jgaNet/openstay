@@ -1,4 +1,4 @@
-import { HouseRules, QuoteLine } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
+import { HouseRules, QuoteLine, QuoteNight } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
 
 /**
  * Where a booking is. `requested` is a request waiting for its host; `confirmed` is a stay that is kept; `declined` is a
@@ -37,6 +37,8 @@ export interface BookingView {
   checkOut: string;
   guests: number;
   lines: QuoteLine[];
+  /** The price of each night of the stay before any discount, as the quote showed them: they add up to the nights line. */
+  nightlyPrices: QuoteNight[];
   total: number;
   cancellationPolicy: string;
   /** The house rules the quote showed, as they were accepted. */
@@ -73,6 +75,7 @@ export interface ConditionsVersionView {
   checkOut: string;
   guests: number;
   lines: QuoteLine[];
+  nightlyPrices: QuoteNight[];
   total: number;
   cancellationPolicy: string;
   houseRules: HouseRules;

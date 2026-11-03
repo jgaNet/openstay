@@ -1,6 +1,6 @@
 import { IResult } from '@Architecture/Domain';
 
-import { QuoteLine } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
+import { QuoteLine, QuoteNight } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
 
 /** A stay as a price is asked for it: its check-in, its check-out (not included) and its guests. */
 export interface PricedStay {
@@ -9,9 +9,13 @@ export interface PricedStay {
   guests: number;
 }
 
-/** What a stay costs as Pricing states it: its lines, and the promotion code (in capitals) when that code's discount is the one applied (ADR 47). */
+/**
+ * What a stay costs as Pricing states it: its lines, the price of each of its nights before any discount (the nights line is their
+ * sum), and the promotion code (in capitals) when that code's discount is the one applied (ADR 47).
+ */
 export interface PricedLines {
   lines: QuoteLine[];
+  nightlyPrices: QuoteNight[];
   promotionCode: string | null;
 }
 

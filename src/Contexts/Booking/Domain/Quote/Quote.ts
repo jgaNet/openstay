@@ -12,7 +12,7 @@ import {
   StayShorterThanListingTakes,
   TooManyGuests,
 } from './QuoteExceptions';
-import { HouseRules, QuoteLine } from './QuoteReadModels';
+import { HouseRules, QuoteLine, QuoteNight } from './QuoteReadModels';
 import { QuoteStay } from './QuoteStay';
 import { ArrivalDaysTerms, staysOnArrivalDays } from './ArrivalDays';
 import { BookingWindowTerms, stayWithinWindow } from './BookingWindow';
@@ -50,6 +50,7 @@ export interface QuoteSnapshot {
   cancellationPolicy: string;
   houseRules: HouseRules;
   lines: QuoteLine[];
+  nightlyPrices: QuoteNight[];
   validUntil: string;
   /** The promotion code (in capitals) whose discount the quote applied, or `null` (ADR 47). */
   code: string | null;
@@ -103,6 +104,7 @@ export class Quote extends AggregateRoot {
   readonly #cancellationPolicy: string;
   readonly #houseRules: HouseRules;
   readonly #lines: QuoteLine[];
+  readonly #nightlyPrices: QuoteNight[];
   readonly #validUntil: Date;
   readonly #code: string | null;
 
@@ -114,6 +116,7 @@ export class Quote extends AggregateRoot {
     cancellationPolicy: string,
     houseRules: HouseRules,
     lines: QuoteLine[],
+    nightlyPrices: QuoteNight[],
     validUntil: Date,
     code: string | null,
     version: number,
@@ -125,6 +128,7 @@ export class Quote extends AggregateRoot {
     this.#cancellationPolicy = cancellationPolicy;
     this.#houseRules = houseRules;
     this.#lines = lines;
+    this.#nightlyPrices = nightlyPrices;
     this.#validUntil = validUntil;
     this.#code = code;
   }
@@ -140,6 +144,7 @@ export class Quote extends AggregateRoot {
     stay,
     nightsFree,
     prices,
+    nightlyPrices,
     promotionCode = null,
     ttlSeconds,
     at = new Date(),
@@ -150,6 +155,8 @@ export class Quote extends AggregateRoot {
     nightsFree: boolean;
     /** The lines Pricing states for the stay: its nights, the discount that applies and the extra guests (ADR 45). */
     prices: QuoteLine[];
+    /** The price of each night of the stay before any discount, as Pricing states it: they add up to the nights line of `prices`. */
+    nightlyPrices: QuoteNight[];
     /** The promotion code whose discount the quote applied, in capitals, or `null` (ADR 47). */
     promotionCode?: string | null;
     ttlSeconds: number;
@@ -174,6 +181,7 @@ export class Quote extends AggregateRoot {
       listing.cancellationPolicy,
       { ...listing.houseRules },
       lines,
+      nightlyPrices.map(night => ({ ...night })),
       new Date(at.getTime() + ttlSeconds * 1000),
       promotionCode,
       0,
@@ -197,6 +205,7 @@ export class Quote extends AggregateRoot {
       snapshot.cancellationPolicy,
       { ...snapshot.houseRules },
       snapshot.lines.map(line => ({ ...line })),
+      snapshot.nightlyPrices.map(night => ({ ...night })),
       new Date(snapshot.validUntil),
       snapshot.code,
       snapshot.version,
@@ -217,6 +226,11 @@ export class Quote extends AggregateRoot {
 
   get lines(): QuoteLine[] {
     return this.#lines.map(line => ({ ...line }));
+  }
+
+  /** The price of each night of the stay before any discount, in date order: they add up to the nights line. */
+  get nightlyPrices(): QuoteNight[] {
+    return this.#nightlyPrices.map(night => ({ ...night }));
   }
 
   get cancellationPolicy(): string {
@@ -248,6 +262,7 @@ export class Quote extends AggregateRoot {
       cancellationPolicy: this.#cancellationPolicy,
       houseRules: this.houseRules,
       lines: this.lines,
+      nightlyPrices: this.nightlyPrices,
       validUntil: this.#validUntil.toISOString(),
       code: this.#code,
       version: this.version,

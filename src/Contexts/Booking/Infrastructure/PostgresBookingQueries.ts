@@ -9,7 +9,7 @@ import {
   BookingView,
 } from '@Contexts/Booking/Domain/Booking/BookingReadModels';
 import { IBookingQueries } from '@Contexts/Booking/Domain/Booking/Ports/IBookingQueries';
-import { HouseRules, QuoteLine, totalOf } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
+import { HouseRules, QuoteLine, QuoteNight, totalOf } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
 
 import { BookingRow, conditionsOf } from './PostgresBookings';
 
@@ -105,6 +105,7 @@ function toView(row: BookingRow, at: Date = new Date()): BookingView {
     checkOut: row.check_out,
     guests: row.guests,
     lines,
+    nightlyPrices: JSON.parse(row.nightly_prices_json) as QuoteNight[],
     total: totalOf(lines),
     cancellationPolicy: row.cancellation_policy,
     houseRules: JSON.parse(row.house_rules_json) as HouseRules,

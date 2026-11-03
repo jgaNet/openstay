@@ -49,6 +49,7 @@ const quote = (): Quote =>
     stay: QuoteStay.create({ checkIn: '2027-03-02', checkOut: '2027-03-05', guests: 2 }).data as QuoteStay,
     nightsFree: true,
     prices: [{ label: 'Nights', for: 'host', amount: 30000 }],
+    nightlyPrices: [{ date: '2027-03-10', price: 30000 }],
     ttlSeconds: 1800,
     at: quotedAt,
   }).data as Quote;
@@ -268,6 +269,7 @@ describe("A change of a confirmed booking's dates", () => {
       stay: QuoteStay.create({ checkIn, checkOut, guests: 2 }).data as QuoteStay,
       nightsFree: true,
       prices: [{ label: 'Nights', for: 'host', amount: 30000 }],
+      nightlyPrices: [{ date: '2027-03-10', price: 30000 }],
       ttlSeconds: 1800,
       at: quotedAt,
     }).data as Quote;
@@ -284,6 +286,7 @@ describe("A change of a confirmed booking's dates", () => {
           checkIn: '2027-03-10',
           checkOut: '2027-03-12',
           lines: moved.lines,
+          nightlyPrices: moved.nightlyPrices,
           at,
         })
         .isSuccess(),
@@ -308,6 +311,7 @@ describe("A change of a confirmed booking's dates", () => {
       checkIn: '2027-03-10',
       checkOut: '2027-03-12',
       lines: later('2027-03-10', '2027-03-12').lines,
+      nightlyPrices: [],
       at,
     });
     expect(booking.pullDomainEvents().map(event => event.constructor.name)).toEqual(['BookingDatesChangedEvent']);
@@ -320,10 +324,24 @@ describe("A change of a confirmed booking's dates", () => {
     const once = booking.toSnapshot();
     const moved = later('2027-03-10', '2027-03-12').lines;
     expect(
-      booking.changeDates({ by: host, checkIn: '2027-03-10', checkOut: '2027-03-12', lines: moved, at }).error,
+      booking.changeDates({
+        by: host,
+        checkIn: '2027-03-10',
+        checkOut: '2027-03-12',
+        lines: moved,
+        nightlyPrices: [],
+        at,
+      }).error,
     ).toBeInstanceOf(NotTheBookingTraveller);
     expect(
-      booking.changeDates({ by: stranger, checkIn: '2027-03-10', checkOut: '2027-03-12', lines: moved, at }).error,
+      booking.changeDates({
+        by: stranger,
+        checkIn: '2027-03-10',
+        checkOut: '2027-03-12',
+        lines: moved,
+        nightlyPrices: [],
+        at,
+      }).error,
     ).toBeInstanceOf(NotTheBookingTraveller);
     expect(booking.toSnapshot()).toEqual(once);
     expect(booking.pullDomainEvents()).toEqual([]);
@@ -332,13 +350,27 @@ describe("A change of a confirmed booking's dates", () => {
   it('is refused for a request still waiting for its host, and for a booking cancelled', () => {
     const request = made(onRequest);
     expect(
-      request.changeDates({ by: traveller, checkIn: '2027-03-10', checkOut: '2027-03-12', lines: [], at }).error,
+      request.changeDates({
+        by: traveller,
+        checkIn: '2027-03-10',
+        checkOut: '2027-03-12',
+        lines: [],
+        nightlyPrices: [],
+        at,
+      }).error,
     ).toBeInstanceOf(BookingDatesNotChangeable);
 
     const cancelled = confirmed();
     cancelled.cancel({ id: traveller, managesOrganisation: false }, at);
     expect(
-      cancelled.changeDates({ by: traveller, checkIn: '2027-03-10', checkOut: '2027-03-12', lines: [], at }).error,
+      cancelled.changeDates({
+        by: traveller,
+        checkIn: '2027-03-10',
+        checkOut: '2027-03-12',
+        lines: [],
+        nightlyPrices: [],
+        at,
+      }).error,
     ).toBeInstanceOf(BookingDatesNotChangeable);
   });
 });

@@ -5,7 +5,7 @@ import { Booking, BookingChange, BookingSnapshot } from '@Contexts/Booking/Domai
 import { BookingStatus } from '@Contexts/Booking/Domain/Booking/BookingReadModels';
 import { ConditionsVersionSnapshot } from '@Contexts/Booking/Domain/Booking/ConditionsVersion';
 import { IBookingRepository } from '@Contexts/Booking/Domain/Booking/Ports/IBookingRepository';
-import { HouseRules, QuoteLine } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
+import { HouseRules, QuoteLine, QuoteNight } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
 
 import { UNSET_HOUSE_RULES_JSON } from './PostgresQuotes';
 
@@ -62,6 +62,13 @@ const DUE_INDEX = `CREATE INDEX IF NOT EXISTS bookings_due ON bookings (status, 
  * else is known of its city, so none is guessed.
  */
 const CITY_COLUMN = `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS city TEXT;`;
+
+/**
+ * The price of each night came with the nights of the stay (request 44): a booking made before it has none, and its nights read as
+ * none, because the seasons it was priced by are not kept. Nothing is guessed for it. Declared before the conditions backfill, which
+ * copies it.
+ */
+const NIGHTLY_PRICES_COLUMN = `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS nightly_prices_json TEXT NOT NULL DEFAULT '[]';`;
 
 /**
  * Every change of a booking's state, with the account that made it (null for nobody) and when, in the order it happened
@@ -123,6 +130,7 @@ export const CONDITIONS_SCHEMA = `
     lines_json TEXT NOT NULL,
     PRIMARY KEY (booking_id, version)
   );
+  ALTER TABLE booking_conditions ADD COLUMN IF NOT EXISTS nightly_prices_json TEXT NOT NULL DEFAULT '[]';
 `;
 
 /**
@@ -133,7 +141,7 @@ export const CONDITIONS_SCHEMA = `
  * booking that has none, so it adds nothing once every booking has its versions.
  */
 const CONDITIONS_BACKFILL = `
-  INSERT INTO booking_conditions (booking_id, version, since, by_account, check_in, check_out, guests, cancellation_policy, house_rules_json, lines_json)
+  INSERT INTO booking_conditions (booking_id, version, since, by_account, check_in, check_out, guests, cancellation_policy, house_rules_json, lines_json, nightly_prices_json)
   SELECT
     b.id,
     1,
@@ -144,7 +152,8 @@ const CONDITIONS_BACKFILL = `
     b.guests,
     b.cancellation_policy,
     b.house_rules_json,
-    b.lines_json
+    b.lines_json,
+    b.nightly_prices_json
   FROM bookings b
   WHERE NOT EXISTS (SELECT 1 FROM booking_conditions c WHERE c.booking_id = b.id)
   ORDER BY b.seq ASC;
@@ -161,6 +170,7 @@ export type ConditionsRow = {
   cancellation_policy: string;
   house_rules_json: string;
   lines_json: string;
+  nightly_prices_json: string;
 };
 
 /** The versions of one booking's conditions as stored, oldest first. Shared by the repository and the queries. */
@@ -180,6 +190,7 @@ export async function conditionsOf(
     checkOut: row.check_out,
     guests: row.guests,
     lines: JSON.parse(row.lines_json) as QuoteLine[],
+    nightlyPrices: JSON.parse(row.nightly_prices_json) as QuoteNight[],
     cancellationPolicy: row.cancellation_policy,
     houseRules: JSON.parse(row.house_rules_json) as HouseRules,
   }));
@@ -196,6 +207,7 @@ export type BookingRow = {
   cancellation_policy: string;
   house_rules_json: string;
   lines_json: string;
+  nightly_prices_json: string;
   idempotency_key: string | null;
   made_at: string;
   status: BookingStatus;
@@ -225,6 +237,7 @@ export class PostgresBookings implements IBookingRepository {
         PAID_COLUMN,
         DUE_BY_COLUMN,
         CITY_COLUMN,
+        NIGHTLY_PRICES_COLUMN,
         WAITING_INDEX,
         DUE_INDEX,
         HISTORY_SCHEMA,
@@ -281,7 +294,7 @@ export class PostgresBookings implements IBookingRepository {
     if (booking.version === 0) {
       try {
         await this.database.run(
-          'INSERT INTO bookings (id, listing_id, traveller_id, host_id, city, check_in, check_out, guests, cancellation_policy, house_rules_json, lines_json, idempotency_key, made_at, status, expires_at, due_by, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
+          'INSERT INTO bookings (id, listing_id, traveller_id, host_id, city, check_in, check_out, guests, cancellation_policy, house_rules_json, lines_json, nightly_prices_json, idempotency_key, made_at, status, expires_at, due_by, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
           s.id,
           s.listingId,
           s.travellerId,
@@ -293,6 +306,7 @@ export class PostgresBookings implements IBookingRepository {
           s.cancellationPolicy,
           JSON.stringify(s.houseRules),
           JSON.stringify(s.lines),
+          JSON.stringify(s.nightlyPrices),
           s.idempotencyKey,
           s.madeAt,
           s.status,
@@ -314,7 +328,7 @@ export class PostgresBookings implements IBookingRepository {
     const changes = await this.database.run(
       `UPDATE bookings
           SET status = ?, expires_at = ?, cancelled_by = ?, cancelled_at = ?, refundable = ?, paid_at = ?, due_by = ?,
-              check_in = ?, check_out = ?, lines_json = ?, version = ?
+              check_in = ?, check_out = ?, lines_json = ?, nightly_prices_json = ?, version = ?
         WHERE id = ? AND version = ?`,
       s.status,
       s.expiresAt,
@@ -326,6 +340,7 @@ export class PostgresBookings implements IBookingRepository {
       s.checkIn,
       s.checkOut,
       JSON.stringify(s.lines),
+      JSON.stringify(s.nightlyPrices),
       booking.version + 1,
       s.id,
       booking.version,
@@ -362,8 +377,8 @@ export class PostgresBookings implements IBookingRepository {
   async #writeConditions(bookingId: string, versions: ConditionsVersionSnapshot[]): Promise<void> {
     for (const v of versions) {
       await this.database.run(
-        `INSERT INTO booking_conditions (booking_id, version, since, by_account, check_in, check_out, guests, cancellation_policy, house_rules_json, lines_json)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO booking_conditions (booking_id, version, since, by_account, check_in, check_out, guests, cancellation_policy, house_rules_json, lines_json, nightly_prices_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         bookingId,
         v.version,
         v.since,
@@ -374,6 +389,7 @@ export class PostgresBookings implements IBookingRepository {
         v.cancellationPolicy,
         JSON.stringify(v.houseRules),
         JSON.stringify(v.lines),
+        JSON.stringify(v.nightlyPrices),
       );
     }
   }
@@ -392,6 +408,7 @@ function toSnapshot(row: BookingRow, conditions: ConditionsVersionSnapshot[]): B
     cancellationPolicy: row.cancellation_policy,
     houseRules: JSON.parse(row.house_rules_json) as HouseRules,
     lines: JSON.parse(row.lines_json) as QuoteLine[],
+    nightlyPrices: JSON.parse(row.nightly_prices_json) as QuoteNight[],
     idempotencyKey: row.idempotency_key,
     madeAt: row.made_at,
     status: row.status,

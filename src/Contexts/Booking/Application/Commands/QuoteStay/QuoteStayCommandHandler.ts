@@ -56,6 +56,7 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
       stay: stay.data,
       nightsFree,
       prices: priced.data.lines,
+      nightlyPrices: priced.data.nightlyPrices,
       promotionCode: priced.data.promotionCode,
       ttlSeconds: this.ttlSeconds,
       at,

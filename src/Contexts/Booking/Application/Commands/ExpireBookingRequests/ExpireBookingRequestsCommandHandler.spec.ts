@@ -55,6 +55,7 @@ function requestMadeAt(
     stay: QuoteStay.create({ checkIn, checkOut, guests: 2 }).data as QuoteStay,
     nightsFree: true,
     prices: [{ label: 'Nights', for: 'host', amount: 30000 }],
+    nightlyPrices: [{ date: '2027-03-10', price: 30000 }],
     ttlSeconds: 1800,
     at: quotedAt,
   }).data as Quote;

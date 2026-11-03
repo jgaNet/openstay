@@ -123,6 +123,36 @@ describe('A quote', () => {
     expect((await read(quoteId, traveller)).body).toEqual(body);
   });
 
+  it('names the price of each night in date order, as a season priced it, and the nights add up to the nights line', async () => {
+    const host = await account('host-quote-nights@example.com', ['host']);
+    const traveller = await account('traveller-quote-nights@example.com', ['traveller']);
+    const id = await listing(host);
+    // A season over 2027-03-03 and 2027-03-04: the day after the last night (2027-03-05) is not included.
+    expect(
+      (
+        await command(
+          'POST',
+          `/listings/${id}/seasonal-prices`,
+          { from: '2027-03-03', to: '2027-03-05', nightlyPrice: 20000 },
+          host,
+        )
+      ).status,
+    ).toBe('SUCCESS');
+
+    const { status, body } = await read((await ask(traveller, id)).result!.id, traveller);
+    expect(status).toBe(200);
+    expect(body.nightlyPrices).toEqual([
+      { date: '2027-03-02', price: 10000 },
+      { date: '2027-03-03', price: 20000 },
+      { date: '2027-03-04', price: 20000 },
+    ]);
+    const nightsLine = (body.lines as { label: string; amount: number }[]).find(line => line.label === 'Nights');
+    expect(nightsLine?.amount).toBe(50000);
+    expect((body.nightlyPrices as { price: number }[]).reduce((sum, night) => sum + night.price, 0)).toBe(
+      nightsLine?.amount,
+    );
+  });
+
   it('is read only by the traveller who asked for it', async () => {
     const host = await account('host-quote-2@example.com', ['host']);
     const traveller = await account('traveller-quote-2@example.com', ['traveller']);

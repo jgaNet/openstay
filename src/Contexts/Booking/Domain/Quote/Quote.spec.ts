@@ -2,7 +2,7 @@ import { Id } from '@Architecture/Domain';
 
 import { Quote, QuotedListing } from './Quote';
 import { QuoteStay } from './QuoteStay';
-import { QuoteLine } from './QuoteReadModels';
+import { QuoteLine, QuoteNight } from './QuoteReadModels';
 import { CheckInDayNotAllowed, CheckOutDayNotAllowed, NoticeTooShort, StartsTooFarAhead } from './QuoteExceptions';
 
 const at = new Date('2027-03-01T10:00:00Z');
@@ -33,10 +33,16 @@ const stay = (checkIn = '2027-03-02', checkOut = '2027-03-05', guests = 2): Quot
 
 /** The lines Pricing states for the default stay: three nights at 10 000 cents, and no discount or extra guest line. */
 const nightsLine: QuoteLine[] = [{ label: 'Nights', for: 'host', amount: 30000 }];
+/** The nights the default stay is priced at, one by one: they add up to `nightsLine`. */
+const nightlyPricesOfDefault: QuoteNight[] = [
+  { date: '2027-03-02', price: 10000 },
+  { date: '2027-03-03', price: 10000 },
+  { date: '2027-03-04', price: 10000 },
+];
 
 function give(
   overrides: Partial<QuotedListing> = {},
-  options: { stay?: QuoteStay; nightsFree?: boolean; by?: Id; prices?: QuoteLine[] } = {},
+  options: { stay?: QuoteStay; nightsFree?: boolean; by?: Id; prices?: QuoteLine[]; nightlyPrices?: QuoteNight[] } = {},
 ) {
   return Quote.create({
     listing: { ...listing, ...overrides },
@@ -44,6 +50,7 @@ function give(
     stay: options.stay ?? stay(),
     nightsFree: options.nightsFree ?? true,
     prices: options.prices ?? nightsLine,
+    nightlyPrices: options.nightlyPrices ?? nightlyPricesOfDefault,
     ttlSeconds: 1800,
     at,
   });
@@ -70,6 +77,11 @@ describe('Quote', () => {
         prices: [
           { label: 'Nights', for: 'host', amount: 45000 },
           { label: 'Extra guests', for: 'host', amount: 2000 },
+        ],
+        nightlyPrices: [
+          { date: '2027-03-02', price: 15000 },
+          { date: '2027-03-03', price: 15000 },
+          { date: '2027-03-04', price: 15000 },
         ],
       },
     ).data as Quote;

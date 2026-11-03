@@ -38,6 +38,7 @@ export class PricingStayPrices implements IStayPrices {
 
     return Result.ok({
       lines: priced.data.lines.map(line => ({ label: line.label, for: line.for, amount: line.amount })),
+      nightlyPrices: priced.data.nightlyPrices.map(night => ({ date: night.date, price: night.nightlyPrice })),
       promotionCode: priced.data.promotionCode,
     });
   }

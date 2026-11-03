@@ -37,6 +37,7 @@ const quoteFor = (checkIn: string, checkOut: string): Quote =>
     stay: QuoteStay.create({ checkIn, checkOut, guests: 2 }).data as QuoteStay,
     nightsFree: true,
     prices: [{ label: 'Nights', for: 'host', amount: 30000 }],
+    nightlyPrices: [{ date: '2027-03-10', price: 30000 }],
     ttlSeconds: 1800,
     at: quotedAt,
   }).data as Quote;
@@ -82,6 +83,7 @@ describe('The conditions a booking is under', () => {
       checkIn: '2027-03-10',
       checkOut: '2027-03-12',
       lines: moved.lines,
+      nightlyPrices: moved.nightlyPrices,
       at: changedAt,
     });
     expect(changed.isFailure()).toBe(false);
@@ -121,6 +123,7 @@ describe('The conditions a booking is under', () => {
       checkIn: '2027-03-10',
       checkOut: '2027-03-12',
       lines: quoteFor('2027-03-10', '2027-03-12').lines,
+      nightlyPrices: [],
       at: new Date('2027-03-03T09:00:00Z'),
     });
     expect(rebuilt.newConditions().map(v => v.version)).toEqual([2]);

@@ -3,7 +3,7 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 
 import { IQuoteRepository } from '@Contexts/Booking/Domain/Quote/Ports/IQuoteRepository';
 import { Quote, QuoteSnapshot } from '@Contexts/Booking/Domain/Quote/Quote';
-import { HouseRules, QuoteLine } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
+import { HouseRules, QuoteLine, QuoteNight } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
 
 /** The house rules a quote made before they were kept get: the unset rules, as a listing shows them until its host declares them. */
 export const UNSET_HOUSE_RULES_JSON = `'{"pets":false,"smoking":false,"events":false,"checkInFrom":"15:00","checkOutBefore":"11:00"}'`;
@@ -28,6 +28,7 @@ export const QUOTES_SCHEMA = `
     seq BIGSERIAL
   );
   ALTER TABLE quotes ADD COLUMN IF NOT EXISTS code TEXT;
+  ALTER TABLE quotes ADD COLUMN IF NOT EXISTS nightly_prices_json TEXT NOT NULL DEFAULT '[]';
   CREATE INDEX IF NOT EXISTS quotes_by_traveller ON quotes (traveller_id);
 `;
 
@@ -41,6 +42,7 @@ export type QuoteRow = {
   cancellation_policy: string;
   house_rules_json: string;
   lines_json: string;
+  nightly_prices_json: string;
   valid_until: string;
   code: string | null;
   version: number;
@@ -70,7 +72,7 @@ export class PostgresQuotes implements IQuoteRepository {
     }
 
     await this.database.run(
-      'INSERT INTO quotes (id, listing_id, traveller_id, check_in, check_out, guests, cancellation_policy, house_rules_json, lines_json, valid_until, code, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO quotes (id, listing_id, traveller_id, check_in, check_out, guests, cancellation_policy, house_rules_json, lines_json, nightly_prices_json, valid_until, code, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       s.id,
       s.listingId,
       s.travellerId,
@@ -80,6 +82,7 @@ export class PostgresQuotes implements IQuoteRepository {
       s.cancellationPolicy,
       JSON.stringify(s.houseRules),
       JSON.stringify(s.lines),
+      JSON.stringify(s.nightlyPrices),
       s.validUntil,
       s.code,
       1,
@@ -99,6 +102,7 @@ function toSnapshot(row: QuoteRow): QuoteSnapshot {
     cancellationPolicy: row.cancellation_policy,
     houseRules: JSON.parse(row.house_rules_json) as HouseRules,
     lines: JSON.parse(row.lines_json) as QuoteLine[],
+    nightlyPrices: JSON.parse(row.nightly_prices_json) as QuoteNight[],
     validUntil: row.valid_until,
     code: row.code,
     version: row.version,

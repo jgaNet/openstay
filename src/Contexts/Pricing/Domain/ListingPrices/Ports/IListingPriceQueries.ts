@@ -9,9 +9,13 @@ export interface StayOfListing {
   guests: number;
 }
 
-/** What a stay costs as Pricing states it: its lines, and the promotion code (in capitals) when it is the discount that applies. */
+/**
+ * What a stay costs as Pricing states it: its lines, the price of each of its nights before any discount (the nights line is their
+ * sum), and the promotion code (in capitals) when it is the discount that applies.
+ */
 export interface StayPricingView {
   lines: PriceLine[];
+  nightlyPrices: NightlyPrice[];
   promotionCode: string | null;
 }
 

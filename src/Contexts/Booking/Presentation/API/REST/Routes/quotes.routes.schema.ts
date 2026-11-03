@@ -57,6 +57,16 @@ const LineSchema = {
   },
 } as const;
 
+/** The price of one night of the stay before any discount: the nights add up to the nights line. */
+export const NightlyPriceSchema = {
+  type: 'object',
+  required: ['date', 'price'],
+  properties: {
+    date: { type: 'string', description: 'The night, YYYY-MM-DD' },
+    price: { type: 'number', description: 'The price of the night, in cents' },
+  },
+} as const;
+
 /** A quote in the caller's list: its stay and total, when it stops being valid, and whether it is still valid (ADR 28). */
 const MyQuoteSchema = {
   type: 'object',
@@ -89,6 +99,7 @@ export const GetQuoteResSchema = {
       'guests',
       'nights',
       'lines',
+      'nightlyPrices',
       'total',
       'cancellationPolicy',
       'houseRules',
@@ -102,6 +113,11 @@ export const GetQuoteResSchema = {
       guests: { type: 'number' },
       nights: { type: 'number' },
       lines: { type: 'array', items: LineSchema },
+      nightlyPrices: {
+        type: 'array',
+        items: NightlyPriceSchema,
+        description: 'The price of each night, in date order, before any discount: they add up to the nights line',
+      },
       total: { type: 'number' },
       cancellationPolicy: { type: 'string' },
       houseRules: HouseRulesSchema,

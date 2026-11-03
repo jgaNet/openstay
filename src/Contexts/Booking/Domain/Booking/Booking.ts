@@ -2,7 +2,13 @@ import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 import { ListingCaller } from '@SharedKernel/Domain';
 
 import { Quote } from '@Contexts/Booking/Domain/Quote/Quote';
-import { HouseRules, QuoteLine, touristTaxOf, totalOf } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
+import {
+  HouseRules,
+  QuoteLine,
+  QuoteNight,
+  touristTaxOf,
+  totalOf,
+} from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
 
 import {
   BookingCancelledEvent,
@@ -80,6 +86,8 @@ export interface BookingSnapshot {
   /** The house rules the quote showed, kept as they were accepted. */
   houseRules: HouseRules;
   lines: QuoteLine[];
+  /** The price of each night of the stay before any discount, as the quote showed them: they add up to the nights line. */
+  nightlyPrices: QuoteNight[];
   /** The traveller's key for this booking, or null when they sent none. */
   idempotencyKey: string | null;
   /** When it was made, an ISO instant. */
@@ -181,6 +189,7 @@ export class Booking extends AggregateRoot {
         cancellationPolicy: quote.cancellationPolicy,
         houseRules: quote.houseRules,
         lines: quote.lines,
+        nightlyPrices: quote.nightlyPrices,
         idempotencyKey: idempotencyKey ? idempotencyKey.value : null,
         madeAt: at.toISOString(),
         status,
@@ -222,7 +231,11 @@ export class Booking extends AggregateRoot {
     const { id, version, conditions, ...rest } = snapshot;
     return new Booking(
       new Id(id),
-      { ...rest, lines: rest.lines.map(line => ({ ...line })) },
+      {
+        ...rest,
+        lines: rest.lines.map(line => ({ ...line })),
+        nightlyPrices: rest.nightlyPrices.map(night => ({ ...night })),
+      },
       conditions.map(condition => new ConditionsVersion(condition)),
       version,
     );
@@ -401,6 +414,7 @@ export class Booking extends AggregateRoot {
     checkIn,
     checkOut,
     lines,
+    nightlyPrices,
     paymentStarted = false,
     at = new Date(),
   }: {
@@ -408,6 +422,8 @@ export class Booking extends AggregateRoot {
     checkIn: string;
     checkOut: string;
     lines: QuoteLine[];
+    /** The nights of the new stay, priced as the quote for it showed them. */
+    nightlyPrices: QuoteNight[];
     /** Whether Payments has a payment under way for the booking: it keeps its dates while one is, and once it is paid (ADR 32). */
     paymentStarted?: boolean;
     at?: Date;
@@ -416,7 +432,13 @@ export class Booking extends AggregateRoot {
     if (may.isFailure()) return may;
     if (paymentStarted || this.#snapshot.paidAt !== null) return Result.fail(new BookingPaymentStarted());
 
-    this.#snapshot = { ...this.#snapshot, checkIn, checkOut, lines: lines.map(line => ({ ...line })) };
+    this.#snapshot = {
+      ...this.#snapshot,
+      checkIn,
+      checkOut,
+      lines: lines.map(line => ({ ...line })),
+      nightlyPrices: nightlyPrices.map(night => ({ ...night })),
+    };
     this.#begin(by.value, at.toISOString());
     this.#changes.push({ status: 'changed', by: by.value, at: at.toISOString() });
     this.record(
@@ -461,6 +483,7 @@ export class Booking extends AggregateRoot {
       id: this._id.value,
       ...this.#snapshot,
       lines: this.#snapshot.lines.map(line => ({ ...line })),
+      nightlyPrices: this.#snapshot.nightlyPrices.map(night => ({ ...night })),
       cancellation: this.#snapshot.cancellation ? { ...this.#snapshot.cancellation } : null,
       conditions: this.#conditions.map(condition => condition.toSnapshot()),
       version: this.version,
@@ -480,6 +503,7 @@ export class Booking extends AggregateRoot {
       checkOut: this.#snapshot.checkOut,
       guests: this.#snapshot.guests,
       lines: this.#snapshot.lines,
+      nightlyPrices: this.#snapshot.nightlyPrices,
       cancellationPolicy: this.#snapshot.cancellationPolicy,
       houseRules: this.#snapshot.houseRules,
     });

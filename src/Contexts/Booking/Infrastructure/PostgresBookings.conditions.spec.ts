@@ -64,6 +64,8 @@ describe('The conditions of bookings made before them', () => {
         checkOut: '2027-03-05',
         guests: 2,
         lines: [{ label: 'Nights', for: 'host', amount: 30000 }],
+        // A booking made before the nights were kept has none: nothing is guessed for it.
+        nightlyPrices: [],
         cancellationPolicy: 'flexible',
         houseRules: { pets: true, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
       },

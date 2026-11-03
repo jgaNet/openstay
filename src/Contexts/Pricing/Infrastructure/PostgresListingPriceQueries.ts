@@ -73,9 +73,9 @@ export class PostgresListingPriceQueries implements IListingPriceQueries {
   ): Promise<IResult<StayPricingView>> {
     const nights = nightsBetween(stay.checkIn, stay.checkOut);
     const seasonal = await this.#seasonalNightsBetween(listingId, stay.checkIn, stay.checkOut);
-    const nightsAmount = SeasonalPrices.fromNights(seasonal)
-      .pricesOf(nights, nightlyPrice)
-      .reduce((sum, each) => sum + each.nightlyPrice, 0);
+    // The nights line is the sum of the nights priced here, so the nights a quote shows add up to it by construction.
+    const nightlyPrices = SeasonalPrices.fromNights(seasonal).pricesOf(nights, nightlyPrice);
+    const nightsAmount = nightlyPrices.reduce((sum, each) => sum + each.nightlyPrice, 0);
 
     // A code the listing does not have, or has no use left, refuses the stay: it is not quoted with a code that cannot give its discount.
     const name = code === null ? null : normaliseCode(code);
@@ -102,7 +102,7 @@ export class PostgresListingPriceQueries implements IListingPriceQueries {
       extraGuests: terms.extraGuests,
       promotionCode: promotion ? { percent: promotion.percent } : null,
     });
-    return Result.ok({ lines: priced.lines, promotionCode: priced.promotionCodeApplied ? name : null });
+    return Result.ok({ lines: priced.lines, nightlyPrices, promotionCode: priced.promotionCodeApplied ? name : null });
   }
 
   async #seasonalNightsBetween(listingId: string, from: string, to: string): Promise<PricedNight[]> {

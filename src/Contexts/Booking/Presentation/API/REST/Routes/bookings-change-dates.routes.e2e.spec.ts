@@ -125,6 +125,56 @@ describe("A change of a confirmed booking's dates", () => {
     ).toBe('SUCCESS');
   });
 
+  it('shows the nights of the new stay, each at its price, and the nights of the stay it moved from are kept with that stay', async () => {
+    const host = await account('host-dates-nights@example.com', ['host']);
+    const traveller = await account('traveller-dates-nights@example.com', ['traveller']);
+    const id = await listing(host);
+    // A season over 2027-05-03 alone: the day after that night is not included.
+    expect(
+      (
+        await command(
+          'POST',
+          `/listings/${id}/seasonal-prices`,
+          { from: '2027-05-03', to: '2027-05-04', nightlyPrice: 20000 },
+          host,
+        )
+      ).status,
+    ).toBe('SUCCESS');
+
+    // Three nights: 2027-05-02 at 10 000, 2027-05-03 at 20 000, 2027-05-04 at 10 000.
+    const bookingId = await bookStay(traveller, id, '2027-05-02', '2027-05-05');
+    expect((await read(`/bookings/${bookingId}`, traveller)).body).toMatchObject({
+      nightlyPrices: [
+        { date: '2027-05-02', price: 10000 },
+        { date: '2027-05-03', price: 20000 },
+        { date: '2027-05-04', price: 10000 },
+      ],
+    });
+
+    // Two nights now: the nights of the new stay, and their total with the cleaning fee.
+    const accepted = await changeDates(bookingId, '2027-05-02', '2027-05-04', traveller);
+    expect(accepted.status).toBe(202);
+    expect(await settled(((await accepted.json()) as { operationId: string }).operationId, traveller)).toMatchObject({
+      status: 'SUCCESS',
+    });
+    const moved = (await read(`/bookings/${bookingId}`, traveller)).body;
+    expect(moved).toMatchObject({
+      checkIn: '2027-05-02',
+      checkOut: '2027-05-04',
+      nightlyPrices: [
+        { date: '2027-05-02', price: 10000 },
+        { date: '2027-05-03', price: 20000 },
+      ],
+      total: 32000,
+    });
+
+    // Each version of the conditions keeps the nights it was under.
+    const versions = (await read(`/bookings/${bookingId}/conditions`, traveller)).body as unknown as {
+      nightlyPrices: { price: number }[];
+    }[];
+    expect(versions.map(version => version.nightlyPrices.length)).toEqual([3, 2]);
+  });
+
   it('is refused when the new stay takes a night another booking holds, and the booking stays as it was', async () => {
     const host = await account('host-dates-2@example.com', ['host']);
     const traveller = await account('traveller-dates-2@example.com', ['traveller']);
