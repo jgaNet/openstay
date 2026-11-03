@@ -4,7 +4,7 @@ import { Refusal } from '../errors';
 import { MOVEMENTS } from '../payments/movements';
 import { PaymentProvider, ProviderTransactionType, TRANSACTION_TYPES } from '../payments/provider';
 
-/** A movement as either side records it: its kind, the booking it is for (its reference), and its signed amount in cents. */
+/** A movement as either side records it: its kind, what the provider was given for it (its reference), and its signed amount in cents. */
 export interface Movement {
   type: ProviderTransactionType;
   reference: string;
@@ -109,7 +109,7 @@ export class Reconciler {
     const start = `${date}T00:00:00.000Z`;
     const end = `${dateText(day + DAY_MS)}T00:00:00.000Z`;
     const ours = (await this.database
-      .prepare(`SELECT type, booking_id AS reference, amount FROM (${MOVEMENTS}) WHERE at >= ? AND at < ?`)
+      .prepare(`SELECT type, reference, amount FROM (${MOVEMENTS}) WHERE at >= ? AND at < ?`)
       .all(start, end)) as unknown as Movement[];
     return { date, ...compareMovements(theirs, ours) };
   }

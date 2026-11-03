@@ -404,21 +404,53 @@ const SCHEMA = `
   -- A payout of a paid booking to its host's enabled account at the provider, with the booking as its reference. Its status is
   -- opening (asked, not yet answered with its id), pending (under way at the provider), paid (the provider said so) or failed
   -- (the provider said it failed, so the booking is owed again). A booking has at most one live payout (opening, pending or paid).
+  -- A payout the provider makes to a host: one of one booking (its reference is that booking's id), or of several bookings paid
+  -- together on a weekly schedule (its reference is the payout's own id). The reference is what the provider was given and what
+  -- it reports back. weekly_on is the UTC day a weekly payout was opened on: a host has at most one weekly payout a day. booking_id
+  -- is the booking of a payout made before a payout could pay several bookings; it is kept, unused, and its bookings are copied below.
   CREATE TABLE IF NOT EXISTS payouts (
     id TEXT PRIMARY KEY,
-    booking_id TEXT NOT NULL REFERENCES bookings(id),
+    booking_id TEXT REFERENCES bookings(id),
     host_id TEXT NOT NULL REFERENCES accounts(id),
     account_id TEXT NOT NULL REFERENCES payout_accounts(id),
+    reference TEXT,
     provider_id TEXT UNIQUE,
     amount INTEGER NOT NULL,
     status TEXT NOT NULL,
     created_at TEXT NOT NULL,
     settled_at TEXT,
+    weekly_on TEXT,
     seq BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
   );
-  CREATE UNIQUE INDEX IF NOT EXISTS payouts_one_live_per_booking ON payouts (booking_id)
-    WHERE status IN ('opening', 'pending', 'paid');
+  ALTER TABLE payouts ALTER COLUMN booking_id DROP NOT NULL;
+  ALTER TABLE payouts ADD COLUMN IF NOT EXISTS reference TEXT;
+  ALTER TABLE payouts ADD COLUMN IF NOT EXISTS weekly_on TEXT;
+  UPDATE payouts SET reference = booking_id WHERE reference IS NULL;
+  ALTER TABLE payouts ALTER COLUMN reference SET NOT NULL;
+  DROP INDEX IF EXISTS payouts_one_live_per_booking;
   CREATE INDEX IF NOT EXISTS payouts_by_host ON payouts (host_id, created_at);
+  -- The bookings a payout pays, each with its share of the payout's amount in cents. live is whether the payout still counts for the
+  -- booking: it does unless the provider said it failed. A booking has at most one live payout.
+  CREATE TABLE IF NOT EXISTS payout_bookings (
+    payout_id TEXT NOT NULL REFERENCES payouts(id),
+    booking_id TEXT NOT NULL REFERENCES bookings(id),
+    amount INTEGER NOT NULL,
+    live BOOLEAN NOT NULL,
+    seq BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE,
+    PRIMARY KEY (payout_id, booking_id)
+  );
+  INSERT INTO payout_bookings (payout_id, booking_id, amount, live)
+    SELECT id, booking_id, amount, status IN ('opening', 'pending', 'paid') FROM payouts WHERE booking_id IS NOT NULL
+    ON CONFLICT DO NOTHING;
+  CREATE UNIQUE INDEX IF NOT EXISTS payout_bookings_one_live_per_booking ON payout_bookings (booking_id) WHERE live;
+  CREATE INDEX IF NOT EXISTS payout_bookings_by_booking ON payout_bookings (booking_id);
+  -- How a host is paid: daily (each booking on its own, the default while a host has none), or weekly on a weekday, in UTC.
+  -- weekday is null for a daily schedule.
+  CREATE TABLE IF NOT EXISTS payout_schedules (
+    host_id TEXT PRIMARY KEY REFERENCES accounts(id),
+    schedule TEXT NOT NULL,
+    weekday TEXT
+  );
   -- A dispute of a payment, raised by the traveller's bank and reported by the provider, with the provider's own id. Its status is
   -- open (the provider said it was created), won or lost (the provider said it closed so). A dispute reported closed before it
   -- was reported created is kept as closed, and a dispute created after it was closed does not reopen it.

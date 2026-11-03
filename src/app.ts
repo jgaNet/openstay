@@ -31,6 +31,7 @@ import { refundRoutes } from './payments/refund-routes';
 import { Payouts } from './payments/payouts';
 import { Disputes } from './payments/disputes';
 import { payoutRoutes } from './payments/payout-routes';
+import { PayoutSchedules } from './payments/payout-schedule';
 import { WebhookEvents } from './payments/webhook-events';
 import { lapseUnpaid } from './bookings/expiry';
 import { inTransaction } from './transactions';
@@ -62,7 +63,8 @@ export interface Application {
  * application starts, and what needs the provider is refused. A confirmed booking is due its payment `paymentTtlSeconds`
  * after its confirmation (`PAYMENT_TTL_SECONDS` by default, 3600); one still unpaid then lapses, and a payment that succeeds
  * for it afterwards is refunded in full. A paid booking that is cancelled is refunded what its cancellation left refundable.
- * A host is paid what its paid bookings earned, once their check-in has begun, through its enabled payout account.
+ * A host is paid what its paid bookings earned, once their check-in has begun, through its enabled payout account: each booking
+ * on its own by default, or, on a weekly schedule, the bookings due together once a week on the host's weekday (in UTC).
  * The work nobody asks for (lapses, the refunds, and the payouts) runs when the application starts and then every
  * `jobsIntervalSeconds` (`JOBS_INTERVAL_SECONDS` by default, 60), and at once after a provider webhook or a cancellation.
  * The accounts whose email is in `adminEmails` (`ADMIN_EMAILS` by default: a comma-separated list) are administrators, who alone
@@ -140,6 +142,7 @@ export async function createApplication({
   const bookingPayments = new BookingPayments(database, bookings, provider);
   const refunds = new Refunds(database, provider);
   const payouts = new Payouts(database, provider);
+  const payoutSchedules = new PayoutSchedules(database);
   const disputes = new Disputes(database);
   const reconciler = new Reconciler(database, provider);
   // The background work: lapses, then the refunds, then the payouts they leave due. A run that fails is logged, and the next run still happens.
@@ -177,7 +180,7 @@ export async function createApplication({
       await routes.register(hostRoutes, { accounts, listings, dashboard, statement, touristTax });
       await routes.register(organisationRoutes, { accounts, organisations });
       await routes.register(payoutAccountRoutes, { accounts, payoutAccounts, provider });
-      await routes.register(payoutRoutes, { accounts, payouts });
+      await routes.register(payoutRoutes, { accounts, payouts, schedules: payoutSchedules });
       await routes.register(refundRoutes, {
         accounts,
         bookings,
