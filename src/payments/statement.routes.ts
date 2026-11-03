@@ -31,7 +31,9 @@ export function registerStatementRoutes(
     if (isProblem(range)) {
       return fail(reply, range);
     }
-    const { lines, balance } = statementOf(await statements.movementsOf(account.id, range.to), range.from, range.to);
+    // Every movement up to the range's end counts toward the balance; `statementOf` leaves out the day the range ends on.
+    const movements = await statements.movementsOf(account.id, '0000-01-01', range.to);
+    const { lines, balance } = statementOf(movements, range.from, range.to);
     return reply.code(200).send({ lines, balance });
   });
 }
