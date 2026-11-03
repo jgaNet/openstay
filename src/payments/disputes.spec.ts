@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Application, createApplication } from '../app';
-import { event, PASSWORD, PROVIDER_KEY, SECRET, signature, StandInProvider } from './test-helpers';
+import { event, nowSeconds, PASSWORD, PROVIDER_KEY, SECRET, signature, StandInProvider } from './test-helpers';
 import { newTestDatabase, TestDatabase } from '../test-database';
 
 interface Reply {
@@ -150,8 +150,8 @@ describe('a payment the bank disputes: its payout is held, and the outcome is ke
 
   const disputeCreated = (id: string, payment: string, amount: number) =>
     event('dispute.created', { id, payment, amount });
-  const disputeClosed = (id: string, payment: string, amount: number, outcome: string) =>
-    event('dispute.closed', { id, payment, amount, outcome });
+  const disputeClosed = (id: string, payment: string, amount: number, outcome: string, created?: number) =>
+    event('dispute.closed', { id, payment, amount, outcome }, created);
   const payoutPaid = (id: string, reference: string, amount: number) =>
     event('payout.paid', { id, account: 'acct_1', amount, reference, status: 'paid' });
 
@@ -240,7 +240,8 @@ describe('a payment the bank disputes: its payout is held, and the outcome is ke
     expect(provider.payouts()).toHaveLength(1);
     expect((await payoutsOf(host.token)).body).toEqual([expect.objectContaining({ status: 'paid' })]);
 
-    await deliver(disputeClosed('dp_1', booking.paymentId, booking.total, 'lost'));
+    // Closed a minute after the payout, so the statement's order does not depend on what second each event was made in.
+    await deliver(disputeClosed('dp_1', booking.paymentId, booking.total, 'lost', nowSeconds() + 60));
     await app!.runJobs();
 
     expect(provider.payouts()).toHaveLength(1);
@@ -249,8 +250,8 @@ describe('a payment the bank disputes: its payout is held, and the outcome is ke
     expect(statement.body.lines.map((line: { type: string }) => line.type)).toEqual([
       'charge',
       'fee',
-      'dispute',
       'payout',
+      'dispute',
     ]);
     // Charged, less the fee, paid out, and then the disputed amount taken back: the host owes the total back.
     expect(statement.body.balance).toBe(-booking.total);
