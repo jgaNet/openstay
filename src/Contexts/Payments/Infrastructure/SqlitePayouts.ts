@@ -18,31 +18,61 @@ type Row = {
   version: number;
 };
 
+/** The table as ADR 37 first made it: one payout per booking, which a failed payout could not give way to (ADR 38). */
+const LEGACY_TABLE = /booking_id TEXT NOT NULL UNIQUE/;
+
+const TABLE = `
+  CREATE TABLE payouts (
+    id TEXT PRIMARY KEY,
+    booking_id TEXT NOT NULL,
+    host_id TEXT NOT NULL,
+    account_id TEXT NOT NULL,
+    amount INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    provider_payout_id TEXT NOT NULL UNIQUE,
+    at TEXT NOT NULL,
+    version INTEGER NOT NULL
+  );
+  CREATE INDEX payouts_by_host ON payouts (host_id, at);
+  CREATE INDEX payouts_by_booking ON payouts (booking_id);
+  -- At most one live payout per booking: a failed one does not count, so its replacement may be requested (ADR 38).
+  CREATE UNIQUE INDEX payouts_one_live_per_booking ON payouts (booking_id) WHERE status <> 'failed';
+`;
+
 /**
- * The payouts in the application's database: one row per booking, the booking's key (ADR 37), so a second payout for it is a lost race,
- * and one row per payout the provider made, written at the version it was read at (ADR 8). The payments sweep reads the table through its
- * own query, in the same database, to find the bookings with no payout yet.
+ * The payouts in the application's database: one row per payout the provider was asked for, written at the version it was read at (ADR 8).
+ * A booking has at most one live payout (pending or paid) at a time, enforced by the table; a failed payout is kept as history and gives way
+ * to a new one (ADR 38). The payments sweep reads the table through its own query, in the same database, to find the bookings owed a payout.
  */
 export class SqlitePayouts implements IPayouts, IPayoutQueries {
   constructor(private database: SqliteDatabase) {
-    database.connection.exec(`
-      CREATE TABLE IF NOT EXISTS payouts (
-        id TEXT PRIMARY KEY,
-        booking_id TEXT NOT NULL UNIQUE,
-        host_id TEXT NOT NULL,
-        account_id TEXT NOT NULL,
-        amount INTEGER NOT NULL,
-        status TEXT NOT NULL,
-        provider_payout_id TEXT NOT NULL UNIQUE,
-        at TEXT NOT NULL,
-        version INTEGER NOT NULL
-      );
-      CREATE INDEX IF NOT EXISTS payouts_by_host ON payouts (host_id, at);
-    `);
+    const connection = database.connection;
+    const schema = connection
+      .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'payouts'")
+      .get() as { sql: string } | undefined;
+    if (!schema) {
+      connection.exec(TABLE);
+    } else if (LEGACY_TABLE.test(schema.sql)) {
+      // An ADR 37 database: its payouts are kept, in the table that lets a booking have more than one.
+      connection.exec(`
+        ALTER TABLE payouts RENAME TO payouts_legacy;
+        ${TABLE}
+        INSERT INTO payouts SELECT id, booking_id, host_id, account_id, amount, status, provider_payout_id, at, version FROM payouts_legacy;
+        DROP TABLE payouts_legacy;
+      `);
+    }
   }
 
-  async loadForBooking(bookingId: string): Promise<Payout | null> {
-    return this.one('SELECT * FROM payouts WHERE booking_id = ?', bookingId);
+  /** The live payout of the booking: pending or paid. A failed one is history, and is not the booking's live payout. */
+  async loadLiveForBooking(bookingId: string): Promise<Payout | null> {
+    return this.one("SELECT * FROM payouts WHERE booking_id = ? AND status <> 'failed'", bookingId);
+  }
+
+  async attemptsForBooking(bookingId: string): Promise<number> {
+    const row = this.database.connection
+      .prepare('SELECT COUNT(*) AS attempts FROM payouts WHERE booking_id = ?')
+      .get(bookingId) as { attempts: number };
+    return row.attempts;
   }
 
   async findByProviderPayout(providerPayoutId: string): Promise<Payout | null> {
@@ -64,7 +94,7 @@ export class SqlitePayouts implements IPayouts, IPayoutQueries {
           )
           .run(s.id, s.bookingId, s.hostId, s.accountId, s.amount, s.status, s.providerPayoutId, s.at, s.version + 1);
       } catch {
-        // The booking was paid out since it was read: a lost race, re-decided from a fresh read.
+        // The booking was paid out, or its payout asked again, since it was read: a lost race, re-decided from a fresh read.
         return conflict();
       }
       return Result.ok();

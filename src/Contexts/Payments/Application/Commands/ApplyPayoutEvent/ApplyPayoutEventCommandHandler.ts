@@ -7,9 +7,9 @@ import { IPayouts } from '@Contexts/Payments/Application/Ports/IPayouts';
 import { IProviderEvents } from '@Contexts/Payments/Application/Ports/IProviderEvents';
 
 /**
- * The provider's word about a payout, believed and applied once (ADR 37). A payout.paid marks the payout OpenStay made as paid; a
- * payout.failed is logged and leaves it as it is, since a payout is made once and is not asked again. A payout OpenStay did not make is
- * ignored and answered as handled. Each event's id is kept in the transaction that applies it.
+ * The provider's word about a payout, believed and applied once (ADR 37, ADR 38). A payout.paid marks the payout OpenStay made as paid; a
+ * payout.failed marks it failed, which lets the sweep request a new payout for the booking. A payout OpenStay did not make is ignored and
+ * answered as handled. Each event's id is kept in the transaction that applies it.
  */
 export class ApplyPayoutEventCommandHandler extends CommandHandler<ApplyPayoutEventCommandEvent> {
   constructor(
@@ -25,13 +25,15 @@ export class ApplyPayoutEventCommandHandler extends CommandHandler<ApplyPayoutEv
     const providerPayoutId = typeof payload.data?.id === 'string' ? payload.data.id : '';
     const payout = providerPayoutId === '' ? null : await this.payouts.findByProviderPayout(providerPayoutId);
     if (payout) {
-      if (payload.type === 'payout.failed') {
-        context.logger?.warn(`The provider failed the payout ${providerPayoutId} of booking ${payout.bookingId}`, {
-          traceId: context.traceId,
-        });
-      } else if (payload.type === 'payout.paid') {
-        const paid = payout.paid({ providerPayoutId });
-        if (paid.isFailure()) return paid;
+      const before = payout.status;
+      const applied =
+        payload.type === 'payout.failed'
+          ? payout.failed({ providerPayoutId })
+          : payload.type === 'payout.paid'
+            ? payout.paid({ providerPayoutId })
+            : Result.ok();
+      if (applied.isFailure()) return applied;
+      if (payout.status !== before) {
         const saved = await this.payouts.save(payout);
         if (saved.isFailure()) return saved;
         this.publishDomainEvents(payout, context);

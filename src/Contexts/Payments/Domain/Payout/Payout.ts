@@ -1,10 +1,17 @@
 import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 
-import { PayoutPaidEvent, PayoutRequestedEvent } from '@Contexts/Payments/Domain/Payout/Events/PayoutEvents';
+import {
+  PayoutFailedEvent,
+  PayoutPaidEvent,
+  PayoutRequestedEvent,
+} from '@Contexts/Payments/Domain/Payout/Events/PayoutEvents';
 import { InvalidPayout, InvalidProviderPayout } from '@Contexts/Payments/Domain/Payout/PayoutExceptions';
 
-/** Where a payout stands: `pending` until the provider says it is paid to the host's account (ADR 37). */
-export type PayoutStatus = 'pending' | 'paid';
+/**
+ * Where a payout stands: `pending` until the provider says it is paid to the host's account (ADR 37); `failed` when the provider says it
+ * could not be paid, which gives way to a new payout for the same booking (ADR 38).
+ */
+export type PayoutStatus = 'pending' | 'paid' | 'failed';
 
 /** What the database holds of a payout, as it was last written. */
 export interface PayoutSnapshot {
@@ -24,9 +31,10 @@ export interface PayoutSnapshot {
 }
 
 /**
- * What a booking's host is paid for it (ADR 37), one per booking: a booking is paid out once, however often the sweep asks, and a payout
- * the provider made is never made again. It is requested once the host's account is enabled, and is pending until the provider says it
- * was paid. Only the provider's word moves it, and a word about a payout OpenStay did not make is no change.
+ * What a booking's host is paid for it (ADR 37, ADR 38). A booking has one live payout at a time: it is requested once the host's account
+ * is enabled, and is pending until the provider says it was paid. A payout the provider says failed is `failed` and is never paid; the
+ * sweep then requests a new payout for the booking, so the two never both read paid. Only the provider's word moves a payout, and a word
+ * about a payout OpenStay did not make is no change.
  */
 export class Payout extends AggregateRoot {
   readonly bookingId: string;
@@ -93,7 +101,7 @@ export class Payout extends AggregateRoot {
 
   /** Rebuilds the payout from storage: records nothing, and throws on corrupted data. */
   static fromSnapshot(snapshot: PayoutSnapshot): Payout {
-    if (snapshot.status !== 'pending' && snapshot.status !== 'paid') {
+    if (!['pending', 'paid', 'failed'].includes(snapshot.status)) {
       throw new Error(`Corrupted payout ${snapshot.id}`);
     }
     return new Payout(new Id(snapshot.id), snapshot.version, {
@@ -111,14 +119,34 @@ export class Payout extends AggregateRoot {
     return this.#status;
   }
 
-  /** The provider says the payout was paid to the host's account. Paid stays paid; a word about another payout is no change. Records PayoutPaid. */
+  /**
+   * The provider says the payout was paid to the host's account. Paid stays paid, and a failed payout never becomes paid (its replacement
+   * is the one paid); a word about another payout is no change. Records PayoutPaid.
+   */
   paid({ providerPayoutId }: { providerPayoutId: string }): IResult<unknown> {
-    if (this.#status === 'paid') return Result.ok();
+    if (this.#status !== 'pending') return Result.ok();
     if (providerPayoutId !== this.providerPayoutId) return Result.ok();
 
     this.#status = 'paid';
     this.record(
       PayoutPaidEvent.set({
+        payoutId: this._id.value,
+        bookingId: this.bookingId,
+        hostId: this.hostId,
+        amount: this.amount,
+      }),
+    );
+    return Result.ok();
+  }
+
+  /** The provider says the payout failed: it is not paid, and a new payout may be requested for the booking. Records PayoutFailed. */
+  failed({ providerPayoutId }: { providerPayoutId: string }): IResult<unknown> {
+    if (this.#status !== 'pending') return Result.ok();
+    if (providerPayoutId !== this.providerPayoutId) return Result.ok();
+
+    this.#status = 'failed';
+    this.record(
+      PayoutFailedEvent.set({
         payoutId: this._id.value,
         bookingId: this.bookingId,
         hostId: this.hostId,

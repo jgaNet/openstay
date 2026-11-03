@@ -1,5 +1,9 @@
 import { Payout } from '@Contexts/Payments/Domain/Payout/Payout';
-import { PayoutPaidEvent, PayoutRequestedEvent } from '@Contexts/Payments/Domain/Payout/Events/PayoutEvents';
+import {
+  PayoutFailedEvent,
+  PayoutPaidEvent,
+  PayoutRequestedEvent,
+} from '@Contexts/Payments/Domain/Payout/Events/PayoutEvents';
 
 const requested = (overrides: Partial<Parameters<typeof Payout.request>[0]> = {}) =>
   Payout.request({
@@ -56,5 +60,29 @@ describe('Payout', () => {
     expect(rebuilt.status).toBe('paid');
     expect(rebuilt.toSnapshot().id).toBe(payout.toSnapshot().id);
     expect(rebuilt.pullDomainEvents()).toHaveLength(0);
+  });
+
+  it('is failed once the provider says so, records that, and is never paid after it (ADR 38)', () => {
+    const payout = requested().data as Payout;
+
+    expect(payout.failed({ providerPayoutId: 'po_1' }).isSuccess()).toBe(true);
+    expect(payout.status).toBe('failed');
+    expect(payout.failed({ providerPayoutId: 'po_1' }).isSuccess()).toBe(true);
+    expect(payout.paid({ providerPayoutId: 'po_1' }).isSuccess()).toBe(true);
+    expect(payout.status).toBe('failed');
+
+    const events = payout.pullDomainEvents();
+    expect(events.filter(event => event instanceof PayoutFailedEvent)).toHaveLength(1);
+    expect(events.filter(event => event instanceof PayoutPaidEvent)).toHaveLength(0);
+  });
+
+  it('is no change for a failure word about a payout OpenStay did not make, or about one already paid', () => {
+    const payout = requested().data as Payout;
+    expect(payout.failed({ providerPayoutId: 'po_other' }).isSuccess()).toBe(true);
+    expect(payout.status).toBe('pending');
+
+    payout.paid({ providerPayoutId: 'po_1' });
+    expect(payout.failed({ providerPayoutId: 'po_1' }).isSuccess()).toBe(true);
+    expect(payout.status).toBe('paid');
   });
 });

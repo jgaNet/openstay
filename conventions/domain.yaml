@@ -159,7 +159,7 @@ contexts:
       - term: Refund
         meaning: money going back to a traveller, owed, pending at the provider, then refunded; owed by a cancellation or a lapse, or by a host, and a payment may hold several.
       - term: Payout
-        meaning: money paid to a host's account, pending then paid, never twice for what it carries.
+        meaning: money paid to a host's account, pending then paid; a payout the provider fails is owed again by a new payout, and never twice for what it carries.
       - term: Payout account
         meaning: a host's account at the provider; pending, enabled or disabled, as the provider says.
       - term: Ledger

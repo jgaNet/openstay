@@ -19,3 +19,13 @@ export interface PayoutPaidPayload {
 }
 
 export class PayoutPaidEvent extends DomainEvent<PayoutPaidPayload> {}
+
+/** The provider said the payout failed: it is not paid, and the booking is owed its payout again at the next sweep (ADR 38). */
+export interface PayoutFailedPayload {
+  payoutId: string;
+  bookingId: string;
+  hostId: string;
+  amount: number;
+}
+
+export class PayoutFailedEvent extends DomainEvent<PayoutFailedPayload> {}

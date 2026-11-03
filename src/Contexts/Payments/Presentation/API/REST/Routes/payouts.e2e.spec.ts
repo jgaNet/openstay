@@ -267,6 +267,70 @@ describe('a host is paid what a stay earned', () => {
     expect(await payouts(host)).toHaveLength(1);
   });
 
+  it('is paid again at the next run when the provider failed it, and never both read paid (ADR 38)', async () => {
+    const host = await accountWith('retry.payouts@example.org', ['host']);
+    const traveller = await accountWith('ruth.payouts@example.org', ['traveller']);
+    await enabledAccount(host);
+    const { bookingId, total } = await paidStay(host, traveller, 1, 0);
+
+    expect(await sweep.run(app.executionContext('test-first'), afterCheckIn())).toBe(1);
+    const firstAsk = payoutAsks.find(ask => ask.body.reference === bookingId)!;
+    const firstProviderId = `po_${payoutAsks.findIndex(ask => ask.key === firstAsk.key) + 1}`;
+
+    const failed = await deliver({
+      id: `evt_po_failed_${firstProviderId}`,
+      type: 'payout.failed',
+      created: now(),
+      data: { id: firstProviderId, amount: total, reference: bookingId, status: 'failed' },
+    });
+    expect(failed.status).toBe('SUCCESS');
+    expect((await payouts(host)).map(p => p.status)).toEqual(['failed']);
+
+    // A disabled account holds what is due.
+    const account = await (await call('GET', '/hosts/me/payout-account', undefined, host)).json();
+    await deliver({
+      id: `evt_disable_${account.id}`,
+      type: 'account.updated',
+      created: now() + 10,
+      data: { id: account.id, status: 'disabled' },
+    });
+    expect(await sweep.run(app.executionContext('test-held'), afterCheckIn())).toBe(0);
+    expect(payoutAsks.filter(ask => ask.body.reference === bookingId)).toHaveLength(1);
+    await deliver({
+      id: `evt_enable_again_${account.id}`,
+      type: 'account.updated',
+      created: now() + 20,
+      data: { id: account.id, status: 'enabled' },
+    });
+
+    // The next run asks for a new payout, under its own key.
+    expect(await sweep.run(app.executionContext('test-retry'), afterCheckIn())).toBe(1);
+    expect(await sweep.run(app.executionContext('test-retry-again'), afterCheckIn())).toBe(0);
+    const asks = payoutAsks.filter(ask => ask.body.reference === bookingId);
+    expect(asks.map(ask => ask.key)).toEqual([`payout:${bookingId}`, `payout:${bookingId}:2`]);
+    expect(asks[1].body.amount).toBe(total);
+
+    // A late word that the failed payout was paid changes nothing; the replacement's word does.
+    await deliver({
+      id: `evt_po_late_${firstProviderId}`,
+      type: 'payout.paid',
+      created: now(),
+      data: { id: firstProviderId, amount: total, reference: bookingId, status: 'paid' },
+    });
+    const secondProviderId = `po_${payoutAsks.findIndex(ask => ask.key === asks[1].key) + 1}`;
+    await deliver({
+      id: `evt_po_paid_${secondProviderId}`,
+      type: 'payout.paid',
+      created: now(),
+      data: { id: secondProviderId, amount: total, reference: bookingId, status: 'paid' },
+    });
+
+    const listed = await payouts(host);
+    expect(listed.map(p => p.status).sort()).toEqual(['failed', 'paid']);
+    expect(listed.filter(p => p.status === 'paid')).toHaveLength(1);
+    expect(listed.every(p => p.bookingIds.length === 1 && p.bookingIds[0] === bookingId)).toBe(true);
+  });
+
   it('refuses a listing of payouts to someone who is not signed in', async () => {
     expect((await call('GET', '/hosts/me/payouts')).status).toBe(401);
   });

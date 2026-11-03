@@ -126,15 +126,15 @@ export class SqlitePayments implements IPayments, IPaymentStatuses, IPaymentRefu
   }
 
   /**
-   * The paid payments, not lapsed, whose stay began by `day` and whose booking has no payout yet, oldest first (ADR 37). The payouts
-   * are in the same database, in the table SqlitePayouts keeps.
+   * The paid payments, not lapsed, whose stay began by `day` and whose booking has no live payout yet, oldest first (ADR 37, ADR 38). A
+   * failed payout is not live, so its booking is owed a new one. The payouts are in the same database, in the table SqlitePayouts keeps.
    */
   async findPayable(day: string): Promise<Payment[]> {
     const rows = this.database.connection
       .prepare(
         `SELECT * FROM payments
          WHERE status = 'paid' AND booking_lapsed = 0 AND host_id IS NOT NULL AND check_in IS NOT NULL AND check_in <= ?
-           AND NOT EXISTS (SELECT 1 FROM payouts WHERE payouts.booking_id = payments.booking_id)
+           AND NOT EXISTS (SELECT 1 FROM payouts WHERE payouts.booking_id = payments.booking_id AND payouts.status <> 'failed')
          ORDER BY rowid`,
       )
       .all(day) as Row[];

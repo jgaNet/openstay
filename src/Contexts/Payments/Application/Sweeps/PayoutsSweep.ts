@@ -15,9 +15,10 @@ import { PayoutAccountStatus } from '@Contexts/Payments/Domain/PayoutAccount/Pay
 /**
  * The sweep that pays each host what its stays earned (ADR 37): for every paid booking whose stay has begun by the day of `at` (UTC), the
  * host is paid what was paid, less the provider's fee and less what was refunded, through the host's enabled account, once per booking.
- * A host with no enabled account is waited for, and so is a booking with a refund still owed or pending: the amount is then the one that
- * stands. A lapsed booking is paid nothing. The provider may refuse; the booking then waits for the next run, under the same key, so a
- * payout the provider made before a crash is the one it answers. Each booking is paid in a transaction of its own, read afresh, and the
+ * A booking whose payout the provider failed is owed its payout again, requested as a new one (ADR 38); a booking with a live payout is
+ * left alone. A host with no enabled account is waited for, and so is a booking with a refund still owed or pending: the amount is then the
+ * one that stands. A lapsed booking is paid nothing. The provider may refuse; the booking then waits for the next run, under the same key
+ * for that attempt, so a payout the provider made before a crash is the one it answers. Each booking is paid in a transaction of its own, read afresh, and the
  * composition root runs it on the jobs timer, so it is no command.
  */
 export class PayoutsSweep {
@@ -51,17 +52,19 @@ export class PayoutsSweep {
   private async payOne(bookingId: string, context: ExecutionContext): Promise<IResult<boolean>> {
     const payment = await this.payments.loadForBooking(bookingId);
     if (!payment || !this.due(payment)) return Result.ok(false);
-    if (await this.payouts.loadForBooking(bookingId)) return Result.ok(false);
+    if (await this.payouts.loadLiveForBooking(bookingId)) return Result.ok(false);
 
     const account = await this.accounts.load(payment.hostId ?? '');
     if (!account || account.status !== PayoutAccountStatus.ENABLED) return Result.ok(false);
 
+    // The first payout of a booking is keyed by the booking; each later one by its attempt, so the provider makes a new payout for it.
+    const attempt = await this.payouts.attemptsForBooking(bookingId);
     const amount = payment.payable;
     const asked = await this.provider.createPayout({
       account: account.providerAccountId,
       amount,
       reference: bookingId,
-      idempotencyKey: `payout:${bookingId}`,
+      idempotencyKey: attempt === 0 ? `payout:${bookingId}` : `payout:${bookingId}:${attempt + 1}`,
     });
     if (asked.isFailure()) return Result.fail(asked.error);
     if (asked.data.amount !== amount || asked.data.account !== account.providerAccountId) {
