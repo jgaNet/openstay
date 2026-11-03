@@ -20,10 +20,11 @@ import {
   searchRoutes,
 } from '@Contexts/Booking/Presentation/API/REST/Routes';
 import { createNoticeSender, createNotificationsModule } from '@Contexts/Notifications/module.local';
-import { createPaymentsModule, createRequestRefundsSweep } from '@Contexts/Payments/module.local';
+import { createPaymentsModule, createPayoutsSweep, createRequestRefundsSweep } from '@Contexts/Payments/module.local';
 import {
   bookingPaymentRoutes,
   payoutAccountRoutes,
+  payoutRoutes,
   webhookRoutes,
 } from '@Contexts/Payments/Presentation/API/REST/Routes';
 import { localPricingModule } from '@Contexts/Pricing/module.local';
@@ -79,6 +80,7 @@ export async function createApplication({
     providerUrl: paymentProviderUrl,
     providerKey: paymentProviderKey,
   });
+  const payHosts = createPayoutsSweep({ providerUrl: paymentProviderUrl, providerKey: paymentProviderKey });
   const app = new FastifyApplication({
     logger,
     apiPrefix,
@@ -100,6 +102,7 @@ export async function createApplication({
     .registerRoutes('', listingRoutes, { listingsModule: localListingsModule })
     .registerRoutes('', favouriteRoutes, { listingsModule: localListingsModule })
     .registerRoutes('', payoutAccountRoutes, { paymentsModule })
+    .registerRoutes('', payoutRoutes, { paymentsModule })
     .registerRoutes('', webhookRoutes, { paymentsModule, webhookSecret: paymentWebhookSecret })
     .registerRoutes('', bookingPaymentRoutes, { paymentsModule })
     .registerRoutes('', searchRoutes, { bookingModule })
@@ -118,13 +121,15 @@ export async function createApplication({
   relayOutbox(new SqliteOutbox(SqliteDatabase.shared), app.getEventBus(), app.executionContext('startup'));
 
   // The work nobody asks for runs on one timer, every JOBS_INTERVAL_SECONDS (ADR 30): the requests nobody decided expire (ADR 8), the
-  // confirmed bookings nobody paid lapse (ADR 34), and the refunds owed are asked for again until the provider accepts them (ADR 34).
+  // confirmed bookings nobody paid lapse (ADR 34), the refunds owed are asked for again until the provider accepts them (ADR 34), and the
+  // hosts are paid what their stays earned (ADR 37).
   // Each sweep runs in a context of its own, one after the other; a tick still running is not overlapped by the next. The timer is not
   // kept alive by the process, so a stopped application does not hold it open.
   const jobs: [string, () => Promise<unknown>][] = [
     ['expire-requests', () => expireBookingRequests.run(app.executionContext('expire-requests'))],
     ['lapse-unpaid-bookings', () => lapseUnpaidBookings.run(app.executionContext('lapse-unpaid-bookings'))],
     ['request-refunds', () => requestRefunds.run(app.executionContext('request-refunds'))],
+    ['pay-hosts', () => payHosts.run(app.executionContext('pay-hosts'))],
   ];
   let running = false;
   const timer = setInterval(() => {

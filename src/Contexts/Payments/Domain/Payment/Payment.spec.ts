@@ -4,10 +4,19 @@ import { RefundOwedEvent } from '@Contexts/Payments/Domain/Payment/Events/Paymen
 
 const BOOKING = 'booking-1';
 const LISTING = 'listing-1';
+const HOST = 'ines';
+const CHECK_IN = '2026-12-01';
 const TOTAL = 48_000;
 
 function owed(): Payment {
-  const due = Payment.due({ bookingId: BOOKING, listingId: LISTING, payerId: 'tomas', amount: TOTAL });
+  const due = Payment.due({
+    bookingId: BOOKING,
+    listingId: LISTING,
+    hostId: HOST,
+    checkIn: CHECK_IN,
+    payerId: 'tomas',
+    amount: TOTAL,
+  });
   if (due.isFailure()) throw due.error;
   return due.data;
 }
@@ -32,12 +41,26 @@ describe('Payment', () => {
   });
 
   it('refuses a total that is not a whole, not negative, amount of cents', () => {
-    expect(Payment.due({ bookingId: BOOKING, listingId: LISTING, payerId: 'tomas', amount: 10.5 }).isFailure()).toBe(
-      true,
-    );
-    expect(Payment.due({ bookingId: BOOKING, listingId: LISTING, payerId: 'tomas', amount: -1 }).isFailure()).toBe(
-      true,
-    );
+    expect(
+      Payment.due({
+        bookingId: BOOKING,
+        listingId: LISTING,
+        hostId: HOST,
+        checkIn: CHECK_IN,
+        payerId: 'tomas',
+        amount: 10.5,
+      }).isFailure(),
+    ).toBe(true);
+    expect(
+      Payment.due({
+        bookingId: BOOKING,
+        listingId: LISTING,
+        hostId: HOST,
+        checkIn: CHECK_IN,
+        payerId: 'tomas',
+        amount: -1,
+      }).isFailure(),
+    ).toBe(true);
   });
 
   it('is under way once the provider opened it, and gives the same one back while it is', () => {

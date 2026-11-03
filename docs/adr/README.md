@@ -39,6 +39,7 @@ why, what it costs, and when to revisit it.
 | [33](0033-a-payment-the-provider-holds-for-action-waits-at-its-action-url.md) | A payment the provider holds for the traveller's action waits at its action url, until the provider says it succeeded or failed |
 | [34](0034-an-unpaid-booking-lapses-and-a-payment-that-follows-is-refunded.md) | A confirmed booking nobody pays by its deadline lapses with nobody acting, and a payment that follows it is refunded, asked again until the provider accepts |
 | [35](0035-a-cancelled-booking-is-refunded-what-its-cancellation-says-is-refundable.md) | A cancelled booking is refunded what its cancellation says is refundable, through the provider: owed until it is asked, pending while the provider works on it, refunded once it says so |
+| [37](0037-a-host-is-paid-what-the-stay-earned-once-through-the-provider.md) | A host is paid what the stay earned, once, through the provider: a payout per booking, kept once the provider accepts it, and waiting for the host's enabled account; the check-in and the host ride on Booking's integration events |
 | [36](0036-a-host-refunds-part-of-a-paid-booking-and-the-listing-says-who-may.md) | A host refunds part of a paid booking through the provider, never more than was paid; Listings says who may refund it, through a port Payments owns |
 
 The decisions behind the building blocks themselves are recorded in the reference:

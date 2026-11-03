@@ -18,6 +18,8 @@ export interface ConfirmedBookingPayload extends HostBookingPayload {
   listingId: string;
   travellerId: string;
   total: number;
+  /** The first night of the stay, as YYYY-MM-DD: the day from which the host of the booking is paid (ADR 37). */
+  checkIn: string;
 }
 
 /**
@@ -36,6 +38,17 @@ export interface LapsedBookingPayload {
 }
 
 export class BookingLapsedIntegrationEvent extends IntegrationEvent<LapsedBookingPayload> {}
+
+/**
+ * A confirmed booking's dates were moved by its traveller, while its payment is not yet under way: its first night is now `checkIn`
+ * (YYYY-MM-DD). Payments keeps it, so that its host is paid from the day the stay really begins (ADR 37).
+ */
+export interface MovedBookingPayload {
+  bookingId: string;
+  checkIn: string;
+}
+
+export class BookingDatesChangedIntegrationEvent extends IntegrationEvent<MovedBookingPayload> {}
 
 /** A traveller asked to book a request listing: its host hears of a new request (ADR 11). */
 export class BookingRequestedIntegrationEvent extends IntegrationEvent<HostBookingPayload> {}

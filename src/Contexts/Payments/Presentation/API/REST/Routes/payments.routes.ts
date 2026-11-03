@@ -7,6 +7,7 @@ import {
   BookingRefundsResSchema,
   OperationAcceptedSchema,
   PayoutAccountResSchema,
+  PayoutsResSchema,
   RefundBodySchema,
   WebhookBodySchema,
 } from '@Contexts/Payments/Presentation/API/REST/Routes/payments.routes.schema';
@@ -29,6 +30,23 @@ export const payoutAccountRoutes = function (
     '/hosts/me/payout-account',
     { schema: { tags: ['payments'], response: PayoutAccountResSchema } },
     controller.payoutAccount.bind(controller),
+  );
+
+  done();
+};
+
+/** A host's payouts under /v1/hosts/me/payouts: a query, for the signed-in host, the most recent first (ADR 37). */
+export const payoutRoutes = function (
+  fastify: FastifyInstance,
+  { paymentsModule }: { paymentsModule: Module },
+  done: () => void,
+) {
+  const controller = new FastifyPaymentsController({ module: paymentsModule });
+
+  fastify.get(
+    '/hosts/me/payouts',
+    { schema: { tags: ['payments'], response: PayoutsResSchema } },
+    controller.myPayouts.bind(controller),
   );
 
   done();

@@ -20,6 +20,7 @@ export class PublishBookingConfirmedHandler extends EventHandler<BookingConfirme
         hostId: event.payload.hostId,
         travellerId: event.payload.travellerId,
         total: event.payload.total,
+        checkIn: event.payload.checkIn,
       }),
       context,
     );

@@ -13,6 +13,8 @@ type Row = {
   id: string;
   booking_id: string;
   listing_id: string | null;
+  host_id: string | null;
+  check_in: string | null;
   payer_id: string;
   amount: number;
   status: string;
@@ -78,6 +80,8 @@ export class SqlitePayments implements IPayments, IPaymentStatuses, IPaymentRefu
       ['refund_amount', 'INTEGER NOT NULL DEFAULT 0'],
       ['refunded', 'INTEGER NOT NULL DEFAULT 0'],
       ['listing_id', 'TEXT'],
+      ['host_id', 'TEXT'],
+      ['check_in', 'TEXT'],
     ];
     for (const [name, type] of added) {
       if (!columns.includes(name)) database.connection.exec(`ALTER TABLE payments ADD COLUMN ${name} ${type};`);
@@ -121,6 +125,22 @@ export class SqlitePayments implements IPayments, IPaymentStatuses, IPaymentRefu
     return row ? Payment.fromSnapshot(this.toSnapshot(row)) : null;
   }
 
+  /**
+   * The paid payments, not lapsed, whose stay began by `day` and whose booking has no payout yet, oldest first (ADR 37). The payouts
+   * are in the same database, in the table SqlitePayouts keeps.
+   */
+  async findPayable(day: string): Promise<Payment[]> {
+    const rows = this.database.connection
+      .prepare(
+        `SELECT * FROM payments
+         WHERE status = 'paid' AND booking_lapsed = 0 AND host_id IS NOT NULL AND check_in IS NOT NULL AND check_in <= ?
+           AND NOT EXISTS (SELECT 1 FROM payouts WHERE payouts.booking_id = payments.booking_id)
+         ORDER BY rowid`,
+      )
+      .all(day) as Row[];
+    return rows.map(row => Payment.fromSnapshot(this.toSnapshot(row)));
+  }
+
   /** The payments with a refund the provider has yet to accept, oldest first (ADR 34, ADR 36). */
   async findOwedRefunds(): Promise<Payment[]> {
     const rows = this.database.connection
@@ -141,14 +161,16 @@ export class SqlitePayments implements IPayments, IPaymentStatuses, IPaymentRefu
       try {
         connection
           .prepare(
-            `INSERT INTO payments (id, booking_id, listing_id, payer_id, amount, status, provider_payment_id, pay_url, action_url, attempts,
-               fee, booking_lapsed, cancelled_refundable, version)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO payments (id, booking_id, listing_id, host_id, check_in, payer_id, amount, status, provider_payment_id, pay_url,
+               action_url, attempts, fee, booking_lapsed, cancelled_refundable, version)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
           .run(
             s.id,
             s.bookingId,
             s.listingId,
+            s.hostId,
+            s.checkIn,
             s.payerId,
             s.amount,
             s.status,
@@ -169,7 +191,7 @@ export class SqlitePayments implements IPayments, IPaymentStatuses, IPaymentRefu
       const updated = connection
         .prepare(
           `UPDATE payments SET status = ?, provider_payment_id = ?, pay_url = ?, action_url = ?, attempts = ?, fee = ?,
-             booking_lapsed = ?, cancelled_refundable = ?, version = ?
+             booking_lapsed = ?, cancelled_refundable = ?, check_in = ?, version = ?
            WHERE id = ? AND version = ?`,
         )
         .run(
@@ -181,6 +203,7 @@ export class SqlitePayments implements IPayments, IPaymentStatuses, IPaymentRefu
           s.fee,
           s.bookingLapsed ? 1 : 0,
           s.cancelledRefundable,
+          s.checkIn,
           s.version + 1,
           s.id,
           s.version,
@@ -254,6 +277,8 @@ export class SqlitePayments implements IPayments, IPaymentStatuses, IPaymentRefu
       id: row.id,
       bookingId: row.booking_id,
       listingId: row.listing_id,
+      hostId: row.host_id,
+      checkIn: row.check_in,
       payerId: row.payer_id,
       amount: row.amount,
       status: row.status as PaymentStatus,

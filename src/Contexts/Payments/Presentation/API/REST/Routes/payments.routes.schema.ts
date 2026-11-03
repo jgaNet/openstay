@@ -68,3 +68,22 @@ export const BookingRefundsResSchema = {
   401: RefusedSchema,
   404: RefusedSchema,
 } as const;
+
+export const PayoutsResSchema = {
+  200: {
+    description: 'Success',
+    type: 'array',
+    items: {
+      type: 'object',
+      required: ['id', 'bookingIds', 'amount', 'status', 'at'],
+      properties: {
+        id: { type: 'string' },
+        bookingIds: { type: 'array', items: { type: 'string' } },
+        amount: { type: 'integer' },
+        status: { type: 'string' },
+        at: { type: 'string' },
+      },
+    },
+  },
+  401: RefusedSchema,
+} as const;

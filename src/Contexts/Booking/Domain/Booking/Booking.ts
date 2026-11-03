@@ -264,7 +264,14 @@ export class Booking extends AggregateRoot {
         BookingRequestedEvent.set({ ...booking.fact(), quoteId: booking.quoteId, expiresAt: booking.expiresAt }),
       );
     } else {
-      booking.record(BookingConfirmedEvent.set({ ...booking.fact(), quoteId: booking.quoteId, total: booking.total }));
+      booking.record(
+        BookingConfirmedEvent.set({
+          ...booking.fact(),
+          quoteId: booking.quoteId,
+          total: booking.total,
+          checkIn: booking.checkIn,
+        }),
+      );
     }
     return Result.ok(booking);
   }
@@ -423,7 +430,7 @@ export class Booking extends AggregateRoot {
     this.#expiresAt = null;
     this.#paymentDueBy = after(at, paymentTtlSeconds);
     this.changeTo('confirmed', actorId, at);
-    this.record(BookingRequestAcceptedEvent.set({ ...this.fact(), total: this.#total }));
+    this.record(BookingRequestAcceptedEvent.set({ ...this.fact(), total: this.#total, checkIn: this.#checkIn }));
     return Result.ok();
   }
 

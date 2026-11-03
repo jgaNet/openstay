@@ -249,7 +249,9 @@ relationships:
       accepted request, owes its total from its traveller. Carried by the code since ADR 34 for the lapse: BookingLapsed
       says a confirmed booking nobody paid by its deadline lapsed, and Payments refunds what a late payment brings in.
       Carried by the code since ADR 35 for the cancellation: BookingCancelled says what a cancelled booking's cancellation
-      says is refundable, and Payments refunds that much of the payment, once it is paid.
+      says is refundable, and Payments refunds that much of the payment, once it is paid. Carried by the code since ADR 37
+      for the payouts: BookingConfirmed says the host and the first night, and BookingDatesChanged says a moved booking's
+      first night, so that Payments pays each host from the day its stay begins.
   - upstream: Payments
     downstream: Booking
     patterns: [published-language, anti-corruption-layer]

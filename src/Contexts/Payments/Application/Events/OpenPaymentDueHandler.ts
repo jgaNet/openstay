@@ -9,7 +9,7 @@ import { BookingConfirmedIntegrationEvent } from '@SharedKernel/Application/Inte
 
 /**
  * A booking was confirmed, at once or by its host's acceptance: its total is due from its traveller (ADR 32), and the payment keeps the
- * listing it is for, which a host's refund is asked of (ADR 36). One payment per booking, so a booking confirmed twice owes it once; the
+ * listing it is for, which a host's refund is asked of (ADR 36), and the host and the first night its payout is made from (ADR 37). One payment per booking, so a booking confirmed twice owes it once; the
  * reaction runs in its own transaction, and what it saves is durable with the fact.
  */
 export class OpenPaymentDueHandler extends EventHandler<BookingConfirmedIntegrationEvent> {
@@ -18,10 +18,10 @@ export class OpenPaymentDueHandler extends EventHandler<BookingConfirmedIntegrat
   }
 
   async execute(event: BookingConfirmedIntegrationEvent, context: ExecutionContext): Promise<IResult<unknown>> {
-    const { bookingId, listingId, travellerId, total } = event.payload;
+    const { bookingId, listingId, hostId, checkIn, travellerId, total } = event.payload;
     if (await this.payments.loadForBooking(bookingId)) return Result.ok();
 
-    const due = Payment.due({ bookingId, listingId, payerId: travellerId, amount: total });
+    const due = Payment.due({ bookingId, listingId, hostId, checkIn, payerId: travellerId, amount: total });
     if (due.isFailure()) return due;
 
     const saved = await this.payments.save(due.data);

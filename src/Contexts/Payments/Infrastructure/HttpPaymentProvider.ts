@@ -4,6 +4,7 @@ import {
   IPaymentProvider,
   ProviderAccount,
   ProviderPayment,
+  ProviderPayout,
   ProviderRefund,
 } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
 import { PaymentProviderUnavailable } from '@Contexts/Payments/Domain/PayoutAccount/PayoutAccountExceptions';
@@ -75,6 +76,28 @@ export class HttpPaymentProvider implements IPaymentProvider {
     });
   }
 
+  async createPayout({
+    account,
+    amount,
+    reference,
+    idempotencyKey,
+  }: {
+    account: string;
+    amount: number;
+    reference: string;
+    idempotencyKey: string;
+  }): Promise<IResult<ProviderPayout>> {
+    const body = await this.post<Partial<ProviderPayout>>('/payouts', { account, amount, reference }, idempotencyKey);
+    if (body.isFailure()) return body;
+    return Result.ok({
+      id: String(body.data.id ?? ''),
+      account: String(body.data.account ?? ''),
+      amount: Number(body.data.amount),
+      reference: String(body.data.reference ?? ''),
+      status: String(body.data.status ?? ''),
+    });
+  }
+
   private async post<T>(path: string, payload: unknown, idempotencyKey: string): Promise<IResult<T>> {
     try {
       const response = await fetch(`${this.url.replace(/\/+$/, '')}${path}`, {
@@ -106,6 +129,10 @@ export class UnconfiguredPaymentProvider implements IPaymentProvider {
   }
 
   async createRefund(): Promise<IResult<ProviderRefund>> {
+    return Result.fail(new PaymentProviderUnavailable('No payment provider is configured'));
+  }
+
+  async createPayout(): Promise<IResult<ProviderPayout>> {
     return Result.fail(new PaymentProviderUnavailable('No payment provider is configured'));
   }
 }

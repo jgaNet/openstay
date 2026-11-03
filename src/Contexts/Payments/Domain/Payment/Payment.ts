@@ -31,6 +31,9 @@ export type { RefundStatus } from '@Contexts/Payments/Domain/Payment/Refund';
 /** The longest reason a refund may give, in characters (ADR 36). */
 const REASON_MAX = 200;
 
+/** A day as the bookings say it: YYYY-MM-DD (ADR 37). */
+const isDay = (value: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(value);
+
 const REFUND_STATUSES: readonly RefundStatus[] = ['owed', 'requested', 'refunded'];
 
 /** What the database holds of a payment, as it was last written. */
@@ -39,6 +42,10 @@ export interface PaymentSnapshot {
   bookingId: string;
   /** The listing the booking is at, as the booking said when it was confirmed; null for a payment stored before it was kept (ADR 36). */
   listingId: string | null;
+  /** The host the booking is for, as the booking said when it was confirmed; null for a payment stored before it was kept (ADR 37). */
+  hostId: string | null;
+  /** The first night of the stay, YYYY-MM-DD, as the booking has it now; null for a payment stored before it was kept (ADR 37). */
+  checkIn: string | null;
   payerId: string;
   amount: number;
   status: PaymentStatus;
@@ -74,8 +81,10 @@ export interface PaymentSnapshot {
 export class Payment extends AggregateRoot {
   readonly bookingId: string;
   readonly listingId: string | null;
+  readonly hostId: string | null;
   readonly payerId: string;
   readonly amount: number;
+  #checkIn: string | null;
   #status: PaymentStatus;
   #providerPaymentId: string | null;
   #payUrl: string | null;
@@ -90,6 +99,8 @@ export class Payment extends AggregateRoot {
     super(id, version);
     this.bookingId = state.bookingId;
     this.listingId = state.listingId;
+    this.hostId = state.hostId;
+    this.#checkIn = state.checkIn;
     this.payerId = state.payerId;
     this.amount = state.amount;
     this.#status = state.status;
@@ -107,17 +118,23 @@ export class Payment extends AggregateRoot {
   static due({
     bookingId,
     listingId,
+    hostId,
+    checkIn,
     payerId,
     amount,
   }: {
     bookingId: string;
     listingId: string;
+    hostId: string;
+    checkIn: string;
     payerId: string;
     amount: number;
   }): IResult<Payment> {
     const valid =
       bookingId.trim() !== '' &&
       listingId.trim() !== '' &&
+      hostId.trim() !== '' &&
+      isDay(checkIn) &&
       payerId.trim() !== '' &&
       Number.isInteger(amount) &&
       amount >= 0;
@@ -126,6 +143,8 @@ export class Payment extends AggregateRoot {
     const payment = new Payment(Id.generate(), 0, {
       bookingId,
       listingId,
+      hostId,
+      checkIn,
       payerId,
       amount,
       status: PaymentStatus.DUE,
@@ -151,6 +170,8 @@ export class Payment extends AggregateRoot {
     return new Payment(new Id(snapshot.id), snapshot.version, {
       bookingId: snapshot.bookingId,
       listingId: snapshot.listingId,
+      hostId: snapshot.hostId,
+      checkIn: snapshot.checkIn,
       payerId: snapshot.payerId,
       amount: snapshot.amount,
       status: snapshot.status,
@@ -171,6 +192,24 @@ export class Payment extends AggregateRoot {
 
   get fee(): number {
     return this.#fee;
+  }
+
+  /** The first night of the stay, as YYYY-MM-DD, or null for a payment stored before it was kept (ADR 37). */
+  get checkIn(): string | null {
+    return this.#checkIn;
+  }
+
+  /**
+   * What the host is paid for this payment, in cents (ADR 37): the total paid, less the provider's fee, less what was refunded of it.
+   * OpenStay keeps nothing of its own, so this is never more than what was paid.
+   */
+  get payable(): number {
+    return this.amount - this.#fee - this.refunded;
+  }
+
+  /** Whether no refund is owed or pending at the provider: the host is paid only once the refunds of the payment have settled (ADR 37). */
+  get refundsSettled(): boolean {
+    return !this.#refunds.some(refund => refund.status === 'owed' || refund.status === 'requested');
   }
 
   /** Whether the booking lapsed while this payment was not paid: a lapsed booking takes no payment (ADR 34). */
@@ -235,6 +274,16 @@ export class Payment extends AggregateRoot {
   /** The number the next payment the provider opens for this booking is asked under (its idempotency key). */
   nextAttempt(): number {
     return this.#attempts + 1;
+  }
+
+  /**
+   * The booking's dates moved, so its first night is now `checkIn` (ADR 37). The dates are locked once a payment is under way or paid
+   * (ADR 32), so only a payment still due takes the new night; any other is no change.
+   */
+  datesChanged({ checkIn }: { checkIn: string }): IResult<unknown> {
+    if (!isDay(checkIn)) return Result.fail(new InvalidPayment());
+    if (this.#status === PaymentStatus.DUE) this.#checkIn = checkIn;
+    return Result.ok();
   }
 
   /**
@@ -531,6 +580,8 @@ export class Payment extends AggregateRoot {
       id: this._id.value,
       bookingId: this.bookingId,
       listingId: this.listingId,
+      hostId: this.hostId,
+      checkIn: this.#checkIn,
       payerId: this.payerId,
       amount: this.amount,
       status: this.#status,

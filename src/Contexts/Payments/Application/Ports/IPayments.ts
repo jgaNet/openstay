@@ -10,4 +10,9 @@ export interface IPayments {
   save(payment: Payment): Promise<IResult<unknown>>;
   /** The payments with a refund owed and not yet accepted by the provider, oldest first (ADR 34, ADR 36). */
   findOwedRefunds(): Promise<Payment[]>;
+  /**
+   * The paid payments of bookings not lapsed, whose stay began on or before `day` (YYYY-MM-DD), and whose booking has no payout yet,
+   * oldest first (ADR 37). Each is a candidate for its host's payout; whether one is made is the sweep's to decide.
+   */
+  findPayable(day: string): Promise<Payment[]>;
 }

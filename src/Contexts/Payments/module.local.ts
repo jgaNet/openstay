@@ -3,6 +3,7 @@ import { SqliteDatabase } from '@Architecture/Infrastructure/SQLite/SqliteDataba
 import {
   BookingCancelledIntegrationEvent,
   BookingConfirmedIntegrationEvent,
+  BookingDatesChangedIntegrationEvent,
   BookingLapsedIntegrationEvent,
 } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
 
@@ -10,6 +11,8 @@ import { accountRoles } from '@Contexts/Accounts/module.local';
 import { actorsOfListings } from '@Contexts/Listings/module.local';
 import { ApplyProviderEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderEvent/ApplyProviderEventEventCommandEvent';
 import { ApplyProviderEventCommandHandler } from '@Contexts/Payments/Application/Commands/ApplyProviderEvent/ApplyProviderEventCommandHandler';
+import { ApplyPayoutEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyPayoutEvent/ApplyPayoutEventCommandEvent';
+import { ApplyPayoutEventCommandHandler } from '@Contexts/Payments/Application/Commands/ApplyPayoutEvent/ApplyPayoutEventCommandHandler';
 import { ApplyPaymentEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyPaymentEvent/ApplyPaymentEventCommandEvent';
 import { ApplyPaymentEventCommandHandler } from '@Contexts/Payments/Application/Commands/ApplyPaymentEvent/ApplyPaymentEventCommandHandler';
 import { RefundBookingCommandEvent } from '@Contexts/Payments/Application/Commands/RefundBooking/RefundBookingCommandEvent';
@@ -23,8 +26,11 @@ import { MarkBookingLapsedHandler } from '@Contexts/Payments/Application/Events/
 import { OpenPaymentDueHandler } from '@Contexts/Payments/Application/Events/OpenPaymentDueHandler';
 import { PublishBookingPaidHandler } from '@Contexts/Payments/Application/Events/PublishBookingPaidHandler';
 import { GetBookingRefundsQueryHandler } from '@Contexts/Payments/Application/Queries/GetBookingRefunds/GetBookingRefundsQueryHandler';
+import { GetMyPayoutsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyPayouts/GetMyPayoutsQueryHandler';
 import { GetPayoutAccountQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutAccount/GetPayoutAccountQueryHandler';
 import { IPaymentProvider } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
+import { RecordBookingDatesHandler } from '@Contexts/Payments/Application/Events/RecordBookingDatesHandler';
+import { PayoutsSweep } from '@Contexts/Payments/Application/Sweeps/PayoutsSweep';
 import { RequestRefundsSweep } from '@Contexts/Payments/Application/Sweeps/RequestRefundsSweep';
 import { PaymentSucceededEvent } from '@Contexts/Payments/Domain/Payment/Events/PaymentEvents';
 import { AccountsHosts } from '@Contexts/Payments/Infrastructure/AccountsHosts';
@@ -35,10 +41,14 @@ import {
 } from '@Contexts/Payments/Infrastructure/HttpPaymentProvider';
 import { SqlitePayments } from '@Contexts/Payments/Infrastructure/SqlitePayments';
 import { SqlitePayoutAccounts } from '@Contexts/Payments/Infrastructure/SqlitePayoutAccounts';
+import { SqlitePayouts } from '@Contexts/Payments/Infrastructure/SqlitePayouts';
 import { SqliteProviderEvents } from '@Contexts/Payments/Infrastructure/SqliteProviderEvents';
 
 /** The payments of the bookings, read by Booking through its own port (ADR 32). Made here, so that Booking's wiring can give it to its adapter. */
 export const paymentStatuses = new SqlitePayments(SqliteDatabase.shared);
+
+/** The payouts the hosts are paid for their bookings, kept in the same database (ADR 37). Made here, so that the sweep and the module share it. */
+export const payoutsStore = new SqlitePayouts(SqliteDatabase.shared);
 
 /**
  * The Payments context (ADR 30, ADR 31, ADR 32): money through the payment provider, which it believes and nobody else. A host's
@@ -74,6 +84,10 @@ export function createPaymentsModule({
         handlers: [new ApplyProviderEventCommandHandler(accounts, providerEvents)],
       },
       {
+        event: ApplyPayoutEventCommandEvent,
+        handlers: [new ApplyPayoutEventCommandHandler(payoutsStore, providerEvents)],
+      },
+      {
         event: ApplyPaymentEventCommandEvent,
         handlers: [new ApplyPaymentEventCommandHandler(paymentStatuses, providerEvents)],
       },
@@ -93,12 +107,18 @@ export function createPaymentsModule({
       { event: BookingConfirmedIntegrationEvent, handlers: [new OpenPaymentDueHandler(paymentStatuses)] },
       { event: BookingLapsedIntegrationEvent, handlers: [new MarkBookingLapsedHandler(paymentStatuses)] },
       { event: BookingCancelledIntegrationEvent, handlers: [new MarkBookingCancelledHandler(paymentStatuses)] },
+      // A booking that moved to other dates before its payment is under way keeps its stay's first night, for its host's payout (ADR 37).
+      {
+        event: BookingDatesChangedIntegrationEvent,
+        handlers: [new RecordBookingDatesHandler(paymentStatuses)],
+      },
     ],
     // A payment the provider confirmed tells Booking the booking is paid, in the same transaction's outbox (ADR 32).
     domainEvents: [{ event: PaymentSucceededEvent, handlers: [new PublishBookingPaidHandler()] }],
     queries: [
       new GetPayoutAccountQueryHandler(accounts),
       new GetBookingRefundsQueryHandler(paymentStatuses, listingActors),
+      new GetMyPayoutsQueryHandler(payoutsStore),
     ],
   });
 }
@@ -115,6 +135,25 @@ export function createRequestRefundsSweep({
   providerKey?: string;
 }): RequestRefundsSweep {
   return new RequestRefundsSweep(paymentStatuses, paymentProvider({ providerUrl, providerKey }));
+}
+
+/**
+ * The sweep that pays each host what its stays earned, once per booking, through the host's enabled account (ADR 37). Made here with the
+ * provider the module is given, and run by the composition root on the jobs timer.
+ */
+export function createPayoutsSweep({
+  providerUrl,
+  providerKey = '',
+}: {
+  providerUrl?: string;
+  providerKey?: string;
+}): PayoutsSweep {
+  return new PayoutsSweep(
+    paymentStatuses,
+    new SqlitePayoutAccounts(SqliteDatabase.shared),
+    payoutsStore,
+    paymentProvider({ providerUrl, providerKey }),
+  );
 }
 
 /** The provider at PAYMENT_PROVIDER_URL, or the one that refuses everything when none is configured (ADR 31). */

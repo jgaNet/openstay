@@ -44,8 +44,10 @@ import { ExpireBookingRequestsSweep } from '@Contexts/Booking/Application/Sweeps
 import { LapseUnpaidBookingsSweep } from '@Contexts/Booking/Application/Sweeps/LapseUnpaidBookingsSweep';
 import { PublishBookingLapsedHandler } from '@Contexts/Booking/Application/Events/PublishBookingLapsedHandler';
 import { PublishBookingCancelledHandler } from '@Contexts/Booking/Application/Events/PublishBookingCancelledHandler';
+import { PublishBookingDatesChangedHandler } from '@Contexts/Booking/Application/Events/PublishBookingDatesChangedHandler';
 import {
   BookingCancelledEvent,
+  BookingDatesChangedEvent,
   BookingConfirmedEvent,
   BookingLapsedEvent,
   BookingRequestAcceptedEvent,
@@ -190,6 +192,7 @@ export function createBookingModule({
       { event: BookingRequestAcceptedEvent, handlers: [new PublishBookingAcceptedHandler()] },
       { event: BookingLapsedEvent, handlers: [new PublishBookingLapsedHandler()] },
       { event: BookingCancelledEvent, handlers: [new PublishBookingCancelledHandler()] },
+      { event: BookingDatesChangedEvent, handlers: [new PublishBookingDatesChangedHandler()] },
     ],
     // Payments says a booking is paid: Booking keeps "paid" as its own fact, and nothing else changes (ADR 32).
     integrationEvents: [{ event: BookingPaidIntegrationEvent, handlers: [new MarkBookingPaidHandler(bookings)] }],

@@ -25,6 +25,15 @@ export interface ProviderRefund {
   status: string;
 }
 
+/** A payout as the provider made it: its word, which the domain validates and may refuse (ADR 37). */
+export interface ProviderPayout {
+  id: string;
+  account: string;
+  amount: number;
+  reference: string;
+  status: string;
+}
+
 /**
  * The payment provider, as Payments needs it: the only one who knows what happened to money. A call that fails, or a
  * provider that is not configured, is a failed Result, never a throw.
@@ -48,4 +57,15 @@ export interface IPaymentProvider {
     reference: string;
     idempotencyKey: string;
   }): Promise<IResult<ProviderRefund>>;
+  /**
+   * Pays a host's enabled account an amount in cents, for a reference (the booking's id) (ADR 37). The same idempotency key gives the same
+   * payout again, so a payout asked again after a crash is the one already made; a refusal is a failed Result, and the payout is asked
+   * for again later.
+   */
+  createPayout(request: {
+    account: string;
+    amount: number;
+    reference: string;
+    idempotencyKey: string;
+  }): Promise<IResult<ProviderPayout>>;
 }
