@@ -55,6 +55,7 @@ why, what it costs, and when to revisit it.
 | [49](0049-many-nights-are-priced-at-once-in-pricing-each-a-season-of-one-night.md) | Many nights are priced at once in Pricing's ListingPrices, all or nothing, each a season of one night that a quote and a listing's nightly prices lay over the seasons |
 | [50](0050-receipts-are-numbered-from-a-counter-taken-in-the-transaction-that-stores-the-movement.md) | Receipts are numbered from one across OpenStay by a counter taken in the transaction that stores the payment or refund, never a database sequence |
 | [51](0051-a-host-is-paid-once-a-week-in-one-payout-that-lists-its-bookings.md) | A host's schedule is kept on the payout account; a weekly payout pays several bookings in one payout with a reference of OpenStay's own, and each booking is a line |
+| [52](0052-a-host-reads-what-the-ledger-moved-each-month-of-a-year.md) | A host reads the charges, fees, refunds and payouts of their bookings each month of a year from the ledger, by the provider's time, with the sign the host reads |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

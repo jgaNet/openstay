@@ -211,6 +211,36 @@ export const TouristTaxQuerySchema = {
   },
 } as const;
 
+/** A host's earnings query: one year, YYYY (feature 48). The shape only: a real year is the domain's to decide. */
+export const EarningsQuerySchema = {
+  type: 'object',
+  required: ['year'],
+  properties: {
+    year: { type: 'string' },
+  },
+} as const;
+
+/** The earnings by month: only the months with a movement, in order, each amount in cents and positive (feature 48). */
+export const EarningsResSchema = {
+  200: {
+    description: 'Success',
+    type: 'array',
+    items: {
+      type: 'object',
+      required: ['month', 'charged', 'fees', 'refunded', 'paidOut'],
+      properties: {
+        month: { type: 'string' },
+        charged: { type: 'integer' },
+        fees: { type: 'integer' },
+        refunded: { type: 'integer' },
+        paidOut: { type: 'integer' },
+      },
+    },
+  },
+  400: RefusedSchema,
+  401: RefusedSchema,
+} as const;
+
 /** The tourist tax collected per city over the month: only the cities that collected something, in alphabetical order (feature 38). */
 export const TouristTaxResSchema = {
   200: {

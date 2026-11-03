@@ -18,6 +18,8 @@ import {
   RefundBodySchema,
   StatementQuerySchema,
   StatementResSchema,
+  EarningsQuerySchema,
+  EarningsResSchema,
   WebhookBodySchema,
 } from '@Contexts/Payments/Presentation/API/REST/Routes/payments.routes.schema';
 import { isSignedByProvider } from '@Contexts/Payments/Presentation/API/REST/signature';
@@ -100,6 +102,23 @@ export const statementRoutes = function (
     '/hosts/me/statement',
     { schema: { tags: ['payments'], querystring: StatementQuerySchema, response: StatementResSchema } },
     controller.statement.bind(controller),
+  );
+
+  done();
+};
+
+/** A host's earnings by month under /v1/hosts/me/earnings: a query, for the signed-in host, over one year (feature 48). */
+export const earningsRoutes = function (
+  fastify: FastifyInstance,
+  { paymentsModule }: { paymentsModule: Module },
+  done: () => void,
+) {
+  const controller = new FastifyPaymentsController({ module: paymentsModule });
+
+  fastify.get(
+    '/hosts/me/earnings',
+    { schema: { tags: ['payments'], querystring: EarningsQuerySchema, response: EarningsResSchema } },
+    controller.earnings.bind(controller),
   );
 
   done();

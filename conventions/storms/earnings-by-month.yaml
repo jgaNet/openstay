@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: earnings-by-month
 intent: A host reads their earnings, fees, refunds and payouts by month.
-done: false
+done: true
 hotSpots:
 - question: From where?
   decision: The ledger, as the statement.

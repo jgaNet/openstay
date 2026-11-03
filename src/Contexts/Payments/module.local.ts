@@ -33,6 +33,7 @@ import { PublishBookingPaidHandler } from '@Contexts/Payments/Application/Events
 import { GetBookingRefundsQueryHandler } from '@Contexts/Payments/Application/Queries/GetBookingRefunds/GetBookingRefundsQueryHandler';
 import { GetMyPayoutsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyPayouts/GetMyPayoutsQueryHandler';
 import { GetMyStatementQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyStatement/GetMyStatementQueryHandler';
+import { GetMyEarningsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyEarnings/GetMyEarningsQueryHandler';
 import { GetTouristTaxCollectedQueryHandler } from '@Contexts/Payments/Application/Queries/GetTouristTaxCollected/GetTouristTaxCollectedQueryHandler';
 import { GetMyReceiptsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyReceipts/GetMyReceiptsQueryHandler';
 import { GetPayoutAccountQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutAccount/GetPayoutAccountQueryHandler';
@@ -159,6 +160,8 @@ export function createPaymentsModule({
       new GetBookingRefundsQueryHandler(paymentStatuses, listingActors),
       new GetMyPayoutsQueryHandler(payoutsStore),
       new GetMyStatementQueryHandler(ledgerStore),
+      // A host reads what their bookings moved each month of a year, from the same ledger as the statement (feature 48).
+      new GetMyEarningsQueryHandler(ledgerStore),
       new GetTouristTaxCollectedQueryHandler(ledgerStore),
       // A traveller lists the receipts of the money they paid or were refunded, the most recent first (feature 46).
       new GetMyReceiptsQueryHandler(receiptStore),

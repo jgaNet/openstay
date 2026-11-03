@@ -30,6 +30,7 @@ import {
   receiptRoutes,
   reconciliationRoutes,
   statementRoutes,
+  earningsRoutes,
   touristTaxRoutes,
   webhookRoutes,
 } from '@Contexts/Payments/Presentation/API/REST/Routes';
@@ -113,6 +114,7 @@ export async function createApplication({
     .registerRoutes('', payoutAccountRoutes, { paymentsModule })
     .registerRoutes('', payoutRoutes, { paymentsModule })
     .registerRoutes('', statementRoutes, { paymentsModule })
+    .registerRoutes('', earningsRoutes, { paymentsModule })
     .registerRoutes('', receiptRoutes, { paymentsModule })
     .registerRoutes('', touristTaxRoutes, { paymentsModule })
     .registerRoutes('', reconciliationRoutes, { paymentsModule })

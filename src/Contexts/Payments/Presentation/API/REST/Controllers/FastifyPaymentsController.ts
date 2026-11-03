@@ -17,6 +17,7 @@ import { GetMyReceiptsQueryHandler } from '@Contexts/Payments/Application/Querie
 import { GetPayoutAccountQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutAccount/GetPayoutAccountQueryHandler';
 import { GetPayoutScheduleQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutSchedule/GetPayoutScheduleQueryHandler';
 import { GetMyStatementQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyStatement/GetMyStatementQueryHandler';
+import { GetMyEarningsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyEarnings/GetMyEarningsQueryHandler';
 import { GetTouristTaxCollectedQueryHandler } from '@Contexts/Payments/Application/Queries/GetTouristTaxCollected/GetTouristTaxCollectedQueryHandler';
 import { ReconcileQueryHandler } from '@Contexts/Payments/Application/Queries/Reconcile/ReconcileQueryHandler';
 import { PaymentProviderUnavailable } from '@Contexts/Payments/Domain/PayoutAccount/PayoutAccountExceptions';
@@ -141,6 +142,22 @@ export class FastifyPaymentsController {
     const result = await this.#module
       .getQuery(GetTouristTaxCollectedQueryHandler)
       .handle({ month: req.query.month }, req.executionContext);
+
+    if (result.isFailure()) {
+      return reply.code(400).send({ message: result.error.message });
+    }
+    return result.data;
+  }
+
+  /** A host's earnings by month of a year (feature 48). A year that is not a real year answers 400. */
+  async earnings(req: FastifyRequest<{ Querystring: { year: string } }>, reply: FastifyReply) {
+    if (!req.executionContext.auth.subjectId) {
+      return reply.code(401).send({ message: 'Authentication required' });
+    }
+
+    const result = await this.#module
+      .getQuery(GetMyEarningsQueryHandler)
+      .handle({ year: req.query.year }, req.executionContext);
 
     if (result.isFailure()) {
       return reply.code(400).send({ message: result.error.message });

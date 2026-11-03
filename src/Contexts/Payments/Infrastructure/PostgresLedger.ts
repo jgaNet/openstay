@@ -4,7 +4,10 @@ import { ILedger, LedgerEntry, TouristTaxLine } from '@Contexts/Payments/Applica
 import { ILedgerQueries } from '@Contexts/Payments/Application/Ports/ILedgerQueries';
 import { ILedgerMovements, LedgerMovement } from '@Contexts/Payments/Application/Ports/ILedgerMovements';
 import { ITouristTaxQueries } from '@Contexts/Payments/Application/Ports/ITouristTaxQueries';
+import { IEarningsQueries } from '@Contexts/Payments/Application/Ports/IEarningsQueries';
 import { CityTaxReadModel } from '@Contexts/Payments/Application/ReadModel/TouristTaxReadModel';
+import { MonthEarningsReadModel } from '@Contexts/Payments/Application/ReadModel/EarningsReadModel';
+import { EarningsYear } from '@Contexts/Payments/Domain/Ledger/EarningsYear';
 import { TaxMonth } from '@Contexts/Payments/Domain/Ledger/TaxMonth';
 import {
   StatementLineReadModel,
@@ -25,7 +28,7 @@ type Row = {
  * written by the provider's confirmed facts, in the transaction that applies each word. A line is kept with the day the provider said it
  * happened (`at`, an ISO time in UTC), so a statement's range compares days as text.
  */
-export class PostgresLedger implements ILedger, ILedgerQueries, ILedgerMovements, ITouristTaxQueries {
+export class PostgresLedger implements ILedger, ILedgerQueries, ILedgerMovements, ITouristTaxQueries, IEarningsQueries {
   constructor(private database: PostgresDatabase) {
     database.declare(
       'CREATE SCHEMA IF NOT EXISTS payments',
@@ -129,5 +132,36 @@ export class PostgresLedger implements ILedger, ILedgerQueries, ILedgerMovements
       })),
       balance: balance.balance,
     };
+  }
+
+  async earningsFor(hostId: string, year: EarningsYear): Promise<MonthEarningsReadModel[]> {
+    // A line's month is the first seven characters of its ISO time (UTC) and its year the first four. A fee, a refund and a payout are
+    // negative on the ledger, so they are flipped to the positive amounts the host reads.
+    const { rows } = await this.database.query<{
+      month: string;
+      charged: number;
+      fees: number;
+      refunded: number;
+      paid_out: number;
+    }>(
+      `SELECT substr(at, 1, 7) AS month,
+         COALESCE(SUM(amount) FILTER (WHERE type = 'charge'), 0) AS charged,
+         COALESCE(-SUM(amount) FILTER (WHERE type = 'fee'), 0) AS fees,
+         COALESCE(-SUM(amount) FILTER (WHERE type = 'refund'), 0) AS refunded,
+         COALESCE(-SUM(amount) FILTER (WHERE type = 'payout'), 0) AS paid_out
+       FROM payments.ledger_lines
+       WHERE host_id = $1 AND substr(at, 1, 4) = $2 AND type IN ('charge', 'fee', 'refund', 'payout')
+       GROUP BY substr(at, 1, 7)
+       ORDER BY substr(at, 1, 7) COLLATE "C"`,
+      [hostId, year.details.year],
+    );
+
+    return rows.map((row): MonthEarningsReadModel => ({
+      month: row.month,
+      charged: row.charged,
+      fees: row.fees,
+      refunded: row.refunded,
+      paidOut: row.paid_out,
+    }));
   }
 }

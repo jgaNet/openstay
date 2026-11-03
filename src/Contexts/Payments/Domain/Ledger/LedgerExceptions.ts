@@ -39,3 +39,13 @@ export class TooManyStatementDays extends Exception {
     });
   }
 }
+
+export class InvalidEarningsYear extends Exception {
+  constructor() {
+    super({
+      service: 'Payments',
+      type: 'InvalidEarningsYear',
+      message: 'Earnings are read for a real year, written YYYY',
+    });
+  }
+}
