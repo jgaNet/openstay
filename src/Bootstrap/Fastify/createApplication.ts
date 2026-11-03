@@ -19,6 +19,7 @@ import { PaymentsOfBookings } from '@Contexts/Booking/Infrastructure/PaymentsOfB
 import { HttpPaymentProvider } from '@Contexts/Payments/Infrastructure/HttpPaymentProvider';
 import { NoPaymentProvider } from '@Contexts/Payments/Infrastructure/NoPaymentProvider';
 import { payoutRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/payouts.routes';
+import { statementRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/statement.routes';
 import { webhookRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/webhooks.routes';
 import { localPricingModule } from '@Contexts/Pricing/module.local';
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
@@ -166,6 +167,7 @@ export async function createApplication({
     .registerRoutes('/', bookingRoutes, { bookingModule: booking })
     .registerRoutes('/', hostRoutes, { bookingModule: booking })
     .registerRoutes('/', payoutRoutes, { paymentsModule: payments.module })
+    .registerRoutes('/', statementRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', paymentRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', webhookRoutes, { webhookSignatures: payments.webhookSignatures });
 

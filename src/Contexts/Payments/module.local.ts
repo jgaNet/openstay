@@ -25,15 +25,19 @@ import { BookingDatesChangedIntegrationEventHandler } from '@Contexts/Payments/A
 import { PaymentSucceededHandler } from '@Contexts/Payments/Application/Events/PaymentSucceededHandler';
 import { GetBookingRefundsQueryHandler } from '@Contexts/Payments/Application/Queries/GetBookingRefunds/GetBookingRefundsQueryHandler';
 import { GetMyPayoutsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyPayouts/GetMyPayoutsQueryHandler';
+import { GetMyStatementQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyStatement/GetMyStatementQueryHandler';
 import { GetPayoutAccountQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutAccount/GetPayoutAccountQueryHandler';
 import { IHosts } from '@Contexts/Payments/Application/Ports/IHosts';
 import { IListingActors } from '@Contexts/Payments/Application/Ports/IListingActors';
 import { IPaymentProvider } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
+import { IStatementLedger } from '@Contexts/Payments/Application/Ports/IStatementLedger';
 import { IWebhookSignatures } from '@Contexts/Payments/Application/Ports/IWebhookSignatures';
 import { PaymentSucceededEvent } from '@Contexts/Payments/Domain/Payment/PaymentEvents';
 import { HmacWebhookSignatures } from '@Contexts/Payments/Infrastructure/HmacWebhookSignatures';
 import { SqliteProviderEvents } from '@Contexts/Payments/Infrastructure/SqliteProviderEvents';
 import { SqlitePayoutAccountQueries } from '@Contexts/Payments/Infrastructure/SqlitePayoutAccountQueries';
+import { SqliteStatementLedger } from '@Contexts/Payments/Infrastructure/SqliteStatementLedger';
+import { SqliteStatementQueries } from '@Contexts/Payments/Infrastructure/SqliteStatementQueries';
 import { SqlitePayoutQueries } from '@Contexts/Payments/Infrastructure/SqlitePayoutQueries';
 import { SqlitePaymentQueries } from '@Contexts/Payments/Infrastructure/SqlitePaymentQueries';
 import { SqlitePayoutAccounts } from '@Contexts/Payments/Infrastructure/SqlitePayoutAccounts';
@@ -69,6 +73,7 @@ export function paymentsWiring(
   const payouts = new SqlitePayouts(database);
   const payoutQueries = new SqlitePayoutQueries(database);
   const providerEvents = new SqliteProviderEvents(database);
+  const ledger: IStatementLedger = new SqliteStatementLedger(database);
 
   const module = new Module({
     name: 'Payments',
@@ -83,11 +88,11 @@ export function paymentsWiring(
       },
       {
         event: ApplyPayoutEventEventCommandEvent,
-        handlers: [new ApplyPayoutEventEventCommandHandler(payouts, providerEvents)],
+        handlers: [new ApplyPayoutEventEventCommandHandler(payouts, providerEvents, ledger)],
       },
       {
         event: ApplyPaymentEventEventCommandEvent,
-        handlers: [new ApplyPaymentEventEventCommandHandler(payments, providerEvents)],
+        handlers: [new ApplyPaymentEventEventCommandHandler(payments, providerEvents, ledger)],
       },
       {
         event: PayBookingCommandEvent,
@@ -137,6 +142,7 @@ export function paymentsWiring(
     queries: [
       new GetPayoutAccountQueryHandler(accountQueries, hosts),
       new GetMyPayoutsQueryHandler(payoutQueries, hosts),
+      new GetMyStatementQueryHandler(new SqliteStatementQueries(database), hosts),
       new GetBookingRefundsQueryHandler(new SqlitePaymentQueries(database), listingActors),
     ],
   });

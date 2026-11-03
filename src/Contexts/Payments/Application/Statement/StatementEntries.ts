@@ -1,0 +1,54 @@
+import { StatementEntry } from '@Contexts/Payments/Application/Ports/IStatementLedger';
+import { Payment, PaymentRefund } from '@Contexts/Payments/Domain/Payment/Payment';
+import { Payout } from '@Contexts/Payments/Domain/Payout/Payout';
+
+/**
+ * The moment a webhook says something happened: the provider's `created`, in seconds, as an instant. A webhook without a usable time
+ * is taken as applied now, the one moment OpenStay knows (ADR 39).
+ */
+export function providerMoment(created: unknown, now: Date = new Date()): Date {
+  const moment = typeof created === 'number' ? new Date(created * 1000) : new Date(NaN);
+  return Number.isNaN(moment.getTime()) ? now : moment;
+}
+
+/**
+ * The lines a payment the provider said succeeded adds: the charge, then the provider's fee for it when it took one, both at the
+ * moment the provider said so. A payment with no host, or none of the provider's, has no line (ADR 39).
+ */
+export function paymentEntries(payment: Payment, at: string): StatementEntry[] {
+  const { hostId, bookingId, providerPaymentId, amount, fee } = payment;
+  if (hostId === null || providerPaymentId === null) return [];
+
+  const entries: StatementEntry[] = [
+    { fact: `charge:${providerPaymentId}`, hostId, at, type: 'charge', bookingId, amount },
+  ];
+  if (fee > 0) entries.push({ fact: `fee:${providerPaymentId}`, hostId, at, type: 'fee', bookingId, amount: -fee });
+  return entries;
+}
+
+/** The line a refund the provider made adds, out of the host's money, once the refund reads `refunded` (ADR 39). */
+export function refundEntries(payment: Payment, providerRefundId: unknown, at: string): StatementEntry[] {
+  const refund: PaymentRefund | undefined = payment.refunds.find(
+    r => r.status === 'refunded' && r.providerRefundId === providerRefundId,
+  );
+  if (!refund || payment.hostId === null || typeof providerRefundId !== 'string') return [];
+
+  return [
+    {
+      fact: `refund:${providerRefundId}`,
+      hostId: payment.hostId,
+      at,
+      type: 'refund',
+      bookingId: payment.bookingId,
+      amount: -refund.amount,
+    },
+  ];
+}
+
+/** The line a payout the provider said paid adds, out of the host's money, at the moment the provider said so (ADR 39). */
+export function payoutEntries(payout: Payout, at: string): StatementEntry[] {
+  const { hostId, bookingId, providerPayoutId, amount } = payout.toSnapshot();
+  if (providerPayoutId === null) return [];
+
+  return [{ fact: `payout:${providerPayoutId}`, hostId, at, type: 'payout', bookingId, amount: -amount }];
+}
