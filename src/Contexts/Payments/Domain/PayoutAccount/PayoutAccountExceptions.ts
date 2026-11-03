@@ -31,3 +31,25 @@ export class UnknownAccountStatus extends Exception {
     });
   }
 }
+
+export class UnknownPayoutSchedule extends Exception {
+  constructor() {
+    super({ service: 'Payments', type: 'UnknownPayoutSchedule', message: 'A payout schedule is daily or weekly' });
+  }
+}
+
+export class WeekdayRequired extends Exception {
+  constructor() {
+    super({ service: 'Payments', type: 'WeekdayRequired', message: 'A weekly payout schedule names its weekday' });
+  }
+}
+
+export class UnknownWeekday extends Exception {
+  constructor() {
+    super({
+      service: 'Payments',
+      type: 'UnknownWeekday',
+      message: 'A weekday is monday, tuesday, wednesday, thursday, friday, saturday or sunday',
+    });
+  }
+}

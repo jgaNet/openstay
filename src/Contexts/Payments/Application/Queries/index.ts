@@ -4,3 +4,4 @@ export * from '@Contexts/Payments/Application/Queries/GetMyStatement/GetMyStatem
 export * from '@Contexts/Payments/Application/Queries/Reconcile/ReconcileQueryHandler';
 export * from '@Contexts/Payments/Application/Queries/GetTouristTaxCollected/GetTouristTaxCollectedQueryHandler';
 export * from '@Contexts/Payments/Application/Queries/GetMyReceipts/GetMyReceiptsQueryHandler';
+export * from '@Contexts/Payments/Application/Queries/GetPayoutSchedule/GetPayoutScheduleQueryHandler';

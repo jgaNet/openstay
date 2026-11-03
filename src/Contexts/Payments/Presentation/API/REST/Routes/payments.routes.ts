@@ -7,7 +7,9 @@ import {
   BookingRefundsResSchema,
   OperationAcceptedSchema,
   PayoutAccountResSchema,
+  PayoutScheduleResSchema,
   PayoutsResSchema,
+  SetPayoutScheduleBodySchema,
   ReceiptsResSchema,
   ReconciliationQuerySchema,
   ReconciliationResSchema,
@@ -20,7 +22,7 @@ import {
 } from '@Contexts/Payments/Presentation/API/REST/Routes/payments.routes.schema';
 import { isSignedByProvider } from '@Contexts/Payments/Presentation/API/REST/signature';
 
-/** A host's payout account under /v1/hosts/me/payout-account: opening is a command, reading a query. */
+/** A host's payout account and schedule under /v1/hosts/me/payout-account and /payout-schedule: opening and choosing are commands, reading queries. */
 export const payoutAccountRoutes = function (
   fastify: FastifyInstance,
   { paymentsModule }: { paymentsModule: Module },
@@ -37,6 +39,16 @@ export const payoutAccountRoutes = function (
     '/hosts/me/payout-account',
     { schema: { tags: ['payments'], response: PayoutAccountResSchema } },
     controller.payoutAccount.bind(controller),
+  );
+  fastify.put(
+    '/hosts/me/payout-schedule',
+    { schema: { tags: ['payments'], body: SetPayoutScheduleBodySchema, response: OperationAcceptedSchema } },
+    controller.setPayoutSchedule.bind(controller),
+  );
+  fastify.get(
+    '/hosts/me/payout-schedule',
+    { schema: { tags: ['payments'], response: PayoutScheduleResSchema } },
+    controller.payoutSchedule.bind(controller),
   );
 
   done();

@@ -54,6 +54,7 @@ why, what it costs, and when to revisit it.
 | [48](0048-each-night-s-price-is-frozen-on-the-quote-and-carried-by-the-booking.md) | Each night's price is frozen on the quote, in date order, before any discount, and the booking carries the nights of its stay, replaced on a change of dates |
 | [49](0049-many-nights-are-priced-at-once-in-pricing-each-a-season-of-one-night.md) | Many nights are priced at once in Pricing's ListingPrices, all or nothing, each a season of one night that a quote and a listing's nightly prices lay over the seasons |
 | [50](0050-receipts-are-numbered-from-a-counter-taken-in-the-transaction-that-stores-the-movement.md) | Receipts are numbered from one across OpenStay by a counter taken in the transaction that stores the payment or refund, never a database sequence |
+| [51](0051-a-host-is-paid-once-a-week-in-one-payout-that-lists-its-bookings.md) | A host's schedule is kept on the payout account; a weekly payout pays several bookings in one payout with a reference of OpenStay's own, and each booking is a line |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

@@ -41,6 +41,22 @@ export const WebhookBodySchema = {
 } as const;
 
 /** A host's refund of a paid booking: its amount and its reason are read as sent; whether they are allowed is the domain's (ADR 36). */
+/** A host's schedule of payouts (feature 47): `weekday` is required for a weekly schedule, which the domain checks, not the body. */
+export const SetPayoutScheduleBodySchema = {
+  type: 'object',
+  required: ['schedule'],
+  properties: { schedule: { type: 'string' }, weekday: { type: ['string', 'null'] } },
+} as const;
+
+export const PayoutScheduleResSchema = {
+  200: {
+    description: 'Success',
+    type: 'object',
+    required: ['schedule', 'weekday'],
+    properties: { schedule: { type: 'string' }, weekday: { type: ['string', 'null'] } },
+  },
+} as const;
+
 export const RefundBodySchema = {
   type: 'object',
   required: ['amount', 'reason'],

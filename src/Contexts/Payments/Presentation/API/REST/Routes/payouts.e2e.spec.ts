@@ -16,6 +16,7 @@ let api: string;
 let provider: Server;
 let sweep: import('@Contexts/Payments/Application/Sweeps/PayoutsSweep').PayoutsSweep;
 let opened = 0;
+let paymentsOpened = 0;
 const payoutAsks: { key: string; body: { account: string; amount: number; reference: string } }[] = [];
 
 beforeAll(async () => {
@@ -52,7 +53,8 @@ beforeAll(async () => {
         );
         return;
       }
-      const id = `pay_${payoutAsks.length + 100}`;
+      // Each payment the provider opens has its own id, so two payments made with no payout between them are not the same one.
+      const id = `pay_${(paymentsOpened += 1) + 100}`;
       response.writeHead(201, json).end(
         JSON.stringify({
           id,
@@ -85,6 +87,9 @@ afterAll(async () => {
 });
 
 const DAY_MS = 86_400_000;
+/** The weekday of a moment in UTC, as a host names it (feature 47). */
+const weekdayOf = (at: Date) =>
+  ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][at.getUTCDay()];
 const dayFromToday = (days: number) => new Date(Date.now() + days * DAY_MS).toISOString().slice(0, 10);
 const now = () => Math.floor(Date.now() / 1000);
 
@@ -331,5 +336,99 @@ describe('a host is paid what a stay earned', () => {
 
   it('refuses a listing of payouts to someone who is not signed in', async () => {
     expect((await call('GET', '/hosts/me/payouts')).status).toBe(401);
+  });
+});
+
+describe('a host chooses when they are paid (feature 47)', () => {
+  const schedule = (token: string) => call('GET', '/hosts/me/payout-schedule', undefined, token).then(r => r.json());
+
+  it('is paid per booking by default, and a schedule is chosen with its weekday or refused behind the 202', async () => {
+    const host = await accountWith('schedule.payouts@example.org', ['host']);
+    expect(await schedule(host)).toEqual({ schedule: 'daily', weekday: null });
+
+    // A host with no payout account yet has no schedule to choose, and is told to open one.
+    expect(
+      (await command('PUT', '/hosts/me/payout-schedule', { schedule: 'weekly', weekday: 'monday' }, host)).status,
+    ).toBe('ERROR');
+
+    await enabledAccount(host);
+    expect((await command('PUT', '/hosts/me/payout-schedule', { schedule: 'weekly' }, host)).status).toBe('ERROR');
+    expect(
+      (await command('PUT', '/hosts/me/payout-schedule', { schedule: 'weekly', weekday: 'funday' }, host)).status,
+    ).toBe('ERROR');
+    expect((await command('PUT', '/hosts/me/payout-schedule', { schedule: 'fortnightly' }, host)).status).toBe('ERROR');
+    expect((await call('PUT', '/hosts/me/payout-schedule', { weekday: 'monday' }, host)).status).toBe(400);
+    expect(await schedule(host)).toEqual({ schedule: 'daily', weekday: null });
+
+    expect(
+      (await command('PUT', '/hosts/me/payout-schedule', { schedule: 'weekly', weekday: 'monday' }, host)).status,
+    ).toBe('SUCCESS');
+    expect(await schedule(host)).toEqual({ schedule: 'weekly', weekday: 'monday' });
+    expect((await command('PUT', '/hosts/me/payout-schedule', { schedule: 'daily' }, host)).status).toBe('SUCCESS');
+    expect(await schedule(host)).toEqual({ schedule: 'daily', weekday: null });
+  });
+
+  it('is paid once a week, on its weekday, everything due in one payout that lists its bookings', async () => {
+    const host = await accountWith('weekly.payouts@example.org', ['host']);
+    const traveller = await accountWith('wendy.payouts@example.org', ['traveller']);
+    await enabledAccount(host);
+    const day = afterCheckIn();
+    const weekday = weekdayOf(day);
+    expect((await command('PUT', '/hosts/me/payout-schedule', { schedule: 'weekly', weekday }, host)).status).toBe(
+      'SUCCESS',
+    );
+    const first = await paidStay(host, traveller, 1, 100);
+    const second = await paidStay(host, traveller, 2, 0);
+
+    // On another day nothing is paid to the host.
+    const otherDay = new Date(day.getTime() + DAY_MS);
+    expect(weekdayOf(otherDay)).not.toBe(weekday);
+    await sweep.run(app.executionContext('test-weekly-other-day'), otherDay);
+    expect(await payouts(host)).toEqual([]);
+
+    // On the weekday, both bookings are paid in one payout, for the sum of their shares.
+    await sweep.run(app.executionContext('test-weekly-day'), day);
+    await sweep.run(app.executionContext('test-weekly-again'), day);
+    const listed = await payouts(host);
+    expect(listed).toHaveLength(1);
+    expect(listed[0].bookingIds).toHaveLength(2);
+    expect(listed[0].bookingIds).toEqual(expect.arrayContaining([first.bookingId, second.bookingId]));
+    expect(listed[0]).toMatchObject({ amount: first.total - 100 + second.total, status: 'pending' });
+
+    // Its reference is an id of OpenStay's own, not a booking's, and its key is that reference.
+    const asked = payoutAsks.filter(ask => ask.body.amount === listed[0].amount && ask.body.account.length > 0);
+    const ask = asked.find(a => a.body.reference !== first.bookingId && a.body.reference !== second.bookingId);
+    expect(ask?.body.reference).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    expect(ask?.key).toBe(`payout:${ask?.body.reference}`);
+  });
+
+  it('is never paid a booking twice, nor skipped, when the schedule changes', async () => {
+    const host = await accountWith('switch.payouts@example.org', ['host']);
+    const traveller = await accountWith('sara.payouts@example.org', ['traveller']);
+    await enabledAccount(host);
+    const day = afterCheckIn();
+    // A weekday other than the sweep's: the bookings wait for it.
+    const waitingDay = weekdayOf(new Date(day.getTime() + DAY_MS));
+    expect(
+      (await command('PUT', '/hosts/me/payout-schedule', { schedule: 'weekly', weekday: waitingDay }, host)).status,
+    ).toBe('SUCCESS');
+    const first = await paidStay(host, traveller, 1, 0);
+    const second = await paidStay(host, traveller, 2, 0);
+    await sweep.run(app.executionContext('test-switch-waiting'), day);
+    expect(await payouts(host)).toEqual([]);
+
+    // Changed to per booking: each waiting booking is paid by its own payout, as the sweep now runs.
+    expect((await command('PUT', '/hosts/me/payout-schedule', { schedule: 'daily' }, host)).status).toBe('SUCCESS');
+    await sweep.run(app.executionContext('test-switch-daily'), day);
+    const perBooking = await payouts(host);
+    expect(perBooking.map(p => p.bookingIds)).toEqual(expect.arrayContaining([[first.bookingId], [second.bookingId]]));
+    expect(perBooking).toHaveLength(2);
+
+    // Changed back to weekly, on the day: the bookings already paid are not paid again.
+    expect(
+      (await command('PUT', '/hosts/me/payout-schedule', { schedule: 'weekly', weekday: weekdayOf(day) }, host)).status,
+    ).toBe('SUCCESS');
+    await sweep.run(app.executionContext('test-switch-again'), day);
+    expect(await payouts(host)).toHaveLength(2);
   });
 });

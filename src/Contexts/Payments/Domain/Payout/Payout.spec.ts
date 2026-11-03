@@ -7,10 +7,10 @@ import {
 
 const requested = (overrides: Partial<Parameters<typeof Payout.request>[0]> = {}) =>
   Payout.request({
-    bookingId: 'booking-1',
+    reference: 'booking-1',
     hostId: 'ines',
     accountId: 'acct_1',
-    amount: 47_700,
+    lines: [{ bookingId: 'booking-1', amount: 47_700 }],
     providerPayoutId: 'po_1',
     providerStatus: 'pending',
     at: '2026-12-02T00:00:00.000Z',
@@ -23,14 +23,21 @@ describe('Payout', () => {
     expect(result.isSuccess()).toBe(true);
     const payout = result.data as Payout;
 
-    expect(payout).toMatchObject({ bookingId: 'booking-1', hostId: 'ines', amount: 47_700, status: 'pending' });
+    expect(payout).toMatchObject({
+      reference: 'booking-1',
+      hostId: 'ines',
+      amount: 47_700,
+      bookingIds: ['booking-1'],
+      status: 'pending',
+    });
     expect(payout.pullDomainEvents().filter(event => event instanceof PayoutRequestedEvent)).toHaveLength(1);
   });
 
   it('refuses an amount that is not a whole number of cents of at least one, a payout without ids, and a word that is not pending', () => {
-    expect(requested({ amount: 0 }).isFailure()).toBe(true);
-    expect(requested({ amount: 10.5 }).isFailure()).toBe(true);
-    expect(requested({ bookingId: ' ' }).isFailure()).toBe(true);
+    expect(requested({ lines: [{ bookingId: 'booking-1', amount: 0 }] }).isFailure()).toBe(true);
+    expect(requested({ lines: [{ bookingId: 'booking-1', amount: 10.5 }] }).isFailure()).toBe(true);
+    expect(requested({ lines: [{ bookingId: ' ', amount: 1_000 }] }).isFailure()).toBe(true);
+    expect(requested({ lines: [] }).isFailure()).toBe(true);
     expect(requested({ providerPayoutId: '' }).isFailure()).toBe(true);
     expect(requested({ providerStatus: 'paid' }).isFailure()).toBe(true);
   });
@@ -84,5 +91,36 @@ describe('Payout', () => {
     payout.paid({ providerPayoutId: 'po_1' });
     expect(payout.failed({ providerPayoutId: 'po_1' }).isSuccess()).toBe(true);
     expect(payout.status).toBe('paid');
+  });
+
+  it('pays several bookings at once: its amount is the sum of their shares, and it names each booking (feature 47)', () => {
+    const payout = requested({
+      reference: 'a-reference-of-openstay',
+      lines: [
+        { bookingId: 'booking-2', amount: 20_000 },
+        { bookingId: 'booking-1', amount: 27_700 },
+      ],
+    }).data as Payout;
+
+    expect(payout).toMatchObject({ reference: 'a-reference-of-openstay', amount: 47_700 });
+    expect(payout.bookingIds).toEqual(['booking-2', 'booking-1']);
+    expect(payout.lines).toEqual([
+      { bookingId: 'booking-2', amount: 20_000 },
+      { bookingId: 'booking-1', amount: 27_700 },
+    ]);
+    expect(payout.paid({ providerPayoutId: 'po_1' }).isSuccess()).toBe(true);
+    const paid = payout.pullDomainEvents().find(event => event instanceof PayoutPaidEvent);
+    expect(paid?.payload).toMatchObject({ bookingIds: ['booking-2', 'booking-1'], amount: 47_700 });
+  });
+
+  it('refuses a payout that names a booking twice', () => {
+    expect(
+      requested({
+        lines: [
+          { bookingId: 'booking-1', amount: 1_000 },
+          { bookingId: 'booking-1', amount: 1_000 },
+        ],
+      }).isFailure(),
+    ).toBe(true);
   });
 });

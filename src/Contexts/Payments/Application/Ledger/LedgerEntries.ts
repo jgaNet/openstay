@@ -42,7 +42,15 @@ export function disputeEntries(payment: Payment, dispute: Dispute, at: string, e
 
 /** The line a payout the provider paid makes: money leaving OpenStay for the host, so negative for the host (feature 35). */
 export function payoutEntries(payout: Payout, at: string, eventId: string): LedgerEntry[] {
-  return [{ hostId: payout.hostId, bookingId: payout.bookingId, type: 'payout', amount: -payout.amount, at, eventId }];
+  // A payout that pays several bookings writes one line for each, the share of each booking (feature 47).
+  return payout.lines.map(line => ({
+    hostId: payout.hostId,
+    bookingId: line.bookingId,
+    type: 'payout',
+    amount: -line.amount,
+    at,
+    eventId,
+  }));
 }
 
 /**

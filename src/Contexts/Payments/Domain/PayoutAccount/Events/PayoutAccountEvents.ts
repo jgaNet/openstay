@@ -18,3 +18,12 @@ export class PayoutAccountEnabledEvent extends DomainEvent<PayoutAccountStatusPa
 
 /** The provider said a host's account is disabled. */
 export class PayoutAccountDisabledEvent extends DomainEvent<PayoutAccountStatusPayload> {}
+
+/** A host chose when they are paid: per booking, or once a week on a weekday (feature 47). `weekday` is null for a daily schedule. */
+export interface PayoutScheduleSetPayload {
+  hostId: string;
+  schedule: string;
+  weekday: string | null;
+}
+
+export class PayoutScheduleSetEvent extends DomainEvent<PayoutScheduleSetPayload> {}

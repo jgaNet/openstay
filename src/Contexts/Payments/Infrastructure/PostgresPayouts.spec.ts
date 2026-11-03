@@ -6,10 +6,10 @@ import { PostgresPayouts } from '@Contexts/Payments/Infrastructure/PostgresPayou
 
 const request = (bookingId: string, providerPayoutId: string) =>
   Payout.request({
-    bookingId,
+    reference: bookingId,
     hostId: 'ines',
     accountId: 'acct_1',
-    amount: 1_000,
+    lines: [{ bookingId, amount: 1_000 }],
     providerPayoutId,
     providerStatus: 'pending',
   }).data as Payout;

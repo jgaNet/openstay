@@ -133,7 +133,7 @@ export class PostgresPayments implements IPayments, IPaymentStatuses, IPaymentRe
     const { rows } = await this.database.query<Row>(
       `SELECT * FROM payments.payments
        WHERE status = 'paid' AND booking_lapsed = 0 AND host_id IS NOT NULL AND check_in IS NOT NULL AND check_in <= $1
-         AND NOT EXISTS (SELECT 1 FROM payments.payouts WHERE payouts.booking_id = payments.booking_id AND payouts.status <> 'failed')
+         AND NOT EXISTS (SELECT 1 FROM payments.payout_bookings b WHERE b.booking_id = payments.booking_id AND b.status <> 'failed')
        ORDER BY seq`,
       [day],
     );

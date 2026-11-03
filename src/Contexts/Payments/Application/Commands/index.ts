@@ -8,3 +8,5 @@ export * from '@Contexts/Payments/Application/Commands/ApplyPaymentEvent/ApplyPa
 export * from '@Contexts/Payments/Application/Commands/ApplyPaymentEvent/ApplyPaymentEventCommandHandler';
 export * from '@Contexts/Payments/Application/Commands/PayBooking/PayBookingCommandEvent';
 export * from '@Contexts/Payments/Application/Commands/PayBooking/PayBookingCommandHandler';
+export * from '@Contexts/Payments/Application/Commands/SetPayoutSchedule/SetPayoutScheduleCommandEvent';
+export * from '@Contexts/Payments/Application/Commands/SetPayoutSchedule/SetPayoutScheduleCommandHandler';

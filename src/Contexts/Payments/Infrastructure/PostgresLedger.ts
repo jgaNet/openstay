@@ -39,8 +39,10 @@ export class PostgresLedger implements ILedger, ILedgerQueries, ILedgerMovements
         event_id TEXT NOT NULL
       )`,
       'CREATE INDEX IF NOT EXISTS ledger_lines_by_host ON payments.ledger_lines (host_id, at)',
-      // A provider word writes each of its lines once: a second write of the same line is ignored (feature 35).
-      'CREATE UNIQUE INDEX IF NOT EXISTS ledger_lines_once ON payments.ledger_lines (event_id, type)',
+      // A provider word writes each of its lines once: a second write of the same line is ignored (feature 35). A payout of several
+      // bookings writes one line per booking under one word, so the booking is part of the key (feature 47).
+      'DROP INDEX IF EXISTS payments.ledger_lines_once',
+      'CREATE UNIQUE INDEX IF NOT EXISTS ledger_lines_once_per_booking ON payments.ledger_lines (event_id, type, booking_id)',
       // The tourist tax a paid stay collected for its city, once per booking. It is the city's money, not the host's, so it is kept apart
       // from the statement's lines (feature 38).
       `CREATE TABLE IF NOT EXISTS payments.tourist_tax_lines (

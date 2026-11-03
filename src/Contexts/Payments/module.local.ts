@@ -19,6 +19,8 @@ import { RefundBookingCommandEvent } from '@Contexts/Payments/Application/Comman
 import { RefundBookingCommandHandler } from '@Contexts/Payments/Application/Commands/RefundBooking/RefundBookingCommandHandler';
 import { OpenPayoutAccountCommandEvent } from '@Contexts/Payments/Application/Commands/OpenPayoutAccount/OpenPayoutAccountCommandEvent';
 import { OpenPayoutAccountCommandHandler } from '@Contexts/Payments/Application/Commands/OpenPayoutAccount/OpenPayoutAccountCommandHandler';
+import { SetPayoutScheduleCommandEvent } from '@Contexts/Payments/Application/Commands/SetPayoutSchedule/SetPayoutScheduleCommandEvent';
+import { SetPayoutScheduleCommandHandler } from '@Contexts/Payments/Application/Commands/SetPayoutSchedule/SetPayoutScheduleCommandHandler';
 import { DeclarePaidDirectlyCommandEvent } from '@Contexts/Payments/Application/Commands/DeclarePaidDirectly/DeclarePaidDirectlyCommandEvent';
 import { DeclarePaidDirectlyCommandHandler } from '@Contexts/Payments/Application/Commands/DeclarePaidDirectly/DeclarePaidDirectlyCommandHandler';
 import { PayBookingCommandEvent } from '@Contexts/Payments/Application/Commands/PayBooking/PayBookingCommandEvent';
@@ -34,6 +36,7 @@ import { GetMyStatementQueryHandler } from '@Contexts/Payments/Application/Queri
 import { GetTouristTaxCollectedQueryHandler } from '@Contexts/Payments/Application/Queries/GetTouristTaxCollected/GetTouristTaxCollectedQueryHandler';
 import { GetMyReceiptsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyReceipts/GetMyReceiptsQueryHandler';
 import { GetPayoutAccountQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutAccount/GetPayoutAccountQueryHandler';
+import { GetPayoutScheduleQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutSchedule/GetPayoutScheduleQueryHandler';
 import { ReconcileQueryHandler } from '@Contexts/Payments/Application/Queries/Reconcile/ReconcileQueryHandler';
 import { IPaymentProvider } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
 import { RecordBookingDatesHandler } from '@Contexts/Payments/Application/Events/RecordBookingDatesHandler';
@@ -98,6 +101,11 @@ export function createPaymentsModule({
         event: OpenPayoutAccountCommandEvent,
         handlers: [new OpenPayoutAccountCommandHandler(accounts, hosts, provider)],
       },
+      // A host chooses when they are paid: the account keeps the schedule, and the sweep reads it (feature 47).
+      {
+        event: SetPayoutScheduleCommandEvent,
+        handlers: [new SetPayoutScheduleCommandHandler(accounts)],
+      },
       {
         event: ApplyProviderEventEventCommandEvent,
         handlers: [new ApplyProviderEventCommandHandler(accounts, providerEvents)],
@@ -147,6 +155,7 @@ export function createPaymentsModule({
     ],
     queries: [
       new GetPayoutAccountQueryHandler(accounts),
+      new GetPayoutScheduleQueryHandler(accounts),
       new GetBookingRefundsQueryHandler(paymentStatuses, listingActors),
       new GetMyPayoutsQueryHandler(payoutsStore),
       new GetMyStatementQueryHandler(ledgerStore),

@@ -7,6 +7,7 @@ import { ApplyProviderEventEventCommandEvent } from '@Contexts/Payments/Applicat
 import { ApplyPayoutEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyPayoutEvent/ApplyPayoutEventCommandEvent';
 import { ApplyPaymentEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyPaymentEvent/ApplyPaymentEventCommandEvent';
 import { OpenPayoutAccountCommandEvent } from '@Contexts/Payments/Application/Commands/OpenPayoutAccount/OpenPayoutAccountCommandEvent';
+import { SetPayoutScheduleCommandEvent } from '@Contexts/Payments/Application/Commands/SetPayoutSchedule/SetPayoutScheduleCommandEvent';
 import { DeclarePaidDirectlyCommandEvent } from '@Contexts/Payments/Application/Commands/DeclarePaidDirectly/DeclarePaidDirectlyCommandEvent';
 import { PayBookingCommandEvent } from '@Contexts/Payments/Application/Commands/PayBooking/PayBookingCommandEvent';
 import { RefundBookingCommandEvent } from '@Contexts/Payments/Application/Commands/RefundBooking/RefundBookingCommandEvent';
@@ -14,6 +15,7 @@ import { GetBookingRefundsQueryHandler } from '@Contexts/Payments/Application/Qu
 import { GetMyPayoutsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyPayouts/GetMyPayoutsQueryHandler';
 import { GetMyReceiptsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyReceipts/GetMyReceiptsQueryHandler';
 import { GetPayoutAccountQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutAccount/GetPayoutAccountQueryHandler';
+import { GetPayoutScheduleQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutSchedule/GetPayoutScheduleQueryHandler';
 import { GetMyStatementQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyStatement/GetMyStatementQueryHandler';
 import { GetTouristTaxCollectedQueryHandler } from '@Contexts/Payments/Application/Queries/GetTouristTaxCollected/GetTouristTaxCollectedQueryHandler';
 import { ReconcileQueryHandler } from '@Contexts/Payments/Application/Queries/Reconcile/ReconcileQueryHandler';
@@ -29,6 +31,29 @@ export class FastifyPaymentsController {
 
   async openPayoutAccount(req: FastifyRequest, reply: FastifyReply) {
     return this.accept(reply, OpenPayoutAccountCommandEvent.set(undefined), req);
+  }
+
+  /** A host chooses when they are paid, per booking or weekly: accepted, and the schedule is the operation's answer (feature 47). */
+  async setPayoutSchedule(
+    req: FastifyRequest<{ Body: { schedule: string; weekday?: string | null } }>,
+    reply: FastifyReply,
+  ) {
+    const { schedule, weekday } = req.body;
+    return this.accept(reply, SetPayoutScheduleCommandEvent.set({ schedule, weekday }), req);
+  }
+
+  /** The signed-in host's schedule of payouts: daily, the default, when they have no payout account (feature 47). */
+  async payoutSchedule(req: FastifyRequest, reply: FastifyReply) {
+    if (!req.executionContext.auth.subjectId) {
+      return reply.code(401).send({ message: 'Authentication required' });
+    }
+
+    const result = await this.#module.getQuery(GetPayoutScheduleQueryHandler).handle(undefined, req.executionContext);
+
+    if (result.isFailure()) {
+      return reply.code(401).send({ message: result.error.message });
+    }
+    return result.data;
   }
 
   /** A traveller pays what their booking owes: accepted, and the provider's payment is the operation's answer (ADR 32). */
