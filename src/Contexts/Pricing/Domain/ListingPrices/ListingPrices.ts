@@ -8,10 +8,12 @@ import {
   ExtraGuestFeeSetEvent,
   DiscountsSetEvent,
   LastMinuteDiscountSetEvent,
+  NightlyPricesSetEvent,
   SeasonalPriceSetEvent,
   SeasonalPricesClearedEvent,
 } from './ListingPricesEvents';
 import { ListingIsArchived, NotYourListing } from './PricingExceptions';
+import { NightlyPrices } from './NightlyPrices';
 import { NightRange } from './NightRange';
 import { PricedNight, Season, SeasonalPrices } from './SeasonalPrices';
 
@@ -131,6 +133,20 @@ export class ListingPrices extends AggregateRoot {
 
     this.#seasonalPrices = this.#seasonalPrices.set(season);
     this.record(SeasonalPriceSetEvent.set({ listingId: this.#listingId }));
+    return Result.ok();
+  }
+
+  /**
+   * The host sets the nightly price of each night given, at any time until the listing is archived: each night takes its price,
+   * replacing the one it had, and the nights not given keep theirs. The change is all or nothing: the nights were checked whole.
+   */
+  setNightlyPrices(access: ListingAccess, prices: NightlyPrices): IResult<undefined> {
+    const owned = this.ownedBy(access);
+    if (owned.isFailure()) return owned;
+    if (access.archived) return Result.fail(new ListingIsArchived());
+
+    this.#seasonalPrices = this.#seasonalPrices.setNights(prices.nights);
+    this.record(NightlyPricesSetEvent.set({ listingId: this.#listingId }));
     return Result.ok();
   }
 

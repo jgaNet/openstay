@@ -14,6 +14,22 @@ export const SetSeasonalPriceBodySchema = {
   properties: { ...NightRangeProperties, nightlyPrice: { type: 'number' } },
 } as const;
 
+/** The shape only: a list of nights, each a day and a price; how many, which days and which prices are allowed is the domain's to refuse. */
+export const SetNightlyPricesBodySchema = {
+  type: 'object',
+  required: ['prices'],
+  properties: {
+    prices: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['date', 'nightlyPrice'],
+        properties: { date: { type: 'string' }, nightlyPrice: { type: 'number' } },
+      },
+    },
+  },
+} as const;
+
 /** The shape only: the listings are a list of ids, the season is as for one listing; the domain refuses what makes no sense. */
 export const SetSeasonalPricesBodySchema = {
   type: 'object',

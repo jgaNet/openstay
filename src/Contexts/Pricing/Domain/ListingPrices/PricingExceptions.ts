@@ -103,3 +103,57 @@ export class InvalidLastMinutePercent extends Exception {
     });
   }
 }
+
+export class NoNightPriced extends Exception {
+  constructor() {
+    super({
+      service: 'Pricing',
+      type: 'NoNightPriced',
+      message: 'A change to the nightly prices names at least one night',
+    });
+  }
+}
+
+export class TooManyNightsPriced extends Exception {
+  constructor(nights: number) {
+    super({
+      service: 'Pricing',
+      type: 'TooManyNightsPriced',
+      message: 'A change to the nightly prices names at most 366 nights',
+      context: { nights },
+    });
+  }
+}
+
+export class InvalidNight extends Exception {
+  constructor(date: unknown) {
+    super({
+      service: 'Pricing',
+      type: 'InvalidNight',
+      message: 'A night is a day written YYYY-MM-DD',
+      context: { date },
+    });
+  }
+}
+
+export class NightPricedTwice extends Exception {
+  constructor(date: string) {
+    super({
+      service: 'Pricing',
+      type: 'NightPricedTwice',
+      message: 'A night is given once in a change to the nightly prices',
+      context: { date },
+    });
+  }
+}
+
+export class NightInThePast extends Exception {
+  constructor(date: string) {
+    super({
+      service: 'Pricing',
+      type: 'NightInThePast',
+      message: 'A night that is past cannot be priced',
+      context: { date },
+    });
+  }
+}

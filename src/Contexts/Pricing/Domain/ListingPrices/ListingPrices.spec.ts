@@ -4,6 +4,7 @@ import { Discounts } from './Discounts';
 import { ExtraGuestFee } from './ExtraGuestFee';
 import { LastMinuteDiscount } from './LastMinuteDiscount';
 import { ListingPrices } from './ListingPrices';
+import { NightlyPrices } from './NightlyPrices';
 import { NightRange } from './NightRange';
 import { Season } from './SeasonalPrices';
 
@@ -120,5 +121,42 @@ describe('ListingPrices: the last-minute discount', () => {
     const rebuilt = ListingPrices.fromSnapshot({ ...prices.toSnapshot(), version: 1 });
     expect(rebuilt.toSnapshot().lastMinute).toEqual({ withinDays: 3, percent: 15 });
     expect(ListingPrices.create({ listingId: 'listing-2' }).toSnapshot().lastMinute).toBeNull();
+  });
+});
+
+describe('ListingPrices: the nightly prices of many nights', () => {
+  const nightly = (...prices: [string, number][]) =>
+    NightlyPrices.create(
+      prices.map(([date, nightlyPrice]) => ({ date, nightlyPrice })),
+      new Date('2027-03-10T00:00:00Z'),
+    ).data as NightlyPrices;
+
+  it('sets each night given, replacing its price, and records it', () => {
+    const prices = ListingPrices.create({ listingId: 'listing-1' });
+    prices.setSeasonalPrice(access(host), season('2027-03-11', '2027-03-13', 20000));
+    prices.pullDomainEvents();
+
+    expect(
+      prices.setNightlyPrices(access(host), nightly(['2027-03-12', 15000], ['2027-03-20', 9000])).isSuccess(),
+    ).toBe(true);
+    expect(prices.seasonalPrices.priceOn('2027-03-11', 12000)).toBe(20000);
+    expect(prices.seasonalPrices.priceOn('2027-03-12', 12000)).toBe(15000);
+    expect(prices.seasonalPrices.priceOn('2027-03-20', 12000)).toBe(9000);
+    expect(prices.seasonalPrices.priceOn('2027-03-21', 12000)).toBe(12000);
+    expect(prices.pullDomainEvents().map(event => event.name)).toEqual(['NightlyPricesSetEvent']);
+  });
+
+  it('is set by the host or a manager of its organisation, and not once archived', () => {
+    const prices = ListingPrices.create({ listingId: 'listing-1' });
+    const stranger = new Id('stranger');
+    expect(prices.setNightlyPrices(access(stranger), nightly(['2027-03-12', 9000])).error!.type).toBe('NotYourListing');
+    expect(
+      prices
+        .setNightlyPrices(access(stranger, { managesOrganisation: true }), nightly(['2027-03-12', 9000]))
+        .isSuccess(),
+    ).toBe(true);
+    expect(prices.setNightlyPrices(access(host, { archived: true }), nightly(['2027-03-12', 9000])).error!.type).toBe(
+      'ListingIsArchived',
+    );
   });
 });

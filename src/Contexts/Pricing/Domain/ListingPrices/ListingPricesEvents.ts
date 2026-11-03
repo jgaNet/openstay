@@ -3,6 +3,9 @@ import { DomainEvent } from '@Architecture/Domain';
 /** A host set a nightly price for a range of nights: those nights take it, replacing the price they had. */
 export class SeasonalPriceSetEvent extends DomainEvent<{ listingId: string }> {}
 
+/** A host set the nightly prices of the nights given: each takes its price, replacing the price it had. */
+export class NightlyPricesSetEvent extends DomainEvent<{ listingId: string }> {}
+
 /** A host cleared a range of nights: they go back to the listing's nightly price. */
 export class SeasonalPricesClearedEvent extends DomainEvent<{ listingId: string }> {}
 

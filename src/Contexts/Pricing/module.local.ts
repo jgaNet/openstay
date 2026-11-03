@@ -9,6 +9,8 @@ import { SetExtraGuestFeeCommandEvent } from '@Contexts/Pricing/Application/Comm
 import { SetExtraGuestFeeCommandHandler } from '@Contexts/Pricing/Application/Commands/SetExtraGuestFee/SetExtraGuestFeeCommandHandler';
 import { SetLastMinuteDiscountCommandEvent } from '@Contexts/Pricing/Application/Commands/SetLastMinuteDiscount/SetLastMinuteDiscountCommandEvent';
 import { SetLastMinuteDiscountCommandHandler } from '@Contexts/Pricing/Application/Commands/SetLastMinuteDiscount/SetLastMinuteDiscountCommandHandler';
+import { SetNightlyPricesCommandEvent } from '@Contexts/Pricing/Application/Commands/SetNightlyPrices/SetNightlyPricesCommandEvent';
+import { SetNightlyPricesCommandHandler } from '@Contexts/Pricing/Application/Commands/SetNightlyPrices/SetNightlyPricesCommandHandler';
 import { SetSeasonalPriceCommandEvent } from '@Contexts/Pricing/Application/Commands/SetSeasonalPrice/SetSeasonalPriceCommandEvent';
 import { SetSeasonalPriceCommandHandler } from '@Contexts/Pricing/Application/Commands/SetSeasonalPrice/SetSeasonalPriceCommandHandler';
 import { SetSeasonalPriceInListingsCommandEvent } from '@Contexts/Pricing/Application/Commands/SetSeasonalPriceInListings/SetSeasonalPriceInListingsCommandEvent';
@@ -39,6 +41,10 @@ export function pricingWiring(database: PostgresDatabase, listings: IListingHost
   return new Module({
     name: 'Pricing',
     commands: [
+      {
+        event: SetNightlyPricesCommandEvent,
+        handlers: [new SetNightlyPricesCommandHandler(prices, listings)],
+      },
       {
         event: SetSeasonalPriceCommandEvent,
         handlers: [new SetSeasonalPriceCommandHandler(prices, listings)],

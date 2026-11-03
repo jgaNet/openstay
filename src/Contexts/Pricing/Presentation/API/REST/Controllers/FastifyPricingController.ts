@@ -8,6 +8,7 @@ import { SetExtraGuestFeeCommandEvent } from '@Contexts/Pricing/Application/Comm
 import { SetLastMinuteDiscountCommandEvent } from '@Contexts/Pricing/Application/Commands/SetLastMinuteDiscount/SetLastMinuteDiscountCommandEvent';
 import { CreatePromotionCodeCommandEvent } from '@Contexts/Pricing/Application/Commands/CreatePromotionCode/CreatePromotionCodeCommandEvent';
 import { GetPromotionCodesQueryHandler } from '@Contexts/Pricing/Application/Queries/GetPromotionCodes/GetPromotionCodesQueryHandler';
+import { SetNightlyPricesCommandEvent } from '@Contexts/Pricing/Application/Commands/SetNightlyPrices/SetNightlyPricesCommandEvent';
 import { SetSeasonalPriceCommandEvent } from '@Contexts/Pricing/Application/Commands/SetSeasonalPrice/SetSeasonalPriceCommandEvent';
 import { SetSeasonalPriceInListingsCommandEvent } from '@Contexts/Pricing/Application/Commands/SetSeasonalPriceInListings/SetSeasonalPriceInListingsCommandEvent';
 import { GetNightlyPricesQueryHandler } from '@Contexts/Pricing/Application/Queries/GetNightlyPrices/GetNightlyPricesQueryHandler';
@@ -18,6 +19,23 @@ export class FastifyPricingController {
 
   constructor({ module }: { module: Module }) {
     this.#module = module;
+  }
+
+  /** Accepted at once: every night named takes its price, or none does; a night that is past, given twice or below the floor is the operation's error. */
+  async setNightlyPrices(
+    req: FastifyRequest<{
+      Params: { id: string };
+      Body: { prices: { date: string; nightlyPrice: number }[] };
+    }>,
+    reply: FastifyReply,
+  ) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const operation = req.executionContext.eventBus.publish(
+      SetNightlyPricesCommandEvent.set({ listingId: req.params.id, prices: req.body.prices }),
+      req.executionContext,
+    );
+    return reply.code(202).send({ operationId: operation.id });
   }
 
   /** Accepted at once: every listing named takes the season, or none does; a listing the caller does not own is the operation's error. */

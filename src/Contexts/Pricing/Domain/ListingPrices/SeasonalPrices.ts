@@ -68,8 +68,13 @@ export class SeasonalPrices extends ValueObject<{ nights: PricedNight[] }> {
 
   /** The prices with the nights of the season set to its price, the earlier price of each night replaced. */
   set(season: Season): SeasonalPrices {
+    return this.setNights(season.range.nights().map(night => ({ night, nightlyPrice: season.nightlyPrice })));
+  }
+
+  /** The prices with the nights given set to their prices, each earlier price of those nights replaced; the others keep theirs. */
+  setNights(nights: PricedNight[]): SeasonalPrices {
     const priced = new Map(this.value.nights.map(each => [each.night, each.nightlyPrice]));
-    for (const night of season.range.nights()) priced.set(night, season.nightlyPrice);
+    for (const each of nights) priced.set(each.night, each.nightlyPrice);
     return SeasonalPrices.ofMap(priced);
   }
 

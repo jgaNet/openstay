@@ -11,6 +11,7 @@ import {
   GetNightlyPricesResSchema,
   GetPromotionCodesResSchema,
   SetDiscountsBodySchema,
+  SetNightlyPricesBodySchema,
   SetExtraGuestFeeBodySchema,
   SetLastMinuteDiscountBodySchema,
   SetSeasonalPriceBodySchema,
@@ -41,6 +42,12 @@ export const pricingRoutes = function (
     '/listings/:id/seasonal-prices/clear',
     { schema: { tags: ['listings'], body: ClearSeasonalPricesBodySchema, response: ActionResSchema } },
     controller.clearSeasonalPrices.bind(controller),
+  );
+
+  fastify.put(
+    '/listings/:id/prices',
+    { schema: { tags: ['listings'], body: SetNightlyPricesBodySchema, response: ActionResSchema } },
+    controller.setNightlyPrices.bind(controller),
   );
 
   fastify.put(
