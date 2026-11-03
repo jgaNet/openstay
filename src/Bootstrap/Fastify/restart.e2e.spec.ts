@@ -6,7 +6,7 @@ import { createApplication } from './createApplication';
 async function settled(api: string, operationId: string): Promise<{ status: string }> {
   for (let attempt = 0; attempt < 100; attempt++) {
     const body = (await (await fetch(`${api}/operations/${operationId}`)).json()) as { status: string };
-    if (body.status !== 'PENDING' && body.status !== 'SENT') return body;
+    if (body.status && body.status !== 'PENDING' && body.status !== 'SENT') return body;
     await new Promise(resolve => setTimeout(resolve, 50));
   }
   throw new Error(`operation ${operationId} never settled`);

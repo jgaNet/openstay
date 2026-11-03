@@ -66,7 +66,7 @@ type Settled = { status: string };
 async function settled(operationId: string): Promise<Settled> {
   for (let attempt = 0; attempt < 400; attempt++) {
     const record = (await (await fetch(`${api}/operations/${operationId}`)).json()) as Settled;
-    if (record.status !== 'PENDING' && record.status !== 'SENT') return record;
+    if (record.status && record.status !== 'PENDING' && record.status !== 'SENT') return record;
     await new Promise(resolve => setTimeout(resolve, 5));
   }
   throw new Error('The operation never ended');

@@ -68,7 +68,7 @@ async function settled(operationId: string, token?: string): Promise<Settled> {
         headers: token ? { authorization: `Bearer ${token}` } : {},
       })
     ).json()) as Settled;
-    if (record.status !== 'PENDING' && record.status !== 'SENT') return record;
+    if (record.status && record.status !== 'PENDING' && record.status !== 'SENT') return record;
     await sleep(5);
   }
   throw new Error('The operation never ended');

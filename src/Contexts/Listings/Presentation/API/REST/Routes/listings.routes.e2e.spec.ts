@@ -48,7 +48,7 @@ async function settled(
       result?: { id: string };
       error?: unknown;
     };
-    if (record.status !== 'PENDING' && record.status !== 'SENT') return record;
+    if (record.status && record.status !== 'PENDING' && record.status !== 'SENT') return record;
     await new Promise(resolve => setTimeout(resolve, 5));
   }
   throw new Error('The operation never ended');

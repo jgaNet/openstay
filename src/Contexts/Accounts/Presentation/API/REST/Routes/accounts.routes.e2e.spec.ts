@@ -42,7 +42,7 @@ async function settledAt(
   for (let attempt = 0; attempt < 200; attempt++) {
     const response = await fetch(`${base}/operations/${operationId}`);
     const record = (await response.json()) as { status: string; result?: unknown; error?: unknown };
-    if (record.status !== 'PENDING' && record.status !== 'SENT') return record;
+    if (record.status && record.status !== 'PENDING' && record.status !== 'SENT') return record;
     await new Promise(resolve => setTimeout(resolve, 5));
   }
   throw new Error('The operation never ended');

@@ -134,8 +134,8 @@ describe('PostgresDatabase', () => {
   });
 
   it('turns ? placeholders into positional ones, outside quoted text', () => {
-    expect(toPositional("SELECT '?' AS q, ? AS a, \"?\" AS b, ? AS c")).toBe(
-      "SELECT '?' AS q, $1 AS a, \"?\" AS b, $2 AS c",
+    expect(toPositional('SELECT \'?\' AS q, ? AS a, "?" AS b, ? AS c')).toBe(
+      'SELECT \'?\' AS q, $1 AS a, "?" AS b, $2 AS c',
     );
   });
 });
