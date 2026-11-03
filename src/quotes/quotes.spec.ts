@@ -124,6 +124,7 @@ describe('quotes', () => {
           { label: 'OpenStay fee', for: 'platform', amount: 0 },
         ],
         total: 40300,
+        code: null,
         cancellationPolicy: 'moderate',
         validUntil: expect.any(String),
         houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },

@@ -14,6 +14,7 @@ interface QuoteRow {
   nights: number;
   lines: string;
   total: number;
+  code: string | null;
   cancellation_policy: CancellationPolicy;
   valid_until: string;
   house_rules: string;
@@ -35,6 +36,7 @@ function toQuote(row: QuoteRow): Quote {
     nights: row.nights,
     lines: JSON.parse(row.lines) as QuoteLine[],
     total: row.total,
+    code: row.code,
     cancellationPolicy: row.cancellation_policy,
     validUntil: row.valid_until,
     houseRules: JSON.parse(row.house_rules) as HouseRules,
@@ -50,8 +52,8 @@ export class QuoteStore {
     const id = randomUUID();
     await this.db.run(
       `INSERT INTO quotes (id, listing_id, requester_id, check_in, check_out, guests, nights, lines, total,
-                           cancellation_policy, created_at, valid_until, house_rules)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+                           cancellation_policy, created_at, valid_until, house_rules, code)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
       [
         id,
         quote.listingId,
@@ -66,6 +68,7 @@ export class QuoteStore {
         new Date().toISOString(),
         quote.validUntil,
         JSON.stringify(quote.houseRules),
+        quote.code,
       ],
     );
     return id;

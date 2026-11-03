@@ -22,6 +22,8 @@ export interface Quote {
   readonly nights: number;
   readonly lines: readonly QuoteLine[];
   readonly total: number;
+  /** The promotion code, in capitals, whose discount the quote applied; `null` when it applied none of a code. */
+  readonly code: string | null;
   readonly cancellationPolicy: CancellationPolicy;
   readonly validUntil: string;
   /** The house rules of the listing when the quote was given. */

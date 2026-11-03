@@ -1,13 +1,18 @@
 import type { Listing } from '../listings/listing';
 import { MONTHLY_STAY_NIGHTS, WEEKLY_STAY_NIGHTS } from '../listings/discounts';
 import { appliesLastMinute } from '../listings/last-minute';
+import type { Promotion } from '../promotions/promotion-code';
 import type { QuoteLine } from './quote';
 
-/** A discount a stay earns: its line label and its percentage of the nights. */
+/** A discount a stay earns: its line label, its percentage of the nights, and the promotion code it comes from, if any. */
 interface EarnedDiscount {
   readonly label: string;
   readonly percent: number;
+  readonly code?: string;
 }
+
+/** The label of the line a promotion code's discount is given on. */
+const PROMOTION_LABEL = 'Promotion discount';
 
 /**
  * The long-stay discount a stay of `nights` nights earns: the monthly one from 28 nights, the weekly one from 7, none for a
@@ -24,30 +29,41 @@ function longStayDiscount(listing: Listing, nights: number): EarnedDiscount | un
 
 /**
  * The discount line of a stay of `nights` nights, checking in `daysNotice` days from today, whose nights cost `nightsAmount`
- * cents in all, or undefined when no discount applies. A stay gets one discount only: the largest of the long-stay one it
- * earns and the last-minute one, on a tie the long-stay one. It is a percentage of the nights alone, rounded down to the
- * cent, and is negative.
+ * cents in all, and the promotion code the stay gives, if any: the line, or undefined when no discount applies, and the
+ * code when its discount is the one given. A stay gets one discount only: the largest of the long-stay one it earns, the
+ * last-minute one and the promotion code's, on a tie the long-stay one, then the last-minute one, and the code last. It is
+ * a percentage of the nights alone, rounded down to the cent, and is negative.
  */
 function discountLine(
   listing: Listing,
   nights: number,
   nightsAmount: number,
   daysNotice: number,
-): QuoteLine | undefined {
+  promotion: Promotion | undefined,
+): { line: QuoteLine | undefined; code: string | null } {
   const { lastMinute } = listing;
   const lastMinuteEarned: EarnedDiscount | undefined =
     lastMinute !== null && appliesLastMinute(lastMinute, daysNotice)
       ? { label: 'Last-minute discount', percent: lastMinute.percent }
       : undefined;
+  const promotionEarned: EarnedDiscount | undefined = promotion
+    ? { label: PROMOTION_LABEL, percent: promotion.percent, code: promotion.code }
+    : undefined;
   let largest = longStayDiscount(listing, nights);
   if (lastMinuteEarned && (!largest || lastMinuteEarned.percent > largest.percent)) {
     largest = lastMinuteEarned;
   }
+  if (promotionEarned && (!largest || promotionEarned.percent > largest.percent)) {
+    largest = promotionEarned;
+  }
   if (!largest) {
-    return undefined;
+    return { line: undefined, code: null };
   }
   const amount = -Math.floor((nightsAmount * largest.percent) / 100);
-  return amount === 0 ? undefined : { label: largest.label, for: 'host', amount };
+  if (amount === 0) {
+    return { line: undefined, code: null };
+  }
+  return { line: { label: largest.label, for: 'host', amount }, code: largest.code ?? null };
 }
 
 /**
@@ -72,25 +88,27 @@ function extraGuestsLine(listing: Listing, nights: number, guests: number): Quot
  * checking in `daysNotice` days from today, and their total, in cents. The nights and the cleaning fee are for the host;
  * the tourist tax is an external fee, per guest and per night; the platform takes nothing. A discount the stay earns is a
  * host line of its own, after the nights, and so is the fee for extra guests the stay earns. Every line is there, even
- * when its amount is 0, except a discount and an extra-guest fee: a stay with none has no such line.
+ * when its amount is 0, except a discount and an extra-guest fee: a stay with none has no such line. `code` is the
+ * promotion code `promotion` whose discount the stay has, or null when it has none of it.
  */
 export function priceStay(
   listing: Listing,
   nightPrices: readonly number[],
   guests: number,
   daysNotice: number,
-): { lines: QuoteLine[]; total: number } {
+  promotion?: Promotion,
+): { lines: QuoteLine[]; total: number; code: string | null } {
   const nights = nightPrices.length;
   const nightsAmount = nightPrices.reduce((sum, price) => sum + price, 0);
-  const discount = discountLine(listing, nights, nightsAmount, daysNotice);
+  const discount = discountLine(listing, nights, nightsAmount, daysNotice, promotion);
   const extra = extraGuestsLine(listing, nights, guests);
   const lines: QuoteLine[] = [
     { label: 'Nights', for: 'host', amount: nightsAmount },
-    ...(discount ? [discount] : []),
+    ...(discount.line ? [discount.line] : []),
     ...(extra ? [extra] : []),
     { label: 'Cleaning fee', for: 'host', amount: listing.cleaningFee },
     { label: 'Tourist tax', for: 'external', amount: guests * nights * listing.touristTax },
     { label: 'OpenStay fee', for: 'platform', amount: 0 },
   ];
-  return { lines, total: lines.reduce((sum, line) => sum + line.amount, 0) };
+  return { lines, total: lines.reduce((sum, line) => sum + line.amount, 0), code: discount.code };
 }

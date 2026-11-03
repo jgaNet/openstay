@@ -105,7 +105,21 @@ const SCHEMA = `
       created_at TEXT NOT NULL,
       valid_until TEXT NOT NULL,
       house_rules TEXT NOT NULL DEFAULT '${JSON.stringify(DEFAULT_HOUSE_RULES)}',
+      code TEXT,
       seq INTEGER GENERATED ALWAYS AS IDENTITY
+    );
+    -- A promotion code a host gives on a listing: 4 to 20 letters and digits, kept in capitals, unique on the listing, with a
+    -- percentage of the nights and the number of bookings it may be used for. A booking made from a quote that applied it
+    -- takes one use, and keeps it whatever its status.
+    CREATE TABLE IF NOT EXISTS promotion_codes (
+      id TEXT PRIMARY KEY,
+      listing_id TEXT NOT NULL REFERENCES listings(id),
+      code TEXT NOT NULL,
+      percent INTEGER NOT NULL,
+      uses INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      seq INTEGER GENERATED ALWAYS AS IDENTITY,
+      UNIQUE (listing_id, code)
     );
     CREATE TABLE IF NOT EXISTS bookings (
       id TEXT PRIMARY KEY,
@@ -128,6 +142,7 @@ const SCHEMA = `
       refundable INTEGER,
       house_rules TEXT NOT NULL DEFAULT '${JSON.stringify(DEFAULT_HOUSE_RULES)}',
       confirmed_at TEXT,
+      promotion_code_id TEXT REFERENCES promotion_codes(id),
       seq INTEGER GENERATED ALWAYS AS IDENTITY
     );
     CREATE INDEX IF NOT EXISTS bookings_by_traveller ON bookings (traveller_id, created_at);

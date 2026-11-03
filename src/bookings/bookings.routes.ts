@@ -9,6 +9,7 @@ import { seenListing } from '../listings/listings.routes';
 import type { ListingStore } from '../listings/listing-store';
 import type { QuoteStore } from '../quotes/quote-store';
 import { NOT_BOOKABLE, priceFor, refuseStay } from '../quotes/stay-terms';
+import type { PromotionCodeStore } from '../promotions/promotion-code-store';
 import type { HoldStore } from '../holds/hold-store';
 import type { NoticeSender } from '../notices/notice-sender';
 import { mayManage, type Standing, standingOn } from '../organisations/access';
@@ -27,6 +28,7 @@ const BODY_IS_NOT_OBJECT: Problem = { status: 400, error: 'the body must be a JS
 const NO_SUCH_QUOTE: Problem = { status: 404, error: 'there is no such quote' };
 const QUOTE_EXPIRED: Problem = { status: 409, error: 'the quote is no longer valid' };
 const NOT_PUBLISHED: Problem = { status: 409, error: 'the listing is no longer published' };
+const NO_CODE_USES_LEFT: Problem = { status: 409, error: 'the promotion code has no uses left' };
 const NO_SUCH_BOOKING: Problem = { status: 404, error: 'there is no such booking' };
 const NOT_THE_HOST: Problem = {
   status: 403,
@@ -189,13 +191,19 @@ function describeIdempotencyKey(header: unknown): string | undefined | Problem {
  * The traveller's own holds that share a night with the stay are used up.
  */
 async function bookFromQuote(
-  stores: { quotes: QuoteStore; listings: ListingStore; bookings: BookingStore; holds: HoldStore },
+  stores: {
+    quotes: QuoteStore;
+    listings: ListingStore;
+    bookings: BookingStore;
+    holds: HoldStore;
+    promotionCodes: PromotionCodeStore;
+  },
   traveller: Account,
   quoteId: string,
   key: string | undefined,
   requestTtlSeconds: number,
 ): Promise<{ id: string } | Problem> {
-  const { quotes, listings, bookings, holds } = stores;
+  const { quotes, listings, bookings, holds, promotionCodes } = stores;
   if (key !== undefined) {
     const earlier = await bookings.findByIdempotencyKey(traveller.id, key);
     if (earlier) {
@@ -217,6 +225,15 @@ async function bookFromQuote(
   if ((await listings.unavailableNights(listing.id, quote.checkIn, quote.checkOut, traveller.id)).size > 0) {
     return NOT_BOOKABLE;
   }
+  // A code the quote applied takes one of its uses. Checked here, under the write lock, so that the last use is taken once.
+  let promotionCodeId: string | undefined;
+  if (quote.code !== null) {
+    const code = await promotionCodes.findByCode(listing.id, quote.code);
+    if (!code || code.usesLeft < 1) {
+      return NO_CODE_USES_LEFT;
+    }
+    promotionCodeId = code.id;
+  }
   const requestExpiresAt =
     listing.bookingMode === 'request' ? new Date(Date.now() + requestTtlSeconds * 1000).toISOString() : undefined;
   const id = await bookings.create({
@@ -225,6 +242,7 @@ async function bookFromQuote(
     hostId: listing.hostId,
     idempotencyKey: key,
     requestExpiresAt,
+    promotionCodeId,
   });
   await holds.useUp(traveller.id, listing.id, quote.checkIn, quote.checkOut);
   return { id };
@@ -456,12 +474,13 @@ async function changeBookingDates(
     holds: HoldStore;
     organisations: OrganisationStore;
     payments: PaymentStore;
+    promotionCodes: PromotionCodeStore;
   },
   account: Account,
   id: string,
   body: unknown,
 ): Promise<Booking | Problem> {
-  const { bookings, listings, holds, organisations, payments } = stores;
+  const { bookings, listings, holds, organisations, payments, promotionCodes } = stores;
   const booking = await bookings.find(id);
   if (!booking) {
     return NO_SUCH_BOOKING;
@@ -502,7 +521,10 @@ async function changeBookingDates(
   if (refusal) {
     return refusal;
   }
-  const { lines, total } = await priceFor(listings, listing, range, booking.guests, today);
+  // The new stay keeps the promotion code the booking was made with, if any: its use is not taken again.
+  const applied = await promotionCodes.appliedTo(id);
+  const promotion = applied && { code: applied.code, percent: applied.percent };
+  const { lines, total } = await priceFor(listings, listing, range, booking.guests, today, promotion);
   await bookings.changeDates(
     id,
     { listingId: listing.id, checkIn: range.from, checkOut: range.to, lines, total },
@@ -523,6 +545,7 @@ export function registerBookingRoutes(
   api: FastifyInstance,
   bookings: BookingStore,
   quotes: QuoteStore,
+  promotionCodes: PromotionCodeStore,
   listings: ListingStore,
   holds: HoldStore,
   accounts: AccountStore,
@@ -547,7 +570,13 @@ export function registerBookingRoutes(
     }
     try {
       const outcome = await bookings.transaction(() =>
-        bookFromQuote({ quotes, listings, bookings, holds }, traveller, quoteId, key, requestTtlSeconds),
+        bookFromQuote(
+          { quotes, listings, bookings, holds, promotionCodes },
+          traveller,
+          quoteId,
+          key,
+          requestTtlSeconds,
+        ),
       );
       if (isProblem(outcome)) {
         return fail(reply, outcome);
@@ -654,7 +683,7 @@ export function registerBookingRoutes(
     try {
       const outcome = await bookings.transaction(() =>
         changeBookingDates(
-          { bookings, listings, holds, organisations, payments },
+          { bookings, listings, holds, organisations, payments, promotionCodes },
           account,
           request.params.id,
           request.body,

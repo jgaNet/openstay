@@ -36,6 +36,8 @@ import { ListingStore } from './listings/listing-store';
 import { registerListingRoutes } from './listings/listings.routes';
 import { QuoteStore } from './quotes/quote-store';
 import { registerQuoteRoutes } from './quotes/quotes.routes';
+import { PromotionCodeStore } from './promotions/promotion-code-store';
+import { registerPromotionCodeRoutes } from './promotions/promotion-codes.routes';
 
 function isHttpUrl(value: string): boolean {
   try {
@@ -139,6 +141,7 @@ export async function createApplication({
   const accounts = new AccountStore(db);
   const listings = new ListingStore(db, paymentTtlSeconds);
   const quotes = new QuoteStore(db);
+  const promotionCodes = new PromotionCodeStore(db);
   const bookings = new BookingStore(db, paymentTtlSeconds);
   const favourites = new FavouriteStore(db);
   const holds = new HoldStore(db);
@@ -180,11 +183,13 @@ export async function createApplication({
     async api => {
       registerAccountRoutes(api, accounts);
       registerListingRoutes(api, listings, accounts, organisations);
-      registerQuoteRoutes(api, quotes, listings, accounts, quoteTtlSeconds);
+      registerPromotionCodeRoutes(api, promotionCodes, listings, accounts, organisations);
+      registerQuoteRoutes(api, quotes, listings, promotionCodes, accounts, quoteTtlSeconds);
       registerBookingRoutes(
         api,
         bookings,
         quotes,
+        promotionCodes,
         listings,
         holds,
         accounts,

@@ -42,6 +42,8 @@ export interface NewBooking {
   readonly hostId: string;
   readonly idempotencyKey?: string;
   readonly requestExpiresAt?: string;
+  /** The promotion code the quote applied, whose one use this booking takes. */
+  readonly promotionCodeId?: string;
 }
 
 function toBooking(row: BookingRow): Booking {
@@ -200,8 +202,9 @@ export class BookingStore {
     const isRequest = booking.requestExpiresAt !== undefined;
     await this.db.run(
       `INSERT INTO bookings (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, lines, total,
-                             cancellation_policy, status, idempotency_key, created_at, expires_at, house_rules, confirmed_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
+                             cancellation_policy, status, idempotency_key, created_at, expires_at, house_rules, confirmed_at,
+                             promotion_code_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
       [
         id,
         quote.id,
@@ -221,6 +224,7 @@ export class BookingStore {
         JSON.stringify(quote.houseRules),
         // A stay confirmed at once is confirmed when it is made; a request is confirmed when its host accepts it.
         isRequest ? null : createdAt,
+        booking.promotionCodeId ?? null,
       ],
     );
     // A request is made by its traveller; a stay confirmed at once is made by nobody.
