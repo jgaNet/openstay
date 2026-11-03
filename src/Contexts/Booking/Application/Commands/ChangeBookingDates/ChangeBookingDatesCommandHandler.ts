@@ -8,6 +8,7 @@ import { IPaymentStatus } from '@Contexts/Booking/Application/Ports/IPaymentStat
 import { IBookings } from '@Contexts/Booking/Application/Ports/IBookings';
 import { IListingCalendars } from '@Contexts/Booking/Application/Ports/IListingCalendars';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import { IStayPrices } from '@Contexts/Booking/Application/Ports/IStayPrices';
 import { ITravellers } from '@Contexts/Booking/Application/Ports/ITravellers';
 import { NightRange } from '@Contexts/Booking/Domain/Calendar/NightRange';
 import { Quote } from '@Contexts/Booking/Domain/Quote/Quote';
@@ -25,6 +26,7 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
     private travellers: ITravellers,
     private bookings: IBookings,
     private payments: IPaymentStatus,
+    private stayPrices: IStayPrices,
     private ttlSeconds: number,
   ) {
     super();
@@ -62,6 +64,7 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
         range: stay.data,
         guests: booking.guests,
         nightsFree: calendar.free({ range: stay.data, at }),
+        extraGuests: await this.stayPrices.extraGuestsOf(listing.id),
       },
       ttlSeconds: this.ttlSeconds,
       at,

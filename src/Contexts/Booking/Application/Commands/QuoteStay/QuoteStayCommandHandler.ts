@@ -7,6 +7,7 @@ import { QuoteStayCommandEvent } from '@Contexts/Booking/Application/Commands/Qu
 import { IHolds } from '@Contexts/Booking/Application/Ports/IHolds';
 import { IListingCalendars } from '@Contexts/Booking/Application/Ports/IListingCalendars';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import { IStayPrices } from '@Contexts/Booking/Application/Ports/IStayPrices';
 import { IQuotes } from '@Contexts/Booking/Application/Ports/IQuotes';
 import { ITravellers } from '@Contexts/Booking/Application/Ports/ITravellers';
 import { NightRange } from '@Contexts/Booking/Domain/Calendar/NightRange';
@@ -24,6 +25,7 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
     private holds: IHolds,
     private travellers: ITravellers,
     private quotes: IQuotes,
+    private stayPrices: IStayPrices,
     private ttlSeconds: number,
   ) {
     super();
@@ -53,6 +55,7 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
         range: range.data,
         guests: payload.guests,
         nightsFree: calendar?.free({ range: range.data, at, ownHoldIds }) ?? true,
+        extraGuests: await this.stayPrices.extraGuestsOf(listing.id),
       },
       ttlSeconds: this.ttlSeconds,
       at,

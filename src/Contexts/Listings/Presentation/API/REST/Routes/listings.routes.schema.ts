@@ -199,6 +199,10 @@ const ListingItemSchema = {
       properties: { minNoticeDays: { type: 'number' }, maxAdvanceDays: { type: 'number' } },
     },
     houseRules: HouseRulesSchema,
+    extraGuests: {
+      type: ['object', 'null'],
+      properties: { fromGuests: { type: 'number' }, perGuestPerNight: { type: 'number' } },
+    },
     id: { type: 'string' },
     hostId: { type: 'string' },
     organisationId: { type: ['string', 'null'] },

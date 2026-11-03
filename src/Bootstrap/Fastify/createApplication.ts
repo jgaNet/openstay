@@ -8,7 +8,9 @@ import { localTrackerModule, trackedEventBus } from '@Contexts/Tracker/module.lo
 import { localAccountsModule, sessionTokens } from '@Contexts/Accounts/module.local';
 import { accountRoutes, organisationRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes';
 import { bearerAuthentication } from '@Contexts/Accounts/Presentation/API/REST/authenticate';
-import { localListingsModule } from '@Contexts/Listings/module.local';
+import { actorsOfListings, localListingsModule } from '@Contexts/Listings/module.local';
+import { createPricingModule } from '@Contexts/Pricing/module.local';
+import { pricingRoutes } from '@Contexts/Pricing/Presentation/API/REST/Routes';
 import { favouriteRoutes, listingRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes';
 import { createBookingModule, expireBookingRequests, lapseUnpaidBookings } from '@Contexts/Booking/module.local';
 import {
@@ -30,7 +32,6 @@ import {
   touristTaxRoutes,
   webhookRoutes,
 } from '@Contexts/Payments/Presentation/API/REST/Routes';
-import { localPricingModule } from '@Contexts/Pricing/module.local';
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
 
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
@@ -80,6 +81,7 @@ export async function createApplication({
   // The schema is made before anything is served: a server started on an empty database is ready at once (ADR 44).
   await PostgresDatabase.shared.prepare();
   const bookingModule = createBookingModule({ quoteTtlSeconds, requestTtlSeconds, holdTtlSeconds, paymentTtlSeconds });
+  const pricingModule = createPricingModule({ actorsOfListings });
   const paymentsModule = createPaymentsModule({ providerUrl: paymentProviderUrl, providerKey: paymentProviderKey });
   const requestRefunds = createRequestRefundsSweep({
     providerUrl: paymentProviderUrl,
@@ -101,10 +103,11 @@ export async function createApplication({
     .registerModule(bookingModule)
     .registerModule(createNotificationsModule({ notifyUrl }))
     .registerModule(paymentsModule)
-    .registerModule(localPricingModule)
+    .registerModule(pricingModule)
     .registerRoutes('', accountRoutes, { accountsModule: localAccountsModule })
     .registerRoutes('', organisationRoutes, { accountsModule: localAccountsModule })
     .registerRoutes('', listingRoutes, { listingsModule: localListingsModule })
+    .registerRoutes('', pricingRoutes, { pricingModule })
     .registerRoutes('', favouriteRoutes, { listingsModule: localListingsModule })
     .registerRoutes('', payoutAccountRoutes, { paymentsModule })
     .registerRoutes('', payoutRoutes, { paymentsModule })

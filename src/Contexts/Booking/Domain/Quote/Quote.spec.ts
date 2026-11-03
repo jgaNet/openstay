@@ -154,3 +154,50 @@ describe('Quote arrival days', () => {
     );
   });
 });
+
+describe('Quote extra guests', () => {
+  const linesFor = (guests: number, extraGuests: QuoteRequest['extraGuests'], nights = 7, terms = listing()) => {
+    const range = NightRange.create({ from: '2026-11-15', to: checkOutAfter(nights) });
+    if (range.isFailure()) throw new Error('the fixture is valid');
+    const quote = Quote.create({
+      request: {
+        travellerId: 'traveller-1',
+        isTraveller: true,
+        listing: terms,
+        range: range.data,
+        guests,
+        nightsFree: true,
+        extraGuests,
+      },
+      ttlSeconds: 1800,
+      at: AT,
+    });
+    if (quote.isFailure()) throw new Error(`the quote is given: ${quote.error.type}`);
+    return quote.data.lines;
+  };
+  const extraOf = (lines: QuoteLine[]) => lines.find(line => line.label === 'Extra guests');
+
+  it('are a line of their own for the host: the guests above, times the nights, times the fee', () => {
+    const lines = linesFor(4, { fromGuests: 2, perGuestPerNight: 1500 });
+    expect(extraOf(lines)).toEqual({ label: 'Extra guests', for: 'host', amount: 2 * 7 * 1500 });
+  });
+
+  it('are not discounted', () => {
+    const lines = linesFor(3, { fromGuests: 2, perGuestPerNight: 1000 });
+    expect(lines.find(line => line.label === 'Weekly discount')?.amount).toBe(-7000);
+    expect(extraOf(lines)?.amount).toBe(7000);
+  });
+
+  it('have no line for a stay of as many guests as the price includes or fewer, a fee of 0, or no fee', () => {
+    expect(extraOf(linesFor(2, { fromGuests: 2, perGuestPerNight: 1500 }))).toBeUndefined();
+    expect(extraOf(linesFor(1, { fromGuests: 2, perGuestPerNight: 1500 }))).toBeUndefined();
+    expect(extraOf(linesFor(4, { fromGuests: 2, perGuestPerNight: 0 }))).toBeUndefined();
+    expect(extraOf(linesFor(4, null))).toBeUndefined();
+    expect(extraOf(linesFor(4, undefined))).toBeUndefined();
+  });
+
+  it('are in the total', () => {
+    const lines = linesFor(4, { fromGuests: 2, perGuestPerNight: 1500 }, 2);
+    expect(lines.reduce((sum, line) => sum + line.amount, 0)).toBe(20000 + 3000 + 2 * 2 * 1500);
+  });
+});

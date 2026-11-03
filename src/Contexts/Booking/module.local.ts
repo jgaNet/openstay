@@ -60,6 +60,8 @@ import { AccountsHosts } from '@Contexts/Booking/Infrastructure/AccountsHosts';
 import { AccountsTravellers } from '@Contexts/Booking/Infrastructure/AccountsTravellers';
 import { ListingsAsTerms } from '@Contexts/Booking/Infrastructure/ListingsAsTerms';
 import { PaymentsForBookings } from '@Contexts/Booking/Infrastructure/PaymentsForBookings';
+import { PricingAsStayPrices } from '@Contexts/Booking/Infrastructure/PricingAsStayPrices';
+import { extraGuestFees } from '@Contexts/Pricing/module.local';
 import { PostgresBookings } from '@Contexts/Booking/Infrastructure/PostgresBookings';
 import { PostgresCalendars } from '@Contexts/Booking/Infrastructure/PostgresCalendars';
 import { PostgresHolds } from '@Contexts/Booking/Infrastructure/PostgresHolds';
@@ -83,6 +85,8 @@ const contactDetails = new AccountsContactDetails(accountContacts);
 const collaborators = new AccountsCollaborators(organisationMemberships);
 // What a booking's payment is, as Payments says it: asked through a port Booking owns (ADR 32).
 const paymentStatus = new PaymentsForBookings(paymentStatuses);
+// What a stay costs beyond its nights is Pricing's fact, asked through a port Booking owns (StayPrices).
+const stayPrices = new PricingAsStayPrices(extraGuestFees);
 
 /**
  * The sweep that expires the requests nobody decided in time (ADR 8). It is not a command: the composition root runs it on a
@@ -145,7 +149,9 @@ export function createBookingModule({
       },
       {
         event: QuoteStayCommandEvent,
-        handlers: [new QuoteStayCommandHandler(listingTerms, calendars, holds, travellers, quotes, quoteTtlSeconds)],
+        handlers: [
+          new QuoteStayCommandHandler(listingTerms, calendars, holds, travellers, quotes, stayPrices, quoteTtlSeconds),
+        ],
       },
       {
         event: BookStayCommandEvent,
@@ -184,6 +190,7 @@ export function createBookingModule({
             travellers,
             bookings,
             paymentStatus,
+            stayPrices,
             quoteTtlSeconds,
           ),
         ],

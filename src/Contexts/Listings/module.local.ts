@@ -51,6 +51,8 @@ import { MoveListingToOrganisationCommandEvent } from '@Contexts/Listings/Applic
 import { MoveListingToOrganisationCommandHandler } from '@Contexts/Listings/Application/Commands/MoveListingToOrganisation/MoveListingToOrganisationCommandHandler';
 import { PublishListingMovedToOrganisationHandler } from '@Contexts/Listings/Application/Events/PublishListingMovedToOrganisationHandler';
 import { ListingMovedToOrganisationEvent } from '@Contexts/Listings/Domain/Listing/Events/ListingEvents';
+import { PricingAsExtraGuests } from '@Contexts/Listings/Infrastructure/PricingAsExtraGuests';
+import { extraGuestFees } from '@Contexts/Pricing/module.local';
 import { PostgresListings } from '@Contexts/Listings/Infrastructure/PostgresListings';
 import { PostgresFavourites } from '@Contexts/Listings/Infrastructure/PostgresFavourites';
 import { IPublishedListings } from '@Contexts/Listings/Domain/Ports/IPublishedListings';
@@ -64,6 +66,8 @@ const hosts = new AccountsHosts(accountRoles);
 const collaborators = new AccountsCollaborators(organisationOwners, organisationMemberships);
 // The favourites are in the same database as the listings they point at, so the list is read through a join (ADR 17).
 const favourites = new PostgresFavourites(PostgresDatabase.shared);
+// The fee per extra guest a listing shows is Pricing's fact, asked through the port Listings owns.
+const extraGuests = new PricingAsExtraGuests(extraGuestFees);
 
 /** What Booking's search reads of the published listings, in Listings' own words (ADR 4). */
 export const publishedListings: IPublishedListings = listings;
@@ -112,7 +116,7 @@ export const localListingsModule = new Module({
     { event: ListingMovedToOrganisationEvent, handlers: [new PublishListingMovedToOrganisationHandler()] },
   ],
   queries: [
-    new GetListingQueryHandler(listings, collaborators),
+    new GetListingQueryHandler(listings, collaborators, extraGuests),
     new GetMyListingsQueryHandler(listings, collaborators),
     new GetNightlyPricesQueryHandler(listings, collaborators),
     new GetMyFavouritesQueryHandler(favourites),

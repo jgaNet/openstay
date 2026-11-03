@@ -183,6 +183,10 @@ contexts:
         meaning: a percentage off the nights of a stay; the largest that applies, only.
       - term: Promotion code
         meaning: a host's code giving a discount, with a number of uses that never goes below zero.
+      - term: Extra guest fee
+        meaning: >-
+          what a host asks per night for each guest above the number the price includes (`fromGuests`, 1 to 20); none until set,
+          and a fee of 0 asks nothing. A quote shows it as a line of its own for the host, outside the discounts.
 relationships:
   - upstream: Accounts
     downstream: Listings
@@ -285,17 +289,23 @@ relationships:
     downstream: Booking
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port
-    planned: true
     why: >-
-      A quote's price lines come from Pricing from feature 41 on, through a port Booking owns (J4 session, U8).
+      A quote's price lines come from Pricing from feature 41 on, through a port Booking owns (J4 session, U8). Carried by the
+      code since ADR 45 for the fee per extra guest (StayPrices); the other price lines follow as they move to Pricing.
   - upstream: Listings
     downstream: Pricing
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port
-    planned: true
     why: >-
       Only a listing's host (or a manager of its organisation) prices it; Pricing asks Listings whose listing it
-      is, through a port it owns (J4 session, U8).
+      is, through a port it owns (J4 session, U8). Carried by the code since ADR 45 (ListingHosts).
+  - upstream: Pricing
+    downstream: Listings
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      A listing shows the fee per extra guest its host set; the fee is Pricing's, so Listings asks in its own words, through a
+      port it owns (ExtraGuests), answered by an adapter over Pricing's read port, when the listing is read (ADR 45).
   - upstream: Booking
     downstream: Accounts
     patterns: [customer-supplier, anti-corruption-layer]

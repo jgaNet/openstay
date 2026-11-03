@@ -112,6 +112,26 @@ export interface QuotedTerms {
   arrivalDays: ArrivalDaysTerms;
 }
 
+/** The fee a listing asks for each guest above the ones its price includes, as a quote reads it. */
+export interface ExtraGuestFeeTerms {
+  fromGuests: number;
+  perGuestPerNight: number;
+}
+
+export const EXTRA_GUESTS_LABEL = 'Extra guests';
+
+/**
+ * The fee for the guests above the ones the price includes, as a line of its own for the host: the extra guests, times the
+ * nights, times the fee. No line for a stay with no extra guest, for a fee of 0 or for a listing with no fee. Discounts do not
+ * apply to it: they are taken off the nights only.
+ */
+function extraGuestLines(guests: number, nights: number, fee: ExtraGuestFeeTerms | null | undefined): QuoteLine[] {
+  if (!fee || fee.perGuestPerNight === 0 || guests <= fee.fromGuests) return [];
+  return [
+    { label: EXTRA_GUESTS_LABEL, for: 'host', amount: (guests - fee.fromGuests) * nights * fee.perGuestPerNight },
+  ];
+}
+
 /** The request for a quote, as the handler has gathered its facts: the caller, the listing, the stay and what Accounts and the calendar said. */
 export interface QuoteRequest {
   travellerId: string;
@@ -120,6 +140,8 @@ export interface QuoteRequest {
   range: NightRange;
   guests: number;
   nightsFree: boolean;
+  /** The fee per extra guest Pricing gave, or none until the host sets one. */
+  extraGuests?: ExtraGuestFeeTerms | null;
 }
 
 /**
@@ -248,6 +270,7 @@ export class Quote extends AggregateRoot {
     const lines: QuoteLine[] = [
       { label: 'Nights', for: 'host', amount: nightsAmount },
       ...discountLines(nights, nightsAmount, listing.discounts),
+      ...extraGuestLines(guests, nights, request.extraGuests),
       { label: 'Cleaning fee', for: 'host', amount: listing.cleaningFee },
       { label: 'Tourist tax', for: 'external', amount: guests * nights * listing.touristTax },
       { label: PLATFORM_LINE_LABEL, for: 'platform', amount: 0 },

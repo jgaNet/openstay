@@ -48,6 +48,7 @@ why, what it costs, and when to revisit it.
 | [42](0042-the-tourist-tax-a-paid-stay-collects-is-kept-per-city-and-month-on-the-ledger.md) | The tourist tax a paid stay collects is kept per city on the ledger, read by its check-in month, with the booking's city read once when it is confirmed |
 | [43](0043-a-disputed-payment-holds-its-payout-until-the-dispute-closes.md) | A disputed payment holds its payout until the dispute closes, and a lost one takes the host's money for the booking for good; the statement shows the disputed amount, and the booking shows `disputed` and the outcome |
 | [44](0044-the-application-keeps-its-state-in-postgresql-one-schema-per-context.md) | The application keeps its state in PostgreSQL: one schema per context, the outbox and an inbox in the database, every write transaction serialised across servers, and each reaction's claim on a message durable |
+| [45](0045-pricing-is-a-context-and-an-extra-guest-fee-is-its-first-term.md) | Pricing is a context and the fee per extra guest is its first term; a quote adds a line for the extra guests, outside the discounts, and a listing shows the fee |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link
