@@ -59,6 +59,12 @@ export interface Discounts {
   monthlyPercent: number;
 }
 
+/** The fee for guests above `fromGuests` (1 to 20), per extra guest and per night, in cents. */
+export interface ExtraGuests {
+  fromGuests: number;
+  perGuestPerNight: number;
+}
+
 export interface Listing extends Description, StayLimits {
   id: string;
   hostId: string;
@@ -67,6 +73,8 @@ export interface Listing extends Description, StayLimits {
   touristTax: number;
   /** The discounts for a stay of a week or more, and for a stay of 28 nights or more; both 0 until declared. */
   discounts: Discounts;
+  /** The fee per extra guest; `null` until the host sets it. */
+  extraGuests: ExtraGuests | null;
   bookingMode: BookingMode;
   /** The amenities the host declared, in the order of `AMENITIES`; none until declared. */
   amenities: Amenity[];
@@ -153,6 +161,8 @@ interface Row {
   tourist_tax: number;
   weekly_discount: number;
   monthly_discount: number;
+  extra_from_guests: number | null;
+  extra_guest_fee: number | null;
   booking_mode: BookingMode;
   amenities: string;
   house_rules: string;
@@ -180,6 +190,10 @@ function toListing(row: Row): Listing {
     maxNights: row.max_nights,
     touristTax: row.tourist_tax,
     discounts: { weeklyPercent: row.weekly_discount, monthlyPercent: row.monthly_discount },
+    extraGuests:
+      row.extra_from_guests === null || row.extra_guest_fee === null
+        ? null
+        : { fromGuests: row.extra_from_guests, perGuestPerNight: row.extra_guest_fee },
     bookingMode: row.booking_mode,
     amenities: JSON.parse(row.amenities) as Amenity[],
     houseRules: JSON.parse(row.house_rules) as HouseRules,
@@ -375,6 +389,25 @@ export class Listings {
       .prepare('UPDATE listings SET weekly_discount = ?, monthly_discount = ? WHERE id = ?')
       .run(weeklyPercent, monthlyPercent, id);
     return { ...listing, discounts: { weeklyPercent, monthlyPercent } };
+  }
+
+  /**
+   * Sets the fee per extra guest of a listing: `fromGuests` (a whole number from 1 to 20) are included in the price, each
+   * guest above costs `perGuestPerNight` cents (a whole number, 0 or more) a night. Refused (422) otherwise.
+   */
+  async setExtraGuests(id: string, accountId: string, input: ExtraGuests): Promise<Listing> {
+    const listing = await this.changeable(id, accountId);
+    const { fromGuests, perGuestPerNight } = input;
+    if (!Number.isSafeInteger(fromGuests) || fromGuests < 1 || fromGuests > 20) {
+      throw new Refusal(422, 'the guests included are a whole number from 1 to 20');
+    }
+    if (!Number.isSafeInteger(perGuestPerNight) || perGuestPerNight < 0) {
+      throw new Refusal(422, 'the fee per extra guest is 0 cents or more per night');
+    }
+    await this.database
+      .prepare('UPDATE listings SET extra_from_guests = ?, extra_guest_fee = ? WHERE id = ?')
+      .run(fromGuests, perGuestPerNight, id);
+    return { ...listing, extraGuests: { fromGuests, perGuestPerNight } };
   }
 
   /**

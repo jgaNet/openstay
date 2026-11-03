@@ -109,6 +109,19 @@ function discountLine(listing: Listing, nights: number, nightsTotal: number): Qu
   };
 }
 
+/** The extra guests line of a stay, or none: the guests above `fromGuests` times the nights times the fee. Not discounted. */
+function extraGuestsLine(listing: Listing, guests: number, nights: number): QuoteLine | undefined {
+  const fee = listing.extraGuests;
+  if (!fee || guests <= fee.fromGuests || fee.perGuestPerNight === 0) {
+    return undefined;
+  }
+  return {
+    label: 'Extra guests',
+    for: 'host',
+    amount: (guests - fee.fromGuests) * nights * fee.perGuestPerNight,
+  };
+}
+
 /**
  * The lines of a quote for a stay: the nights at their own prices (`nightPrices`, one per night, in cents), the discount
  * for a longer stay when one applies, the cleaning fee, the tourist tax (guests times nights times the tax), and the
@@ -122,10 +135,12 @@ export function priceLines(
   const nights = nightPrices.length;
   const nightsTotal = nightPrices.reduce((sum, price) => sum + price, 0);
   const discount = discountLine(listing, nights, nightsTotal);
+  const extra = extraGuestsLine(listing, guests, nights);
   const lines: QuoteLine[] = [
     { label: 'Nights', for: 'host', amount: nightsTotal },
     ...(discount ? [discount] : []),
     { label: 'Cleaning fee', for: 'host', amount: listing.cleaningFee },
+    ...(extra ? [extra] : []),
     { label: 'Tourist tax', for: 'external', amount: guests * nights * listing.touristTax },
     { label: 'Platform share', for: 'platform', amount: 0 },
   ];

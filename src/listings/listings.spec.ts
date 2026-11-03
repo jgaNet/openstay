@@ -15,7 +15,7 @@ const DEFAULT_STAY = { minNights: 1, maxNights: 365 };
 /** The tourist tax a listing has until its host declares one. */
 const DEFAULT_TAX = { touristTax: 0 };
 /** The discounts a listing has until its host declares them: none. */
-const DEFAULT_DISCOUNTS = { discounts: { weeklyPercent: 0, monthlyPercent: 0 } };
+const DEFAULT_DISCOUNTS = { discounts: { weeklyPercent: 0, monthlyPercent: 0 }, extraGuests: null };
 /** The booking mode a listing has until its host sets one: it books at once. */
 const DEFAULT_MODE = { bookingMode: 'instant' };
 /** The booking window a listing has until its host sets one: no notice, and up to a year ahead. */

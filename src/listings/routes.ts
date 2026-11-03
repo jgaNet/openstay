@@ -54,6 +54,12 @@ const discountsSchema = {
   properties: { weeklyPercent: { type: 'integer' }, monthlyPercent: { type: 'integer' } },
 } as const;
 
+const extraGuestsSchema = {
+  type: 'object',
+  required: ['fromGuests', 'perGuestPerNight'],
+  properties: { fromGuests: { type: 'integer' }, perGuestPerNight: { type: 'integer' } },
+} as const;
+
 const seasonalPriceSchema = {
   type: 'object',
   required: ['from', 'to', 'nightlyPrice'],
@@ -246,6 +252,18 @@ export async function listingRoutes(
       return reply
         .code(200)
         .send(await listings.setDiscounts(request.params.id, request.account!.id, { weeklyPercent, monthlyPercent }));
+    },
+  );
+
+  // The fee per guest above the guests the price includes, per night, in cents; none until set.
+  app.put<{ Params: { id: string }; Body: { fromGuests: number; perGuestPerNight: number } }>(
+    '/listings/:id/extra-guests',
+    { schema: { body: extraGuestsSchema }, preValidation: signedIn },
+    async (request, reply) => {
+      const { fromGuests, perGuestPerNight } = request.body;
+      return reply
+        .code(200)
+        .send(await listings.setExtraGuests(request.params.id, request.account!.id, { fromGuests, perGuestPerNight }));
     },
   );
 
