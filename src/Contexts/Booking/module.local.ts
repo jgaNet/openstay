@@ -1,5 +1,5 @@
 import { Module } from '@Architecture/Application';
-import { SqliteDatabase } from '@Architecture/Infrastructure/SQLite/SqliteDatabase';
+import { PostgresDatabase } from '@Architecture/Infrastructure/PostgreSQL/PostgresDatabase';
 
 import { accountContacts, accountRoles, organisationMemberships } from '@Contexts/Accounts/module.local';
 import { AcceptBookingRequestCommandEvent } from '@Contexts/Booking/Application/Commands/AcceptBookingRequest/AcceptBookingRequestCommandEvent';
@@ -60,10 +60,10 @@ import { AccountsHosts } from '@Contexts/Booking/Infrastructure/AccountsHosts';
 import { AccountsTravellers } from '@Contexts/Booking/Infrastructure/AccountsTravellers';
 import { ListingsAsTerms } from '@Contexts/Booking/Infrastructure/ListingsAsTerms';
 import { PaymentsForBookings } from '@Contexts/Booking/Infrastructure/PaymentsForBookings';
-import { SqliteBookings } from '@Contexts/Booking/Infrastructure/SqliteBookings';
-import { SqliteCalendars } from '@Contexts/Booking/Infrastructure/SqliteCalendars';
-import { SqliteHolds } from '@Contexts/Booking/Infrastructure/SqliteHolds';
-import { SqliteQuotes } from '@Contexts/Booking/Infrastructure/SqliteQuotes';
+import { PostgresBookings } from '@Contexts/Booking/Infrastructure/PostgresBookings';
+import { PostgresCalendars } from '@Contexts/Booking/Infrastructure/PostgresCalendars';
+import { PostgresHolds } from '@Contexts/Booking/Infrastructure/PostgresHolds';
+import { PostgresQuotes } from '@Contexts/Booking/Infrastructure/PostgresQuotes';
 import { publishedListings, termsOfListings } from '@Contexts/Listings/module.local';
 import {
   BookingDeclaredPaidIntegrationEvent,
@@ -72,10 +72,10 @@ import {
 import { paymentStatuses } from '@Contexts/Payments/module.local';
 
 const listingTerms = new ListingsAsTerms(publishedListings, termsOfListings);
-const calendars = new SqliteCalendars(SqliteDatabase.shared);
-const quotes = new SqliteQuotes(SqliteDatabase.shared);
-const bookings = new SqliteBookings(SqliteDatabase.shared);
-const holds = new SqliteHolds(SqliteDatabase.shared);
+const calendars = new PostgresCalendars(PostgresDatabase.shared);
+const quotes = new PostgresQuotes(PostgresDatabase.shared);
+const bookings = new PostgresBookings(PostgresDatabase.shared);
+const holds = new PostgresHolds(PostgresDatabase.shared);
 const travellers = new AccountsTravellers(accountRoles);
 const hosts = new AccountsHosts(accountRoles);
 const contactDetails = new AccountsContactDetails(accountContacts);

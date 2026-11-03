@@ -1,6 +1,4 @@
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { freshDatabaseUrl } from '@Bootstrap/Testing/freshDatabaseUrl';
 
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { freezeClockAt, releaseClock } from '@Bootstrap/Fastify/frozenClock';
@@ -13,13 +11,12 @@ import { freezeClockAt, releaseClock } from '@Bootstrap/Fastify/frozenClock';
 let app: FastifyApplication;
 let api: string;
 let sweep: typeof import('@Contexts/Booking/module.local').expireBookingRequests;
-const databasePath = join(mkdtempSync(join(tmpdir(), 'openstay-request-expiry-')), 'openstay.sqlite');
 
 beforeAll(() => freezeClockAt('2098-12-15T10:00:00.000Z'));
 afterAll(() => releaseClock());
 
 beforeAll(async () => {
-  process.env.DATABASE_PATH = databasePath;
+  process.env.DATABASE_URL = await freshDatabaseUrl();
   process.env.BOOKING_REQUEST_TTL_SECONDS = '1';
   // Both are imported here, once, so that the application and the sweep share one module registry and one database connection
   // (the test runner resets the registry before each test).

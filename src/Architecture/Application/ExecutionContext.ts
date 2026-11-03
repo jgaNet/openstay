@@ -20,7 +20,7 @@
 
 import { IResult, Result } from '@Architecture/Domain';
 import { EventBus } from '@Architecture/Application/EventBus';
-import { Outbox, relayOutbox } from '@Architecture/Application/Outbox';
+import { Inbox, Outbox, relayOutbox } from '@Architecture/Application/Outbox';
 
 /**
  * Interface for a Unit of Work, which manages transactional boundaries
@@ -49,6 +49,9 @@ export interface UnitOfWork {
 
   /** The transactional outbox: what this transaction makes durable to be published after it commits (ADR 24). */
   readonly outbox: Outbox;
+
+  /** The durable inbox: the messages each reaction has handled, claimed in the reaction's own transaction (ADR 44). */
+  readonly inbox: Inbox;
 
   /**
    * A unit of work over the same stores and the same outbox, for a transaction of its own: the one
@@ -152,7 +155,7 @@ export class ExecutionContext {
       if (outermost && result.isSuccess()) {
         const callbacks = this.#afterCommit;
         this.#afterCommit = [];
-        this.relay();
+        await this.relay();
         callbacks.forEach(callback => callback());
       }
 
@@ -176,15 +179,22 @@ export class ExecutionContext {
   beforeCommit(step: () => void): void {
     if (!this.#inTransaction) {
       step();
-      this.relay();
+      void this.relay();
       return;
     }
     this.#beforeCommit.push(step);
   }
 
   /** Publishes what the unit of work's outbox holds, with each entry's id as the message's (ADR 24). */
-  private relay(): void {
-    if (this.#unitOfWork) relayOutbox(this.#unitOfWork.outbox, this.#eventBus, this);
+  private async relay(): Promise<void> {
+    if (!this.#unitOfWork) return;
+    try {
+      await relayOutbox(this.#unitOfWork.outbox, this.#eventBus, this);
+    } catch (error) {
+      this.#logger?.error('The outbox could not be relayed; its facts stay pending for the next relay', error, {
+        traceId: this.#traceId,
+      });
+    }
   }
 
   /**
@@ -290,6 +300,11 @@ export class ExecutionContext {
    */
   get unitOfWork(): UnitOfWork | undefined {
     return this.#unitOfWork;
+  }
+
+  /** The durable inbox of this context's unit of work, if it has one: what a reaction claims before it runs (ADR 44). */
+  get inbox(): Inbox | undefined {
+    return this.#unitOfWork?.inbox;
   }
 
   /**

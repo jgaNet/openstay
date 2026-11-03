@@ -1,5 +1,5 @@
 import { Module } from '@Architecture/Application';
-import { SqliteDatabase } from '@Architecture/Infrastructure/SQLite/SqliteDatabase';
+import { PostgresDatabase } from '@Architecture/Infrastructure/PostgreSQL/PostgresDatabase';
 import {
   BookingConfirmedIntegrationEvent,
   BookingRequestedIntegrationEvent,
@@ -7,10 +7,10 @@ import {
 
 import { OweNoticeHandler } from '@Contexts/Notifications/Application/Events/OweNoticeHandler';
 import { SendOwedNoticesSweep } from '@Contexts/Notifications/Application/Sweeps/SendOwedNoticesSweep';
-import { SqliteDeliveries } from '@Contexts/Notifications/Infrastructure/SqliteDeliveries';
+import { PostgresDeliveries } from '@Contexts/Notifications/Infrastructure/PostgresDeliveries';
 import { HttpNoticeService } from '@Contexts/Notifications/Infrastructure/HttpNoticeService';
 
-const deliveries = new SqliteDeliveries(SqliteDatabase.shared);
+const deliveries = new PostgresDeliveries(PostgresDatabase.shared);
 
 /**
  * The Notifications context (ADR 11): telling a host of each new booking and request through an outside service that may refuse

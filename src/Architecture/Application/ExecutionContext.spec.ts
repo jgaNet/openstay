@@ -5,12 +5,16 @@ import { EventBus } from '@Architecture/Application/EventBus';
 import { ExecutionContext, UnitOfWork } from '@Architecture/Application/ExecutionContext';
 import { InMemoryOutbox } from '@Architecture/Infrastructure/Outbox/InMemoryOutbox';
 
+/** One turn of the event loop: the relay runs after the commit, and its publication is one step behind it. */
+const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+
 const eventBus = { connect: jest.fn(), publish: jest.fn(), subscribe: jest.fn() } as EventBus;
 
 class FakeUnitOfWork implements UnitOfWork {
   active = false;
   log: string[] = [];
   outbox = new InMemoryOutbox();
+  inbox = { claim: async () => true };
 
   async beginTransaction() {
     this.active = true;
@@ -49,6 +53,7 @@ describe('ExecutionContext.afterCommit', () => {
       return Result.ok();
     });
 
+    await settle();
     expect(unitOfWork.log).toEqual(['begin', 'work', 'commit', 'callback']);
   });
 
@@ -70,8 +75,9 @@ describe('ExecutionContext.afterCommit', () => {
       return Result.ok();
     });
 
+    await settle();
     expect(unitOfWork.log).toEqual(['begin', 'work', 'before commit', 'commit', 'publish', 'callback']);
-    expect(unitOfWork.outbox.pending()).toEqual([]);
+    expect(await unitOfWork.outbox.pending()).toEqual([]);
   });
 
   it('drops the beforeCommit step, with the callback, when the transaction fails', async () => {
@@ -83,6 +89,7 @@ describe('ExecutionContext.afterCommit', () => {
       return Result.fail(new UnknownException('nope'));
     });
 
+    await settle();
     expect(unitOfWork.log).toEqual(['begin', 'rollback']);
   });
 
@@ -95,6 +102,7 @@ describe('ExecutionContext.afterCommit', () => {
       return Result.fail(new UnknownException('nope'));
     });
 
+    await settle();
     expect(unitOfWork.log).toEqual(['begin', 'rollback']);
   });
 
@@ -108,6 +116,7 @@ describe('ExecutionContext.afterCommit', () => {
     });
 
     expect(result.isFailure()).toBe(true);
+    await settle();
     expect(unitOfWork.log).toEqual(['begin', 'rollback']);
   });
 
@@ -136,6 +145,7 @@ describe('ExecutionContext.afterCommit', () => {
     });
 
     expect(result.isSuccess()).toBe(true);
+    await settle();
     expect(unitOfWork.log).toEqual(['begin', 'rollback', 'begin', 'commit', 'callback']);
   });
 
@@ -147,10 +157,12 @@ describe('ExecutionContext.afterCommit', () => {
 
     await expect(context.withTransaction(fn)).rejects.toThrow('the context owns its transaction');
     expect(fn).not.toHaveBeenCalled();
+    await settle();
     expect(unitOfWork.log).toEqual([]);
 
     unitOfWork.active = false;
     expect((await context.withTransaction(fn)).isSuccess()).toBe(true);
+    await settle();
     expect(unitOfWork.log).toEqual(['begin', 'commit']);
   });
 
@@ -167,6 +179,7 @@ describe('ExecutionContext.afterCommit', () => {
       return Result.ok();
     });
 
+    await settle();
     expect(unitOfWork.log).toEqual(['begin', 'outer work', 'commit', 'inner callback']);
   });
 

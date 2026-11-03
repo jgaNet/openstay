@@ -1,21 +1,20 @@
 import { jest } from '@jest/globals';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 
+import { freshDatabaseUrl } from '@Bootstrap/Testing/freshDatabaseUrl';
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 
 /**
  * Accounts over HTTP, as a client speaks it: sign-up is answered 202 and read at /v1/operations, and a
- * sign-in or a read of one's own account is answered at once. One database file per suite, so that the
+ * sign-in or a read of one's own account is answered at once. One database per suite, so that the
  * restart case can start the application again on what the first run left.
  */
 let app: FastifyApplication;
 let api: string;
-const databasePath = join(mkdtempSync(join(tmpdir(), 'openstay-accounts-')), 'openstay.sqlite');
+let databaseUrl: string | undefined;
 
 async function boot(): Promise<FastifyApplication> {
-  process.env.DATABASE_PATH = databasePath;
+  databaseUrl ??= await freshDatabaseUrl();
+  process.env.DATABASE_URL = databaseUrl;
   const { createApplication } = await import('@Bootstrap/Fastify/createApplication');
   const started = await createApplication();
   await started.start(0);

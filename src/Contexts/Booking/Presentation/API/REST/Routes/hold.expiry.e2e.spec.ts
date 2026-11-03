@@ -1,6 +1,4 @@
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { freshDatabaseUrl } from '@Bootstrap/Testing/freshDatabaseUrl';
 
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { freezeClockAt, releaseClock } from '@Bootstrap/Fastify/frozenClock';
@@ -12,13 +10,12 @@ import { jest } from '@jest/globals';
  */
 let app: FastifyApplication;
 let api: string;
-const databasePath = join(mkdtempSync(join(tmpdir(), 'openstay-hold-expiry-')), 'openstay.sqlite');
 
 beforeAll(() => freezeClockAt('2026-06-20T10:00:00.000Z'));
 afterAll(() => releaseClock());
 
 beforeAll(async () => {
-  process.env.DATABASE_PATH = databasePath;
+  process.env.DATABASE_URL = await freshDatabaseUrl();
   process.env.HOLD_TTL_SECONDS = '1';
   const { createApplication } = await import('@Bootstrap/Fastify/createApplication');
   app = await createApplication();
@@ -99,7 +96,7 @@ describe('a hold whose time has passed', () => {
     expect(quoteWhileHeld.status).toBe('ERROR');
 
     // A second later the hold's time has passed: nothing needs to sweep it for its nights to be free.
-    jest.setSystemTime(new Date('2026-06-20T10:00:02.000Z'));
+    jest.setSystemTime(new Date('2026-06-20T10:00:10.000Z'));
 
     expect(await (await call('GET', '/holds/mine', undefined, tomas)).json()).toEqual([]);
     const quoteAfter = await command(

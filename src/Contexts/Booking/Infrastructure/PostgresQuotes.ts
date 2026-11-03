@@ -1,5 +1,5 @@
 import { IResult, Result } from '@Architecture/Domain';
-import { SqliteDatabase } from '@Architecture/Infrastructure/SQLite/SqliteDatabase';
+import { PostgresDatabase } from '@Architecture/Infrastructure/PostgreSQL/PostgresDatabase';
 
 import { IQuoteQueries } from '@Contexts/Booking/Application/Ports/IQuoteQueries';
 import { IQuotes } from '@Contexts/Booking/Application/Ports/IQuotes';
@@ -29,10 +29,12 @@ const COLUMNS = `id, traveller_id, listing_id, check_in, check_out, guests, nigh
  * The quotes in the application's database: one row per quote, written once. Its lines are kept as they were given, so a
  * quote reads back exactly as it was frozen (ADR 6), and a booking loads it to book from it (ADR 7).
  */
-export class SqliteQuotes implements IQuotes, IQuoteQueries {
-  constructor(private database: SqliteDatabase) {
-    database.connection.exec(`
-      CREATE TABLE IF NOT EXISTS quotes (
+export class PostgresQuotes implements IQuotes, IQuoteQueries {
+  constructor(private database: PostgresDatabase) {
+    database.declare(
+      'CREATE SCHEMA IF NOT EXISTS booking',
+      `CREATE TABLE IF NOT EXISTS booking.quotes (
+        seq BIGINT GENERATED ALWAYS AS IDENTITY,
         id TEXT PRIMARY KEY,
         traveller_id TEXT NOT NULL,
         listing_id TEXT NOT NULL,
@@ -46,30 +48,20 @@ export class SqliteQuotes implements IQuotes, IQuoteQueries {
         house_rules TEXT NOT NULL DEFAULT '${JSON.stringify(DEFAULT_HOUSE_RULES)}',
         created_at TEXT NOT NULL,
         valid_until TEXT NOT NULL
-      );
-      CREATE INDEX IF NOT EXISTS quotes_by_traveller ON quotes (traveller_id);
-    `);
-
-    // A quote made before house rules existed was given to a listing with none declared: the rules it has until its host declares them.
-    const columns = (database.connection.prepare('PRAGMA table_info(quotes)').all() as { name: string }[]).map(
-      c => c.name,
+      )`,
+      'CREATE INDEX IF NOT EXISTS quotes_by_traveller ON booking.quotes (traveller_id)',
+      // A quote made before house rules existed was given to a listing with none declared: the rules it has until its host declares them.
+      `ALTER TABLE booking.quotes ADD COLUMN IF NOT EXISTS house_rules TEXT NOT NULL DEFAULT '${JSON.stringify(DEFAULT_HOUSE_RULES)}'`,
     );
-    if (!columns.includes('house_rules')) {
-      database.connection.exec(
-        `ALTER TABLE quotes ADD COLUMN house_rules TEXT NOT NULL DEFAULT '${JSON.stringify(DEFAULT_HOUSE_RULES)}';`,
-      );
-    }
   }
 
   async save(quote: Quote): Promise<IResult<unknown>> {
     const s = quote.toSnapshot();
-    this.database.connection
-      .prepare(
-        `INSERT INTO quotes (id, traveller_id, listing_id, check_in, check_out, guests, nights, lines, total,
-           cancellation_policy, house_rules, created_at, valid_until)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
+    await this.database.query(
+      `INSERT INTO booking.quotes (id, traveller_id, listing_id, check_in, check_out, guests, nights, lines, total,
+         cancellation_policy, house_rules, created_at, valid_until)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+      [
         s.id,
         s.travellerId,
         s.listingId,
@@ -83,32 +75,33 @@ export class SqliteQuotes implements IQuotes, IQuoteQueries {
         JSON.stringify(s.houseRules),
         s.createdAt,
         s.validUntil,
-      );
+      ],
+    );
     return Result.ok();
   }
 
   async load(id: string): Promise<Quote | null> {
-    const row = this.row(id);
+    const row = await this.row(id);
     if (!row) return null;
     return Quote.fromSnapshot(toSnapshot(row));
   }
 
   async findById(id: string): Promise<QuoteReadModel | null> {
-    const row = this.row(id);
+    const row = await this.row(id);
     return row ? toReadModel(row) : null;
   }
 
   async findByTraveller(travellerId: string): Promise<QuoteReadModel[]> {
-    const rows = this.database.connection
-      .prepare(`SELECT ${COLUMNS} FROM quotes WHERE traveller_id = ? ORDER BY rowid DESC`)
-      .all(travellerId) as QuoteRow[];
+    const { rows } = await this.database.query<QuoteRow>(
+      `SELECT ${COLUMNS} FROM booking.quotes WHERE traveller_id = $1 ORDER BY seq DESC`,
+      [travellerId],
+    );
     return rows.map(toReadModel);
   }
 
-  private row(id: string): QuoteRow | null {
-    const row = this.database.connection.prepare(`SELECT ${COLUMNS} FROM quotes WHERE id = ?`).get(id) as
-      QuoteRow | undefined;
-    return row ?? null;
+  private async row(id: string): Promise<QuoteRow | null> {
+    const { rows } = await this.database.query<QuoteRow>(`SELECT ${COLUMNS} FROM booking.quotes WHERE id = $1`, [id]);
+    return rows[0] ?? null;
   }
 }
 

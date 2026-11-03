@@ -1,7 +1,4 @@
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-
+import { freshDatabaseUrl } from '@Bootstrap/Testing/freshDatabaseUrl';
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { freezeClockAt, releaseClock } from '@Bootstrap/Fastify/frozenClock';
 
@@ -11,13 +8,12 @@ import { freezeClockAt, releaseClock } from '@Bootstrap/Fastify/frozenClock';
  */
 let app: FastifyApplication;
 let api: string;
-const databasePath = join(mkdtempSync(join(tmpdir(), 'openstay-seasons-')), 'openstay.sqlite');
 
 beforeAll(() => freezeClockAt('2098-12-15T10:00:00.000Z'));
 afterAll(() => releaseClock());
 
 beforeAll(async () => {
-  process.env.DATABASE_PATH = databasePath;
+  process.env.DATABASE_URL = await freshDatabaseUrl();
   const { createApplication } = await import('@Bootstrap/Fastify/createApplication');
   app = await createApplication();
   await app.start(0);

@@ -1,8 +1,5 @@
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { freshDatabaseUrl } from '@Bootstrap/Testing/freshDatabaseUrl';
 
 /**
  * How an end-to-end suite boots the application: in this process, on a free port, with its own database
@@ -12,8 +9,8 @@ import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 let app: FastifyApplication;
 let api: string;
 beforeAll(async () => {
-  // The composition root opens DATABASE_PATH when it is first imported, so the file is named before that.
-  process.env.DATABASE_PATH = join(mkdtempSync(join(tmpdir(), 'openstay-')), 'openstay.sqlite');
+  // The composition root reaches DATABASE_URL when it first uses the database, so the database is named before that.
+  process.env.DATABASE_URL = await freshDatabaseUrl();
   const { createApplication } = await import('./createApplication');
 
   app = await createApplication();

@@ -8,6 +8,9 @@ import { publishDomainEvents } from '@Architecture/Application/DomainEvents';
 import { InMemoryOutbox } from '@Architecture/Infrastructure/Outbox/InMemoryOutbox';
 import { InMemoryUnitOfWork } from '@Architecture/Infrastructure/UnitOfWork/InMemoryUnitOfWork';
 
+/** One turn of the event loop: the relay runs after the commit, and its publication is one step behind it. */
+const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+
 class Greeted extends DomainEvent<{ name: string }> {}
 class Greeter extends AggregateRoot {
   greet(name: string) {
@@ -42,14 +45,16 @@ describe('publishDomainEvents', () => {
       greeter.greet('alice');
       publishDomainEvents(greeter, ctx);
       greeter.greet('bob'); // recorded after the call, still inside the transaction
-      expect(outbox.pending()).toEqual([]);
+      expect(await outbox.pending()).toEqual([]);
+      await settle();
       expect(eventBus.publish).not.toHaveBeenCalled();
       return Result.ok();
     });
 
+    await settle();
     expect(published()).toEqual([{ name: 'alice' }, { name: 'bob' }]);
     expect(greeter.pullDomainEvents()).toEqual([]);
-    expect(outbox.pending()).toEqual([]);
+    expect(await outbox.pending()).toEqual([]);
   });
 
   it('publishes each fact with its outbox entry as the message id, so the bus can recognise it', async () => {
@@ -82,8 +87,9 @@ describe('publishDomainEvents', () => {
       return Result.fail(new NotAllowedException('Test', 'refused'));
     });
 
+    await settle();
     expect(eventBus.publish).not.toHaveBeenCalled();
-    expect(outbox.pending()).toEqual([]);
+    expect(await outbox.pending()).toEqual([]);
     expect(greeter.pullDomainEvents()).toHaveLength(1);
   });
 
@@ -105,8 +111,9 @@ describe('publishDomainEvents', () => {
       publishDomainEvents(greeter, ctx);
       return Result.ok();
     });
+    await settle();
     expect(delivered).toEqual([]);
-    expect(outbox.pending().map(entry => entry.event.payload)).toEqual([{ name: 'alice' }]);
+    expect((await outbox.pending()).map(entry => entry.event.payload)).toEqual([{ name: 'alice' }]);
 
     const other = new Greeter(new Id('h'));
     await ctx.withTransaction(async () => {
@@ -114,19 +121,21 @@ describe('publishDomainEvents', () => {
       publishDomainEvents(other, ctx);
       return Result.ok();
     });
+    await settle();
     expect(delivered).toEqual([{ name: 'alice' }, { name: 'bob' }]);
-    expect(outbox.pending()).toEqual([]);
+    expect(await outbox.pending()).toEqual([]);
   });
 
-  it('stores and publishes at once outside any transaction: a reaction, after the command that set it off committed', () => {
+  it('stores and publishes at once outside any transaction: a reaction, after the command that set it off committed', async () => {
     const greeter = new Greeter(new Id('g'));
     const ctx = context();
 
     greeter.greet('alice');
     publishDomainEvents(greeter, ctx);
 
+    await settle();
     expect(published()).toEqual([{ name: 'alice' }]);
-    expect(outbox.pending()).toEqual([]);
+    expect(await outbox.pending()).toEqual([]);
     expect(greeter.pullDomainEvents()).toEqual([]);
   });
 
@@ -137,10 +146,12 @@ describe('publishDomainEvents', () => {
     await ctx.withTransaction(async () => {
       greeter.greet('alice');
       publishDomainEvents(greeter, ctx);
+      await settle();
       expect(eventBus.publish).not.toHaveBeenCalled();
       return Result.ok();
     });
 
+    await settle();
     expect(published()).toEqual([{ name: 'alice' }]);
   });
 });

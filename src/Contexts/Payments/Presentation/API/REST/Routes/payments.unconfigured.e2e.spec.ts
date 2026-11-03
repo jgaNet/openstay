@@ -1,7 +1,4 @@
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-
+import { freshDatabaseUrl } from '@Bootstrap/Testing/freshDatabaseUrl';
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 
 /** A server started without PAYMENT_PROVIDER_URL starts, and what needs the provider is refused. */
@@ -9,7 +6,7 @@ let app: FastifyApplication;
 let api: string;
 
 beforeAll(async () => {
-  process.env.DATABASE_PATH = join(mkdtempSync(join(tmpdir(), 'openstay-noprovider-')), 'openstay.sqlite');
+  process.env.DATABASE_URL = await freshDatabaseUrl();
   const { createApplication } = await import('@Bootstrap/Fastify/createApplication');
   app = await createApplication({ paymentProviderUrl: undefined });
   await app.start(0);

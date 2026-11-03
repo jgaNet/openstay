@@ -1,6 +1,4 @@
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { freshDatabaseUrl } from '@Bootstrap/Testing/freshDatabaseUrl';
 
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { freezeClockAt, releaseClock } from '@Bootstrap/Fastify/frozenClock';
@@ -11,14 +9,13 @@ import { freezeClockAt, releaseClock } from '@Bootstrap/Fastify/frozenClock';
  */
 let app: FastifyApplication;
 let api: string;
-const databasePath = join(mkdtempSync(join(tmpdir(), 'openstay-search-')), 'openstay.sqlite');
 
 // The stays below start in July 2026: the clock is set to June 2026, so each one is ahead of today (ADR 21).
 beforeAll(() => freezeClockAt('2026-06-20T10:00:00.000Z'));
 afterAll(() => releaseClock());
 
 beforeAll(async () => {
-  process.env.DATABASE_PATH = databasePath;
+  process.env.DATABASE_URL = await freshDatabaseUrl();
   const { createApplication } = await import('@Bootstrap/Fastify/createApplication');
   app = await createApplication();
   await app.start(0);

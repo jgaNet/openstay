@@ -1,8 +1,8 @@
 import { Logger, relayOutbox } from '@Architecture/Application';
 import { ConsoleLogger } from '@Architecture/Infrastructure/Logging/ConsoleLogger';
-import { SqliteDatabase } from '@Architecture/Infrastructure/SQLite/SqliteDatabase';
-import { SqliteOutbox } from '@Architecture/Infrastructure/SQLite/SqliteOutbox';
-import { SqliteUnitOfWork } from '@Architecture/Infrastructure/SQLite/SqliteUnitOfWork';
+import { PostgresDatabase } from '@Architecture/Infrastructure/PostgreSQL/PostgresDatabase';
+import { PostgresOutbox } from '@Architecture/Infrastructure/PostgreSQL/PostgresOutbox';
+import { PostgresUnitOfWork } from '@Architecture/Infrastructure/PostgreSQL/PostgresUnitOfWork';
 
 import { localTrackerModule, trackedEventBus } from '@Contexts/Tracker/module.local';
 import { localAccountsModule, sessionTokens } from '@Contexts/Accounts/module.local';
@@ -41,7 +41,7 @@ import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
  * contexts. It knows two: the Tracker, because a command is answered `202 { operationId }` and
  * the Tracker is what a client follows that operation at, up to its outcome and its result
  * (`GET /v1/operations/:id`); and Accounts, which signs people in with a bearer token that
- * `authenticate` reads. The application's state lives in the SQLite file DATABASE_PATH names.
+ * `authenticate` reads. The application's state lives in the PostgreSQL database DATABASE_URL names (ADR 44).
  *
  * A new context is added here, as the Tracker is: its module after the Tracker's, its routes
  * under its own prefix.
@@ -77,6 +77,8 @@ export async function createApplication({
   paymentProviderKey?: string;
   paymentWebhookSecret?: string;
 } = {}): Promise<FastifyApplication> {
+  // The schema is made before anything is served: a server started on an empty database is ready at once (ADR 44).
+  await PostgresDatabase.shared.prepare();
   const bookingModule = createBookingModule({ quoteTtlSeconds, requestTtlSeconds, holdTtlSeconds, paymentTtlSeconds });
   const paymentsModule = createPaymentsModule({ providerUrl: paymentProviderUrl, providerKey: paymentProviderKey });
   const requestRefunds = createRequestRefundsSweep({
@@ -90,7 +92,7 @@ export async function createApplication({
     port,
     webOrigins,
     authenticate: bearerAuthentication(sessionTokens),
-    unitOfWork: () => new SqliteUnitOfWork(SqliteDatabase.shared),
+    unitOfWork: () => new PostgresUnitOfWork(PostgresDatabase.shared),
   })
     .setEventBus(trackedEventBus)
     .registerModule(localTrackerModule)
@@ -124,7 +126,7 @@ export async function createApplication({
   // an in-memory outbox, and the line is where a store's outbox would be relayed. The context is
   // one a request would get, with a unit of work of its own, so that each reaction it delivers
   // runs in a transaction of its own and publishes through the outbox, as after a request.
-  relayOutbox(new SqliteOutbox(SqliteDatabase.shared), app.getEventBus(), app.executionContext('startup'));
+  void relayOutbox(new PostgresOutbox(PostgresDatabase.shared), app.getEventBus(), app.executionContext('startup'));
 
   // The work nobody asks for runs on one timer, every JOBS_INTERVAL_SECONDS (ADR 30): the requests nobody decided expire (ADR 8), the
   // confirmed bookings nobody paid lapse (ADR 34), the refunds owed are asked for again until the provider accepts them (ADR 34), and the
@@ -173,7 +175,13 @@ export async function createApplication({
         });
     }, NOTICE_SENDER_MS);
     send.unref();
+    app.fastify.addHook('onClose', async () => clearInterval(send));
   }
+  // Stopping the application stops its timers and releases its database connections.
+  app.fastify.addHook('onClose', async () => {
+    clearInterval(timer);
+    await PostgresDatabase.shared.close();
+  });
   return app;
 }
 

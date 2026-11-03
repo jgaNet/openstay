@@ -25,7 +25,7 @@
  * the bus's inbox hand a fact to a reaction once.
  */
 
-import { Event, IResult } from '@Architecture/Domain';
+import { Event, IResult, Result } from '@Architecture/Domain';
 import { ExecutionContext } from '@Architecture/Application/ExecutionContext';
 import { IOperation } from '@Architecture/Application/Operation';
 
@@ -34,7 +34,13 @@ export abstract class EventHandler<T extends Event<unknown>> {
     const { event } = operation;
     const context = operation.context.forReaction();
     try {
-      const result = await context.withTransaction(() => this.execute(event, context));
+      const result = await context.withTransaction(async () => {
+        // The reaction's claim on the message is part of its transaction: a message handled before is not handled again,
+        // and a reaction that fails gives its claim back with the rest, so the message is handed to it once more (ADR 44).
+        const claimed = await context.inbox?.claim(`${this.constructor.name}:${event.name}`, operation.id);
+        if (claimed === false) return Result.ok(undefined);
+        return this.execute(event, context);
+      });
       if (result.isFailure()) {
         context.logger?.warn(`${this.constructor.name} failed on ${event.name}: ${result.error.message}`, {
           traceId: context.traceId,

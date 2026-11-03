@@ -26,11 +26,11 @@ export class InMemoryOutbox implements Outbox {
     });
   }
 
-  pending(): OutboxEntry[] {
+  async pending(): Promise<OutboxEntry[]> {
     return [...this.store.collection.values()];
   }
 
-  markPublished(id: string): void {
+  async markPublished(id: string): Promise<void> {
     this.store.collection.delete(id);
   }
 }

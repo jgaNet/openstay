@@ -8,12 +8,13 @@
  * start — instead of losing it.
  *
  * The outbox is the unit of work's (`UnitOfWork.outbox`), since it lives and dies with the
- * transaction, and one per process, since a relay publishes whatever is pending, whoever
- * stored it. Delivery is therefore at least once; the bus delivers a message it already
- * delivered to a subscriber once only, by the entry's id, which travels as the message's id.
+ * transaction. Delivery is therefore at least once: a relay may hand a fact out again after a
+ * crash, and the inbox (`Inbox`, below) makes the second delivery a no-op for each reaction, so
+ * that a reaction's effects happen once (ADR 44).
  *
- * Implementations: Infrastructure/Outbox/InMemoryOutbox.ts, an in-memory store the in-memory
- * unit of work snapshots and restores with the others.
+ * Implementations: Infrastructure/PostgreSQL/PostgresOutbox.ts, the database's; and
+ * Infrastructure/Outbox/InMemoryOutbox.ts, an in-memory store the in-memory unit of work
+ * snapshots and restores with the others.
  */
 
 import type { Event } from '@Architecture/Domain';
@@ -30,9 +31,18 @@ export interface Outbox {
   /** Stores the events with the transaction's writes, to be rolled back with them. The entries, in order. */
   append(events: Event<unknown>[]): OutboxEntry[];
   /** What is durable and not yet published, oldest first. */
-  pending(): OutboxEntry[];
+  pending(): Promise<OutboxEntry[]>;
   /** Acknowledges a delivery: the entry will not be published again. */
-  markPublished(id: string): void;
+  markPublished(id: string): Promise<void>;
+}
+
+/**
+ * The messages each reaction has handled, durably (ADR 44). A reaction claims a message inside its own transaction:
+ * the claim commits with what the reaction saves, and is undone with it when the reaction fails. `claim` answers
+ * true when the message is new to the subscriber, false when the subscriber has handled it before.
+ */
+export interface Inbox {
+  claim(subscriber: string, messageId: string): Promise<boolean>;
 }
 
 /**
@@ -52,30 +62,40 @@ const onTheirWay = new Set<string>();
  * not handed out a second time meanwhile. A publication that throws leaves the entry pending,
  * and the relay goes on with the next entry: one fact that cannot go out does not hold the
  * others. The context's relay after each commit and the bootstrap's at start are the two callers.
- * Returns the entries handed to the bus.
+ * Resolves to the entries handed to the bus.
  */
-export function relayOutbox(outbox: Outbox, eventBus: EventBus, context: ExecutionContext): OutboxEntry[] {
+export async function relayOutbox(
+  outbox: Outbox,
+  eventBus: EventBus,
+  context: ExecutionContext,
+): Promise<OutboxEntry[]> {
   const handed: OutboxEntry[] = [];
-  for (const entry of outbox.pending()) {
+  const acknowledgements: Promise<void>[] = [];
+  for (const entry of await outbox.pending()) {
     if (onTheirWay.has(entry.id)) continue;
     try {
       const delivered = eventBus.publish(entry.event, context, entry.id)?.delivered;
       handed.push(entry);
       if (!delivered) {
-        outbox.markPublished(entry.id);
+        await outbox.markPublished(entry.id);
         continue;
       }
       onTheirWay.add(entry.id);
-      void delivered
-        .then(everyOne => {
-          if (everyOne) outbox.markPublished(entry.id);
-        })
-        .finally(() => onTheirWay.delete(entry.id));
+      acknowledgements.push(
+        delivered
+          .then(async everyOne => {
+            if (everyOne) await outbox.markPublished(entry.id);
+          })
+          .catch(error => context.logger?.error(`Outbox entry ${entry.id} (${entry.event.name}) stays pending`, error))
+          .finally(() => onTheirWay.delete(entry.id)),
+      );
     } catch (error) {
       context.logger?.error(`Outbox entry ${entry.id} (${entry.event.name}) stays pending`, error, {
         traceId: context.traceId,
       });
     }
   }
+  // The relay answers once the reactions it started have finished: a command's caller finds their effects in place.
+  await Promise.all(acknowledgements);
   return handed;
 }

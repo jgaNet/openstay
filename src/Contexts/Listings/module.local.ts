@@ -1,5 +1,5 @@
 import { Module } from '@Architecture/Application';
-import { SqliteDatabase } from '@Architecture/Infrastructure/SQLite/SqliteDatabase';
+import { PostgresDatabase } from '@Architecture/Infrastructure/PostgreSQL/PostgresDatabase';
 
 import { accountRoles, organisationMemberships, organisationOwners } from '@Contexts/Accounts/module.local';
 import { ArchiveListingCommandEvent } from '@Contexts/Listings/Application/Commands/ArchiveListing/ArchiveListingCommandEvent';
@@ -51,19 +51,19 @@ import { MoveListingToOrganisationCommandEvent } from '@Contexts/Listings/Applic
 import { MoveListingToOrganisationCommandHandler } from '@Contexts/Listings/Application/Commands/MoveListingToOrganisation/MoveListingToOrganisationCommandHandler';
 import { PublishListingMovedToOrganisationHandler } from '@Contexts/Listings/Application/Events/PublishListingMovedToOrganisationHandler';
 import { ListingMovedToOrganisationEvent } from '@Contexts/Listings/Domain/Listing/Events/ListingEvents';
-import { SqliteListings } from '@Contexts/Listings/Infrastructure/SqliteListings';
-import { SqliteFavourites } from '@Contexts/Listings/Infrastructure/SqliteFavourites';
+import { PostgresListings } from '@Contexts/Listings/Infrastructure/PostgresListings';
+import { PostgresFavourites } from '@Contexts/Listings/Infrastructure/PostgresFavourites';
 import { IPublishedListings } from '@Contexts/Listings/Domain/Ports/IPublishedListings';
 import { ITermsOfListings } from '@Contexts/Listings/Domain/Ports/ITermsOfListings';
 import { IActorsOfListings } from '@Contexts/Listings/Domain/Ports/IActorsOfListings';
 
-const listings = new SqliteListings(SqliteDatabase.shared);
+const listings = new PostgresListings(PostgresDatabase.shared);
 const hosts = new AccountsHosts(accountRoles);
 // Whether a caller owns the organisation a listing moves into, and what a member may do on the listings of one: Accounts says,
 // through the port Listings owns (ADR 27, ADR 28).
 const collaborators = new AccountsCollaborators(organisationOwners, organisationMemberships);
 // The favourites are in the same database as the listings they point at, so the list is read through a join (ADR 17).
-const favourites = new SqliteFavourites(SqliteDatabase.shared);
+const favourites = new PostgresFavourites(PostgresDatabase.shared);
 
 /** What Booking's search reads of the published listings, in Listings' own words (ADR 4). */
 export const publishedListings: IPublishedListings = listings;

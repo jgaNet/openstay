@@ -1,5 +1,5 @@
 import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Domain';
-import { SqliteDatabase } from '@Architecture/Infrastructure/SQLite/SqliteDatabase';
+import { PostgresDatabase } from '@Architecture/Infrastructure/PostgreSQL/PostgresDatabase';
 
 import { IDeliveries } from '@Contexts/Notifications/Application/Ports/IDeliveries';
 import { Delivery, DeliverySnapshot } from '@Contexts/Notifications/Domain/Delivery/Delivery';
@@ -24,10 +24,11 @@ const COLUMNS = `id, kind, host_id, booking_id, attempts, last_attempt_at, next_
  * The deliveries in the application's database: one row per notice, saved over the version it was read at (ADR 11). The
  * notices not yet accepted are found by their next attempt's time, through a partial index that holds only those.
  */
-export class SqliteDeliveries implements IDeliveries {
-  constructor(private database: SqliteDatabase) {
-    database.connection.exec(`
-      CREATE TABLE IF NOT EXISTS deliveries (
+export class PostgresDeliveries implements IDeliveries {
+  constructor(private database: PostgresDatabase) {
+    database.declare(
+      'CREATE SCHEMA IF NOT EXISTS notifications',
+      `CREATE TABLE IF NOT EXISTS notifications.deliveries (
         id TEXT PRIMARY KEY,
         kind TEXT NOT NULL,
         host_id TEXT NOT NULL,
@@ -38,19 +39,18 @@ export class SqliteDeliveries implements IDeliveries {
         accepted_at TEXT,
         created_at TEXT NOT NULL,
         version INTEGER NOT NULL DEFAULT 1
-      );
-      CREATE INDEX IF NOT EXISTS deliveries_owed ON deliveries (next_attempt_at) WHERE accepted_at IS NULL;
-      CREATE UNIQUE INDEX IF NOT EXISTS deliveries_one_per_booking ON deliveries (booking_id);
-    `);
+      )`,
+      'CREATE INDEX IF NOT EXISTS deliveries_owed ON notifications.deliveries (next_attempt_at) WHERE accepted_at IS NULL',
+      'CREATE UNIQUE INDEX IF NOT EXISTS deliveries_one_per_booking ON notifications.deliveries (booking_id)',
+    );
   }
 
   async save(delivery: Delivery): Promise<IResult<unknown>> {
     const s: DeliverySnapshot = delivery.toSnapshot();
-    const connection = this.database.connection;
     if (s.version === 0) {
-      connection
-        .prepare(`INSERT INTO deliveries (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-        .run(
+      await this.database.query(
+        `INSERT INTO notifications.deliveries (${COLUMNS}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+        [
           s.id,
           s.kind,
           s.hostId,
@@ -61,36 +61,35 @@ export class SqliteDeliveries implements IDeliveries {
           s.acceptedAt,
           s.createdAt,
           s.version + 1,
-        );
+        ],
+      );
       return Result.ok();
     }
 
-    const updated = connection
-      .prepare(
-        `UPDATE deliveries SET attempts = ?, last_attempt_at = ?, next_attempt_at = ?, accepted_at = ?, version = ?
-         WHERE id = ? AND version = ?`,
-      )
-      .run(s.attempts, s.lastAttemptAt, s.nextAttemptAt, s.acceptedAt, s.version + 1, s.id, s.version);
-    if (updated.changes === 0) {
+    const updated = await this.database.query(
+      `UPDATE notifications.deliveries SET attempts = $1, last_attempt_at = $2, next_attempt_at = $3, accepted_at = $4, version = $5
+       WHERE id = $6 AND version = $7`,
+      [s.attempts, s.lastAttemptAt, s.nextAttemptAt, s.acceptedAt, s.version + 1, s.id, s.version],
+    );
+    if (updated.rowCount === 0) {
       return Result.fail(new ConcurrencyConflictException('Delivery', 'The notice changed since it was read'));
     }
     return Result.ok();
   }
 
   async hasNoticeFor(bookingId: string): Promise<boolean> {
-    return (
-      this.database.connection.prepare(`SELECT 1 FROM deliveries WHERE booking_id = ? LIMIT 1`).get(bookingId) !==
-      undefined
-    );
+    const { rows } = await this.database.query('SELECT 1 FROM notifications.deliveries WHERE booking_id = $1 LIMIT 1', [
+      bookingId,
+    ]);
+    return rows.length > 0;
   }
 
   async findDueBefore(at: string): Promise<Delivery[]> {
-    const rows = this.database.connection
-      .prepare(
-        `SELECT ${COLUMNS} FROM deliveries WHERE accepted_at IS NULL AND next_attempt_at <= ?
-         ORDER BY next_attempt_at, id`,
-      )
-      .all(at) as DeliveryRow[];
+    const { rows } = await this.database.query<DeliveryRow>(
+      `SELECT ${COLUMNS} FROM notifications.deliveries WHERE accepted_at IS NULL AND next_attempt_at COLLATE "C" <= $1
+       ORDER BY next_attempt_at COLLATE "C", id COLLATE "C"`,
+      [at],
+    );
     return rows.map(row =>
       Delivery.fromSnapshot({
         id: row.id,

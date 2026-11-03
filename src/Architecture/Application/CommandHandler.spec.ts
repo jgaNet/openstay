@@ -56,6 +56,7 @@ class GreetHandler extends CommandHandler<Greet> {
 class RecordingUnitOfWork implements UnitOfWork {
   log: string[] = [];
   outbox = new InMemoryOutbox();
+  inbox = { claim: async () => true };
   #active = false;
 
   async beginTransaction() {
@@ -113,7 +114,7 @@ describe('CommandHandler.handle()', () => {
       expect.any(ExecutionContext),
       expect.any(String),
     );
-    expect(unitOfWork.outbox.pending()).toEqual([]);
+    expect(await unitOfWork.outbox.pending()).toEqual([]);
   });
 
   it('runs the use case again from a fresh read when it lost a race, and answers with the second run', async () => {

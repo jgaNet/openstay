@@ -7,25 +7,38 @@ import { ISessionTokens } from '@Contexts/Accounts/Application/Ports/ISessionTok
  * account for as long as the key is the same, which is why it outlives a restart.
  */
 export class SignedSessionTokens implements ISessionTokens {
-  constructor(private key: string) {}
+  #key: Promise<string> | undefined;
 
-  issue(accountId: string): string {
+  /** The key is resolved on first use, and kept: the database that holds it is reached asynchronously. */
+  constructor(private resolveKey: () => Promise<string>) {}
+
+  async issue(accountId: string): Promise<string> {
     const body = Buffer.from(accountId).toString('base64url');
-    return `${body}.${this.sign(body)}`;
+    return `${body}.${await this.sign(body)}`;
   }
 
-  verify(token: string): string | undefined {
+  async verify(token: string): Promise<string | undefined> {
     const [body, signature, ...rest] = token.split('.');
     if (!body || !signature || rest.length > 0) return undefined;
 
-    const expected = Buffer.from(this.sign(body));
+    const expected = Buffer.from(await this.sign(body));
     const given = Buffer.from(signature);
     if (expected.length !== given.length || !timingSafeEqual(expected, given)) return undefined;
 
     return Buffer.from(body, 'base64url').toString();
   }
 
-  private sign(body: string): string {
-    return createHmac('sha256', this.key).update(body).digest('base64url');
+  private async sign(body: string): Promise<string> {
+    return createHmac('sha256', await this.key())
+      .update(body)
+      .digest('base64url');
+  }
+
+  private key(): Promise<string> {
+    this.#key ??= this.resolveKey().catch(error => {
+      this.#key = undefined;
+      throw error;
+    });
+    return this.#key;
   }
 }

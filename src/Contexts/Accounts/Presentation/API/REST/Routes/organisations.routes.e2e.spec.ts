@@ -1,7 +1,4 @@
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-
+import { freshDatabaseUrl } from '@Bootstrap/Testing/freshDatabaseUrl';
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 
 /**
@@ -10,10 +7,9 @@ import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
  */
 let app: FastifyApplication;
 let api: string;
-const databasePath = join(mkdtempSync(join(tmpdir(), 'openstay-organisations-')), 'openstay.sqlite');
 
 beforeAll(async () => {
-  process.env.DATABASE_PATH = databasePath;
+  process.env.DATABASE_URL = await freshDatabaseUrl();
   const { createApplication } = await import('@Bootstrap/Fastify/createApplication');
   app = await createApplication();
   await app.start(0);

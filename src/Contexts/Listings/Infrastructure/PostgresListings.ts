@@ -1,5 +1,5 @@
 import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Domain';
-import { SqliteDatabase } from '@Architecture/Infrastructure/SQLite/SqliteDatabase';
+import { PostgresDatabase } from '@Architecture/Infrastructure/PostgreSQL/PostgresDatabase';
 
 import { IListings } from '@Contexts/Listings/Application/Ports/IListings';
 import { IListingQueries } from '@Contexts/Listings/Application/Ports/IListingQueries';
@@ -69,12 +69,13 @@ const DEFAULT_ARRIVAL_DAYS = JSON.stringify(ArrivalDays.defaults().details);
  * The listings in the application's database: the write side and the read side of one table. A save over a
  * version another writer has moved past updates no row, and is refused as a concurrency conflict (ADR 8).
  */
-export class SqliteListings implements IListings, IListingQueries, IPublishedListings, ITermsOfListings {
-  constructor(private database: SqliteDatabase) {
-    const connection = database.connection;
-    connection.exec(`
-      CREATE TABLE IF NOT EXISTS listings (
+export class PostgresListings implements IListings, IListingQueries, IPublishedListings, ITermsOfListings {
+  constructor(private database: PostgresDatabase) {
+    database.declare(
+      'CREATE SCHEMA IF NOT EXISTS listings',
+      `CREATE TABLE IF NOT EXISTS listings.listings (
         id TEXT PRIMARY KEY,
+        seq BIGINT GENERATED ALWAYS AS IDENTITY,
         host_id TEXT NOT NULL,
         created_at TEXT NOT NULL,
         title TEXT NOT NULL,
@@ -92,122 +93,67 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
         booking_mode TEXT NOT NULL DEFAULT 'instant',
         amenities TEXT NOT NULL DEFAULT '[]',
         house_rules TEXT NOT NULL DEFAULT '${DEFAULT_HOUSE_RULES}',
-        latitude REAL,
-        longitude REAL,
+        latitude DOUBLE PRECISION,
+        longitude DOUBLE PRECISION,
         seasonal_prices TEXT NOT NULL DEFAULT '[]',
         discounts TEXT NOT NULL DEFAULT '${DEFAULT_DISCOUNTS}',
         booking_window TEXT NOT NULL DEFAULT '${DEFAULT_BOOKING_WINDOW}',
         arrival_days TEXT NOT NULL DEFAULT '${DEFAULT_ARRIVAL_DAYS}'
-      );
-      CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, created_at);
-    `);
-
-    // A database made before the stay limits and the tourist tax existed takes the defaults a listing has until its host sets them.
-    const columns = (connection.prepare('PRAGMA table_info(listings)').all() as { name: string }[]).map(c => c.name);
-    if (!columns.includes('min_nights')) {
-      connection.exec(`
-        ALTER TABLE listings ADD COLUMN min_nights INTEGER NOT NULL DEFAULT 1;
-        ALTER TABLE listings ADD COLUMN max_nights INTEGER NOT NULL DEFAULT 365;
-      `);
-    }
-    if (!columns.includes('tourist_tax')) {
-      connection.exec('ALTER TABLE listings ADD COLUMN tourist_tax INTEGER NOT NULL DEFAULT 0;');
-    }
-    // A database made before request to book has every listing instant, which is what a listing is until its host says otherwise (ADR 8).
-    if (!columns.includes('booking_mode')) {
-      connection.exec("ALTER TABLE listings ADD COLUMN booking_mode TEXT NOT NULL DEFAULT 'instant';");
-    }
-    // A database made before amenities and house rules has none of either: what a listing has until its host declares them.
-    if (!columns.includes('amenities')) {
-      connection.exec("ALTER TABLE listings ADD COLUMN amenities TEXT NOT NULL DEFAULT '[]';");
-    }
-    if (!columns.includes('house_rules')) {
-      connection.exec(`ALTER TABLE listings ADD COLUMN house_rules TEXT NOT NULL DEFAULT '${DEFAULT_HOUSE_RULES}';`);
-    }
-    // A database made before a listing could be placed on the map has none: a listing with no location until its host places it (ADR 18).
-    if (!columns.includes('latitude')) {
-      connection.exec('ALTER TABLE listings ADD COLUMN latitude REAL; ALTER TABLE listings ADD COLUMN longitude REAL;');
-    }
-    // A database made before seasonal prices has none: every night at the listing's nightly price (ADR 19).
-    if (!columns.includes('seasonal_prices')) {
-      connection.exec("ALTER TABLE listings ADD COLUMN seasonal_prices TEXT NOT NULL DEFAULT '[]';");
-    }
-    // A database made before discounts has none: a listing with no discount until its host sets one (ADR 20).
-    if (!columns.includes('discounts')) {
-      connection.exec(`ALTER TABLE listings ADD COLUMN discounts TEXT NOT NULL DEFAULT '${DEFAULT_DISCOUNTS}';`);
-    }
-    // A database made before the booking window has none: a stay may start with no notice and up to a year ahead (ADR 21).
-    if (!columns.includes('booking_window')) {
-      connection.exec(
-        `ALTER TABLE listings ADD COLUMN booking_window TEXT NOT NULL DEFAULT '${DEFAULT_BOOKING_WINDOW}';`,
-      );
-    }
-    // A database made before arrival days has none: a stay may start and end on any day until the host says otherwise (ADR 22).
-    if (!columns.includes('arrival_days')) {
-      connection.exec(`ALTER TABLE listings ADD COLUMN arrival_days TEXT NOT NULL DEFAULT '${DEFAULT_ARRIVAL_DAYS}';`);
-    }
-    // A database made before a listing could be moved into an organisation has none: a listing in no organisation (ADR 27).
-    if (!columns.includes('organisation_id')) {
-      connection.exec('ALTER TABLE listings ADD COLUMN organisation_id TEXT;');
-    }
+      )`,
+      'CREATE INDEX IF NOT EXISTS listings_by_host ON listings.listings (host_id, created_at)',
+      // A database made before a listing could be moved into an organisation has none: a listing in no organisation (ADR 27).
+      'ALTER TABLE listings.listings ADD COLUMN IF NOT EXISTS organisation_id TEXT',
+    );
   }
 
   async load(id: string): Promise<Listing | null> {
-    const row = this.database.connection.prepare(`SELECT ${COLUMNS} FROM listings WHERE id = ?`).get(id) as
-      ListingRow | undefined;
+    const row = await this.row(id);
     return row ? Listing.fromSnapshot(toSnapshot(row)) : null;
   }
 
   async save(listing: Listing): Promise<IResult<unknown>> {
     const snapshot = listing.toSnapshot();
     const { description, stayLimits } = snapshot;
-    const connection = this.database.connection;
 
     if (snapshot.version === 0) {
-      connection
-        .prepare(
-          `INSERT INTO listings (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        )
-        .run(
-          snapshot.id,
-          snapshot.hostId,
-          snapshot.createdAt,
-          description.title,
-          description.city,
-          description.capacity,
-          description.nightlyPrice,
-          description.cleaningFee,
-          description.cancellationPolicy,
-          stayLimits.minNights,
-          stayLimits.maxNights,
-          snapshot.touristTax,
-          snapshot.status,
-          snapshot.firstPublishedAt,
-          snapshot.version + 1,
-          snapshot.bookingMode,
-          JSON.stringify(snapshot.amenities),
-          JSON.stringify(snapshot.houseRules),
-          snapshot.location?.latitude ?? null,
-          snapshot.location?.longitude ?? null,
-          JSON.stringify(snapshot.seasonalPrices),
-          JSON.stringify(snapshot.discounts),
-          JSON.stringify(snapshot.bookingWindow),
-          JSON.stringify(snapshot.arrivalDays),
-          snapshot.organisationId,
-        );
+      await this.database.query(`INSERT INTO listings.listings (${COLUMNS}) VALUES (${placeholders(25)})`, [
+        snapshot.id,
+        snapshot.hostId,
+        snapshot.createdAt,
+        description.title,
+        description.city,
+        description.capacity,
+        description.nightlyPrice,
+        description.cleaningFee,
+        description.cancellationPolicy,
+        stayLimits.minNights,
+        stayLimits.maxNights,
+        snapshot.touristTax,
+        snapshot.status,
+        snapshot.firstPublishedAt,
+        snapshot.version + 1,
+        snapshot.bookingMode,
+        JSON.stringify(snapshot.amenities),
+        JSON.stringify(snapshot.houseRules),
+        snapshot.location?.latitude ?? null,
+        snapshot.location?.longitude ?? null,
+        JSON.stringify(snapshot.seasonalPrices),
+        JSON.stringify(snapshot.discounts),
+        JSON.stringify(snapshot.bookingWindow),
+        JSON.stringify(snapshot.arrivalDays),
+        snapshot.organisationId,
+      ]);
       return Result.ok();
     }
 
-    const updated = connection
-      .prepare(
-        `UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?,
-           cancellation_policy = ?, min_nights = ?, max_nights = ?, tourist_tax = ?, status = ?,
-           first_published_at = ?, version = ?, booking_mode = ?, amenities = ?, house_rules = ?,
-           latitude = ?, longitude = ?, seasonal_prices = ?, discounts = ?,
-           booking_window = ?, arrival_days = ?, organisation_id = ?
-         WHERE id = ? AND version = ?`,
-      )
-      .run(
+    const updated = await this.database.query(
+      `UPDATE listings.listings SET title = $1, city = $2, capacity = $3, nightly_price = $4, cleaning_fee = $5,
+         cancellation_policy = $6, min_nights = $7, max_nights = $8, tourist_tax = $9, status = $10,
+         first_published_at = $11, version = $12, booking_mode = $13, amenities = $14, house_rules = $15,
+         latitude = $16, longitude = $17, seasonal_prices = $18, discounts = $19,
+         booking_window = $20, arrival_days = $21, organisation_id = $22
+       WHERE id = $23 AND version = $24`,
+      [
         description.title,
         description.city,
         description.capacity,
@@ -232,57 +178,53 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
         snapshot.organisationId,
         snapshot.id,
         snapshot.version,
-      );
+      ],
+    );
 
-    if (updated.changes === 0) {
+    if (updated.rowCount === 0) {
       return Result.fail(new ConcurrencyConflictException('Listings', 'The listing changed since it was read'));
     }
     return Result.ok();
   }
 
   async findById(id: string): Promise<ListingReadModel | null> {
-    const row = this.database.connection.prepare(`SELECT ${COLUMNS} FROM listings WHERE id = ?`).get(id) as
-      ListingRow | undefined;
+    const row = await this.row(id);
     return row ? toReadModel(row) : null;
   }
 
   async findSeasons(id: string): Promise<SeasonFields[]> {
-    const row = this.database.connection.prepare('SELECT seasonal_prices FROM listings WHERE id = ?').get(id) as
-      { seasonal_prices: string } | undefined;
+    const { rows } = await this.database.query<{ seasonal_prices: string }>(
+      'SELECT seasonal_prices FROM listings.listings WHERE id = $1',
+      [id],
+    );
+    const row = rows[0];
     return row ? (JSON.parse(row.seasonal_prices) as SeasonFields[]) : [];
   }
 
   async findTerms(id: string, nights: string[] = []): Promise<TermsOfListing | null> {
-    const row = this.database.connection.prepare(`SELECT ${COLUMNS} FROM listings WHERE id = ?`).get(id) as
-      ListingRow | undefined;
+    const row = await this.row(id);
     if (!row) return null;
     return termsOfRow(row, nights);
   }
 
   async findOfHost(hostId: string): Promise<TermsOfListing[]> {
-    const rows = this.database.connection
-      .prepare(`SELECT ${COLUMNS} FROM listings WHERE host_id = ? ORDER BY id`)
-      .all(hostId) as ListingRow[];
+    const { rows } = await this.database.query<ListingRow>(
+      `SELECT ${COLUMNS} FROM listings.listings WHERE host_id = $1 ORDER BY id COLLATE "C"`,
+      [hostId],
+    );
     return rows.map(row => termsOfRow(row, []));
   }
 
   async findPublished(criteria: PublishedCriteria): Promise<PublishedListing[]> {
     const { city, area, guests, filter } = criteria;
     // A box is four bounds in the query: a listing with no location has NULL coordinates, and NULL is never between two numbers (ADR 18).
-    const inArea = area ? 'AND latitude BETWEEN ? AND ? AND longitude BETWEEN ? AND ?' : '';
+    const inArea = area ? 'AND latitude BETWEEN $4 AND $5 AND longitude BETWEEN $6 AND $7' : '';
     const bounds = area ? boundsOf(area) : [];
-    const rows = this.database.connection
-      .prepare(
-        `SELECT ${COLUMNS} FROM listings WHERE status = ? AND capacity >= ? AND (? IS NULL OR nightly_price <= ?) ${inArea}
-         ORDER BY nightly_price ASC, first_published_at ASC, id ASC`,
-      )
-      .all(
-        ListingStatus.PUBLISHED,
-        guests,
-        filter.maxNightlyPrice ?? null,
-        filter.maxNightlyPrice ?? null,
-        ...bounds,
-      ) as ListingRow[];
+    const { rows } = await this.database.query<ListingRow>(
+      `SELECT ${COLUMNS} FROM listings.listings WHERE status = $1 AND capacity >= $2 AND ($3::integer IS NULL OR nightly_price <= $3::integer) ${inArea}
+       ORDER BY nightly_price ASC, first_published_at COLLATE "C" ASC, id COLLATE "C" ASC`,
+      [ListingStatus.PUBLISHED, guests, filter.maxNightlyPrice ?? null, ...bounds],
+    );
     const wanted = city?.toLowerCase();
     return rows
       .filter(row => wanted === undefined || row.city.toLowerCase() === wanted)
@@ -293,15 +235,26 @@ export class SqliteListings implements IListings, IListingQueries, IPublishedLis
 
   async findByHostOrInOrganisations(hostId: string, organisationIds: string[]): Promise<ListingReadModel[]> {
     // The organisations' listings are the members' own, whatever their permission: a list of ids is bound one by one.
-    const marks = organisationIds.map(() => '?').join(', ');
+    const marks = organisationIds.map((_, index) => `$${index + 2}`).join(', ');
     const inOrganisations = organisationIds.length > 0 ? `OR organisation_id IN (${marks})` : '';
-    const rows = this.database.connection
-      .prepare(
-        `SELECT ${COLUMNS} FROM listings WHERE host_id = ? ${inOrganisations} ORDER BY created_at DESC, rowid DESC`,
-      )
-      .all(hostId, ...organisationIds) as ListingRow[];
+    const { rows } = await this.database.query<ListingRow>(
+      `SELECT ${COLUMNS} FROM listings.listings WHERE host_id = $1 ${inOrganisations} ORDER BY created_at COLLATE "C" DESC, seq DESC`,
+      [hostId, ...organisationIds],
+    );
     return rows.map(toReadModel);
   }
+
+  private async row(id: string): Promise<ListingRow | undefined> {
+    const { rows } = await this.database.query<ListingRow>(`SELECT ${COLUMNS} FROM listings.listings WHERE id = $1`, [
+      id,
+    ]);
+    return rows[0];
+  }
+}
+
+/** The placeholders of an insert: $1, $2, ... $n. */
+function placeholders(count: number): string {
+  return Array.from({ length: count }, (_, index) => `$${index + 1}`).join(', ');
 }
 
 /** A listing's terms as another context reads them, with the price of each night asked for (ADR 19). */

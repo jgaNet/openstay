@@ -1,6 +1,4 @@
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { freshDatabaseUrl } from '@Bootstrap/Testing/freshDatabaseUrl';
 
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 
@@ -13,12 +11,11 @@ import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 let app: FastifyApplication;
 let api: string;
 let sweep: typeof import('@Contexts/Booking/module.local').lapseUnpaidBookings;
-const databasePath = join(mkdtempSync(join(tmpdir(), 'openstay-lapse-')), 'openstay.sqlite');
 
 const HOUR_MS = 3_600_000;
 
 beforeAll(async () => {
-  process.env.DATABASE_PATH = databasePath;
+  process.env.DATABASE_URL = await freshDatabaseUrl();
   process.env.PAYMENT_TTL_SECONDS = '3600';
   // Both are imported here, once, so that the application and the sweep share one module registry and one database connection
   // (the test runner resets the registry before each test).

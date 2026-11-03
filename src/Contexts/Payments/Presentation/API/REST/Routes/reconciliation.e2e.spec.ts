@@ -1,10 +1,8 @@
 import { createHmac } from 'node:crypto';
-import { mkdtempSync } from 'node:fs';
 import { createServer, Server } from 'node:http';
 import { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 
+import { freshDatabaseUrl } from '@Bootstrap/Testing/freshDatabaseUrl';
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 
 /**
@@ -57,7 +55,7 @@ beforeAll(async () => {
   await new Promise<void>(resolve => provider.listen(0, '127.0.0.1', resolve));
   const { port } = provider.address() as AddressInfo;
 
-  process.env.DATABASE_PATH = join(mkdtempSync(join(tmpdir(), 'openstay-reconciliation-')), 'openstay.sqlite');
+  process.env.DATABASE_URL = await freshDatabaseUrl();
   process.env.ADMIN_EMAILS = 'ops.admin@example.org, Boss@Example.org';
   const { createApplication } = await import('@Bootstrap/Fastify/createApplication');
   app = await createApplication({

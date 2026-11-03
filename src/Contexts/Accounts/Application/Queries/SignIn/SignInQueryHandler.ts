@@ -34,6 +34,6 @@ export class SignInQueryHandler extends QueryHandler<IAccountQueries, SignInInpu
     const credentials = await this.queries.findCredentialsByEmail(parsed.data.value);
     if (!credentials || !this.hasher.verify(password, credentials.passwordHash)) return refused;
 
-    return Result.ok({ token: this.tokens.issue(credentials.id) });
+    return Result.ok({ token: await this.tokens.issue(credentials.id) });
   }
 }

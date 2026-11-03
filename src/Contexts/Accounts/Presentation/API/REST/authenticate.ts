@@ -14,7 +14,7 @@ export function bearerAuthentication(tokens: ISessionTokens) {
     if (header === undefined) return;
 
     const token = /^Bearer (\S+)$/.exec(header)?.[1];
-    const accountId = token ? tokens.verify(token) : undefined;
+    const accountId = token ? await tokens.verify(token) : undefined;
     if (!accountId) return { status: 401, message: 'Authentication required' };
 
     request.auth = { subjectId: accountId, role: Role.USER };

@@ -16,6 +16,8 @@ import { toOperationRecord } from '@Contexts/Tracker/Application/Projections/Ope
  * the handlers do not know they are being recorded.
  */
 export class TrackedEventBus implements EventBus {
+  private writing = new Map<string, Promise<void>>();
+
   constructor(
     private bus: EventBus,
     private records: IOperationRecords,
@@ -27,12 +29,26 @@ export class TrackedEventBus implements EventBus {
 
   publish<T>(event: Event<T>, context: ExecutionContext, messageId?: string): IOperation<Event<T>> {
     const operation = this.bus.publish(event, context, messageId);
-    void this.track(operation);
+    void this.trackInOrder(operation);
     return operation;
   }
 
   subscribe<T>(channel: Event<T>['name'], handler: EventHandler<Event<T>>): Promise<void> {
-    return this.bus.subscribe(channel, new RecordedHandler(handler, operation => this.track(operation)));
+    return this.bus.subscribe(channel, new RecordedHandler(handler, operation => this.trackInOrder(operation)));
+  }
+
+  /**
+   * The records of one operation are written one after another, in the order its states came: the database answers
+   * a write later than it was asked, and a PENDING written after the SUCCESS would take the outcome back.
+   */
+  private trackInOrder<T>(operation: IOperation<Event<T>>): Promise<void> {
+    const previous = this.writing.get(operation.id) ?? Promise.resolve();
+    const written = previous.then(() => this.track(operation));
+    this.writing.set(operation.id, written);
+    void written.then(() => {
+      if (this.writing.get(operation.id) === written) this.writing.delete(operation.id);
+    });
+    return written;
   }
 
   private async track<T>(operation: IOperation<Event<T>>): Promise<void> {

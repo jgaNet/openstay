@@ -2,11 +2,12 @@ import { EventEmitter } from 'events';
 
 import { ExecutionContext } from '@Architecture/Application/ExecutionContext';
 import { InMemoryEventBus } from '@Architecture/Infrastructure/EventBus/InMemoryEventBus';
-import { SqliteDatabase } from '@Architecture/Infrastructure/SQLite/SqliteDatabase';
+import { PostgresDatabase } from '@Architecture/Infrastructure/PostgreSQL/PostgresDatabase';
+import { freshDatabaseUrl } from '@Architecture/Infrastructure/PostgreSQL/freshDatabaseUrl';
 import { BookingConfirmedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
 
 import { OweNoticeHandler } from '@Contexts/Notifications/Application/Events/OweNoticeHandler';
-import { SqliteDeliveries } from '@Contexts/Notifications/Infrastructure/SqliteDeliveries';
+import { PostgresDeliveries } from '@Contexts/Notifications/Infrastructure/PostgresDeliveries';
 
 /**
  * A booking owes its host one notice (ADR 14): the same fact handed out again, as the relay does after a crash until the
@@ -14,8 +15,8 @@ import { SqliteDeliveries } from '@Contexts/Notifications/Infrastructure/SqliteD
  */
 describe('OweNoticeHandler', () => {
   it('owes one notice per booking, however often the fact arrives', async () => {
-    const database = new SqliteDatabase(':memory:');
-    const deliveries = new SqliteDeliveries(database);
+    const database = new PostgresDatabase(await freshDatabaseUrl());
+    const deliveries = new PostgresDeliveries(database);
     const handler = new OweNoticeHandler(deliveries, 'booking-confirmed');
     const context = new ExecutionContext({
       traceId: 'notice',
@@ -36,17 +37,18 @@ describe('OweNoticeHandler', () => {
     expect((await handler.execute(confirmed, context)).isSuccess()).toBe(true);
     expect((await handler.execute(confirmed, context)).isSuccess()).toBe(true);
 
-    const rows = database.connection.prepare(`SELECT COUNT(*) AS n FROM deliveries WHERE booking_id = 'b-1'`).get() as {
-      n: number;
-    };
-    expect(rows.n).toBe(1);
-    expect(() =>
-      database.connection
-        .prepare(
-          `INSERT INTO deliveries (id, kind, host_id, booking_id, attempts, next_attempt_at, created_at, version)
-           VALUES ('other', 'x', 'ines', 'b-1', 0, '2026-11-01', '2026-11-01', 1)`,
-        )
-        .run(),
-    ).toThrow();
+    const { rows } = await database.query<{ n: number }>(
+      `SELECT COUNT(*) AS n FROM notifications.deliveries WHERE booking_id = 'b-1'`,
+      [],
+    );
+    expect(Number(rows[0].n)).toBe(1);
+    await expect(
+      database.query(
+        `INSERT INTO notifications.deliveries (id, kind, host_id, booking_id, attempts, next_attempt_at, created_at, version)
+         VALUES ('other', 'x', 'ines', 'b-1', 0, '2026-11-01', '2026-11-01', 1)`,
+        [],
+      ),
+    ).rejects.toThrow();
+    await database.close();
   });
 });

@@ -1,11 +1,9 @@
-import { mkdtempSync } from 'node:fs';
 import { createServer, Server } from 'node:http';
 import { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 
 import type { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { freezeClockAt, releaseClock } from '@Bootstrap/Fastify/frozenClock';
+import { freshDatabaseUrl } from '@Bootstrap/Testing/freshDatabaseUrl';
 
 /**
  * A new booking tells its host (ADR 11), over HTTP as the outside service hears it: a confirmed booking and a request each owe
@@ -37,7 +35,7 @@ beforeAll(async () => {
   await new Promise<void>(resolve => service.listen(0, '127.0.0.1', resolve));
   const { port } = service.address() as AddressInfo;
 
-  process.env.DATABASE_PATH = join(mkdtempSync(join(tmpdir(), 'openstay-notices-')), 'openstay.sqlite');
+  process.env.DATABASE_URL = await freshDatabaseUrl();
   const { createApplication } = await import('@Bootstrap/Fastify/createApplication');
   app = await createApplication({ notifyUrl: `http://127.0.0.1:${port}/notices` });
   await app.start(0);

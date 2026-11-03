@@ -1,5 +1,5 @@
 import { Module } from '@Architecture/Application';
-import { SqliteDatabase } from '@Architecture/Infrastructure/SQLite/SqliteDatabase';
+import { PostgresDatabase } from '@Architecture/Infrastructure/PostgreSQL/PostgresDatabase';
 import {
   BookingCancelledIntegrationEvent,
   BookingConfirmedIntegrationEvent,
@@ -47,20 +47,20 @@ import {
   HttpPaymentProvider,
   UnconfiguredPaymentProvider,
 } from '@Contexts/Payments/Infrastructure/HttpPaymentProvider';
-import { SqlitePayments } from '@Contexts/Payments/Infrastructure/SqlitePayments';
-import { SqlitePayoutAccounts } from '@Contexts/Payments/Infrastructure/SqlitePayoutAccounts';
-import { SqlitePayouts } from '@Contexts/Payments/Infrastructure/SqlitePayouts';
-import { SqliteLedger } from '@Contexts/Payments/Infrastructure/SqliteLedger';
-import { SqliteProviderEvents } from '@Contexts/Payments/Infrastructure/SqliteProviderEvents';
+import { PostgresPayments } from '@Contexts/Payments/Infrastructure/PostgresPayments';
+import { PostgresPayoutAccounts } from '@Contexts/Payments/Infrastructure/PostgresPayoutAccounts';
+import { PostgresPayouts } from '@Contexts/Payments/Infrastructure/PostgresPayouts';
+import { PostgresLedger } from '@Contexts/Payments/Infrastructure/PostgresLedger';
+import { PostgresProviderEvents } from '@Contexts/Payments/Infrastructure/PostgresProviderEvents';
 
 /** The payments of the bookings, read by Booking through its own port (ADR 32). Made here, so that Booking's wiring can give it to its adapter. */
-export const paymentStatuses = new SqlitePayments(SqliteDatabase.shared);
+export const paymentStatuses = new PostgresPayments(PostgresDatabase.shared);
 
 /** The payouts the hosts are paid for their bookings, kept in the same database (ADR 37). Made here, so that the sweep and the module share it. */
-export const payoutsStore = new SqlitePayouts(SqliteDatabase.shared);
+export const payoutsStore = new PostgresPayouts(PostgresDatabase.shared);
 
 /** The movements of money of the hosts' bookings, written by the provider's confirmed words and read by a host's statement (feature 35). */
-export const ledgerStore = new SqliteLedger(SqliteDatabase.shared);
+export const ledgerStore = new PostgresLedger(PostgresDatabase.shared);
 
 /**
  * The Payments context (ADR 30, ADR 31, ADR 32): money through the payment provider, which it believes and nobody else. A host's
@@ -77,9 +77,9 @@ export function createPaymentsModule({
   providerUrl?: string;
   providerKey?: string;
 }): Module {
-  const accounts = new SqlitePayoutAccounts(SqliteDatabase.shared);
+  const accounts = new PostgresPayoutAccounts(PostgresDatabase.shared);
   const hosts = new AccountsHosts(accountRoles);
-  const providerEvents = new SqliteProviderEvents(SqliteDatabase.shared);
+  const providerEvents = new PostgresProviderEvents(PostgresDatabase.shared);
   const provider = paymentProvider({ providerUrl, providerKey });
   // Who acts for a booking's listing is Listings' fact, asked through the port Payments owns (ADR 36).
   const listingActors = new ListingsAsActors(actorsOfListings);
@@ -179,7 +179,7 @@ export function createPayoutsSweep({
 }): PayoutsSweep {
   return new PayoutsSweep(
     paymentStatuses,
-    new SqlitePayoutAccounts(SqliteDatabase.shared),
+    new PostgresPayoutAccounts(PostgresDatabase.shared),
     payoutsStore,
     paymentProvider({ providerUrl, providerKey }),
   );

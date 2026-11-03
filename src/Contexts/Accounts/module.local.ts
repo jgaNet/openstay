@@ -1,5 +1,5 @@
 import { Module } from '@Architecture/Application';
-import { SqliteDatabase } from '@Architecture/Infrastructure/SQLite/SqliteDatabase';
+import { PostgresDatabase } from '@Architecture/Infrastructure/PostgreSQL/PostgresDatabase';
 import { ListingMovedToOrganisationIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ListingIntegrationEvents';
 
 import { SignUpCommandEvent } from '@Contexts/Accounts/Application/Commands/SignUp/SignUpCommandEvent';
@@ -17,8 +17,8 @@ import { GetMyOrganisationsQueryHandler } from '@Contexts/Accounts/Application/Q
 import { RecordListingInOrganisationHandler } from '@Contexts/Accounts/Application/Events/RecordListingInOrganisationHandler';
 import { ScryptPasswordHasher } from '@Contexts/Accounts/Infrastructure/ScryptPasswordHasher';
 import { SignedSessionTokens } from '@Contexts/Accounts/Infrastructure/SignedSessionTokens';
-import { SqliteAccounts } from '@Contexts/Accounts/Infrastructure/SqliteAccounts';
-import { SqliteOrganisations } from '@Contexts/Accounts/Infrastructure/SqliteOrganisations';
+import { PostgresAccounts } from '@Contexts/Accounts/Infrastructure/PostgresAccounts';
+import { PostgresOrganisations } from '@Contexts/Accounts/Infrastructure/PostgresOrganisations';
 import { IAccountContacts } from '@Contexts/Accounts/Domain/Ports/IAccountContacts';
 import { IAccountRoles } from '@Contexts/Accounts/Domain/Ports/IAccountRoles';
 import { IOrganisationMemberships } from '@Contexts/Accounts/Domain/Ports/IOrganisationMemberships';
@@ -26,13 +26,13 @@ import { IOrganisationOwners } from '@Contexts/Accounts/Domain/Ports/IOrganisati
 import { IAccountAdministrators } from '@Contexts/Accounts/Domain/Ports/IAccountAdministrators';
 import { AdministratorEmails } from '@Contexts/Accounts/Infrastructure/AdministratorEmails';
 
-const database = SqliteDatabase.shared;
-const accounts = new SqliteAccounts(database);
-const organisations = new SqliteOrganisations(database);
+const database = PostgresDatabase.shared;
+const accounts = new PostgresAccounts(database);
+const organisations = new PostgresOrganisations(database);
 const passwordHasher = new ScryptPasswordHasher();
 
-/** The key that signs the tokens: made once and kept in the database, so a token outlives a restart. */
-export const sessionTokens = new SignedSessionTokens(database.secret('accounts.session-key'));
+/** The key that signs the tokens: made once and kept in the database, so a token outlives a restart. Read at the first token. */
+export const sessionTokens = new SignedSessionTokens(() => database.secret('accounts.session-key'));
 
 /** What another context reads of an account's roles: the read port Listings asks through (ADR 3). */
 export const accountRoles: IAccountRoles = accounts;

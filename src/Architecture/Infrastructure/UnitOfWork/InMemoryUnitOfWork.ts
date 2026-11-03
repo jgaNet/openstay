@@ -1,4 +1,4 @@
-import { Outbox, UnitOfWork } from '@Architecture/Application';
+import { Inbox, Outbox, UnitOfWork } from '@Architecture/Application';
 import { InMemoryDataSource } from '@Architecture/Infrastructure/DataSources/InMemoryDataSource';
 import { InMemoryOutbox } from '@Architecture/Infrastructure/Outbox/InMemoryOutbox';
 
@@ -23,6 +23,9 @@ import { InMemoryOutbox } from '@Architecture/Infrastructure/Outbox/InMemoryOutb
  */
 export class InMemoryUnitOfWork implements UnitOfWork {
   #restore: (() => void)[] | null = null;
+
+  /** Nothing durable to claim in: the bus's own inbox, in this process, hands a message to a reaction once. */
+  readonly inbox: Inbox = { claim: async () => true };
 
   constructor(
     private stores: Iterable<InMemoryDataSource<unknown>> = InMemoryDataSource.all,
