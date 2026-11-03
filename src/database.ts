@@ -434,6 +434,18 @@ const SCHEMA = `
     seq BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
   );
   CREATE INDEX IF NOT EXISTS disputes_by_payment ON disputes (payment_id);
+  -- The receipt of each payment or refund that succeeded, numbered from 1 across OpenStay. A number is given under the write
+  -- lock, in the transaction that records the success, so there is no gap and no number twice. source is the payment's or the
+  -- refund's id, kept once, so a success is receipted once.
+  CREATE TABLE IF NOT EXISTS receipts (
+    number INTEGER PRIMARY KEY,
+    kind TEXT NOT NULL,
+    source TEXT NOT NULL UNIQUE,
+    booking_id TEXT NOT NULL REFERENCES bookings(id),
+    amount INTEGER NOT NULL,
+    at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS receipts_by_booking ON receipts (booking_id);
 
   -- The nights a traveller cannot book: the host has blocked them, a confirmed booking has taken them, or a request
   -- still waiting for the host holds them until its time passes.

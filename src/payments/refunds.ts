@@ -3,6 +3,7 @@ import type { Database } from '../database';
 import { Refusal } from '../errors';
 import { inTransaction } from '../transactions';
 import { PaymentProvider } from './provider';
+import { issueReceipt } from '../receipts/receipts';
 
 /** A refund's status: opening (asked, not yet answered with its id), pending (under way at the provider), succeeded or failed. */
 export type RefundStatus = 'opening' | 'pending' | 'succeeded' | 'failed';
@@ -299,6 +300,15 @@ export class Refunds {
       const at = new Date().toISOString();
       for (const refund of held) {
         await settle.run(outcome, report.id, settledAt, refund.id);
+        if (outcome === 'succeeded') {
+          await issueReceipt(this.database, {
+            kind: 'refund',
+            source: refund.id,
+            bookingId: refund.booking_id,
+            amount: refund.amount,
+            at: settledAt,
+          });
+        }
         if (outcome === 'failed' && refund.by_account !== null) {
           await reopen.run(
             randomUUID(),

@@ -1,0 +1,62 @@
+import type { Database } from '../database';
+import { inTransaction } from '../transactions';
+
+/** What a receipt is for: a payment that succeeded, or a refund that succeeded. */
+export type ReceiptKind = 'payment' | 'refund';
+
+/**
+ * A receipt as its traveller reads it: its number (from 1, across OpenStay), its kind, the booking it is for, its amount in
+ * cents (positive, for a refund too), and when the success was settled.
+ */
+export interface ReceiptRead {
+  number: number;
+  kind: ReceiptKind;
+  bookingId: string;
+  amount: number;
+  at: string;
+}
+
+/**
+ * Issues the receipt of a success: the next number after every receipt so far, with `source` (the payment's or the refund's id)
+ * kept once. The number is read and written in one transaction, which takes the database's write lock first, so receipts of
+ * successes handled at the same moment, on any server, are numbered one after another, and a transaction that rolls back takes
+ * its number with it: no gap, and no number given twice. Joins the transaction already open, if there is one.
+ */
+export async function issueReceipt(
+  database: Database,
+  receipt: { kind: ReceiptKind; source: string; bookingId: string; amount: number; at: string },
+): Promise<void> {
+  await inTransaction(database, async () => {
+    const last = (await database.prepare('SELECT COALESCE(MAX(number), 0) AS last FROM receipts').get()) as unknown as {
+      last: number;
+    };
+    await database
+      .prepare('INSERT INTO receipts (number, kind, source, booking_id, amount, at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(last.last + 1, receipt.kind, receipt.source, receipt.bookingId, receipt.amount, receipt.at);
+  });
+}
+
+/** The receipts of a traveller's bookings, the most recent first (the highest number first). */
+export async function receiptsOf(database: Database, travellerId: string): Promise<ReceiptRead[]> {
+  const rows = (await database
+    .prepare(
+      `SELECT r.number, r.kind, r.booking_id, r.amount, r.at
+         FROM receipts r JOIN bookings b ON b.id = r.booking_id
+        WHERE b.traveller_id = ?
+        ORDER BY r.number DESC`,
+    )
+    .all(travellerId)) as unknown as {
+    number: number;
+    kind: ReceiptKind;
+    booking_id: string;
+    amount: number;
+    at: string;
+  }[];
+  return rows.map(row => ({
+    number: row.number,
+    kind: row.kind,
+    bookingId: row.booking_id,
+    amount: row.amount,
+    at: row.at,
+  }));
+}

@@ -7,6 +7,7 @@ import { inTransaction } from '../transactions';
 import { PaymentProvider } from './provider';
 import { disputedOf, disputeOutcomeOf, DisputeOutcome } from './disputes';
 import { refundedOf } from './refunds';
+import { issueReceipt } from '../receipts/receipts';
 
 /** The seconds a confirmed booking's payment is due after its confirmation, until the application says otherwise: an hour. */
 export const DEFAULT_PAYMENT_TTL_SECONDS = 3600;
@@ -311,11 +312,22 @@ export class BookingPayments {
     // lapsed, so the payment is one to refund (see `Refunds`). Called inside the webhook's transaction. `settledAt` is the
     // time the provider's webhook gives for the success.
     await lapseUnpaid(this.database, Date.now());
-    await this.database
+    const paid = (await this.database
       .prepare(
-        "UPDATE payments SET status = 'succeeded', fee = ?, settled_at = ? WHERE provider_id = ? AND status IN ('pending', 'requires_action')",
+        "UPDATE payments SET status = 'succeeded', fee = ?, settled_at = ? WHERE provider_id = ? AND status IN ('pending', 'requires_action') RETURNING id, booking_id, amount",
       )
-      .run(fee, settledAt, providerPaymentId);
+      .get(fee, settledAt, providerPaymentId)) as unknown as
+      { id: string; booking_id: string; amount: number } | undefined;
+    // Only the success that changed the payment is receipted: a repeated one changes nothing, and so makes no receipt.
+    if (paid !== undefined) {
+      await issueReceipt(this.database, {
+        kind: 'payment',
+        source: paid.id,
+        bookingId: paid.booking_id,
+        amount: paid.amount,
+        at: settledAt,
+      });
+    }
   }
 
   /**

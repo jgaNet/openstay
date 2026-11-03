@@ -38,6 +38,7 @@ import { checkJobsInterval, DEFAULT_JOBS_INTERVAL_SECONDS, Jobs } from './jobs';
 import { Administrators, checkAdminEmails } from './accounts/administrators';
 import { Reconciler } from './reconciliation/reconciliation';
 import { reconciliationRoutes } from './reconciliation/routes';
+import { receiptRoutes } from './receipts/routes';
 
 /** The running application: what the server entry point and the tests start and stop. */
 export interface Application {
@@ -184,6 +185,7 @@ export async function createApplication({
         afterChange: () => jobs.nudge(),
       });
       await routes.register(reconciliationRoutes, { accounts, administrators, reconciler });
+      await routes.register(receiptRoutes, { accounts, database });
       await routes.register(paymentWebhookRoutes, {
         payoutAccounts,
         bookingPayments,
