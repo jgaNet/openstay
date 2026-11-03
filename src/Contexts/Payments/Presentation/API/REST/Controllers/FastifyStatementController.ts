@@ -15,7 +15,7 @@ export class FastifyStatementController {
     this.#module = module;
   }
 
-  async get(req: FastifyRequest<{ Querystring: RangeQuery }>, reply: FastifyReply) {
+  async readStatement(req: FastifyRequest<{ Querystring: RangeQuery }>, reply: FastifyReply) {
     if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
 
     const result = await this.#module

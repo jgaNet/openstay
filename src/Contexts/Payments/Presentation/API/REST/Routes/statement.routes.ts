@@ -25,7 +25,7 @@ export const statementRoutes = function (
         response: GetMyStatementResSchema,
       },
     },
-    statement.get.bind(statement),
+    statement.readStatement.bind(statement),
   );
 
   done();

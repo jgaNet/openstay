@@ -4,7 +4,11 @@ import { IResult, Result } from '@Architecture/Domain';
 import { ProviderEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderEvent/ApplyProviderEventEventCommandEvent';
 import { IProviderEvents } from '@Contexts/Payments/Application/Ports/IProviderEvents';
 import { IStatementLedger } from '@Contexts/Payments/Application/Ports/IStatementLedger';
-import { paymentEntries, providerMoment, refundEntries } from '@Contexts/Payments/Application/Statement/StatementEntries';
+import {
+  paymentEntries,
+  providerMoment,
+  refundEntries,
+} from '@Contexts/Payments/Application/Statement/StatementEntries';
 import { IPaymentRepository } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentRepository';
 
 import { ApplyPaymentEventEventCommandEvent } from './ApplyPaymentEventEventCommandEvent';

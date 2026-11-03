@@ -217,9 +217,8 @@ describe('A host reads the statement of the money of their bookings (ADR 39)', (
     const providerAccount = last.account;
 
     const book = async (checkIn: string, checkOut: string) => {
-      const quoteId = (
-        await command('POST', '/quotes', { listingId, checkIn, checkOut, guests: 2 }, traveller)
-      ).result!.id as string;
+      const quoteId = (await command('POST', '/quotes', { listingId, checkIn, checkOut, guests: 2 }, traveller)).result!
+        .id as string;
       const bookingId = (await command('POST', '/bookings', { quoteId }, traveller)).result!.id as string;
       const { total } = await readBooking(bookingId, traveller);
       expect((await command('POST', `/bookings/${bookingId}/pay`, undefined, traveller)).status).toBe('SUCCESS');
@@ -242,7 +241,12 @@ describe('A host reads the statement of the money of their bookings (ADR 39)', (
     // The account is enabled, and the host is paid: the payout is pending, and a pending payout is not on the statement.
     enabledAccounts.add(providerAccount);
     expect(
-      await webhook({ id: 'evt_statement_account_1', type: 'account.updated', created: 1, data: { id: providerAccount, status: 'enabled' } }),
+      await webhook({
+        id: 'evt_statement_account_1',
+        type: 'account.updated',
+        created: 1,
+        data: { id: providerAccount, status: 'enabled' },
+      }),
     ).toBe(200);
     await waitFor(
       () => readPayouts(host),
@@ -274,7 +278,8 @@ describe('A host reads the statement of the money of their bookings (ADR 39)', (
       }),
     ).toBe(200);
     expect(
-      (await command('POST', `/bookings/${b.bookingId}/refunds`, { amount: REFUND_B, reason: 'Broken shower' }, host)).status,
+      (await command('POST', `/bookings/${b.bookingId}/refunds`, { amount: REFUND_B, reason: 'Broken shower' }, host))
+        .status,
     ).toBe('SUCCESS');
     await waitFor(
       async () => refundCalls.filter(call => call.reference === b.bookingId),
@@ -300,7 +305,13 @@ describe('A host reads the statement of the money of their bookings (ADR 39)', (
         id: 'evt_statement_payout_a',
         type: 'payout.paid',
         created: epoch(PAID_OUT_A),
-        data: { id: payoutA, account: providerAccount, amount: a.total - FEE_A, reference: a.bookingId, status: 'paid' },
+        data: {
+          id: payoutA,
+          account: providerAccount,
+          amount: a.total - FEE_A,
+          reference: a.bookingId,
+          status: 'paid',
+        },
       }),
     ).toBe(200);
     const whole = await waitFor(

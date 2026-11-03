@@ -14,7 +14,11 @@ export type GetMyStatementQuery = { from: unknown; to: unknown };
  * A host reads their statement over a range of days: every movement of money of their bookings, the oldest first, and the balance
  * up to the range's end (ADR 39). Only a host has one, so any other caller is refused as a non-host is for payouts (ADR 37).
  */
-export class GetMyStatementQueryHandler extends QueryHandler<IStatementQueries, GetMyStatementQuery, IResult<Statement>> {
+export class GetMyStatementQueryHandler extends QueryHandler<
+  IStatementQueries,
+  GetMyStatementQuery,
+  IResult<Statement>
+> {
   constructor(
     queries: IStatementQueries,
     private readonly hosts: IHosts,
