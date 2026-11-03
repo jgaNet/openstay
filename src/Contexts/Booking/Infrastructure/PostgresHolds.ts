@@ -66,6 +66,15 @@ export class PostgresHolds implements IHoldRepository {
     return rows.map(row => Hold.fromSnapshot(toHoldSnapshot(row)));
   }
 
+  async findRunningByTraveller(travellerId: string, at: Date): Promise<Hold[]> {
+    const rows = await this.database.all<HoldRow>(
+      `SELECT * FROM holds WHERE traveller_id = ? AND status = 'held' AND expires_at > ? ORDER BY id COLLATE "C"`,
+      travellerId,
+      at.toISOString(),
+    );
+    return rows.map(row => Hold.fromSnapshot(toHoldSnapshot(row)));
+  }
+
   async save(hold: Hold): Promise<IResult<undefined>> {
     const s = hold.toSnapshot();
 

@@ -1,6 +1,7 @@
 import { Email } from '@SharedKernel/Domain';
 
 import { Account } from './Account';
+import { AccountClosedEvent } from './AccountClosed';
 import { AccountRegisteredEvent } from './AccountRegistered';
 import { AccountRole, AccountRoles } from './AccountRoles';
 import { Password } from './Password';
@@ -51,5 +52,43 @@ describe('Account', () => {
     expect(account.pullDomainEvents()).toEqual([]);
     expect(account.toSnapshot()).toEqual(snapshot);
     expect(() => Account.fromSnapshot({ ...snapshot, roles: [] })).toThrow();
+  });
+
+  it('closes with no stay to come: its email and password go, and AccountClosed is recorded', () => {
+    const account = Account.register({
+      email: Email.create('alice@example.com').data!,
+      passwordHash: 'hash',
+      roles: AccountRoles.create(['traveller']).data!,
+    });
+    account.pullDomainEvents();
+
+    expect(account.close({ staysToCome: false }).isSuccess()).toBe(true);
+
+    expect(account.isClosed).toBe(true);
+    expect(account.toSnapshot()).toMatchObject({ email: null, passwordHash: null });
+    expect(account.pullDomainEvents()).toEqual([expect.any(AccountClosedEvent)]);
+  });
+
+  it('refuses to close while a stay is to come, and changes nothing', () => {
+    const account = Account.register({
+      email: Email.create('alice@example.com').data!,
+      passwordHash: 'hash',
+      roles: AccountRoles.create(['host']).data!,
+    });
+    account.pullDomainEvents();
+
+    expect(account.close({ staysToCome: true }).isFailure()).toBe(true);
+    expect(account.isClosed).toBe(false);
+    expect(account.pullDomainEvents()).toEqual([]);
+  });
+
+  it('refuses a second closing, and rebuilds a closed account from storage', () => {
+    const account = Account.fromSnapshot({ id: 'a-1', email: null, passwordHash: null, roles: ['host'], version: 2 });
+
+    expect(account.isClosed).toBe(true);
+    expect(account.close({ staysToCome: false }).isFailure()).toBe(true);
+    expect(() =>
+      Account.fromSnapshot({ id: 'a-1', email: null, passwordHash: 'hash', roles: ['host'], version: 2 }),
+    ).toThrow('half closed');
   });
 });

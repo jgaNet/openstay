@@ -26,6 +26,16 @@ const RefusedSchema = {
   properties: { message: { type: 'string' } },
 } as const;
 
+/** A closing is accepted at once; its outcome is followed at the operation (request 50). */
+export const CloseAccountResSchema = {
+  202: {
+    description: 'Accepted: the outcome is followed at GET /v1/operations/{operationId}',
+    type: 'object',
+    required: ['operationId'],
+    properties: { operationId: { type: 'string' } },
+  },
+} as const;
+
 export const SignUpResSchema = {
   202: {
     description: 'Accepted: the outcome is followed at GET /v1/operations/{operationId}',

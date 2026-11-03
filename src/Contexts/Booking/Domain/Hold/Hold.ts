@@ -157,6 +157,20 @@ export class Hold extends AggregateRoot {
     return Result.ok();
   }
 
+  /**
+   * Its traveller closed their account (ADR 52): the hold ends now, as released, with nobody's act but the closing's. Refused on
+   * a hold that has already ended, as a release is.
+   */
+  releaseOfClosedAccount(at: Date = new Date()): IResult<undefined> {
+    if (!this.isRunning(at)) return Result.fail(new HoldNotRunning(this.#status));
+
+    this.#status = 'released';
+    this.record(
+      HoldReleasedEvent.set({ holdId: this.id, listingId: this.#listingId, travellerId: this.#travellerId.value }),
+    );
+    return Result.ok();
+  }
+
   /** Its traveller booked a stay sharing a night with it: the hold is used up. Refused on a hold that has ended. */
   use(bookingId: Id, at: Date = new Date()): IResult<undefined> {
     if (!this.isRunning(at)) return Result.fail(new HoldNotRunning(this.#status));

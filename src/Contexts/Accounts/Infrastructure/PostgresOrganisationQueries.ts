@@ -30,7 +30,7 @@ export class PostgresOrganisationQueries implements IOrganisationQueries {
   async findMembers(organisationId: string): Promise<MemberView[]> {
     const rows = await this.database.all<MemberRow>(
       'SELECT m.account_id, a.email, m.permission FROM organisation_members m ' +
-        'JOIN accounts a ON a.id = m.account_id WHERE m.organisation_id = ? ORDER BY m.seq',
+        'JOIN accounts a ON a.id = m.account_id WHERE m.organisation_id = ? AND a.email IS NOT NULL ORDER BY m.seq',
       organisationId,
     );
     return rows.map(row => ({ accountId: row.account_id, email: row.email, role: row.permission as Permission }));

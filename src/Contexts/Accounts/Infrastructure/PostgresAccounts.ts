@@ -5,17 +5,23 @@ import { Email } from '@SharedKernel/Domain';
 import { Account, AccountSnapshot } from '@Contexts/Accounts/Domain/Account/Account';
 import { IAccounts } from '@Contexts/Accounts/Application/Ports/IAccounts';
 
+/**
+ * A closed account keeps its row with no email and no password (ADR 52): a UNIQUE column takes any number of NULLs, so the
+ * email is free again. The two ALTERs bring a database created before closing to the same shape.
+ */
 export const ACCOUNTS_SCHEMA = `
   CREATE TABLE IF NOT EXISTS accounts (
     id TEXT PRIMARY KEY,
-    email TEXT NOT NULL UNIQUE,
-    password_hash TEXT NOT NULL,
+    email TEXT UNIQUE,
+    password_hash TEXT,
     roles TEXT NOT NULL,
     version INTEGER NOT NULL
   );
+  ALTER TABLE accounts ALTER COLUMN email DROP NOT NULL;
+  ALTER TABLE accounts ALTER COLUMN password_hash DROP NOT NULL;
 `;
 
-type Row = { id: string; email: string; password_hash: string; roles: string; version: number };
+type Row = { id: string; email: string | null; password_hash: string | null; roles: string; version: number };
 
 /**
  * The accounts in the database. The version is the optimistic-concurrency check (ADR 8): an account read at version n is
@@ -30,6 +36,14 @@ export class PostgresAccounts implements IAccounts {
     const row = await this.database.get<Row>(
       'SELECT id, email, password_hash, roles, version FROM accounts WHERE email = ?',
       email.value,
+    );
+    return row ? Account.fromSnapshot(toSnapshot(row)) : null;
+  }
+
+  async findById(id: string): Promise<Account | null> {
+    const row = await this.database.get<Row>(
+      'SELECT id, email, password_hash, roles, version FROM accounts WHERE id = ?',
+      id,
     );
     return row ? Account.fromSnapshot(toSnapshot(row)) : null;
   }

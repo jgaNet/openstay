@@ -92,6 +92,8 @@ contexts:
         meaning: an account its owner brought into an organisation, with a permission.
       - term: Permission
         meaning: "manager or viewer, what a member may do on the organisation's listings; not a role, which is traveller or host."
+      - term: Closed account
+        meaning: "an account that closed itself, with no email and no password, so it signs in no more and its email is free; its id stays, for the bookings and receipts that name it (ADR 52)."
       - term: Administrator
         meaning: an account whose email is in ADMIN_EMAILS; not a role, decided here and read by other contexts through the read model (ADR 41).
   - id: Listings
@@ -324,7 +326,6 @@ relationships:
     downstream: Listings
     patterns: [published-language, anti-corruption-layer]
     mechanism: integration-event
-    planned: true
     why: >-
       A closed account's listings are archived and its favourites forgotten; Accounts says the account closed,
       in its public words (feature 50).
@@ -332,7 +333,6 @@ relationships:
     downstream: Booking
     patterns: [published-language, anti-corruption-layer]
     mechanism: integration-event
-    planned: true
     why: >-
       A closed account's holds are released and its contact never shown again; Accounts says the account closed
       (feature 50).

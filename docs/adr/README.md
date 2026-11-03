@@ -54,6 +54,8 @@ why, what it costs, and when to revisit it.
 | [48](0048-a-quote-keeps-the-price-of-each-night-and-a-booking-keeps-the-nights-of-its-quote.md) | A quote keeps the price of each night it priced, and a booking keeps the nights of the quote it was made from; the nights of a quote before this feature are not guessed |
 | [49](0049-a-host-is-paid-daily-or-weekly-and-a-weekly-payout-pays-several-bookings.md) | A host is paid per booking or once a week, and a weekly payout pays several bookings under a reference of its own |
 | [50](0050-a-host-reads-earnings-by-month-from-the-ledger-and-a-lost-dispute-counts-as-refunded.md) | A host reads their earnings by month from the statement ledger, and a lost dispute counts with the refunds |
+| [51](0051-a-traveller-exports-their-data-and-accounts-assembles-it-through-ports.md) | A traveller exports their data, and Accounts assembles it through ports it owns |
+| [52](0052-a-closed-account-keeps-its-row-without-its-email-and-asks-booking-for-stays-to-come.md) | A closed account keeps its row without its email and password, and Accounts asks Booking for the stays to come |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

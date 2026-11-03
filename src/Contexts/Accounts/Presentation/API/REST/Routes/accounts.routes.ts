@@ -4,6 +4,7 @@ import { Module } from '@Architecture/Application';
 
 import { FastifyAccountController } from '@Contexts/Accounts/Presentation/API/REST/Controllers/FastifyAccountController';
 import {
+  CloseAccountResSchema,
   ExportMyDataResSchema,
   GetMyAccountResSchema,
   SignInBodySchema,
@@ -42,6 +43,12 @@ export const accountRoutes = function (
     '/accounts/me/export',
     { schema: { tags: ['accounts'], response: ExportMyDataResSchema } },
     controller.exportMyData.bind(controller),
+  );
+
+  fastify.post(
+    '/accounts/me/close',
+    { schema: { tags: ['accounts'], response: CloseAccountResSchema } },
+    controller.closeMyAccount.bind(controller),
   );
 
   done();

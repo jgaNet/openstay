@@ -20,4 +20,9 @@ export interface IBookingQueries {
    * every caller; the caller keeps the statuses it shows.
    */
   findByHostInRange(hostId: string, from: string, to: string): Promise<BookingView[]>;
+  /**
+   * Whether the account has a stay to come at `at`, as traveller or as host (ADR 52): a booking confirmed, or requested and
+   * not yet expired, whose check-out is after the day of `at`. Accounts asks it before it closes the account.
+   */
+  hasStayToCome(accountId: string, at: Date): Promise<boolean>;
 }

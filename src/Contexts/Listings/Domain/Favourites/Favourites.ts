@@ -81,6 +81,11 @@ export class Favourites extends AggregateRoot {
     return true;
   }
 
+  /** Empties the list when its traveller closes their account (ADR 52). Records nothing: forgetting is not a fact of the list. */
+  forget(): void {
+    this.#saved = [];
+  }
+
   toSnapshot(): FavouriteSnapshot {
     return {
       id: this._id.value,

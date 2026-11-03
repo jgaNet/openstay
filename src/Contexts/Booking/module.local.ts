@@ -56,6 +56,8 @@ import {
   BookingPaidIntegrationEvent,
 } from '@SharedKernel/Application/IntegrationEvents/PaymentIntegrationEvents';
 import { BookingDeclaredPaidIntegrationEventHandler } from '@Contexts/Booking/Application/Events/BookingDeclaredPaidIntegrationEventHandler';
+import { AccountClosedIntegrationEventHandler } from '@Contexts/Booking/Application/Events/AccountClosedIntegrationEventHandler';
+import { AccountClosedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
 import { IPaymentStatus } from '@Contexts/Booking/Application/Ports/IPaymentStatus';
 import { GetBookingQueryHandler } from '@Contexts/Booking/Application/Queries/GetBooking/GetBookingQueryHandler';
 import { GetBookingHistoryQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingHistory/GetBookingHistoryQueryHandler';
@@ -245,6 +247,10 @@ export function bookingWiring(
       {
         event: BookingDeclaredPaidIntegrationEvent,
         handlers: [new BookingDeclaredPaidIntegrationEventHandler(bookings)],
+      },
+      {
+        event: AccountClosedIntegrationEvent,
+        handlers: [new AccountClosedIntegrationEventHandler(holds, calendars)],
       },
     ],
     queries: [

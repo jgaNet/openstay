@@ -20,6 +20,11 @@ import { ExportMyDataQueryHandler } from '@Contexts/Accounts/Application/Queries
 import { ITravellerBookings } from '@Contexts/Accounts/Application/Ports/ITravellerBookings';
 import { ITravellerFavourites } from '@Contexts/Accounts/Application/Ports/ITravellerFavourites';
 import { ITravellerReceipts } from '@Contexts/Accounts/Application/Ports/ITravellerReceipts';
+import { IStaysToCome } from '@Contexts/Accounts/Application/Ports/IStaysToCome';
+import { CloseAccountCommandEvent } from '@Contexts/Accounts/Application/Commands/CloseAccount/CloseAccountCommandEvent';
+import { CloseAccountCommandHandler } from '@Contexts/Accounts/Application/Commands/CloseAccount/CloseAccountCommandHandler';
+import { AccountClosedHandler } from '@Contexts/Accounts/Application/Events/AccountClosedHandler';
+import { AccountClosedEvent } from '@Contexts/Accounts/Domain/Account/AccountClosed';
 import { PostgresAccountQueries } from '@Contexts/Accounts/Infrastructure/PostgresAccountQueries';
 import { PostgresAccounts } from '@Contexts/Accounts/Infrastructure/PostgresAccounts';
 import { PostgresOrganisationQueries } from '@Contexts/Accounts/Infrastructure/PostgresOrganisationQueries';
@@ -43,6 +48,7 @@ export function accountsWiring(
   travellerBookings: ITravellerBookings,
   travellerFavourites: ITravellerFavourites,
   travellerReceipts: ITravellerReceipts,
+  staysToCome: IStaysToCome,
   administratorEmails: string,
 ) {
   const accounts = new PostgresAccounts(database);
@@ -62,7 +68,12 @@ export function accountsWiring(
       },
       { event: AddMemberCommandEvent, handlers: [new AddMemberCommandHandler(organisations, accountQueries)] },
       { event: RemoveMemberCommandEvent, handlers: [new RemoveMemberCommandHandler(organisations)] },
+      {
+        event: CloseAccountCommandEvent,
+        handlers: [new CloseAccountCommandHandler(accounts, staysToCome)],
+      },
     ],
+    domainEvents: [{ event: AccountClosedEvent, handlers: [new AccountClosedHandler()] }],
     queries: [
       new GetMyAccountQueryHandler(accountQueries),
       new SignInQueryHandler(accountQueries, hasher, tokens),

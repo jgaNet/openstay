@@ -68,6 +68,25 @@ export class PostgresBookingQueries implements IBookingQueries {
   }
 
   /**
+   * A stay to come, as traveller or as host (ADR 52): confirmed, or requested and not yet expired, with a check-out after the
+   * day of `at`. The check-out is a day (YYYY-MM-DD), so it compares as text with the day of `at`.
+   */
+  async hasStayToCome(accountId: string, at: Date): Promise<boolean> {
+    const row = await this.database.get<{ found: number }>(
+      `SELECT 1 AS found FROM bookings
+        WHERE (traveller_id = ? OR host_id = ?)
+          AND (status = 'confirmed' OR (status = 'requested' AND expires_at > ?))
+          AND check_out > ?
+        LIMIT 1`,
+      accountId,
+      accountId,
+      at.toISOString(),
+      at.toISOString().slice(0, 10),
+    );
+    return Boolean(row);
+  }
+
+  /**
    * A stay shares a night with the range when it starts before the range ends and ends after the range starts: its
    * nights are from check-in up to the night before check-out, the range's from `from` up to the night before `to`.
    */

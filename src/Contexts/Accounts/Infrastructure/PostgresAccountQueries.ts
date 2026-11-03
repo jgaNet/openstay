@@ -14,7 +14,7 @@ export class PostgresAccountQueries implements IAccountQueries {
 
   async findView(id: string): Promise<AccountView | null> {
     const row = await this.database.get<{ id: string; email: string; roles: string }>(
-      'SELECT id, email, roles FROM accounts WHERE id = ?',
+      'SELECT id, email, roles FROM accounts WHERE id = ? AND email IS NOT NULL',
       id,
     );
     return row ? { id: row.id, email: row.email, roles: JSON.parse(row.roles) } : null;

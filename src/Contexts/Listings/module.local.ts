@@ -44,6 +44,8 @@ import { GetListingQueryHandler } from '@Contexts/Listings/Application/Queries/G
 import { GetMyListingsQueryHandler } from '@Contexts/Listings/Application/Queries/GetMyListings/GetMyListingsQueryHandler';
 import { PostgresListingQueries } from '@Contexts/Listings/Infrastructure/PostgresListingQueries';
 import { PostgresListings } from '@Contexts/Listings/Infrastructure/PostgresListings';
+import { AccountClosedIntegrationEventHandler } from '@Contexts/Listings/Application/Events/AccountClosedIntegrationEventHandler';
+import { AccountClosedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
 
 /**
  * The Listings context, wired to the database the application keeps its state in. `hosts` answers whether
@@ -96,6 +98,12 @@ export function listingsWiring(
       new GetListingQueryHandler(listingQueries, collaborators, pricing),
       new GetMyListingsQueryHandler(listingQueries, collaborators, pricing),
       new GetMyFavouritesQueryHandler(favouriteQueries),
+    ],
+    integrationEvents: [
+      {
+        event: AccountClosedIntegrationEvent,
+        handlers: [new AccountClosedIntegrationEventHandler(listings, favourites)],
+      },
     ],
   });
   return { module, listingQueries };

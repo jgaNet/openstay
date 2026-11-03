@@ -129,6 +129,11 @@ export class PostgresListings implements IListingRepository {
     return Listing.fromSnapshot(toSnapshot(row));
   }
 
+  async findByHost(hostId: string): Promise<Listing[]> {
+    const rows = await this.database.all<Row>('SELECT * FROM listings WHERE host_id = ? ORDER BY seq', hostId);
+    return rows.map(row => Listing.fromSnapshot(toSnapshot(row)));
+  }
+
   async save(listing: Listing): Promise<IResult<undefined>> {
     const s = listing.toSnapshot();
 

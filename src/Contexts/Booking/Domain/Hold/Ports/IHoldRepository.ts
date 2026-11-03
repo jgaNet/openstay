@@ -9,5 +9,7 @@ export interface IHoldRepository {
   countRunningByTraveller(travellerId: string, at: Date): Promise<number>;
   /** The traveller's holds at the listing still running at `at`: the ones a booking of theirs there may use up. */
   findRunningByTravellerAndListing(travellerId: string, listingId: string, at: Date): Promise<Hold[]>;
+  /** Every hold of the traveller still running at `at`, at every listing: what closing their account releases (ADR 52). */
+  findRunningByTraveller(travellerId: string, at: Date): Promise<Hold[]>;
   save(hold: Hold): Promise<IResult<undefined>>;
 }

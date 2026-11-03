@@ -40,6 +40,7 @@ import { organisationRoutes } from '@Contexts/Accounts/Presentation/API/REST/Rou
 import { BookingsOfTravellers } from '@Contexts/Accounts/Infrastructure/BookingsOfTravellers';
 import { FavouritesOfTravellers } from '@Contexts/Accounts/Infrastructure/FavouritesOfTravellers';
 import { ReceiptsOfTravellers } from '@Contexts/Accounts/Infrastructure/ReceiptsOfTravellers';
+import { StaysOfAccounts } from '@Contexts/Accounts/Infrastructure/StaysOfAccounts';
 import { PostgresBookingQueries } from '@Contexts/Booking/Infrastructure/PostgresBookingQueries';
 import { PostgresQuoteQueries } from '@Contexts/Booking/Infrastructure/PostgresQuoteQueries';
 import { PostgresHoldQueries } from '@Contexts/Booking/Infrastructure/PostgresHoldQueries';
@@ -144,6 +145,8 @@ export async function createApplication({
     ),
     new FavouritesOfTravellers(new PostgresFavouriteQueries(database)),
     new ReceiptsOfTravellers(new PostgresReceiptQueries(database)),
+    // Closing an account is refused while a stay is to come, which Booking's read model answers (ADR 52).
+    new StaysOfAccounts(new PostgresBookingQueries(database)),
     adminEmails,
   );
   // Listings shows the discounts and the extra guest fee of a listing from Pricing's read model, which is stateless over the one database (ADR 45).
