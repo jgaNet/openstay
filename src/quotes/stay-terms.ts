@@ -9,7 +9,7 @@ import type { Problem } from '../listings/listing-description';
 import { nightPrices } from '../listings/seasonal-prices';
 import type { Promotion } from '../promotions/promotion-code';
 import { priceStay } from './quote-pricing';
-import type { QuoteLine } from './quote';
+import type { NightlyPrice, QuoteLine } from './quote';
 
 export const NOT_BOOKABLE: Problem = { status: 409, error: 'one of the nights cannot be booked' };
 const NOT_FOUND: Problem = { status: 404, error: 'there is no such listing' };
@@ -87,9 +87,10 @@ export function refuseStay(
 }
 
 /**
- * The lines, total and promotion code of a stay of `range` for `guests` guests, on the day `today`, at the listing's terms as
- * they are now, with the promotion code `promotion` given to it, if any. Each night costs its own price: its season's, or
- * the listing's nightly price where no season covers it.
+ * The lines, total, nightly prices and promotion code of a stay of `range` for `guests` guests, on the day `today`, at the
+ * listing's terms as they are now, with the promotion code `promotion` given to it, if any. Each night costs its own price:
+ * its season's, or the listing's nightly price where no season covers it. `nightlyPrices` lists them in date order, before
+ * any discount.
  */
 export async function priceFor(
   listings: ListingStore,
@@ -98,13 +99,12 @@ export async function priceFor(
   guests: number,
   today: string,
   promotion?: Promotion,
-): Promise<{ lines: QuoteLine[]; total: number; code: string | null }> {
+): Promise<{ lines: QuoteLine[]; total: number; code: string | null; nightlyPrices: NightlyPrice[] }> {
   const seasons = await listings.seasonalPricesOf(listing.id, range.from, range.to);
-  return priceStay(
-    listing,
-    nightPrices(range.nights, listing.nightlyPrice, seasons),
-    guests,
-    daysBetween(today, range.from),
-    promotion,
-  );
+  const prices = nightPrices(range.nights, listing.nightlyPrice, seasons);
+  const priced = priceStay(listing, prices, guests, daysBetween(today, range.from), promotion);
+  return {
+    ...priced,
+    nightlyPrices: range.nights.map((date, index) => ({ date, price: prices[index] })),
+  };
 }

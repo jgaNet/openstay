@@ -106,8 +106,11 @@ const SCHEMA = `
       valid_until TEXT NOT NULL,
       house_rules TEXT NOT NULL DEFAULT '${JSON.stringify(DEFAULT_HOUSE_RULES)}',
       code TEXT,
+      nightly_prices TEXT,
       seq INTEGER GENERATED ALWAYS AS IDENTITY
     );
+    -- A quote made before its nights' prices were kept has none: they were never recorded.
+    ALTER TABLE quotes ADD COLUMN IF NOT EXISTS nightly_prices TEXT;
     -- A promotion code a host gives on a listing: 4 to 20 letters and digits, kept in capitals, unique on the listing, with a
     -- percentage of the nights and the number of bookings it may be used for. A booking made from a quote that applied it
     -- takes one use, and keeps it whatever its status.
@@ -143,8 +146,11 @@ const SCHEMA = `
       house_rules TEXT NOT NULL DEFAULT '${JSON.stringify(DEFAULT_HOUSE_RULES)}',
       confirmed_at TEXT,
       promotion_code_id TEXT REFERENCES promotion_codes(id),
+      nightly_prices TEXT,
       seq INTEGER GENERATED ALWAYS AS IDENTITY
     );
+    -- A booking made, or whose dates changed, before its nights' prices were kept has none: they were never recorded.
+    ALTER TABLE bookings ADD COLUMN IF NOT EXISTS nightly_prices TEXT;
     CREATE INDEX IF NOT EXISTS bookings_by_traveller ON bookings (traveller_id, created_at);
     CREATE INDEX IF NOT EXISTS bookings_by_listing ON bookings (listing_id, created_at);
     CREATE INDEX IF NOT EXISTS bookings_by_host ON bookings (host_id, check_in);

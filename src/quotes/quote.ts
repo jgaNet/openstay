@@ -12,6 +12,12 @@ export interface QuoteLine {
   readonly amount: number;
 }
 
+/** The price of one night of a stay, in cents, before any discount: its season's price, or the listing's nightly price. */
+export interface NightlyPrice {
+  readonly date: string;
+  readonly price: number;
+}
+
 /** What a traveller is told a stay costs. A quote is a snapshot: later changes to the listing leave it as it was. */
 export interface Quote {
   readonly id: string;
@@ -20,6 +26,8 @@ export interface Quote {
   readonly checkOut: string;
   readonly guests: number;
   readonly nights: number;
+  /** The price of each night, in date order. Their sum is the amount of the nights line. */
+  readonly nightlyPrices: readonly NightlyPrice[];
   readonly lines: readonly QuoteLine[];
   readonly total: number;
   /** The promotion code, in capitals, whose discount the quote applied; `null` when it applied none of a code. */

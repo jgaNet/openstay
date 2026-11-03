@@ -3,7 +3,8 @@ import type { Database } from '../database';
 import { nightsBetween } from '../listings/dates';
 import type { HouseRules } from '../listings/house-rules';
 import type { CancellationPolicy } from '../listings/listing';
-import type { Quote, QuoteLine } from '../quotes/quote';
+import type { NightlyPrice, Quote, QuoteLine } from '../quotes/quote';
+import { nightlyPricesOf } from '../quotes/quote-store';
 import type { Booking, BookingRefund, BookingStatus, Cancellation, CancelledBy } from './booking';
 import { conditionsOf, recordConditions, type Conditions } from './booking-conditions';
 import { historyOf, type HistoryEntry, recordChange } from './booking-history';
@@ -21,6 +22,7 @@ interface BookingRow {
   check_out: string;
   guests: number;
   lines: string;
+  nightly_prices: string | null;
   total: number;
   cancellation_policy: CancellationPolicy;
   status: BookingStatus;
@@ -55,6 +57,7 @@ function toBooking(row: BookingRow): Booking {
     checkIn: row.check_in,
     checkOut: row.check_out,
     guests: row.guests,
+    nightlyPrices: nightlyPricesOf(row.nightly_prices),
     lines: JSON.parse(row.lines) as QuoteLine[],
     total: row.total,
     cancellationPolicy: row.cancellation_policy,
@@ -203,8 +206,8 @@ export class BookingStore {
     await this.db.run(
       `INSERT INTO bookings (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, lines, total,
                              cancellation_policy, status, idempotency_key, created_at, expires_at, house_rules, confirmed_at,
-                             promotion_code_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
+                             promotion_code_id, nightly_prices)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)`,
       [
         id,
         quote.id,
@@ -225,6 +228,7 @@ export class BookingStore {
         // A stay confirmed at once is confirmed when it is made; a request is confirmed when its host accepts it.
         isRequest ? null : createdAt,
         booking.promotionCodeId ?? null,
+        JSON.stringify(quote.nightlyPrices),
       ],
     );
     // A request is made by its traveller; a stay confirmed at once is made by nobody.
@@ -276,17 +280,21 @@ export class BookingStore {
    */
   async changeDates(
     id: string,
-    stay: { listingId: string; checkIn: string; checkOut: string; lines: readonly QuoteLine[]; total: number },
+    stay: {
+      listingId: string;
+      checkIn: string;
+      checkOut: string;
+      nightlyPrices: readonly NightlyPrice[];
+      lines: readonly QuoteLine[];
+      total: number;
+    },
     by: string,
   ): Promise<void> {
     await this.db.run('DELETE FROM booked_nights WHERE booking_id = $1', [id]);
-    await this.db.run('UPDATE bookings SET check_in = $1, check_out = $2, lines = $3, total = $4 WHERE id = $5', [
-      stay.checkIn,
-      stay.checkOut,
-      JSON.stringify(stay.lines),
-      stay.total,
-      id,
-    ]);
+    await this.db.run(
+      'UPDATE bookings SET check_in = $1, check_out = $2, lines = $3, total = $4, nightly_prices = $5 WHERE id = $6',
+      [stay.checkIn, stay.checkOut, JSON.stringify(stay.lines), stay.total, JSON.stringify(stay.nightlyPrices), id],
+    );
     for (const night of nightsBetween(stay.checkIn, stay.checkOut)) {
       await this.db.run('INSERT INTO booked_nights (listing_id, night, booking_id) VALUES ($1, $2, $3)', [
         stay.listingId,

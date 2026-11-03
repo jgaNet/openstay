@@ -1,6 +1,6 @@
 import type { CancellationPolicy } from '../listings/listing';
 import type { HouseRules } from '../listings/house-rules';
-import type { QuoteLine } from '../quotes/quote';
+import type { NightlyPrice, QuoteLine } from '../quotes/quote';
 
 /**
  * `requested`: a request waiting for its host, holding its nights until it is decided or expires. `confirmed`: the stay
@@ -58,6 +58,8 @@ export interface Booking {
   readonly checkIn: string;
   readonly checkOut: string;
   readonly guests: number;
+  /** The price of each night of the stay, in date order, before any discount: those of its quote, or of its new dates. */
+  readonly nightlyPrices: readonly NightlyPrice[];
   readonly lines: readonly QuoteLine[];
   readonly total: number;
   readonly cancellationPolicy: CancellationPolicy;

@@ -137,6 +137,7 @@ describe('bookings', () => {
         checkIn: quote.checkIn,
         checkOut: quote.checkOut,
         guests: 2,
+        nightlyPrices: quote.nightlyPrices,
         lines: quote.lines,
         total: quote.total,
         cancellationPolicy: 'moderate',

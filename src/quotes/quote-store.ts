@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Database } from '../database';
 import type { HouseRules } from '../listings/house-rules';
 import type { CancellationPolicy } from '../listings/listing';
-import type { Quote, QuoteLine } from './quote';
+import type { NightlyPrice, Quote, QuoteLine } from './quote';
 
 interface QuoteRow {
   id: string;
@@ -13,6 +13,7 @@ interface QuoteRow {
   guests: number;
   nights: number;
   lines: string;
+  nightly_prices: string | null;
   total: number;
   code: string | null;
   cancellation_policy: CancellationPolicy;
@@ -26,6 +27,14 @@ export interface StoredQuote {
   readonly requesterId: string;
 }
 
+/**
+ * The nightly prices a row keeps, in date order. A row made before nightly prices were kept has none: the prices of its
+ * nights were never recorded, so none are given for it, rather than guessed from the listing as it is now.
+ */
+export function nightlyPricesOf(stored: string | null): NightlyPrice[] {
+  return stored === null ? [] : (JSON.parse(stored) as NightlyPrice[]);
+}
+
 function toQuote(row: QuoteRow): Quote {
   return {
     id: row.id,
@@ -34,6 +43,7 @@ function toQuote(row: QuoteRow): Quote {
     checkOut: row.check_out,
     guests: row.guests,
     nights: row.nights,
+    nightlyPrices: nightlyPricesOf(row.nightly_prices),
     lines: JSON.parse(row.lines) as QuoteLine[],
     total: row.total,
     code: row.code,
@@ -52,8 +62,8 @@ export class QuoteStore {
     const id = randomUUID();
     await this.db.run(
       `INSERT INTO quotes (id, listing_id, requester_id, check_in, check_out, guests, nights, lines, total,
-                           cancellation_policy, created_at, valid_until, house_rules, code)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+                           cancellation_policy, created_at, valid_until, house_rules, code, nightly_prices)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
       [
         id,
         quote.listingId,
@@ -69,6 +79,7 @@ export class QuoteStore {
         quote.validUntil,
         JSON.stringify(quote.houseRules),
         quote.code,
+        JSON.stringify(quote.nightlyPrices),
       ],
     );
     return id;

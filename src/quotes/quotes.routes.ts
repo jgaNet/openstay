@@ -70,7 +70,7 @@ export function registerQuoteRoutes(
       promotion = { code: code.code, percent: code.percent };
     }
 
-    const { lines, total, code } = await priceFor(listings, listing, range, guests, today, promotion);
+    const { lines, total, code, nightlyPrices } = await priceFor(listings, listing, range, guests, today, promotion);
     const validUntil = new Date(Date.now() + quoteTtlSeconds * 1000).toISOString();
     const id = await quotes.create(account.id, {
       listingId: listing.id,
@@ -78,6 +78,7 @@ export function registerQuoteRoutes(
       checkOut: range.to,
       guests,
       nights: range.nights.length,
+      nightlyPrices,
       lines,
       total,
       code,

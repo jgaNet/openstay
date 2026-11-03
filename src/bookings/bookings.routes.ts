@@ -524,10 +524,10 @@ async function changeBookingDates(
   // The new stay keeps the promotion code the booking was made with, if any: its use is not taken again.
   const applied = await promotionCodes.appliedTo(id);
   const promotion = applied && { code: applied.code, percent: applied.percent };
-  const { lines, total } = await priceFor(listings, listing, range, booking.guests, today, promotion);
+  const { lines, total, nightlyPrices } = await priceFor(listings, listing, range, booking.guests, today, promotion);
   await bookings.changeDates(
     id,
-    { listingId: listing.id, checkIn: range.from, checkOut: range.to, lines, total },
+    { listingId: listing.id, checkIn: range.from, checkOut: range.to, nightlyPrices, lines, total },
     account.id,
   );
   await holds.useUp(account.id, listing.id, range.from, range.to);

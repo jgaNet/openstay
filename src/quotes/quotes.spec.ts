@@ -117,6 +117,11 @@ describe('quotes', () => {
         checkOut,
         guests: 2,
         nights: 3,
+        nightlyPrices: [
+          { date: checkIn, price: 12000 },
+          { date: dayFromToday(11), price: 12000 },
+          { date: dayFromToday(12), price: 12000 },
+        ],
         lines: [
           { label: 'Nights', for: 'host', amount: 36000 },
           { label: 'Cleaning fee', for: 'host', amount: 2500 },
