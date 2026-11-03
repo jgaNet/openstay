@@ -16,6 +16,8 @@ import { registerPaymentWebhookRoutes } from './payments/webhook.routes';
 import { payOwedHosts } from './payments/payout-job';
 import { PayoutStore } from './payments/payout-store';
 import { registerPayoutRoutes } from './payments/payouts.routes';
+import { PayoutScheduleStore } from './payments/payout-schedule';
+import { registerPayoutScheduleRoutes } from './payments/payout-schedules.routes';
 import { ReceiptStore } from './payments/receipt-store';
 import { registerReceiptRoutes } from './payments/receipts.routes';
 import { StatementStore } from './payments/statement-store';
@@ -76,7 +78,8 @@ export interface Application {
  * or 3600), or it lapses. Money owed back, for a late payment of a lapsed booking or for a cancelled booking, is refunded
  * through the provider. A host is paid what their stay earned them, through the provider, once its check-in has begun:
  * see the payout job. A booking whose payment is disputed is not paid while the dispute is open, nor once it is lost, and
- * a lost dispute is taken from the host's statement. Work nobody asks for (lapses, refunds and payouts) runs at once when the server starts and then every
+ * a lost dispute is taken from the host's statement. A host is paid each booking as it falls due, or, if they chose a weekly
+ * schedule (`PUT /hosts/me/payout-schedule`), everything due to them in one payout on their weekday, in UTC. Work nobody asks for (lapses, refunds and payouts) runs at once when the server starts and then every
  * `jobsIntervalSeconds` seconds (`JOBS_INTERVAL_SECONDS`, or 60); `Application.runJobs` runs it now. The administrators are
  * the accounts whose email is in `adminEmails` (`ADMIN_EMAILS`, a comma-separated list); only they reconcile a day's money
  * with the provider's transactions.
@@ -154,6 +157,7 @@ export async function createApplication({
   const webhookEvents = new WebhookEventStore(db);
   const refunds = new RefundStore(db);
   const payoutRecords = new PayoutStore(db);
+  const payoutSchedules = new PayoutScheduleStore(db);
   const receipts = new ReceiptStore(db);
   const statements = new StatementStore(db);
   const touristTaxes = new TouristTaxStore(db);
@@ -208,6 +212,7 @@ export async function createApplication({
       registerOrganisationRoutes(api, organisations, listings, accounts);
       registerPayoutAccountRoutes(api, payouts, provider, accounts);
       registerPayoutRoutes(api, payoutRecords, accounts);
+      registerPayoutScheduleRoutes(api, payoutSchedules, accounts);
       registerReceiptRoutes(api, receipts, accounts);
       registerStatementRoutes(api, statements, accounts);
       registerTouristTaxRoutes(api, touristTaxes, accounts);

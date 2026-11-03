@@ -36,7 +36,7 @@ export class StatementStore {
            FROM disputes JOIN bookings ON bookings.id = disputes.booking_id
            WHERE bookings.host_id = $7 AND disputes.status = 'lost' AND substr(disputes.closed_at, 1, 10) < $8
          UNION ALL
-         SELECT payouts.paid_at, 'payout', payouts.booking_id, -payouts.amount
+         SELECT payouts.paid_at, 'payout', payouts.reference, -payouts.amount
            FROM payouts
            WHERE payouts.host_id = $9 AND payouts.status = 'paid' AND substr(payouts.paid_at, 1, 10) < $10`,
       [hostId, to, hostId, to, hostId, to, hostId, to, hostId, to],
@@ -62,7 +62,7 @@ export class StatementStore {
          SELECT disputes.closed_at, 'dispute', disputes.booking_id, -disputes.amount
            FROM disputes WHERE disputes.status = 'lost' AND substr(disputes.closed_at, 1, 10) = $4
          UNION ALL
-         SELECT payouts.paid_at, 'payout', payouts.booking_id, -payouts.amount
+         SELECT payouts.paid_at, 'payout', payouts.reference, -payouts.amount
            FROM payouts WHERE payouts.status = 'paid' AND substr(payouts.paid_at, 1, 10) = $5`,
       [day, day, day, day, day],
     );

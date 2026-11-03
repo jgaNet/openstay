@@ -216,7 +216,14 @@ describe('disputes of a payment', () => {
     await deliver('dispute.closed', { id: 'dp_1', payment: paymentId, amount: total, outcome: 'won' });
     await app.runJobs();
     expect(await payouts()).toEqual([
-      { id: 'po_1', bookingIds: [expect.any(String)], amount: total - FEE, status: 'pending', at: expect.any(String) },
+      {
+        id: 'po_1',
+        reference: expect.any(String),
+        bookingIds: [expect.any(String)],
+        amount: total - FEE,
+        status: 'pending',
+        at: expect.any(String),
+      },
     ]);
     const statementOfDay = await statement(dayFromToday(0), dayFromToday(1));
     expect(statementOfDay.body.lines.map((line: Body) => line.type)).toEqual(['charge', 'fee']);

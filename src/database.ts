@@ -312,6 +312,39 @@ const SCHEMA = `
     );
     CREATE INDEX IF NOT EXISTS payouts_by_booking ON payouts (booking_id);
     CREATE INDEX IF NOT EXISTS payouts_by_host ON payouts (host_id, created_at);
+    -- A payout is of one booking or of several, listed in payout_bookings. It is kept under OpenStay's own id before the
+    -- provider is asked for it, with the key it is asked with, so a retry asks with the same one. Once the provider opens
+    -- it, its provider_id is kept too, which is what the provider's webhooks name; until then it is not listed. The
+    -- reference is what the provider was given: the booking's id for a payout of one booking, else the payout's own id.
+    ALTER TABLE payouts ADD COLUMN IF NOT EXISTS provider_id TEXT;
+    ALTER TABLE payouts ADD COLUMN IF NOT EXISTS reference TEXT;
+    ALTER TABLE payouts ADD COLUMN IF NOT EXISTS idempotency_key TEXT;
+    -- A payout made before payout_bookings had one booking here: booking_id, which a payout now leaves empty.
+    ALTER TABLE payouts ALTER COLUMN booking_id DROP NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS payouts_by_provider_id ON payouts (provider_id);
+    CREATE TABLE IF NOT EXISTS payout_bookings (
+      payout_id TEXT NOT NULL REFERENCES payouts(id),
+      booking_id TEXT NOT NULL REFERENCES bookings(id),
+      amount INTEGER NOT NULL,
+      PRIMARY KEY (payout_id, booking_id)
+    );
+    CREATE INDEX IF NOT EXISTS payout_bookings_by_booking ON payout_bookings (booking_id);
+    -- The payouts made before those columns and this table each paid one booking, and were opened under the provider's id.
+    INSERT INTO payout_bookings (payout_id, booking_id, amount)
+      SELECT id, booking_id, amount FROM payouts WHERE booking_id IS NOT NULL ON CONFLICT DO NOTHING;
+    UPDATE payouts SET provider_id = id, reference = booking_id, idempotency_key = 'payout:' || booking_id
+      WHERE booking_id IS NOT NULL AND provider_id IS NULL;
+    ALTER TABLE payouts ALTER COLUMN reference SET NOT NULL;
+    ALTER TABLE payouts ALTER COLUMN idempotency_key SET NOT NULL;
+    -- A host's payout schedule: daily, each booking paid once due, when no row is kept; or weekly, everything due paid in
+    -- one payout on the weekday (in UTC). Changing it changes when what is due is paid, never whether.
+    CREATE TABLE IF NOT EXISTS payout_schedules (
+      host_id TEXT PRIMARY KEY REFERENCES accounts(id),
+      schedule TEXT NOT NULL CHECK (schedule IN ('daily', 'weekly')),
+      weekday TEXT CHECK (weekday IN ('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday')),
+      set_at TEXT NOT NULL,
+      CHECK ((schedule = 'weekly') = (weekday IS NOT NULL))
+    );
     -- A booking whose host declared its payment made directly, in cash or by a transfer they arranged: at most one, kept
     -- once. OpenStay never moved that money, so it is never paid through the provider, lapses, pays out or refunds.
     CREATE TABLE IF NOT EXISTS declared_payments (

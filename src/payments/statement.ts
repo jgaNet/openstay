@@ -12,6 +12,7 @@ export type MovementType = (typeof MOVEMENT_TYPES)[number];
 export interface Movement {
   readonly at: string;
   readonly type: MovementType;
+  /** The booking the movement is of, or for a payout the reference it was paid under: a booking's id, or a payout of several's own id. */
   readonly bookingId: string;
   readonly amount: number;
 }

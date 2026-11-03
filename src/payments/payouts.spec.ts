@@ -270,6 +270,7 @@ describe('payouts to hosts, through the provider', () => {
     const [payout] = await payoutsOf(host.token);
     expect(payout).toEqual({
       id: 'po_1',
+      reference: id,
       bookingIds: [id],
       amount: total - FEE,
       status: 'pending',
@@ -390,7 +391,7 @@ describe('payouts to hosts, through the provider', () => {
     await app.runJobs();
     expect(await deliver('payout.failed', { id: 'po_1', amount: 0, status: 'failed' })).toBe(204);
     expect(await payoutsOf(host.token)).toEqual([
-      { id: 'po_1', bookingIds: [id], amount: total - FEE, status: 'failed', at: expect.any(String) },
+      { id: 'po_1', reference: id, bookingIds: [id], amount: total - FEE, status: 'failed', at: expect.any(String) },
     ]);
 
     await app.runJobs();
@@ -512,6 +513,249 @@ describe('payouts to hosts, through the provider', () => {
 
     expect(provider.refundCalls.map(call => call.body.amount)).toEqual([total]);
     expect(provider.payoutCalls).toEqual([]);
+  });
+  describe('weekly payouts, and the schedule a host sets', () => {
+    const WEEK = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+    /** Today's weekday in UTC, and tomorrow's: a weekly schedule on one pays today, on the other not. */
+    const todayIndex = () => (new Date().getUTCDay() + 6) % 7;
+    const today = () => WEEK[todayIndex()];
+    const tomorrow = () => WEEK[(todayIndex() + 1) % 7];
+    const setSchedule = (body: unknown, token = host.token) => send('PUT', '/hosts/me/payout-schedule', body, token);
+    const weekly = (weekday: string) => ({ schedule: 'weekly', weekday });
+
+    it('reads daily, with no weekday, until a host sets a schedule', async () => {
+      expect(await send('GET', '/hosts/me/payout-schedule', undefined, host.token)).toEqual({
+        status: 200,
+        body: { schedule: 'daily', weekday: null },
+      });
+    });
+
+    it('keeps the schedule a host sets, and refuses one that is not a schedule', async () => {
+      expect(await setSchedule(weekly('monday'))).toEqual({ status: 200, body: weekly('monday') });
+      expect((await send('GET', '/hosts/me/payout-schedule', undefined, host.token)).body).toEqual(weekly('monday'));
+      expect(await setSchedule({ schedule: 'daily' })).toEqual({
+        status: 200,
+        body: { schedule: 'daily', weekday: null },
+      });
+
+      for (const body of [
+        undefined,
+        { schedule: 'monthly' },
+        { schedule: 'weekly' },
+        { schedule: 'weekly', weekday: 'funday' },
+        { schedule: 'weekly', weekday: 'Monday' },
+        { schedule: 'daily', weekday: 'monday' },
+      ]) {
+        expect((await setSchedule(body)).status).toBe(400);
+      }
+      expect((await send('GET', '/hosts/me/payout-schedule', undefined, host.token)).body).toEqual({
+        schedule: 'daily',
+        weekday: null,
+      });
+    });
+
+    it('answers 401 to a stranger and 403 to a traveller about the schedule', async () => {
+      expect((await send('GET', '/hosts/me/payout-schedule')).status).toBe(401);
+      expect((await send('PUT', '/hosts/me/payout-schedule', { schedule: 'daily' })).status).toBe(401);
+      expect((await send('GET', '/hosts/me/payout-schedule', undefined, traveller.token)).status).toBe(403);
+      expect((await setSchedule({ schedule: 'daily' }, traveller.token)).status).toBe(403);
+    });
+
+    it('pays a weekly host everything due in one payout, on its weekday, under a reference of its own', async () => {
+      await enable();
+      expect((await setSchedule(weekly(today()))).status).toBe(200);
+      const first = await booking();
+      const second = await booking();
+
+      await app.runJobs();
+
+      expect(provider.payoutCalls).toHaveLength(1);
+      const [call] = provider.payoutCalls;
+      expect(call.body).toEqual({
+        account: 'acct_1',
+        amount: first.total - FEE + (second.total - FEE),
+        reference: expect.any(String),
+      });
+      expect([first.id, second.id]).not.toContain(call.body.reference);
+      expect(call.key).toBe(`payout:${call.body.reference}`);
+      expect(await payoutsOf(host.token)).toEqual([
+        {
+          id: 'po_1',
+          reference: call.body.reference,
+          bookingIds: [first.id, second.id],
+          amount: call.body.amount,
+          status: 'pending',
+          at: expect.any(String),
+        },
+      ]);
+
+      // Paid once: the batch's bookings are not due again, on the same day or the next.
+      await app.runJobs();
+      expect(provider.payoutCalls).toHaveLength(1);
+    });
+
+    it('pays nothing to a weekly host on the other days, and pays a booking on its weekday under its own id', async () => {
+      await enable();
+      await setSchedule(weekly(tomorrow()));
+      const { id, total } = await booking();
+
+      await app.runJobs();
+      expect(provider.payoutCalls).toEqual([]);
+      expect(await payoutsOf(host.token)).toEqual([]);
+
+      await setSchedule(weekly(today()));
+      await app.runJobs();
+      expect(provider.payoutCalls).toEqual([
+        { body: { account: 'acct_1', amount: total - FEE, reference: id }, key: `payout:${id}` },
+      ]);
+    });
+
+    it('never pays a booking twice across a change of schedule, and misses none', async () => {
+      await enable();
+      const paidDaily = await booking();
+      await app.runJobs();
+
+      await setSchedule(weekly(today()));
+      const waiting = await booking();
+      await app.runJobs();
+      await app.runJobs();
+      expect(provider.payoutCalls.map(call => call.body.reference)).toEqual([paidDaily.id, waiting.id]);
+
+      // Back to daily: nothing is owed again, and what comes due is paid as it falls due.
+      await setSchedule({ schedule: 'daily' });
+      const later = await booking();
+      await app.runJobs();
+      expect(provider.payoutCalls.map(call => call.body.reference)).toEqual([paidDaily.id, waiting.id, later.id]);
+    });
+
+    it('holds what is due for a weekly host until its weekday, when it is changed to weekly, and then pays it', async () => {
+      await enable();
+      await setSchedule(weekly(tomorrow()));
+      const { id, total } = await booking();
+      await app.runJobs();
+      expect(provider.payoutCalls).toEqual([]);
+
+      await setSchedule({ schedule: 'daily' });
+      await app.runJobs();
+      expect(provider.payoutCalls).toEqual([
+        { body: { account: 'acct_1', amount: total - FEE, reference: id }, key: `payout:${id}` },
+      ]);
+    });
+
+    it('asks a weekly payout again with the same key until the provider answers, and pays its bookings once', async () => {
+      await enable();
+      await setSchedule(weekly(today()));
+      const first = await booking();
+      const second = await booking();
+
+      provider.payouts = 'refuse';
+      await app.runJobs();
+      await app.runJobs();
+      expect(provider.payoutCalls).toHaveLength(2);
+      expect(new Set(provider.payoutCalls.map(call => call.key)).size).toBe(1);
+      expect(new Set(provider.payoutCalls.map(call => call.body.reference)).size).toBe(1);
+      expect(await payoutsOf(host.token)).toEqual([]);
+
+      provider.payouts = 'ok';
+      await app.runJobs();
+      await app.runJobs();
+      expect(provider.payoutCalls).toHaveLength(3);
+      expect(new Set(provider.payoutCalls.map(call => call.key)).size).toBe(1);
+      const listed = await payoutsOf(host.token);
+      expect(listed).toHaveLength(1);
+      expect(listed[0]).toMatchObject({ id: 'po_1', status: 'pending', bookingIds: [first.id, second.id] });
+    });
+
+    it('owes a weekly payout again when it fails, in a payout of its own for the same bookings', async () => {
+      await enable();
+      await setSchedule(weekly(today()));
+      const first = await booking();
+      const second = await booking();
+      await app.runJobs();
+
+      expect(await deliver('payout.failed', { id: 'po_1', status: 'failed' })).toBe(204);
+      await app.runJobs();
+
+      expect(provider.payoutCalls).toHaveLength(2);
+      const [original, retry] = provider.payoutCalls;
+      expect(retry.body.amount).toBe(original.body.amount);
+      expect(retry.body.reference).not.toBe(original.body.reference);
+      expect(retry.key).toBe(`payout:${retry.body.reference}`);
+      expect(
+        (await payoutsOf(host.token)).map((payout: Body) => [payout.id, payout.status, payout.bookingIds]),
+      ).toEqual([
+        ['po_2', 'pending', [first.id, second.id]],
+        ['po_1', 'failed', [first.id, second.id]],
+      ]);
+    });
+
+    it('shows a paid weekly payout in the statement, under its reference, for the sum it paid', async () => {
+      await enable();
+      await setSchedule(weekly(today()));
+      const first = await booking();
+      const second = await booking();
+      await app.runJobs();
+      const reference = provider.payoutCalls[0].body.reference;
+      expect(await deliver('payout.paid', { id: 'po_1', status: 'paid' })).toBe(204);
+
+      const statement = await send(
+        'GET',
+        `/hosts/me/statement?from=${dayFromToday(-1)}&to=${dayFromToday(2)}`,
+        undefined,
+        host.token,
+      );
+      expect(statement.status).toBe(200);
+      expect(statement.body.lines).toContainEqual(
+        expect.objectContaining({
+          type: 'payout',
+          bookingId: reference,
+          amount: -(first.total - FEE + (second.total - FEE)),
+        }),
+      );
+    });
+
+    it('asks a kept payout again for what is due then: a refund that settles meanwhile lowers it, and one pending holds it', async () => {
+      await enable();
+      const { id, paymentId, total } = await booking();
+      provider.payouts = 'refuse';
+      await app.runJobs();
+      expect(
+        (await send('POST', `/bookings/${id}/refunds`, { amount: 10000, reason: 'a broken lamp' }, host.token)).status,
+      ).toBe(201);
+
+      await app.runJobs();
+      expect(provider.payoutCalls).toHaveLength(1);
+
+      expect(await deliver('refund.succeeded', { id: 're_1', payment: paymentId, amount: 10000, reference: id })).toBe(
+        204,
+      );
+      provider.payouts = 'ok';
+      await app.runJobs();
+      expect(provider.payoutCalls.map(call => call.key)).toEqual([`payout:${id}`, `payout:${id}`]);
+      expect(provider.payoutCalls[1].body).toEqual({ account: 'acct_1', amount: total - FEE - 10000, reference: id });
+      expect(await payoutsOf(host.token)).toEqual([
+        expect.objectContaining({ bookingIds: [id], amount: total - FEE - 10000 }),
+      ]);
+    });
+
+    it('does not ask a kept payout while a dispute of its booking is open, and asks it once the dispute is won', async () => {
+      await enable();
+      const { id, paymentId, total } = await booking();
+      provider.payouts = 'refuse';
+      await app.runJobs();
+
+      expect(await deliver('dispute.created', { id: 'dp_1', payment: paymentId, amount: total })).toBe(204);
+      provider.payouts = 'ok';
+      await app.runJobs();
+      expect(provider.payoutCalls).toHaveLength(1);
+
+      expect(await deliver('dispute.closed', { id: 'dp_1', payment: paymentId, amount: total, outcome: 'won' })).toBe(
+        204,
+      );
+      await app.runJobs();
+      expect(provider.payoutCalls.map(call => call.key)).toEqual([`payout:${id}`, `payout:${id}`]);
+      expect(provider.payoutCalls[1].body.amount).toBe(total - FEE);
+    });
   });
 });
 

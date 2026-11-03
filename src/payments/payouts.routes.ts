@@ -20,7 +20,8 @@ export function registerPayoutRoutes(api: FastifyInstance, payouts: PayoutStore,
     return reply.code(200).send(
       found.map(payout => ({
         id: payout.id,
-        bookingIds: [payout.bookingId],
+        reference: payout.reference,
+        bookingIds: payout.bookingIds,
         amount: payout.amount,
         status: payout.status,
         at: payout.createdAt,
