@@ -246,6 +246,7 @@ export class SqlitePayments implements IPayments, IPaymentStatuses, IPaymentRefu
     const automatic = payment.automaticRefund;
     const view: PaymentStatusView = {
       status: payment.status as PaymentStatusView['status'],
+      verified: payment.status === PaymentStatus.PAID,
       amount: payment.amount,
       fee: payment.fee,
       refunded: payment.refunded,

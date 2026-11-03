@@ -10,6 +10,7 @@ import {
   PaymentAlreadyPaid,
   PaymentBookingCancelled,
   PaymentBookingLapsed,
+  PaymentDeclaredDirectly,
 } from '@Contexts/Payments/Domain/Payment/PaymentExceptions';
 import { PaymentStatus } from '@Contexts/Payments/Domain/Payment/PaymentStatus';
 
@@ -37,6 +38,8 @@ export class PayBookingCommandHandler extends CommandHandler<PayBookingCommandEv
       return Result.fail(new NotFoundException('Payments', 'No payment is owed for this booking'));
     }
     if (payment.status === PaymentStatus.PAID) return Result.fail(new PaymentAlreadyPaid());
+    // A total the host declared paid directly takes no payment through OpenStay, and the provider is not asked for one (feature 36).
+    if (payment.status === PaymentStatus.DECLARED) return Result.fail(new PaymentDeclaredDirectly());
     // A booking that lapsed takes no payment, and the provider is not asked for one (ADR 34).
     if (payment.lapsed) return Result.fail(new PaymentBookingLapsed());
     if (payment.cancelled) return Result.fail(new PaymentBookingCancelled());

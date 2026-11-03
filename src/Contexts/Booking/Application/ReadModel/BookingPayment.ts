@@ -5,7 +5,10 @@
  * refunded so far, in cents (ADR 35).
  */
 export interface BookingPayment {
-  status: 'due' | 'pending' | 'requires_action' | 'paid';
+  /** `declared` is a total the host says was paid directly: it is never verified (feature 36). */
+  status: 'due' | 'pending' | 'requires_action' | 'paid' | 'declared';
+  /** Whether the provider said the payment succeeded: only a paid payment is verified (feature 36). */
+  verified: boolean;
   amount: number;
   fee: number;
   refunded: number;

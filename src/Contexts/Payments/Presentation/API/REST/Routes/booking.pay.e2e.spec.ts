@@ -172,7 +172,14 @@ describe('paying a booking', () => {
 
     const payment = await paymentIs(booking, traveller, 'due');
     total = (await readBooking(booking, traveller)).total;
-    expect(payment).toEqual({ status: 'due', amount: total, fee: 0, refunded: 0, dueBy: expect.any(String) });
+    expect(payment).toEqual({
+      status: 'due',
+      verified: false,
+      amount: total,
+      fee: 0,
+      refunded: 0,
+      dueBy: expect.any(String),
+    });
     expect((await readBooking(booking, traveller)).status).toBe('confirmed');
   });
 
@@ -188,6 +195,7 @@ describe('paying a booking', () => {
 
     expect(await paymentIs(booking, traveller, 'pending')).toEqual({
       status: 'pending',
+      verified: false,
       amount: total,
       fee: 0,
       refunded: 0,
@@ -221,6 +229,7 @@ describe('paying a booking', () => {
     expect(failed.status).toBe(202);
     expect(await paymentIs(booking, traveller, 'due')).toEqual({
       status: 'due',
+      verified: false,
       amount: total,
       fee: 0,
       refunded: 0,
@@ -239,6 +248,7 @@ describe('paying a booking', () => {
     expect((await webhook(succeeded)).status).toBe(202);
     expect(await paymentIs(booking, traveller, 'paid')).toEqual({
       status: 'paid',
+      verified: true,
       amount: total,
       fee: 480,
       refunded: 0,
@@ -250,6 +260,7 @@ describe('paying a booking', () => {
     expect((await readBooking(booking, traveller)).status).toBe('confirmed');
     expect((await readBooking(booking, traveller)).payment).toEqual({
       status: 'paid',
+      verified: true,
       amount: total,
       fee: 480,
       refunded: 0,
@@ -281,6 +292,7 @@ describe('paying a booking', () => {
     expect(response.status).toBe(400);
     expect((await readBooking(booking, traveller)).payment).toEqual({
       status: 'paid',
+      verified: true,
       amount: total,
       fee: 480,
       refunded: 0,
@@ -297,6 +309,7 @@ describe('paying a booking', () => {
     expect((await command('POST', `/bookings/${requested}/accept`, undefined, host)).status).toBe('SUCCESS');
     expect(await paymentIs(requested, traveller, 'due')).toEqual({
       status: 'due',
+      verified: false,
       amount: (await readBooking(requested, traveller)).total,
       fee: 0,
       refunded: 0,
@@ -340,6 +353,7 @@ describe("a payment the provider holds for the traveller's action", () => {
     expect((await webhook(waiting)).status).toBe(202);
     expect(await paymentIs(booking, traveller, 'requires_action')).toEqual({
       status: 'requires_action',
+      verified: false,
       amount: total,
       fee: 0,
       refunded: 0,
@@ -360,6 +374,7 @@ describe("a payment the provider holds for the traveller's action", () => {
     expect((await webhook(waiting)).status).toBe(202);
     expect((await readBooking(booking, traveller)).payment).toEqual({
       status: 'requires_action',
+      verified: false,
       amount: total,
       fee: 0,
       refunded: 0,
@@ -380,6 +395,7 @@ describe("a payment the provider holds for the traveller's action", () => {
     expect((await webhook(succeeded)).status).toBe(202);
     expect(await paymentIs(booking, traveller, 'paid')).toEqual({
       status: 'paid',
+      verified: true,
       amount: total,
       fee: 600,
       refunded: 0,

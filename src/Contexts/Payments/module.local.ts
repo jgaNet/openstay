@@ -19,11 +19,14 @@ import { RefundBookingCommandEvent } from '@Contexts/Payments/Application/Comman
 import { RefundBookingCommandHandler } from '@Contexts/Payments/Application/Commands/RefundBooking/RefundBookingCommandHandler';
 import { OpenPayoutAccountCommandEvent } from '@Contexts/Payments/Application/Commands/OpenPayoutAccount/OpenPayoutAccountCommandEvent';
 import { OpenPayoutAccountCommandHandler } from '@Contexts/Payments/Application/Commands/OpenPayoutAccount/OpenPayoutAccountCommandHandler';
+import { DeclarePaidDirectlyCommandEvent } from '@Contexts/Payments/Application/Commands/DeclarePaidDirectly/DeclarePaidDirectlyCommandEvent';
+import { DeclarePaidDirectlyCommandHandler } from '@Contexts/Payments/Application/Commands/DeclarePaidDirectly/DeclarePaidDirectlyCommandHandler';
 import { PayBookingCommandEvent } from '@Contexts/Payments/Application/Commands/PayBooking/PayBookingCommandEvent';
 import { PayBookingCommandHandler } from '@Contexts/Payments/Application/Commands/PayBooking/PayBookingCommandHandler';
 import { MarkBookingCancelledHandler } from '@Contexts/Payments/Application/Events/MarkBookingCancelledHandler';
 import { MarkBookingLapsedHandler } from '@Contexts/Payments/Application/Events/MarkBookingLapsedHandler';
 import { OpenPaymentDueHandler } from '@Contexts/Payments/Application/Events/OpenPaymentDueHandler';
+import { PublishBookingDeclaredPaidHandler } from '@Contexts/Payments/Application/Events/PublishBookingDeclaredPaidHandler';
 import { PublishBookingPaidHandler } from '@Contexts/Payments/Application/Events/PublishBookingPaidHandler';
 import { GetBookingRefundsQueryHandler } from '@Contexts/Payments/Application/Queries/GetBookingRefunds/GetBookingRefundsQueryHandler';
 import { GetMyPayoutsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyPayouts/GetMyPayoutsQueryHandler';
@@ -33,7 +36,7 @@ import { IPaymentProvider } from '@Contexts/Payments/Application/Ports/IPaymentP
 import { RecordBookingDatesHandler } from '@Contexts/Payments/Application/Events/RecordBookingDatesHandler';
 import { PayoutsSweep } from '@Contexts/Payments/Application/Sweeps/PayoutsSweep';
 import { RequestRefundsSweep } from '@Contexts/Payments/Application/Sweeps/RequestRefundsSweep';
-import { PaymentSucceededEvent } from '@Contexts/Payments/Domain/Payment/Events/PaymentEvents';
+import { PaymentDeclaredEvent, PaymentSucceededEvent } from '@Contexts/Payments/Domain/Payment/Events/PaymentEvents';
 import { AccountsHosts } from '@Contexts/Payments/Infrastructure/AccountsHosts';
 import { ListingsAsActors } from '@Contexts/Payments/Infrastructure/ListingsAsActors';
 import {
@@ -104,6 +107,10 @@ export function createPaymentsModule({
         event: RefundBookingCommandEvent,
         handlers: [new RefundBookingCommandHandler(paymentStatuses, listingActors)],
       },
+      {
+        event: DeclarePaidDirectlyCommandEvent,
+        handlers: [new DeclarePaidDirectlyCommandHandler(paymentStatuses, listingActors)],
+      },
     ],
     // A booking confirmed at once, or accepted by its host, owes its total from its traveller (ADR 32). A booking that lapsed takes no
     // payment, and a payment that comes in for it is refunded (ADR 34). A booking cancelled takes none either, and refunds what its
@@ -119,7 +126,11 @@ export function createPaymentsModule({
       },
     ],
     // A payment the provider confirmed tells Booking the booking is paid, in the same transaction's outbox (ADR 32).
-    domainEvents: [{ event: PaymentSucceededEvent, handlers: [new PublishBookingPaidHandler()] }],
+    // A host's declaration tells Booking the booking is paid for its lapse, and never that the money is verified (feature 36).
+    domainEvents: [
+      { event: PaymentSucceededEvent, handlers: [new PublishBookingPaidHandler()] },
+      { event: PaymentDeclaredEvent, handlers: [new PublishBookingDeclaredPaidHandler()] },
+    ],
     queries: [
       new GetPayoutAccountQueryHandler(accounts),
       new GetBookingRefundsQueryHandler(paymentStatuses, listingActors),

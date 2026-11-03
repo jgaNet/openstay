@@ -7,3 +7,6 @@ export interface BookingPaidPayload {
 
 /** The provider confirmed the payment of a booking's total: the booking is paid, and its status does not change (ADR 32). */
 export class BookingPaidIntegrationEvent extends IntegrationEvent<BookingPaidPayload> {}
+
+/** The host declared the booking's total paid directly (feature 36): Booking stops its lapse, as for a paid booking. It is not a verified payment. */
+export class BookingDeclaredPaidIntegrationEvent extends IntegrationEvent<BookingPaidPayload> {}

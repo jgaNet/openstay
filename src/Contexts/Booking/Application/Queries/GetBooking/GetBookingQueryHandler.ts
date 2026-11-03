@@ -67,6 +67,7 @@ export class GetBookingQueryHandler extends QueryHandler<IBookingQueries, string
 function paymentShown(payment: BookingPaymentStatus, dueBy: string | undefined): BookingPayment {
   const shown: BookingPayment = {
     status: payment.status,
+    verified: payment.verified,
     amount: payment.amount,
     fee: payment.fee,
     refunded: payment.refunded,

@@ -36,6 +36,7 @@ import { GetMyHoldsQueryHandler } from '@Contexts/Booking/Application/Queries/Ge
 import { GetMyQuotesQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyQuotes/GetMyQuotesQueryHandler';
 import { GetQuoteQueryHandler } from '@Contexts/Booking/Application/Queries/GetQuote/GetQuoteQueryHandler';
 import { SearchListingsQueryHandler } from '@Contexts/Booking/Application/Queries/SearchListings/SearchListingsQueryHandler';
+import { MarkBookingDeclaredPaidHandler } from '@Contexts/Booking/Application/Events/MarkBookingDeclaredPaidHandler';
 import { MarkBookingPaidHandler } from '@Contexts/Booking/Application/Events/MarkBookingPaidHandler';
 import { PublishBookingAcceptedHandler } from '@Contexts/Booking/Application/Events/PublishBookingAcceptedHandler';
 import { PublishBookingConfirmedHandler } from '@Contexts/Booking/Application/Events/PublishBookingConfirmedHandler';
@@ -64,7 +65,10 @@ import { SqliteCalendars } from '@Contexts/Booking/Infrastructure/SqliteCalendar
 import { SqliteHolds } from '@Contexts/Booking/Infrastructure/SqliteHolds';
 import { SqliteQuotes } from '@Contexts/Booking/Infrastructure/SqliteQuotes';
 import { publishedListings, termsOfListings } from '@Contexts/Listings/module.local';
-import { BookingPaidIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/PaymentIntegrationEvents';
+import {
+  BookingDeclaredPaidIntegrationEvent,
+  BookingPaidIntegrationEvent,
+} from '@SharedKernel/Application/IntegrationEvents/PaymentIntegrationEvents';
 import { paymentStatuses } from '@Contexts/Payments/module.local';
 
 const listingTerms = new ListingsAsTerms(publishedListings, termsOfListings);
@@ -195,7 +199,11 @@ export function createBookingModule({
       { event: BookingDatesChangedEvent, handlers: [new PublishBookingDatesChangedHandler()] },
     ],
     // Payments says a booking is paid: Booking keeps "paid" as its own fact, and nothing else changes (ADR 32).
-    integrationEvents: [{ event: BookingPaidIntegrationEvent, handlers: [new MarkBookingPaidHandler(bookings)] }],
+    // A host's declaration of a booking paid directly stops its lapse just the same (feature 36).
+    integrationEvents: [
+      { event: BookingPaidIntegrationEvent, handlers: [new MarkBookingPaidHandler(bookings)] },
+      { event: BookingDeclaredPaidIntegrationEvent, handlers: [new MarkBookingDeclaredPaidHandler(bookings)] },
+    ],
     queries: [
       new SearchListingsQueryHandler(listingTerms, calendars),
       new GetCalendarQueryHandler(listingTerms, calendars, collaborators),

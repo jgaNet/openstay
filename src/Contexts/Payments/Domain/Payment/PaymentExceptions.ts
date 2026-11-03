@@ -26,6 +26,16 @@ export class PaymentAlreadyStarted extends Exception {
   }
 }
 
+export class PaymentDeclaredDirectly extends Exception {
+  constructor() {
+    super({
+      service: 'Payments',
+      type: 'PaymentDeclaredDirectly',
+      message: 'The host declared the booking paid directly: it takes no payment through OpenStay',
+    });
+  }
+}
+
 export class InvalidProviderPayment extends Exception {
   constructor() {
     super({

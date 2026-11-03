@@ -3,7 +3,9 @@
  * paid and the action url while the traveller must act.
  */
 export interface PaymentStatusView {
-  status: 'due' | 'pending' | 'requires_action' | 'paid';
+  status: 'due' | 'pending' | 'requires_action' | 'paid' | 'declared';
+  /** Whether the provider said the payment succeeded: only a paid payment is verified; a declared one never is (feature 36). */
+  verified: boolean;
   amount: number;
   fee: number;
   actionUrl?: string;

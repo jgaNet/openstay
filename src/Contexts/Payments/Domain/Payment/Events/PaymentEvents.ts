@@ -39,6 +39,18 @@ export interface PaymentSucceededPayload {
 
 export class PaymentSucceededEvent extends DomainEvent<PaymentSucceededPayload> {}
 
+/**
+ * The host declared the booking's total paid directly (feature 36): the payment reads `declared`, and it is never verified. OpenStay
+ * holds no proof of the money, so no provider refund or payout follows from it.
+ */
+export interface PaymentDeclaredPayload {
+  bookingId: string;
+  amount: number;
+  by: string;
+}
+
+export class PaymentDeclaredEvent extends DomainEvent<PaymentDeclaredPayload> {}
+
 /** The provider said the payment failed: it is due again, and the traveller may pay with a new one. */
 export interface PaymentFailedPayload {
   bookingId: string;

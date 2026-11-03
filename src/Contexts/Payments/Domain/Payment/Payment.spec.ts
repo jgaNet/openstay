@@ -461,3 +461,67 @@ describe("A host's refund of a paid booking (ADR 36)", () => {
     expect(rebuilt.pullDomainEvents()).toHaveLength(0);
   });
 });
+
+describe('A payment declared paid directly by its host (feature 36)', () => {
+  it('reads declared, is never verified, and records that it was declared', () => {
+    const payment = owed();
+    payment.pullDomainEvents();
+
+    expect(payment.declareDirectly({ by: HOST }).isFailure()).toBe(false);
+
+    expect(payment.status).toBe(PaymentStatus.DECLARED);
+    expect(payment.pullDomainEvents()).toEqual([expect.objectContaining({ name: 'PaymentDeclaredEvent' })]);
+  });
+
+  it('is declared once: a second declaration is no change', () => {
+    const payment = owed();
+    payment.declareDirectly({ by: HOST });
+    payment.pullDomainEvents();
+
+    expect(payment.declareDirectly({ by: HOST }).isFailure()).toBe(false);
+    expect(payment.pullDomainEvents()).toHaveLength(0);
+  });
+
+  it('refuses a payment that is not due: paid, under way, lapsed or cancelled', () => {
+    const under = underWay(owed());
+    expect(under.declareDirectly({ by: HOST }).isFailure()).toBe(true);
+
+    const lapsed = owed();
+    lapsed.bookingLapsed();
+    expect(lapsed.declareDirectly({ by: HOST }).isFailure()).toBe(true);
+
+    const cancelled = owed();
+    cancelled.bookingCancelled({ refundable: 0 });
+    expect(cancelled.declareDirectly({ by: HOST }).isFailure()).toBe(true);
+
+    const paid = underWay(owed());
+    paid.providerSucceeded({ providerPaymentId: 'pay_1', fee: 0 });
+    expect(paid.declareDirectly({ by: HOST }).isFailure()).toBe(true);
+    expect(paid.status).toBe(PaymentStatus.PAID);
+  });
+
+  it('is never paid by the provider: a word about its payment is no change, and it owes no refund when cancelled', () => {
+    const payment = owed();
+    payment.declareDirectly({ by: HOST });
+    payment.pullDomainEvents();
+
+    expect(
+      payment
+        .start({ providerPaymentId: 'pay_1', payUrl: 'u', providerStatus: 'requires_payment', amount: TOTAL })
+        .isFailure(),
+    ).toBe(true);
+    payment.bookingCancelled({ refundable: TOTAL });
+
+    expect(payment.status).toBe(PaymentStatus.DECLARED);
+    expect(payment.refunds).toHaveLength(0);
+    expect(payment.pullDomainEvents()).toHaveLength(0);
+  });
+
+  it('round-trips through storage with its declared status', () => {
+    const payment = owed();
+    payment.declareDirectly({ by: HOST });
+
+    const rebuilt = Payment.fromSnapshot(payment.toSnapshot());
+    expect(rebuilt.status).toBe(PaymentStatus.DECLARED);
+  });
+});

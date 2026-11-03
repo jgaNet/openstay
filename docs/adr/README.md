@@ -43,6 +43,7 @@ why, what it costs, and when to revisit it.
 | [36](0036-a-host-refunds-part-of-a-paid-booking-and-the-listing-says-who-may.md) | A host refunds part of a paid booking through the provider, never more than was paid; Listings says who may refund it, through a port Payments owns |
 | [38](0038-a-failed-payout-is-owed-again-and-never-paid-twice.md) | A payout the provider fails is `failed`, never paid, and the booking is owed a new payout at the next sweep: one live payout per booking, enforced by the table |
 | [39](0039-a-host-reads-a-ledger-of-the-money-of-their-bookings-written-by-the-provider-s-words.md) | A host reads a ledger of the money of their bookings, written by the provider's confirmed words in the transaction that applies them: charges, fees, refunds and payouts, by day, with the balance |
+| [40](0040-a-host-declares-a-booking-paid-directly-and-the-payment-never-reads-verified.md) | A host declares a booking paid directly: the payment reads `declared`, never verified, stops the lapse through Booking's paid fact, and owes no provider refund, payout or ledger line |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

@@ -95,6 +95,11 @@ export const bookingPaymentRoutes = function (
     controller.payBooking.bind(controller),
   );
   fastify.post(
+    '/bookings/:id/declare-paid',
+    { schema: { tags: ['payments'], params: BookingParamsSchema, response: OperationAcceptedSchema } },
+    controller.declarePaidDirectly.bind(controller),
+  );
+  fastify.post(
     '/bookings/:id/refunds',
     {
       schema: {

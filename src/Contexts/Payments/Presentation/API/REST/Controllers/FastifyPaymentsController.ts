@@ -7,6 +7,7 @@ import { ApplyProviderEventEventCommandEvent } from '@Contexts/Payments/Applicat
 import { ApplyPayoutEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyPayoutEvent/ApplyPayoutEventCommandEvent';
 import { ApplyPaymentEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyPaymentEvent/ApplyPaymentEventCommandEvent';
 import { OpenPayoutAccountCommandEvent } from '@Contexts/Payments/Application/Commands/OpenPayoutAccount/OpenPayoutAccountCommandEvent';
+import { DeclarePaidDirectlyCommandEvent } from '@Contexts/Payments/Application/Commands/DeclarePaidDirectly/DeclarePaidDirectlyCommandEvent';
 import { PayBookingCommandEvent } from '@Contexts/Payments/Application/Commands/PayBooking/PayBookingCommandEvent';
 import { RefundBookingCommandEvent } from '@Contexts/Payments/Application/Commands/RefundBooking/RefundBookingCommandEvent';
 import { GetBookingRefundsQueryHandler } from '@Contexts/Payments/Application/Queries/GetBookingRefunds/GetBookingRefundsQueryHandler';
@@ -29,6 +30,11 @@ export class FastifyPaymentsController {
   /** A traveller pays what their booking owes: accepted, and the provider's payment is the operation's answer (ADR 32). */
   async payBooking(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
     return this.accept(reply, PayBookingCommandEvent.set({ bookingId: req.params.id }), req);
+  }
+
+  /** A host declares a booking's total paid directly: accepted, and it reads `declared`, never verified (feature 36). */
+  async declarePaidDirectly(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    return this.accept(reply, DeclarePaidDirectlyCommandEvent.set({ bookingId: req.params.id }), req);
   }
 
   /** A host refunds part of a paid booking: accepted, and the refund's id is the operation's answer (ADR 36). */

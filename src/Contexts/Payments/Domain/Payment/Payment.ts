@@ -1,6 +1,7 @@
 import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 
 import {
+  PaymentDeclaredEvent,
   PaymentDueEvent,
   PaymentFailedEvent,
   PaymentRequiresActionEvent,
@@ -16,6 +17,7 @@ import {
   InvalidProviderPayment,
   InvalidProviderRefund,
   InvalidRefund,
+  PaymentAlreadyPaid,
   PaymentAlreadyStarted,
   PaymentBookingCancelled,
   PaymentBookingLapsed,
@@ -553,6 +555,24 @@ export class Payment extends AggregateRoot {
       amount: refund.amount,
       kind: refund.kind,
     };
+  }
+
+  /**
+   * The host declares the total paid directly, in cash or by a transfer they arranged (feature 36): the payment reads `declared`, and it
+   * is never verified. Only a payment still due may be declared: a paid one is refused, one under way is refused, and so is one for a
+   * booking that lapsed or was cancelled (ADR 34, ADR 35). Declared already is no change. Records PaymentDeclared.
+   */
+  declareDirectly({ by }: { by: string }): IResult<unknown> {
+    if (this.#status === PaymentStatus.DECLARED) return Result.ok();
+    if (this.#status === PaymentStatus.PAID) return Result.fail(new PaymentAlreadyPaid());
+    if (this.#status !== PaymentStatus.DUE) return Result.fail(new PaymentAlreadyStarted());
+    if (this.#bookingLapsed) return Result.fail(new PaymentBookingLapsed());
+    if (this.cancelled) return Result.fail(new PaymentBookingCancelled());
+    if (by.trim() === '') return Result.fail(new InvalidPayment());
+
+    this.#status = PaymentStatus.DECLARED;
+    this.record(PaymentDeclaredEvent.set({ bookingId: this.bookingId, amount: this.amount, by }));
+    return Result.ok();
   }
 
   /**
