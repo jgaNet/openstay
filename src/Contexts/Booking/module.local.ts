@@ -41,8 +41,11 @@ import { PublishBookingAcceptedHandler } from '@Contexts/Booking/Application/Eve
 import { PublishBookingConfirmedHandler } from '@Contexts/Booking/Application/Events/PublishBookingConfirmedHandler';
 import { PublishBookingRequestedHandler } from '@Contexts/Booking/Application/Events/PublishBookingRequestedHandler';
 import { ExpireBookingRequestsSweep } from '@Contexts/Booking/Application/Sweeps/ExpireBookingRequestsSweep';
+import { LapseUnpaidBookingsSweep } from '@Contexts/Booking/Application/Sweeps/LapseUnpaidBookingsSweep';
+import { PublishBookingLapsedHandler } from '@Contexts/Booking/Application/Events/PublishBookingLapsedHandler';
 import {
   BookingConfirmedEvent,
+  BookingLapsedEvent,
   BookingRequestAcceptedEvent,
   BookingRequestedEvent,
 } from '@Contexts/Booking/Domain/Booking/Events/BookingEvents';
@@ -80,6 +83,12 @@ const paymentStatus = new PaymentsForBookings(paymentStatuses);
 export const expireBookingRequests = new ExpireBookingRequestsSweep(bookings, calendars);
 
 /**
+ * The sweep that lapses the confirmed bookings nobody paid by their deadline (ADR 34). Like the one above, the composition root runs it on the
+ * jobs timer, and it is named here because it is the wiring's.
+ */
+export const lapseUnpaidBookings = new LapseUnpaidBookingsSweep(bookings, calendars);
+
+/**
  * The Booking context: the search, which asks Listings for the published listings through a port it owns (ListingTerms,
  * ADR 4) and keeps those its calendars allow; the calendar of each listing, which its host blocks and frees (ADR 5); the
  * quotes, which a traveller asks for and reads, asking Accounts whether the caller is a traveller through a port it owns
@@ -92,16 +101,19 @@ export const expireBookingRequests = new ExpireBookingRequestsSweep(bookings, ca
  * as far as its permission says, asking Accounts through the Collaborators port (ADR 28).
  *
  * The validity of a quote, the time a request waits and the time a hold runs are facts of the deployment, so the module is made by
- * the composition root, which reads `QUOTE_TTL_SECONDS`, `BOOKING_REQUEST_TTL_SECONDS` and `HOLD_TTL_SECONDS` and gives them here.
+ * the composition root, which reads `QUOTE_TTL_SECONDS`, `BOOKING_REQUEST_TTL_SECONDS`, `HOLD_TTL_SECONDS` and `PAYMENT_TTL_SECONDS` and
+ * gives them here. A confirmed booking is due to be paid `paymentTtlSeconds` after it is confirmed, and lapses if it is not (ADR 34).
  */
 export function createBookingModule({
   quoteTtlSeconds,
   requestTtlSeconds,
   holdTtlSeconds,
+  paymentTtlSeconds,
 }: {
   quoteTtlSeconds: number;
   requestTtlSeconds: number;
   holdTtlSeconds: number;
+  paymentTtlSeconds: number;
 }): Module {
   return new Module({
     name: 'Booking',
@@ -129,11 +141,23 @@ export function createBookingModule({
       },
       {
         event: BookStayCommandEvent,
-        handlers: [new BookStayCommandHandler(listingTerms, calendars, quotes, bookings, holds, requestTtlSeconds)],
+        handlers: [
+          new BookStayCommandHandler(
+            listingTerms,
+            calendars,
+            quotes,
+            bookings,
+            holds,
+            requestTtlSeconds,
+            paymentTtlSeconds,
+          ),
+        ],
       },
       {
         event: AcceptBookingRequestCommandEvent,
-        handlers: [new AcceptBookingRequestCommandHandler(bookings, calendars, listingTerms, collaborators)],
+        handlers: [
+          new AcceptBookingRequestCommandHandler(bookings, calendars, listingTerms, collaborators, paymentTtlSeconds),
+        ],
       },
       {
         event: DeclineBookingRequestCommandEvent,
@@ -162,6 +186,7 @@ export function createBookingModule({
       { event: BookingConfirmedEvent, handlers: [new PublishBookingConfirmedHandler()] },
       { event: BookingRequestedEvent, handlers: [new PublishBookingRequestedHandler()] },
       { event: BookingRequestAcceptedEvent, handlers: [new PublishBookingAcceptedHandler()] },
+      { event: BookingLapsedEvent, handlers: [new PublishBookingLapsedHandler()] },
     ],
     // Payments says a booking is paid: Booking keeps "paid" as its own fact, and nothing else changes (ADR 32).
     integrationEvents: [{ event: BookingPaidIntegrationEvent, handlers: [new MarkBookingPaidHandler(bookings)] }],

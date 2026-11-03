@@ -8,4 +8,6 @@ export interface BookingPayment {
   amount: number;
   fee: number;
   actionUrl?: string;
+  /** When the payment is due, ISO 8601: Booking's deadline for a confirmed booking, given with the payment (ADR 34). */
+  dueBy?: string;
 }

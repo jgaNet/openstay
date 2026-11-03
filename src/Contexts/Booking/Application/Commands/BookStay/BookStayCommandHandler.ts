@@ -32,6 +32,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     private bookings: IBookings,
     private holds: IHolds,
     private requestTtlSeconds: number,
+    private paymentTtlSeconds: number,
   ) {
     super();
   }
@@ -65,6 +66,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
         idempotencyKey,
       },
       requestTtlSeconds: this.requestTtlSeconds,
+      paymentTtlSeconds: this.paymentTtlSeconds,
     });
     if (booking.isFailure()) return booking;
 

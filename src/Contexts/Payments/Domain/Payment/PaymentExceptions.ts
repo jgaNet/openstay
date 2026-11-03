@@ -35,3 +35,29 @@ export class InvalidProviderPayment extends Exception {
     });
   }
 }
+
+export class PaymentBookingLapsed extends Exception {
+  constructor() {
+    super({
+      service: 'Payments',
+      type: 'PaymentBookingLapsed',
+      message: 'The booking lapsed: nobody paid it by its deadline, so it takes no payment now',
+    });
+  }
+}
+
+export class RefundNotOwed extends Exception {
+  constructor() {
+    super({ service: 'Payments', type: 'RefundNotOwed', message: 'No refund is owed for this payment' });
+  }
+}
+
+export class InvalidProviderRefund extends Exception {
+  constructor() {
+    super({
+      service: 'Payments',
+      type: 'InvalidProviderRefund',
+      message: 'The provider gave a refund that is not the one OpenStay asked for',
+    });
+  }
+}

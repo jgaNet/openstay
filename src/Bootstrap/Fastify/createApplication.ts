@@ -10,7 +10,7 @@ import { accountRoutes, organisationRoutes } from '@Contexts/Accounts/Presentati
 import { bearerAuthentication } from '@Contexts/Accounts/Presentation/API/REST/authenticate';
 import { localListingsModule } from '@Contexts/Listings/module.local';
 import { favouriteRoutes, listingRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes';
-import { createBookingModule, expireBookingRequests } from '@Contexts/Booking/module.local';
+import { createBookingModule, expireBookingRequests, lapseUnpaidBookings } from '@Contexts/Booking/module.local';
 import {
   bookingRoutes,
   holdRoutes,
@@ -20,7 +20,7 @@ import {
   searchRoutes,
 } from '@Contexts/Booking/Presentation/API/REST/Routes';
 import { createNoticeSender, createNotificationsModule } from '@Contexts/Notifications/module.local';
-import { createPaymentsModule } from '@Contexts/Payments/module.local';
+import { createPaymentsModule, createRequestRefundsSweep } from '@Contexts/Payments/module.local';
 import {
   bookingPaymentRoutes,
   payoutAccountRoutes,
@@ -52,6 +52,8 @@ export async function createApplication({
   quoteTtlSeconds = quoteTtlFromEnv(process.env.QUOTE_TTL_SECONDS),
   requestTtlSeconds = requestTtlFromEnv(process.env.BOOKING_REQUEST_TTL_SECONDS),
   holdTtlSeconds = holdTtlFromEnv(process.env.HOLD_TTL_SECONDS),
+  paymentTtlSeconds = paymentTtlFromEnv(process.env.PAYMENT_TTL_SECONDS),
+  jobsIntervalSeconds = jobsIntervalFromEnv(process.env.JOBS_INTERVAL_SECONDS),
   notifyUrl = urlFromEnv('NOTIFY_URL', process.env.NOTIFY_URL),
   paymentProviderUrl = urlFromEnv('PAYMENT_PROVIDER_URL', process.env.PAYMENT_PROVIDER_URL),
   paymentProviderKey = process.env.PAYMENT_PROVIDER_KEY ?? '',
@@ -64,13 +66,19 @@ export async function createApplication({
   quoteTtlSeconds?: number;
   requestTtlSeconds?: number;
   holdTtlSeconds?: number;
+  paymentTtlSeconds?: number;
+  jobsIntervalSeconds?: number;
   notifyUrl?: string;
   paymentProviderUrl?: string;
   paymentProviderKey?: string;
   paymentWebhookSecret?: string;
 } = {}): Promise<FastifyApplication> {
-  const bookingModule = createBookingModule({ quoteTtlSeconds, requestTtlSeconds, holdTtlSeconds });
+  const bookingModule = createBookingModule({ quoteTtlSeconds, requestTtlSeconds, holdTtlSeconds, paymentTtlSeconds });
   const paymentsModule = createPaymentsModule({ providerUrl: paymentProviderUrl, providerKey: paymentProviderKey });
+  const requestRefunds = createRequestRefundsSweep({
+    providerUrl: paymentProviderUrl,
+    providerKey: paymentProviderKey,
+  });
   const app = new FastifyApplication({
     logger,
     apiPrefix,
@@ -109,14 +117,32 @@ export async function createApplication({
   // runs in a transaction of its own and publishes through the outbox, as after a request.
   relayOutbox(new SqliteOutbox(SqliteDatabase.shared), app.getEventBus(), app.executionContext('startup'));
 
-  // Requests nobody decided expire on their own (ADR 8): a sweep runs every minute, in a context of its own. Its timer is not
+  // The work nobody asks for runs on one timer, every JOBS_INTERVAL_SECONDS (ADR 30): the requests nobody decided expire (ADR 8), the
+  // confirmed bookings nobody paid lapse (ADR 34), and the refunds owed are asked for again until the provider accepts them (ADR 34).
+  // Each sweep runs in a context of its own, one after the other; a tick still running is not overlapped by the next. The timer is not
   // kept alive by the process, so a stopped application does not hold it open.
-  const sweep = setInterval(() => {
-    expireBookingRequests.run(app.executionContext('expire-requests')).catch(error => {
-      logger.error('The sweep of the requests waiting for a decision failed', error);
+  const jobs: [string, () => Promise<unknown>][] = [
+    ['expire-requests', () => expireBookingRequests.run(app.executionContext('expire-requests'))],
+    ['lapse-unpaid-bookings', () => lapseUnpaidBookings.run(app.executionContext('lapse-unpaid-bookings'))],
+    ['request-refunds', () => requestRefunds.run(app.executionContext('request-refunds'))],
+  ];
+  let running = false;
+  const timer = setInterval(() => {
+    if (running) return;
+    running = true;
+    void (async () => {
+      for (const [name, sweep] of jobs) {
+        try {
+          await sweep();
+        } catch (error) {
+          logger.error(`The sweep ${name} failed`, error);
+        }
+      }
+    })().finally(() => {
+      running = false;
     });
-  }, REQUEST_SWEEP_MS);
-  sweep.unref();
+  }, jobsIntervalSeconds * 1000);
+  timer.unref();
 
   // While a notification service is configured, the notices owed to hosts are sent, and sent again until accepted (ADR 11). A run
   // that is still waiting on the service is not overlapped by the next tick, so one notice is never sent twice at once.
@@ -139,9 +165,6 @@ export async function createApplication({
   }
   return app;
 }
-
-/** How often the requests waiting for a decision are swept for those whose time is up: once a minute (ADR 8). */
-const REQUEST_SWEEP_MS = 60_000;
 
 /**
  * How often the notices owed are looked at for their next attempt, in milliseconds (ADR 11). A quarter second keeps a first retry
@@ -186,6 +209,32 @@ function holdTtlFromEnv(raw: string | undefined): number {
   const seconds = Number(raw);
   if (!Number.isSafeInteger(seconds) || seconds < 1) {
     throw new Error(`HOLD_TTL_SECONDS is a whole number of seconds, 1 or more: got "${raw}"`);
+  }
+  return seconds;
+}
+
+/**
+ * How long a confirmed booking has to be paid, in seconds (ADR 34): PAYMENT_TTL_SECONDS, 3600 when it is not set. A value that is not a
+ * whole number of seconds from 1 is a deployment error, refused at start rather than given to each booking.
+ */
+function paymentTtlFromEnv(raw: string | undefined): number {
+  if (raw === undefined || raw === '') return 3600;
+  const seconds = Number(raw);
+  if (!Number.isSafeInteger(seconds) || seconds < 1) {
+    throw new Error(`PAYMENT_TTL_SECONDS is a whole number of seconds, 1 or more: got "${raw}"`);
+  }
+  return seconds;
+}
+
+/**
+ * How often the work nobody asks for runs, in seconds (ADR 30): JOBS_INTERVAL_SECONDS, 60 when it is not set, so that a lapse, a payout
+ * or a retry is never more than a minute late by default. A value that is not a whole number of seconds from 1 is refused at start.
+ */
+function jobsIntervalFromEnv(raw: string | undefined): number {
+  if (raw === undefined || raw === '') return 60;
+  const seconds = Number(raw);
+  if (!Number.isSafeInteger(seconds) || seconds < 1) {
+    throw new Error(`JOBS_INTERVAL_SECONDS is a whole number of seconds, 1 or more: got "${raw}"`);
   }
   return seconds;
 }

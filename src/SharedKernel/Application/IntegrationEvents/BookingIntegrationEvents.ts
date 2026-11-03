@@ -25,5 +25,15 @@ export interface ConfirmedBookingPayload extends HostBookingPayload {
  */
 export class BookingConfirmedIntegrationEvent extends IntegrationEvent<ConfirmedBookingPayload> {}
 
+/**
+ * A confirmed booking nobody paid by its deadline lapsed, with nobody acting: its nights are free again (ADR 34). Payments hears of
+ * it, so that a payment that succeeds for the booking afterwards is refunded in full.
+ */
+export interface LapsedBookingPayload {
+  bookingId: string;
+}
+
+export class BookingLapsedIntegrationEvent extends IntegrationEvent<LapsedBookingPayload> {}
+
 /** A traveller asked to book a request listing: its host hears of a new request (ADR 11). */
 export class BookingRequestedIntegrationEvent extends IntegrationEvent<HostBookingPayload> {}

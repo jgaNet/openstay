@@ -37,6 +37,7 @@ why, what it costs, and when to revisit it.
 | [31](0031-a-host-opens-a-payout-account-with-the-provider-and-only-the-provider-enables-it.md) | A host opens a payout account with the provider, and only the provider enables it |
 | [32](0032-a-confirmed-booking-is-paid-through-the-provider-and-the-provider-says-so.md) | A confirmed booking is paid through the provider, and the provider says so |
 | [33](0033-a-payment-the-provider-holds-for-action-waits-at-its-action-url.md) | A payment the provider holds for the traveller's action waits at its action url, until the provider says it succeeded or failed |
+| [34](0034-an-unpaid-booking-lapses-and-a-payment-that-follows-is-refunded.md) | A confirmed booking nobody pays by its deadline lapses with nobody acting, and a payment that follows it is refunded, asked again until the provider accepts |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

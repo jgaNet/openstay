@@ -30,6 +30,7 @@ function confirmed(overrides: Partial<BookingSnapshot> = {}): Booking {
     cancellation: null,
     refundOwed: false,
     paid: false,
+    paymentDueBy: null,
     idempotencyKey: null,
     createdAt: '2026-11-01T00:00:00.000Z',
     version: 2,
@@ -124,7 +125,7 @@ describe('Booking history: the changes of its state, as they happened (ADR 10)',
 
   it('records an accepted request as confirmed by its host', () => {
     const waiting = confirmed({ status: 'requested', expiresAt: EXPIRES });
-    waiting.accept({ actorId: HOST, at: AT_5_DAYS });
+    waiting.accept({ actorId: HOST, paymentTtlSeconds: 3600, at: AT_5_DAYS });
 
     expect(waiting.pullStatusChanges()).toEqual([{ status: 'confirmed', by: HOST, at: AT_5_DAYS }]);
   });
@@ -208,6 +209,7 @@ describe('Booking conditions: every version the booking was under, and who broug
         idempotencyKey: null,
       },
       requestTtlSeconds: 3600,
+      paymentTtlSeconds: 3600,
       at: AT_5_DAYS,
     });
 
@@ -236,6 +238,7 @@ describe('Booking conditions: every version the booking was under, and who broug
         idempotencyKey: null,
       },
       requestTtlSeconds: 3600,
+      paymentTtlSeconds: 3600,
       at: AT_5_DAYS,
     });
 
@@ -280,5 +283,71 @@ describe('quoteValidAt: a quote is valid until its validUntil, booked or not (AD
     expect(quoteValidAt(quote, '2026-12-06T09:59:59.999Z')).toBe(true);
     expect(quoteValidAt(quote, '2026-12-06T10:00:00.000Z')).toBe(false);
     expect(quoteValidAt(quote, '2026-12-07T00:00:00.000Z')).toBe(false);
+  });
+});
+
+describe('Booking lapse: a confirmed booking nobody pays by its deadline lapses (ADR 34)', () => {
+  const DUE = '2026-12-05T11:00:00.000Z';
+  const BEFORE_DUE = '2026-12-05T10:59:59.000Z';
+  const AFTER_LAPSE = '2026-12-05T12:00:00.000Z';
+
+  it('is due to be paid a payment TTL after it is confirmed at once', () => {
+    const made = Booking.book({
+      request: {
+        travellerId: TRAVELLER,
+        quote: quoteFor({ validUntil: '2026-12-06T10:00:00.000Z' }),
+        listing: { hostId: HOST, published: true, requiresDecision: false },
+        idempotencyKey: null,
+      },
+      requestTtlSeconds: 3600,
+      paymentTtlSeconds: 3600,
+      at: AT_5_DAYS,
+    });
+
+    expect(made.data?.paymentDueBy).toBe(DUE);
+  });
+
+  it('lapses at its deadline, with nobody acting: its nights are its history says so by nobody, and BookingLapsed is recorded', () => {
+    const booking = confirmed({ paymentDueBy: DUE });
+
+    expect(booking.isLapseDue(BEFORE_DUE)).toBe(false);
+    expect(booking.lapse({ at: BEFORE_DUE }).isSuccess()).toBe(true);
+    expect(booking.status).toBe('confirmed');
+
+    expect(booking.isLapseDue(DUE)).toBe(true);
+    expect(booking.lapse({ at: DUE }).isSuccess()).toBe(true);
+    expect(booking.status).toBe('lapsed');
+    expect(booking.pullStatusChanges()).toEqual([{ status: 'lapsed', by: null, at: DUE }]);
+    expect(booking.pullDomainEvents()).toEqual([
+      expect.objectContaining({
+        name: 'BookingLapsedEvent',
+        payload: { bookingId: 'b-1', listingId: 'loft', travellerId: TRAVELLER, hostId: HOST },
+      }),
+    ]);
+  });
+
+  it('does not lapse a booking that is paid, nor one with no deadline', () => {
+    expect(confirmed({ paymentDueBy: DUE, paid: true }).isLapseDue(DUE)).toBe(false);
+    expect(confirmed({ paymentDueBy: null }).isLapseDue(DUE)).toBe(false);
+
+    const paid = confirmed({ paymentDueBy: DUE, paid: true });
+    paid.lapse({ at: DUE });
+    expect(paid.status).toBe('confirmed');
+    expect(paid.pullDomainEvents()).toEqual([]);
+  });
+
+  it('is no longer cancelled, and its status stays lapsed when it is paid late', () => {
+    const booking = confirmed({ paymentDueBy: DUE });
+    booking.lapse({ at: DUE });
+
+    expect(booking.cancel({ actorId: TRAVELLER, at: AFTER_LAPSE }).isFailure()).toBe(true);
+    expect(booking.markPaid().isSuccess()).toBe(true);
+    expect(booking.status).toBe('lapsed');
+    expect(booking.paid).toBe(true);
+  });
+
+  it('is a lapse of a confirmed booking only, and a lapsed one still shows its parties to each other (ADR 10)', () => {
+    expect(contactShared('lapsed')).toBe(true);
+    expect(confirmed({ status: 'requested', paymentDueBy: null }).isLapseDue(DUE)).toBe(false);
   });
 });

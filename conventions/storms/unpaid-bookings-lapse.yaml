@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: unpaid-bookings-lapse
 intent: A booking unpaid past its deadline lapses with nobody acting, and a late payment is refunded.
-done: false
+done: true
 hotSpots:
 - question: Whose rule?
   decision: 'Booking''s: it knows paid from BookingPaid, and a sweep (U5) lapses what is past dueBy, with the time as a parameter.'

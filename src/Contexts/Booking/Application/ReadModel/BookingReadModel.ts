@@ -21,6 +21,8 @@ export interface BookingReadModel {
   houseRules: HouseRules;
   status: BookingStatus;
   expiresAt: string | null;
+  /** When a confirmed booking's payment is due, ISO 8601: a booking unpaid past it lapses (ADR 34). Given once confirmed. */
+  paymentDueBy?: string;
   cancellation?: Cancellation;
   refund?: Refund;
   /** Given only to a booking that was confirmed, and to its other party: the email they signed up with (ADR 10). */

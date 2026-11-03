@@ -173,7 +173,12 @@ describe('the provider’s webhooks, as they come', () => {
       data: { id: paymentId, amount: total, reference: booking, status: 'succeeded', fee: 300 },
     });
     expect(succeeded.status).toBe('SUCCESS');
-    expect((await readBooking(booking, traveller)).payment).toEqual({ status: 'paid', amount: total, fee: 300 });
+    expect((await readBooking(booking, traveller)).payment).toEqual({
+      status: 'paid',
+      amount: total,
+      fee: 300,
+      dueBy: expect.any(String),
+    });
 
     const late = await deliver({
       id: 'evt_asthey_late_action',
@@ -188,7 +193,12 @@ describe('the provider’s webhooks, as they come', () => {
       },
     });
     expect(late.status).toBe('SUCCESS');
-    expect((await readBooking(booking, traveller)).payment).toEqual({ status: 'paid', amount: total, fee: 300 });
+    expect((await readBooking(booking, traveller)).payment).toEqual({
+      status: 'paid',
+      amount: total,
+      fee: 300,
+      dueBy: expect.any(String),
+    });
   });
 
   it('keeps a success final when a failure for the same payment arrives after it', async () => {
@@ -199,7 +209,12 @@ describe('the provider’s webhooks, as they come', () => {
       data: { id: paymentId, amount: total, reference: booking, status: 'failed', reason: 'declined' },
     });
     expect(late.status).toBe('SUCCESS');
-    expect((await readBooking(booking, traveller)).payment).toEqual({ status: 'paid', amount: total, fee: 300 });
+    expect((await readBooking(booking, traveller)).payment).toEqual({
+      status: 'paid',
+      amount: total,
+      fee: 300,
+      dueBy: expect.any(String),
+    });
     expect((await readBooking(booking, traveller)).status).toBe('confirmed');
   });
 
@@ -211,7 +226,12 @@ describe('the provider’s webhooks, as they come', () => {
       data: { id: paymentId, amount: total, reference: booking, status: 'succeeded', fee: 999 },
     });
     expect(replay.status).toBe('SUCCESS');
-    expect((await readBooking(booking, traveller)).payment).toEqual({ status: 'paid', amount: total, fee: 300 });
+    expect((await readBooking(booking, traveller)).payment).toEqual({
+      status: 'paid',
+      amount: total,
+      fee: 300,
+      dueBy: expect.any(String),
+    });
   });
 
   it('answers a valid webhook about a payment OpenStay does not know, and changes nothing', async () => {
@@ -231,7 +251,12 @@ describe('the provider’s webhooks, as they come', () => {
     });
     expect(unknownPayment.status).toBe('SUCCESS');
 
-    expect((await readBooking(booking, traveller)).payment).toEqual({ status: 'paid', amount: total, fee: 300 });
+    expect((await readBooking(booking, traveller)).payment).toEqual({
+      status: 'paid',
+      amount: total,
+      fee: 300,
+      dueBy: expect.any(String),
+    });
   });
 
   it('answers a webhook whose type OpenStay does not keep, and changes nothing', async () => {
@@ -242,7 +267,12 @@ describe('the provider’s webhooks, as they come', () => {
       data: { id: paymentId, amount: total, reference: booking },
     });
     expect(other.status).toBe('SUCCESS');
-    expect((await readBooking(booking, traveller)).payment).toEqual({ status: 'paid', amount: total, fee: 300 });
+    expect((await readBooking(booking, traveller)).payment).toEqual({
+      status: 'paid',
+      amount: total,
+      fee: 300,
+      dueBy: expect.any(String),
+    });
   });
 });
 
@@ -260,6 +290,11 @@ describe('a webhook that arrives before the payment it is about is under way', (
       data: { id: 'pay_aht_early', amount: total, reference: booking, status: 'failed', reason: 'declined' },
     });
     expect(early.status).toBe('SUCCESS');
-    expect((await readBooking(booking, traveller)).payment).toEqual({ status: 'due', amount: total, fee: 0 });
+    expect((await readBooking(booking, traveller)).payment).toEqual({
+      status: 'due',
+      amount: total,
+      fee: 0,
+      dueBy: expect.any(String),
+    });
   });
 });

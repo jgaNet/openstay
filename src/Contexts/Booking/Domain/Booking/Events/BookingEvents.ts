@@ -44,6 +44,12 @@ export class BookingRequestAcceptedEvent extends DomainEvent<BookingFactPayload 
  */
 export class BookingMarkedPaidEvent extends DomainEvent<BookingFactPayload> {}
 
+/**
+ * A confirmed booking nobody paid by its deadline lapsed, with nobody acting: its nights are free again, and its history says so
+ * (ADR 34). Payments hears of it, and refunds what a late payment brings in (ADR 34).
+ */
+export class BookingLapsedEvent extends DomainEvent<BookingFactPayload> {}
+
 /** The host declined a request: the booking is declined, and its nights are free again (ADR 8). */
 export class BookingDeclinedEvent extends DomainEvent<BookingFactPayload> {}
 

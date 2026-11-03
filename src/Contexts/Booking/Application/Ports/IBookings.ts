@@ -5,7 +5,8 @@ import { Booking } from '@Contexts/Booking/Domain/Booking/Booking';
 /**
  * The bookings as the write side needs them: whole aggregates, loaded at the version they were stored at and saved over it
  * (ADR 8). The port also answers the facts a booking's rule needs about the collection: which booking a traveller made with a
- * key, so that the same key answers it (ADR 7), and which requests have run out of time, for the sweep that expires them (ADR 8).
+ * key, so that the same key answers it (ADR 7), which requests have run out of time, for the sweep that expires them (ADR 8), and
+ * which confirmed bookings are unpaid past their deadline, for the sweep that lapses them (ADR 34).
  * Its reads for the screens are the read side's (IBookingQueries).
  */
 export interface IBookings {
@@ -20,4 +21,7 @@ export interface IBookings {
 
   /** The requests still waiting for their host whose time is up at `at`. */
   findRequestsDueBefore(at: string): Promise<Booking[]>;
+
+  /** The confirmed bookings nobody paid whose payment deadline is up at `at`, for the sweep that lapses them (ADR 34). */
+  findUnpaidDueBefore(at: string): Promise<Booking[]>;
 }

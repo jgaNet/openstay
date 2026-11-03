@@ -172,7 +172,7 @@ describe('paying a booking', () => {
 
     const payment = await paymentIs(booking, traveller, 'due');
     total = (await readBooking(booking, traveller)).total;
-    expect(payment).toEqual({ status: 'due', amount: total, fee: 0 });
+    expect(payment).toEqual({ status: 'due', amount: total, fee: 0, dueBy: expect.any(String) });
     expect((await readBooking(booking, traveller)).status).toBe('confirmed');
   });
 
@@ -186,7 +186,12 @@ describe('paying a booking', () => {
     expect(opened).toHaveLength(1);
     expect(opened[0]).toEqual({ amount: total, reference: booking, key: expect.stringMatching(/^payment:.+:1$/) });
 
-    expect(await paymentIs(booking, traveller, 'pending')).toEqual({ status: 'pending', amount: total, fee: 0 });
+    expect(await paymentIs(booking, traveller, 'pending')).toEqual({
+      status: 'pending',
+      amount: total,
+      fee: 0,
+      dueBy: expect.any(String),
+    });
   });
 
   it('keeps its dates while its payment is under way', async () => {
@@ -213,7 +218,12 @@ describe('paying a booking', () => {
       data: { id: 'pay_1', amount: total, reference: booking, status: 'failed', reason: 'declined' },
     });
     expect(failed.status).toBe(202);
-    expect(await paymentIs(booking, traveller, 'due')).toEqual({ status: 'due', amount: total, fee: 0 });
+    expect(await paymentIs(booking, traveller, 'due')).toEqual({
+      status: 'due',
+      amount: total,
+      fee: 0,
+      dueBy: expect.any(String),
+    });
 
     const second = await command('POST', `/bookings/${booking}/pay`, undefined, traveller);
     expect(second.result).toEqual({ paymentId: 'pay_2', payUrl: 'https://provider.test/pay/pay_2' });
@@ -225,12 +235,22 @@ describe('paying a booking', () => {
       data: { id: 'pay_2', amount: total, reference: booking, status: 'succeeded', fee: 480 },
     };
     expect((await webhook(succeeded)).status).toBe(202);
-    expect(await paymentIs(booking, traveller, 'paid')).toEqual({ status: 'paid', amount: total, fee: 480 });
+    expect(await paymentIs(booking, traveller, 'paid')).toEqual({
+      status: 'paid',
+      amount: total,
+      fee: 480,
+      dueBy: expect.any(String),
+    });
 
     // The booking's own status does not change, and a replayed webhook changes nothing.
     expect((await webhook(succeeded)).status).toBe(202);
     expect((await readBooking(booking, traveller)).status).toBe('confirmed');
-    expect((await readBooking(booking, traveller)).payment).toEqual({ status: 'paid', amount: total, fee: 480 });
+    expect((await readBooking(booking, traveller)).payment).toEqual({
+      status: 'paid',
+      amount: total,
+      fee: 480,
+      dueBy: expect.any(String),
+    });
   });
 
   it('is not paid twice, and keeps its dates once paid', async () => {
@@ -255,7 +275,12 @@ describe('paying a booking', () => {
       body: JSON.stringify(body),
     });
     expect(response.status).toBe(400);
-    expect((await readBooking(booking, traveller)).payment).toEqual({ status: 'paid', amount: total, fee: 480 });
+    expect((await readBooking(booking, traveller)).payment).toEqual({
+      status: 'paid',
+      amount: total,
+      fee: 480,
+      dueBy: expect.any(String),
+    });
   });
 
   it('owes nothing while a request waits for its host, and owes its total once accepted', async () => {
@@ -269,6 +294,7 @@ describe('paying a booking', () => {
       status: 'due',
       amount: (await readBooking(requested, traveller)).total,
       fee: 0,
+      dueBy: expect.any(String),
     });
   });
 });
@@ -310,6 +336,7 @@ describe("a payment the provider holds for the traveller's action", () => {
       status: 'requires_action',
       amount: total,
       fee: 0,
+      dueBy: expect.any(String),
       actionUrl: `${ACTION}/${paymentId}`,
     });
 
@@ -328,6 +355,7 @@ describe("a payment the provider holds for the traveller's action", () => {
       status: 'requires_action',
       amount: total,
       fee: 0,
+      dueBy: expect.any(String),
       actionUrl: `${ACTION}/${paymentId}`,
     });
   });
@@ -342,6 +370,11 @@ describe("a payment the provider holds for the traveller's action", () => {
       data: { id: paymentId, amount: total, reference: booking, status: 'succeeded', fee: 600 },
     };
     expect((await webhook(succeeded)).status).toBe(202);
-    expect(await paymentIs(booking, traveller, 'paid')).toEqual({ status: 'paid', amount: total, fee: 600 });
+    expect(await paymentIs(booking, traveller, 'paid')).toEqual({
+      status: 'paid',
+      amount: total,
+      fee: 600,
+      dueBy: expect.any(String),
+    });
   });
 });

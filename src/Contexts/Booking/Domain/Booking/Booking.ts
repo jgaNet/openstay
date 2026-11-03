@@ -6,6 +6,7 @@ import {
   BookingDatesChangedEvent,
   BookingDeclinedEvent,
   BookingFactPayload,
+  BookingLapsedEvent,
   BookingMarkedPaidEvent,
   BookingRequestAcceptedEvent,
   BookingRequestedEvent,
@@ -29,9 +30,10 @@ import { HouseRules, Quote, quoteValidAt, QuoteLine } from '@Contexts/Booking/Do
 /**
  * Where a booking is. `confirmed`: booked at once, or accepted by its host. `requested`: waiting for its host until its
  * `expiresAt`. `declined`: refused by its host. `expired`: nobody decided it in time (ADR 8). `cancelled`: a confirmed booking
- * its traveller or its host cancelled, once (ADR 9).
+ * its traveller or its host cancelled, once (ADR 9). `lapsed`: a confirmed booking its traveller did not pay by its deadline, which
+ * gave its nights back with nobody acting (ADR 34).
  */
-export type BookingStatus = 'requested' | 'confirmed' | 'declined' | 'expired' | 'cancelled';
+export type BookingStatus = 'requested' | 'confirmed' | 'declined' | 'expired' | 'cancelled' | 'lapsed';
 
 /** A step of a booking's history: a status it changed to, or `changed`, its dates moved by its traveller (ADR 23). */
 export type HistoryStatus = BookingStatus | 'changed';
@@ -70,6 +72,8 @@ export interface BookingSnapshot {
   refundOwed: boolean;
   /** The provider confirmed the payment of the booking's total (ADR 32). */
   paid: boolean;
+  /** When the payment of a confirmed booking is due: `PAYMENT_TTL_SECONDS` after it was confirmed (ADR 34); null while waiting or when unknown. */
+  paymentDueBy: string | null;
   idempotencyKey: string | null;
   createdAt: string;
   version: number;
@@ -130,7 +134,12 @@ export interface ConditionsVersion {
  * before. A request that is waiting, declined or expired never shows them; a cancelled booking, which was confirmed, still does (ADR 10).
  */
 export function contactShared(status: BookingStatus): boolean {
-  return status === 'confirmed' || status === 'cancelled';
+  return status === 'confirmed' || status === 'cancelled' || status === 'lapsed';
+}
+
+/** The instant `seconds` after `at`, as ISO 8601. */
+function after(at: string, seconds: number): string {
+  return new Date(Date.parse(at) + seconds * 1000).toISOString();
 }
 
 /**
@@ -165,6 +174,8 @@ export class Booking extends AggregateRoot {
   #refundOwed: boolean;
   /** Whether the provider confirmed the payment of the total: a fact of its own, not a status (ADR 32). */
   #paid: boolean;
+  /** When the payment of the booking is due, once it is confirmed (ADR 34). */
+  #paymentDueBy: string | null;
   /** The changes of state made since the booking was read, not yet kept by the store (ADR 10). */
   #changes: StatusChange[] = [];
   /** The versions of conditions made since the booking was read, not yet kept by the store (ADR 29). */
@@ -191,6 +202,7 @@ export class Booking extends AggregateRoot {
     this.#cancellation = state.cancellation;
     this.#refundOwed = state.refundOwed;
     this.#paid = state.paid;
+    this.#paymentDueBy = state.paymentDueBy;
   }
 
   /**
@@ -202,10 +214,13 @@ export class Booking extends AggregateRoot {
   static book({
     request,
     requestTtlSeconds,
+    paymentTtlSeconds,
     at = new Date().toISOString(),
   }: {
     request: BookingRequest;
     requestTtlSeconds: number;
+    /** How long a confirmed booking has to be paid, from its confirmation (ADR 34). */
+    paymentTtlSeconds: number;
     at?: string;
   }): IResult<Booking> {
     const { travellerId, quote, listing, idempotencyKey } = request;
@@ -235,6 +250,7 @@ export class Booking extends AggregateRoot {
       cancellation: null,
       refundOwed: false,
       paid: false,
+      paymentDueBy: waits ? null : after(at, paymentTtlSeconds),
       idempotencyKey,
       createdAt: at,
     });
@@ -288,6 +304,11 @@ export class Booking extends AggregateRoot {
   /** Whether the provider confirmed the payment of the total (ADR 32). */
   get paid(): boolean {
     return this.#paid;
+  }
+
+  /** When the payment of this confirmed booking is due, or null while it is waiting for its host, or was never confirmed (ADR 34). */
+  get paymentDueBy(): string | null {
+    return this.#paymentDueBy;
   }
 
   get expiresAt(): string | null {
@@ -380,14 +401,16 @@ export class Booking extends AggregateRoot {
     return Result.ok();
   }
 
-  /** The host accepts a request: the booking is confirmed and its nights are taken for good. */
+  /** The host accepts a request: the booking is confirmed, its nights are taken for good, and its payment is due (ADR 34). */
   accept({
     actorId,
     actsForHost = false,
+    paymentTtlSeconds,
     at = new Date().toISOString(),
   }: {
     actorId: string;
     actsForHost?: boolean;
+    paymentTtlSeconds: number;
     at?: string;
   }): IResult<unknown> {
     const decidable = this.decidable({ actorId, actsForHost, at });
@@ -395,14 +418,40 @@ export class Booking extends AggregateRoot {
 
     this.#status = 'confirmed';
     this.#expiresAt = null;
+    this.#paymentDueBy = after(at, paymentTtlSeconds);
     this.changeTo('confirmed', actorId, at);
     this.record(BookingRequestAcceptedEvent.set({ ...this.fact(), total: this.#total }));
     return Result.ok();
   }
 
   /**
+   * A confirmed booking nobody paid by its deadline lapses, at the moment the deadline passed (ADR 34): its nights are free again,
+   * and its history says so, by nobody. It is no longer cancelled, changed or paid. Records BookingLapsed. A booking whose deadline
+   * has not passed, or that is paid, is no change: the sweep asks, and the answer is the same at any time it is asked.
+   */
+  lapse({ at = new Date().toISOString() }: { at?: string } = {}): IResult<unknown> {
+    if (!this.isLapseDue(at)) return Result.ok();
+
+    const dueAt = this.#paymentDueBy as string;
+    this.#status = 'lapsed';
+    this.changeTo('lapsed', null, dueAt);
+    this.record(BookingLapsedEvent.set(this.fact()));
+    return Result.ok();
+  }
+
+  /** Whether the booking is confirmed, unpaid, and past its payment deadline at `at` (ADR 34). */
+  isLapseDue(at: string): boolean {
+    return (
+      this.#status === 'confirmed' &&
+      !this.#paid &&
+      this.#paymentDueBy !== null &&
+      Date.parse(at) >= Date.parse(this.#paymentDueBy)
+    );
+  }
+
+  /**
    * The provider confirmed the payment of the total: the booking is paid, once. Its status does not change, and a paid booking
-   * stays paid whatever is confirmed again (ADR 32).
+   * stays paid whatever is confirmed again (ADR 32). A booking that lapsed stays lapsed: its payment is refunded (ADR 34).
    */
   markPaid(): IResult<unknown> {
     if (this.#paid) return Result.ok();
@@ -487,6 +536,7 @@ export class Booking extends AggregateRoot {
       cancellation: this.cancellation,
       refundOwed: this.#refundOwed,
       paid: this.#paid,
+      paymentDueBy: this.#paymentDueBy,
       idempotencyKey: this.idempotencyKey,
       createdAt: this.createdAt,
       version: this.version,

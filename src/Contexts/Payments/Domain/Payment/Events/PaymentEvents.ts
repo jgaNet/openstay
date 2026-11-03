@@ -45,3 +45,12 @@ export interface PaymentFailedPayload {
 }
 
 export class PaymentFailedEvent extends DomainEvent<PaymentFailedPayload> {}
+
+/** A refund of the whole payment is owed: its booking lapsed and the payment came in, or was paid already (ADR 34). */
+export interface RefundOwedPayload {
+  bookingId: string;
+  paymentId: string;
+  amount: number;
+}
+
+export class RefundOwedEvent extends DomainEvent<RefundOwedPayload> {}

@@ -242,9 +242,11 @@ relationships:
     mechanism: integration-event
     why: >-
       A confirmed booking owes its total, a cancelled one is refunded what it says is refundable, a lapsed one
-      owes nothing more. Booking says so in its public words; Payments turns each into money through the
-      provider, which keeps an unreliable outside system out of the core's transactions (J4 session, U1, U2).
-      Carried by the code since ADR 32: a confirmed booking, or an accepted request, owes its total from its traveller.
+      owes nothing more, and a payment that comes in for it is refunded in full. Booking says so in its public
+      words; Payments turns each into money through the provider, which keeps an unreliable outside system out of
+      the core's transactions (J4 session, U1, U2, U5). Carried by the code since ADR 32: a confirmed booking, or an
+      accepted request, owes its total from its traveller. Carried by the code since ADR 34 for the lapse: BookingLapsed
+      says a confirmed booking nobody paid by its deadline lapsed, and Payments refunds what a late payment brings in.
   - upstream: Payments
     downstream: Booking
     patterns: [published-language, anti-corruption-layer]

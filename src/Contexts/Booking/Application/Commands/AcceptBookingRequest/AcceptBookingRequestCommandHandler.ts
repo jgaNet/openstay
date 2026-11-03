@@ -21,6 +21,7 @@ export class AcceptBookingRequestCommandHandler extends CommandHandler<AcceptBoo
     private calendars: IListingCalendars,
     private terms: IListingTerms,
     private collaborators: ICollaborators,
+    private paymentTtlSeconds: number,
   ) {
     super();
   }
@@ -38,7 +39,11 @@ export class AcceptBookingRequestCommandHandler extends CommandHandler<AcceptBoo
       return Result.fail(new NotFoundException('Booking', 'Booking not found'));
     }
 
-    const accepted = booking.accept({ actorId: who, actsForHost: permission === 'manager' });
+    const accepted = booking.accept({
+      actorId: who,
+      actsForHost: permission === 'manager',
+      paymentTtlSeconds: this.paymentTtlSeconds,
+    });
     if (accepted.isFailure()) return accepted;
 
     const calendar = await this.calendars.load(booking.listingId);

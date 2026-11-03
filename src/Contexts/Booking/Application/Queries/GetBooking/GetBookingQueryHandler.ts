@@ -39,10 +39,12 @@ export class GetBookingQueryHandler extends QueryHandler<IBookingQueries, string
       return Result.fail(new NotFoundException('Booking', 'Booking not found'));
     }
 
-    // The payment is Payments' word, and null for a request still waiting for its host (ADR 32).
+    // The payment is Payments' word, and null for a request still waiting for its host (ADR 32). Its deadline is Booking's own,
+    // given with it: the time a confirmed booking must be paid by, after which it lapses (ADR 34).
+    const payment = await this.payments.statusOf(booking.id);
     const shown = {
       ...bookingShownAt(booking, new Date().toISOString()),
-      payment: await this.payments.statusOf(booking.id),
+      payment: payment && booking.paymentDueBy ? { ...payment, dueBy: booking.paymentDueBy } : payment,
     };
     if (!contactShared(shown.status)) return Result.ok(shown);
 
