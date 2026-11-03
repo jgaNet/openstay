@@ -61,6 +61,8 @@ import { PostgresListingRepository } from '@Contexts/Listings/Infrastructure/Pos
 import { PostgresListingQueries } from '@Contexts/Listings/Infrastructure/Postgres/PostgresListingQueries';
 import { PostgresFavouritesRepository } from '@Contexts/Listings/Infrastructure/Postgres/PostgresFavouritesRepository';
 import { PostgresFavouriteQueries } from '@Contexts/Listings/Infrastructure/Postgres/PostgresFavouriteQueries';
+import { AccountClosedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/AccountsIntegrationEvents';
+import { AccountClosedIntegrationEventHandler } from '@Contexts/Listings/Application/Events/AccountClosedIntegrationEventHandler';
 import { AccountsHosts } from '@Contexts/Listings/Infrastructure/Accounts/AccountsHosts';
 import { AccountsCollaborators } from '@Contexts/Listings/Infrastructure/Accounts/AccountsCollaborators';
 import {
@@ -147,6 +149,10 @@ export const localListingsModule = new Module({
   ],
   domainEvents: [{ event: ListingMovedToOrganisationEvent, handlers: [new ListingMovedToOrganisationHandler()] }],
   integrationEvents: [
+    {
+      event: AccountClosedIntegrationEvent,
+      handlers: [new AccountClosedIntegrationEventHandler(listings, favourites)],
+    },
     {
       event: ExtraGuestFeeSetIntegrationEvent,
       handlers: [new ExtraGuestFeeSetIntegrationEventHandler(extraGuestFeeCopies)],

@@ -29,7 +29,8 @@ export class SignInCommandHandler extends CommandHandler<SignInCommandEvent> {
     if (email.isFailure()) return refused();
 
     const account = await this.accounts.findByEmail(email.data);
-    if (!account) return refused();
+    // A closed account has no email and no password: it is refused as an unknown one (docs/adr/0051).
+    if (!account || account.passwordHash === undefined) return refused();
 
     if (!(await this.hasher.matches(event.payload.password, account.passwordHash))) return refused();
 

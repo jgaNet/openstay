@@ -11,6 +11,8 @@ import {
 
 import { EmailAlreadyUsed } from '@Contexts/Accounts/Domain/Account/AccountExceptions';
 import {
+  CloseAccountCommandEvent,
+  CloseAccountCommandHandler,
   SignInCommandEvent,
   SignInCommandHandler,
   SignUpCommandEvent,
@@ -62,6 +64,19 @@ export class AccountController {
     const result = await this.#module.getQuery(ExportMyDataQueryHandler).handle(undefined, req.executionContext);
 
     return result.isFailure() ? this.refuse(reply, result.error) : result.data;
+  }
+
+  /** The signed-in account closes itself: it answers 204 once closed, and is refused while a stay is to come (docs/adr/0051). */
+  async close(req: FastifyRequest, reply: FastifyReply) {
+    const result = await answerAtOnce(
+      this.#module.getCommand(CloseAccountCommandHandler),
+      CloseAccountCommandEvent.set({}),
+      req.executionContext,
+    );
+    if (result.isFailure()) return this.refuse(reply, result.error);
+
+    reply.code(204);
+    return undefined;
   }
 
   private refuse(reply: FastifyReply, error: Exception) {

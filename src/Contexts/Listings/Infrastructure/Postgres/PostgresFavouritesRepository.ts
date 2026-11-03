@@ -31,6 +31,20 @@ export class PostgresFavouritesRepository implements IFavouritesRepository {
     });
   }
 
+  async forget(travellerId: string): Promise<IResult<unknown>> {
+    try {
+      const row = (await this.db.writer.get('SELECT id FROM favourites WHERE traveller_id = ?', travellerId)) as
+        { id: string } | undefined;
+      if (!row) return Result.ok();
+
+      await this.db.writer.run('DELETE FROM favourite_entries WHERE favourites_id = ?', row.id);
+      await this.db.writer.run('DELETE FROM favourites WHERE id = ?', row.id);
+      return Result.ok();
+    } catch (error) {
+      return Result.fail(error);
+    }
+  }
+
   async save(favourites: Favourites): Promise<IResult<unknown>> {
     const snapshot = favourites.toSnapshot();
     const { id, version, travellerId } = snapshot;

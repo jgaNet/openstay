@@ -58,3 +58,4 @@ it from this table and from wherever the rule is stated.
 | [48](0048-weekly-payouts.md) | Weekly payouts: the schedule is on the payout account, a payout may pay several bookings |
 | [49](0049-earnings-by-month.md) | Earnings by month: the statement's lines, summed per month of the year |
 | [50](0050-the-traveller-export.md) | The traveller export: Accounts asks each context through a port, and the composition root builds the adapters |
+| [51](0051-closing-an-account.md) | Closing an account: Accounts asks Booking whether a stay is to come, and forgets its own email and password |

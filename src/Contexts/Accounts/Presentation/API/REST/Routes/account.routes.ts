@@ -65,5 +65,16 @@ export const accountRoutes = function (
     accountController.exportMyData.bind(accountController),
   );
 
+  fastify.post(
+    '/accounts/me/close',
+    {
+      schema: {
+        tags: ['accounts'],
+        response: { 204: { type: 'null' } },
+      },
+    },
+    accountController.close.bind(accountController),
+  );
+
   done();
 };

@@ -46,9 +46,38 @@ describe('Account', () => {
     expect(rebuilt.pullDomainEvents()).toEqual([]);
   });
 
+  it('closes once: its email and password are forgotten, and the closing is recorded', () => {
+    const account = Account.create({
+      email: Email.create('leaves@example.test').data as Email,
+      passwordHash: 'hash',
+      roles: AccountRoles.create(['traveller']).data as AccountRoles,
+    });
+    account.pullDomainEvents();
+
+    const at = new Date('2030-01-02T03:04:05.000Z');
+    expect(account.close(at).isFailure()).toBe(false);
+
+    expect(account.closed).toBe(true);
+    expect(account.email).toBeUndefined();
+    expect(account.passwordHash).toBeUndefined();
+    expect(account.toSnapshot()).toEqual(
+      expect.objectContaining({ email: null, passwordHash: null, closedAt: at.toISOString() }),
+    );
+    expect(account.pullDomainEvents()).toEqual([expect.objectContaining({ payload: { accountId: account.id.value } })]);
+    expect(account.close().isFailure()).toBe(true);
+    expect(account.pullDomainEvents()).toEqual([]);
+  });
+
   it('throws on corrupted storage: that is a programming error, not a refusal', () => {
     expect(() =>
-      Account.fromSnapshot({ id: 'x', email: 'not-an-email', passwordHash: 'h', roles: ['traveller'], version: 1 }),
+      Account.fromSnapshot({
+        id: 'x',
+        email: 'not-an-email',
+        passwordHash: 'h',
+        roles: ['traveller'],
+        closedAt: null,
+        version: 1,
+      }),
     ).toThrow('corrupted');
   });
 });

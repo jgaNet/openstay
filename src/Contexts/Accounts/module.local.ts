@@ -23,6 +23,10 @@ import {
   GetOrganisationQueryHandler,
 } from '@Contexts/Accounts/Application/Queries';
 import { travellerBookings, travellerFavourites, travellerReceipts } from '@Bootstrap/Fastify/travellerExport';
+import { staysToCome } from '@Bootstrap/Fastify/accountsPorts';
+import { CloseAccountCommandEvent, CloseAccountCommandHandler } from '@Contexts/Accounts/Application/Commands';
+import { AccountClosedEvent } from '@Contexts/Accounts/Domain/Account/Events/AccountEvents';
+import { AccountClosedHandler } from '@Contexts/Accounts/Application/Events/AccountClosedHandler';
 import { ListingMovedToOrganisationIntegrationEventHandler } from '@Contexts/Accounts/Application/Events/ListingMovedToOrganisationIntegrationEventHandler';
 import { ListingMovedToOrganisationIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ListingsIntegrationEvents';
 import { PostgresOrganisationRepository } from '@Contexts/Accounts/Infrastructure/Postgres/PostgresOrganisationRepository';
@@ -71,7 +75,9 @@ export const localAccountsModule = new Module({
     },
     { event: AddMemberCommandEvent, handlers: [new AddMemberCommandHandler(organisations, accounts)] },
     { event: RemoveMemberCommandEvent, handlers: [new RemoveMemberCommandHandler(organisations)] },
+    { event: CloseAccountCommandEvent, handlers: [new CloseAccountCommandHandler(accounts, staysToCome)] },
   ],
+  domainEvents: [{ event: AccountClosedEvent, handlers: [new AccountClosedHandler()] }],
   queries: [
     new GetMyAccountQueryHandler(queries),
     new GetOrganisationQueryHandler(organisationQueries),

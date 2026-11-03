@@ -7,7 +7,14 @@ import { IAccountRepository } from '@Contexts/Accounts/Domain/Account/Ports/IAcc
 
 import { isUniqueViolation, type PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
-type AccountRow = { id: string; email: string; password_hash: string; roles: string; version: number };
+type AccountRow = {
+  id: string;
+  email: string | null;
+  password_hash: string | null;
+  roles: string;
+  closed_at: string | null;
+  version: number;
+};
 
 /** Accounts in the database. The version check is the write itself (UPDATE ... WHERE version = ?), so two writers cannot both win. */
 export class PostgresAccountRepository implements IAccountRepository {
@@ -25,25 +32,27 @@ export class PostgresAccountRepository implements IAccountRepository {
   }
 
   async save(account: Account): Promise<IResult<unknown>> {
-    const { id, email, passwordHash, roles, version } = account.toSnapshot();
+    const { id, email, passwordHash, roles, closedAt, version } = account.toSnapshot();
     try {
       if (version === 0) {
         await this.db.writer.run(
-          'INSERT INTO accounts (id, email, password_hash, roles, version) VALUES (?, ?, ?, ?, ?)',
+          'INSERT INTO accounts (id, email, password_hash, roles, closed_at, version) VALUES (?, ?, ?, ?, ?, ?)',
           id,
           email,
           passwordHash,
           JSON.stringify(roles),
+          closedAt,
           1,
         );
         return Result.ok();
       }
 
       const { changes } = await this.db.writer.run(
-        'UPDATE accounts SET email = ?, password_hash = ?, roles = ?, version = ? WHERE id = ? AND version = ?',
+        'UPDATE accounts SET email = ?, password_hash = ?, roles = ?, closed_at = ?, version = ? WHERE id = ? AND version = ?',
         email,
         passwordHash,
         JSON.stringify(roles),
+        closedAt,
         version + 1,
         id,
         version,
@@ -57,7 +66,8 @@ export class PostgresAccountRepository implements IAccountRepository {
     } catch (error) {
       // The database's own refusal, by the constraint it broke: an error from the driver is not an Error of this realm.
       if (isUniqueViolation(error) && (error as { constraint?: unknown }).constraint === 'accounts_email_key') {
-        return Result.fail(new EmailAlreadyUsed({ email }));
+        // Only a real email can break the unique constraint: a closed account's null email never does.
+        return Result.fail(new EmailAlreadyUsed({ email: email ?? '' }));
       }
       return Result.fail(error);
     }
@@ -69,6 +79,7 @@ export class PostgresAccountRepository implements IAccountRepository {
       email: row.email,
       passwordHash: row.password_hash,
       roles: JSON.parse(row.roles),
+      closedAt: row.closed_at,
       version: Number(row.version),
     });
   }

@@ -50,6 +50,19 @@ export class PostgresListingRepository implements IListingRepository {
     return row ? Listing.fromSnapshot(toSnapshot(row, await this.seasonsOf(id.value))) : undefined;
   }
 
+  async findByHost(hostId: string): Promise<Listing[]> {
+    const rows = (await this.db.writer.all(
+      "SELECT id FROM listings WHERE host_id = ? AND status <> 'archived' ORDER BY created_at, id",
+      hostId,
+    )) as { id: string }[];
+    const listings: Listing[] = [];
+    for (const row of rows) {
+      const listing = await this.findById(new Id(row.id));
+      if (listing) listings.push(listing);
+    }
+    return listings;
+  }
+
   /** The seasons of a listing, read in date order: its own rows, the listing's state and its seasons saved together. */
   private async seasonsOf(listingId: string): Promise<SeasonFields[]> {
     const rows = (await this.db.writer.all(

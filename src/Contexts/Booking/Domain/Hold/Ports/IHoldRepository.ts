@@ -11,6 +11,8 @@ import { Hold } from '@Contexts/Booking/Domain/Hold/Hold';
 export interface IHoldRepository {
   /** The hold with this id, or undefined when there is none. */
   findById(id: Id): Promise<Hold | undefined>;
+  /** The holds this traveller has running at `at`, soonest to end first: what closing the account releases. */
+  runningOf(travellerId: string, at: Date): Promise<Hold[]>;
   /** How many holds this traveller has running at `at`. */
   countRunningFor(travellerId: string, at: Date): Promise<number>;
   /** The holds this traveller has running at `at` on this listing that share a night with the stay, soonest to end first. */

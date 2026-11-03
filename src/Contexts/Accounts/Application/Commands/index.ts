@@ -8,3 +8,5 @@ export { AddMemberCommandEvent } from '@Contexts/Accounts/Application/Commands/A
 export { AddMemberCommandHandler } from '@Contexts/Accounts/Application/Commands/AddMember/AddMemberCommandHandler';
 export { RemoveMemberCommandEvent } from '@Contexts/Accounts/Application/Commands/RemoveMember/RemoveMemberCommandEvent';
 export { RemoveMemberCommandHandler } from '@Contexts/Accounts/Application/Commands/RemoveMember/RemoveMemberCommandHandler';
+export { CloseAccountCommandEvent } from '@Contexts/Accounts/Application/Commands/CloseAccount/CloseAccountCommandEvent';
+export { CloseAccountCommandHandler } from '@Contexts/Accounts/Application/Commands/CloseAccount/CloseAccountCommandHandler';

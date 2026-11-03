@@ -43,6 +43,18 @@ export class PostgresHoldRepository implements IHoldRepository {
     return Number(row.running);
   }
 
+  async runningOf(travellerId: string, at: Date): Promise<Hold[]> {
+    const rows = (await this.db.writer.all(
+      `SELECT ${COLUMNS} FROM holds
+         WHERE traveller_id = ? AND status = ? AND expires_at > ?
+         ORDER BY expires_at ASC, id ASC`,
+      travellerId,
+      HoldStatus.HELD,
+      at.toISOString(),
+    )) as HoldRow[];
+    return rows.map(row => Hold.fromSnapshot(toSnapshot(row)));
+  }
+
   async runningSharing(travellerId: string, listingId: string, stay: NightRange, at: Date): Promise<Hold[]> {
     // Two stays share a night when each starts before the other ends.
     const rows = (await this.db.writer.all(

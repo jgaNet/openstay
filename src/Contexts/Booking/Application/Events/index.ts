@@ -5,3 +5,4 @@ export { BookingRequestedHandler } from '@Contexts/Booking/Application/Events/Bo
 export { BookingRequestAcceptedHandler } from '@Contexts/Booking/Application/Events/BookingRequestAcceptedHandler';
 export { BookingDeclaredPaidIntegrationEventHandler } from '@Contexts/Booking/Application/Events/BookingDeclaredPaidIntegrationEventHandler';
 export { BookingPaidIntegrationEventHandler } from '@Contexts/Booking/Application/Events/BookingPaidIntegrationEventHandler';
+export { AccountClosedIntegrationEventHandler } from '@Contexts/Booking/Application/Events/AccountClosedIntegrationEventHandler';

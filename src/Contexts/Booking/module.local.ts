@@ -27,6 +27,7 @@ import {
   UnblockNightsCommandHandler,
 } from '@Contexts/Booking/Application/Commands';
 import {
+  AccountClosedIntegrationEventHandler,
   BookingCancelledHandler,
   BookingConfirmedHandler,
   BookingLapsedHandler,
@@ -68,6 +69,7 @@ import { PostgresListingCalendarQueries } from '@Contexts/Booking/Infrastructure
 import { PostgresListingCalendarRepository } from '@Contexts/Booking/Infrastructure/Postgres/PostgresListingCalendarRepository';
 import { PostgresHoldRepository } from '@Contexts/Booking/Infrastructure/Postgres/PostgresHoldRepository';
 import { PostgresHoldQueries } from '@Contexts/Booking/Infrastructure/Postgres/PostgresHoldQueries';
+import { AccountClosedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/AccountsIntegrationEvents';
 import { HoldLimit } from '@Contexts/Booking/Domain/Hold/HoldLimit';
 import { holdTtlSeconds } from '@Bootstrap/Fastify/holdTtl';
 import {
@@ -226,6 +228,10 @@ export const localBookingModule = new Module({
     { event: BookingRequestAcceptedEvent, handlers: [new BookingRequestAcceptedHandler()] },
   ],
   integrationEvents: [
+    {
+      event: AccountClosedIntegrationEvent,
+      handlers: [new AccountClosedIntegrationEventHandler(holds, calendars)],
+    },
     { event: BookingPaidIntegrationEvent, handlers: [new BookingPaidIntegrationEventHandler(bookings)] },
     {
       event: BookingDeclaredPaidIntegrationEvent,

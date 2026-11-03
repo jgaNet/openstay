@@ -312,18 +312,16 @@ relationships:
     downstream: Listings
     patterns: [published-language, anti-corruption-layer]
     mechanism: integration-event
-    planned: true
     why: >-
       A closed account's listings are archived and its favourites forgotten; Accounts says the account closed,
-      in its public words (feature 50).
+      in its public words (feature 50, docs/adr/0051-closing-an-account.md).
   - upstream: Accounts
     downstream: Booking
     patterns: [published-language, anti-corruption-layer]
     mechanism: integration-event
-    planned: true
     why: >-
       A closed account's holds are released and its contact never shown again; Accounts says the account closed
-      (feature 50).
+      (feature 50, docs/adr/0051-closing-an-account.md).
   - upstream: Accounts
     downstream: Pricing
     patterns: [customer-supplier, anti-corruption-layer]
