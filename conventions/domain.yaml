@@ -325,7 +325,9 @@ relationships:
     why: >-
       A traveller's export gathers their bookings, quotes and holds, and closing an account is refused while a stay is to come;
       Accounts asks Booking through a port it owns (TravellerBookings), answered by an adapter over Booking's read port, when the export
-      is made. Carried by the code since ADR 53 for the export (feature 49); closing an account (feature 50) follows the same port.
+      is made. Carried by the code since ADR 53 for the export (feature 49). Closing an account (feature 50) asks Booking whether a
+      stay is to come through a second port Accounts owns (StaysToCome), answered by an adapter over Booking's stay read port, at the
+      moment of the closing (ADR 54).
   - upstream: Listings
     downstream: Accounts
     patterns: [customer-supplier, anti-corruption-layer]
@@ -356,15 +358,14 @@ relationships:
     downstream: Listings
     patterns: [published-language, anti-corruption-layer]
     mechanism: integration-event
-    planned: true
     why: >-
       A closed account's listings are archived and its favourites forgotten; Accounts says the account closed,
-      in its public words (feature 50).
+      in its public words, AccountClosed in the shared kernel, and Listings reacts to it (feature 50, ADR 54).
   - upstream: Accounts
     downstream: Booking
     patterns: [published-language, anti-corruption-layer]
     mechanism: integration-event
-    planned: true
     why: >-
-      A closed account's holds are released and its contact never shown again; Accounts says the account closed
-      (feature 50).
+      A closed account's holds are released and its contact never shown again; Accounts says the account closed,
+      in AccountClosed, and Booking releases the account's holds in its own words (feature 50, ADR 54). Its contact is
+      no longer shown because the account's email is gone, which Booking reads through its contact port.

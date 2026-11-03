@@ -9,4 +9,6 @@ import { Listing } from '@Contexts/Listings/Domain/Listing/Listing';
 export interface IListings {
   load(id: string): Promise<Listing | null>;
   save(listing: Listing): Promise<IResult<unknown>>;
+  /** The listings a host is the host of that are not archived, to be archived when the host closes the account (feature 50, ADR 54). */
+  loadOfHost(hostId: string): Promise<Listing[]>;
 }

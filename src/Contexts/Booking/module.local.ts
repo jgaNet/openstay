@@ -59,6 +59,10 @@ import { AccountsContactDetails } from '@Contexts/Booking/Infrastructure/Account
 import { AccountsHosts } from '@Contexts/Booking/Infrastructure/AccountsHosts';
 import { AccountsTravellers } from '@Contexts/Booking/Infrastructure/AccountsTravellers';
 import { BookingRecordsOfTravellers } from '@Contexts/Booking/Infrastructure/BookingRecordsOfTravellers';
+import { BookingRecordsOfStays } from '@Contexts/Booking/Infrastructure/BookingRecordsOfStays';
+import { ReleaseHoldsOfClosedAccountHandler } from '@Contexts/Booking/Application/Events/ReleaseHoldsOfClosedAccountHandler';
+import { IStaysToComeRecords } from '@Contexts/Booking/Domain/Ports/IStaysToComeRecords';
+import { AccountClosedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
 import { ListingsAsTerms } from '@Contexts/Booking/Infrastructure/ListingsAsTerms';
 import { PaymentsForBookings } from '@Contexts/Booking/Infrastructure/PaymentsForBookings';
 import { PricingAsStayPrices } from '@Contexts/Booking/Infrastructure/PricingAsStayPrices';
@@ -87,6 +91,8 @@ const bookings = new PostgresBookings(PostgresDatabase.shared);
 const holds = new PostgresHolds(PostgresDatabase.shared);
 /** What Accounts' export reads of a traveller's bookings, quotes and holds, as Booking's read port (ADR 53). */
 export const bookingRecordsOfTravellers = new BookingRecordsOfTravellers(bookings, quotes, holds);
+/** What Accounts asks of an account's stays to come before it closes, as Booking's read port (feature 50, ADR 54). */
+export const staysToComeRecords: IStaysToComeRecords = new BookingRecordsOfStays(bookings);
 const travellers = new AccountsTravellers(accountRoles);
 const hosts = new AccountsHosts(accountRoles);
 const contactDetails = new AccountsContactDetails(accountContacts);
@@ -226,6 +232,8 @@ export function createBookingModule({
     integrationEvents: [
       { event: BookingPaidIntegrationEvent, handlers: [new MarkBookingPaidHandler(bookings)] },
       { event: BookingDeclaredPaidIntegrationEvent, handlers: [new MarkBookingDeclaredPaidHandler(bookings)] },
+      // A closed account's holds are released, and their nights free again (feature 50, ADR 54).
+      { event: AccountClosedIntegrationEvent, handlers: [new ReleaseHoldsOfClosedAccountHandler(holds, calendars)] },
     ],
     queries: [
       new SearchListingsQueryHandler(listingTerms, calendars),

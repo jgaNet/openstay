@@ -57,6 +57,7 @@ why, what it costs, and when to revisit it.
 | [51](0051-a-host-is-paid-once-a-week-in-one-payout-that-lists-its-bookings.md) | A host's schedule is kept on the payout account; a weekly payout pays several bookings in one payout with a reference of OpenStay's own, and each booking is a line |
 | [52](0052-a-host-reads-what-the-ledger-moved-each-month-of-a-year.md) | A host reads the charges, fees, refunds and payouts of their bookings each month of a year from the ledger, by the provider's time, with the sign the host reads |
 | [53](0053-a-traveller-exports-everything-held-about-them-through-accounts-ports.md) | A traveller exports everything OpenStay holds about them, assembled by Accounts through ports it owns over Booking, Listings and Payments' read ports |
+| [54](0054-closing-an-account-removes-it-and-the-contexts-holding-its-things-forget-them-through-accountclosed.md) | Closing an account removes it, refused while a stay is to come, and the contexts holding something of it forget it through AccountClosed |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

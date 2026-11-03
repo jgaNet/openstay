@@ -3,6 +3,7 @@ import { Email } from '@SharedKernel/Domain';
 
 import { AccountRoles } from '@Contexts/Accounts/Domain/AccountRoles';
 import { AccountRegisteredEvent } from '@Contexts/Accounts/Domain/Events/AccountRegisteredEvent';
+import { AccountClosedEvent } from '@Contexts/Accounts/Domain/Events/AccountClosedEvent';
 
 /** What the database holds of an account, as it was last written. */
 export interface AccountSnapshot {
@@ -44,6 +45,14 @@ export class Account extends AggregateRoot {
       AccountRegisteredEvent.set({ accountId: account._id.value, email: email.value, roles: roles.values }),
     );
     return Result.ok(account);
+  }
+
+  /**
+   * The account closes itself: records AccountClosed. The account's email and password go with it, when the repository removes the
+   * account at the version it was read at (ADR 54); a stay to come is refused before this, by the handler, and never here.
+   */
+  close(): void {
+    this.record(AccountClosedEvent.set({ accountId: this._id.value }));
   }
 
   /** Rebuilds an account from storage: records nothing, and corrupted storage is a programming error, not a refusal. */

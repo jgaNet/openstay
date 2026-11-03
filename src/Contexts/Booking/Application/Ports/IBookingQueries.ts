@@ -16,6 +16,9 @@ export interface IBookingQueries {
   /** The bookings a traveller made, the most recently made first. */
   findByTraveller(travellerId: string): Promise<BookingReadModel[]>;
 
+  /** The bookings a host is the host of, on any of their listings, the most recently made first. */
+  findByHost(hostId: string): Promise<BookingReadModel[]>;
+
   /** The bookings of a listing, the most recently made first. */
   findByListing(listingId: string): Promise<BookingReadModel[]>;
 

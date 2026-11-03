@@ -57,6 +57,8 @@ import { PricingAsLastMinute } from '@Contexts/Listings/Infrastructure/PricingAs
 import { extraGuestFees, lastMinuteDiscounts, nightlyPrices } from '@Contexts/Pricing/module.local';
 import { PostgresListings } from '@Contexts/Listings/Infrastructure/PostgresListings';
 import { PostgresFavourites } from '@Contexts/Listings/Infrastructure/PostgresFavourites';
+import { ForgetClosedAccountHandler } from '@Contexts/Listings/Application/Events/ForgetClosedAccountHandler';
+import { AccountClosedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
 import { IPublishedListings } from '@Contexts/Listings/Domain/Ports/IPublishedListings';
 import { ITermsOfListings } from '@Contexts/Listings/Domain/Ports/ITermsOfListings';
 import { IActorsOfListings } from '@Contexts/Listings/Domain/Ports/IActorsOfListings';
@@ -123,6 +125,13 @@ export const localListingsModule = new Module({
   ],
   domainEvents: [
     { event: ListingMovedToOrganisationEvent, handlers: [new PublishListingMovedToOrganisationHandler()] },
+  ],
+  // A closed account's listings are archived and its favourites forgotten (feature 50, ADR 54).
+  integrationEvents: [
+    {
+      event: AccountClosedIntegrationEvent,
+      handlers: [new ForgetClosedAccountHandler(listings, favourites)],
+    },
   ],
   queries: [
     new GetListingQueryHandler(listings, collaborators, extraGuests, lastMinute),

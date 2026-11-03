@@ -56,6 +56,11 @@ export class PostgresFavourites implements IFavourites, IFavouriteQueries, IFavo
     });
   }
 
+  async forget(travellerId: string): Promise<void> {
+    await this.database.query('DELETE FROM listings.favourites WHERE traveller_id = $1', [travellerId]);
+    await this.database.query('DELETE FROM listings.traveller_favourites WHERE traveller_id = $1', [travellerId]);
+  }
+
   async save(favourites: Favourites): Promise<IResult<unknown>> {
     const snapshot = favourites.toSnapshot();
 

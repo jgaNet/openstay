@@ -15,6 +15,7 @@ import { favouriteRoutes, listingRoutes } from '@Contexts/Listings/Presentation/
 import {
   bookingRecordsOfTravellers,
   createBookingModule,
+  staysToComeRecords,
   expireBookingRequests,
   lapseUnpaidBookings,
 } from '@Contexts/Booking/module.local';
@@ -98,6 +99,7 @@ export async function createApplication({
     travellerBookings: bookingRecordsOfTravellers,
     travellerFavourites: favouriteRecords,
     travellerReceipts: receiptRecords,
+    staysToCome: staysToComeRecords,
   });
   const pricingModule = createPricingModule({ actorsOfListings });
   const paymentsModule = createPaymentsModule({ providerUrl: paymentProviderUrl, providerKey: paymentProviderKey });

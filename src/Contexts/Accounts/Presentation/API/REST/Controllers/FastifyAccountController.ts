@@ -2,6 +2,7 @@ import { FastifyReply, FastifyRequest } from 'fastify';
 
 import { Module } from '@Architecture/Application';
 
+import { CloseAccountCommandEvent } from '@Contexts/Accounts/Application/Commands/CloseAccount/CloseAccountCommandEvent';
 import { SignUpCommandEvent, SignUpPayload } from '@Contexts/Accounts/Application/Commands/SignUp/SignUpCommandEvent';
 import { ExportMyDataQueryHandler } from '@Contexts/Accounts/Application/Queries/ExportMyData/ExportMyDataQueryHandler';
 import { GetMyAccountQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyAccount/GetMyAccountQueryHandler';
@@ -48,5 +49,11 @@ export class FastifyAccountController {
 
     if (result.isFailure()) return reply.code(404).send({ message: result.error.message });
     return result.data;
+  }
+
+  /** The signed-in account closes itself: a command, answered 202; it is refused while a stay is to come (feature 50). */
+  async closeMyAccount(req: FastifyRequest, reply: FastifyReply) {
+    const operation = req.executionContext.eventBus.publish(CloseAccountCommandEvent.set({}), req.executionContext);
+    return reply.code(202).send({ operationId: operation.id });
   }
 }

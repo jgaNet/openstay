@@ -9,4 +9,6 @@ import { Favourites } from '@Contexts/Listings/Domain/Favourites/Favourites';
 export interface IFavourites {
   load(travellerId: string): Promise<Favourites | null>;
   save(favourites: Favourites): Promise<IResult<unknown>>;
+  /** Deletes a traveller's favourites, all of them: when the account closes, nothing of it is kept (feature 50, ADR 54). */
+  forget(travellerId: string): Promise<void>;
 }

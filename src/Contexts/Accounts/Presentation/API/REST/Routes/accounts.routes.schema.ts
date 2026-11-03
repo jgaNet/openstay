@@ -220,3 +220,13 @@ export const ExportMyDataResSchema = {
   401: RefusedSchema,
   404: RefusedSchema,
 } as const;
+
+/** Closing an account is a command: accepted, and its outcome read at the operation (feature 50). */
+export const CloseMyAccountResSchema = {
+  202: {
+    description: 'Accepted: the outcome is read at GET /v1/operations/:operationId',
+    type: 'object',
+    required: ['operationId'],
+    properties: { operationId: { type: 'string', format: 'uuid' } },
+  },
+} as const;

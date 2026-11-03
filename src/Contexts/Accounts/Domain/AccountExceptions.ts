@@ -34,3 +34,13 @@ export class EmailAlreadyUsed extends Exception {
     });
   }
 }
+
+export class AccountHasStayToCome extends Exception {
+  constructor() {
+    super({
+      service: 'Accounts',
+      type: 'AccountHasStayToCome',
+      message: 'An account with a stay to come cannot be closed until it is over',
+    });
+  }
+}

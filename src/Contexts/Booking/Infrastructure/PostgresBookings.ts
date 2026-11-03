@@ -343,6 +343,14 @@ export class PostgresBookings implements IBookings, IBookingQueries {
     return rows.map(toReadModel);
   }
 
+  async findByHost(hostId: string): Promise<BookingReadModel[]> {
+    const { rows } = await this.database.query<BookingRow>(
+      `SELECT ${COLUMNS} FROM booking.bookings WHERE host_id = $1 ORDER BY seq DESC`,
+      [hostId],
+    );
+    return rows.map(toReadModel);
+  }
+
   async findByListing(listingId: string): Promise<BookingReadModel[]> {
     const { rows } = await this.database.query<BookingRow>(
       `SELECT ${COLUMNS} FROM booking.bookings WHERE listing_id = $1 ORDER BY seq DESC`,

@@ -1,3 +1,4 @@
+import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Domain';
 import { PostgresDatabase } from '@Architecture/Infrastructure/PostgreSQL/PostgresDatabase';
 import { Email } from '@SharedKernel/Domain';
 
@@ -38,6 +39,26 @@ export class PostgresAccounts implements IAccounts, IAccountQueries, IAccountRol
         account.version + 1,
       ],
     );
+  }
+
+  async load(id: string): Promise<Account | null> {
+    const { rows } = await this.database.query<AccountRow>('SELECT * FROM accounts.accounts WHERE id = $1', [id]);
+    return rows[0] ? Account.fromSnapshot(toSnapshot(rows[0])) : null;
+  }
+
+  /**
+   * A closed account leaves the table: its row, with its email and password hash, is deleted, so the email is free for a new account
+   * and nothing signs in to it (ADR 54). Saved over the version it was read at, as the other writes are.
+   */
+  async remove(account: Account): Promise<IResult<unknown>> {
+    const removed = await this.database.query('DELETE FROM accounts.accounts WHERE id = $1 AND version = $2', [
+      account._id.value,
+      account.version,
+    ]);
+    if (removed.rowCount === 0) {
+      return Result.fail(new ConcurrencyConflictException('Accounts', 'The account changed since it was read'));
+    }
+    return Result.ok();
   }
 
   async findByEmail(email: Email): Promise<Account | null> {

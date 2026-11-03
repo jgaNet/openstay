@@ -13,6 +13,11 @@ import { RemoveMemberCommandHandler } from '@Contexts/Accounts/Application/Comma
 import { GetMyAccountQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyAccount/GetMyAccountQueryHandler';
 import { ExportMyDataQueryHandler } from '@Contexts/Accounts/Application/Queries/ExportMyData/ExportMyDataQueryHandler';
 import { BookingAsTravellerBookings } from '@Contexts/Accounts/Infrastructure/BookingAsTravellerBookings';
+import { BookingAsStaysToCome } from '@Contexts/Accounts/Infrastructure/BookingAsStaysToCome';
+import { CloseAccountCommandEvent } from '@Contexts/Accounts/Application/Commands/CloseAccount/CloseAccountCommandEvent';
+import { CloseAccountCommandHandler } from '@Contexts/Accounts/Application/Commands/CloseAccount/CloseAccountCommandHandler';
+import { PublishAccountClosedHandler } from '@Contexts/Accounts/Application/Events/PublishAccountClosedHandler';
+import { AccountClosedEvent } from '@Contexts/Accounts/Domain/Events/AccountClosedEvent';
 import { ListingsAsTravellerFavourites } from '@Contexts/Accounts/Infrastructure/ListingsAsTravellerFavourites';
 import { PaymentsAsTravellerReceipts } from '@Contexts/Accounts/Infrastructure/PaymentsAsTravellerReceipts';
 import { SignInQueryHandler } from '@Contexts/Accounts/Application/Queries/SignIn/SignInQueryHandler';
@@ -65,10 +70,13 @@ export function createAccountsModule({
   travellerBookings,
   travellerFavourites,
   travellerReceipts,
+  staysToCome,
 }: {
   travellerBookings: ConstructorParameters<typeof BookingAsTravellerBookings>[0];
   travellerFavourites: ConstructorParameters<typeof ListingsAsTravellerFavourites>[0];
   travellerReceipts: ConstructorParameters<typeof PaymentsAsTravellerReceipts>[0];
+  /** Booking's read port for the stays an account has to come, which a closing is refused while (feature 50, ADR 54). */
+  staysToCome: ConstructorParameters<typeof BookingAsStaysToCome>[0];
 }): Module {
   return new Module({
     name: 'Accounts',
@@ -89,7 +97,12 @@ export function createAccountsModule({
         event: RemoveMemberCommandEvent,
         handlers: [new RemoveMemberCommandHandler(organisations)],
       },
+      {
+        event: CloseAccountCommandEvent,
+        handlers: [new CloseAccountCommandHandler(accounts, new BookingAsStaysToCome(staysToCome))],
+      },
     ],
+    domainEvents: [{ event: AccountClosedEvent, handlers: [new PublishAccountClosedHandler()] }],
     queries: [
       new GetMyAccountQueryHandler(accounts),
       new SignInQueryHandler(accounts, passwordHasher, sessionTokens),

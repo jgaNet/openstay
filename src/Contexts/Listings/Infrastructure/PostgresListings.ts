@@ -106,6 +106,14 @@ export class PostgresListings implements IListings, IListingQueries, IPublishedL
     );
   }
 
+  async loadOfHost(hostId: string): Promise<Listing[]> {
+    const { rows } = await this.database.query<ListingRow>(
+      `SELECT ${COLUMNS} FROM listings.listings WHERE host_id = $1 AND status <> 'archived' ORDER BY seq`,
+      [hostId],
+    );
+    return rows.map(row => Listing.fromSnapshot(toSnapshot(row)));
+  }
+
   async load(id: string): Promise<Listing | null> {
     const row = await this.row(id);
     return row ? Listing.fromSnapshot(toSnapshot(row)) : null;
