@@ -470,6 +470,15 @@ export const MIGRATIONS: readonly string[] = [
      DROP COLUMN provider_id;
    UPDATE payouts SET batch_id = id;
    CREATE INDEX payouts_by_batch ON payouts (batch_id);`,
+  // A closed account keeps no credentials: its email and password are gone, so it cannot sign in and its email is free for a new
+  // account. `closed_at` is when it closed. The account row stays, so its bookings, payments, refunds, payouts and receipts still
+  // name it by its id. A null email is never equal to another, so several closed accounts can coexist.
+  `ALTER TABLE accounts
+     ALTER COLUMN email DROP NOT NULL,
+     ALTER COLUMN password_hash DROP NOT NULL,
+     ADD COLUMN closed_at TEXT,
+     ADD CONSTRAINT closed_account_keeps_no_credentials
+       CHECK ((closed_at IS NULL) = (email IS NOT NULL AND password_hash IS NOT NULL));`,
 ];
 
 /**

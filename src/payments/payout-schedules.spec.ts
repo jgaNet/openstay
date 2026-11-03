@@ -332,6 +332,9 @@ describe('a host chooses to be paid each booking as it is due, or weekly in one 
       );
       await database.run('ALTER TABLE payouts DROP COLUMN batch_id');
       await database.run('DROP TABLE payout_batches');
+      await database.run(
+        'ALTER TABLE accounts DROP CONSTRAINT closed_account_keeps_no_credentials, DROP COLUMN closed_at, ALTER COLUMN email SET NOT NULL, ALTER COLUMN password_hash SET NOT NULL',
+      );
       await database.run('UPDATE schema_version SET version = ? WHERE id = 1', [scheduleVersion]);
     });
     await start();

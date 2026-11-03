@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import type { Database } from '../database';
+import { Database, inWriteTransaction } from '../database';
+import { releaseExpiredRequests } from '../bookings/expiry';
 import { HttpError } from '../http';
 import { requireObject, requireString } from '../fields';
 import { hashPassword, verifyPassword } from './password';
@@ -127,10 +128,13 @@ export class Accounts {
     return id;
   }
 
-  /** Signs in and returns a new token, or `undefined` when the email or password is wrong. */
+  /**
+   * Signs in and returns a new token, or `undefined` when the email or password is wrong. A closed account has no email or
+   * password any more, so it is refused the same way as an unknown email.
+   */
   async signIn({ email, password }: Credentials): Promise<string | undefined> {
     const row = await this.database.get<{ id: string; password_hash: string }>(
-      'SELECT id, password_hash FROM accounts WHERE email = ?',
+      'SELECT id, password_hash FROM accounts WHERE email = ? AND closed_at IS NULL',
       [normalizeEmail(email)],
     );
     if (!row) {
@@ -150,14 +154,58 @@ export class Accounts {
     return token;
   }
 
-  /** The account a token signs in to, or `undefined` for a token that proves nothing. */
+  /** The account a token signs in to, or `undefined` for a token that proves nothing, or one of a closed account. */
   async findByToken(token: string): Promise<Account | undefined> {
     const row = await this.database.get<AccountRow>(
       `SELECT a.id AS id, a.email AS email, a.roles AS roles
          FROM sessions s JOIN accounts a ON a.id = s.account_id
-        WHERE s.token_hash = ?`,
+        WHERE s.token_hash = ? AND a.closed_at IS NULL`,
       [hashToken(token)],
     );
     return row ? toAccount(row) : undefined;
+  }
+
+  /**
+   * Closes the account `actor` signs in to. Its email and password go, so it can no longer sign in and its email is free for a
+   * new account; its tokens end; its listings are archived; its holds, favourites and memberships of organisations go. Its
+   * bookings, payments, refunds, payouts and receipts stay, and name it by its id.
+   *
+   * It is refused with `409` while it has a stay to come: a booking confirmed or requested, as traveller, whose check-out is
+   * after today, or such a booking on a listing it hosts. A request whose time has run out is not such a booking. The check and
+   * the closing are one transaction, under the write lock, so no booking is made between them.
+   */
+  async close(actor: Account): Promise<void> {
+    await inWriteTransaction(this.database, async () => {
+      await releaseExpiredRequests(this.database);
+      const today = new Date().toISOString().slice(0, 10);
+      const stayToCome = await this.database.get(
+        `SELECT 1 FROM bookings
+          WHERE status IN ('requested', 'confirmed') AND check_out > ? AND (traveller_id = ? OR host_id = ?)
+          LIMIT 1`,
+        [today, actor.id, actor.id],
+      );
+      if (stayToCome !== undefined) {
+        throw new HttpError(409, 'cannot close the account: it has a stay to come');
+      }
+
+      await this.database.run('DELETE FROM sessions WHERE account_id = ?', [actor.id]);
+      await this.database.run('UPDATE listings SET status = ? WHERE host_id = ? AND status <> ?', [
+        'archived',
+        actor.id,
+        'archived',
+      ]);
+      // A hold's nights go before the hold, which they refer to.
+      await this.database.run('DELETE FROM held_nights WHERE hold_id IN (SELECT id FROM holds WHERE account_id = ?)', [
+        actor.id,
+      ]);
+      await this.database.run('DELETE FROM holds WHERE account_id = ?', [actor.id]);
+      await this.database.run('DELETE FROM favourites WHERE account_id = ?', [actor.id]);
+      // A closed account cannot act for an organisation, and a member without an email would have nothing to show.
+      await this.database.run('DELETE FROM organisation_members WHERE account_id = ?', [actor.id]);
+      await this.database.run('UPDATE accounts SET email = NULL, password_hash = NULL, closed_at = ? WHERE id = ?', [
+        now(),
+        actor.id,
+      ]);
+    });
   }
 }

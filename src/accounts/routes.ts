@@ -34,4 +34,11 @@ export function registerAccountRoutes(
     const account = await signedInAccount(accounts, request.headers.authorization, 'sign in to export your data');
     return reply.code(200).send(await travellerData.of(account));
   });
+
+  // The account closes itself: only the account signed in may close it.
+  server.post('/accounts/me/close', async (request, reply) => {
+    const account = await signedInAccount(accounts, request.headers.authorization, 'sign in to close your account');
+    await accounts.close(account);
+    return reply.code(200).send({ id: account.id });
+  });
 }

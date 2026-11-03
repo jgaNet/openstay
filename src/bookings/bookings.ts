@@ -68,7 +68,8 @@ export interface Booking {
   refund?: Refund;
   /**
    * The other party's email, for the one who reads the booking: the host's, for its traveller, and the traveller's, for
-   * its host. Only a booking that was confirmed has it, so a request that was declined or expired never shows it.
+   * its host. Only a booking that was confirmed has it, so a request that was declined or expired never shows it; nor does
+   * one whose other party has closed its account.
    */
   contact?: { email: string };
   /**
@@ -118,11 +119,12 @@ interface BookingRow {
   cancelled_by: CancelledBy | null;
   cancelled_at: string | null;
   refundable: number | null;
-  traveller_email: string;
-  host_email: string;
+  /** Null once that account is closed: its email is gone. */
+  traveller_email: string | null;
+  host_email: string | null;
 }
 
-/** Each booking with the emails of its two parties, which the contact of a confirmed booking shows. */
+/** Each booking with the emails of its two parties, which the contact of a confirmed booking shows, if they have one. */
 const BOOKING_ROWS = `SELECT b.*, traveller.email AS traveller_email, host.email AS host_email
    FROM bookings AS b
    JOIN accounts AS traveller ON traveller.id = b.traveller_id
@@ -130,7 +132,8 @@ const BOOKING_ROWS = `SELECT b.*, traveller.email AS traveller_email, host.email
 
 /**
  * The booking as it stands at `at` (an ISO time), read by `viewer`: a waiting request whose time has passed reads as
- * expired. A booking that was confirmed, and is confirmed, cancelled or lapsed, gives the viewer the other party's email.
+ * expired. A booking that was confirmed, and is confirmed, cancelled or lapsed, gives the viewer the other party's email,
+ * unless that account is closed: then it gives no contact at all.
  */
 async function toBooking(database: Database, row: BookingRow, at: string, viewer: Account): Promise<Booking> {
   const lapsed = row.status === 'requested' && row.expires_at !== null && row.expires_at <= at;
@@ -161,7 +164,7 @@ async function toBooking(database: Database, row: BookingRow, at: string, viewer
           refund: { amount: row.refundable!, status: await refundStatusOf(database, row.id) },
         }
       : {}),
-    ...(confirmed ? { contact: { email: counterpartEmail } } : {}),
+    ...(confirmed && counterpartEmail !== null ? { contact: { email: counterpartEmail } } : {}),
     payment: await bookingPaymentOf(database, row.id, status, row.total, owedBy),
   };
 }

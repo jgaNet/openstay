@@ -299,13 +299,16 @@ describe('receipts for the money that moves through the provider', () => {
     ).toBe(200);
 
     // A database as it was before receipts: the table is gone, and so is what the migrations after it added, so that they are
-    // applied again with it. The payouts go back to the columns they had, and each keeps its provider's id.
+    // applied again with it. Closing accounts is one of them. The payouts go back to the columns they had, and each keeps its provider's id.
     const receiptsVersion = MIGRATIONS.findIndex(migration => migration.includes('CREATE TABLE receipts'));
     await withConnection(testDatabase.url, async database => {
       await database.run('DROP TABLE receipts');
       await database.run('DROP TABLE payout_schedules');
       await database.run('ALTER TABLE payouts DROP COLUMN batch_id, ADD COLUMN provider_id TEXT UNIQUE');
       await database.run('DROP TABLE payout_batches');
+      await database.run(
+        'ALTER TABLE accounts DROP CONSTRAINT closed_account_keeps_no_credentials, DROP COLUMN closed_at, ALTER COLUMN email SET NOT NULL, ALTER COLUMN password_hash SET NOT NULL',
+      );
       await database.run('UPDATE schema_version SET version = ? WHERE id = 1', [receiptsVersion]);
     });
     await (await openDatabase(testDatabase.url)).close();
