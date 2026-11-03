@@ -20,6 +20,8 @@ import { Organisations } from './organisations/organisations';
 import { checkNotifyUrl, Notices } from './notices/notices';
 import { checkQuoteTtl, DEFAULT_QUOTE_TTL_SECONDS, Quotes } from './quotes/quotes';
 import { quoteRoutes } from './quotes/routes';
+import { PromotionCodes } from './quotes/promotion-codes';
+import { promotionCodeRoutes } from './quotes/promotion-code-routes';
 import { checkPaymentProviderUrl, PaymentProvider } from './payments/provider';
 import { PayoutAccounts } from './payments/payout-accounts';
 import { BookingPayments, checkPaymentTtl, DEFAULT_PAYMENT_TTL_SECONDS } from './payments/booking-payments';
@@ -121,6 +123,7 @@ export async function createApplication({
   const quotes = new Quotes(database, listings, quoteTtlSeconds);
   const notices = new Notices(database, notifyUrl);
   const bookings = new Bookings(database, listings, quotes, notices, bookingRequestTtlSeconds, paymentTtlSeconds);
+  const promotionCodes = new PromotionCodes(database, listings);
   const favourites = new Favourites(database, listings);
   const holds = new Holds(database, listings, holdTtlSeconds);
   const dashboard = new HostDashboard(database, bookings);
@@ -160,6 +163,7 @@ export async function createApplication({
       await routes.register(accountRoutes, { accounts });
       await routes.register(listingRoutes, { accounts, listings });
       await routes.register(quoteRoutes, { accounts, quotes });
+      await routes.register(promotionCodeRoutes, { accounts, promotionCodes });
       await routes.register(bookingRoutes, {
         accounts,
         listings,

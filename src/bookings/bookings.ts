@@ -7,6 +7,7 @@ import { Refusal } from '../errors';
 import { HouseRules } from '../listings/house-rules';
 import { Notice, Notices } from '../notices/notices';
 import { priceStay, Quotes, QuoteLine } from '../quotes/quotes';
+import { useUpPromotionCode } from '../quotes/promotion-codes';
 import { inTransaction } from '../transactions';
 import { Canceller, refundableOf } from './cancellation';
 import { expireHolds } from '../holds/expiry';
@@ -177,7 +178,8 @@ export class Bookings {
   /**
    * Books the stay of a quote the traveller asked for. Refused when the quote is someone else's (a 404, as for any
    * quote), no longer valid, for a listing that is not published, or when one of its nights is blocked, booked or
-   * requested. The booking is confirmed at once, or made a request when the listing is in `request` mode.
+   * requested. The booking is confirmed at once, or made a request when the listing is in `request` mode. A quote that
+   * applied a promotion code takes one use of it, and is refused (409) when the code has none left.
    *
    * With an `idempotencyKey`, a traveller who sends a key they already booked with gets that booking's id back and no
    * new booking is made. The check and the booking share one transaction, so two requests with the same key cannot
@@ -210,6 +212,11 @@ export class Bookings {
       // The traveller's own holds do not take their nights: a hold is for its traveller to book.
       if (await this.listings.hasUnavailableNight(listing.id, range, travellerId)) {
         throw new Refusal(409, 'one of the nights is no longer available');
+      }
+      // A quote that applied a promotion code takes one of its uses. With no use left the booking is refused, and so is a
+      // second booking that would take the last use: the use is taken in the same transaction as the booking.
+      if (quote.code !== null) {
+        await useUpPromotionCode(this.database, listing.id, quote.code);
       }
 
       const id = randomUUID();

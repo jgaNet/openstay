@@ -238,6 +238,20 @@ const SCHEMA = `
     house_rules TEXT NOT NULL DEFAULT '${DEFAULT_HOUSE_RULES_JSON}',
     seq BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
   );
+  ALTER TABLE quotes ADD COLUMN IF NOT EXISTS promotion_code TEXT;
+  -- A promotion code a host gives on a listing: a percentage off the nights of a quote that asks with it, for uses uses.
+  -- used counts the bookings made from quotes that applied it; a use is never given back, not even by a cancellation.
+  CREATE TABLE IF NOT EXISTS promotion_codes (
+    id TEXT PRIMARY KEY,
+    listing_id TEXT NOT NULL REFERENCES listings(id),
+    code TEXT NOT NULL,
+    percent INTEGER NOT NULL,
+    uses INTEGER NOT NULL,
+    used INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    seq BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE,
+    UNIQUE (listing_id, code)
+  );
   CREATE TABLE IF NOT EXISTS bookings (
     id TEXT PRIMARY KEY,
     quote_id TEXT NOT NULL REFERENCES quotes(id),

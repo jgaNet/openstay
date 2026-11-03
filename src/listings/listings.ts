@@ -804,6 +804,22 @@ export class Listings {
   }
 
   /**
+   * The listing, when the account may change it as its host or a manager of its organisation, and it is not archived. A
+   * listing the account cannot see is a 404; one it may see but not change is a 403.
+   */
+  async changeableBy(id: string, accountId: string): Promise<Listing> {
+    return this.changeable(id, accountId, 'manager');
+  }
+
+  /**
+   * The listing, when the account is its host or a manager of its organisation, archived or not: what is read rather than
+   * changed. A listing the account cannot see is a 404; one it may see but not as a host or a manager is a 403.
+   */
+  async managedBy(id: string, accountId: string): Promise<Listing> {
+    return this.allowed(id, accountId, 'manager');
+  }
+
+  /**
    * The listing, when the account may change it under `scope`. A listing the account cannot see is a 404; one it may see
    * but may not change is a 403.
    */

@@ -12,6 +12,7 @@ const quoteSchema = {
     checkIn: { type: 'string' },
     checkOut: { type: 'string' },
     guests: { type: 'integer' },
+    code: { type: 'string' },
   },
 } as const;
 

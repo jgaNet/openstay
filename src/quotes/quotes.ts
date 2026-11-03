@@ -7,6 +7,7 @@ import { inBookingWindow } from '../listings/booking-window';
 import { checkRange, NightRange } from '../listings/calendar';
 import { HouseRules } from '../listings/house-rules';
 import { CancellationPolicy, Listing, Listings } from '../listings/listings';
+import { PromotionDiscount, promotionOf } from './promotion-codes';
 
 /** Who a line of a quote is for: the host, an external body such as the city, or the platform. */
 export const LINE_RECIPIENTS = ['host', 'external', 'platform'] as const;
@@ -25,11 +26,14 @@ export interface QuoteInput {
   checkIn: string;
   checkOut: string;
   guests: number;
+  /** A promotion code of the listing, given by the traveller; see `Quotes.create`. */
+  code?: string;
 }
 
 /**
  * A quote as its traveller reads it. The lines, the total and the house rules (with the arrival and departure times)
- * are as they were when it was made.
+ * are as they were when it was made. `code` is the promotion code whose discount the quote applies, in capitals, or
+ * `null` when no code was given or the code's discount is not the one the quote gives.
  */
 export interface Quote {
   id: string;
@@ -43,6 +47,7 @@ export interface Quote {
   cancellationPolicy: CancellationPolicy;
   houseRules: HouseRules;
   validUntil: string;
+  code: string | null;
 }
 
 /** A quote as its traveller lists it: its stay and total, until when it is valid, and whether it still is. */
@@ -81,6 +86,7 @@ interface Row {
   cancellation_policy: CancellationPolicy;
   house_rules: string;
   valid_until: string;
+  promotion_code: string | null;
 }
 
 /** The shortest stay that gets the weekly discount, in nights. */
@@ -94,9 +100,17 @@ export const MONTHLY_DISCOUNT_NIGHTS = 28;
  * whose check-in is at most its `withinDays` days from today). Only the largest of them is given, as one line. The
  * discount applies to the nights only: it is their sum times the percentage, rounded down to the cent, and made negative.
  * A discount of 0 per cent is no discount, so no line. `daysAhead` is the days from today to the check-in.
+ * The promotion code's discount (see `promotionOf`), when the traveller gave one, is one more of the candidates, and the
+ * code is the one `code` answers: `null` when the line is another discount. Answers the line and that code.
  */
-function discountLine(listing: Listing, nights: number, nightsTotal: number, daysAhead: number): QuoteLine | undefined {
-  const applicable: { label: string; percent: number }[] = [];
+function discountLine(
+  listing: Listing,
+  nights: number,
+  nightsTotal: number,
+  daysAhead: number,
+  promotion?: PromotionDiscount,
+): { line: QuoteLine; code: string | null } | undefined {
+  const applicable: { label: string; percent: number; code?: string }[] = [];
   const monthly = nights >= MONTHLY_DISCOUNT_NIGHTS;
   if (monthly) {
     applicable.push({ label: 'Monthly discount', percent: listing.discounts.monthlyPercent });
@@ -106,9 +120,13 @@ function discountLine(listing: Listing, nights: number, nightsTotal: number, day
   if (listing.lastMinute && daysAhead <= listing.lastMinute.withinDays) {
     applicable.push({ label: 'Last-minute discount', percent: listing.lastMinute.percent });
   }
+  // The code's discount is listed last, so of two equal percentages the other discount is given, and not the code.
+  if (promotion) {
+    applicable.push({ label: 'Promotion code discount', percent: promotion.percent, code: promotion.code });
+  }
   // The nights are the same for each, so the largest percentage takes off the largest amount (rounding down never
-  // reverses that). Of two equal percentages the length discount, listed first, is given.
-  const largest = applicable.reduce<{ label: string; percent: number } | undefined>(
+  // reverses that). Of two equal percentages the one listed first is given.
+  const largest = applicable.reduce<{ label: string; percent: number; code?: string } | undefined>(
     (best, candidate) => (best === undefined || candidate.percent > best.percent ? candidate : best),
     undefined,
   );
@@ -116,9 +134,12 @@ function discountLine(listing: Listing, nights: number, nightsTotal: number, day
     return undefined;
   }
   return {
-    label: largest.label,
-    for: 'host',
-    amount: -Math.floor((nightsTotal * largest.percent) / 100),
+    line: {
+      label: largest.label,
+      for: 'host',
+      amount: -Math.floor((nightsTotal * largest.percent) / 100),
+    },
+    code: largest.code ?? null,
   };
 }
 
@@ -139,34 +160,41 @@ function extraGuestsLine(listing: Listing, guests: number, nights: number): Quot
  * The lines of a quote for a stay: the nights at their own prices (`nightPrices`, one per night, in cents), the discount
  * for a stay that gets one (see `discountLine`), the cleaning fee, the tourist tax (guests times nights times the tax), and
  * the platform's share, which is zero. The total is the sum of the lines. `daysAhead` is the days from today to check-in.
+ * `promotion` is the promotion code the traveller gave, if any; `code` answers the code whose discount is the line given,
+ * or `null`.
  */
 export function priceLines(
   listing: Listing,
   guests: number,
   nightPrices: number[],
   daysAhead: number,
-): { lines: QuoteLine[]; total: number } {
+  promotion?: PromotionDiscount,
+): { lines: QuoteLine[]; total: number; code: string | null } {
   const nights = nightPrices.length;
   const nightsTotal = nightPrices.reduce((sum, price) => sum + price, 0);
-  const discount = discountLine(listing, nights, nightsTotal, daysAhead);
+  const discount = discountLine(listing, nights, nightsTotal, daysAhead, promotion);
   const extra = extraGuestsLine(listing, guests, nights);
   const lines: QuoteLine[] = [
     { label: 'Nights', for: 'host', amount: nightsTotal },
-    ...(discount ? [discount] : []),
+    ...(discount ? [discount.line] : []),
     { label: 'Cleaning fee', for: 'host', amount: listing.cleaningFee },
     ...(extra ? [extra] : []),
     { label: 'Tourist tax', for: 'external', amount: guests * nights * listing.touristTax },
     { label: 'Platform share', for: 'platform', amount: 0 },
   ];
   const total = lines.reduce((sum, line) => sum + line.amount, 0);
-  return { lines, total };
+  return { lines, total, code: discount?.code ?? null };
 }
 
-/** A stay checked and priced: its nights, and its lines and total at the listing's terms of the time it was priced. */
+/**
+ * A stay checked and priced: its nights, and its lines and total at the listing's terms of the time it was priced. `code` is
+ * the promotion code whose discount the stay's line is, or `null`.
+ */
 export interface PricedStay {
   nights: number;
   lines: QuoteLine[];
   total: number;
+  code: string | null;
 }
 
 /**
@@ -177,6 +205,7 @@ export interface PricedStay {
  * one of its nights is blocked, booked, or held by someone other than `viewerId` (every hold, when there is no viewer).
  * The range must be checked already (see `checkRange`), and the listing published: the caller checks both. A booked night
  * is read from the database as it stands, so a booking changing its dates frees its own nights before it calls this.
+ * `promotion` is the promotion code's discount the traveller gave, already read (see `promotionOf`), if any.
  */
 export async function priceStay(
   listings: Listings,
@@ -184,6 +213,7 @@ export async function priceStay(
   range: NightRange,
   guests: number,
   viewerId?: string,
+  promotion?: PromotionDiscount,
 ): Promise<PricedStay> {
   if (!Number.isSafeInteger(guests) || guests < 1) {
     throw new Refusal(422, 'the guests are at least 1');
@@ -228,7 +258,7 @@ export async function priceStay(
     throw new Refusal(409, 'one of the nights cannot be booked');
   }
   const nightPrices = (await listings.nightPrices(listing, range)).map(night => night.nightlyPrice);
-  return { nights, ...priceLines(listing, guests, nightPrices, days) };
+  return { nights, ...priceLines(listing, guests, nightPrices, days, promotion) };
 }
 
 /**
@@ -246,6 +276,10 @@ export class Quotes {
    * Makes a quote for a traveller and answers its id. Refused when the listing is not published, the traveller
    * hosts it, or the stay is refused as `priceStay` refuses it. A listing the traveller may not see is a 404, as it is
    * elsewhere.
+   *
+   * A `code` the traveller gives must be a code of the listing with a use left (see `promotionOf`), or the quote is refused.
+   * Its discount is one more candidate for the listing's largest discount: the quote keeps the code only when that discount
+   * is the one it gives, otherwise its `code` is `null` and it gives the other discount as it would without a code.
    */
   async create(travellerId: string, input: QuoteInput): Promise<string> {
     const range = checkRange({ from: input.checkIn, to: input.checkOut }, 422);
@@ -256,14 +290,22 @@ export class Quotes {
     if (listing.hostId === travellerId) {
       throw new Refusal(403, 'the host of a listing cannot quote its own stay');
     }
-    const { nights, lines, total } = await priceStay(this.listings, listing, range, input.guests, travellerId);
+    const promotion = input.code === undefined ? undefined : await promotionOf(this.database, listing.id, input.code);
+    const { nights, lines, total, code } = await priceStay(
+      this.listings,
+      listing,
+      range,
+      input.guests,
+      travellerId,
+      promotion,
+    );
     const now = Date.now();
     const id = randomUUID();
     await this.database
       .prepare(
         `INSERT INTO quotes (id, traveller_id, listing_id, check_in, check_out, guests, nights, lines, total,
-                             cancellation_policy, house_rules, created_at, valid_until)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                             cancellation_policy, house_rules, created_at, valid_until, promotion_code)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -279,6 +321,7 @@ export class Quotes {
         JSON.stringify(listing.houseRules),
         new Date(now).toISOString(),
         new Date(now + this.ttlSeconds * 1000).toISOString(),
+        code,
       );
     return id;
   }
@@ -324,6 +367,7 @@ export class Quotes {
       cancellationPolicy: row.cancellation_policy,
       houseRules: JSON.parse(row.house_rules) as HouseRules,
       validUntil: row.valid_until,
+      code: row.promotion_code,
     };
   }
 }
