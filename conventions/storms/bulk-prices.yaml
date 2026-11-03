@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: bulk-prices
 intent: A host prices many nights at once, all or nothing.
-done: false
+done: true
 hotSpots:
 - question: Whose?
   decision: 'Pricing''s ListingPrices: one aggregate, one transaction.'
