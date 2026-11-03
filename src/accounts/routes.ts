@@ -20,7 +20,7 @@ export function registerAccountRoutes(server: FastifyInstance, accounts: Account
   });
 
   server.get('/accounts/me', async (request, reply) => {
-    const account = signedInAccount(accounts, request.headers.authorization, 'sign in to read your account');
+    const account = await signedInAccount(accounts, request.headers.authorization, 'sign in to read your account');
     return reply.code(200).send(account);
   });
 }

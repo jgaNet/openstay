@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../database';
 import type { Account } from '../accounts/accounts';
 import { dayOf, todayAsDay } from '../dates';
 import { requireNumber, requireObject, requireString } from '../fields';
@@ -140,10 +140,14 @@ export function checkStayTerms(listing: Listing, stay: StayDates & { guests: num
  * the listing's nightly price elsewhere. A stay that gets a discount (see `discountOf`) has it as a line of its own,
  * after the nights, and only the nights are discounted. The platform's line is always 0.
  */
-export function stayLines(listings: Listings, listing: Listing, stay: StayDates & { guests: number }): QuoteLine[] {
-  const nightsAmount = listings
-    .nightlyPricesOf(listing, { from: stay.checkIn, to: stay.checkOut, nights: stay.nights })
-    .reduce((sum, night) => sum + night.nightlyPrice, 0);
+export async function stayLines(
+  listings: Listings,
+  listing: Listing,
+  stay: StayDates & { guests: number },
+): Promise<QuoteLine[]> {
+  const nightsAmount = (
+    await listings.nightlyPricesOf(listing, { from: stay.checkIn, to: stay.checkOut, nights: stay.nights })
+  ).reduce((sum, night) => sum + night.nightlyPrice, 0);
   const discount = discountOf(listing.discounts, stay.nights, nightsAmount);
   return [
     { label: 'Nights', for: 'host', amount: nightsAmount },
@@ -202,7 +206,7 @@ export interface QuoteSummary {
 /** The quotes the application has given. Each is kept whole, so a later change to its listing does not reach it. */
 export class Quotes {
   constructor(
-    private readonly database: DatabaseSync,
+    private readonly database: Database,
     private readonly listings: Listings,
     private readonly ttlSeconds: number,
   ) {}
@@ -216,10 +220,10 @@ export class Quotes {
    * is `422`; a stay with a night blocked, booked, or held by someone else is `409`. The traveller's own holds do not
    * take their nights.
    */
-  create(actor: Account, body: unknown): string {
+  async create(actor: Account, body: unknown): Promise<string> {
     const today = todayAsDay();
     const request = parseQuoteRequest(body, today);
-    const listing = this.listings.findVisible(request.listingId, actor);
+    const listing = await this.listings.findVisible(request.listingId, actor);
     if (listing === undefined) {
       throw new HttpError(404, 'no such listing');
     }
@@ -228,25 +232,25 @@ export class Quotes {
     }
     checkStayTerms(listing, request, today);
     if (
-      this.listings.hasUnavailableNight(listing.id, request.checkIn, request.checkOut, { exceptHolderId: actor.id })
+      await this.listings.hasUnavailableNight(listing.id, request.checkIn, request.checkOut, {
+        exceptHolderId: actor.id,
+      })
     ) {
       throw new HttpError(409, 'one of the nights cannot be booked');
     }
 
-    const lines = stayLines(this.listings, listing, request);
+    const lines = await stayLines(this.listings, listing, request);
     const total = lines.reduce((sum, line) => sum + line.amount, 0);
     const createdAt = Date.now();
     const validUntil = new Date(createdAt + this.ttlSeconds * 1000).toISOString();
 
     const id = randomUUID();
-    this.database
-      .prepare(
-        `INSERT INTO quotes
-           (id, listing_id, viewer_id, check_in, check_out, guests, nights, lines_json, total,
-            cancellation_policy, house_rules_json, valid_until, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
+    await this.database.run(
+      `INSERT INTO quotes
+         (id, listing_id, viewer_id, check_in, check_out, guests, nights, lines_json, total,
+          cancellation_policy, house_rules_json, valid_until, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
         id,
         listing.id,
         actor.id,
@@ -260,7 +264,8 @@ export class Quotes {
         JSON.stringify(listing.houseRules),
         validUntil,
         new Date(createdAt).toISOString(),
-      );
+      ],
+    );
     return id;
   }
 
@@ -268,11 +273,12 @@ export class Quotes {
    * The quotes the account was given, the most recently given first. Each says whether it is still valid: it is, while its
    * `validUntil` has not passed, whether or not a booking was made on it. Only the traveller who asked sees them.
    */
-  listMine(actor: Account): QuoteSummary[] {
+  async listMine(actor: Account): Promise<QuoteSummary[]> {
     const at = Date.now();
-    const rows = this.database
-      .prepare('SELECT * FROM quotes WHERE viewer_id = ? ORDER BY created_at DESC, rowid DESC')
-      .all(actor.id) as unknown as QuoteRow[];
+    const rows = await this.database.all<QuoteRow>(
+      'SELECT * FROM quotes WHERE viewer_id = ? ORDER BY created_at DESC, seq DESC',
+      [actor.id],
+    );
     return rows.map(row => ({
       id: row.id,
       listingId: row.listing_id,
@@ -286,10 +292,11 @@ export class Quotes {
   }
 
   /** The quote as it was given. Only the traveller who asked for it may read it: anyone else is `404`. */
-  read(actor: Account, id: string): Quote {
-    const row = this.database
-      .prepare('SELECT * FROM quotes WHERE id = ? AND viewer_id = ?')
-      .get(id, actor.id) as unknown as QuoteRow | undefined;
+  async read(actor: Account, id: string): Promise<Quote> {
+    const row = await this.database.get<QuoteRow>('SELECT * FROM quotes WHERE id = ? AND viewer_id = ?', [
+      id,
+      actor.id,
+    ]);
     if (row === undefined) {
       throw new HttpError(404, 'no such quote');
     }

@@ -8,63 +8,63 @@ export function registerBookingRoutes(server: FastifyInstance, accounts: Account
     signedInAccount(accounts, authorization, message);
 
   server.post('/bookings', async (request, reply) => {
-    const actor = signIn(request.headers.authorization, 'sign in to book a stay');
+    const actor = await signIn(request.headers.authorization, 'sign in to book a stay');
     const key = idempotencyKeyFrom(request.headers['idempotency-key']);
-    const id = bookings.create(actor, request.body, key);
+    const id = await bookings.create(actor, request.body, key);
     return reply.code(201).send({ id });
   });
 
   server.post('/bookings/:id/accept', async (request, reply) => {
     const { id } = request.params as { id: string };
-    const actor = signIn(request.headers.authorization, 'sign in to accept a booking');
-    return reply.code(200).send(bookings.accept(actor, id));
+    const actor = await signIn(request.headers.authorization, 'sign in to accept a booking');
+    return reply.code(200).send(await bookings.accept(actor, id));
   });
 
   server.post('/bookings/:id/decline', async (request, reply) => {
     const { id } = request.params as { id: string };
-    const actor = signIn(request.headers.authorization, 'sign in to decline a booking');
-    return reply.code(200).send(bookings.decline(actor, id));
+    const actor = await signIn(request.headers.authorization, 'sign in to decline a booking');
+    return reply.code(200).send(await bookings.decline(actor, id));
   });
 
   server.post('/bookings/:id/cancel', async (request, reply) => {
     const { id } = request.params as { id: string };
-    const actor = signIn(request.headers.authorization, 'sign in to cancel a booking');
-    return reply.code(200).send(bookings.cancel(actor, id));
+    const actor = await signIn(request.headers.authorization, 'sign in to cancel a booking');
+    return reply.code(200).send(await bookings.cancel(actor, id));
   });
 
   server.post('/bookings/:id/change-dates', async (request, reply) => {
     const { id } = request.params as { id: string };
-    const actor = signIn(request.headers.authorization, 'sign in to change a booking’s dates');
-    return reply.code(200).send(bookings.changeDates(actor, id, request.body));
+    const actor = await signIn(request.headers.authorization, 'sign in to change a booking’s dates');
+    return reply.code(200).send(await bookings.changeDates(actor, id, request.body));
   });
 
   // Registered before `/bookings/:id`, so `mine` is never taken for an id.
   server.get('/bookings/mine', async (request, reply) => {
-    const actor = signIn(request.headers.authorization, 'sign in to see your bookings');
-    return reply.code(200).send(bookings.listMine(actor));
+    const actor = await signIn(request.headers.authorization, 'sign in to see your bookings');
+    return reply.code(200).send(await bookings.listMine(actor));
   });
 
   server.get('/bookings/:id', async (request, reply) => {
     const { id } = request.params as { id: string };
-    const actor = signIn(request.headers.authorization, 'sign in to read a booking');
-    return reply.code(200).send(bookings.read(actor, id));
+    const actor = await signIn(request.headers.authorization, 'sign in to read a booking');
+    return reply.code(200).send(await bookings.read(actor, id));
   });
 
   server.get('/bookings/:id/history', async (request, reply) => {
     const { id } = request.params as { id: string };
-    const actor = signIn(request.headers.authorization, 'sign in to read a booking’s history');
-    return reply.code(200).send(bookings.history(actor, id));
+    const actor = await signIn(request.headers.authorization, 'sign in to read a booking’s history');
+    return reply.code(200).send(await bookings.history(actor, id));
   });
 
   server.get('/bookings/:id/conditions', async (request, reply) => {
     const { id } = request.params as { id: string };
-    const actor = signIn(request.headers.authorization, 'sign in to read a booking’s conditions');
-    return reply.code(200).send(bookings.conditions(actor, id));
+    const actor = await signIn(request.headers.authorization, 'sign in to read a booking’s conditions');
+    return reply.code(200).send(await bookings.conditions(actor, id));
   });
 
   server.get('/listings/:id/bookings', async (request, reply) => {
     const { id } = request.params as { id: string };
-    const actor = signIn(request.headers.authorization, 'sign in to see a listing’s bookings');
-    return reply.code(200).send(bookings.listForListing(actor, id));
+    const actor = await signIn(request.headers.authorization, 'sign in to see a listing’s bookings');
+    return reply.code(200).send(await bookings.listForListing(actor, id));
   });
 }

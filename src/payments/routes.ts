@@ -22,22 +22,22 @@ export async function registerPaymentRoutes(
     signedInAccount(accounts, authorization, 'sign in to manage your payout account');
 
   server.post('/hosts/me/payout-account', async (request, reply) => {
-    const { account, created } = await payoutAccounts.open(signIn(request.headers.authorization));
+    const { account, created } = await payoutAccounts.open(await signIn(request.headers.authorization));
     return reply.code(created ? 201 : 200).send(account);
   });
 
   server.get('/hosts/me/payout-account', async (request, reply) => {
-    return reply.code(200).send(payoutAccounts.read(signIn(request.headers.authorization)));
+    return reply.code(200).send(await payoutAccounts.read(await signIn(request.headers.authorization)));
   });
 
   server.get('/hosts/me/payouts', async (request, reply) => {
-    const actor = signedInAccount(accounts, request.headers.authorization, 'sign in to see your payouts');
-    return reply.code(200).send(payouts.list(actor));
+    const actor = await signedInAccount(accounts, request.headers.authorization, 'sign in to see your payouts');
+    return reply.code(200).send(await payouts.list(actor));
   });
 
   server.post('/bookings/:id/pay', async (request, reply) => {
     const { id } = request.params as { id: string };
-    const actor = signedInAccount(accounts, request.headers.authorization, 'sign in to pay for a booking');
+    const actor = await signedInAccount(accounts, request.headers.authorization, 'sign in to pay for a booking');
     const { payment, created } = await bookingPayments.pay(actor, id);
     return reply
       .code(created ? 201 : 200)
@@ -46,21 +46,21 @@ export async function registerPaymentRoutes(
 
   server.post('/bookings/:id/declare-paid', async (request, reply) => {
     const { id } = request.params as { id: string };
-    const actor = signedInAccount(accounts, request.headers.authorization, 'sign in to declare a booking paid');
-    return reply.code(200).send(bookingPayments.declarePaid(actor, id));
+    const actor = await signedInAccount(accounts, request.headers.authorization, 'sign in to declare a booking paid');
+    return reply.code(200).send(await bookingPayments.declarePaid(actor, id));
   });
 
   server.post('/bookings/:id/refunds', async (request, reply) => {
     const { id } = request.params as { id: string };
-    const actor = signedInAccount(accounts, request.headers.authorization, 'sign in to refund a booking');
+    const actor = await signedInAccount(accounts, request.headers.authorization, 'sign in to refund a booking');
     const refundId = await refunds.refundByHost(actor, id, request.body);
     return reply.code(201).send({ id: refundId });
   });
 
   server.get('/bookings/:id/refunds', async (request, reply) => {
     const { id } = request.params as { id: string };
-    const actor = signedInAccount(accounts, request.headers.authorization, 'sign in to see a booking’s refunds');
-    return reply.code(200).send(refunds.listFor(actor, id));
+    const actor = await signedInAccount(accounts, request.headers.authorization, 'sign in to see a booking’s refunds');
+    return reply.code(200).send(await refunds.listFor(actor, id));
   });
 
   // The webhooks are read as the text they were sent as: the signature is over exactly those bytes, and only then parsed.
@@ -73,7 +73,7 @@ export async function registerPaymentRoutes(
       const body = (request.body as string | undefined) ?? '';
       verifyWebhookSignature(request.headers['provider-signature'] as string | undefined, body, webhookSecret);
       const event = parseProviderEvent(body);
-      webhookEvents.receive(event);
+      await webhookEvents.receive(event);
       return reply.code(200).send({ received: true });
     });
   });

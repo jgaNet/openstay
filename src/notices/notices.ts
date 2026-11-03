@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../database';
 
 /** What a notice tells its host: a booking made on an instant listing, or a request made on one that asks first. */
 export type NoticeKind = 'booking-confirmed' | 'booking-requested';
@@ -54,34 +54,39 @@ export class Notices {
   private readonly stopping = new AbortController();
 
   constructor(
-    private readonly database: DatabaseSync,
+    private readonly database: Database,
     /** The service's URL, or `undefined` when no service is configured. */
     private readonly url: string | undefined,
   ) {
-    this.wake();
+    // A failed read is not lost: the next wake, which the next booking makes, sends what is unaccepted.
+    this.wake().catch(() => undefined);
   }
 
   /**
    * Records the notice of a booking just made, in the transaction that makes it. A booking made on a listing that asks
    * first is `booking-requested`; one confirmed at once is `booking-confirmed`.
    */
-  record(bookingId: string, hostId: string, kind: NoticeKind, at: string): void {
+  async record(bookingId: string, hostId: string, kind: NoticeKind, at: string): Promise<void> {
     if (this.url === undefined) {
       return;
     }
-    this.database
-      .prepare('INSERT INTO notices (id, booking_id, kind, host_id, created_at) VALUES (?, ?, ?, ?, ?)')
-      .run(randomUUID(), bookingId, kind, hostId, at);
+    await this.database.run('INSERT INTO notices (id, booking_id, kind, host_id, created_at) VALUES (?, ?, ?, ?, ?)', [
+      randomUUID(),
+      bookingId,
+      kind,
+      hostId,
+      at,
+    ]);
   }
 
   /** Starts sending every notice not yet accepted that is not already being sent. Calling it again is harmless. */
-  wake(): void {
+  async wake(): Promise<void> {
     if (this.url === undefined || this.stopping.signal.aborted) {
       return;
     }
-    const unaccepted = this.database
-      .prepare('SELECT id, kind, host_id, booking_id FROM notices WHERE accepted_at IS NULL ORDER BY created_at, rowid')
-      .all() as { id: string; kind: NoticeKind; host_id: string; booking_id: string }[];
+    const unaccepted = await this.database.all<{ id: string; kind: NoticeKind; host_id: string; booking_id: string }>(
+      'SELECT id, kind, host_id, booking_id FROM notices WHERE accepted_at IS NULL ORDER BY created_at, seq',
+    );
     for (const row of unaccepted) {
       if (this.deliveries.has(row.id)) {
         continue;
@@ -109,9 +114,10 @@ export class Notices {
     let wait = FIRST_RETRY_MS;
     while (!this.stopping.signal.aborted) {
       if (await this.send(notice)) {
-        this.database
-          .prepare('UPDATE notices SET accepted_at = ? WHERE id = ? AND accepted_at IS NULL')
-          .run(new Date().toISOString(), notice.id);
+        await this.database.run('UPDATE notices SET accepted_at = ? WHERE id = ? AND accepted_at IS NULL', [
+          new Date().toISOString(),
+          notice.id,
+        ]);
         return;
       }
       if (!(await sleep(wait, this.stopping.signal))) {

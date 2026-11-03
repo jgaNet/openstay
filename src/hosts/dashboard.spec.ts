@@ -1,7 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { Application, createApplication } from '../app';
+import { newTestDatabase, TestDatabase } from '../test-database';
 
 interface Reply {
   status: number;
@@ -44,14 +42,12 @@ function byCheckInListingBooking(
 }
 
 describe("a host's dashboard", () => {
-  let folder: string;
-  let databasePath: string;
+  let testDatabase: TestDatabase;
   let app: Application | undefined;
   let running: Application[] = [];
 
-  beforeEach(() => {
-    folder = mkdtempSync(join(tmpdir(), 'openstay-dashboard-'));
-    databasePath = join(folder, 'openstay.db');
+  beforeEach(async () => {
+    testDatabase = await newTestDatabase();
   });
 
   afterEach(async () => {
@@ -60,12 +56,12 @@ describe("a host's dashboard", () => {
     }
     running = [];
     app = undefined;
-    rmSync(folder, { recursive: true, force: true });
+    await testDatabase.drop();
   });
 
   /** Starts an application on the shared file. The first one started is the one the tests call by default. */
   async function start(options: { bookingRequestTtlSeconds?: number } = {}): Promise<Application> {
-    const started = await createApplication({ databasePath, ...options });
+    const started = await createApplication({ databaseUrl: testDatabase.url, ...options });
     await started.start(0);
     running.push(started);
     app ??= started;

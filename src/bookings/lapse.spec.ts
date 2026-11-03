@@ -1,8 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { Application, createApplication } from '../app';
 import { jobsIntervalFromEnvironment } from '../jobs';
 import {
@@ -15,6 +11,8 @@ import {
   StandInProvider,
 } from '../payments/test-helpers';
 import { DEFAULT_PAYMENT_TTL_SECONDS, paymentTtlFromEnvironment } from './lapse';
+import type { Database } from '../database';
+import { newTestDatabase, TestDatabase, withConnection } from '../test-database';
 
 interface Reply {
   status: number;
@@ -36,14 +34,12 @@ const DAY_MS = 86_400_000;
 const daysFromToday = (days: number): string => new Date(Date.now() + days * DAY_MS).toISOString().slice(0, 10);
 
 describe('a booking that is not paid in time', () => {
-  let folder: string;
-  let databasePath: string;
+  let testDatabase: TestDatabase;
   let provider: StandInProvider;
   let app: Application | undefined;
 
   beforeEach(async () => {
-    folder = mkdtempSync(join(tmpdir(), 'openstay-lapse-'));
-    databasePath = join(folder, 'openstay.db');
+    testDatabase = await newTestDatabase();
     provider = new StandInProvider();
     await provider.listen();
   });
@@ -52,7 +48,7 @@ describe('a booking that is not paid in time', () => {
     await app?.stop();
     app = undefined;
     await provider.close();
-    rmSync(folder, { recursive: true, force: true });
+    await testDatabase.drop();
   });
 
   /** Starts the application on the test's database, with the stand-in provider. */
@@ -60,7 +56,7 @@ describe('a booking that is not paid in time', () => {
     options: { paymentTtlSeconds?: number; jobsIntervalSeconds?: number } = {},
   ): Promise<Application> {
     app = await createApplication({
-      databasePath,
+      databaseUrl: testDatabase.url,
       notifyUrl: '',
       paymentProviderUrl: provider.url,
       paymentProviderKey: PROVIDER_KEY,
@@ -72,25 +68,18 @@ describe('a booking that is not paid in time', () => {
   }
 
   /** Runs `work` on the database the application keeps, as a second connection to the same file. */
-  function withDatabase<T>(work: (database: DatabaseSync) => T): T {
-    const database = new DatabaseSync(databasePath);
-    try {
-      return work(database);
-    } finally {
-      database.close();
-    }
+  function withDatabase<T>(work: (database: Database) => Promise<T>): Promise<T> {
+    return withConnection(testDatabase.url, work);
   }
 
   /** Sets when a booking owes its payment by, as if the time had come (or had not yet). */
   const setDueBy = (bookingId: string, dueBy: string) =>
-    withDatabase(database =>
-      database.prepare('UPDATE bookings SET payment_due_by = ? WHERE id = ?').run(dueBy, bookingId),
-    );
+    withDatabase(database => database.run('UPDATE bookings SET payment_due_by = ? WHERE id = ?', [dueBy, bookingId]));
   const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
-  const statusInDatabase = (bookingId: string) =>
-    withDatabase(database => database.prepare('SELECT status FROM bookings WHERE id = ?').get(bookingId)) as {
-      status: string;
-    };
+  const statusInDatabase = async (bookingId: string) =>
+    (await withDatabase(database =>
+      database.get<{ status: string }>('SELECT status FROM bookings WHERE id = ?', [bookingId]),
+    ))!;
 
   async function request(
     method: string,
@@ -230,7 +219,7 @@ describe('a booking that is not paid in time', () => {
     const guest = await traveller();
     const id = await bookedStay(guest.token, listing);
     const deadline = ago(1000);
-    setDueBy(id, deadline);
+    await setDueBy(id, deadline);
 
     const read = await readBooking(guest.token, id);
     expect(read.body.status).toBe('lapsed');
@@ -250,7 +239,7 @@ describe('a booking that is not paid in time', () => {
   it('is no longer paid, cancelled or changed once lapsed', async () => {
     await start();
     const { guest, id } = await confirmedBooking();
-    setDueBy(id, ago(1000));
+    await setDueBy(id, ago(1000));
 
     const paid = await pay(guest.token, id);
     const cancelled = await request('POST', `/bookings/${id}/cancel`, { token: guest.token });
@@ -270,7 +259,7 @@ describe('a booking that is not paid in time', () => {
     await start();
     const { guest, id } = await confirmedBooking();
     await pay(guest.token, id);
-    setDueBy(id, ago(1000));
+    await setDueBy(id, ago(1000));
 
     const read = await readBooking(guest.token, id);
     const repeated = await pay(guest.token, id);
@@ -291,24 +280,24 @@ describe('a booking that is not paid in time', () => {
   it('is lapsed by the work nobody asks for, without anyone reading it', async () => {
     await start();
     const { id } = await confirmedBooking();
-    setDueBy(id, ago(1000));
+    await setDueBy(id, ago(1000));
 
     await app!.runJobs();
 
-    expect(statusInDatabase(id).status).toBe('lapsed');
+    expect((await statusInDatabase(id)).status).toBe('lapsed');
   });
 
   it('lapses it at every interval of the work nobody asks for, once the server runs', async () => {
     await start({ jobsIntervalSeconds: 1 });
     const { id } = await confirmedBooking();
-    setDueBy(id, ago(1000));
+    await setDueBy(id, ago(1000));
 
     const deadline = Date.now() + 5000;
-    while (statusInDatabase(id).status !== 'lapsed' && Date.now() < deadline) {
+    while ((await statusInDatabase(id)).status !== 'lapsed' && Date.now() < deadline) {
       await new Promise(resolve => setTimeout(resolve, 100));
     }
 
-    expect(statusInDatabase(id).status).toBe('lapsed');
+    expect((await statusInDatabase(id)).status).toBe('lapsed');
   });
 
   it('keeps a booking paid in time confirmed, even when the deadline passes after the payment', async () => {
@@ -316,7 +305,7 @@ describe('a booking that is not paid in time', () => {
     const { guest, id } = await confirmedBooking();
     const { paymentId } = (await pay(guest.token, id)).body;
     expect((await deliver(succeeded(paymentId, 1234))).status).toBe(200);
-    setDueBy(id, ago(1000));
+    await setDueBy(id, ago(1000));
 
     await app!.runJobs();
     const read = await readBooking(guest.token, id);
@@ -338,7 +327,7 @@ describe('a booking that is not paid in time', () => {
     await start();
     const { guest, id } = await confirmedBooking();
     const { paymentId } = (await pay(guest.token, id)).body;
-    setDueBy(id, ago(30_000));
+    await setDueBy(id, ago(30_000));
 
     // The provider says it succeeded two minutes ago, before the deadline, and the webhook arrives now.
     expect((await deliver(succeeded(paymentId, 1234, nowSeconds() - 120))).status).toBe(200);
@@ -351,7 +340,7 @@ describe('a booking that is not paid in time', () => {
     await start();
     const { guest, id } = await confirmedBooking();
     const { paymentId } = (await pay(guest.token, id)).body;
-    setDueBy(id, ago(60_000));
+    await setDueBy(id, ago(60_000));
 
     // The provider says it succeeded just now, after the deadline: the booking lapses at the deadline, so the payment is late.
     expect((await deliver(succeeded(paymentId, 1234))).status).toBe(200);
@@ -385,7 +374,7 @@ describe('a booking that is not paid in time', () => {
     await start();
     const { guest, id } = await confirmedBooking();
     const { paymentId } = (await pay(guest.token, id)).body;
-    setDueBy(id, ago(1000));
+    await setDueBy(id, ago(1000));
     await readBooking(guest.token, id);
 
     expect((await deliver(succeeded(paymentId, 1234))).status).toBe(200);
@@ -400,7 +389,7 @@ describe('a booking that is not paid in time', () => {
     await start();
     const { guest, id } = await confirmedBooking();
     const { paymentId } = (await pay(guest.token, id)).body;
-    setDueBy(id, ago(1000));
+    await setDueBy(id, ago(1000));
     await deliver(succeeded(paymentId, 1234));
     provider.refusedRefunds = 1;
 
@@ -418,7 +407,7 @@ describe('a booking that is not paid in time', () => {
     await start();
     const { guest, id } = await confirmedBooking();
     const { paymentId } = (await pay(guest.token, id)).body;
-    setDueBy(id, ago(1000));
+    await setDueBy(id, ago(1000));
     await deliver(succeeded(paymentId, 1234));
     provider.loseNextAnswer = true;
 
@@ -438,7 +427,7 @@ describe('a booking that is not paid in time', () => {
     await start();
     const { guest, id } = await confirmedBooking();
     const { paymentId } = (await pay(guest.token, id)).body;
-    setDueBy(id, ago(1000));
+    await setDueBy(id, ago(1000));
     await deliver(succeeded(paymentId, 1234));
     await app!.runJobs();
 
@@ -459,7 +448,7 @@ describe('a booking that is not paid in time', () => {
     await start();
     const { guest, id } = await confirmedBooking();
     const { paymentId } = (await pay(guest.token, id)).body;
-    setDueBy(id, ago(1000));
+    await setDueBy(id, ago(1000));
     await deliver(succeeded(paymentId, 1234));
     await app!.runJobs();
 
@@ -480,7 +469,7 @@ describe('a booking that is not paid in time', () => {
     await start();
     const { guest, id } = await confirmedBooking();
     const { paymentId } = (await pay(guest.token, id)).body;
-    setDueBy(id, ago(1000));
+    await setDueBy(id, ago(1000));
     await deliver(succeeded(paymentId, 1234));
     // The webhook for the refund arrives before the answer to the request that opened it.
     await deliver(
@@ -490,7 +479,7 @@ describe('a booking that is not paid in time', () => {
     await app!.runJobs();
 
     expect(provider.refunds()).toHaveLength(0);
-    expect(withDatabase(database => database.prepare('SELECT status FROM refunds WHERE id = ?').get('re_1'))).toEqual({
+    expect(await withDatabase(database => database.get('SELECT status FROM refunds WHERE id = ?', ['re_1']))).toEqual({
       status: 'succeeded',
     });
   });

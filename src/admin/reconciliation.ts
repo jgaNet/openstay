@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../database';
 import type { Account } from '../accounts/accounts';
 import { dayOf } from '../dates';
 import { HttpError } from '../http';
@@ -73,7 +73,7 @@ function summed(movements: Movement[]): Map<string, Movement> {
 export class Reconciliations {
   /** `provider` is `undefined` on a server with no provider: there is nothing to reconcile against. */
   constructor(
-    private readonly database: DatabaseSync,
+    private readonly database: Database,
     private readonly provider: PaymentProvider | undefined,
     private readonly administrators: ReadonlySet<string>,
   ) {}
@@ -93,7 +93,7 @@ export class Reconciliations {
     }
     const listed = await this.provider.listTransactions(date);
     const provider = summed(listed);
-    const openstay = summed(this.movementsOn(date));
+    const openstay = summed(await this.movementsOn(date));
 
     let matched = 0;
     const mismatches: Mismatch[] = [];
@@ -119,7 +119,7 @@ export class Reconciliations {
   }
 
   /** Every movement OpenStay saw on `date`, as the provider would sign it. */
-  private movementsOn(date: string): Movement[] {
-    return this.database.prepare(MOVEMENTS_ON).all(date, date, date, date, date) as unknown as Movement[];
+  private movementsOn(date: string): Promise<Movement[]> {
+    return this.database.all<Movement>(MOVEMENTS_ON, [date, date, date, date, date]);
   }
 }

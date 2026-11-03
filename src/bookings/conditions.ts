@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../database';
 import type { CancellationPolicy } from '../listings/listings';
 import { HouseRules, houseRulesOf } from '../listings/house-rules';
 import type { QuoteLine } from '../quotes/quotes';
@@ -40,18 +40,21 @@ interface ConditionsRow {
  * Keeps `conditions` as the next version of a booking. Called within the transaction that makes the change, so a version
  * is kept if and only if the change is.
  */
-export function keepBookingConditions(database: DatabaseSync, bookingId: string, conditions: ConditionsToKeep): void {
-  const { next } = database
-    .prepare('SELECT COALESCE(MAX(version), 0) + 1 AS next FROM booking_conditions WHERE booking_id = ?')
-    .get(bookingId) as { next: number };
-  database
-    .prepare(
-      `INSERT INTO booking_conditions
-         (booking_id, version, since, by_account_id, check_in, check_out, guests, lines_json, total,
-          cancellation_policy, house_rules_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
-    .run(
+export async function keepBookingConditions(
+  database: Database,
+  bookingId: string,
+  conditions: ConditionsToKeep,
+): Promise<void> {
+  const { next } = (await database.get<{ next: number }>(
+    'SELECT COALESCE(MAX(version), 0) + 1 AS next FROM booking_conditions WHERE booking_id = ?',
+    [bookingId],
+  ))!;
+  await database.run(
+    `INSERT INTO booking_conditions
+       (booking_id, version, since, by_account_id, check_in, check_out, guests, lines_json, total,
+        cancellation_policy, house_rules_json)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
       bookingId,
       next,
       conditions.since,
@@ -63,14 +66,16 @@ export function keepBookingConditions(database: DatabaseSync, bookingId: string,
       conditions.total,
       conditions.cancellationPolicy,
       JSON.stringify(conditions.houseRules),
-    );
+    ],
+  );
 }
 
 /** The versions of a booking's conditions, oldest first. */
-export function readBookingConditions(database: DatabaseSync, bookingId: string): BookingConditions[] {
-  const rows = database
-    .prepare('SELECT * FROM booking_conditions WHERE booking_id = ? ORDER BY version')
-    .all(bookingId) as unknown as ConditionsRow[];
+export async function readBookingConditions(database: Database, bookingId: string): Promise<BookingConditions[]> {
+  const rows = await database.all<ConditionsRow>(
+    'SELECT * FROM booking_conditions WHERE booking_id = ? ORDER BY version',
+    [bookingId],
+  );
   return rows.map(row => ({
     version: row.version,
     since: row.since,

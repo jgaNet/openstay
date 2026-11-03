@@ -1,8 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { Application, createApplication } from '../app';
+import { newTestDatabase, TestDatabase, withConnection } from '../test-database';
 
 interface Reply {
   status: number;
@@ -28,23 +25,21 @@ function daysFromToday(days: number): string {
 }
 
 describe('who may contact whom', () => {
-  let folder: string;
-  let databasePath: string;
+  let testDatabase: TestDatabase;
   let app: Application | undefined;
 
-  beforeEach(() => {
-    folder = mkdtempSync(join(tmpdir(), 'openstay-contact-'));
-    databasePath = join(folder, 'openstay.db');
+  beforeEach(async () => {
+    testDatabase = await newTestDatabase();
   });
 
   afterEach(async () => {
     await app?.stop();
     app = undefined;
-    rmSync(folder, { recursive: true, force: true });
+    await testDatabase.drop();
   });
 
   async function start(): Promise<Application> {
-    app = await createApplication({ databasePath });
+    app = await createApplication({ databaseUrl: testDatabase.url });
     await app.start(0);
     return app;
   }
@@ -109,15 +104,13 @@ describe('who may contact whom', () => {
   }
 
   /** Moves a waiting request’s time into the past, as if its host had not decided in time. */
-  function lapse(bookingId: string): void {
-    const database = new DatabaseSync(databasePath);
-    try {
-      database
-        .prepare('UPDATE bookings SET expires_at = ? WHERE id = ?')
-        .run(new Date(Date.now() - 60_000).toISOString(), bookingId);
-    } finally {
-      database.close();
-    }
+  async function lapse(bookingId: string): Promise<void> {
+    await withConnection(testDatabase.url, database =>
+      database.run('UPDATE bookings SET expires_at = ? WHERE id = ?', [
+        new Date(Date.now() - 60_000).toISOString(),
+        bookingId,
+      ]),
+    );
   }
 
   it('shows neither party the other while a request waits', async () => {
@@ -186,7 +179,7 @@ describe('who may contact whom', () => {
     const listing = await listingIn(hostAccount.token, 'request');
     const travellerAccount = await traveller();
     const id = await bookedStay(travellerAccount.token, listing);
-    lapse(id);
+    await lapse(id);
 
     const asTraveller = await request('GET', `/bookings/${id}`, { token: travellerAccount.token });
     expect(asTraveller.body.status).toBe('expired');

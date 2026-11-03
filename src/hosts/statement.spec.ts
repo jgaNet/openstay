@@ -1,9 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { Application, createApplication } from '../app';
 import { event, PASSWORD, PROVIDER_KEY, SECRET, signature, StandInProvider } from '../payments/test-helpers';
+import { newTestDatabase, TestDatabase } from '../test-database';
 
 interface Reply {
   status: number;
@@ -33,14 +31,12 @@ const timeOn = (days: number, hour: number): string =>
 const secondsOf = (iso: string): number => Math.floor(Date.parse(iso) / 1000);
 
 describe("a host's statement: the money of its bookings over a range", () => {
-  let folder: string;
-  let databasePath: string;
+  let testDatabase: TestDatabase;
   let provider: StandInProvider;
   let app: Application | undefined;
 
   beforeEach(async () => {
-    folder = mkdtempSync(join(tmpdir(), 'openstay-statement-'));
-    databasePath = join(folder, 'openstay.db');
+    testDatabase = await newTestDatabase();
     provider = new StandInProvider();
     await provider.listen();
   });
@@ -49,12 +45,12 @@ describe("a host's statement: the money of its bookings over a range", () => {
     await app?.stop();
     app = undefined;
     await provider.close();
-    rmSync(folder, { recursive: true, force: true });
+    await testDatabase.drop();
   });
 
   async function start(): Promise<Application> {
     app = await createApplication({
-      databasePath,
+      databaseUrl: testDatabase.url,
       notifyUrl: '',
       paymentProviderUrl: provider.url,
       paymentProviderKey: PROVIDER_KEY,

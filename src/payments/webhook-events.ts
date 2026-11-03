@@ -1,10 +1,9 @@
-import type { DatabaseSync } from 'node:sqlite';
-import { inWriteTransaction } from '../database';
+import { Database, inWriteTransaction } from '../database';
 import type { ProviderEvent } from './webhooks';
 
 /** Something that changes what OpenStay keeps when a webhook event arrives. */
 export interface EventApplier {
-  apply(event: ProviderEvent): void;
+  apply(event: ProviderEvent): Promise<void>;
 }
 
 /**
@@ -16,23 +15,26 @@ export interface EventApplier {
 export class WebhookEvents {
   /** `appliers` are the parts of the application that act on events, each in turn. */
   constructor(
-    private readonly database: DatabaseSync,
+    private readonly database: Database,
     private readonly appliers: readonly EventApplier[],
   ) {}
 
   /** Applies `event` unless an event with its id was applied before. Any failure rolls the whole of it back. */
-  receive(event: ProviderEvent): void {
-    inWriteTransaction(this.database, () => {
-      const seen = this.database.prepare('SELECT 1 FROM webhook_events WHERE id = ?').get(event.id);
+  receive(event: ProviderEvent): Promise<void> {
+    return inWriteTransaction(this.database, async () => {
+      const seen = await this.database.get('SELECT 1 FROM webhook_events WHERE id = ?', [event.id]);
       if (seen !== undefined) {
         return;
       }
       for (const applier of this.appliers) {
-        applier.apply(event);
+        await applier.apply(event);
       }
-      this.database
-        .prepare('INSERT INTO webhook_events (id, type, created, received_at) VALUES (?, ?, ?, ?)')
-        .run(event.id, event.type, event.created, new Date().toISOString());
+      await this.database.run('INSERT INTO webhook_events (id, type, created, received_at) VALUES (?, ?, ?, ?)', [
+        event.id,
+        event.type,
+        event.created,
+        new Date().toISOString(),
+      ]);
     });
   }
 }

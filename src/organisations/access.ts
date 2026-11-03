@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../database';
 
 /**
  * What an account may do on a listing. The host may do everything on it; a `manager` of the listing's organisation may do
@@ -11,19 +11,18 @@ export type ListingAccess = 'host' | 'manager' | 'viewer';
  * at once. `undefined` when the account is neither the listing's host nor a member of its organisation, or when there is
  * no such listing.
  */
-export function accessToListing(
-  database: DatabaseSync,
+export async function accessToListing(
+  database: Database,
   listingId: string,
   accountId: string,
-): ListingAccess | undefined {
-  const row = database
-    .prepare(
-      `SELECT l.host_id AS host_id, m.role AS role
-         FROM listings AS l
-         LEFT JOIN organisation_members AS m ON m.organisation_id = l.organisation_id AND m.account_id = ?
-        WHERE l.id = ?`,
-    )
-    .get(accountId, listingId) as { host_id: string; role: 'manager' | 'viewer' | null } | undefined;
+): Promise<ListingAccess | undefined> {
+  const row = await database.get<{ host_id: string; role: 'manager' | 'viewer' | null }>(
+    `SELECT l.host_id AS host_id, m.role AS role
+       FROM listings AS l
+       LEFT JOIN organisation_members AS m ON m.organisation_id = l.organisation_id AND m.account_id = ?
+      WHERE l.id = ?`,
+    [accountId, listingId],
+  );
   if (row === undefined) {
     return undefined;
   }

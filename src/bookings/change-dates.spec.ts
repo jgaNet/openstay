@@ -1,9 +1,7 @@
-import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { Application, createApplication } from '../app';
+import { newTestDatabase, TestDatabase } from '../test-database';
 
 interface Reply {
   status: number;
@@ -84,15 +82,13 @@ async function waitUntil(check: () => boolean): Promise<void> {
 }
 
 describe('changing the dates of a booking', () => {
-  let folder: string;
-  let databasePath: string;
+  let testDatabase: TestDatabase;
   let app: Application | undefined;
   let running: Application[] = [];
   let receiver: Receiver;
 
   beforeEach(async () => {
-    folder = mkdtempSync(join(tmpdir(), 'openstay-change-dates-'));
-    databasePath = join(folder, 'openstay.db');
+    testDatabase = await newTestDatabase();
     receiver = new Receiver();
     await receiver.listen();
   });
@@ -104,12 +100,12 @@ describe('changing the dates of a booking', () => {
     running = [];
     app = undefined;
     await receiver.close();
-    rmSync(folder, { recursive: true, force: true });
+    await testDatabase.drop();
   });
 
   /** Starts an application on the shared file, sending its notices to the receiver. */
   async function start(): Promise<Application> {
-    const started = await createApplication({ databasePath, notifyUrl: receiver.url });
+    const started = await createApplication({ databaseUrl: testDatabase.url, notifyUrl: receiver.url });
     await started.start(0);
     running.push(started);
     app ??= started;

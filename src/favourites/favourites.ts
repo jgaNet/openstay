@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../database';
 import type { Account } from '../accounts/accounts';
 import { HttpError } from '../http';
 import type { Listing, ListingStatus, Listings } from '../listings/listings';
@@ -23,7 +23,7 @@ interface FavouriteRow {
 /** The favourites each account keeps: only a published listing can be saved, and each account sees its own list. */
 export class Favourites {
   constructor(
-    private readonly database: DatabaseSync,
+    private readonly database: Database,
     private readonly listings: Listings,
   ) {}
 
@@ -32,38 +32,38 @@ export class Favourites {
    * see is `404`, as if it did not exist; one they can see but that is not published (a draft, suspended or archived
    * listing, seen by its host) is `409`, saying its state.
    */
-  save(actor: Account, listingId: string): void {
-    const listing: Listing | undefined = this.listings.findVisible(listingId, actor);
+  async save(actor: Account, listingId: string): Promise<void> {
+    const listing: Listing | undefined = await this.listings.findVisible(listingId, actor);
     if (listing === undefined) {
       throw new HttpError(404, 'no such listing');
     }
     if (listing.status !== 'published') {
       throw new HttpError(409, `cannot save: the listing is ${listing.status}`);
     }
-    this.database
-      .prepare('INSERT OR IGNORE INTO favourites (account_id, listing_id, saved_at) VALUES (?, ?, ?)')
-      .run(actor.id, listingId, new Date().toISOString());
+    await this.database.run(
+      'INSERT INTO favourites (account_id, listing_id, saved_at) VALUES (?, ?, ?) ON CONFLICT (account_id, listing_id) DO NOTHING',
+      [actor.id, listingId, new Date().toISOString()],
+    );
   }
 
   /**
    * Removes a listing from `actor`'s favourites. Removing one not saved changes nothing. Whatever state the listing is in,
    * it can be removed: a suspended or archived listing saved earlier does not stay in the list for good.
    */
-  remove(actor: Account, listingId: string): void {
-    this.database.prepare('DELETE FROM favourites WHERE account_id = ? AND listing_id = ?').run(actor.id, listingId);
+  async remove(actor: Account, listingId: string): Promise<void> {
+    await this.database.run('DELETE FROM favourites WHERE account_id = ? AND listing_id = ?', [actor.id, listingId]);
   }
 
   /** The listings `actor` has saved, the most recently saved first. Each keeps the state it is in now. */
-  listFor(actor: Account): Favourite[] {
-    const rows = this.database
-      .prepare(
-        `SELECT l.id, l.title, l.city, l.nightly_price, l.status
-           FROM favourites f
-           JOIN listings l ON l.id = f.listing_id
-          WHERE f.account_id = ?
-          ORDER BY f.saved_at DESC, f.rowid DESC`,
-      )
-      .all(actor.id) as unknown as FavouriteRow[];
+  async listFor(actor: Account): Promise<Favourite[]> {
+    const rows = await this.database.all<FavouriteRow>(
+      `SELECT l.id, l.title, l.city, l.nightly_price, l.status
+         FROM favourites f
+         JOIN listings l ON l.id = f.listing_id
+        WHERE f.account_id = ?
+        ORDER BY f.saved_at DESC, f.seq DESC`,
+      [actor.id],
+    );
     return rows.map(row => ({
       id: row.id,
       title: row.title,

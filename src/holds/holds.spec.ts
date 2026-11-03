@@ -1,9 +1,6 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { Application, createApplication } from '../app';
 import { DEFAULT_HOLD_TTL_SECONDS, MAX_HOLDS_PER_TRAVELLER } from './holds';
+import { newTestDatabase, TestDatabase, withConnection } from '../test-database';
 
 interface Reply {
   status: number;
@@ -30,23 +27,21 @@ interface StayOptions {
 const daysFromToday = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 
 describe('holds', () => {
-  let folder: string;
-  let databasePath: string;
+  let testDatabase: TestDatabase;
   let app: Application | undefined;
 
-  beforeEach(() => {
-    folder = mkdtempSync(join(tmpdir(), 'openstay-holds-'));
-    databasePath = join(folder, 'openstay.db');
+  beforeEach(async () => {
+    testDatabase = await newTestDatabase();
   });
 
   afterEach(async () => {
     await app?.stop();
     app = undefined;
-    rmSync(folder, { recursive: true, force: true });
+    await testDatabase.drop();
   });
 
   async function start(options: { holdTtlSeconds?: number } = {}): Promise<Application> {
-    app = await createApplication({ databasePath, ...options });
+    app = await createApplication({ databaseUrl: testDatabase.url, ...options });
     await app.start(0);
     return app;
   }
@@ -142,15 +137,10 @@ describe('holds', () => {
     ).body as { id: string }[];
 
   /** Moves a hold's time to the past, as if its time had run out. */
-  function lapse(holdId: string): void {
-    const database = new DatabaseSync(databasePath);
-    try {
-      database
-        .prepare('UPDATE holds SET expires_at = ? WHERE id = ?')
-        .run(new Date(Date.now() - 1000).toISOString(), holdId);
-    } finally {
-      database.close();
-    }
+  async function lapse(holdId: string): Promise<void> {
+    await withConnection(testDatabase.url, database =>
+      database.run('UPDATE holds SET expires_at = ? WHERE id = ?', [new Date(Date.now() - 1000).toISOString(), holdId]),
+    );
   }
 
   describe('holding a stay', () => {
@@ -480,7 +470,7 @@ describe('holds', () => {
       const listing = await listingIn(await host());
       const token = await traveller();
       const id = await heldStay(token, listing, { startsIn: 10, nights: 2 });
-      lapse(id);
+      await lapse(id);
 
       expect(await mine(token)).toEqual([]);
       expect(await available(listing, 10, 2)).toEqual([true, true]);
@@ -495,7 +485,7 @@ describe('holds', () => {
       const lapsed = await heldStay(token, await listingIn(hostToken));
       await heldStay(token, await listingIn(hostToken));
       await heldStay(token, await listingIn(hostToken));
-      lapse(lapsed);
+      await lapse(lapsed);
 
       expect((await holdStay(token, await listingIn(hostToken))).status).toBe(201);
     });

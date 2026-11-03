@@ -10,7 +10,7 @@ export function registerAdminRoutes(
 ): void {
   // The day's movements of money, OpenStay's against the provider's, and how they agree. See `Reconciliations`.
   server.get('/admin/reconciliation', async (request, reply) => {
-    const actor = signedInAccount(accounts, request.headers.authorization, 'sign in to reconcile payments');
+    const actor = await signedInAccount(accounts, request.headers.authorization, 'sign in to reconcile payments');
     return reply.code(200).send(await reconciliations.reconcile(actor, request.query as Record<string, unknown>));
   });
 }

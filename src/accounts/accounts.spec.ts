@@ -1,8 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { Application, createApplication } from '../app';
+import { newTestDatabase, TestDatabase, withConnection } from '../test-database';
 
 interface Reply {
   status: number;
@@ -10,23 +7,21 @@ interface Reply {
 }
 
 describe('accounts', () => {
-  let folder: string;
-  let databasePath: string;
+  let testDatabase: TestDatabase;
   let app: Application | undefined;
 
-  beforeEach(() => {
-    folder = mkdtempSync(join(tmpdir(), 'openstay-accounts-'));
-    databasePath = join(folder, 'openstay.db');
+  beforeEach(async () => {
+    testDatabase = await newTestDatabase();
   });
 
   afterEach(async () => {
     await app?.stop();
     app = undefined;
-    rmSync(folder, { recursive: true, force: true });
+    await testDatabase.drop();
   });
 
   async function start(): Promise<Application> {
-    app = await createApplication({ databasePath });
+    app = await createApplication({ databaseUrl: testDatabase.url });
     await app.start(0);
     return app;
   }
@@ -206,9 +201,9 @@ describe('accounts', () => {
       await app!.stop();
       app = undefined;
 
-      const raw = new DatabaseSync(databasePath);
-      const stored = JSON.stringify(raw.prepare('SELECT * FROM accounts').all());
-      raw.close();
+      const stored = JSON.stringify(
+        await withConnection(testDatabase.url, database => database.all('SELECT * FROM accounts')),
+      );
       expect(stored).not.toContain('correct horse');
     });
 

@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../database';
 import type { Account } from '../accounts/accounts';
 import { HttpError } from '../http';
 import { parseCalendarRange } from '../listings/calendar';
@@ -61,31 +61,31 @@ const TYPE_ORDER = `CASE type WHEN 'charge' THEN 0 WHEN 'fee' THEN 1 WHEN 'refun
  * gave it. The balance is the sum of every movement up to the end of the range, so it counts what came before `from` too.
  */
 export class HostStatement {
-  constructor(private readonly database: DatabaseSync) {}
+  constructor(private readonly database: Database) {}
 
   /** Only a host may read a statement: anyone else is `403`. A range that is not one is `400`. */
-  read(actor: Account, query: Record<string, unknown>): Statement {
+  async read(actor: Account, query: Record<string, unknown>): Promise<Statement> {
     if (!actor.roles.includes('host')) {
       throw new HttpError(403, 'only a host has a statement');
     }
     const range = parseCalendarRange(query);
     const host = [actor.id, actor.id, actor.id, actor.id, actor.id];
-    const rows = this.database
-      .prepare(
-        `${MOVEMENTS}
-         SELECT at, type, booking_id, amount FROM movements
-          WHERE amount <> 0 AND substr(at, 1, 10) >= ? AND substr(at, 1, 10) < ?
-          ORDER BY at, ${TYPE_ORDER}, booking_id`,
-      )
-      .all(...host, range.from, range.to) as unknown as {
+    const rows = await this.database.all<{
       at: string;
       type: StatementType;
       booking_id: string;
       amount: number;
-    }[];
-    const { balance } = this.database
-      .prepare(`${MOVEMENTS} SELECT COALESCE(SUM(amount), 0) AS balance FROM movements WHERE substr(at, 1, 10) < ?`)
-      .get(...host, range.to) as { balance: number };
+    }>(
+      `${MOVEMENTS}
+       SELECT at, type, booking_id, amount FROM movements
+        WHERE amount <> 0 AND substr(at, 1, 10) >= ? AND substr(at, 1, 10) < ?
+        ORDER BY at, ${TYPE_ORDER}, booking_id`,
+      [...host, range.from, range.to],
+    );
+    const { balance } = (await this.database.get<{ balance: number }>(
+      `${MOVEMENTS} SELECT COALESCE(SUM(amount), 0) AS balance FROM movements WHERE substr(at, 1, 10) < ?`,
+      [...host, range.to],
+    ))!;
     return {
       lines: rows.map(row => ({ at: row.at, type: row.type, bookingId: row.booking_id, amount: row.amount })),
       balance,

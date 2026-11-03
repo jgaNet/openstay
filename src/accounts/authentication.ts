@@ -10,9 +10,13 @@ function bearerToken(header: string): string | undefined {
  * The account a request is signed in as. A request with no token, or a token that proves nothing,
  * is refused with `401`; `message` says what the refusal asks the caller to do.
  */
-export function signedInAccount(accounts: Accounts, authorization: string | undefined, message: string): Account {
+export async function signedInAccount(
+  accounts: Accounts,
+  authorization: string | undefined,
+  message: string,
+): Promise<Account> {
   const token = authorization === undefined ? undefined : bearerToken(authorization);
-  const account = token === undefined ? undefined : accounts.findByToken(token);
+  const account = token === undefined ? undefined : await accounts.findByToken(token);
   if (account === undefined) {
     throw new HttpError(401, message);
   }
@@ -23,7 +27,10 @@ export function signedInAccount(accounts: Accounts, authorization: string | unde
  * The account a request is signed in as, or `undefined` when it carries no Authorization header at all.
  * A header that proves nothing is still refused with `401`: a signed-out caller says nothing.
  */
-export function currentAccount(accounts: Accounts, authorization: string | undefined): Account | undefined {
+export async function currentAccount(
+  accounts: Accounts,
+  authorization: string | undefined,
+): Promise<Account | undefined> {
   if (authorization === undefined) {
     return undefined;
   }

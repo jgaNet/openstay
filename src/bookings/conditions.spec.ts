@@ -1,8 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { Application, createApplication } from '../app';
+import { newTestDatabase, TestDatabase, withConnection } from '../test-database';
 
 interface Reply {
   status: number;
@@ -30,23 +27,21 @@ function daysFromToday(days: number): string {
 }
 
 describe('a booking’s conditions', () => {
-  let folder: string;
-  let databasePath: string;
+  let testDatabase: TestDatabase;
   let app: Application | undefined;
 
-  beforeEach(() => {
-    folder = mkdtempSync(join(tmpdir(), 'openstay-conditions-'));
-    databasePath = join(folder, 'openstay.db');
+  beforeEach(async () => {
+    testDatabase = await newTestDatabase();
   });
 
   afterEach(async () => {
     await app?.stop();
     app = undefined;
-    rmSync(folder, { recursive: true, force: true });
+    await testDatabase.drop();
   });
 
   async function start(): Promise<Application> {
-    app = await createApplication({ databasePath });
+    app = await createApplication({ databaseUrl: testDatabase.url });
     await app.start(0);
     return app;
   }
@@ -310,21 +305,18 @@ describe('a booking’s conditions', () => {
     const guest = await traveller();
     const id = await bookStay(guest.token, listing);
 
-    const database = new DatabaseSync(databasePath);
-    try {
-      expect(() => database.prepare('UPDATE booking_conditions SET total = 1 WHERE booking_id = ?').run(id)).toThrow(
+    await withConnection(testDatabase.url, async database => {
+      await expect(database.run('UPDATE booking_conditions SET total = 1 WHERE booking_id = ?', [id])).rejects.toThrow(
         /never changes/,
       );
-      expect(() => database.prepare('DELETE FROM booking_conditions WHERE booking_id = ?').run(id)).toThrow(
+      await expect(database.run('DELETE FROM booking_conditions WHERE booking_id = ?', [id])).rejects.toThrow(
         /never deleted/,
       );
-    } finally {
-      database.close();
-    }
+    });
     expect((await conditionsOf(guest.token, id))[0].total).toBeGreaterThan(0);
   });
 
-  it('keeps the versions for the next server started on the same file', async () => {
+  it('keeps the versions for the next server started on the same database', async () => {
     await start();
     const listing = await publishedListing((await host()).token);
     const guest = await traveller();

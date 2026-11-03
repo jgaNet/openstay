@@ -1,9 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { Application, createApplication } from '../app';
 import { event, PASSWORD, PROVIDER_KEY, SECRET, signature, StandInProvider } from './test-helpers';
+import { newTestDatabase, TestDatabase } from '../test-database';
 
 interface Reply {
   status: number;
@@ -35,14 +33,12 @@ const daysFromToday = (days: number): string => new Date(Date.now() + days * DAY
 const sleep = (milliseconds: number) => new Promise(resolve => setTimeout(resolve, milliseconds));
 
 describe('a host declares a booking paid, outside OpenStay', () => {
-  let folder: string;
-  let databasePath: string;
+  let testDatabase: TestDatabase;
   let provider: StandInProvider;
   let app: Application | undefined;
 
   beforeEach(async () => {
-    folder = mkdtempSync(join(tmpdir(), 'openstay-declared-'));
-    databasePath = join(folder, 'openstay.db');
+    testDatabase = await newTestDatabase();
     provider = new StandInProvider();
     await provider.listen();
   });
@@ -51,13 +47,13 @@ describe('a host declares a booking paid, outside OpenStay', () => {
     await app?.stop();
     app = undefined;
     await provider.close();
-    rmSync(folder, { recursive: true, force: true });
+    await testDatabase.drop();
   });
 
   /** Starts the application on the test's database, with the stand-in provider. */
   async function start(options: { paymentTtlSeconds?: number } = {}): Promise<Application> {
     app = await createApplication({
-      databasePath,
+      databaseUrl: testDatabase.url,
       notifyUrl: '',
       paymentProviderUrl: provider.url,
       paymentProviderKey: PROVIDER_KEY,

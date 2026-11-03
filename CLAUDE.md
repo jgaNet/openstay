@@ -17,5 +17,8 @@ yarn start         # the server, on $PORT (10000 by default)
 
 - `src/app.ts` — `createApplication()` builds the application and is what the server and the tests start; every route is under `/<apiPrefix>` (`/v1`).
 - `src/server.ts` — the entry point.
+- `src/database.ts` — the PostgreSQL store (`DATABASE_URL`, required): the connection, the transactions, and the schema's
+  migrations. Every query is `async`; a call made inside a transaction is part of it.
+- `src/test-database.ts` — a schema of its own per test, on the test database (`TEST_DATABASE_URL`, else `DATABASE_URL`).
 
 Keep the code tested: every behaviour a feature brings has a test. The requests say where data is kept.

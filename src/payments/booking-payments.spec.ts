@@ -1,10 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { Application, createApplication } from '../app';
 import { event, nowSeconds, PASSWORD, PROVIDER_KEY, SECRET, signature, StandInProvider } from './test-helpers';
+import { newTestDatabase, TestDatabase, withConnection } from '../test-database';
 
 interface Reply {
   status: number;
@@ -28,14 +25,12 @@ const DAY_MS = 86_400_000;
 const daysFromToday = (days: number): string => new Date(Date.now() + days * DAY_MS).toISOString().slice(0, 10);
 
 describe('paying a booking', () => {
-  let folder: string;
-  let databasePath: string;
+  let testDatabase: TestDatabase;
   let provider: StandInProvider;
   let app: Application | undefined;
 
   beforeEach(async () => {
-    folder = mkdtempSync(join(tmpdir(), 'openstay-pay-'));
-    databasePath = join(folder, 'openstay.db');
+    testDatabase = await newTestDatabase();
     provider = new StandInProvider();
     await provider.listen();
   });
@@ -44,13 +39,13 @@ describe('paying a booking', () => {
     await app?.stop();
     app = undefined;
     await provider.close();
-    rmSync(folder, { recursive: true, force: true });
+    await testDatabase.drop();
   });
 
   /** Starts the application on the test's database, with the stand-in provider unless `options` says otherwise. */
   async function start(options: { paymentProviderUrl?: string } = {}): Promise<Application> {
     app = await createApplication({
-      databasePath,
+      databaseUrl: testDatabase.url,
       notifyUrl: '',
       paymentProviderUrl: provider.url,
       paymentProviderKey: PROVIDER_KEY,
@@ -585,11 +580,9 @@ describe('paying a booking', () => {
 
     expect([first.status, second.status].sort()).toEqual([200, 201]);
     expect(second.body).toEqual(first.body);
-    const rows = new DatabaseSync(databasePath);
-    const count = rows.prepare('SELECT COUNT(*) AS count FROM payments WHERE booking_id = ?').get(id) as {
-      count: number;
-    };
-    rows.close();
+    const count = (await withConnection(testDatabase.url, database =>
+      database.get<{ count: number }>('SELECT COUNT(*) AS count FROM payments WHERE booking_id = ?', [id]),
+    ))!;
     expect(count.count).toBe(1);
   });
 

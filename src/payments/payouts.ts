@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { DatabaseSync } from 'node:sqlite';
 import type { Account } from '../accounts/accounts';
-import { inWriteTransaction } from '../database';
+import { Database, inWriteTransaction } from '../database';
 import { HttpError } from '../http';
 import type { PaymentProvider, PayoutStatus } from './provider';
 import type { EventApplier } from './webhook-events';
@@ -54,7 +53,7 @@ export interface HostPayout {
 export class Payouts implements EventApplier {
   /** `provider` is `undefined` on a server with no provider: nothing is asked, and the webhooks still apply. */
   constructor(
-    private readonly database: DatabaseSync,
+    private readonly database: Database,
     private readonly provider: PaymentProvider | undefined,
   ) {}
 
@@ -62,23 +61,22 @@ export class Payouts implements EventApplier {
    * The host's payouts, the most recent first, as a host lists them: `requested` and `pending` read as `pending`; `paid` and
    * `failed` read as they are. Only a host may list them; anyone else is `403`.
    */
-  list(actor: Account): HostPayout[] {
+  async list(actor: Account): Promise<HostPayout[]> {
     if (!actor.roles.includes('host')) {
       throw new HttpError(403, 'only a host can list its payouts');
     }
-    const rows = this.database
-      .prepare(
-        `SELECT id, booking_id, amount, status, created_at FROM payouts
-          WHERE host_id = ?
-          ORDER BY created_at DESC, rowid DESC`,
-      )
-      .all(actor.id) as unknown as {
+    const rows = await this.database.all<{
       id: string;
       booking_id: string;
       amount: number;
       status: 'requested' | 'pending' | 'paid' | 'failed';
       created_at: string;
-    }[];
+    }>(
+      `SELECT id, booking_id, amount, status, created_at FROM payouts
+        WHERE host_id = ?
+        ORDER BY created_at DESC, seq DESC`,
+      [actor.id],
+    );
     return rows.map(row => ({
       id: row.id,
       bookingIds: [row.booking_id],
@@ -93,7 +91,7 @@ export class Payouts implements EventApplier {
    * payout is final once paid or failed. A payout the provider reports before its answer arrives is joined to the request for its
    * booking, when the amount is the one asked for. Any other event, or one for a payout not kept here, changes nothing.
    */
-  apply(event: ProviderEvent): void {
+  async apply(event: ProviderEvent): Promise<void> {
     if (!PAYOUT_EVENTS.includes(event.type)) {
       return;
     }
@@ -108,22 +106,25 @@ export class Payouts implements EventApplier {
     }
     const status: PayoutStatus = event.type === 'payout.paid' ? 'paid' : 'failed';
     const settledAt = eventTime(event);
-    const known = this.database.prepare('SELECT id, status FROM payouts WHERE provider_id = ?').get(id) as
-      { id: string; status: string } | undefined;
+    const known = await this.database.get<{ id: string; status: string }>(
+      'SELECT id, status FROM payouts WHERE provider_id = ?',
+      [id],
+    );
     if (known !== undefined) {
       if (known.status === 'pending') {
-        this.database
-          .prepare('UPDATE payouts SET status = ?, settled_at = ? WHERE id = ?')
-          .run(status, settledAt, known.id);
+        await this.database.run('UPDATE payouts SET status = ?, settled_at = ? WHERE id = ?', [
+          status,
+          settledAt,
+          known.id,
+        ]);
       }
       return;
     }
-    this.database
-      .prepare(
-        `UPDATE payouts SET provider_id = ?, status = ?, settled_at = ?
-          WHERE booking_id = ? AND amount = ? AND status = 'requested' AND provider_id IS NULL`,
-      )
-      .run(id, status, settledAt, reference, amount);
+    await this.database.run(
+      `UPDATE payouts SET provider_id = ?, status = ?, settled_at = ?
+        WHERE booking_id = ? AND amount = ? AND status = 'requested' AND provider_id IS NULL`,
+      [id, status, settledAt, reference, amount],
+    );
   }
 
   /**
@@ -134,10 +135,10 @@ export class Payouts implements EventApplier {
     if (this.provider === undefined) {
       return;
     }
-    this.keepDue(now);
-    const requested = this.database
-      .prepare(`SELECT id FROM payouts WHERE status = 'requested' ORDER BY created_at, rowid`)
-      .all() as { id: string }[];
+    await this.keepDue(now);
+    const requested = await this.database.all<{ id: string }>(
+      `SELECT id FROM payouts WHERE status = 'requested' ORDER BY created_at, seq`,
+    );
     for (const { id } of requested) {
       if (signal.aborted) {
         return;
@@ -152,24 +153,10 @@ export class Payouts implements EventApplier {
    * its refunds count toward, and a booking that is left with nothing owed is not paid. A booking whose last payout failed is
    * owed what that payout carried, again, and not what its refunds have counted since.
    */
-  private keepDue(now: Date): void {
+  private keepDue(now: Date): Promise<void> {
     const today = now.toISOString().slice(0, 10);
-    inWriteTransaction(this.database, () => {
-      const due = this.database
-        .prepare(
-          `SELECT p.booking_id, b.host_id, pa.id AS account_id, p.amount, p.fee,
-                  (SELECT COALESCE(SUM(r.amount), 0) FROM refunds AS r WHERE r.payment_id = p.id AND r.status IN ${COUNTED}) AS refunded,
-                  (SELECT f.amount FROM payouts AS f WHERE f.booking_id = b.id AND f.status = 'failed'
-                    ORDER BY f.created_at DESC, f.rowid DESC LIMIT 1) AS owed_again
-             FROM payments AS p
-             JOIN bookings AS b ON b.id = p.booking_id
-             JOIN payout_accounts AS pa ON pa.host_id = b.host_id AND pa.status = 'enabled'
-            WHERE p.status = 'paid' AND b.status IN ('confirmed', 'cancelled') AND b.check_in <= ?
-              AND NOT EXISTS (SELECT 1 FROM payouts AS o WHERE o.booking_id = b.id AND o.status IN ${LIVE})
-              AND NOT ${HELD_FOR_DISPUTE('b.id')}
-            ORDER BY p.created_at, p.rowid`,
-        )
-        .all(today) as {
+    return inWriteTransaction(this.database, async () => {
+      const due = await this.database.all<{
         booking_id: string;
         host_id: string;
         account_id: string;
@@ -177,18 +164,30 @@ export class Payouts implements EventApplier {
         fee: number | null;
         refunded: number;
         owed_again: number | null;
-      }[];
+      }>(
+        `SELECT p.booking_id, b.host_id, pa.id AS account_id, p.amount, p.fee,
+                  (SELECT COALESCE(SUM(r.amount), 0) FROM refunds AS r WHERE r.payment_id = p.id AND r.status IN ${COUNTED}) AS refunded,
+                  (SELECT f.amount FROM payouts AS f WHERE f.booking_id = b.id AND f.status = 'failed'
+                    ORDER BY f.created_at DESC, f.seq DESC LIMIT 1) AS owed_again
+             FROM payments AS p
+             JOIN bookings AS b ON b.id = p.booking_id
+             JOIN payout_accounts AS pa ON pa.host_id = b.host_id AND pa.status = 'enabled'
+            WHERE p.status = 'paid' AND b.status IN ('confirmed', 'cancelled') AND b.check_in <= ?
+              AND NOT EXISTS (SELECT 1 FROM payouts AS o WHERE o.booking_id = b.id AND o.status IN ${LIVE})
+              AND NOT ${HELD_FOR_DISPUTE('b.id')}
+            ORDER BY p.created_at, p.seq`,
+        [today],
+      );
       for (const row of due) {
         const amount = row.owed_again ?? row.amount - (row.fee ?? 0) - row.refunded;
         if (amount < 1) {
           continue;
         }
-        this.database
-          .prepare(
-            `INSERT INTO payouts (id, provider_id, booking_id, host_id, account_id, amount, status, created_at)
-             VALUES (?, NULL, ?, ?, ?, ?, 'requested', ?)`,
-          )
-          .run(randomUUID(), row.booking_id, row.host_id, row.account_id, amount, new Date().toISOString());
+        await this.database.run(
+          `INSERT INTO payouts (id, provider_id, booking_id, host_id, account_id, amount, status, created_at)
+           VALUES (?, NULL, ?, ?, ?, ?, 'requested', ?)`,
+          [randomUUID(), row.booking_id, row.host_id, row.account_id, amount, new Date().toISOString()],
+        );
       }
     });
   }
@@ -203,13 +202,12 @@ export class Payouts implements EventApplier {
     if (this.provider === undefined) {
       return;
     }
-    const row = this.database
-      .prepare(
-        `SELECT p.id, p.account_id, p.booking_id, p.amount FROM payouts AS p
-           JOIN payout_accounts AS pa ON pa.id = p.account_id AND pa.status = 'enabled'
-          WHERE p.id = ? AND p.status = 'requested' AND NOT ${HELD_FOR_DISPUTE('p.booking_id')}`,
-      )
-      .get(id) as { id: string; account_id: string; booking_id: string; amount: number } | undefined;
+    const row = await this.database.get<{ id: string; account_id: string; booking_id: string; amount: number }>(
+      `SELECT p.id, p.account_id, p.booking_id, p.amount FROM payouts AS p
+         JOIN payout_accounts AS pa ON pa.id = p.account_id AND pa.status = 'enabled'
+        WHERE p.id = ? AND p.status = 'requested' AND NOT ${HELD_FOR_DISPUTE('p.booking_id')}`,
+      [id],
+    );
     if (row === undefined) {
       return;
     }
@@ -217,18 +215,23 @@ export class Payouts implements EventApplier {
     if (answer.kind === 'unanswered') {
       return;
     }
-    inWriteTransaction(this.database, () => {
-      if (this.database.prepare(`SELECT 1 FROM payouts WHERE id = ? AND status = 'requested'`).get(id) === undefined) {
+    await inWriteTransaction(this.database, async () => {
+      if (
+        (await this.database.get(`SELECT 1 FROM payouts WHERE id = ? AND status = 'requested'`, [id])) === undefined
+      ) {
         return;
       }
       if (answer.kind === 'accepted') {
         // A final status the provider gave in its answer is settled now; a `pending` one is settled by a webhook.
         const settledAt = answer.payout.status === 'pending' ? null : new Date().toISOString();
-        this.database
-          .prepare('UPDATE payouts SET provider_id = ?, status = ?, settled_at = ? WHERE id = ?')
-          .run(answer.payout.id, answer.payout.status, settledAt, id);
+        await this.database.run('UPDATE payouts SET provider_id = ?, status = ?, settled_at = ? WHERE id = ?', [
+          answer.payout.id,
+          answer.payout.status,
+          settledAt,
+          id,
+        ]);
       } else {
-        this.database.prepare('DELETE FROM payouts WHERE id = ?').run(id);
+        await this.database.run('DELETE FROM payouts WHERE id = ?', [id]);
       }
     });
   }

@@ -1,9 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { Application, createApplication } from '../app';
 import { event, PASSWORD, PROVIDER_KEY, SECRET, signature, StandInProvider } from '../payments/test-helpers';
+import { newTestDatabase, TestDatabase } from '../test-database';
 
 interface Reply {
   status: number;
@@ -46,14 +44,12 @@ const transaction = (type: string, amount: number, reference: string) => ({
 });
 
 describe('reconciliation: a day of money as the provider says it moved, against what OpenStay saw', () => {
-  let folder: string;
-  let databasePath: string;
+  let testDatabase: TestDatabase;
   let provider: StandInProvider;
   let app: Application | undefined;
 
   beforeEach(async () => {
-    folder = mkdtempSync(join(tmpdir(), 'openstay-reconciliation-'));
-    databasePath = join(folder, 'openstay.db');
+    testDatabase = await newTestDatabase();
     provider = new StandInProvider();
     await provider.listen();
   });
@@ -62,12 +58,12 @@ describe('reconciliation: a day of money as the provider says it moved, against 
     await app?.stop();
     app = undefined;
     await provider.close();
-    rmSync(folder, { recursive: true, force: true });
+    await testDatabase.drop();
   });
 
   async function start(options: { adminEmails?: string; withProvider?: boolean } = {}): Promise<Application> {
     app = await createApplication({
-      databasePath,
+      databaseUrl: testDatabase.url,
       notifyUrl: '',
       paymentProviderUrl: options.withProvider === false ? '' : provider.url,
       paymentProviderKey: PROVIDER_KEY,
@@ -235,7 +231,7 @@ describe('reconciliation: a day of money as the provider says it moved, against 
   it('refuses to start when an entry in ADMIN_EMAILS is not an email address', async () => {
     await expect(
       createApplication({
-        databasePath,
+        databaseUrl: testDatabase.url,
         notifyUrl: '',
         paymentProviderUrl: provider.url,
         paymentProviderKey: PROVIDER_KEY,

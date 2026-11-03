@@ -1,11 +1,8 @@
-import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer, Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { Application, createApplication } from '../app';
 import { notifyUrlFromEnvironment } from './notices';
+import { newTestDatabase, TestDatabase, withConnection } from '../test-database';
 
 interface Reply {
   status: number;
@@ -92,14 +89,12 @@ async function waitFor(condition: () => boolean, withinMs = 10_000): Promise<voi
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 describe('notifying the host', () => {
-  let folder: string;
-  let databasePath: string;
+  let testDatabase: TestDatabase;
   let app: Application | undefined;
   let receiver: Receiver;
 
   beforeEach(async () => {
-    folder = mkdtempSync(join(tmpdir(), 'openstay-notices-'));
-    databasePath = join(folder, 'openstay.db');
+    testDatabase = await newTestDatabase();
     receiver = new Receiver();
     await receiver.listen();
   });
@@ -108,12 +103,12 @@ describe('notifying the host', () => {
     await app?.stop();
     app = undefined;
     await receiver.close();
-    rmSync(folder, { recursive: true, force: true });
+    await testDatabase.drop();
   });
 
   /** Starts the application on the test's database, sending notices to the receiver unless `notifyUrl` says otherwise. */
   async function start(notifyUrl: string = receiver.url): Promise<Application> {
-    app = await createApplication({ databasePath, notifyUrl });
+    app = await createApplication({ databaseUrl: testDatabase.url, notifyUrl });
     await app.start(0);
     return app;
   }
@@ -259,9 +254,9 @@ describe('notifying the host', () => {
 
       await app!.stop();
       app = undefined;
-      const database = new DatabaseSync(databasePath);
-      const { count } = database.prepare('SELECT COUNT(*) AS count FROM notices').get() as { count: number };
-      database.close();
+      const { count } = (await withConnection(testDatabase.url, database =>
+        database.get<{ count: number }>('SELECT COUNT(*) AS count FROM notices'),
+      ))!;
       expect(count).toBe(0);
       expect(receiver.arrivals).toHaveLength(0);
     });
@@ -377,7 +372,7 @@ describe('notifying the host', () => {
       expect(notifyUrlFromEnvironment(' http://127.0.0.1:9/notify ')).toBe('http://127.0.0.1:9/notify');
       for (const bad of ['ftp://notify.example.com/hook', 'notify.example.com', 'not a url']) {
         expect(() => notifyUrlFromEnvironment(bad)).toThrow('NOTIFY_URL must be an http or https URL');
-        await expect(createApplication({ databasePath, notifyUrl: bad })).rejects.toThrow(
+        await expect(createApplication({ databaseUrl: testDatabase.url, notifyUrl: bad })).rejects.toThrow(
           'NOTIFY_URL must be an http or https URL',
         );
       }

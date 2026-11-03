@@ -1,8 +1,6 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { Application, createApplication } from '../app';
 import { DEFAULT_QUOTE_TTL_SECONDS, quoteTtlFromEnvironment } from './quotes';
+import { newTestDatabase, TestDatabase } from '../test-database';
 
 interface Reply {
   status: number;
@@ -37,23 +35,21 @@ function daysFromToday(days: number): string {
 }
 
 describe('quotes', () => {
-  let folder: string;
-  let databasePath: string;
+  let testDatabase: TestDatabase;
   let app: Application | undefined;
 
-  beforeEach(() => {
-    folder = mkdtempSync(join(tmpdir(), 'openstay-quotes-'));
-    databasePath = join(folder, 'openstay.db');
+  beforeEach(async () => {
+    testDatabase = await newTestDatabase();
   });
 
   afterEach(async () => {
     await app?.stop();
     app = undefined;
-    rmSync(folder, { recursive: true, force: true });
+    await testDatabase.drop();
   });
 
   async function start(options: { quoteTtlSeconds?: number } = {}): Promise<Application> {
-    app = await createApplication({ databasePath, ...options });
+    app = await createApplication({ databaseUrl: testDatabase.url, ...options });
     await app.start(0);
     return app;
   }

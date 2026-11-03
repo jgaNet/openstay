@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../database';
 import type { Account } from '../accounts/accounts';
 import { amountFor } from '../bookings/cancellation';
 import { releaseLapsedBookings } from '../bookings/lapse';
@@ -34,35 +34,34 @@ function parseMonth(query: Record<string, unknown>): string {
  * gives the tax back before the host's lines. A refund still owed, pending or failed gives nothing back yet.
  */
 export class HostTouristTax {
-  constructor(private readonly database: DatabaseSync) {}
+  constructor(private readonly database: Database) {}
 
   /**
    * The tourist tax collected per city over the month the query names (`month=YYYY-MM`), for the listings the signed-in host
    * hosts: the cities in alphabetical order, and only those with something collected. Only a host may read it: anyone else
    * is `403`, and a month that is missing or not `YYYY-MM` is `400`.
    */
-  collected(actor: Account, query: Record<string, unknown>): CityTouristTax[] {
+  async collected(actor: Account, query: Record<string, unknown>): Promise<CityTouristTax[]> {
     if (!actor.roles.includes('host')) {
       throw new HttpError(403, 'only a host has tourist tax to see');
     }
     const month = parseMonth(query);
-    releaseLapsedBookings(this.database);
-    const rows = this.database
-      .prepare(
-        `SELECT l.city AS city, b.status AS status, b.lines_json AS lines_json,
-           (SELECT COALESCE(SUM(r.amount), 0) FROM refunds AS r
-             WHERE r.booking_id = b.id AND r.status = 'succeeded') AS refunded
-           FROM bookings AS b
-           JOIN listings AS l ON l.id = b.listing_id
-           JOIN payments AS p ON p.booking_id = b.id AND p.status = 'paid'
-          WHERE b.host_id = ? AND b.status IN ('confirmed', 'cancelled') AND substr(b.check_in, 1, 7) = ?`,
-      )
-      .all(actor.id, month) as {
+    await releaseLapsedBookings(this.database);
+    const rows = await this.database.all<{
       city: string;
       status: 'confirmed' | 'cancelled';
       lines_json: string;
       refunded: number;
-    }[];
+    }>(
+      `SELECT l.city AS city, b.status AS status, b.lines_json AS lines_json,
+         (SELECT COALESCE(SUM(r.amount), 0) FROM refunds AS r
+           WHERE r.booking_id = b.id AND r.status = 'succeeded') AS refunded
+         FROM bookings AS b
+         JOIN listings AS l ON l.id = b.listing_id
+         JOIN payments AS p ON p.booking_id = b.id AND p.status = 'paid'
+        WHERE b.host_id = ? AND b.status IN ('confirmed', 'cancelled') AND substr(b.check_in, 1, 7) = ?`,
+      [actor.id, month],
+    );
 
     const byCity = new Map<string, number>();
     for (const row of rows) {

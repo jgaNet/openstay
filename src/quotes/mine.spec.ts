@@ -1,8 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { Application, createApplication } from '../app';
+import { newTestDatabase, TestDatabase, withConnection } from '../test-database';
 
 interface Reply {
   status: number;
@@ -28,23 +25,21 @@ function daysFromToday(days: number): string {
 }
 
 describe('a traveller’s quotes', () => {
-  let folder: string;
-  let databasePath: string;
+  let testDatabase: TestDatabase;
   let app: Application | undefined;
 
-  beforeEach(() => {
-    folder = mkdtempSync(join(tmpdir(), 'openstay-quotes-mine-'));
-    databasePath = join(folder, 'openstay.db');
+  beforeEach(async () => {
+    testDatabase = await newTestDatabase();
   });
 
   afterEach(async () => {
     await app?.stop();
     app = undefined;
-    rmSync(folder, { recursive: true, force: true });
+    await testDatabase.drop();
   });
 
   async function start(options: { quoteTtlSeconds?: number } = {}): Promise<Application> {
-    app = await createApplication({ databasePath, ...options });
+    app = await createApplication({ databaseUrl: testDatabase.url, ...options });
     await app.start(0);
     return app;
   }
@@ -102,15 +97,10 @@ describe('a traveller’s quotes', () => {
   }
 
   /** Moves a quote’s `validUntil` into the past, as if its time had run out. */
-  function lapseQuote(id: string): void {
-    const database = new DatabaseSync(databasePath);
-    try {
-      database
-        .prepare('UPDATE quotes SET valid_until = ? WHERE id = ?')
-        .run(new Date(Date.now() - 60_000).toISOString(), id);
-    } finally {
-      database.close();
-    }
+  async function lapseQuote(id: string): Promise<void> {
+    await withConnection(testDatabase.url, database =>
+      database.run('UPDATE quotes SET valid_until = ? WHERE id = ?', [new Date(Date.now() - 60_000).toISOString(), id]),
+    );
   }
 
   it('answers an empty list for a traveller who has asked for no quote', async () => {
@@ -159,8 +149,8 @@ describe('a traveller’s quotes', () => {
     expect(
       (await request('POST', '/bookings', { token: traveller.token, body: { quoteId: bookedAndLapsed } })).status,
     ).toBe(201);
-    lapseQuote(lapsed);
-    lapseQuote(bookedAndLapsed);
+    await lapseQuote(lapsed);
+    await lapseQuote(bookedAndLapsed);
 
     const reply = await request('GET', '/quotes/mine', { token: traveller.token });
 

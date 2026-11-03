@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../database';
 import type { BookingStatus } from './bookings';
 
 /**
@@ -15,20 +15,24 @@ export interface BookingEvent {
 }
 
 /** Keeps one change of a booking's state, as the next entry of its history. */
-export function recordBookingEvent(
-  database: DatabaseSync,
+export async function recordBookingEvent(
+  database: Database,
   bookingId: string,
   event: { status: BookingEventStatus; by: string | null; at: string },
-): void {
-  database
-    .prepare('INSERT INTO booking_history (booking_id, status, by_account_id, at) VALUES (?, ?, ?, ?)')
-    .run(bookingId, event.status, event.by, event.at);
+): Promise<void> {
+  await database.run('INSERT INTO booking_history (booking_id, status, by_account_id, at) VALUES (?, ?, ?, ?)', [
+    bookingId,
+    event.status,
+    event.by,
+    event.at,
+  ]);
 }
 
 /** The history of a booking, the oldest change first. */
-export function readBookingHistory(database: DatabaseSync, bookingId: string): BookingEvent[] {
-  const rows = database
-    .prepare('SELECT status, by_account_id, at FROM booking_history WHERE booking_id = ? ORDER BY seq')
-    .all(bookingId) as { status: BookingEventStatus; by_account_id: string | null; at: string }[];
+export async function readBookingHistory(database: Database, bookingId: string): Promise<BookingEvent[]> {
+  const rows = await database.all<{ status: BookingEventStatus; by_account_id: string | null; at: string }>(
+    'SELECT status, by_account_id, at FROM booking_history WHERE booking_id = ? ORDER BY seq',
+    [bookingId],
+  );
   return rows.map(row => ({ status: row.status, by: row.by_account_id, at: row.at }));
 }

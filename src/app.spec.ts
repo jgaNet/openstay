@@ -1,24 +1,26 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { createApplication } from './app';
+import { newTestDatabase, TestDatabase } from './test-database';
 
 describe('the application', () => {
-  let folder: string;
+  let testDatabase: TestDatabase;
 
-  beforeEach(() => {
-    folder = mkdtempSync(join(tmpdir(), 'openstay-app-'));
+  beforeEach(async () => {
+    testDatabase = await newTestDatabase();
   });
 
-  afterEach(() => {
-    rmSync(folder, { recursive: true, force: true });
+  afterEach(async () => {
+    await testDatabase.drop();
   });
 
   it('starts, answers under its prefix, and stops', async () => {
-    const app = await createApplication({ databasePath: join(folder, 'openstay.db') });
+    const app = await createApplication({ databaseUrl: testDatabase.url });
     await app.start(0);
     const response = await fetch(`${app.address}/${app.apiPrefix}/nothing-here`);
     expect(response.status).toBe(404);
     await app.stop();
+  });
+
+  it('refuses to start without a database to keep its state in', async () => {
+    await expect(createApplication({ databaseUrl: '' })).rejects.toThrow('DATABASE_URL is required');
   });
 });

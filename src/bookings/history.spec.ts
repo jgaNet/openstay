@@ -1,8 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { Application, createApplication } from '../app';
+import { newTestDatabase, TestDatabase, withConnection } from '../test-database';
 
 interface Reply {
   status: number;
@@ -34,23 +31,21 @@ function daysFromToday(days: number): string {
 }
 
 describe('a booking’s history', () => {
-  let folder: string;
-  let databasePath: string;
+  let testDatabase: TestDatabase;
   let app: Application | undefined;
 
-  beforeEach(() => {
-    folder = mkdtempSync(join(tmpdir(), 'openstay-history-'));
-    databasePath = join(folder, 'openstay.db');
+  beforeEach(async () => {
+    testDatabase = await newTestDatabase();
   });
 
   afterEach(async () => {
     await app?.stop();
     app = undefined;
-    rmSync(folder, { recursive: true, force: true });
+    await testDatabase.drop();
   });
 
   async function start(): Promise<Application> {
-    app = await createApplication({ databasePath });
+    app = await createApplication({ databaseUrl: testDatabase.url });
     await app.start(0);
     return app;
   }
@@ -121,14 +116,11 @@ describe('a booking’s history', () => {
   }
 
   /** Moves a waiting request’s time into the past, as if its host had not decided in time. Returns that time. */
-  function lapse(bookingId: string): string {
+  async function lapse(bookingId: string): Promise<string> {
     const at = new Date(Date.now() - 60_000).toISOString();
-    const database = new DatabaseSync(databasePath);
-    try {
-      database.prepare('UPDATE bookings SET expires_at = ? WHERE id = ?').run(at, bookingId);
-    } finally {
-      database.close();
-    }
+    await withConnection(testDatabase.url, database =>
+      database.run('UPDATE bookings SET expires_at = ? WHERE id = ?', [at, bookingId]),
+    );
     return at;
   }
 
@@ -192,7 +184,7 @@ describe('a booking’s history', () => {
     const listing = await listingIn(hostAccount.token, 'request');
     const travellerAccount = await traveller();
     const id = await bookedStay(travellerAccount.token, listing);
-    const lapsedAt = lapse(id);
+    const lapsedAt = await lapse(id);
 
     const history = await historyOf(hostAccount.token, id);
 
@@ -207,7 +199,7 @@ describe('a booking’s history', () => {
     const listing = await listingIn((await host()).token, 'request');
     const travellerAccount = await traveller();
     const id = await bookedStay(travellerAccount.token, listing);
-    lapse(id);
+    await lapse(id);
 
     await historyOf(travellerAccount.token, id);
     await request('GET', `/listings/${listing}/calendar?from=${daysFromToday(10)}&to=${daysFromToday(12)}`);

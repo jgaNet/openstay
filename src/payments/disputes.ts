@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../database';
 import type { EventApplier } from './webhook-events';
 import { eventTime, type ProviderEvent } from './webhooks';
 
@@ -19,9 +19,9 @@ const OUTCOMES = ['won', 'lost'];
  * for a payment not kept here, or one with no valid data, changes nothing.
  */
 export class Disputes implements EventApplier {
-  constructor(private readonly database: DatabaseSync) {}
+  constructor(private readonly database: Database) {}
 
-  apply(event: ProviderEvent): void {
+  async apply(event: ProviderEvent): Promise<void> {
     if (!DISPUTE_EVENTS.includes(event.type)) {
       return;
     }
@@ -35,43 +35,43 @@ export class Disputes implements EventApplier {
     ) {
       return;
     }
-    const kept = this.database.prepare('SELECT booking_id FROM payments WHERE id = ?').get(payment) as
-      { booking_id: string } | undefined;
+    const kept = await this.database.get<{ booking_id: string }>('SELECT booking_id FROM payments WHERE id = ?', [
+      payment,
+    ]);
     if (kept === undefined) {
       return;
     }
     const at = eventTime(event);
 
     if (event.type === 'dispute.created') {
-      this.database
-        .prepare(
-          `INSERT INTO disputes (id, payment_id, booking_id, amount, outcome, opened_at, closed_at)
-           VALUES (?, ?, ?, ?, NULL, ?, NULL) ON CONFLICT DO NOTHING`,
-        )
-        .run(id, payment, kept.booking_id, amount, at);
+      await this.database.run(
+        `INSERT INTO disputes (id, payment_id, booking_id, amount, outcome, opened_at, closed_at)
+         VALUES (?, ?, ?, ?, NULL, ?, NULL) ON CONFLICT DO NOTHING`,
+        [id, payment, kept.booking_id, amount, at],
+      );
       return;
     }
 
     if (typeof outcome !== 'string' || !OUTCOMES.includes(outcome)) {
       return;
     }
-    const known = this.database.prepare('SELECT outcome FROM disputes WHERE id = ?').get(id) as
-      { outcome: string | null } | undefined;
+    const known = await this.database.get<{ outcome: string | null }>('SELECT outcome FROM disputes WHERE id = ?', [
+      id,
+    ]);
     if (known !== undefined) {
       if (known.outcome !== null) {
         return;
       }
-      this.database.prepare('UPDATE disputes SET outcome = ?, closed_at = ? WHERE id = ?').run(outcome, at, id);
+      await this.database.run('UPDATE disputes SET outcome = ?, closed_at = ? WHERE id = ?', [outcome, at, id]);
     } else {
-      this.database
-        .prepare(
-          `INSERT INTO disputes (id, payment_id, booking_id, amount, outcome, opened_at, closed_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        )
-        .run(id, payment, kept.booking_id, amount, outcome, at, at);
+      await this.database.run(
+        `INSERT INTO disputes (id, payment_id, booking_id, amount, outcome, opened_at, closed_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [id, payment, kept.booking_id, amount, outcome, at, at],
+      );
     }
     if (outcome === 'lost') {
-      this.database.prepare(`DELETE FROM payouts WHERE booking_id = ? AND status = 'requested'`).run(kept.booking_id);
+      await this.database.run(`DELETE FROM payouts WHERE booking_id = ? AND status = 'requested'`, [kept.booking_id]);
     }
   }
 }

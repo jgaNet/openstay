@@ -1,9 +1,6 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { Application, createApplication } from '../app';
 import { bookingRequestTtlFromEnvironment, DEFAULT_BOOKING_REQUEST_TTL_SECONDS } from './bookings';
+import { newTestDatabase, TestDatabase, withConnection } from '../test-database';
 
 interface Reply {
   status: number;
@@ -29,23 +26,21 @@ function daysFromToday(days: number): string {
 }
 
 describe('booking on request', () => {
-  let folder: string;
-  let databasePath: string;
+  let testDatabase: TestDatabase;
   let app: Application | undefined;
 
-  beforeEach(() => {
-    folder = mkdtempSync(join(tmpdir(), 'openstay-requests-'));
-    databasePath = join(folder, 'openstay.db');
+  beforeEach(async () => {
+    testDatabase = await newTestDatabase();
   });
 
   afterEach(async () => {
     await app?.stop();
     app = undefined;
-    rmSync(folder, { recursive: true, force: true });
+    await testDatabase.drop();
   });
 
   async function start(options: { bookingRequestTtlSeconds?: number } = {}): Promise<Application> {
-    app = await createApplication({ databasePath, ...options });
+    app = await createApplication({ databaseUrl: testDatabase.url, ...options });
     await app.start(0);
     return app;
   }
@@ -140,15 +135,13 @@ describe('booking on request', () => {
     ).body as { id: string }[];
 
   /** Moves a waiting request's time to the past, as if its time had run out. */
-  function lapse(bookingId: string): void {
-    const database = new DatabaseSync(databasePath);
-    try {
-      database
-        .prepare('UPDATE bookings SET expires_at = ? WHERE id = ?')
-        .run(new Date(Date.now() - 1000).toISOString(), bookingId);
-    } finally {
-      database.close();
-    }
+  async function lapse(bookingId: string): Promise<void> {
+    await withConnection(testDatabase.url, database =>
+      database.run('UPDATE bookings SET expires_at = ? WHERE id = ?', [
+        new Date(Date.now() - 1000).toISOString(),
+        bookingId,
+      ]),
+    );
   }
 
   describe('making a request', () => {
@@ -310,7 +303,7 @@ describe('booking on request', () => {
       const listing = await listingIn(await host());
       const token = await traveller();
       const id = await requestedStay(token, listing, { startsIn: 10, nights: 2 });
-      lapse(id);
+      await lapse(id);
 
       const read = (await request('GET', `/bookings/${id}`, { token })).body;
       expect(read.status).toBe('expired');
@@ -325,7 +318,7 @@ describe('booking on request', () => {
       const listing = await listingIn(hostToken);
       const token = await traveller();
       const id = await requestedStay(token, listing);
-      lapse(id);
+      await lapse(id);
 
       expect((await request('POST', `/bookings/${id}/accept`, { token: hostToken })).status).toBe(409);
       expect((await request('POST', `/bookings/${id}/decline`, { token: hostToken })).status).toBe(409);
@@ -336,7 +329,7 @@ describe('booking on request', () => {
       await start();
       const listing = await listingIn(await host());
       const id = await requestedStay(await traveller(), listing, { startsIn: 10, nights: 2 });
-      lapse(id);
+      await lapse(id);
 
       const nextGuest = await traveller();
       const next = await bookedStay(nextGuest, listing, { startsIn: 10, nights: 2 });
@@ -351,7 +344,7 @@ describe('booking on request', () => {
       const token = await traveller();
       const lapsed = await requestedStay(token, listing, { startsIn: 10, nights: 1 });
       const waiting = await requestedStay(token, listing, { startsIn: 20, nights: 1 });
-      lapse(lapsed);
+      await lapse(lapsed);
 
       const mine = (await request('GET', '/bookings/mine', { token })).body as { id: string; status: string }[];
       expect(mine.map(booking => [booking.id, booking.status])).toEqual([

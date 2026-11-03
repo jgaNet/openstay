@@ -1,11 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { Application, createApplication } from '../app';
 import { paymentProviderFromEnvironment } from './provider';
 import { event, nowSeconds, PASSWORD, PROVIDER_KEY, SECRET, signature, StandInProvider } from './test-helpers';
+import { newTestDatabase, TestDatabase, withConnection } from '../test-database';
 
 interface Reply {
   status: number;
@@ -15,14 +12,12 @@ interface Reply {
 }
 
 describe("a host's payout account", () => {
-  let folder: string;
-  let databasePath: string;
+  let testDatabase: TestDatabase;
   let provider: StandInProvider;
   let app: Application | undefined;
 
   beforeEach(async () => {
-    folder = mkdtempSync(join(tmpdir(), 'openstay-payouts-'));
-    databasePath = join(folder, 'openstay.db');
+    testDatabase = await newTestDatabase();
     provider = new StandInProvider();
     await provider.listen();
   });
@@ -31,7 +26,7 @@ describe("a host's payout account", () => {
     await app?.stop();
     app = undefined;
     await provider.close();
-    rmSync(folder, { recursive: true, force: true });
+    await testDatabase.drop();
   });
 
   /** Starts the application on the test's database, with the stand-in provider unless `options` says otherwise. */
@@ -39,7 +34,7 @@ describe("a host's payout account", () => {
     options: { paymentProviderUrl?: string; paymentWebhookSecret?: string } = {},
   ): Promise<Application> {
     app = await createApplication({
-      databasePath,
+      databaseUrl: testDatabase.url,
       notifyUrl: '',
       paymentProviderUrl: provider.url,
       paymentProviderKey: PROVIDER_KEY,
@@ -210,9 +205,9 @@ describe("a host's payout account", () => {
 
     expect([first.status, second.status].sort()).toEqual([200, 201]);
     expect(second.body).toEqual(first.body);
-    const rows = new DatabaseSync(databasePath);
-    const count = rows.prepare('SELECT COUNT(*) AS count FROM payout_accounts').get() as { count: number };
-    rows.close();
+    const count = (await withConnection(testDatabase.url, database =>
+      database.get<{ count: number }>('SELECT COUNT(*) AS count FROM payout_accounts'),
+    ))!;
     expect(count.count).toBe(1);
   });
 
@@ -257,14 +252,12 @@ describe('the payment provider settings', () => {
 });
 
 describe("the payment provider's webhooks", () => {
-  let folder: string;
-  let databasePath: string;
+  let testDatabase: TestDatabase;
   let provider: StandInProvider;
   let app: Application | undefined;
 
   beforeEach(async () => {
-    folder = mkdtempSync(join(tmpdir(), 'openstay-webhooks-'));
-    databasePath = join(folder, 'openstay.db');
+    testDatabase = await newTestDatabase();
     provider = new StandInProvider();
     await provider.listen();
   });
@@ -273,14 +266,14 @@ describe("the payment provider's webhooks", () => {
     await app?.stop();
     app = undefined;
     await provider.close();
-    rmSync(folder, { recursive: true, force: true });
+    await testDatabase.drop();
   });
 
   async function start(
     options: { paymentProviderUrl?: string; paymentWebhookSecret?: string } = {},
   ): Promise<Application> {
     app = await createApplication({
-      databasePath,
+      databaseUrl: testDatabase.url,
       notifyUrl: '',
       paymentProviderUrl: provider.url,
       paymentProviderKey: PROVIDER_KEY,

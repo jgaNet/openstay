@@ -1,10 +1,8 @@
-import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { Application, createApplication } from '../app';
 import { event, PASSWORD, PROVIDER_KEY, SECRET, signature, StandInProvider } from '../payments/test-helpers';
+import type { Database } from '../database';
+import { newTestDatabase, TestDatabase, withConnection } from '../test-database';
 
 interface Reply {
   status: number;
@@ -38,14 +36,12 @@ const MONTH = dayFromToday(SOON).slice(0, 7);
 const LATER = SOON + 40;
 
 describe("a host's tourist tax: what it collected in each city over a month, by check-in", () => {
-  let folder: string;
-  let databasePath: string;
+  let testDatabase: TestDatabase;
   let provider: StandInProvider;
   let app: Application | undefined;
 
   beforeEach(async () => {
-    folder = mkdtempSync(join(tmpdir(), 'openstay-tourist-tax-'));
-    databasePath = join(folder, 'openstay.db');
+    testDatabase = await newTestDatabase();
     provider = new StandInProvider();
     await provider.listen();
   });
@@ -54,12 +50,12 @@ describe("a host's tourist tax: what it collected in each city over a month, by 
     await app?.stop();
     app = undefined;
     await provider.close();
-    rmSync(folder, { recursive: true, force: true });
+    await testDatabase.drop();
   });
 
   async function start(): Promise<Application> {
     app = await createApplication({
-      databasePath,
+      databaseUrl: testDatabase.url,
       notifyUrl: '',
       paymentProviderUrl: provider.url,
       paymentProviderKey: PROVIDER_KEY,
@@ -102,20 +98,13 @@ describe("a host's tourist tax: what it collected in each city over a month, by 
   }
 
   /** Runs `work` on the database the application keeps, as a second connection to the same file. */
-  function withDatabase<T>(work: (database: DatabaseSync) => T): T {
-    const database = new DatabaseSync(databasePath);
-    try {
-      return work(database);
-    } finally {
-      database.close();
-    }
+  function withDatabase<T>(work: (database: Database) => Promise<T>): Promise<T> {
+    return withConnection(testDatabase.url, work);
   }
 
   /** Sets when a booking owes its payment by, as if the time had come (or had not yet). */
   const setDueBy = (bookingId: string, dueBy: string) =>
-    withDatabase(database =>
-      database.prepare('UPDATE bookings SET payment_due_by = ? WHERE id = ?').run(dueBy, bookingId),
-    );
+    withDatabase(database => database.run('UPDATE bookings SET payment_due_by = ? WHERE id = ?', [dueBy, bookingId]));
 
   async function accountWith(roles: string[]): Promise<{ id: string; token: string }> {
     const email = `account-${randomUUID()}@example.com`;
@@ -310,7 +299,7 @@ describe("a host's tourist tax: what it collected in each city over a month, by 
     const paid = await request('POST', `/bookings/${lapsed.id}/pay`, { token: lapsed.guest.token });
     expect(paid.status).toBe(201);
     // Its time to pay runs out, so the booking lapses; then the provider reports the payment succeeded after all.
-    setDueBy(lapsed.id, ago(60_000));
+    await setDueBy(lapsed.id, ago(60_000));
     expect((await collected(host.token, MONTH)).body).toEqual([{ city: 'Lisbon', collected: TAX }]);
     expect(
       (

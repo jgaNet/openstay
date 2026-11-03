@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../database';
 import { HttpError } from '../http';
 import { requireObject, requireString } from '../fields';
 import { hashPassword, verifyPassword } from './password';
@@ -79,14 +79,15 @@ function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
-const SQLITE_CONSTRAINT_UNIQUE = 2067;
+/** PostgreSQL's code for a unique column that already holds the value. */
+const UNIQUE_VIOLATION = '23505';
 
 /**
- * Whether an insert broke a unique column. Checked by SQLite's error code rather than `instanceof`,
+ * Whether an insert broke a unique column. Checked by the error's code rather than `instanceof`,
  * because the driver's errors come from another realm when the application runs under a test runner.
  */
 function isUniqueViolation(error: unknown): boolean {
-  return (error as { errcode?: number } | null)?.errcode === SQLITE_CONSTRAINT_UNIQUE;
+  return (error as { code?: string } | null)?.code === UNIQUE_VIOLATION;
 }
 
 function now(): string {
@@ -105,7 +106,7 @@ function toAccount(row: AccountRow): Account {
 
 /** The accounts the application holds, and the tokens that sign people in to them. */
 export class Accounts {
-  constructor(private readonly database: DatabaseSync) {}
+  constructor(private readonly database: Database) {}
 
   /** Creates an account and returns its id. An email already in use is refused with `409`. */
   async create(body: unknown): Promise<string> {
@@ -113,9 +114,10 @@ export class Accounts {
     const passwordHash = await hashPassword(password);
     const id = randomUUID();
     try {
-      this.database
-        .prepare('INSERT INTO accounts (id, email, password_hash, roles, created_at) VALUES (?, ?, ?, ?, ?)')
-        .run(id, email, passwordHash, JSON.stringify(roles), now());
+      await this.database.run(
+        'INSERT INTO accounts (id, email, password_hash, roles, created_at) VALUES (?, ?, ?, ?, ?)',
+        [id, email, passwordHash, JSON.stringify(roles), now()],
+      );
     } catch (error) {
       if (isUniqueViolation(error)) {
         throw new HttpError(409, 'an account with this email already exists');
@@ -127,9 +129,10 @@ export class Accounts {
 
   /** Signs in and returns a new token, or `undefined` when the email or password is wrong. */
   async signIn({ email, password }: Credentials): Promise<string | undefined> {
-    const row = this.database
-      .prepare('SELECT id, password_hash FROM accounts WHERE email = ?')
-      .get(normalizeEmail(email)) as { id: string; password_hash: string } | undefined;
+    const row = await this.database.get<{ id: string; password_hash: string }>(
+      'SELECT id, password_hash FROM accounts WHERE email = ?',
+      [normalizeEmail(email)],
+    );
     if (!row) {
       // Hash anyway, so an unknown email takes as long to refuse as a wrong password.
       await hashPassword(password);
@@ -139,21 +142,22 @@ export class Accounts {
       return undefined;
     }
     const token = randomBytes(32).toString('base64url');
-    this.database
-      .prepare('INSERT INTO sessions (token_hash, account_id, created_at) VALUES (?, ?, ?)')
-      .run(hashToken(token), row.id, now());
+    await this.database.run('INSERT INTO sessions (token_hash, account_id, created_at) VALUES (?, ?, ?)', [
+      hashToken(token),
+      row.id,
+      now(),
+    ]);
     return token;
   }
 
   /** The account a token signs in to, or `undefined` for a token that proves nothing. */
-  findByToken(token: string): Account | undefined {
-    const row = this.database
-      .prepare(
-        `SELECT a.id AS id, a.email AS email, a.roles AS roles
-           FROM sessions s JOIN accounts a ON a.id = s.account_id
-          WHERE s.token_hash = ?`,
-      )
-      .get(hashToken(token)) as AccountRow | undefined;
+  async findByToken(token: string): Promise<Account | undefined> {
+    const row = await this.database.get<AccountRow>(
+      `SELECT a.id AS id, a.email AS email, a.roles AS roles
+         FROM sessions s JOIN accounts a ON a.id = s.account_id
+        WHERE s.token_hash = ?`,
+      [hashToken(token)],
+    );
     return row ? toAccount(row) : undefined;
   }
 }

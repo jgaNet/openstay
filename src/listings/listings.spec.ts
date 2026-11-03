@@ -1,8 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { Application, createApplication } from '../app';
+import { newTestDatabase, TestDatabase, withConnection } from '../test-database';
 
 interface Reply {
   status: number;
@@ -35,23 +32,21 @@ const EVERY_DAY = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'satu
 const UNDECLARED_ARRIVAL_DAYS = { checkInDays: EVERY_DAY, checkOutDays: EVERY_DAY };
 
 describe('listings', () => {
-  let folder: string;
-  let databasePath: string;
+  let testDatabase: TestDatabase;
   let app: Application | undefined;
 
-  beforeEach(() => {
-    folder = mkdtempSync(join(tmpdir(), 'openstay-listings-'));
-    databasePath = join(folder, 'openstay.db');
+  beforeEach(async () => {
+    testDatabase = await newTestDatabase();
   });
 
   afterEach(async () => {
     await app?.stop();
     app = undefined;
-    rmSync(folder, { recursive: true, force: true });
+    await testDatabase.drop();
   });
 
   async function start(): Promise<Application> {
-    app = await createApplication({ databasePath });
+    app = await createApplication({ databaseUrl: testDatabase.url });
     await app.start(0);
     return app;
   }
@@ -682,9 +677,9 @@ describe('listings', () => {
       const a = await publishedId(token);
       const b = await publishedId(token);
       // Two publications in the same millisecond are only reproduced by writing the dates directly.
-      const database = new DatabaseSync(databasePath);
-      database.prepare('UPDATE listings SET published_at = ? WHERE id IN (?, ?)').run('2027-01-01T00:00:00.000Z', a, b);
-      database.close();
+      await withConnection(testDatabase.url, database =>
+        database.run('UPDATE listings SET published_at = ? WHERE id IN (?, ?)', ['2027-01-01T00:00:00.000Z', a, b]),
+      );
       expect(idsOf(await search('?city=Lisbon'))).toEqual([a, b].sort());
     });
 

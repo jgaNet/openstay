@@ -50,7 +50,8 @@ export interface Application {
 
 /**
  * Builds the application. Every route is served under `/<apiPrefix>` (`/v1` by default). What the
- * application keeps is in the SQLite file at `databasePath` (`DATABASE_PATH`, `data/openstay.db` by default).
+ * application keeps is in the PostgreSQL database at `databaseUrl` (`DATABASE_URL`, which must be set): it is prepared when it
+ * is empty, and used as it is when it is not.
  * A quote is valid for `quoteTtlSeconds` (`QUOTE_TTL_SECONDS`, 1800 by default). A booking request waits for its host
  * for `bookingRequestTtlSeconds` (`BOOKING_REQUEST_TTL_SECONDS`, 86400 by default). Each new booking sends its host a
  * notice to `notifyUrl` (`NOTIFY_URL`), until the service accepts it. Without a URL nothing is sent.
@@ -72,7 +73,7 @@ export interface Application {
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
   port = Number(process.env.PORT || 10000),
-  databasePath = process.env.DATABASE_PATH || 'data/openstay.db',
+  databaseUrl = process.env.DATABASE_URL,
   quoteTtlSeconds = quoteTtlFromEnvironment(process.env.QUOTE_TTL_SECONDS),
   bookingRequestTtlSeconds = bookingRequestTtlFromEnvironment(process.env.BOOKING_REQUEST_TTL_SECONDS),
   paymentTtlSeconds = paymentTtlFromEnvironment(process.env.PAYMENT_TTL_SECONDS),
@@ -86,7 +87,7 @@ export async function createApplication({
 }: {
   apiPrefix?: string;
   port?: number;
-  databasePath?: string;
+  databaseUrl?: string;
   quoteTtlSeconds?: number;
   bookingRequestTtlSeconds?: number;
   paymentTtlSeconds?: number;
@@ -103,7 +104,10 @@ export async function createApplication({
   const administrators = administratorsFromEnvironment(adminEmails);
   const webhookSecret =
     paymentWebhookSecret === undefined || paymentWebhookSecret === '' ? undefined : paymentWebhookSecret;
-  const database = openDatabase(databasePath);
+  if (databaseUrl === undefined || databaseUrl === '') {
+    throw new Error('DATABASE_URL is required: the PostgreSQL database OpenStay keeps its state in');
+  }
+  const database = await openDatabase(databaseUrl);
   const accounts = new Accounts(database);
   const listings = new Listings(database);
   const quotes = new Quotes(database, listings, quoteTtlSeconds);
@@ -168,7 +172,7 @@ export async function createApplication({
       await jobs.stop();
       await notices.stop();
       await server.close();
-      database.close();
+      await database.close();
     },
     runJobs() {
       return jobs.run();

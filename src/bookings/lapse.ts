@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import { Database, inWriteTransaction } from '../database';
 import { secondsFromEnvironment } from '../seconds';
 import { recordBookingEvent } from './history';
 
@@ -26,7 +26,7 @@ const LAPSING = `SELECT b.id, b.payment_due_by FROM bookings AS b
   WHERE b.status = 'confirmed' AND b.payment_due_by <= ?
     AND NOT EXISTS (SELECT 1 FROM payments AS p WHERE p.booking_id = b.id AND p.status = 'paid')
     AND NOT EXISTS (SELECT 1 FROM declared_payments AS d WHERE d.booking_id = b.id)
-  ORDER BY b.payment_due_by, b.rowid`;
+  ORDER BY b.payment_due_by, b.seq`;
 
 /**
  * Lapses every confirmed booking still unpaid past its time to pay at `at`: its nights are free again, its history gains a
@@ -34,35 +34,28 @@ const LAPSING = `SELECT b.id, b.payment_due_by FROM bookings AS b
  * it first. The sweep is one transaction, and a sweep that runs inside another transaction joins it. Most reads find nothing
  * lapsed, and then take no write lock.
  */
-export function releaseLapsedBookings(database: DatabaseSync, at: Date = new Date()): void {
-  if (database.isTransaction) {
-    sweep(database, at);
+export async function releaseLapsedBookings(database: Database, at: Date = new Date()): Promise<void> {
+  if (database.inTransaction()) {
+    await sweep(database, at);
     return;
   }
-  const anyLapsing = database.prepare(`${LAPSING} LIMIT 1`).get(at.toISOString());
+  const anyLapsing = await database.get(`${LAPSING} LIMIT 1`, [at.toISOString()]);
   if (anyLapsing === undefined) {
     return;
   }
-  database.exec('BEGIN IMMEDIATE;');
-  try {
-    sweep(database, at);
-    database.exec('COMMIT;');
-  } catch (error) {
-    database.exec('ROLLBACK;');
-    throw error;
-  }
+  await inWriteTransaction(database, () => sweep(database, at));
 }
 
 /** Lapses one confirmed booking, dated `at` (its time to pay, an ISO time). */
-export function lapseBooking(database: DatabaseSync, bookingId: string, at: string): void {
-  recordBookingEvent(database, bookingId, { status: 'lapsed', by: null, at });
-  database.prepare('DELETE FROM booked_nights WHERE booking_id = ?').run(bookingId);
-  database.prepare(`UPDATE bookings SET status = 'lapsed' WHERE id = ?`).run(bookingId);
+export async function lapseBooking(database: Database, bookingId: string, at: string): Promise<void> {
+  await recordBookingEvent(database, bookingId, { status: 'lapsed', by: null, at });
+  await database.run('DELETE FROM booked_nights WHERE booking_id = ?', [bookingId]);
+  await database.run(`UPDATE bookings SET status = 'lapsed' WHERE id = ?`, [bookingId]);
 }
 
-function sweep(database: DatabaseSync, at: Date): void {
-  const lapsing = database.prepare(LAPSING).all(at.toISOString()) as { id: string; payment_due_by: string }[];
+async function sweep(database: Database, at: Date): Promise<void> {
+  const lapsing = await database.all<{ id: string; payment_due_by: string }>(LAPSING, [at.toISOString()]);
   for (const { id, payment_due_by } of lapsing) {
-    lapseBooking(database, id, payment_due_by);
+    await lapseBooking(database, id, payment_due_by);
   }
 }

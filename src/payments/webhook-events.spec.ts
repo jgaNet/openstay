@@ -1,8 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import type { DatabaseSync } from 'node:sqlite';
-import { openDatabase } from '../database';
+import { Database, openDatabase } from '../database';
+import { newTestDatabase, TestDatabase } from '../test-database';
 import type { ProviderEvent } from './webhooks';
 import { EventApplier, WebhookEvents } from './webhook-events';
 
@@ -14,18 +11,18 @@ const eventOf = (id: string, type = 'payment.succeeded'): ProviderEvent => ({
 });
 
 describe('the provider webhook events', () => {
-  let folder: string;
-  let database: DatabaseSync;
+  let testDatabase: TestDatabase;
+  let database: Database;
 
-  beforeEach(() => {
-    folder = mkdtempSync(join(tmpdir(), 'openstay-events-'));
-    database = openDatabase(join(folder, 'events.db'));
-    database.exec('CREATE TABLE marks (id TEXT NOT NULL)');
+  beforeEach(async () => {
+    testDatabase = await newTestDatabase();
+    database = await openDatabase(testDatabase.url);
+    await database.run('CREATE TABLE marks (seq BIGSERIAL PRIMARY KEY, id TEXT NOT NULL)');
   });
 
-  afterEach(() => {
-    database.close();
-    rmSync(folder, { recursive: true, force: true });
+  afterEach(async () => {
+    await database.close();
+    await testDatabase.drop();
   });
 
   /** An applier that records each event it is given, and writes a mark for it into the database. */
@@ -33,53 +30,54 @@ describe('the provider webhook events', () => {
     const applied: string[] = [];
     return {
       applied,
-      apply(event) {
+      async apply(event) {
         applied.push(event.id);
-        database.prepare('INSERT INTO marks (id) VALUES (?)').run(event.id);
+        await database.run('INSERT INTO marks (id) VALUES (?)', [event.id]);
       },
     };
   }
 
-  const marks = () =>
-    (database.prepare('SELECT id FROM marks ORDER BY rowid').all() as { id: string }[]).map(m => m.id);
+  async function marks(): Promise<string[]> {
+    return (await database.all<{ id: string }>('SELECT id FROM marks ORDER BY seq')).map(m => m.id);
+  }
 
-  it('applies an event once: a repeat with the same id is answered and applies nothing', () => {
+  it('applies an event once: a repeat with the same id is answered and applies nothing', async () => {
     const applier = recorder();
     const events = new WebhookEvents(database, [applier]);
 
-    events.receive(eventOf('evt_1'));
-    events.receive(eventOf('evt_1'));
+    await events.receive(eventOf('evt_1'));
+    await events.receive(eventOf('evt_1'));
 
     expect(applier.applied).toEqual(['evt_1']);
-    expect(marks()).toEqual(['evt_1']);
+    expect(await marks()).toEqual(['evt_1']);
   });
 
-  it('applies each of two events with different ids', () => {
+  it('applies each of two events with different ids', async () => {
     const applier = recorder();
     const events = new WebhookEvents(database, [applier]);
 
-    events.receive(eventOf('evt_1'));
-    events.receive(eventOf('evt_2', 'payment.failed'));
+    await events.receive(eventOf('evt_1'));
+    await events.receive(eventOf('evt_2', 'payment.failed'));
 
-    expect(marks()).toEqual(['evt_1', 'evt_2']);
+    expect(await marks()).toEqual(['evt_1', 'evt_2']);
   });
 
-  it('gives an event to every applier, in order', () => {
+  it('gives an event to every applier, in order', async () => {
     const order: string[] = [];
-    const first: EventApplier = { apply: event => order.push(`first:${event.id}`) };
-    const second: EventApplier = { apply: event => order.push(`second:${event.id}`) };
+    const first: EventApplier = { apply: async event => void order.push(`first:${event.id}`) };
+    const second: EventApplier = { apply: async event => void order.push(`second:${event.id}`) };
 
-    new WebhookEvents(database, [first, second]).receive(eventOf('evt_1'));
+    await new WebhookEvents(database, [first, second]).receive(eventOf('evt_1'));
 
     expect(order).toEqual(['first:evt_1', 'second:evt_1']);
   });
 
-  it('applies an event again when it failed part-way: what it wrote is rolled back, and nothing is recorded', () => {
+  it('applies an event again when it failed part-way: what it wrote is rolled back, and nothing is recorded', async () => {
     let attempts = 0;
     const flaky: EventApplier = {
-      apply(event) {
+      async apply(event) {
         attempts += 1;
-        database.prepare('INSERT INTO marks (id) VALUES (?)').run(event.id);
+        await database.run('INSERT INTO marks (id) VALUES (?)', [event.id]);
         if (attempts === 1) {
           throw new Error('the server crashed while handling the event');
         }
@@ -87,24 +85,23 @@ describe('the provider webhook events', () => {
     };
     const events = new WebhookEvents(database, [flaky]);
 
-    expect(() => events.receive(eventOf('evt_1'))).toThrow('the server crashed');
-    expect(marks()).toEqual([]);
+    await expect(events.receive(eventOf('evt_1'))).rejects.toThrow('the server crashed');
+    expect(await marks()).toEqual([]);
 
-    events.receive(eventOf('evt_1'));
-    events.receive(eventOf('evt_1'));
+    await events.receive(eventOf('evt_1'));
+    await events.receive(eventOf('evt_1'));
 
     expect(attempts).toBe(2);
-    expect(marks()).toEqual(['evt_1']);
+    expect(await marks()).toEqual(['evt_1']);
   });
 
-  it('keeps the record across a restart, so a repeat after one is still applied once', () => {
-    const path = join(folder, 'events.db');
-    new WebhookEvents(database, [recorder()]).receive(eventOf('evt_1'));
-    database.close();
+  it('keeps the record across a restart, so a repeat after one is still applied once', async () => {
+    await new WebhookEvents(database, [recorder()]).receive(eventOf('evt_1'));
+    await database.close();
 
-    database = openDatabase(path);
+    database = await openDatabase(testDatabase.url);
     const applier = recorder();
-    new WebhookEvents(database, [applier]).receive(eventOf('evt_1'));
+    await new WebhookEvents(database, [applier]).receive(eventOf('evt_1'));
 
     expect(applier.applied).toEqual([]);
   });

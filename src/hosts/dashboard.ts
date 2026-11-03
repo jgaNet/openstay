@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../database';
 import type { Account } from '../accounts/accounts';
 import { HttpError } from '../http';
 import { parseCalendarRange } from '../listings/calendar';
@@ -17,7 +17,7 @@ export interface Occupancy {
 
 /** The host's view of the listings they host, across all of them. */
 export class Dashboard {
-  constructor(private readonly database: DatabaseSync) {}
+  constructor(private readonly database: Database) {}
 
   /**
    * The occupancy of each listing the signed-in host hosts, whatever its state, over the range the query names
@@ -25,15 +25,18 @@ export class Dashboard {
    * a night counts as booked when a confirmed booking holds it and it is available. Requests waiting for their host and
    * cancelled bookings take no night. An account that is not a host is `403`; a range that is not one is `400`.
    */
-  occupancy(actor: Account, query: Record<string, unknown>): Occupancy[] {
+  async occupancy(actor: Account, query: Record<string, unknown>): Promise<Occupancy[]> {
     if (!actor.roles.includes('host')) {
       throw new HttpError(403, 'only a host has listings to see');
     }
     const range = parseCalendarRange(query);
-    releaseLapsedBookings(this.database);
-    const rows = this.database
-      .prepare(
-        `SELECT l.id AS listing_id,
+    await releaseLapsedBookings(this.database);
+    const rows = await this.database.all<{
+      listing_id: string;
+      blocked: number;
+      booked: number;
+    }>(
+      `SELECT l.id AS listing_id,
            (SELECT COUNT(*) FROM blocked_nights AS blocked
              WHERE blocked.listing_id = l.id AND blocked.night >= ? AND blocked.night < ?) AS blocked,
            (SELECT COUNT(*) FROM booked_nights AS booked
@@ -43,14 +46,10 @@ export class Dashboard {
                AND NOT EXISTS (SELECT 1 FROM blocked_nights AS blocked
                                 WHERE blocked.listing_id = booked.listing_id AND blocked.night = booked.night)) AS booked
            FROM listings AS l
-          WHERE l.host_id = ?
-          ORDER BY l.id`,
-      )
-      .all(range.from, range.to, range.from, range.to, actor.id) as {
-      listing_id: string;
-      blocked: number;
-      booked: number;
-    }[];
+        WHERE l.host_id = ?
+        ORDER BY l.id`,
+      [range.from, range.to, range.from, range.to, actor.id],
+    );
     return rows.map(row => {
       const availableNights = range.nights - row.blocked;
       return {

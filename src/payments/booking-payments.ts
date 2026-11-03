@@ -1,7 +1,6 @@
-import type { DatabaseSync } from 'node:sqlite';
 import type { Account } from '../accounts/accounts';
 import type { Booking, BookingStatus, Bookings } from '../bookings/bookings';
-import { inWriteTransaction } from '../database';
+import { Database, inWriteTransaction } from '../database';
 import { HttpError } from '../http';
 import { accessToListing } from '../organisations/access';
 import { lapseBooking } from '../bookings/lapse';
@@ -58,18 +57,17 @@ interface PaymentRow {
  * time, so this is the payment under way or the one paid. `refunded` is what the provider has said was refunded of it.
  * `disputed` is whether one of its disputes is open, and `dispute_outcome` the outcome of the latest one closed.
  */
-function currentPayment(database: DatabaseSync, bookingId: string): PaymentRow | undefined {
-  return database
-    .prepare(
-      `SELECT p.id, p.status, p.amount, p.fee, p.pay_url, p.action_url,
-              (SELECT COALESCE(SUM(r.amount), 0) FROM refunds AS r WHERE r.payment_id = p.id AND r.status = 'succeeded') AS refunded,
-              EXISTS (SELECT 1 FROM disputes AS d WHERE d.payment_id = p.id AND d.outcome IS NULL) AS disputed,
-              (SELECT d.outcome FROM disputes AS d WHERE d.payment_id = p.id AND d.outcome IS NOT NULL
-                ORDER BY d.closed_at DESC, d.rowid DESC LIMIT 1) AS dispute_outcome
-         FROM payments AS p
-        WHERE p.booking_id = ? AND p.status <> 'failed' ORDER BY p.attempt DESC LIMIT 1`,
-    )
-    .get(bookingId) as PaymentRow | undefined;
+function currentPayment(database: Database, bookingId: string): Promise<PaymentRow | undefined> {
+  return database.get<PaymentRow>(
+    `SELECT p.id, p.status, p.amount, p.fee, p.pay_url, p.action_url,
+            (SELECT COALESCE(SUM(r.amount), 0) FROM refunds AS r WHERE r.payment_id = p.id AND r.status = 'succeeded') AS refunded,
+            CASE WHEN EXISTS (SELECT 1 FROM disputes AS d WHERE d.payment_id = p.id AND d.outcome IS NULL) THEN 1 ELSE 0 END AS disputed,
+            (SELECT d.outcome FROM disputes AS d WHERE d.payment_id = p.id AND d.outcome IS NOT NULL
+              ORDER BY d.closed_at DESC, d.seq DESC LIMIT 1) AS dispute_outcome
+       FROM payments AS p
+      WHERE p.booking_id = ? AND p.status <> 'failed' ORDER BY p.attempt DESC LIMIT 1`,
+    [bookingId],
+  );
 }
 
 /** What a payment says of its disputes, as the payment shows it: `disputed`, and `dispute` once one is closed. */
@@ -82,9 +80,10 @@ function disputeStateOf(row: PaymentRow | undefined): Pick<BookingPayment, 'disp
 }
 
 /** The amount a host declared a booking paid for, if it did (see `declarePaid`). */
-function declaredAmountOf(database: DatabaseSync, bookingId: string): number | undefined {
-  const row = database.prepare('SELECT amount FROM declared_payments WHERE booking_id = ?').get(bookingId) as
-    { amount: number } | undefined;
+async function declaredAmountOf(database: Database, bookingId: string): Promise<number | undefined> {
+  const row = await database.get<{ amount: number }>('SELECT amount FROM declared_payments WHERE booking_id = ?', [
+    bookingId,
+  ]);
   return row?.amount;
 }
 
@@ -92,8 +91,11 @@ function declaredAmountOf(database: DatabaseSync, bookingId: string): number | u
  * Whether a payment of the booking is under way, paid, or declared paid by its host, which keeps its dates from changing.
  * A booking that is declared paid is settled outside OpenStay, so its dates are fixed like a paid booking's.
  */
-export function hasPaymentUnderWayOrPaid(database: DatabaseSync, bookingId: string): boolean {
-  return currentPayment(database, bookingId) !== undefined || declaredAmountOf(database, bookingId) !== undefined;
+export async function hasPaymentUnderWayOrPaid(database: Database, bookingId: string): Promise<boolean> {
+  return (
+    (await currentPayment(database, bookingId)) !== undefined ||
+    (await declaredAmountOf(database, bookingId)) !== undefined
+  );
 }
 
 /**
@@ -102,14 +104,14 @@ export function hasPaymentUnderWayOrPaid(database: DatabaseSync, bookingId: stri
  * not confirmed owes nothing, unless a payment of it was made: a cancelled booking keeps the payment it had, a request waiting
  * for its host or a declined one has none (`null`), and a lapsed booking has none unless a payment of it was made.
  */
-export function bookingPaymentOf(
-  database: DatabaseSync,
+export async function bookingPaymentOf(
+  database: Database,
   bookingId: string,
   bookingStatus: BookingStatus,
   total: number,
   dueBy?: string,
-): BookingPayment | null {
-  const row = currentPayment(database, bookingId);
+): Promise<BookingPayment | null> {
+  const row = await currentPayment(database, bookingId);
   const due = dueBy === undefined ? {} : { dueBy };
   const disputes = disputeStateOf(row);
   if (row?.status === 'paid') {
@@ -138,7 +140,7 @@ export function bookingPaymentOf(
   if (row?.status === 'pending') {
     return { status: 'pending', amount: row.amount, fee: 0, refunded: 0, verified: false, ...disputes, ...due };
   }
-  const declared = declaredAmountOf(database, bookingId);
+  const declared = await declaredAmountOf(database, bookingId);
   if (declared !== undefined) {
     return { status: 'declared', amount: declared, fee: 0, refunded: 0, verified: false, ...disputes, ...due };
   }
@@ -177,7 +179,7 @@ function isWebAddress(value: unknown): value is string {
 export class BookingPayments {
   /** `provider` is `undefined` on a server with no provider: paying is refused, and the webhooks still apply. */
   constructor(
-    private readonly database: DatabaseSync,
+    private readonly database: Database,
     private readonly provider: PaymentProvider | undefined,
     private readonly bookings: Pick<Bookings, 'read'>,
   ) {}
@@ -191,15 +193,15 @@ export class BookingPayments {
    * asked for, is `502`, and nothing is kept.
    */
   async pay(actor: Account, bookingId: string): Promise<{ payment: PaymentLink; created: boolean }> {
-    const booking = this.bookings.read(actor, bookingId);
+    const booking = await this.bookings.read(actor, bookingId);
     if (booking.travellerId !== actor.id) {
       throw new HttpError(403, 'only its traveller can pay for a booking');
     }
-    const existing = currentPayment(this.database, bookingId);
+    const existing = await currentPayment(this.database, bookingId);
     if (existing?.status === 'paid') {
       throw new HttpError(409, 'the booking is already paid');
     }
-    if (declaredAmountOf(this.database, bookingId) !== undefined) {
+    if ((await declaredAmountOf(this.database, bookingId)) !== undefined) {
       throw new HttpError(409, 'the booking is declared paid by its host, so it is not paid through the provider');
     }
     // A lapsed booking is not paid any more, even by a payment still under way: a payment that succeeds for it is refunded.
@@ -221,7 +223,7 @@ export class BookingPayments {
 
     // The key names the attempt, so a request repeated after a failure gets the payment the provider already opened, while
     // a new attempt after a failed payment is a new payment.
-    const attempt = this.attemptsOf(bookingId) + 1;
+    const attempt = (await this.attemptsOf(bookingId)) + 1;
     const opened = await this.provider.createPayment(booking.total, bookingId, `payment:${bookingId}:${attempt}`);
     return this.keep(bookingId, attempt, booking.total, opened);
   }
@@ -234,10 +236,10 @@ export class BookingPayments {
    * and anyone who cannot is `404`. A booking that is not confirmed, or whose payment is not `due` (it is under way, paid, or
    * declared already), is `409`. Answers the booking.
    */
-  declarePaid(actor: Account, bookingId: string): Booking {
-    return inWriteTransaction(this.database, () => {
-      const booking = this.bookings.read(actor, bookingId);
-      const access = accessToListing(this.database, booking.listingId, actor.id);
+  declarePaid(actor: Account, bookingId: string): Promise<Booking> {
+    return inWriteTransaction(this.database, async () => {
+      const booking = await this.bookings.read(actor, bookingId);
+      const access = await accessToListing(this.database, booking.listingId, actor.id);
       if (access !== 'host' && access !== 'manager') {
         throw new HttpError(403, 'only its host or a manager of its organisation can declare a booking paid');
       }
@@ -247,9 +249,10 @@ export class BookingPayments {
       if (booking.payment?.status !== 'due') {
         throw new HttpError(409, `the booking's payment is ${booking.payment?.status}, not due`);
       }
-      this.database
-        .prepare('INSERT INTO declared_payments (booking_id, amount, by_account_id, declared_at) VALUES (?, ?, ?, ?)')
-        .run(bookingId, booking.total, actor.id, new Date().toISOString());
+      await this.database.run(
+        'INSERT INTO declared_payments (booking_id, amount, by_account_id, declared_at) VALUES (?, ?, ?, ?)',
+        [bookingId, booking.total, actor.id, new Date().toISOString()],
+      );
       return this.bookings.read(actor, bookingId);
     });
   }
@@ -262,7 +265,7 @@ export class BookingPayments {
    * a settled payment has no action left to show. Any other event, one with no payment id, no fee or no valid action
    * address, and one for a payment not kept here, changes nothing.
    */
-  apply(event: ProviderEvent): void {
+  async apply(event: ProviderEvent): Promise<void> {
     if (!PAYMENT_EVENTS.includes(event.type)) {
       return;
     }
@@ -272,21 +275,19 @@ export class BookingPayments {
     }
     if (event.type === 'payment.requires_action') {
       if (isWebAddress(actionUrl)) {
-        this.database
-          .prepare(
-            `UPDATE payments SET action_url = ?, action_at = ?
-              WHERE id = ? AND status = 'pending' AND (action_at IS NULL OR action_at <= ?)`,
-          )
-          .run(actionUrl, event.created, id, event.created);
+        await this.database.run(
+          `UPDATE payments SET action_url = ?, action_at = ?
+            WHERE id = ? AND status = 'pending' AND (action_at IS NULL OR action_at <= ?)`,
+          [actionUrl, event.created, id, event.created],
+        );
       }
       return;
     }
     if (event.type === 'payment.failed') {
-      this.database
-        .prepare(
-          `UPDATE payments SET status = 'failed', action_url = NULL, action_at = NULL WHERE id = ? AND status = 'pending'`,
-        )
-        .run(id);
+      await this.database.run(
+        `UPDATE payments SET status = 'failed', action_url = NULL, action_at = NULL WHERE id = ? AND status = 'pending'`,
+        [id],
+      );
       return;
     }
     if (typeof fee !== 'number' || !Number.isSafeInteger(fee) || fee < 0) {
@@ -295,27 +296,26 @@ export class BookingPayments {
     // A payment that succeeds after its booking's time to pay came too late: the booking lapses at that time, before the payment
     // is kept, so the payment is one for a lapsed booking and is refunded. A payment in time leaves the booking confirmed.
     const paidAt = eventTime(event);
-    const late = this.database
-      .prepare(
-        `SELECT b.id, b.payment_due_by FROM payments AS p JOIN bookings AS b ON b.id = p.booking_id
-          WHERE p.id = ? AND p.status = 'pending' AND b.status = 'confirmed' AND b.payment_due_by <= ?`,
-      )
-      .get(id, paidAt) as { id: string; payment_due_by: string } | undefined;
+    const late = await this.database.get<{ id: string; payment_due_by: string }>(
+      `SELECT b.id, b.payment_due_by FROM payments AS p JOIN bookings AS b ON b.id = p.booking_id
+        WHERE p.id = ? AND p.status = 'pending' AND b.status = 'confirmed' AND b.payment_due_by <= ?`,
+      [id, paidAt],
+    );
     if (late !== undefined) {
-      lapseBooking(this.database, late.id, late.payment_due_by);
+      await lapseBooking(this.database, late.id, late.payment_due_by);
     }
-    this.database
-      .prepare(
-        `UPDATE payments SET status = 'paid', fee = ?, paid_at = ?, action_url = NULL, action_at = NULL
-          WHERE id = ? AND status = 'pending'`,
-      )
-      .run(fee, paidAt, id);
+    await this.database.run(
+      `UPDATE payments SET status = 'paid', fee = ?, paid_at = ?, action_url = NULL, action_at = NULL
+        WHERE id = ? AND status = 'pending'`,
+      [fee, paidAt, id],
+    );
   }
 
-  private attemptsOf(bookingId: string): number {
-    const { attempts } = this.database
-      .prepare('SELECT COUNT(*) AS attempts FROM payments WHERE booking_id = ?')
-      .get(bookingId) as { attempts: number };
+  private async attemptsOf(bookingId: string): Promise<number> {
+    const { attempts } = (await this.database.get<{ attempts: number }>(
+      'SELECT COUNT(*) AS attempts FROM payments WHERE booking_id = ?',
+      [bookingId],
+    ))!;
     return attempts;
   }
 
@@ -329,25 +329,25 @@ export class BookingPayments {
     attempt: number,
     amount: number,
     opened: ProviderPayment,
-  ): { payment: PaymentLink; created: boolean } {
-    return inWriteTransaction(this.database, () => {
-      const current = this.database.prepare('SELECT status FROM bookings WHERE id = ?').get(bookingId) as
-        { status: BookingStatus } | undefined;
+  ): Promise<{ payment: PaymentLink; created: boolean }> {
+    return inWriteTransaction(this.database, async () => {
+      const current = await this.database.get<{ status: BookingStatus }>('SELECT status FROM bookings WHERE id = ?', [
+        bookingId,
+      ]);
       if (current?.status !== 'confirmed') {
         throw new HttpError(409, `the booking is ${current?.status ?? 'gone'}, not confirmed`);
       }
       // Declared paid while the provider was asked: the payment the provider opened is not kept, so it is never paid here.
-      if (declaredAmountOf(this.database, bookingId) !== undefined) {
+      if ((await declaredAmountOf(this.database, bookingId)) !== undefined) {
         throw new HttpError(409, 'the booking is declared paid by its host, so it is not paid through the provider');
       }
-      const inserted = this.database
-        .prepare(
-          `INSERT INTO payments (id, booking_id, attempt, amount, pay_url, status, fee, created_at)
-           VALUES (?, ?, ?, ?, ?, 'pending', NULL, ?)
-           ON CONFLICT DO NOTHING`,
-        )
-        .run(opened.id, bookingId, attempt, amount, opened.payUrl, new Date().toISOString());
-      const payment = currentPayment(this.database, bookingId);
+      const inserted = await this.database.run(
+        `INSERT INTO payments (id, booking_id, attempt, amount, pay_url, status, fee, created_at)
+         VALUES (?, ?, ?, ?, ?, 'pending', NULL, ?)
+         ON CONFLICT DO NOTHING`,
+        [opened.id, bookingId, attempt, amount, opened.payUrl, new Date().toISOString()],
+      );
+      const payment = await currentPayment(this.database, bookingId);
       if (payment === undefined) {
         // The payment was kept and failed before this request could read it: the traveller asks again, with a new attempt.
         throw new HttpError(409, 'the payment was not kept, try again');

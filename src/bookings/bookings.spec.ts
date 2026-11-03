@@ -1,8 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { Application, createApplication } from '../app';
+import { newTestDatabase, TestDatabase, withConnection } from '../test-database';
 
 interface Reply {
   status: number;
@@ -37,14 +34,12 @@ function daysFromToday(days: number): string {
 }
 
 describe('booking a quote', () => {
-  let folder: string;
-  let databasePath: string;
+  let testDatabase: TestDatabase;
   let app: Application | undefined;
   let running: Application[] = [];
 
-  beforeEach(() => {
-    folder = mkdtempSync(join(tmpdir(), 'openstay-bookings-'));
-    databasePath = join(folder, 'openstay.db');
+  beforeEach(async () => {
+    testDatabase = await newTestDatabase();
   });
 
   afterEach(async () => {
@@ -53,12 +48,12 @@ describe('booking a quote', () => {
     }
     running = [];
     app = undefined;
-    rmSync(folder, { recursive: true, force: true });
+    await testDatabase.drop();
   });
 
   /** Starts an application on the shared file. The first one started is the one the tests call by default. */
   async function start(): Promise<Application> {
-    const started = await createApplication({ databasePath });
+    const started = await createApplication({ databaseUrl: testDatabase.url });
     await started.start(0);
     running.push(started);
     app ??= started;
@@ -147,15 +142,13 @@ describe('booking a quote', () => {
   }
 
   /** Sets a quote's validity to a moment in the past, as if its time had run out. */
-  function expireQuote(quoteId: string): void {
-    const database = new DatabaseSync(databasePath);
-    try {
-      database
-        .prepare('UPDATE quotes SET valid_until = ? WHERE id = ?')
-        .run(new Date(Date.now() - 1000).toISOString(), quoteId);
-    } finally {
-      database.close();
-    }
+  async function expireQuote(quoteId: string): Promise<void> {
+    await withConnection(testDatabase.url, database =>
+      database.run('UPDATE quotes SET valid_until = ? WHERE id = ?', [
+        new Date(Date.now() - 1000).toISOString(),
+        quoteId,
+      ]),
+    );
   }
 
   describe('confirming a booking', () => {
@@ -268,7 +261,7 @@ describe('booking a quote', () => {
       const listing = await publishedListing(await host());
       const token = await traveller();
       const quoteId = await quoteFor(token, stay(listing));
-      expireQuote(quoteId);
+      await expireQuote(quoteId);
       expect((await book(token, { quoteId })).status).toBe(409);
     });
 

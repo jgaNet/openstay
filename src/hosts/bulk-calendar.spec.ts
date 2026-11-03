@@ -1,7 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { Application, createApplication } from '../app';
+import { newTestDatabase, TestDatabase } from '../test-database';
 
 interface Reply {
   status: number;
@@ -30,14 +28,12 @@ function day(offset: number): string {
 const at = (night: number) => day(30 + night);
 
 describe('changing several calendars at once', () => {
-  let folder: string;
-  let databasePath: string;
+  let testDatabase: TestDatabase;
   let app: Application | undefined;
   let running: Application[] = [];
 
-  beforeEach(() => {
-    folder = mkdtempSync(join(tmpdir(), 'openstay-bulk-calendar-'));
-    databasePath = join(folder, 'openstay.db');
+  beforeEach(async () => {
+    testDatabase = await newTestDatabase();
   });
 
   afterEach(async () => {
@@ -46,12 +42,12 @@ describe('changing several calendars at once', () => {
     }
     running = [];
     app = undefined;
-    rmSync(folder, { recursive: true, force: true });
+    await testDatabase.drop();
   });
 
   /** Starts an application on the shared file. The first one started is the one the tests call by default. */
   async function start(): Promise<Application> {
-    const started = await createApplication({ databasePath });
+    const started = await createApplication({ databaseUrl: testDatabase.url });
     await started.start(0);
     running.push(started);
     app ??= started;

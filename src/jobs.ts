@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from './database';
 import { releaseLapsedBookings } from './bookings/lapse';
 import type { Payouts } from './payments/payouts';
 import type { Refunds } from './payments/refunds';
@@ -28,7 +28,7 @@ export class Jobs {
   private readonly stopping = new AbortController();
 
   constructor(
-    private readonly database: DatabaseSync,
+    private readonly database: Database,
     private readonly refunds: Refunds,
     private readonly payouts: Payouts,
     private readonly intervalSeconds: number,
@@ -65,7 +65,7 @@ export class Jobs {
   }
 
   private async work(): Promise<void> {
-    releaseLapsedBookings(this.database, new Date());
+    await releaseLapsedBookings(this.database, new Date());
     await this.refunds.settle(this.stopping.signal);
     await this.payouts.settle(this.stopping.signal);
   }
