@@ -7,6 +7,7 @@ import { HttpError } from '../http';
 import { accessToListing } from '../organisations/access';
 import type { EventApplier } from './webhook-events';
 import type { PaymentProvider, ProviderRefund } from './provider';
+import { issueReceipt } from './receipts';
 import { eventTime, type ProviderEvent } from './webhooks';
 
 /** The refund events the provider sends: a refund OpenStay asked for succeeded or failed. */
@@ -180,8 +181,8 @@ export class Refunds implements EventApplier {
     }
     const status = event.type === 'refund.succeeded' ? 'succeeded' : 'failed';
     const settledAt = eventTime(event);
-    const known = await this.database.get<{ id: string; status: string }>(
-      'SELECT id, status FROM refunds WHERE provider_id = ?',
+    const known = await this.database.get<{ id: string; status: string; booking_id: string; amount: number }>(
+      'SELECT id, status, booking_id, amount FROM refunds WHERE provider_id = ?',
       [id],
     );
     if (known !== undefined) {
@@ -193,16 +194,22 @@ export class Refunds implements EventApplier {
         settledAt,
         known.id,
       ]);
+      if (status === 'succeeded') {
+        await issueReceipt(this.database, 'refund', id, known.booking_id, known.amount, settledAt);
+      }
       if (status === 'failed') {
         await this.requestAgainIfHost(known.id);
       }
       return;
     }
-    await this.database.run(
+    const inserted = await this.database.run(
       `INSERT INTO refunds (id, provider_id, payment_id, booking_id, amount, reason, by_account_id, status, attempts, created_at, settled_at)
        SELECT ?, ?, p.id, p.booking_id, ?::integer, NULL, NULL, ?, 0, ?, ? FROM payments AS p WHERE p.id = ? AND p.booking_id = ?`,
       [id, id, amount, status, new Date().toISOString(), settledAt, payment, reference],
     );
+    if (inserted.changes === 1 && status === 'succeeded') {
+      await issueReceipt(this.database, 'refund', id, reference, amount, settledAt);
+    }
   }
 
   /**
@@ -339,6 +346,21 @@ export class Refunds implements EventApplier {
       settledAt,
       refundId,
     ]);
+    if (status === 'succeeded') {
+      // A webhook that reported it first has its receipt already: the provider's id keeps it to one.
+      const asked = (await this.database.get<{ booking_id: string; amount: number }>(
+        'SELECT booking_id, amount FROM refunds WHERE id = ?',
+        [refundId],
+      ))!;
+      await issueReceipt(
+        this.database,
+        'refund',
+        refund.id,
+        asked.booking_id,
+        asked.amount,
+        settledAt ?? new Date().toISOString(),
+      );
+    }
     if (status === 'failed') {
       await this.requestAgainIfHost(refundId);
     }

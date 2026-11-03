@@ -4,6 +4,7 @@ import { signedInAccount } from '../accounts/authentication';
 import { BookingPayments } from './booking-payments';
 import { PayoutAccounts } from './payout-accounts';
 import { Payouts } from './payouts';
+import { Receipts } from './receipts';
 import { Refunds } from './refunds';
 import { WebhookEvents } from './webhook-events';
 import { parseProviderEvent, verifyWebhookSignature } from './webhooks';
@@ -15,6 +16,7 @@ export async function registerPaymentRoutes(
   payouts: Payouts,
   bookingPayments: BookingPayments,
   refunds: Refunds,
+  receipts: Receipts,
   webhookEvents: WebhookEvents,
   webhookSecret: string | undefined,
 ): Promise<void> {
@@ -61,6 +63,11 @@ export async function registerPaymentRoutes(
     const { id } = request.params as { id: string };
     const actor = await signedInAccount(accounts, request.headers.authorization, 'sign in to see a booking’s refunds');
     return reply.code(200).send(await refunds.listFor(actor, id));
+  });
+
+  server.get('/receipts/mine', async (request, reply) => {
+    const actor = await signedInAccount(accounts, request.headers.authorization, 'sign in to see your receipts');
+    return reply.code(200).send(await receipts.listMine(actor));
   });
 
   // The webhooks are read as the text they were sent as: the signature is over exactly those bytes, and only then parsed.

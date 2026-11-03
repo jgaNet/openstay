@@ -413,6 +413,30 @@ export const MIGRATIONS: readonly string[] = [
   // quote or booking made before this kept no nights, so its list is empty: its nights were not kept when it was given.
   `ALTER TABLE quotes ADD COLUMN nightly_prices_json TEXT NOT NULL DEFAULT '[]' CHECK (is_json(nightly_prices_json));
    ALTER TABLE bookings ADD COLUMN nightly_prices_json TEXT NOT NULL DEFAULT '[]' CHECK (is_json(nightly_prices_json));`,
+  // A receipt for each success the provider reported: a payment that succeeded, or a refund that did. \`number\` runs from 1 across
+  // all of OpenStay, in the order the successes were handled, and is taken under the write lock in the same transaction as the
+  // success. \`reference\` is the provider's id of the payment or refund, so each success has one receipt at most.
+  `CREATE TABLE receipts (
+     seq        BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE,
+     number     BIGINT NOT NULL UNIQUE CHECK (number >= 1),
+     kind       TEXT NOT NULL CHECK (kind IN ('payment', 'refund')),
+     reference  TEXT NOT NULL,
+     booking_id TEXT NOT NULL REFERENCES bookings (id),
+     amount     INTEGER NOT NULL CHECK (amount > 0),
+     at         TEXT NOT NULL,
+     UNIQUE (kind, reference)
+   );
+   CREATE INDEX receipts_by_booking ON receipts (booking_id);
+   -- The successes kept before receipts were: each paid payment and succeeded refund, numbered in the order of their times.
+   INSERT INTO receipts (number, kind, reference, booking_id, amount, at)
+   SELECT ROW_NUMBER() OVER (ORDER BY at, kind, reference), kind, reference, booking_id, amount, at
+     FROM (
+       SELECT 'payment' AS kind, p.id AS reference, p.booking_id, p.amount, COALESCE(p.paid_at, p.created_at) AS at
+         FROM payments AS p WHERE p.status = 'paid' AND p.amount > 0
+       UNION ALL
+       SELECT 'refund', r.provider_id, r.booking_id, r.amount, COALESCE(r.settled_at, r.created_at)
+         FROM refunds AS r WHERE r.status = 'succeeded' AND r.amount > 0
+     ) AS successes;`,
 ];
 
 /**

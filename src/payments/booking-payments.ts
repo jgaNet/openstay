@@ -5,6 +5,7 @@ import { HttpError } from '../http';
 import { accessToListing } from '../organisations/access';
 import { lapseBooking } from '../bookings/lapse';
 import type { PaymentProvider, ProviderPayment } from './provider';
+import { issueReceipt } from './receipts';
 import { eventTime, type ProviderEvent } from './webhooks';
 
 /**
@@ -304,11 +305,18 @@ export class BookingPayments {
     if (late !== undefined) {
       await lapseBooking(this.database, late.id, late.payment_due_by);
     }
-    await this.database.run(
+    const settled = await this.database.run(
       `UPDATE payments SET status = 'paid', fee = ?, paid_at = ?, action_url = NULL, action_at = NULL
         WHERE id = ? AND status = 'pending'`,
       [fee, paidAt, id],
     );
+    if (settled.changes === 1) {
+      const paid = (await this.database.get<{ booking_id: string; amount: number }>(
+        'SELECT booking_id, amount FROM payments WHERE id = ?',
+        [id],
+      ))!;
+      await issueReceipt(this.database, 'payment', id, paid.booking_id, paid.amount, paidAt);
+    }
   }
 
   private async attemptsOf(bookingId: string): Promise<number> {

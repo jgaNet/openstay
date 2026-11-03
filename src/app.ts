@@ -29,6 +29,7 @@ import { Disputes } from './payments/disputes';
 import { paymentProviderFromEnvironment } from './payments/provider';
 import { PayoutAccounts } from './payments/payout-accounts';
 import { Payouts } from './payments/payouts';
+import { Receipts } from './payments/receipts';
 import { Refunds } from './payments/refunds';
 import { registerPaymentRoutes } from './payments/routes';
 import { WebhookEvents } from './payments/webhook-events';
@@ -124,6 +125,7 @@ export async function createApplication({
   const payoutAccounts = new PayoutAccounts(database, provider);
   const bookingPayments = new BookingPayments(database, provider, bookings);
   const refunds = new Refunds(database, provider, bookings);
+  const receipts = new Receipts(database);
   const payouts = new Payouts(database, provider);
   const disputes = new Disputes(database);
   const webhookEvents = new WebhookEvents(database, [payoutAccounts, bookingPayments, refunds, payouts, disputes]);
@@ -151,6 +153,7 @@ export async function createApplication({
         payouts,
         bookingPayments,
         refunds,
+        receipts,
         webhookEvents,
         webhookSecret,
       );
