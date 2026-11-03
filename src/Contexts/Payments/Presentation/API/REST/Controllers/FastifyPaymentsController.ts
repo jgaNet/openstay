@@ -12,6 +12,7 @@ import { PayBookingCommandEvent } from '@Contexts/Payments/Application/Commands/
 import { RefundBookingCommandEvent } from '@Contexts/Payments/Application/Commands/RefundBooking/RefundBookingCommandEvent';
 import { GetBookingRefundsQueryHandler } from '@Contexts/Payments/Application/Queries/GetBookingRefunds/GetBookingRefundsQueryHandler';
 import { GetMyPayoutsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyPayouts/GetMyPayoutsQueryHandler';
+import { GetMyReceiptsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyReceipts/GetMyReceiptsQueryHandler';
 import { GetPayoutAccountQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutAccount/GetPayoutAccountQueryHandler';
 import { GetMyStatementQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyStatement/GetMyStatementQueryHandler';
 import { GetTouristTaxCollectedQueryHandler } from '@Contexts/Payments/Application/Queries/GetTouristTaxCollected/GetTouristTaxCollectedQueryHandler';
@@ -79,6 +80,20 @@ export class FastifyPaymentsController {
   }
 
   /** A host's own payouts, the most recent first (ADR 37). */
+  /** The signed-in traveller's receipts, the most recent first (feature 46). */
+  async myReceipts(req: FastifyRequest, reply: FastifyReply) {
+    if (!req.executionContext.auth.subjectId) {
+      return reply.code(401).send({ message: 'Authentication required' });
+    }
+
+    const result = await this.#module.getQuery(GetMyReceiptsQueryHandler).handle(undefined, req.executionContext);
+
+    if (result.isFailure()) {
+      return reply.code(401).send({ message: result.error.message });
+    }
+    return result.data;
+  }
+
   async myPayouts(req: FastifyRequest, reply: FastifyReply) {
     if (!req.executionContext.auth.subjectId) {
       return reply.code(401).send({ message: 'Authentication required' });

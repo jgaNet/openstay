@@ -27,6 +27,7 @@ import {
   bookingPaymentRoutes,
   payoutAccountRoutes,
   payoutRoutes,
+  receiptRoutes,
   reconciliationRoutes,
   statementRoutes,
   touristTaxRoutes,
@@ -112,6 +113,7 @@ export async function createApplication({
     .registerRoutes('', payoutAccountRoutes, { paymentsModule })
     .registerRoutes('', payoutRoutes, { paymentsModule })
     .registerRoutes('', statementRoutes, { paymentsModule })
+    .registerRoutes('', receiptRoutes, { paymentsModule })
     .registerRoutes('', touristTaxRoutes, { paymentsModule })
     .registerRoutes('', reconciliationRoutes, { paymentsModule })
     .registerRoutes('', webhookRoutes, { paymentsModule, webhookSecret: paymentWebhookSecret })

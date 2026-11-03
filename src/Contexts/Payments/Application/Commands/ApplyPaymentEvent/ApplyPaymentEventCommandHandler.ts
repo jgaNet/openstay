@@ -13,8 +13,10 @@ import {
 import { ILedger } from '@Contexts/Payments/Application/Ports/ILedger';
 import { IPayments } from '@Contexts/Payments/Application/Ports/IPayments';
 import { IProviderEvents } from '@Contexts/Payments/Application/Ports/IProviderEvents';
+import { IReceipts } from '@Contexts/Payments/Application/Ports/IReceipts';
 import { Payment } from '@Contexts/Payments/Domain/Payment/Payment';
 import { PaymentStatus } from '@Contexts/Payments/Domain/Payment/PaymentStatus';
+import { Receipt, ReceiptKind } from '@Contexts/Payments/Domain/Receipt/Receipt';
 
 /** The provider's words that move a payment, or its dispute: each is applied to the payment it names (ADR 32, ADR 33, ADR 34, feature 39). */
 const MOVES = [
@@ -41,6 +43,7 @@ export class ApplyPaymentEventCommandHandler extends CommandHandler<ApplyPayment
     private payments: IPayments,
     private events: IProviderEvents,
     private ledger: ILedger,
+    private receipts: IReceipts,
   ) {
     super();
   }
@@ -92,10 +95,18 @@ export class ApplyPaymentEventCommandHandler extends CommandHandler<ApplyPayment
       await this.ledger.record(paidEntries(payment, at, payload.id));
       // The city's tourist tax is collected by the same word, once per booking (feature 38).
       await this.ledger.recordTouristTax(touristTaxLines(payment));
+      // The traveller's receipt for the payment, numbered in this transaction after the payment was saved (feature 46).
+      const receipt = await this.issueReceipt('payment', payment, payment.amount, at, payload.id, context);
+      if (receipt.isFailure()) return receipt;
     }
     if (payload.type === 'refund.succeeded' && refundBefore === 'requested') {
       const refund = payment.refunds.find(item => item.providerRefundId === providerId);
-      if (refund?.status === 'refunded') await this.ledger.record(refundEntries(payment, refund, at, payload.id));
+      if (refund?.status === 'refunded') {
+        await this.ledger.record(refundEntries(payment, refund, at, payload.id));
+        // The traveller's receipt for the refund, for what was refunded, in the amount positive (feature 46).
+        const receipt = await this.issueReceipt('refund', payment, refund.amount, at, payload.id, context);
+        if (receipt.isFailure()) return receipt;
+      }
     }
     // A dispute is lost once: the disputed amount leaves the host's statement when it closes lost, and not again (feature 39).
     if (payload.type === 'dispute.closed' && disputeBefore === null) {
@@ -103,6 +114,36 @@ export class ApplyPaymentEventCommandHandler extends CommandHandler<ApplyPayment
       if (dispute?.outcome === 'lost') await this.ledger.record(disputeEntries(payment, dispute, at, payload.id));
     }
 
+    return Result.ok();
+  }
+
+  /**
+   * Numbers the receipt of a movement the provider confirmed and stores it, in the transaction that stores the movement (feature 46,
+   * ADR 50). The number is taken after the payment's version check has passed, so a conflict takes no number.
+   */
+  private async issueReceipt(
+    kind: ReceiptKind,
+    payment: Payment,
+    amount: number,
+    at: string,
+    providerEventId: string,
+    context: ExecutionContext,
+  ): Promise<IResult<unknown>> {
+    const number = await this.receipts.nextNumber();
+    const issued = Receipt.issue({
+      number,
+      kind,
+      bookingId: payment.bookingId,
+      payerId: payment.payerId,
+      amount,
+      at,
+      providerEventId,
+    });
+    if (issued.isFailure()) return issued;
+
+    const saved = await this.receipts.save(issued.data);
+    if (saved.isFailure()) return saved;
+    this.publishDomainEvents(issued.data, context);
     return Result.ok();
   }
 

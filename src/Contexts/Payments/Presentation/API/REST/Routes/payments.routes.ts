@@ -8,6 +8,7 @@ import {
   OperationAcceptedSchema,
   PayoutAccountResSchema,
   PayoutsResSchema,
+  ReceiptsResSchema,
   ReconciliationQuerySchema,
   ReconciliationResSchema,
   TouristTaxQuerySchema,
@@ -53,6 +54,23 @@ export const payoutRoutes = function (
     '/hosts/me/payouts',
     { schema: { tags: ['payments'], response: PayoutsResSchema } },
     controller.myPayouts.bind(controller),
+  );
+
+  done();
+};
+
+/** A traveller's receipts under /v1/receipts/mine: a query, for the signed-in traveller, the most recent first (feature 46). */
+export const receiptRoutes = function (
+  fastify: FastifyInstance,
+  { paymentsModule }: { paymentsModule: Module },
+  done: () => void,
+) {
+  const controller = new FastifyPaymentsController({ module: paymentsModule });
+
+  fastify.get(
+    '/receipts/mine',
+    { schema: { tags: ['payments'], response: ReceiptsResSchema } },
+    controller.myReceipts.bind(controller),
   );
 
   done();

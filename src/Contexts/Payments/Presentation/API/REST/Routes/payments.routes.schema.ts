@@ -88,6 +88,26 @@ export const PayoutsResSchema = {
   401: RefusedSchema,
 } as const;
 
+/** A traveller's receipts: the number, the kind, the booking, the amount in cents (positive) and when the provider confirmed it (feature 46). */
+export const ReceiptsResSchema = {
+  200: {
+    description: 'Success',
+    type: 'array',
+    items: {
+      type: 'object',
+      required: ['number', 'kind', 'bookingId', 'amount', 'at'],
+      properties: {
+        number: { type: 'integer' },
+        kind: { type: 'string' },
+        bookingId: { type: 'string' },
+        amount: { type: 'integer' },
+        at: { type: 'string' },
+      },
+    },
+  },
+  401: RefusedSchema,
+} as const;
+
 /** The shapes only: which days a statement may cover (a real day, at least one, at most 365) is the domain's to refuse (feature 35). */
 export const StatementQuerySchema = {
   type: 'object',

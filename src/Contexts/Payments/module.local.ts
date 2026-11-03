@@ -32,6 +32,7 @@ import { GetBookingRefundsQueryHandler } from '@Contexts/Payments/Application/Qu
 import { GetMyPayoutsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyPayouts/GetMyPayoutsQueryHandler';
 import { GetMyStatementQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyStatement/GetMyStatementQueryHandler';
 import { GetTouristTaxCollectedQueryHandler } from '@Contexts/Payments/Application/Queries/GetTouristTaxCollected/GetTouristTaxCollectedQueryHandler';
+import { GetMyReceiptsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyReceipts/GetMyReceiptsQueryHandler';
 import { GetPayoutAccountQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutAccount/GetPayoutAccountQueryHandler';
 import { ReconcileQueryHandler } from '@Contexts/Payments/Application/Queries/Reconcile/ReconcileQueryHandler';
 import { IPaymentProvider } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
@@ -52,6 +53,7 @@ import { PostgresPayoutAccounts } from '@Contexts/Payments/Infrastructure/Postgr
 import { PostgresPayouts } from '@Contexts/Payments/Infrastructure/PostgresPayouts';
 import { PostgresLedger } from '@Contexts/Payments/Infrastructure/PostgresLedger';
 import { PostgresProviderEvents } from '@Contexts/Payments/Infrastructure/PostgresProviderEvents';
+import { PostgresReceipts } from '@Contexts/Payments/Infrastructure/PostgresReceipts';
 
 /** The payments of the bookings, read by Booking through its own port (ADR 32). Made here, so that Booking's wiring can give it to its adapter. */
 export const paymentStatuses = new PostgresPayments(PostgresDatabase.shared);
@@ -61,6 +63,9 @@ export const payoutsStore = new PostgresPayouts(PostgresDatabase.shared);
 
 /** The movements of money of the hosts' bookings, written by the provider's confirmed words and read by a host's statement (feature 35). */
 export const ledgerStore = new PostgresLedger(PostgresDatabase.shared);
+
+/** The receipts of the movements of money the provider confirmed, numbered from one across OpenStay (feature 46, ADR 50). */
+export const receiptStore = new PostgresReceipts(PostgresDatabase.shared);
 
 /**
  * The Payments context (ADR 30, ADR 31, ADR 32): money through the payment provider, which it believes and nobody else. A host's
@@ -103,7 +108,7 @@ export function createPaymentsModule({
       },
       {
         event: ApplyPaymentEventCommandEvent,
-        handlers: [new ApplyPaymentEventCommandHandler(paymentStatuses, providerEvents, ledgerStore)],
+        handlers: [new ApplyPaymentEventCommandHandler(paymentStatuses, providerEvents, ledgerStore, receiptStore)],
       },
       {
         event: PayBookingCommandEvent,
@@ -146,6 +151,8 @@ export function createPaymentsModule({
       new GetMyPayoutsQueryHandler(payoutsStore),
       new GetMyStatementQueryHandler(ledgerStore),
       new GetTouristTaxCollectedQueryHandler(ledgerStore),
+      // A traveller lists the receipts of the money they paid or were refunded, the most recent first (feature 46).
+      new GetMyReceiptsQueryHandler(receiptStore),
       // Only an administrator reconciles the provider's money with the ledger, and only administrators are asked through Accounts (ADR 41).
       new ReconcileQueryHandler(ledgerStore, provider, new AccountsAdministrators(accountAdministrators)),
     ],
