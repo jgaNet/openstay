@@ -13,6 +13,7 @@ import { AMENITIES, Amenity, parseAmenities } from './amenities';
 import { parseSeason, PriceNight } from './seasonal-prices';
 import { HouseRules, houseRulesOf, parseHouseRules } from './house-rules';
 import { Discounts, parseDiscounts } from './discounts';
+import { ExtraGuests, parseExtraGuests } from './extra-guests';
 import { Area, Location, parseArea, parseLocation } from './location';
 import { BookingWindow, parseBookingWindow } from './booking-window';
 import { ArrivalDays, arrivalDaysOf, parseArrivalDays, weekdayOf } from './arrival-days';
@@ -58,6 +59,8 @@ export interface Listing {
   location: Location | null;
   /** The weekly and the monthly discount for a longer stay, each a percentage from 0 to 50. Both 0 until set. */
   discounts: Discounts;
+  /** The fee for guests above the ones the price includes. `null` until the host sets it. See `ExtraGuests`. */
+  extraGuests: ExtraGuests | null;
   /** How much notice a stay needs and how far ahead it may start, in days. See `BookingWindow`. */
   bookingWindow: BookingWindow;
   /** The days of the week a stay may start on and end on. Every day, both ways, until the host sets them. */
@@ -165,6 +168,8 @@ interface ListingRow {
   longitude: number | null;
   weekly_percent: number;
   monthly_percent: number;
+  extra_guests_from: number | null;
+  extra_guests_per_night: number | null;
   min_notice_days: number;
   max_advance_days: number;
   check_in_days_json: string;
@@ -192,6 +197,10 @@ function toListing(row: ListingRow): Listing {
     location:
       row.latitude === null || row.longitude === null ? null : { latitude: row.latitude, longitude: row.longitude },
     discounts: { weeklyPercent: row.weekly_percent, monthlyPercent: row.monthly_percent },
+    extraGuests:
+      row.extra_guests_from === null || row.extra_guests_per_night === null
+        ? null
+        : { fromGuests: row.extra_guests_from, perGuestPerNight: row.extra_guests_per_night },
     bookingWindow: { minNoticeDays: row.min_notice_days, maxAdvanceDays: row.max_advance_days },
     arrivalDays: arrivalDaysOf(row.check_in_days_json, row.check_out_days_json),
     organisationId: row.organisation_id,
@@ -621,6 +630,23 @@ export class Listings {
     await this.database.run('UPDATE listings SET weekly_percent = ?, monthly_percent = ? WHERE id = ?', [
       discounts.weeklyPercent,
       discounts.monthlyPercent,
+      id,
+    ]);
+    return (await this.find(id))!;
+  }
+
+  /**
+   * Sets the fee for guests above the ones the price includes: `fromGuests` and `perGuestPerNight` together, both replaced.
+   * Only its host or a manager may, and not once it is archived. A quote or booking given before keeps what it showed.
+   * Answers the listing.
+   */
+  async setExtraGuests(actor: Account, id: string, body: unknown): Promise<Listing> {
+    const listing = await this.forChange(id, actor);
+    const extraGuests = parseExtraGuests(body);
+    this.refuseIfArchived(listing, 'change its extra-guest fee');
+    await this.database.run('UPDATE listings SET extra_guests_from = ?, extra_guests_per_night = ? WHERE id = ?', [
+      extraGuests.fromGuests,
+      extraGuests.perGuestPerNight,
       id,
     ]);
     return (await this.find(id))!;

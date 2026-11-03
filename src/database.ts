@@ -381,6 +381,12 @@ export const MIGRATIONS: readonly string[] = [
      created     INTEGER NOT NULL,
      received_at TEXT NOT NULL
    );`,
+  // The extra-guest fee of a listing: both columns are null until its host sets the fee, and are set together.
+  `ALTER TABLE listings
+     ADD COLUMN extra_guests_from      INTEGER CHECK (extra_guests_from BETWEEN 1 AND 20),
+     ADD COLUMN extra_guests_per_night INTEGER CHECK (extra_guests_per_night >= 0),
+     ADD CONSTRAINT extra_guests_set_together
+       CHECK ((extra_guests_from IS NULL) = (extra_guests_per_night IS NULL));`,
 ];
 
 /**

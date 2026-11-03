@@ -8,6 +8,7 @@ import { CancellationPolicy, Listing, Listings } from '../listings/listings';
 import { weekdayOf } from '../listings/arrival-days';
 import { HouseRules, houseRulesOf } from '../listings/house-rules';
 import { discountOf } from '../listings/discounts';
+import { extraGuestsLineOf } from '../listings/extra-guests';
 import { secondsFromEnvironment } from '../seconds';
 
 export const DEFAULT_QUOTE_TTL_SECONDS = 1800;
@@ -138,7 +139,8 @@ export function checkStayTerms(listing: Listing, stay: StayDates & { guests: num
 /**
  * The lines of a stay at the listing's terms of today. Each night costs its own price: a season's where one prices it,
  * the listing's nightly price elsewhere. A stay that gets a discount (see `discountOf`) has it as a line of its own,
- * after the nights, and only the nights are discounted. The platform's line is always 0.
+ * after the nights, and only the nights are discounted. A stay with guests above the listing's `fromGuests` (see
+ * `extraGuestsLineOf`) has a line for them after the discount, which is not discounted. The platform's line is always 0.
  */
 export async function stayLines(
   listings: Listings,
@@ -149,9 +151,13 @@ export async function stayLines(
     await listings.nightlyPricesOf(listing, { from: stay.checkIn, to: stay.checkOut, nights: stay.nights })
   ).reduce((sum, night) => sum + night.nightlyPrice, 0);
   const discount = discountOf(listing.discounts, stay.nights, nightsAmount);
+  const extraGuests = extraGuestsLineOf(listing.extraGuests, stay.guests, stay.nights);
   return [
     { label: 'Nights', for: 'host', amount: nightsAmount },
     ...(discount === undefined ? [] : [{ label: discount.label, for: 'host' as const, amount: discount.amount }]),
+    ...(extraGuests === undefined
+      ? []
+      : [{ label: extraGuests.label, for: 'host' as const, amount: extraGuests.amount }]),
     { label: 'Cleaning fee', for: 'host', amount: listing.cleaningFee },
     { label: 'Tourist tax', for: 'external', amount: stay.guests * stay.nights * listing.touristTax },
     { label: 'Platform share', for: 'platform', amount: 0 },
