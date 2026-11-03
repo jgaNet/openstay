@@ -42,6 +42,32 @@ export interface ProviderPayout {
   readonly status: 'pending';
 }
 
+/** The kinds of transaction the provider lists for a day. */
+export const TRANSACTION_TYPES = ['charge', 'fee', 'refund', 'payout', 'dispute'] as const;
+export type TransactionType = (typeof TRANSACTION_TYPES)[number];
+
+/**
+ * A transaction the provider lists for a day, as it answered: money in positive, money out negative, and the `reference` the
+ * money was moved for (a booking's id, for OpenStay's own).
+ */
+export interface ProviderTransaction {
+  readonly id: string;
+  readonly type: TransactionType;
+  readonly amount: number;
+  readonly reference: string;
+}
+
+function isTransaction(value: unknown): value is ProviderTransaction {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    (TRANSACTION_TYPES as readonly unknown[]).includes(value.type) &&
+    typeof value.amount === 'number' &&
+    Number.isInteger(value.amount) &&
+    typeof value.reference === 'string'
+  );
+}
+
 /** The payment provider's API, at `url`, with the key `key` as the bearer token of every request. */
 export class PaymentProvider {
   private readonly url: string;
@@ -119,18 +145,45 @@ export class PaymentProvider {
     return { id: answer.id, amount: answer.amount, status: 'pending' };
   }
 
+  /**
+   * The transactions the provider lists for the day `date` (`YYYY-MM-DD`), in the order it lists them. A listing that is not
+   * one, or with a transaction that is not, is a `ProviderError`.
+   */
+  async transactions(date: string): Promise<ProviderTransaction[]> {
+    const answer = await this.request('GET', `/transactions?${new URLSearchParams({ date })}`);
+    if (!Array.isArray(answer) || !answer.every(isTransaction)) {
+      throw new ProviderError('the payment provider answered with no transactions');
+    }
+    return answer.map(({ id, type, amount, reference }) => ({ id, type, amount, reference }));
+  }
+
   /** Posts `body` to `path` with the key as the idempotency key, and reads the JSON answer, whatever it is. */
-  private async post(path: string, body: unknown, idempotencyKey: string): Promise<unknown> {
+  private post(path: string, body: unknown, idempotencyKey: string): Promise<unknown> {
+    return this.request('POST', path, { body, idempotencyKey });
+  }
+
+  /**
+   * Sends one request to `path` with the key as its bearer token, and reads the JSON answer, whatever it is. A request that
+   * is sent with an `idempotencyKey` carries it, and a `body` is sent as JSON.
+   */
+  private async request(
+    method: 'GET' | 'POST',
+    path: string,
+    { body, idempotencyKey }: { body?: unknown; idempotencyKey?: string } = {},
+  ): Promise<unknown> {
+    const headers: Record<string, string> = { authorization: `Bearer ${this.key}` };
+    if (body !== undefined) {
+      headers['content-type'] = 'application/json';
+    }
+    if (idempotencyKey !== undefined) {
+      headers['idempotency-key'] = idempotencyKey;
+    }
     let response: Response;
     try {
       response = await fetch(`${this.url}${path}`, {
-        method: 'POST',
-        headers: {
-          authorization: `Bearer ${this.key}`,
-          'content-type': 'application/json',
-          'idempotency-key': idempotencyKey,
-        },
-        body: JSON.stringify(body),
+        method,
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body),
         signal: AbortSignal.timeout(PROVIDER_ANSWER_TIMEOUT_MS),
       });
     } catch {
