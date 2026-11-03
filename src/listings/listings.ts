@@ -11,6 +11,7 @@ import { BookingWindow, checkBookingWindow } from './booking-window';
 import { CalendarDay, checkRange, checkStayLimits, NightRange, nightsOf, StayLimits } from './calendar';
 import { checkHouseRules, HouseRules } from './house-rules';
 import { checkLocation, Location } from './location';
+import { checkNightPrices, NightPriceInput } from './night-prices';
 import type { Search } from './search';
 
 export const CANCELLATION_POLICIES = ['flexible', 'moderate', 'strict'] as const;
@@ -542,6 +543,26 @@ export class Listings {
       .prepare('DELETE FROM seasonal_prices WHERE listing_id = ? AND night >= ? AND night < ?')
       .run(id, range.from, range.to);
     return this.nightPrices(listing, range);
+  }
+
+  /**
+   * Sets the nightly price of each night given on a listing its host or a manager of its organisation may change: each
+   * night is a season of one night, so it replaces an earlier season on that night. All or none: a change that fails
+   * the checks of `checkNightPrices` sets no night, and so does one on an archived listing. Answers the nights given,
+   * in the order given, at the prices now set.
+   */
+  async setNightPrices(id: string, accountId: string, prices: NightPriceInput[]): Promise<NightPrice[]> {
+    const checked = checkNightPrices(prices);
+    return inTransaction(this.database, async () => {
+      await this.changeable(id, accountId, 'manager');
+      const statement = this.database.prepare(
+        'INSERT INTO seasonal_prices (listing_id, night, nightly_price) VALUES (?, ?, ?) ON CONFLICT (listing_id, night) DO UPDATE SET nightly_price = EXCLUDED.nightly_price',
+      );
+      for (const { date, nightlyPrice } of checked) {
+        await statement.run(id, date, nightlyPrice);
+      }
+      return checked.map(({ date, nightlyPrice }) => ({ date, nightlyPrice }));
+    });
   }
 
   /**

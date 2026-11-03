@@ -7,6 +7,7 @@ import { BookingWindow } from './booking-window';
 import { NightRange, StayLimits } from './calendar';
 import { HouseRules } from './house-rules';
 import { Discounts, DescriptionInput, LastMinute, Listings, SeasonalPriceInput } from './listings';
+import { NightPriceInput } from './night-prices';
 import { parseSearch, SearchQuery } from './search';
 
 const rangeSchema = {
@@ -70,6 +71,21 @@ const seasonalPriceSchema = {
   type: 'object',
   required: ['from', 'to', 'nightlyPrice'],
   properties: { from: { type: 'string' }, to: { type: 'string' }, nightlyPrice: { type: 'integer' } },
+} as const;
+
+const nightPricesSchema = {
+  type: 'object',
+  required: ['prices'],
+  properties: {
+    prices: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['date', 'nightlyPrice'],
+        properties: { date: { type: 'string' }, nightlyPrice: { type: 'integer' } },
+      },
+    },
+  },
 } as const;
 
 const amenitiesSchema = {
@@ -344,6 +360,18 @@ export async function listingRoutes(
       return reply
         .code(200)
         .send(await listings.clearSeasonalPrices(request.params.id, request.account!.id, request.body));
+    },
+  );
+
+  // The nightly price of many nights at once: each night given is a season of one night. All or none: a night given twice,
+  // a night before today or a price under 100 cents refuses the whole change. Answers the nights given, at their prices.
+  app.put<{ Params: { id: string }; Body: { prices: NightPriceInput[] } }>(
+    '/listings/:id/prices',
+    { schema: { body: nightPricesSchema }, preValidation: signedIn },
+    async (request, reply) => {
+      return reply
+        .code(200)
+        .send(await listings.setNightPrices(request.params.id, request.account!.id, request.body.prices));
     },
   );
 
