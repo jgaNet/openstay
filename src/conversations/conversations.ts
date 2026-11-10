@@ -3,13 +3,18 @@ import type { Database } from '../database';
 import { Refusal } from '../errors';
 import { Listings } from '../listings/listings';
 import { inTransaction } from '../transactions';
+import { holdBack } from './contact-details';
 
-/** A message of a conversation, as the people who read it see it. */
+/**
+ * A message of a conversation, as the caller may see it. `text` is the message as written, or with its contact details held back
+ * (`[hidden]`) when `masked` is true: the caller is not its sender, and no booking of its traveller for its listing is paid.
+ */
 export interface Message {
   id: string;
   senderId: string;
   text: string;
   sentAt: string;
+  masked: boolean;
 }
 
 /** A conversation between a traveller and the host of a listing, with its messages in the order they were sent. */
@@ -119,25 +124,34 @@ export class Conversations {
     });
   }
 
-  /** The conversation, when `viewerId` may read it: its traveller, or anyone on the host side or a viewer of its listing. Otherwise a 404. */
+  /**
+   * The conversation, when `viewerId` may read it: its traveller, or anyone on the host side or a viewer of its listing. Otherwise a
+   * 404. Contact details in a message are held back from everyone but its sender until a booking of its traveller for its listing
+   * is paid; the paid state is read from what is stored, and nothing is stored by reading.
+   */
   async get(id: string, viewerId: string): Promise<Conversation> {
     const row = await this.row(id);
     await this.checkMayRead(row, viewerId);
     const messages = (await this.database
       .prepare('SELECT id, sender_id, text, sent_at FROM conversation_messages WHERE conversation_id = ? ORDER BY seq')
       .all(id)) as unknown as { id: string; sender_id: string; text: string; sent_at: string }[];
+    const paid = await this.isPaid(row.travellerId, row.listingId);
     return {
       id: row.id,
       listingId: row.listingId,
       travellerId: row.travellerId,
       hostId: row.hostId,
       bookingId: row.bookingId,
-      messages: messages.map(message => ({
-        id: message.id,
-        senderId: message.sender_id,
-        text: message.text,
-        sentAt: message.sent_at,
-      })),
+      messages: messages.map(message => {
+        const shown = paid || message.sender_id === viewerId ? message.text : holdBack(message.text);
+        return {
+          id: message.id,
+          senderId: message.sender_id,
+          text: shown,
+          sentAt: message.sent_at,
+          masked: shown !== message.text,
+        };
+      }),
     };
   }
 
@@ -203,6 +217,17 @@ export class Conversations {
   async unreadTotal(accountId: string): Promise<number> {
     const conversations = await this.mine(accountId);
     return conversations.reduce((total, conversation) => total + conversation.unread, 0);
+  }
+
+  /** Whether a booking of the traveller for the listing has been paid: its payment succeeded, or was declared paid by the host. */
+  private async isPaid(travellerId: string, listingId: string): Promise<boolean> {
+    const found = await this.database
+      .prepare(
+        `SELECT 1 AS found FROM bookings b JOIN payments p ON p.booking_id = b.id
+          WHERE b.traveller_id = ? AND b.listing_id = ? AND p.status IN ('succeeded', 'declared') LIMIT 1`,
+      )
+      .get(travellerId, listingId);
+    return found !== undefined;
   }
 
   /** A conversation's viewer may read it when they are its traveller, or on the host side or a viewer of its listing. Otherwise a 404. */
