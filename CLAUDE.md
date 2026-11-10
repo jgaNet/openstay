@@ -33,3 +33,9 @@ time shows, and there are two ways:
   status, the history, the lists that show it), and stores nothing;
 - when it happens at the next sweep, or when the job runs, the background job stores it on its schedule, and reads
   show it once it is stored.
+
+## A refusal
+
+A refusal is what request 1 says: a `4xx` answered at once, or an operation that ends in `ERROR`. A server that lacks
+what it needs to do what is asked (an outside system that is not configured, a provider that is missing) refuses: it
+never answers `5xx`. A `5xx` says the server itself is broken.
