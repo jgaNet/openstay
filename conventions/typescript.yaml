@@ -24,6 +24,7 @@ contexts:
   - Notifications
   - Payments
   - Pricing
+  - Messaging
 contexts_tree:
   alias: '@Contexts'
   path: src/Contexts

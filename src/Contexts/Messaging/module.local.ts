@@ -1,0 +1,42 @@
+import { Module } from '@Architecture/Application';
+import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
+
+import { SendMessageCommandEvent } from '@Contexts/Messaging/Application/Commands/SendMessage/SendMessageCommandEvent';
+import { SendMessageCommandHandler } from '@Contexts/Messaging/Application/Commands/SendMessage/SendMessageCommandHandler';
+import { StartConversationCommandEvent } from '@Contexts/Messaging/Application/Commands/StartConversation/StartConversationCommandEvent';
+import { StartConversationCommandHandler } from '@Contexts/Messaging/Application/Commands/StartConversation/StartConversationCommandHandler';
+import { IListingHosts } from '@Contexts/Messaging/Application/Ports/IListingHosts';
+import { ITravellerBookings } from '@Contexts/Messaging/Application/Ports/ITravellerBookings';
+import { GetConversationQueryHandler } from '@Contexts/Messaging/Application/Queries/GetConversation/GetConversationQueryHandler';
+import { GetMyConversationsQueryHandler } from '@Contexts/Messaging/Application/Queries/GetMyConversations/GetMyConversationsQueryHandler';
+import { PostgresConversationQueries } from '@Contexts/Messaging/Infrastructure/PostgresConversationQueries';
+import { PostgresConversations } from '@Contexts/Messaging/Infrastructure/PostgresConversations';
+
+/**
+ * The Messaging context (ADR 54), wired to the database the application keeps its state in. `listings` answers whose listing it is
+ * and what the caller is to it, `bookings` which bookings a traveller has of it: the composition root gives the adapters over
+ * Listings', Accounts' and Booking's read models.
+ */
+export function messagingWiring(
+  database: PostgresDatabase,
+  listings: IListingHosts,
+  bookings: ITravellerBookings,
+): Module {
+  const conversations = new PostgresConversations(database);
+  const queries = new PostgresConversationQueries(database);
+
+  return new Module({
+    name: 'Messaging',
+    commands: [
+      {
+        event: StartConversationCommandEvent,
+        handlers: [new StartConversationCommandHandler(conversations, listings, bookings)],
+      },
+      { event: SendMessageCommandEvent, handlers: [new SendMessageCommandHandler(conversations, listings)] },
+    ],
+    queries: [
+      new GetConversationQueryHandler(queries, listings),
+      new GetMyConversationsQueryHandler(queries, listings),
+    ],
+  });
+}

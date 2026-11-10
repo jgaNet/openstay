@@ -1,0 +1,51 @@
+import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
+
+import {
+  ConversationRecord,
+  ConversationSummaryRecord,
+} from '@Contexts/Messaging/Domain/Conversation/ConversationReadModels';
+import { IConversationQueries } from '@Contexts/Messaging/Domain/Conversation/Ports/IConversationQueries';
+
+import { ConversationRow, MessageRow } from './PostgresConversations';
+
+/** The conversations as read models, from the tables they are written to. Stateless over the database. */
+export class PostgresConversationQueries implements IConversationQueries {
+  constructor(private readonly database: PostgresDatabase) {}
+
+  async findRecord(id: string): Promise<ConversationRecord | null> {
+    const row = await this.database.get<ConversationRow>('SELECT * FROM conversations WHERE id = ?', id);
+    if (!row) return null;
+    const messages = await this.database.all<MessageRow>(
+      'SELECT id, sender_id, text, sent_at FROM conversation_messages WHERE conversation_id = ? ORDER BY seq',
+      id,
+    );
+    return {
+      id: row.id,
+      listingId: row.listing_id,
+      travellerId: row.traveller_id,
+      bookingId: row.booking_id,
+      messages: messages.map(each => ({
+        id: each.id,
+        senderId: each.sender_id,
+        text: each.text,
+        sentAt: each.sent_at,
+      })),
+    };
+  }
+
+  async findSummaries(travellerId: string, listingIds: string[]): Promise<ConversationSummaryRecord[]> {
+    const rows = await this.database.all<ConversationRow>(
+      `SELECT * FROM conversations
+       WHERE traveller_id = ? OR listing_id IN (SELECT value FROM json_array_elements_text(?::json))
+       ORDER BY last_message_at COLLATE "C" DESC, id COLLATE "C"`,
+      travellerId,
+      JSON.stringify(listingIds),
+    );
+    return rows.map(row => ({
+      id: row.id,
+      listingId: row.listing_id,
+      travellerId: row.traveller_id,
+      lastMessageAt: row.last_message_at,
+    }));
+  }
+}

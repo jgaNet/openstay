@@ -28,6 +28,10 @@ import { earningsRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/
 import { touristTaxRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/tourist-tax.routes';
 import { webhookRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/webhooks.routes';
 import { pricingWiring } from '@Contexts/Pricing/module.local';
+import { messagingWiring } from '@Contexts/Messaging/module.local';
+import { ListingsHosts as MessagingListingsHosts } from '@Contexts/Messaging/Infrastructure/ListingsHosts';
+import { BookingsOfTravellers as MessagingBookingsOfTravellers } from '@Contexts/Messaging/Infrastructure/BookingsOfTravellers';
+import { conversationRoutes } from '@Contexts/Messaging/Presentation/API/REST/Routes/conversation.routes';
 import { ListingsHosts } from '@Contexts/Pricing/Infrastructure/ListingsHosts';
 import { PostgresListingPriceQueries } from '@Contexts/Pricing/Infrastructure/PostgresListingPriceQueries';
 import { pricingRoutes } from '@Contexts/Pricing/Presentation/API/REST/Routes/pricing.routes';
@@ -160,6 +164,13 @@ export async function createApplication({
   // Pricing is declared after Listings: its copy of the prices reads the listings' tables (ADR 45). It asks Listings whose listing it
   // is, and Accounts who manages the organisation it is in, over their read models.
   const pricing = pricingWiring(database, new ListingsHosts(listings.listingQueries, accounts.organisationQueries));
+  // Messaging asks Listings who hosts a listing and who acts for it, and Booking which bookings a traveller has of it, over their
+  // read models (ADR 54).
+  const messaging = messagingWiring(
+    database,
+    new MessagingListingsHosts(listings.listingQueries, accounts.organisationQueries),
+    new MessagingBookingsOfTravellers(new PostgresBookingQueries(database)),
+  );
   const booking = bookingWiring(
     database,
     new ListingsTerms(listings.listingQueries),
@@ -207,12 +218,14 @@ export async function createApplication({
     .registerModule(booking)
     .registerModule(payments.module)
     .registerModule(pricing)
+    .registerModule(messaging)
     .registerRoutes('/operations', operationRoutes, { operationsModule: tracker.module })
     .registerRoutes('/', accountRoutes, { accountsModule: accounts.module })
     .registerRoutes('/', organisationRoutes, { accountsModule: accounts.module })
     .registerRoutes('/', listingRoutes, { listingsModule: listings.module })
     .registerRoutes('/', favouriteRoutes, { listingsModule: listings.module })
     .registerRoutes('/', pricingRoutes, { pricingModule: pricing })
+    .registerRoutes('/', conversationRoutes, { messagingModule: messaging })
     .registerRoutes('/', searchRoutes, { bookingModule: booking })
     .registerRoutes('/', calendarRoutes, { bookingModule: booking })
     .registerRoutes('/', quoteRoutes, { bookingModule: booking })

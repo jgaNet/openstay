@@ -1,0 +1,32 @@
+/** A message as a screen shows it, `sentAt` a time as an ISO 8601 string. */
+export interface MessageView {
+  id: string;
+  senderId: string;
+  text: string;
+  sentAt: string;
+}
+
+/** A conversation as stored; the host of its listing is Listings' fact, added by the query that answers. */
+export interface ConversationRecord {
+  id: string;
+  listingId: string;
+  travellerId: string;
+  bookingId: string | null;
+  messages: MessageView[];
+}
+
+/** One line of a person's list, the latest message first. */
+export interface ConversationSummaryRecord {
+  id: string;
+  listingId: string;
+  travellerId: string;
+  lastMessageAt: string;
+}
+
+export interface ConversationView extends ConversationRecord {
+  hostId: string;
+}
+
+export interface ConversationSummaryView extends ConversationSummaryRecord {
+  hostId: string;
+}

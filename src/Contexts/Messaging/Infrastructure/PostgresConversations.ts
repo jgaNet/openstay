@@ -1,0 +1,140 @@
+import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Domain';
+import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
+
+import { Conversation } from '@Contexts/Messaging/Domain/Conversation/Conversation';
+import { IConversationRepository } from '@Contexts/Messaging/Domain/Conversation/Ports/IConversationRepository';
+
+/**
+ * The conversations in the `messaging` schema. A traveller has one conversation about a listing: the key on (traveller, listing)
+ * is what makes two first messages sent at once, to two servers on the same database, one conversation. `seq` is the order the
+ * messages were written in; a message is never changed.
+ */
+export const MESSAGING_SCHEMA = `
+  CREATE TABLE IF NOT EXISTS conversations (
+    id TEXT NOT NULL PRIMARY KEY,
+    listing_id TEXT NOT NULL,
+    traveller_id TEXT NOT NULL,
+    booking_id TEXT,
+    last_message_at TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    UNIQUE (traveller_id, listing_id)
+  );
+  CREATE INDEX IF NOT EXISTS conversations_by_listing ON conversations (listing_id);
+  CREATE TABLE IF NOT EXISTS conversation_messages (
+    seq BIGSERIAL PRIMARY KEY,
+    id TEXT NOT NULL UNIQUE,
+    conversation_id TEXT NOT NULL,
+    sender_id TEXT NOT NULL,
+    text TEXT NOT NULL,
+    sent_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS conversation_messages_by_conversation ON conversation_messages (conversation_id, seq);
+`;
+
+export type ConversationRow = {
+  id: string;
+  listing_id: string;
+  traveller_id: string;
+  booking_id: string | null;
+  last_message_at: string;
+  version: number;
+};
+
+export type MessageRow = { id: string; sender_id: string; text: string; sent_at: string };
+
+/**
+ * The conversations, read and saved as aggregates. The version is the optimistic-concurrency check: a conversation read at version
+ * n is stored at n + 1 only if its row is still at n. A first save that meets the row of the other writer is a conflict too, and the
+ * handler runs again on the conversation that writer made.
+ */
+export class PostgresConversations implements IConversationRepository {
+  constructor(private readonly database: PostgresDatabase) {
+    database.declare('messaging', MESSAGING_SCHEMA);
+  }
+
+  async findById(id: string): Promise<Conversation | null> {
+    return this.#load(await this.database.get<ConversationRow>('SELECT * FROM conversations WHERE id = ?', id));
+  }
+
+  async findByTravellerAndListing(travellerId: string, listingId: string): Promise<Conversation | null> {
+    return this.#load(
+      await this.database.get<ConversationRow>(
+        'SELECT * FROM conversations WHERE traveller_id = ? AND listing_id = ?',
+        travellerId,
+        listingId,
+      ),
+    );
+  }
+
+  async save(conversation: Conversation): Promise<IResult<undefined>> {
+    const s = conversation.toSnapshot();
+    const lastMessageAt = s.messages.reduce((latest, each) => (each.sentAt > latest ? each.sentAt : latest), '');
+
+    if (conversation.version === 0) {
+      const inserted = await this.database.run(
+        'INSERT INTO conversations (id, listing_id, traveller_id, booking_id, last_message_at, version) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING',
+        s.id,
+        s.listingId,
+        s.travellerId,
+        s.bookingId,
+        lastMessageAt,
+        1,
+      );
+      if (inserted === 0) return conflict(s.listingId);
+    } else {
+      const changes = await this.database.run(
+        'UPDATE conversations SET booking_id = ?, last_message_at = ?, version = ? WHERE id = ? AND version = ?',
+        s.bookingId,
+        lastMessageAt,
+        conversation.version + 1,
+        s.id,
+        conversation.version,
+      );
+      if (changes === 0) return conflict(s.listingId);
+    }
+
+    // The messages already stored stay as they are; the ones after them are written, in the order they were sent.
+    const stored = await this.database.get<{ count: string | number }>(
+      'SELECT COUNT(*) AS count FROM conversation_messages WHERE conversation_id = ?',
+      s.id,
+    );
+    for (const each of s.messages.slice(Number(stored?.count ?? 0))) {
+      await this.database.run(
+        'INSERT INTO conversation_messages (id, conversation_id, sender_id, text, sent_at) VALUES (?, ?, ?, ?, ?)',
+        each.id,
+        s.id,
+        each.senderId,
+        each.text,
+        each.sentAt,
+      );
+    }
+    return Result.ok();
+  }
+
+  async #load(row: ConversationRow | undefined): Promise<Conversation | null> {
+    if (!row) return null;
+    const messages = await this.database.all<MessageRow>(
+      'SELECT id, sender_id, text, sent_at FROM conversation_messages WHERE conversation_id = ? ORDER BY seq',
+      row.id,
+    );
+    return Conversation.fromSnapshot({
+      id: row.id,
+      listingId: row.listing_id,
+      travellerId: row.traveller_id,
+      bookingId: row.booking_id,
+      messages: messages.map(each => ({
+        id: each.id,
+        senderId: each.sender_id,
+        text: each.text,
+        sentAt: each.sent_at,
+      })),
+      version: row.version,
+    });
+  }
+}
+
+function conflict(listingId: string): IResult<undefined> {
+  return Result.fail(
+    new ConcurrencyConflictException('Messaging', 'The conversation changed since it was read', { listingId }),
+  );
+}
