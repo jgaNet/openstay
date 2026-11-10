@@ -15,3 +15,21 @@ export interface MessageSentPayload {
 }
 
 export class MessageSentIntegrationEvent extends IntegrationEvent<MessageSentPayload> {}
+
+/**
+ * A message was reported by someone on the other side of its conversation (ADR 58). `reportId` is the id of the report, born in Messaging
+ * when the message is reported and kept by every context that takes the report up; `messageId` is the message reported and `senderId`
+ * who wrote it; `reporterId` is the account that reported it, `reason` what they said (1 to 500 characters) and `reportedAt` when, as an
+ * ISO 8601 instant.
+ */
+export interface MessageReportedPayload {
+  reportId: string;
+  messageId: string;
+  conversationId: string;
+  senderId: string;
+  reporterId: string;
+  reason: string;
+  reportedAt: string;
+}
+
+export class MessageReportedIntegrationEvent extends IntegrationEvent<MessageReportedPayload> {}
