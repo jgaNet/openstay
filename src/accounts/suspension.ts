@@ -1,4 +1,5 @@
 import type { Database } from '../database';
+import { recordDecision } from '../audit/audit';
 import { dateText } from '../dates';
 import { clockNow } from '../clock';
 import { expireRequests, lapseUnpaid } from '../bookings/expiry';
@@ -70,6 +71,13 @@ export class AccountSuspensions {
       await this.database.prepare('UPDATE accounts SET suspended_at = ? WHERE id = ?').run(at, accountId);
       await this.database.prepare('DELETE FROM sessions WHERE account_id = ?').run(accountId);
       await this.log(accountId, 'suspended', reason, administratorId, at);
+      await recordDecision(this.database, {
+        at,
+        adminId: administratorId,
+        action: 'account-suspended',
+        subjectId: accountId,
+        note: reason,
+      });
 
       // What has ended by time ends first: an overdue payment lapses, a request past its time expires.
       await expireRequests(this.database, now);
@@ -110,7 +118,15 @@ export class AccountSuspensions {
         throw new Refusal(409, 'the account is not suspended');
       }
       await this.database.prepare('UPDATE accounts SET suspended_at = NULL WHERE id = ?').run(accountId);
-      await this.log(accountId, 'reinstated', note, administratorId, new Date(clockNow()).toISOString());
+      const at = new Date(clockNow()).toISOString();
+      await this.log(accountId, 'reinstated', note, administratorId, at);
+      await recordDecision(this.database, {
+        at,
+        adminId: administratorId,
+        action: 'account-reinstated',
+        subjectId: accountId,
+        note,
+      });
     });
     return this.get(accountId);
   }

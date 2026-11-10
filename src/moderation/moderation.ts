@@ -1,4 +1,5 @@
 import type { Database, Row } from '../database';
+import { recordDecision } from '../audit/audit';
 import { clockIso } from '../clock';
 import { Refusal } from '../errors';
 import { inTransaction } from '../transactions';
@@ -126,6 +127,14 @@ export class ModerationQueue {
           )
           .run(closedAt, outcome, note, closedBy, report.kind, report.subjectId);
       }
+      // One decision, one entry, however many open reports on the subject it closed (request 67).
+      await recordDecision(this.database, {
+        at: closedAt,
+        adminId: closedBy,
+        action: outcome === 'dismissed' ? 'report-dismissed' : 'report-upheld',
+        subjectId: report.subjectId,
+        note,
+      });
       return (await this.get(id))!;
     });
   }

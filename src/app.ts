@@ -53,6 +53,8 @@ import { Reconciler } from './reconciliation/reconciliation';
 import { reconciliationRoutes } from './reconciliation/routes';
 import { ModerationQueue } from './moderation/moderation';
 import { moderationRoutes } from './moderation/routes';
+import { AuditLog } from './audit/audit';
+import { auditRoutes } from './audit/routes';
 import { Upholding } from './moderation/upholding';
 import { receiptRoutes } from './receipts/routes';
 import { TravellerExport } from './export/traveller-export';
@@ -195,6 +197,7 @@ export async function createApplication({
   const reviewReports = new ReviewReports(database);
   const moderation = new ModerationQueue(database);
   const upholding = new Upholding(database, moderation, listings);
+  const audit = new AuditLog(database);
   // The background work: lapses, then the refunds, then the payouts they leave due. A run that fails is logged, and the next run still happens.
   const jobs = new Jobs(
     async () => {
@@ -252,6 +255,7 @@ export async function createApplication({
         upholding,
         listings,
       });
+      await routes.register(auditRoutes, { accounts, administrators, audit });
       await routes.register(receiptRoutes, { accounts, database });
       await routes.register(exportRoutes, { accounts, travellerExport });
       await routes.register(reviewRoutes, {

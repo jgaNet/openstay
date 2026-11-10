@@ -1,5 +1,6 @@
 import { clockNow, clockIso } from '../clock';
 import { randomUUID } from 'node:crypto';
+import { recordDecision } from '../audit/audit';
 import type { Database } from '../database';
 import { expireRequests } from '../bookings/expiry';
 import { daysFromToday, dayOf, nightsBetween } from '../dates';
@@ -701,7 +702,15 @@ export class Listings {
           "UPDATE listings SET status = 'published', suspended_by = NULL, published_at = COALESCE(published_at, ?) WHERE id = ?",
         )
         .run(clockIso(), id);
+      const at = clockIso();
       await this.recordModeration(id, 'reinstated', administratorId, note);
+      await recordDecision(this.database, {
+        at,
+        adminId: administratorId,
+        action: 'listing-reinstated',
+        subjectId: id,
+        note,
+      });
       return { ...listing, status: 'published', suspendedBy: null };
     });
   }

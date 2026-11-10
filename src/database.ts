@@ -670,4 +670,58 @@ const SCHEMA = `
     UNION
     SELECT h.listing_id, h.night FROM held_nights_now($1) h;
   $$;
+
+  -- The audit log (request 67): an entry for every administrator decision, written in the transaction that takes it. An entry
+  -- names what the decision is about by subject_id, which is kept as it was, whatever that subject later becomes. It is never
+  -- changed or removed: the triggers below refuse an update, a delete or a truncate.
+  CREATE TABLE IF NOT EXISTS audit_log (
+    id TEXT PRIMARY KEY,
+    at TEXT NOT NULL,
+    admin_id TEXT NOT NULL REFERENCES accounts(id),
+    action TEXT NOT NULL,
+    subject_id TEXT NOT NULL,
+    note TEXT,
+    seq BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
+  );
+  CREATE INDEX IF NOT EXISTS audit_log_by_subject ON audit_log (subject_id, at, seq);
+  -- The decisions taken before the audit log existed are written into it once, when the database is first prepared with it. The
+  -- marker row says it was done: the log's own decisions are in the tables below too (account_suspensions, listing_moderation),
+  -- so copying them again on every preparation would write each of them twice. A report closed together with others on its
+  -- subject is one decision, as it was taken.
+  CREATE TABLE IF NOT EXISTS audit_backfilled (done BOOLEAN PRIMARY KEY DEFAULT TRUE);
+  DO $$
+  BEGIN
+    IF NOT EXISTS (SELECT 1 FROM audit_backfilled) THEN
+      INSERT INTO audit_log (id, at, admin_id, action, subject_id, note)
+        SELECT 'account-suspensions-' || seq, at, by_account,
+               CASE action WHEN 'suspended' THEN 'account-suspended' ELSE 'account-reinstated' END, account_id, note
+          FROM account_suspensions;
+      INSERT INTO audit_log (id, at, admin_id, action, subject_id, note)
+        SELECT 'listing-moderation-' || seq, at, by_account, 'listing-reinstated', listing_id, note
+          FROM listing_moderation WHERE action = 'reinstated';
+      INSERT INTO audit_log (id, at, admin_id, action, subject_id, note)
+        SELECT 'report-' || kind || '-' || subject_id || '-' || closed_at, closed_at, closed_by,
+               'report-' || outcome, subject_id, note
+          FROM (
+            SELECT 'message' AS kind, message_id AS subject_id, closed_at, closed_by, outcome, note FROM message_reports
+            UNION ALL
+            SELECT kind, target_id AS subject_id, closed_at, closed_by, outcome, note FROM reports
+          ) closed
+         WHERE closed_at IS NOT NULL AND closed_by IS NOT NULL AND outcome IS NOT NULL
+         GROUP BY kind, subject_id, closed_at, closed_by, outcome, note;
+      INSERT INTO audit_backfilled DEFAULT VALUES;
+    END IF;
+  END;
+  $$;
+  CREATE OR REPLACE FUNCTION audit_log_kept() RETURNS trigger LANGUAGE plpgsql AS $$
+  BEGIN
+    RAISE EXCEPTION 'the audit log is never changed or removed';
+  END;
+  $$;
+  DROP TRIGGER IF EXISTS audit_log_no_change ON audit_log;
+  CREATE TRIGGER audit_log_no_change BEFORE UPDATE OR DELETE ON audit_log
+    FOR EACH ROW EXECUTE FUNCTION audit_log_kept();
+  DROP TRIGGER IF EXISTS audit_log_no_truncate ON audit_log;
+  CREATE TRIGGER audit_log_no_truncate BEFORE TRUNCATE ON audit_log
+    FOR EACH STATEMENT EXECUTE FUNCTION audit_log_kept();
 `;
