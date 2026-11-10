@@ -12,8 +12,9 @@ export interface NoticeWindowSnapshot {
 
 /**
  * The notices an account has been sent about a conversation, kept as one window: after a notice, the new messages of
- * the conversation send nothing for the window's length, counted from that notice (docs/adr/0057-a-message-notice-is-owed
- * -once-per-window-and-kept-by-notifications.md). Each account and each conversation has a window of its own.
+ * the conversation send nothing for the window's length, counted from that notice. Messaging's decision that Notifications keeps
+ * it is docs/adr/0057-a-sent-message-is-announced-to-notifications-which-owes-the-notices.md. Each account and each conversation
+ * has a window of its own.
  */
 export class NoticeWindow extends AggregateRoot {
   readonly #accountId: string;
