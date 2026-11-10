@@ -1,12 +1,7 @@
-import { NoticeKind } from '@Contexts/Notifications/Domain/Notice/DTOs';
+import { NoticeBody } from '@Contexts/Notifications/Domain/Notice/DTOs';
 
 /** What the outside service receives: the notice's own id, which it recognises a repeat by, and what the notice says. */
-export interface NoticeToSend {
-  id: string;
-  kind: NoticeKind;
-  hostId: string;
-  bookingId: string;
-}
+export type NoticeToSend = { id: string } & NoticeBody;
 
 /**
  * The outside notification service, which may refuse a notice or fall silent. `send` answers true only when the service

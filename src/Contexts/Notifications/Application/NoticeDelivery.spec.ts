@@ -55,7 +55,7 @@ describe('a booking owes its host one notice, offered until the service accepts 
     const again = await owing.owe(booking);
 
     expect(first.isSuccess()).toBe(true);
-    expect(first.data?.bookingId).toBe('booking-1');
+    expect(first.data?.body).toEqual({ kind: 'booking-confirmed', hostId: 'host-1', bookingId: 'booking-1' });
     expect(again.isSuccess()).toBe(true);
     expect(again.data).toBeNull();
     expect(await notices.findOwed()).toHaveLength(1);
