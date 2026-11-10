@@ -63,4 +63,4 @@ https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one
 it from this table and from wherever the rule is stated.
 | [55](0055-contact-details-are-held-back-in-a-view-until-a-stay-is-paid-messaging-asks-booking-through-a-port.md) | Contact details are held back in a view until a stay is paid; Messaging asks Booking at read time through a port it owns |
 | [56](0056-attachments-are-the-conversation-s-uploads-and-their-bytes-sit-behind-a-port-Messaging-owns.md) | Attachments are the conversation's uploads, and their bytes sit behind a port Messaging owns |
-| [57](0057-a-sent-message-is-announced-to-notifications-which-owes-the-notices.md) | A sent message is announced as an integration event, and Notifications alone decides who is told and how often |
+| [57](0057-a-message-notice-is-owed-once-per-window-and-kept-by-notifications.md) | A message is announced by Messaging as an integration event; Notifications keeps the window and owes at most one notice per conversation and account each period |
