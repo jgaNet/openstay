@@ -68,3 +68,9 @@ domain service. Expected failures are `Result` values, never thrown.
 
 A section of this guide may have been written after code that does otherwise. The change that follows it brings that
 code to it: find it, change it and its tests, and run the earlier tests again.
+
+## A refusal
+
+A refusal is what request 1 says: a `4xx` answered at once, or an operation that ends in `ERROR`. A server that lacks
+what it needs to do what is asked (an outside system that is not configured, a provider that is missing) refuses: it
+never answers `5xx`. A `5xx` says the server itself is broken.
