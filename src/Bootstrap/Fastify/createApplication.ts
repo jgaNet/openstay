@@ -112,6 +112,7 @@ export async function createApplication({
   paymentTtlSeconds = Number(process.env.PAYMENT_TTL_SECONDS || 3600),
   jobsIntervalSeconds = Number(process.env.JOBS_INTERVAL_SECONDS || 60),
   notifyUrl = process.env.NOTIFY_URL || undefined,
+  messageNoticeWindowSeconds = Number(process.env.MESSAGE_NOTICE_WINDOW_SECONDS || 900),
   paymentProviderUrl = process.env.PAYMENT_PROVIDER_URL || undefined,
   paymentProviderKey = process.env.PAYMENT_PROVIDER_KEY || '',
   paymentWebhookSecret = process.env.PAYMENT_WEBHOOK_SECRET || undefined,
@@ -128,6 +129,7 @@ export async function createApplication({
   paymentTtlSeconds?: number;
   jobsIntervalSeconds?: number;
   notifyUrl?: string;
+  messageNoticeWindowSeconds?: number;
   paymentProviderUrl?: string;
   paymentProviderKey?: string;
   paymentWebhookSecret?: string;
@@ -202,8 +204,12 @@ export async function createApplication({
     paymentProviderUrl ? new HttpPaymentProvider(paymentProviderUrl, paymentProviderKey) : new NoPaymentProvider(),
     paymentWebhookSecret,
   );
+  // A conversation's notices are at most one per `messageNoticeWindowSeconds` (feature 55, ADR 57): a whole number of seconds, 1 or more.
+  if (!Number.isInteger(messageNoticeWindowSeconds) || messageNoticeWindowSeconds < 1) {
+    throw new Error('MESSAGE_NOTICE_WINDOW_SECONDS is a whole number of seconds, 1 or more');
+  }
   // Without an outside notification service there is no Notifications context: nothing is owed, stored or sent.
-  const notifications = notifyUrl ? notificationsWiring(database, notifyUrl) : undefined;
+  const notifications = notifyUrl ? notificationsWiring(database, notifyUrl, messageNoticeWindowSeconds) : undefined;
 
   const app = new FastifyApplication({
     logger,

@@ -20,9 +20,11 @@ export class AttachmentUploadedEvent extends DomainEvent<{
   uploaderId: string;
 }> {}
 
-/** Someone wrote a message in a conversation. */
+/** Someone wrote a message in a conversation; `travellerId` and `hostId` are the two parties it is between (ADR 57). */
 export class MessageSentEvent extends DomainEvent<{
   conversationId: string;
   messageId: string;
   senderId: string;
+  travellerId: string;
+  hostId: string;
 }> {}

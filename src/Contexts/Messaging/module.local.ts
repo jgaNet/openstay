@@ -16,6 +16,8 @@ import { GetAttachmentQueryHandler } from '@Contexts/Messaging/Application/Queri
 import { GetConversationQueryHandler } from '@Contexts/Messaging/Application/Queries/GetConversation/GetConversationQueryHandler';
 import { GetMyConversationsQueryHandler } from '@Contexts/Messaging/Application/Queries/GetMyConversations/GetMyConversationsQueryHandler';
 import { GetUnreadMessagesQueryHandler } from '@Contexts/Messaging/Application/Queries/GetUnreadMessages/GetUnreadMessagesQueryHandler';
+import { MessageSentHandler } from '@Contexts/Messaging/Application/Events/MessageSentHandler';
+import { MessageSentEvent } from '@Contexts/Messaging/Domain/Conversation/ConversationEvents';
 import { PostgresAttachmentFiles } from '@Contexts/Messaging/Infrastructure/PostgresAttachmentFiles';
 import { PostgresConversationQueries } from '@Contexts/Messaging/Infrastructure/PostgresConversationQueries';
 import { PostgresConversations } from '@Contexts/Messaging/Infrastructure/PostgresConversations';
@@ -57,6 +59,12 @@ export function messagingWiring(
       new GetMyConversationsQueryHandler(queries, listings),
       new GetUnreadMessagesQueryHandler(queries, listings),
       new GetAttachmentQueryHandler(queries, listings, files),
+    ],
+    domainEvents: [
+      {
+        event: MessageSentEvent,
+        handlers: [new MessageSentHandler()],
+      },
     ],
   });
 }
