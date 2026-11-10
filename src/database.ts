@@ -576,18 +576,24 @@ const SCHEMA = `
     text TEXT NOT NULL,
     created_at TEXT NOT NULL
   );
-  -- A report of a published review by an account other than its author. kind names what is reported ('review': a review of a stay
-  -- or of a guest, by its id); the report stays open (closed_at NULL) until an administrator closes it. An account reports a review once.
+  -- A report by an account other than the author of a published review, or a listing the account may see but does not host or
+  -- belong to. kind names what is reported ('review': a review of a stay or of a guest, by its id; 'listing': a listing, by its id);
+  -- the report stays open (closed_at NULL) until an administrator closes it. details is the reporter's own words, when given.
+  -- An account has at most one open report of a target: once it is closed, the account may report the target again.
   CREATE TABLE IF NOT EXISTS reports (
     id TEXT PRIMARY KEY,
     kind TEXT NOT NULL,
     target_id TEXT NOT NULL,
     reporter_id TEXT NOT NULL REFERENCES accounts(id),
     reason TEXT NOT NULL,
+    details TEXT,
     created_at TEXT NOT NULL,
-    closed_at TEXT,
-    UNIQUE (kind, target_id, reporter_id)
+    closed_at TEXT
   );
+  -- A database prepared before the open-only rule still holds the one-report-ever constraint, which is dropped here.
+  ALTER TABLE reports ADD COLUMN IF NOT EXISTS details TEXT;
+  ALTER TABLE reports DROP CONSTRAINT IF EXISTS reports_kind_target_id_reporter_id_key;
+  CREATE UNIQUE INDEX IF NOT EXISTS reports_open_once ON reports (kind, target_id, reporter_id) WHERE closed_at IS NULL;
 
   -- The nights a traveller cannot book: the host has blocked them, a confirmed booking has taken them, or a request
   -- still waiting for the host holds them until its time passes. Each of these functions takes OpenStay's time (the text

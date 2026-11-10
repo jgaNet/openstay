@@ -18,6 +18,7 @@ import { HostStatement } from './hosts/statement';
 import { HostTouristTax } from './hosts/tourist-tax';
 import { hostRoutes } from './hosts/routes';
 import { Listings } from './listings/listings';
+import { ListingReports } from './listings/listing-reports';
 import { listingRoutes } from './listings/routes';
 import { organisationRoutes } from './organisations/routes';
 import { Organisations } from './organisations/organisations';
@@ -155,6 +156,7 @@ export async function createApplication({
   const accounts = new Accounts(database);
   const closings = new AccountClosings(database);
   const listings = new Listings(database);
+  const listingReports = new ListingReports(database, listings);
   const quotes = new Quotes(database, listings, quoteTtlSeconds);
   const notices = new Notices(database, notifyUrl, messageNoticeWindowSeconds);
   const bookings = new Bookings(database, listings, quotes, notices, bookingRequestTtlSeconds, paymentTtlSeconds);
@@ -205,7 +207,7 @@ export async function createApplication({
   await server.register(
     async routes => {
       await routes.register(accountRoutes, { accounts, closings });
-      await routes.register(listingRoutes, { accounts, listings, ratings });
+      await routes.register(listingRoutes, { accounts, listings, ratings, reports: listingReports });
       await routes.register(quoteRoutes, { accounts, quotes });
       await routes.register(promotionCodeRoutes, { accounts, promotionCodes });
       await routes.register(bookingRoutes, {

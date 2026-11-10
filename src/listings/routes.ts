@@ -7,6 +7,12 @@ import { BookingWindow } from './booking-window';
 import { NightRange, StayLimits } from './calendar';
 import { HouseRules } from './house-rules';
 import { Discounts, DescriptionInput, LastMinute, Listings, SeasonalPriceInput } from './listings';
+import {
+  LISTING_REPORT_REASONS,
+  ListingReportInput,
+  ListingReports,
+  MAX_LISTING_REPORT_DETAILS,
+} from './listing-reports';
 import { NightPriceInput } from './night-prices';
 import { parseSearch, SearchQuery } from './search';
 import { inRatingOrder, Ratings } from '../reviews/ratings';
@@ -113,6 +119,16 @@ const locationSchema = {
   properties: { latitude: {}, longitude: {} },
 } as const;
 
+/** A report of a listing: a reason from the list, and details of at most 1,000 characters when given. */
+const listingReportSchema = {
+  type: 'object',
+  required: ['reason'],
+  properties: {
+    reason: { type: 'string', enum: [...LISTING_REPORT_REASONS] },
+    details: { type: 'string', maxLength: MAX_LISTING_REPORT_DETAILS },
+  },
+} as const;
+
 const descriptionSchema = {
   type: 'object',
   required: ['title', 'city', 'capacity', 'nightlyPrice', 'cleaningFee', 'cancellationPolicy'],
@@ -132,7 +148,12 @@ const descriptionSchema = {
  */
 export async function listingRoutes(
   app: FastifyInstance,
-  { accounts, listings, ratings }: { accounts: Accounts; listings: Listings; ratings: Ratings },
+  {
+    accounts,
+    listings,
+    ratings,
+    reports,
+  }: { accounts: Accounts; listings: Listings; ratings: Ratings; reports: ListingReports },
 ) {
   app.setErrorHandler(answerErrors);
 
@@ -178,6 +199,16 @@ export async function listingRoutes(
     { schema: { body: descriptionSchema }, preValidation: signedIn },
     async (request, reply) => {
       return reply.code(200).send(await listings.update(request.params.id, request.account!.id, request.body));
+    },
+  );
+
+  // A signed-in account that may see a listing reports it, once while its report is open; the listing itself stays as it is.
+  app.post<{ Params: { id: string }; Body: ListingReportInput }>(
+    '/listings/:id/report',
+    { schema: { body: listingReportSchema }, preValidation: signedIn },
+    async (request, reply) => {
+      const id = await reports.report(request.params.id, request.account!.id, request.body);
+      return reply.code(201).send({ id });
     },
   );
 
