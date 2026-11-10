@@ -82,6 +82,14 @@ subdomains:
       necessary to book with confidence, and the same in any marketplace.
     contexts:
       - Messaging
+  - id: reputation
+    name: Reputation
+    kind: supporting
+    why: >-
+      What travellers say of a stay once it took place, written once and published when its window closes, so that the next
+      traveller chooses by what guests actually said: necessary to choose with confidence, and the same in any marketplace.
+    contexts:
+      - Reviews
 contexts:
   - id: Tracker
     purpose: >-
@@ -226,7 +234,26 @@ contexts:
         meaning: a text of 1 to 2,000 characters, written by the traveller, the host or a manager of the listing's organisation, with when it was sent.
       - term: Host side
         meaning: the listing's host and, when the listing is in an organisation, its owner and managers, who write; its viewers read and write nothing.
+  - id: Reviews
+    purpose: >-
+      What a traveller says of a stay that took place: one review per stay, written in the 14 days after its check-out, and
+      published when that window closes (ADR 59).
+    language:
+      - term: Stay review
+        meaning: one traveller's review of one booking's stay, with three ratings from 1 to 5 and a comment of 20 to 2,000 characters; written once, never changed.
+      - term: Review window
+        meaning: the days from the day after a stay's check-out up to 14 days after it; a review is written in it and published from the day after it.
+      - term: Published
+        meaning: a review anyone who sees the listing reads; until then only its author reads it, on the booking.
 relationships:
+  - upstream: Booking
+    downstream: Reviews
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      Whether a stay took place, who its traveller is and who may read its booking are Booking's facts: Reviews asks in its own
+      words, through the port IStays it owns, answered from Booking's read model, as Messaging asks Booking (ADR 59, the Stays
+      contract).
   - upstream: Accounts
     downstream: Listings
     patterns: [customer-supplier, anti-corruption-layer]

@@ -12,6 +12,11 @@ import { PostgresListingQueries } from '@Contexts/Listings/Infrastructure/Postgr
 import { bookingWiring } from '@Contexts/Booking/module.local';
 import { AccountsAdministrators as ModerationAccountsAdministrators } from '@Contexts/Moderation/Infrastructure/AccountsAdministrators';
 import { moderationWiring } from '@Contexts/Moderation/module.local';
+import { reviewsWiring } from '@Contexts/Reviews/module.local';
+import { reviewRoutes } from '@Contexts/Reviews/Presentation/API/REST/Routes/reviews.routes';
+import { BookingStayFacts } from '@Contexts/Booking/Infrastructure/BookingStayFacts';
+import { BookingStays } from '@Contexts/Reviews/Infrastructure/BookingStays';
+import { openStayClock } from '@SharedKernel/Application/Clock';
 import { reportRoutes } from '@Contexts/Moderation/Presentation/API/REST/Routes/reports.routes';
 import { notificationsWiring } from '@Contexts/Notifications/module.local';
 import { paymentsWiring } from '@Contexts/Payments/module.local';
@@ -120,6 +125,7 @@ export async function createApplication({
   paymentProviderKey = process.env.PAYMENT_PROVIDER_KEY || '',
   paymentWebhookSecret = process.env.PAYMENT_WEBHOOK_SECRET || undefined,
   adminEmails = process.env.ADMIN_EMAILS || '',
+  clockOffsetDays = Number(process.env.CLOCK_OFFSET_DAYS || 0),
 }: {
   logger?: Logger;
   apiPrefix?: string;
@@ -137,6 +143,7 @@ export async function createApplication({
   paymentProviderKey?: string;
   paymentWebhookSecret?: string;
   adminEmails?: string;
+  clockOffsetDays?: number;
 } = {}): Promise<FastifyApplication> {
   // The state is kept in the PostgreSQL database `databaseUrl` names; without one, the application gets a database of its own
   // on the test server (the tests give none). Every adapter is constructed before the database is migrated (ADR 44).
@@ -209,6 +216,22 @@ export async function createApplication({
   );
   // Moderation keeps the reports for the administrators, whom Accounts decides from ADMIN_EMAILS (ADR 58).
   const moderation = moderationWiring(database, new ModerationAccountsAdministrators(accounts.accountQueries));
+  // OpenStay's date is the machine's time plus CLOCK_OFFSET_DAYS days, a whole number, 0 when not set (ADR 59).
+  if (!Number.isInteger(clockOffsetDays)) throw new Error('CLOCK_OFFSET_DAYS is a whole number of days');
+  const clock = openStayClock(clockOffsetDays);
+  // Reviews asks Booking whether a stay took place and who may read its booking, through Booking's own read models (ADR 59).
+  const reviews = reviewsWiring(
+    database,
+    new BookingStays(
+      new BookingStayFacts(
+        new PostgresBookingQueries(database),
+        new ListingsTerms(listings.listingQueries),
+        new BookingAccountsCollaborators(accounts.organisationQueries),
+        new PaymentsOfBookings(new PostgresPaymentQueries(database)),
+      ),
+    ),
+    clock,
+  );
   // A conversation's notices are at most one per `messageNoticeWindowSeconds` (feature 55, ADR 57): a whole number of seconds, 1 or more.
   if (!Number.isInteger(messageNoticeWindowSeconds) || messageNoticeWindowSeconds < 1) {
     throw new Error('MESSAGE_NOTICE_WINDOW_SECONDS is a whole number of seconds, 1 or more');
@@ -233,6 +256,7 @@ export async function createApplication({
     .registerModule(pricing)
     .registerModule(messaging)
     .registerModule(moderation.module)
+    .registerModule(reviews)
     .registerRoutes('/operations', operationRoutes, { operationsModule: tracker.module })
     .registerRoutes('/', accountRoutes, { accountsModule: accounts.module })
     .registerRoutes('/', organisationRoutes, { accountsModule: accounts.module })
@@ -241,6 +265,7 @@ export async function createApplication({
     .registerRoutes('/', pricingRoutes, { pricingModule: pricing })
     .registerRoutes('/', conversationRoutes, { messagingModule: messaging })
     .registerRoutes('/', reportRoutes, { moderationModule: moderation.module })
+    .registerRoutes('/', reviewRoutes, { reviewsModule: reviews })
     .registerRoutes('/', searchRoutes, { bookingModule: booking })
     .registerRoutes('/', calendarRoutes, { bookingModule: booking })
     .registerRoutes('/', quoteRoutes, { bookingModule: booking })

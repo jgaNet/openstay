@@ -3,7 +3,7 @@ schemaVersion: 1
 feature: reviews
 intent: The traveller of a stay that took place reviews it once, in the 14 days after the check-out; it is published when
   the window closes.
-done: false
+done: true
 hotSpots:
 - question: Where do reviews live?
   decision: In a new context, Reviews (V2); it asks Booking through a port it owns whether a stay took place, with its traveller,
