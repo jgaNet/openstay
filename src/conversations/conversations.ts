@@ -59,6 +59,11 @@ export interface StartInput {
 const NO_CONVERSATION = 'there is no such conversation';
 const NO_LISTING = 'there is no such listing';
 const NO_ATTACHMENT = 'there is no such attachment';
+const NO_MESSAGE = 'there is no such message';
+
+/** SQL: whether the account (the placeholder given) has reported the message (the column given). */
+const REPORTED_BY = (messageColumn: string, accountPlaceholder: string) =>
+  `EXISTS (SELECT 1 FROM message_reports r WHERE r.message_id = ${messageColumn} AND r.reporter_id = ${accountPlaceholder})`;
 
 /**
  * The conversations the travellers and the hosts of listings keep, in the database they were given. A traveller writes to the host
@@ -207,7 +212,8 @@ export class Conversations {
     const visible =
       found.message_id === null
         ? found.uploader_id === viewerId
-        : await this.mayRead(await this.row(found.conversation_id), viewerId);
+        : (await this.mayRead(await this.row(found.conversation_id), viewerId)) &&
+          !(await this.hasReported(found.message_id, viewerId));
     if (!visible) {
       throw new Refusal(404, NO_ATTACHMENT);
     }
@@ -223,8 +229,12 @@ export class Conversations {
     const row = await this.row(id);
     await this.checkMayRead(row, viewerId);
     const messages = (await this.database
-      .prepare('SELECT id, sender_id, text, sent_at FROM conversation_messages WHERE conversation_id = ? ORDER BY seq')
-      .all(id)) as unknown as { id: string; sender_id: string; text: string; sent_at: string }[];
+      .prepare(
+        `SELECT m.id, m.sender_id, m.text, m.sent_at FROM conversation_messages m
+          WHERE m.conversation_id = ? AND NOT ${REPORTED_BY('m.id', '?')}
+          ORDER BY m.seq`,
+      )
+      .all(id, viewerId)) as unknown as { id: string; sender_id: string; text: string; sent_at: string }[];
     const attached = (await this.database
       .prepare(
         `SELECT id, message_id, name, type, size FROM attachments
@@ -270,6 +280,7 @@ export class Conversations {
                 (SELECT COUNT(*) FROM conversation_messages m
                   WHERE m.conversation_id = c.id
                     AND m.sender_id <> ?
+                    AND NOT ${REPORTED_BY('m.id', '?')}
                     AND m.seq > COALESCE((SELECT r.read_through FROM conversation_reads r
                                            WHERE r.conversation_id = c.id AND r.account_id = ?), 0)) AS unread
            FROM conversations c
@@ -279,7 +290,7 @@ export class Conversations {
              OR EXISTS (SELECT 1 FROM organisation_members o WHERE o.organisation_id = l.organisation_id AND o.account_id = ?)
           ORDER BY last_at DESC, (SELECT MAX(m.seq) FROM conversation_messages m WHERE m.conversation_id = c.id) DESC`,
       )
-      .all(accountId, accountId, accountId, accountId, accountId)) as unknown as {
+      .all(accountId, accountId, accountId, accountId, accountId, accountId)) as unknown as {
       id: string;
       listing_id: string;
       traveller_id: string;
@@ -314,6 +325,57 @@ export class Conversations {
         )
         .run(id, readerId, id);
     });
+  }
+
+  /**
+   * Reports a message as `reporterId`, with a reason of 1 to 500 characters, and answers the report's id. Only a message of the
+   * other side of its conversation may be reported: a message of the traveller by the host side (the host or a manager), and a
+   * message of the host side by the traveller. Nobody reports their own message (403), a viewer reports nothing (403), and a
+   * message of the reporter's own side is refused (403). A message the reporter may not read, or that does not exist, is a 404.
+   * An account reports a message once; a second report is a 409. The message is then left out of the conversation for the
+   * reporter alone, and nothing else about it changes. The report is kept open until an administrator closes it.
+   */
+  async report(messageId: string, reporterId: string, reason: string): Promise<string> {
+    return inTransaction(this.database, async () => {
+      const message = (await this.database
+        .prepare('SELECT conversation_id, sender_id FROM conversation_messages WHERE id = ?')
+        .get(messageId)) as unknown as { conversation_id: string; sender_id: string } | undefined;
+      if (message === undefined) {
+        throw new Refusal(404, NO_MESSAGE);
+      }
+      const row = await this.row(message.conversation_id);
+      if (!(await this.mayRead(row, reporterId))) {
+        throw new Refusal(404, NO_MESSAGE);
+      }
+      if (message.sender_id === reporterId) {
+        throw new Refusal(403, 'nobody reports their own message');
+      }
+      if (reporterId !== row.travellerId) {
+        const standing = await this.listings.standingOn(row.listingId, reporterId);
+        if (standing === 'viewer') {
+          throw new Refusal(403, 'a viewer of an organisation reads conversations and reports none');
+        }
+        if (message.sender_id !== row.travellerId) {
+          throw new Refusal(403, 'a message of the host side is reported by the traveller');
+        }
+      }
+      if (await this.hasReported(messageId, reporterId)) {
+        throw new Refusal(409, 'a message is reported once');
+      }
+      const id = randomUUID();
+      await this.database
+        .prepare('INSERT INTO message_reports (id, message_id, reporter_id, reason, created_at) VALUES (?, ?, ?, ?, ?)')
+        .run(id, messageId, reporterId, reason, new Date().toISOString());
+      return id;
+    });
+  }
+
+  /** Whether the account has reported the message: a reported message is left out of its conversation for that account alone. */
+  private async hasReported(messageId: string, accountId: string): Promise<boolean> {
+    const found = await this.database
+      .prepare('SELECT 1 AS found FROM message_reports WHERE message_id = ? AND reporter_id = ? LIMIT 1')
+      .get(messageId, accountId);
+    return found !== undefined;
   }
 
   /** The messages unread for `accountId` in all the conversations it reads: the sum of their unread counts. */

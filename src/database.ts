@@ -536,6 +536,17 @@ const SCHEMA = `
     accepted_at TEXT
   );
   CREATE INDEX IF NOT EXISTS message_notices_by_account ON message_notices (conversation_id, account_id, created_at);
+  -- A report of a message by an account on the other side of its conversation: one per account and message. The reporter no
+  -- longer sees the message; everyone else does. The report stays open (closed_at NULL) until an administrator closes it.
+  CREATE TABLE IF NOT EXISTS message_reports (
+    id TEXT PRIMARY KEY,
+    message_id TEXT NOT NULL REFERENCES conversation_messages(id),
+    reporter_id TEXT NOT NULL REFERENCES accounts(id),
+    reason TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    closed_at TEXT,
+    UNIQUE (message_id, reporter_id)
+  );
 
   -- The nights a traveller cannot book: the host has blocked them, a confirmed booking has taken them, or a request
   -- still waiting for the host holds them until its time passes.

@@ -20,6 +20,13 @@ const messageSchema = {
   properties: { text, attachmentIds: { type: 'array', items: { type: 'string' } } },
 } as const;
 
+/** A report's reason: 1 to 500 characters. */
+const reportSchema = {
+  type: 'object',
+  required: ['reason'],
+  properties: { reason: { type: 'string', minLength: 1, maxLength: 500 } },
+} as const;
+
 const uploadSchema = {
   type: 'object',
   required: ['name'],
@@ -31,6 +38,7 @@ const uploadSchema = {
  * is part of, and reads the conversations it may read: as traveller, host, manager or viewer. Anyone else gets a 404 for a conversation.
  * It marks a conversation it reads as read, lists them with their unread counts, and reads its total of unread messages.
  * It uploads a file to a conversation it may write in, sends uploads with its messages, and downloads a file it may see.
+ * It reports a message of the other side of its conversation, and then no longer sees that message.
  */
 export async function conversationRoutes(
   app: FastifyInstance,
@@ -93,6 +101,15 @@ export async function conversationRoutes(
     async (request, reply) => {
       await conversations.markRead(request.params.id, request.account!.id);
       return reply.code(200).send({ id: request.params.id });
+    },
+  );
+
+  app.post<{ Params: { id: string }; Body: { reason: string } }>(
+    '/messages/:id/report',
+    { schema: { body: reportSchema }, preValidation: signedIn },
+    async (request, reply) => {
+      const id = await conversations.report(request.params.id, request.account!.id, request.body.reason);
+      return reply.code(201).send({ id });
     },
   );
 
