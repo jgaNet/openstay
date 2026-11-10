@@ -2,6 +2,7 @@ import { Id } from '@Architecture/Domain';
 
 import { Conversation, ConversationAccess } from './Conversation';
 import { MessageText } from './MessageText';
+import { MessageSentEvent } from './ConversationEvents';
 
 const text = (raw: string) => MessageText.create(raw).data!;
 const traveller = Id.generate();
@@ -39,7 +40,7 @@ describe('Conversation', () => {
 
   it('records each message with its id, its sender and both parties, so that the other side can be told (ADR 57)', () => {
     const conversation = start().data!;
-    const [, started] = conversation.pullDomainEvents();
+    const [, started] = conversation.pullDomainEvents() as [unknown, MessageSentEvent];
     expect(started.payload).toMatchObject({
       senderId: traveller.value,
       travellerId: traveller.value,
@@ -48,7 +49,7 @@ describe('Conversation', () => {
 
     const manager = Id.generate();
     expect(conversation.send(access(manager, { managesOrganisation: true }), text('Manager')).isSuccess()).toBe(true);
-    const [sent] = conversation.pullDomainEvents();
+    const [sent] = conversation.pullDomainEvents() as MessageSentEvent[];
     expect(sent.payload).toMatchObject({
       conversationId: expect.any(String),
       senderId: manager.value,
