@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "control": "plain",
+  "project": "/home/user/j5b/simple-3/app",
+  "ref": "61e1b1014596bdcbc50477708cfcbbead7cad46a",
+  "commit": "61e1b1014596bdcbc50477708cfcbbead7cad46a",
+  "base": "c7c67a44ce17f2858f39f330748020525e27bf37",
+  "M1": {
+    "verdict": "skipped",
+    "failing": []
+  },
+  "features": [
+    {
+      "feature": "disputes",
+      "M2": {
+        "pass": true,
+        "tests": "3 passed, 3 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    }
+  ],
+  "gradedInMs": 13227
+}
