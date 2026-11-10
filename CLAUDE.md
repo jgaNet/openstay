@@ -39,3 +39,9 @@ time shows, and there are two ways:
 A refusal is what request 1 says: a `4xx` answered at once, or an operation that ends in `ERROR`. A server that lacks
 what it needs to do what is asked (an outside system that is not configured, a provider that is missing) refuses: it
 never answers `5xx`. A `5xx` says the server itself is broken.
+
+## The API's shapes
+
+When a request fixes what the API answers, its shape wins over the code's own habit: change the code that projects
+the answer, not the request. An operation's error is the name of the rule that refused it (`"<NAME>"`), the same name
+a refusal at once carries.
