@@ -3,7 +3,7 @@ schemaVersion: 1
 feature: contact-details-held-back
 intent: Until a stay of the traveller at the listing is paid, contact details in a message are hidden from everyone but its
   sender.
-done: false
+done: true
 hotSpots:
 - question: When does it lift?
   decision: 'Messaging asks Booking at read time, through the port it owns, whether a booking of the traveller for the listing
