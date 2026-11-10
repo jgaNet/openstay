@@ -328,3 +328,70 @@ describe('The relationships Messaging has with the contexts it asks', () => {
     expect((await read(conversationId, owner.token)).body.id).toBe(conversationId);
   });
 });
+
+describe('Unread messages', () => {
+  const unreadOf = async (token: string, id: string) =>
+    (
+      (await (await request('GET', '/conversations/mine', undefined, token)).json()) as { id: string; unread: number }[]
+    ).find(each => each.id === id)?.unread;
+  const total = async (token: string) =>
+    (await (await request('GET', '/conversations/unread', undefined, token)).json()) as { total: number };
+  const markRead = (id: string, token: string) => command('POST', `/conversations/${id}/read`, undefined, token);
+
+  it('counts, for each person, the messages of a conversation they have not read, and never their own', async () => {
+    const host = await account('conv-host-12@example.com', ['host']);
+    const traveller = await account('conv-traveller-12@example.com', ['traveller']);
+    const id = await listing(host.token);
+    const conversationId = (await write(traveller.token, id, 'Hello')).result!.id;
+
+    expect(await unreadOf(traveller.token, conversationId)).toBe(0);
+    expect(await unreadOf(host.token, conversationId)).toBe(1);
+    await command('POST', `/conversations/${conversationId}/messages`, { text: 'Hi back' }, host.token);
+    expect(await unreadOf(host.token, conversationId)).toBe(1);
+    expect(await unreadOf(traveller.token, conversationId)).toBe(1);
+    expect(await total(host.token)).toEqual({ total: 1 });
+    expect(await total(traveller.token)).toEqual({ total: 1 });
+  });
+
+  it('is marked read for the person who marks it, and reading the conversation marks nothing', async () => {
+    const host = await account('conv-host-14@example.com', ['host']);
+    const traveller = await account('conv-traveller-14@example.com', ['traveller']);
+    const id = await listing(host.token);
+    const conversationId = (await write(traveller.token, id, 'Hello')).result!.id;
+    await command('POST', `/conversations/${conversationId}/messages`, { text: 'Hi back' }, host.token);
+
+    expect((await markRead(conversationId, host.token)).status).toBe('SUCCESS');
+    expect(await unreadOf(host.token, conversationId)).toBe(0);
+    expect(await unreadOf(traveller.token, conversationId)).toBe(1);
+    expect((await read(conversationId, traveller.token)).status).toBe(200);
+    expect(await unreadOf(traveller.token, conversationId)).toBe(1);
+
+    await write(traveller.token, id, 'Again');
+    expect(await unreadOf(host.token, conversationId)).toBe(1);
+    expect(await total(host.token)).toEqual({ total: 1 });
+  });
+
+  it('is marked read by a viewer of the organisation, and refused to a stranger', async () => {
+    const owner = await account('conv-owner-15@example.com', ['host']);
+    const viewer = await account('conv-viewer-15@example.com', ['traveller']);
+    const stranger = await account('conv-stranger-15@example.com', ['traveller']);
+    const traveller = await account('conv-traveller-15@example.com', ['traveller']);
+    const organisationId = (await command('POST', '/organisations', { name: 'Casa Rosa' }, owner.token)).result!.id;
+    await command(
+      'POST',
+      `/organisations/${organisationId}/members`,
+      { email: 'conv-viewer-15@example.com', role: 'viewer' },
+      owner.token,
+    );
+    const id = await listing(owner.token);
+    await command('POST', `/listings/${id}/move-to-organisation`, { organisationId }, owner.token);
+    const conversationId = (await write(traveller.token, id, 'Hello')).result!.id;
+
+    expect(await unreadOf(viewer.token, conversationId)).toBe(1);
+    expect((await markRead(conversationId, viewer.token)).status).toBe('SUCCESS');
+    expect(await unreadOf(viewer.token, conversationId)).toBe(0);
+    expect((await markRead(conversationId, stranger.token)).status).toBe('ERROR');
+    expect(await total(stranger.token)).toEqual({ total: 0 });
+    expect((await request('GET', '/conversations/unread')).status).toBe(401);
+  });
+});

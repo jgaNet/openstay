@@ -4,10 +4,12 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { ConversationSummaryView } from '@Contexts/Messaging/Domain/Conversation/ConversationReadModels';
 import { IConversationQueries } from '@Contexts/Messaging/Domain/Conversation/Ports/IConversationQueries';
+import { conversationsReadBy } from '@Contexts/Messaging/Application/ReadableConversations';
 import { IListingHosts } from '@Contexts/Messaging/Application/Ports/IListingHosts';
 
 /**
- * Every conversation the caller may read, as traveller, host, manager or viewer, the one with the latest message first.
+ * Every conversation the caller may read, as traveller, host, manager or viewer, the one with the latest message first, each with
+ * the count of its messages unread for the caller.
  */
 export class GetMyConversationsQueryHandler extends QueryHandler<
   IConversationQueries,
@@ -25,15 +27,6 @@ export class GetMyConversationsQueryHandler extends QueryHandler<
     const by = requireSignedIn(context, 'Messaging');
     if (by.isFailure()) return Result.fail(by.error);
 
-    const listingIds = await this.listings.findListingsOf(by.data.value);
-    const summaries = await this.queries.findSummaries(by.data.value, listingIds);
-    const hosts = await this.listings.findHosts([...new Set(summaries.map(each => each.listingId))]);
-
-    return Result.ok(
-      summaries.flatMap(each => {
-        const hostId = hosts.get(each.listingId);
-        return hostId === undefined ? [] : [{ ...each, hostId }];
-      }),
-    );
+    return Result.ok(await conversationsReadBy(by.data.value, this.queries, this.listings));
   }
 }

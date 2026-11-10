@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: unread-messages
 intent: Each reader of a conversation sees how many of its messages are unread for them, until they mark it read.
-done: false
+done: true
 hotSpots:
 - question: Per reader, not per message?
   decision: Each reader's last read position, kept on the conversation; marking read records it.

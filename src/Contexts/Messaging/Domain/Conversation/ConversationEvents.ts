@@ -7,6 +7,12 @@ export class ConversationStartedEvent extends DomainEvent<{
   travellerId: string;
 }> {}
 
+/** A reader marked the conversation read: every message in it so far is read for them. */
+export class ConversationReadEvent extends DomainEvent<{
+  conversationId: string;
+  readerId: string;
+}> {}
+
 /** Someone wrote a message in a conversation. */
 export class MessageSentEvent extends DomainEvent<{
   conversationId: string;

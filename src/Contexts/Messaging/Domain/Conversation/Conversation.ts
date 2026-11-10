@@ -2,7 +2,7 @@ import { AggregateRoot, Id, IResult, NotFoundException, Result } from '@Architec
 
 import { MessageText } from './MessageText';
 import { CannotWriteToYourOwnListing, NotYourBooking, ViewersDoNotWrite } from './ConversationExceptions';
-import { ConversationStartedEvent, MessageSentEvent } from './ConversationEvents';
+import { ConversationReadEvent, ConversationStartedEvent, MessageSentEvent } from './ConversationEvents';
 
 /**
  * Who someone is to a conversation, as Listings states it for the listing it is about when the command runs: the listing's host,
@@ -22,12 +22,19 @@ export interface MessageSnapshot {
   sentAt: string;
 }
 
+/** A reader's last read position: the last message they marked the conversation read through. */
+export interface ReadSnapshot {
+  readerId: string;
+  messageId: string;
+}
+
 export interface ConversationSnapshot {
   id: string;
   listingId: string;
   travellerId: string;
   bookingId: string | null;
   messages: MessageSnapshot[];
+  reads: ReadSnapshot[];
   version: number;
 }
 
@@ -43,6 +50,8 @@ export class Conversation extends AggregateRoot {
   readonly #travellerId: Id;
   #bookingId: string | null;
   readonly #messages: Message[];
+  /** Each reader's last read position, by reader id: the id of the last message they marked read through. */
+  readonly #reads: Map<string, string>;
 
   private constructor(
     id: Id,
@@ -50,6 +59,7 @@ export class Conversation extends AggregateRoot {
     travellerId: Id,
     bookingId: string | null,
     messages: Message[],
+    reads: Map<string, string>,
     version: number,
   ) {
     super(id, version);
@@ -57,6 +67,7 @@ export class Conversation extends AggregateRoot {
     this.#travellerId = travellerId;
     this.#bookingId = bookingId;
     this.#messages = messages;
+    this.#reads = reads;
   }
 
   /**
@@ -76,7 +87,7 @@ export class Conversation extends AggregateRoot {
     const bookingId = input.bookingId ?? null;
     if (bookingId !== null && !input.bookings.includes(bookingId)) return Result.fail(new NotYourBooking());
 
-    const conversation = new Conversation(Id.generate(), input.listingId, input.traveller, bookingId, [], 0);
+    const conversation = new Conversation(Id.generate(), input.listingId, input.traveller, bookingId, [], new Map(), 0);
     conversation.record(
       ConversationStartedEvent.set({
         conversationId: conversation._id.value,
@@ -108,6 +119,7 @@ export class Conversation extends AggregateRoot {
       new Id(snapshot.travellerId),
       snapshot.bookingId,
       messages,
+      new Map(snapshot.reads.map(each => [each.readerId, each.messageId])),
       snapshot.version,
     );
   }
@@ -136,6 +148,7 @@ export class Conversation extends AggregateRoot {
         text: each.text.value,
         sentAt: each.sentAt.toISOString(),
       })),
+      reads: [...this.#reads].map(([readerId, messageId]) => ({ readerId, messageId })),
       version: this.version,
     };
   }
@@ -158,6 +171,19 @@ export class Conversation extends AggregateRoot {
         senderId: access.by.value,
       }),
     );
+    return Result.ok();
+  }
+
+  /**
+   * The person marks the conversation read: every message in it so far is read for them, and for nobody else; a message sent after
+   * it is unread again. Someone who does not read the conversation is refused, as for one that is not there.
+   */
+  markReadBy(access: ConversationAccess): IResult<undefined> {
+    if (!this.canBeReadBy(access)) return Result.fail(new ConversationNotVisible());
+    const last = this.#messages[this.#messages.length - 1];
+    if (!last) return Result.ok();
+    this.#reads.set(access.by.value, last.id.value);
+    this.record(ConversationReadEvent.set({ conversationId: this._id.value, readerId: access.by.value }));
     return Result.ok();
   }
 

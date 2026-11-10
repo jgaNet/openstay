@@ -15,12 +15,18 @@ export interface ConversationRecord {
   messages: MessageView[];
 }
 
-/** One line of a person's list, the latest message first. */
+/** One line of a person's list, the latest message first; `unread` counts the messages of it unread for that person. */
 export interface ConversationSummaryRecord {
   id: string;
   listingId: string;
   travellerId: string;
   lastMessageAt: string;
+  unread: number;
+}
+
+/** The unread messages of a person, in all the conversations they read. */
+export interface UnreadMessagesView {
+  total: number;
 }
 
 export interface ConversationView extends ConversationRecord {

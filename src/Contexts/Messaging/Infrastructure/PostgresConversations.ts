@@ -29,6 +29,12 @@ export const MESSAGING_SCHEMA = `
     sent_at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS conversation_messages_by_conversation ON conversation_messages (conversation_id, seq);
+  CREATE TABLE IF NOT EXISTS conversation_reads (
+    conversation_id TEXT NOT NULL,
+    reader_id TEXT NOT NULL,
+    read_through_id TEXT NOT NULL,
+    PRIMARY KEY (conversation_id, reader_id)
+  );
 `;
 
 export type ConversationRow = {
@@ -41,6 +47,8 @@ export type ConversationRow = {
 };
 
 export type MessageRow = { id: string; sender_id: string; text: string; sent_at: string };
+
+export type ReadRow = { reader_id: string; read_through_id: string };
 
 /**
  * The conversations, read and saved as aggregates. The version is the optimistic-concurrency check: a conversation read at version
@@ -108,6 +116,17 @@ export class PostgresConversations implements IConversationRepository {
         each.sentAt,
       );
     }
+
+    // Each reader's last read message is stored with the conversation: the version check above has passed, so these are the reads
+    // the aggregate was read with, plus the one it just made.
+    for (const each of s.reads) {
+      await this.database.run(
+        'INSERT INTO conversation_reads (conversation_id, reader_id, read_through_id) VALUES (?, ?, ?) ON CONFLICT (conversation_id, reader_id) DO UPDATE SET read_through_id = excluded.read_through_id',
+        s.id,
+        each.readerId,
+        each.messageId,
+      );
+    }
     return Result.ok();
   }
 
@@ -117,7 +136,12 @@ export class PostgresConversations implements IConversationRepository {
       'SELECT id, sender_id, text, sent_at FROM conversation_messages WHERE conversation_id = ? ORDER BY seq',
       row.id,
     );
+    const reads = await this.database.all<ReadRow>(
+      'SELECT reader_id, read_through_id FROM conversation_reads WHERE conversation_id = ?',
+      row.id,
+    );
     return Conversation.fromSnapshot({
+      reads: reads.map(each => ({ readerId: each.reader_id, messageId: each.read_through_id })),
       id: row.id,
       listingId: row.listing_id,
       travellerId: row.traveller_id,

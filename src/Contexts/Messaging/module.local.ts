@@ -1,6 +1,8 @@
 import { Module } from '@Architecture/Application';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
+import { MarkConversationReadCommandEvent } from '@Contexts/Messaging/Application/Commands/MarkConversationRead/MarkConversationReadCommandEvent';
+import { MarkConversationReadCommandHandler } from '@Contexts/Messaging/Application/Commands/MarkConversationRead/MarkConversationReadCommandHandler';
 import { SendMessageCommandEvent } from '@Contexts/Messaging/Application/Commands/SendMessage/SendMessageCommandEvent';
 import { SendMessageCommandHandler } from '@Contexts/Messaging/Application/Commands/SendMessage/SendMessageCommandHandler';
 import { StartConversationCommandEvent } from '@Contexts/Messaging/Application/Commands/StartConversation/StartConversationCommandEvent';
@@ -9,6 +11,7 @@ import { IListingHosts } from '@Contexts/Messaging/Application/Ports/IListingHos
 import { ITravellerBookings } from '@Contexts/Messaging/Application/Ports/ITravellerBookings';
 import { GetConversationQueryHandler } from '@Contexts/Messaging/Application/Queries/GetConversation/GetConversationQueryHandler';
 import { GetMyConversationsQueryHandler } from '@Contexts/Messaging/Application/Queries/GetMyConversations/GetMyConversationsQueryHandler';
+import { GetUnreadMessagesQueryHandler } from '@Contexts/Messaging/Application/Queries/GetUnreadMessages/GetUnreadMessagesQueryHandler';
 import { PostgresConversationQueries } from '@Contexts/Messaging/Infrastructure/PostgresConversationQueries';
 import { PostgresConversations } from '@Contexts/Messaging/Infrastructure/PostgresConversations';
 
@@ -33,10 +36,15 @@ export function messagingWiring(
         handlers: [new StartConversationCommandHandler(conversations, listings, bookings)],
       },
       { event: SendMessageCommandEvent, handlers: [new SendMessageCommandHandler(conversations, listings)] },
+      {
+        event: MarkConversationReadCommandEvent,
+        handlers: [new MarkConversationReadCommandHandler(conversations, listings)],
+      },
     ],
     queries: [
       new GetConversationQueryHandler(queries, listings),
       new GetMyConversationsQueryHandler(queries, listings),
+      new GetUnreadMessagesQueryHandler(queries, listings),
     ],
   });
 }

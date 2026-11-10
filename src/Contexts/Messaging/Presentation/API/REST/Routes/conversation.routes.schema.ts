@@ -69,14 +69,26 @@ export const GetMyConversationsResSchema = {
     type: 'array',
     items: {
       type: 'object',
-      required: ['id', 'listingId', 'travellerId', 'hostId', 'lastMessageAt'],
+      required: ['id', 'listingId', 'travellerId', 'hostId', 'lastMessageAt', 'unread'],
       properties: {
         id: { type: 'string' },
         listingId: { type: 'string' },
         travellerId: { type: 'string' },
         hostId: { type: 'string' },
         lastMessageAt: { type: 'string' },
+        unread: { type: 'integer', description: 'The messages of it unread for the caller' },
       },
+    },
+  },
+  401: RefusedSchema,
+} as const;
+
+export const UnreadMessagesResSchema = {
+  200: {
+    type: 'object',
+    required: ['total'],
+    properties: {
+      total: { type: 'integer', description: 'The unread messages in all the conversations the caller reads' },
     },
   },
   401: RefusedSchema,

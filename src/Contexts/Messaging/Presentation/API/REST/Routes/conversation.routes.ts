@@ -9,6 +9,7 @@ import {
   GetMyConversationsResSchema,
   SendMessageBodySchema,
   StartConversationBodySchema,
+  UnreadMessagesResSchema,
 } from '@Contexts/Messaging/Presentation/API/REST/Routes/conversation.routes.schema';
 
 /** Mounted at the root: the conversations, each route writes its full path (ADR 16, ADR 54). */
@@ -31,10 +32,22 @@ export const conversationRoutes = function (
     controller.send.bind(controller),
   );
 
+  fastify.post(
+    '/conversations/:id/read',
+    { schema: { tags: ['conversations'], response: ActionResSchema } },
+    controller.read.bind(controller),
+  );
+
   fastify.get(
     '/conversations/mine',
     { schema: { tags: ['conversations'], response: GetMyConversationsResSchema } },
     controller.mine.bind(controller),
+  );
+
+  fastify.get(
+    '/conversations/unread',
+    { schema: { tags: ['conversations'], response: UnreadMessagesResSchema } },
+    controller.unread.bind(controller),
   );
 
   fastify.get(
