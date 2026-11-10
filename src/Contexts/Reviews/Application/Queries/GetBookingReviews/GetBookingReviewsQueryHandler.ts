@@ -4,21 +4,20 @@ import { Clock, dayOf } from '@SharedKernel/Application/Clock';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { IStays } from '@Contexts/Reviews/Application/Ports/IStays';
-import { toReviewView } from '@Contexts/Reviews/Application/ReviewViews';
-import { isPublished } from '@Contexts/Reviews/Domain/StayReview/ReviewWindow';
+import { publishedOn, toGuestReviewView, toReviewView } from '@Contexts/Reviews/Application/ReviewViews';
 import { IStayReviewQueries } from '@Contexts/Reviews/Domain/StayReview/Ports/IStayReviewQueries';
-import { ReviewView } from '@Contexts/Reviews/Domain/StayReview/StayReviewReadModels';
+import { GuestReviewView, ReviewView } from '@Contexts/Reviews/Domain/StayReview/StayReviewReadModels';
 
 export type GetBookingReviewsQuery = { bookingId: string };
 
 /**
- * Anyone who reads the booking reads the traveller's review of it when the caller wrote it or it is published; otherwise `null`.
- * A booking the caller cannot read does not exist for them.
+ * Anyone who reads the booking reads each of its two reviews when the caller wrote it or the stay's reviews are published; otherwise
+ * that one is `null` (ADR 60). A booking the caller cannot read does not exist for them.
  */
 export class GetBookingReviewsQueryHandler extends QueryHandler<
   IStayReviewQueries,
   GetBookingReviewsQuery,
-  IResult<{ traveller: ReviewView | null }>
+  IResult<{ traveller: ReviewView | null; host: GuestReviewView | null }>
 > {
   constructor(
     queries: IStayReviewQueries,
@@ -36,8 +35,14 @@ export class GetBookingReviewsQueryHandler extends QueryHandler<
     const stay = await this.stays.findStay(bookingId, by.data.value, dayOf(at), at);
     if (!stay || !stay.mayRead) return Result.fail(new NotFoundException('Reviews', 'Booking not found'));
 
-    const review = await this.queries.findByBooking(bookingId);
-    const visible = review !== null && (review.authorId === by.data.value || isPublished(review.checkOut, dayOf(at)));
-    return Result.ok({ traveller: review && visible ? toReviewView(review) : null });
+    const reviews = await this.queries.findByBooking(bookingId);
+    if (!reviews) return Result.ok({ traveller: null, host: null });
+
+    const published = publishedOn(reviews, dayOf(at));
+    const { traveller, guest } = reviews;
+    return Result.ok({
+      traveller: traveller && (traveller.authorId === by.data.value || published) ? toReviewView(traveller) : null,
+      host: guest && (guest.authorId === by.data.value || published) ? toGuestReviewView(guest) : null,
+    });
   }
 }

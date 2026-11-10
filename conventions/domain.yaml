@@ -236,15 +236,18 @@ contexts:
         meaning: the listing's host and, when the listing is in an organisation, its owner and managers, who write; its viewers read and write nothing.
   - id: Reviews
     purpose: >-
-      What a traveller says of a stay that took place: one review per stay, written in the 14 days after its check-out, and
-      published when that window closes (ADR 59).
+      What the two sides of a stay that took place say of each other: the traveller reviews the stay, the host reviews the guest,
+      each once, in the 14 days after the check-out. The two reviews of a stay are published together, when the second is written
+      or the window closes, whichever comes first (ADR 59, ADR 60).
     language:
       - term: Stay review
-        meaning: one traveller's review of one booking's stay, with three ratings from 1 to 5 and a comment of 20 to 2,000 characters; written once, never changed.
+        meaning: the traveller's review of one booking's stay, with three ratings from 1 to 5 and a comment of 20 to 2,000 characters; written once, never changed.
+      - term: Guest review
+        meaning: the host's review of the traveller of one booking's stay, with a rating from 1 to 5 and a comment of 20 to 2,000 characters; written once by the listing's host or a manager of its organisation, never changed.
       - term: Review window
-        meaning: the days from the day after a stay's check-out up to 14 days after it; a review is written in it and published from the day after it.
+        meaning: the days from the day after a stay's check-out up to 14 days after it; both reviews are written in it, and the window's close publishes what is written.
       - term: Published
-        meaning: a review anyone who sees the listing reads; until then only its author reads it, on the booking.
+        meaning: a stay's two reviews, published together; until then each is read by its author only, on the booking. A traveller's published guest reviews are read by any signed-in account.
 relationships:
   - upstream: Booking
     downstream: Reviews
@@ -254,6 +257,21 @@ relationships:
       Whether a stay took place, who its traveller is and who may read its booking are Booking's facts: Reviews asks in its own
       words, through the port IStays it owns, answered from Booking's read model, as Messaging asks Booking (ADR 59, the Stays
       contract).
+  - upstream: Listings
+    downstream: Reviews
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      Only the listing's host, or a manager of its organisation, reviews the guest of a stay there: whose listing it is and who manages
+      the organisation it is in are Listings' and Accounts' facts. Reviews asks in its own words, through the port IListingHosts it owns,
+      answered from Listings' and Accounts' read models, as Messaging and Pricing ask (ADR 60, the ListingHosts contract).
+  - upstream: Accounts
+    downstream: Reviews
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      What an account is to the organisation a listing is in (its owner, a manager who may review the guest for the host) is Accounts'
+      fact: the adapter that answers Reviews' IListingHosts reads it from Accounts' read model, as Messaging's and Pricing's do (ADR 60).
   - upstream: Accounts
     downstream: Listings
     patterns: [customer-supplier, anti-corruption-layer]

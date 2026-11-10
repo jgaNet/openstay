@@ -13,6 +13,7 @@ import { bookingWiring } from '@Contexts/Booking/module.local';
 import { AccountsAdministrators as ModerationAccountsAdministrators } from '@Contexts/Moderation/Infrastructure/AccountsAdministrators';
 import { moderationWiring } from '@Contexts/Moderation/module.local';
 import { reviewsWiring } from '@Contexts/Reviews/module.local';
+import { ListingsHosts as ReviewsListingHosts } from '@Contexts/Reviews/Infrastructure/ListingsHosts';
 import { reviewRoutes } from '@Contexts/Reviews/Presentation/API/REST/Routes/reviews.routes';
 import { BookingStayFacts } from '@Contexts/Booking/Infrastructure/BookingStayFacts';
 import { BookingStays } from '@Contexts/Reviews/Infrastructure/BookingStays';
@@ -220,6 +221,7 @@ export async function createApplication({
   if (!Number.isInteger(clockOffsetDays)) throw new Error('CLOCK_OFFSET_DAYS is a whole number of days');
   const clock = openStayClock(clockOffsetDays);
   // Reviews asks Booking whether a stay took place and who may read its booking, through Booking's own read models (ADR 59).
+  // Reviews asks Listings whose listing a stay is and who manages its organisation, over their read models, for the host's review (ADR 60).
   const reviews = reviewsWiring(
     database,
     new BookingStays(
@@ -230,6 +232,7 @@ export async function createApplication({
         new PaymentsOfBookings(new PostgresPaymentQueries(database)),
       ),
     ),
+    new ReviewsListingHosts(listings.listingQueries, accounts.organisationQueries),
     clock,
   );
   // A conversation's notices are at most one per `messageNoticeWindowSeconds` (feature 55, ADR 57): a whole number of seconds, 1 or more.

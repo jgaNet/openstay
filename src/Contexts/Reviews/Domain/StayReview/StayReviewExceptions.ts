@@ -36,13 +36,37 @@ export class NotTheTraveller extends Exception {
   }
 }
 
-/** A stay has one review, which never changes. */
+/** Only the listing's host, or a manager of its organisation, reviews the guest of a stay. */
+export class NotTheHost extends Exception {
+  constructor(bookingId: string) {
+    super({
+      service: 'Reviews',
+      type: 'NotTheHost',
+      message: 'Only the host of the listing, or a manager of its organisation, reviews the guest',
+      context: { bookingId },
+    });
+  }
+}
+
+/** A stay has one traveller's review, which never changes. */
 export class StayAlreadyReviewed extends Exception {
   constructor(bookingId: string) {
     super({
       service: 'Reviews',
       type: 'StayAlreadyReviewed',
       message: 'A stay has one review',
+      context: { bookingId },
+    });
+  }
+}
+
+/** A stay has one guest review, which never changes. */
+export class GuestAlreadyReviewed extends Exception {
+  constructor(bookingId: string) {
+    super({
+      service: 'Reviews',
+      type: 'GuestAlreadyReviewed',
+      message: 'A stay has one guest review',
       context: { bookingId },
     });
   }

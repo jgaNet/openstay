@@ -1,43 +1,59 @@
 import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Domain';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
-import { addDays, REVIEW_WINDOW_DAYS } from '@Contexts/Reviews/Domain/StayReview/ReviewWindow';
 import { IStayReviewQueries } from '@Contexts/Reviews/Domain/StayReview/Ports/IStayReviewQueries';
 import { IStayReviewRepository } from '@Contexts/Reviews/Domain/StayReview/Ports/IStayReviewRepository';
 import { StayReviewSnapshot } from '@Contexts/Reviews/Domain/StayReview/DTOs';
-import { StayReviewReadModel } from '@Contexts/Reviews/Domain/StayReview/StayReviewReadModels';
+import { StayReviewsReadModel } from '@Contexts/Reviews/Domain/StayReview/StayReviewReadModels';
 import { StayReviews } from '@Contexts/Reviews/Domain/StayReview/StayReviews';
 
-/** One row a review. The booking is unique: a stay has one review, and a second write under the same booking conflicts (ADR 59). */
+/**
+ * One row per booking: the stay, its traveller's review and its guest review in nullable columns, and the version it is stored at
+ * (ADR 60). The booking is unique, so two writers who insert the first row of a stay make one; each later write is an update of the
+ * version it was read at.
+ */
 export const STAY_REVIEWS_SCHEMA = `
   CREATE TABLE IF NOT EXISTS stay_reviews (
     seq BIGSERIAL PRIMARY KEY,
     id TEXT NOT NULL UNIQUE,
     booking_id TEXT NOT NULL UNIQUE,
     listing_id TEXT NOT NULL,
-    author_id TEXT NOT NULL,
+    traveller_id TEXT NOT NULL,
     check_out TEXT NOT NULL,
-    cleanliness INTEGER NOT NULL,
-    accuracy INTEGER NOT NULL,
-    communication INTEGER NOT NULL,
-    comment TEXT NOT NULL,
-    created_at TEXT NOT NULL,
+    traveller_review_id TEXT UNIQUE,
+    cleanliness INTEGER,
+    accuracy INTEGER,
+    communication INTEGER,
+    traveller_comment TEXT,
+    traveller_created_at TEXT,
+    guest_review_id TEXT UNIQUE,
+    guest_author_id TEXT,
+    guest_rating INTEGER,
+    guest_comment TEXT,
+    guest_created_at TEXT,
     version INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS stay_reviews_by_listing ON stay_reviews (listing_id);
+  CREATE INDEX IF NOT EXISTS stay_reviews_by_traveller ON stay_reviews (traveller_id);
 `;
 
 type ReviewRow = {
   id: string;
   booking_id: string;
   listing_id: string;
-  author_id: string;
+  traveller_id: string;
   check_out: string;
-  cleanliness: number;
-  accuracy: number;
-  communication: number;
-  comment: string;
-  created_at: string;
+  traveller_review_id: string | null;
+  cleanliness: number | null;
+  accuracy: number | null;
+  communication: number | null;
+  traveller_comment: string | null;
+  traveller_created_at: string | null;
+  guest_review_id: string | null;
+  guest_author_id: string | null;
+  guest_rating: number | null;
+  guest_comment: string | null;
+  guest_created_at: string | null;
   version: number;
 };
 
@@ -46,34 +62,47 @@ function toSnapshot(row: ReviewRow): StayReviewSnapshot {
     id: row.id,
     bookingId: row.booking_id,
     listingId: row.listing_id,
-    authorId: row.author_id,
+    travellerId: row.traveller_id,
     checkOut: row.check_out,
-    cleanliness: row.cleanliness,
-    accuracy: row.accuracy,
-    communication: row.communication,
-    comment: row.comment,
-    createdAt: row.created_at,
+    traveller:
+      row.traveller_review_id === null
+        ? null
+        : {
+            id: row.traveller_review_id,
+            authorId: row.traveller_id,
+            cleanliness: row.cleanliness!,
+            accuracy: row.accuracy!,
+            communication: row.communication!,
+            comment: row.traveller_comment!,
+            createdAt: row.traveller_created_at!,
+          },
+    guest:
+      row.guest_review_id === null
+        ? null
+        : {
+            id: row.guest_review_id,
+            authorId: row.guest_author_id!,
+            rating: row.guest_rating!,
+            comment: row.guest_comment!,
+            createdAt: row.guest_created_at!,
+          },
     version: row.version,
   };
 }
 
-function toReadModel(row: ReviewRow): StayReviewReadModel {
+function toReadModel(row: ReviewRow): StayReviewsReadModel {
   const s = toSnapshot(row);
   return {
-    id: s.id,
     bookingId: s.bookingId,
     listingId: s.listingId,
-    authorId: s.authorId,
+    travellerId: s.travellerId,
     checkOut: s.checkOut,
-    cleanliness: s.cleanliness,
-    accuracy: s.accuracy,
-    communication: s.communication,
-    comment: s.comment,
-    createdAt: s.createdAt,
+    traveller: s.traveller && { ...s.traveller, bookingId: s.bookingId },
+    guest: s.guest && { ...s.guest, bookingId: s.bookingId },
   };
 }
 
-/** The reviews in the database, written at version 0 and stored at 1. */
+/** The reviews in the database: read as aggregates, and written at the version they were read at (CONC-OPTIMISTIC). */
 export class PostgresStayReviews implements IStayReviewRepository {
   constructor(private readonly database: PostgresDatabase) {
     database.declare('reviews', STAY_REVIEWS_SCHEMA);
@@ -84,28 +113,55 @@ export class PostgresStayReviews implements IStayReviewRepository {
     return row ? StayReviews.fromSnapshot(toSnapshot(row)) : null;
   }
 
-  async save(review: StayReviews): Promise<IResult<undefined>> {
-    const s = review.toSnapshot();
+  async save(reviews: StayReviews): Promise<IResult<undefined>> {
+    const s = reviews.toSnapshot();
+    const t = s.traveller;
+    const g = s.guest;
+    const columns = [
+      s.id,
+      s.bookingId,
+      s.listingId,
+      s.travellerId,
+      s.checkOut,
+      t?.id ?? null,
+      t?.cleanliness ?? null,
+      t?.accuracy ?? null,
+      t?.communication ?? null,
+      t?.comment ?? null,
+      t?.createdAt ?? null,
+      g?.id ?? null,
+      g?.authorId ?? null,
+      g?.rating ?? null,
+      g?.comment ?? null,
+      g?.createdAt ?? null,
+    ];
     try {
-      if (review.version !== 0) {
-        return Result.fail(new ConcurrencyConflictException('Reviews', 'A review is not changed', { id: s.id }));
-      }
-      const changes = await this.database.run(
-        'INSERT INTO stay_reviews (id, booking_id, listing_id, author_id, check_out, cleanliness, accuracy, communication, comment, created_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1) ON CONFLICT (booking_id) DO NOTHING',
-        s.id,
-        s.bookingId,
-        s.listingId,
-        s.authorId,
-        s.checkOut,
-        s.cleanliness,
-        s.accuracy,
-        s.communication,
-        s.comment,
-        s.createdAt,
-      );
+      const changes =
+        s.version === 0
+          ? await this.database.run(
+              `INSERT INTO stay_reviews (id, booking_id, listing_id, traveller_id, check_out, traveller_review_id, cleanliness,
+                 accuracy, communication, traveller_comment, traveller_created_at, guest_review_id, guest_author_id, guest_rating,
+                 guest_comment, guest_created_at, version)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+               ON CONFLICT (booking_id) DO NOTHING`,
+              ...columns,
+            )
+          : await this.database.run(
+              `UPDATE stay_reviews SET id = ?, booking_id = ?, listing_id = ?, traveller_id = ?, check_out = ?,
+                 traveller_review_id = ?, cleanliness = ?, accuracy = ?, communication = ?, traveller_comment = ?,
+                 traveller_created_at = ?, guest_review_id = ?, guest_author_id = ?, guest_rating = ?, guest_comment = ?,
+                 guest_created_at = ?, version = ?
+               WHERE booking_id = ? AND version = ?`,
+              ...columns,
+              s.version + 1,
+              s.bookingId,
+              s.version,
+            );
       if (changes === 0) {
         return Result.fail(
-          new ConcurrencyConflictException('Reviews', 'A review was made under this write', { bookingId: s.bookingId }),
+          new ConcurrencyConflictException('Reviews', 'The reviews of the stay changed since they were read', {
+            bookingId: s.bookingId,
+          }),
         );
       }
       return Result.ok();
@@ -115,22 +171,29 @@ export class PostgresStayReviews implements IStayReviewRepository {
   }
 }
 
-/** The reviews as the screens read them (ADR 59). */
+/** The reviews as the screens read them (ADR 60). */
 export class PostgresStayReviewQueries implements IStayReviewQueries {
   constructor(private readonly database: PostgresDatabase) {}
 
-  async findByBooking(bookingId: string): Promise<StayReviewReadModel | null> {
+  async findByBooking(bookingId: string): Promise<StayReviewsReadModel | null> {
     const row = await this.database.get<ReviewRow>('SELECT * FROM stay_reviews WHERE booking_id = ?', bookingId);
     return row ? toReadModel(row) : null;
   }
 
-  /** Published on `today` when its check-out is before the day 14 days back: its window has closed. */
-  async findPublishedByListing(listingId: string, today: string): Promise<StayReviewReadModel[]> {
+  async findByListing(listingId: string): Promise<StayReviewsReadModel[]> {
     const rows = await this.database.all<ReviewRow>(
-      `SELECT * FROM stay_reviews WHERE listing_id = ? AND check_out < ?
-       ORDER BY created_at COLLATE "C" DESC, seq DESC`,
+      `SELECT * FROM stay_reviews WHERE listing_id = ? AND traveller_review_id IS NOT NULL
+       ORDER BY traveller_created_at COLLATE "C" DESC, seq DESC`,
       listingId,
-      addDays(today, -REVIEW_WINDOW_DAYS),
+    );
+    return rows.map(toReadModel);
+  }
+
+  async findByTraveller(travellerId: string): Promise<StayReviewsReadModel[]> {
+    const rows = await this.database.all<ReviewRow>(
+      `SELECT * FROM stay_reviews WHERE traveller_id = ? AND guest_review_id IS NOT NULL
+       ORDER BY guest_created_at COLLATE "C" DESC, seq DESC`,
+      travellerId,
     );
     return rows.map(toReadModel);
   }

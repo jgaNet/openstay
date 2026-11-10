@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: guest-reviews
 intent: The host side reviews the guest; the two reviews of a stay are published together.
-done: false
+done: true
 hotSpots:
 - question: Published together?
   decision: The StayReviews aggregate per booking holds both reviews and publishes them together, when the second is written

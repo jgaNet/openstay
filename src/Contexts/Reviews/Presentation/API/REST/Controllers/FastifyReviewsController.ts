@@ -3,7 +3,9 @@ import { FastifyReply, FastifyRequest } from 'fastify';
 import { Module } from '@Architecture/Application';
 
 import { GetBookingReviewsQueryHandler } from '@Contexts/Reviews/Application/Queries/GetBookingReviews/GetBookingReviewsQueryHandler';
+import { GetGuestReviewsQueryHandler } from '@Contexts/Reviews/Application/Queries/GetGuestReviews/GetGuestReviewsQueryHandler';
 import { GetListingReviewsQueryHandler } from '@Contexts/Reviews/Application/Queries/GetListingReviews/GetListingReviewsQueryHandler';
+import { ReviewGuestCommandEvent } from '@Contexts/Reviews/Application/Commands/ReviewGuest/ReviewGuestCommandEvent';
 import { ReviewStayCommandEvent } from '@Contexts/Reviews/Application/Commands/ReviewStay/ReviewStayCommandEvent';
 
 /** The reviews over HTTP: a review is accepted at once and its outcome followed by the operation; the reads answer now. */
@@ -32,7 +34,21 @@ export class FastifyReviewsController {
     );
   }
 
-  /** The traveller's review of the booking, for anyone who reads the booking; a booking they do not read is a 404. */
+  /** The host's review of the guest of the booking: a rating and a comment; accepted at once, its outcome followed by the operation. */
+  async guestReview(
+    req: FastifyRequest<{ Params: { id: string }; Body: { rating: number; comment: string } }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(
+      ReviewGuestCommandEvent.set({
+        bookingId: req.params.id,
+        rating: req.body.rating,
+        comment: req.body.comment,
+      }),
+    );
+  }
+
+  /** The reviews of the booking, each one for anyone who reads the booking and may read it; a booking they do not read is a 404. */
   async bookingReviews(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
     if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
 
@@ -48,6 +64,17 @@ export class FastifyReviewsController {
     const result = await this.#module
       .getQuery(GetListingReviewsQueryHandler)
       .handle({ listingId: req.params.id }, req.executionContext);
+    if (result.isFailure()) return reply.code(400).send({ message: result.error.message });
+    return result.data;
+  }
+
+  /** The published guest reviews of a traveller, for any signed-in account; without a sign-in it is a 401. */
+  async guestReviewsOf(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const result = await this.#module
+      .getQuery(GetGuestReviewsQueryHandler)
+      .handle({ travellerId: req.params.id }, req.executionContext);
     if (result.isFailure()) return reply.code(400).send({ message: result.error.message });
     return result.data;
   }

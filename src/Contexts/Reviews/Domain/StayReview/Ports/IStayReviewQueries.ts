@@ -1,9 +1,11 @@
-import { StayReviewReadModel } from '@Contexts/Reviews/Domain/StayReview/StayReviewReadModels';
+import { StayReviewsReadModel } from '@Contexts/Reviews/Domain/StayReview/StayReviewReadModels';
 
-/** The reviews as the screens read them: any review of a booking, and the published ones of a listing. */
+/** The reviews as the screens read them: the two reviews of a booking, and the stays whose reviews a listing or a traveller shows. */
 export interface IStayReviewQueries {
-  /** The review of the booking, published or not, or null when there is none. */
-  findByBooking(bookingId: string): Promise<StayReviewReadModel | null>;
-  /** The reviews of the listing published on `today`, the most recently written first. */
-  findPublishedByListing(listingId: string, today: string): Promise<StayReviewReadModel[]>;
+  /** The two reviews of the booking, published or not, or null when there is no review of it at all. */
+  findByBooking(bookingId: string): Promise<StayReviewsReadModel | null>;
+  /** The stays of the listing whose traveller wrote a review, the traveller's written first. */
+  findByListing(listingId: string): Promise<StayReviewsReadModel[]>;
+  /** The stays of the traveller whose guest review was written, the most recently written first. */
+  findByTraveller(travellerId: string): Promise<StayReviewsReadModel[]>;
 }

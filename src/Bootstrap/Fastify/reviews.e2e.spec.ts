@@ -219,3 +219,158 @@ describe('Payments → Booking', () => {
     expect(booking.payment!.amount).toBeGreaterThan(0);
   });
 });
+
+/** A GET of the API, read as the JSON it answers. */
+const read = async <T = Record<string, unknown>>(path: string, token?: string): Promise<T> =>
+  (await request('GET', path, undefined, token)).json() as Promise<T>;
+
+describe('Host → Reviews', () => {
+  const GUEST = { rating: 4, comment: COMMENT };
+  const RATINGS = { cleanliness: 5, accuracy: 4, communication: 5, comment: COMMENT };
+
+  it('the host reviews the guest once, and the two reviews of a stay are published together', async () => {
+    await start(0);
+    const host = await account('reviews-host-3@example.com', ['host']);
+    const traveller = await account('reviews-traveller-3@example.com', ['traveller']);
+    const stranger = await account('reviews-stranger-3@example.com', ['traveller']);
+    const bookingId = await book(traveller.token, await listing(host.token), day(1), day(3));
+    await app.stop();
+
+    // On day +4 the stay took place: the traveller cannot review the guest, a stranger cannot, and the host can, once.
+    await start(4);
+    expect((await command('POST', `/bookings/${bookingId}/guest-review`, GUEST, traveller.token)).error?.type).toBe(
+      'NotTheHost',
+    );
+    expect((await command('POST', `/bookings/${bookingId}/guest-review`, GUEST, stranger.token)).status).toBe('ERROR');
+    const hostReview = await command('POST', `/bookings/${bookingId}/guest-review`, GUEST, host.token);
+    expect(hostReview.status).toBe('SUCCESS');
+    const hostReviewId = hostReview.result!.id;
+    expect((await command('POST', `/bookings/${bookingId}/guest-review`, GUEST, host.token)).error?.type).toBe(
+      'GuestAlreadyReviewed',
+    );
+
+    // Alone, the host's review is read by its author only.
+    const hostAlone = await read(`/bookings/${bookingId}/reviews`, host.token);
+    expect(hostAlone.host).toMatchObject({ id: hostReviewId, authorId: host.id, rating: 4, comment: COMMENT });
+    expect((await read(`/bookings/${bookingId}/reviews`, traveller.token)).host).toBeNull();
+    expect(await read(`/accounts/${traveller.id}/guest-reviews`, stranger.token)).toEqual([]);
+
+    // The traveller reviews the stay: both are written, so both are published, and each reads the other.
+    expect((await command('POST', `/bookings/${bookingId}/review`, RATINGS, traveller.token)).status).toBe('SUCCESS');
+    const together = await read(`/bookings/${bookingId}/reviews`, traveller.token);
+    expect(together.host).toMatchObject({ id: hostReviewId, authorId: host.id });
+    expect(together.traveller).toMatchObject({ authorId: traveller.id, cleanliness: 5 });
+    expect((await read(`/bookings/${bookingId}/reviews`, host.token)).traveller).toMatchObject({
+      authorId: traveller.id,
+    });
+
+    // Any signed-in account reads the traveller's published guest reviews; without a sign-in it is refused.
+    expect(await read(`/accounts/${traveller.id}/guest-reviews`, stranger.token)).toEqual([
+      { id: hostReviewId, bookingId, authorId: host.id, rating: 4, comment: COMMENT, createdAt: expect.any(String) },
+    ]);
+    expect((await request('GET', `/accounts/${traveller.id}/guest-reviews`)).status).toBe(401);
+  });
+
+  it('a host review waits for the traveller or the window, and two sent at once give one review', async () => {
+    await start(0);
+    const host = await account('reviews-host-4@example.com', ['host']);
+    const traveller = await account('reviews-traveller-4@example.com', ['traveller']);
+    const listingId = await listing(host.token);
+    const alone = await book(traveller.token, listingId, day(1), day(3));
+    const raced = await book(traveller.token, await listing(host.token), day(1), day(3));
+    await app.stop();
+
+    await start(4);
+    const hostReview = await command('POST', `/bookings/${alone}/guest-review`, GUEST, host.token);
+    expect(hostReview.status).toBe('SUCCESS');
+    // Not yet published: the traveller reads none of it, and no account reads it on the traveller's guest reviews.
+    expect(await read(`/accounts/${traveller.id}/guest-reviews`, host.token)).toEqual([]);
+    expect((await read(`/bookings/${alone}/reviews`, traveller.token)).host).toBeNull();
+
+    const [first, second] = await Promise.all([
+      request('POST', `/bookings/${raced}/guest-review`, GUEST, host.token).then(async r =>
+        settled(((await r.json()) as { operationId: string }).operationId, host.token),
+      ),
+      request('POST', `/bookings/${raced}/guest-review`, GUEST, host.token).then(async r =>
+        settled(((await r.json()) as { operationId: string }).operationId, host.token),
+      ),
+    ]);
+    expect([first.status, second.status].sort()).toEqual(['ERROR', 'SUCCESS']);
+    const kept = await read(`/bookings/${raced}/reviews`, host.token);
+    expect(kept.host).toMatchObject({ authorId: host.id });
+    await app.stop();
+
+    // On day +20 the window has closed: the review waiting alone is published.
+    await start(20);
+    const published = await read<{ id: string }[]>(`/accounts/${traveller.id}/guest-reviews`, host.token);
+    expect(published.map(each => each.id)).toContain(hostReview.result!.id);
+    expect((await read(`/bookings/${alone}/reviews`, traveller.token)).host).toMatchObject({
+      id: hostReview.result!.id,
+    });
+  });
+});
+
+describe('Accounts → Reviews', () => {
+  it('a traveller made through the API is found by the id its sign-up was answered with, and reads the guest reviews of their stays', async () => {
+    await start(0);
+    const host = await account('reviews-accounts-host-2@example.com', ['host']);
+    const email = 'reviews-accounts-traveller-2@example.com';
+    const created = await request('POST', '/accounts', { email, password: 'a-long-password', roles: ['traveller'] });
+    const createdId = (await settled(((await created.json()) as { operationId: string }).operationId))
+      .result as unknown as string;
+    const token = (
+      (await (await request('POST', '/accounts/login', { email, password: 'a-long-password' })).json()) as {
+        token: string;
+      }
+    ).token;
+    expect((await read('/accounts/me', token)).id).toBe(createdId);
+    const bookingId = await book(token, await listing(host.token), day(1), day(3));
+    await app.stop();
+
+    await start(4);
+    expect(
+      (await command('POST', `/bookings/${bookingId}/guest-review`, { rating: 4, comment: COMMENT }, host.token))
+        .status,
+    ).toBe('SUCCESS');
+    expect(
+      (
+        await command(
+          'POST',
+          `/bookings/${bookingId}/review`,
+          { cleanliness: 5, accuracy: 4, communication: 5, comment: COMMENT },
+          token,
+        )
+      ).status,
+    ).toBe('SUCCESS');
+    const found = await read(`/accounts/${createdId}/guest-reviews`, host.token);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ bookingId, authorId: host.id, rating: 4 });
+  });
+});
+
+describe('Listings → Reviews', () => {
+  it('a listing made through the API is found by the id it was answered with, and its host reviews the guest of its stays', async () => {
+    await start(0);
+    const host = await account('reviews-listings-host-2@example.com', ['host']);
+    const traveller = await account('reviews-listings-traveller-2@example.com', ['traveller']);
+    const listingId = await listing(host.token);
+    const bookingId = await book(traveller.token, listingId, day(1), day(3));
+    await app.stop();
+
+    await start(4);
+    expect(
+      (await command('POST', `/bookings/${bookingId}/guest-review`, { rating: 3, comment: COMMENT }, host.token))
+        .status,
+    ).toBe('SUCCESS');
+    const travellerReview = await command(
+      'POST',
+      `/bookings/${bookingId}/review`,
+      { cleanliness: 5, accuracy: 4, communication: 5, comment: COMMENT },
+      traveller.token,
+    );
+    expect(travellerReview.status).toBe('SUCCESS');
+    const found = await read(`/listings/${listingId}/reviews`);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ id: travellerReview.result!.id, bookingId, authorId: traveller.id });
+  });
+});
