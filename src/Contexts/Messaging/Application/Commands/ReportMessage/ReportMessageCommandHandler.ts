@@ -41,6 +41,6 @@ export class ReportMessageCommandHandler extends CommandHandler<ReportMessageCom
     if (saved.isFailure()) return saved;
 
     this.publishDomainEvents(conversation, context);
-    return Result.ok(reported.data);
+    return Result.ok({ id: reported.data });
   }
 }
