@@ -9,6 +9,7 @@ import { HouseRules } from './house-rules';
 import { Discounts, DescriptionInput, LastMinute, Listings, SeasonalPriceInput } from './listings';
 import { NightPriceInput } from './night-prices';
 import { parseSearch, SearchQuery } from './search';
+import { Ratings } from '../reviews/ratings';
 
 const rangeSchema = {
   type: 'object',
@@ -131,7 +132,7 @@ const descriptionSchema = {
  */
 export async function listingRoutes(
   app: FastifyInstance,
-  { accounts, listings }: { accounts: Accounts; listings: Listings },
+  { accounts, listings, ratings }: { accounts: Accounts; listings: Listings; ratings: Ratings },
 ) {
   app.setErrorHandler(answerErrors);
 
@@ -150,7 +151,9 @@ export async function listingRoutes(
   // Anyone may search, signed in or not, by a city, an area of the map, or both; a search that makes no sense is refused
   // with a 400 by `parseSearch`.
   app.get<{ Querystring: SearchQuery }>('/listings', async (request, reply) => {
-    return reply.code(200).send(await listings.search(parseSearch(request.query)));
+    const found = await listings.search(parseSearch(request.query));
+    const ratingOf = await ratings.ofListings(found.map(listing => listing.id));
+    return reply.code(200).send(found.map(listing => ({ ...listing, rating: ratingOf.get(listing.id) ?? null })));
   });
 
   app.get('/listings/mine', { preValidation: host }, async (request, reply) => {
@@ -161,7 +164,8 @@ export async function listingRoutes(
     '/listings/:id',
     { preHandler: optionalAccount(accounts) },
     async (request, reply) => {
-      return reply.code(200).send(await listings.get(request.params.id, request.account?.id));
+      const listing = await listings.get(request.params.id, request.account?.id);
+      return reply.code(200).send({ ...listing, rating: await ratings.ofListing(listing.id) });
     },
   );
 

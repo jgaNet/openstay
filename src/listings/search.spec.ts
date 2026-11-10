@@ -134,6 +134,7 @@ describe('who may search, and what they find', () => {
           checkOutDays: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'],
         },
         status: 'published',
+        rating: null,
       },
     ]);
   });

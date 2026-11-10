@@ -3,6 +3,7 @@ import { Accounts } from '../accounts/accounts';
 import { optionalAccount, requireAccount } from '../accounts/routes';
 import { answerErrors } from '../errors';
 import { GuestReviewInput, GuestReviews } from './guest-reviews';
+import { Ratings } from './ratings';
 import { Reviews, ReviewInput } from './reviews';
 
 /** A rating: a whole number from 1 to 5. */
@@ -33,11 +34,16 @@ const guestReviewSchema = {
  * host of its listing (or a manager of its organisation) writes the review of the guest in the same window. Anyone who may see a
  * booking reads its two reviews: each one its author always, anyone else once both are written or its window has closed. Any
  * signed-in account reads the published reviews of a traveller, written by its hosts. Anyone who may see a listing reads its
- * published reviews, the most recently written first.
+ * published reviews, the most recently written first. Anyone reads the rating of a host, from the published reviews of its listings.
  */
 export async function reviewRoutes(
   app: FastifyInstance,
-  { accounts, reviews, guestReviews }: { accounts: Accounts; reviews: Reviews; guestReviews: GuestReviews },
+  {
+    accounts,
+    reviews,
+    guestReviews,
+    ratings,
+  }: { accounts: Accounts; reviews: Reviews; guestReviews: GuestReviews; ratings: Ratings },
 ) {
   app.setErrorHandler(answerErrors);
 
@@ -84,4 +90,9 @@ export async function reviewRoutes(
       return reply.code(200).send(await reviews.ofListing(request.params.id, request.account?.id));
     },
   );
+
+  // Anyone reads the rating of a host, signed in or not: its published reviews across all its listings.
+  app.get<{ Params: { id: string } }>('/hosts/:id/rating', async (request, reply) => {
+    return reply.code(200).send(await ratings.ofHost(request.params.id));
+  });
 }

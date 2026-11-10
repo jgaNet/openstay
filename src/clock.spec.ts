@@ -14,7 +14,8 @@ describe('the OpenStay clock', () => {
   it('is the machine’s time moved by the offset in days', () => {
     setClockOffsetDays(3);
     expect(Math.abs(clockNow() - Date.now() - 3 * DAY_MS)).toBeLessThan(1000);
-    expect(clockIso()).toBe(new Date(clockNow()).toISOString());
+    // Two reads of the clock are a few milliseconds apart, so the text is compared with the clock within a second.
+    expect(Math.abs(Date.parse(clockIso()) - clockNow())).toBeLessThan(1000);
   });
 
   it('moves back for a negative offset, and is the machine’s time when none is set', () => {

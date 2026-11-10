@@ -53,6 +53,15 @@ export function windowClosed(checkOut: string, now: number): boolean {
 }
 
 /**
+ * The check-out date before which a stay's review window has closed at `now`: a stay checked out on this date or later is still
+ * open, one checked out before it is closed. A review is published once its stay's check-out is before this date.
+ */
+export function closedBefore(now: number): string {
+  const today = Math.floor(now / DAY_MS) * DAY_MS;
+  return dateText(today - REVIEW_WINDOW_DAYS * DAY_MS);
+}
+
+/**
  * Whether the two reviews of a stay (the traveller's and the host's) are published at `now`: together, once both are written, or
  * once the window has closed when one is missing, whichever comes first. Read from what is stored, so nothing is stored for it.
  */
@@ -161,8 +170,6 @@ export class Reviews {
    */
   async ofListing(listingId: string, viewerId?: string): Promise<Review[]> {
     await this.listings.get(listingId, viewerId);
-    const today = Math.floor(clockNow() / DAY_MS) * DAY_MS;
-    const closedBefore = dateText(today - REVIEW_WINDOW_DAYS * DAY_MS);
     const rows = (await this.database
       .prepare(
         `SELECT r.* FROM reviews r JOIN bookings b ON b.id = r.booking_id
@@ -170,7 +177,7 @@ export class Reviews {
             AND (b.check_out < ? OR EXISTS (SELECT 1 FROM guest_reviews g WHERE g.booking_id = r.booking_id))
           ORDER BY r.created_at DESC, r.seq DESC`,
       )
-      .all(listingId, closedBefore)) as unknown as ReviewRow[];
+      .all(listingId, closedBefore(clockNow()))) as unknown as ReviewRow[];
     return rows.map(toReview);
   }
 }

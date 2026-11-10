@@ -149,6 +149,7 @@ describe('creating a listing', () => {
       ...DEFAULT_RULES,
       ...DEFAULT_WINDOW,
       ...DEFAULT_ARRIVAL,
+      rating: null,
       status: 'draft',
     });
   });
@@ -537,6 +538,7 @@ describe('what the application keeps', () => {
       ...DEFAULT_RULES,
       ...DEFAULT_WINDOW,
       ...DEFAULT_ARRIVAL,
+      rating: null,
       status: 'suspended',
     });
   });

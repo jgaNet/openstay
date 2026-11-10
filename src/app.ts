@@ -54,6 +54,7 @@ import { exportRoutes } from './export/routes';
 import { Reviews } from './reviews/reviews';
 import { reviewRoutes } from './reviews/routes';
 import { GuestReviews } from './reviews/guest-reviews';
+import { Ratings } from './reviews/ratings';
 import { checkClockOffset, clockNow, DEFAULT_CLOCK_OFFSET_DAYS, setClockOffsetDays } from './clock';
 
 /** The running application: what the server entry point and the tests start and stop. */
@@ -179,6 +180,7 @@ export async function createApplication({
   const travellerExport = new TravellerExport(database, bookings, bookingPayments, quotes, holds, favourites);
   const reviews = new Reviews(database, bookings, listings);
   const guestReviews = new GuestReviews(database, bookings);
+  const ratings = new Ratings(database);
   // The background work: lapses, then the refunds, then the payouts they leave due. A run that fails is logged, and the next run still happens.
   const jobs = new Jobs(
     async () => {
@@ -199,7 +201,7 @@ export async function createApplication({
   await server.register(
     async routes => {
       await routes.register(accountRoutes, { accounts, closings });
-      await routes.register(listingRoutes, { accounts, listings });
+      await routes.register(listingRoutes, { accounts, listings, ratings });
       await routes.register(quoteRoutes, { accounts, quotes });
       await routes.register(promotionCodeRoutes, { accounts, promotionCodes });
       await routes.register(bookingRoutes, {
@@ -225,7 +227,7 @@ export async function createApplication({
       await routes.register(reconciliationRoutes, { accounts, administrators, reconciler });
       await routes.register(receiptRoutes, { accounts, database });
       await routes.register(exportRoutes, { accounts, travellerExport });
-      await routes.register(reviewRoutes, { accounts, reviews, guestReviews });
+      await routes.register(reviewRoutes, { accounts, reviews, guestReviews, ratings });
       await routes.register(paymentWebhookRoutes, {
         payoutAccounts,
         bookingPayments,
