@@ -2,6 +2,8 @@ import cors from '@fastify/cors';
 import Fastify, { FastifyInstance } from 'fastify';
 import { Accounts } from './accounts/accounts';
 import { AccountClosings } from './accounts/closing';
+import { AccountSuspensions } from './accounts/suspension';
+import { suspensionRoutes } from './accounts/suspension-routes';
 import { accountRoutes } from './accounts/routes';
 import { bookingRoutes } from './bookings/routes';
 import { Bookings, checkBookingRequestTtl, DEFAULT_BOOKING_REQUEST_TTL_SECONDS } from './bookings/bookings';
@@ -162,6 +164,7 @@ export async function createApplication({
   const listingReports = new ListingReports(database, listings);
   const quotes = new Quotes(database, listings, quoteTtlSeconds);
   const notices = new Notices(database, notifyUrl, messageNoticeWindowSeconds);
+  const suspensions = new AccountSuspensions(database, notices);
   const bookings = new Bookings(database, listings, quotes, notices, bookingRequestTtlSeconds, paymentTtlSeconds);
   const promotionCodes = new PromotionCodes(database, listings);
   const favourites = new Favourites(database, listings);
@@ -212,6 +215,12 @@ export async function createApplication({
   await server.register(
     async routes => {
       await routes.register(accountRoutes, { accounts, closings });
+      await routes.register(suspensionRoutes, {
+        accounts,
+        administrators,
+        suspensions,
+        afterChange: () => jobs.nudge(),
+      });
       await routes.register(listingRoutes, { accounts, listings, ratings, reports: listingReports });
       await routes.register(quoteRoutes, { accounts, quotes });
       await routes.register(promotionCodeRoutes, { accounts, promotionCodes });

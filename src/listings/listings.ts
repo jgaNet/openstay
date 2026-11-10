@@ -293,6 +293,22 @@ export class Listings {
     return row && toListing(row);
   }
 
+  /** Whether the account is suspended (request 66). */
+  async hostSuspended(hostId: string): Promise<boolean> {
+    const row = await this.database
+      .prepare('SELECT 1 AS found FROM accounts WHERE id = ? AND suspended_at IS NOT NULL')
+      .get(hostId);
+    return row !== undefined;
+  }
+
+  /**
+   * Whether a listing is on offer: published, and hosted by an account that is not suspended. Only a listing on offer is found,
+   * quoted, held or booked; a suspended host's listing keeps its status and its page.
+   */
+  async onOffer(listing: Listing): Promise<boolean> {
+    return listing.status === 'published' && !(await this.hostSuspended(listing.hostId));
+  }
+
   /** Replaces the description of a listing its host owns, until it is archived. */
   async update(id: string, hostId: string, input: DescriptionInput): Promise<Listing> {
     const listing = await this.changeable(id, hostId);
@@ -753,6 +769,7 @@ export class Listings {
       .prepare(
         `SELECT * FROM listings
           WHERE status = 'published' AND capacity >= ?
+            AND NOT EXISTS (SELECT 1 FROM accounts WHERE accounts.id = listings.host_id AND accounts.suspended_at IS NOT NULL)
             AND (CAST(? AS TEXT) IS NULL OR city_key = CAST(? AS TEXT))
             AND (CAST(? AS INTEGER) = 0 OR (latitude BETWEEN CAST(? AS DOUBLE PRECISION) AND CAST(? AS DOUBLE PRECISION)
                                             AND longitude BETWEEN CAST(? AS DOUBLE PRECISION) AND CAST(? AS DOUBLE PRECISION)))

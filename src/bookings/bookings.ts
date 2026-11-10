@@ -220,7 +220,7 @@ export class Bookings {
         throw new Refusal(409, 'the quote is no longer valid');
       }
       const listing = await this.listings.find(quote.listingId);
-      if (listing?.status !== 'published') {
+      if (!listing || !(await this.listings.onOffer(listing))) {
         throw new Refusal(409, 'the listing is not published');
       }
       const range = { from: quote.checkIn, to: quote.checkOut };
@@ -394,7 +394,7 @@ export class Bookings {
       await abandonAsked(this.database, id);
       const range = checkRange({ from: stay.checkIn, to: stay.checkOut }, 422);
       const listing = await this.listings.find(row.listing_id);
-      if (listing?.status !== 'published') {
+      if (!listing || !(await this.listings.onOffer(listing))) {
         throw new Refusal(409, 'the listing is not published');
       }
       // The booking's own nights are free while the new stay is checked. A refusal rolls this back with the rest.
@@ -583,6 +583,10 @@ export class Bookings {
       }
       if (status !== 'requested') {
         throw new Refusal(409, 'the booking is not waiting for a decision');
+      }
+      // A suspended host's requests are left to expire: nobody accepts them.
+      if (outcome === 'confirmed' && (await this.listings.hostSuspended(row.host_id))) {
+        throw new Refusal(409, 'the listing is not published');
       }
       // Accepted now: its payment is due a TTL after this time. A declined request was never confirmed, so is due nothing.
       await this.database

@@ -1,8 +1,8 @@
 import type { CancellationPolicy } from '../listings/listings';
 import type { QuoteLine } from '../quotes/quotes';
 
-/** Who cancels a booking: the traveller who made it, or the host of its listing. */
-export const CANCELLERS = ['traveller', 'host'] as const;
+/** Who cancels a booking: the traveller who made it, the host of its listing, or the platform (when the host's account is suspended). */
+export const CANCELLERS = ['traveller', 'host', 'platform'] as const;
 export type Canceller = (typeof CANCELLERS)[number];
 
 /** The line recipient of the tourist tax: the city, which is refunded in full whenever a stay is cancelled. */
@@ -41,7 +41,7 @@ export function refundableOf(
   by: Canceller,
   days: number,
 ): number {
-  if (by === 'host') {
+  if (by !== 'traveller') {
     return sumOf(booking.lines);
   }
   const tax = sumOf(booking.lines.filter(line => line.for === TAX_RECIPIENT));

@@ -141,6 +141,17 @@ const SCHEMA = `
   -- An account closed by its owner: its email and password are cleared, its email key is a placeholder, and the row stays,
   -- because its bookings, payments and receipts still refer to it. A closed account signs in no more.
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS closed_at TEXT;
+  -- An account suspended by an administrator (request 66): it signs in no more, and its listings leave search. Null when it is not.
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS suspended_at TEXT;
+  -- What administrators did to an account, with the reason or the note they wrote: 'suspended' or 'reinstated'.
+  CREATE TABLE IF NOT EXISTS account_suspensions (
+    seq BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    account_id TEXT NOT NULL REFERENCES accounts(id),
+    action TEXT NOT NULL,
+    note TEXT NOT NULL,
+    by_account TEXT NOT NULL REFERENCES accounts(id),
+    at TEXT NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS sessions (
     token_hash TEXT PRIMARY KEY,
     account_id TEXT NOT NULL REFERENCES accounts(id),
@@ -343,6 +354,15 @@ const SCHEMA = `
     booking_id TEXT NOT NULL UNIQUE REFERENCES bookings(id),
     host_id TEXT NOT NULL REFERENCES accounts(id),
     kind TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    accepted_at TEXT
+  );
+  -- The notice to the traveller of a booking the platform cancelled (request 66), written with the cancellation. It is kept
+  -- until the notification service accepts it.
+  CREATE TABLE IF NOT EXISTS cancellation_notices (
+    id TEXT PRIMARY KEY,
+    booking_id TEXT NOT NULL UNIQUE REFERENCES bookings(id),
+    account_id TEXT NOT NULL REFERENCES accounts(id),
     created_at TEXT NOT NULL,
     accepted_at TEXT
   );

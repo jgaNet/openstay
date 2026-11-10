@@ -6,7 +6,7 @@ import type { Database } from '../database';
 export type NoticeKind = 'booking-confirmed' | 'booking-requested';
 
 /** The table that keeps a notice until it is accepted: a booking's notices, or a message's. */
-type NoticeTable = 'notices' | 'message_notices';
+type NoticeTable = 'notices' | 'message_notices' | 'cancellation_notices';
 
 /** A notice the notification service has not accepted yet: its own id, the table that keeps it, and the JSON body it is sent with. */
 export interface Notice {
@@ -56,6 +56,11 @@ function messageNotice(id: string, accountId: string, conversationId: string): N
   return { id, table: 'message_notices', body: { id, kind: 'message', accountId, conversationId } };
 }
 
+/** The notice of a booking the platform cancelled: its traveller is told. */
+function cancellationNotice(id: string, accountId: string, bookingId: string): Notice {
+  return { id, table: 'cancellation_notices', body: { id, kind: 'booking-cancelled', accountId, bookingId } };
+}
+
 /**
  * Sends the notices of the application to the notification service at `url`: a host's notice of a booking, and an account's
  * notice of a message. Without a `url` nothing is recorded and nothing is sent.
@@ -92,6 +97,21 @@ export class Notices {
     await this.database
       .prepare('INSERT INTO notices (id, booking_id, host_id, kind, created_at) VALUES (?, ?, ?, ?, ?)')
       .run(notice.id, bookingId, hostId, kind, at);
+    return notice;
+  }
+
+  /**
+   * Records the notice to a booking's traveller that the platform cancelled it. Call it inside the transaction that cancels the
+   * booking. Returns the notice to `deliver` once that transaction has committed, or `undefined` when no service is configured.
+   */
+  async recordCancellation(bookingId: string, travellerId: string, at: string): Promise<Notice | undefined> {
+    if (this.url === undefined) {
+      return undefined;
+    }
+    const notice = cancellationNotice(randomUUID(), travellerId, bookingId);
+    await this.database
+      .prepare('INSERT INTO cancellation_notices (id, booking_id, account_id, created_at) VALUES (?, ?, ?, ?)')
+      .run(notice.id, bookingId, travellerId, at);
     return notice;
   }
 
@@ -135,6 +155,14 @@ export class Notices {
       .all()) as unknown as { id: string; kind: NoticeKind; host_id: string; booking_id: string }[];
     for (const row of bookings) {
       await this.start(bookingNotice(row.id, row.kind, row.host_id, row.booking_id));
+    }
+    const cancellations = (await this.database
+      .prepare(
+        'SELECT id, account_id, booking_id FROM cancellation_notices WHERE accepted_at IS NULL ORDER BY created_at, id',
+      )
+      .all()) as unknown as { id: string; account_id: string; booking_id: string }[];
+    for (const row of cancellations) {
+      await this.start(cancellationNotice(row.id, row.account_id, row.booking_id));
     }
     const messages = (await this.database
       .prepare(

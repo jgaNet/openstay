@@ -42,15 +42,18 @@ interface PaidRow {
   booking_status: 'lapsed' | 'cancelled';
   refundable: number | null;
   refunded: number;
+  /** What the host's refunds of this payment, not failed, already take of what was paid. */
+  hosted: number;
 }
 
 /**
  * What is still to refund of a paid payment, in cents. A payment of a lapsed booking is refunded in full. A payment of a
- * cancelled booking is refunded what the cancellation left refundable, or what was paid if less. Either way, what was already
+ * cancelled booking is refunded what the cancellation left refundable, or what is left of what was paid if less (a host's refunds
+ * are paid out of it too). Either way, what was already
  * refunded automatically is taken off. A refund a host gave (see `hostRefund`) is on top of this, and never takes it off.
  */
 function stillOwed(row: PaidRow): number {
-  return dueOf(row.booking_status, row.amount, row.refundable) - row.refunded;
+  return dueOf(row.booking_status, Math.max(0, row.amount - row.hosted), row.refundable) - row.refunded;
 }
 
 /**
@@ -91,7 +94,12 @@ export async function refundStateOf(
   if (paid.n === 0) {
     return { amount: refundable, status: 'owed' };
   }
-  const amount = Math.min(refundable, paid.total);
+  const hosted = (await database
+    .prepare(
+      "SELECT COALESCE(SUM(amount), 0) AS total FROM refunds WHERE booking_id = ? AND by_account IS NOT NULL AND status <> 'failed'",
+    )
+    .get(bookingId)) as unknown as { total: number };
+  const amount = Math.max(0, Math.min(refundable, paid.total - hosted.total));
   if (amount === 0) {
     return { amount, status: 'owed' };
   }
@@ -149,7 +157,9 @@ export class Refunds {
         .prepare(
           `SELECT p.id, p.booking_id, p.amount, b.status AS booking_status, b.refundable,
                     (SELECT COALESCE(SUM(r.amount), 0) FROM refunds r
-                      WHERE r.payment_id = p.id AND r.status = 'succeeded' AND r.by_account IS NULL) AS refunded
+                      WHERE r.payment_id = p.id AND r.status = 'succeeded' AND r.by_account IS NULL) AS refunded,
+                    (SELECT COALESCE(SUM(r.amount), 0) FROM refunds r
+                      WHERE r.payment_id = p.id AND r.status <> 'failed' AND r.by_account IS NOT NULL) AS hosted
                FROM payments p JOIN bookings b ON b.id = p.booking_id
               WHERE p.status = 'succeeded' AND b.status IN ('lapsed', 'cancelled')
                 AND NOT EXISTS (SELECT 1 FROM refunds r

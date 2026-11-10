@@ -97,7 +97,7 @@ export class Holds {
       await expireHolds(this.database, now);
       const range = checkRange({ from: input.checkIn, to: input.checkOut }, 422);
       const listing = await this.listings.get(input.listingId, travellerId);
-      if (listing.status !== 'published') {
+      if (!(await this.listings.onOffer(listing))) {
         throw new Refusal(409, 'the listing is not published');
       }
       if (listing.hostId === travellerId) {
