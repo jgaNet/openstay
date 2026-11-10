@@ -8,7 +8,7 @@ import { createApplication } from './createApplication';
 /**
  * A new message tells the other side of its conversation, through the outside service at NOTIFY_URL, once per window: the
  * traveller writes and the host is told, the host writes and the traveller is told, and the sender is never told of their own
- * message (docs/adr/0057-a-message-notice-is-owed-once-per-window-and-kept-by-notifications.md).
+ * message (docs/adr/0057-a-sent-message-is-announced-to-notifications-which-owes-the-notices.md).
  */
 
 type Offer = { id: string; kind: string; accountId: string; conversationId: string };

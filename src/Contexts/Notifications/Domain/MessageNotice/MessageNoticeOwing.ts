@@ -15,7 +15,7 @@ export interface SentMessage {
 }
 
 /**
- * The rule of the notices of new messages (docs/adr/0057-a-message-notice-is-owed-once-per-window-and-kept-by-notifications.md):
+ * The rule of the notices of new messages (docs/adr/0057-a-sent-message-is-announced-to-notifications-which-owes-the-notices.md):
  * a new message tells the other side of its conversation, at most once per window. The traveller is told when the host or a
  * manager writes; the host is told when the traveller writes; the sender is never told, and nobody else is. Whether the
  * window is open is a fact about the account's windows, so it is a domain service over them.
