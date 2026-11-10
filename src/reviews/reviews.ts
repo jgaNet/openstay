@@ -6,6 +6,7 @@ import { DAY_MS, dateText, daysFromToday, dayOf } from '../dates';
 import { Refusal } from '../errors';
 import { Listings } from '../listings/listings';
 import { inTransaction } from '../transactions';
+import { checkText } from './rules';
 
 /** A traveller writes a review from the day after its stay's check-out, up to this many days after the check-out. */
 export const REVIEW_WINDOW_DAYS = 14;
@@ -128,8 +129,9 @@ export class Reviews {
   /**
    * Writes the review of a stay by its traveller, and answers its id. Anyone who may see the booking but is not its traveller is
    * refused (403); anyone else gets a 404. A stay that already has a review is refused (409), and so is one that did not take place
-   * (see `Bookings.tookPlace`), or whose window is past. The check and the write share one transaction, so of two reviews sent at
-   * the same moment, one is written and the other is refused.
+   * (see `Bookings.tookPlace`), or whose window is past. A comment that breaks a review rule is refused (422, naming the rule) after
+   * the traveller's check and before the state checks, and nothing is written. The check and the write share one transaction, so of
+   * two reviews sent at the same moment, one is written and the other is refused.
    */
   async write(bookingId: string, travellerId: string, input: ReviewInput): Promise<string> {
     const id = randomUUID();
@@ -139,6 +141,7 @@ export class Reviews {
       if (row.traveller_id !== travellerId) {
         throw new Refusal(403, 'only the traveller of a booking reviews its stay');
       }
+      checkText(input.comment);
       const earlier = await this.database.prepare('SELECT 1 AS found FROM reviews WHERE booking_id = ?').get(bookingId);
       if (earlier !== undefined) {
         throw new Refusal(409, 'the stay has already been reviewed');

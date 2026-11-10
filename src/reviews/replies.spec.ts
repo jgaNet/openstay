@@ -306,12 +306,21 @@ describe('replying to a review', () => {
     expect(answers.map(answer => answer.status).sort()).toEqual([201, 409]);
   });
 
-  it('checks the text: 20 to 2,000 characters, and a text that breaks it is refused with nothing written', async () => {
+  it('checks the text: 20 to 2,000 characters, and a text that breaks it is refused with the rule named and nothing written', async () => {
     const app = await startAt(0);
     const { host, listingId, later, reviewId } = await publishedReview(app);
-    for (const text of ['x'.repeat(19), 'x'.repeat(2001), '', 12345]) {
-      expect((await reply(later, reviewId, host.token, text)).status).toBe(400);
+    const refused = [
+      ['x'.repeat(19), 422, 'COMMENT_TOO_SHORT'],
+      ['x'.repeat(2001), 422, 'COMMENT_TOO_LONG'],
+      ['', 422, 'COMMENT_TOO_SHORT'],
+    ] as const;
+    for (const [text, status, error] of refused) {
+      const answer = await reply(later, reviewId, host.token, text);
+      expect(answer.status).toBe(status);
+      expect(await answer.json()).toEqual({ error });
     }
+    // A text that is not a string is a malformed body (400), not a rule.
+    expect((await reply(later, reviewId, host.token, 12345)).status).toBe(400);
     // A body without the text at all: sent as it is, since the helper's default would supply one.
     expect((await send(later, 'POST', `/reviews/${reviewId}/reply`, {}, host.token)).status).toBe(400);
     expect((await reviewsOfListing(later, listingId))[0]!.reply).toBeNull();

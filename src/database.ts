@@ -576,6 +576,18 @@ const SCHEMA = `
     text TEXT NOT NULL,
     created_at TEXT NOT NULL
   );
+  -- A report of a published review by an account other than its author. kind names what is reported ('review': a review of a stay
+  -- or of a guest, by its id); the report stays open (closed_at NULL) until an administrator closes it. An account reports a review once.
+  CREATE TABLE IF NOT EXISTS reports (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL,
+    target_id TEXT NOT NULL,
+    reporter_id TEXT NOT NULL REFERENCES accounts(id),
+    reason TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    closed_at TEXT,
+    UNIQUE (kind, target_id, reporter_id)
+  );
 
   -- The nights a traveller cannot book: the host has blocked them, a confirmed booking has taken them, or a request
   -- still waiting for the host holds them until its time passes. Each of these functions takes OpenStay's time (the text

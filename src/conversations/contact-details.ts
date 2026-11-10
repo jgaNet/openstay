@@ -5,10 +5,10 @@ export const HIDDEN = '[hidden]';
 const IBAN = /[A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30}/g;
 
 /** An email address: letters, digits, `.`, `_`, `%`, `+` or `-`, then `@`, then letters, digits, `.` or `-`, a dot, and two letters or more. */
-const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+export const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 
 /** A phone number: an optional `+`, then 9 digits or more, each following the previous directly or after a single space or dot. */
-const PHONE = /\+?\d(?:[ .]?\d){8,}/g;
+export const PHONE = /\+?\d(?:[ .]?\d){8,}/g;
 
 /**
  * The text as a reader who may not see contact details is shown it: every IBAN, then every email address, then every phone number

@@ -4,6 +4,7 @@ import { Bookings } from '../bookings/bookings';
 import { clockIso, clockNow } from '../clock';
 import { Refusal } from '../errors';
 import { inTransaction } from '../transactions';
+import { checkText } from './rules';
 import { reviewsPublished } from './reviews';
 
 /** What the host, or a manager of the listing's organisation, sends as the reply to a review: its text, 20 to 2,000 characters. */
@@ -26,8 +27,9 @@ export class ReviewReplies {
    * Writes the reply to a traveller's review, and answers its id. A review id that is not a traveller's review (an unknown id, or
    * the id of a host's review of a guest) is a 404, and so is a stay the caller may not see (see `Bookings.visible`). Anyone who may
    * see the stay but does not decide its requests (the traveller included) is refused (403). A review not yet published is refused
-   * (409), and so is one already replied to. The check and the write share one transaction, so of two replies sent at the same
-   * moment, one is written and the other is refused.
+   * (409), and so is one already replied to. A text that breaks a review rule is refused (422, naming the rule) after the caller's
+   * check and before the state checks, and nothing is written. The check and the write share one transaction, so of two replies
+   * sent at the same moment, one is written and the other is refused.
    */
   async write(reviewId: string, callerId: string, input: ReplyInput): Promise<string> {
     const id = randomUUID();
@@ -42,6 +44,7 @@ export class ReviewReplies {
       if (!(await this.bookings.decides(row, callerId))) {
         throw new Refusal(403, 'only the host or a manager of the listing replies to a review');
       }
+      checkText(input.text);
       if (!(await reviewsPublished(this.database, row, now))) {
         throw new Refusal(409, 'a review is replied to once it is published');
       }

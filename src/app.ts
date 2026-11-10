@@ -56,6 +56,7 @@ import { reviewRoutes } from './reviews/routes';
 import { GuestReviews } from './reviews/guest-reviews';
 import { Ratings } from './reviews/ratings';
 import { ReviewReplies } from './reviews/replies';
+import { ReviewReports } from './reviews/reports';
 import { checkClockOffset, clockNow, DEFAULT_CLOCK_OFFSET_DAYS, setClockOffsetDays } from './clock';
 
 /** The running application: what the server entry point and the tests start and stop. */
@@ -183,6 +184,7 @@ export async function createApplication({
   const guestReviews = new GuestReviews(database, bookings);
   const ratings = new Ratings(database);
   const replies = new ReviewReplies(database, bookings);
+  const reviewReports = new ReviewReports(database);
   // The background work: lapses, then the refunds, then the payouts they leave due. A run that fails is logged, and the next run still happens.
   const jobs = new Jobs(
     async () => {
@@ -229,7 +231,14 @@ export async function createApplication({
       await routes.register(reconciliationRoutes, { accounts, administrators, reconciler });
       await routes.register(receiptRoutes, { accounts, database });
       await routes.register(exportRoutes, { accounts, travellerExport });
-      await routes.register(reviewRoutes, { accounts, reviews, guestReviews, ratings, replies });
+      await routes.register(reviewRoutes, {
+        accounts,
+        reviews,
+        guestReviews,
+        ratings,
+        replies,
+        reports: reviewReports,
+      });
       await routes.register(paymentWebhookRoutes, {
         payoutAccounts,
         bookingPayments,

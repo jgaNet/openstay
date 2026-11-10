@@ -5,6 +5,7 @@ import { clockIso, clockNow } from '../clock';
 import { DAY_MS, dateText } from '../dates';
 import { Refusal } from '../errors';
 import { inTransaction } from '../transactions';
+import { checkText } from './rules';
 import { REVIEW_WINDOW_DAYS, reviewsPublished, windowClosed } from './reviews';
 
 /** What a host, or a manager of the listing's organisation, sends as the review of a guest: a rating and a comment. */
@@ -61,8 +62,9 @@ export class GuestReviews {
    * Writes the review of the traveller of a stay, and answers its id. Only the host of its listing, or a manager of its
    * organisation, may write it: anyone else who may see the booking is refused (403), and anyone else gets a 404. A stay already
    * reviewed by its host is refused (409), and so is one that did not take place (see `Bookings.tookPlace`), or whose window is
-   * past. The check and the write share one transaction, so of two reviews sent at the same moment, one is written and the other
-   * is refused.
+   * past. A comment that breaks a review rule is refused (422, naming the rule) after the caller's check and before the state checks,
+   * and nothing is written. The check and the write share one transaction, so of two reviews sent at the same moment, one is written
+   * and the other is refused.
    */
   async write(bookingId: string, callerId: string, input: GuestReviewInput): Promise<string> {
     const id = randomUUID();
@@ -72,6 +74,7 @@ export class GuestReviews {
       if (!(await this.bookings.decides(row, callerId))) {
         throw new Refusal(403, 'only the host or a manager of the listing reviews its guest');
       }
+      checkText(input.comment);
       const earlier = await this.database
         .prepare('SELECT 1 AS found FROM guest_reviews WHERE booking_id = ?')
         .get(bookingId);
