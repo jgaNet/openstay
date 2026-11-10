@@ -65,11 +65,13 @@ describe('the attachments a server keeps on the database it shares', () => {
     let fileId: string;
     try {
       await command(firstApi, 'POST', '/accounts', { email, password: 'a-long-password', roles: ['host'] }, '');
-      await request(firstApi, 'POST', '/accounts', {
-        email: travellerEmail,
-        password: 'a-long-password',
-        roles: ['traveller'],
-      });
+      await command(
+        firstApi,
+        'POST',
+        '/accounts',
+        { email: travellerEmail, password: 'a-long-password', roles: ['traveller'] },
+        '',
+      );
       const hostToken = await signIn(firstApi, email);
       const travellerToken = await signIn(firstApi, travellerEmail);
 
