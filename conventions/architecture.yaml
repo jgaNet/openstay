@@ -139,6 +139,15 @@ modes:
     decides:
       - conventions/architecture.yaml
     records: docs/adr
+migration:
+  rule: ARCH-COMPAT-ROUTE
+  api:
+    native: >-
+      The contract's grammar alone. No compatibility route is declared; the legacy's scenario is translated
+      before it is replayed.
+    compat: >-
+      The legacy's routes beside the contract's grammar, served by compatibility routes in the transport; the
+      legacy's scenario is replayed as recorded.
 wiring_file:
   id: ARCH-WIRING
   may_import:
@@ -342,11 +351,18 @@ rules:
     statement: >-
       An aggregate generates its own identity (`Id.generate()` in `create()`). A repository loads and saves
       aggregates, and answers the facts a domain rule needs about the collection (`findByEmail`,
-      `countByOwner`); it never hands out identities and never searches for a screen.
+      `countByOwner`); it never hands out identities and never searches for a screen. Identity is born once —
+      a thing first made in one context and taken up by another keeps the id it was born with; the integration
+      event that announces it carries that id, and the receiving side builds its object on it instead of
+      generating a new one, so the id a client was answered finds the thing in every context.
     why: >-
       No persistence round-trip is needed to know who an object is, and the event of its creation can carry
-      its id.
-    remediation: Generate the Id in the factory; remove any "next id" method from the repository.
+      its id; a client holds one id for one thing, and a second id made downstream is a thing it cannot find.
+    remediation: >-
+      Generate the Id in the factory; remove any "next id" method from the repository. Downstream of an
+      integration event, put the announced id in the event's payload and pass it to the receiving aggregate's
+      factory (`create({ id, … })`), never `Id.generate()` there; a thing made about another one (a report
+      about a message) has its own id, and that is the one its event carries.
     enforcement: review
     references: []
   - id: DOMAIN-NON-DETERMINISM
@@ -517,5 +533,24 @@ rules:
       Fix the tree that differs, never the inventory — a missing command, a route that differs, a policy that
       reaches other events is a divergence to close in the code; then regenerate the inventory with the
       language's tool and commit it.
+    enforcement: check
+    references: []
+  - id: ARCH-COMPAT-ROUTE
+    name: a-compatibility-route-is-declared-bound-and-retired
+    statement: >-
+      A compatibility route — the legacy's wire a migrated application serves while its clients move to the
+      contract's grammar — lives in the transport and nowhere else, is declared in the language's binding
+      under `migration` with the one command or query of the inventory it stands for and the condition of its
+      retirement, waits for the outcome with the awaited operation and answers the legacy's shape; under `api:
+      native` none is declared, and nothing outside the transport waits for an operation.
+    why: >-
+      While both wires are served the wire is written twice, and the second copy stays honest only if each
+      route names the one operation it stands for, says when it goes, and lives where the grammar does not
+      reach; a route in a context that waited for its outcome would be a second HTTP grammar inside the
+      architecture.
+    remediation: >-
+      Declare the route under `migration.compatibility_routes` in the binding, served from a file under the
+      transport, bound to a command or query the inventory lists, with `retires`; remove it and say `api:
+      native` once the clients have moved; a wait outside the transport is a route that belongs in the façade.
     enforcement: check
     references: []
