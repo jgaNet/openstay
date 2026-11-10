@@ -24,6 +24,19 @@ export interface HostRating {
   count: number;
 }
 
+/**
+ * The listings in the rating order: the highest `overall` first, the listings with no rating last. The sort is stable, so the
+ * listings that tie (the same overall, or both unrated) keep the order they came in, which is the order a search gives without a sort.
+ */
+export function inRatingOrder<T extends { rating: Rating | null }>(listings: T[]): T[] {
+  return [...listings].sort((a, b) => {
+    if (a.rating === null || b.rating === null) {
+      return (a.rating === null ? 1 : 0) - (b.rating === null ? 1 : 0);
+    }
+    return b.rating.overall - a.rating.overall;
+  });
+}
+
 /** The number of published reviews, and the total of each criterion over them. */
 interface Totals {
   count: number;

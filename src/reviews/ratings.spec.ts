@@ -398,3 +398,129 @@ describe('the order of a search', () => {
     ]);
   });
 });
+
+/** The listings a search of Lisbon finds, with these query fields added, and the `X-Order` header it answers. */
+async function rankedSearch(app: Application, query: Record<string, string> = {}) {
+  const text = new URLSearchParams({ city: 'Lisbon', ...query }).toString();
+  const found = await send(app, 'GET', `/listings?${text}`);
+  expect(found.status).toBe(200);
+  const listings = (await found.json()) as Array<{ id: string; rating: Rating | null }>;
+  return { order: found.headers.get('X-Order'), listings };
+}
+
+describe('sorting by rating', () => {
+  it('gives the highest overall first, then the unrated, each group in the order a search gives without a sort', async () => {
+    const app = await startAt(0);
+    const host = await account(app, 'host@example.com', ['host']);
+    const guest = await account(app, 'traveller@example.com', ['traveller']);
+    const cheapest = await published(app, host, { title: 'Cheapest', nightlyPrice: 8000 });
+    const four = await published(app, host, { title: 'Four', nightlyPrice: 9000 });
+    const five = await published(app, host, { title: 'Five', nightlyPrice: 10000 });
+    const unrated = await published(app, host, { title: 'Unrated', nightlyPrice: 11000 });
+    const fiveToo = await published(app, host, { title: 'Five too', nightlyPrice: 12000 });
+    // Three reviewed stays, checking in on days 1, 5 and 9; the reviews are written on day 17, when every window is open.
+    const stays: Array<[string, number, [number, number, number]]> = [
+      [four, 1, [4, 4, 4]],
+      [five, 5, [5, 5, 5]],
+      [fiveToo, 9, [5, 5, 5]],
+    ];
+    const bookings: string[] = [];
+    for (const [listingId, day] of stays) {
+      bookings.push(await bookStay(app, guest, host, listingId, day));
+    }
+    const later = await moveClock(app, 17);
+    for (const [index, [, , criteria]] of stays.entries()) {
+      await travellerReviews(later, guest, bookings[index], criteria);
+      await guestReviews(later, host, bookings[index]);
+    }
+
+    const sorted = await rankedSearch(later, { sort: 'rating' });
+    expect(sorted.order).toBe('rating');
+    expect(sorted.listings.map(listing => listing.id)).toEqual([five, fiveToo, four, cheapest, unrated]);
+    expect(sorted.listings.find(listing => listing.id === four)?.rating).toEqual({
+      cleanliness: 4,
+      accuracy: 4,
+      communication: 4,
+      overall: 4,
+      count: 1,
+    });
+
+    const byDefault = await rankedSearch(later);
+    expect(byDefault.order).toBe('default');
+    expect(byDefault.listings.map(listing => listing.id)).toEqual([cheapest, four, five, unrated, fiveToo]);
+  });
+
+  it('finds the same listings with the same fields whatever the sort, and the filters apply to both', async () => {
+    const app = await startAt(0);
+    const host = await account(app, 'host@example.com', ['host']);
+    const guest = await account(app, 'traveller@example.com', ['traveller']);
+    const cheapest = await published(app, host, { title: 'Cheapest', nightlyPrice: 8000 });
+    const four = await published(app, host, { title: 'Four', nightlyPrice: 9000 });
+    const dear = await published(app, host, { title: 'Dear', nightlyPrice: 15000 });
+    const bookingId = await bookStay(app, guest, host, four, 1);
+    const later = await moveClock(app, 17);
+    await travellerReviews(later, guest, bookingId, [4, 4, 4]);
+    await guestReviews(later, host, bookingId);
+
+    const byId = (listings: Array<{ id: string }>) => [...listings].sort((a, b) => a.id.localeCompare(b.id));
+    const everything = await rankedSearch(later);
+    const ranked = await rankedSearch(later, { sort: 'rating' });
+    expect(byId(ranked.listings)).toEqual(byId(everything.listings));
+    expect(ranked.listings.map(listing => listing.id)).toEqual([four, cheapest, dear]);
+
+    // The price filter leaves out the dear listing, whatever the sort; the rest keep the order of each sort.
+    const cheaper = await rankedSearch(later, { maxPrice: '10000' });
+    const cheaperRanked = await rankedSearch(later, { maxPrice: '10000', sort: 'rating' });
+    expect(cheaper.listings.map(listing => listing.id)).toEqual([cheapest, four]);
+    expect(cheaperRanked.listings.map(listing => listing.id)).toEqual([four, cheapest]);
+    expect(byId(cheaperRanked.listings)).toEqual(byId(cheaper.listings));
+  });
+
+  it('answers the default order with X-Order default, whether sort is left out or given as default', async () => {
+    const app = await startAt(0);
+    const host = await account(app, 'host@example.com', ['host']);
+    await published(app, host, { title: 'Dear', nightlyPrice: 15000 });
+    await published(app, host, { title: 'Cheap', nightlyPrice: 9000 });
+
+    const omitted = await rankedSearch(app);
+    const explicit = await rankedSearch(app, { sort: 'default' });
+    expect(omitted.order).toBe('default');
+    expect(explicit.order).toBe('default');
+    expect(explicit.listings).toEqual(omitted.listings);
+    expect(omitted.listings.map(listing => listing.id)).toHaveLength(2);
+  });
+
+  it.each(['price', 'Rating', 'rating,default', ''])('refuses sort=%s with 400', async sort => {
+    const app = await startAt(0);
+    const response = await send(app, 'GET', `/listings?city=Lisbon&sort=${encodeURIComponent(sort)}`);
+    expect(response.status).toBe(400);
+  });
+
+  it('refuses a sort given twice with 400', async () => {
+    const app = await startAt(0);
+    const response = await send(app, 'GET', '/listings?city=Lisbon&sort=rating&sort=rating');
+    expect(response.status).toBe(400);
+  });
+
+  it('moves a listing up the rating order once a review of it is published, from the next search on', async () => {
+    const app = await startAt(0);
+    const host = await account(app, 'host@example.com', ['host']);
+    const guest = await account(app, 'traveller@example.com', ['traveller']);
+    const first = await published(app, host, { title: 'First', nightlyPrice: 9000 });
+    const second = await published(app, host, { title: 'Second', nightlyPrice: 12000 });
+    const bookingId = await bookStay(app, guest, host, second, 1);
+    const later = await moveClock(app, 17);
+    // Neither listing is rated yet, so the unrated are in the order of a search: the cheaper first.
+    expect((await rankedSearch(later, { sort: 'rating' })).listings.map(listing => listing.id)).toEqual([
+      first,
+      second,
+    ]);
+
+    await travellerReviews(later, guest, bookingId, [5, 5, 5]);
+    await guestReviews(later, host, bookingId);
+    expect((await rankedSearch(later, { sort: 'rating' })).listings.map(listing => listing.id)).toEqual([
+      second,
+      first,
+    ]);
+  });
+});

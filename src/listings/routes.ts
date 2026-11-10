@@ -9,7 +9,7 @@ import { HouseRules } from './house-rules';
 import { Discounts, DescriptionInput, LastMinute, Listings, SeasonalPriceInput } from './listings';
 import { NightPriceInput } from './night-prices';
 import { parseSearch, SearchQuery } from './search';
-import { Ratings } from '../reviews/ratings';
+import { inRatingOrder, Ratings } from '../reviews/ratings';
 
 const rangeSchema = {
   type: 'object',
@@ -149,11 +149,15 @@ export async function listingRoutes(
   );
 
   // Anyone may search, signed in or not, by a city, an area of the map, or both; a search that makes no sense is refused
-  // with a 400 by `parseSearch`.
+  // with a 400 by `parseSearch`. The order is the search's own, or the rating order when `sort=rating`; the header
+  // `X-Order` states which one the answer is in.
   app.get<{ Querystring: SearchQuery }>('/listings', async (request, reply) => {
-    const found = await listings.search(parseSearch(request.query));
+    const search = parseSearch(request.query);
+    const found = await listings.search(search);
     const ratingOf = await ratings.ofListings(found.map(listing => listing.id));
-    return reply.code(200).send(found.map(listing => ({ ...listing, rating: ratingOf.get(listing.id) ?? null })));
+    const rated = found.map(listing => ({ ...listing, rating: ratingOf.get(listing.id) ?? null }));
+    const answer = search.sort === 'rating' ? inRatingOrder(rated) : rated;
+    return reply.code(200).header('X-Order', search.sort).send(answer);
   });
 
   app.get('/listings/mine', { preValidation: host }, async (request, reply) => {

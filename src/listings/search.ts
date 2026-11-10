@@ -29,7 +29,14 @@ export interface Search {
   maxPrice?: number;
   amenities: Amenity[];
   pets: boolean;
+  sort: Sort;
 }
+
+/**
+ * The order a search answers in: `rating` puts the best-reviewed listings first; `default` is the order a search has always
+ * given. The sort only changes the order, never which listings are found.
+ */
+export type Sort = 'rating' | 'default';
 
 /** The query string of a search, as it arrives: every field is text, and may be missing. */
 export interface SearchQuery {
@@ -44,6 +51,7 @@ export interface SearchQuery {
   maxPrice?: unknown;
   amenities?: unknown;
   pets?: unknown;
+  sort?: unknown;
 }
 
 const WHOLE = /^\d+$/;
@@ -64,6 +72,17 @@ function amenitiesOf(text: string): Amenity[] {
     wanted.add(amenity);
   }
   return AMENITIES.filter(amenity => wanted.has(amenity));
+}
+
+/** The sort a search asks for: `rating` or `default`, and `default` when it is not given; any other value is refused with a 400. */
+function sortOf(text: string | undefined): Sort {
+  if (text === undefined || text === 'default') {
+    return 'default';
+  }
+  if (text === 'rating') {
+    return 'rating';
+  }
+  throw new Refusal(400, `the sort is rating or default, not ${text}`);
 }
 
 /** A query field given once as text, or `undefined` when it is not given. */
@@ -149,9 +168,10 @@ export function parseSearch(query: SearchQuery): Search {
     throw new Refusal(400, 'pets is true or false');
   }
   const filters = { maxPrice, amenities, pets: petsText === 'true' };
+  const sort = sortOf(given(query.sort, 'the sort'));
 
   if (checkIn === undefined || checkOut === undefined) {
-    return { ...place, guests, ...filters };
+    return { ...place, guests, sort, ...filters };
   }
   const arrival = dayOf(checkIn);
   const departure = dayOf(checkOut);
@@ -161,5 +181,5 @@ export function parseSearch(query: SearchQuery): Search {
   if (departure <= arrival) {
     throw new Refusal(400, 'the check-out is after the check-in, so the stay has at least one night');
   }
-  return { ...place, guests, checkIn, checkOut, ...filters };
+  return { ...place, guests, checkIn, checkOut, sort, ...filters };
 }
