@@ -37,6 +37,27 @@ describe('Conversation', () => {
     ]);
   });
 
+  it('records each message with its id, its sender and both parties, so that the other side can be told (ADR 57)', () => {
+    const conversation = start().data!;
+    const [, started] = conversation.pullDomainEvents();
+    expect(started.payload).toMatchObject({
+      senderId: traveller.value,
+      travellerId: traveller.value,
+      hostId: host.value,
+    });
+
+    const manager = Id.generate();
+    expect(conversation.send(access(manager, { managesOrganisation: true }), text('Manager')).isSuccess()).toBe(true);
+    const [sent] = conversation.pullDomainEvents();
+    expect(sent.payload).toMatchObject({
+      conversationId: expect.any(String),
+      senderId: manager.value,
+      travellerId: traveller.value,
+      hostId: host.value,
+    });
+    expect(sent.payload.messageId).toEqual(expect.any(String));
+  });
+
   it('is refused to the listing’s host, and about a booking the traveller does not have', () => {
     expect(
       Conversation.start({

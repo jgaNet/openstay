@@ -155,6 +155,8 @@ export class Conversation extends AggregateRoot {
         conversationId: conversation._id.value,
         messageId: message.id.value,
         senderId: input.traveller.value,
+        travellerId: input.traveller.value,
+        hostId: input.hostId,
       }),
     );
     return Result.ok(conversation);
@@ -243,6 +245,8 @@ export class Conversation extends AggregateRoot {
         conversationId: this._id.value,
         messageId: message.id.value,
         senderId: access.by.value,
+        travellerId: this.#travellerId.value,
+        hostId: access.hostId,
       }),
     );
     return Result.ok();
