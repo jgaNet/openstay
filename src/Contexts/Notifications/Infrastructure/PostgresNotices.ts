@@ -1,31 +1,43 @@
 import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Domain';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
-import { NoticeKind, NoticeSnapshot } from '@Contexts/Notifications/Domain/Notice/DTOs';
+import { NoticeBody, NoticeKind, NoticeSnapshot } from '@Contexts/Notifications/Domain/Notice/DTOs';
 import { Notice } from '@Contexts/Notifications/Domain/Notice/Notice';
 import { INoticeRepository } from '@Contexts/Notifications/Domain/Notice/Ports/INoticeRepository';
 
 /**
- * One row a notice. `booking_id` is unique: a booking owes its host one notice, whatever the rule above it says, so
- * storage refuses a second one as well.
+ * One row a notice. A booking notice has `host_id` and `booking_id` (unique: a booking owes its host one notice, whatever the
+ * rule above it says, so storage refuses a second one as well); a message notice has `account_id` and `conversation_id`
+ * (not unique: an account is told of a conversation once per window, not once ever). The columns a kind does not have are null.
+ *
+ * The ALTERs widen a table an earlier run made with the booking columns required, so that it takes message notices too:
+ * a table is not recreated, so its rows are kept.
  */
 export const NOTICES_SCHEMA = `
   CREATE TABLE IF NOT EXISTS notices (
     seq SERIAL PRIMARY KEY,
     id TEXT NOT NULL UNIQUE,
     kind TEXT NOT NULL,
-    host_id TEXT NOT NULL,
-    booking_id TEXT NOT NULL UNIQUE,
+    host_id TEXT,
+    booking_id TEXT UNIQUE,
+    account_id TEXT,
+    conversation_id TEXT,
     accepted_at TEXT,
     version INTEGER NOT NULL
   );
+  ALTER TABLE notices ADD COLUMN IF NOT EXISTS account_id TEXT;
+  ALTER TABLE notices ADD COLUMN IF NOT EXISTS conversation_id TEXT;
+  ALTER TABLE notices ALTER COLUMN host_id DROP NOT NULL;
+  ALTER TABLE notices ALTER COLUMN booking_id DROP NOT NULL;
 `;
 
 type NoticeRow = {
   id: string;
   kind: NoticeKind;
-  host_id: string;
-  booking_id: string;
+  host_id: string | null;
+  booking_id: string | null;
+  account_id: string | null;
+  conversation_id: string | null;
   accepted_at: string | null;
   version: number;
 };
@@ -57,12 +69,15 @@ export class PostgresNotices implements INoticeRepository {
     const s: NoticeSnapshot = notice.toSnapshot();
     try {
       if (notice.version === 0) {
+        const { hostId, bookingId, accountId, conversationId } = columnsOf(notice.body);
         await this.database.run(
-          'INSERT INTO notices (id, kind, host_id, booking_id, accepted_at, version) VALUES (?, ?, ?, ?, ?, 1)',
+          'INSERT INTO notices (id, kind, host_id, booking_id, account_id, conversation_id, accepted_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, 1)',
           s.id,
           s.kind,
-          s.hostId,
-          s.bookingId,
+          hostId,
+          bookingId,
+          accountId,
+          conversationId,
           s.acceptedAt,
         );
         return Result.ok();
@@ -87,13 +102,24 @@ export class PostgresNotices implements INoticeRepository {
   }
 }
 
+/** The columns a body is kept in: the booking's pair for a booking notice, the account's pair for a message notice. */
+function columnsOf(body: NoticeBody) {
+  if (body.kind === 'message') {
+    return { hostId: null, bookingId: null, accountId: body.accountId, conversationId: body.conversationId };
+  }
+  return { hostId: body.hostId, bookingId: body.bookingId, accountId: null, conversationId: null };
+}
+
+/** The body is rebuilt in the field order it is sent in, so the service receives the same JSON every time. */
 function toSnapshot(row: NoticeRow): NoticeSnapshot {
+  const body: NoticeBody =
+    row.kind === 'message'
+      ? { kind: 'message', accountId: row.account_id!, conversationId: row.conversation_id! }
+      : { kind: row.kind, hostId: row.host_id!, bookingId: row.booking_id! };
   return {
     id: row.id,
-    kind: row.kind,
-    hostId: row.host_id,
-    bookingId: row.booking_id,
+    ...body,
     acceptedAt: row.accepted_at,
     version: row.version,
-  };
+  } as NoticeSnapshot;
 }

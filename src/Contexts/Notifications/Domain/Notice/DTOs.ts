@@ -1,12 +1,28 @@
-/** The two facts a host is told of: a stay confirmed at once, and a request waiting for them. */
-export type NoticeKind = 'booking-confirmed' | 'booking-requested';
-
-/** A notice as it is kept: its body (kind, host, booking) is fixed when it is made; only its acceptance changes. */
-export interface NoticeSnapshot {
-  id: string;
-  kind: NoticeKind;
+/** A notice about a stay, told to its host: a stay confirmed at once, or a request waiting for them. */
+export interface BookingNoticeBody {
+  kind: 'booking-confirmed' | 'booking-requested';
   hostId: string;
   bookingId: string;
+}
+
+/** A notice about a message, told to one of the two parties of a conversation (the other side of the message). */
+export interface MessageNoticeBody {
+  kind: 'message';
+  accountId: string;
+  conversationId: string;
+}
+
+/**
+ * What a notice says, fixed when it is made: every attempt to deliver it sends this body under the notice's own id, so the
+ * service recognises a repeat. The kind names which fields the body has.
+ */
+export type NoticeBody = BookingNoticeBody | MessageNoticeBody;
+
+export type NoticeKind = NoticeBody['kind'];
+
+/** A notice as it is kept: its body, and only its acceptance changes. */
+export type NoticeSnapshot = NoticeBody & {
+  id: string;
   acceptedAt: string | null;
   version: number;
-}
+};

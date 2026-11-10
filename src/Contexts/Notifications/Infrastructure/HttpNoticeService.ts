@@ -1,8 +1,9 @@
 import { INoticeService, NoticeToSend } from '@Contexts/Notifications/Application/Ports/INoticeService';
 
 /**
- * The outside service over HTTP: `POST {url}` with the notice as JSON. A notice counts as accepted only with a 2xx that
- * arrives within `timeoutMs`; a refusal, a silence, or a service that cannot be reached counts as not accepted.
+ * The outside service over HTTP: `POST {url}` with the notice as JSON, its id and the fields its kind says (a booking notice's
+ * host and booking, a message notice's account and conversation). A notice counts as accepted only with a 2xx that arrives
+ * within `timeoutMs`; a refusal, a silence, or a service that cannot be reached counts as not accepted.
  */
 export class HttpNoticeService implements INoticeService {
   constructor(
@@ -15,7 +16,7 @@ export class HttpNoticeService implements INoticeService {
       const response = await fetch(this.url, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ id: notice.id, kind: notice.kind, hostId: notice.hostId, bookingId: notice.bookingId }),
+        body: JSON.stringify(notice),
         signal: AbortSignal.timeout(this.timeoutMs),
       });
       const accepted = response.status >= 200 && response.status < 300;

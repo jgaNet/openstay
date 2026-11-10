@@ -25,12 +25,7 @@ export class NoticeDelivery {
   }
 
   private async deliver(notice: Notice, context: ExecutionContext): Promise<void> {
-    const accepted = await this.service.send({
-      id: notice._id.value,
-      kind: notice.kind,
-      hostId: notice.hostId,
-      bookingId: notice.bookingId,
-    });
+    const accepted = await this.service.send({ id: notice._id.value, ...notice.body });
     if (!accepted) return;
 
     const reaction = context.forReaction();

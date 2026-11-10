@@ -1,6 +1,6 @@
 import { IResult, Result } from '@Architecture/Domain';
 
-import { NoticeKind } from './DTOs';
+import { BookingNoticeBody } from './DTOs';
 import { Notice } from './Notice';
 import { INoticeRepository } from '@Contexts/Notifications/Domain/Notice/Ports/INoticeRepository';
 
@@ -14,7 +14,7 @@ import { INoticeRepository } from '@Contexts/Notifications/Domain/Notice/Ports/I
 export class NoticeOwing {
   constructor(private readonly notices: INoticeRepository) {}
 
-  async owe(owed: { kind: NoticeKind; hostId: string; bookingId: string }): Promise<IResult<Notice | null>> {
+  async owe(owed: BookingNoticeBody): Promise<IResult<Notice | null>> {
     if (await this.notices.existsForBooking(owed.bookingId)) return Result.ok(null);
 
     const notice = Notice.create(owed);
