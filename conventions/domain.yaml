@@ -258,6 +258,7 @@ relationships:
     downstream: Notifications
     patterns: [published-language, anti-corruption-layer]
     mechanism: integration-event
+    planned: true
     why: >-
       The other side of a conversation must hear that a message is waiting, without a notice for each message. Messaging says
       that a message was sent, with its id and its two parties, in its own words; Notifications decides who is told and how often,

@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: message-notices
 intent: The other side of a conversation is told of a new message, at most once per window.
-done: true
+done: false
 hotSpots:
 - question: Who keeps the window?
   decision: 'Notifications'' rule, on Messaging''s MessageSent: the last notice per recipient and conversation; Messaging
