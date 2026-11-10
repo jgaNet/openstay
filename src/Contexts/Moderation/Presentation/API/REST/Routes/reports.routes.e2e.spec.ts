@@ -113,3 +113,29 @@ describe('Messaging → Moderation', () => {
     expect((await request('GET', `/admin/reports/${reportId}`)).status).toBe(401);
   });
 });
+
+describe('Accounts → Moderation', () => {
+  it('reads a report only for an account Accounts says is an administrator', async () => {
+    const host = await account('mod-host-2@example.com', ['host']);
+    const traveller = await account('mod-traveller-2@example.com', ['traveller']);
+    const conversation = (
+      await command('POST', '/conversations', { listingId: await listing(host.token), text: 'Hello' }, traveller.token)
+    ).result!.id;
+    const messageId = (
+      (await (await request('GET', `/conversations/${conversation}`, undefined, host.token)).json()) as {
+        messages: { id: string }[];
+      }
+    ).messages[0].id;
+    const reportId = (await command('POST', `/messages/${messageId}/report`, { reason: 'Rude' }, host.token)).result!
+      .id;
+
+    const admin = await account(ADMIN, ['traveller']);
+    let response = await request('GET', `/admin/reports/${reportId}`, undefined, admin.token);
+    for (let attempt = 0; response.status === 404 && attempt < 200; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 5));
+      response = await request('GET', `/admin/reports/${reportId}`, undefined, admin.token);
+    }
+    expect(response.status).toBe(200);
+    expect((await request('GET', `/admin/reports/${reportId}`, undefined, traveller.token)).status).toBe(403);
+  });
+});
