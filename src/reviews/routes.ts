@@ -4,6 +4,7 @@ import { optionalAccount, requireAccount } from '../accounts/routes';
 import { answerErrors } from '../errors';
 import { GuestReviewInput, GuestReviews } from './guest-reviews';
 import { Ratings } from './ratings';
+import { ReplyInput, ReviewReplies } from './replies';
 import { Reviews, ReviewInput } from './reviews';
 
 /** A rating: a whole number from 1 to 5. */
@@ -29,12 +30,21 @@ const guestReviewSchema = {
   },
 } as const;
 
+const replySchema = {
+  type: 'object',
+  required: ['text'],
+  properties: {
+    text: { type: 'string', minLength: 20, maxLength: 2000 },
+  },
+} as const;
+
 /**
  * The review routes. The traveller of a stay writes its review once, from the day after check-out up to 14 days after it, and the
- * host of its listing (or a manager of its organisation) writes the review of the guest in the same window. Anyone who may see a
- * booking reads its two reviews: each one its author always, anyone else once both are written or its window has closed. Any
- * signed-in account reads the published reviews of a traveller, written by its hosts. Anyone who may see a listing reads its
- * published reviews, the most recently written first. Anyone reads the rating of a host, from the published reviews of its listings.
+ * host of its listing (or a manager of its organisation) writes the review of the guest in the same window. The host or a manager
+ * replies once to the traveller's review, once it is published. Anyone who may see a booking reads its two reviews: each one its
+ * author always, anyone else once both are written or its window has closed. Any signed-in account reads the published reviews of a
+ * traveller, written by its hosts. Anyone who may see a listing reads its published reviews, the most recently written first, each
+ * with its reply. Anyone reads the rating of a host, from the published reviews of its listings.
  */
 export async function reviewRoutes(
   app: FastifyInstance,
@@ -43,7 +53,14 @@ export async function reviewRoutes(
     reviews,
     guestReviews,
     ratings,
-  }: { accounts: Accounts; reviews: Reviews; guestReviews: GuestReviews; ratings: Ratings },
+    replies,
+  }: {
+    accounts: Accounts;
+    reviews: Reviews;
+    guestReviews: GuestReviews;
+    ratings: Ratings;
+    replies: ReviewReplies;
+  },
 ) {
   app.setErrorHandler(answerErrors);
 
@@ -54,6 +71,15 @@ export async function reviewRoutes(
     { schema: { body: reviewSchema }, preValidation: signedIn },
     async (request, reply) => {
       const id = await reviews.write(request.params.id, request.account!.id, request.body);
+      return reply.code(201).send({ id });
+    },
+  );
+
+  app.post<{ Params: { id: string }; Body: ReplyInput }>(
+    '/reviews/:id/reply',
+    { schema: { body: replySchema }, preValidation: signedIn },
+    async (request, reply) => {
+      const id = await replies.write(request.params.id, request.account!.id, request.body);
       return reply.code(201).send({ id });
     },
   );

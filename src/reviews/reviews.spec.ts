@@ -29,6 +29,7 @@ interface Review {
   communication: number;
   comment: string;
   createdAt: string;
+  reply: { text: string; createdAt: string } | null;
 }
 
 let databaseUrl: string;
@@ -185,6 +186,7 @@ describe('writing a review', () => {
       ...RATINGS,
       comment: COMMENT,
       createdAt: expect.any(String),
+      reply: null,
     });
     // The time it was written is OpenStay's: the machine's day moved by the offset.
     expect(review!.createdAt.slice(0, 10)).toBe(daysFromToday(5));

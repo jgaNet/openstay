@@ -22,15 +22,26 @@ export interface ReviewInput extends ReviewRatings {
   comment: string;
 }
 
-/** A review as the API answers it: written by `authorId` on the booking `bookingId`, at `createdAt`. */
+/** The reply of a host to a review: its text, and when it was written. */
+export interface ReviewReply {
+  text: string;
+  createdAt: string;
+}
+
+/**
+ * A review as the API answers it: written by `authorId` on the booking `bookingId`, at `createdAt`, with the host's `reply` to it
+ * (`null` until one is written).
+ */
 export interface Review extends ReviewRatings {
   id: string;
   bookingId: string;
   authorId: string;
   comment: string;
   createdAt: string;
+  reply: ReviewReply | null;
 }
 
+/** A review row, with the reply joined to it: both reply columns are `null` when there is none. */
 interface ReviewRow {
   id: string;
   booking_id: string;
@@ -40,7 +51,13 @@ interface ReviewRow {
   communication: number;
   comment: string;
   created_at: string;
+  reply_text: string | null;
+  reply_created_at: string | null;
 }
+
+/** The columns of a review and its reply, read together: a review without one has a `null` reply. */
+const REVIEW_WITH_REPLY = `SELECT r.*, p.text AS reply_text, p.created_at AS reply_created_at
+  FROM reviews r LEFT JOIN review_replies p ON p.review_id = r.id`;
 
 /** The whole days from a stay's check-out to today: 1 on the day after check-out, 0 on check-out day, negative before. */
 function daysAfterCheckOut(checkOut: string, now: number): number {
@@ -87,6 +104,10 @@ function toReview(row: ReviewRow): Review {
     communication: row.communication,
     comment: row.comment,
     createdAt: row.created_at,
+    reply:
+      row.reply_text === null || row.reply_created_at === null
+        ? null
+        : { text: row.reply_text, createdAt: row.reply_created_at },
   };
 }
 
@@ -154,7 +175,7 @@ export class Reviews {
   async ofBooking(bookingId: string, viewerId: string): Promise<Review | null> {
     const row = await this.bookings.visible(bookingId, viewerId);
     const review = (await this.database
-      .prepare('SELECT * FROM reviews WHERE booking_id = ?')
+      .prepare(`${REVIEW_WITH_REPLY} WHERE r.booking_id = ?`)
       .get(bookingId)) as unknown as ReviewRow | undefined;
     if (review === undefined) {
       return null;
@@ -172,7 +193,7 @@ export class Reviews {
     await this.listings.get(listingId, viewerId);
     const rows = (await this.database
       .prepare(
-        `SELECT r.* FROM reviews r JOIN bookings b ON b.id = r.booking_id
+        `${REVIEW_WITH_REPLY} JOIN bookings b ON b.id = r.booking_id
           WHERE b.listing_id = ?
             AND (b.check_out < ? OR EXISTS (SELECT 1 FROM guest_reviews g WHERE g.booking_id = r.booking_id))
           ORDER BY r.created_at DESC, r.seq DESC`,

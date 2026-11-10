@@ -568,6 +568,14 @@ const SCHEMA = `
     created_at TEXT NOT NULL,
     seq BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
   );
+  -- The one reply the host, or a manager of the listing's organisation, writes to a traveller's review: at most one per review, never changed.
+  CREATE TABLE IF NOT EXISTS review_replies (
+    id TEXT PRIMARY KEY,
+    review_id TEXT NOT NULL UNIQUE REFERENCES reviews(id),
+    author_id TEXT NOT NULL REFERENCES accounts(id),
+    text TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
 
   -- The nights a traveller cannot book: the host has blocked them, a confirmed booking has taken them, or a request
   -- still waiting for the host holds them until its time passes. Each of these functions takes OpenStay's time (the text
