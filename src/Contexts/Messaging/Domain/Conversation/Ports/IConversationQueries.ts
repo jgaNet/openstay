@@ -1,4 +1,5 @@
 import {
+  AttachmentRecord,
   ConversationRecord,
   ConversationSummaryRecord,
 } from '@Contexts/Messaging/Domain/Conversation/ConversationReadModels';
@@ -12,4 +13,6 @@ export interface IConversationQueries {
    * messages unread for the reader: those after the reader's last read one, and not those the reader sent.
    */
   findSummaries(reader: string, listingIds: string[]): Promise<ConversationSummaryRecord[]>;
+  /** The upload with this id, with the conversation it belongs to and that conversation's parties, or `null`. */
+  findAttachmentRecord(id: string): Promise<AttachmentRecord | null>;
 }

@@ -41,3 +41,55 @@ export class NotYourBooking extends Exception {
     });
   }
 }
+
+export class InvalidAttachmentName extends Exception {
+  constructor(length: unknown) {
+    super({
+      service: 'Messaging',
+      type: 'InvalidAttachmentName',
+      message: 'A file name is a text of 1 to 200 characters',
+      context: { length },
+    });
+  }
+}
+
+export class InvalidAttachmentSize extends Exception {
+  constructor(size: number) {
+    super({
+      service: 'Messaging',
+      type: 'InvalidAttachmentSize',
+      message: 'A file is 1 byte to 5 MB (5,242,880 bytes)',
+      context: { size },
+    });
+  }
+}
+
+export class UnsupportedAttachmentType extends Exception {
+  constructor() {
+    super({
+      service: 'Messaging',
+      type: 'UnsupportedAttachmentType',
+      message: 'A file is a PDF, a JPEG or a PNG, as its first bytes say',
+    });
+  }
+}
+
+export class NotYourAttachment extends Exception {
+  constructor() {
+    super({
+      service: 'Messaging',
+      type: 'NotYourAttachment',
+      message: 'A message attaches only uploads its sender made to this conversation',
+    });
+  }
+}
+
+export class AttachmentAlreadyAttached extends Exception {
+  constructor() {
+    super({
+      service: 'Messaging',
+      type: 'AttachmentAlreadyAttached',
+      message: 'An upload is attached to one message only',
+    });
+  }
+}

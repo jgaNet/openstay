@@ -35,6 +35,17 @@ export const MESSAGING_SCHEMA = `
     read_through_id TEXT NOT NULL,
     PRIMARY KEY (conversation_id, reader_id)
   );
+  CREATE TABLE IF NOT EXISTS conversation_attachments (
+    seq BIGSERIAL PRIMARY KEY,
+    id TEXT NOT NULL UNIQUE,
+    conversation_id TEXT NOT NULL,
+    uploader_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    type TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    message_id TEXT
+  );
+  CREATE INDEX IF NOT EXISTS conversation_attachments_by_conversation ON conversation_attachments (conversation_id, seq);
 `;
 
 export type ConversationRow = {
@@ -49,6 +60,15 @@ export type ConversationRow = {
 export type MessageRow = { id: string; sender_id: string; text: string; sent_at: string };
 
 export type ReadRow = { reader_id: string; read_through_id: string };
+
+export type AttachmentRow = {
+  id: string;
+  uploader_id: string;
+  name: string;
+  type: string;
+  size: number;
+  message_id: string | null;
+};
 
 /**
  * The conversations, read and saved as aggregates. The version is the optimistic-concurrency check: a conversation read at version
@@ -127,6 +147,19 @@ export class PostgresConversations implements IConversationRepository {
         each.messageId,
       );
     }
+    // The uploads are stored with the conversation too: a new one, and the message each is now attached to.
+    for (const each of s.attachments ?? []) {
+      await this.database.run(
+        'INSERT INTO conversation_attachments (id, conversation_id, uploader_id, name, type, size, message_id) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET message_id = excluded.message_id',
+        each.id,
+        s.id,
+        each.uploaderId,
+        each.name,
+        each.type,
+        each.size,
+        each.messageId,
+      );
+    }
     return Result.ok();
   }
 
@@ -140,8 +173,20 @@ export class PostgresConversations implements IConversationRepository {
       'SELECT reader_id, read_through_id FROM conversation_reads WHERE conversation_id = ?',
       row.id,
     );
+    const uploads = await this.database.all<AttachmentRow>(
+      'SELECT id, uploader_id, name, type, size, message_id FROM conversation_attachments WHERE conversation_id = ? ORDER BY seq',
+      row.id,
+    );
     return Conversation.fromSnapshot({
       reads: reads.map(each => ({ readerId: each.reader_id, messageId: each.read_through_id })),
+      attachments: uploads.map(each => ({
+        id: each.id,
+        uploaderId: each.uploader_id,
+        name: each.name,
+        type: each.type,
+        size: Number(each.size),
+        messageId: each.message_id,
+      })),
       id: row.id,
       listingId: row.listing_id,
       travellerId: row.traveller_id,

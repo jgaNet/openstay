@@ -15,7 +15,29 @@ export const StartConversationBodySchema = {
 export const SendMessageBodySchema = {
   type: 'object',
   required: ['text'],
-  properties: { text: { type: 'string' } },
+  properties: {
+    text: { type: 'string' },
+    attachmentIds: { type: 'array', items: { type: 'string' } },
+  },
+} as const;
+
+/** The file's name, as a query: a name missing is a 400; its length is the domain's to refuse. */
+export const UploadAttachmentQuerySchema = {
+  type: 'object',
+  required: ['name'],
+  properties: { name: { type: 'string' } },
+} as const;
+
+export const UploadAttachmentResSchema = {
+  201: {
+    type: 'object',
+    required: ['id', 'type', 'size'],
+    properties: {
+      id: { type: 'string' },
+      type: { type: 'string', description: 'application/pdf, image/jpeg or image/png, read from the bytes' },
+      size: { type: 'integer', description: 'In bytes' },
+    },
+  },
 } as const;
 
 const RefusedSchema = {
@@ -49,7 +71,7 @@ export const GetConversationResSchema = {
         description: 'In the order sent',
         items: {
           type: 'object',
-          required: ['id', 'senderId', 'text', 'sentAt', 'masked'],
+          required: ['id', 'senderId', 'text', 'sentAt', 'masked', 'attachments'],
           properties: {
             id: { type: 'string' },
             senderId: { type: 'string' },
@@ -59,6 +81,20 @@ export const GetConversationResSchema = {
             },
             sentAt: { type: 'string' },
             masked: { type: 'boolean', description: 'True when contact details were held back from the text' },
+            attachments: {
+              type: 'array',
+              description: 'The files attached to the message, empty when it carries none',
+              items: {
+                type: 'object',
+                required: ['id', 'name', 'type', 'size'],
+                properties: {
+                  id: { type: 'string' },
+                  name: { type: 'string' },
+                  type: { type: 'string' },
+                  size: { type: 'integer', description: 'In bytes' },
+                },
+              },
+            },
           },
         },
       },

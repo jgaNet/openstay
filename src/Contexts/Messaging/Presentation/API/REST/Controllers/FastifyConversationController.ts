@@ -5,6 +5,8 @@ import { Module } from '@Architecture/Application';
 import { MarkConversationReadCommandEvent } from '@Contexts/Messaging/Application/Commands/MarkConversationRead/MarkConversationReadCommandEvent';
 import { SendMessageCommandEvent } from '@Contexts/Messaging/Application/Commands/SendMessage/SendMessageCommandEvent';
 import { StartConversationCommandEvent } from '@Contexts/Messaging/Application/Commands/StartConversation/StartConversationCommandEvent';
+import { UploadAttachmentCommandEvent } from '@Contexts/Messaging/Application/Commands/UploadAttachment/UploadAttachmentCommandEvent';
+import { GetAttachmentQueryHandler } from '@Contexts/Messaging/Application/Queries/GetAttachment/GetAttachmentQueryHandler';
 import { GetConversationQueryHandler } from '@Contexts/Messaging/Application/Queries/GetConversation/GetConversationQueryHandler';
 import { GetMyConversationsQueryHandler } from '@Contexts/Messaging/Application/Queries/GetMyConversations/GetMyConversationsQueryHandler';
 import { GetUnreadMessagesQueryHandler } from '@Contexts/Messaging/Application/Queries/GetUnreadMessages/GetUnreadMessagesQueryHandler';
@@ -25,9 +27,47 @@ export class FastifyConversationController {
     return reply.acceptCommand(StartConversationCommandEvent.set({ ...req.body }));
   }
 
-  /** Accepted at once: whether the caller may write in it, and the text, are checked when the operation runs. */
-  async send(req: FastifyRequest<{ Params: { id: string }; Body: { text: string } }>, reply: FastifyReply) {
-    return reply.acceptCommand(SendMessageCommandEvent.set({ conversationId: req.params.id, text: req.body.text }));
+  /** Accepted at once: whether the caller may write in it, the text, and the uploads named, are checked when the operation runs. */
+  async send(
+    req: FastifyRequest<{ Params: { id: string }; Body: { text: string; attachmentIds?: string[] } }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(
+      SendMessageCommandEvent.set({
+        conversationId: req.params.id,
+        text: req.body.text,
+        attachmentIds: req.body.attachmentIds ?? [],
+      }),
+    );
+  }
+
+  /**
+   * The file is the body, and its name the query: the domain checks the name, the size and the type read from the bytes when the
+   * operation runs. It is answered when it has run, `{ id, type, size }`, or with the refusal, named by the rule that refused it.
+   */
+  async upload(
+    req: FastifyRequest<{ Params: { id: string }; Querystring: { name: string }; Body: Buffer | undefined }>,
+    reply: FastifyReply,
+  ) {
+    return reply.awaitCommand(
+      UploadAttachmentCommandEvent.set({
+        conversationId: req.params.id,
+        name: req.query.name,
+        bytes: new Uint8Array(req.body ?? []),
+      }),
+      { status: 201 },
+    );
+  }
+
+  /** The file's bytes as uploaded, with its type; to anyone who may not download it, and for an id that is not there, a 404. */
+  async attachment(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const result = await this.#module
+      .getQuery(GetAttachmentQueryHandler)
+      .handle({ id: req.params.id }, req.executionContext);
+    if (result.isFailure()) return reply.code(404).send({ message: result.error.message });
+    return reply.type(result.data.type).send(Buffer.from(result.data.bytes));
   }
 
   /** Accepted at once: the conversation is marked read by the caller when the operation runs, if the caller reads it. */

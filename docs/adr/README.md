@@ -62,3 +62,4 @@ The decisions behind the building blocks themselves are recorded in the referenc
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link
 it from this table and from wherever the rule is stated.
 | [55](0055-contact-details-are-held-back-in-a-view-until-a-stay-is-paid-messaging-asks-booking-through-a-port.md) | Contact details are held back in a view until a stay is paid; Messaging asks Booking at read time through a port it owns |
+| [56](0056-attachments-are-the-conversation-s-uploads-and-their-bytes-sit-behind-a-port-Messaging-owns.md) | Attachments are the conversation's uploads, and their bytes sit behind a port Messaging owns |

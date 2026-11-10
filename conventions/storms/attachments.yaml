@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: attachments
 intent: A party of a conversation uploads a file and attaches it to a message; only the conversation's readers download it.
-done: false
+done: true
 hotSpots:
 - question: Where are the bytes?
   decision: Behind a port Messaging owns (a file store), in the database for the benchmark; the conversation holds what each

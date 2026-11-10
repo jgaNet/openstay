@@ -1,9 +1,33 @@
-/** A message as a screen shows it, `sentAt` a time as an ISO 8601 string. */
+/** A file attached to a message, as a screen shows it: its name, its type and its size in bytes (feature 54). */
+export interface AttachmentView {
+  id: string;
+  name: string;
+  type: string;
+  size: number;
+}
+
+/** A message as a screen shows it, `sentAt` a time as an ISO 8601 string; `attachments` are its files, empty when it has none. */
 export interface MessageView {
   id: string;
   senderId: string;
   text: string;
   sentAt: string;
+  attachments: AttachmentView[];
+}
+
+/** An upload as stored, with the conversation it belongs to and that conversation's parties; `messageId` is the message it is attached to, if any. */
+export interface AttachmentRecord extends AttachmentView {
+  uploaderId: string;
+  messageId: string | null;
+  conversationId: string;
+  listingId: string;
+  travellerId: string;
+}
+
+/** A stored file as it is downloaded: its bytes, as they were uploaded, and its type. */
+export interface AttachmentFileView {
+  type: string;
+  bytes: Uint8Array;
 }
 
 /** A conversation as stored; the host of its listing is Listings' fact, added by the query that answers. */

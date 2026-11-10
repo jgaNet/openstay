@@ -11,7 +11,8 @@ import { SendMessageCommandEvent } from './SendMessageCommandEvent';
 
 /**
  * The traveller, the listing's host or a manager of its organisation writes in a conversation. A viewer is refused; to anyone else
- * the conversation does not exist. A manager's message has the manager's own id as its sender.
+ * the conversation does not exist. A manager's message has the manager's own id as its sender. The uploads it attaches are the caller's own,
+ * not attached to a message yet; any other is refused, and so is the message with it.
  */
 export class SendMessageCommandHandler extends CommandHandler<SendMessageCommandEvent> {
   constructor(
@@ -34,7 +35,7 @@ export class SendMessageCommandHandler extends CommandHandler<SendMessageCommand
     const facts = await this.listings.findListing(conversation.listingId, by.data.value);
     if (!facts) return Result.fail(new NotFoundException('Messaging', 'Conversation not found'));
 
-    const sent = conversation.send(accessOf(facts, by.data), text.data);
+    const sent = conversation.send(accessOf(facts, by.data), text.data, undefined, payload.attachmentIds ?? []);
     if (sent.isFailure()) return sent;
 
     const saved = await this.conversations.save(conversation);

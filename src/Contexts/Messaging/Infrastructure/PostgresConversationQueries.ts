@@ -1,14 +1,18 @@
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
 import {
+  AttachmentRecord,
   ConversationRecord,
   ConversationSummaryRecord,
+  MessageView,
 } from '@Contexts/Messaging/Domain/Conversation/ConversationReadModels';
 import { IConversationQueries } from '@Contexts/Messaging/Domain/Conversation/Ports/IConversationQueries';
 
-import { ConversationRow, MessageRow } from './PostgresConversations';
+import { AttachmentRow, ConversationRow, MessageRow } from './PostgresConversations';
 
 type SummaryRow = ConversationRow & { unread: number };
+
+type UploadRecordRow = AttachmentRow & { conversation_id: string; listing_id: string; traveller_id: string };
 
 /** The conversations as read models, from the tables they are written to. Stateless over the database. */
 export class PostgresConversationQueries implements IConversationQueries {
@@ -21,17 +25,46 @@ export class PostgresConversationQueries implements IConversationQueries {
       'SELECT id, sender_id, text, sent_at FROM conversation_messages WHERE conversation_id = ? ORDER BY seq',
       id,
     );
+    const uploads = await this.database.all<AttachmentRow>(
+      'SELECT id, uploader_id, name, type, size, message_id FROM conversation_attachments WHERE conversation_id = ? AND message_id IS NOT NULL ORDER BY seq',
+      id,
+    );
     return {
       id: row.id,
       listingId: row.listing_id,
       travellerId: row.traveller_id,
       bookingId: row.booking_id,
-      messages: messages.map(each => ({
+      messages: messages.map((each): MessageView => ({
         id: each.id,
         senderId: each.sender_id,
         text: each.text,
         sentAt: each.sent_at,
+        attachments: uploads
+          .filter(upload => upload.message_id === each.id)
+          .map(upload => ({ id: upload.id, name: upload.name, type: upload.type, size: Number(upload.size) })),
       })),
+    };
+  }
+
+  async findAttachmentRecord(id: string): Promise<AttachmentRecord | null> {
+    const row = await this.database.get<UploadRecordRow>(
+      `SELECT a.id, a.uploader_id, a.name, a.type, a.size, a.message_id, c.id AS conversation_id,
+              c.listing_id, c.traveller_id
+       FROM conversation_attachments a JOIN conversations c ON c.id = a.conversation_id
+       WHERE a.id = ?`,
+      id,
+    );
+    if (!row) return null;
+    return {
+      id: row.id,
+      name: row.name,
+      type: row.type,
+      size: Number(row.size),
+      uploaderId: row.uploader_id,
+      messageId: row.message_id,
+      conversationId: row.conversation_id,
+      listingId: row.listing_id,
+      travellerId: row.traveller_id,
     };
   }
 

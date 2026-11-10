@@ -13,6 +13,13 @@ export class ConversationReadEvent extends DomainEvent<{
   readerId: string;
 }> {}
 
+/** Someone uploaded a file to a conversation; it is not attached to a message until one of them sends it. */
+export class AttachmentUploadedEvent extends DomainEvent<{
+  conversationId: string;
+  attachmentId: string;
+  uploaderId: string;
+}> {}
+
 /** Someone wrote a message in a conversation. */
 export class MessageSentEvent extends DomainEvent<{
   conversationId: string;

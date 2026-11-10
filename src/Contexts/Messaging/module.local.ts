@@ -7,12 +7,16 @@ import { SendMessageCommandEvent } from '@Contexts/Messaging/Application/Command
 import { SendMessageCommandHandler } from '@Contexts/Messaging/Application/Commands/SendMessage/SendMessageCommandHandler';
 import { StartConversationCommandEvent } from '@Contexts/Messaging/Application/Commands/StartConversation/StartConversationCommandEvent';
 import { StartConversationCommandHandler } from '@Contexts/Messaging/Application/Commands/StartConversation/StartConversationCommandHandler';
+import { UploadAttachmentCommandEvent } from '@Contexts/Messaging/Application/Commands/UploadAttachment/UploadAttachmentCommandEvent';
+import { UploadAttachmentCommandHandler } from '@Contexts/Messaging/Application/Commands/UploadAttachment/UploadAttachmentCommandHandler';
 import { IListingHosts } from '@Contexts/Messaging/Application/Ports/IListingHosts';
 import { IPaidBookings } from '@Contexts/Messaging/Application/Ports/IPaidBookings';
 import { ITravellerBookings } from '@Contexts/Messaging/Application/Ports/ITravellerBookings';
+import { GetAttachmentQueryHandler } from '@Contexts/Messaging/Application/Queries/GetAttachment/GetAttachmentQueryHandler';
 import { GetConversationQueryHandler } from '@Contexts/Messaging/Application/Queries/GetConversation/GetConversationQueryHandler';
 import { GetMyConversationsQueryHandler } from '@Contexts/Messaging/Application/Queries/GetMyConversations/GetMyConversationsQueryHandler';
 import { GetUnreadMessagesQueryHandler } from '@Contexts/Messaging/Application/Queries/GetUnreadMessages/GetUnreadMessagesQueryHandler';
+import { PostgresAttachmentFiles } from '@Contexts/Messaging/Infrastructure/PostgresAttachmentFiles';
 import { PostgresConversationQueries } from '@Contexts/Messaging/Infrastructure/PostgresConversationQueries';
 import { PostgresConversations } from '@Contexts/Messaging/Infrastructure/PostgresConversations';
 
@@ -29,6 +33,7 @@ export function messagingWiring(
 ): Module {
   const conversations = new PostgresConversations(database);
   const queries = new PostgresConversationQueries(database);
+  const files = new PostgresAttachmentFiles(database);
 
   return new Module({
     name: 'Messaging',
@@ -42,11 +47,16 @@ export function messagingWiring(
         event: MarkConversationReadCommandEvent,
         handlers: [new MarkConversationReadCommandHandler(conversations, listings)],
       },
+      {
+        event: UploadAttachmentCommandEvent,
+        handlers: [new UploadAttachmentCommandHandler(conversations, listings, files)],
+      },
     ],
     queries: [
       new GetConversationQueryHandler(queries, listings, paid),
       new GetMyConversationsQueryHandler(queries, listings),
       new GetUnreadMessagesQueryHandler(queries, listings),
+      new GetAttachmentQueryHandler(queries, listings, files),
     ],
   });
 }

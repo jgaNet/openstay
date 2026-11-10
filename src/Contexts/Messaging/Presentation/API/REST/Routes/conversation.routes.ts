@@ -2,6 +2,7 @@ import { FastifyInstance } from 'fastify';
 
 import { Module } from '@Architecture/Application';
 
+import { AttachmentFile } from '@Contexts/Messaging/Domain/Conversation/AttachmentFile';
 import { FastifyConversationController } from '@Contexts/Messaging/Presentation/API/REST/Controllers/FastifyConversationController';
 import {
   ActionResSchema,
@@ -10,6 +11,8 @@ import {
   SendMessageBodySchema,
   StartConversationBodySchema,
   UnreadMessagesResSchema,
+  UploadAttachmentQuerySchema,
+  UploadAttachmentResSchema,
 } from '@Contexts/Messaging/Presentation/API/REST/Routes/conversation.routes.schema';
 
 /** Mounted at the root: the conversations, each route writes its full path (ADR 16, ADR 54). */
@@ -55,6 +58,28 @@ export const conversationRoutes = function (
     { schema: { tags: ['conversations'], response: GetConversationResSchema } },
     controller.get.bind(controller),
   );
+
+  // An upload's body is the file itself. The parser is scoped to this plugin, as the webhook's is; the file is kept as bytes, and its
+  // size is limited to the largest file the domain accepts, so a larger body is answered 413 before it is read.
+  fastify.addContentTypeParser('application/octet-stream', { parseAs: 'buffer' }, (_request, body, next) => {
+    next(null, body);
+  });
+
+  fastify.post(
+    '/conversations/:id/attachments',
+    {
+      bodyLimit: AttachmentFile.MAX_BYTES,
+      schema: {
+        tags: ['conversations'],
+        querystring: UploadAttachmentQuerySchema,
+        response: UploadAttachmentResSchema,
+      },
+    },
+    controller.upload.bind(controller),
+  );
+
+  // A file's bytes, not JSON: no response schema, and its refusals are the same JSON as the other reads.
+  fastify.get('/attachments/:id', controller.attachment.bind(controller));
 
   done();
 };

@@ -1,8 +1,20 @@
 import { AggregateRoot, Id, IResult, NotFoundException, Result } from '@Architecture/Domain';
 
 import { MessageText } from './MessageText';
-import { CannotWriteToYourOwnListing, NotYourBooking, ViewersDoNotWrite } from './ConversationExceptions';
-import { ConversationReadEvent, ConversationStartedEvent, MessageSentEvent } from './ConversationEvents';
+import { AttachmentFile, AttachmentType } from './AttachmentFile';
+import {
+  AttachmentAlreadyAttached,
+  CannotWriteToYourOwnListing,
+  NotYourAttachment,
+  NotYourBooking,
+  ViewersDoNotWrite,
+} from './ConversationExceptions';
+import {
+  AttachmentUploadedEvent,
+  ConversationReadEvent,
+  ConversationStartedEvent,
+  MessageSentEvent,
+} from './ConversationEvents';
 
 /**
  * Who someone is to a conversation, as Listings states it for the listing it is about when the command runs: the listing's host,
@@ -28,6 +40,16 @@ export interface ReadSnapshot {
   messageId: string;
 }
 
+/** An upload to the conversation, and the message it is attached to once one of its parties sends it. */
+export interface AttachmentSnapshot {
+  id: string;
+  uploaderId: string;
+  name: string;
+  type: string;
+  size: number;
+  messageId: string | null;
+}
+
 export interface ConversationSnapshot {
   id: string;
   listingId: string;
@@ -35,10 +57,29 @@ export interface ConversationSnapshot {
   bookingId: string | null;
   messages: MessageSnapshot[];
   reads: ReadSnapshot[];
+  /** The uploads of the conversation; none when the snapshot predates them. */
+  attachments?: AttachmentSnapshot[];
   version: number;
 }
 
+/** What an upload answers: its id, its name, its type read from its bytes, and its size in bytes. */
+export interface UploadedAttachment {
+  id: string;
+  name: string;
+  type: AttachmentType;
+  size: number;
+}
+
 type Message = { id: Id; senderId: Id; text: MessageText; sentAt: Date };
+
+type Attachment = {
+  id: string;
+  uploaderId: string;
+  name: string;
+  type: AttachmentType;
+  size: number;
+  messageId: string | null;
+};
 
 /**
  * A conversation between a traveller and the host side of a listing: one per traveller and listing, about one of the
@@ -52,6 +93,8 @@ export class Conversation extends AggregateRoot {
   readonly #messages: Message[];
   /** Each reader's last read position, by reader id: the id of the last message they marked read through. */
   readonly #reads: Map<string, string>;
+  /** The uploads of the conversation, in the order they were made; each is attached to one message at most. */
+  readonly #attachments: Attachment[];
 
   private constructor(
     id: Id,
@@ -60,6 +103,7 @@ export class Conversation extends AggregateRoot {
     bookingId: string | null,
     messages: Message[],
     reads: Map<string, string>,
+    attachments: Attachment[],
     version: number,
   ) {
     super(id, version);
@@ -68,6 +112,7 @@ export class Conversation extends AggregateRoot {
     this.#bookingId = bookingId;
     this.#messages = messages;
     this.#reads = reads;
+    this.#attachments = attachments;
   }
 
   /**
@@ -87,7 +132,16 @@ export class Conversation extends AggregateRoot {
     const bookingId = input.bookingId ?? null;
     if (bookingId !== null && !input.bookings.includes(bookingId)) return Result.fail(new NotYourBooking());
 
-    const conversation = new Conversation(Id.generate(), input.listingId, input.traveller, bookingId, [], new Map(), 0);
+    const conversation = new Conversation(
+      Id.generate(),
+      input.listingId,
+      input.traveller,
+      bookingId,
+      [],
+      new Map(),
+      [],
+      0,
+    );
     conversation.record(
       ConversationStartedEvent.set({
         conversationId: conversation._id.value,
@@ -113,6 +167,12 @@ export class Conversation extends AggregateRoot {
       if (text.isFailure()) throw new Error(`Conversation ${snapshot.id} holds an invalid message ${each.id}`);
       return { id: new Id(each.id), senderId: new Id(each.senderId), text: text.data, sentAt: new Date(each.sentAt) };
     });
+    const attachments = (snapshot.attachments ?? []).map(each => {
+      if (!AttachmentFile.isType(each.type)) {
+        throw new Error(`Conversation ${snapshot.id} holds an upload ${each.id} of an unknown type`);
+      }
+      return { ...each, type: each.type };
+    });
     return new Conversation(
       new Id(snapshot.id),
       snapshot.listingId,
@@ -120,6 +180,7 @@ export class Conversation extends AggregateRoot {
       snapshot.bookingId,
       messages,
       new Map(snapshot.reads.map(each => [each.readerId, each.messageId])),
+      attachments,
       snapshot.version,
     );
   }
@@ -149,6 +210,7 @@ export class Conversation extends AggregateRoot {
         sentAt: each.sentAt.toISOString(),
       })),
       reads: [...this.#reads].map(([readerId, messageId]) => ({ readerId, messageId })),
+      attachments: this.#attachments.map(each => ({ ...each })),
       version: this.version,
     };
   }
@@ -158,12 +220,24 @@ export class Conversation extends AggregateRoot {
     return this.#writes(access) || access.viewsOrganisation;
   }
 
-  /** The traveller, the listing's host or a manager of its organisation writes a message; a viewer is refused, and so is anyone else (who reads nothing). */
-  send(access: ConversationAccess, text: MessageText, sentAt: Date = new Date()): IResult<undefined> {
+  /**
+   * The traveller, the listing's host or a manager of its organisation writes a message; a viewer is refused, and so is anyone else (who
+   * reads nothing). `attachmentIds` are uploads of the sender to this conversation, not attached yet: each is attached to the message once.
+   */
+  send(
+    access: ConversationAccess,
+    text: MessageText,
+    sentAt: Date = new Date(),
+    attachmentIds: string[] = [],
+  ): IResult<undefined> {
     if (!this.#writes(access)) {
       return Result.fail(access.viewsOrganisation ? new ViewersDoNotWrite() : new ConversationNotVisible());
     }
+    const attached = this.#unattached(attachmentIds, access.by);
+    if (attached.isFailure()) return Result.fail(attached.error);
+
     const message = this.#append(access.by, text, sentAt);
+    for (const each of attached.data) each.messageId = message.id.value;
     this.record(
       MessageSentEvent.set({
         conversationId: this._id.value,
@@ -172,6 +246,36 @@ export class Conversation extends AggregateRoot {
       }),
     );
     return Result.ok();
+  }
+
+  /**
+   * Someone who writes in the conversation uploads a file to it: the name and the bytes are checked here, and the type is read from
+   * the bytes. The file is attached to no message until its uploader sends one with it.
+   */
+  upload(access: ConversationAccess, input: { name: unknown; bytes: Uint8Array }): IResult<UploadedAttachment> {
+    if (!this.#writes(access)) {
+      return Result.fail(access.viewsOrganisation ? new ViewersDoNotWrite() : new ConversationNotVisible());
+    }
+    const file = AttachmentFile.create(input.name, input.bytes);
+    if (file.isFailure()) return Result.fail(file.error);
+
+    const attachment: Attachment = {
+      id: Id.generate().value,
+      uploaderId: access.by.value,
+      name: file.data.name,
+      type: file.data.type,
+      size: file.data.size,
+      messageId: null,
+    };
+    this.#attachments.push(attachment);
+    this.record(
+      AttachmentUploadedEvent.set({
+        conversationId: this._id.value,
+        attachmentId: attachment.id,
+        uploaderId: access.by.value,
+      }),
+    );
+    return Result.ok({ id: attachment.id, name: attachment.name, type: attachment.type, size: attachment.size });
   }
 
   /**
@@ -197,6 +301,21 @@ export class Conversation extends AggregateRoot {
   /** Whether the person writes in it: the traveller, the host, a manager of the organisation. */
   #writes(access: ConversationAccess): boolean {
     return access.by.equals(this.#travellerId) || access.by.value === access.hostId || access.managesOrganisation;
+  }
+
+  /** The uploads named: each the sender's own, and not attached to a message yet. An upload is attached once, so a repeated id is refused too. */
+  #unattached(ids: string[], sender: Id): IResult<Attachment[]> {
+    const named = new Set<string>();
+    const found: Attachment[] = [];
+    for (const id of ids) {
+      if (named.has(id)) return Result.fail(new AttachmentAlreadyAttached());
+      named.add(id);
+      const attachment = this.#attachments.find(each => each.id === id);
+      if (!attachment || attachment.uploaderId !== sender.value) return Result.fail(new NotYourAttachment());
+      if (attachment.messageId !== null) return Result.fail(new AttachmentAlreadyAttached());
+      found.push(attachment);
+    }
+    return Result.ok(found);
   }
 
   #append(sender: Id, text: MessageText, sentAt: Date): Message {
