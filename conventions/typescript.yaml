@@ -58,6 +58,15 @@ checks:
   - yarn typecheck
   - yarn test:units
   - yarn test:e2e
+# Each relationship between two contexts a change crosses asks for an end-to-end test changed with it, named for
+# the pair (`describe('Booking → Payments', …)`): it makes the thing upstream through the API, keeps the id that very
+# request answered, and finds the thing downstream through the API by that id (ADR 33 of the clean-ddd reference). A
+# test that adds a case is also run at the base with `run` ({files}: the tests, from this directory), and must fail
+# there (ADR 34). A relationship is crossed where the change touches one of its contracts, not wherever a changed file
+# names one (ADR 35).
+relationship_tests:
+  suffix: .e2e.spec.ts
+  run: yarn -s test --runTestsByPath {files}
 modes:
   feature:
     protected:
