@@ -544,6 +544,10 @@ const SCHEMA = `
     closed_at TEXT,
     UNIQUE (message_id, reporter_id)
   );
+  -- How an administrator closed a message report (request 64): dismissed or upheld, with the note they wrote, and who closed it.
+  ALTER TABLE message_reports ADD COLUMN IF NOT EXISTS outcome TEXT CHECK (outcome IN ('dismissed', 'upheld'));
+  ALTER TABLE message_reports ADD COLUMN IF NOT EXISTS note TEXT;
+  ALTER TABLE message_reports ADD COLUMN IF NOT EXISTS closed_by TEXT REFERENCES accounts(id);
 
   -- The review a traveller writes of a stay that took place: one per booking, never changed. It is published, and read by everyone
   -- who sees its listing, from the day its window closes (see \`Reviews\`); until then only its author reads it.
@@ -594,6 +598,10 @@ const SCHEMA = `
   ALTER TABLE reports ADD COLUMN IF NOT EXISTS details TEXT;
   ALTER TABLE reports DROP CONSTRAINT IF EXISTS reports_kind_target_id_reporter_id_key;
   CREATE UNIQUE INDEX IF NOT EXISTS reports_open_once ON reports (kind, target_id, reporter_id) WHERE closed_at IS NULL;
+  -- How an administrator closed the report (request 64): dismissed or upheld, the note they wrote, and who closed it.
+  ALTER TABLE reports ADD COLUMN IF NOT EXISTS outcome TEXT CHECK (outcome IN ('dismissed', 'upheld'));
+  ALTER TABLE reports ADD COLUMN IF NOT EXISTS note TEXT;
+  ALTER TABLE reports ADD COLUMN IF NOT EXISTS closed_by TEXT REFERENCES accounts(id);
 
   -- The nights a traveller cannot book: the host has blocked them, a confirmed booking has taken them, or a request
   -- still waiting for the host holds them until its time passes. Each of these functions takes OpenStay's time (the text
