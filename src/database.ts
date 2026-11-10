@@ -481,6 +481,27 @@ const SCHEMA = `
     at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS receipts_by_booking ON receipts (booking_id);
+  -- The conversation a traveller has with the host of a listing: one per traveller and listing. booking_id is the booking the
+  -- conversation is about, NULL until one is named, and it is replaced when another is named.
+  CREATE TABLE IF NOT EXISTS conversations (
+    id TEXT PRIMARY KEY,
+    listing_id TEXT NOT NULL REFERENCES listings(id),
+    traveller_id TEXT NOT NULL REFERENCES accounts(id),
+    booking_id TEXT REFERENCES bookings(id),
+    created_at TEXT NOT NULL,
+    seq BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE,
+    UNIQUE (listing_id, traveller_id)
+  );
+  -- A message of a conversation, in the order it was sent (seq).
+  CREATE TABLE IF NOT EXISTS conversation_messages (
+    id TEXT PRIMARY KEY,
+    conversation_id TEXT NOT NULL REFERENCES conversations(id),
+    sender_id TEXT NOT NULL REFERENCES accounts(id),
+    text TEXT NOT NULL,
+    sent_at TEXT NOT NULL,
+    seq BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
+  );
+  CREATE INDEX IF NOT EXISTS conversation_messages_by_conversation ON conversation_messages (conversation_id, seq);
 
   -- The nights a traveller cannot book: the host has blocked them, a confirmed booking has taken them, or a request
   -- still waiting for the host holds them until its time passes.

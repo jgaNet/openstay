@@ -6,6 +6,8 @@ import { accountRoutes } from './accounts/routes';
 import { bookingRoutes } from './bookings/routes';
 import { Bookings, checkBookingRequestTtl, DEFAULT_BOOKING_REQUEST_TTL_SECONDS } from './bookings/bookings';
 import { openDatabase } from './database';
+import { Conversations } from './conversations/conversations';
+import { conversationRoutes } from './conversations/routes';
 import { Favourites } from './favourites/favourites';
 import { favouriteRoutes } from './favourites/routes';
 import { checkHoldTtl, DEFAULT_HOLD_TTL_SECONDS, Holds } from './holds/holds';
@@ -133,6 +135,7 @@ export async function createApplication({
   const bookings = new Bookings(database, listings, quotes, notices, bookingRequestTtlSeconds, paymentTtlSeconds);
   const promotionCodes = new PromotionCodes(database, listings);
   const favourites = new Favourites(database, listings);
+  const conversations = new Conversations(database, listings);
   const holds = new Holds(database, listings, holdTtlSeconds);
   const dashboard = new HostDashboard(database, bookings);
   const statement = new HostStatement(database);
@@ -183,6 +186,7 @@ export async function createApplication({
         afterChange: () => jobs.nudge(),
       });
       await routes.register(favouriteRoutes, { accounts, favourites });
+      await routes.register(conversationRoutes, { accounts, conversations });
       await routes.register(holdRoutes, { accounts, holds });
       await routes.register(hostRoutes, { accounts, listings, dashboard, statement, touristTax, earnings });
       await routes.register(organisationRoutes, { accounts, organisations });
