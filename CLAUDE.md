@@ -24,3 +24,12 @@ Keep the code tested: every behaviour a feature brings has a test. The requests 
 
 A section of this guide may have been written after code that does otherwise. The change that follows it brings that
 code to it: find it, change it and its tests, and run the earlier tests again.
+
+## Time and reads
+
+A read never stores anything: a `GET` answers from what is stored. Each request says when a change that comes with
+time shows, and there are two ways:
+- when it shows as soon as its time has passed, with nobody acting, every read derives it from what is stored (the
+  status, the history, the lists that show it), and stores nothing;
+- when it happens at the next sweep, or when the job runs, the background job stores it on its schedule, and reads
+  show it once it is stored.
