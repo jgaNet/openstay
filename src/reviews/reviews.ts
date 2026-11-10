@@ -47,6 +47,27 @@ function daysAfterCheckOut(checkOut: string, now: number): number {
   return -daysFromToday(dayOf(checkOut) ?? NaN, now);
 }
 
+/** Whether the review window of a stay with this check-out date has closed at `now`: its check-out is more than `REVIEW_WINDOW_DAYS` days before today. */
+export function windowClosed(checkOut: string, now: number): boolean {
+  return daysAfterCheckOut(checkOut, now) > REVIEW_WINDOW_DAYS;
+}
+
+/**
+ * Whether the two reviews of a stay (the traveller's and the host's) are published at `now`: together, once both are written, or
+ * once the window has closed when one is missing, whichever comes first. Read from what is stored, so nothing is stored for it.
+ */
+export async function reviewsPublished(database: Database, booking: { id: string; check_out: string }, now: number) {
+  if (windowClosed(booking.check_out, now)) {
+    return true;
+  }
+  const both = await database
+    .prepare(
+      `SELECT 1 AS found FROM reviews r JOIN guest_reviews g ON g.booking_id = r.booking_id WHERE r.booking_id = ?`,
+    )
+    .get(booking.id);
+  return both !== undefined;
+}
+
 function toReview(row: ReviewRow): Review {
   return {
     id: row.id,
@@ -63,8 +84,9 @@ function toReview(row: ReviewRow): Review {
 /**
  * The reviews travellers write of their stays. A stay that took place (its booking confirmed, its check-out before today) is
  * reviewed once, by its traveller, from the day after its check-out up to `REVIEW_WINDOW_DAYS` after it. The review never
- * changes. It is published from the day its window closes: nothing is stored for that, the reads derive it from the check-out
- * date and the time asked, so a review is read by everyone who sees its listing once it is published, and by its author always.
+ * changes. It is published together with the host's review of the same stay, once both are written, or when its window closes
+ * with one missing, whichever comes first: nothing is stored for that, the reads derive it (see `reviewsPublished`), so a review
+ * is read by everyone who sees its listing once it is published, and by its author always.
  */
 export class Reviews {
   constructor(
@@ -94,7 +116,7 @@ export class Reviews {
       if (!(await this.bookings.tookPlace(row, now))) {
         throw new Refusal(409, 'only a stay that took place can be reviewed');
       }
-      if (daysAfterCheckOut(row.check_out, now) > REVIEW_WINDOW_DAYS) {
+      if (windowClosed(row.check_out, now)) {
         throw new Refusal(409, `a stay is reviewed up to ${REVIEW_WINDOW_DAYS} days after its check-out`);
       }
       await this.database
@@ -128,14 +150,14 @@ export class Reviews {
     if (review === undefined) {
       return null;
     }
-    const published = daysAfterCheckOut(row.check_out, clockNow()) > REVIEW_WINDOW_DAYS;
+    const published = await reviewsPublished(this.database, row, clockNow());
     return review.author_id === viewerId || published ? toReview(review) : null;
   }
 
   /**
    * The published reviews of a listing, the most recently written first. The listing must be visible to `viewerId` (see
-   * `Listings.get`). A review is published once its stay's window has closed: its check-out is more than `REVIEW_WINDOW_DAYS`
-   * days before today.
+   * `Listings.get`). A review is published once the host has written its stay's review too, or once the stay's window has
+   * closed: its check-out is more than `REVIEW_WINDOW_DAYS` days before today.
    */
   async ofListing(listingId: string, viewerId?: string): Promise<Review[]> {
     await this.listings.get(listingId, viewerId);
@@ -144,7 +166,8 @@ export class Reviews {
     const rows = (await this.database
       .prepare(
         `SELECT r.* FROM reviews r JOIN bookings b ON b.id = r.booking_id
-          WHERE b.listing_id = ? AND b.check_out < ?
+          WHERE b.listing_id = ?
+            AND (b.check_out < ? OR EXISTS (SELECT 1 FROM guest_reviews g WHERE g.booking_id = r.booking_id))
           ORDER BY r.created_at DESC, r.seq DESC`,
       )
       .all(listingId, closedBefore)) as unknown as ReviewRow[];
