@@ -4,6 +4,7 @@ import { Module } from '@Architecture/Application';
 
 import { GetBookingReviewsQueryHandler } from '@Contexts/Reviews/Application/Queries/GetBookingReviews/GetBookingReviewsQueryHandler';
 import { GetGuestReviewsQueryHandler } from '@Contexts/Reviews/Application/Queries/GetGuestReviews/GetGuestReviewsQueryHandler';
+import { GetHostRatingQueryHandler } from '@Contexts/Reviews/Application/Queries/GetHostRating/GetHostRatingQueryHandler';
 import { GetListingReviewsQueryHandler } from '@Contexts/Reviews/Application/Queries/GetListingReviews/GetListingReviewsQueryHandler';
 import { ReviewGuestCommandEvent } from '@Contexts/Reviews/Application/Commands/ReviewGuest/ReviewGuestCommandEvent';
 import { ReviewStayCommandEvent } from '@Contexts/Reviews/Application/Commands/ReviewStay/ReviewStayCommandEvent';
@@ -65,6 +66,15 @@ export class FastifyReviewsController {
       .getQuery(GetListingReviewsQueryHandler)
       .handle({ listingId: req.params.id }, req.executionContext);
     if (result.isFailure()) return reply.code(400).send({ message: result.error.message });
+    return result.data;
+  }
+
+  /** A host's rating over every listing they host, for anyone; an id no account has is a 404 (ADR 61). */
+  async hostRating(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    const result = await this.#module
+      .getQuery(GetHostRatingQueryHandler)
+      .handle({ hostId: req.params.id }, req.executionContext);
+    if (result.isFailure()) return reply.code(404).send({ message: result.error.message });
     return result.data;
   }
 

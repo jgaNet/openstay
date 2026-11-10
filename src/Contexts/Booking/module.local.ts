@@ -31,6 +31,7 @@ import { UnblockNightsCommandHandler } from '@Contexts/Booking/Application/Comma
 import { IContactDetails } from '@Contexts/Booking/Application/Ports/IContactDetails';
 import { IHosts } from '@Contexts/Booking/Application/Ports/IHosts';
 import { ICollaborators } from '@Contexts/Booking/Application/Ports/ICollaborators';
+import { IListingRatings } from '@Contexts/Booking/Application/Ports/IListingRatings';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { IStayPrices } from '@Contexts/Booking/Application/Ports/IStayPrices';
 import { ITravellers } from '@Contexts/Booking/Application/Ports/ITravellers';
@@ -76,6 +77,7 @@ import { CalendarsOfListings } from '@Contexts/Booking/Infrastructure/CalendarsO
 import { PostgresListingCalendars } from '@Contexts/Booking/Infrastructure/PostgresListingCalendars';
 import { PostgresQuoteQueries } from '@Contexts/Booking/Infrastructure/PostgresQuoteQueries';
 import { PostgresQuotes } from '@Contexts/Booking/Infrastructure/PostgresQuotes';
+import { Clock } from '@SharedKernel/Application/Clock';
 
 /**
  * The Booking context, wired to the database the application keeps its state in, to the terms of the listings it asks
@@ -110,6 +112,8 @@ export function bookingWiring(
   requestTtlSeconds: number,
   holdTtlSeconds: number,
   paymentTtlSeconds: number,
+  ratings: IListingRatings,
+  clock: Clock,
 ): Module {
   if (!Number.isInteger(quoteTtlSeconds) || quoteTtlSeconds < 1) {
     throw new Error('QUOTE_TTL_SECONDS is a whole number of seconds, 1 or more');
@@ -254,7 +258,7 @@ export function bookingWiring(
       },
     ],
     queries: [
-      new SearchListingsQueryHandler(listingTerms, new CalendarsOfListings(calendars)),
+      new SearchListingsQueryHandler(listingTerms, new CalendarsOfListings(calendars), ratings, clock),
       new GetCalendarQueryHandler(listingTerms, calendars, collaborators),
       new GetQuoteQueryHandler(quoteQueries),
       new GetMyQuotesQueryHandler(quoteQueries),

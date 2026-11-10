@@ -25,9 +25,24 @@ const GuestReviewBodySchema = {
   },
 };
 
+/** A host's rating: `overall` is `null` with no published review, and `count` is 0 then; the shape is all the transport checks. */
+const HostRatingResSchema = {
+  type: 'object',
+  required: ['overall', 'count'],
+  properties: {
+    overall: { type: ['number', 'null'] },
+    count: { type: 'integer' },
+  },
+} as const;
+
+const RefusedSchema = {
+  type: 'object',
+  properties: { message: { type: 'string' } },
+} as const;
+
 /**
  * Mounted at the root, with the full paths: a traveller reviews a stay and the host reviews its guest; anyone reads a booking's
- * reviews and a listing's reviews; any signed-in account reads a traveller's guest reviews (ADR 60).
+ * reviews and a listing's reviews; any signed-in account reads a traveller's guest reviews; anyone reads a host's rating (ADR 60, ADR 61).
  */
 export const reviewRoutes = function (
   fastify: FastifyInstance,
@@ -45,6 +60,11 @@ export const reviewRoutes = function (
   fastify.get('/bookings/:id/reviews', {}, reviews.bookingReviews.bind(reviews));
   fastify.get('/listings/:id/reviews', {}, reviews.listingReviews.bind(reviews));
   fastify.get('/accounts/:id/guest-reviews', {}, reviews.guestReviewsOf.bind(reviews));
+  fastify.get(
+    '/hosts/:id/rating',
+    { schema: { response: { 200: HostRatingResSchema, 404: RefusedSchema } } },
+    reviews.hostRating.bind(reviews),
+  );
 
   done();
 };

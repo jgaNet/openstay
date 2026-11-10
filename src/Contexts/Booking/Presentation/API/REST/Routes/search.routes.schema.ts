@@ -49,6 +49,17 @@ const ListingSchema = {
     cleaningFee: { type: 'number' },
     cancellationPolicy: { type: 'string', enum: ['flexible', 'moderate', 'strict'] },
     status: { type: 'string', enum: ['draft', 'published', 'suspended', 'archived'] },
+    rating: {
+      type: ['object', 'null'],
+      required: ['cleanliness', 'accuracy', 'communication', 'overall', 'count'],
+      properties: {
+        cleanliness: { type: 'number' },
+        accuracy: { type: 'number' },
+        communication: { type: 'number' },
+        overall: { type: 'number' },
+        count: { type: 'integer' },
+      },
+    },
   },
 } as const;
 

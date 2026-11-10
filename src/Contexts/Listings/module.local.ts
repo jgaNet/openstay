@@ -39,6 +39,8 @@ import { MoveListingToOrganisationCommandHandler } from '@Contexts/Listings/Appl
 import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborators';
 import { IHosts } from '@Contexts/Listings/Application/Ports/IHosts';
 import { IListingPricing } from '@Contexts/Listings/Application/Ports/IListingPricing';
+import { IListingRatings } from '@Contexts/Listings/Application/Ports/IListingRatings';
+import { Clock } from '@SharedKernel/Application/Clock';
 import { IListingQueries } from '@Contexts/Listings/Domain/Listing/Ports/IListingQueries';
 import { GetListingQueryHandler } from '@Contexts/Listings/Application/Queries/GetListing/GetListingQueryHandler';
 import { GetMyListingsQueryHandler } from '@Contexts/Listings/Application/Queries/GetMyListings/GetMyListingsQueryHandler';
@@ -51,14 +53,16 @@ import { AccountClosedIntegrationEvent } from '@SharedKernel/Application/Integra
  * The Listings context, wired to the database the application keeps its state in. `hosts` answers whether
  * an account is a host: the composition root gives the adapter over Accounts' read model (ADR 3). `collaborators`
  * answers whether an account owns an organisation, for a move into it (ADR 26). `pricing` answers the discounts and the
- * extra guest fee a listing shows, from Pricing (ADR 45). It returns the module and the read model, which the composition
- * root gives to Booking's search (ADR 4).
+ * extra guest fee a listing shows, from Pricing (ADR 45). `ratings` answers a listing's rating, from Reviews' published reviews as of
+ * `clock`'s day (ADR 61). It returns the module and the read model, which the composition root gives to Booking's search (ADR 4).
  */
 export function listingsWiring(
   database: PostgresDatabase,
   hosts: IHosts,
   collaborators: ICollaborators,
   pricing: IListingPricing,
+  ratings: IListingRatings,
+  clock: Clock,
 ): { module: Module; listingQueries: IListingQueries } {
   const listings = new PostgresListings(database);
   const listingQueries = new PostgresListingQueries(database);
@@ -95,7 +99,7 @@ export function listingsWiring(
       { event: UnfavouriteListingCommandEvent, handlers: [new UnfavouriteListingCommandHandler(favourites)] },
     ],
     queries: [
-      new GetListingQueryHandler(listingQueries, collaborators, pricing),
+      new GetListingQueryHandler(listingQueries, collaborators, pricing, ratings, clock),
       new GetMyListingsQueryHandler(listingQueries, collaborators, pricing),
       new GetMyFavouritesQueryHandler(favouriteQueries),
     ],

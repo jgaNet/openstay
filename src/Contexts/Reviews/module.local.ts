@@ -5,10 +5,12 @@ import { Clock } from '@SharedKernel/Application/Clock';
 import { GetBookingReviewsQueryHandler } from '@Contexts/Reviews/Application/Queries/GetBookingReviews/GetBookingReviewsQueryHandler';
 import { GetGuestReviewsQueryHandler } from '@Contexts/Reviews/Application/Queries/GetGuestReviews/GetGuestReviewsQueryHandler';
 import { GetListingReviewsQueryHandler } from '@Contexts/Reviews/Application/Queries/GetListingReviews/GetListingReviewsQueryHandler';
+import { GetHostRatingQueryHandler } from '@Contexts/Reviews/Application/Queries/GetHostRating/GetHostRatingQueryHandler';
 import { ReviewGuestCommandEvent } from '@Contexts/Reviews/Application/Commands/ReviewGuest/ReviewGuestCommandEvent';
 import { ReviewGuestCommandHandler } from '@Contexts/Reviews/Application/Commands/ReviewGuest/ReviewGuestCommandHandler';
 import { ReviewStayCommandEvent } from '@Contexts/Reviews/Application/Commands/ReviewStay/ReviewStayCommandEvent';
 import { ReviewStayCommandHandler } from '@Contexts/Reviews/Application/Commands/ReviewStay/ReviewStayCommandHandler';
+import { IAccounts } from '@Contexts/Reviews/Application/Ports/IAccounts';
 import { IListingHosts } from '@Contexts/Reviews/Application/Ports/IListingHosts';
 import { IStays } from '@Contexts/Reviews/Application/Ports/IStays';
 import { PostgresStayReviewQueries, PostgresStayReviews } from '@Contexts/Reviews/Infrastructure/PostgresStayReviews';
@@ -16,12 +18,14 @@ import { PostgresStayReviewQueries, PostgresStayReviews } from '@Contexts/Review
 /**
  * The Reviews context, wired to the database the application keeps its state in (ADR 59, ADR 60). `stays` answers, from Booking's read
  * model, whether a stay took place and who may read its booking; `listings` answers, from Listings' and Accounts' read models, whose
- * listing it is and who manages its organisation; `clock` is OpenStay's date.
+ * listing it is, who manages its organisation and which listings a host has; `accounts` answers whether an account exists, from
+ * Accounts' read model, for a host's rating (ADR 61); `clock` is OpenStay's date.
  */
 export function reviewsWiring(
   database: PostgresDatabase,
   stays: IStays,
   listings: IListingHosts,
+  accounts: IAccounts,
   clock: Clock,
 ): Module {
   const reviews = new PostgresStayReviews(database);
@@ -43,6 +47,7 @@ export function reviewsWiring(
       new GetBookingReviewsQueryHandler(queries, stays, clock),
       new GetListingReviewsQueryHandler(queries, clock),
       new GetGuestReviewsQueryHandler(queries, clock),
+      new GetHostRatingQueryHandler(queries, listings, accounts, clock),
     ],
   });
 }

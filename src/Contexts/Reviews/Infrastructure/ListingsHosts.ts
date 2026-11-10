@@ -28,4 +28,9 @@ export class ListingsHosts implements IListingHosts {
     }
     return { hostId: listing.hostId, managesOrganisation };
   }
+
+  async listingIdsOf(hostId: string): Promise<string[]> {
+    const listings = await this.listings.findByHost(hostId);
+    return listings.map(listing => listing.id);
+  }
 }

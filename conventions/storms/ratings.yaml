@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: ratings
 intent: A listing and a host show the averages of their published reviews; search shows each listing's.
-done: false
+done: true
 hotSpots:
 - question: Kept or computed?
   decision: Computed by Reviews' read side from the published reviews; Listings and Booking's search ask through ports they

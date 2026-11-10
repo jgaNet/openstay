@@ -1,6 +1,7 @@
 import { ExecutionContext } from '@Architecture/Application';
 
 import { IListingCalendars } from '@Contexts/Booking/Application/Ports/IListingCalendars';
+import { IListingRatings, ListingRatingView } from '@Contexts/Booking/Application/Ports/IListingRatings';
 import { IListingTerms, ListingTerms, SearchPlace } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { SearchFilters, Stay } from '@Contexts/Booking/Domain/Search/Search';
 import { SearchListingsQueryHandler } from './SearchListingsQueryHandler';
@@ -8,6 +9,11 @@ import { SearchListingsQueryHandler } from './SearchListingsQueryHandler';
 const NO_FILTERS: SearchFilters = { maxPrice: null, amenities: [], pets: false };
 
 const context = {} as ExecutionContext;
+
+const clock = () => new Date('2026-06-01T12:00:00Z');
+
+/** Gives no listing a rating: the search's own tests are about the order and the filters, not the ratings. */
+const noRatings: IListingRatings = { findRatings: async () => new Map<string, ListingRatingView>() };
 
 function listing(id: string, overrides: Partial<ListingTerms> = {}): ListingTerms {
   return {
@@ -63,16 +69,21 @@ class FakeCalendars implements IListingCalendars {
 describe('SearchListingsQueryHandler', () => {
   it('asks the port for the city and the guests, defaulting to one guest', async () => {
     const terms = new FakeListingTerms([]);
-    await new SearchListingsQueryHandler(terms, new FakeCalendars()).handle({ city: 'Lisbon' }, context);
+    await new SearchListingsQueryHandler(terms, new FakeCalendars(), noRatings, clock).handle(
+      { city: 'Lisbon' },
+      context,
+    );
     expect(terms.asked).toEqual([{ place: { city: 'Lisbon', area: null }, guests: 1, filters: NO_FILTERS }]);
   });
 
   it('keeps the order the port gives, even when the listings are not in id order', async () => {
     const answer = [listing('c'), listing('a'), listing('b')];
-    const result = await new SearchListingsQueryHandler(new FakeListingTerms(answer), new FakeCalendars()).handle(
-      { city: 'Lisbon' },
-      context,
-    );
+    const result = await new SearchListingsQueryHandler(
+      new FakeListingTerms(answer),
+      new FakeCalendars(),
+      noRatings,
+      clock,
+    ).handle({ city: 'Lisbon' }, context);
     expect(result.isFailure()).toBe(false);
     if (result.isFailure()) return;
     expect(result.data.map(each => each.id)).toEqual(['c', 'a', 'b']);
@@ -81,7 +92,7 @@ describe('SearchListingsQueryHandler', () => {
   it('keeps those whose calendar gives every night of the stay, in the same order', async () => {
     const terms = new FakeListingTerms([listing('x'), listing('y'), listing('z')]);
     const calendars = new FakeCalendars(['y']);
-    const result = await new SearchListingsQueryHandler(terms, calendars).handle(
+    const result = await new SearchListingsQueryHandler(terms, calendars, noRatings, clock).handle(
       { city: 'Lisbon', checkIn: '2027-03-01', checkOut: '2027-03-03', guests: 2 },
       context,
     );
@@ -92,10 +103,12 @@ describe('SearchListingsQueryHandler', () => {
 
   it('asks no calendar when the search gives no stay', async () => {
     const calendars = new FakeCalendars(['x']);
-    const result = await new SearchListingsQueryHandler(new FakeListingTerms([listing('x')]), calendars).handle(
-      { city: 'Lisbon' },
-      context,
-    );
+    const result = await new SearchListingsQueryHandler(
+      new FakeListingTerms([listing('x')]),
+      calendars,
+      noRatings,
+      clock,
+    ).handle({ city: 'Lisbon' }, context);
     if (result.isFailure()) throw new Error('expected a result');
     expect(result.data.map(each => each.id)).toEqual(['x']);
     expect(calendars.asked).toEqual([]);
@@ -103,7 +116,7 @@ describe('SearchListingsQueryHandler', () => {
 
   it('refuses a search that makes no sense as a failed Result, and asks the port nothing', async () => {
     const terms = new FakeListingTerms([listing('x')]);
-    const result = await new SearchListingsQueryHandler(terms, new FakeCalendars()).handle(
+    const result = await new SearchListingsQueryHandler(terms, new FakeCalendars(), noRatings, clock).handle(
       { city: 'Lisbon', checkIn: '2027-03-02', checkOut: '2027-03-02' },
       context,
     );
@@ -114,7 +127,7 @@ describe('SearchListingsQueryHandler', () => {
 
   it('asks the port with the filters, and keeps the order the port gives when it narrows the listings', async () => {
     const terms = new FakeListingTerms([listing('c'), listing('a')]);
-    const result = await new SearchListingsQueryHandler(terms, new FakeCalendars()).handle(
+    const result = await new SearchListingsQueryHandler(terms, new FakeCalendars(), noRatings, clock).handle(
       { city: 'Lisbon', maxPrice: '12000', amenities: 'pool', pets: 'true' },
       context,
     );
@@ -131,12 +144,40 @@ describe('SearchListingsQueryHandler', () => {
 
   it('refuses a filter that makes no sense as a failed Result, and asks the port nothing', async () => {
     const terms = new FakeListingTerms([listing('x')]);
-    const result = await new SearchListingsQueryHandler(terms, new FakeCalendars()).handle(
+    const result = await new SearchListingsQueryHandler(terms, new FakeCalendars(), noRatings, clock).handle(
       { city: 'Lisbon', amenities: 'jacuzzi' },
       context,
     );
     expect(result.isFailure()).toBe(true);
     if (result.isFailure()) expect(result.error.type).toBe('UnknownFilterAmenity');
     expect(terms.asked).toEqual([]);
+  });
+});
+
+describe('SearchListingsQueryHandler ratings', () => {
+  it('shows each listing it finds with its rating as of the day, and keeps the order the port states', async () => {
+    const terms = new FakeListingTerms([listing('b'), listing('a'), listing('c')]);
+    const asked: { ids: string[]; today: string }[] = [];
+    const ratings: IListingRatings = {
+      findRatings: async (listingIds, today) => {
+        asked.push({ ids: listingIds, today });
+        return new Map<string, ListingRatingView>([
+          ['a', { cleanliness: 4.3, accuracy: 4, communication: 5, overall: 4.4, count: 2 }],
+        ]);
+      },
+    };
+
+    const result = await new SearchListingsQueryHandler(terms, new FakeCalendars(), ratings, clock).handle(
+      { city: 'Lisbon' },
+      context,
+    );
+
+    expect(asked).toEqual([{ ids: ['b', 'a', 'c'], today: '2026-06-01' }]);
+    expect(result.isFailure()).toBe(false);
+    expect(result.data?.map(found => [found.id, found.rating])).toEqual([
+      ['b', null],
+      ['a', { cleanliness: 4.3, accuracy: 4, communication: 5, overall: 4.4, count: 2 }],
+      ['c', null],
+    ]);
   });
 });

@@ -205,8 +205,25 @@ export const ActionResSchema = {
   401: RefusedSchema,
 } as const;
 
+/** A listing's rating: each criterion's average and the overall, to one decimal, and the count of its published reviews; `null` with none. */
+const RatingSchema = {
+  type: ['object', 'null'],
+  required: ['cleanliness', 'accuracy', 'communication', 'overall', 'count'],
+  properties: {
+    cleanliness: { type: 'number' },
+    accuracy: { type: 'number' },
+    communication: { type: 'number' },
+    overall: { type: 'number' },
+    count: { type: 'integer' },
+  },
+} as const;
+
 export const GetListingResSchema = {
-  200: ListingSchema,
+  200: {
+    type: 'object',
+    required: [...Object.keys(ListingProperties), 'rating'],
+    properties: { ...ListingProperties, rating: RatingSchema },
+  },
   403: RefusedSchema,
   404: RefusedSchema,
 } as const;

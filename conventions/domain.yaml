@@ -248,6 +248,8 @@ contexts:
         meaning: the days from the day after a stay's check-out up to 14 days after it; both reviews are written in it, and the window's close publishes what is written.
       - term: Published
         meaning: a stay's two reviews, published together; until then each is read by its author only, on the booking. A traveller's published guest reviews are read by any signed-in account.
+      - term: Rating
+        meaning: the averages of the published stay reviews of a listing (cleanliness, accuracy, communication, and their overall), rounded half up to one decimal, with how many; a listing with none has no rating, and a host's rating averages all the reviews of all their listings (ADR 61).
 relationships:
   - upstream: Booking
     downstream: Reviews
@@ -469,3 +471,19 @@ relationships:
       What an account is to the organisation a listing is in (its owner, a manager who writes for the host, a viewer who only
       reads) is Accounts' fact: the adapter that answers Messaging's IListingHosts reads it from Accounts' read model, as
       Pricing's does (ADR 45, ADR 54).
+  - upstream: Reviews
+    downstream: Listings
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      A listing shows its rating: the averages of the published traveller's reviews of its stays. That rating is Reviews' fact, computed
+      by its read side; Listings asks for it in its own words, through the port IListingRatings it owns, answered from Reviews' read model,
+      so it keeps no copy of the reviews (ADR 61, the ListingRatings contract).
+  - upstream: Reviews
+    downstream: Booking
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      A search shows each listing it finds with its rating, as of the day of the search. Booking asks Reviews for it in its own words,
+      through the port IListingRatings it owns, answered from Reviews' read model; the search's order is Booking's and does not change
+      (ADR 61, the ListingRatings contract).

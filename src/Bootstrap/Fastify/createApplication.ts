@@ -14,6 +14,10 @@ import { AccountsAdministrators as ModerationAccountsAdministrators } from '@Con
 import { moderationWiring } from '@Contexts/Moderation/module.local';
 import { reviewsWiring } from '@Contexts/Reviews/module.local';
 import { ListingsHosts as ReviewsListingHosts } from '@Contexts/Reviews/Infrastructure/ListingsHosts';
+import { AccountExists as ReviewsAccountExists } from '@Contexts/Reviews/Infrastructure/AccountExists';
+import { PostgresStayReviewQueries } from '@Contexts/Reviews/Infrastructure/PostgresStayReviews';
+import { RatingsOfListings as ListingsRatings } from '@Contexts/Listings/Infrastructure/RatingsOfListings';
+import { RatingsOfListings as BookingRatings } from '@Contexts/Booking/Infrastructure/RatingsOfListings';
 import { reviewRoutes } from '@Contexts/Reviews/Presentation/API/REST/Routes/reviews.routes';
 import { BookingStayFacts } from '@Contexts/Booking/Infrastructure/BookingStayFacts';
 import { BookingStays } from '@Contexts/Reviews/Infrastructure/BookingStays';
@@ -167,13 +171,19 @@ export async function createApplication({
     new StaysOfAccounts(new PostgresBookingQueries(database)),
     adminEmails,
   );
+  // OpenStay's date is the machine's time plus CLOCK_OFFSET_DAYS days, a whole number, 0 when not set (ADR 59).
+  if (!Number.isInteger(clockOffsetDays)) throw new Error('CLOCK_OFFSET_DAYS is a whole number of days');
+  const clock = openStayClock(clockOffsetDays);
   // Listings shows the discounts and the extra guest fee of a listing from Pricing's read model, which is stateless over the one database (ADR 45).
   const collaborators = new AccountsCollaborators(accounts.organisationQueries);
+  // Listings and Booking show each listing's rating from Reviews' published reviews, read from its read model (ADR 61).
   const listings = listingsWiring(
     database,
     new AccountsHosts(accounts.accountQueries),
     collaborators,
     new PricingOfListings(new PostgresListingPriceQueries(database)),
+    new ListingsRatings(new PostgresStayReviewQueries(database)),
+    clock,
   );
   // Pricing is declared after Listings: its copy of the prices reads the listings' tables (ADR 45). It asks Listings whose listing it
   // is, and Accounts who manages the organisation it is in, over their read models.
@@ -202,6 +212,9 @@ export async function createApplication({
     requestTtlSeconds,
     holdTtlSeconds,
     paymentTtlSeconds,
+    // A search shows each listing's rating from Reviews' read model (ADR 61).
+    new BookingRatings(new PostgresStayReviewQueries(database)),
+    clock,
   );
   // Payments believes the provider, and asks Accounts whether the caller is a host (docs/adr/0031). Without a provider URL
   // it is wired all the same: what needs the provider is refused, and the rest runs as before.
@@ -217,9 +230,6 @@ export async function createApplication({
   );
   // Moderation keeps the reports for the administrators, whom Accounts decides from ADMIN_EMAILS (ADR 58).
   const moderation = moderationWiring(database, new ModerationAccountsAdministrators(accounts.accountQueries));
-  // OpenStay's date is the machine's time plus CLOCK_OFFSET_DAYS days, a whole number, 0 when not set (ADR 59).
-  if (!Number.isInteger(clockOffsetDays)) throw new Error('CLOCK_OFFSET_DAYS is a whole number of days');
-  const clock = openStayClock(clockOffsetDays);
   // Reviews asks Booking whether a stay took place and who may read its booking, through Booking's own read models (ADR 59).
   // Reviews asks Listings whose listing a stay is and who manages its organisation, over their read models, for the host's review (ADR 60).
   const reviews = reviewsWiring(
@@ -233,6 +243,8 @@ export async function createApplication({
       ),
     ),
     new ReviewsListingHosts(listings.listingQueries, accounts.organisationQueries),
+    // A host's rating answers 404 for an id no account has, which Accounts' read model says (ADR 61).
+    new ReviewsAccountExists(accounts.accountQueries),
     clock,
   );
   // A conversation's notices are at most one per `messageNoticeWindowSeconds` (feature 55, ADR 57): a whole number of seconds, 1 or more.

@@ -8,4 +8,6 @@ export interface IStayReviewQueries {
   findByListing(listingId: string): Promise<StayReviewsReadModel[]>;
   /** The stays of the traveller whose guest review was written, the most recently written first. */
   findByTraveller(travellerId: string): Promise<StayReviewsReadModel[]>;
+  /** The stays of any of the listings whose traveller wrote a review, in no order the rating depends on; none when no listing is given. */
+  findByListings(listingIds: string[]): Promise<StayReviewsReadModel[]>;
 }

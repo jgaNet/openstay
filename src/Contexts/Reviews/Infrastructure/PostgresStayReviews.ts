@@ -189,6 +189,16 @@ export class PostgresStayReviewQueries implements IStayReviewQueries {
     return rows.map(toReadModel);
   }
 
+  async findByListings(listingIds: string[]): Promise<StayReviewsReadModel[]> {
+    if (listingIds.length === 0) return [];
+    const marks = listingIds.map(() => '?').join(', ');
+    const rows = await this.database.all<ReviewRow>(
+      `SELECT * FROM stay_reviews WHERE listing_id IN (${marks}) AND traveller_review_id IS NOT NULL`,
+      ...listingIds,
+    );
+    return rows.map(toReadModel);
+  }
+
   async findByTraveller(travellerId: string): Promise<StayReviewsReadModel[]> {
     const rows = await this.database.all<ReviewRow>(
       `SELECT * FROM stay_reviews WHERE traveller_id = ? AND guest_review_id IS NOT NULL

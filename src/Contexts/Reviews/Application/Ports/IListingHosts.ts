@@ -13,4 +13,6 @@ export interface ListingFacts {
 export interface IListingHosts {
   /** The listing as Listings states it for the account, or `null` when there is no listing with that id. */
   findListing(listingId: string, accountId: string): Promise<ListingFacts | null>;
+  /** The ids of every listing the host hosts, in every state (ADR 61); none when the host hosts none. */
+  listingIdsOf(hostId: string): Promise<string[]>;
 }

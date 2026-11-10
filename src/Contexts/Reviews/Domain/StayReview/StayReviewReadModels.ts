@@ -45,6 +45,12 @@ export interface ReviewView {
   createdAt: string;
 }
 
+/** A host's rating as the API shows it: the overall of all their listings' published reviews, `null` with none, and their count. */
+export interface HostRatingView {
+  overall: number | null;
+  count: number;
+}
+
 /** The guest review as the API shows it. */
 export interface GuestReviewView {
   id: string;

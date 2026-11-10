@@ -119,11 +119,12 @@ describe('GET /listings', () => {
         'hostId',
         'id',
         'nightlyPrice',
+        'rating',
         'status',
         'title',
       ].sort(),
     );
-    expect(found[0]).toMatchObject({ city: 'Lisbon', status: 'published', nightlyPrice: 9000 });
+    expect(found[0]).toMatchObject({ city: 'Lisbon', status: 'published', nightlyPrice: 9000, rating: null });
   });
 
   it('keeps the listings that take the guests, one guest when none is given', async () => {
