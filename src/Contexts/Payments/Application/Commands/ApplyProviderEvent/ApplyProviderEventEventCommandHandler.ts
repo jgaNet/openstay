@@ -14,6 +14,9 @@ import { ApplyProviderEventEventCommandEvent } from './ApplyProviderEventEventCo
  * applies it, so a failure leaves nothing applied and the provider sends the event again (docs/adr/0031, ADR 29).
  */
 export class ApplyProviderEventEventCommandHandler extends CommandHandler<ApplyProviderEventEventCommandEvent> {
+  /** The provider's webhook reaches it, and nobody signs in there; the signature is checked first (docs/adr/0053). */
+  static readonly anonymous = true;
+
   constructor(
     private readonly accounts: IPayoutAccountRepository,
     private readonly events: IProviderEvents,

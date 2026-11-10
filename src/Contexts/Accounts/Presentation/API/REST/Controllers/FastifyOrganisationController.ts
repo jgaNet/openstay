@@ -17,13 +17,7 @@ export class FastifyOrganisationController {
 
   /** Accepted at once; the new organisation's id is the operation's result. A caller nobody signed in is a 401. */
   async create(req: FastifyRequest<{ Body: { name: string } }>, reply: FastifyReply) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      CreateOrganisationCommandEvent.set({ name: req.body.name }),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
+    return reply.acceptCommand(CreateOrganisationCommandEvent.set({ name: req.body.name }));
   }
 
   /** Accepted at once: the owner brings the account with the email in as a manager or a viewer, or changes its role. */
@@ -31,24 +25,16 @@ export class FastifyOrganisationController {
     req: FastifyRequest<{ Params: { id: string }; Body: { email: string; role: string } }>,
     reply: FastifyReply,
   ) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
+    return reply.acceptCommand(
       AddMemberCommandEvent.set({ organisationId: req.params.id, email: req.body.email, role: req.body.role }),
-      req.executionContext,
     );
-    return reply.code(202).send({ operationId: operation.id });
   }
 
   /** Accepted at once: the owner removes the member, who loses its permission at once. */
   async removeMember(req: FastifyRequest<{ Params: { id: string; accountId: string } }>, reply: FastifyReply) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
+    return reply.acceptCommand(
       RemoveMemberCommandEvent.set({ organisationId: req.params.id, accountId: req.params.accountId }),
-      req.executionContext,
     );
-    return reply.code(202).send({ operationId: operation.id });
   }
 
   /** The organisation, for its owner and its members: anyone else is answered as if it did not exist. */

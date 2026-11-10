@@ -29,13 +29,7 @@ export class FastifyPricingController {
     }>,
     reply: FastifyReply,
   ) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      SetNightlyPricesCommandEvent.set({ listingId: req.params.id, prices: req.body.prices }),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
+    return reply.acceptCommand(SetNightlyPricesCommandEvent.set({ listingId: req.params.id, prices: req.body.prices }));
   }
 
   /** Accepted at once: every listing named takes the season, or none does; a listing the caller does not own is the operation's error. */
@@ -43,13 +37,7 @@ export class FastifyPricingController {
     req: FastifyRequest<{ Params: { id: string }; Body: { from: string; to: string; nightlyPrice: number } }>,
     reply: FastifyReply,
   ) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      SetSeasonalPriceCommandEvent.set({ listingId: req.params.id, ...req.body }),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
+    return reply.acceptCommand(SetSeasonalPriceCommandEvent.set({ listingId: req.params.id, ...req.body }));
   }
 
   /** Accepted at once: every listing named takes the season, or none does; a listing the caller does not own is the operation's error. */
@@ -57,13 +45,7 @@ export class FastifyPricingController {
     req: FastifyRequest<{ Body: { listingIds: string[]; from: string; to: string; nightlyPrice: number } }>,
     reply: FastifyReply,
   ) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      SetSeasonalPriceInListingsCommandEvent.set({ ...req.body }),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
+    return reply.acceptCommand(SetSeasonalPriceInListingsCommandEvent.set({ ...req.body }));
   }
 
   /** Accepted at once: each discount is checked by the domain when the operation runs; a percentage it does not hold is its error. */
@@ -71,13 +53,7 @@ export class FastifyPricingController {
     req: FastifyRequest<{ Params: { id: string }; Body: { weeklyPercent: number; monthlyPercent: number } }>,
     reply: FastifyReply,
   ) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      SetDiscountsCommandEvent.set({ listingId: req.params.id, ...req.body }),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
+    return reply.acceptCommand(SetDiscountsCommandEvent.set({ listingId: req.params.id, ...req.body }));
   }
 
   /** Accepted at once: the range is checked by the domain when the operation runs; a range it does not hold is its error. */
@@ -85,13 +61,7 @@ export class FastifyPricingController {
     req: FastifyRequest<{ Params: { id: string }; Body: { from: string; to: string } }>,
     reply: FastifyReply,
   ) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      ClearSeasonalPricesCommandEvent.set({ listingId: req.params.id, ...req.body }),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
+    return reply.acceptCommand(ClearSeasonalPricesCommandEvent.set({ listingId: req.params.id, ...req.body }));
   }
 
   /** Accepted at once: the guests and the fee are checked by the domain when the operation runs; a value it does not hold is its error. */
@@ -99,13 +69,7 @@ export class FastifyPricingController {
     req: FastifyRequest<{ Params: { id: string }; Body: { fromGuests: number; perGuestPerNight: number } }>,
     reply: FastifyReply,
   ) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      SetExtraGuestFeeCommandEvent.set({ listingId: req.params.id, ...req.body }),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
+    return reply.acceptCommand(SetExtraGuestFeeCommandEvent.set({ listingId: req.params.id, ...req.body }));
   }
 
   /** Accepted at once: the days and the percentage are checked by the domain when the operation runs; a value it does not hold is its error. */
@@ -113,13 +77,7 @@ export class FastifyPricingController {
     req: FastifyRequest<{ Params: { id: string }; Body: { withinDays: number; percent: number } }>,
     reply: FastifyReply,
   ) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      SetLastMinuteDiscountCommandEvent.set({ listingId: req.params.id, ...req.body }),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
+    return reply.acceptCommand(SetLastMinuteDiscountCommandEvent.set({ listingId: req.params.id, ...req.body }));
   }
 
   /** Accepted at once: the name, the percentage and the uses are checked by the domain when the operation runs; the id of the code is its result. */
@@ -127,13 +85,7 @@ export class FastifyPricingController {
     req: FastifyRequest<{ Params: { id: string }; Body: { code: string; percent: number; uses: number } }>,
     reply: FastifyReply,
   ) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      CreatePromotionCodeCommandEvent.set({ listingId: req.params.id, ...req.body }),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
+    return reply.acceptCommand(CreatePromotionCodeCommandEvent.set({ listingId: req.params.id, ...req.body }));
   }
 
   /** The codes of a listing, the host or a manager of its organisation only; anyone else, and a listing that is not there, is a 404. */

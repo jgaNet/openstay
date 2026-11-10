@@ -46,6 +46,9 @@ const PAYMENT_EVENTS = [
  * transaction, numbered after the payment's version check passed (feature 46).
  */
 export class ApplyPaymentEventEventCommandHandler extends CommandHandler<ApplyPaymentEventEventCommandEvent> {
+  /** The provider's webhook reaches it, and nobody signs in there; the signature is checked first (docs/adr/0053). */
+  static readonly anonymous = true;
+
   constructor(
     private readonly payments: IPaymentRepository,
     private readonly events: IProviderEvents,

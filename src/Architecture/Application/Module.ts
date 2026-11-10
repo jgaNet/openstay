@@ -18,9 +18,9 @@
  * Anything else a context exposes (a middleware, a service another context needs) is a
  * named export of the same wiring file, not a slot in the module.
  *
- * From a controller:
+ * From a controller (a command goes through the transport, which says who may reach it: ADR 53):
  * ```typescript
- * context.eventBus.publish(CreateNoteCommandEvent.set(payload), context);                    // command, async
+ * return reply.acceptCommand(CreateNoteCommandEvent.set(payload));                           // command, async
  * await notesModule.getQuery(GetMyNotesQueryHandler).handle(undefined, context); // query, sync
  * ```
  */
@@ -82,6 +82,11 @@ export class Module {
         await eventBus.subscribe(event.name, handler);
       }
     }
+  }
+
+  /** The one handler that decides the command of this name (ARCH-ONE-HANDLER), when this module lists it. */
+  commandHandlerOf(commandName: string): CommandHandler<CommandEvent<unknown>> | undefined {
+    return this.commands.find(command => command.event.name === commandName)?.handlers[0];
   }
 
   /** For the rare command a caller runs synchronously instead of publishing it (see Login). */

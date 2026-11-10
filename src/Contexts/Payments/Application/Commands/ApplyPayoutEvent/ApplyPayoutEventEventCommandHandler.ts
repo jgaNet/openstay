@@ -20,6 +20,9 @@ const PAYOUT_EVENTS = ['payout.paid', 'payout.failed'];
  * changes nothing.
  */
 export class ApplyPayoutEventEventCommandHandler extends CommandHandler<ApplyPayoutEventEventCommandEvent> {
+  /** The provider's webhook reaches it, and nobody signs in there; the signature is checked first (docs/adr/0053). */
+  static readonly anonymous = true;
+
   constructor(
     private readonly payouts: IPayoutRepository,
     private readonly events: IProviderEvents,

@@ -20,26 +20,14 @@ export class FastifyPaymentController {
    * booking is checked by the domain when the operation runs; a caller nobody signed in is a 401.
    */
   async pay(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      PayBookingCommandEvent.set({ bookingId: req.params.id }),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
+    return reply.acceptCommand(PayBookingCommandEvent.set({ bookingId: req.params.id }));
   }
 
   /**
    * Accepted at once. Whether the caller may declare the booking paid is the domain's to decide when the operation runs (ADR 40).
    */
   async declarePaid(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      DeclarePaidDirectlyCommandEvent.set({ bookingId: req.params.id }),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
+    return reply.acceptCommand(DeclarePaidDirectlyCommandEvent.set({ bookingId: req.params.id }));
   }
 
   /**
@@ -50,17 +38,13 @@ export class FastifyPaymentController {
     req: FastifyRequest<{ Params: { id: string }; Body: { amount: number; reason: string } }>,
     reply: FastifyReply,
   ) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
+    return reply.acceptCommand(
       RefundBookingCommandEvent.set({
         bookingId: req.params.id,
         amount: req.body.amount,
         reason: req.body.reason,
       }),
-      req.executionContext,
     );
-    return reply.code(202).send({ operationId: operation.id });
   }
 
   /** The booking's refunds, oldest first, for the traveller, the host and a member of the listing's organisation (ADR 36). */

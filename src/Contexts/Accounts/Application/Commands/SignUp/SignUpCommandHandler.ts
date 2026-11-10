@@ -17,6 +17,9 @@ import { SignUpCommandEvent } from './SignUpCommandEvent';
  * already, which the store answers. The answer is the new account's id.
  */
 export class SignUpCommandHandler extends CommandHandler<SignUpCommandEvent> {
+  /** Anyone may sign up: there is nobody signed in yet (docs/adr/0053). */
+  static readonly anonymous = true;
+
   constructor(
     private readonly accounts: IAccounts,
     private readonly hasher: IPasswordHasher,

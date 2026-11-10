@@ -17,23 +17,11 @@ export class FastifyCalendarController {
 
   /** Accepted at once: a range that makes no sense, or a caller who is not the host, is the operation's error. */
   async block(req: FastifyRequest<{ Params: { id: string }; Body: NightRangeBody }>, reply: FastifyReply) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      BlockNightsCommandEvent.set({ listingId: req.params.id, ...req.body }),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
+    return reply.acceptCommand(BlockNightsCommandEvent.set({ listingId: req.params.id, ...req.body }));
   }
 
   async unblock(req: FastifyRequest<{ Params: { id: string }; Body: NightRangeBody }>, reply: FastifyReply) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      UnblockNightsCommandEvent.set({ listingId: req.params.id, ...req.body }),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
+    return reply.acceptCommand(UnblockNightsCommandEvent.set({ listingId: req.params.id, ...req.body }));
   }
 
   /** A listing the caller may not see answers 404, the same as one that is not there. */

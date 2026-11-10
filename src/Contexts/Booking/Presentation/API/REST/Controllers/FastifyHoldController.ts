@@ -17,21 +17,12 @@ export class FastifyHoldController {
 
   /** Accepted at once; the hold's id is the operation's result. A caller nobody signed in is a 401. */
   async hold(req: FastifyRequest<{ Body: HoldBody }>, reply: FastifyReply) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(HoldNightsCommandEvent.set(req.body), req.executionContext);
-    return reply.code(202).send({ operationId: operation.id });
+    return reply.acceptCommand(HoldNightsCommandEvent.set(req.body));
   }
 
   /** Accepted at once: whether the caller holds it, and whether it still runs, the domain decides when the operation runs. */
   async release(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      ReleaseHoldCommandEvent.set({ holdId: req.params.id }),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
+    return reply.acceptCommand(ReleaseHoldCommandEvent.set({ holdId: req.params.id }));
   }
 
   async myHolds(req: FastifyRequest, reply: FastifyReply) {

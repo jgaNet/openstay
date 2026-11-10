@@ -15,14 +15,8 @@ export class FastifyPayoutAccountController {
   }
 
   /** Accepted at once; the account's id, status and onboarding link are the operation's result. */
-  async open(req: FastifyRequest, reply: FastifyReply) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      OpenPayoutAccountCommandEvent.set({}),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
+  async open(_: FastifyRequest, reply: FastifyReply) {
+    return reply.acceptCommand(OpenPayoutAccountCommandEvent.set({}));
   }
 
   async get(req: FastifyRequest, reply: FastifyReply) {

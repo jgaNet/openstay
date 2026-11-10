@@ -17,10 +17,7 @@ export class FastifyQuoteController {
 
   /** Accepted at once; the quote's id is the operation's result. A caller nobody signed in is a 401. */
   async askForQuote(req: FastifyRequest<{ Body: QuoteBody }>, reply: FastifyReply) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(QuoteStayCommandEvent.set(req.body), req.executionContext);
-    return reply.code(202).send({ operationId: operation.id });
+    return reply.acceptCommand(QuoteStayCommandEvent.set(req.body));
   }
 
   /** The caller's quotes, the most recently given first, each with whether it is still valid; a caller nobody signed in is a 401. */

@@ -10,7 +10,9 @@ class GreetHandler extends CommandHandler<Greet> {
   }
 }
 class Wave extends CommandEvent<undefined> {}
+/** Anyone may wave: the one command of this module a caller nobody signed in may reach (ADR 53). */
 class WaveHandler extends CommandHandler<Wave> {
+  static readonly anonymous = true;
   async execute(): Promise<IResult> {
     return Result.ok();
   }
@@ -63,5 +65,13 @@ describe('Module', () => {
     });
 
     expect(subscribed).toEqual(['Greet', 'Wave']);
+  });
+
+  it("finds the one handler of a command by the command's name, and says whether an anonymous caller may reach it", () => {
+    expect(module.commandHandlerOf(Greet.set({ name: 'Alice' }).name)).toBe(greet);
+    expect(CommandHandler.isAnonymous(greet)).toBe(false);
+    const wave = module.commandHandlerOf('Wave');
+    expect(wave && CommandHandler.isAnonymous(wave)).toBe(true);
+    expect(module.commandHandlerOf('Bow')).toBeUndefined();
   });
 });

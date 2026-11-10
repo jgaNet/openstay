@@ -39,23 +39,11 @@ export class FastifyListingController {
 
   /** Accepted at once; the new listing's id is the operation's result. A caller nobody signed in is a 401. */
   async draft(req: FastifyRequest<{ Body: ListingBody }>, reply: FastifyReply) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      DraftListingCommandEvent.set(req.body),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
+    return reply.acceptCommand(DraftListingCommandEvent.set(req.body));
   }
 
   async describe(req: FastifyRequest<{ Params: { id: string }; Body: ListingBody }>, reply: FastifyReply) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      DescribeListingCommandEvent.set({ ...req.body, listingId: req.params.id }),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
+    return reply.acceptCommand(DescribeListingCommandEvent.set({ ...req.body, listingId: req.params.id }));
   }
 
   /** Accepted at once: the place is checked by the domain when the operation runs; a latitude or a longitude out of range is its error. */
@@ -63,13 +51,7 @@ export class FastifyListingController {
     req: FastifyRequest<{ Params: { id: string }; Body: { latitude: number; longitude: number } }>,
     reply: FastifyReply,
   ) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      LocateListingCommandEvent.set({ listingId: req.params.id, ...req.body }),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
+    return reply.acceptCommand(LocateListingCommandEvent.set({ listingId: req.params.id, ...req.body }));
   }
 
   /** Accepted at once: the shortest and the longest stay, in nights, are checked by the domain when the operation runs. */
@@ -77,13 +59,7 @@ export class FastifyListingController {
     req: FastifyRequest<{ Params: { id: string }; Body: { minNights: number; maxNights: number } }>,
     reply: FastifyReply,
   ) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      SetStayLimitsCommandEvent.set({ listingId: req.params.id, ...req.body }),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
+    return reply.acceptCommand(SetStayLimitsCommandEvent.set({ listingId: req.params.id, ...req.body }));
   }
 
   /** Accepted at once: each day count is checked by the domain when the operation runs; a window it does not hold is its error. */
@@ -91,13 +67,7 @@ export class FastifyListingController {
     req: FastifyRequest<{ Params: { id: string }; Body: { minNoticeDays: number; maxAdvanceDays: number } }>,
     reply: FastifyReply,
   ) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      SetBookingWindowCommandEvent.set({ listingId: req.params.id, ...req.body }),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
+    return reply.acceptCommand(SetBookingWindowCommandEvent.set({ listingId: req.params.id, ...req.body }));
   }
 
   /** Accepted at once: each day is checked by the domain when the operation runs; a list it does not hold is its error. */
@@ -105,13 +75,7 @@ export class FastifyListingController {
     req: FastifyRequest<{ Params: { id: string }; Body: { checkInDays: string[]; checkOutDays: string[] } }>,
     reply: FastifyReply,
   ) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      SetArrivalDaysCommandEvent.set({ listingId: req.params.id, ...req.body }),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
+    return reply.acceptCommand(SetArrivalDaysCommandEvent.set({ listingId: req.params.id, ...req.body }));
   }
 
   /** Accepted at once: the amenities are checked by the domain when the operation runs; a name it does not hold is its error. */
@@ -119,13 +83,9 @@ export class FastifyListingController {
     req: FastifyRequest<{ Params: { id: string }; Body: { amenities: string[] } }>,
     reply: FastifyReply,
   ) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
+    return reply.acceptCommand(
       DeclareAmenitiesCommandEvent.set({ listingId: req.params.id, amenities: req.body.amenities }),
-      req.executionContext,
     );
-    return reply.code(202).send({ operationId: operation.id });
   }
 
   /** Accepted at once: the times and the flags are checked by the domain when the operation runs; a value it does not hold is its error. */
@@ -136,24 +96,12 @@ export class FastifyListingController {
     }>,
     reply: FastifyReply,
   ) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      DeclareHouseRulesCommandEvent.set({ listingId: req.params.id, ...req.body }),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
+    return reply.acceptCommand(DeclareHouseRulesCommandEvent.set({ listingId: req.params.id, ...req.body }));
   }
 
   /** Accepted at once: the mode is checked by the domain when the operation runs; a mode it does not hold is its error. */
   async setBookingMode(req: FastifyRequest<{ Params: { id: string }; Body: { mode: string } }>, reply: FastifyReply) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      SetBookingModeCommandEvent.set({ listingId: req.params.id, mode: req.body.mode }),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
+    return reply.acceptCommand(SetBookingModeCommandEvent.set({ listingId: req.params.id, mode: req.body.mode }));
   }
 
   /** Accepted at once: the tax is checked by the domain when the operation runs, and a caller who is not the host is its error. */
@@ -161,43 +109,19 @@ export class FastifyListingController {
     req: FastifyRequest<{ Params: { id: string }; Body: { perGuestPerNight: number } }>,
     reply: FastifyReply,
   ) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      DeclareTouristTaxCommandEvent.set({ listingId: req.params.id, ...req.body }),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
+    return reply.acceptCommand(DeclareTouristTaxCommandEvent.set({ listingId: req.params.id, ...req.body }));
   }
 
   async publish(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      PublishListingCommandEvent.set({ listingId: req.params.id }),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
+    return reply.acceptCommand(PublishListingCommandEvent.set({ listingId: req.params.id }));
   }
 
   async suspend(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      SuspendListingCommandEvent.set({ listingId: req.params.id }),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
+    return reply.acceptCommand(SuspendListingCommandEvent.set({ listingId: req.params.id }));
   }
 
   async archive(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      ArchiveListingCommandEvent.set({ listingId: req.params.id }),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
+    return reply.acceptCommand(ArchiveListingCommandEvent.set({ listingId: req.params.id }));
   }
 
   /** A listing that is not visible to the caller answers 404, the same as one that is not there. */
@@ -206,13 +130,9 @@ export class FastifyListingController {
     req: FastifyRequest<{ Params: { id: string }; Body: { organisationId: string } }>,
     reply: FastifyReply,
   ) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
+    return reply.acceptCommand(
       MoveListingToOrganisationCommandEvent.set({ listingId: req.params.id, organisationId: req.body.organisationId }),
-      req.executionContext,
     );
-    return reply.code(202).send({ operationId: operation.id });
   }
 
   async get(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
@@ -236,23 +156,11 @@ export class FastifyListingController {
 
   /** Accepted at once: the listing is checked by the domain when the operation runs; one that is not published is its error. */
   async favourite(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      FavouriteListingCommandEvent.set({ listingId: req.params.id }),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
+    return reply.acceptCommand(FavouriteListingCommandEvent.set({ listingId: req.params.id }));
   }
 
   /** Accepted at once: removing a listing that is not saved changes nothing. */
   async unfavourite(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      UnfavouriteListingCommandEvent.set({ listingId: req.params.id }),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
+    return reply.acceptCommand(UnfavouriteListingCommandEvent.set({ listingId: req.params.id }));
   }
 }

@@ -56,6 +56,7 @@ why, what it costs, and when to revisit it.
 | [50](0050-a-host-reads-earnings-by-month-from-the-ledger-and-a-lost-dispute-counts-as-refunded.md) | A host reads their earnings by month from the statement ledger, and a lost dispute counts with the refunds |
 | [51](0051-a-traveller-exports-their-data-and-accounts-assembles-it-through-ports.md) | A traveller exports their data, and Accounts assembles it through ports it owns |
 | [52](0052-a-closed-account-keeps-its-row-without-its-email-and-asks-booking-for-stays-to-come.md) | A closed account keeps its row without its email and password, and Accounts asks Booking for the stays to come |
+| [53](0053-who-reaches-a-command-is-said-once-and-the-transport-refuses-at-once.md) | Who reaches a command is said once, on its handler (`anonymous`), and the transport refuses a missing caller at once with `401`: `acceptCommand` for a command whose outcome is read later, `awaitCommand` for one answered at once |
 
 The decisions behind the building blocks themselves are recorded in the reference:
 https://github.com/jgaNet/clean-ddd/tree/main/docs/adr — copy the shape of one, number it, and link

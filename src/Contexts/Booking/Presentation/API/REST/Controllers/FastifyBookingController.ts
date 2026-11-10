@@ -26,47 +26,25 @@ export class FastifyBookingController {
    * the command as it came: whether it is a key is the domain's to say. A caller nobody signed in is a 401.
    */
   async book(req: FastifyRequest<{ Body: { quoteId: string } }>, reply: FastifyReply) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
     const key = req.headers['idempotency-key'];
-    const operation = req.executionContext.eventBus.publish(
+    return reply.acceptCommand(
       BookStayCommandEvent.set({ quoteId: req.body.quoteId, idempotencyKey: Array.isArray(key) ? key.join(',') : key }),
-      req.executionContext,
     );
-    return reply.code(202).send({ operationId: operation.id });
   }
 
   /** Accepted at once: the host of the listing is checked by the domain when the operation runs. */
   async accept(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      AcceptBookingRequestCommandEvent.set({ bookingId: req.params.id }),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
+    return reply.acceptCommand(AcceptBookingRequestCommandEvent.set({ bookingId: req.params.id }));
   }
 
   /** Accepted at once: the host of the listing is checked by the domain when the operation runs. */
   async decline(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      DeclineBookingRequestCommandEvent.set({ bookingId: req.params.id }),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
+    return reply.acceptCommand(DeclineBookingRequestCommandEvent.set({ bookingId: req.params.id }));
   }
 
   /** Accepted at once: the traveller who made the booking or the host of its listing is checked by the domain when the operation runs. */
   async cancel(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      CancelBookingCommandEvent.set({ bookingId: req.params.id }),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
+    return reply.acceptCommand(CancelBookingCommandEvent.set({ bookingId: req.params.id }));
   }
 
   /** Accepted at once: the traveller who made the booking is checked by the domain, and the new stay is priced and given there. */
@@ -74,17 +52,13 @@ export class FastifyBookingController {
     req: FastifyRequest<{ Params: { id: string }; Body: { checkIn: string; checkOut: string } }>,
     reply: FastifyReply,
   ) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
+    return reply.acceptCommand(
       ChangeBookingDatesCommandEvent.set({
         bookingId: req.params.id,
         checkIn: req.body.checkIn,
         checkOut: req.body.checkOut,
       }),
-      req.executionContext,
     );
-    return reply.code(202).send({ operationId: operation.id });
   }
 
   /** The traveller who made the booking and its listing's host read it; to anyone else it is a 404. */

@@ -20,8 +20,7 @@ export class FastifyAccountController {
     req: FastifyRequest<{ Body: { email: string; password: string; roles: string[] } }>,
     reply: FastifyReply,
   ) {
-    const operation = req.executionContext.eventBus.publish(SignUpCommandEvent.set(req.body), req.executionContext);
-    return reply.code(202).send({ operationId: operation.id });
+    return reply.acceptCommand(SignUpCommandEvent.set(req.body));
   }
 
   async signIn(req: FastifyRequest<{ Body: { email: string; password: string } }>, reply: FastifyReply) {
@@ -42,11 +41,8 @@ export class FastifyAccountController {
   }
 
   /** Accepted at once: the account closes itself, and the outcome is followed at the operation (request 50). */
-  async closeMyAccount(req: FastifyRequest, reply: FastifyReply) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(CloseAccountCommandEvent.set({}), req.executionContext);
-    return reply.code(202).send({ operationId: operation.id });
+  async closeMyAccount(_: FastifyRequest, reply: FastifyReply) {
+    return reply.acceptCommand(CloseAccountCommandEvent.set({}));
   }
 
   async exportMyData(req: FastifyRequest, reply: FastifyReply) {

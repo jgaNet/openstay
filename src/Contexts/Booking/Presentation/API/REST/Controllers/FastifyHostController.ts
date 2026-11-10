@@ -38,13 +38,7 @@ export class FastifyHostController {
 
   /** Accepted at once: every listing named is blocked, or none is; a listing the caller does not host is the operation's error. */
   async blockNights(req: FastifyRequest<{ Body: BlockBody }>, reply: FastifyReply) {
-    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-
-    const operation = req.executionContext.eventBus.publish(
-      BlockNightsInListingsCommandEvent.set({ ...req.body }),
-      req.executionContext,
-    );
-    return reply.code(202).send({ operationId: operation.id });
+    return reply.acceptCommand(BlockNightsInListingsCommandEvent.set({ ...req.body }));
   }
 
   /** An account that is not a host is refused with 403; a range that makes no sense is a 400 that names the rule. */

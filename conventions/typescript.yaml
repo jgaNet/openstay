@@ -216,8 +216,9 @@ checklists:
       - >-
         `<UseCase>CommandHandler.ts`: `requireSignedIn` at the top of `execute()`, load, ask the aggregate or
         the domain service, save (check the `IResult`), `publishDomainEvents`. A command anyone may send (a
-        sign-up) has no `requireSignedIn`; its caller follows it by the operation id it was answered, signed
-        in or not (ADR 27).
+        sign-up) has no `requireSignedIn`, and its handler says `static readonly anonymous = true`: without it,
+        the transport answers a caller nobody signed in `401` at once (docs/adr/0053). Its caller follows it by
+        the operation id it was answered, signed in or not (ADR 27).
       - A `guard()` override only for a rule that needs no caller id, such as administrators only.
       - >-
         Two lines in `Application/Commands/index.ts`, each through the alias
@@ -225,9 +226,12 @@ checklists:
         no barrel in the use-case folder.
       - A spec with at least a happy path and one refusal; through `handle()` when the rule is in `guard()`.
       - >-
-        A route answering `202 { operationId }`, its JSON schema, and the handler registered in
-        `module.local.ts`. A create never answers its new id: the handler returns it, and the client reads it
-        as the operation's `result` at `GET /v1/operations/:id`.
+        A route that asks the transport for the command, never the bus: `return reply.acceptCommand(command)`
+        for a command whose outcome is read later, answered `202 { operationId }`; `return
+        reply.awaitCommand(command, { status, present })` for one the request says is answered at once, which
+        answers its success or a `4xx` named by the rule that refused it (docs/adr/0053). Its JSON schema, and
+        the handler registered in `module.local.ts`. Behind a 202, a create never answers its new id: the
+        handler returns it, and the client reads it as the operation's `result` at `GET /v1/operations/:id`.
       - >-
         An end-to-end case when the flow is user-visible, in
         `Presentation/API/REST/Routes/<things>.routes.e2e.spec.ts` beside the routes: it boots the application
