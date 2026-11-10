@@ -21,7 +21,12 @@ import { Listings } from './listings/listings';
 import { listingRoutes } from './listings/routes';
 import { organisationRoutes } from './organisations/routes';
 import { Organisations } from './organisations/organisations';
-import { checkNotifyUrl, Notices } from './notices/notices';
+import {
+  checkMessageNoticeWindow,
+  checkNotifyUrl,
+  DEFAULT_MESSAGE_NOTICE_WINDOW_SECONDS,
+  Notices,
+} from './notices/notices';
 import { checkQuoteTtl, DEFAULT_QUOTE_TTL_SECONDS, Quotes } from './quotes/quotes';
 import { quoteRoutes } from './quotes/routes';
 import { PromotionCodes } from './quotes/promotion-codes';
@@ -62,8 +67,10 @@ export interface Application {
  * application keeps is stored in the PostgreSQL database at `databaseUrl` (`DATABASE_URL` by default, required). A quote
  * stays valid for `quoteTtlSeconds` (`QUOTE_TTL_SECONDS` by default, 1800). A booking request waits for its host for
  * `bookingRequestTtlSeconds` (`BOOKING_REQUEST_TTL_SECONDS` by default, 86400) before it expires. When `notifyUrl` is
- * given (`NOTIFY_URL` by default), every new booking sends its host a notice to that address until it is accepted.
- * A hold keeps its nights for `holdTtlSeconds` (`HOLD_TTL_SECONDS` by default, 900) unless it is released or used first.
+ * given (`NOTIFY_URL` by default), every new booking sends its host a notice to that address until it is accepted, and every
+ * new message sends the other side of its conversation a notice, at most once per conversation per `messageNoticeWindowSeconds`
+ * (`MESSAGE_NOTICE_WINDOW_SECONDS` by default, 900). A hold keeps its nights for `holdTtlSeconds` (`HOLD_TTL_SECONDS` by
+ * default, 900) unless it is released or used first.
  * The payment provider is at `paymentProviderUrl` (`PAYMENT_PROVIDER_URL`), called with `paymentProviderKey` (`PAYMENT_PROVIDER_KEY`,
  * required with the URL). Its webhooks are checked with `paymentWebhookSecret` (`PAYMENT_WEBHOOK_SECRET`). Without a URL the
  * application starts, and what needs the provider is refused. A confirmed booking is due its payment `paymentTtlSeconds`
@@ -84,6 +91,9 @@ export async function createApplication({
   bookingRequestTtlSeconds = Number(process.env.BOOKING_REQUEST_TTL_SECONDS || DEFAULT_BOOKING_REQUEST_TTL_SECONDS),
   holdTtlSeconds = Number(process.env.HOLD_TTL_SECONDS || DEFAULT_HOLD_TTL_SECONDS),
   notifyUrl = process.env.NOTIFY_URL || undefined,
+  messageNoticeWindowSeconds = Number(
+    process.env.MESSAGE_NOTICE_WINDOW_SECONDS || DEFAULT_MESSAGE_NOTICE_WINDOW_SECONDS,
+  ),
   paymentProviderUrl = process.env.PAYMENT_PROVIDER_URL || undefined,
   paymentProviderKey = process.env.PAYMENT_PROVIDER_KEY || undefined,
   paymentWebhookSecret = process.env.PAYMENT_WEBHOOK_SECRET || undefined,
@@ -98,6 +108,7 @@ export async function createApplication({
   bookingRequestTtlSeconds?: number;
   holdTtlSeconds?: number;
   notifyUrl?: string;
+  messageNoticeWindowSeconds?: number;
   paymentProviderUrl?: string;
   paymentProviderKey?: string;
   paymentWebhookSecret?: string;
@@ -119,6 +130,7 @@ export async function createApplication({
   if (notifyUrl !== undefined) {
     checkNotifyUrl(notifyUrl);
   }
+  checkMessageNoticeWindow(messageNoticeWindowSeconds);
   if (paymentProviderUrl !== undefined) {
     checkPaymentProviderUrl(paymentProviderUrl);
     if (paymentProviderKey === undefined) {
@@ -131,11 +143,11 @@ export async function createApplication({
   const closings = new AccountClosings(database);
   const listings = new Listings(database);
   const quotes = new Quotes(database, listings, quoteTtlSeconds);
-  const notices = new Notices(database, notifyUrl);
+  const notices = new Notices(database, notifyUrl, messageNoticeWindowSeconds);
   const bookings = new Bookings(database, listings, quotes, notices, bookingRequestTtlSeconds, paymentTtlSeconds);
   const promotionCodes = new PromotionCodes(database, listings);
   const favourites = new Favourites(database, listings);
-  const conversations = new Conversations(database, listings);
+  const conversations = new Conversations(database, listings, notices);
   const holds = new Holds(database, listings, holdTtlSeconds);
   const dashboard = new HostDashboard(database, bookings);
   const statement = new HostStatement(database);

@@ -4,12 +4,14 @@ import type { Database } from '../database';
 /** What a notice tells the host: a booking confirmed at once, or a request waiting for the host's decision. */
 export type NoticeKind = 'booking-confirmed' | 'booking-requested';
 
-/** A notice the notification service has not accepted yet: its own id, what it says, and the booking it is about. */
+/** The table that keeps a notice until it is accepted: a booking's notices, or a message's. */
+type NoticeTable = 'notices' | 'message_notices';
+
+/** A notice the notification service has not accepted yet: its own id, the table that keeps it, and the JSON body it is sent with. */
 export interface Notice {
   id: string;
-  kind: NoticeKind;
-  hostId: string;
-  bookingId: string;
+  table: NoticeTable;
+  body: Record<string, string>;
 }
 
 /** The longest the notification service may take to answer one notice, in milliseconds. */
@@ -18,6 +20,8 @@ export const NOTICE_TIMEOUT_MS = 2_000;
 export const FIRST_RESEND_MS = 1_000;
 /** The longest wait between two attempts at one notice, in milliseconds. */
 export const MAX_RESEND_MS = 5_000;
+/** How long after a message notice an account is not told of the conversation's new messages, in seconds, when not set. */
+export const DEFAULT_MESSAGE_NOTICE_WINDOW_SECONDS = 900;
 
 /** Checks the notification service's address (`NOTIFY_URL`): an http or https address. Returns it. */
 export function checkNotifyUrl(url: string): string {
@@ -33,15 +37,36 @@ export function checkNotifyUrl(url: string): string {
   return url;
 }
 
+/** Checks the window of message notices (`MESSAGE_NOTICE_WINDOW_SECONDS`): a whole number of seconds, 0 or more. Returns it. */
+export function checkMessageNoticeWindow(seconds: number): number {
+  if (!Number.isSafeInteger(seconds) || seconds < 0) {
+    throw new Error('MESSAGE_NOTICE_WINDOW_SECONDS is a whole number of seconds, at least 0');
+  }
+  return seconds;
+}
+
+/** The notice of a new booking: the host is told it is confirmed, or that it awaits the host's decision. */
+function bookingNotice(id: string, kind: NoticeKind, hostId: string, bookingId: string): Notice {
+  return { id, table: 'notices', body: { id, kind, hostId, bookingId } };
+}
+
+/** The notice of a new message: the account it is for is told the conversation has a message waiting. */
+function messageNotice(id: string, accountId: string, conversationId: string): Notice {
+  return { id, table: 'message_notices', body: { id, kind: 'message', accountId, conversationId } };
+}
+
 /**
- * Sends the host notices of the bookings the application makes, to the notification service at `url`. Without a `url`
- * nothing is recorded and nothing is sent.
+ * Sends the notices of the application to the notification service at `url`: a host's notice of a booking, and an account's
+ * notice of a message. Without a `url` nothing is recorded and nothing is sent.
  *
- * A notice is written in the same transaction as the booking it is about, so a booking that was recorded has its notice
- * and one that was not has none. It is sent once the transaction has committed, and sent again, with the same id and
- * body, until the service answers with a 2xx: a notice the service accepted is marked in the database and never sent
- * again. The same id lets the service recognise a notice sent twice, after a crash between its acceptance and the mark.
- * Starting the application sends every notice not yet accepted, so a server killed mid-way resumes where it stopped.
+ * A notice is written in the same transaction as the booking or the message it is about, so one recorded has its notice and
+ * one not recorded has none. It is sent once the transaction has committed, and sent again, with the same id and body, until
+ * the service answers with a 2xx: a notice the service accepted is marked in the database and never sent again. The same id
+ * lets the service recognise a notice sent twice, after a crash between its acceptance and the mark. Starting the application
+ * sends every notice not yet accepted, so a server killed mid-way resumes where it stopped.
+ *
+ * An account is sent a message notice for a conversation at most once per `messageWindowSeconds`, counted from the last one sent;
+ * the messages in between are not told later either.
  */
 export class Notices {
   private readonly deliveries = new Map<string, Promise<void>>();
@@ -51,6 +76,7 @@ export class Notices {
   constructor(
     private readonly database: Database,
     private readonly url?: string,
+    private readonly messageWindowSeconds = DEFAULT_MESSAGE_NOTICE_WINDOW_SECONDS,
   ) {}
 
   /**
@@ -61,10 +87,35 @@ export class Notices {
     if (this.url === undefined) {
       return undefined;
     }
-    const notice: Notice = { id: randomUUID(), kind, hostId, bookingId };
+    const notice = bookingNotice(randomUUID(), kind, hostId, bookingId);
     await this.database
       .prepare('INSERT INTO notices (id, booking_id, host_id, kind, created_at) VALUES (?, ?, ?, ?, ?)')
       .run(notice.id, bookingId, hostId, kind, at);
+    return notice;
+  }
+
+  /**
+   * Records the notice of a new message sent at `at` in `conversationId`, to `accountId`. Call it inside the transaction that
+   * writes the message, after the message's lock is taken, so the window is read as it stands. Returns the notice to `deliver`
+   * once that transaction has committed; `undefined` when no service is configured, or when the account was sent a notice for the
+   * conversation within the window before `at`.
+   */
+  async recordMessage(conversationId: string, accountId: string, at: string): Promise<Notice | undefined> {
+    if (this.url === undefined) {
+      return undefined;
+    }
+    const last = (await this.database
+      .prepare(
+        'SELECT created_at FROM message_notices WHERE conversation_id = ? AND account_id = ? ORDER BY created_at DESC LIMIT 1',
+      )
+      .get(conversationId, accountId)) as { created_at: string } | undefined;
+    if (last !== undefined && Date.parse(at) - Date.parse(last.created_at) < this.messageWindowSeconds * 1000) {
+      return undefined;
+    }
+    const notice = messageNotice(randomUUID(), accountId, conversationId);
+    await this.database
+      .prepare('INSERT INTO message_notices (id, conversation_id, account_id, created_at) VALUES (?, ?, ?, ?)')
+      .run(notice.id, conversationId, accountId, at);
     return notice;
   }
 
@@ -78,11 +129,19 @@ export class Notices {
     if (this.url === undefined) {
       return;
     }
-    const pending = (await this.database
+    const bookings = (await this.database
       .prepare('SELECT id, kind, host_id, booking_id FROM notices WHERE accepted_at IS NULL ORDER BY created_at, id')
       .all()) as unknown as { id: string; kind: NoticeKind; host_id: string; booking_id: string }[];
-    for (const row of pending) {
-      await this.start({ id: row.id, kind: row.kind, hostId: row.host_id, bookingId: row.booking_id });
+    for (const row of bookings) {
+      await this.start(bookingNotice(row.id, row.kind, row.host_id, row.booking_id));
+    }
+    const messages = (await this.database
+      .prepare(
+        'SELECT id, account_id, conversation_id FROM message_notices WHERE accepted_at IS NULL ORDER BY created_at, id',
+      )
+      .all()) as unknown as { id: string; account_id: string; conversation_id: string }[];
+    for (const row of messages) {
+      await this.start(messageNotice(row.id, row.account_id, row.conversation_id));
     }
   }
 
@@ -110,7 +169,7 @@ export class Notices {
   private async sendUntilAccepted(notice: Notice, url: string): Promise<void> {
     let refusals = 0;
     while (!this.stopped) {
-      if ((await this.attempt(notice, url)) && (await this.markAccepted(notice.id))) {
+      if ((await this.attempt(notice, url)) && (await this.markAccepted(notice))) {
         return;
       }
       refusals += 1;
@@ -124,7 +183,7 @@ export class Notices {
       const response = await fetch(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ id: notice.id, kind: notice.kind, hostId: notice.hostId, bookingId: notice.bookingId }),
+        body: JSON.stringify(notice.body),
         signal: AbortSignal.any([this.aborts.signal, AbortSignal.timeout(NOTICE_TIMEOUT_MS)]),
       });
       const accepted = response.ok;
@@ -136,9 +195,11 @@ export class Notices {
   }
 
   /** Marks a notice the service accepted. False when the database could not be written: the notice is then sent again. */
-  private async markAccepted(id: string): Promise<boolean> {
+  private async markAccepted(notice: Notice): Promise<boolean> {
     try {
-      await this.database.prepare('UPDATE notices SET accepted_at = ? WHERE id = ?').run(new Date().toISOString(), id);
+      await this.database
+        .prepare(`UPDATE ${notice.table} SET accepted_at = ? WHERE id = ?`)
+        .run(new Date().toISOString(), notice.id);
       return true;
     } catch {
       return false;

@@ -1,9 +1,10 @@
 import { spawn, ChildProcess } from 'node:child_process';
-import { createServer, Server } from 'node:http';
+import { createServer } from 'node:http';
 import { AddressInfo } from 'node:net';
 import { resolve } from 'node:path';
 import { createApplication, Application } from '../app';
 import { openFixture, testDatabase } from '../testing/database';
+import { Service, serviceAnswering } from '../testing/notification-service';
 
 const PASSWORD = 'correct horse';
 const DAY_MS = 86_400_000;
@@ -19,60 +20,6 @@ const DESCRIPTION = {
 interface Account {
   id: string;
   token: string;
-}
-
-interface Notice {
-  id: string;
-  kind: string;
-  hostId: string;
-  bookingId: string;
-}
-
-/** A notice the fake service received, and when it arrived. */
-interface Arrival {
-  at: number;
-  body: Notice;
-  answered: 'accepted' | 'refused' | 'silent';
-}
-
-/**
- * A notification service on this machine. Each notice it receives is answered as `answer` says, given how many notices it
- * has received before: `accept` (204), `refuse` (500), or `silent` (never answered).
- */
-interface Service {
-  url: string;
-  arrivals: Arrival[];
-  close(): Promise<void>;
-}
-
-async function serviceAnswering(answer: (received: number) => 'accept' | 'refuse' | 'silent'): Promise<Service> {
-  const arrivals: Arrival[] = [];
-  const server: Server = createServer((request, response) => {
-    let text = '';
-    request.setEncoding('utf8');
-    request.on('data', chunk => (text += chunk));
-    request.on('end', () => {
-      const outcome = answer(arrivals.length);
-      const answered = outcome === 'accept' ? 'accepted' : outcome === 'refuse' ? 'refused' : 'silent';
-      arrivals.push({ at: Date.now(), body: JSON.parse(text) as Notice, answered });
-      if (outcome === 'silent') {
-        return;
-      }
-      response.statusCode = outcome === 'accept' ? 204 : 500;
-      response.end();
-    });
-  });
-  await new Promise<void>(resolveListening => server.listen(0, '127.0.0.1', resolveListening));
-  const { port } = server.address() as AddressInfo;
-  return {
-    url: `http://127.0.0.1:${port}/notify`,
-    arrivals,
-    close: () =>
-      new Promise<void>(resolveClosed => {
-        server.closeAllConnections();
-        server.close(() => resolveClosed());
-      }),
-  };
 }
 
 let databaseUrl: string;

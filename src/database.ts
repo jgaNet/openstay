@@ -526,6 +526,16 @@ const SCHEMA = `
     seq BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
   );
   CREATE INDEX IF NOT EXISTS attachments_by_message ON attachments (message_id);
+  -- The notice to an account that a new message of a conversation is waiting, written with the message. An account is sent one
+  -- per conversation per window, so its latest notice (created_at) says when the next one may be sent. Kept until accepted.
+  CREATE TABLE IF NOT EXISTS message_notices (
+    id TEXT PRIMARY KEY,
+    conversation_id TEXT NOT NULL REFERENCES conversations(id),
+    account_id TEXT NOT NULL REFERENCES accounts(id),
+    created_at TEXT NOT NULL,
+    accepted_at TEXT
+  );
+  CREATE INDEX IF NOT EXISTS message_notices_by_account ON message_notices (conversation_id, account_id, created_at);
 
   -- The nights a traveller cannot book: the host has blocked them, a confirmed booking has taken them, or a request
   -- still waiting for the host holds them until its time passes.

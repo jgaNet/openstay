@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Database } from '../database';
 import { Refusal } from '../errors';
 import { Listings } from '../listings/listings';
+import { Notice, Notices } from '../notices/notices';
 import { inTransaction } from '../transactions';
 import { holdBack } from './contact-details';
 import { AttachmentType, isValidName, MAX_ATTACHMENT_BYTES, typeOf } from './attachment-types';
@@ -68,6 +69,7 @@ export class Conversations {
   constructor(
     private readonly database: Database,
     private readonly listings: Listings,
+    private readonly notices: Notices,
   ) {}
 
   /**
@@ -75,9 +77,10 @@ export class Conversations {
    * Answers its id, and whether the conversation was started now. A listing the traveller may not write to (not published, and
    * not booked by it) is a 404; the host side of a listing is refused (403); a booking that is not the traveller's own, or not of
    * this listing, is a 404. The check and the write share one transaction, so two first messages cannot start two conversations.
+   * The message's notice to the listing's host is sent once the transaction has committed.
    */
   async start(travellerId: string, input: StartInput): Promise<{ id: string; created: boolean }> {
-    return inTransaction(this.database, async () => {
+    const started = await inTransaction(this.database, async () => {
       const listing = await this.listings.find(input.listingId);
       if (listing === undefined) {
         throw new Refusal(404, NO_LISTING);
@@ -108,8 +111,13 @@ export class Conversations {
           .run(id, listing.id, travellerId, input.bookingId ?? null, now);
       }
       await this.append(id, travellerId, input.text, now);
-      return { id, created: existing === undefined };
+      const notice = await this.noticeOf({ id, travellerId, hostId: listing.hostId }, travellerId, now);
+      return { id, created: existing === undefined, notice };
     });
+    if (started.notice) {
+      await this.notices.deliver(started.notice);
+    }
+    return { id: started.id, created: started.created };
   }
 
   /**
@@ -119,20 +127,27 @@ export class Conversations {
    *
    * `attachmentIds` are uploads of `callerId` to this conversation that no message has sent yet; they are sent with the message,
    * in the order listed. Any other id, a repeated one, or one already sent refuses the whole message, which is not written.
+   * The message's notice is sent once the transaction has committed.
    */
   async write(conversationId: string, callerId: string, text: string, attachmentIds: string[] = []): Promise<string> {
-    return inTransaction(this.database, async () => {
+    const written = await inTransaction(this.database, async () => {
       const row = await this.row(conversationId);
       await this.checkMayWriteIn(row, callerId);
       await this.checkUploadsToSend(conversationId, callerId, attachmentIds);
-      const messageId = await this.append(conversationId, callerId, text, new Date().toISOString());
+      const sentAt = new Date().toISOString();
+      const messageId = await this.append(conversationId, callerId, text, sentAt);
       for (const [position, attachmentId] of attachmentIds.entries()) {
         await this.database
           .prepare('UPDATE attachments SET message_id = ?, position = ? WHERE id = ?')
           .run(messageId, position, attachmentId);
       }
-      return messageId;
+      const notice = await this.noticeOf(row, callerId, sentAt);
+      return { messageId, notice };
     });
+    if (written.notice) {
+      await this.notices.deliver(written.notice);
+    }
+    return written.messageId;
   }
 
   /**
@@ -411,6 +426,23 @@ export class Conversations {
     if (booking === undefined || booking.traveller_id !== travellerId || booking.listing_id !== listingId) {
       throw new Refusal(404, 'there is no such booking');
     }
+  }
+
+  /**
+   * The notice a message sent at `at` makes, inside its transaction: to the listing's host when the traveller writes, to the
+   * traveller when the host side writes. The sender is never told, and managers and viewers are never told. Undefined when the
+   * recipient was told within the window already.
+   */
+  private async noticeOf(
+    conversation: { id: string; travellerId: string; hostId: string },
+    senderId: string,
+    at: string,
+  ): Promise<Notice | undefined> {
+    const recipient = senderId === conversation.travellerId ? conversation.hostId : conversation.travellerId;
+    if (recipient === senderId) {
+      return undefined;
+    }
+    return this.notices.recordMessage(conversation.id, recipient, at);
   }
 
   private async append(conversationId: string, senderId: string, text: string, sentAt: string): Promise<string> {
