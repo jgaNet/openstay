@@ -214,6 +214,18 @@ const SCHEMA = `
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS extra_guest_fee INTEGER;
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS last_minute_within_days INTEGER;
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS last_minute_percent INTEGER;
+  -- Who suspended a suspended listing (request 65): its host ('host'), or an administrator on an upheld report ('moderation').
+  -- Set with the status and cleared with it; a suspended listing from before this column reads as suspended by its host.
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS suspended_by TEXT;
+  -- What an administrator did to a listing for a report (request 65), with the note they wrote: 'suspended' or 'reinstated'.
+  CREATE TABLE IF NOT EXISTS listing_moderation (
+    seq BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    listing_id TEXT NOT NULL REFERENCES listings(id),
+    action TEXT NOT NULL,
+    note TEXT NOT NULL,
+    by_account TEXT NOT NULL REFERENCES accounts(id),
+    at TEXT NOT NULL
+  );
   CREATE INDEX IF NOT EXISTS listings_by_location ON listings (latitude, longitude);
   CREATE INDEX IF NOT EXISTS listings_by_organisation ON listings (organisation_id);
   CREATE TABLE IF NOT EXISTS blocked_nights (

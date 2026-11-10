@@ -447,7 +447,7 @@ describe('closing a report', () => {
     const listingId = await published(app, owner);
     const admin = await traveller(app, ADMIN);
     const first = await reportListing(app, listingId, await traveller(app, 'a@example.com'));
-    expect((await closeReport(app, first, 'uphold', 'Closed.', admin.token)).status).toBe(200);
+    expect((await closeReport(app, first, 'dismiss', 'Closed.', admin.token)).status).toBe(200);
 
     const later = await reportListing(app, listingId, await traveller(app, 'b@example.com'));
 

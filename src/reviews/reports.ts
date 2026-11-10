@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Database } from '../database';
 import { clockIso, clockNow } from '../clock';
 import { Refusal } from '../errors';
+import { REVIEW_NOT_UPHELD } from '../moderation/moderation';
 import { inTransaction } from '../transactions';
 import { reviewsPublished } from './reviews';
 
@@ -38,7 +39,8 @@ export class ReviewReports {
              SELECT id, author_id, booking_id FROM reviews WHERE id = ?
              UNION ALL
              SELECT id, author_id, booking_id FROM guest_reviews WHERE id = ?
-           ) x JOIN bookings b ON b.id = x.booking_id`,
+           ) x JOIN bookings b ON b.id = x.booking_id
+          WHERE ${REVIEW_NOT_UPHELD('x.id')}`,
         )
         .get(reviewId, reviewId)) as unknown as ReviewOf | undefined;
       if (review === undefined) {

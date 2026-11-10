@@ -21,6 +21,10 @@ export type CancellationPolicy = (typeof CANCELLATION_POLICIES)[number];
 export const LISTING_STATUSES = ['draft', 'published', 'suspended', 'archived'] as const;
 export type ListingStatus = (typeof LISTING_STATUSES)[number];
 
+/** Who suspended a listing: its host, or an administrator on a report it was upheld for (request 65). */
+export const SUSPENDERS = ['host', 'moderation'] as const;
+export type Suspender = (typeof SUSPENDERS)[number];
+
 /** `instant` books a stay at once; `request` makes a request the host accepts or declines. */
 export const BOOKING_MODES = ['instant', 'request'] as const;
 export type BookingMode = (typeof BOOKING_MODES)[number];
@@ -83,6 +87,8 @@ export interface Listing extends Description, StayLimits {
   id: string;
   hostId: string;
   status: ListingStatus;
+  /** Who suspended the listing while it is suspended (`host` or `moderation`); `null` in any other status. */
+  suspendedBy: Suspender | null;
   /** The city's tourist tax per guest and per night, in cents. */
   touristTax: number;
   /** The discounts for a stay of a week or more, and for a stay of 28 nights or more; both 0 until declared. */
@@ -172,6 +178,7 @@ interface Row {
   cleaning_fee: number;
   cancellation_policy: CancellationPolicy;
   status: ListingStatus;
+  suspended_by: Suspender | null;
   min_nights: number;
   max_nights: number;
   tourist_tax: number;
@@ -204,6 +211,7 @@ function toListing(row: Row): Listing {
     cleaningFee: row.cleaning_fee,
     cancellationPolicy: row.cancellation_policy,
     status: row.status,
+    suspendedBy: row.status === 'suspended' ? (row.suspended_by ?? 'host') : null,
     minNights: row.min_nights,
     maxNights: row.max_nights,
     touristTax: row.tourist_tax,
@@ -628,7 +636,10 @@ export class Listings {
     return { ...listing, location };
   }
 
-  /** Makes a draft or suspended listing bookable. */
+  /**
+   * Makes a draft or suspended listing bookable. A listing suspended by moderation is refused (409): an administrator reinstates
+   * it (see `reinstate`), and its host or managers publish it no more.
+   */
   async publish(id: string, hostId: string): Promise<Listing> {
     return this.move(id, hostId, ['draft', 'suspended'], 'published');
   }
@@ -636,6 +647,53 @@ export class Listings {
   /** Stops a published listing from being booked, until its host publishes it again. */
   async suspend(id: string, hostId: string): Promise<Listing> {
     return this.move(id, hostId, ['published'], 'suspended');
+  }
+
+  /**
+   * Suspends a listing by moderation, for a report upheld on it (request 65), with the administrator's note. The listing is
+   * suspended from any status but archived, which stays archived. The note is kept in the listing's moderation history.
+   */
+  async suspendForModeration(id: string, administratorId: string, note: string): Promise<void> {
+    const listing = await this.find(id);
+    if (listing === undefined) {
+      throw new Refusal(404, 'there is no such listing');
+    }
+    if (listing.status === 'archived') {
+      return;
+    }
+    await this.database
+      .prepare("UPDATE listings SET status = 'suspended', suspended_by = 'moderation' WHERE id = ?")
+      .run(id);
+    await this.recordModeration(id, 'suspended', administratorId, note);
+  }
+
+  /**
+   * Reinstates a listing an administrator suspended by moderation (request 65): it is published again, found and booked as before,
+   * with the administrator's note kept in its moderation history. A listing not suspended by moderation is refused (409).
+   */
+  async reinstate(id: string, administratorId: string, note: string): Promise<Listing> {
+    return inTransaction(this.database, async () => {
+      const listing = await this.find(id);
+      if (listing === undefined) {
+        throw new Refusal(404, 'there is no such listing');
+      }
+      if (listing.suspendedBy !== 'moderation') {
+        throw new Refusal(409, 'only a listing suspended by moderation is reinstated');
+      }
+      await this.database
+        .prepare(
+          "UPDATE listings SET status = 'published', suspended_by = NULL, published_at = COALESCE(published_at, ?) WHERE id = ?",
+        )
+        .run(clockIso(), id);
+      await this.recordModeration(id, 'reinstated', administratorId, note);
+      return { ...listing, status: 'published', suspendedBy: null };
+    });
+  }
+
+  private async recordModeration(listingId: string, action: string, administratorId: string, note: string) {
+    await this.database
+      .prepare('INSERT INTO listing_moderation (listing_id, action, note, by_account, at) VALUES (?, ?, ?, ?, ?)')
+      .run(listingId, action, note, administratorId, clockIso());
   }
 
   /** Archives a listing from any state it can be archived from; an archived listing changes no more. */
@@ -807,15 +865,22 @@ export class Listings {
 
   private async move(id: string, accountId: string, from: ListingStatus[], to: ListingStatus): Promise<Listing> {
     const listing = await this.allowed(id, accountId, 'manager');
+    if (to === 'published' && listing.suspendedBy === 'moderation') {
+      throw new Refusal(409, 'a listing suspended by moderation is reinstated by an administrator');
+    }
     if (!from.includes(listing.status)) {
       throw new Refusal(409, `the listing cannot be ${to} from ${listing.status}`);
     }
     // The first time a listing is published is kept: a listing published again after a suspension keeps its place.
     const publishedAt = to === 'published' ? clockIso() : null;
+    // Only a suspension says who made it: the host's own, here.
+    const suspendedBy = to === 'suspended' ? 'host' : null;
     await this.database
-      .prepare('UPDATE listings SET status = ?, published_at = COALESCE(published_at, ?) WHERE id = ?')
-      .run(to, publishedAt, id);
-    return { ...listing, status: to };
+      .prepare(
+        'UPDATE listings SET status = ?, published_at = COALESCE(published_at, ?), suspended_by = ? WHERE id = ?',
+      )
+      .run(to, publishedAt, suspendedBy, id);
+    return { ...listing, status: to, suspendedBy };
   }
 
   /**

@@ -4,6 +4,7 @@ import { Bookings } from '../bookings/bookings';
 import { clockIso, clockNow } from '../clock';
 import { DAY_MS, dateText } from '../dates';
 import { Refusal } from '../errors';
+import { REVIEW_NOT_UPHELD } from '../moderation/moderation';
 import { inTransaction } from '../transactions';
 import { checkText } from './rules';
 import { REVIEW_WINDOW_DAYS, reviewsPublished, windowClosed } from './reviews';
@@ -103,7 +104,7 @@ export class GuestReviews {
   async ofBooking(bookingId: string, viewerId: string): Promise<GuestReview | null> {
     const row = await this.bookings.visible(bookingId, viewerId);
     const review = (await this.database
-      .prepare('SELECT * FROM guest_reviews WHERE booking_id = ?')
+      .prepare(`SELECT * FROM guest_reviews g WHERE g.booking_id = ? AND ${REVIEW_NOT_UPHELD('g.id')}`)
       .get(bookingId)) as unknown as GuestReviewRow | undefined;
     if (review === undefined) {
       return null;
@@ -129,6 +130,7 @@ export class GuestReviews {
         `SELECT g.* FROM guest_reviews g JOIN bookings b ON b.id = g.booking_id
           WHERE b.traveller_id = ?
             AND (b.check_out < ? OR EXISTS (SELECT 1 FROM reviews r WHERE r.booking_id = g.booking_id))
+            AND ${REVIEW_NOT_UPHELD('g.id')}
           ORDER BY g.created_at DESC, g.seq DESC`,
       )
       .all(accountId, closedBefore)) as unknown as GuestReviewRow[];

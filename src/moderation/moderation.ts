@@ -33,6 +33,20 @@ export interface ReadReport extends QueuedReport {
 }
 
 /**
+ * SQL: the review (of a stay or of a guest) whose id the expression gives is not upheld. An upheld review is removed from every
+ * read: nothing is stored for it beyond its report, which says it was upheld (request 65).
+ */
+export const REVIEW_NOT_UPHELD = (reviewId: string) =>
+  `NOT EXISTS (SELECT 1 FROM reports u WHERE u.kind = 'review' AND u.target_id = ${reviewId} AND u.outcome = 'upheld')`;
+
+/**
+ * SQL: the message whose id the expression gives is not upheld. An upheld message is hidden from both parties of its conversation
+ * (request 65).
+ */
+export const MESSAGE_NOT_UPHELD = (messageId: string) =>
+  `NOT EXISTS (SELECT 1 FROM message_reports u WHERE u.message_id = ${messageId} AND u.outcome = 'upheld')`;
+
+/**
  * Every report, of a message and of a review or a listing, as one set of rows. Message reports live in `message_reports`, which
  * names the message as `message_id`; the others live in `reports`, which names what is reported as `target_id`. Both keep their
  * close the same way: `closed_at`, `outcome`, `note` and `closed_by`, all set together when an administrator closes the report.

@@ -151,6 +151,7 @@ describe('creating a listing', () => {
       ...DEFAULT_ARRIVAL,
       rating: null,
       status: 'draft',
+      suspendedBy: null,
     });
   });
 
@@ -279,6 +280,7 @@ describe('changing a listing', () => {
         ...DEFAULT_WINDOW,
         ...DEFAULT_ARRIVAL,
         status,
+        suspendedBy: status === 'suspended' ? 'host' : null,
       });
     },
   );
@@ -540,6 +542,7 @@ describe('what the application keeps', () => {
       ...DEFAULT_ARRIVAL,
       rating: null,
       status: 'suspended',
+      suspendedBy: 'host',
     });
   });
 });

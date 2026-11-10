@@ -5,6 +5,7 @@ import { clockIso, clockNow } from '../clock';
 import { Refusal } from '../errors';
 import { inTransaction } from '../transactions';
 import { checkText } from './rules';
+import { REVIEW_NOT_UPHELD } from '../moderation/moderation';
 import { reviewsPublished } from './reviews';
 
 /** What the host, or a manager of the listing's organisation, sends as the reply to a review: its text, 20 to 2,000 characters. */
@@ -35,8 +36,9 @@ export class ReviewReplies {
     const id = randomUUID();
     await inTransaction(this.database, async () => {
       const now = clockNow();
-      const review = (await this.database.prepare('SELECT booking_id FROM reviews WHERE id = ?').get(reviewId)) as
-        { booking_id: string } | undefined;
+      const review = (await this.database
+        .prepare(`SELECT booking_id FROM reviews WHERE id = ? AND ${REVIEW_NOT_UPHELD('reviews.id')}`)
+        .get(reviewId)) as { booking_id: string } | undefined;
       if (review === undefined) {
         throw new Refusal(404, 'there is no such review');
       }

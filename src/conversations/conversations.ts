@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { Database } from '../database';
 import { Refusal } from '../errors';
 import { Listings } from '../listings/listings';
+import { MESSAGE_NOT_UPHELD } from '../moderation/moderation';
 import { Notice, Notices } from '../notices/notices';
 import { inTransaction } from '../transactions';
 import { holdBack } from './contact-details';
@@ -214,7 +215,8 @@ export class Conversations {
       found.message_id === null
         ? found.uploader_id === viewerId
         : (await this.mayRead(await this.row(found.conversation_id), viewerId)) &&
-          !(await this.hasReported(found.message_id, viewerId));
+          !(await this.hasReported(found.message_id, viewerId)) &&
+          !(await this.isUpheld(found.message_id));
     if (!visible) {
       throw new Refusal(404, NO_ATTACHMENT);
     }
@@ -232,14 +234,15 @@ export class Conversations {
     const messages = (await this.database
       .prepare(
         `SELECT m.id, m.sender_id, m.text, m.sent_at FROM conversation_messages m
-          WHERE m.conversation_id = ? AND NOT ${REPORTED_BY('m.id', '?')}
+          WHERE m.conversation_id = ? AND NOT ${REPORTED_BY('m.id', '?')} AND ${MESSAGE_NOT_UPHELD('m.id')}
           ORDER BY m.seq`,
       )
       .all(id, viewerId)) as unknown as { id: string; sender_id: string; text: string; sent_at: string }[];
     const attached = (await this.database
       .prepare(
         `SELECT id, message_id, name, type, size FROM attachments
-          WHERE conversation_id = ? AND message_id IS NOT NULL ORDER BY message_id, position`,
+          WHERE conversation_id = ? AND message_id IS NOT NULL AND ${MESSAGE_NOT_UPHELD('attachments.message_id')}
+          ORDER BY message_id, position`,
       )
       .all(id)) as unknown as { id: string; message_id: string; name: string; type: AttachmentType; size: number }[];
     const attachmentsOf = new Map<string, AttachmentInfo[]>();
@@ -277,11 +280,14 @@ export class Conversations {
     const rows = (await this.database
       .prepare(
         `SELECT c.id, c.listing_id, c.traveller_id, l.host_id,
-                (SELECT m.sent_at FROM conversation_messages m WHERE m.conversation_id = c.id ORDER BY m.seq DESC LIMIT 1) AS last_at,
+                COALESCE((SELECT m.sent_at FROM conversation_messages m
+                           WHERE m.conversation_id = c.id AND ${MESSAGE_NOT_UPHELD('m.id')}
+                           ORDER BY m.seq DESC LIMIT 1), c.created_at) AS last_at,
                 (SELECT COUNT(*) FROM conversation_messages m
                   WHERE m.conversation_id = c.id
                     AND m.sender_id <> ?
                     AND NOT ${REPORTED_BY('m.id', '?')}
+                    AND ${MESSAGE_NOT_UPHELD('m.id')}
                     AND m.seq > COALESCE((SELECT r.read_through FROM conversation_reads r
                                            WHERE r.conversation_id = c.id AND r.account_id = ?), 0)) AS unread
            FROM conversations c
@@ -289,7 +295,8 @@ export class Conversations {
           WHERE c.traveller_id = ?
              OR l.host_id = ?
              OR EXISTS (SELECT 1 FROM organisation_members o WHERE o.organisation_id = l.organisation_id AND o.account_id = ?)
-          ORDER BY last_at DESC, (SELECT MAX(m.seq) FROM conversation_messages m WHERE m.conversation_id = c.id) DESC`,
+          ORDER BY last_at DESC, (SELECT MAX(m.seq) FROM conversation_messages m
+                                   WHERE m.conversation_id = c.id AND ${MESSAGE_NOT_UPHELD('m.id')}) DESC`,
       )
       .all(accountId, accountId, accountId, accountId, accountId, accountId)) as unknown as {
       id: string;
@@ -345,7 +352,7 @@ export class Conversations {
         throw new Refusal(404, NO_MESSAGE);
       }
       const row = await this.row(message.conversation_id);
-      if (!(await this.mayRead(row, reporterId))) {
+      if (!(await this.mayRead(row, reporterId)) || (await this.isUpheld(messageId))) {
         throw new Refusal(404, NO_MESSAGE);
       }
       if (message.sender_id === reporterId) {
@@ -376,6 +383,14 @@ export class Conversations {
     const found = await this.database
       .prepare('SELECT 1 AS found FROM message_reports WHERE message_id = ? AND reporter_id = ? LIMIT 1')
       .get(messageId, accountId);
+    return found !== undefined;
+  }
+
+  /** Whether an administrator upheld a report of the message: an upheld message is hidden from both parties (request 65). */
+  private async isUpheld(messageId: string): Promise<boolean> {
+    const found = await this.database
+      .prepare("SELECT 1 AS found FROM message_reports WHERE message_id = ? AND outcome = 'upheld' LIMIT 1")
+      .get(messageId);
     return found !== undefined;
   }
 

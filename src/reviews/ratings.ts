@@ -1,6 +1,7 @@
 import type { Database } from '../database';
 import { clockNow } from '../clock';
 import { Refusal } from '../errors';
+import { REVIEW_NOT_UPHELD } from '../moderation/moderation';
 import { closedBefore } from './reviews';
 
 /** A review is published when its stay's check-out is before the date `closedBefore` gives, or the host's review of the same stay is written. */
@@ -119,7 +120,7 @@ export class Ratings {
         `SELECT b.listing_id AS group_id, COUNT(*) AS count, SUM(r.cleanliness) AS cleanliness,
                 SUM(r.accuracy) AS accuracy, SUM(r.communication) AS communication
            FROM reviews r JOIN bookings b ON b.id = r.booking_id
-          WHERE b.listing_id = ANY(?) AND ${PUBLISHED}
+          WHERE b.listing_id = ANY(?) AND ${PUBLISHED} AND ${REVIEW_NOT_UPHELD('r.id')}
           GROUP BY b.listing_id`,
       )
       .all<TotalsRow>(listingIds, closedBefore(clockNow()));
@@ -148,7 +149,7 @@ export class Ratings {
            FROM reviews r
            JOIN bookings b ON b.id = r.booking_id
            JOIN listings l ON l.id = b.listing_id
-          WHERE l.host_id = ? AND ${PUBLISHED}`,
+          WHERE l.host_id = ? AND ${PUBLISHED} AND ${REVIEW_NOT_UPHELD('r.id')}`,
       )
       .get<TotalsRow>(hostId, closedBefore(clockNow()));
     const rating = row === undefined ? null : ratingOf(totalsOf(row));
