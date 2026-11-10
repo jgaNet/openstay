@@ -4,10 +4,20 @@ import { Refusal } from '../errors';
 import { Listings } from '../listings/listings';
 import { inTransaction } from '../transactions';
 import { holdBack } from './contact-details';
+import { AttachmentType, isValidName, MAX_ATTACHMENT_BYTES, typeOf } from './attachment-types';
+
+/** A file sent in a message, as its readers see it: its id, its file name, its type and its size in bytes. */
+export interface AttachmentInfo {
+  id: string;
+  name: string;
+  type: AttachmentType;
+  size: number;
+}
 
 /**
  * A message of a conversation, as the caller may see it. `text` is the message as written, or with its contact details held back
  * (`[hidden]`) when `masked` is true: the caller is not its sender, and no booking of its traveller for its listing is paid.
+ * `attachments` are the files sent with it, in the order they were listed, passed on as uploaded.
  */
 export interface Message {
   id: string;
@@ -15,6 +25,7 @@ export interface Message {
   text: string;
   sentAt: string;
   masked: boolean;
+  attachments: AttachmentInfo[];
 }
 
 /** A conversation between a traveller and the host of a listing, with its messages in the order they were sent. */
@@ -46,6 +57,7 @@ export interface StartInput {
 /** Refused when the conversation is not one its caller may read: the same answer as one that does not exist. */
 const NO_CONVERSATION = 'there is no such conversation';
 const NO_LISTING = 'there is no such listing';
+const NO_ATTACHMENT = 'there is no such attachment';
 
 /**
  * The conversations the travellers and the hosts of listings keep, in the database they were given. A traveller writes to the host
@@ -104,24 +116,87 @@ export class Conversations {
    * Writes a message in a conversation as `callerId`, and answers the message's id. The traveller writes as long as it may write
    * to the listing; the host side (the host or a manager of the listing's organisation) writes as itself; a viewer of the
    * organisation is refused (403); anyone else gets a 404.
+   *
+   * `attachmentIds` are uploads of `callerId` to this conversation that no message has sent yet; they are sent with the message,
+   * in the order listed. Any other id, a repeated one, or one already sent refuses the whole message, which is not written.
    */
-  async write(conversationId: string, callerId: string, text: string): Promise<string> {
+  async write(conversationId: string, callerId: string, text: string, attachmentIds: string[] = []): Promise<string> {
     return inTransaction(this.database, async () => {
       const row = await this.row(conversationId);
-      if (row.travellerId === callerId) {
-        const listing = await this.listings.find(row.listingId);
-        await this.checkMayWrite(row.listingId, listing?.status ?? 'draft', callerId);
-      } else {
-        const standing = await this.listings.standingOn(row.listingId, callerId);
-        if (standing === 'viewer') {
-          throw new Refusal(403, 'a viewer of an organisation reads conversations and writes in none');
-        }
-        if (standing === undefined) {
-          throw new Refusal(404, NO_CONVERSATION);
-        }
+      await this.checkMayWriteIn(row, callerId);
+      await this.checkUploadsToSend(conversationId, callerId, attachmentIds);
+      const messageId = await this.append(conversationId, callerId, text, new Date().toISOString());
+      for (const [position, attachmentId] of attachmentIds.entries()) {
+        await this.database
+          .prepare('UPDATE attachments SET message_id = ?, position = ? WHERE id = ?')
+          .run(messageId, position, attachmentId);
       }
-      return this.append(conversationId, callerId, text, new Date().toISOString());
+      return messageId;
     });
+  }
+
+  /**
+   * Uploads a file to a conversation as `callerId`, and answers its id, type and size. Whoever may write in the conversation may
+   * upload to it (the same refusals as `write`). The file is a PDF, a JPEG or a PNG by its first bytes, and 1 byte to 5 MB; a file
+   * name is 1 to 200 characters. Until a message sends it, only its uploader may download it.
+   */
+  async upload(
+    conversationId: string,
+    callerId: string,
+    name: string,
+    content: Buffer,
+  ): Promise<{ id: string; type: AttachmentType; size: number }> {
+    return inTransaction(this.database, async () => {
+      const row = await this.row(conversationId);
+      await this.checkMayWriteIn(row, callerId);
+      if (!isValidName(name)) {
+        throw new Refusal(422, 'a file name is 1 to 200 characters');
+      }
+      if (content.length === 0 || content.length > MAX_ATTACHMENT_BYTES) {
+        throw new Refusal(422, 'a file is 1 byte to 5 MB');
+      }
+      const type = typeOf(content);
+      if (type === undefined) {
+        throw new Refusal(422, 'a file is a PDF, a JPEG or a PNG');
+      }
+      const id = randomUUID();
+      await this.database
+        .prepare(
+          'INSERT INTO attachments (id, conversation_id, uploader_id, name, type, size, content, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        )
+        .run(id, conversationId, callerId, name, type, content.length, content, new Date().toISOString());
+      return { id, type, size: content.length };
+    });
+  }
+
+  /**
+   * The file of an attachment, as `{ name, type, content }`, when `viewerId` may read it: once a message carries it, anyone who
+   * may read its conversation; until then only its uploader. Otherwise a 404, the same as a file that does not exist.
+   */
+  async attachmentOf(id: string, viewerId: string): Promise<{ name: string; type: AttachmentType; content: Buffer }> {
+    const found = (await this.database
+      .prepare('SELECT conversation_id, uploader_id, name, type, content, message_id FROM attachments WHERE id = ?')
+      .get(id)) as unknown as
+      | {
+          conversation_id: string;
+          uploader_id: string;
+          name: string;
+          type: AttachmentType;
+          content: Buffer;
+          message_id: string | null;
+        }
+      | undefined;
+    if (found === undefined) {
+      throw new Refusal(404, NO_ATTACHMENT);
+    }
+    const visible =
+      found.message_id === null
+        ? found.uploader_id === viewerId
+        : await this.mayRead(await this.row(found.conversation_id), viewerId);
+    if (!visible) {
+      throw new Refusal(404, NO_ATTACHMENT);
+    }
+    return { name: found.name, type: found.type, content: found.content };
   }
 
   /**
@@ -135,6 +210,18 @@ export class Conversations {
     const messages = (await this.database
       .prepare('SELECT id, sender_id, text, sent_at FROM conversation_messages WHERE conversation_id = ? ORDER BY seq')
       .all(id)) as unknown as { id: string; sender_id: string; text: string; sent_at: string }[];
+    const attached = (await this.database
+      .prepare(
+        `SELECT id, message_id, name, type, size FROM attachments
+          WHERE conversation_id = ? AND message_id IS NOT NULL ORDER BY message_id, position`,
+      )
+      .all(id)) as unknown as { id: string; message_id: string; name: string; type: AttachmentType; size: number }[];
+    const attachmentsOf = new Map<string, AttachmentInfo[]>();
+    for (const file of attached) {
+      const list = attachmentsOf.get(file.message_id) ?? [];
+      list.push({ id: file.id, name: file.name, type: file.type, size: file.size });
+      attachmentsOf.set(file.message_id, list);
+    }
     const paid = await this.isPaid(row.travellerId, row.listingId);
     return {
       id: row.id,
@@ -150,6 +237,7 @@ export class Conversations {
           text: shown,
           sentAt: message.sent_at,
           masked: shown !== message.text,
+          attachments: attachmentsOf.get(message.id) ?? [],
         };
       }),
     };
@@ -232,8 +320,52 @@ export class Conversations {
 
   /** A conversation's viewer may read it when they are its traveller, or on the host side or a viewer of its listing. Otherwise a 404. */
   private async checkMayRead(row: { travellerId: string; listingId: string }, viewerId: string): Promise<void> {
-    if (row.travellerId !== viewerId && (await this.listings.standingOn(row.listingId, viewerId)) === undefined) {
+    if (!(await this.mayRead(row, viewerId))) {
       throw new Refusal(404, NO_CONVERSATION);
+    }
+  }
+
+  private async mayRead(row: { travellerId: string; listingId: string }, viewerId: string): Promise<boolean> {
+    return row.travellerId === viewerId || (await this.listings.standingOn(row.listingId, viewerId)) !== undefined;
+  }
+
+  /**
+   * Whether `callerId` may write in the conversation: the traveller, as long as it may write to the listing; the host side, as
+   * itself. A viewer of the organisation is refused (403); anyone else gets a 404.
+   */
+  private async checkMayWriteIn(row: { travellerId: string; listingId: string }, callerId: string): Promise<void> {
+    if (row.travellerId === callerId) {
+      const listing = await this.listings.find(row.listingId);
+      await this.checkMayWrite(row.listingId, listing?.status ?? 'draft', callerId);
+      return;
+    }
+    const standing = await this.listings.standingOn(row.listingId, callerId);
+    if (standing === 'viewer') {
+      throw new Refusal(403, 'a viewer of an organisation reads conversations and writes in none');
+    }
+    if (standing === undefined) {
+      throw new Refusal(404, NO_CONVERSATION);
+    }
+  }
+
+  /**
+   * The uploads a message sends: each id is an upload of `callerId` to this conversation that no message has sent yet. An id that
+   * is none of those is a 404; one already sent is a 409; one listed twice is a 409 too.
+   */
+  private async checkUploadsToSend(conversationId: string, callerId: string, attachmentIds: string[]): Promise<void> {
+    if (new Set(attachmentIds).size !== attachmentIds.length) {
+      throw new Refusal(409, 'an attachment is listed twice');
+    }
+    for (const attachmentId of attachmentIds) {
+      const upload = (await this.database
+        .prepare('SELECT message_id FROM attachments WHERE id = ? AND conversation_id = ? AND uploader_id = ?')
+        .get(attachmentId, conversationId, callerId)) as unknown as { message_id: string | null } | undefined;
+      if (upload === undefined) {
+        throw new Refusal(404, NO_ATTACHMENT);
+      }
+      if (upload.message_id !== null) {
+        throw new Refusal(409, 'an attachment is sent once');
+      }
     }
   }
 

@@ -510,6 +510,22 @@ const SCHEMA = `
     read_through BIGINT NOT NULL,
     PRIMARY KEY (conversation_id, account_id)
   );
+  -- A file uploaded to a conversation, kept as it was sent (content). Until a message of the conversation carries it (message_id,
+  -- and its place in that message: position), only its uploader downloads it; once attached, its readers do.
+  CREATE TABLE IF NOT EXISTS attachments (
+    id TEXT PRIMARY KEY,
+    conversation_id TEXT NOT NULL REFERENCES conversations(id),
+    uploader_id TEXT NOT NULL REFERENCES accounts(id),
+    name TEXT NOT NULL,
+    type TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    content BYTEA NOT NULL,
+    created_at TEXT NOT NULL,
+    message_id TEXT REFERENCES conversation_messages(id),
+    position INTEGER,
+    seq BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
+  );
+  CREATE INDEX IF NOT EXISTS attachments_by_message ON attachments (message_id);
 
   -- The nights a traveller cannot book: the host has blocked them, a confirmed booking has taken them, or a request
   -- still waiting for the host holds them until its time passes.
