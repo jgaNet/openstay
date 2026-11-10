@@ -63,3 +63,8 @@ domain service. Expected failures are `Result` values, never thrown.
 - Fixing a boundary violation by silencing the linter instead of a port: the conventions check refuses one.
 - Changing anything under `src/Architecture`, `src/SharedKernel` or `conventions` while adding a feature:
   `yarn architecture mode feature` will say so, and that is a finding, not a detour.
+
+## A rule given late
+
+A section of this guide may have been written after code that does otherwise. The change that follows it brings that
+code to it: find it, change it and its tests, and run the earlier tests again.
