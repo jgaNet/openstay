@@ -120,10 +120,13 @@ describe('a new message tells the other side of its conversation, once per windo
         serverTwo.owe(message({ messageId: 'm-2' }), start),
       ]);
 
+      // The second server either conflicts with the first (both read before either wrote), or reads after its commit and finds the
+      // window already owed: a success that owes nothing new. Either way one notice is owed.
       const owed = results.filter(result => result.isSuccess() && result.data !== null);
       const conflicts = results.filter(result => result.isFailure());
+      const alreadyOwed = results.filter(result => result.isSuccess() && result.data === null);
       expect(owed).toHaveLength(1);
-      expect(conflicts.length + owed.length).toBe(results.length);
+      expect(conflicts.length + owed.length + alreadyOwed.length).toBe(results.length);
       expect(await new PostgresNotices(one).findOwed()).toHaveLength(1);
     } finally {
       await one.close();
