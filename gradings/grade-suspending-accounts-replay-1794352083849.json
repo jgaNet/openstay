@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "control": "plain",
+  "project": "/home/user/j5b/simple-3/app",
+  "ref": "fb532690386584cc89a0520e584d9d339bc4942b",
+  "commit": "fb532690386584cc89a0520e584d9d339bc4942b",
+  "base": "c7c67a44ce17f2858f39f330748020525e27bf37",
+  "M1": {
+    "verdict": "skipped",
+    "failing": []
+  },
+  "features": [
+    {
+      "feature": "suspending-accounts",
+      "M2": {
+        "pass": false,
+        "tests": "1 failed, 6 passed, 7 total",
+        "failed": [
+          "suspending an account › asks again for a refund the provider fails, and never refunds more than is left of what was paid"
+        ],
+        "exitCode": 1,
+        "said": [
+          "  ● suspending an account › asks again for a refund the provider fails, and never refunds more than is left of what was paid",
+          "    TypeError: Cannot read properties of undefined (reading 'amount')",
+          "Tests:       1 failed, 6 passed, 7 total"
+        ]
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    }
+  ],
+  "gradedInMs": 38950
+}
