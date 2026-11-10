@@ -194,7 +194,7 @@ describe('opening a payout account', () => {
 
     provider.mode = 'down';
     const refused = await send(app, 'POST', '/hosts/me/payout-account', undefined, owner.token);
-    expect(refused.status).toBe(503);
+    expect(refused.status).toBe(424);
     expect(await refused.json()).toEqual({ message: 'the payment provider did not answer, try again' });
     expect((await send(app, 'GET', '/hosts/me/payout-account', undefined, owner.token)).status).toBe(404);
 
@@ -208,7 +208,7 @@ describe('opening a payout account', () => {
     const owner = await host(app);
 
     provider.mode = 'malformed';
-    expect((await send(app, 'POST', '/hosts/me/payout-account', undefined, owner.token)).status).toBe(503);
+    expect((await send(app, 'POST', '/hosts/me/payout-account', undefined, owner.token)).status).toBe(424);
     expect((await send(app, 'GET', '/hosts/me/payout-account', undefined, owner.token)).status).toBe(404);
   });
 
@@ -218,7 +218,7 @@ describe('opening a payout account', () => {
     const owner = await host(app);
 
     provider.mode = 'opened-then-down';
-    expect((await send(app, 'POST', '/hosts/me/payout-account', undefined, owner.token)).status).toBe(503);
+    expect((await send(app, 'POST', '/hosts/me/payout-account', undefined, owner.token)).status).toBe(424);
     provider.mode = 'ok';
     const retried = await send(app, 'POST', '/hosts/me/payout-account', undefined, owner.token);
 

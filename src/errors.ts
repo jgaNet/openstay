@@ -3,7 +3,7 @@ import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 /** A refused request whose answer is known: the HTTP status and a message for the caller. */
 export class Refusal extends Error {
   constructor(
-    readonly statusCode: 400 | 401 | 403 | 404 | 409 | 422 | 503,
+    readonly statusCode: 400 | 401 | 403 | 404 | 409 | 422 | 424,
     message: string,
   ) {
     super(message);

@@ -412,22 +412,22 @@ describe('the reconciliation of a day', () => {
     expect((await send(app, 'GET', '/admin/reconciliation?date=2020-03-05', undefined, admin.token)).status).toBe(409);
   });
 
-  it('is refused (503) when the provider does not answer as the API says', async () => {
+  it('is refused (424) when the provider does not answer as the API says', async () => {
     const provider = await providerAt();
     const app = await start(provider);
     const signedIn = await account(app, ADMIN, ['traveller']);
     provider.mode = 'down';
     expect((await send(app, 'GET', '/admin/reconciliation?date=2020-03-05', undefined, signedIn.token)).status).toBe(
-      503,
+      424,
     );
     provider.mode = 'malformed';
     expect((await send(app, 'GET', '/admin/reconciliation?date=2020-03-05', undefined, signedIn.token)).status).toBe(
-      503,
+      424,
     );
     provider.mode = 'ok';
     reportedBy(provider, 'chargeback', 100, 'booking', '2020-03-05T10:00:00Z');
     expect((await send(app, 'GET', '/admin/reconciliation?date=2020-03-05', undefined, signedIn.token)).status).toBe(
-      503,
+      424,
     );
   });
 });

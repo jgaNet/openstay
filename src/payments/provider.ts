@@ -156,16 +156,16 @@ export class PaymentProvider {
         signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
       });
     } catch {
-      throw new Refusal(503, UNAVAILABLE);
+      throw new Refusal(424, UNAVAILABLE);
     }
     const text = await response.text();
     if (!response.ok) {
-      throw new Refusal(503, UNAVAILABLE);
+      throw new Refusal(424, UNAVAILABLE);
     }
     try {
       return JSON.parse(text) as unknown;
     } catch {
-      throw new Refusal(503, UNAVAILABLE);
+      throw new Refusal(424, UNAVAILABLE);
     }
   }
 }
@@ -174,10 +174,10 @@ export class PaymentProvider {
 function accountOf(value: unknown): ProviderAccount {
   const answer = value as Partial<Record<keyof ProviderAccount, unknown>> | null;
   if (typeof answer !== 'object' || answer === null) {
-    throw new Refusal(503, UNAVAILABLE);
+    throw new Refusal(424, UNAVAILABLE);
   }
   if (typeof answer.id !== 'string' || !isAccountStatus(answer.status) || typeof answer.onboardingUrl !== 'string') {
-    throw new Refusal(503, UNAVAILABLE);
+    throw new Refusal(424, UNAVAILABLE);
   }
   return { id: answer.id, status: answer.status, onboardingUrl: answer.onboardingUrl };
 }
@@ -186,10 +186,10 @@ function accountOf(value: unknown): ProviderAccount {
 function paymentOf(value: unknown): ProviderPayment {
   const answer = value as Partial<Record<keyof ProviderPayment, unknown>> | null;
   if (typeof answer !== 'object' || answer === null) {
-    throw new Refusal(503, UNAVAILABLE);
+    throw new Refusal(424, UNAVAILABLE);
   }
   if (typeof answer.id !== 'string' || typeof answer.payUrl !== 'string') {
-    throw new Refusal(503, UNAVAILABLE);
+    throw new Refusal(424, UNAVAILABLE);
   }
   return { id: answer.id, payUrl: answer.payUrl };
 }
@@ -198,7 +198,7 @@ function paymentOf(value: unknown): ProviderPayment {
 function refundOf(value: unknown): ProviderRefund {
   const answer = value as Partial<Record<keyof ProviderRefund, unknown>> | null;
   if (typeof answer !== 'object' || answer === null || typeof answer.id !== 'string') {
-    throw new Refusal(503, UNAVAILABLE);
+    throw new Refusal(424, UNAVAILABLE);
   }
   return { id: answer.id };
 }
@@ -207,7 +207,7 @@ function refundOf(value: unknown): ProviderRefund {
 function payoutOf(value: unknown): ProviderPayout {
   const answer = value as { id?: unknown; status?: unknown } | null;
   if (typeof answer !== 'object' || answer === null || typeof answer.id !== 'string' || answer.status !== 'pending') {
-    throw new Refusal(503, UNAVAILABLE);
+    throw new Refusal(424, UNAVAILABLE);
   }
   return { id: answer.id };
 }
@@ -215,7 +215,7 @@ function payoutOf(value: unknown): ProviderPayout {
 /** Reads the transactions out of the provider's answer. Anything the API does not say is unavailable, not used. */
 function transactionsOf(value: unknown): ProviderTransaction[] {
   if (!Array.isArray(value)) {
-    throw new Refusal(503, UNAVAILABLE);
+    throw new Refusal(424, UNAVAILABLE);
   }
   return value.map(item => {
     const answer = item as Partial<Record<keyof ProviderTransaction, unknown>> | null;
@@ -230,7 +230,7 @@ function transactionsOf(value: unknown): ProviderTransaction[] {
       typeof answer.object !== 'string' ||
       typeof answer.at !== 'string'
     ) {
-      throw new Refusal(503, UNAVAILABLE);
+      throw new Refusal(424, UNAVAILABLE);
     }
     return {
       id: answer.id,

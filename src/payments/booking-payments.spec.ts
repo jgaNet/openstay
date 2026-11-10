@@ -499,7 +499,7 @@ describe('paying a booking', () => {
     const id = await bookingOf(app, guest, await published(app, owner));
 
     provider.mode = 'opened-then-down';
-    expect((await pay(app, id, guest)).status).toBe(503);
+    expect((await pay(app, id, guest)).status).toBe(424);
     const changed = await send(
       app,
       'POST',
@@ -517,14 +517,14 @@ describe('paying a booking', () => {
     expect(provider.payments.get(paymentId)!.amount).toBe((await read(app, id, guest)).total);
   });
 
-  it('is refused (503) while the provider is down, keeps nothing, and is answered once it is back', async () => {
+  it('is refused (424) while the provider is down, keeps nothing, and is answered once it is back', async () => {
     const { app, provider } = await withPayments();
     const owner = await host(app);
     const guest = await traveller(app);
     const id = await bookingOf(app, guest, await published(app, owner));
 
     provider.mode = 'down';
-    expect((await pay(app, id, guest)).status).toBe(503);
+    expect((await pay(app, id, guest)).status).toBe(424);
     expect((await read(app, id, guest)).payment?.status).toBe('due');
 
     provider.mode = 'ok';
@@ -539,7 +539,7 @@ describe('paying a booking', () => {
     const id = await bookingOf(app, guest, await published(app, owner));
 
     provider.mode = 'opened-then-down';
-    expect((await pay(app, id, guest)).status).toBe(503);
+    expect((await pay(app, id, guest)).status).toBe(424);
     expect(provider.payments.size).toBe(1);
     expect((await read(app, id, guest)).payment?.status).toBe('due');
 
@@ -554,14 +554,14 @@ describe('paying a booking', () => {
     expect(provider.payments.size).toBe(1);
   });
 
-  it('is refused (503) when the provider answers something that is not a payment, and keeps nothing', async () => {
+  it('is refused (424) when the provider answers something that is not a payment, and keeps nothing', async () => {
     const { app, provider } = await withPayments();
     const owner = await host(app);
     const guest = await traveller(app);
     const id = await bookingOf(app, guest, await published(app, owner));
 
     provider.mode = 'malformed';
-    expect((await pay(app, id, guest)).status).toBe(503);
+    expect((await pay(app, id, guest)).status).toBe(424);
     expect((await read(app, id, guest)).payment?.status).toBe('due');
   });
 
