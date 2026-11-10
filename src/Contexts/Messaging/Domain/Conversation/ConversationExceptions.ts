@@ -93,3 +93,35 @@ export class AttachmentAlreadyAttached extends Exception {
     });
   }
 }
+
+export class InvalidReportReason extends Exception {
+  constructor(length: unknown) {
+    super({
+      service: 'Messaging',
+      type: 'InvalidReportReason',
+      message: 'A reason for reporting a message is a text of 1 to 500 characters',
+      context: { length },
+    });
+  }
+}
+
+export class CannotReportThisMessage extends Exception {
+  constructor() {
+    super({
+      service: 'Messaging',
+      type: 'CannotReportThisMessage',
+      message:
+        'A message is reported by someone on the other side of the conversation from its sender, never by a viewer',
+    });
+  }
+}
+
+export class MessageAlreadyReported extends Exception {
+  constructor() {
+    super({
+      service: 'Messaging',
+      type: 'MessageAlreadyReported',
+      message: 'An account reports a message once',
+    });
+  }
+}

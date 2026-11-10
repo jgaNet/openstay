@@ -28,3 +28,14 @@ export class MessageSentEvent extends DomainEvent<{
   travellerId: string;
   hostId: string;
 }> {}
+
+/** Someone reported a message of a conversation; the report has its own id, born here (ADR 58). */
+export class MessageReportedEvent extends DomainEvent<{
+  reportId: string;
+  conversationId: string;
+  messageId: string;
+  senderId: string;
+  reporterId: string;
+  reason: string;
+  reportedAt: string;
+}> {}

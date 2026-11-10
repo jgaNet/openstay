@@ -46,6 +46,16 @@ export const MESSAGING_SCHEMA = `
     message_id TEXT
   );
   CREATE INDEX IF NOT EXISTS conversation_attachments_by_conversation ON conversation_attachments (conversation_id, seq);
+  CREATE TABLE IF NOT EXISTS conversation_message_reports (
+    id TEXT NOT NULL PRIMARY KEY,
+    conversation_id TEXT NOT NULL,
+    message_id TEXT NOT NULL,
+    reporter_id TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    reported_at TEXT NOT NULL,
+    UNIQUE (message_id, reporter_id)
+  );
+  CREATE INDEX IF NOT EXISTS conversation_message_reports_by_conversation ON conversation_message_reports (conversation_id);
 `;
 
 export type ConversationRow = {
@@ -60,6 +70,8 @@ export type ConversationRow = {
 export type MessageRow = { id: string; sender_id: string; text: string; sent_at: string };
 
 export type ReadRow = { reader_id: string; read_through_id: string };
+
+export type ReportRow = { id: string; message_id: string; reporter_id: string; reason: string; reported_at: string };
 
 export type AttachmentRow = {
   id: string;
@@ -90,6 +102,15 @@ export class PostgresConversations implements IConversationRepository {
         'SELECT * FROM conversations WHERE traveller_id = ? AND listing_id = ?',
         travellerId,
         listingId,
+      ),
+    );
+  }
+
+  async findByMessageId(messageId: string): Promise<Conversation | null> {
+    return this.#load(
+      await this.database.get<ConversationRow>(
+        'SELECT c.* FROM conversations c JOIN conversation_messages m ON m.conversation_id = c.id WHERE m.id = ?',
+        messageId,
       ),
     );
   }
@@ -160,6 +181,18 @@ export class PostgresConversations implements IConversationRepository {
         each.messageId,
       );
     }
+    // A report is stored with the conversation; the unique (message, reporter) refuses a second one a concurrent writer made.
+    for (const each of s.reports ?? []) {
+      await this.database.run(
+        'INSERT INTO conversation_message_reports (id, conversation_id, message_id, reporter_id, reason, reported_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING',
+        each.id,
+        s.id,
+        each.messageId,
+        each.reporterId,
+        each.reason,
+        each.reportedAt,
+      );
+    }
     return Result.ok();
   }
 
@@ -177,7 +210,18 @@ export class PostgresConversations implements IConversationRepository {
       'SELECT id, uploader_id, name, type, size, message_id FROM conversation_attachments WHERE conversation_id = ? ORDER BY seq',
       row.id,
     );
+    const reports = await this.database.all<ReportRow>(
+      'SELECT id, message_id, reporter_id, reason, reported_at FROM conversation_message_reports WHERE conversation_id = ? ORDER BY reported_at, id',
+      row.id,
+    );
     return Conversation.fromSnapshot({
+      reports: reports.map(each => ({
+        id: each.id,
+        messageId: each.message_id,
+        reporterId: each.reporter_id,
+        reason: each.reason,
+        reportedAt: each.reported_at,
+      })),
       reads: reads.map(each => ({ readerId: each.reader_id, messageId: each.read_through_id })),
       attachments: uploads.map(each => ({
         id: each.id,

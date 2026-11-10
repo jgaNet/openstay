@@ -46,6 +46,15 @@ export class PostgresConversationQueries implements IConversationQueries {
     };
   }
 
+  async findReportedMessageIds(conversationId: string, reader: string): Promise<string[]> {
+    const rows = await this.database.all<{ message_id: string }>(
+      'SELECT message_id FROM conversation_message_reports WHERE conversation_id = ? AND reporter_id = ?',
+      conversationId,
+      reader,
+    );
+    return rows.map(each => each.message_id);
+  }
+
   async findAttachmentRecord(id: string): Promise<AttachmentRecord | null> {
     const row = await this.database.get<UploadRecordRow>(
       `SELECT a.id, a.uploader_id, a.name, a.type, a.size, a.message_id, c.id AS conversation_id,
@@ -75,6 +84,7 @@ export class PostgresConversationQueries implements IConversationQueries {
       `SELECT c.*, (
          SELECT COUNT(*) FROM conversation_messages m
          WHERE m.conversation_id = c.id AND m.sender_id <> ?
+           AND NOT EXISTS (SELECT 1 FROM conversation_message_reports x WHERE x.message_id = m.id AND x.reporter_id = ?)
            AND m.seq > COALESCE((
              SELECT rm.seq FROM conversation_reads r
              JOIN conversation_messages rm ON rm.id = r.read_through_id
@@ -84,6 +94,7 @@ export class PostgresConversationQueries implements IConversationQueries {
        FROM conversations c
        WHERE c.traveller_id = ? OR c.listing_id IN (SELECT value FROM json_array_elements_text(?::json))
        ORDER BY c.last_message_at COLLATE "C" DESC, c.id COLLATE "C"`,
+      reader,
       reader,
       reader,
       reader,

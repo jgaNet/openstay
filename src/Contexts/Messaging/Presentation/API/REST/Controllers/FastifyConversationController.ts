@@ -3,6 +3,7 @@ import { FastifyReply, FastifyRequest } from 'fastify';
 import { Module } from '@Architecture/Application';
 
 import { MarkConversationReadCommandEvent } from '@Contexts/Messaging/Application/Commands/MarkConversationRead/MarkConversationReadCommandEvent';
+import { ReportMessageCommandEvent } from '@Contexts/Messaging/Application/Commands/ReportMessage/ReportMessageCommandEvent';
 import { SendMessageCommandEvent } from '@Contexts/Messaging/Application/Commands/SendMessage/SendMessageCommandEvent';
 import { StartConversationCommandEvent } from '@Contexts/Messaging/Application/Commands/StartConversation/StartConversationCommandEvent';
 import { UploadAttachmentCommandEvent } from '@Contexts/Messaging/Application/Commands/UploadAttachment/UploadAttachmentCommandEvent';
@@ -68,6 +69,11 @@ export class FastifyConversationController {
       .handle({ id: req.params.id }, req.executionContext);
     if (result.isFailure()) return reply.code(404).send({ message: result.error.message });
     return reply.type(result.data.type).send(Buffer.from(result.data.bytes));
+  }
+
+  /** Accepted at once: whether the caller may report the message, and the reason, are decided when the operation runs; the report's id is its result. */
+  async report(req: FastifyRequest<{ Params: { id: string }; Body: { reason: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(ReportMessageCommandEvent.set({ messageId: req.params.id, reason: req.body.reason }));
   }
 
   /** Accepted at once: the conversation is marked read by the caller when the operation runs, if the caller reads it. */

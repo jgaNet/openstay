@@ -25,6 +25,7 @@ contexts:
   - Payments
   - Pricing
   - Messaging
+  - Moderation
 contexts_tree:
   alias: '@Contexts'
   path: src/Contexts
