@@ -21,6 +21,13 @@ export const SendMessageBodySchema = {
   },
 } as const;
 
+/** The reason, as written: a missing one or one of the wrong type is a 400; its length is the domain's to refuse. */
+export const ReportMessageBodySchema = {
+  type: 'object',
+  required: ['reason'],
+  properties: { reason: { type: 'string' } },
+} as const;
+
 /** The file's name, as a query: a name missing is a 400; its length is the domain's to refuse. */
 export const UploadAttachmentQuerySchema = {
   type: 'object',

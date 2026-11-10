@@ -3,6 +3,8 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 
 import { MarkConversationReadCommandEvent } from '@Contexts/Messaging/Application/Commands/MarkConversationRead/MarkConversationReadCommandEvent';
 import { MarkConversationReadCommandHandler } from '@Contexts/Messaging/Application/Commands/MarkConversationRead/MarkConversationReadCommandHandler';
+import { ReportMessageCommandEvent } from '@Contexts/Messaging/Application/Commands/ReportMessage/ReportMessageCommandEvent';
+import { ReportMessageCommandHandler } from '@Contexts/Messaging/Application/Commands/ReportMessage/ReportMessageCommandHandler';
 import { SendMessageCommandEvent } from '@Contexts/Messaging/Application/Commands/SendMessage/SendMessageCommandEvent';
 import { SendMessageCommandHandler } from '@Contexts/Messaging/Application/Commands/SendMessage/SendMessageCommandHandler';
 import { StartConversationCommandEvent } from '@Contexts/Messaging/Application/Commands/StartConversation/StartConversationCommandEvent';
@@ -16,8 +18,9 @@ import { GetAttachmentQueryHandler } from '@Contexts/Messaging/Application/Queri
 import { GetConversationQueryHandler } from '@Contexts/Messaging/Application/Queries/GetConversation/GetConversationQueryHandler';
 import { GetMyConversationsQueryHandler } from '@Contexts/Messaging/Application/Queries/GetMyConversations/GetMyConversationsQueryHandler';
 import { GetUnreadMessagesQueryHandler } from '@Contexts/Messaging/Application/Queries/GetUnreadMessages/GetUnreadMessagesQueryHandler';
+import { MessageReportedHandler } from '@Contexts/Messaging/Application/Events/MessageReportedHandler';
 import { MessageSentHandler } from '@Contexts/Messaging/Application/Events/MessageSentHandler';
-import { MessageSentEvent } from '@Contexts/Messaging/Domain/Conversation/ConversationEvents';
+import { MessageReportedEvent, MessageSentEvent } from '@Contexts/Messaging/Domain/Conversation/ConversationEvents';
 import { PostgresAttachmentFiles } from '@Contexts/Messaging/Infrastructure/PostgresAttachmentFiles';
 import { PostgresConversationQueries } from '@Contexts/Messaging/Infrastructure/PostgresConversationQueries';
 import { PostgresConversations } from '@Contexts/Messaging/Infrastructure/PostgresConversations';
@@ -49,6 +52,7 @@ export function messagingWiring(
         event: MarkConversationReadCommandEvent,
         handlers: [new MarkConversationReadCommandHandler(conversations, listings)],
       },
+      { event: ReportMessageCommandEvent, handlers: [new ReportMessageCommandHandler(conversations, listings)] },
       {
         event: UploadAttachmentCommandEvent,
         handlers: [new UploadAttachmentCommandHandler(conversations, listings, files)],
@@ -61,6 +65,7 @@ export function messagingWiring(
       new GetAttachmentQueryHandler(queries, listings, files),
     ],
     domainEvents: [
+      { event: MessageReportedEvent, handlers: [new MessageReportedHandler()] },
       {
         event: MessageSentEvent,
         handlers: [new MessageSentHandler()],

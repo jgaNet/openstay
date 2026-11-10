@@ -1,10 +1,13 @@
 import { AggregateRoot, Id, IResult, NotFoundException, Result } from '@Architecture/Domain';
 
 import { MessageText } from './MessageText';
+import { ReportReason } from './ReportReason';
 import { AttachmentFile, AttachmentType } from './AttachmentFile';
 import {
   AttachmentAlreadyAttached,
+  CannotReportThisMessage,
   CannotWriteToYourOwnListing,
+  MessageAlreadyReported,
   NotYourAttachment,
   NotYourBooking,
   ViewersDoNotWrite,
@@ -13,6 +16,7 @@ import {
   AttachmentUploadedEvent,
   ConversationReadEvent,
   ConversationStartedEvent,
+  MessageReportedEvent,
   MessageSentEvent,
 } from './ConversationEvents';
 
@@ -40,6 +44,15 @@ export interface ReadSnapshot {
   messageId: string;
 }
 
+/** A message reported by one of the readers: the report's id, who reported it, why and when. Kept with the conversation. */
+export interface ReportSnapshot {
+  id: string;
+  messageId: string;
+  reporterId: string;
+  reason: string;
+  reportedAt: string;
+}
+
 /** An upload to the conversation, and the message it is attached to once one of its parties sends it. */
 export interface AttachmentSnapshot {
   id: string;
@@ -59,6 +72,8 @@ export interface ConversationSnapshot {
   reads: ReadSnapshot[];
   /** The uploads of the conversation; none when the snapshot predates them. */
   attachments?: AttachmentSnapshot[];
+  /** The reports of its messages; none when the snapshot predates them. */
+  reports?: ReportSnapshot[];
   version: number;
 }
 
@@ -71,6 +86,8 @@ export interface UploadedAttachment {
 }
 
 type Message = { id: Id; senderId: Id; text: MessageText; sentAt: Date };
+
+type Report = { id: string; messageId: string; reporterId: string; reason: ReportReason; reportedAt: Date };
 
 type Attachment = {
   id: string;
@@ -95,6 +112,8 @@ export class Conversation extends AggregateRoot {
   readonly #reads: Map<string, string>;
   /** The uploads of the conversation, in the order they were made; each is attached to one message at most. */
   readonly #attachments: Attachment[];
+  /** The messages reported, by whom: a reporter reports a message once, and no longer sees it. */
+  readonly #reports: Report[];
 
   private constructor(
     id: Id,
@@ -104,6 +123,7 @@ export class Conversation extends AggregateRoot {
     messages: Message[],
     reads: Map<string, string>,
     attachments: Attachment[],
+    reports: Report[],
     version: number,
   ) {
     super(id, version);
@@ -113,6 +133,7 @@ export class Conversation extends AggregateRoot {
     this.#messages = messages;
     this.#reads = reads;
     this.#attachments = attachments;
+    this.#reports = reports;
   }
 
   /**
@@ -139,6 +160,7 @@ export class Conversation extends AggregateRoot {
       bookingId,
       [],
       new Map(),
+      [],
       [],
       0,
     );
@@ -175,6 +197,11 @@ export class Conversation extends AggregateRoot {
       }
       return { ...each, type: each.type };
     });
+    const reports = (snapshot.reports ?? []).map(each => {
+      const reason = ReportReason.create(each.reason);
+      if (reason.isFailure()) throw new Error(`Conversation ${snapshot.id} holds an invalid report ${each.id}`);
+      return { ...each, reason: reason.data, reportedAt: new Date(each.reportedAt) };
+    });
     return new Conversation(
       new Id(snapshot.id),
       snapshot.listingId,
@@ -183,6 +210,7 @@ export class Conversation extends AggregateRoot {
       messages,
       new Map(snapshot.reads.map(each => [each.readerId, each.messageId])),
       attachments,
+      reports,
       snapshot.version,
     );
   }
@@ -213,6 +241,13 @@ export class Conversation extends AggregateRoot {
       })),
       reads: [...this.#reads].map(([readerId, messageId]) => ({ readerId, messageId })),
       attachments: this.#attachments.map(each => ({ ...each })),
+      reports: this.#reports.map(each => ({
+        id: each.id,
+        messageId: each.messageId,
+        reporterId: each.reporterId,
+        reason: each.reason.value,
+        reportedAt: each.reportedAt.toISOString(),
+      })),
       version: this.version,
     };
   }
@@ -293,6 +328,45 @@ export class Conversation extends AggregateRoot {
     this.#reads.set(access.by.value, last.id.value);
     this.record(ConversationReadEvent.set({ conversationId: this._id.value, readerId: access.by.value }));
     return Result.ok();
+  }
+
+  /**
+   * Someone on the other side of the conversation from the message's sender reports it, once: a message of the traveller by the host or a
+   * manager, a message of the host's side by the traveller. A viewer reports nothing, nobody reports their own message, and whoever does
+   * not read the conversation, or names a message that is not in it, is refused as for a conversation that is not there. Returns the
+   * report's id; from then on the message is hidden from the reporter.
+   */
+  report(
+    access: ConversationAccess,
+    messageId: string,
+    reason: ReportReason,
+    reportedAt: Date = new Date(),
+  ): IResult<string> {
+    const message = this.#messages.find(each => each.id.value === messageId);
+    if (!message || !this.canBeReadBy(access)) return Result.fail(new ConversationNotVisible());
+    const reporterIsTraveller = access.by.equals(this.#travellerId);
+    const reporterIsHostSide = access.by.value === access.hostId || access.managesOrganisation;
+    const senderIsTraveller = message.senderId.equals(this.#travellerId);
+    const otherSide = senderIsTraveller ? reporterIsHostSide && !reporterIsTraveller : reporterIsTraveller;
+    if (!otherSide || message.senderId.equals(access.by)) return Result.fail(new CannotReportThisMessage());
+    if (this.#reports.some(each => each.messageId === messageId && each.reporterId === access.by.value)) {
+      return Result.fail(new MessageAlreadyReported());
+    }
+
+    const report: Report = { id: Id.generate().value, messageId, reporterId: access.by.value, reason, reportedAt };
+    this.#reports.push(report);
+    this.record(
+      MessageReportedEvent.set({
+        reportId: report.id,
+        conversationId: this._id.value,
+        messageId,
+        senderId: message.senderId.value,
+        reporterId: access.by.value,
+        reason: reason.value,
+        reportedAt: reportedAt.toISOString(),
+      }),
+    );
+    return Result.ok(report.id);
   }
 
   /** The traveller names one of their bookings of the listing, replacing the one named before; `bookings` are the ids of those they have. */

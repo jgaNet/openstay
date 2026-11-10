@@ -8,6 +8,7 @@ import {
   ActionResSchema,
   GetConversationResSchema,
   GetMyConversationsResSchema,
+  ReportMessageBodySchema,
   SendMessageBodySchema,
   StartConversationBodySchema,
   UnreadMessagesResSchema,
@@ -39,6 +40,12 @@ export const conversationRoutes = function (
     '/conversations/:id/read',
     { schema: { tags: ['conversations'], response: ActionResSchema } },
     controller.read.bind(controller),
+  );
+
+  fastify.post(
+    '/messages/:id/report',
+    { schema: { tags: ['conversations'], body: ReportMessageBodySchema, response: ActionResSchema } },
+    controller.report.bind(controller),
   );
 
   fastify.get(

@@ -64,3 +64,4 @@ it from this table and from wherever the rule is stated.
 | [55](0055-contact-details-are-held-back-in-a-view-until-a-stay-is-paid-messaging-asks-booking-through-a-port.md) | Contact details are held back in a view until a stay is paid; Messaging asks Booking at read time through a port it owns |
 | [56](0056-attachments-are-the-conversation-s-uploads-and-their-bytes-sit-behind-a-port-Messaging-owns.md) | Attachments are the conversation's uploads, and their bytes sit behind a port Messaging owns |
 | [57](0057-a-message-notice-is-owed-once-per-window-and-kept-by-notifications.md) | A message is announced by Messaging as an integration event; Notifications keeps the window and owes at most one notice per conversation and account each period |
+| [58](0058-a-message-is-reported-in-messaging-and-moderation-keeps-the-report.md) | A message is reported in Messaging and hidden from its reporter there; Moderation keeps the report for the administrators |

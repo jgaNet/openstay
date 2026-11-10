@@ -9,6 +9,8 @@ import { Conversation } from '@Contexts/Messaging/Domain/Conversation/Conversati
 export interface IConversationRepository {
   findById(id: string): Promise<Conversation | null>;
   findByTravellerAndListing(travellerId: string, listingId: string): Promise<Conversation | null>;
+  /** The conversation the message with this id was written in, or `null`. */
+  findByMessageId(messageId: string): Promise<Conversation | null>;
   /** Stores the conversation at the version it was read at plus one; a save the version, or the other writer's first save, refuses is a conflict. */
   save(conversation: Conversation): Promise<IResult<undefined>>;
 }

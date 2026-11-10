@@ -10,6 +10,9 @@ import { accountsWiring } from '@Contexts/Accounts/module.local';
 import { listingsWiring } from '@Contexts/Listings/module.local';
 import { PostgresListingQueries } from '@Contexts/Listings/Infrastructure/PostgresListingQueries';
 import { bookingWiring } from '@Contexts/Booking/module.local';
+import { AccountsAdministrators as ModerationAccountsAdministrators } from '@Contexts/Moderation/Infrastructure/AccountsAdministrators';
+import { moderationWiring } from '@Contexts/Moderation/module.local';
+import { reportRoutes } from '@Contexts/Moderation/Presentation/API/REST/Routes/reports.routes';
 import { notificationsWiring } from '@Contexts/Notifications/module.local';
 import { paymentsWiring } from '@Contexts/Payments/module.local';
 import { ListingsActors } from '@Contexts/Payments/Infrastructure/ListingsActors';
@@ -204,6 +207,8 @@ export async function createApplication({
     paymentProviderUrl ? new HttpPaymentProvider(paymentProviderUrl, paymentProviderKey) : new NoPaymentProvider(),
     paymentWebhookSecret,
   );
+  // Moderation keeps the reports for the administrators, whom Accounts decides from ADMIN_EMAILS (ADR 58).
+  const moderation = moderationWiring(database, new ModerationAccountsAdministrators(accounts.accountQueries));
   // A conversation's notices are at most one per `messageNoticeWindowSeconds` (feature 55, ADR 57): a whole number of seconds, 1 or more.
   if (!Number.isInteger(messageNoticeWindowSeconds) || messageNoticeWindowSeconds < 1) {
     throw new Error('MESSAGE_NOTICE_WINDOW_SECONDS is a whole number of seconds, 1 or more');
@@ -227,6 +232,7 @@ export async function createApplication({
     .registerModule(payments.module)
     .registerModule(pricing)
     .registerModule(messaging)
+    .registerModule(moderation.module)
     .registerRoutes('/operations', operationRoutes, { operationsModule: tracker.module })
     .registerRoutes('/', accountRoutes, { accountsModule: accounts.module })
     .registerRoutes('/', organisationRoutes, { accountsModule: accounts.module })
@@ -234,6 +240,7 @@ export async function createApplication({
     .registerRoutes('/', favouriteRoutes, { listingsModule: listings.module })
     .registerRoutes('/', pricingRoutes, { pricingModule: pricing })
     .registerRoutes('/', conversationRoutes, { messagingModule: messaging })
+    .registerRoutes('/', reportRoutes, { moderationModule: moderation.module })
     .registerRoutes('/', searchRoutes, { bookingModule: booking })
     .registerRoutes('/', calendarRoutes, { bookingModule: booking })
     .registerRoutes('/', quoteRoutes, { bookingModule: booking })

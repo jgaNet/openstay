@@ -45,6 +45,10 @@ export class GetConversationQueryHandler extends QueryHandler<
       facts.viewsOrganisation;
     if (!reads) return Result.fail(new NotFoundException('Messaging', 'Conversation not found'));
 
+    // A message the caller reported is left out of what they read; everyone else still reads it.
+    const reported = new Set(await this.queries.findReportedMessageIds(record.id, caller.value));
+    record.messages = record.messages.filter(each => !reported.has(each.id));
+
     // Masking is a view: until a stay of the traveller at the listing is paid, others' messages are shown without contact details.
     const held = record.messages.map(each => ContactDetails.in(each.text).heldBack());
     const hides = record.messages.some((each, index) => each.senderId !== caller.value && held[index] !== each.text);

@@ -35,6 +35,14 @@ subdomains:
       Signing up, signing in and saying who is a traveller or a host is what any marketplace needs.
     contexts:
       - Accounts
+  - id: moderation
+    name: Moderation
+    kind: supporting
+    why: >-
+      A marketplace where people write to each other must let them flag what is abusive or a scam and let its administrators
+      see it; necessary, and the same in any marketplace.
+    contexts:
+      - Moderation
   - id: telling
     name: Telling people
     kind: generic
@@ -199,6 +207,14 @@ contexts:
         meaning: the guests a listing's price includes, and the fee for each guest above them, each night; a stay above them pays it, undiscounted.
       - term: Promotion code
         meaning: a host's code giving a discount, with a number of uses that never goes below zero.
+  - id: Moderation
+    purpose: >-
+      What people report to the administrators, kept open until an administrator closes it (ADR 58).
+    language:
+      - term: Report
+        meaning: what one account said of one message of a conversation, and when, kept open for the administrators until one closes it; it keeps the id Messaging gave it.
+      - term: Reporter
+        meaning: the account that reported, on the other side of the conversation from the message's sender.
   - id: Messaging
     purpose: >-
       What a traveller and the host side of a listing say to each other, inside OpenStay: one conversation per traveller and
@@ -264,6 +280,24 @@ relationships:
       that a message was sent, with its id and its two parties, in its own words; Notifications decides who is told and how often,
       and delivers the notice through the same outside service as the host's (ADR 57). Carried by the integration event
       MessageSent (SharedKernel), read by Notifications through an anti-corruption handler.
+  - upstream: Messaging
+    downstream: Moderation
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    planned: true
+    why: >-
+      A report is the administrators' to keep, a conversation's party's to make. Messaging decides who may report which message and
+      hides it from the reporter at once; it says that a message was reported, in its own words, with the id it gave the report;
+      Moderation opens the report on that id and keeps it for the administrators (ADR 58). Carried by the integration event
+      MessageReported (SharedKernel), read by Moderation through an anti-corruption handler.
+  - upstream: Accounts
+    downstream: Moderation
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    planned: true
+    why: >-
+      Who is an administrator (an account whose email is in ADMIN_EMAILS) is Accounts' fact: Moderation asks in its own words, through
+      the port IAdministrators it owns, answered from Accounts' read model, as Payments' reconciliation does (ADR 41, ADR 58).
   - upstream: Booking
     downstream: Payments
     patterns: [published-language, anti-corruption-layer]
