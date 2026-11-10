@@ -1,3 +1,4 @@
+import { clockIso } from '../clock';
 import type { Database } from '../database';
 import { inTransaction } from '../transactions';
 import type { ProviderEvent } from './webhook';
@@ -22,7 +23,7 @@ export class WebhookEvents {
       await apply();
       await this.database
         .prepare('INSERT INTO webhook_events (id, type, received_at) VALUES (?, ?, ?)')
-        .run(event.id, event.type, new Date().toISOString());
+        .run(event.id, event.type, clockIso());
       return true;
     });
   }

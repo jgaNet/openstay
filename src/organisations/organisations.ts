@@ -1,3 +1,4 @@
+import { clockIso } from '../clock';
 import { randomUUID } from 'node:crypto';
 import type { Database } from '../database';
 import { emailKey } from '../accounts/accounts';
@@ -77,7 +78,7 @@ export class Organisations {
     const id = randomUUID();
     await this.database
       .prepare('INSERT INTO organisations (id, name, owner_id, created_at) VALUES (?, ?, ?, ?)')
-      .run(id, checked, ownerId, new Date().toISOString());
+      .run(id, checked, ownerId, clockIso());
     return id;
   }
 
@@ -122,7 +123,7 @@ export class Organisations {
       if (current === undefined) {
         await this.database
           .prepare('INSERT INTO organisation_members (organisation_id, account_id, role, added_at) VALUES (?, ?, ?, ?)')
-          .run(id, account.id, chosen, new Date().toISOString());
+          .run(id, account.id, chosen, clockIso());
       } else {
         await this.database
           .prepare('UPDATE organisation_members SET role = ? WHERE organisation_id = ? AND account_id = ?')

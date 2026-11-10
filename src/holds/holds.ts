@@ -1,3 +1,4 @@
+import { clockNow, clockIso } from '../clock';
 import { randomUUID } from 'node:crypto';
 import type { Database } from '../database';
 import { Refusal } from '../errors';
@@ -92,7 +93,7 @@ export class Holds {
    */
   async create(travellerId: string, input: HoldInput): Promise<string> {
     return inTransaction(this.database, async () => {
-      const now = Date.now();
+      const now = clockNow();
       await expireHolds(this.database, now);
       const range = checkRange({ from: input.checkIn, to: input.checkOut }, 422);
       const listing = await this.listings.get(input.listingId, travellerId);
@@ -141,7 +142,7 @@ export class Holds {
    */
   async release(id: string, travellerId: string): Promise<void> {
     return inTransaction(this.database, async () => {
-      await expireHolds(this.database, Date.now());
+      await expireHolds(this.database, clockNow());
       const row = await this.database
         .prepare('SELECT id FROM holds WHERE id = ? AND traveller_id = ?')
         .get(id, travellerId);
@@ -157,7 +158,7 @@ export class Holds {
   async mine(travellerId: string): Promise<Hold[]> {
     const rows = await this.database
       .prepare('SELECT * FROM holds WHERE traveller_id = ? AND expires_at > ? ORDER BY created_at DESC, seq DESC')
-      .all<Row>(travellerId, new Date().toISOString());
+      .all<Row>(travellerId, clockIso());
     return rows.map(row => ({
       id: row.id,
       listingId: row.listing_id,

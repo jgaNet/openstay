@@ -1,3 +1,4 @@
+import { clockNow } from '../clock';
 import type { Database } from '../database';
 import { dateText } from '../dates';
 import { expireRequests, lapseUnpaid } from '../bookings/expiry';
@@ -19,7 +20,7 @@ export class AccountClosings {
   /** Closes the account, or refuses (409) while it has a stay to come. A closed account, or an unknown one, is refused (401). */
   async close(accountId: string): Promise<void> {
     await inTransaction(this.database, async () => {
-      const now = Date.now();
+      const now = clockNow();
       const row = (await this.database.prepare('SELECT closed_at FROM accounts WHERE id = ?').get(accountId)) as
         { closed_at: string | null } | undefined;
       if (!row || row.closed_at !== null) {

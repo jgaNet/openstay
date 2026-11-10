@@ -1,3 +1,4 @@
+import { clockNow } from '../clock';
 import { DAY_MS, dayOf } from '../dates';
 import { Refusal } from '../errors';
 
@@ -16,7 +17,7 @@ export interface NightPriceInput {
  * least `MIN_NIGHTLY_PRICE` cents, and each night given once. A change that fails is refused (422) before anything is
  * changed. Answers the nights in the order given.
  */
-export function checkNightPrices(prices: NightPriceInput[], now: number = Date.now()): NightPriceInput[] {
+export function checkNightPrices(prices: NightPriceInput[], now: number = clockNow()): NightPriceInput[] {
   if (prices.length === 0 || prices.length > MAX_NIGHT_PRICES) {
     throw new Refusal(422, `a change sets from 1 to ${MAX_NIGHT_PRICES} nights`);
   }

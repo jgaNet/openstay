@@ -17,9 +17,6 @@ types.setTypeParser(types.builtins.INT8, value => Number(value));
 /** The key of the advisory lock every transaction takes: one transaction at a time, across every server sharing the database. */
 const WRITE_LOCK = 7394021;
 
-/** The current time as the text the timestamp columns hold (ISO 8601, in UTC, with milliseconds). */
-const NOW = `to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
-
 /** A row as the database gives it: column names, with their values. */
 export type Row = Record<string, unknown>;
 
@@ -548,29 +545,53 @@ const SCHEMA = `
     UNIQUE (message_id, reporter_id)
   );
 
+  -- The review a traveller writes of a stay that took place: one per booking, never changed. It is published, and read by everyone
+  -- who sees its listing, from the day its window closes (see \`Reviews\`); until then only its author reads it.
+  CREATE TABLE IF NOT EXISTS reviews (
+    id TEXT PRIMARY KEY,
+    booking_id TEXT NOT NULL UNIQUE REFERENCES bookings(id),
+    author_id TEXT NOT NULL REFERENCES accounts(id),
+    cleanliness INTEGER NOT NULL,
+    accuracy INTEGER NOT NULL,
+    communication INTEGER NOT NULL,
+    comment TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    seq BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
+  );
+
   -- The nights a traveller cannot book: the host has blocked them, a confirmed booking has taken them, or a request
-  -- still waiting for the host holds them until its time passes.
-  -- The nights taken for everyone: those blocked or booked (\`taken_nights\`), and those a hold keeps until its time
-  -- passes (\`held_nights_now\`). \`unavailable_nights\` is both, which is what a calendar and a search read. A quote or a
-  -- booking reads \`taken_nights\` and the holds of others, so the holder of a hold can still book its nights.
+  -- still waiting for the host holds them until its time passes. Each of these functions takes OpenStay's time (the text
+  -- the timestamp columns hold, as \`$1\`), so every read of them is at the time it is asked for, not the database's.
+  -- The views they replace are dropped first, as a database prepared before them still holds those.
+  DROP VIEW IF EXISTS unavailable_nights;
+  DROP VIEW IF EXISTS held_nights_now;
+  DROP VIEW IF EXISTS taken_nights;
+  DROP VIEW IF EXISTS live_confirmed;
   -- The confirmed bookings that still hold their nights: not one whose payment is overdue and unpaid, which has lapsed
   -- (or will, at the next run). A payment that succeeded, or was declared paid by its host, holds them whatever its deadline.
-  CREATE OR REPLACE VIEW live_confirmed AS
-    SELECT id FROM bookings
-     WHERE status = 'confirmed'
-       AND (payment_due_at IS NULL OR payment_due_at > ${NOW}
-            OR EXISTS (SELECT 1 FROM payments p WHERE p.booking_id = bookings.id AND p.status IN ('succeeded', 'declared')));
-  CREATE OR REPLACE VIEW taken_nights AS
-    SELECT listing_id, night FROM blocked_nights
+  CREATE OR REPLACE FUNCTION live_confirmed(TEXT) RETURNS TABLE (id TEXT) LANGUAGE sql STABLE AS $$
+    SELECT b.id FROM bookings b
+     WHERE b.status = 'confirmed'
+       AND (b.payment_due_at IS NULL OR b.payment_due_at > $1
+            OR EXISTS (SELECT 1 FROM payments p WHERE p.booking_id = b.id AND p.status IN ('succeeded', 'declared')));
+  $$;
+  -- The nights taken for everyone: those blocked or booked (taken_nights), and those a hold keeps until its time passes
+  -- (held_nights_now). unavailable_nights is both, which is what a calendar and a search read. A quote or a booking reads
+  -- taken_nights and the holds of others, so the holder of a hold can still book its nights.
+  CREATE OR REPLACE FUNCTION taken_nights(TEXT) RETURNS TABLE (listing_id TEXT, night TEXT) LANGUAGE sql STABLE AS $$
+    SELECT blocked_nights.listing_id, blocked_nights.night FROM blocked_nights
     UNION
     SELECT b.listing_id, b.night FROM booked_nights b JOIN bookings k ON k.id = b.booking_id
-     WHERE k.id IN (SELECT id FROM live_confirmed)
-        OR (k.status = 'requested' AND k.expires_at > ${NOW});
-  CREATE OR REPLACE VIEW held_nights_now AS
+     WHERE k.id IN (SELECT live.id FROM live_confirmed($1) live)
+        OR (k.status = 'requested' AND k.expires_at > $1);
+  $$;
+  CREATE OR REPLACE FUNCTION held_nights_now(TEXT) RETURNS TABLE (listing_id TEXT, night TEXT, traveller_id TEXT) LANGUAGE sql STABLE AS $$
     SELECT n.listing_id, n.night, h.traveller_id FROM held_nights n JOIN holds h ON h.id = n.hold_id
-     WHERE h.expires_at > ${NOW};
-  CREATE OR REPLACE VIEW unavailable_nights AS
-    SELECT listing_id, night FROM taken_nights
+     WHERE h.expires_at > $1;
+  $$;
+  CREATE OR REPLACE FUNCTION unavailable_nights(TEXT) RETURNS TABLE (listing_id TEXT, night TEXT) LANGUAGE sql STABLE AS $$
+    SELECT t.listing_id, t.night FROM taken_nights($1) t
     UNION
-    SELECT listing_id, night FROM held_nights_now;
+    SELECT h.listing_id, h.night FROM held_nights_now($1) h;
+  $$;
 `;

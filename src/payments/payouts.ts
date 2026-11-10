@@ -1,3 +1,4 @@
+import { clockNow, clockIso } from '../clock';
 import { randomUUID } from 'node:crypto';
 import type { Database } from '../database';
 import { dateText } from '../dates';
@@ -86,7 +87,7 @@ export class Payouts {
       return;
     }
     const asks = await inTransaction(this.database, async () => {
-      const now = Date.now();
+      const now = clockNow();
       const today = dateText(now);
       const due = (await this.database
         .prepare(
@@ -112,7 +113,7 @@ export class Payouts {
               ORDER BY p.seq`,
         )
         .all(today, weekdayOf(now), today)) as unknown as DueRow[];
-      const at = new Date().toISOString();
+      const at = clockIso();
       const open = this.database.prepare(
         `INSERT INTO payouts (id, host_id, account_id, reference, amount, status, created_at, weekly_on)
            VALUES (?, ?, ?, ?, ?, 'opening', ?, ?)`,

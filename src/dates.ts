@@ -1,3 +1,4 @@
+import { clockNow } from './clock';
 /** The length of a day in milliseconds. */
 export const DAY_MS = 86_400_000;
 
@@ -26,7 +27,7 @@ export function nightsBetween(from: string, to: string): number {
 }
 
 /** The number of whole UTC days from today to the UTC midnight `time`: 0 for today, negative for a day already past. */
-export function daysFromToday(time: number, now: number = Date.now()): number {
+export function daysFromToday(time: number, now: number = clockNow()): number {
   const today = Math.floor(now / DAY_MS) * DAY_MS;
   return (time - today) / DAY_MS;
 }

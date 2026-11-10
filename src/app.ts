@@ -51,6 +51,9 @@ import { reconciliationRoutes } from './reconciliation/routes';
 import { receiptRoutes } from './receipts/routes';
 import { TravellerExport } from './export/traveller-export';
 import { exportRoutes } from './export/routes';
+import { Reviews } from './reviews/reviews';
+import { reviewRoutes } from './reviews/routes';
+import { checkClockOffset, clockNow, DEFAULT_CLOCK_OFFSET_DAYS, setClockOffsetDays } from './clock';
 
 /** The running application: what the server entry point and the tests start and stop. */
 export interface Application {
@@ -82,6 +85,8 @@ export interface Application {
  * `jobsIntervalSeconds` (`JOBS_INTERVAL_SECONDS` by default, 60), and at once after a provider webhook or a cancellation.
  * The accounts whose email is in `adminEmails` (`ADMIN_EMAILS` by default: a comma-separated list) are administrators, who alone
  * reconcile a day of the provider's transactions with OpenStay's own movements of it.
+ * OpenStay's time is the machine's time moved by `clockOffsetDays` whole days (`CLOCK_OFFSET_DAYS` by default, 0): every date and
+ * deadline reads it. The age of a provider's webhook signature keeps the machine's time.
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
@@ -100,6 +105,7 @@ export async function createApplication({
   paymentTtlSeconds = Number(process.env.PAYMENT_TTL_SECONDS || DEFAULT_PAYMENT_TTL_SECONDS),
   jobsIntervalSeconds = Number(process.env.JOBS_INTERVAL_SECONDS || DEFAULT_JOBS_INTERVAL_SECONDS),
   adminEmails = process.env.ADMIN_EMAILS || '',
+  clockOffsetDays = Number(process.env.CLOCK_OFFSET_DAYS || DEFAULT_CLOCK_OFFSET_DAYS),
 }: {
   apiPrefix?: string;
   port?: number;
@@ -115,6 +121,7 @@ export async function createApplication({
   paymentTtlSeconds?: number;
   jobsIntervalSeconds?: number;
   adminEmails?: string;
+  clockOffsetDays?: number;
 } = {}): Promise<Application> {
   // Body fields keep their JSON types: a number sent where a string is due is refused, not converted.
   if (databaseUrl === undefined) {
@@ -126,6 +133,7 @@ export async function createApplication({
   checkHoldTtl(holdTtlSeconds);
   checkPaymentTtl(paymentTtlSeconds);
   checkJobsInterval(jobsIntervalSeconds);
+  checkClockOffset(clockOffsetDays);
   const administrators = new Administrators(checkAdminEmails(adminEmails));
   if (notifyUrl !== undefined) {
     checkNotifyUrl(notifyUrl);
@@ -137,6 +145,7 @@ export async function createApplication({
       throw new Error('PAYMENT_PROVIDER_KEY is needed with PAYMENT_PROVIDER_URL');
     }
   }
+  setClockOffsetDays(clockOffsetDays);
   const database = await openDatabase(databaseUrl);
 
   const accounts = new Accounts(database);
@@ -167,10 +176,11 @@ export async function createApplication({
   const disputes = new Disputes(database);
   const reconciler = new Reconciler(database, provider);
   const travellerExport = new TravellerExport(database, bookings, bookingPayments, quotes, holds, favourites);
+  const reviews = new Reviews(database, bookings, listings);
   // The background work: lapses, then the refunds, then the payouts they leave due. A run that fails is logged, and the next run still happens.
   const jobs = new Jobs(
     async () => {
-      await inTransaction(database, () => lapseUnpaid(database, Date.now()));
+      await inTransaction(database, () => lapseUnpaid(database, clockNow()));
       await refunds.send();
       await payouts.send();
     },
@@ -213,6 +223,7 @@ export async function createApplication({
       await routes.register(reconciliationRoutes, { accounts, administrators, reconciler });
       await routes.register(receiptRoutes, { accounts, database });
       await routes.register(exportRoutes, { accounts, travellerExport });
+      await routes.register(reviewRoutes, { accounts, reviews });
       await routes.register(paymentWebhookRoutes, {
         payoutAccounts,
         bookingPayments,

@@ -1,3 +1,4 @@
+import { clockIso } from '../clock';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { Database } from '../database';
 import { Refusal } from '../errors';
@@ -69,7 +70,7 @@ export class Accounts {
         .prepare(
           'INSERT INTO accounts (id, email, email_key, password_hash, roles, created_at) VALUES (?, ?, ?, ?, ?, ?)',
         )
-        .run(id, email, emailKey(email), passwordHash, JSON.stringify(roles), new Date().toISOString());
+        .run(id, email, emailKey(email), passwordHash, JSON.stringify(roles), clockIso());
     } catch (error) {
       // Matched by shape, not `instanceof Error`: under Jest the database's errors come from another realm.
       const code = typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : '';
@@ -94,7 +95,7 @@ export class Accounts {
     const token = randomBytes(32).toString('base64url');
     await this.database
       .prepare('INSERT INTO sessions (token_hash, account_id, created_at) VALUES (?, ?, ?)')
-      .run(tokenHash(token), row.id, new Date().toISOString());
+      .run(tokenHash(token), row.id, clockIso());
     return token;
   }
 

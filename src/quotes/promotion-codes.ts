@@ -1,3 +1,4 @@
+import { clockIso } from '../clock';
 import { randomUUID } from 'node:crypto';
 import type { Database } from '../database';
 import { Refusal } from '../errors';
@@ -127,7 +128,7 @@ export class PromotionCodes {
         .prepare(
           'INSERT INTO promotion_codes (id, listing_id, code, percent, uses, used, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)',
         )
-        .run(id, listingId, code, percent, uses, new Date().toISOString());
+        .run(id, listingId, code, percent, uses, clockIso());
       return id;
     });
   }

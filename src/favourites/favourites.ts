@@ -1,3 +1,4 @@
+import { clockIso } from '../clock';
 import type { Database } from '../database';
 import { Refusal } from '../errors';
 import { ListingStatus, Listings } from '../listings/listings';
@@ -41,7 +42,7 @@ export class Favourites {
         .prepare(
           'INSERT INTO favourites (account_id, listing_id, saved_at) VALUES (?, ?, ?) ON CONFLICT (account_id, listing_id) DO NOTHING',
         )
-        .run(accountId, listingId, new Date().toISOString());
+        .run(accountId, listingId, clockIso());
     });
   }
 

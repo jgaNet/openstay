@@ -1,3 +1,4 @@
+import { clockNow, clockIso } from '../clock';
 import { randomUUID } from 'node:crypto';
 import type { Database } from '../database';
 import type { Booking, Bookings } from '../bookings/bookings';
@@ -221,7 +222,7 @@ export class BookingPayments {
           `INSERT INTO payments (id, booking_id, provider_id, amount, status, pay_url, fee, created_at)
              VALUES (?, ?, NULL, ?, 'opening', NULL, 0, ?)`,
         )
-        .run(id, bookingId, booking.total, new Date().toISOString());
+        .run(id, bookingId, booking.total, clockIso());
       return {
         id,
         provider_id: null,
@@ -285,7 +286,7 @@ export class BookingPayments {
           `INSERT INTO payments (id, booking_id, provider_id, amount, status, pay_url, fee, created_at)
              VALUES (?, ?, NULL, ?, 'declared', NULL, 0, ?)`,
         )
-        .run(randomUUID(), bookingId, booking.total, new Date().toISOString());
+        .run(randomUUID(), bookingId, booking.total, clockIso());
     });
   }
 
@@ -311,7 +312,7 @@ export class BookingPayments {
     // A payment that succeeds once its booking's deadline has passed is paid too late: the booking lapses first, and stays
     // lapsed, so the payment is one to refund (see `Refunds`). Called inside the webhook's transaction. `settledAt` is the
     // time the provider's webhook gives for the success.
-    await lapseUnpaid(this.database, Date.now());
+    await lapseUnpaid(this.database, clockNow());
     const paid = (await this.database
       .prepare(
         "UPDATE payments SET status = 'succeeded', fee = ?, settled_at = ? WHERE provider_id = ? AND status IN ('pending', 'requires_action') RETURNING id, booking_id, amount",

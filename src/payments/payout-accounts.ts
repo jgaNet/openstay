@@ -1,3 +1,4 @@
+import { clockIso } from '../clock';
 import type { Database } from '../database';
 import { AccountStatus, PaymentProvider } from './provider';
 
@@ -41,7 +42,7 @@ export class PayoutAccounts {
       .prepare(
         'INSERT INTO payout_accounts (host_id, id, status, onboarding_url, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING',
       )
-      .run(hostId, fromProvider.id, fromProvider.status, fromProvider.onboardingUrl, new Date().toISOString());
+      .run(hostId, fromProvider.id, fromProvider.status, fromProvider.onboardingUrl, clockIso());
     const account = (await this.forHost(hostId))!;
     return { account, opened: inserted.changes === 1 };
   }

@@ -1,3 +1,4 @@
+import { clockIso } from '../clock';
 import { randomUUID } from 'node:crypto';
 import type { Database } from '../database';
 import { Refusal } from '../errors';
@@ -100,7 +101,7 @@ export class Conversations {
       const existing = (await this.database
         .prepare('SELECT id FROM conversations WHERE listing_id = ? AND traveller_id = ?')
         .get(listing.id, travellerId)) as { id: string } | undefined;
-      const now = new Date().toISOString();
+      const now = clockIso();
       let id: string;
       if (existing) {
         id = existing.id;
@@ -139,7 +140,7 @@ export class Conversations {
       const row = await this.row(conversationId);
       await this.checkMayWriteIn(row, callerId);
       await this.checkUploadsToSend(conversationId, callerId, attachmentIds);
-      const sentAt = new Date().toISOString();
+      const sentAt = clockIso();
       const messageId = await this.append(conversationId, callerId, text, sentAt);
       for (const [position, attachmentId] of attachmentIds.entries()) {
         await this.database
@@ -184,7 +185,7 @@ export class Conversations {
         .prepare(
           'INSERT INTO attachments (id, conversation_id, uploader_id, name, type, size, content, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
         )
-        .run(id, conversationId, callerId, name, type, content.length, content, new Date().toISOString());
+        .run(id, conversationId, callerId, name, type, content.length, content, clockIso());
       return { id, type, size: content.length };
     });
   }
@@ -365,7 +366,7 @@ export class Conversations {
       const id = randomUUID();
       await this.database
         .prepare('INSERT INTO message_reports (id, message_id, reporter_id, reason, created_at) VALUES (?, ?, ?, ?, ?)')
-        .run(id, messageId, reporterId, reason, new Date().toISOString());
+        .run(id, messageId, reporterId, reason, clockIso());
       return id;
     });
   }

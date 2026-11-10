@@ -1,3 +1,4 @@
+import { clockNow } from '../clock';
 import { randomUUID } from 'node:crypto';
 import type { Database } from '../database';
 import { DAY_MS, dayOf, daysFromToday, nightsBetween } from '../dates';
@@ -234,7 +235,7 @@ export async function priceStay(
   if (guests > listing.capacity) {
     throw new Refusal(422, `the listing takes ${listing.capacity} guests at most`);
   }
-  const today = Math.floor(Date.now() / DAY_MS) * DAY_MS;
+  const today = Math.floor(clockNow() / DAY_MS) * DAY_MS;
   if ((dayOf(range.from) ?? NaN) < today) {
     throw new Refusal(422, 'the check-in is before today');
   }
@@ -314,7 +315,7 @@ export class Quotes {
       travellerId,
       promotion,
     );
-    const now = Date.now();
+    const now = clockNow();
     const id = randomUUID();
     await this.database
       .prepare(
@@ -350,7 +351,7 @@ export class Quotes {
     const rows = await this.database
       .prepare('SELECT * FROM quotes WHERE traveller_id = ? ORDER BY created_at DESC, seq DESC')
       .all<Row>(travellerId);
-    const now = Date.now();
+    const now = clockNow();
     return rows.map(row => ({
       id: row.id,
       listingId: row.listing_id,

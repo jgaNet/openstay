@@ -1,3 +1,4 @@
+import { clockNow, clockIso } from '../clock';
 import { randomUUID } from 'node:crypto';
 import type { Database } from '../database';
 import { expireRequests } from '../bookings/expiry';
@@ -267,7 +268,7 @@ export class Listings {
         description.nightlyPrice,
         description.cleaningFee,
         description.cancellationPolicy,
-        new Date().toISOString(),
+        clockIso(),
       );
     return id;
   }
@@ -338,8 +339,8 @@ export class Listings {
     const unavailable = new Set(
       (
         (await this.database
-          .prepare('SELECT night FROM unavailable_nights WHERE listing_id = ? AND night >= ? AND night < ?')
-          .all(id, range.from, range.to)) as unknown as { night: string }[]
+          .prepare('SELECT night FROM unavailable_nights(?) WHERE listing_id = ? AND night >= ? AND night < ?')
+          .all(clockIso(), id, range.from, range.to)) as unknown as { night: string }[]
       ).map(row => row.night),
     );
     return nightsOf(range).map(date => ({ date, available: !unavailable.has(date) }));
@@ -467,22 +468,23 @@ export class Listings {
    * Without one, every hold counts, which is what a new hold and a calendar see.
    */
   async hasUnavailableNight(id: string, range: NightRange, viewerId?: string): Promise<boolean> {
+    const now = clockIso();
     const row =
       viewerId === undefined
         ? await this.database
             .prepare(
-              'SELECT 1 AS found FROM unavailable_nights WHERE listing_id = ? AND night >= ? AND night < ? LIMIT 1',
+              'SELECT 1 AS found FROM unavailable_nights(?) WHERE listing_id = ? AND night >= ? AND night < ? LIMIT 1',
             )
-            .get(id, range.from, range.to)
+            .get(now, id, range.from, range.to)
         : await this.database
             .prepare(
               `SELECT 1 AS found FROM (
-                 SELECT listing_id, night FROM taken_nights
+                 SELECT listing_id, night FROM taken_nights(?)
                  UNION ALL
-                 SELECT listing_id, night FROM held_nights_now WHERE traveller_id <> ?
+                 SELECT listing_id, night FROM held_nights_now(?) WHERE traveller_id <> ?
                ) WHERE listing_id = ? AND night >= ? AND night < ? LIMIT 1`,
             )
-            .get(viewerId, id, range.from, range.to);
+            .get(now, now, viewerId, id, range.from, range.to);
     return row !== undefined;
   }
 
@@ -697,9 +699,9 @@ export class Listings {
             AND (CAST(? AS INTEGER) = 0 OR (latitude BETWEEN CAST(? AS DOUBLE PRECISION) AND CAST(? AS DOUBLE PRECISION)
                                             AND longitude BETWEEN CAST(? AS DOUBLE PRECISION) AND CAST(? AS DOUBLE PRECISION)))
             AND (CAST(? AS INTEGER) IS NULL OR (min_nights <= CAST(? AS INTEGER) AND max_nights >= CAST(? AS INTEGER)
-                 AND NOT EXISTS (SELECT 1 FROM unavailable_nights
-                                  WHERE unavailable_nights.listing_id = listings.id
-                                    AND unavailable_nights.night >= ? AND unavailable_nights.night < ?)))
+                 AND NOT EXISTS (SELECT 1 FROM unavailable_nights(?) unavailable
+                                  WHERE unavailable.listing_id = listings.id
+                                    AND unavailable.night >= ? AND unavailable.night < ?)))
             AND (CAST(? AS INTEGER) IS NULL OR (min_notice_days <= CAST(? AS INTEGER) AND max_advance_days >= CAST(? AS INTEGER)))
             AND (CAST(? AS TEXT) IS NULL OR (EXISTS (SELECT 1 FROM json_array_elements_text(listings.check_in_days::json) AS day(value) WHERE day.value = ?)
                                AND EXISTS (SELECT 1 FROM json_array_elements_text(listings.check_out_days::json) AS day(value) WHERE day.value = ?)))
@@ -720,6 +722,7 @@ export class Listings {
         stay?.nights ?? null,
         stay?.nights ?? null,
         stay?.nights ?? null,
+        clockIso(),
         stay?.from ?? null,
         stay?.to ?? null,
         stay?.days ?? null,
@@ -752,8 +755,8 @@ export class Listings {
     await inTransaction(this.database, async () => {
       // A booked night stays booked, and a night a request holds stays held: a block that would cover one changes
       // nothing at all. A request whose time has passed holds nothing, so it is ended first.
-      await expireRequests(this.database, Date.now());
-      await expireHolds(this.database, Date.now());
+      await expireRequests(this.database, clockNow());
+      await expireHolds(this.database, clockNow());
       const statement =
         change === 'block'
           ? this.database.prepare('INSERT INTO blocked_nights (listing_id, night) VALUES (?, ?) ON CONFLICT DO NOTHING')
@@ -808,7 +811,7 @@ export class Listings {
       throw new Refusal(409, `the listing cannot be ${to} from ${listing.status}`);
     }
     // The first time a listing is published is kept: a listing published again after a suspension keeps its place.
-    const publishedAt = to === 'published' ? new Date().toISOString() : null;
+    const publishedAt = to === 'published' ? clockIso() : null;
     await this.database
       .prepare('UPDATE listings SET status = ?, published_at = COALESCE(published_at, ?) WHERE id = ?')
       .run(to, publishedAt, id);

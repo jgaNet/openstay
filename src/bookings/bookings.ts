@@ -1,6 +1,7 @@
+import { clockNow } from '../clock';
 import { randomUUID } from 'node:crypto';
 import type { Database } from '../database';
-import { DAY_MS, dayOf } from '../dates';
+import { DAY_MS, daysFromToday, dayOf } from '../dates';
 import { checkRange, nightsOf, NightRange } from '../listings/calendar';
 import { CancellationPolicy, Listings } from '../listings/listings';
 import { Refusal } from '../errors';
@@ -80,7 +81,7 @@ interface Booked extends BookingResult {
   notice?: Notice;
 }
 
-interface Row {
+export interface Row {
   id: string;
   listing_id: string;
   traveller_id: string;
@@ -201,7 +202,7 @@ export class Bookings {
    */
   async create(travellerId: string, quoteId: string, idempotencyKey?: string): Promise<BookingResult> {
     const booked = await inTransaction<Booked>(this.database, async () => {
-      const now = Date.now();
+      const now = clockNow();
       await expireRequests(this.database, now);
       await expireHolds(this.database, now);
       await lapseUnpaid(this.database, now);
@@ -329,7 +330,7 @@ export class Bookings {
    */
   async cancel(id: string, viewerId: string): Promise<Booking> {
     await inTransaction(this.database, async () => {
-      const now = Date.now();
+      const now = clockNow();
       await lapseUnpaid(this.database, now);
       const row = await this.visible(id, viewerId);
       if (row.traveller_id !== viewerId && !(await this.decides(row, viewerId))) {
@@ -376,7 +377,7 @@ export class Bookings {
    */
   async changeDates(id: string, travellerId: string, stay: { checkIn: string; checkOut: string }): Promise<Booking> {
     await inTransaction(this.database, async () => {
-      const now = Date.now();
+      const now = clockNow();
       await expireRequests(this.database, now);
       await expireHolds(this.database, now);
       await lapseUnpaid(this.database, now);
@@ -443,7 +444,7 @@ export class Bookings {
    */
   async get(id: string, viewerId: string): Promise<Booking> {
     const row = await this.visible(id, viewerId);
-    return this.withContact(row, viewerId, await this.toBooking(row, Date.now()));
+    return this.withContact(row, viewerId, await this.toBooking(row, clockNow()));
   }
 
   /** The booking row, when `viewerId` may see it (see `get`). Anyone else, or an unknown id, gets a 404. */
@@ -477,7 +478,7 @@ export class Bookings {
    * gives it to its host. A request whose time has passed reads as expired, so it is not among them.
    */
   async hostedBetween(hostId: string, range: NightRange): Promise<Booking[]> {
-    const now = Date.now();
+    const now = clockNow();
     const at = new Date(now).toISOString();
     const rows = (await this.database
       .prepare(
@@ -490,6 +491,17 @@ export class Bookings {
       )
       .all(hostId, range.to, range.from, at, at)) as unknown as Row[];
     return Promise.all(rows.map(async row => this.withContact(row, hostId, await this.toBooking(row, now))));
+  }
+
+  /**
+   * Whether the stay of a booking row took place at `now`: it reads as confirmed (neither cancelled, lapsed, nor a request still
+   * waiting, declined or expired), and its check-out date is before today. Read from what is stored, like `get`.
+   */
+  async tookPlace(row: Row, now: number): Promise<boolean> {
+    if ((await this.statusOf(row, now)) !== 'confirmed') {
+      return false;
+    }
+    return daysFromToday(dayOf(row.check_out) ?? NaN, now) < 0;
   }
 
   /**
@@ -514,7 +526,7 @@ export class Bookings {
    */
   async history(id: string, viewerId: string): Promise<HistoryEntry[]> {
     const row = await this.visible(id, viewerId);
-    const now = Date.now();
+    const now = clockNow();
     const entries = await historyOf(this.database, id);
     const status = await this.statusOf(row, now);
     if (status !== row.status) {
@@ -535,7 +547,7 @@ export class Bookings {
 
   /** The traveller's own bookings, the most recently made first. */
   async mine(travellerId: string): Promise<Booking[]> {
-    const now = Date.now();
+    const now = clockNow();
     const rows = (await this.database
       .prepare('SELECT * FROM bookings WHERE traveller_id = ? ORDER BY created_at DESC, seq DESC')
       .all(travellerId)) as unknown as Row[];
@@ -544,7 +556,7 @@ export class Bookings {
 
   /** The bookings of a listing, the most recently made first. The caller checks the host owns the listing. */
   async ofListing(listingId: string): Promise<Booking[]> {
-    const now = Date.now();
+    const now = clockNow();
     const rows = (await this.database
       .prepare('SELECT * FROM bookings WHERE listing_id = ? ORDER BY created_at DESC, seq DESC')
       .all(listingId)) as unknown as Row[];
@@ -558,7 +570,7 @@ export class Bookings {
    */
   private async decide(id: string, hostId: string, outcome: 'confirmed' | 'declined'): Promise<Booking> {
     await inTransaction(this.database, async () => {
-      const now = Date.now();
+      const now = clockNow();
       await expireRequests(this.database, now);
       await lapseUnpaid(this.database, now);
       const row = await this.visible(id, hostId);

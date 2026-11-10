@@ -1,3 +1,4 @@
+import { clockIso } from '../clock';
 import { randomUUID } from 'node:crypto';
 import type { Database } from '../database';
 import { Refusal } from '../errors';
@@ -160,7 +161,7 @@ export class Refunds {
         `INSERT INTO refunds (id, payment_id, booking_id, provider_id, amount, reason, by_account, status, created_at)
            VALUES (?, ?, ?, NULL, ?, NULL, NULL, 'opening', ?)`,
       );
-      const at = new Date().toISOString();
+      const at = clockIso();
       for (const payment of paid) {
         const amount = stillOwed(payment);
         if (amount > 0) {
@@ -218,7 +219,7 @@ export class Refunds {
           `INSERT INTO refunds (id, payment_id, booking_id, provider_id, amount, reason, by_account, status, created_at)
              VALUES (?, ?, ?, NULL, ?, ?, ?, 'opening', ?)`,
         )
-        .run(id, payment.id, bookingId, amount, reason, accountId, new Date().toISOString());
+        .run(id, payment.id, bookingId, amount, reason, accountId, clockIso());
       return id;
     });
   }
@@ -297,7 +298,7 @@ export class Refunds {
         `INSERT INTO refunds (id, payment_id, booking_id, provider_id, amount, reason, by_account, status, created_at)
            VALUES (?, ?, ?, NULL, ?, ?, ?, 'opening', ?)`,
       );
-      const at = new Date().toISOString();
+      const at = clockIso();
       for (const refund of held) {
         await settle.run(outcome, report.id, settledAt, refund.id);
         if (outcome === 'succeeded') {

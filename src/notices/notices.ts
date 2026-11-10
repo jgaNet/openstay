@@ -1,3 +1,4 @@
+import { clockIso } from '../clock';
 import { randomUUID } from 'node:crypto';
 import type { Database } from '../database';
 
@@ -197,9 +198,7 @@ export class Notices {
   /** Marks a notice the service accepted. False when the database could not be written: the notice is then sent again. */
   private async markAccepted(notice: Notice): Promise<boolean> {
     try {
-      await this.database
-        .prepare(`UPDATE ${notice.table} SET accepted_at = ? WHERE id = ?`)
-        .run(new Date().toISOString(), notice.id);
+      await this.database.prepare(`UPDATE ${notice.table} SET accepted_at = ? WHERE id = ?`).run(clockIso(), notice.id);
       return true;
     } catch {
       return false;

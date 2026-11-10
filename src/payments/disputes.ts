@@ -1,3 +1,4 @@
+import { clockIso } from '../clock';
 import { randomUUID } from 'node:crypto';
 import type { Database } from '../database';
 import { inTransaction } from '../transactions';
@@ -52,7 +53,7 @@ export class Disputes {
           `INSERT INTO disputes (id, payment_id, booking_id, provider_id, amount, status, created_at)
              VALUES (?, ?, ?, ?, ?, 'open', ?) ON CONFLICT DO NOTHING`,
         )
-        .run(randomUUID(), payment.id, payment.booking_id, report.id, report.amount, new Date().toISOString());
+        .run(randomUUID(), payment.id, payment.booking_id, report.id, report.amount, clockIso());
     });
   }
 
@@ -77,16 +78,7 @@ export class Disputes {
           `INSERT INTO disputes (id, payment_id, booking_id, provider_id, amount, status, created_at, settled_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
         )
-        .run(
-          randomUUID(),
-          payment.id,
-          payment.booking_id,
-          report.id,
-          report.amount,
-          outcome,
-          new Date().toISOString(),
-          settledAt,
-        );
+        .run(randomUUID(), payment.id, payment.booking_id, report.id, report.amount, outcome, clockIso(), settledAt);
     });
   }
 

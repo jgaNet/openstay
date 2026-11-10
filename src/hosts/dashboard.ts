@@ -1,4 +1,5 @@
 import type { Database } from '../database';
+import { clockIso } from '../clock';
 import { Booking, Bookings } from '../bookings/bookings';
 import { checkRange, nightsOf, NightRange } from '../listings/calendar';
 
@@ -46,14 +47,14 @@ export class HostDashboard {
            (SELECT COUNT(*) FROM blocked_nights n
              WHERE n.listing_id = l.id AND n.night >= ? AND n.night < ?) AS blocked,
            (SELECT COUNT(*) FROM booked_nights n JOIN bookings k ON k.id = n.booking_id
-             WHERE n.listing_id = l.id AND n.night >= ? AND n.night < ? AND k.id IN (SELECT id FROM live_confirmed)
+             WHERE n.listing_id = l.id AND n.night >= ? AND n.night < ? AND k.id IN (SELECT id FROM live_confirmed(?))
                AND NOT EXISTS (SELECT 1 FROM blocked_nights b WHERE b.listing_id = n.listing_id AND b.night = n.night)
            ) AS booked
          FROM listings l
          WHERE l.host_id = ?
          ORDER BY l.id ASC`,
       )
-      .all(range.from, range.to, range.from, range.to, hostId)) as unknown as {
+      .all(range.from, range.to, range.from, range.to, clockIso(), hostId)) as unknown as {
       listing_id: string;
       blocked: number;
       booked: number;
