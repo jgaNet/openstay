@@ -28,7 +28,22 @@ export interface GuestReviewInput {
   comment: string;
 }
 
-/** The traveller's review as stored: its id, its author, its three ratings, its comment and when it was written. */
+/** The host's reply as stored: its text and when it was written. */
+export interface ReplySnapshot {
+  text: string;
+  createdAt: string;
+}
+
+/** The reply to the traveller's review as it is written: the review it answers, its author, the day and instant, and what it says. */
+export interface ReplyInput {
+  reviewId: string;
+  authorId: string;
+  today: string;
+  at: Date;
+  text: string;
+}
+
+/** The traveller's review as stored: its id, its author, its three ratings, its comment, when it was written and its one reply. */
 export interface TravellerReviewSnapshot {
   id: string;
   authorId: string;
@@ -37,6 +52,7 @@ export interface TravellerReviewSnapshot {
   communication: number;
   comment: string;
   createdAt: string;
+  reply: ReplySnapshot | null;
 }
 
 /** The guest review as stored: its id, its author (the host or a manager), its rating, its comment and when it was written. */

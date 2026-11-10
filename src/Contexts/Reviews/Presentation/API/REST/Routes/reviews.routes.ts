@@ -16,6 +16,15 @@ const ReviewBodySchema = {
   },
 };
 
+/** The reply's shape only: whether its text is 20 to 2,000 characters is the review's to refuse (API-BODY-SHAPE). */
+const ReplyBodySchema = {
+  type: 'object',
+  required: ['text'],
+  properties: {
+    text: { type: 'string' },
+  },
+};
+
 const GuestReviewBodySchema = {
   type: 'object',
   required: ['rating', 'comment'],
@@ -57,6 +66,7 @@ export const reviewRoutes = function (
     { schema: { body: GuestReviewBodySchema } },
     reviews.guestReview.bind(reviews),
   );
+  fastify.post('/reviews/:id/reply', { schema: { body: ReplyBodySchema } }, reviews.reply.bind(reviews));
   fastify.get('/bookings/:id/reviews', {}, reviews.bookingReviews.bind(reviews));
   fastify.get('/listings/:id/reviews', {}, reviews.listingReviews.bind(reviews));
   fastify.get('/accounts/:id/guest-reviews', {}, reviews.guestReviewsOf.bind(reviews));

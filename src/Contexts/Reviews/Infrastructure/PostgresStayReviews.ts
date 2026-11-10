@@ -35,6 +35,8 @@ export const STAY_REVIEWS_SCHEMA = `
   );
   CREATE INDEX IF NOT EXISTS stay_reviews_by_listing ON stay_reviews (listing_id);
   CREATE INDEX IF NOT EXISTS stay_reviews_by_traveller ON stay_reviews (traveller_id);
+  ALTER TABLE stay_reviews ADD COLUMN IF NOT EXISTS reply_text TEXT;
+  ALTER TABLE stay_reviews ADD COLUMN IF NOT EXISTS reply_created_at TEXT;
 `;
 
 type ReviewRow = {
@@ -54,6 +56,8 @@ type ReviewRow = {
   guest_rating: number | null;
   guest_comment: string | null;
   guest_created_at: string | null;
+  reply_text: string | null;
+  reply_created_at: string | null;
   version: number;
 };
 
@@ -75,6 +79,7 @@ function toSnapshot(row: ReviewRow): StayReviewSnapshot {
             communication: row.communication!,
             comment: row.traveller_comment!,
             createdAt: row.traveller_created_at!,
+            reply: row.reply_created_at === null ? null : { text: row.reply_text!, createdAt: row.reply_created_at },
           },
     guest:
       row.guest_review_id === null
@@ -113,6 +118,15 @@ export class PostgresStayReviews implements IStayReviewRepository {
     return row ? StayReviews.fromSnapshot(toSnapshot(row)) : null;
   }
 
+  async findByReview(reviewId: string): Promise<StayReviews | null> {
+    const row = await this.database.get<ReviewRow>(
+      'SELECT * FROM stay_reviews WHERE traveller_review_id = ? OR guest_review_id = ?',
+      reviewId,
+      reviewId,
+    );
+    return row ? StayReviews.fromSnapshot(toSnapshot(row)) : null;
+  }
+
   async save(reviews: StayReviews): Promise<IResult<undefined>> {
     const s = reviews.toSnapshot();
     const t = s.traveller;
@@ -134,6 +148,8 @@ export class PostgresStayReviews implements IStayReviewRepository {
       g?.rating ?? null,
       g?.comment ?? null,
       g?.createdAt ?? null,
+      t?.reply?.text ?? null,
+      t?.reply?.createdAt ?? null,
     ];
     try {
       const changes =
@@ -141,8 +157,8 @@ export class PostgresStayReviews implements IStayReviewRepository {
           ? await this.database.run(
               `INSERT INTO stay_reviews (id, booking_id, listing_id, traveller_id, check_out, traveller_review_id, cleanliness,
                  accuracy, communication, traveller_comment, traveller_created_at, guest_review_id, guest_author_id, guest_rating,
-                 guest_comment, guest_created_at, version)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+                 guest_comment, guest_created_at, reply_text, reply_created_at, version)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
                ON CONFLICT (booking_id) DO NOTHING`,
               ...columns,
             )
@@ -150,7 +166,7 @@ export class PostgresStayReviews implements IStayReviewRepository {
               `UPDATE stay_reviews SET id = ?, booking_id = ?, listing_id = ?, traveller_id = ?, check_out = ?,
                  traveller_review_id = ?, cleanliness = ?, accuracy = ?, communication = ?, traveller_comment = ?,
                  traveller_created_at = ?, guest_review_id = ?, guest_author_id = ?, guest_rating = ?, guest_comment = ?,
-                 guest_created_at = ?, version = ?
+                 guest_created_at = ?, reply_text = ?, reply_created_at = ?, version = ?
                WHERE booking_id = ? AND version = ?`,
               ...columns,
               s.version + 1,

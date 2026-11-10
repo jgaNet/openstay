@@ -95,3 +95,63 @@ export class InvalidComment extends Exception {
     });
   }
 }
+
+/** Only the host of the reviewed listing, or a manager of its organisation, replies to a review. */
+export class NotTheListingHost extends Exception {
+  constructor(reviewId: string) {
+    super({
+      service: 'Reviews',
+      type: 'NotTheListingHost',
+      message: 'Only the host of the reviewed listing, or a manager of its organisation, replies to a review',
+      context: { reviewId },
+    });
+  }
+}
+
+/** A review is replied to once the two reviews of its stay are published: both written, or the window closed. */
+export class ReviewNotPublished extends Exception {
+  constructor(reviewId: string) {
+    super({
+      service: 'Reviews',
+      type: 'ReviewNotPublished',
+      message: "A review is replied to once its stay's reviews are published",
+      context: { reviewId },
+    });
+  }
+}
+
+/** A review has one reply, which never changes. */
+export class ReviewAlreadyReplied extends Exception {
+  constructor(reviewId: string) {
+    super({
+      service: 'Reviews',
+      type: 'ReviewAlreadyReplied',
+      message: 'A review has one reply',
+      context: { reviewId },
+    });
+  }
+}
+
+/** Only a traveller's review has a reply: a host's review of a guest has none, and the traveller replies to nothing. */
+export class ReviewNotReplyable extends Exception {
+  constructor(reviewId: string) {
+    super({
+      service: 'Reviews',
+      type: 'ReviewNotReplyable',
+      message: "Only a traveller's review has a reply",
+      context: { reviewId },
+    });
+  }
+}
+
+/** A reply is 20 to 2,000 characters. */
+export class InvalidReply extends Exception {
+  constructor(length: number) {
+    super({
+      service: 'Reviews',
+      type: 'InvalidReply',
+      message: 'A reply is 20 to 2,000 characters',
+      context: { length },
+    });
+  }
+}

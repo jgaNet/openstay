@@ -6,6 +6,8 @@ import { GetBookingReviewsQueryHandler } from '@Contexts/Reviews/Application/Que
 import { GetGuestReviewsQueryHandler } from '@Contexts/Reviews/Application/Queries/GetGuestReviews/GetGuestReviewsQueryHandler';
 import { GetListingReviewsQueryHandler } from '@Contexts/Reviews/Application/Queries/GetListingReviews/GetListingReviewsQueryHandler';
 import { GetHostRatingQueryHandler } from '@Contexts/Reviews/Application/Queries/GetHostRating/GetHostRatingQueryHandler';
+import { ReplyToReviewCommandEvent } from '@Contexts/Reviews/Application/Commands/ReplyToReview/ReplyToReviewCommandEvent';
+import { ReplyToReviewCommandHandler } from '@Contexts/Reviews/Application/Commands/ReplyToReview/ReplyToReviewCommandHandler';
 import { ReviewGuestCommandEvent } from '@Contexts/Reviews/Application/Commands/ReviewGuest/ReviewGuestCommandEvent';
 import { ReviewGuestCommandHandler } from '@Contexts/Reviews/Application/Commands/ReviewGuest/ReviewGuestCommandHandler';
 import { ReviewStayCommandEvent } from '@Contexts/Reviews/Application/Commands/ReviewStay/ReviewStayCommandEvent';
@@ -41,6 +43,10 @@ export function reviewsWiring(
       {
         event: ReviewGuestCommandEvent,
         handlers: [new ReviewGuestCommandHandler(reviews, stays, listings, clock)],
+      },
+      {
+        event: ReplyToReviewCommandEvent,
+        handlers: [new ReplyToReviewCommandHandler(reviews, listings, clock)],
       },
     ],
     queries: [

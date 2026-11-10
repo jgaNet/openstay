@@ -1,4 +1,10 @@
-/** The traveller's review as the screens read it, with the stay it is of. */
+/** The host's reply as the screens read it. */
+export interface ReplyReadModel {
+  text: string;
+  createdAt: string;
+}
+
+/** The traveller's review as the screens read it, with the stay it is of and its reply, `null` when there is none. */
 export interface TravellerReviewReadModel {
   id: string;
   bookingId: string;
@@ -8,6 +14,7 @@ export interface TravellerReviewReadModel {
   communication: number;
   comment: string;
   createdAt: string;
+  reply: ReplyReadModel | null;
 }
 
 /** The guest review as the screens read it, with the stay it is of. */
@@ -33,7 +40,13 @@ export interface StayReviewsReadModel {
   guest: GuestReviewReadModel | null;
 }
 
-/** The traveller's review as the API shows it. */
+/** The host's reply as the API shows it. */
+export interface ReplyView {
+  text: string;
+  createdAt: string;
+}
+
+/** The traveller's review as the API shows it: with its reply, `null` when there is none. */
 export interface ReviewView {
   id: string;
   bookingId: string;
@@ -43,6 +56,7 @@ export interface ReviewView {
   communication: number;
   comment: string;
   createdAt: string;
+  reply: ReplyView | null;
 }
 
 /** A host's rating as the API shows it: the overall of all their listings' published reviews, `null` with none, and their count. */

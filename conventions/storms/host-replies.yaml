@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: host-replies
 intent: The host side replies once, for good, to a published review of its listing.
-done: false
+done: true
 hotSpots:
 - question: One, final?
   decision: 'On the review, in the StayReviews aggregate: refused when one exists; the version check refuses the second of

@@ -14,6 +14,7 @@ function review(cleanliness: number, accuracy: number, communication: number): T
     communication,
     comment: 'A comment of twenty characters or more.',
     createdAt: '2026-05-02T10:00:00.000Z',
+    reply: null,
   };
 }
 

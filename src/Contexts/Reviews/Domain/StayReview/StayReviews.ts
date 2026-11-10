@@ -1,13 +1,17 @@
 import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 
-import { isInReviewWindow } from './ReviewWindow';
-import { GuestReviewInput, OpenStayReviews, StayReviewSnapshot, TravellerReviewInput } from './DTOs';
-import { GuestReviewedEvent, StayReviewedEvent } from './StayReviewEvents';
+import { isInReviewWindow, isPublished } from './ReviewWindow';
+import { GuestReviewInput, OpenStayReviews, ReplyInput, StayReviewSnapshot, TravellerReviewInput } from './DTOs';
+import { GuestReviewedEvent, ReviewRepliedEvent, StayReviewedEvent } from './StayReviewEvents';
 import {
   GuestAlreadyReviewed,
   InvalidComment,
   InvalidRating,
+  InvalidReply,
   OutsideReviewWindow,
+  ReviewAlreadyReplied,
+  ReviewNotPublished,
+  ReviewNotReplyable,
   StayAlreadyReviewed,
   StayDidNotTakePlace,
 } from './StayReviewExceptions';
@@ -29,6 +33,11 @@ function isRating(value: unknown): boolean {
 function isComment(comment: string): boolean {
   const length = commentLength(comment);
   return length >= MIN_COMMENT && length <= MAX_COMMENT;
+}
+
+/** A reply holds the same bounds as a comment: 20 to 2,000 characters. */
+function isReplyText(text: string): boolean {
+  return isComment(text);
 }
 
 /**
@@ -76,6 +85,7 @@ export class StayReviews extends AggregateRoot {
         ...ratings,
         comment: input.comment,
         createdAt: input.at.toISOString(),
+        reply: null,
       },
     };
     this.record(StayReviewedEvent.set({ reviewId: id, bookingId: this.#data.bookingId, authorId: input.authorId }));
@@ -111,12 +121,39 @@ export class StayReviews extends AggregateRoot {
     return Result.ok(id);
   }
 
+  /**
+   * Writes the host's reply to the traveller's review: refused when the id is not the traveller's review (a guest review has no reply),
+   * unless the two reviews of the stay are published on `today`, when the review has no reply yet, and when the text holds. The caller's
+   * right to reply (the host, or a manager) is decided before, by the handler. The reply never changes.
+   */
+  replyToTravellerReview(input: ReplyInput): IResult<undefined> {
+    const traveller = this.#data.traveller;
+    if (!traveller || traveller.id !== input.reviewId) return Result.fail(new ReviewNotReplyable(input.reviewId));
+    if (!isPublished(this.#data.checkOut, input.today, this.#data.guest !== null)) {
+      return Result.fail(new ReviewNotPublished(input.reviewId));
+    }
+    if (traveller.reply) return Result.fail(new ReviewAlreadyReplied(input.reviewId));
+    if (!isReplyText(input.text)) return Result.fail(new InvalidReply(commentLength(input.text)));
+
+    this.#data = {
+      ...this.#data,
+      traveller: { ...traveller, reply: { text: input.text, createdAt: input.at.toISOString() } },
+    };
+    this.record(
+      ReviewRepliedEvent.set({ reviewId: traveller.id, bookingId: this.#data.bookingId, authorId: input.authorId }),
+    );
+    return Result.ok();
+  }
+
   /** Rebuilds the reviews from storage. It records nothing; corrupted data is a programming error. */
   static fromSnapshot(snapshot: StayReviewSnapshot): StayReviews {
     const { id, version, ...data } = snapshot;
     const { traveller, guest } = data;
     const badTraveller =
-      traveller !== null && (RATINGS.some(name => !isRating(traveller[name])) || !isComment(traveller.comment));
+      traveller !== null &&
+      (RATINGS.some(name => !isRating(traveller[name])) ||
+        !isComment(traveller.comment) ||
+        (traveller.reply !== null && !isReplyText(traveller.reply.text)));
     const badGuest = guest !== null && (!isRating(guest.rating) || !isComment(guest.comment));
     if (badTraveller || badGuest) throw new Error(`Corrupted reviews ${id}`);
     return new StayReviews(new Id(id), { ...data }, version);
@@ -124,6 +161,10 @@ export class StayReviews extends AggregateRoot {
 
   get bookingId(): string {
     return this.#data.bookingId;
+  }
+
+  get listingId(): string {
+    return this.#data.listingId;
   }
 
   toSnapshot(): StayReviewSnapshot {

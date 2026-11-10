@@ -6,6 +6,8 @@ import { StayReviews } from '@Contexts/Reviews/Domain/StayReview/StayReviews';
 export interface IStayReviewRepository {
   /** The reviews of the booking, or null when none has been written. */
   findByBooking(bookingId: string): Promise<StayReviews | null>;
+  /** The reviews holding the review with this id, the traveller's or the guest's, or null when no stay has it. */
+  findByReview(reviewId: string): Promise<StayReviews | null>;
   /** Writes the aggregate at the version it was read at; it is refused when the stored one has moved on (a ConcurrencyConflict). */
   save(reviews: StayReviews): Promise<IResult<undefined>>;
 }

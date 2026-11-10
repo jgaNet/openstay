@@ -6,6 +6,7 @@ import { GetBookingReviewsQueryHandler } from '@Contexts/Reviews/Application/Que
 import { GetGuestReviewsQueryHandler } from '@Contexts/Reviews/Application/Queries/GetGuestReviews/GetGuestReviewsQueryHandler';
 import { GetHostRatingQueryHandler } from '@Contexts/Reviews/Application/Queries/GetHostRating/GetHostRatingQueryHandler';
 import { GetListingReviewsQueryHandler } from '@Contexts/Reviews/Application/Queries/GetListingReviews/GetListingReviewsQueryHandler';
+import { ReplyToReviewCommandEvent } from '@Contexts/Reviews/Application/Commands/ReplyToReview/ReplyToReviewCommandEvent';
 import { ReviewGuestCommandEvent } from '@Contexts/Reviews/Application/Commands/ReviewGuest/ReviewGuestCommandEvent';
 import { ReviewStayCommandEvent } from '@Contexts/Reviews/Application/Commands/ReviewStay/ReviewStayCommandEvent';
 
@@ -47,6 +48,11 @@ export class FastifyReviewsController {
         comment: req.body.comment,
       }),
     );
+  }
+
+  /** The host's reply to a traveller's review: its text; accepted at once, its outcome followed by the operation. */
+  async reply(req: FastifyRequest<{ Params: { id: string }; Body: { text: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(ReplyToReviewCommandEvent.set({ reviewId: req.params.id, text: req.body.text }));
   }
 
   /** The reviews of the booking, each one for anyone who reads the booking and may read it; a booking they do not read is a 404. */

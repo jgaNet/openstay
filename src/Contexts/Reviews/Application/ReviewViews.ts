@@ -7,7 +7,7 @@ import {
   TravellerReviewReadModel,
 } from '@Contexts/Reviews/Domain/StayReview/StayReviewReadModels';
 
-/** The traveller's review as the API shows it: its id, its booking, its author, its ratings, its comment and when it was written. */
+/** The traveller's review as the API shows it: its id, its booking, its author, its ratings, its comment, when it was written and its reply. */
 export function toReviewView(review: TravellerReviewReadModel): ReviewView {
   return {
     id: review.id,
@@ -18,6 +18,7 @@ export function toReviewView(review: TravellerReviewReadModel): ReviewView {
     communication: review.communication,
     comment: review.comment,
     createdAt: review.createdAt,
+    reply: review.reply ? { text: review.reply.text, createdAt: review.reply.createdAt } : null,
   };
 }
 

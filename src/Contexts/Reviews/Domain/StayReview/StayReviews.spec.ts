@@ -1,6 +1,6 @@
 import { StayReviews } from './StayReviews';
 import { addDays, isInReviewWindow, isPublished } from './ReviewWindow';
-import { GuestReviewedEvent, StayReviewedEvent } from './StayReviewEvents';
+import { GuestReviewedEvent, ReviewRepliedEvent, StayReviewedEvent } from './StayReviewEvents';
 
 const COMMENT = 'The flat was clean and the host answered at once.';
 
@@ -183,5 +183,98 @@ describe('the review window and the publication of a stay’s reviews', () => {
   it('publishes the two reviews of a stay together: once both are written, before the window closes', () => {
     expect(isPublished('2026-11-10', '2026-11-12', true)).toBe(true);
     expect(isPublished('2026-11-10', '2026-11-12', false)).toBe(false);
+  });
+});
+
+const REPLY = 'Thank you, we are glad the flat was clean and will keep it that way.';
+
+function replyTo(reviewId: string, overrides: Record<string, unknown> = {}) {
+  return {
+    reviewId,
+    authorId: 'host-1',
+    today: '2026-11-12',
+    at: new Date('2026-11-12T10:00:00Z'),
+    text: REPLY,
+    ...overrides,
+  };
+}
+
+/** Both reviews of the stay written: the traveller's on the 11th, the host's on the 12th, so the stay is published on the 12th. */
+function bothWritten(): { reviews: StayReviews; travellerReviewId: string; guestReviewId: string } {
+  const reviews = opened();
+  const travellerReviewId = reviews.reviewByTraveller(travellerReview()).data!;
+  const guestReviewId = reviews.reviewByGuest(guestReview()).data!;
+  reviews.pullDomainEvents();
+  return { reviews, travellerReviewId, guestReviewId };
+}
+
+describe('StayReviews: the host replies to the traveller’s review', () => {
+  it('is written once the stay’s reviews are published, on the traveller’s review, and records the reply', () => {
+    const { reviews, travellerReviewId } = bothWritten();
+    expect(reviews.replyToTravellerReview(replyTo(travellerReviewId)).isFailure()).toBe(false);
+    expect(reviews.toSnapshot().traveller!.reply).toEqual({ text: REPLY, createdAt: '2026-11-12T10:00:00.000Z' });
+    const events = reviews.pullDomainEvents();
+    expect(events).toHaveLength(1);
+    expect(events[0]).toBeInstanceOf(ReviewRepliedEvent);
+    expect(events[0].payload).toEqual({ reviewId: travellerReviewId, bookingId: 'booking-1', authorId: 'host-1' });
+  });
+
+  it('is written once the window has closed, when the guest review was never written', () => {
+    const reviews = opened();
+    const travellerReviewId = reviews.reviewByTraveller(travellerReview()).data!;
+    expect(reviews.replyToTravellerReview(replyTo(travellerReviewId, { today: '2026-11-12' })).error!.type).toBe(
+      'ReviewNotPublished',
+    );
+    expect(reviews.replyToTravellerReview(replyTo(travellerReviewId, { today: '2026-11-25' })).isFailure()).toBe(false);
+  });
+
+  it('is refused before the stay’s reviews are published', () => {
+    const reviews = opened();
+    const travellerReviewId = reviews.reviewByTraveller(travellerReview()).data!;
+    expect(reviews.replyToTravellerReview(replyTo(travellerReviewId, { today: '2026-11-24' })).error!.type).toBe(
+      'ReviewNotPublished',
+    );
+    expect(reviews.toSnapshot().traveller!.reply).toBeNull();
+    expect(reviews.pullDomainEvents()).toHaveLength(1);
+  });
+
+  it('is refused for the guest review: a host’s review of a guest has no reply', () => {
+    const { reviews, guestReviewId } = bothWritten();
+    expect(reviews.replyToTravellerReview(replyTo(guestReviewId)).error!.type).toBe('ReviewNotReplyable');
+    expect(reviews.replyToTravellerReview(replyTo('unknown-review')).error!.type).toBe('ReviewNotReplyable');
+  });
+
+  it('is refused for a second reply: one reply, which never changes', () => {
+    const { reviews, travellerReviewId } = bothWritten();
+    expect(reviews.replyToTravellerReview(replyTo(travellerReviewId)).isFailure()).toBe(false);
+    expect(
+      reviews.replyToTravellerReview(replyTo(travellerReviewId, { text: 'A second reply, which must not replace it.' }))
+        .error!.type,
+    ).toBe('ReviewAlreadyReplied');
+    expect(reviews.toSnapshot().traveller!.reply!.text).toBe(REPLY);
+  });
+
+  it('holds its text to 20 to 2,000 characters', () => {
+    const { reviews, travellerReviewId } = bothWritten();
+    expect(reviews.replyToTravellerReview(replyTo(travellerReviewId, { text: 'x'.repeat(19) })).error!.type).toBe(
+      'InvalidReply',
+    );
+    expect(reviews.replyToTravellerReview(replyTo(travellerReviewId, { text: 'x'.repeat(2001) })).error!.type).toBe(
+      'InvalidReply',
+    );
+    expect(reviews.replyToTravellerReview(replyTo(travellerReviewId, { text: 'x'.repeat(2000) })).isFailure()).toBe(
+      false,
+    );
+  });
+
+  it('is rebuilt from storage with its reply and records nothing', () => {
+    const { reviews, travellerReviewId } = bothWritten();
+    reviews.replyToTravellerReview(replyTo(travellerReviewId));
+    reviews.pullDomainEvents();
+    const snapshot = reviews.toSnapshot();
+    const rebuilt = StayReviews.fromSnapshot({ ...snapshot, version: 1 });
+    expect(rebuilt.toSnapshot().traveller!.reply).toEqual(snapshot.traveller!.reply);
+    expect(rebuilt.pullDomainEvents()).toEqual([]);
+    expect(rebuilt.listingId).toBe('listing-1');
   });
 });
