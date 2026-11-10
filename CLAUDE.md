@@ -45,3 +45,9 @@ never answers `5xx`. A `5xx` says the server itself is broken.
 When a request fixes what the API answers, its shape wins over the code's own habit: change the code that projects
 the answer, not the request. An operation's error is the name of the rule that refused it (`"<NAME>"`), the same name
 a refusal at once carries.
+
+## What is owed and what was moved
+
+Each value a request names is stored as that request defines it. A later rule that limits it (a cap, an exemption,
+what was already refunded or paid out) is applied where the value is used, not by changing what is stored. What a
+decision says is owed and what was actually moved are two values, and they stay apart.
