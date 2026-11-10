@@ -19,3 +19,8 @@ yarn start         # the server, on $PORT (10000 by default)
 - `src/server.ts` — the entry point.
 
 Keep the code tested: every behaviour a feature brings has a test. The requests say where data is kept.
+
+## A rule given late
+
+A section of this guide may have been written after code that does otherwise. The change that follows it brings that
+code to it: find it, change it and its tests, and run the earlier tests again.
