@@ -565,13 +565,13 @@ describe('paying a booking', () => {
     expect((await read(app, id, guest)).payment?.status).toBe('due');
   });
 
-  it('is refused (503) on a server without a provider, and the booking still reads as due', async () => {
+  it('is refused (409) on a server without a provider, and the booking still reads as due', async () => {
     const app = await start();
     const owner = await host(app);
     const guest = await traveller(app);
     const id = await bookingOf(app, guest, await published(app, owner));
 
-    expect((await pay(app, id, guest)).status).toBe(503);
+    expect((await pay(app, id, guest)).status).toBe(409);
     expect((await read(app, id, guest)).payment?.status).toBe('due');
   });
 

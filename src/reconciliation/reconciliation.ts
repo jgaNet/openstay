@@ -89,7 +89,7 @@ export function compareMovements(
 /**
  * Reconciles a day: the provider's transactions of the day against OpenStay's own movements of it (the same movements a host's
  * statement lists, dated the same way). A day is a UTC day. The date is checked (a 400 when it is not a real day), and the
- * provider is needed (a 503 when this server has none, or when it does not answer as the API says).
+ * provider is needed (a 409 when this server has none, and a 503 when it does not answer as the API says).
  */
 export class Reconciler {
   constructor(
@@ -103,7 +103,7 @@ export class Reconciler {
       throw new Refusal(400, 'the date is YYYY-MM-DD, a real day');
     }
     if (this.provider === undefined) {
-      throw new Refusal(503, 'payments are not set up on this server');
+      throw new Refusal(409, 'payments are not set up on this server');
     }
     const theirs = await this.provider.transactions(date);
     const start = `${date}T00:00:00.000Z`;

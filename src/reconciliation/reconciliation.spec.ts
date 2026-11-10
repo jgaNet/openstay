@@ -405,11 +405,11 @@ describe('the reconciliation of a day', () => {
     expect((await send(app, 'GET', '/admin/reconciliation', undefined, admin.token)).status).toBe(400);
   });
 
-  it('is refused (503) on a server with no payment provider', async () => {
+  it('is refused (409) on a server with no payment provider', async () => {
     const app = await start(undefined);
     const admin = await account(app, ADMIN, ['traveller']);
 
-    expect((await send(app, 'GET', '/admin/reconciliation?date=2020-03-05', undefined, admin.token)).status).toBe(503);
+    expect((await send(app, 'GET', '/admin/reconciliation?date=2020-03-05', undefined, admin.token)).status).toBe(409);
   });
 
   it('is refused (503) when the provider does not answer as the API says', async () => {

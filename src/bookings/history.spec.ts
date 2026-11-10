@@ -225,6 +225,22 @@ describe('the history of a booking', () => {
     expect(await historyOf(app, id, guest)).toHaveLength(2);
   });
 
+  it('reads an expired request as expired without storing it: the row still says requested until the run ends it', async () => {
+    const app = await start();
+    const owner = await host(app);
+    const guest = await traveller(app);
+    const listingId = await published(app, owner, 'request');
+    const id = await bookingOf(app, guest, listingId);
+    await expireInDatabase(id);
+
+    const read = await send(app, 'GET', `/bookings/${id}`, undefined, guest.token);
+    expect(((await read.json()) as { status: string }).status).toBe('expired');
+    expect(await historyOf(app, id, guest)).toHaveLength(2);
+    const database = await openFixture(databaseUrl);
+    const row = (await database.prepare('SELECT status FROM bookings WHERE id = ?').get(id)) as { status: string };
+    expect(row.status).toBe('requested');
+  });
+
   it('adds cancelled, made by whoever cancelled a confirmed stay', async () => {
     const app = await start();
     const owner = await host(app);

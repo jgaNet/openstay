@@ -95,12 +95,18 @@ interface Row {
   house_rules: string;
   status: BookingStatus;
   expires_at: string | null;
+  payment_due_at: string | null;
   cancelled_by: Canceller | null;
   cancelled_at: string | null;
   refundable: number | null;
 }
 
 /** The status a booking reads as at `now`: a request whose time has passed reads as expired, whether or not it was ended yet. */
+/** Whether a confirmed booking's payment is overdue at `now`: its deadline has passed. Whether it was paid is read elsewhere. */
+function lapsesAt(row: Row, now: number): boolean {
+  return row.payment_due_at !== null && row.payment_due_at !== undefined && Date.parse(row.payment_due_at) <= now;
+}
+
 function statusAt(row: Row, now: number): BookingStatus {
   if (row.status === 'requested' && Date.parse(row.expires_at ?? '') <= now) {
     return 'expired';
@@ -139,7 +145,7 @@ export class Bookings {
    * is read from the refunds the provider has been asked for (see `refundStateOf`).
    */
   private async toBooking(row: Row, now: number): Promise<Booking> {
-    const status = statusAt(row, now);
+    const status = await this.statusOf(row, now);
     const cancelled = status === 'cancelled' && row.cancelled_by !== null && row.cancelled_at !== null;
     const refundable = row.refundable ?? 0;
     return {
@@ -167,15 +173,20 @@ export class Bookings {
   }
 
   /**
-   * Runs `work` with the time it is, after the bookings whose payment is overdue are lapsed as of that time. A read
-   * uses it, so a booking reads as lapsed from its deadline, whether or not the background run has come round yet.
+   * The status a booking reads as at `now`. A request whose time has passed reads as `expired`, and a confirmed booking whose
+   * payment is overdue, with no payment succeeded or declared, reads as `lapsed` from its deadline. Both are read from what is
+   * stored and stored by nothing here: the background run stores them later, and the reads agree with it.
    */
-  private async lapsing<T>(work: (now: number) => T | Promise<T>): Promise<T> {
-    return inTransaction(this.database, async () => {
-      const now = Date.now();
-      await lapseUnpaid(this.database, now);
-      return work(now);
-    });
+  private async statusOf(row: Row, now: number): Promise<BookingStatus> {
+    if (row.status === 'confirmed' && lapsesAt(row, now)) {
+      const paid = await this.database
+        .prepare("SELECT 1 AS found FROM payments WHERE booking_id = ? AND status IN ('succeeded', 'declared') LIMIT 1")
+        .get(row.id);
+      if (paid === undefined) {
+        return 'lapsed';
+      }
+    }
+    return statusAt(row, now);
   }
 
   /**
@@ -431,10 +442,8 @@ export class Bookings {
    * its organisation. Anyone else, or an unknown id, gets a 404.
    */
   async get(id: string, viewerId: string): Promise<Booking> {
-    return this.lapsing(async now => {
-      const row = await this.visible(id, viewerId);
-      return this.withContact(row, viewerId, await this.toBooking(row, now));
-    });
+    const row = await this.visible(id, viewerId);
+    return this.withContact(row, viewerId, await this.toBooking(row, Date.now()));
   }
 
   /** The booking row, when `viewerId` may see it (see `get`). Anyone else, or an unknown id, gets a 404. */
@@ -465,22 +474,22 @@ export class Bookings {
   /**
    * The requested and confirmed bookings of a host's listings, of any state of the listing, whose stay shares a night
    * with a checked range of nights. Ordered by check-in date, then listing id, then booking id. Each reads as `get`
-   * gives it to its host. A request whose time has passed is ended first, so it is not among them.
+   * gives it to its host. A request whose time has passed reads as expired, so it is not among them.
    */
   async hostedBetween(hostId: string, range: NightRange): Promise<Booking[]> {
-    return inTransaction(this.database, async () => {
-      const now = Date.now();
-      await expireRequests(this.database, now);
-      await lapseUnpaid(this.database, now);
-      const rows = (await this.database
-        .prepare(
-          `SELECT * FROM bookings
-              WHERE host_id = ? AND status IN ('requested', 'confirmed') AND check_in < ? AND check_out > ?
-              ORDER BY check_in ASC, listing_id ASC, id ASC`,
-        )
-        .all(hostId, range.to, range.from)) as unknown as Row[];
-      return Promise.all(rows.map(async row => this.withContact(row, hostId, await this.toBooking(row, now))));
-    });
+    const now = Date.now();
+    const at = new Date(now).toISOString();
+    const rows = (await this.database
+      .prepare(
+        `SELECT * FROM bookings
+            WHERE host_id = ? AND status IN ('requested', 'confirmed') AND check_in < ? AND check_out > ?
+              AND NOT (status = 'requested' AND expires_at <= ?)
+              AND NOT (status = 'confirmed' AND payment_due_at <= ?
+                       AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.booking_id = bookings.id AND p.status IN ('succeeded', 'declared')))
+            ORDER BY check_in ASC, listing_id ASC, id ASC`,
+      )
+      .all(hostId, range.to, range.from, at, at)) as unknown as Row[];
+    return Promise.all(rows.map(async row => this.withContact(row, hostId, await this.toBooking(row, now))));
   }
 
   /**
@@ -501,15 +510,18 @@ export class Bookings {
   /**
    * The history of a booking: every change of its state, the oldest first, each with the account that made it (`null`
    * when nobody did) and when. Only its traveller and its host read it; anyone else, or an unknown id, gets a 404. A
-   * request whose time has passed is ended first, so its expiry is in the history.
+   * request whose time has passed reads as expired, and its expiry is the last entry, whether or not the run has stored it yet.
    */
   async history(id: string, viewerId: string): Promise<HistoryEntry[]> {
-    return inTransaction(this.database, async () => {
-      await expireRequests(this.database, Date.now());
-      await lapseUnpaid(this.database, Date.now());
-      await this.visible(id, viewerId);
-      return historyOf(this.database, id);
-    });
+    const row = await this.visible(id, viewerId);
+    const now = Date.now();
+    const entries = await historyOf(this.database, id);
+    const status = await this.statusOf(row, now);
+    if (status !== row.status) {
+      // The state the run has not stored yet: it reads as the last change, at the time it happened.
+      entries.push({ status, by: null, at: (status === 'expired' ? row.expires_at : row.payment_due_at) as string });
+    }
+    return entries;
   }
 
   /**
@@ -523,22 +535,20 @@ export class Bookings {
 
   /** The traveller's own bookings, the most recently made first. */
   async mine(travellerId: string): Promise<Booking[]> {
-    return this.lapsing(async now => {
-      const rows = (await this.database
-        .prepare('SELECT * FROM bookings WHERE traveller_id = ? ORDER BY created_at DESC, seq DESC')
-        .all(travellerId)) as unknown as Row[];
-      return Promise.all(rows.map(row => this.toBooking(row, now)));
-    });
+    const now = Date.now();
+    const rows = (await this.database
+      .prepare('SELECT * FROM bookings WHERE traveller_id = ? ORDER BY created_at DESC, seq DESC')
+      .all(travellerId)) as unknown as Row[];
+    return Promise.all(rows.map(row => this.toBooking(row, now)));
   }
 
   /** The bookings of a listing, the most recently made first. The caller checks the host owns the listing. */
   async ofListing(listingId: string): Promise<Booking[]> {
-    return this.lapsing(async now => {
-      const rows = (await this.database
-        .prepare('SELECT * FROM bookings WHERE listing_id = ? ORDER BY created_at DESC, seq DESC')
-        .all(listingId)) as unknown as Row[];
-      return Promise.all(rows.map(row => this.toBooking(row, now)));
-    });
+    const now = Date.now();
+    const rows = (await this.database
+      .prepare('SELECT * FROM bookings WHERE listing_id = ? ORDER BY created_at DESC, seq DESC')
+      .all(listingId)) as unknown as Row[];
+    return Promise.all(rows.map(row => this.toBooking(row, now)));
   }
 
   /**

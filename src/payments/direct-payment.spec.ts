@@ -441,14 +441,14 @@ describe('a declared booking', () => {
     expect((await read(app, id, guest)).payment?.status).toBe('declared');
   });
 
-  it('needs no provider: a server without one still takes the declaration, and refuses the traveller a payment (503)', async () => {
+  it('needs no provider: a server without one still takes the declaration, and refuses the traveller a payment (409)', async () => {
     const app = await start();
     const owner = await host(app);
     const guest = await traveller(app);
     const id = await bookingOf(app, guest, await published(app, owner));
     expect((await declare(app, id, owner)).status).toBe(200);
 
-    expect((await pay(app, id, guest)).status).toBe(503);
+    expect((await pay(app, id, guest)).status).toBe(409);
     expect((await read(app, id, guest)).payment?.status).toBe('declared');
   });
 });

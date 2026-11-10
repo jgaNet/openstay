@@ -209,6 +209,10 @@ describe('an unpaid booking lapses at its deadline', () => {
     expect(lapsed.payment).toBeNull();
     const history = await historyOf(app, id, guest);
     expect(history.at(-1)).toEqual({ status: 'lapsed', by: null, at: dueBy });
+    // The reads derived the lapse and stored nothing: the background run is still to store it.
+    const database = await openFixture(databaseUrl);
+    const row = (await database.prepare('SELECT status FROM bookings WHERE id = ?').get(id)) as { status: string };
+    expect(row.status).toBe('confirmed');
   });
 
   it('is no longer cancelled, changed or paid: each is refused (409), and the booking stays lapsed', async () => {

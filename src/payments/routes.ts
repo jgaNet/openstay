@@ -13,7 +13,7 @@ import type { WebhookEvents } from './webhook-events';
 
 /**
  * The payout account routes. Only a signed-in host has one, and reads only their own. Opening it needs the payment provider:
- * on a server without one the request is refused (503), while reading the account needs nothing from the provider.
+ * on a server without one the request is refused (409), while reading the account needs nothing from the provider.
  */
 export async function payoutAccountRoutes(
   app: FastifyInstance,
@@ -29,7 +29,7 @@ export async function payoutAccountRoutes(
 
   app.post('/hosts/me/payout-account', { preValidation: host }, async (request, reply) => {
     if (provider === undefined) {
-      throw new Refusal(503, 'payments are not set up on this server');
+      throw new Refusal(409, 'payments are not set up on this server');
     }
     const { account, opened } = await payoutAccounts.open(request.account!.id, provider);
     return reply.code(opened ? 201 : 200).send(account);

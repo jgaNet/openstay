@@ -192,7 +192,7 @@ export class BookingPayments {
    */
   async pay(bookingId: string, travellerId: string): Promise<PaymentAsked> {
     if (this.provider === undefined) {
-      throw new Refusal(503, 'payments are not set up on this server');
+      throw new Refusal(409, 'payments are not set up on this server');
     }
     const row = await inTransaction(this.database, async () => {
       const booking = await this.bookings.get(bookingId, travellerId);

@@ -252,7 +252,7 @@ describe('opening a payout account', () => {
     const owner = await host(app);
 
     const opened = await send(app, 'POST', '/hosts/me/payout-account', undefined, owner.token);
-    expect(opened.status).toBe(503);
+    expect(opened.status).toBe(409);
     expect(await opened.json()).toEqual({ message: 'payments are not set up on this server' });
     expect((await send(app, 'GET', '/hosts/me/payout-account', undefined, owner.token)).status).toBe(404);
     expect((await send(app, 'GET', '/favourites', undefined, owner.token)).status).toBe(200);
