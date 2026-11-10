@@ -76,11 +76,6 @@ async function listing(token: string, publish = true): Promise<string> {
   return id;
 }
 
-async function book(token: string, listingId: string, checkIn: string, checkOut: string): Promise<string> {
-  const quoteId = (await command('POST', '/quotes', { listingId, checkIn, checkOut, guests: 2 }, token)).result!.id;
-  return (await command('POST', '/bookings', { quoteId }, token)).result!.id;
-}
-
 const write = (token: string, listingId: string, text: string, bookingId?: string) =>
   command('POST', '/conversations', { listingId, text, ...(bookingId ? { bookingId } : {}) }, token);
 
@@ -97,15 +92,6 @@ const read = async (id: string, token?: string) => {
   const response = await request('GET', `/conversations/${id}`, undefined, token);
   return { status: response.status, body: (await response.json()) as Conversation };
 };
-
-const mine = async (token: string) =>
-  (await (await request('GET', '/conversations/mine', undefined, token)).json()) as {
-    id: string;
-    listingId: string;
-    travellerId: string;
-    hostId: string;
-    lastMessageAt: string;
-  }[];
 
 const report = (id: string, reason: unknown, token: string) =>
   command('POST', `/messages/${id}/report`, { reason }, token);
@@ -154,5 +140,45 @@ describe('Reporting a message', () => {
     expect((await report('no-such-message', 'x', traveller.token)).status).toBe('ERROR');
     expect((await request('POST', `/messages/${fromHost}/report`, {}, traveller.token)).status).toBe(400);
     expect((await report(fromHost, 'Rude', traveller.token)).status).toBe('SUCCESS');
+  });
+});
+
+describe('Listings → Messaging', () => {
+  it('lets the host Listings answered for the listing report a message of its conversation, found by that listing', async () => {
+    const host = await account('rep-host-listings@example.com', ['host']);
+    const traveller = await account('rep-traveller-listings@example.com', ['traveller']);
+    const listingId = await listing(host.token);
+    const conversationId = (await write(traveller.token, listingId, 'Hello')).result!.id;
+    const { body } = await read(conversationId, host.token);
+    expect(body.listingId).toBe(listingId);
+
+    const reported = await report(body.messages[0].id, 'Spam', host.token);
+    expect(reported.status).toBe('SUCCESS');
+    expect((await read(conversationId, host.token)).body.messages).toEqual([]);
+  });
+});
+
+describe('Accounts → Messaging', () => {
+  it('lets a manager Accounts answered for the organisation report a message, and refuses its viewer', async () => {
+    const owner = await account('rep-owner-accounts@example.com', ['host']);
+    const manager = await account('rep-manager-accounts@example.com', ['traveller']);
+    const viewer = await account('rep-viewer-accounts@example.com', ['traveller']);
+    const traveller = await account('rep-traveller-accounts@example.com', ['traveller']);
+    const organisationId = (await command('POST', '/organisations', { name: 'Casa Azul' }, owner.token)).result!.id;
+    for (const [email, role, token] of [
+      ['rep-manager-accounts@example.com', 'manager', owner.token],
+      ['rep-viewer-accounts@example.com', 'viewer', owner.token],
+    ]) {
+      await command('POST', `/organisations/${organisationId}/members`, { email, role }, token);
+    }
+    const listingId = await listing(owner.token);
+    await command('POST', `/listings/${listingId}/move-to-organisation`, { organisationId }, owner.token);
+    const conversationId = (await write(traveller.token, listingId, 'Hello')).result!.id;
+    const messageId = (await read(conversationId, owner.token)).body.messages[0].id;
+
+    expect((await report(messageId, 'Spam', viewer.token)).error?.type).toBe('CannotReportThisMessage');
+    expect((await report(messageId, 'Spam', manager.token)).status).toBe('SUCCESS');
+    expect((await read(conversationId, manager.token)).body.messages).toEqual([]);
+    expect((await read(conversationId, viewer.token)).body.messages).toHaveLength(1);
   });
 });

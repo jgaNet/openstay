@@ -158,4 +158,24 @@ describe('Messaging → Notifications', () => {
     expect(mine.filter(offer => offer.accountId === traveller.id)).toHaveLength(0);
     expect(mine.filter(offer => offer.accountId === host.id)).toHaveLength(1);
   }, 20_000);
+
+  it('still tells the host of a message once the host reported it: reporting changes nothing else about the message', async () => {
+    const host = await account('host-message-notice-3@example.com', ['host']);
+    const traveller = await account('traveller-message-notice-3@example.com', ['traveller']);
+    const id = await listing(host.token);
+    const conversationId = (await command('POST', '/conversations', { listingId: id, text: 'Pay me' }, traveller.token))
+      .result!.id;
+    const [notice] = await untilOffered(conversationId, 1);
+    expect(notice.accountId).toBe(host.id);
+
+    const read = await request('GET', `/conversations/${conversationId}`, undefined, host.token);
+    const messageId = ((await read.json()) as { messages: { id: string }[] }).messages[0].id;
+    const reported = await command('POST', `/messages/${messageId}/report`, { reason: 'A scam' }, host.token);
+    expect(reported.status).toBe('SUCCESS');
+
+    await sleep(200);
+    expect(offers.filter(offer => offer.conversationId === conversationId).map(offer => offer.accountId)).toEqual([
+      host.id,
+    ]);
+  }, 20_000);
 });
