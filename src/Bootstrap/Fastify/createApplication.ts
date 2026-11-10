@@ -209,9 +209,7 @@ export async function createApplication({
     throw new Error('MESSAGE_NOTICE_WINDOW_SECONDS is a whole number of seconds, 1 or more');
   }
   // Without an outside notification service there is no Notifications context: nothing is owed, stored or sent.
-  const notifications = notifyUrl
-    ? notificationsWiring(database, notifyUrl, messageNoticeWindowSeconds)
-    : undefined;
+  const notifications = notifyUrl ? notificationsWiring(database, notifyUrl, messageNoticeWindowSeconds) : undefined;
 
   const app = new FastifyApplication({
     logger,
