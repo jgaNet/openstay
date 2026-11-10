@@ -502,6 +502,14 @@ const SCHEMA = `
     seq BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
   );
   CREATE INDEX IF NOT EXISTS conversation_messages_by_conversation ON conversation_messages (conversation_id, seq);
+  -- The read mark of one account in a conversation: every message of it up to \`read_through\` (its seq) is read for that account
+  -- and for nobody else. A message with a higher seq, or none yet, is unread for the account unless the account sent it.
+  CREATE TABLE IF NOT EXISTS conversation_reads (
+    conversation_id TEXT NOT NULL REFERENCES conversations(id),
+    account_id TEXT NOT NULL REFERENCES accounts(id),
+    read_through BIGINT NOT NULL,
+    PRIMARY KEY (conversation_id, account_id)
+  );
 
   -- The nights a traveller cannot book: the host has blocked them, a confirmed booking has taken them, or a request
   -- still waiting for the host holds them until its time passes.

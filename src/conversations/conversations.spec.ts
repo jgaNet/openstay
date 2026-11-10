@@ -377,3 +377,150 @@ describe('the conversations an account lists', () => {
     expect(listed.map(item => item.id)).toEqual([id]);
   });
 });
+
+describe('unread messages', () => {
+  interface Listed {
+    id: string;
+    unread: number;
+  }
+
+  async function listed(app: Application, token: string): Promise<Listed[]> {
+    return (await (await send(app, 'GET', '/conversations/mine', undefined, token)).json()) as Listed[];
+  }
+
+  async function totalOf(app: Application, token: string): Promise<number> {
+    const response = await send(app, 'GET', '/conversations/unread', undefined, token);
+    expect(response.status).toBe(200);
+    return ((await response.json()) as { total: number }).total;
+  }
+
+  async function markRead(app: Application, id: string, token: string): Promise<void> {
+    expect((await send(app, 'POST', `/conversations/${id}/read`, undefined, token)).status).toBe(200);
+  }
+
+  it('counts the messages of the others as unread, and none the caller sent', async () => {
+    const app = await start();
+    const owner = await host(app);
+    const guest = await traveller(app);
+    const listingId = await published(app, owner);
+    const { id } = (await (await startConversation(app, guest.token, listingId, 'Hello')).json()) as { id: string };
+    await send(app, 'POST', `/conversations/${id}/messages`, { text: 'Again' }, guest.token);
+
+    expect(await listed(app, owner.token)).toMatchObject([{ id, unread: 2 }]);
+    expect(await totalOf(app, owner.token)).toBe(2);
+    expect(await listed(app, guest.token)).toMatchObject([{ id, unread: 0 }]);
+    expect(await totalOf(app, guest.token)).toBe(0);
+
+    await send(app, 'POST', `/conversations/${id}/messages`, { text: 'Welcome' }, owner.token);
+    expect(await listed(app, guest.token)).toMatchObject([{ id, unread: 1 }]);
+    expect(await listed(app, owner.token)).toMatchObject([{ id, unread: 2 }]);
+  });
+
+  it('marks a conversation read for the caller only, and a message sent after the mark is unread again', async () => {
+    const app = await start();
+    const owner = await host(app);
+    const guest = await traveller(app);
+    const listingId = await published(app, owner);
+    const { id } = (await (await startConversation(app, guest.token, listingId, 'Hello')).json()) as { id: string };
+    await send(app, 'POST', `/conversations/${id}/messages`, { text: 'Welcome' }, owner.token);
+
+    await markRead(app, id, owner.token);
+    expect(await listed(app, owner.token)).toMatchObject([{ id, unread: 0 }]);
+    expect(await totalOf(app, owner.token)).toBe(0);
+    expect(await listed(app, guest.token)).toMatchObject([{ id, unread: 1 }]);
+
+    await markRead(app, id, guest.token);
+    expect(await totalOf(app, guest.token)).toBe(0);
+
+    await send(app, 'POST', `/conversations/${id}/messages`, { text: 'Thanks' }, guest.token);
+    expect(await listed(app, owner.token)).toMatchObject([{ id, unread: 1 }]);
+    expect(await totalOf(app, owner.token)).toBe(1);
+    expect(await listed(app, guest.token)).toMatchObject([{ id, unread: 0 }]);
+
+    await markRead(app, id, owner.token);
+    expect(await totalOf(app, owner.token)).toBe(0);
+  });
+
+  it('reads the conversation without marking anything read', async () => {
+    const app = await start();
+    const owner = await host(app);
+    const guest = await traveller(app);
+    const listingId = await published(app, owner);
+    const { id } = (await (await startConversation(app, guest.token, listingId, 'Hello')).json()) as { id: string };
+
+    await read(app, id, owner.token);
+    await read(app, id, owner.token);
+    expect(await totalOf(app, owner.token)).toBe(1);
+    expect(await listed(app, owner.token)).toMatchObject([{ id, unread: 1 }]);
+  });
+
+  it('counts a manager’s message as unread for the host, and a viewer marks read for itself', async () => {
+    const app = await start();
+    const owner = await host(app);
+    const guest = await traveller(app);
+    const manager = await account(app, 'manager@example.com', ['traveller']);
+    const viewer = await account(app, 'viewer@example.com', ['traveller']);
+    const organisation = await send(app, 'POST', '/organisations', { name: 'Lisbon stays' }, owner.token);
+    const { id: orgId } = (await organisation.json()) as { id: string };
+    for (const [member, role] of [
+      [manager, 'manager'],
+      [viewer, 'viewer'],
+    ] as const) {
+      await send(app, 'POST', `/organisations/${orgId}/members`, { email: member.email, role }, owner.token);
+    }
+    const listingId = await published(app, owner);
+    await send(app, 'POST', `/listings/${listingId}/move-to-organisation`, { organisationId: orgId }, owner.token);
+    const { id } = (await (await startConversation(app, guest.token, listingId, 'Hello')).json()) as { id: string };
+    await markRead(app, id, owner.token);
+
+    await send(app, 'POST', `/conversations/${id}/messages`, { text: 'From the manager' }, manager.token);
+    expect(await listed(app, owner.token)).toMatchObject([{ id, unread: 1 }]);
+    expect(await listed(app, manager.token)).toMatchObject([{ id, unread: 1 }]);
+    expect(await listed(app, viewer.token)).toMatchObject([{ id, unread: 2 }]);
+
+    await markRead(app, id, viewer.token);
+    expect(await totalOf(app, viewer.token)).toBe(0);
+    expect(await totalOf(app, manager.token)).toBe(1);
+    expect(await totalOf(app, owner.token)).toBe(1);
+  });
+
+  it('sums the unread messages of every conversation the caller reads', async () => {
+    const app = await start();
+    const owner = await host(app);
+    const guest = await traveller(app);
+    const listingA = await published(app, owner, 'Loft A');
+    const listingB = await published(app, owner, 'Loft B');
+    const first = (await (await startConversation(app, guest.token, listingA, 'A one')).json()) as { id: string };
+    const second = (await (await startConversation(app, guest.token, listingB, 'B one')).json()) as { id: string };
+    await send(app, 'POST', `/conversations/${first.id}/messages`, { text: 'A two' }, guest.token);
+
+    expect(await totalOf(app, owner.token)).toBe(3);
+    await markRead(app, first.id, owner.token);
+    expect(await totalOf(app, owner.token)).toBe(1);
+    expect(await listed(app, owner.token)).toMatchObject([
+      { id: first.id, unread: 0 },
+      { id: second.id, unread: 1 },
+    ]);
+  });
+
+  it('refuses to mark a conversation the caller does not read (404), and an unsigned request (401)', async () => {
+    const app = await start();
+    const owner = await host(app);
+    const guest = await traveller(app);
+    const stranger = await traveller(app, 'stranger@example.com');
+    const listingId = await published(app, owner);
+    const { id } = (await (await startConversation(app, guest.token, listingId, 'Hello')).json()) as { id: string };
+
+    expect((await send(app, 'POST', `/conversations/${id}/read`, undefined, stranger.token)).status).toBe(404);
+    expect((await send(app, 'POST', '/conversations/no-such-one/read', undefined, guest.token)).status).toBe(404);
+    expect((await send(app, 'POST', `/conversations/${id}/read`)).status).toBe(401);
+    expect(await totalOf(app, stranger.token)).toBe(0);
+    expect(await listed(app, stranger.token)).toEqual([]);
+    expect(await totalOf(app, owner.token)).toBe(1);
+  });
+
+  it('is refused without a signed-in account (401) when reading the total', async () => {
+    const app = await start();
+    expect((await send(app, 'GET', '/conversations/unread')).status).toBe(401);
+  });
+});

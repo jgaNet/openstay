@@ -22,6 +22,7 @@ const messageSchema = {
 /**
  * The conversation routes. A signed-in account starts a conversation with the host of a listing it may write to, or writes in one it
  * is part of, and reads the conversations it may read: as traveller, host, manager or viewer. Anyone else gets a 404 for a conversation.
+ * It marks a conversation it reads as read, lists them with their unread counts, and reads its total of unread messages.
  */
 export async function conversationRoutes(
   app: FastifyInstance,
@@ -50,8 +51,21 @@ export async function conversationRoutes(
     },
   );
 
+  app.post<{ Params: { id: string } }>(
+    '/conversations/:id/read',
+    { preValidation: signedIn },
+    async (request, reply) => {
+      await conversations.markRead(request.params.id, request.account!.id);
+      return reply.code(200).send({ id: request.params.id });
+    },
+  );
+
   app.get('/conversations/mine', { preValidation: signedIn }, async (request, reply) => {
     return reply.code(200).send(await conversations.mine(request.account!.id));
+  });
+
+  app.get('/conversations/unread', { preValidation: signedIn }, async (request, reply) => {
+    return reply.code(200).send({ total: await conversations.unreadTotal(request.account!.id) });
   });
 
   app.get<{ Params: { id: string } }>('/conversations/:id', { preValidation: signedIn }, async (request, reply) => {

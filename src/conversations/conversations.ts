@@ -22,13 +22,14 @@ export interface Conversation {
   messages: Message[];
 }
 
-/** A conversation as its list shows it: when its latest message was sent. */
+/** A conversation as its list shows it: when its latest message was sent, and how many of its messages are unread for the caller. */
 export interface ConversationSummary {
   id: string;
   listingId: string;
   travellerId: string;
   hostId: string;
   lastMessageAt: string;
+  unread: number;
 }
 
 export interface StartInput {
@@ -121,9 +122,7 @@ export class Conversations {
   /** The conversation, when `viewerId` may read it: its traveller, or anyone on the host side or a viewer of its listing. Otherwise a 404. */
   async get(id: string, viewerId: string): Promise<Conversation> {
     const row = await this.row(id);
-    if (row.travellerId !== viewerId && (await this.listings.standingOn(row.listingId, viewerId)) === undefined) {
-      throw new Refusal(404, NO_CONVERSATION);
-    }
+    await this.checkMayRead(row, viewerId);
     const messages = (await this.database
       .prepare('SELECT id, sender_id, text, sent_at FROM conversation_messages WHERE conversation_id = ? ORDER BY seq')
       .all(id)) as unknown as { id: string; sender_id: string; text: string; sent_at: string }[];
@@ -144,13 +143,18 @@ export class Conversations {
 
   /**
    * The conversations `accountId` may read, as traveller, host, manager or viewer, the latest message first. Ties in time are
-   * broken by the order the messages were sent.
+   * broken by the order the messages were sent. Each one counts the messages unread for `accountId`.
    */
   async mine(accountId: string): Promise<ConversationSummary[]> {
     const rows = (await this.database
       .prepare(
         `SELECT c.id, c.listing_id, c.traveller_id, l.host_id,
-                (SELECT m.sent_at FROM conversation_messages m WHERE m.conversation_id = c.id ORDER BY m.seq DESC LIMIT 1) AS last_at
+                (SELECT m.sent_at FROM conversation_messages m WHERE m.conversation_id = c.id ORDER BY m.seq DESC LIMIT 1) AS last_at,
+                (SELECT COUNT(*) FROM conversation_messages m
+                  WHERE m.conversation_id = c.id
+                    AND m.sender_id <> ?
+                    AND m.seq > COALESCE((SELECT r.read_through FROM conversation_reads r
+                                           WHERE r.conversation_id = c.id AND r.account_id = ?), 0)) AS unread
            FROM conversations c
            JOIN listings l ON l.id = c.listing_id
           WHERE c.traveller_id = ?
@@ -158,12 +162,13 @@ export class Conversations {
              OR EXISTS (SELECT 1 FROM organisation_members o WHERE o.organisation_id = l.organisation_id AND o.account_id = ?)
           ORDER BY last_at DESC, (SELECT MAX(m.seq) FROM conversation_messages m WHERE m.conversation_id = c.id) DESC`,
       )
-      .all(accountId, accountId, accountId)) as unknown as {
+      .all(accountId, accountId, accountId, accountId, accountId)) as unknown as {
       id: string;
       listing_id: string;
       traveller_id: string;
       host_id: string;
       last_at: string;
+      unread: number;
     }[];
     return rows.map(row => ({
       id: row.id,
@@ -171,7 +176,40 @@ export class Conversations {
       travellerId: row.traveller_id,
       hostId: row.host_id,
       lastMessageAt: row.last_at,
+      unread: row.unread,
     }));
+  }
+
+  /**
+   * Marks a conversation read for `readerId`: every message in it so far is read for them, and for nobody else. A message sent
+   * after this is unread again. Only a conversation the reader may read is marked; any other is a 404. Reading the conversation
+   * marks nothing.
+   */
+  async markRead(id: string, readerId: string): Promise<void> {
+    return inTransaction(this.database, async () => {
+      const row = await this.row(id);
+      await this.checkMayRead(row, readerId);
+      await this.database
+        .prepare(
+          `INSERT INTO conversation_reads (conversation_id, account_id, read_through)
+           VALUES (?, ?, (SELECT COALESCE(MAX(seq), 0) FROM conversation_messages WHERE conversation_id = ?))
+           ON CONFLICT (conversation_id, account_id) DO UPDATE SET read_through = EXCLUDED.read_through`,
+        )
+        .run(id, readerId, id);
+    });
+  }
+
+  /** The messages unread for `accountId` in all the conversations it reads: the sum of their unread counts. */
+  async unreadTotal(accountId: string): Promise<number> {
+    const conversations = await this.mine(accountId);
+    return conversations.reduce((total, conversation) => total + conversation.unread, 0);
+  }
+
+  /** A conversation's viewer may read it when they are its traveller, or on the host side or a viewer of its listing. Otherwise a 404. */
+  private async checkMayRead(row: { travellerId: string; listingId: string }, viewerId: string): Promise<void> {
+    if (row.travellerId !== viewerId && (await this.listings.standingOn(row.listingId, viewerId)) === undefined) {
+      throw new Refusal(404, NO_CONVERSATION);
+    }
   }
 
   /** The conversation row with its listing's host, or a 404 when there is none. */
