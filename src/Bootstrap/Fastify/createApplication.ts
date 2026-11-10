@@ -30,6 +30,7 @@ import { webhookRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/w
 import { pricingWiring } from '@Contexts/Pricing/module.local';
 import { messagingWiring } from '@Contexts/Messaging/module.local';
 import { ListingsHosts as MessagingListingsHosts } from '@Contexts/Messaging/Infrastructure/ListingsHosts';
+import { PaidBookings as MessagingPaidBookings } from '@Contexts/Messaging/Infrastructure/PaidBookings';
 import { BookingsOfTravellers as MessagingBookingsOfTravellers } from '@Contexts/Messaging/Infrastructure/BookingsOfTravellers';
 import { conversationRoutes } from '@Contexts/Messaging/Presentation/API/REST/Routes/conversation.routes';
 import { ListingsHosts } from '@Contexts/Pricing/Infrastructure/ListingsHosts';
@@ -170,6 +171,7 @@ export async function createApplication({
     database,
     new MessagingListingsHosts(listings.listingQueries, accounts.organisationQueries),
     new MessagingBookingsOfTravellers(new PostgresBookingQueries(database)),
+    new MessagingPaidBookings(new PostgresBookingQueries(database)),
   );
   const booking = bookingWiring(
     database,

@@ -90,7 +90,7 @@ type Conversation = {
   travellerId: string;
   hostId: string;
   bookingId: string | null;
-  messages: { id: string; senderId: string; text: string; sentAt: string }[];
+  messages: { id: string; senderId: string; text: string; sentAt: string; masked: boolean }[];
 };
 
 const read = async (id: string, token?: string) => {
@@ -393,5 +393,36 @@ describe('Unread messages', () => {
     expect((await markRead(conversationId, stranger.token)).status).toBe('ERROR');
     expect(await total(stranger.token)).toEqual({ total: 0 });
     expect((await request('GET', '/conversations/unread')).status).toBe(401);
+  });
+});
+
+describe('Contact details held back', () => {
+  it('hides them from the reader but the sender until a stay is paid, then shows everything in full', async () => {
+    const host = await account('conv-host-53@example.com', ['host']);
+    const traveller = await account('conv-traveller-53@example.com', ['traveller']);
+    const listingId = await listing(host.token);
+    const conversationId = (await write(traveller.token, listingId, 'Hello')).result!.id;
+    await command(
+      'POST',
+      `/conversations/${conversationId}/messages`,
+      { text: 'Mail me: anna.b@mail.example.com' },
+      host.token,
+    );
+
+    const hidden = await read(conversationId, traveller.token);
+    expect(hidden.body.messages.map(each => [each.text, each.masked])).toEqual([
+      ['Hello', false],
+      ['Mail me: [hidden]', true],
+    ]);
+    const own = await read(conversationId, host.token);
+    expect(own.body.messages[1]).toMatchObject({ text: 'Mail me: anna.b@mail.example.com', masked: false });
+
+    const bookingId = await book(traveller.token, listingId, '2027-09-02', '2027-09-04');
+    expect((await read(conversationId, traveller.token)).body.messages[1].masked).toBe(true);
+    await command('POST', `/bookings/${bookingId}/accept`, undefined, host.token);
+    await command('POST', `/bookings/${bookingId}/declare-paid`, undefined, host.token);
+
+    const shown = await read(conversationId, traveller.token);
+    expect(shown.body.messages[1]).toMatchObject({ text: 'Mail me: anna.b@mail.example.com', masked: false });
   });
 });

@@ -369,7 +369,9 @@ relationships:
     why: >-
       A conversation may be about one of the traveller's bookings of the listing, and a traveller who has one may write to its host
       whatever the listing's state; Messaging asks Booking which bookings the traveller has of it through a port it owns
-      (ITravellerBookings), answered from Booking's read model (feature 51, ADR 54).
+      (ITravellerBookings), answered from Booking's read model (feature 51, ADR 54). Contact details in a message are held back until
+      a stay of the traveller at the listing is paid: Messaging asks Booking at read time, through a port it owns (IPaidBookings), whether
+      one is (feature 53, ADR 55).
   - upstream: Accounts
     downstream: Messaging
     patterns: [customer-supplier, anti-corruption-layer]

@@ -49,12 +49,16 @@ export const GetConversationResSchema = {
         description: 'In the order sent',
         items: {
           type: 'object',
-          required: ['id', 'senderId', 'text', 'sentAt'],
+          required: ['id', 'senderId', 'text', 'sentAt', 'masked'],
           properties: {
             id: { type: 'string' },
             senderId: { type: 'string' },
-            text: { type: 'string' },
+            text: {
+              type: 'string',
+              description: 'As the caller may see it: contact details are [hidden] until a stay is paid',
+            },
             sentAt: { type: 'string' },
+            masked: { type: 'boolean', description: 'True when contact details were held back from the text' },
           },
         },
       },

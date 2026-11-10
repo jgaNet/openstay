@@ -87,6 +87,21 @@ export class PostgresBookingQueries implements IBookingQueries {
   }
 
   /**
+   * Whether a booking of the traveller for the listing has a payment `paid` or `declared` (feature 53, ADR 55), whatever the booking's
+   * status now. Read from the payments Payments keeps by booking, the way Booking shows a booking's payment.
+   */
+  async hasPaidStay(travellerId: string, listingId: string): Promise<boolean> {
+    const row = await this.database.get<{ found: number }>(
+      `SELECT 1 AS found FROM payments p JOIN bookings b ON b.id = p.booking_id
+        WHERE b.traveller_id = ? AND b.listing_id = ? AND p.status IN ('paid', 'declared')
+        LIMIT 1`,
+      travellerId,
+      listingId,
+    );
+    return Boolean(row);
+  }
+
+  /**
    * A stay shares a night with the range when it starts before the range ends and ends after the range starts: its
    * nights are from check-in up to the night before check-out, the range's from `from` up to the night before `to`.
    */

@@ -29,8 +29,14 @@ export interface UnreadMessagesView {
   total: number;
 }
 
-export interface ConversationView extends ConversationRecord {
+/** A message as the caller may see it: `masked` when contact details were held back from its text (feature 53). */
+export interface ShownMessageView extends MessageView {
+  masked: boolean;
+}
+
+export interface ConversationView extends Omit<ConversationRecord, 'messages'> {
   hostId: string;
+  messages: ShownMessageView[];
 }
 
 export interface ConversationSummaryView extends ConversationSummaryRecord {

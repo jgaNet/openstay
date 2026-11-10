@@ -25,4 +25,9 @@ export interface IBookingQueries {
    * not yet expired, whose check-out is after the day of `at`. Accounts asks it before it closes the account.
    */
   hasStayToCome(accountId: string, at: Date): Promise<boolean>;
+  /**
+   * Whether a booking of the traveller for the listing has a payment `paid` or `declared`, whatever the booking's status now (ADR 55).
+   * Messaging asks it before it shows contact details in a conversation.
+   */
+  hasPaidStay(travellerId: string, listingId: string): Promise<boolean>;
 }
