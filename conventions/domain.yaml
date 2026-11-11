@@ -671,6 +671,7 @@ relationships:
     downstream: Payments
     patterns: [published-language, anti-corruption-layer]
     mechanism: integration-event
+    planned: true
     why: >-
       A claim decided for the traveller with an amount is refunded through the provider, as a host's refund is (ADR 75). Support says it as
       ClaimRefundDecided (SharedKernel), in its own words, with the claim's id as the id it announces, the booking, the amount decided, the
