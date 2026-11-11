@@ -748,4 +748,28 @@ const SCHEMA = `
     UNIQUE (account_id, kind, day)
   );
   CREATE INDEX IF NOT EXISTS account_flags_by_at ON account_flags (at, seq);
+
+  -- A claim on a stay that took place (request 71): opened by its traveller ('traveller') or its host side ('host'), answered once by the
+  -- other side, and decided once by an administrator. status is 'open', 'answered' or 'decided'. A booking has at most one claim that is
+  -- open or answered, which the index below keeps whatever the servers sharing the database do.
+  CREATE TABLE IF NOT EXISTS booking_claims (
+    id TEXT PRIMARY KEY,
+    booking_id TEXT NOT NULL REFERENCES bookings(id),
+    opened_by TEXT NOT NULL,
+    opener_id TEXT NOT NULL REFERENCES accounts(id),
+    amount INTEGER NOT NULL,
+    description TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    status TEXT NOT NULL,
+    answer_text TEXT,
+    answer_by TEXT REFERENCES accounts(id),
+    answer_at TEXT,
+    decision_outcome TEXT,
+    decision_note TEXT,
+    decision_at TEXT,
+    seq BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
+  );
+  CREATE INDEX IF NOT EXISTS booking_claims_by_booking ON booking_claims (booking_id, seq);
+  CREATE INDEX IF NOT EXISTS booking_claims_by_status ON booking_claims (status, created_at, seq);
+  CREATE UNIQUE INDEX IF NOT EXISTS booking_claims_one_live ON booking_claims (booking_id) WHERE status IN ('open', 'answered');
 `;

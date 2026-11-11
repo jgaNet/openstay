@@ -71,6 +71,8 @@ import { Ratings } from './reviews/ratings';
 import { ReviewReplies } from './reviews/replies';
 import { ReviewReports } from './reviews/reports';
 import { checkClockOffset, clockNow, DEFAULT_CLOCK_OFFSET_DAYS, setClockOffsetDays } from './clock';
+import { Claims } from './claims/claims';
+import { claimRoutes } from './claims/routes';
 
 /** The running application: what the server entry point and the tests start and stop. */
 export interface Application {
@@ -206,6 +208,7 @@ export async function createApplication({
   const audit = new AuditLog(database);
   const flags = new AccountFlags(database);
   const verification = new Verification(database, listings);
+  const claims = new Claims(database, bookings);
   // The background work: lapses, then the refunds, then the payouts they leave due. A run that fails is logged, and the next run still happens.
   const jobs = new Jobs(
     async () => {
@@ -275,6 +278,7 @@ export async function createApplication({
       await routes.register(verificationRoutes, { accounts, administrators, verification });
       await routes.register(auditRoutes, { accounts, administrators, audit });
       await routes.register(flagRoutes, { accounts, administrators, flags });
+      await routes.register(claimRoutes, { accounts, administrators, claims });
       await routes.register(receiptRoutes, { accounts, database });
       await routes.register(exportRoutes, { accounts, travellerExport });
       await routes.register(reviewRoutes, {

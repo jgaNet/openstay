@@ -12,6 +12,7 @@ export const DECISION_ACTIONS = [
   'account-suspended',
   'account-reinstated',
   'listing-verified',
+  'claim-decided',
 ] as const;
 export type DecisionAction = (typeof DECISION_ACTIONS)[number];
 
