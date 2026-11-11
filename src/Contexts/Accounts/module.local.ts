@@ -25,6 +25,14 @@ import { CloseAccountCommandEvent } from '@Contexts/Accounts/Application/Command
 import { CloseAccountCommandHandler } from '@Contexts/Accounts/Application/Commands/CloseAccount/CloseAccountCommandHandler';
 import { AccountClosedHandler } from '@Contexts/Accounts/Application/Events/AccountClosedHandler';
 import { AccountClosedEvent } from '@Contexts/Accounts/Domain/Account/AccountClosed';
+import { SuspendAccountCommandEvent } from '@Contexts/Accounts/Application/Commands/SuspendAccount/SuspendAccountCommandEvent';
+import { SuspendAccountCommandHandler } from '@Contexts/Accounts/Application/Commands/SuspendAccount/SuspendAccountCommandHandler';
+import { ReinstateAccountCommandEvent } from '@Contexts/Accounts/Application/Commands/ReinstateAccount/ReinstateAccountCommandEvent';
+import { ReinstateAccountCommandHandler } from '@Contexts/Accounts/Application/Commands/ReinstateAccount/ReinstateAccountCommandHandler';
+import { GetAccountQueryHandler } from '@Contexts/Accounts/Application/Queries/GetAccount/GetAccountQueryHandler';
+import { AccountSuspendedHandler } from '@Contexts/Accounts/Application/Events/AccountSuspendedHandler';
+import { AccountReinstatedHandler } from '@Contexts/Accounts/Application/Events/AccountReinstatedHandler';
+import { AccountSuspendedEvent, AccountReinstatedEvent } from '@Contexts/Accounts/Domain/Account/AccountSuspension';
 import { PostgresAccountQueries } from '@Contexts/Accounts/Infrastructure/PostgresAccountQueries';
 import { PostgresAccounts } from '@Contexts/Accounts/Infrastructure/PostgresAccounts';
 import { PostgresOrganisationQueries } from '@Contexts/Accounts/Infrastructure/PostgresOrganisationQueries';
@@ -72,9 +80,16 @@ export function accountsWiring(
         event: CloseAccountCommandEvent,
         handlers: [new CloseAccountCommandHandler(accounts, staysToCome)],
       },
+      { event: SuspendAccountCommandEvent, handlers: [new SuspendAccountCommandHandler(accounts, accountQueries)] },
+      { event: ReinstateAccountCommandEvent, handlers: [new ReinstateAccountCommandHandler(accounts, accountQueries)] },
     ],
-    domainEvents: [{ event: AccountClosedEvent, handlers: [new AccountClosedHandler()] }],
+    domainEvents: [
+      { event: AccountClosedEvent, handlers: [new AccountClosedHandler()] },
+      { event: AccountSuspendedEvent, handlers: [new AccountSuspendedHandler()] },
+      { event: AccountReinstatedEvent, handlers: [new AccountReinstatedHandler()] },
+    ],
     queries: [
+      new GetAccountQueryHandler(accountQueries),
       new GetMyAccountQueryHandler(accountQueries),
       new SignInQueryHandler(accountQueries, hasher, tokens),
       new ExportMyDataQueryHandler(accountQueries, travellerBookings, travellerFavourites, travellerReceipts),
@@ -83,5 +98,5 @@ export function accountsWiring(
     ],
   });
 
-  return { module, authenticate: bearerAuthenticator(tokens), accountQueries, organisationQueries };
+  return { module, authenticate: bearerAuthenticator(tokens, accountQueries), accountQueries, organisationQueries };
 }

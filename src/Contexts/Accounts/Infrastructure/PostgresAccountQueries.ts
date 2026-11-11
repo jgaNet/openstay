@@ -2,8 +2,13 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 import { Email } from '@SharedKernel/Domain';
 
 import { IAccountQueries } from '@Contexts/Accounts/Domain/Account/Ports/IAccountQueries';
-import { AccountCredentials, AccountView } from '@Contexts/Accounts/Domain/Account/AccountReadModels';
+import {
+  AccountCredentials,
+  AccountView,
+  AdministeredAccountView,
+} from '@Contexts/Accounts/Domain/Account/AccountReadModels';
 import { Administrators } from '@Contexts/Accounts/Domain/Account/Administrators';
+import { AccountRole } from '@Contexts/Accounts/Domain/Account/AccountRoles';
 
 /** The accounts' read models, read from the same table the aggregates are saved to. */
 export class PostgresAccountQueries implements IAccountQueries {
@@ -28,16 +33,40 @@ export class PostgresAccountQueries implements IAccountQueries {
     return row ? { id: row.id, email: row.email, roles: JSON.parse(row.roles) } : null;
   }
 
+  async findAdministeredView(id: string): Promise<AdministeredAccountView | null> {
+    const row = await this.database.get<{ id: string; email: string | null; roles: string; suspended: number }>(
+      'SELECT id, email, roles, suspended FROM accounts WHERE id = ?',
+      id,
+    );
+    if (!row) return null;
+
+    const status = row.email === null ? 'closed' : row.suspended === 1 ? 'suspended' : 'active';
+    return { id: row.id, email: row.email, roles: JSON.parse(row.roles) as AccountRole[], status };
+  }
+
+  async isCurrentSession(id: string, sessionEpoch: number): Promise<boolean> {
+    const row = await this.database.get<{ id: string }>(
+      'SELECT id FROM accounts WHERE id = ? AND session_epoch = ? AND suspended = 0',
+      id,
+      sessionEpoch,
+    );
+    return Boolean(row);
+  }
+
   async isAdministrator(id: string): Promise<boolean> {
     const view = await this.findView(id);
     return view !== null && this.administrators.includes(view.email);
   }
 
   async findCredentials(email: Email): Promise<AccountCredentials | null> {
-    const row = await this.database.get<{ id: string; password_hash: string }>(
-      'SELECT id, password_hash FROM accounts WHERE email = ?',
-      email.value,
-    );
-    return row ? { id: row.id, passwordHash: row.password_hash } : null;
+    const row = await this.database.get<{
+      id: string;
+      password_hash: string;
+      suspended: number;
+      session_epoch: number;
+    }>('SELECT id, password_hash, suspended, session_epoch FROM accounts WHERE email = ?', email.value);
+    return row
+      ? { id: row.id, passwordHash: row.password_hash, suspended: row.suspended === 1, sessionEpoch: row.session_epoch }
+      : null;
   }
 }
