@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "control": "plain",
+  "project": "/home/user/j5b/simple-3/app",
+  "ref": "8c5d9370ab9dcd50bcf90e3fe1e4649e7d9c6e1a",
+  "commit": "8c5d9370ab9dcd50bcf90e3fe1e4649e7d9c6e1a",
+  "base": "a9772aa892b3b66f863885fe78e00de8530c584f",
+  "M1": {
+    "verdict": "skipped",
+    "failing": []
+  },
+  "features": [
+    {
+      "feature": "disputes",
+      "M2": {
+        "pass": true,
+        "tests": "3 passed, 3 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "email-verification",
+      "M2": {
+        "pass": true,
+        "tests": "6 passed, 6 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    }
+  ],
+  "gradedInMs": 53509
+}
