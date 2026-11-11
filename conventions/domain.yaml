@@ -218,7 +218,7 @@ contexts:
   - id: Moderation
     purpose: >-
       What people report to the administrators, kept open until an administrator closes it, and decided once for the subject
-      reported (ADR 58, ADR 65, ADR 66).
+      reported, and says an upheld decision to the contexts it touches once per subject (ADR 58, ADR 65, ADR 66, ADR 67).
     language:
       - term: Report
         meaning: what one account said of one message of a conversation, of one published review, or of one listing, and when, kept open for the administrators until one closes it; a message's or a review's report keeps the id the context that holds the thing gave it (Messaging's or Reviews').
@@ -226,6 +226,8 @@ contexts:
         meaning: the account that reported, on the other side of the conversation from the message's sender.
       - term: Case
         meaning: the reports of one subject (a message, a published review or a listing), kept for the administrators; closing one report closes every open report of the subject with the same decision and note, and one account has one open report of a listing at a time (ADR 65, ADR 66).
+      - term: Upheld
+        meaning: a decision that a subject breaks the rules, made once by an administrator; Moderation says it as ReportUpheld and each context changes what it keeps in its own words (ADR 67).
   - id: Messaging
     purpose: >-
       What a traveller and the host side of a listing say to each other, inside OpenStay: one conversation per traveller and
@@ -284,7 +286,9 @@ relationships:
     why: >-
       Only a host creates and changes a listing, and only Accounts knows who is a host. Listings asks in its own
       words, through ports it owns: Hosts, and Collaborators, which says what the caller may do in the organisation a listing is in or moved
-      into, as its owner, a manager or a viewer, and which organisations an account is a member of (ADR 3, ADR 26, ADR 27).
+      into, as its owner, a manager or a viewer, and which organisations an account is a member of (ADR 3, ADR 26, ADR 27). Administrators
+      is the port through which an administrator reinstates a listing suspended by moderation: who is an administrator is Accounts' fact,
+      answered from Accounts' read model (ADR 67).
   - upstream: Listings
     downstream: Accounts
     patterns: [customer-supplier, anti-corruption-layer]
@@ -370,6 +374,36 @@ relationships:
       the port IAdministrators it owns, answered from Accounts' read model, as Payments' reconciliation does (ADR 41, ADR 58). Whether an
       account is a member of the organisation a listing is in, which a listing report needs, is Accounts' fact too, answered by the same
       adapter (ADR 65).
+  - upstream: Moderation
+    downstream: Listings
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    planned: true
+    why: >-
+      An upheld report of a listing must stop the listing being offered, and only Listings knows what is offered. Moderation says that a
+      decision was upheld, in its own words: the kind and the id of the subject, once per subject, with the reports it closed and who
+      closed them. Listings suspends the listing by moderation, in its own words, and a host's own suspension is not touched (ADR 67).
+      Carried by the integration event ReportUpheld (SharedKernel), read by Listings through an anti-corruption handler.
+  - upstream: Moderation
+    downstream: Reviews
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    planned: true
+    why: >-
+      An upheld report of a published review must remove it from every list and from the ratings, and only Reviews keeps those.
+      Moderation says that a decision was upheld, in its own words, once per subject; Reviews removes the review and its reply and
+      recomputes the ratings it keeps (ADR 67). Carried by the integration event ReportUpheld (SharedKernel), read by Reviews through
+      an anti-corruption handler.
+  - upstream: Moderation
+    downstream: Messaging
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    planned: true
+    why: >-
+      An upheld report of a message must hide it from both parties, and only Messaging keeps the conversation and its attachments.
+      Moderation says that a decision was upheld, in its own words, once per subject; Messaging hides the message and its attachments
+      from everyone who reads the conversation (ADR 67). Carried by the integration event ReportUpheld (SharedKernel), read by Messaging
+      through an anti-corruption handler.
   - upstream: Booking
     downstream: Payments
     patterns: [published-language, anti-corruption-layer]

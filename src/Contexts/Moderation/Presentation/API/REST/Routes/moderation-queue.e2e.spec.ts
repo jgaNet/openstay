@@ -217,7 +217,7 @@ describe('Closing a report', () => {
     expect((await readReport(reportId, admin.token)).status).toBe('open');
   });
 
-  it('closes every open report of one listing with the decision, and a report made afterwards is open again', async () => {
+  it('closes every open report of one listing with the decision, and the reports of another listing stay open', async () => {
     const host = await account('queue-host-5@example.com', ['host']);
     const first = await account('queue-stranger-5a@example.com', ['traveller']);
     const second = await account('queue-stranger-5b@example.com', ['traveller']);
@@ -244,10 +244,13 @@ describe('Closing a report', () => {
     const waiting = (await queue(admin.token)).map(each => each.id);
     expect(reports.some(id => waiting.includes(id))).toBe(false);
 
-    const again = await reportListing(home, first.token);
-    expect(await readReport(again, admin.token)).toMatchObject({ status: 'open', note: null, closedAt: null });
+    // An upheld listing is suspended by moderation, so no one who can see it reports it again (feature 65): the report of another
+    // listing, which is not upheld, stays open and the upheld reports stay closed.
+    const other = await listing(host.token);
+    const elsewhere = await reportListing(other, first.token);
+    expect(await readReport(elsewhere, admin.token)).toMatchObject({ status: 'open', note: null, closedAt: null });
     const open = (await queue(admin.token)).map(each => each.id);
-    expect(open).toContain(again);
+    expect(open).toContain(elsewhere);
     expect(open.filter(id => reports.includes(id as string))).toEqual([]);
   });
 

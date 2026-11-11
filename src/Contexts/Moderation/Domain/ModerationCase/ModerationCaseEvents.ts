@@ -19,6 +19,7 @@ export class ReportDismissedEvent extends DomainEvent<{
 
 /** Reports were upheld: the report asked for and every open report of its subject, closed the same way with the same note. */
 export class ReportUpheldEvent extends DomainEvent<{
+  reportId: string;
   reportIds: string[];
   kind: ReportKind;
   subjectId: string;
