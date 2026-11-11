@@ -27,6 +27,7 @@ contexts:
   - Messaging
   - Moderation
   - Reviews
+  - Backoffice
 contexts_tree:
   alias: '@Contexts'
   path: src/Contexts
