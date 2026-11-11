@@ -6,11 +6,25 @@ import { Listings } from '../listings/listings';
 import { checkIdempotencyKey, Bookings } from './bookings';
 import type { BookingPayments } from '../payments/booking-payments';
 import { changedRecently, HostBankDetails } from '../payments/bank-details';
+import { MAX_PROOF_BYTES, type Transfers } from '../payments/transfers';
 
 const bookingSchema = {
   type: 'object',
   required: ['quoteId'],
   properties: { quoteId: { type: 'string' } },
+} as const;
+
+const proofSchema = {
+  type: 'object',
+  required: ['name'],
+  properties: { name: { type: 'string' } },
+} as const;
+
+/** A contest's reason: 1 to 500 characters. */
+const contestSchema = {
+  type: 'object',
+  required: ['reason'],
+  properties: { reason: { type: 'string', minLength: 1, maxLength: 500 } },
 } as const;
 
 const changeDatesSchema = {
@@ -35,6 +49,7 @@ export async function bookingRoutes(
     listings,
     bookings,
     payments,
+    transfers,
     bankDetails,
     afterChange,
   }: {
@@ -42,11 +57,19 @@ export async function bookingRoutes(
     listings: Listings;
     bookings: Bookings;
     payments: BookingPayments;
+    transfers: Transfers;
     bankDetails: HostBankDetails;
     afterChange: () => void;
   },
 ) {
   app.setErrorHandler(answerErrors);
+
+  // A proof of transfer is the file itself, as the body: its bytes are kept whole, up to the 5 MB a proof may be.
+  app.addContentTypeParser(
+    'application/octet-stream',
+    { parseAs: 'buffer', bodyLimit: MAX_PROOF_BYTES },
+    (_request, body, done) => done(null, body),
+  );
 
   const signedIn = requireAccount(accounts);
 
@@ -114,6 +137,51 @@ export async function bookingRoutes(
     { preValidation: signedIn },
     async (request, reply) => {
       await payments.declare(request.params.id, request.account!.id);
+      const booking = await bookings.get(request.params.id, request.account!.id);
+      return reply.code(200).send({ ...booking, payment: await payments.of(booking) });
+    },
+  );
+
+  // The traveller sends the proof of a transfer while the payment is due: the file as the body, its name in `name`. Answers the
+  // proof's id, its type (read from its first bytes) and its size.
+  app.post<{ Params: { id: string }; Querystring: { name: string }; Body: Buffer }>(
+    '/bookings/:id/transfer-proof',
+    { schema: { querystring: proofSchema }, preValidation: signedIn },
+    async (request, reply) => {
+      const content = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
+      const proof = await transfers.send(request.params.id, request.account!.id, request.query.name, content);
+      return reply.code(201).send(proof);
+    },
+  );
+
+  // The proof's bytes, with its type, for the traveller and the booking's host side; to anyone else, and while there is none, a 404.
+  app.get<{ Params: { id: string } }>(
+    '/bookings/:id/transfer-proof',
+    { preValidation: signedIn },
+    async (request, reply) => {
+      const { type, content } = await transfers.file(request.params.id, request.account!.id);
+      return reply.code(200).header('content-type', type).send(content);
+    },
+  );
+
+  // The host side confirms the transfer (the payment is declared paid, never verified) or contests it with a reason (the payment
+  // is due again). Each answers the booking as it now stands, with its payment.
+  app.post<{ Params: { id: string } }>(
+    '/bookings/:id/transfer/confirm',
+    { preValidation: signedIn },
+    async (request, reply) => {
+      await transfers.confirm(request.params.id, request.account!.id);
+      const booking = await bookings.get(request.params.id, request.account!.id);
+      return reply.code(200).send({ ...booking, payment: await payments.of(booking) });
+    },
+  );
+
+  app.post<{ Params: { id: string }; Body: { reason: string } }>(
+    '/bookings/:id/transfer/contest',
+    { schema: { body: contestSchema }, preValidation: signedIn },
+    async (request, reply) => {
+      // The booking does not lapse here: one whose deadline has passed lapses at the next sweep, on its schedule.
+      await transfers.contest(request.params.id, request.account!.id, request.body.reason);
       const booking = await bookings.get(request.params.id, request.account!.id);
       return reply.code(200).send({ ...booking, payment: await payments.of(booking) });
     },

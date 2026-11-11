@@ -259,10 +259,16 @@ describe('writing a review', () => {
     // Not declared paid: due its payment an hour after booking, and unpaid by check-out.
     const bookingId = await bookStay(app, guest, listingId, 1);
     const later = await moveClock(app, 5);
-    const booking = (await (await send(later, 'GET', `/bookings/${bookingId}`, undefined, guest.token)).json()) as {
-      status: string;
-    };
-    expect(booking.status).toBe('lapsed');
+    // The sweep the restarted server runs at once stores the lapse; the read shows it once stored.
+    let status = '';
+    for (let tries = 0; tries < 40 && status !== 'lapsed'; tries++) {
+      await new Promise(resolve => setTimeout(resolve, 50));
+      const booking = (await (await send(later, 'GET', `/bookings/${bookingId}`, undefined, guest.token)).json()) as {
+        status: string;
+      };
+      status = booking.status;
+    }
+    expect(status).toBe('lapsed');
     expect((await writeReview(later, bookingId, guest.token)).status).toBe(409);
   });
 

@@ -2,7 +2,7 @@ import type { Database } from '../database';
 import { recordDecision } from '../audit/audit';
 import { dateText } from '../dates';
 import { clockNow } from '../clock';
-import { expireRequests, lapseUnpaid } from '../bookings/expiry';
+import { expireRequests } from '../bookings/expiry';
 import { recordStatus } from '../bookings/history';
 import { Refusal } from '../errors';
 import { Notice, Notices } from '../notices/notices';
@@ -79,9 +79,8 @@ export class AccountSuspensions {
         note: reason,
       });
 
-      // What has ended by time ends first: an overdue payment lapses, a request past its time expires.
+      // What has ended by time ends first: a request past its time expires. An overdue payment lapses only at the sweep.
       await expireRequests(this.database, now);
-      await lapseUnpaid(this.database, now);
       const stays = await this.database
         .prepare(
           `SELECT b.id, b.traveller_id, b.total FROM bookings b JOIN listings l ON l.id = b.listing_id

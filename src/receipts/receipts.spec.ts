@@ -310,7 +310,7 @@ describe('a refund that succeeds', () => {
     const guest = await account(app, 'traveller@example.com', ['traveller']);
     const { id, paymentId, amount } = await bookAndPay(app, provider, guest, await published(app, owner), 10);
 
-    await pause(1200);
+    await pause(2500);
     expect(await succeed(app, paymentId)).toBe(200);
     await until(() => provider.refunds.size === 1);
     // The refund is asked, not yet reported: only the payment is receipted.

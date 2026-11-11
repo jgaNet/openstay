@@ -219,6 +219,7 @@ describe('changing the dates of a confirmed booking', () => {
         dueBy: expect.any(String),
         verified: false,
         disputed: false,
+        transfer: null,
       },
     });
   });

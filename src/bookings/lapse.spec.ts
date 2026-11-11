@@ -191,37 +191,45 @@ async function deliver(app: Application, type: string, data: object): Promise<nu
 }
 
 describe('an unpaid booking lapses at its deadline', () => {
-  it('reads as lapsed past its deadline: it owes nothing, and its history gains a lapsed step, by nobody, at the deadline', async () => {
-    // Read only when asked: the background run is far away, so what is seen is the deadline itself.
+  it('reads as confirmed and due past its deadline until the sweep: reads derive no lapse and store nothing', async () => {
+    // The background run is far away: nothing stores the lapse, so nothing shows it.
     const app = await start({ paymentTtlSeconds: 1, jobsIntervalSeconds: 3600 });
     const owner = await host(app);
     const guest = await traveller(app);
     const id = await bookingOf(app, guest, await published(app, owner));
 
-    const due = await read(app, id, guest);
-    expect(due.status).toBe('confirmed');
-    expect(due.payment?.status).toBe('due');
-    const dueBy = due.payment!.dueBy;
-
     await pause(1200);
-    const lapsed = await read(app, id, guest);
-    expect(lapsed.status).toBe('lapsed');
-    expect(lapsed.payment).toBeNull();
-    const history = await historyOf(app, id, guest);
-    expect(history.at(-1)).toEqual({ status: 'lapsed', by: null, at: dueBy });
-    // The reads derived the lapse and stored nothing: the background run is still to store it.
+    const read1 = await read(app, id, guest);
+    expect(read1.status).toBe('confirmed');
+    expect(read1.payment?.status).toBe('due');
+    expect((await historyOf(app, id, guest)).map(entry => entry.status)).not.toContain('lapsed');
     const database = await openFixture(databaseUrl);
     const row = (await database.prepare('SELECT status FROM bookings WHERE id = ?').get(id)) as { status: string };
     expect(row.status).toBe('confirmed');
   });
 
+  it('reads as lapsed once the sweep stored it: it owes nothing, and its history gains a lapsed step, by nobody, at the deadline', async () => {
+    const app = await start({ paymentTtlSeconds: 1, jobsIntervalSeconds: 1 });
+    const owner = await host(app);
+    const guest = await traveller(app);
+    const id = await bookingOf(app, guest, await published(app, owner));
+    const dueBy = (await read(app, id, guest)).payment!.dueBy;
+
+    await pause(2500);
+    const lapsed = await read(app, id, guest);
+    expect(lapsed.status).toBe('lapsed');
+    expect(lapsed.payment).toBeNull();
+    const history = await historyOf(app, id, guest);
+    expect(history.at(-1)).toEqual({ status: 'lapsed', by: null, at: dueBy });
+  });
+
   it('is no longer cancelled, changed or paid: each is refused (409), and the booking stays lapsed', async () => {
-    const { app } = await withPayments({ paymentTtlSeconds: 1, jobsIntervalSeconds: 3600 });
+    const { app } = await withPayments({ paymentTtlSeconds: 1, jobsIntervalSeconds: 1 });
     const owner = await host(app);
     const guest = await traveller(app);
     const id = await bookingOf(app, guest, await published(app, owner));
 
-    await pause(1200);
+    await pause(2500);
     expect((await send(app, 'POST', `/bookings/${id}/cancel`, undefined, guest.token)).status).toBe(409);
     const changed = await send(
       app,
@@ -236,7 +244,7 @@ describe('an unpaid booking lapses at its deadline', () => {
   });
 
   it('frees its nights: another traveller may book them as soon as the booking lapses', async () => {
-    const app = await start({ paymentTtlSeconds: 1, jobsIntervalSeconds: 3600 });
+    const app = await start({ paymentTtlSeconds: 1, jobsIntervalSeconds: 1 });
     const owner = await host(app);
     const listingId = await published(app, owner);
     const first = await traveller(app, 'first@example.com');
@@ -252,7 +260,7 @@ describe('an unpaid booking lapses at its deadline', () => {
     };
     expect((await send(app, 'POST', '/quotes', quote, second.token)).status).toBe(409);
 
-    await pause(1200);
+    await pause(2500);
     await bookingOf(app, second, listingId);
   });
 
@@ -277,11 +285,11 @@ describe('an unpaid booking lapses at its deadline', () => {
   });
 
   it('stays lapsed after the application restarts, whatever its deadline now', async () => {
-    const first = await start({ paymentTtlSeconds: 1, jobsIntervalSeconds: 3600 });
+    const first = await start({ paymentTtlSeconds: 1, jobsIntervalSeconds: 1 });
     const owner = await host(first);
     const guest = await traveller(first);
     const id = await bookingOf(first, guest, await published(first, owner));
-    await pause(1200);
+    await pause(2500);
     expect((await read(first, id, guest)).status).toBe('lapsed');
     await first.stop();
     started.splice(started.indexOf(first), 1);

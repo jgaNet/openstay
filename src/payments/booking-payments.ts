@@ -2,13 +2,13 @@ import { clockNow, clockIso } from '../clock';
 import { randomUUID } from 'node:crypto';
 import type { Database } from '../database';
 import type { Booking, Bookings } from '../bookings/bookings';
-import { lapseUnpaid } from '../bookings/expiry';
 import { Refusal } from '../errors';
 import { inTransaction } from '../transactions';
 import { PaymentProvider } from './provider';
 import { disputedOf, disputeOutcomeOf, DisputeOutcome } from './disputes';
 import { refundedOf } from './refunds';
 import { issueReceipt } from '../receipts/receipts';
+import { DEFAULT_TRANSFER_CONFIRM_DAYS, Transfer, transferAwaited, transferOf } from './transfers';
 
 /** The seconds a confirmed booking's payment is due after its confirmation, until the application says otherwise: an hour. */
 export const DEFAULT_PAYMENT_TTL_SECONDS = 3600;
@@ -37,7 +37,8 @@ export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
  * it lapses (see `lapseUnpaid`), unless it is `declared`. `verified` is `true` only for a payment the provider said succeeded:
  * a `declared` payment is never verified, OpenStay having no proof of it. `disputed` is `true` while the traveller's bank has a
  * dispute of the payment open at the provider. `dispute` is set, with the outcome, once a dispute of it has closed (the most
- * recent one): `won` or `lost`.
+ * recent one): `won` or `lost`. `transfer` is the traveller's proof of a direct transfer and where it stands (see `Transfers`), or
+ * `null` while the traveller has sent none; once sent it stays, whatever the payment then becomes.
  */
 export interface BookingPayment {
   status: PaymentStatus;
@@ -49,6 +50,7 @@ export interface BookingPayment {
   actionUrl?: string;
   disputed: boolean;
   dispute?: { outcome: DisputeOutcome };
+  transfer: Transfer | null;
 }
 
 /**
@@ -115,6 +117,7 @@ export class BookingPayments {
     private readonly database: Database,
     private readonly bookings: Bookings,
     private readonly provider: PaymentProvider | undefined,
+    private readonly transferConfirmDays: number = DEFAULT_TRANSFER_CONFIRM_DAYS,
   ) {}
 
   /**
@@ -127,20 +130,22 @@ export class BookingPayments {
     if (payment === null) {
       return null;
     }
+    const transfer = await transferOf(this.database, booking.id, this.transferConfirmDays, clockNow());
     const row = await this.latest(booking.id);
     if (row === undefined) {
-      return { ...payment, disputed: false };
+      return { ...payment, disputed: false, transfer };
     }
     const outcome = await disputeOutcomeOf(this.database, row.id);
     return {
       ...payment,
       disputed: await disputedOf(this.database, row.id),
       ...(outcome === undefined ? {} : { dispute: { outcome } }),
+      transfer,
     };
   }
 
   /** The payment of a booking as `of` reads it, before any dispute is read. */
-  private async stateOf(booking: Booking): Promise<Omit<BookingPayment, 'disputed' | 'dispute'> | null> {
+  private async stateOf(booking: Booking): Promise<Omit<BookingPayment, 'disputed' | 'dispute' | 'transfer'> | null> {
     const dueBy = await this.dueBy(booking.id);
     if (dueBy === undefined) {
       return null;
@@ -185,7 +190,7 @@ export class BookingPayments {
    * The traveller pays a confirmed booking: the payment is asked of the provider for the booking's total, with the booking's
    * id as the reference, and its id and `payUrl` are answered as the provider gave them. Asking again while a payment is under
    * way gives that same payment, and asks the provider nothing. A paid booking is refused (409), and so is one that is not
-   * confirmed; anyone but its traveller is refused (403), or sees no such booking (404).
+   * confirmed, and one whose traveller's transfer waits for its host (`proof-sent` or `unconfirmed`, see `Transfers`); anyone but its traveller is refused (403), or sees no such booking (404).
    *
    * The payment is first kept as `opening`, in its own transaction, and then asked of the provider with its own id as the
    * `Idempotency-Key`. So when the provider cannot answer, the payment stays `opening`, and the next ask asks again with the
@@ -209,6 +214,12 @@ export class BookingPayments {
       }
       if (latest?.status === 'declared') {
         throw new Refusal(409, 'the booking is declared paid by its host, and cannot be paid through the provider');
+      }
+      if (await transferAwaited(this.database, bookingId)) {
+        throw new Refusal(
+          409,
+          'the booking waits for its host to check a transfer, and cannot be paid through the provider',
+        );
       }
       if (
         latest !== undefined &&
@@ -281,13 +292,18 @@ export class BookingPayments {
       if ((await this.of(booking))?.status !== 'due') {
         throw new Refusal(409, 'only a payment that is due can be declared paid');
       }
-      await this.database
-        .prepare(
-          `INSERT INTO payments (id, booking_id, provider_id, amount, status, pay_url, fee, created_at)
-             VALUES (?, ?, NULL, ?, 'declared', NULL, 0, ?)`,
-        )
-        .run(randomUUID(), bookingId, booking.total, clockIso());
+      await this.recordDeclared(bookingId, booking.total);
     });
+  }
+
+  /** Keeps the booking's payment as `declared` for `amount`, with no provider payment behind it. Call it inside a transaction. */
+  async recordDeclared(bookingId: string, amount: number): Promise<void> {
+    await this.database
+      .prepare(
+        `INSERT INTO payments (id, booking_id, provider_id, amount, status, pay_url, fee, created_at)
+           VALUES (?, ?, NULL, ?, 'declared', NULL, 0, ?)`,
+      )
+      .run(randomUUID(), bookingId, amount, clockIso());
   }
 
   /**
@@ -309,10 +325,9 @@ export class BookingPayments {
    * not hold is left alone.
    */
   async applySucceeded(providerPaymentId: string, fee: number, settledAt: string): Promise<void> {
-    // A payment that succeeds once its booking's deadline has passed is paid too late: the booking lapses first, and stays
-    // lapsed, so the payment is one to refund (see `Refunds`). Called inside the webhook's transaction. `settledAt` is the
-    // time the provider's webhook gives for the success.
-    await lapseUnpaid(this.database, clockNow());
+    // A booking lapses only at the sweep (see `lapseUnpaid`): a payment that succeeds before the sweep has lapsed its booking pays
+    // it, even past its deadline; one that succeeds for a booking already lapsed is one to refund (see `Refunds`). Called inside
+    // the webhook's transaction. `settledAt` is the time the provider's webhook gives for the success.
     const paid = (await this.database
       .prepare(
         "UPDATE payments SET status = 'succeeded', fee = ?, settled_at = ? WHERE provider_id = ? AND status IN ('pending', 'requires_action') RETURNING id, booking_id, amount",

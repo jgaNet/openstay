@@ -274,6 +274,7 @@ describe('a dispute of a payment', () => {
     expect((await read(app, stay.id, guest)).payment).toMatchObject({
       status: 'paid',
       disputed: false,
+      transfer: null,
       dispute: { outcome: 'won' },
     });
     await until(() => payoutAsks(provider).length === 1);
@@ -296,6 +297,7 @@ describe('a dispute of a payment', () => {
 
     expect((await read(app, stay.id, guest)).payment).toMatchObject({
       disputed: false,
+      transfer: null,
       dispute: { outcome: 'lost' },
     });
     await enabledAccount(app, provider, owner);
@@ -365,6 +367,7 @@ describe('a dispute of a payment', () => {
 
     expect((await read(app, stay.id, guest)).payment).toMatchObject({
       disputed: false,
+      transfer: null,
       dispute: { outcome: 'won' },
     });
     await until(() => payoutAsks(provider).length === 1);

@@ -204,6 +204,7 @@ describe('booking from a quote', () => {
         dueBy: expect.any(String),
         verified: false,
         disputed: false,
+        transfer: null,
       },
     });
   });

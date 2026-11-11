@@ -410,6 +410,23 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS payments_by_booking ON payments (booking_id);
   CREATE UNIQUE INDEX IF NOT EXISTS payments_one_live_per_booking ON payments (booking_id)
     WHERE status IN ('opening', 'pending', 'requires_action', 'succeeded', 'declared');
+  -- The proof a booking's traveller sent of a bank transfer, kept as it was sent (content), at most one per booking. \`decision\`
+  -- is NULL until the host side decides it: 'confirmed' (the booking's payment was then declared) or 'contested', with its
+  -- reason. Whether an undecided proof reads unconfirmed is read from \`sent_at\`, never stored.
+  CREATE TABLE IF NOT EXISTS transfer_proofs (
+    id TEXT PRIMARY KEY,
+    booking_id TEXT NOT NULL UNIQUE REFERENCES bookings(id),
+    traveller_id TEXT NOT NULL REFERENCES accounts(id),
+    name TEXT NOT NULL,
+    type TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    content BYTEA NOT NULL,
+    sent_at TEXT NOT NULL,
+    decision TEXT,
+    decided_by TEXT REFERENCES accounts(id),
+    decided_at TEXT,
+    reason TEXT
+  );
   -- The provider's webhook events this application has applied, by the event's own id. A row is written in the same
   -- transaction as the change the event makes, so an event is either applied and recorded, or neither.
   CREATE TABLE IF NOT EXISTS webhook_events (
@@ -654,13 +671,10 @@ const SCHEMA = `
   DROP VIEW IF EXISTS held_nights_now;
   DROP VIEW IF EXISTS taken_nights;
   DROP VIEW IF EXISTS live_confirmed;
-  -- The confirmed bookings that still hold their nights: not one whose payment is overdue and unpaid, which has lapsed
-  -- (or will, at the next run). A payment that succeeded, or was declared paid by its host, holds them whatever its deadline.
+  -- The confirmed bookings that still hold their nights. One whose payment is overdue keeps them until the sweep stores its
+  -- lapse (see lapseUnpaid), which gives them back. The time it takes is the one its callers read the other nights at.
   CREATE OR REPLACE FUNCTION live_confirmed(TEXT) RETURNS TABLE (id TEXT) LANGUAGE sql STABLE AS $$
-    SELECT b.id FROM bookings b
-     WHERE b.status = 'confirmed'
-       AND (b.payment_due_at IS NULL OR b.payment_due_at > $1
-            OR EXISTS (SELECT 1 FROM payments p WHERE p.booking_id = b.id AND p.status IN ('succeeded', 'declared')));
+    SELECT b.id FROM bookings b WHERE b.status = 'confirmed';
   $$;
   -- The nights taken for everyone: those blocked or booked (taken_nights), and those a hold keeps until its time passes
   -- (held_nights_now). unavailable_nights is both, which is what a calendar and a search read. A quote or a booking reads

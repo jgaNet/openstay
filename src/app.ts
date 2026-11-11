@@ -48,6 +48,7 @@ import { Disputes } from './payments/disputes';
 import { payoutRoutes } from './payments/payout-routes';
 import { PayoutSchedules } from './payments/payout-schedule';
 import { WebhookEvents } from './payments/webhook-events';
+import { checkTransferConfirmDays, DEFAULT_TRANSFER_CONFIRM_DAYS, Transfers } from './payments/transfers';
 import { lapseUnpaid } from './bookings/expiry';
 import { inTransaction } from './transactions';
 import { checkJobsInterval, DEFAULT_JOBS_INTERVAL_SECONDS, Jobs } from './jobs';
@@ -96,11 +97,13 @@ export interface Application {
  * The payment provider is at `paymentProviderUrl` (`PAYMENT_PROVIDER_URL`), called with `paymentProviderKey` (`PAYMENT_PROVIDER_KEY`,
  * required with the URL). Its webhooks are checked with `paymentWebhookSecret` (`PAYMENT_WEBHOOK_SECRET`). Without a URL the
  * application starts, and what needs the provider is refused. A confirmed booking is due its payment `paymentTtlSeconds`
- * after its confirmation (`PAYMENT_TTL_SECONDS` by default, 3600); one still unpaid then lapses, and a payment that succeeds
- * for it afterwards is refunded in full. A paid booking that is cancelled is refunded what its cancellation left refundable. A claim
+ * after its confirmation (`PAYMENT_TTL_SECONDS` by default, 3600); one still unpaid then lapses at the next sweep, and a
+ * payment that succeeds for it once it has lapsed is refunded in full. A paid booking that is cancelled is refunded what its cancellation left refundable. A claim
  * an administrator decides for its traveller is refunded what the decision says is owed, or what is left of what was paid if less.
  * A host is paid what its paid bookings earned, once their check-in has begun, through its enabled payout account: each booking
  * on its own by default, or, on a weekly schedule, the bookings due together once a week on the host's weekday (in UTC).
+ * A traveller's proof of a direct transfer waits `transferConfirmDays` (`TRANSFER_CONFIRM_DAYS` by default, 7) for its host before it
+ * reads unconfirmed.
  * The work nobody asks for (lapses, the refunds, and the payouts) runs when the application starts and then every
  * `jobsIntervalSeconds` (`JOBS_INTERVAL_SECONDS` by default, 60), and at once after a provider webhook or a cancellation.
  * The accounts whose email is in `adminEmails` (`ADMIN_EMAILS` by default: a comma-separated list) are administrators, who alone
@@ -126,6 +129,7 @@ export async function createApplication({
   jobsIntervalSeconds = Number(process.env.JOBS_INTERVAL_SECONDS || DEFAULT_JOBS_INTERVAL_SECONDS),
   adminEmails = process.env.ADMIN_EMAILS || '',
   clockOffsetDays = Number(process.env.CLOCK_OFFSET_DAYS || DEFAULT_CLOCK_OFFSET_DAYS),
+  transferConfirmDays = Number(process.env.TRANSFER_CONFIRM_DAYS || DEFAULT_TRANSFER_CONFIRM_DAYS),
 }: {
   apiPrefix?: string;
   port?: number;
@@ -142,6 +146,7 @@ export async function createApplication({
   jobsIntervalSeconds?: number;
   adminEmails?: string;
   clockOffsetDays?: number;
+  transferConfirmDays?: number;
 } = {}): Promise<Application> {
   // Body fields keep their JSON types: a number sent where a string is due is refused, not converted.
   if (databaseUrl === undefined) {
@@ -154,6 +159,7 @@ export async function createApplication({
   checkPaymentTtl(paymentTtlSeconds);
   checkJobsInterval(jobsIntervalSeconds);
   checkClockOffset(clockOffsetDays);
+  checkTransferConfirmDays(transferConfirmDays);
   const administrators = new Administrators(checkAdminEmails(adminEmails));
   if (notifyUrl !== undefined) {
     checkNotifyUrl(notifyUrl);
@@ -192,7 +198,8 @@ export async function createApplication({
     paymentProviderUrl === undefined || paymentProviderKey === undefined
       ? undefined
       : new PaymentProvider(paymentProviderUrl, paymentProviderKey);
-  const bookingPayments = new BookingPayments(database, bookings, provider);
+  const bookingPayments = new BookingPayments(database, bookings, provider, transferConfirmDays);
+  const transfers = new Transfers(database, bookings, bookingPayments);
   const refunds = new Refunds(database, provider);
   const payouts = new Payouts(database, provider);
   const payoutSchedules = new PayoutSchedules(database);
@@ -244,6 +251,7 @@ export async function createApplication({
         listings,
         bookings,
         payments: bookingPayments,
+        transfers,
         bankDetails,
         afterChange: () => jobs.nudge(),
       });

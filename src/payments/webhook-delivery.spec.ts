@@ -201,6 +201,7 @@ describe('a webhook delivered twice', () => {
       dueBy: expect.any(String),
       verified: true,
       disputed: false,
+      transfer: null,
     });
   });
 });

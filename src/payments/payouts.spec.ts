@@ -268,7 +268,7 @@ describe('the payout of a paid booking', () => {
     const stay = await paidStay(app, provider, owner, guest, { checkIn: 1 });
 
     expect(await succeed(app, stay.paymentId)).toBe(200);
-    await pause(1200);
+    await pause(2500);
 
     expect(payoutAsks(provider)).toHaveLength(0);
     expect(await listed(app, owner)).toEqual([]);
@@ -283,7 +283,7 @@ describe('the payout of a paid booking', () => {
     const stay = await paidStay(app, provider, owner, guest);
     expect(await succeed(app, stay.paymentId)).toBe(200);
 
-    await pause(1200);
+    await pause(2500);
     expect(payoutAsks(provider)).toHaveLength(0);
 
     await enable(app, provider, accountId);
@@ -301,7 +301,7 @@ describe('the payout of a paid booking', () => {
     expect(await succeed(app, stay.paymentId)).toBe(200);
     await until(() => payoutAsks(provider).length === 1);
 
-    await pause(1500);
+    await pause(2500);
 
     expect(payoutAsks(provider)).toHaveLength(1);
     expect(provider.payouts.size).toBe(1);
@@ -324,7 +324,7 @@ describe('the payout of a paid booking', () => {
     await until(() => provider.payouts.size === 1);
     expect(new Set(payoutAsks(provider).map(keyOf)).size).toBe(1);
     const asked = payoutAsks(provider).length;
-    await pause(1500);
+    await pause(2500);
     expect(payoutAsks(provider)).toHaveLength(asked);
   });
 
@@ -347,7 +347,7 @@ describe('the payout of a paid booking', () => {
 
     const restarted = await start(provider);
     await until(() => payoutAsks(provider).length >= 2);
-    await pause(1500);
+    await pause(2500);
 
     expect(payoutAsks(provider)).toHaveLength(2);
     expect(new Set(payoutAsks(provider).map(keyOf)).size).toBe(1);
@@ -375,7 +375,7 @@ describe('the payout of a paid booking', () => {
     await until(() => refundAsks(provider).length === 1);
 
     await enable(app, provider, accountId);
-    await pause(1200);
+    await pause(2500);
     expect(payoutAsks(provider)).toHaveLength(0);
 
     expect(
@@ -436,7 +436,7 @@ describe('the payout of a paid booking', () => {
     ).toBe(200);
 
     await enable(app, provider, accountId);
-    await pause(1200);
+    await pause(2500);
     expect(payoutAsks(provider)).toHaveLength(0);
     expect(await listed(app, owner)).toEqual([]);
   });
@@ -450,7 +450,7 @@ describe('the payout of a paid booking', () => {
     const stay = await paidStay(app, provider, owner, guest);
 
     // The deadline passes while the payment is still under way; then the provider says it succeeded.
-    await pause(1200);
+    await pause(2500);
     expect(await succeed(app, stay.paymentId)).toBe(200);
     await until(() => refundAsks(provider).length === 1);
     expect(refundAsks(provider)[0].body).toEqual({ payment: stay.paymentId, amount: stay.total, reference: stay.id });
@@ -458,7 +458,7 @@ describe('the payout of a paid booking', () => {
       await deliver(app, 'refund.succeeded', { id: [...provider.refunds.values()][0].id, payment: stay.paymentId }),
     ).toBe(200);
 
-    await pause(1200);
+    await pause(2500);
     expect(payoutAsks(provider)).toHaveLength(0);
     expect(await listed(app, owner)).toEqual([]);
   });
@@ -472,7 +472,7 @@ describe('the payout of a paid booking', () => {
     const stay = await paidStay(app, provider, owner, guest);
 
     expect(await succeed(app, stay.paymentId, stay.total)).toBe(200);
-    await pause(1200);
+    await pause(2500);
 
     expect(payoutAsks(provider)).toHaveLength(0);
     expect(await listed(app, owner)).toEqual([]);
@@ -492,7 +492,7 @@ describe('the payout of a paid booking', () => {
     expect(await deliver(app, 'payout.paid', { ...payout, status: 'paid' })).toBe(200);
 
     expect((await listed(app, owner))[0].status).toBe('paid');
-    await pause(1200);
+    await pause(2500);
     expect(payoutAsks(provider)).toHaveLength(1);
   });
 
@@ -555,7 +555,7 @@ describe('the payout of a paid booking', () => {
     const payouts = await listed(app, owner);
     expect(payouts.map(payout => payout.status).sort()).toEqual(['failed', 'paid']);
     expect(payouts.filter(payout => payout.status === 'paid')).toHaveLength(1);
-    await pause(1200);
+    await pause(2500);
     expect(payoutAsks(provider)).toHaveLength(2);
   });
 
@@ -571,7 +571,7 @@ describe('the payout of a paid booking', () => {
     const stay = await paidStay(app, provider, owner, guest);
 
     expect(await succeed(app, stay.paymentId, 300)).toBe(200);
-    await pause(1200);
+    await pause(2500);
     expect(payoutAsks(provider)).toHaveLength(0);
     expect(await listed(app, owner)).toEqual([]);
 
@@ -595,7 +595,7 @@ describe('the payout of a paid booking', () => {
     expect(await deliver(app, 'account.updated', { id: accountId, status: 'disabled' })).toBe(200);
     const failed = [...provider.payouts.values()][0];
     expect(await deliver(app, 'payout.failed', { ...failed, status: 'failed' })).toBe(200);
-    await pause(1200);
+    await pause(2500);
     expect(payoutAsks(provider)).toHaveLength(1);
     expect((await listed(app, owner)).map(payout => payout.status)).toEqual(['failed']);
 
@@ -650,7 +650,7 @@ describe('the payout of a paid booking', () => {
     const app = await start(undefined);
     const owner = await account(app, 'host@example.com', ['host']);
 
-    await pause(1200);
+    await pause(2500);
 
     expect(await listed(app, owner)).toEqual([]);
   });

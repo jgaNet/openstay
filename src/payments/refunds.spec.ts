@@ -205,7 +205,7 @@ describe('a payment that succeeds after its booking lapsed', () => {
     const { id, total, paymentId, guest } = await paidAt(app, provider);
 
     // The deadline passes while the payment is still under way at the provider; then the provider says it succeeded.
-    await pause(1200);
+    await pause(2500);
     expect(await succeed(app, paymentId, 40)).toBe(200);
 
     await until(() => refundAsks(provider).length === 1);
@@ -223,7 +223,7 @@ describe('a payment that succeeds after its booking lapsed', () => {
     const app = await start(provider);
     const { paymentId } = await paidAt(app, provider);
 
-    await pause(1200);
+    await pause(2500);
     provider.mode = 'down';
     expect(await succeed(app, paymentId)).toBe(200);
     await until(() => refundAsks(provider).length >= 2);
@@ -240,7 +240,7 @@ describe('a payment that succeeds after its booking lapsed', () => {
     const app = await start(provider);
     const { paymentId } = await paidAt(app, provider);
 
-    await pause(1200);
+    await pause(2500);
     // The provider opens the refund, then fails to answer: OpenStay asks again, and gets the first answer.
     provider.mode = 'opened-then-down';
     expect(await succeed(app, paymentId)).toBe(200);
@@ -249,7 +249,7 @@ describe('a payment that succeeds after its booking lapsed', () => {
 
     // Answered, so it is no longer asked: the count stays where it is.
     const asked = refundAsks(provider).length;
-    await pause(1500);
+    await pause(2500);
     expect(refundAsks(provider).length).toBe(asked);
     expect(provider.refunds.size).toBe(1);
     expect(new Set(refundAsks(provider).map(keyOf)).size).toBe(1);
@@ -260,7 +260,7 @@ describe('a payment that succeeds after its booking lapsed', () => {
     const app = await start(provider);
     const { paymentId } = await paidAt(app, provider);
 
-    await pause(1200);
+    await pause(2500);
     expect(await succeed(app, paymentId)).toBe(200);
     await until(() => refundAsks(provider).length === 1);
     const refund = provider.refunds.get('re_1')!;
@@ -273,7 +273,7 @@ describe('a payment that succeeds after its booking lapsed', () => {
       }),
     ).toBe(200);
 
-    await pause(1500);
+    await pause(2500);
     expect(refundAsks(provider).length).toBe(1);
   });
 
@@ -282,7 +282,7 @@ describe('a payment that succeeds after its booking lapsed', () => {
     const app = await start(provider);
     const { paymentId } = await paidAt(app, provider);
 
-    await pause(1200);
+    await pause(2500);
     expect(await succeed(app, paymentId)).toBe(200);
     await until(() => refundAsks(provider).length === 1);
     // The provider gave up on the refund: it is failed there, and reported so.
@@ -301,7 +301,7 @@ describe('a payment that succeeds after its booking lapsed', () => {
     const first = await start(provider);
     const { paymentId } = await paidAt(first, provider);
 
-    await pause(1200);
+    await pause(2500);
     provider.mode = 'down';
     expect(await succeed(first, paymentId)).toBe(200);
     await until(() => refundAsks(provider).length >= 1);
@@ -321,7 +321,7 @@ describe('a payment that succeeds in time', () => {
     const { id, paymentId, guest } = await paidAt(app, provider);
 
     expect(await succeed(app, paymentId, 40)).toBe(200);
-    await pause(1500);
+    await pause(2500);
     expect(refundAsks(provider)).toEqual([]);
     expect((await read(app, id, guest)).status).toBe('confirmed');
   });

@@ -342,7 +342,7 @@ describe('the tourist tax a host collected', () => {
     const stay = await paidStay(app, provider, owner, guest);
 
     // The deadline passes while the payment is still under way; then the provider says it succeeded.
-    await pause(1200);
+    await pause(2500);
     expect(await succeed(app, stay.paymentId)).toBe(200);
     await until(() => refundAsks(provider).length === 1);
 

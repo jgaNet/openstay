@@ -226,7 +226,7 @@ describe('the payment instructions of a due booking', () => {
     expect((await instructionsOf(app, declared, guest)).status).toBe(404);
   });
 
-  it('is 404 once the deadline has passed, though the run has not yet lapsed the booking', async () => {
+  it('is still shown once the deadline has passed, until the sweep lapses the booking: the payment is due until then', async () => {
     const { app } = await start();
     const owner = await host(app);
     const guest = await traveller(app);
@@ -237,7 +237,7 @@ describe('the payment instructions of a due booking', () => {
       .prepare('UPDATE bookings SET payment_due_at = ? WHERE id = ?')
       .run(new Date(Date.now() - HOUR_MS).toISOString(), id);
 
-    expect((await instructionsOf(app, id, guest)).status).toBe(404);
+    expect((await instructionsOf(app, id, guest)).status).toBe(200);
   });
 
   it('shows the host’s details as they are now: a host who changes the IBAN is read at once, flagged as recent', async () => {

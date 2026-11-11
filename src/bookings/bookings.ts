@@ -14,7 +14,7 @@ import { Canceller, refundableOf } from './cancellation';
 import { checkCancellations } from '../flags/flags';
 import { expireHolds } from '../holds/expiry';
 import { useUpHolds } from '../holds/holds';
-import { expireRequests, lapseUnpaid } from './expiry';
+import { expireRequests } from './expiry';
 import { historyOf, HistoryEntry, recordStatus } from './history';
 import { Conditions, conditionsOf, recordConditions } from './conditions';
 import { abandonAsked, DEFAULT_PAYMENT_TTL_SECONDS, paymentStarted } from '../payments/booking-payments';
@@ -104,11 +104,6 @@ export interface Row {
 }
 
 /** The status a booking reads as at `now`: a request whose time has passed reads as expired, whether or not it was ended yet. */
-/** Whether a confirmed booking's payment is overdue at `now`: its deadline has passed. Whether it was paid is read elsewhere. */
-function lapsesAt(row: Row, now: number): boolean {
-  return row.payment_due_at !== null && row.payment_due_at !== undefined && Date.parse(row.payment_due_at) <= now;
-}
-
 function statusAt(row: Row, now: number): BookingStatus {
   if (row.status === 'requested' && Date.parse(row.expires_at ?? '') <= now) {
     return 'expired';
@@ -175,19 +170,11 @@ export class Bookings {
   }
 
   /**
-   * The status a booking reads as at `now`. A request whose time has passed reads as `expired`, and a confirmed booking whose
-   * payment is overdue, with no payment succeeded or declared, reads as `lapsed` from its deadline. Both are read from what is
-   * stored and stored by nothing here: the background run stores them later, and the reads agree with it.
+   * The status a booking reads as at `now`. A request whose time has passed reads as `expired`, read from what is stored and
+   * stored by nothing here. A booking whose payment is overdue lapses at the next sweep (see `lapseUnpaid`): it reads as `lapsed`
+   * once the sweep has stored it, and as `confirmed` until then.
    */
   private async statusOf(row: Row, now: number): Promise<BookingStatus> {
-    if (row.status === 'confirmed' && lapsesAt(row, now)) {
-      const paid = await this.database
-        .prepare("SELECT 1 AS found FROM payments WHERE booking_id = ? AND status IN ('succeeded', 'declared') LIMIT 1")
-        .get(row.id);
-      if (paid === undefined) {
-        return 'lapsed';
-      }
-    }
     return statusAt(row, now);
   }
 
@@ -206,7 +193,6 @@ export class Bookings {
       const now = clockNow();
       await expireRequests(this.database, now);
       await expireHolds(this.database, now);
-      await lapseUnpaid(this.database, now);
       if (idempotencyKey !== undefined) {
         const earlier = (await this.database
           .prepare('SELECT id FROM bookings WHERE traveller_id = ? AND idempotency_key = ?')
@@ -332,7 +318,6 @@ export class Bookings {
   async cancel(id: string, viewerId: string): Promise<Booking> {
     await inTransaction(this.database, async () => {
       const now = clockNow();
-      await lapseUnpaid(this.database, now);
       const row = await this.visible(id, viewerId);
       if (row.traveller_id !== viewerId && !(await this.decides(row, viewerId))) {
         throw new Refusal(403, 'only the traveller or the host of a listing cancels a booking');
@@ -385,7 +370,6 @@ export class Bookings {
       const now = clockNow();
       await expireRequests(this.database, now);
       await expireHolds(this.database, now);
-      await lapseUnpaid(this.database, now);
       const row = await this.visible(id, travellerId);
       if (row.traveller_id !== travellerId) {
         throw new Refusal(403, 'only the traveller of a booking changes its dates');
@@ -490,11 +474,9 @@ export class Bookings {
         `SELECT * FROM bookings
             WHERE host_id = ? AND status IN ('requested', 'confirmed') AND check_in < ? AND check_out > ?
               AND NOT (status = 'requested' AND expires_at <= ?)
-              AND NOT (status = 'confirmed' AND payment_due_at <= ?
-                       AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.booking_id = bookings.id AND p.status IN ('succeeded', 'declared')))
             ORDER BY check_in ASC, listing_id ASC, id ASC`,
       )
-      .all(hostId, range.to, range.from, at, at)) as unknown as Row[];
+      .all(hostId, range.to, range.from, at)) as unknown as Row[];
     return Promise.all(rows.map(async row => this.withContact(row, hostId, await this.toBooking(row, now))));
   }
 
@@ -536,7 +518,7 @@ export class Bookings {
     const status = await this.statusOf(row, now);
     if (status !== row.status) {
       // The state the run has not stored yet: it reads as the last change, at the time it happened.
-      entries.push({ status, by: null, at: (status === 'expired' ? row.expires_at : row.payment_due_at) as string });
+      entries.push({ status, by: null, at: row.expires_at as string });
     }
     return entries;
   }
@@ -577,7 +559,6 @@ export class Bookings {
     await inTransaction(this.database, async () => {
       const now = clockNow();
       await expireRequests(this.database, now);
-      await lapseUnpaid(this.database, now);
       const row = await this.visible(id, hostId);
       if (!(await this.decides(row, hostId))) {
         throw new Refusal(403, 'only the host of a listing decides its requests');

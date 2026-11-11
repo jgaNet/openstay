@@ -1,7 +1,7 @@
 import { clockNow } from '../clock';
 import type { Database } from '../database';
 import { dateText } from '../dates';
-import { expireRequests, lapseUnpaid } from '../bookings/expiry';
+import { expireRequests } from '../bookings/expiry';
 import { Refusal } from '../errors';
 import { inTransaction } from '../transactions';
 
@@ -26,9 +26,8 @@ export class AccountClosings {
       if (!row || row.closed_at !== null) {
         throw new Refusal(401, 'sign in first');
       }
-      // A request whose time has passed, and a confirmed stay whose payment is overdue, end first: they are no stay to come.
+      // A request whose time has passed ends first: it is no stay to come. An overdue payment lapses only at the sweep.
       await expireRequests(this.database, now);
-      await lapseUnpaid(this.database, now);
       const stayToCome = await this.database
         .prepare(
           `SELECT id FROM bookings
