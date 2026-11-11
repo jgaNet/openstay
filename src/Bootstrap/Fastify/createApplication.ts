@@ -11,6 +11,7 @@ import { listingsWiring } from '@Contexts/Listings/module.local';
 import { PostgresListingQueries } from '@Contexts/Listings/Infrastructure/PostgresListingQueries';
 import { bookingWiring } from '@Contexts/Booking/module.local';
 import { AccountsAdministrators as ModerationAccountsAdministrators } from '@Contexts/Moderation/Infrastructure/AccountsAdministrators';
+import { ListingsHosts as ModerationListingsHosts } from '@Contexts/Moderation/Infrastructure/ListingsHosts';
 import { moderationWiring } from '@Contexts/Moderation/module.local';
 import { reviewsWiring } from '@Contexts/Reviews/module.local';
 import { ListingsHosts as ReviewsListingHosts } from '@Contexts/Reviews/Infrastructure/ListingsHosts';
@@ -229,7 +230,12 @@ export async function createApplication({
     paymentWebhookSecret,
   );
   // Moderation keeps the reports for the administrators, whom Accounts decides from ADMIN_EMAILS (ADR 58).
-  const moderation = moderationWiring(database, new ModerationAccountsAdministrators(accounts.accountQueries));
+  const moderation = moderationWiring(
+    database,
+    new ModerationAccountsAdministrators(accounts.accountQueries),
+    new ModerationListingsHosts(listings.listingQueries, accounts.organisationQueries),
+    clock,
+  );
   // Reviews asks Booking whether a stay took place and who may read its booking, through Booking's own read models (ADR 59).
   // Reviews asks Listings whose listing a stay is and who manages its organisation, over their read models, for the host's review (ADR 60).
   const reviews = reviewsWiring(

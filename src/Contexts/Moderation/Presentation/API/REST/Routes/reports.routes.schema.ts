@@ -24,3 +24,23 @@ export const GetReportResSchema = {
     },
   },
 } as const;
+
+/** The shape only: a reason is one of the list and the details at most 1,000 characters, which the report refuses (API-BODY-SHAPE). */
+export const ReportListingBodySchema = {
+  type: 'object',
+  required: ['reason'],
+  properties: { reason: { type: 'string' }, details: { type: 'string' } },
+} as const;
+
+/** The report's id, once the operation has run; a refusal is named by the rule that refused it. */
+export const ReportListingResSchema = {
+  201: {
+    type: 'object',
+    required: ['id'],
+    properties: { id: { type: 'string' } },
+  },
+  401: { type: 'object', properties: { message: { type: 'string' } } },
+  404: { type: 'object', properties: { error: { type: 'string' }, message: { type: 'string' } } },
+  422: { type: 'object', properties: { error: { type: 'string' }, message: { type: 'string' } } },
+  409: { type: 'object', properties: { error: { type: 'string' }, message: { type: 'string' } } },
+} as const;
