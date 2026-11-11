@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: audit-log
 intent: Every administrator decision is one entry of an audit log nothing changes, read by subject.
-done: false
+done: true
 hotSpots:
 - question: Where is the log?
   decision: In a new context, Backoffice (V5); every context that takes an administrator's decision publishes AdministratorDecided
