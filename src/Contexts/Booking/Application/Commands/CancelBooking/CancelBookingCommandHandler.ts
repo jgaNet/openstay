@@ -1,5 +1,6 @@
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { Id, IResult, NotFoundException, Result } from '@Architecture/Domain';
+import { Clock } from '@SharedKernel/Application/Clock';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { ICollaborators } from '@Contexts/Booking/Application/Ports/ICollaborators';
@@ -13,6 +14,7 @@ import { CancelBookingCommandEvent } from './CancelBookingCommandEvent';
 /**
  * Cancels a confirmed booking for the traveller who made it, or for the host of its listing or a manager of the organisation
  * it is in. The booking decides what is refundable; its nights are freed in the same transaction, and only when a night was taken.
+ * It is cancelled at OpenStay's time, `clock` (request 57).
  */
 export class CancelBookingCommandHandler extends CommandHandler<CancelBookingCommandEvent> {
   constructor(
@@ -20,6 +22,7 @@ export class CancelBookingCommandHandler extends CommandHandler<CancelBookingCom
     private readonly calendars: IListingCalendarRepository,
     private readonly listings: IListingTerms,
     private readonly collaborators: ICollaborators,
+    private readonly clock: Clock = () => new Date(),
   ) {
     super();
   }
@@ -34,7 +37,7 @@ export class CancelBookingCommandHandler extends CommandHandler<CancelBookingCom
     const listing = await this.listings.findById(booking.listingId);
     if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
 
-    const cancelled = booking.cancel(await callerOf(listing.organisationId, by.data, this.collaborators), new Date());
+    const cancelled = booking.cancel(await callerOf(listing.organisationId, by.data, this.collaborators), this.clock());
     if (cancelled.isFailure()) return cancelled;
 
     const calendar = await this.calendars.findByListing(booking.listingId);

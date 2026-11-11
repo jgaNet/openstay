@@ -124,6 +124,20 @@ describe('Booking → Notifications', () => {
       )
     ).result!.id;
     const bookingId = (await command('POST', '/bookings', { quoteId }, traveller.token)).result!.id;
+    // A stay the traveller cancels themself is told to nobody.
+    const otherQuoteId = (
+      await command(
+        'POST',
+        '/quotes',
+        { listingId, checkIn: '2027-06-02', checkOut: '2027-06-05', guests: 2 },
+        traveller.token,
+      )
+    ).result!.id;
+    const cancelledByTraveller = (await command('POST', '/bookings', { quoteId: otherQuoteId }, traveller.token))
+      .result!.id;
+    expect((await command('POST', `/bookings/${cancelledByTraveller}/cancel`, undefined, traveller.token)).status).toBe(
+      'SUCCESS',
+    );
 
     expect(
       (await command('POST', `/admin/accounts/${host.id}/suspend`, { reason: 'Cheating travellers' }, adminToken))
@@ -138,5 +152,8 @@ describe('Booking → Notifications', () => {
       bookingId,
     });
     expect(offers.filter(offer => offer.bookingId === bookingId && offer.kind === 'booking-cancelled')).toHaveLength(1);
+    expect(
+      offers.filter(offer => offer.bookingId === cancelledByTraveller && offer.kind === 'booking-cancelled'),
+    ).toEqual([]);
   }, 20_000);
 });

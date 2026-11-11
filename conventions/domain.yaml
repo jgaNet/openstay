@@ -227,7 +227,8 @@ contexts:
   - id: Moderation
     purpose: >-
       What people report to the administrators, kept open until an administrator closes it, and decided once for the subject
-      reported, and says an upheld decision to the contexts it touches once per subject (ADR 58, ADR 65, ADR 66, ADR 67).
+      reported, and says an upheld decision to the contexts it touches once per subject (ADR 58, ADR 65, ADR 66, ADR 67); and the
+      accounts whose behaviour is a warning sign, flagged for the administrators (ADR 71).
     language:
       - term: Report
         meaning: what one account said of one message of a conversation, of one published review, or of one listing, and when, kept open for the administrators until one closes it; a message's or a review's report keeps the id the context that holds the thing gave it (Messaging's or Reviews').
@@ -237,6 +238,10 @@ contexts:
         meaning: the reports of one subject (a message, a published review or a listing), kept for the administrators; closing one report closes every open report of the subject with the same decision and note, and one account has one open report of a listing at a time (ADR 65, ADR 66).
       - term: Upheld
         meaning: a decision that a subject breaks the rules, made once by an administrator; Moderation says it as ReportUpheld and each context changes what it keeps in its own words (ADR 67).
+      - term: Watch
+        meaning: what Moderation keeps of one account's behaviour from the facts it receives, the cancellations it made as a traveller and the first messages of the conversations it started, as long as they can count (ADR 71).
+      - term: Flag
+        meaning: a warning sign raised on an account for the administrators, `many-cancellations` or `same-message`, at most one of a kind per account and day (UTC); it decides nothing, and the account is never told (ADR 71).
   - id: Messaging
     purpose: >-
       What a traveller and the host side of a listing say to each other, inside OpenStay: one conversation per traveller and
@@ -362,7 +367,19 @@ relationships:
       A report is the administrators' to keep, a conversation's party's to make. Messaging decides who may report which message and
       hides it from the reporter at once; it says that a message was reported, in its own words, with the id it gave the report;
       Moderation opens the report on that id and keeps it for the administrators (ADR 58). Carried by the integration event
-      MessageReported (SharedKernel), read by Moderation through an anti-corruption handler.
+      MessageReported (SharedKernel), read by Moderation through an anti-corruption handler. A conversation started is said as
+      ConversationStarted, with its id, the traveller, the listing's host, the first message's text and when it was sent; Moderation
+      counts the same first message to many hosts on the traveller's watch and flags the account for the administrators (feature 68,
+      ADR 71).
+  - upstream: Booking
+    downstream: Moderation
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    why: >-
+      Cancelling booking after booking is a warning sign the administrators want to see, and only Booking knows who cancelled a stay
+      and when. Booking says the cancellation in its public words, with who cancelled it and when; Moderation counts a traveller's own
+      cancellations on the traveller's watch and flags the account, at most once a day, deciding nothing for it (feature 68, ADR 71).
+      Carried by the integration event BookingCancelled (SharedKernel), read by Moderation through an anti-corruption handler.
   - upstream: Reviews
     downstream: Moderation
     patterns: [published-language, anti-corruption-layer]

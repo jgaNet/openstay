@@ -389,6 +389,7 @@ export class Booking extends AggregateRoot {
         travellerId: this.#snapshot.travellerId,
         by: who,
         refundable,
+        cancelledAt: at.toISOString(),
       }),
     );
     return Result.ok();
@@ -422,6 +423,7 @@ export class Booking extends AggregateRoot {
         travellerId: this.#snapshot.travellerId,
         by: 'platform',
         refundable,
+        cancelledAt: at.toISOString(),
       }),
     );
     return Result.ok();

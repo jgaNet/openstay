@@ -205,7 +205,7 @@ export function bookingWiring(
       },
       {
         event: CancelBookingCommandEvent,
-        handlers: [new CancelBookingCommandHandler(bookings, calendars, listingTerms, collaborators)],
+        handlers: [new CancelBookingCommandHandler(bookings, calendars, listingTerms, collaborators, clock)],
       },
       {
         event: ChangeBookingDatesCommandEvent,

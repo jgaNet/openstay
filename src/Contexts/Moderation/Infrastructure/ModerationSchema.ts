@@ -4,6 +4,9 @@
  * `moderation_cases` and `moderation_listing_reports` for a listing) are kept as they were, and their rows are copied into the case
  * tables: `ON CONFLICT DO NOTHING` makes the copy cost nothing when it has run already. An earlier message or review is kept in the
  * case `earlier:<kind>:<subject id>`, which the copy names the same way every time.
+ *
+ * An account's watch (ADR 71) is one row per account, with the cancellations and first messages that can still count, and a flag one row
+ * per flag raised; one flag of a kind per account and day is also what the database holds to.
  */
 export const MODERATION_SCHEMA = `
   CREATE TABLE IF NOT EXISTS reports (
@@ -86,4 +89,23 @@ export const MODERATION_SCHEMA = `
     SELECT id, 'earlier:' || kind || ':' || subject, kind, subject, reporter_id, reason, NULL, reported_at, status
     FROM (SELECT *, CASE WHEN kind = 'review' THEN review_id ELSE message_id END AS subject FROM reports) AS earlier
     ON CONFLICT DO NOTHING;
+  CREATE TABLE IF NOT EXISTS moderation_account_watches (
+    seq SERIAL PRIMARY KEY,
+    id TEXT NOT NULL UNIQUE,
+    account_id TEXT NOT NULL UNIQUE,
+    cancellations TEXT NOT NULL,
+    first_messages TEXT NOT NULL,
+    version INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS moderation_account_flags (
+    seq SERIAL PRIMARY KEY,
+    id TEXT NOT NULL UNIQUE,
+    watch_id TEXT NOT NULL,
+    account_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    day TEXT NOT NULL,
+    at TEXT NOT NULL,
+    UNIQUE (account_id, kind, day)
+  );
+  CREATE INDEX IF NOT EXISTS moderation_account_flags_newest ON moderation_account_flags (at DESC, seq DESC);
 `;

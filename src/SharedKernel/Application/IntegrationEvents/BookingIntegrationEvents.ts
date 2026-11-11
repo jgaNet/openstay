@@ -57,13 +57,15 @@ export interface BookingLapsedPayload {
  * that back to the traveller, once the booking's payment is made or at once if it is made (ADR 35). `travellerId` is the traveller
  * the booking is theirs, the account a notice of it is for. `by` is who cancelled: the traveller, the host of the listing, or the
  * platform, when the host's account was suspended and its stays to come are cancelled (request 66). Notifications tells the traveller
- * of a cancellation by the platform.
+ * of a cancellation by the platform. `cancelledAt` is when it was cancelled, as an ISO 8601 instant: Moderation counts a traveller's
+ * cancellations in the 24 hours up to it (feature 68, ADR 71).
  */
 export interface BookingCancelledPayload {
   bookingId: string;
   travellerId: string;
   by: 'traveller' | 'host' | 'platform';
   refundable: number;
+  cancelledAt: string;
 }
 
 export class BookingConfirmedIntegrationEvent extends IntegrationEvent<BookingConfirmedPayload> {}

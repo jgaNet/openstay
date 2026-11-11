@@ -4,12 +4,15 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 /**
  * Booking → Payments, over HTTP: Booking's cancellation of a booking reaches Payments, which finds the booking's payment by the id
  * Booking answered. A declared payment is never sent to the provider, so a cancellation of it owes nothing through the provider and
- * leaves the payment declared, not verified, and unrefunded.
+ * leaves the payment declared, not verified, and unrefunded. The booking is cancelled at OpenStay's time, CLOCK_OFFSET_DAYS ahead of
+ * the machine's (request 57), and that is the time the cancellation carries.
  */
+const OFFSET_DAYS = 2;
+const DAY_MS = 86_400_000;
 let app: FastifyApplication;
 let api: string;
 beforeAll(async () => {
-  app = await createApplication();
+  app = await createApplication({ clockOffsetDays: OFFSET_DAYS });
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
 });
@@ -86,14 +89,19 @@ describe('Booking → Payments', () => {
     const bookingId = (await command('POST', '/bookings', { quoteId }, traveller)).result!.id;
     expect((await command('POST', `/bookings/${bookingId}/declare-paid`, undefined, host)).status).toBe('SUCCESS');
 
+    const before = Date.now();
     expect((await command('POST', `/bookings/${bookingId}/cancel`, undefined, host)).status).toBe('SUCCESS');
+    const after = Date.now();
 
     const booking = (await (await request('GET', `/bookings/${bookingId}`, undefined, traveller)).json()) as {
       status: string;
       total: number;
-      cancellation: { refundable: number };
+      cancellation: { refundable: number; at: string };
     };
     expect(booking).toMatchObject({ status: 'cancelled', cancellation: { refundable: booking.total } });
+    const cancelledAt = Date.parse(booking.cancellation.at);
+    expect(cancelledAt).toBeGreaterThanOrEqual(before + OFFSET_DAYS * DAY_MS);
+    expect(cancelledAt).toBeLessThanOrEqual(after + OFFSET_DAYS * DAY_MS);
 
     // Payments heard of the cancellation: the payment of the booking is still declared, and nothing is owed back through it.
     await new Promise(resolve => setTimeout(resolve, 200));
