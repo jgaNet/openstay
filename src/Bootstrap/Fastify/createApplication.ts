@@ -14,6 +14,9 @@ import { bookingWiring } from '@Contexts/Booking/module.local';
 import { AccountsAdministrators as ModerationAccountsAdministrators } from '@Contexts/Moderation/Infrastructure/AccountsAdministrators';
 import { ListingsHosts as ModerationListingsHosts } from '@Contexts/Moderation/Infrastructure/ListingsHosts';
 import { moderationWiring } from '@Contexts/Moderation/module.local';
+import { backofficeWiring } from '@Contexts/Backoffice/module.local';
+import { AccountsAdministrators as BackofficeAccountsAdministrators } from '@Contexts/Backoffice/Infrastructure/AccountsAdministrators';
+import { auditRoutes } from '@Contexts/Backoffice/Presentation/API/REST/Routes/audit.routes';
 import { reviewsWiring } from '@Contexts/Reviews/module.local';
 import { ListingsHosts as ReviewsListingHosts } from '@Contexts/Reviews/Infrastructure/ListingsHosts';
 import { AccountExists as ReviewsAccountExists } from '@Contexts/Reviews/Infrastructure/AccountExists';
@@ -239,6 +242,8 @@ export async function createApplication({
     new ModerationListingsHosts(listings.listingQueries, accounts.organisationQueries),
     clock,
   );
+  // Backoffice writes down every administrator decision another context announces, and an administrator reads them by subject (ADR 70).
+  const backoffice = backofficeWiring(database, new BackofficeAccountsAdministrators(accounts.accountQueries));
   // Reviews asks Booking whether a stay took place and who may read its booking, through Booking's own read models (ADR 59).
   // Reviews asks Listings whose listing a stay is and who manages its organisation, over their read models, for the host's review (ADR 60).
   const reviews = reviewsWiring(
@@ -280,6 +285,7 @@ export async function createApplication({
     .registerModule(pricing)
     .registerModule(messaging)
     .registerModule(moderation.module)
+    .registerModule(backoffice.module)
     .registerModule(reviews)
     .registerRoutes('/operations', operationRoutes, { operationsModule: tracker.module })
     .registerRoutes('/', accountRoutes, { accountsModule: accounts.module })
@@ -289,6 +295,7 @@ export async function createApplication({
     .registerRoutes('/', pricingRoutes, { pricingModule: pricing })
     .registerRoutes('/', conversationRoutes, { messagingModule: messaging })
     .registerRoutes('/', reportRoutes, { moderationModule: moderation.module })
+    .registerRoutes('/', auditRoutes, { backofficeModule: backoffice.module })
     .registerRoutes('/', reviewRoutes, { reviewsModule: reviews })
     .registerRoutes('/', searchRoutes, { bookingModule: booking })
     .registerRoutes('/', calendarRoutes, { bookingModule: booking })
