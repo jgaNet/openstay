@@ -166,12 +166,16 @@ describe('Account suspension (request 66)', () => {
 
     account.suspend({ by: 'admin-1', reason: 'cheats', at });
     expect(account.pullDomainEvents()).toEqual([
-      expect.objectContaining({ payload: { accountId: 'a-1', reason: 'cheats', by: 'admin-1', at: '2026-05-01T10:00:00.000Z' } }),
+      expect.objectContaining({
+        payload: { accountId: 'a-1', reason: 'cheats', by: 'admin-1', at: '2026-05-01T10:00:00.000Z' },
+      }),
     ]);
 
     account.reinstate({ by: 'admin-2', note: 'appealed', at });
     expect(account.pullDomainEvents()).toEqual([
-      expect.objectContaining({ payload: { accountId: 'a-1', note: 'appealed', by: 'admin-2', at: '2026-05-01T10:00:00.000Z' } }),
+      expect.objectContaining({
+        payload: { accountId: 'a-1', note: 'appealed', by: 'admin-2', at: '2026-05-01T10:00:00.000Z' },
+      }),
     ]);
   });
 
