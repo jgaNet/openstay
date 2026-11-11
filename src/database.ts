@@ -511,6 +511,14 @@ const SCHEMA = `
     holder TEXT NOT NULL,
     changed_at TEXT NOT NULL
   );
+  -- The trader information of a professional host (request 78): one per host, set and replaced by it, cleared to make it private again.
+  -- A host with no row is private. Its listings show it, as it stands, to anyone who can see them.
+  CREATE TABLE IF NOT EXISTS host_trader_info (
+    host_id TEXT PRIMARY KEY REFERENCES accounts(id),
+    legal_name TEXT NOT NULL,
+    registration_number TEXT NOT NULL,
+    address TEXT NOT NULL
+  );
   -- A dispute of a payment, raised by the traveller's bank and reported by the provider, with the provider's own id. Its status is
   -- open (the provider said it was created), won or lost (the provider said it closed so). A dispute reported closed before it
   -- was reported created is kept as closed, and a dispute created after it was closed does not reopen it.

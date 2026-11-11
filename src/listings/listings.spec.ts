@@ -156,6 +156,7 @@ describe('creating a listing', () => {
       rating: null,
       status: 'draft',
       suspendedBy: null,
+      trader: null,
     });
   });
 
@@ -550,6 +551,7 @@ describe('what the application keeps', () => {
       rating: null,
       status: 'suspended',
       suspendedBy: 'host',
+      trader: null,
     });
   });
 });

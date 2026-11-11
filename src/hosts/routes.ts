@@ -9,11 +9,22 @@ import { HostEarnings } from './earnings';
 import { HostStatement } from './statement';
 import { HostTouristTax } from './tourist-tax';
 import { HostBankDetails } from '../payments/bank-details';
+import { HostTraders, TraderInformation } from './trader';
 
 const bankDetailsSchema = {
   type: 'object',
   required: ['iban', 'holder'],
   properties: { iban: { type: 'string' }, holder: { type: 'string' } },
+} as const;
+
+const traderSchema = {
+  type: 'object',
+  required: ['legalName', 'registrationNumber', 'address'],
+  properties: {
+    legalName: { type: 'string' },
+    registrationNumber: { type: 'string' },
+    address: { type: 'string' },
+  },
 } as const;
 
 const rangeSchema = {
@@ -78,6 +89,7 @@ export async function hostRoutes(
     touristTax,
     earnings,
     bankDetails,
+    traders,
   }: {
     accounts: Accounts;
     listings: Listings;
@@ -86,6 +98,7 @@ export async function hostRoutes(
     touristTax: HostTouristTax;
     earnings: HostEarnings;
     bankDetails: HostBankDetails;
+    traders: HostTraders;
   },
 ) {
   app.setErrorHandler(answerErrors);
@@ -111,6 +124,27 @@ export async function hostRoutes(
       throw new Refusal(404, 'the host has no bank details yet');
     }
     return reply.code(200).send(details);
+  });
+
+  app.put<{ Body: TraderInformation }>(
+    '/hosts/me/trader',
+    { schema: { body: traderSchema }, preValidation: host },
+    async (request, reply) => {
+      return reply.code(200).send(await traders.set(request.account!.id, request.body));
+    },
+  );
+
+  app.post('/hosts/me/trader/clear', { preValidation: host }, async (request, reply) => {
+    await traders.clear(request.account!.id);
+    return reply.code(204).send();
+  });
+
+  app.get('/hosts/me/trader', { preValidation: host }, async (request, reply) => {
+    const trader = await traders.forHost(request.account!.id);
+    if (trader === undefined) {
+      throw new Refusal(404, 'the host is private: it has no trader information');
+    }
+    return reply.code(200).send(trader);
   });
 
   app.get<{ Querystring: NightRange }>(

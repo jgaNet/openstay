@@ -23,6 +23,7 @@ import { HostEarnings } from './hosts/earnings';
 import { HostStatement } from './hosts/statement';
 import { HostTouristTax } from './hosts/tourist-tax';
 import { hostRoutes } from './hosts/routes';
+import { HostTraders } from './hosts/trader';
 import { Listings } from './listings/listings';
 import { ListingReports } from './listings/listing-reports';
 import { Verification } from './listings/verification';
@@ -101,7 +102,8 @@ export interface Application {
  * given (`NOTIFY_URL` by default), every new booking sends its host a notice to that address until it is accepted, and every
  * new message sends the other side of its conversation a notice, at most once per conversation per `messageNoticeWindowSeconds`
  * (`MESSAGE_NOTICE_WINDOW_SECONDS` by default, 900). An account may turn off its notices of a booking or of a message; a notice of
- * a kind turned off is not made at all. An account asks for a six-digit email verification code, which is sent to its address
+ * a kind turned off is not made at all. A professional host gives its trader information (request 78), which every one of its listings
+ * shows as it stands; a host that never gave it, or cleared it, is private and its listings show `trader: null`. An account asks for a six-digit email verification code, which is sent to its address
  * as a notice; the code is valid for `emailCodeTtlSeconds` (`EMAIL_CODE_TTL_SECONDS` by default, 900). Without a `notifyUrl`
  * nothing is sent. An account may turn on two-factor sign-in (request 77): its sign-in then also needs a six-digit code of its
  * authenticator app, or one of its ten recovery codes, each usable once. Codes follow the machine's clock, not the OpenStay clock. A hold keeps its nights for `holdTtlSeconds` (`HOLD_TTL_SECONDS` by
@@ -211,6 +213,7 @@ export async function createApplication({
   const organisations = new Organisations(database, listings);
   const payoutAccounts = new PayoutAccounts(database);
   const bankDetails = new HostBankDetails(database);
+  const traders = new HostTraders(database);
   const webhookEvents = new WebhookEvents(database);
   const provider =
     paymentProviderUrl === undefined || paymentProviderKey === undefined
@@ -264,7 +267,13 @@ export async function createApplication({
         suspensions,
         afterChange: () => jobs.nudge(),
       });
-      await routes.register(listingRoutes, { accounts, listings, ratings, reports: listingReports });
+      await routes.register(listingRoutes, {
+        accounts,
+        listings,
+        ratings,
+        reports: listingReports,
+        traders,
+      });
       await routes.register(quoteRoutes, { accounts, quotes });
       await routes.register(promotionCodeRoutes, { accounts, promotionCodes });
       await routes.register(bookingRoutes, {
@@ -287,6 +296,7 @@ export async function createApplication({
         touristTax,
         earnings,
         bankDetails,
+        traders,
       });
       await routes.register(organisationRoutes, { accounts, organisations });
       await routes.register(payoutAccountRoutes, { accounts, payoutAccounts, provider });

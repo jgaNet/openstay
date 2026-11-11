@@ -16,6 +16,7 @@ import {
 import { NightPriceInput } from './night-prices';
 import { parseSearch, SearchQuery } from './search';
 import { inRatingOrder, Ratings } from '../reviews/ratings';
+import { HostTraders } from '../hosts/trader';
 
 const rangeSchema = {
   type: 'object',
@@ -153,7 +154,8 @@ export async function listingRoutes(
     listings,
     ratings,
     reports,
-  }: { accounts: Accounts; listings: Listings; ratings: Ratings; reports: ListingReports },
+    traders,
+  }: { accounts: Accounts; listings: Listings; ratings: Ratings; reports: ListingReports; traders: HostTraders },
 ) {
   app.setErrorHandler(answerErrors);
 
@@ -190,7 +192,9 @@ export async function listingRoutes(
     { preHandler: optionalAccount(accounts) },
     async (request, reply) => {
       const listing = await listings.get(request.params.id, request.account?.id);
-      return reply.code(200).send({ ...listing, rating: await ratings.ofListing(listing.id) });
+      // The host's trader information as it stands (request 78): null while the host is private.
+      const trader = (await traders.forHost(listing.hostId)) ?? null;
+      return reply.code(200).send({ ...listing, rating: await ratings.ofListing(listing.id), trader });
     },
   );
 
