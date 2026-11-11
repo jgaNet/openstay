@@ -724,4 +724,17 @@ const SCHEMA = `
   DROP TRIGGER IF EXISTS audit_log_no_truncate ON audit_log;
   CREATE TRIGGER audit_log_no_truncate BEFORE TRUNCATE ON audit_log
     FOR EACH STATEMENT EXECUTE FUNCTION audit_log_kept();
+
+  -- A flag an account gets for a warning sign (request 68): many cancellations as a traveller, or the same first message to many
+  -- hosts. At most one flag of each kind per account per day, the day being the UTC day of its time (day), so a flag is written once.
+  CREATE TABLE IF NOT EXISTS account_flags (
+    id TEXT PRIMARY KEY,
+    account_id TEXT NOT NULL REFERENCES accounts(id),
+    kind TEXT NOT NULL,
+    at TEXT NOT NULL,
+    day TEXT NOT NULL,
+    seq BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE,
+    UNIQUE (account_id, kind, day)
+  );
+  CREATE INDEX IF NOT EXISTS account_flags_by_at ON account_flags (at, seq);
 `;

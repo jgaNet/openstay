@@ -11,6 +11,7 @@ import { NightlyPrice, priceStay, Quotes, QuoteLine } from '../quotes/quotes';
 import { useUpPromotionCode } from '../quotes/promotion-codes';
 import { inTransaction } from '../transactions';
 import { Canceller, refundableOf } from './cancellation';
+import { checkCancellations } from '../flags/flags';
 import { expireHolds } from '../holds/expiry';
 import { useUpHolds } from '../holds/holds';
 import { expireRequests, lapseUnpaid } from './expiry';
@@ -353,13 +354,17 @@ export class Bookings {
         by,
         days,
       );
+      const at = new Date(now).toISOString();
       await this.database
         .prepare(
           "UPDATE bookings SET status = 'cancelled', cancelled_by = ?, cancelled_at = ?, refundable = ? WHERE id = ?",
         )
-        .run(by, new Date(now).toISOString(), refundable, id);
+        .run(by, at, refundable, id);
       await this.database.prepare('DELETE FROM booked_nights WHERE booking_id = ?').run(id);
-      await recordStatus(this.database, id, 'cancelled', viewerId, new Date(now).toISOString());
+      await recordStatus(this.database, id, 'cancelled', viewerId, at);
+      if (by === 'traveller') {
+        await checkCancellations(this.database, row.traveller_id, at);
+      }
     });
     return this.get(id, viewerId);
   }

@@ -7,6 +7,7 @@ import { MESSAGE_NOT_UPHELD } from '../moderation/moderation';
 import { Notice, Notices } from '../notices/notices';
 import { inTransaction } from '../transactions';
 import { holdBack } from './contact-details';
+import { checkSameMessage } from '../flags/flags';
 import { AttachmentType, isValidName, MAX_ATTACHMENT_BYTES, typeOf } from './attachment-types';
 
 /** A file sent in a message, as its readers see it: its id, its file name, its type and its size in bytes. */
@@ -118,6 +119,9 @@ export class Conversations {
           .run(id, listing.id, travellerId, input.bookingId ?? null, now);
       }
       await this.append(id, travellerId, input.text, now);
+      if (existing === undefined) {
+        await checkSameMessage(this.database, travellerId, input.text, now);
+      }
       const notice = await this.noticeOf({ id, travellerId, hostId: listing.hostId }, travellerId, now);
       return { id, created: existing === undefined, notice };
     });
