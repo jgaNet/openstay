@@ -892,4 +892,13 @@ const SCHEMA = `
     seq BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
   );
   CREATE INDEX IF NOT EXISTS donations_by_account ON donations (account_id, seq);
+  -- What running OpenStay cost in a month (request 82), in cents, as an administrator entered it: everything but the provider's fees.
+  -- A month with no row reads 0, and entering it again replaces the amount.
+  CREATE TABLE IF NOT EXISTS running_costs (
+    month TEXT PRIMARY KEY,
+    amount INTEGER NOT NULL
+  );
+  -- When OpenStay learned that a booking's payment succeeded (request 82), by its own clock. settled_at keeps the time the provider's
+  -- webhook gives; a payment succeeded before this column existed has none, and reads its settled_at instead.
+  ALTER TABLE payments ADD COLUMN IF NOT EXISTS learned_at TEXT;
 `;

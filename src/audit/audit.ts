@@ -14,6 +14,7 @@ export const DECISION_ACTIONS = [
   'listing-verified',
   'claim-decided',
   'city-registration-set',
+  'running-costs-set',
 ] as const;
 export type DecisionAction = (typeof DECISION_ACTIONS)[number];
 

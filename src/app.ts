@@ -87,6 +87,8 @@ import { Support } from './support/support';
 import { supportRoutes } from './support/routes';
 import { Donations } from './donations/donations';
 import { donationRoutes } from './donations/routes';
+import { Transparency } from './transparency/transparency';
+import { transparencyRoutes } from './transparency/routes';
 
 /** The running application: what the server entry point and the tests start and stop. */
 export interface Application {
@@ -133,6 +135,8 @@ export interface Application {
  * A donation (request 80) is a payment the provider is asked for with `donation:<id>` as its reference, given to the donor at the
  * `payUrl` the provider gave. It is never a booking's money: no host is paid it, no statement lists it, and no receipt is made for it.
  * Reconciliation counts its charge and fee.
+ * The transparency indicators (request 82) of a month are read by anyone: its bookings, the provider's fees, the donations, and the
+ * running costs an administrator entered, with the cost per booking. Only an administrator enters running costs, each entry in the audit log.
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
@@ -231,6 +235,7 @@ export async function createApplication({
       : new PaymentProvider(paymentProviderUrl, paymentProviderKey);
   const bookingPayments = new BookingPayments(database, bookings, provider, transferConfirmDays);
   const donations = new Donations(database, bookings, provider);
+  const transparency = new Transparency(database);
   const transfers = new Transfers(database, bookings, bookingPayments);
   const refunds = new Refunds(database, provider);
   const payouts = new Payouts(database, provider);
@@ -349,6 +354,7 @@ export async function createApplication({
         reports: reviewReports,
       });
       await routes.register(donationRoutes, { accounts, donations });
+      await routes.register(transparencyRoutes, { accounts, administrators, transparency });
       await routes.register(paymentWebhookRoutes, {
         payoutAccounts,
         bookingPayments,

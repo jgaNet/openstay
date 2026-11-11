@@ -327,12 +327,13 @@ export class BookingPayments {
   async applySucceeded(providerPaymentId: string, fee: number, settledAt: string): Promise<void> {
     // A booking lapses only at the sweep (see `lapseUnpaid`): a payment that succeeds before the sweep has lapsed its booking pays
     // it, even past its deadline; one that succeeds for a booking already lapsed is one to refund (see `Refunds`). Called inside
-    // the webhook's transaction. `settledAt` is the time the provider's webhook gives for the success.
+    // the webhook's transaction. `settledAt` is the time the provider's webhook gives for the success; `learned_at` is OpenStay's
+    // own time at which it learned of the success (request 82), which is what the month of the transparency indicators reads.
     const paid = (await this.database
       .prepare(
-        "UPDATE payments SET status = 'succeeded', fee = ?, settled_at = ? WHERE provider_id = ? AND status IN ('pending', 'requires_action') RETURNING id, booking_id, amount",
+        "UPDATE payments SET status = 'succeeded', fee = ?, settled_at = ?, learned_at = ? WHERE provider_id = ? AND status IN ('pending', 'requires_action') RETURNING id, booking_id, amount",
       )
-      .get(fee, settledAt, providerPaymentId)) as unknown as
+      .get(fee, settledAt, clockIso(), providerPaymentId)) as unknown as
       { id: string; booking_id: string; amount: number } | undefined;
     // Only the success that changed the payment is receipted: a repeated one changes nothing, and so makes no receipt.
     if (paid !== undefined) {
