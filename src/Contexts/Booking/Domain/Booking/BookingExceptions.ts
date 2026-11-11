@@ -42,6 +42,17 @@ export class ListingNoLongerPublished extends Exception {
   }
 }
 
+/** A listing of a suspended host is not quoted, held or booked, and is left out of search (request 66). */
+export class HostSuspended extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'HostSuspended',
+      message: 'A listing of a suspended host is not quoted, held or booked',
+    });
+  }
+}
+
 /** A key that identifies a booking request is text of 1 to 255 characters. */
 export class InvalidIdempotencyKey extends Exception {
   constructor() {

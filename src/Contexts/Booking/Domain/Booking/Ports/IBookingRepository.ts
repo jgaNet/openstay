@@ -12,6 +12,11 @@ export interface IBookingRepository {
   /** The confirmed bookings not paid whose payment is past its deadline by `at`, the earliest deadline first: at most `limit`. */
   findUnpaidPastDue(at: Date, limit: number): Promise<Booking[]>;
   /**
+   * The confirmed bookings of this host whose check-in is after the day `after` (YYYY-MM-DD), the earliest check-in first:
+   * the stays to come a suspension cancels (request 66).
+   */
+  findConfirmedStaysToComeOf(hostId: string, after: string): Promise<Booking[]>;
+  /**
    * Saves a new booking, made at version 0, or a booking read at its version: stored at version + 1 only if the stored
    * one is still at that version, and otherwise a conflict the handler re-decides.
    */

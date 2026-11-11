@@ -58,7 +58,15 @@ import {
 } from '@SharedKernel/Application/IntegrationEvents/PaymentIntegrationEvents';
 import { BookingDeclaredPaidIntegrationEventHandler } from '@Contexts/Booking/Application/Events/BookingDeclaredPaidIntegrationEventHandler';
 import { AccountClosedIntegrationEventHandler } from '@Contexts/Booking/Application/Events/AccountClosedIntegrationEventHandler';
-import { AccountClosedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
+import {
+  AccountClosedIntegrationEvent,
+  AccountReinstatedIntegrationEvent,
+  AccountSuspendedIntegrationEvent,
+} from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
+import { AccountSuspendedIntegrationEventHandler } from '@Contexts/Booking/Application/Events/AccountSuspendedIntegrationEventHandler';
+import { AccountReinstatedIntegrationEventHandler } from '@Contexts/Booking/Application/Events/AccountReinstatedIntegrationEventHandler';
+import { ISuspendedHosts } from '@Contexts/Booking/Application/Ports/ISuspendedHosts';
+import { PostgresSuspendedHosts } from '@Contexts/Booking/Infrastructure/PostgresSuspendedHosts';
 import { IPaymentStatus } from '@Contexts/Booking/Application/Ports/IPaymentStatus';
 import { GetBookingQueryHandler } from '@Contexts/Booking/Application/Queries/GetBooking/GetBookingQueryHandler';
 import { GetBookingHistoryQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingHistory/GetBookingHistoryQueryHandler';
@@ -98,6 +106,8 @@ import { Clock } from '@SharedKernel/Application/Clock';
  * by then, with nobody acting, and frees their nights (docs/adr/0034-an-unpaid-booking-lapses-and-a-late-payment-is-refunded.md).
  * A host's dashboard reads the bookings of all their listings and each listing's occupancy over a range of nights; who is
  * a host is asked of Accounts through `hosts`, and the listings come through `listingTerms` (docs/adr/0024-a-host-reads-the-bookings-and-occupancy-of-their-listings.md).
+ * Booking keeps the hosts an administrator suspended, from Accounts' words (request 66): their listings leave search and cannot be quoted,
+ * held or booked, and each confirmed stay of theirs still to come is cancelled by the platform, refunded in full and told to its traveller.
  */
 export function bookingWiring(
   database: PostgresDatabase,
@@ -136,6 +146,7 @@ export function bookingWiring(
   const bookings = new PostgresBookings(database);
   const bookingQueries = new PostgresBookingQueries(database);
   const quoteQueries = new PostgresQuoteQueries(database);
+  const suspended: ISuspendedHosts = new PostgresSuspendedHosts(database);
 
   return new Module({
     name: 'Booking',
@@ -155,7 +166,15 @@ export function bookingWiring(
       {
         event: QuoteStayCommandEvent,
         handlers: [
-          new QuoteStayCommandHandler(listingTerms, travellers, calendars, quotes, quoteTtlSeconds, stayPrices),
+          new QuoteStayCommandHandler(
+            listingTerms,
+            travellers,
+            calendars,
+            quotes,
+            quoteTtlSeconds,
+            stayPrices,
+            suspended,
+          ),
         ],
       },
       {
@@ -170,6 +189,7 @@ export function bookingWiring(
             requestTtlSeconds,
             paymentTtlSeconds,
             stayPrices,
+            suspended,
           ),
         ],
       },
@@ -202,7 +222,7 @@ export function bookingWiring(
       },
       {
         event: HoldNightsCommandEvent,
-        handlers: [new HoldNightsCommandHandler(listingTerms, travellers, calendars, holds, holdTtlSeconds)],
+        handlers: [new HoldNightsCommandHandler(listingTerms, travellers, calendars, holds, holdTtlSeconds, suspended)],
       },
       {
         event: ReleaseHoldCommandEvent,
@@ -256,9 +276,17 @@ export function bookingWiring(
         event: AccountClosedIntegrationEvent,
         handlers: [new AccountClosedIntegrationEventHandler(holds, calendars)],
       },
+      {
+        event: AccountSuspendedIntegrationEvent,
+        handlers: [new AccountSuspendedIntegrationEventHandler(bookings, calendars, suspended, clock)],
+      },
+      {
+        event: AccountReinstatedIntegrationEvent,
+        handlers: [new AccountReinstatedIntegrationEventHandler(suspended)],
+      },
     ],
     queries: [
-      new SearchListingsQueryHandler(listingTerms, new CalendarsOfListings(calendars), ratings, clock),
+      new SearchListingsQueryHandler(listingTerms, new CalendarsOfListings(calendars), ratings, clock, suspended),
       new GetCalendarQueryHandler(listingTerms, calendars, collaborators),
       new GetQuoteQueryHandler(quoteQueries),
       new GetMyQuotesQueryHandler(quoteQueries),

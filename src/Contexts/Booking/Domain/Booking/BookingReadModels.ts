@@ -22,7 +22,7 @@ export type RefundStatus = 'owed' | 'pending' | 'refunded';
 
 /** A cancelled booking: who cancelled it, when, and what the cancellation says is refundable, in cents. */
 export interface CancellationView {
-  by: 'traveller' | 'host';
+  by: 'traveller' | 'host' | 'platform';
   at: string;
   refundable: number;
 }

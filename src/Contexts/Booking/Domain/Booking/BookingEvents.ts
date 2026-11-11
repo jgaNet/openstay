@@ -96,6 +96,8 @@ export class BookingDatesChangedEvent extends DomainEvent<{
 export class BookingCancelledEvent extends DomainEvent<{
   bookingId: string;
   listingId: string;
+  /** The traveller the booking is theirs: the account a notice of a platform cancellation is for. */
+  travellerId: string;
   by: CancelledBy;
   refundable: number;
 }> {}
