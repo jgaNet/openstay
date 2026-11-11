@@ -141,8 +141,8 @@ describe('the notice of a new message', () => {
 
     await until(() => service.arrivals.length === 1);
     const [{ body }] = service.arrivals;
-    expect(Object.keys(body).sort()).toEqual(['accountId', 'conversationId', 'id', 'kind']);
-    expect(body).toEqual({ id: expect.any(String), kind: 'message', accountId: owner.id, conversationId });
+    expect(Object.keys(body).sort()).toEqual(['accountId', 'conversationId', 'id', 'kind', 'lang']);
+    expect(body).toEqual({ id: expect.any(String), kind: 'message', accountId: owner.id, conversationId, lang: 'en' });
     await until(async () => (await noticeRows()).every(row => row.accepted_at !== null));
     await pause(200);
     expect(service.arrivals).toHaveLength(1);
@@ -184,6 +184,7 @@ describe('the notice of a new message', () => {
       kind: 'message',
       accountId: guest.id,
       conversationId,
+      lang: 'en',
     });
 
     expect(

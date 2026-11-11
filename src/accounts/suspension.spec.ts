@@ -302,6 +302,8 @@ describe('suspending an account', () => {
     const host = await person(app, 'host@example.com', ['host']);
     const guest = await person(app, 'guest@example.com', ['traveller']);
     const other = await person(app, 'other@example.com', ['host']);
+    // The traveller reads its notices in Brazilian Portuguese: the cancellation is sent in that language (request 86).
+    expect((await send(app, 'PUT', '/accounts/me/language', { language: 'pt-br' }, guest.token)).status).toBe(200);
     const listingId = await published(app, host);
     const otherId = await published(app, other);
     const coming = await book(app, guest, listingId, 10, 13);
@@ -345,6 +347,7 @@ describe('suspending an account', () => {
       kind: 'booking-cancelled',
       accountId: guest.id,
       bookingId: coming,
+      lang: 'pt-BR',
     });
   });
 

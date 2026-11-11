@@ -159,8 +159,14 @@ describe('the notice to the host', () => {
 
     await until(() => service.arrivals.length === 1);
     const [{ body }] = service.arrivals;
-    expect(Object.keys(body).sort()).toEqual(['bookingId', 'hostId', 'id', 'kind']);
-    expect(body).toEqual({ id: expect.any(String), kind: 'booking-confirmed', hostId: owner.id, bookingId });
+    expect(Object.keys(body).sort()).toEqual(['bookingId', 'hostId', 'id', 'kind', 'lang']);
+    expect(body).toEqual({
+      id: expect.any(String),
+      kind: 'booking-confirmed',
+      hostId: owner.id,
+      bookingId,
+      lang: 'en',
+    });
     await until(async () => (await noticeRows()).every(row => row.accepted_at !== null));
     expect(await noticeRows()).toEqual([
       { id: body.id, booking_id: bookingId, kind: 'booking-confirmed', accepted_at: expect.any(String) },

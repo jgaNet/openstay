@@ -3,11 +3,15 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { Database } from '../database';
 import { Refusal } from '../errors';
 import { inTransaction } from '../transactions';
+import { checkLanguage } from '../listings/languages';
 import { hashPassword, verifyPassword } from './passwords';
 import { acceptSecondProof, SecondProof } from './two-factor';
 
 export const ROLES = ['traveller', 'host'] as const;
 export type Role = (typeof ROLES)[number];
+
+/** The language an account reads its notices in until it sets another (request 86). */
+export const DEFAULT_ACCOUNT_LANGUAGE = 'en';
 
 export interface Account {
   id: string;
@@ -17,6 +21,8 @@ export interface Account {
   emailVerified: boolean;
   /** Whether the account's two-factor sign-in is on (request 77). */
   twoFactor: boolean;
+  /** The language the account reads its notices in, a tag in the form listings keep (request 86). */
+  language: string;
 }
 
 /**
@@ -29,6 +35,8 @@ export interface NewAccount {
   email: string;
   password: string;
   roles: string[];
+  /** The language of the account's notices, as a tag (request 86). Left out: `en`. */
+  language?: string;
 }
 
 /** PostgreSQL's code for a row that breaks a unique constraint. */
@@ -46,8 +54,12 @@ export function checkEmail(email: string): string {
   return trimmed;
 }
 
-/** Checks what a sign-up may carry. Returns the email trimmed, with roles without duplicates. */
-export function checkNewAccount({ email, password, roles }: NewAccount): { email: string; roles: Role[] } {
+/** Checks what a sign-up may carry. Returns the email trimmed, with roles without duplicates, and the language (`en` when none). */
+export function checkNewAccount({ email, password, roles, language }: NewAccount): {
+  email: string;
+  roles: Role[];
+  language: string;
+} {
   const trimmed = checkEmail(email);
   if (password.length < MIN_PASSWORD_LENGTH) {
     throw new Refusal(422, `the password has at least ${MIN_PASSWORD_LENGTH} characters`);
@@ -60,7 +72,11 @@ export function checkNewAccount({ email, password, roles }: NewAccount): { email
   if (chosen.length === 0) {
     throw new Refusal(422, 'at least one role is needed');
   }
-  return { email: trimmed, roles: chosen };
+  return {
+    email: trimmed,
+    roles: chosen,
+    language: language === undefined ? DEFAULT_ACCOUNT_LANGUAGE : checkLanguage(language),
+  };
 }
 
 /** The form an email is looked up in: trimmed and in lower case, so an account is found whatever the case. */
@@ -80,15 +96,15 @@ export class Accounts {
   constructor(private readonly database: Database) {}
 
   async create(input: NewAccount): Promise<string> {
-    const { email, roles } = checkNewAccount(input);
+    const { email, roles, language } = checkNewAccount(input);
     const id = randomUUID();
     const passwordHash = await hashPassword(input.password);
     try {
       await this.database
         .prepare(
-          'INSERT INTO accounts (id, email, email_key, password_hash, roles, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+          'INSERT INTO accounts (id, email, email_key, password_hash, roles, created_at, language) VALUES (?, ?, ?, ?, ?, ?, ?)',
         )
-        .run(id, email, emailKey(email), passwordHash, JSON.stringify(roles), clockIso());
+        .run(id, email, emailKey(email), passwordHash, JSON.stringify(roles), clockIso(), language);
     } catch (error) {
       // Matched by shape, not `instanceof Error`: under Jest the database's errors come from another realm.
       const code = typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : '';
@@ -137,7 +153,8 @@ export class Accounts {
   async accountForToken(token: string): Promise<Account | undefined> {
     const row = (await this.database
       .prepare(
-        `SELECT accounts.id, accounts.email, accounts.roles, accounts.email_verified_at, accounts.two_factor_enabled_at
+        `SELECT accounts.id, accounts.email, accounts.roles, accounts.email_verified_at, accounts.two_factor_enabled_at,
+                accounts.language
            FROM sessions JOIN accounts ON accounts.id = sessions.account_id
           WHERE sessions.token_hash = ? AND accounts.closed_at IS NULL AND accounts.suspended_at IS NULL`,
       )
@@ -148,6 +165,7 @@ export class Accounts {
           roles: string;
           email_verified_at: string | null;
           two_factor_enabled_at: string | null;
+          language: string;
         }
       | undefined;
     if (!row) {
@@ -159,6 +177,17 @@ export class Accounts {
       roles: JSON.parse(row.roles) as Role[],
       emailVerified: row.email_verified_at !== null,
       twoFactor: row.two_factor_enabled_at !== null,
+      language: row.language,
     };
+  }
+
+  /**
+   * Sets the language `accountId` reads its notices in (request 86), and answers it in the form listings keep. Refused (422) when
+   * the language is not a tag (see `checkLanguage`); a refused change changes nothing.
+   */
+  async setLanguage(accountId: string, input: unknown): Promise<string> {
+    const language = checkLanguage(input);
+    await this.database.prepare('UPDATE accounts SET language = ? WHERE id = ?').run(language, accountId);
+    return language;
   }
 }

@@ -181,6 +181,7 @@ describe('reading one’s own account', () => {
       roles: ['traveller'],
       emailVerified: false,
       twoFactor: false,
+      language: 'en',
     });
   });
 
@@ -225,6 +226,7 @@ describe('what the application keeps', () => {
       roles: ['traveller', 'host'],
       emailVerified: false,
       twoFactor: false,
+      language: 'en',
     });
     await signIn(second, 'ada@example.com');
     const duplicate = await send(second, 'POST', '/accounts', {

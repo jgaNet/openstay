@@ -110,9 +110,19 @@ export async function accountRoutes(
   );
 
   app.get('/accounts/me', { preHandler: requireAccount(accounts) }, async (request, reply) => {
-    const { id, email, roles, emailVerified, twoFactor } = request.account!;
-    return reply.code(200).send({ id, email, roles, emailVerified, twoFactor });
+    const { id, email, roles, emailVerified, twoFactor, language } = request.account!;
+    return reply.code(200).send({ id, email, roles, emailVerified, twoFactor, language });
   });
+
+  // The language the account reads its notices in (request 86). Only the account itself sets it; a language that is not a tag is refused (422).
+  app.put<{ Body: { language?: unknown } }>(
+    '/accounts/me/language',
+    { schema: { body: { type: 'object' } }, preValidation: requireAccount(accounts) },
+    async (request, reply) => {
+      const language = await accounts.setLanguage(request.account!.id, request.body?.language);
+      return reply.code(200).send({ language });
+    },
+  );
 
   // Closing ends the account's sign-ins: its token proves nothing from now on, and its email is free for a new account.
   app.post('/accounts/me/close', { preValidation: requireAccount(accounts) }, async (request, reply) => {

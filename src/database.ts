@@ -916,4 +916,13 @@ const SCHEMA = `
     description TEXT NOT NULL,
     PRIMARY KEY (listing_id, language)
   );
+  -- The language an account reads its notices in (request 86): a tag as request 85 writes them, 'en' until the account sets another.
+  -- Every account made before this was kept is 'en'.
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS language TEXT NOT NULL DEFAULT 'en';
+  -- The language of each notice, as its account's language was when the notice arose (request 86): a resend keeps it. Every notice
+  -- kept before this was kept in 'en'.
+  ALTER TABLE notices ADD COLUMN IF NOT EXISTS lang TEXT NOT NULL DEFAULT 'en';
+  ALTER TABLE cancellation_notices ADD COLUMN IF NOT EXISTS lang TEXT NOT NULL DEFAULT 'en';
+  ALTER TABLE email_verification_notices ADD COLUMN IF NOT EXISTS lang TEXT NOT NULL DEFAULT 'en';
+  ALTER TABLE message_notices ADD COLUMN IF NOT EXISTS lang TEXT NOT NULL DEFAULT 'en';
 `;

@@ -117,6 +117,7 @@ describe('asking for a code', () => {
       accountId: ada.id,
       email: 'ada@example.com',
       code: expect.stringMatching(/^\d{6}$/),
+      lang: 'en',
     });
     await until(async () => (await noticeRows()).every(row => row.accepted_at !== null));
     expect(await noticeRows()).toHaveLength(1);

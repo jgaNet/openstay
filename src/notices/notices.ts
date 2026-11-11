@@ -2,6 +2,7 @@ import { clockIso } from '../clock';
 import { randomUUID } from 'node:crypto';
 import type { Database } from '../database';
 import { NoticePreferenceStore } from './preferences';
+import { DEFAULT_ACCOUNT_LANGUAGE } from '../accounts/accounts';
 
 /** What a notice tells the host: a booking confirmed at once, or a request waiting for the host's decision. */
 export type BookingNoticeKind = 'booking-confirmed' | 'booking-requested';
@@ -47,27 +48,39 @@ export function checkMessageNoticeWindow(seconds: number): number {
   return seconds;
 }
 
+/** The language an account reads its notices in (request 86), as it is now. */
+async function languageOf(database: Database, accountId: string): Promise<string> {
+  const row = (await database.prepare('SELECT language FROM accounts WHERE id = ?').get(accountId)) as
+    { language: string } | undefined;
+  return row === undefined ? DEFAULT_ACCOUNT_LANGUAGE : row.language;
+}
+
+/*
+ * Each notice body carries `lang`, the language of the account it is for, as that account's language was when the notice arose
+ * (request 86): a resend sends the same body, and the stored `lang` is what the notice is sent with.
+ */
+
 /** The notice of a new booking: the host is told it is confirmed, or that it awaits the host's decision. */
-function bookingNotice(id: string, kind: BookingNoticeKind, hostId: string, bookingId: string): Notice {
-  return { id, table: 'notices', body: { id, kind, hostId, bookingId } };
+function bookingNotice(id: string, kind: BookingNoticeKind, hostId: string, bookingId: string, lang: string): Notice {
+  return { id, table: 'notices', body: { id, kind, hostId, bookingId, lang } };
 }
 
 /** The notice of a new message: the account it is for is told the conversation has a message waiting. */
-function messageNotice(id: string, accountId: string, conversationId: string): Notice {
-  return { id, table: 'message_notices', body: { id, kind: 'message', accountId, conversationId } };
+function messageNotice(id: string, accountId: string, conversationId: string, lang: string): Notice {
+  return { id, table: 'message_notices', body: { id, kind: 'message', accountId, conversationId, lang } };
 }
 
 /** The notice of a booking the platform cancelled: its traveller is told. */
-function cancellationNotice(id: string, accountId: string, bookingId: string): Notice {
-  return { id, table: 'cancellation_notices', body: { id, kind: 'booking-cancelled', accountId, bookingId } };
+function cancellationNotice(id: string, accountId: string, bookingId: string, lang: string): Notice {
+  return { id, table: 'cancellation_notices', body: { id, kind: 'booking-cancelled', accountId, bookingId, lang } };
 }
 
 /** The notice of an email verification code: the account is sent its email and the code to give back (request 76). */
-function emailVerificationNotice(id: string, accountId: string, email: string, code: string): Notice {
+function emailVerificationNotice(id: string, accountId: string, email: string, code: string, lang: string): Notice {
   return {
     id,
     table: 'email_verification_notices',
-    body: { id, kind: 'email-verification', accountId, email, code },
+    body: { id, kind: 'email-verification', accountId, email, code, lang },
   };
 }
 
@@ -107,10 +120,11 @@ export class Notices {
     if (this.url === undefined || !(await this.preferences.isOn(hostId, kind))) {
       return undefined;
     }
-    const notice = bookingNotice(randomUUID(), kind, hostId, bookingId);
+    const lang = await languageOf(this.database, hostId);
+    const notice = bookingNotice(randomUUID(), kind, hostId, bookingId, lang);
     await this.database
-      .prepare('INSERT INTO notices (id, booking_id, host_id, kind, created_at) VALUES (?, ?, ?, ?, ?)')
-      .run(notice.id, bookingId, hostId, kind, at);
+      .prepare('INSERT INTO notices (id, booking_id, host_id, kind, created_at, lang) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(notice.id, bookingId, hostId, kind, at, lang);
     return notice;
   }
 
@@ -122,10 +136,11 @@ export class Notices {
     if (this.url === undefined) {
       return undefined;
     }
-    const notice = cancellationNotice(randomUUID(), travellerId, bookingId);
+    const lang = await languageOf(this.database, travellerId);
+    const notice = cancellationNotice(randomUUID(), travellerId, bookingId, lang);
     await this.database
-      .prepare('INSERT INTO cancellation_notices (id, booking_id, account_id, created_at) VALUES (?, ?, ?, ?)')
-      .run(notice.id, bookingId, travellerId, at);
+      .prepare('INSERT INTO cancellation_notices (id, booking_id, account_id, created_at, lang) VALUES (?, ?, ?, ?, ?)')
+      .run(notice.id, bookingId, travellerId, at, lang);
     return notice;
   }
 
@@ -143,12 +158,13 @@ export class Notices {
     if (this.url === undefined) {
       return undefined;
     }
-    const notice = emailVerificationNotice(randomUUID(), accountId, email, code);
+    const lang = await languageOf(this.database, accountId);
+    const notice = emailVerificationNotice(randomUUID(), accountId, email, code, lang);
     await this.database
       .prepare(
-        'INSERT INTO email_verification_notices (id, account_id, email, code, created_at) VALUES (?, ?, ?, ?, ?)',
+        'INSERT INTO email_verification_notices (id, account_id, email, code, created_at, lang) VALUES (?, ?, ?, ?, ?, ?)',
       )
-      .run(notice.id, accountId, email, code, at);
+      .run(notice.id, accountId, email, code, at, lang);
     return notice;
   }
 
@@ -171,10 +187,11 @@ export class Notices {
     if (last !== undefined && Date.parse(at) - Date.parse(last.created_at) < this.messageWindowSeconds * 1000) {
       return undefined;
     }
-    const notice = messageNotice(randomUUID(), accountId, conversationId);
+    const lang = await languageOf(this.database, accountId);
+    const notice = messageNotice(randomUUID(), accountId, conversationId, lang);
     await this.database
-      .prepare('INSERT INTO message_notices (id, conversation_id, account_id, created_at) VALUES (?, ?, ?, ?)')
-      .run(notice.id, conversationId, accountId, at);
+      .prepare('INSERT INTO message_notices (id, conversation_id, account_id, created_at, lang) VALUES (?, ?, ?, ?, ?)')
+      .run(notice.id, conversationId, accountId, at, lang);
     return notice;
   }
 
@@ -189,34 +206,42 @@ export class Notices {
       return;
     }
     const bookings = (await this.database
-      .prepare('SELECT id, kind, host_id, booking_id FROM notices WHERE accepted_at IS NULL ORDER BY created_at, id')
-      .all()) as unknown as { id: string; kind: BookingNoticeKind; host_id: string; booking_id: string }[];
+      .prepare(
+        'SELECT id, kind, host_id, booking_id, lang FROM notices WHERE accepted_at IS NULL ORDER BY created_at, id',
+      )
+      .all()) as unknown as {
+      id: string;
+      kind: BookingNoticeKind;
+      host_id: string;
+      booking_id: string;
+      lang: string;
+    }[];
     for (const row of bookings) {
-      await this.start(bookingNotice(row.id, row.kind, row.host_id, row.booking_id));
+      await this.start(bookingNotice(row.id, row.kind, row.host_id, row.booking_id, row.lang));
     }
     const cancellations = (await this.database
       .prepare(
-        'SELECT id, account_id, booking_id FROM cancellation_notices WHERE accepted_at IS NULL ORDER BY created_at, id',
+        'SELECT id, account_id, booking_id, lang FROM cancellation_notices WHERE accepted_at IS NULL ORDER BY created_at, id',
       )
-      .all()) as unknown as { id: string; account_id: string; booking_id: string }[];
+      .all()) as unknown as { id: string; account_id: string; booking_id: string; lang: string }[];
     for (const row of cancellations) {
-      await this.start(cancellationNotice(row.id, row.account_id, row.booking_id));
+      await this.start(cancellationNotice(row.id, row.account_id, row.booking_id, row.lang));
     }
     const messages = (await this.database
       .prepare(
-        'SELECT id, account_id, conversation_id FROM message_notices WHERE accepted_at IS NULL ORDER BY created_at, id',
+        'SELECT id, account_id, conversation_id, lang FROM message_notices WHERE accepted_at IS NULL ORDER BY created_at, id',
       )
-      .all()) as unknown as { id: string; account_id: string; conversation_id: string }[];
+      .all()) as unknown as { id: string; account_id: string; conversation_id: string; lang: string }[];
     for (const row of messages) {
-      await this.start(messageNotice(row.id, row.account_id, row.conversation_id));
+      await this.start(messageNotice(row.id, row.account_id, row.conversation_id, row.lang));
     }
     const verifications = (await this.database
       .prepare(
-        'SELECT id, account_id, email, code FROM email_verification_notices WHERE accepted_at IS NULL ORDER BY created_at, id',
+        'SELECT id, account_id, email, code, lang FROM email_verification_notices WHERE accepted_at IS NULL ORDER BY created_at, id',
       )
-      .all()) as unknown as { id: string; account_id: string; email: string; code: string }[];
+      .all()) as unknown as { id: string; account_id: string; email: string; code: string; lang: string }[];
     for (const row of verifications) {
-      await this.start(emailVerificationNotice(row.id, row.account_id, row.email, row.code));
+      await this.start(emailVerificationNotice(row.id, row.account_id, row.email, row.code, row.lang));
     }
   }
 
