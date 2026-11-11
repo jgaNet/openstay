@@ -131,7 +131,7 @@ export class Account extends AggregateRoot {
    * An administrator suspends the account (request 66): it signs in no more and its tokens are refused. Refused when the
    * account is closed, suspended already, is the administrator's own, or the reason is not 1 to 500 characters.
    */
-  suspend({ by, reason }: { by: string; reason: string }): IResult<undefined> {
+  suspend({ by, reason, at = new Date() }: { by: string; reason: string; at?: Date }): IResult<undefined> {
     if (!isAdministrativeText(reason)) return Result.fail(new ReasonLength());
     if (this.isClosed) return Result.fail(new AccountIsClosed());
     if (this.#suspended) return Result.fail(new AccountIsSuspended());
@@ -139,19 +139,22 @@ export class Account extends AggregateRoot {
 
     this.#suspended = true;
     this.#sessionEpoch += 1;
-    this.record(AccountSuspendedEvent.set({ accountId: this._id.value, reason }));
+    this.record(AccountSuspendedEvent.set({ accountId: this._id.value, reason, by, at: at.toISOString() }));
     return Result.ok();
   }
 
-  /** An administrator reinstates a suspended account (request 66). Refused when it is closed, or not suspended. */
-  reinstate({ note }: { note: string }): IResult<undefined> {
+  /**
+   * An administrator reinstates a suspended account (request 66). Refused when it is closed, or not suspended. `by` and `at` are
+   * kept by the audit log (request 67); the time is a parameter, so the same state and command decide the same way.
+   */
+  reinstate({ by, note, at = new Date() }: { by: string; note: string; at?: Date }): IResult<undefined> {
     if (!isAdministrativeText(note)) return Result.fail(new NoteLength());
     if (this.isClosed) return Result.fail(new AccountIsClosed());
     if (!this.#suspended) return Result.fail(new AccountNotSuspended());
 
     this.#suspended = false;
     this.#sessionEpoch += 1;
-    this.record(AccountReinstatedEvent.set({ accountId: this._id.value, note }));
+    this.record(AccountReinstatedEvent.set({ accountId: this._id.value, note, by, at: at.toISOString() }));
     return Result.ok();
   }
 

@@ -148,16 +148,31 @@ describe('Account suspension (request 66)', () => {
 
   it('reinstates a suspended account and moves its session epoch on again; refuses one not suspended', () => {
     const account = active();
-    expect(account.reinstate({ note: 'ok' }).isFailure()).toBe(true);
+    expect(account.reinstate({ by: 'admin-1', note: 'ok' }).isFailure()).toBe(true);
 
     account.suspend({ by: 'admin-1', reason: 'cheats' });
     account.pullDomainEvents();
-    expect(account.reinstate({ note: '' }).isFailure()).toBe(true);
-    expect(account.reinstate({ note: 'appealed' }).isSuccess()).toBe(true);
+    expect(account.reinstate({ by: 'admin-1', note: '' }).isFailure()).toBe(true);
+    expect(account.reinstate({ by: 'admin-1', note: 'appealed' }).isSuccess()).toBe(true);
 
     expect(account.isSuspended).toBe(false);
     expect(account.sessionEpoch).toBe(2);
     expect(account.pullDomainEvents()).toEqual([expect.any(AccountReinstatedEvent)]);
+  });
+
+  it('records who suspended and reinstated the account, and when, from the time it is given (request 67)', () => {
+    const account = active();
+    const at = new Date('2026-05-01T10:00:00.000Z');
+
+    account.suspend({ by: 'admin-1', reason: 'cheats', at });
+    expect(account.pullDomainEvents()).toEqual([
+      expect.objectContaining({ payload: { accountId: 'a-1', reason: 'cheats', by: 'admin-1', at: '2026-05-01T10:00:00.000Z' } }),
+    ]);
+
+    account.reinstate({ by: 'admin-2', note: 'appealed', at });
+    expect(account.pullDomainEvents()).toEqual([
+      expect.objectContaining({ payload: { accountId: 'a-1', note: 'appealed', by: 'admin-2', at: '2026-05-01T10:00:00.000Z' } }),
+    ]);
   });
 
   it('refuses to suspend or reinstate a closed account', () => {
@@ -172,7 +187,7 @@ describe('Account suspension (request 66)', () => {
     });
 
     expect(closed.suspend({ by: 'admin-1', reason: 'cheats' }).isFailure()).toBe(true);
-    expect(closed.reinstate({ note: 'ok' }).isFailure()).toBe(true);
+    expect(closed.reinstate({ by: 'admin-1', note: 'ok' }).isFailure()).toBe(true);
   });
 
   it('rebuilds a suspended account from storage, and refuses a suspended closed one as corrupted', () => {
