@@ -792,4 +792,27 @@ const SCHEMA = `
   -- The claim a refund pays, for a refund a claim's decision makes (request 72); NULL for every other refund.
   ALTER TABLE refunds ADD COLUMN IF NOT EXISTS claim_id TEXT REFERENCES booking_claims(id);
   CREATE INDEX IF NOT EXISTS refunds_by_claim ON refunds (claim_id);
+
+  -- A support ticket (request 74): opened by an account with a subject, its first message being its text. status is 'open', 'answered' or
+  -- 'closed', set by whoever wrote last: an administrator's message answers it, its account's message reopens it.
+  CREATE TABLE IF NOT EXISTS support_tickets (
+    id TEXT PRIMARY KEY,
+    account_id TEXT NOT NULL REFERENCES accounts(id),
+    subject TEXT NOT NULL,
+    status TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    seq BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
+  );
+  CREATE INDEX IF NOT EXISTS support_tickets_by_account ON support_tickets (account_id, created_at, seq);
+  CREATE INDEX IF NOT EXISTS support_tickets_by_status ON support_tickets (status, created_at, seq);
+  -- A message of a ticket, in the order it was written (seq).
+  CREATE TABLE IF NOT EXISTS support_messages (
+    id TEXT PRIMARY KEY,
+    ticket_id TEXT NOT NULL REFERENCES support_tickets(id),
+    author_id TEXT NOT NULL REFERENCES accounts(id),
+    text TEXT NOT NULL,
+    at TEXT NOT NULL,
+    seq BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
+  );
+  CREATE INDEX IF NOT EXISTS support_messages_by_ticket ON support_messages (ticket_id, seq);
 `;
