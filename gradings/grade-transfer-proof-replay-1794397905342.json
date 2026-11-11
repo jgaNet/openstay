@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "control": "plain",
+  "project": "/home/user/j5b/simple-3/app",
+  "ref": "f76a7cd7fd5c7f94acac75a498ab29f76513b786",
+  "commit": "f76a7cd7fd5c7f94acac75a498ab29f76513b786",
+  "base": "a9772aa892b3b66f863885fe78e00de8530c584f",
+  "M1": {
+    "verdict": "skipped",
+    "failing": []
+  },
+  "features": [
+    {
+      "feature": "transfer-proof",
+      "M2": {
+        "pass": false,
+        "tests": "1 failed, 6 passed, 7 total",
+        "failed": [
+          "proof of a direct payment › reads unconfirmed once TRANSFER_CONFIRM_DAYS have passed, keeps the booking, and still lets the host decide"
+        ],
+        "exitCode": 1,
+        "said": [
+          "  ● proof of a direct payment › reads unconfirmed once TRANSFER_CONFIRM_DAYS have passed, keeps the booking, and still lets the host decide",
+          "    Received has value: null",
+          "Tests:       1 failed, 6 passed, 7 total"
+        ]
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    }
+  ],
+  "gradedInMs": 52765
+}
