@@ -106,7 +106,14 @@ describe('Messaging → Moderation', () => {
     }
     expect(response.status).toBe(200);
     const report = (await response.json()) as Record<string, string>;
-    expect(report).toMatchObject({ id: reportId, messageId, reporterId: host.id, reason: 'A scam', status: 'OPEN' });
+    expect(report).toMatchObject({
+      id: reportId,
+      kind: 'message',
+      messageId,
+      reporterId: host.id,
+      reason: 'A scam',
+      status: 'OPEN',
+    });
     expect(new Date(report.reportedAt).toISOString()).toBe(report.reportedAt);
 
     expect((await request('GET', `/admin/reports/${reportId}`, undefined, host.token)).status).toBe(403);
