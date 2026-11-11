@@ -32,6 +32,8 @@ import { RequestOwedRefundsCommandHandler } from '@Contexts/Payments/Application
 import { BookingAcceptedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/BookingAcceptedIntegrationEventHandler';
 import { BookingLapsedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/BookingLapsedIntegrationEventHandler';
 import { BookingCancelledIntegrationEventHandler } from '@Contexts/Payments/Application/Events/BookingCancelledIntegrationEventHandler';
+import { ClaimRefundDecidedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/ClaimRefundDecidedIntegrationEventHandler';
+import { ClaimRefundDecidedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/SupportIntegrationEvents';
 import { BookingConfirmedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/BookingConfirmedIntegrationEventHandler';
 import { BookingDatesChangedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/BookingDatesChangedIntegrationEventHandler';
 import { PaymentDeclaredHandler } from '@Contexts/Payments/Application/Events/PaymentDeclaredHandler';
@@ -199,6 +201,10 @@ export function paymentsWiring(
       {
         event: BookingCancelledIntegrationEvent,
         handlers: [new BookingCancelledIntegrationEventHandler(payments)],
+      },
+      {
+        event: ClaimRefundDecidedIntegrationEvent,
+        handlers: [new ClaimRefundDecidedIntegrationEventHandler(payments)],
       },
     ],
     queries: [
