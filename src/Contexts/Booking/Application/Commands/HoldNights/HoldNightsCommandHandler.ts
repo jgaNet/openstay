@@ -4,6 +4,8 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { ITravellers } from '@Contexts/Booking/Application/Ports/ITravellers';
+import { ISuspendedHosts } from '@Contexts/Booking/Application/Ports/ISuspendedHosts';
+import { HostSuspended } from '@Contexts/Booking/Domain/Booking/BookingExceptions';
 import { ListingCalendar } from '@Contexts/Booking/Domain/Calendar/ListingCalendar';
 import { IListingCalendarRepository } from '@Contexts/Booking/Domain/Calendar/Ports/IListingCalendarRepository';
 import { HoldingLimit } from '@Contexts/Booking/Domain/Hold/HoldingLimit';
@@ -29,6 +31,7 @@ export class HoldNightsCommandHandler extends CommandHandler<HoldNightsCommandEv
     private readonly calendars: IListingCalendarRepository,
     private readonly holds: IHoldRepository,
     private readonly ttlSeconds: number,
+    private readonly suspended: ISuspendedHosts,
   ) {
     super();
     this.#limit = new HoldingLimit(holds);
@@ -45,6 +48,7 @@ export class HoldNightsCommandHandler extends CommandHandler<HoldNightsCommandEv
 
     const listing = await this.listings.findById(payload.listingId);
     if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
+    if (await this.suspended.isSuspended(listing.hostId)) return Result.fail(new HostSuspended());
 
     const at = new Date();
     const calendar =

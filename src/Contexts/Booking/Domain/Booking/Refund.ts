@@ -1,8 +1,11 @@
 import { DAY_MS, parseDay } from '@Contexts/Booking/Domain/Night';
 import { QuoteLine } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
 
-/** Who cancels a booking: the traveller who made it, or the host of its listing. */
-export type CancelledBy = 'traveller' | 'host';
+/**
+ * Who cancels a booking: the traveller who made it, the host of its listing, or the platform, when the host's account was
+ * suspended and its stays to come are cancelled (request 66).
+ */
+export type CancelledBy = 'traveller' | 'host' | 'platform';
 
 /**
  * Whole days from the UTC day of `at` up to the check-in day: 0 on the day of check-in, negative once it has begun.
@@ -35,7 +38,8 @@ export function refundableOf({
 }): number {
   const tax = sumOf(lines.filter(line => line.for === 'external'));
   const rest = sumOf(lines.filter(line => line.for !== 'external'));
-  if (by === 'host') return tax + rest;
+  // A host's cancellation, and the platform's for a suspended host, refund all of it.
+  if (by === 'host' || by === 'platform') return tax + rest;
   return tax + shareOf(policy, daysBefore(checkIn, at), rest);
 }
 

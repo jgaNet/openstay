@@ -10,6 +10,8 @@ import { QuoteStay } from '@Contexts/Booking/Domain/Quote/QuoteStay';
 import { ITravellers } from '@Contexts/Booking/Application/Ports/ITravellers';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { IStayPrices } from '@Contexts/Booking/Application/Ports/IStayPrices';
+import { ISuspendedHosts } from '@Contexts/Booking/Application/Ports/ISuspendedHosts';
+import { HostSuspended } from '@Contexts/Booking/Domain/Booking/BookingExceptions';
 
 import { QuoteStayCommandEvent } from './QuoteStayCommandEvent';
 
@@ -26,6 +28,7 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
     private readonly quotes: IQuoteRepository,
     private readonly ttlSeconds: number,
     private readonly stayPrices: IStayPrices,
+    private readonly suspended: ISuspendedHosts,
   ) {
     super();
   }
@@ -41,6 +44,7 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
 
     const listing = await this.listings.findById(payload.listingId);
     if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
+    if (await this.suspended.isSuspended(listing.hostId)) return Result.fail(new HostSuspended());
 
     const at = new Date();
     const calendar = await this.calendars.findByListing(payload.listingId);

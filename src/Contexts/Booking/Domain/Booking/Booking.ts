@@ -386,7 +386,41 @@ export class Booking extends AggregateRoot {
       BookingCancelledEvent.set({
         bookingId: this._id.value,
         listingId: this.listingId,
+        travellerId: this.#snapshot.travellerId,
         by: who,
+        refundable,
+      }),
+    );
+    return Result.ok();
+  }
+
+  /**
+   * The platform cancels a confirmed booking of a host whose account was suspended (request 66). Nobody acts, so the history
+   * step names no one. As a host's cancellation, it refunds the whole total. Records `BookingCancelled` by the platform; its
+   * nights are freed by the calendar, in the same transaction.
+   */
+  cancelByPlatform(at: Date = new Date()): IResult<undefined> {
+    if (this.#snapshot.status !== 'confirmed') return Result.fail(new BookingNotConfirmed(this.#snapshot.status));
+
+    const refundable = refundableOf({
+      by: 'platform',
+      policy: this.#snapshot.cancellationPolicy,
+      checkIn: this.#snapshot.checkIn,
+      lines: this.#snapshot.lines,
+      at,
+    });
+    this.#snapshot = {
+      ...this.#snapshot,
+      status: 'cancelled',
+      cancellation: { by: 'platform', at: at.toISOString(), refundable },
+    };
+    this.#changes.push({ status: 'cancelled', by: null, at: at.toISOString() });
+    this.record(
+      BookingCancelledEvent.set({
+        bookingId: this._id.value,
+        listingId: this.listingId,
+        travellerId: this.#snapshot.travellerId,
+        by: 'platform',
         refundable,
       }),
     );

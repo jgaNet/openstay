@@ -1,6 +1,7 @@
 import { ExecutionContext } from '@Architecture/Application';
 
 import { IListingCalendars } from '@Contexts/Booking/Application/Ports/IListingCalendars';
+import { ISuspendedHosts } from '@Contexts/Booking/Application/Ports/ISuspendedHosts';
 import { IListingRatings, ListingRatingView } from '@Contexts/Booking/Application/Ports/IListingRatings';
 import { IListingTerms, ListingTerms, SearchPlace } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { SearchFilters, Stay } from '@Contexts/Booking/Domain/Search/Search';
@@ -14,6 +15,25 @@ const clock = () => new Date('2026-06-01T12:00:00Z');
 
 /** Gives no listing a rating: the search's own tests are about the order and the filters, not the ratings. */
 const noRatings: IListingRatings = { findRatings: async () => new Map<string, ListingRatingView>() };
+
+/** Suspends no host: the search's own tests are about the order and the filters, not the suspensions. */
+const nobodySuspended: ISuspendedHosts = {
+  isSuspended: async () => false,
+  suspendedAmong: async () => new Set<string>(),
+  suspend: async () => undefined,
+  reinstate: async () => undefined,
+};
+
+/** Suspends the hosts it is given, and no one else. */
+function suspending(...hostIds: string[]): ISuspendedHosts {
+  const set = new Set(hostIds);
+  return {
+    isSuspended: async hostId => set.has(hostId),
+    suspendedAmong: async hostIds => new Set(hostIds.filter(hostId => set.has(hostId))),
+    suspend: async () => undefined,
+    reinstate: async () => undefined,
+  };
+}
 
 function listing(id: string, overrides: Partial<ListingTerms> = {}): ListingTerms {
   return {
@@ -69,7 +89,7 @@ class FakeCalendars implements IListingCalendars {
 describe('SearchListingsQueryHandler', () => {
   it('asks the port for the city and the guests, defaulting to one guest', async () => {
     const terms = new FakeListingTerms([]);
-    await new SearchListingsQueryHandler(terms, new FakeCalendars(), noRatings, clock).handle(
+    await new SearchListingsQueryHandler(terms, new FakeCalendars(), noRatings, clock, nobodySuspended).handle(
       { city: 'Lisbon' },
       context,
     );
@@ -83,6 +103,7 @@ describe('SearchListingsQueryHandler', () => {
       new FakeCalendars(),
       noRatings,
       clock,
+      nobodySuspended,
     ).handle({ city: 'Lisbon' }, context);
     expect(result.isFailure()).toBe(false);
     if (result.isFailure()) return;
@@ -92,7 +113,7 @@ describe('SearchListingsQueryHandler', () => {
   it('keeps those whose calendar gives every night of the stay, in the same order', async () => {
     const terms = new FakeListingTerms([listing('x'), listing('y'), listing('z')]);
     const calendars = new FakeCalendars(['y']);
-    const result = await new SearchListingsQueryHandler(terms, calendars, noRatings, clock).handle(
+    const result = await new SearchListingsQueryHandler(terms, calendars, noRatings, clock, nobodySuspended).handle(
       { city: 'Lisbon', checkIn: '2027-03-01', checkOut: '2027-03-03', guests: 2 },
       context,
     );
@@ -108,6 +129,7 @@ describe('SearchListingsQueryHandler', () => {
       calendars,
       noRatings,
       clock,
+      nobodySuspended,
     ).handle({ city: 'Lisbon' }, context);
     if (result.isFailure()) throw new Error('expected a result');
     expect(result.data.listings.map(each => each.id)).toEqual(['x']);
@@ -116,10 +138,13 @@ describe('SearchListingsQueryHandler', () => {
 
   it('refuses a search that makes no sense as a failed Result, and asks the port nothing', async () => {
     const terms = new FakeListingTerms([listing('x')]);
-    const result = await new SearchListingsQueryHandler(terms, new FakeCalendars(), noRatings, clock).handle(
-      { city: 'Lisbon', checkIn: '2027-03-02', checkOut: '2027-03-02' },
-      context,
-    );
+    const result = await new SearchListingsQueryHandler(
+      terms,
+      new FakeCalendars(),
+      noRatings,
+      clock,
+      nobodySuspended,
+    ).handle({ city: 'Lisbon', checkIn: '2027-03-02', checkOut: '2027-03-02' }, context);
     expect(result.isFailure()).toBe(true);
     if (result.isFailure()) expect(result.error.type).toBe('NoNight');
     expect(terms.asked).toEqual([]);
@@ -127,10 +152,13 @@ describe('SearchListingsQueryHandler', () => {
 
   it('asks the port with the filters, and keeps the order the port gives when it narrows the listings', async () => {
     const terms = new FakeListingTerms([listing('c'), listing('a')]);
-    const result = await new SearchListingsQueryHandler(terms, new FakeCalendars(), noRatings, clock).handle(
-      { city: 'Lisbon', maxPrice: '12000', amenities: 'pool', pets: 'true' },
-      context,
-    );
+    const result = await new SearchListingsQueryHandler(
+      terms,
+      new FakeCalendars(),
+      noRatings,
+      clock,
+      nobodySuspended,
+    ).handle({ city: 'Lisbon', maxPrice: '12000', amenities: 'pool', pets: 'true' }, context);
     expect(terms.asked).toEqual([
       {
         place: { city: 'Lisbon', area: null },
@@ -144,10 +172,13 @@ describe('SearchListingsQueryHandler', () => {
 
   it('refuses a filter that makes no sense as a failed Result, and asks the port nothing', async () => {
     const terms = new FakeListingTerms([listing('x')]);
-    const result = await new SearchListingsQueryHandler(terms, new FakeCalendars(), noRatings, clock).handle(
-      { city: 'Lisbon', amenities: 'jacuzzi' },
-      context,
-    );
+    const result = await new SearchListingsQueryHandler(
+      terms,
+      new FakeCalendars(),
+      noRatings,
+      clock,
+      nobodySuspended,
+    ).handle({ city: 'Lisbon', amenities: 'jacuzzi' }, context);
     expect(result.isFailure()).toBe(true);
     if (result.isFailure()) expect(result.error.type).toBe('UnknownFilterAmenity');
     expect(terms.asked).toEqual([]);
@@ -167,10 +198,13 @@ describe('SearchListingsQueryHandler ratings', () => {
       },
     };
 
-    const result = await new SearchListingsQueryHandler(terms, new FakeCalendars(), ratings, clock).handle(
-      { city: 'Lisbon' },
-      context,
-    );
+    const result = await new SearchListingsQueryHandler(
+      terms,
+      new FakeCalendars(),
+      ratings,
+      clock,
+      nobodySuspended,
+    ).handle({ city: 'Lisbon' }, context);
 
     expect(asked).toEqual([{ ids: ['b', 'a', 'c'], today: '2026-06-01' }]);
     expect(result.isFailure()).toBe(false);
@@ -199,10 +233,13 @@ describe('SearchListingsQueryHandler sorting by rating', () => {
   it('sorts by rating when asked: the highest overall first, the unrated last', async () => {
     const terms = new FakeListingTerms([listing('n'), listing('a'), listing('b'), listing('c')]);
     const ratings = ratingsOf({ a: rating(4.2), b: rating(4.9), c: rating(3.1) });
-    const result = await new SearchListingsQueryHandler(terms, new FakeCalendars(), ratings, clock).handle(
-      { city: 'Lisbon', sort: 'rating' },
-      context,
-    );
+    const result = await new SearchListingsQueryHandler(
+      terms,
+      new FakeCalendars(),
+      ratings,
+      clock,
+      nobodySuspended,
+    ).handle({ city: 'Lisbon', sort: 'rating' }, context);
     if (result.isFailure()) throw new Error('expected a result');
     expect(result.data.order).toBe('rating');
     expect(result.data.listings.map(each => each.id)).toEqual(['b', 'a', 'c', 'n']);
@@ -211,10 +248,13 @@ describe('SearchListingsQueryHandler sorting by rating', () => {
   it('keeps the port order among listings with the same overall, and among the unrated', async () => {
     const terms = new FakeListingTerms([listing('u1'), listing('x'), listing('u2'), listing('y'), listing('z')]);
     const ratings = ratingsOf({ x: rating(4.5), y: rating(4.5), z: rating(4.5) });
-    const result = await new SearchListingsQueryHandler(terms, new FakeCalendars(), ratings, clock).handle(
-      { city: 'Lisbon', sort: 'rating' },
-      context,
-    );
+    const result = await new SearchListingsQueryHandler(
+      terms,
+      new FakeCalendars(),
+      ratings,
+      clock,
+      nobodySuspended,
+    ).handle({ city: 'Lisbon', sort: 'rating' }, context);
     if (result.isFailure()) throw new Error('expected a result');
     expect(result.data.listings.map(each => each.id)).toEqual(['x', 'y', 'z', 'u1', 'u2']);
   });
@@ -223,10 +263,13 @@ describe('SearchListingsQueryHandler sorting by rating', () => {
     const terms = new FakeListingTerms([listing('n'), listing('a'), listing('b')]);
     const ratings = ratingsOf({ a: rating(4.2), b: rating(4.9) });
     for (const sort of [undefined, 'default']) {
-      const result = await new SearchListingsQueryHandler(terms, new FakeCalendars(), ratings, clock).handle(
-        { city: 'Lisbon', sort },
-        context,
-      );
+      const result = await new SearchListingsQueryHandler(
+        terms,
+        new FakeCalendars(),
+        ratings,
+        clock,
+        nobodySuspended,
+      ).handle({ city: 'Lisbon', sort }, context);
       if (result.isFailure()) throw new Error('expected a result');
       expect(result.data.order).toBe('default');
       expect(result.data.listings.map(each => each.id)).toEqual(['n', 'a', 'b']);
@@ -236,11 +279,44 @@ describe('SearchListingsQueryHandler sorting by rating', () => {
   it('refuses an order that makes no sense as a failed Result, and asks the port nothing', async () => {
     const terms = new FakeListingTerms([listing('a'), listing('b')]);
     const ratings = ratingsOf({ a: rating(3), b: rating(5) });
-    const handler = new SearchListingsQueryHandler(terms, new FakeCalendars(), ratings, clock);
+    const handler = new SearchListingsQueryHandler(terms, new FakeCalendars(), ratings, clock, nobodySuspended);
 
     const refused = await handler.handle({ city: 'Lisbon', sort: 'price' }, context);
     expect(refused.isFailure()).toBe(true);
     if (refused.isFailure()) expect(refused.error.type).toBe('UnknownSort');
     expect(terms.asked).toEqual([]);
+  });
+});
+
+describe('SearchListingsQueryHandler, with suspended hosts', () => {
+  it("leaves out the listings of a suspended host, and keeps the others in the port's order (request 66)", async () => {
+    const terms = new FakeListingTerms([
+      listing('a', { hostId: 'suspended' }),
+      listing('b'),
+      listing('c', { hostId: 'suspended' }),
+      listing('d'),
+    ]);
+    const result = await new SearchListingsQueryHandler(
+      terms,
+      new FakeCalendars(),
+      noRatings,
+      clock,
+      suspending('suspended'),
+    ).handle({ city: 'Lisbon' }, context);
+    if (result.isFailure()) throw new Error('expected a result');
+    expect(result.data.listings.map(each => each.id)).toEqual(['b', 'd']);
+  });
+
+  it('leaves a reinstated host out of nothing', async () => {
+    const terms = new FakeListingTerms([listing('a', { hostId: 'back' })]);
+    const result = await new SearchListingsQueryHandler(
+      terms,
+      new FakeCalendars(),
+      noRatings,
+      clock,
+      nobodySuspended,
+    ).handle({ city: 'Lisbon' }, context);
+    if (result.isFailure()) throw new Error('expected a result');
+    expect(result.data.listings.map(each => each.id)).toEqual(['a']);
   });
 });

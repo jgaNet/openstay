@@ -13,6 +13,8 @@ export class BookingCancelledHandler extends EventHandler<BookingCancelledEvent>
     publishIntegrationEvent(
       BookingCancelledIntegrationEvent.set({
         bookingId: event.payload.bookingId,
+        travellerId: event.payload.travellerId,
+        by: event.payload.by,
         refundable: event.payload.refundable,
       }),
       context,
