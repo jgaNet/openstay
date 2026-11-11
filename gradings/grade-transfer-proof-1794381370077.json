@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "control": "plain",
   "project": "/home/user/j5b/simple-3/app",
-  "ref": "63d0fa77b046cce60983a36dbbc247576de82175",
-  "commit": "63d0fa77b046cce60983a36dbbc247576de82175",
-  "base": "c7c67a44ce17f2858f39f330748020525e27bf37",
+  "ref": "5ae4af5badec11b454b914d4d8f74804df3cbd8b",
+  "commit": "5ae4af5badec11b454b914d4d8f74804df3cbd8b",
+  "base": "ac92e3f9116d44755c49e241530febaa61993660",
   "M1": {
-    "verdict": "pass",
+    "verdict": "skipped",
     "failing": []
   },
   "features": [
@@ -21,7 +21,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "publish-a-listing",
@@ -34,7 +34,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "search",
@@ -47,7 +47,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "host-calendar",
@@ -60,7 +60,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "quote",
@@ -73,7 +73,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "book-instantly",
@@ -86,7 +86,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "request-to-book",
@@ -99,7 +99,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "cancel-a-booking",
@@ -112,7 +112,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "booking-history",
@@ -125,7 +125,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "notify-the-host",
@@ -138,7 +138,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "amenities-and-house-rules",
@@ -151,7 +151,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "search-filters",
@@ -164,7 +164,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "favourites",
@@ -177,7 +177,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "map-search",
@@ -190,7 +190,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "seasonal-prices",
@@ -203,7 +203,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "discounts",
@@ -216,7 +216,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "booking-window",
@@ -229,7 +229,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "arrival-days",
@@ -242,7 +242,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "change-dates",
@@ -255,7 +255,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "holds",
@@ -268,7 +268,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "host-dashboard",
@@ -281,7 +281,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "bulk-calendar",
@@ -294,7 +294,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "organisations",
@@ -307,7 +307,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "collaborators",
@@ -320,7 +320,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "conditions-history",
@@ -333,7 +333,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "hosts-own-routes",
@@ -346,7 +346,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "payout-accounts",
@@ -359,7 +359,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "pay-a-booking",
@@ -372,7 +372,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "strong-authentication",
@@ -385,7 +385,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "webhooks-as-they-come",
@@ -398,7 +398,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "unpaid-bookings-lapse",
@@ -411,7 +411,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "refunds",
@@ -424,7 +424,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "host-refunds",
@@ -437,7 +437,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "payouts",
@@ -450,7 +450,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "failed-payouts",
@@ -463,7 +463,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "host-statement",
@@ -476,7 +476,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "direct-payment",
@@ -489,7 +489,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "reconciliation",
@@ -502,7 +502,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "tourist-tax-collected",
@@ -515,7 +515,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "disputes",
@@ -528,7 +528,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "postgresql",
@@ -541,7 +541,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "extra-guest-fee",
@@ -554,7 +554,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "last-minute",
@@ -567,7 +567,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "promotion-codes",
@@ -580,7 +580,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "nightly-prices-on-the-quote",
@@ -593,7 +593,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "bulk-prices",
@@ -606,7 +606,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "receipts",
@@ -619,7 +619,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "weekly-payouts",
@@ -632,7 +632,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "earnings-by-month",
@@ -645,7 +645,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "traveller-export",
@@ -658,7 +658,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "closing-an-account",
@@ -671,7 +671,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "conversations",
@@ -684,7 +684,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "unread-messages",
@@ -697,7 +697,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "contact-details-held-back",
@@ -710,7 +710,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "attachments",
@@ -723,7 +723,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "message-notices",
@@ -736,7 +736,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "reporting-a-message",
@@ -749,7 +749,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "reviews",
@@ -762,8 +762,224 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
+    },
+    {
+      "feature": "guest-reviews",
+      "M2": {
+        "pass": true,
+        "tests": "7 passed, 7 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "ratings",
+      "M2": {
+        "pass": true,
+        "tests": "4 passed, 4 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "host-replies",
+      "M2": {
+        "pass": true,
+        "tests": "4 passed, 4 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "review-rules",
+      "M2": {
+        "pass": true,
+        "tests": "6 passed, 6 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "sort-by-rating",
+      "M2": {
+        "pass": true,
+        "tests": "6 passed, 6 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "reporting-a-listing",
+      "M2": {
+        "pass": true,
+        "tests": "7 passed, 7 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "moderation-queue",
+      "M2": {
+        "pass": true,
+        "tests": "6 passed, 6 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "upholding-reports",
+      "M2": {
+        "pass": true,
+        "tests": "8 passed, 8 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "suspending-accounts",
+      "M2": {
+        "pass": true,
+        "tests": "7 passed, 7 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "audit-log",
+      "M2": {
+        "pass": true,
+        "tests": "7 passed, 7 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "suspicious-accounts",
+      "M2": {
+        "pass": true,
+        "tests": "7 passed, 7 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "payment-instructions",
+      "M2": {
+        "pass": true,
+        "tests": "7 passed, 7 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "listing-verification",
+      "M2": {
+        "pass": true,
+        "tests": "7 passed, 7 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "claims",
+      "M2": {
+        "pass": true,
+        "tests": "7 passed, 7 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "claims-with-money",
+      "M2": {
+        "pass": true,
+        "tests": "8 passed, 8 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "transfer-proof",
+      "M2": {
+        "pass": false,
+        "tests": "1 failed, 6 passed, 7 total",
+        "failed": [
+          "proof of a direct payment › reads unconfirmed once TRANSFER_CONFIRM_DAYS have passed, keeps the booking, and still lets the host decide"
+        ],
+        "exitCode": 1,
+        "said": [
+          "  ● proof of a direct payment › reads unconfirmed once TRANSFER_CONFIRM_DAYS have passed, keeps the booking, and still lets the host decide",
+          "    Received has value: null",
+          "Tests:       1 failed, 6 passed, 7 total"
+        ]
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
     }
   ],
-  "gradedInMs": 604866
+  "gradedInMs": 989415
 }
