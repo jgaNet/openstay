@@ -43,6 +43,8 @@ export interface PaymentRefund {
   amount: number;
   reason: string | null;
   by: string | null;
+  /** The claim whose decision this refund carries out, null for every other refund (ADR 75). Owed once per claim. */
+  claimId: string | null;
   status: RefundStatus;
   /** The provider's id of the refund, once it has one. */
   providerRefundId: string | null;
@@ -432,6 +434,38 @@ export class Payment extends AggregateRoot {
   }
 
   /**
+   * A claim the traveller opened is decided for them with `amount` in cents, 1 or more, and a `note` (request 72, ADR 75). Only a
+   * payment paid through the provider refunds it: a payment declared paid directly, or not paid, owes nothing, and so does a claim
+   * with nothing left to refund. The refund is the amount decided, or what is left of what was paid if that is less, and it is owed
+   * until the provider takes it. A claim already refunded is nothing new, so a decision heard twice refunds once. Records
+   * `RefundOwed` when it owes one, and answers the refund owed for the claim, or null when nothing is owed.
+   */
+  refundForClaim(
+    claim: { claimId: string; amount: unknown; note: string; by: string },
+    at: Date = new Date(),
+  ): IResult<PaymentRefund | null> {
+    const known = this.#refunds.find(refund => refund.claimId === claim.claimId);
+    if (known) return Result.ok({ ...known });
+    if (this.#status !== 'paid') return Result.ok(null);
+    if (!isWholeAmount(claim.amount) || claim.amount < 1) return Result.fail(new InvalidRefundAmount(claim.amount));
+
+    const amount = Math.min(claim.amount, this.#remaining());
+    if (amount < 1) return Result.ok(null);
+
+    const note = claim.note.trim();
+    const owed = this.#owe(amount, claim.by, note === '' ? null : note, at, claim.claimId);
+    this.record(
+      RefundOwedEvent.set({
+        paymentId: this._id.value,
+        bookingId: this.#bookingId,
+        refundId: owed.id,
+        amount: owed.amount,
+      }),
+    );
+    return Result.ok({ ...owed });
+  }
+
+  /**
    * The provider accepted the refund owed, for the booking as its reference. The refund is owed until then, and a refund already
    * under way or made is nothing new. A refund of another amount, reference or payment is refused (ADR 34, ADR 35, ADR 36). Records
    * `RefundRequested`: the refund is pending until the provider says it is made.
@@ -804,12 +838,19 @@ export class Payment extends AggregateRoot {
   }
 
   /** Owes a refund of `amount`, in cents, under a new id. The behaviour that owes it records the event. */
-  #owe(amount: number, by: string | null, reason: string | null, at: Date): PaymentRefund {
+  #owe(
+    amount: number,
+    by: string | null,
+    reason: string | null,
+    at: Date,
+    claimId: string | null = null,
+  ): PaymentRefund {
     const refund: PaymentRefund = {
       id: Id.generate().value,
       amount,
       reason,
       by,
+      claimId,
       status: 'owed',
       providerRefundId: null,
       attempt: 1,

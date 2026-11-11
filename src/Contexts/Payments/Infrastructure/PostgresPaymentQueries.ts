@@ -2,6 +2,7 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 
 import {
   BookingRefundsView,
+  ClaimRefundView,
   DisputeOutcome,
   PaymentStatus,
   PaymentView,
@@ -83,6 +84,14 @@ export class PostgresPaymentQueries implements IPaymentQueries {
       listingId: row.listing_id,
       refunds: await this.#refundsOf(row.id),
     };
+  }
+
+  async findClaimRefund(claimId: string): Promise<ClaimRefundView | null> {
+    const row = await this.database.get<{ claim_id: string; amount: number; status: RefundStatus }>(
+      'SELECT claim_id, amount, status FROM payment_refunds WHERE claim_id = ?',
+      claimId,
+    );
+    return row ? { claimId: row.claim_id, amount: row.amount, status: row.status } : null;
   }
 
   async #refundsOf(paymentId: string): Promise<RefundView[]> {

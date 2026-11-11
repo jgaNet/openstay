@@ -258,6 +258,7 @@ describe('A host refunds part of a paid booking (ADR 36)', () => {
         amount: 2500,
         reason: 'A broken shower',
         by: 'host-1',
+        claimId: null,
         status: 'owed',
         providerRefundId: null,
         attempt: 1,
@@ -357,5 +358,61 @@ describe('A host refunds part of a paid booking (ADR 36)', () => {
 
     expect(restored.refunds).toEqual(payment.refunds);
     expect(restored.listingId).toBe('listing-1');
+  });
+});
+
+describe('a claim decided for the traveller with an amount (request 72, ADR 75)', () => {
+  const claim = { claimId: 'claim-1', note: '  Damaged window  ', by: 'admin-1' };
+
+  it('owes the amount decided, under the claim, by the administrator, with the note as its reason', () => {
+    const payment = paid(due());
+    const owed = payment.refundForClaim({ ...claim, amount: 3000 });
+
+    expect(owed.isFailure()).toBe(false);
+    expect(payment.refunds).toEqual([
+      expect.objectContaining({
+        amount: 3000,
+        status: 'owed',
+        by: 'admin-1',
+        reason: 'Damaged window',
+        claimId: 'claim-1',
+      }),
+    ]);
+  });
+
+  it('owes no more than is still refundable of what was paid', () => {
+    const payment = paid(due());
+    payment.refundByHost({ amount: 10000, reason: 'Host gift', by: 'host-1' });
+    payment.refundForClaim({ ...claim, amount: 5000 });
+
+    expect(payment.refunds.map(refund => [refund.amount, refund.claimId])).toEqual([
+      [10000, null],
+      [2000, 'claim-1'],
+    ]);
+  });
+
+  it('owes nothing when nothing is left to refund, and nothing on a payment that is not paid', () => {
+    const payment = paid(due());
+    payment.refundByHost({ amount: 12000, reason: 'Host gift', by: 'host-1' });
+    expect(payment.refundForClaim({ ...claim, amount: 1000 }).data).toBeNull();
+    expect(payment.refunds).toHaveLength(1);
+
+    expect(due().refundForClaim({ ...claim, amount: 1000 }).data).toBeNull();
+  });
+
+  it('is owed once per claim, however often the decision is heard', () => {
+    const payment = paid(due());
+    payment.refundForClaim({ ...claim, amount: 3000 });
+    const again = payment.refundForClaim({ ...claim, amount: 3000 });
+
+    expect(payment.refunds).toHaveLength(1);
+    expect(again.data).toEqual(expect.objectContaining({ claimId: 'claim-1', amount: 3000 }));
+  });
+
+  it('refuses an amount that is not a whole number of cents above zero', () => {
+    const payment = paid(due());
+    expect(payment.refundForClaim({ ...claim, amount: 0 }).isFailure()).toBe(true);
+    expect(payment.refundForClaim({ ...claim, amount: 1.5 }).isFailure()).toBe(true);
+    expect(payment.refunds).toHaveLength(0);
   });
 });

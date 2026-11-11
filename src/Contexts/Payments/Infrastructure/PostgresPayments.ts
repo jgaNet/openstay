@@ -60,6 +60,8 @@ export const PAYMENT_REFUNDS_SCHEMA = `
   );
   CREATE INDEX IF NOT EXISTS payment_refunds_by_payment ON payment_refunds (payment_id, seq);
   CREATE INDEX IF NOT EXISTS payment_refunds_by_status ON payment_refunds (status);
+  ALTER TABLE payment_refunds ADD COLUMN IF NOT EXISTS claim_id TEXT;
+  CREATE UNIQUE INDEX IF NOT EXISTS payment_refunds_by_claim ON payment_refunds (claim_id);
 `;
 
 type PaymentRow = {
@@ -93,6 +95,7 @@ type RefundRow = {
   amount: number;
   reason: string | null;
   by_account: string | null;
+  claim_id: string | null;
   status: RefundStatus;
   provider_refund_id: string | null;
   attempt: number;
@@ -232,8 +235,8 @@ export class PostgresPayments implements IPaymentRepository {
   async #saveRefunds(s: PaymentSnapshot): Promise<void> {
     for (const refund of s.refunds) {
       await this.database.run(
-        `INSERT INTO payment_refunds (id, payment_id, amount, reason, by_account, status, provider_refund_id, attempt, at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO payment_refunds (id, payment_id, amount, reason, by_account, claim_id, status, provider_refund_id, attempt, at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (id) DO UPDATE SET
            status = excluded.status,
            provider_refund_id = excluded.provider_refund_id,
@@ -243,6 +246,7 @@ export class PostgresPayments implements IPaymentRepository {
         refund.amount,
         refund.reason,
         refund.by,
+        refund.claimId,
         refund.status,
         refund.providerRefundId,
         refund.attempt,
@@ -266,6 +270,7 @@ function toRefund(row: RefundRow): PaymentRefund {
     amount: row.amount,
     reason: row.reason,
     by: row.by_account,
+    claimId: row.claim_id,
     status: row.status,
     providerRefundId: row.provider_refund_id,
     attempt: row.attempt,
