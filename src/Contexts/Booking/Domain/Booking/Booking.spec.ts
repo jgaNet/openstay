@@ -259,6 +259,46 @@ describe('A confirmed booking is cancelled once, by its traveller or its host', 
   });
 });
 
+describe('A confirmed booking is cancelled by the platform when its host is suspended (request 66)', () => {
+  const confirmed = () => made(instant);
+
+  it('is cancelled by the platform, refunding the whole total, and nobody is named in its history', () => {
+    const booking = confirmed();
+    booking.pullDomainEvents();
+    expect(booking.cancelByPlatform(at).isSuccess()).toBe(true);
+
+    expect(booking.toSnapshot()).toMatchObject({
+      status: 'cancelled',
+      cancellation: { by: 'platform', at: at.toISOString(), refundable: 35000 },
+    });
+    expect(booking.changes().at(-1)).toEqual({ status: 'cancelled', by: null, at: at.toISOString() });
+  });
+
+  it('records one cancellation that says who was cancelled, for the traveller to be told of it', () => {
+    const booking = confirmed();
+    booking.pullDomainEvents();
+    booking.cancelByPlatform(at);
+    const [event] = booking.pullDomainEvents();
+    expect(event.constructor.name).toBe('BookingCancelledEvent');
+    expect(event.payload).toEqual({
+      bookingId: booking.id,
+      listingId: listing.id,
+      travellerId: traveller.value,
+      by: 'platform',
+      refundable: 35000,
+    });
+  });
+
+  it('is cancelled once only, and a request still waiting is refused', () => {
+    const booking = confirmed();
+    booking.cancelByPlatform(at);
+    const once = booking.toSnapshot();
+    expect(booking.cancelByPlatform(at).error).toBeInstanceOf(BookingNotConfirmed);
+    expect(booking.toSnapshot()).toEqual(once);
+    expect(made(onRequest).cancelByPlatform(at).error).toBeInstanceOf(BookingNotConfirmed);
+  });
+});
+
 describe("A change of a confirmed booking's dates", () => {
   const stranger = new Id('stranger-1');
   const confirmed = () => made(instant);

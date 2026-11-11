@@ -12,6 +12,8 @@ import { HoldOnCalendar } from '@Contexts/Booking/Domain/Hold/HoldOnCalendar';
 import { IHoldRepository } from '@Contexts/Booking/Domain/Hold/Ports/IHoldRepository';
 import { IQuoteRepository } from '@Contexts/Booking/Domain/Quote/Ports/IQuoteRepository';
 import { IStayPrices } from '@Contexts/Booking/Application/Ports/IStayPrices';
+import { ISuspendedHosts } from '@Contexts/Booking/Application/Ports/ISuspendedHosts';
+import { HostSuspended } from '@Contexts/Booking/Domain/Booking/BookingExceptions';
 
 import { BookStayCommandEvent } from './BookStayCommandEvent';
 
@@ -38,6 +40,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     private readonly requestTtlSeconds: number,
     private readonly paymentTtlSeconds: number,
     private readonly stayPrices: IStayPrices,
+    private readonly suspended: ISuspendedHosts,
   ) {
     super();
   }
@@ -99,6 +102,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
 
     const listing = await this.listings.findById(quote.listingId);
     if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
+    if (await this.suspended.isSuspended(listing.hostId)) return Result.fail(new HostSuspended());
 
     const at = new Date();
     const booking = Booking.book({

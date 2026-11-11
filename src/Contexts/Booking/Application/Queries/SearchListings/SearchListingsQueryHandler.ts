@@ -4,6 +4,7 @@ import { Clock, dayOf } from '@SharedKernel/Application/Clock';
 
 import { IListingCalendars } from '@Contexts/Booking/Application/Ports/IListingCalendars';
 import { IListingRatings, ListingRatingView } from '@Contexts/Booking/Application/Ports/IListingRatings';
+import { ISuspendedHosts } from '@Contexts/Booking/Application/Ports/ISuspendedHosts';
 import { IListingTerms, ListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { Search, SearchSort, Stay } from '@Contexts/Booking/Domain/Search/Search';
 import { staysOnArrivalDays } from '@Contexts/Booking/Domain/Quote/ArrivalDays';
@@ -50,6 +51,7 @@ export class SearchListingsQueryHandler extends QueryHandler<
     private readonly calendars: IListingCalendars,
     private readonly ratings: IListingRatings,
     private readonly clock: Clock,
+    private readonly suspended: ISuspendedHosts,
   ) {
     super(listings);
   }
@@ -60,7 +62,10 @@ export class SearchListingsQueryHandler extends QueryHandler<
 
     const { city, area, guests, stay, filters, sort } = search.data.value;
     const found = await this.queries.findPublished({ city, area }, guests, filters);
-    const listings = stay ? await this.freeForStay(found, stay) : found;
+    // A suspended host's listings are left out of the search, whatever the place (request 66).
+    const suspended = await this.suspended.suspendedAmong(found.map(listing => listing.hostId));
+    const visible = found.filter(listing => !suspended.has(listing.hostId));
+    const listings = stay ? await this.freeForStay(visible, stay) : visible;
 
     const ratings = await this.ratings.findRatings(
       listings.map(listing => listing.id),

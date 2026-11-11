@@ -182,7 +182,12 @@ export const BookingSchema = {
       type: 'object',
       required: ['by', 'at', 'refundable'],
       properties: {
-        by: { type: 'string', enum: ['traveller', 'host'], description: 'Who cancelled the booking' },
+        by: {
+          type: 'string',
+          enum: ['traveller', 'host', 'platform'],
+          description:
+            'Who cancelled the booking: the traveller, the host, or the platform when the host was suspended',
+        },
         at: { type: 'string', description: 'When it was cancelled, an ISO instant' },
         refundable: { type: 'number', description: 'What the cancellation owes back, in cents' },
       },

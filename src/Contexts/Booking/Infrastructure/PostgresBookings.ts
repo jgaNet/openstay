@@ -57,6 +57,9 @@ const DUE_BY_COLUMN = `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS due_by TEXT
 /** The lapse sweep looks for the confirmed bookings past their deadline: an index on the status and the deadline. */
 const DUE_INDEX = `CREATE INDEX IF NOT EXISTS bookings_due ON bookings (status, due_by);`;
 
+/** The suspension of a host looks for the stays to come of the host: an index on the host and the status. */
+const HOST_INDEX = `CREATE INDEX IF NOT EXISTS bookings_by_host ON bookings (host_id, status, check_in);`;
+
 /**
  * The city came with the tourist tax (ADR 42): a booking made before it has none, and its tax is counted for no city. Nothing
  * else is known of its city, so none is guessed.
@@ -212,7 +215,7 @@ export type BookingRow = {
   made_at: string;
   status: BookingStatus;
   expires_at: string | null;
-  cancelled_by: 'traveller' | 'host' | null;
+  cancelled_by: 'traveller' | 'host' | 'platform' | null;
   cancelled_at: string | null;
   refundable: number | null;
   paid_at: string | null;
@@ -240,6 +243,7 @@ export class PostgresBookings implements IBookingRepository {
         NIGHTLY_PRICES_COLUMN,
         WAITING_INDEX,
         DUE_INDEX,
+        HOST_INDEX,
         HISTORY_SCHEMA,
         HISTORY_BACKFILL,
         CONDITIONS_SCHEMA,
@@ -282,6 +286,17 @@ export class PostgresBookings implements IBookingRepository {
         LIMIT ?`,
       at.toISOString(),
       limit,
+    );
+    return this.#bookings(rows);
+  }
+
+  async findConfirmedStaysToComeOf(hostId: string, after: string): Promise<Booking[]> {
+    const rows = await this.database.all<BookingRow>(
+      `SELECT * FROM bookings
+        WHERE host_id = ? AND status = 'confirmed' AND check_in > ?
+        ORDER BY check_in COLLATE "C" ASC, seq ASC`,
+      hostId,
+      after,
     );
     return this.#bookings(rows);
   }
