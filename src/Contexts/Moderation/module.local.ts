@@ -1,5 +1,6 @@
 import { Module } from '@Architecture/Application';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
+import { ReportUpheldEvent } from '@Contexts/Moderation/Domain/ModerationCase/ModerationCaseEvents';
 import { MessageReportedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/MessagingIntegrationEvents';
 import { ReviewReportedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ReviewIntegrationEvents';
 import { Clock } from '@SharedKernel/Application/Clock';
@@ -12,6 +13,7 @@ import { UpholdReportCommandEvent } from '@Contexts/Moderation/Application/Comma
 import { UpholdReportCommandHandler } from '@Contexts/Moderation/Application/Commands/UpholdReport/UpholdReportCommandHandler';
 import { MessageReportedIntegrationEventHandler } from '@Contexts/Moderation/Application/Events/MessageReportedIntegrationEventHandler';
 import { ReviewReportedIntegrationEventHandler } from '@Contexts/Moderation/Application/Events/ReviewReportedIntegrationEventHandler';
+import { ReportUpheldHandler } from '@Contexts/Moderation/Application/Events/ReportUpheldHandler';
 import { IAdministrators } from '@Contexts/Moderation/Application/Ports/IAdministrators';
 import { IListingHosts } from '@Contexts/Moderation/Application/Ports/IListingHosts';
 import { GetOpenReportsQueryHandler } from '@Contexts/Moderation/Application/Queries/GetOpenReports/GetOpenReportsQueryHandler';
@@ -54,6 +56,7 @@ export function moderationWiring(
       new GetReportQueryHandler(queries, administrators),
       new GetOpenReportsQueryHandler(queries, administrators),
     ],
+    domainEvents: [{ event: ReportUpheldEvent, handlers: [new ReportUpheldHandler()] }],
     integrationEvents: [
       { event: MessageReportedIntegrationEvent, handlers: [new MessageReportedIntegrationEventHandler(cases)] },
       { event: ReviewReportedIntegrationEvent, handlers: [new ReviewReportedIntegrationEventHandler(cases)] },

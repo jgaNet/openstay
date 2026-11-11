@@ -123,6 +123,7 @@ export class ModerationCase extends AggregateRoot {
     if (closed.isFailure()) return closed;
     this.record(
       ReportUpheldEvent.set({
+        reportId: input.reportId,
         reportIds: closed.data,
         kind: this.#subject.kind,
         subjectId: this.#subject.subjectId,
