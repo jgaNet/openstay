@@ -15,6 +15,8 @@ export interface TravellerReviewReadModel {
   comment: string;
   createdAt: string;
   reply: ReplyReadModel | null;
+  /** Whether an upheld report removed it: a removed review is read by no one. */
+  removed: boolean;
 }
 
 /** The guest review as the screens read it, with the stay it is of. */
@@ -25,6 +27,8 @@ export interface GuestReviewReadModel {
   rating: number;
   comment: string;
   createdAt: string;
+  /** Whether an upheld report removed it: a removed review is read by no one. */
+  removed: boolean;
 }
 
 /**

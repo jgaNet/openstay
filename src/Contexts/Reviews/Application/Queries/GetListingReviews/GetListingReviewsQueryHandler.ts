@@ -25,7 +25,7 @@ export class GetListingReviewsQueryHandler extends QueryHandler<
     const today = dayOf(this.clock());
     const stays = await this.queries.findByListing(listingId);
     const reviews = stays.flatMap(stay =>
-      stay.traveller && publishedOn(stay, today) ? [toReviewView(stay.traveller)] : [],
+      stay.traveller && !stay.traveller.removed && publishedOn(stay, today) ? [toReviewView(stay.traveller)] : [],
     );
     return Result.ok(reviews);
   }

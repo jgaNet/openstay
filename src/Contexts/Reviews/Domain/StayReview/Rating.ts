@@ -67,7 +67,9 @@ export function ratingOf(reviews: Ratings[]): RatingView | null {
 /** The traveller's reviews that are published on `today`, of the stays given: a stay's review counts once both are written or its window closed. */
 export function publishedTravellerReviews(stays: StayReviewsReadModel[], today: string): Ratings[] {
   return stays.flatMap(stay =>
-    stay.traveller && isPublished(stay.checkOut, today, stay.guest !== null) ? [stay.traveller] : [],
+    stay.traveller && !stay.traveller.removed && isPublished(stay.checkOut, today, stay.guest !== null)
+      ? [stay.traveller]
+      : [],
   );
 }
 
