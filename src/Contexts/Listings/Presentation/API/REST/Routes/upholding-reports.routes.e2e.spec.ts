@@ -95,16 +95,19 @@ async function eventually(check: () => Promise<boolean>): Promise<void> {
   throw new Error('The listing never reached the state expected');
 }
 
-describe('Moderation → Listings: an upheld report suspends the listing by moderation', () => {
+describe('Moderation → Listings', () => {
   it('suspends the listing once, refuses its host to publish it again, and hides it from the public', async () => {
     const host = await account('ul-host-1@example.com', ['host']);
     const traveller = await account('ul-traveller-1@example.com', ['traveller']);
     const admin = await account(ADMIN, ['traveller']);
     const listingId = await publishedListing(host);
 
+    // Moderation makes the report about the listing: the id this request answers is the report's, and it is what the upheld report names.
     const made = await request('POST', `/listings/${listingId}/report`, { reason: 'scam' }, traveller.token);
     expect(made.status).toBe(201);
     const { id: reportId } = (await made.json()) as { id: string };
+    expect(reportId).toEqual(expect.any(String));
+    expect(reportId).not.toBe(listingId);
 
     const upheld = await request(
       'POST',
