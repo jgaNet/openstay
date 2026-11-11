@@ -180,6 +180,7 @@ describe('reading one’s own account', () => {
       email: 'ada@example.com',
       roles: ['traveller'],
       emailVerified: false,
+      twoFactor: false,
     });
   });
 
@@ -223,6 +224,7 @@ describe('what the application keeps', () => {
       email: 'ada@example.com',
       roles: ['traveller', 'host'],
       emailVerified: false,
+      twoFactor: false,
     });
     await signIn(second, 'ada@example.com');
     const duplicate = await send(second, 'POST', '/accounts', {

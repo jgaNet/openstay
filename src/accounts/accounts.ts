@@ -2,7 +2,9 @@ import { clockIso } from '../clock';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { Database } from '../database';
 import { Refusal } from '../errors';
+import { inTransaction } from '../transactions';
 import { hashPassword, verifyPassword } from './passwords';
+import { acceptSecondProof, SecondProof } from './two-factor';
 
 export const ROLES = ['traveller', 'host'] as const;
 export type Role = (typeof ROLES)[number];
@@ -13,7 +15,15 @@ export interface Account {
   roles: Role[];
   /** Whether the account's email is verified (request 76). */
   emailVerified: boolean;
+  /** Whether the account's two-factor sign-in is on (request 77). */
+  twoFactor: boolean;
 }
+
+/**
+ * What a sign-in came to: a token; `{ twoFactorRequired }` when the password is right but the second proof is missing or wrong (request 77);
+ * or `undefined` when the password is refused.
+ */
+export type SignIn = { token: string } | { twoFactorRequired: true } | undefined;
 
 export interface NewAccount {
   email: string;
@@ -90,8 +100,13 @@ export class Accounts {
     return id;
   }
 
-  /** Returns a new token for the account with these credentials, or `undefined` when they are refused. */
-  async login(email: string, password: string): Promise<string | undefined> {
+  /**
+   * Signs in with these credentials. The password is checked first: a wrong one is refused (`undefined`) whatever else is given. An
+   * account with two-factor sign-in on also needs a valid second proof, a code or an unused recovery code (request 77); without one
+   * the answer is `{ twoFactorRequired: true }`. The proof is checked and spent in the same transaction that makes the token, so
+   * one proof gives one token, whichever server it is sent to.
+   */
+  async login(email: string, password: string, proof: SecondProof = {}): Promise<SignIn> {
     const row = (await this.database
       .prepare(
         'SELECT id, password_hash FROM accounts WHERE email_key = ? AND closed_at IS NULL AND suspended_at IS NULL',
@@ -102,23 +117,39 @@ export class Accounts {
     if (!row || !valid) {
       return undefined;
     }
-    const token = randomBytes(32).toString('base64url');
-    await this.database
-      .prepare('INSERT INTO sessions (token_hash, account_id, created_at) VALUES (?, ?, ?)')
-      .run(tokenHash(token), row.id, clockIso());
-    return token;
+    return inTransaction(this.database, async (): Promise<SignIn> => {
+      const enabled = await this.database
+        .prepare('SELECT two_factor_enabled_at FROM accounts WHERE id = ?')
+        .get<{ two_factor_enabled_at: string | null }>(row.id);
+      const twoFactorOn = enabled !== undefined && enabled.two_factor_enabled_at !== null;
+      if (twoFactorOn && !(await acceptSecondProof(this.database, row.id, proof))) {
+        return { twoFactorRequired: true };
+      }
+      const token = randomBytes(32).toString('base64url');
+      await this.database
+        .prepare('INSERT INTO sessions (token_hash, account_id, created_at) VALUES (?, ?, ?)')
+        .run(tokenHash(token), row.id, clockIso());
+      return { token };
+    });
   }
 
   /** The account a token was issued to, or `undefined` when the token proves nothing. */
   async accountForToken(token: string): Promise<Account | undefined> {
     const row = (await this.database
       .prepare(
-        `SELECT accounts.id, accounts.email, accounts.roles, accounts.email_verified_at
+        `SELECT accounts.id, accounts.email, accounts.roles, accounts.email_verified_at, accounts.two_factor_enabled_at
            FROM sessions JOIN accounts ON accounts.id = sessions.account_id
           WHERE sessions.token_hash = ? AND accounts.closed_at IS NULL AND accounts.suspended_at IS NULL`,
       )
       .get(tokenHash(token))) as
-      { id: string; email: string; roles: string; email_verified_at: string | null } | undefined;
+      | {
+          id: string;
+          email: string;
+          roles: string;
+          email_verified_at: string | null;
+          two_factor_enabled_at: string | null;
+        }
+      | undefined;
     if (!row) {
       return undefined;
     }
@@ -127,6 +158,7 @@ export class Accounts {
       email: row.email,
       roles: JSON.parse(row.roles) as Role[],
       emailVerified: row.email_verified_at !== null,
+      twoFactor: row.two_factor_enabled_at !== null,
     };
   }
 }

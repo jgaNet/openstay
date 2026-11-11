@@ -842,4 +842,19 @@ const SCHEMA = `
     created_at TEXT NOT NULL,
     accepted_at TEXT
   );
+  -- Two-factor sign-in (request 77). The secret an account's authenticator app holds, in base32: asked for, it waits until the
+  -- account confirms it, and it is kept while two-factor sign-in is on. Null when there is none; cleared when it is turned off.
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS two_factor_secret TEXT;
+  -- When two-factor sign-in was confirmed, or NULL while it is off.
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS two_factor_enabled_at TEXT;
+  -- The step (30 seconds, from the Unix epoch) of the last code accepted for the account, or NULL before any. A code of this step
+  -- or an earlier one is refused.
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS two_factor_step BIGINT;
+  -- The recovery codes confirming two-factor sign-in gave, kept as hashes: used_at is when one was spent. Turning it off deletes them.
+  CREATE TABLE IF NOT EXISTS two_factor_recovery_codes (
+    account_id TEXT NOT NULL REFERENCES accounts(id),
+    code_hash TEXT NOT NULL,
+    used_at TEXT,
+    PRIMARY KEY (account_id, code_hash)
+  );
 `;

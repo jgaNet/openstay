@@ -6,6 +6,8 @@ import { AccountSuspensions } from './accounts/suspension';
 import { suspensionRoutes } from './accounts/suspension-routes';
 import { checkEmailCodeTtl, DEFAULT_EMAIL_CODE_TTL_SECONDS, EmailVerifications } from './accounts/email-verification';
 import { emailRoutes } from './accounts/email-routes';
+import { TwoFactor } from './accounts/two-factor';
+import { twoFactorRoutes } from './accounts/two-factor-routes';
 import { accountRoutes } from './accounts/routes';
 import { bookingRoutes } from './bookings/routes';
 import { Bookings, checkBookingRequestTtl, DEFAULT_BOOKING_REQUEST_TTL_SECONDS } from './bookings/bookings';
@@ -101,7 +103,8 @@ export interface Application {
  * (`MESSAGE_NOTICE_WINDOW_SECONDS` by default, 900). An account may turn off its notices of a booking or of a message; a notice of
  * a kind turned off is not made at all. An account asks for a six-digit email verification code, which is sent to its address
  * as a notice; the code is valid for `emailCodeTtlSeconds` (`EMAIL_CODE_TTL_SECONDS` by default, 900). Without a `notifyUrl`
- * nothing is sent. A hold keeps its nights for `holdTtlSeconds` (`HOLD_TTL_SECONDS` by
+ * nothing is sent. An account may turn on two-factor sign-in (request 77): its sign-in then also needs a six-digit code of its
+ * authenticator app, or one of its ten recovery codes, each usable once. Codes follow the machine's clock, not the OpenStay clock. A hold keeps its nights for `holdTtlSeconds` (`HOLD_TTL_SECONDS` by
  * default, 900) unless it is released or used first.
  * The payment provider is at `paymentProviderUrl` (`PAYMENT_PROVIDER_URL`), called with `paymentProviderKey` (`PAYMENT_PROVIDER_KEY`,
  * required with the URL). Its webhooks are checked with `paymentWebhookSecret` (`PAYMENT_WEBHOOK_SECRET`). Without a URL the
@@ -194,6 +197,7 @@ export async function createApplication({
   const notices = new Notices(database, notifyUrl, messageNoticeWindowSeconds);
   const noticePreferences = new NoticePreferenceStore(database);
   const verifications = new EmailVerifications(database, notices, emailCodeTtlSeconds);
+  const twoFactor = new TwoFactor(database);
   const suspensions = new AccountSuspensions(database, notices);
   const bookings = new Bookings(database, listings, quotes, notices, bookingRequestTtlSeconds, paymentTtlSeconds);
   const promotionCodes = new PromotionCodes(database, listings);
@@ -253,6 +257,7 @@ export async function createApplication({
     async routes => {
       await routes.register(accountRoutes, { accounts, closings });
       await routes.register(emailRoutes, { accounts, verifications, notices });
+      await routes.register(twoFactorRoutes, { accounts, twoFactor });
       await routes.register(suspensionRoutes, {
         accounts,
         administrators,

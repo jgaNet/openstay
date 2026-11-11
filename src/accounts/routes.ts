@@ -57,7 +57,12 @@ export function requireAdministrator(administrators: Administrators) {
 const credentials = {
   type: 'object',
   required: ['email', 'password'],
-  properties: { email: { type: 'string' }, password: { type: 'string' } },
+  properties: {
+    email: { type: 'string' },
+    password: { type: 'string' },
+    code: { type: 'string' },
+    recoveryCode: { type: 'string' },
+  },
 } as const;
 
 /** The account routes: sign-up, sign-in, reading and closing one's own account. */
@@ -88,21 +93,25 @@ export async function accountRoutes(
     },
   );
 
-  app.post<{ Body: { email: string; password: string } }>(
+  app.post<{ Body: { email: string; password: string; code?: string; recoveryCode?: string } }>(
     '/accounts/login',
     { schema: { body: credentials } },
     async (request, reply) => {
-      const token = await accounts.login(request.body.email, request.body.password);
-      if (token === undefined) {
+      const { email, password, code, recoveryCode } = request.body;
+      const result = await accounts.login(email, password, { code, recoveryCode });
+      if (result === undefined) {
         return reply.code(401).send({ message: 'the email or the password is wrong' });
       }
-      return reply.code(200).send({ token });
+      if ('twoFactorRequired' in result) {
+        return reply.code(401).send({ twoFactorRequired: true });
+      }
+      return reply.code(200).send({ token: result.token });
     },
   );
 
   app.get('/accounts/me', { preHandler: requireAccount(accounts) }, async (request, reply) => {
-    const { id, email, roles, emailVerified } = request.account!;
-    return reply.code(200).send({ id, email, roles, emailVerified });
+    const { id, email, roles, emailVerified, twoFactor } = request.account!;
+    return reply.code(200).send({ id, email, roles, emailVerified, twoFactor });
   });
 
   // Closing ends the account's sign-ins: its token proves nothing from now on, and its email is free for a new account.

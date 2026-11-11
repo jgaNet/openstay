@@ -9,8 +9,9 @@ import { inTransaction } from '../transactions';
  * Closes accounts. An account closes itself, and is refused while it has a stay to come: a booking requested or confirmed,
  * as its traveller or as the host of its listing, whose check-out is after today.
  *
- * What goes: the account's email and password, so it signs in no more and its email is free for a new account; its
- * listings, which are archived; its holds, its favourites, and its memberships of organisations, so nobody else sees it there.
+ * What goes: the account's email and password, so it signs in no more and its email is free for a new account; its two-factor
+ * secret and recovery codes (request 77); its listings, which are archived; its holds, its favourites, and its memberships of
+ * organisations, so nobody else sees it there.
  * What stays: its bookings, and with them their payments, refunds, payouts and receipts, which are the record of the money.
  * Where those name the account, they say nothing of it: its email is cleared, and a closed account is never a contact.
  */
@@ -54,10 +55,12 @@ export class AccountClosings {
       await this.database.prepare('DELETE FROM favourites WHERE account_id = ?').run(accountId);
       await this.database.prepare('DELETE FROM organisation_members WHERE account_id = ?').run(accountId);
       await this.database.prepare('DELETE FROM sessions WHERE account_id = ?').run(accountId);
+      await this.database.prepare('DELETE FROM two_factor_recovery_codes WHERE account_id = ?').run(accountId);
       // The email key becomes a placeholder: unique as the account id is, so the email is free for a new account.
       await this.database
         .prepare(
-          `UPDATE accounts SET email = '', email_key = 'closed:' || id, password_hash = '', closed_at = ? WHERE id = ?`,
+          `UPDATE accounts SET email = '', email_key = 'closed:' || id, password_hash = '', two_factor_secret = NULL,
+                  closed_at = ? WHERE id = ?`,
         )
         .run(new Date(now).toISOString(), accountId);
     });
