@@ -21,3 +21,27 @@ export interface ReportUpheldPayload {
 }
 
 export class ReportUpheldIntegrationEvent extends IntegrationEvent<ReportUpheldPayload> {}
+
+/**
+ * What an administrator decided, as the deciding context says it to the audit log. Every context that takes an
+ * administrator's decision publishes this one payload, and Backoffice writes one audit entry per announcement. `subjectId` is the id of
+ * the thing decided about (the reported message, review or listing, the listing, the account); a decision that closes several reports of
+ * one subject is one announcement. `note` is the note the administrator gave, or null for a decision that takes none. `at` is when the
+ * decision was taken, in ISO 8601. Delivery is at least once: the consumer keeps one entry per decision through its inbox.
+ */
+export type AdministratorAction =
+  | 'report-dismissed'
+  | 'report-upheld'
+  | 'listing-reinstated'
+  | 'account-suspended'
+  | 'account-reinstated';
+
+export interface AdministratorDecidedPayload {
+  action: AdministratorAction;
+  subjectId: string;
+  adminId: string;
+  note: string | null;
+  at: string;
+}
+
+export class AdministratorDecidedIntegrationEvent extends IntegrationEvent<AdministratorDecidedPayload> {}
