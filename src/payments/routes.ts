@@ -146,7 +146,7 @@ function changeOf(
     }
     return async () => {
       await bookingPayments.applySucceeded(paid.id, paid.fee, settledAt);
-      await donations.applySucceeded(paid.id, paid.fee, settledAt);
+      await donations.applySucceeded(paid.id, paid.fee);
     };
   }
   if (event.type === 'payment.failed') {

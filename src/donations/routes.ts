@@ -4,6 +4,12 @@ import { requireAccount } from '../accounts/routes';
 import { answerErrors } from '../errors';
 import { Donations, DonationInput, MAX_DONATION, MIN_DONATION } from './donations';
 
+const donorsSchema = {
+  type: 'object',
+  required: ['month'],
+  properties: { month: { type: 'string' } },
+} as const;
+
 const giveSchema = {
   type: 'object',
   required: ['amount'],
@@ -44,4 +50,14 @@ export async function donationRoutes(
   app.get<{ Params: { id: string } }>('/donations/:id', { preValidation: signedIn }, async (request, reply) => {
     return reply.code(200).send(await donations.get(request.params.id, request.account!.id));
   });
+
+  // The public donors of a month (request 81): anyone may read them, signed in or not. A donation ranks nothing, so no listing
+  // or search reads donations at all.
+  app.get<{ Querystring: { month: string } }>(
+    '/donors',
+    { schema: { querystring: donorsSchema } },
+    async (request, reply) => {
+      return reply.code(200).send(await donations.donorsOf(request.query.month));
+    },
+  );
 }

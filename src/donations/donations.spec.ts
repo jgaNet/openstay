@@ -476,3 +476,124 @@ describe('reading a donation', () => {
     expect((await send(app, 'GET', '/donations/mine')).status).toBe(401);
   });
 });
+
+describe('the public donors of a month (request 81)', () => {
+  const thisMonth = () => new Date().toISOString().slice(0, 7);
+
+  it('lists a month’s paid public donations as a name and an amount, the largest first, and of two of the same amount the one paid first', async () => {
+    const provider = await providerAt();
+    const app = await start(provider);
+    const giver = await traveller(app);
+    const first = await give(app, giver, { amount: 1000, public: true, name: 'Zoe' });
+    const big = await give(app, giver, { amount: 2500, public: true, name: 'Bo' });
+    const second = await give(app, giver, { amount: 1000, public: true, name: 'Abe' });
+    const hidden = await give(app, giver, { amount: 5000 });
+    await give(app, giver, { amount: 9000, public: true, name: 'Pending' });
+    const failed = await give(app, giver, { amount: 9500, public: true, name: 'Failed' });
+
+    expect(await succeed(app, providerPaymentOf(provider, first).id, 10)).toBe(200);
+    expect(await succeed(app, providerPaymentOf(provider, hidden).id, 10)).toBe(200);
+    expect(await succeed(app, providerPaymentOf(provider, big).id, 10)).toBe(200);
+    expect(await succeed(app, providerPaymentOf(provider, second).id, 10)).toBe(200);
+    expect(await fail(app, providerPaymentOf(provider, failed).id)).toBe(200);
+
+    const response = await send(app, 'GET', `/donors?month=${thisMonth()}`);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual([
+      { name: 'Bo', amount: 2500 },
+      { name: 'Zoe', amount: 1000 },
+      { name: 'Abe', amount: 1000 },
+    ]);
+  });
+
+  it('lists each donation on its own, so two donations under the same name are two entries', async () => {
+    const provider = await providerAt();
+    const app = await start(provider);
+    const giver = await traveller(app);
+    const one = await give(app, giver, { amount: 700, public: true, name: 'Ana' });
+    const two = await give(app, giver, { amount: 700, public: true, name: 'Ana' });
+    expect(await succeed(app, providerPaymentOf(provider, one).id, 10)).toBe(200);
+    expect(await succeed(app, providerPaymentOf(provider, two).id, 10)).toBe(200);
+
+    const response = await send(app, 'GET', `/donors?month=${thisMonth()}`);
+    expect(await response.json()).toEqual([
+      { name: 'Ana', amount: 700 },
+      { name: 'Ana', amount: 700 },
+    ]);
+  });
+
+  it('answers an empty list for a month with none, and 400 without a valid month', async () => {
+    const app = await start();
+
+    const none = await send(app, 'GET', '/donors?month=1999-01');
+    expect(none.status).toBe(200);
+    expect(await none.json()).toEqual([]);
+
+    expect((await send(app, 'GET', '/donors')).status).toBe(400);
+    expect((await send(app, 'GET', '/donors?month=2026-13')).status).toBe(400);
+    expect((await send(app, 'GET', '/donors?month=2026-1')).status).toBe(400);
+    expect((await send(app, 'GET', '/donors?month=june')).status).toBe(400);
+  });
+
+  it('dates a donation by OpenStay’s clock when the provider says it succeeded, not by the webhook’s time', async () => {
+    const provider = await providerAt();
+    // Forty days on is always another month, so the clock's month and the machine's month differ.
+    const app = await createApplication({
+      databaseUrl,
+      jobsIntervalSeconds: 60,
+      adminEmails: ADMIN,
+      paymentProviderUrl: provider.url,
+      paymentProviderKey: KEY,
+      paymentWebhookSecret: SECRET,
+      clockOffsetDays: 40,
+    });
+    await app.start(0);
+    started.push(app);
+    const giver = await traveller(app);
+    const id = await give(app, giver, { amount: 1500, public: true, name: 'Ivy' });
+    expect(await succeed(app, providerPaymentOf(provider, id).id, 10)).toBe(200);
+
+    const clockMonth = new Date(Date.now() + 40 * DAY_MS).toISOString().slice(0, 7);
+    expect(await (await send(app, 'GET', `/donors?month=${clockMonth}`)).json()).toEqual([
+      { name: 'Ivy', amount: 1500 },
+    ]);
+    expect(await (await send(app, 'GET', `/donors?month=${thisMonth()}`)).json()).toEqual([]);
+  });
+
+  it('changes no search, listing or booking, whoever gave and whatever they gave', async () => {
+    const provider = await providerAt();
+    const app = await start(provider);
+    const host = await account(app, 'host@example.com', ['host']);
+    const guest = await traveller(app);
+    const listingId = await published(app, host);
+    await published(app, await account(app, 'other@example.com', ['host']));
+    const bookingId = await bookingOf(app, guest, listingId);
+
+    const before = await snapshot(app, guest, listingId, bookingId);
+
+    const byHost = await give(app, host, { amount: 90000, public: true, name: 'Hal' });
+    const byBooking = await give(app, guest, { amount: 50000, bookingId, public: true, name: 'Gus' });
+    const plain = await give(app, guest, { amount: 100 });
+    await give(app, guest, { amount: 700, bookingId });
+    expect(await succeed(app, providerPaymentOf(provider, byHost).id, 5)).toBe(200);
+    expect(await succeed(app, providerPaymentOf(provider, byBooking).id, 5)).toBe(200);
+    expect(await succeed(app, providerPaymentOf(provider, plain).id, 5)).toBe(200);
+
+    expect(await snapshot(app, guest, listingId, bookingId)).toEqual(before);
+  });
+});
+
+/** What a search (in both orders), a listing and a booking answer, with their statuses: all of it must stay the same. */
+async function snapshot(app: Application, guest: Account, listingId: string, bookingId: string) {
+  const found = await send(app, 'GET', '/listings?city=Lisbon');
+  const rated = await send(app, 'GET', '/listings?city=Lisbon&sort=rating');
+  const listing = await send(app, 'GET', `/listings/${listingId}`);
+  const booking = await send(app, 'GET', `/bookings/${bookingId}`, undefined, guest.token);
+  expect([found.status, rated.status, listing.status, booking.status]).toEqual([200, 200, 200, 200]);
+  return {
+    found: [found.headers.get('x-order'), await found.json()],
+    rated: [rated.headers.get('x-order'), await rated.json()],
+    listing: await listing.json(),
+    booking: await booking.json(),
+  };
+}

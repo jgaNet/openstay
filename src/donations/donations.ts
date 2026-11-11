@@ -38,6 +38,14 @@ export interface Donation {
   fee: number;
 }
 
+/** A public donation as the donor list shows it: its name and its amount in cents, and nothing else. */
+export interface Donor {
+  name: string;
+  amount: number;
+}
+
+const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
+
 interface Row {
   id: string;
   booking_id: string | null;
@@ -143,13 +151,34 @@ export class Donations {
   /**
    * Marks the provider's payment paid, with its fee. Only a pending donation becomes paid, so a repeated event changes nothing and a
    * failed one stays failed. A payment OpenStay does not hold as a donation is left alone. Called inside the webhook's transaction.
+   * The donation is dated by OpenStay's clock at this moment, not by the webhook's `created`: the month it is listed in (request 81)
+   * is the month OpenStay learned it had succeeded.
    */
-  async applySucceeded(providerPaymentId: string, fee: number, settledAt: string): Promise<void> {
+  async applySucceeded(providerPaymentId: string, fee: number): Promise<void> {
     await this.database
       .prepare(
         "UPDATE donations SET status = 'paid', fee = ?, settled_at = ? WHERE provider_id = ? AND status = 'pending'",
       )
-      .run(fee, settledAt, providerPaymentId);
+      .run(fee, clockIso(), providerPaymentId);
+  }
+
+  /**
+   * The public donations of a month (`YYYY-MM`, in UTC, by the month each was paid in): a paid donation that is public, as its
+   * name and amount only, the largest first, and of two of the same amount the one paid first. Each donation is listed on its own.
+   * Nothing else is read: no donor, no booking, no fee. A month that is not `YYYY-MM` is refused (400).
+   */
+  async donorsOf(month: string): Promise<Donor[]> {
+    if (!MONTH.test(month)) {
+      throw new Refusal(400, 'the month is YYYY-MM');
+    }
+    const rows = (await this.database
+      .prepare(
+        `SELECT name, amount FROM donations
+          WHERE status = 'paid' AND is_public = TRUE AND substr(settled_at, 1, 7) = ?
+          ORDER BY amount DESC, settled_at ASC, seq ASC`,
+      )
+      .all(month)) as unknown as Donor[];
+    return rows.map(row => ({ name: row.name, amount: row.amount }));
   }
 
   /** Marks the provider's payment failed. Only a pending donation fails; a paid one stays paid. */
