@@ -34,6 +34,8 @@ export class GetAttachmentQueryHandler extends QueryHandler<
 
     const record = await this.queries.findAttachmentRecord(id);
     if (!record) return notFound;
+    // A file attached to a message an upheld report hid is not served to anyone, its uploader included.
+    if (record.messageHidden) return notFound;
 
     if (record.messageId === null) {
       if (record.uploaderId !== caller.value) return notFound;

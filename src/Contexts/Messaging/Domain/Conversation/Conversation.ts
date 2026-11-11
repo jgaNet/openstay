@@ -16,6 +16,7 @@ import {
   AttachmentUploadedEvent,
   ConversationReadEvent,
   ConversationStartedEvent,
+  MessageHiddenEvent,
   MessageReportedEvent,
   MessageSentEvent,
 } from './ConversationEvents';
@@ -74,6 +75,8 @@ export interface ConversationSnapshot {
   attachments?: AttachmentSnapshot[];
   /** The reports of its messages; none when the snapshot predates them. */
   reports?: ReportSnapshot[];
+  /** The messages hidden from both parties, by an upheld report; none when the snapshot predates them. */
+  hiddenMessageIds?: string[];
   version: number;
 }
 
@@ -114,6 +117,8 @@ export class Conversation extends AggregateRoot {
   readonly #attachments: Attachment[];
   /** The messages reported, by whom: a reporter reports a message once, and no longer sees it. */
   readonly #reports: Report[];
+  /** The messages hidden from both parties because a report of them was upheld: no one reads them, counts them or downloads their files. */
+  readonly #hidden: Set<string>;
 
   private constructor(
     id: Id,
@@ -124,6 +129,7 @@ export class Conversation extends AggregateRoot {
     reads: Map<string, string>,
     attachments: Attachment[],
     reports: Report[],
+    hidden: Set<string>,
     version: number,
   ) {
     super(id, version);
@@ -134,6 +140,7 @@ export class Conversation extends AggregateRoot {
     this.#reads = reads;
     this.#attachments = attachments;
     this.#reports = reports;
+    this.#hidden = hidden;
   }
 
   /**
@@ -162,6 +169,7 @@ export class Conversation extends AggregateRoot {
       new Map(),
       [],
       [],
+      new Set(),
       0,
     );
     conversation.record(
@@ -211,6 +219,7 @@ export class Conversation extends AggregateRoot {
       new Map(snapshot.reads.map(each => [each.readerId, each.messageId])),
       attachments,
       reports,
+      new Set(snapshot.hiddenMessageIds ?? []),
       snapshot.version,
     );
   }
@@ -248,6 +257,7 @@ export class Conversation extends AggregateRoot {
         reason: each.reason.value,
         reportedAt: each.reportedAt.toISOString(),
       })),
+      hiddenMessageIds: [...this.#hidden],
       version: this.version,
     };
   }
@@ -343,7 +353,8 @@ export class Conversation extends AggregateRoot {
     reportedAt: Date = new Date(),
   ): IResult<string> {
     const message = this.#messages.find(each => each.id.value === messageId);
-    if (!message || !this.canBeReadBy(access)) return Result.fail(new ConversationNotVisible());
+    if (!message || this.#hidden.has(messageId) || !this.canBeReadBy(access))
+      return Result.fail(new ConversationNotVisible());
     const reporterIsTraveller = access.by.equals(this.#travellerId);
     const reporterIsHostSide = access.by.value === access.hostId || access.managesOrganisation;
     const senderIsTraveller = message.senderId.equals(this.#travellerId);
@@ -367,6 +378,21 @@ export class Conversation extends AggregateRoot {
       }),
     );
     return Result.ok(report.id);
+  }
+
+  /**
+   * A report of the message was upheld: the message is hidden from both parties, for good. Hiding a message already hidden changes
+   * nothing and records nothing, so a report that is delivered twice is no second fact. A message that is not in the conversation is
+   * refused: the report named a message of another conversation.
+   */
+  hide(messageId: string): IResult<undefined> {
+    if (!this.#messages.some(each => each.id.value === messageId)) {
+      return Result.fail(new NotFoundException('Messaging', 'Message not found'));
+    }
+    if (this.#hidden.has(messageId)) return Result.ok();
+    this.#hidden.add(messageId);
+    this.record(MessageHiddenEvent.set({ conversationId: this._id.value, messageId }));
+    return Result.ok();
   }
 
   /** The traveller names one of their bookings of the listing, replacing the one named before; `bookings` are the ids of those they have. */

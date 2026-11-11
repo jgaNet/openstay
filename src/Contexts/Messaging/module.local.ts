@@ -20,7 +20,9 @@ import { GetMyConversationsQueryHandler } from '@Contexts/Messaging/Application/
 import { GetUnreadMessagesQueryHandler } from '@Contexts/Messaging/Application/Queries/GetUnreadMessages/GetUnreadMessagesQueryHandler';
 import { MessageReportedHandler } from '@Contexts/Messaging/Application/Events/MessageReportedHandler';
 import { MessageSentHandler } from '@Contexts/Messaging/Application/Events/MessageSentHandler';
+import { ReportUpheldIntegrationEventHandler } from '@Contexts/Messaging/Application/Events/ReportUpheldIntegrationEventHandler';
 import { MessageReportedEvent, MessageSentEvent } from '@Contexts/Messaging/Domain/Conversation/ConversationEvents';
+import { ReportUpheldIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ModerationIntegrationEvents';
 import { PostgresAttachmentFiles } from '@Contexts/Messaging/Infrastructure/PostgresAttachmentFiles';
 import { PostgresConversationQueries } from '@Contexts/Messaging/Infrastructure/PostgresConversationQueries';
 import { PostgresConversations } from '@Contexts/Messaging/Infrastructure/PostgresConversations';
@@ -69,6 +71,12 @@ export function messagingWiring(
       {
         event: MessageSentEvent,
         handlers: [new MessageSentHandler()],
+      },
+    ],
+    integrationEvents: [
+      {
+        event: ReportUpheldIntegrationEvent,
+        handlers: [new ReportUpheldIntegrationEventHandler(conversations)],
       },
     ],
   });

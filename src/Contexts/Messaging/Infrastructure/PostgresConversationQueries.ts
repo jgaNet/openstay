@@ -12,7 +12,12 @@ import { AttachmentRow, ConversationRow, MessageRow } from './PostgresConversati
 
 type SummaryRow = ConversationRow & { unread: number };
 
-type UploadRecordRow = AttachmentRow & { conversation_id: string; listing_id: string; traveller_id: string };
+type UploadRecordRow = AttachmentRow & {
+  conversation_id: string;
+  listing_id: string;
+  traveller_id: string;
+  message_hidden: boolean;
+};
 
 /** The conversations as read models, from the tables they are written to. Stateless over the database. */
 export class PostgresConversationQueries implements IConversationQueries {
@@ -21,8 +26,11 @@ export class PostgresConversationQueries implements IConversationQueries {
   async findRecord(id: string): Promise<ConversationRecord | null> {
     const row = await this.database.get<ConversationRow>('SELECT * FROM conversations WHERE id = ?', id);
     if (!row) return null;
+    // A message hidden by an upheld report is no part of the conversation any more, for anyone who reads it.
     const messages = await this.database.all<MessageRow>(
-      'SELECT id, sender_id, text, sent_at FROM conversation_messages WHERE conversation_id = ? ORDER BY seq',
+      `SELECT id, sender_id, text, sent_at FROM conversation_messages m
+       WHERE conversation_id = ? AND NOT EXISTS (SELECT 1 FROM conversation_hidden_messages h WHERE h.message_id = m.id)
+       ORDER BY seq`,
       id,
     );
     const uploads = await this.database.all<AttachmentRow>(
@@ -58,7 +66,8 @@ export class PostgresConversationQueries implements IConversationQueries {
   async findAttachmentRecord(id: string): Promise<AttachmentRecord | null> {
     const row = await this.database.get<UploadRecordRow>(
       `SELECT a.id, a.uploader_id, a.name, a.type, a.size, a.message_id, c.id AS conversation_id,
-              c.listing_id, c.traveller_id
+              c.listing_id, c.traveller_id,
+              EXISTS (SELECT 1 FROM conversation_hidden_messages h WHERE h.message_id = a.message_id) AS message_hidden
        FROM conversation_attachments a JOIN conversations c ON c.id = a.conversation_id
        WHERE a.id = ?`,
       id,
@@ -71,6 +80,7 @@ export class PostgresConversationQueries implements IConversationQueries {
       size: Number(row.size),
       uploaderId: row.uploader_id,
       messageId: row.message_id,
+      messageHidden: Boolean(row.message_hidden),
       conversationId: row.conversation_id,
       listingId: row.listing_id,
       travellerId: row.traveller_id,
@@ -85,6 +95,7 @@ export class PostgresConversationQueries implements IConversationQueries {
          SELECT COUNT(*) FROM conversation_messages m
          WHERE m.conversation_id = c.id AND m.sender_id <> ?
            AND NOT EXISTS (SELECT 1 FROM conversation_message_reports x WHERE x.message_id = m.id AND x.reporter_id = ?)
+           AND NOT EXISTS (SELECT 1 FROM conversation_hidden_messages h WHERE h.message_id = m.id)
            AND m.seq > COALESCE((
              SELECT rm.seq FROM conversation_reads r
              JOIN conversation_messages rm ON rm.id = r.read_through_id
