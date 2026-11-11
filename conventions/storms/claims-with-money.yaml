@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: claims-with-money
 intent: A claim decided for the traveller with an amount refunds them through the provider, never more than is still refundable.
-done: false
+done: true
 hotSpots:
 - question: How does the money move?
   decision: Support publishes ClaimRefundDecided (V6); Payments applies it as it applies a host's refund (32).
