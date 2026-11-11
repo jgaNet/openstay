@@ -5,11 +5,7 @@ import { IntegrationEvent } from '@Architecture/Domain/EventTypes';
  * says its action in this list; a later feature adds its own action here, under the same rule.
  */
 export type AdministratorAction =
-  | 'report-dismissed'
-  | 'report-upheld'
-  | 'listing-reinstated'
-  | 'account-suspended'
-  | 'account-reinstated';
+  'report-dismissed' | 'report-upheld' | 'listing-reinstated' | 'account-suspended' | 'account-reinstated';
 
 /**
  * An administrator decided something, as the context that took the decision says it to Backoffice, which keeps the audit log (feature 67).

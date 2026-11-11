@@ -18,6 +18,7 @@ const description = ListingDescription.create({
 const host = new Id('host-1');
 const asHost = { id: host, managesOrganisation: false };
 const note = ReinstatementNote.create('The photographs were of another place').data as ReinstatementNote;
+const admin = new Id('admin-1');
 
 function published(): Listing {
   const listing = Listing.create({ hostId: host, description });
@@ -67,19 +68,28 @@ describe('Listing suspended by moderation (feature 65)', () => {
     listing.suspendByModeration();
     listing.pullDomainEvents();
 
-    expect(listing.reinstate(note).isSuccess()).toBe(true);
+    const at = new Date('2026-05-02T10:15:00.000Z');
+    expect(listing.reinstate(note, admin, at).isSuccess()).toBe(true);
     expect(listing.status).toBe(ListingStatus.PUBLISHED);
     expect(listing.suspendedBy).toBeNull();
-    expect(listing.pullDomainEvents().map(event => event.name)).toEqual(['ListingReinstatedEvent']);
+    const recorded = listing.pullDomainEvents();
+    expect(recorded.map(event => event.name)).toEqual(['ListingReinstatedEvent']);
+    expect(recorded[0].payload).toEqual({
+      listingId: expect.any(String),
+      note: note.value,
+      adminId: admin.value,
+      at: '2026-05-02T10:15:00.000Z',
+    });
   });
 
   it('refuses to reinstate a listing its host suspended, or one not suspended', () => {
     const hostSuspended = published();
     hostSuspended.suspend(asHost);
-    expect(hostSuspended.reinstate(note).isFailure()).toBe(true);
+    expect(hostSuspended.reinstate(note, admin).isFailure()).toBe(true);
     expect(hostSuspended.status).toBe(ListingStatus.SUSPENDED);
+    expect(hostSuspended.pullDomainEvents().map(event => event.name)).toEqual(['ListingSuspendedEvent']);
 
-    expect(published().reinstate(note).isFailure()).toBe(true);
+    expect(published().reinstate(note, admin).isFailure()).toBe(true);
   });
 
   it('is archived by its host after moderation suspended it, with no suspension left', () => {
