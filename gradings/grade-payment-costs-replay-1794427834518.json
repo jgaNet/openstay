@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "control": "plain",
+  "project": "/home/user/j5b/simple-3/app",
+  "ref": "3dd60a9977290d6fad6ce1117e6f9d5d4786c91c",
+  "commit": "3dd60a9977290d6fad6ce1117e6f9d5d4786c91c",
+  "base": "a9772aa892b3b66f863885fe78e00de8530c584f",
+  "M1": {
+    "verdict": "skipped",
+    "failing": []
+  },
+  "features": [
+    {
+      "feature": "transfer-proof",
+      "M2": {
+        "pass": true,
+        "tests": "7 passed, 7 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    }
+  ],
+  "gradedInMs": 57042
+}
