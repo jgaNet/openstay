@@ -1,6 +1,9 @@
 import { Module } from '@Architecture/Application';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
-import { ReportDismissedEvent, ReportUpheldEvent } from '@Contexts/Moderation/Domain/ModerationCase/ModerationCaseEvents';
+import {
+  ReportDismissedEvent,
+  ReportUpheldEvent,
+} from '@Contexts/Moderation/Domain/ModerationCase/ModerationCaseEvents';
 import { MessageReportedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/MessagingIntegrationEvents';
 import { ReviewReportedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ReviewIntegrationEvents';
 import { Clock } from '@SharedKernel/Application/Clock';

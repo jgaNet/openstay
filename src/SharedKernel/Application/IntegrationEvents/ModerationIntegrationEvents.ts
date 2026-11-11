@@ -30,11 +30,7 @@ export class ReportUpheldIntegrationEvent extends IntegrationEvent<ReportUpheldP
  * decision was taken, in ISO 8601. Delivery is at least once: the consumer keeps one entry per decision through its inbox.
  */
 export type AdministratorAction =
-  | 'report-dismissed'
-  | 'report-upheld'
-  | 'listing-reinstated'
-  | 'account-suspended'
-  | 'account-reinstated';
+  'report-dismissed' | 'report-upheld' | 'listing-reinstated' | 'account-suspended' | 'account-reinstated';
 
 export interface AdministratorDecidedPayload {
   action: AdministratorAction;
