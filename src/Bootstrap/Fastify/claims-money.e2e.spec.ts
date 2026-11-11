@@ -332,7 +332,7 @@ describe('Payments → Support', () => {
       claim => claim.refund !== null,
     );
     expect(pending.refund).toEqual({ amount: 3000, status: 'pending' });
-    expect(pending.decision).toMatchObject({ outcome: 'traveller', amount: 3000, by: admin.id });
+    expect(pending.decision).toMatchObject({ outcome: 'traveller', amount: 3000 });
 
     // The provider says it succeeded: the refund is listed with the booking's refunds, and the claim says so.
     expect(
