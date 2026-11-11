@@ -89,6 +89,8 @@ import { Donations } from './donations/donations';
 import { donationRoutes } from './donations/routes';
 import { Transparency } from './transparency/transparency';
 import { transparencyRoutes } from './transparency/routes';
+import { PaymentCosts } from './payment-costs/payment-costs';
+import { paymentCostRoutes } from './payment-costs/routes';
 
 /** The running application: what the server entry point and the tests start and stop. */
 export interface Application {
@@ -137,6 +139,8 @@ export interface Application {
  * Reconciliation counts its charge and fee.
  * The transparency indicators (request 82) of a month are read by anyone: its bookings, the provider's fees, the donations, and the
  * running costs an administrator entered, with the cost per booking. Only an administrator enters running costs, each entry in the audit log.
+ * The payment costs of a month (request 83) are read by administrators only: the provider's payments and what they took, the fees
+ * borne by hosts and by OpenStay, and the bookings paid directly, with no fee.
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
@@ -236,6 +240,7 @@ export async function createApplication({
   const bookingPayments = new BookingPayments(database, bookings, provider, transferConfirmDays);
   const donations = new Donations(database, bookings, provider);
   const transparency = new Transparency(database);
+  const paymentCosts = new PaymentCosts(database);
   const transfers = new Transfers(database, bookings, bookingPayments);
   const refunds = new Refunds(database, provider);
   const payouts = new Payouts(database, provider);
@@ -355,6 +360,7 @@ export async function createApplication({
       });
       await routes.register(donationRoutes, { accounts, donations });
       await routes.register(transparencyRoutes, { accounts, administrators, transparency });
+      await routes.register(paymentCostRoutes, { accounts, administrators, paymentCosts });
       await routes.register(paymentWebhookRoutes, {
         payoutAccounts,
         bookingPayments,
