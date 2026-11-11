@@ -11,6 +11,8 @@ export interface StayFacts {
   /** Confirmed, its check-out before the day asked, and not unpaid past its deadline (which counts as lapsed, ADR 34). */
   tookPlace: boolean;
   mayRead: boolean;
+  /** Whether the account is on the host side: the listing's host, or the owner or a manager of the organisation it is in (ADR 74). */
+  hostSide: boolean;
 }
 
 export interface IStayFacts {

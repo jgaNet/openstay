@@ -28,6 +28,7 @@ contexts:
   - Moderation
   - Reviews
   - Backoffice
+  - Support
 contexts_tree:
   alias: '@Contexts'
   path: src/Contexts

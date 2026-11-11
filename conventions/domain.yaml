@@ -98,6 +98,14 @@ subdomains:
       administrators decide, and the same in any marketplace.
     contexts:
       - Backoffice
+  - id: support
+    name: Support
+    kind: supporting
+    why: >-
+      Something went wrong during a stay, and the two sides of it must be heard and decided: a claim is a conversation and a decision
+      before it is money, and nothing else in a marketplace settles it as well.
+    contexts:
+      - Support
 
 contexts:
   - id: Tracker
@@ -276,6 +284,21 @@ contexts:
     language:
       - term: Audit entry
         meaning: one administrator decision, who took it, when, what it was, about which subject and why (the note, or none); written with the decision, never changed or removed.
+  - id: Support
+    purpose: >-
+      What the two sides of a stay that took place say when something went wrong in it: a claim for amends, opened by the traveller or by
+      the host side of the listing, answered once by the other side, and decided once by an administrator (ADR 74).
+    language:
+      - term: Claim
+        meaning: one side's request for amends for a stay that took place, with an amount in cents and a description, opened in the 14 days after the check-out; one undecided claim per booking at a time.
+      - term: Opened by
+        meaning: the side that opened a claim, the traveller or the host side of the listing; the other side answers it, and no one else.
+      - term: Answer
+        meaning: the other side's one reply to a claim, a text of 1 to 2,000 characters, written once.
+      - term: Decision
+        meaning: an administrator's outcome for a claim, for the traveller, for the host or rejected, with a note of why; a claim is decided once, and the decision moves no money.
+      - term: Undecided
+        meaning: a claim that is open or answered, waiting for an answer or for an administrator; a decided claim is not undecided.
 
 relationships:
   - upstream: Booking
@@ -619,3 +642,26 @@ relationships:
     why: >-
       Who is an administrator (an account whose email is in ADMIN_EMAILS) is Accounts' fact: Backoffice asks in its own words, through the
       port IAdministrators it owns, answered from Accounts' read model, as Moderation's and Payments' do (ADR 70, ADR 58).
+  - upstream: Booking
+    downstream: Support
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      Whether a stay took place, who its traveller is, who may read its booking, and whether the account asking is on the host side
+      (its host, or a manager of the organisation the listing is in) are Booking's facts. Support asks in its own words, through the port
+      IStays it owns, answered from Booking's read model, as Reviews asks Booking (ADR 74, the Stays contract).
+  - upstream: Accounts
+    downstream: Support
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      Who is an administrator (an account whose email is in ADMIN_EMAILS) is Accounts' fact: Support asks in its own words, through the
+      port IAdministrators it owns, answered from Accounts' read model, as Moderation's and Backoffice's do (ADR 74, ADR 58).
+  - upstream: Support
+    downstream: Backoffice
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    why: >-
+      Every administrator decision is written down, and a claim's decision is one. Support says it as AdministratorDecided (claim-decided), in its
+      own words, with the claim's id, the administrator, the note and the time; Backoffice writes one audit entry for it, once (ADR 70, ADR 74).
+      Carried by the integration event AdministratorDecided (SharedKernel), read by Backoffice through an anti-corruption handler.

@@ -1,0 +1,49 @@
+import { Module } from '@Architecture/Application';
+import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
+import { Clock } from '@SharedKernel/Application/Clock';
+
+import { AnswerClaimCommandEvent } from '@Contexts/Support/Application/Commands/AnswerClaim/AnswerClaimCommandEvent';
+import { AnswerClaimCommandHandler } from '@Contexts/Support/Application/Commands/AnswerClaim/AnswerClaimCommandHandler';
+import { DecideClaimCommandEvent } from '@Contexts/Support/Application/Commands/DecideClaim/DecideClaimCommandEvent';
+import { DecideClaimCommandHandler } from '@Contexts/Support/Application/Commands/DecideClaim/DecideClaimCommandHandler';
+import { OpenClaimCommandEvent } from '@Contexts/Support/Application/Commands/OpenClaim/OpenClaimCommandEvent';
+import { OpenClaimCommandHandler } from '@Contexts/Support/Application/Commands/OpenClaim/OpenClaimCommandHandler';
+import { ClaimDecidedHandler } from '@Contexts/Support/Application/Events/ClaimDecidedHandler';
+import { IAdministrators } from '@Contexts/Support/Application/Ports/IAdministrators';
+import { IStays } from '@Contexts/Support/Application/Ports/IStays';
+import { GetBookingClaimsQueryHandler } from '@Contexts/Support/Application/Queries/GetBookingClaims/GetBookingClaimsQueryHandler';
+import { GetClaimQueryHandler } from '@Contexts/Support/Application/Queries/GetClaim/GetClaimQueryHandler';
+import { GetClaimsToDecideQueryHandler } from '@Contexts/Support/Application/Queries/GetClaimsToDecide/GetClaimsToDecideQueryHandler';
+import { ClaimDecidedEvent } from '@Contexts/Support/Domain/Claim/ClaimEvents';
+import { PostgresClaimQueries } from '@Contexts/Support/Infrastructure/PostgresClaimQueries';
+import { PostgresClaims } from '@Contexts/Support/Infrastructure/PostgresClaims';
+
+/**
+ * The Support context, wired to the database (ADR 74). `stays` answers, from Booking's read model, whether a stay took place, who may
+ * read its booking and which side the account is on; `administrators` answers, from Accounts, who one is; `clock` is OpenStay's date.
+ * A decided claim is said to the audit log as AdministratorDecided by its policy.
+ */
+export function supportWiring(
+  database: PostgresDatabase,
+  stays: IStays,
+  administrators: IAdministrators,
+  clock: Clock,
+): Module {
+  const claims = new PostgresClaims(database);
+  const queries = new PostgresClaimQueries(database);
+
+  return new Module({
+    name: 'Support',
+    commands: [
+      { event: OpenClaimCommandEvent, handlers: [new OpenClaimCommandHandler(claims, stays, clock)] },
+      { event: AnswerClaimCommandEvent, handlers: [new AnswerClaimCommandHandler(claims, stays, clock)] },
+      { event: DecideClaimCommandEvent, handlers: [new DecideClaimCommandHandler(claims, administrators, clock)] },
+    ],
+    queries: [
+      new GetBookingClaimsQueryHandler(queries, stays, administrators, clock),
+      new GetClaimQueryHandler(queries, stays, administrators, clock),
+      new GetClaimsToDecideQueryHandler(queries, administrators),
+    ],
+    domainEvents: [{ event: ClaimDecidedEvent, handlers: [new ClaimDecidedHandler()] }],
+  });
+}

@@ -1,0 +1,572 @@
+import { randomUUID } from 'node:crypto';
+
+import { Client } from 'pg';
+
+import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { createApplication } from '@Bootstrap/Fastify/createApplication';
+
+/**
+ * The relationships that carry a shared integration event (the contracts AdministratorDecided and ReportUpheld in the shared kernel).
+ * Each test makes the thing in the source context through the API, keeps the id that very request answered, and finds the thing in
+ * the target context through the API by that same id. Only the Bootstrap helpers are imported here: no domain, application or
+ * infrastructure code.
+ */
+
+const ADMIN = 'shared-kernel-admin@example.com';
+const YEAR_SECONDS = 365 * 24 * 60 * 60;
+const COMMENT = 'The flat was clean and the host answered every question at once.';
+const GUEST_COMMENT = 'The traveller arrived on time, left the flat tidy and was easy to message.';
+
+let app: FastifyApplication;
+let api: string;
+
+/** Starts a server for the describe that calls this: each one has its own database, made by the server on start. */
+function useApplication(options: () => Parameters<typeof createApplication>[0]): void {
+  beforeAll(async () => {
+    app = await createApplication(options());
+    await app.start(0);
+    api = `${app.address}/${app.apiPrefix}`;
+  });
+  afterAll(() => app.stop());
+}
+
+const request = (method: string, path: string, body?: unknown, token?: string) =>
+  fetch(`${api}${path}`, {
+    method,
+    headers: {
+      ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+
+type Settled = { status: string; result?: { id: string }; error?: unknown };
+
+async function settled(operationId: string, token?: string): Promise<Settled> {
+  for (let attempt = 0; attempt < 200; attempt++) {
+    const record = (await (
+      await fetch(`${api}/operations/${operationId}`, { headers: token ? { authorization: `Bearer ${token}` } : {} })
+    ).json()) as Settled;
+    if (record.status && record.status !== 'PENDING' && record.status !== 'SENT') return record;
+    await new Promise(resolve => setTimeout(resolve, 5));
+  }
+  throw new Error('The operation never ended');
+}
+
+async function command(method: string, path: string, body: unknown, token: string): Promise<Settled> {
+  const accepted = await request(method, path, body, token);
+  expect(accepted.status).toBe(202);
+  return settled(((await accepted.json()) as { operationId: string }).operationId, token);
+}
+
+type Person = { token: string; id: string };
+
+async function account(email: string, roles: string[]): Promise<Person> {
+  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles });
+  await settled(((await accepted.json()) as { operationId: string }).operationId);
+  const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
+  const token = ((await login.json()) as { token: string }).token;
+  const me = (await (await request('GET', '/accounts/me', undefined, token)).json()) as { id: string };
+  return { token, id: me.id };
+}
+
+async function publishedListing(host: Person, title = 'A place'): Promise<string> {
+  const id = (
+    await command(
+      'POST',
+      '/listings',
+      {
+        title,
+        city: 'Lisbon',
+        capacity: 2,
+        nightlyPrice: 10000,
+        cleaningFee: 0,
+        cancellationPolicy: 'flexible',
+      },
+      host.token,
+    )
+  ).result!.id;
+  await command('POST', `/listings/${id}/publish`, undefined, host.token);
+  return id;
+}
+
+/** Waits until a read through the API shows what the reaction to a decision saves: the reaction runs after the decision commits. */
+async function eventually(check: () => Promise<boolean>, message: string): Promise<void> {
+  for (let attempt = 0; attempt < 400; attempt++) {
+    if (await check()) return;
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
+  throw new Error(message);
+}
+
+/** An administrator's decision answers once it is done: 200 with its outcome, a refusal named by its rule otherwise. */
+async function decided(method: string, path: string, body: unknown, token: string): Promise<Response> {
+  const res = await request(method, path, body, token);
+  expect(res.status).toBe(200);
+  return res;
+}
+
+type Entry = { id: string; at: string; adminId: string; action: string; subjectId: string; note: string | null };
+
+/** The entries about a subject, read by the administrator; the decision's entry is written within a few seconds of its answer. */
+async function entriesOf(subjectId: string, token: string, action: string): Promise<Entry[]> {
+  for (let attempt = 0; attempt < 400; attempt++) {
+    const res = await request('GET', `/admin/audit?subjectId=${encodeURIComponent(subjectId)}`, undefined, token);
+    const entries = (await res.json()) as Entry[];
+    if (entries.some(each => each.action === action)) return entries;
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
+  throw new Error(`No ${action} entry for ${subjectId}`);
+}
+
+describe('Accounts → Backoffice', () => {
+  useApplication(() => ({ adminEmails: ADMIN }));
+
+  it('writes the entries of an account suspended and reinstated, found by the account id the sign-up answered', async () => {
+    const hostEmail = 'shared-kernel-accounts-host-1@example.com';
+    const accepted = await request('POST', '/accounts', {
+      email: hostEmail,
+      password: 'a-long-password',
+      roles: ['host'],
+    });
+    const signedUp = await settled(((await accepted.json()) as { operationId: string }).operationId);
+    const login = await request('POST', '/accounts/login', { email: hostEmail, password: 'a-long-password' });
+    const hostToken = ((await login.json()) as { token: string }).token;
+    const hostId = ((await (await request('GET', '/accounts/me', undefined, hostToken)).json()) as { id: string }).id;
+    expect(signedUp.status).toBe('SUCCESS');
+    expect(hostId).toEqual(expect.any(String));
+
+    const admin = await account(ADMIN, ['traveller']);
+    expect((await command('POST', `/admin/accounts/${hostId}/suspend`, { reason: 'Spam' }, admin.token)).status).toBe(
+      'SUCCESS',
+    );
+    expect(
+      (await command('POST', `/admin/accounts/${hostId}/reinstate`, { note: 'Appealed' }, admin.token)).status,
+    ).toBe('SUCCESS');
+
+    const entries = await entriesOf(hostId, admin.token, 'account-reinstated');
+    expect(entries).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ action: 'account-suspended', adminId: admin.id, subjectId: hostId, note: 'Spam' }),
+        expect.objectContaining({
+          action: 'account-reinstated',
+          adminId: admin.id,
+          subjectId: hostId,
+          note: 'Appealed',
+        }),
+      ]),
+    );
+  });
+
+  it('finds the entry of a suspension by the account id the suspension was made for, with the administrator who made it', async () => {
+    const host = await account('shared-kernel-accounts-host-2@example.com', ['host']);
+    const admin = await account(ADMIN, ['traveller']);
+
+    const suspended = await command(
+      'POST',
+      `/admin/accounts/${host.id}/suspend`,
+      { reason: 'Spam again' },
+      admin.token,
+    );
+    expect(suspended.status).toBe('SUCCESS');
+
+    const entries = await entriesOf(host.id, admin.token, 'account-suspended');
+    expect(entries.find(each => each.action === 'account-suspended')).toMatchObject({
+      adminId: admin.id,
+      subjectId: host.id,
+      note: 'Spam again',
+    });
+  });
+});
+
+describe('Listings → Backoffice', () => {
+  useApplication(() => ({ adminEmails: ADMIN }));
+
+  it('writes the entry of a listing reinstated by moderation, found by the listing id the listing request answered', async () => {
+    const host = await account('shared-kernel-listings-host-1@example.com', ['host']);
+    const reporter = await account('shared-kernel-listings-reporter-1@example.com', ['traveller']);
+    const admin = await account(ADMIN, ['traveller']);
+    const listingId = await publishedListing(host, 'A place to reinstate');
+
+    const made = await request('POST', `/listings/${listingId}/report`, { reason: 'unsafe' }, reporter.token);
+    expect(made.status).toBe(201);
+    const reportId = ((await made.json()) as { id: string }).id;
+    await decided('POST', `/admin/reports/${reportId}/uphold`, { note: 'Breaks the rules' }, admin.token);
+    await decided('POST', `/admin/listings/${listingId}/reinstate`, { note: 'Fixed' }, admin.token);
+
+    const entries = await entriesOf(listingId, admin.token, 'listing-reinstated');
+    expect(entries.find(each => each.action === 'listing-reinstated')).toMatchObject({
+      adminId: admin.id,
+      subjectId: listingId,
+      note: 'Fixed',
+    });
+  });
+});
+
+describe('Moderation → Backoffice', () => {
+  useApplication(() => ({ adminEmails: ADMIN }));
+
+  it('writes the entry of a report dismissed, found by the reported listing id', async () => {
+    const host = await account('shared-kernel-moderation-host-1@example.com', ['host']);
+    const reporter = await account('shared-kernel-moderation-reporter-1@example.com', ['traveller']);
+    const admin = await account(ADMIN, ['traveller']);
+    const listingId = await publishedListing(host, 'A place to dismiss');
+
+    const made = await request('POST', `/listings/${listingId}/report`, { reason: 'scam' }, reporter.token);
+    expect(made.status).toBe(201);
+    const reportId = ((await made.json()) as { id: string }).id;
+    await decided('POST', `/admin/reports/${reportId}/dismiss`, { note: 'Fine' }, admin.token);
+
+    const entries = await entriesOf(listingId, admin.token, 'report-dismissed');
+    expect(entries.find(each => each.action === 'report-dismissed')).toMatchObject({
+      adminId: admin.id,
+      subjectId: listingId,
+      note: 'Fine',
+    });
+  });
+
+  it('finds the entry of a report upheld by the reported listing, the report id the report answered being the one upheld', async () => {
+    const host = await account('shared-kernel-moderation-host-2@example.com', ['host']);
+    const reporter = await account('shared-kernel-moderation-reporter-2@example.com', ['traveller']);
+    const admin = await account(ADMIN, ['traveller']);
+    const listingId = await publishedListing(host, 'A place to uphold');
+
+    const made = await request('POST', `/listings/${listingId}/report`, { reason: 'unsafe' }, reporter.token);
+    expect(made.status).toBe(201);
+    const reportId = ((await made.json()) as { id: string }).id;
+    await decided('POST', `/admin/reports/${reportId}/uphold`, { note: 'Confirmed' }, admin.token);
+
+    const entries = await entriesOf(listingId, admin.token, 'report-upheld');
+    expect(entries.find(each => each.action === 'report-upheld')).toMatchObject({
+      adminId: admin.id,
+      subjectId: listingId,
+      note: 'Confirmed',
+    });
+  });
+});
+
+describe('Moderation → Listings', () => {
+  useApplication(() => ({ adminEmails: ADMIN }));
+
+  it('suspends the listing once, refuses its host to publish it again, and hides it from the public', async () => {
+    const host = await account('shared-kernel-listings-host-2@example.com', ['host']);
+    const traveller = await account('shared-kernel-listings-traveller-2@example.com', ['traveller']);
+    const admin = await account(ADMIN, ['traveller']);
+    const listingId = await publishedListing(host, 'A place by the river');
+
+    // The report this request answers is the one upheld: its id is what the administrator names.
+    const made = await request('POST', `/listings/${listingId}/report`, { reason: 'scam' }, traveller.token);
+    expect(made.status).toBe(201);
+    const { id: reportId } = (await made.json()) as { id: string };
+    expect(reportId).toEqual(expect.any(String));
+    expect(reportId).not.toBe(listingId);
+
+    const upheld = await request(
+      'POST',
+      `/admin/reports/${reportId}/uphold`,
+      { note: 'The place is not as shown' },
+      admin.token,
+    );
+    expect(upheld.status).toBe(200);
+
+    const read = async (token?: string) => {
+      const response = await request('GET', `/listings/${listingId}`, undefined, token);
+      return {
+        status: response.status,
+        body: (await response.json()) as { status: string; suspendedBy: string | null },
+      };
+    };
+    await eventually(
+      async () => (await read(host.token)).body.status === 'suspended',
+      'The listing never reached the state expected',
+    );
+    expect(await read(host.token)).toMatchObject({ status: 200, body: { suspendedBy: 'moderation' } });
+    expect((await read()).status).toBe(404);
+
+    expect((await command('POST', `/listings/${listingId}/publish`, undefined, host.token)).status).toBe('ERROR');
+    expect((await command('POST', `/listings/${listingId}/suspend`, undefined, host.token)).status).toBe('ERROR');
+    expect((await read(host.token)).body).toMatchObject({ status: 'suspended', suspendedBy: 'moderation' });
+  });
+});
+
+describe('Moderation → Messaging', () => {
+  useApplication(() => ({ adminEmails: ADMIN }));
+
+  type Conversation = { id: string; messages: { id: string; senderId: string; text: string }[] };
+
+  const readConversation = async (id: string, token: string) => {
+    const response = await request('GET', `/conversations/${id}`, undefined, token);
+    return { status: response.status, body: (await response.json()) as Conversation };
+  };
+
+  const upload = (token: string, conversationId: string, name: string, bytes: Uint8Array) =>
+    fetch(`${api}/conversations/${conversationId}/attachments?name=${encodeURIComponent(name)}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/octet-stream', authorization: `Bearer ${token}` },
+      body: new Uint8Array(bytes),
+    });
+
+  const download = (id: string, token: string) =>
+    fetch(`${api}/attachments/${id}`, { headers: { authorization: `Bearer ${token}` } });
+
+  const pdf = new TextEncoder().encode('%PDF-1.7\n' + 'pdf body '.repeat(50));
+
+  /** The reaction runs after the upholding commits, so the conversation is read again until the message is gone (or the bound ends). */
+  async function untilHidden(conversationId: string, token: string, messageId: string): Promise<Conversation> {
+    let body = (await readConversation(conversationId, token)).body;
+    for (let attempt = 0; attempt < 200 && body.messages.some(each => each.id === messageId); attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 5));
+      body = (await readConversation(conversationId, token)).body;
+    }
+    return body;
+  }
+
+  it('hides an upheld message from both parties and stops its files being served, once the administrator upholds the report', async () => {
+    const admin = await account(ADMIN, ['traveller']);
+    const host = await account('shared-kernel-messaging-host-1@example.com', ['host']);
+    const traveller = await account('shared-kernel-messaging-traveller-1@example.com', ['traveller']);
+    const listingId = await publishedListing(host, 'A place to message about');
+
+    const conversationId = (
+      await command('POST', '/conversations', { listingId, text: 'Send money to me' }, traveller.token)
+    ).result!.id;
+    const uploaded = await upload(traveller.token, conversationId, 'id.pdf', pdf);
+    const fileId = ((await uploaded.json()) as { id: string }).id;
+    await command(
+      'POST',
+      `/conversations/${conversationId}/messages`,
+      { text: 'My ID, as requested', attachmentIds: [fileId] },
+      traveller.token,
+    );
+    await command('POST', `/conversations/${conversationId}/messages`, { text: 'Welcome' }, host.token);
+
+    const before = (await readConversation(conversationId, host.token)).body;
+    const reportedMessage = before.messages.find(each => each.text === 'My ID, as requested')!;
+    const reported = await command('POST', `/messages/${reportedMessage.id}/report`, { reason: 'A scam' }, host.token);
+    expect(reported.status).toBe('SUCCESS');
+    const reportId = reported.result!.id;
+
+    const upheld = await request('POST', `/admin/reports/${reportId}/uphold`, { note: 'Scam confirmed' }, admin.token);
+    expect(upheld.status).toBe(200);
+
+    const seenByTraveller = await untilHidden(conversationId, traveller.token, reportedMessage.id);
+    expect(seenByTraveller.messages.map(each => each.text)).toEqual(['Send money to me', 'Welcome']);
+    expect((await readConversation(conversationId, host.token)).body.messages.map(each => each.id)).not.toContain(
+      reportedMessage.id,
+    );
+    expect((await download(fileId, traveller.token)).status).toBe(404);
+    expect((await download(fileId, host.token)).status).toBe(404);
+  });
+
+  it('hides the message of the report the report command answered, once that report is upheld by its id', async () => {
+    const admin = await account(ADMIN, ['traveller']);
+    const host = await account('shared-kernel-messaging-host-2@example.com', ['host']);
+    const traveller = await account('shared-kernel-messaging-traveller-2@example.com', ['traveller']);
+    const listingId = await publishedListing(host, 'A place for spam');
+    const conversationId = (
+      await command('POST', '/conversations', { listingId, text: 'Hello there' }, traveller.token)
+    ).result!.id;
+    await command('POST', `/conversations/${conversationId}/messages`, { text: 'Spam to hide' }, traveller.token);
+
+    const message = (await readConversation(conversationId, host.token)).body.messages.find(
+      each => each.text === 'Spam to hide',
+    )!;
+    const reported = await command('POST', `/messages/${message.id}/report`, { reason: 'Spam' }, host.token);
+    const reportId = reported.result!.id;
+    const upheld = await request('POST', `/admin/reports/${reportId}/uphold`, { note: 'Spam confirmed' }, admin.token);
+    expect(upheld.status).toBe(200);
+
+    const seen = await untilHidden(conversationId, traveller.token, message.id);
+    expect(seen.messages.map(each => each.id)).not.toContain(message.id);
+  });
+});
+
+describe('Moderation → Reviews', () => {
+  let databaseUrl: string;
+  let databaseName: string;
+
+  /**
+   * A database of its own on the test server, which the two servers of this test share. It is made here, on the server the tests use
+   * (`TEST_DATABASE_URL`, else `DATABASE_URL`), because an end-to-end test may import only Bootstrap and libraries.
+   */
+  async function createDatabase(): Promise<{ url: string; name: string }> {
+    const url = new URL(
+      process.env.TEST_DATABASE_URL || process.env.DATABASE_URL || 'postgresql://postgres@127.0.0.1:55432/postgres',
+    );
+    const name = `openstay_test_${randomUUID().replaceAll('-', '')}`;
+    const admin = new Client({ connectionString: url.toString() });
+    await admin.connect();
+    try {
+      await admin.query(`CREATE DATABASE "${name}"`);
+    } finally {
+      await admin.end();
+    }
+    url.pathname = `/${name}`;
+    return { url: url.toString(), name };
+  }
+
+  async function dropDatabase(name: string): Promise<void> {
+    const url = new URL(
+      process.env.TEST_DATABASE_URL || process.env.DATABASE_URL || 'postgresql://postgres@127.0.0.1:55432/postgres',
+    );
+    const admin = new Client({ connectionString: url.toString() });
+    await admin.connect();
+    try {
+      await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
+    } finally {
+      await admin.end();
+    }
+  }
+
+  /** The servers of this describe share one database; the clock offset moves the day the reviews are written on. */
+  async function start(clockOffsetDays: number) {
+    app = await createApplication({
+      databaseUrl,
+      clockOffsetDays,
+      paymentTtlSeconds: YEAR_SECONDS,
+      adminEmails: ADMIN,
+    });
+    await app.start(0);
+    api = `${app.address}/${app.apiPrefix}`;
+  }
+
+  beforeAll(async () => {
+    ({ url: databaseUrl, name: databaseName } = await createDatabase());
+  });
+  afterEach(() => app.stop());
+  afterAll(() => dropDatabase(databaseName));
+
+  /** The OpenStay day `days` after the machine's today, as the server reads days (UTC). */
+  function day(days: number): string {
+    return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+  }
+
+  async function book(token: string, listingId: string, checkIn: string, checkOut: string): Promise<string> {
+    const quoteId = (await command('POST', '/quotes', { listingId, checkIn, checkOut, guests: 2 }, token)).result!.id;
+    const accepted = await request('POST', '/bookings', { quoteId }, token);
+    expect(accepted.status).toBe(202);
+    return (await settled(((await accepted.json()) as { operationId: string }).operationId, token)).result!.id;
+  }
+
+  /** The removal is carried from Moderation to Reviews after the upheld decision commits: the reads that show it wait for it. */
+  async function until(check: () => Promise<boolean>): Promise<void> {
+    for (let attempt = 0; attempt < 400; attempt++) {
+      if (await check()) return;
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    throw new Error('The removal never reached Reviews');
+  }
+
+  it('removes an upheld review from every list and from the ratings, and its author cannot write it again', async () => {
+    await start(0);
+    const host = await account('shared-kernel-reviews-host-1@example.com', ['host']);
+    const traveller = await account('shared-kernel-reviews-traveller-1@example.com', ['traveller']);
+    const admin = await account(ADMIN, ['traveller']);
+    const listingId = await publishedListing(host, 'A place to review');
+    const stayed = await book(traveller.token, listingId, day(1), day(3));
+    await app.stop();
+
+    // On day +8 the stay took place and both of its reviews are written, so both are published.
+    await start(8);
+    const travellerReview = (
+      await command(
+        'POST',
+        `/bookings/${stayed}/review`,
+        { cleanliness: 5, accuracy: 4, communication: 5, comment: COMMENT },
+        traveller.token,
+      )
+    ).result!.id;
+    await command('POST', `/bookings/${stayed}/guest-review`, { rating: 5, comment: GUEST_COMMENT }, host.token);
+
+    // The host reports the traveller's review; the administrator reads the report it opened.
+    const reportId = (
+      await command('POST', `/reviews/${travellerReview}/report`, { reason: 'Not a review' }, host.token)
+    ).result!.id;
+    let response = await request('GET', `/admin/reports/${reportId}`, undefined, admin.token);
+    for (let attempt = 0; response.status === 404 && attempt < 200; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 5));
+      response = await request('GET', `/admin/reports/${reportId}`, undefined, admin.token);
+    }
+    expect(response.status).toBe(200);
+
+    expect(
+      ((await (await request('GET', `/listings/${listingId}/reviews`)).json()) as { id: string }[]).map(
+        each => each.id,
+      ),
+    ).toEqual([travellerReview]);
+
+    // The administrator upholds the report: Moderation tells Reviews, which removes the review.
+    const upheld = await request(
+      'POST',
+      `/admin/reports/${reportId}/uphold`,
+      { note: 'The review is not about the stay.' },
+      admin.token,
+    );
+    expect(upheld.status).toBe(200);
+    await until(
+      async () => ((await (await request('GET', `/listings/${listingId}/reviews`)).json()) as unknown[]).length === 0,
+    );
+
+    // Removed for everyone, its author included: no list shows it, and the stay's other review is left as it was.
+    expect(await (await request('GET', `/listings/${listingId}/reviews`)).json()).toEqual([]);
+    const booking = (await (
+      await request('GET', `/bookings/${stayed}/reviews`, undefined, traveller.token)
+    ).json()) as { traveller: unknown; host: { rating: number } | null };
+    expect(booking.traveller).toBeNull();
+    expect(booking.host?.rating).toBe(5);
+    const guestReviews = (await (
+      await request('GET', `/accounts/${traveller.id}/guest-reviews`, undefined, traveller.token)
+    ).json()) as { rating: number }[];
+    expect(guestReviews.map(each => each.rating)).toEqual([5]);
+
+    // The ratings are those of the reviews that remain: none for the listing and for the host.
+    const listed = (await (await request('GET', `/listings/${listingId}`)).json()) as { rating: unknown };
+    expect(listed.rating).toBeNull();
+    expect(await (await request('GET', `/hosts/${host.id}/rating`)).json()).toEqual({ overall: null, count: 0 });
+
+    // Its author cannot write their one review of the stay again.
+    const again = await command(
+      'POST',
+      `/bookings/${stayed}/review`,
+      { cleanliness: 5, accuracy: 5, communication: 5, comment: COMMENT },
+      traveller.token,
+    );
+    expect(again.status).toBe('ERROR');
+  });
+
+  it('removes the review of the report the report command answered, once that report is upheld by its id', async () => {
+    await start(0);
+    const host = await account('shared-kernel-reviews-host-2@example.com', ['host']);
+    const traveller = await account('shared-kernel-reviews-traveller-2@example.com', ['traveller']);
+    const admin = await account(ADMIN, ['traveller']);
+    const listingId = await publishedListing(host, 'A place to report');
+    const stayed = await book(traveller.token, listingId, day(1), day(3));
+    await app.stop();
+
+    await start(8);
+    const travellerReview = (
+      await command(
+        'POST',
+        `/bookings/${stayed}/review`,
+        { cleanliness: 5, accuracy: 4, communication: 5, comment: COMMENT },
+        traveller.token,
+      )
+    ).result!.id;
+    await command('POST', `/bookings/${stayed}/guest-review`, { rating: 5, comment: GUEST_COMMENT }, host.token);
+
+    const reportId = (
+      await command('POST', `/reviews/${travellerReview}/report`, { reason: 'Not a review' }, host.token)
+    ).result!.id;
+    const upheld = await request(
+      'POST',
+      `/admin/reports/${reportId}/uphold`,
+      { note: 'Not about the stay' },
+      admin.token,
+    );
+    expect(upheld.status).toBe(200);
+    await until(
+      async () => ((await (await request('GET', `/listings/${listingId}/reviews`)).json()) as unknown[]).length === 0,
+    );
+    expect(await (await request('GET', `/listings/${listingId}/reviews`)).json()).toEqual([]);
+  });
+});

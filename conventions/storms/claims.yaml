@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: claims
 intent: Either side of a stay that took place opens a claim, the other answers once, and an administrator decides once.
-done: false
+done: true
 hotSpots:
 - question: Where do claims live?
   decision: 'In a new context, Support (V6): a claim is a conversation and a decision before it is money.'

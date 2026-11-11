@@ -18,6 +18,10 @@ import { backofficeWiring } from '@Contexts/Backoffice/module.local';
 import { AccountsAdministrators as BackofficeAccountsAdministrators } from '@Contexts/Backoffice/Infrastructure/AccountsAdministrators';
 import { auditRoutes } from '@Contexts/Backoffice/Presentation/API/REST/Routes/audit.routes';
 import { reviewsWiring } from '@Contexts/Reviews/module.local';
+import { supportWiring } from '@Contexts/Support/module.local';
+import { claimRoutes } from '@Contexts/Support/Presentation/API/REST/Routes/claims.routes';
+import { BookingStays as SupportBookingStays } from '@Contexts/Support/Infrastructure/BookingStays';
+import { AccountsAdministrators as SupportAccountsAdministrators } from '@Contexts/Support/Infrastructure/AccountsAdministrators';
 import { ListingsHosts as ReviewsListingHosts } from '@Contexts/Reviews/Infrastructure/ListingsHosts';
 import { AccountExists as ReviewsAccountExists } from '@Contexts/Reviews/Infrastructure/AccountExists';
 import { PostgresStayReviewQueries } from '@Contexts/Reviews/Infrastructure/PostgresStayReviews';
@@ -265,6 +269,21 @@ export async function createApplication({
     new ReviewsAccountExists(accounts.accountQueries),
     clock,
   );
+  // Support asks Booking whether a stay took place, who may read it and which side the caller is on, and Accounts who is an
+  // administrator, through ports it owns (ADR 74).
+  const support = supportWiring(
+    database,
+    new SupportBookingStays(
+      new BookingStayFacts(
+        new PostgresBookingQueries(database),
+        new ListingsTerms(listings.listingQueries),
+        new BookingAccountsCollaborators(accounts.organisationQueries),
+        new PaymentsOfBookings(new PostgresPaymentQueries(database)),
+      ),
+    ),
+    new SupportAccountsAdministrators(accounts.accountQueries),
+    clock,
+  );
   // A conversation's notices are at most one per `messageNoticeWindowSeconds` (feature 55, ADR 57): a whole number of seconds, 1 or more.
   if (!Number.isInteger(messageNoticeWindowSeconds) || messageNoticeWindowSeconds < 1) {
     throw new Error('MESSAGE_NOTICE_WINDOW_SECONDS is a whole number of seconds, 1 or more');
@@ -291,6 +310,7 @@ export async function createApplication({
     .registerModule(moderation.module)
     .registerModule(backoffice.module)
     .registerModule(reviews)
+    .registerModule(support)
     .registerRoutes('/operations', operationRoutes, { operationsModule: tracker.module })
     .registerRoutes('/', accountRoutes, { accountsModule: accounts.module })
     .registerRoutes('/', organisationRoutes, { accountsModule: accounts.module })
@@ -302,6 +322,7 @@ export async function createApplication({
     .registerRoutes('/', flagRoutes, { moderationModule: moderation.module })
     .registerRoutes('/', auditRoutes, { backofficeModule: backoffice.module })
     .registerRoutes('/', reviewRoutes, { reviewsModule: reviews })
+    .registerRoutes('/', claimRoutes, { supportModule: support })
     .registerRoutes('/', searchRoutes, { bookingModule: booking })
     .registerRoutes('/', calendarRoutes, { bookingModule: booking })
     .registerRoutes('/', quoteRoutes, { bookingModule: booking })

@@ -1,4 +1,3 @@
-import { readsThroughOrganisation } from '@Contexts/Booking/Application/ListingCallers';
 import { ICollaborators } from '@Contexts/Booking/Application/Ports/ICollaborators';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { IPaymentStatus } from '@Contexts/Booking/Application/Ports/IPaymentStatus';
@@ -22,8 +21,12 @@ export class BookingStayFacts implements IStayFacts {
     if (!booking) return null;
 
     const listing = await this.listings.findById(booking.listingId);
-    const member = await readsThroughOrganisation(listing?.organisationId ?? null, accountId, this.collaborators);
-    const mayRead = booking.travellerId === accountId || booking.hostId === accountId || member;
+    const organisationId = listing?.organisationId ?? null;
+    // What the account may do in the listing's organisation, read once: a viewer reads the booking, a manager or owner is on the host side.
+    const permission =
+      organisationId === null ? null : await this.collaborators.permissionIn(accountId, organisationId);
+    const mayRead = booking.travellerId === accountId || booking.hostId === accountId || permission !== null;
+    const hostSide = booking.hostId === accountId || permission === 'owner' || permission === 'manager';
 
     const payment = await this.payments.of(bookingId);
     const paid = payment?.status === 'paid' || payment?.status === 'declared';
@@ -37,6 +40,7 @@ export class BookingStayFacts implements IStayFacts {
       checkOut: booking.checkOut,
       tookPlace,
       mayRead,
+      hostSide,
     };
   }
 }
