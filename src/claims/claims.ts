@@ -6,6 +6,7 @@ import type { Database } from '../database';
 import { dayOf, daysFromToday } from '../dates';
 import { Refusal } from '../errors';
 import { MAX_NOTE } from '../moderation/moderation';
+import type { RefundStatus, Refunds } from '../payments/refunds';
 import { inTransaction } from '../transactions';
 
 /** A claim is opened from the day after the stay's check-out, up to this many days after it. */
@@ -32,14 +33,30 @@ export interface ClaimAnswer {
   at: string;
 }
 
-/** The decision of an administrator: the outcome, the note saying why, and when. */
+/**
+ * The decision of an administrator: the outcome, the note saying why, the amount decided, and when. `amount` is in cents, and is set
+ * only for a claim the traveller opened and decided for the traveller (the amount given, or the claim's own); otherwise `null`.
+ */
 export interface ClaimDecision {
   outcome: ClaimOutcome;
   note: string;
+  amount: number | null;
   at: string;
 }
 
-/** A claim as the API answers it. `amount` is in cents: what the claim asks for, which no decision moves. */
+/**
+ * The refund a decided claim makes, as the claim reads it: what it moves, in cents, and its status: `owed` (opened, not yet taken by
+ * the provider), `pending` (asked, not yet said succeeded), or `refunded` (the provider said so).
+ */
+export interface ClaimRefund {
+  amount: number;
+  status: 'owed' | 'pending' | 'refunded';
+}
+
+/**
+ * A claim as the API answers it. `amount` is in cents: what the claim asks for, which no decision moves. `refund` is the refund the
+ * decision makes, or `null` when it makes none (request 72).
+ */
 export interface Claim {
   id: string;
   bookingId: string;
@@ -50,9 +67,10 @@ export interface Claim {
   answer: ClaimAnswer | null;
   status: ClaimStatus;
   decision: ClaimDecision | null;
+  refund: ClaimRefund | null;
 }
 
-/** A claim row as the database keeps it. */
+/** A claim row as the database keeps it, with the refund the claim's decision made (its latest one not failed), if any. */
 interface ClaimRow {
   id: string;
   booking_id: string;
@@ -68,11 +86,16 @@ interface ClaimRow {
   decision_outcome: ClaimOutcome | null;
   decision_note: string | null;
   decision_at: string | null;
+  decision_amount: number | null;
+  refund_amount: number | null;
+  refund_status: RefundStatus | null;
 }
 
-/** The columns a claim is read from. */
-const CLAIM_COLUMNS =
-  'id, booking_id, opened_by, opener_id, amount, description, created_at, status, answer_text, answer_by, answer_at, decision_outcome, decision_note, decision_at';
+/** The columns a claim is read from, with the refund of the claim read from the refunds it is the reason of. */
+const CLAIM_COLUMNS = `id, booking_id, opened_by, opener_id, amount, description, created_at, status, answer_text, answer_by, answer_at,
+  decision_outcome, decision_note, decision_at, decision_amount,
+  (SELECT r.amount FROM refunds r WHERE r.claim_id = booking_claims.id AND r.status <> 'failed' ORDER BY r.seq DESC LIMIT 1) AS refund_amount,
+  (SELECT r.status FROM refunds r WHERE r.claim_id = booking_claims.id AND r.status <> 'failed' ORDER BY r.seq DESC LIMIT 1) AS refund_status`;
 
 /** The side of a booking an account is on: its traveller, or its host side. */
 type Side = 'traveller' | 'host';
@@ -86,8 +109,9 @@ export function isText(text: string, max: number): boolean {
 /**
  * Claims on a stay (request 71). A stay that took place (confirmed, with its check-out before today) can have one claim at a time:
  * opened by its traveller or its host side from the day after check-out up to `CLAIM_WINDOW_DAYS` days after it, answered once by the
- * other side, and decided once by an administrator, who writes the decision and its audit entry in one transaction. A decision moves no
- * money: the claim's amount is what was asked, and what an outcome says is owed is not stored as any movement here.
+ * other side, and decided once by an administrator, who writes the decision and its audit entry in one transaction. A decision for the
+ * traveller on the traveller's own claim says what is owed to the traveller (`decision.amount`, request 72), and the refund it opens moves
+ * what is left to refund of that, if the booking was paid through the provider: the decision keeps what was owed, the refund what moved.
  *
  * Nothing is stored by a read: whether a stay took place, and whether its window is open, are read from the stay's stored status and
  * dates each time.
@@ -96,6 +120,7 @@ export class Claims {
   constructor(
     private readonly database: Database,
     private readonly bookings: Bookings,
+    private readonly refunds: Refunds,
   ) {}
 
   /**
@@ -211,24 +236,46 @@ export class Claims {
    * `note` saying why (1 to 500 characters, not only spaces; 400 otherwise). The decision and its audit entry are written in one
    * transaction, so the entry is kept with the decision or not at all. A claim that does not exist is a 404; a decided one is refused
    * (409): a claim is decided once. Answers the claim as it now reads.
+   *
+   * `amount` (request 72) is the amount decided, in cents, from 1 up to the claim's amount, and it may be given only for a claim the
+   * traveller opened, decided for the traveller (400 otherwise). Without it, that decision is for the claim's own amount. Every other
+   * decision has no amount. The amount decided is stored as decided. When the booking's payment succeeded at the provider, the
+   * decision also opens the refund of what is left to refund of it, up to that amount (see `Refunds.claimRefund`), in the same
+   * transaction: a server with no provider refuses the decision (409) then, and writes nothing.
    */
-  async decide(claimId: string, administratorId: string, outcome: ClaimOutcome, note: string): Promise<Claim> {
+  async decide(
+    claimId: string,
+    administratorId: string,
+    outcome: ClaimOutcome,
+    note: string,
+    amount?: number,
+  ): Promise<Claim> {
     return inTransaction(this.database, async () => {
       const claim = await this.find(claimId);
       if (!isText(note, MAX_NOTE)) {
         throw new Refusal(400, 'the note is from 1 to 500 characters, not only spaces');
       }
+      if (amount !== undefined && (claim.openedBy !== 'traveller' || outcome !== 'traveller')) {
+        throw new Refusal(400, 'an amount is given only for a claim the traveller opened, decided for the traveller');
+      }
+      if (amount !== undefined && (!Number.isInteger(amount) || amount < 1 || amount > claim.amount)) {
+        throw new Refusal(400, "the amount is from 1 cent up to the claim's amount");
+      }
       if (claim.status === 'decided') {
         throw new Refusal(409, 'a claim is decided once');
       }
+      const owed = claim.openedBy === 'traveller' && outcome === 'traveller' ? (amount ?? claim.amount) : null;
       const at = clockIso();
       const changed = await this.database
         .prepare(
-          "UPDATE booking_claims SET status = 'decided', decision_outcome = ?, decision_note = ?, decision_at = ? WHERE id = ? AND status <> 'decided'",
+          "UPDATE booking_claims SET status = 'decided', decision_outcome = ?, decision_note = ?, decision_at = ?, decision_amount = ? WHERE id = ? AND status <> 'decided'",
         )
-        .run(outcome, note, at, claimId);
+        .run(outcome, note, at, owed, claimId);
       if (changed.changes === 0) {
         throw new Refusal(409, 'a claim is decided once');
+      }
+      if (owed !== null) {
+        await this.refunds.claimRefund(claimId, claim.bookingId, owed, note, administratorId);
       }
       await recordDecision(this.database, {
         at,
@@ -280,6 +327,16 @@ function windowClosed(checkOut: string, now: number): boolean {
   return -daysFromToday(dayOf(checkOut) ?? NaN, now) > CLAIM_WINDOW_DAYS;
 }
 
+/**
+ * The status of a claim's refund as the claim reads it: an opening refund the provider has not yet taken is `owed`, a pending one is
+ * `pending`, and a succeeded one is `refunded`. A failed refund is never the claim's (a failed one is opened again, see `applyReport`).
+ */
+function claimRefundStatus(status: RefundStatus): ClaimRefund['status'] {
+  if (status === 'succeeded') return 'refunded';
+  if (status === 'pending') return 'pending';
+  return 'owed';
+}
+
 /** A claim row as the API answers it. */
 function toClaim(row: ClaimRow): Claim {
   return {
@@ -297,6 +354,15 @@ function toClaim(row: ClaimRow): Claim {
     decision:
       row.decision_at === null
         ? null
-        : { outcome: row.decision_outcome as ClaimOutcome, note: row.decision_note as string, at: row.decision_at },
+        : {
+            outcome: row.decision_outcome as ClaimOutcome,
+            note: row.decision_note as string,
+            amount: row.decision_amount,
+            at: row.decision_at,
+          },
+    refund:
+      row.refund_status === null
+        ? null
+        : { amount: row.refund_amount as number, status: claimRefundStatus(row.refund_status) },
   };
 }

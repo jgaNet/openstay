@@ -238,6 +238,44 @@ export class Refunds {
   }
 
   /**
+   * Opens the refund a decided claim makes (request 72): `amount` cents of the booking's paid payment, given by `administratorId` with
+   * `reason` (the decision's note), for the claim `claimId`. What it moves is `amount`, or what is left of what was paid if less: what
+   * was paid, less what the booking's refunds already take or are owed (see `committed`). Nothing is opened when nothing is left.
+   * A booking with no payment that succeeded at the provider (declared paid by its host, or never paid through it) moves nothing and
+   * needs no provider. Otherwise a server with no provider refuses (409) before anything is kept. Runs inside the decision's
+   * transaction, so the decision and its refund are kept together or not at all. `send` asks the provider for it, as for any refund.
+   */
+  async claimRefund(
+    claimId: string,
+    bookingId: string,
+    amount: number,
+    reason: string,
+    administratorId: string,
+  ): Promise<void> {
+    await inTransaction(this.database, async () => {
+      const payment = (await this.database
+        .prepare("SELECT id, amount FROM payments WHERE booking_id = ? AND status = 'succeeded'")
+        .get(bookingId)) as unknown as { id: string; amount: number } | undefined;
+      if (payment === undefined) {
+        return;
+      }
+      if (this.provider === undefined) {
+        throw new Refusal(409, 'payments are not set up on this server');
+      }
+      const moved = Math.min(amount, payment.amount - (await this.committed(bookingId, payment)));
+      if (moved <= 0) {
+        return;
+      }
+      await this.database
+        .prepare(
+          `INSERT INTO refunds (id, payment_id, booking_id, provider_id, amount, reason, by_account, claim_id, status, created_at)
+             VALUES (?, ?, ?, NULL, ?, ?, ?, ?, 'opening', ?)`,
+        )
+        .run(randomUUID(), payment.id, bookingId, moved, reason, administratorId, claimId, clockIso());
+    });
+  }
+
+  /**
    * What the refunds of a paid payment already commit, in cents: the host's refunds not failed, and the automatic ones not
    * failed or what the cancellation or lapse still owes, whichever is more. The automatic ones still owed are not made yet,
    * but they are money the booking has promised back, so a host's refund may not take it.
@@ -285,14 +323,14 @@ export class Refunds {
   /**
    * Applies the provider's report of a refund: `succeeded`, or `failed`. It reaches the refund it is about, a live one of the
    * payment the event names (by the provider's id, or still without one): a refund not held, or no longer live, changes nothing.
-   * A host's refund reported failed is asked again: a new refund of the same amount, reason and account is opened in the same
+   * A host's or a claim's refund reported failed is asked again: a new refund of the same amount, reason, account and claim is opened in the same
    * transaction, so what the booking's refunds come to does not change while it waits to be asked.
    */
   async applyReport(report: ProviderRefundEvent, outcome: 'succeeded' | 'failed', settledAt: string): Promise<void> {
     await inTransaction(this.database, async () => {
       const held = (await this.database
         .prepare(
-          `SELECT id, payment_id, booking_id, amount, reason, by_account FROM refunds
+          `SELECT id, payment_id, booking_id, amount, reason, by_account, claim_id FROM refunds
               WHERE status IN ('opening', 'pending') AND (provider_id IS NULL OR provider_id = ?)
                 AND payment_id = (SELECT id FROM payments WHERE provider_id = ?)`,
         )
@@ -303,13 +341,14 @@ export class Refunds {
         amount: number;
         reason: string | null;
         by_account: string | null;
+        claim_id: string | null;
       }[];
       const settle = this.database.prepare(
         'UPDATE refunds SET status = ?, provider_id = ?, settled_at = ? WHERE id = ?',
       );
       const reopen = this.database.prepare(
-        `INSERT INTO refunds (id, payment_id, booking_id, provider_id, amount, reason, by_account, status, created_at)
-           VALUES (?, ?, ?, NULL, ?, ?, ?, 'opening', ?)`,
+        `INSERT INTO refunds (id, payment_id, booking_id, provider_id, amount, reason, by_account, claim_id, status, created_at)
+           VALUES (?, ?, ?, NULL, ?, ?, ?, ?, 'opening', ?)`,
       );
       const at = clockIso();
       for (const refund of held) {
@@ -331,6 +370,7 @@ export class Refunds {
             refund.amount,
             refund.reason,
             refund.by_account,
+            refund.claim_id,
             at,
           );
         }

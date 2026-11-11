@@ -97,7 +97,8 @@ export interface Application {
  * required with the URL). Its webhooks are checked with `paymentWebhookSecret` (`PAYMENT_WEBHOOK_SECRET`). Without a URL the
  * application starts, and what needs the provider is refused. A confirmed booking is due its payment `paymentTtlSeconds`
  * after its confirmation (`PAYMENT_TTL_SECONDS` by default, 3600); one still unpaid then lapses, and a payment that succeeds
- * for it afterwards is refunded in full. A paid booking that is cancelled is refunded what its cancellation left refundable.
+ * for it afterwards is refunded in full. A paid booking that is cancelled is refunded what its cancellation left refundable. A claim
+ * an administrator decides for its traveller is refunded what the decision says is owed, or what is left of what was paid if less.
  * A host is paid what its paid bookings earned, once their check-in has begun, through its enabled payout account: each booking
  * on its own by default, or, on a weekly schedule, the bookings due together once a week on the host's weekday (in UTC).
  * The work nobody asks for (lapses, the refunds, and the payouts) runs when the application starts and then every
@@ -208,7 +209,7 @@ export async function createApplication({
   const audit = new AuditLog(database);
   const flags = new AccountFlags(database);
   const verification = new Verification(database, listings);
-  const claims = new Claims(database, bookings);
+  const claims = new Claims(database, bookings, refunds);
   // The background work: lapses, then the refunds, then the payouts they leave due. A run that fails is logged, and the next run still happens.
   const jobs = new Jobs(
     async () => {
@@ -278,7 +279,12 @@ export async function createApplication({
       await routes.register(verificationRoutes, { accounts, administrators, verification });
       await routes.register(auditRoutes, { accounts, administrators, audit });
       await routes.register(flagRoutes, { accounts, administrators, flags });
-      await routes.register(claimRoutes, { accounts, administrators, claims });
+      await routes.register(claimRoutes, {
+        accounts,
+        administrators,
+        claims,
+        afterChange: () => jobs.nudge(),
+      });
       await routes.register(receiptRoutes, { accounts, database });
       await routes.register(exportRoutes, { accounts, travellerExport });
       await routes.register(reviewRoutes, {

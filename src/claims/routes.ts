@@ -29,18 +29,25 @@ const decideSchema = {
   properties: {
     outcome: { type: 'string', enum: [...CLAIM_OUTCOMES] },
     note: { type: 'string', minLength: 1, maxLength: MAX_NOTE },
+    amount: { type: 'integer', minimum: 1 },
   },
 } as const;
 
 /**
  * The claim routes (request 71). Any signed-in account opens a claim on a stay it is a party to (its traveller, or its host side), and
  * the other side answers it; the traveller, the host side, and the viewers of the organisation read the claims of a stay, and the
- * administrators read any. An administrator decides a claim, and lists the claims waiting for a decision, the oldest first. Anyone
+ * administrators read any. An administrator decides a claim (with an `amount` for a traveller's claim decided for the traveller, request
+ * 72), and lists the claims waiting for a decision, the oldest first. Anyone
  * signed out is refused (401); an administrator route is refused (403) to anyone else before its body is read.
  */
 export async function claimRoutes(
   app: FastifyInstance,
-  { accounts, administrators, claims }: { accounts: Accounts; administrators: Administrators; claims: Claims },
+  {
+    accounts,
+    administrators,
+    claims,
+    afterChange,
+  }: { accounts: Accounts; administrators: Administrators; claims: Claims; afterChange: () => void },
 ) {
   app.setErrorHandler(answerErrors);
 
@@ -74,16 +81,14 @@ export async function claimRoutes(
     return reply.code(200).send(await claims.get(request.params.id, request.account!.id, isAdministrator));
   });
 
-  app.post<{ Params: { id: string }; Body: { outcome: ClaimOutcome; note: string } }>(
+  app.post<{ Params: { id: string }; Body: { outcome: ClaimOutcome; note: string; amount?: number } }>(
     '/admin/claims/:id/decide',
     { schema: { body: decideSchema }, preValidation: administrator },
     async (request, reply) => {
-      const decided = await claims.decide(
-        request.params.id,
-        request.account!.id,
-        request.body.outcome,
-        request.body.note,
-      );
+      const { outcome, note, amount } = request.body;
+      const decided = await claims.decide(request.params.id, request.account!.id, outcome, note, amount);
+      // A refund the decision opens is asked of the provider at once, without waiting for the next run of the background work.
+      afterChange();
       return reply.code(200).send(decided);
     },
   );

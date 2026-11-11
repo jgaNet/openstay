@@ -29,7 +29,8 @@ interface Claim {
   createdAt: string;
   answer: { text: string; by: string; at: string } | null;
   status: 'open' | 'answered' | 'decided';
-  decision: { outcome: string; note: string; at: string } | null;
+  decision: { outcome: string; note: string; amount: number | null; at: string } | null;
+  refund: { amount: number; status: string } | null;
 }
 
 interface AuditEntry {
@@ -216,6 +217,7 @@ describe('opening a claim', () => {
       answer: null,
       status: 'open',
       decision: null,
+      refund: null,
     });
   });
 
@@ -379,8 +381,10 @@ describe('deciding a claim', () => {
     expect(read.decision).toEqual({
       outcome: 'traveller',
       note: 'The photos show the damage.',
+      amount: CLAIM.amount,
       at: expect.any(String),
     });
+    expect(read.refund).toBeNull();
     expect(read.answer?.text).toBe('The host disagrees.');
   });
 

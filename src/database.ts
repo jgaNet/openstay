@@ -772,4 +772,10 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS booking_claims_by_booking ON booking_claims (booking_id, seq);
   CREATE INDEX IF NOT EXISTS booking_claims_by_status ON booking_claims (status, created_at, seq);
   CREATE UNIQUE INDEX IF NOT EXISTS booking_claims_one_live ON booking_claims (booking_id) WHERE status IN ('open', 'answered');
+  -- The amount a decision says is owed to the traveller, in cents: set only for a claim the traveller opened and decided for the
+  -- traveller (the amount given, or the claim's own). What the refund of it moves is kept on the refund, not here (request 72).
+  ALTER TABLE booking_claims ADD COLUMN IF NOT EXISTS decision_amount INTEGER;
+  -- The claim a refund pays, for a refund a claim's decision makes (request 72); NULL for every other refund.
+  ALTER TABLE refunds ADD COLUMN IF NOT EXISTS claim_id TEXT REFERENCES booking_claims(id);
+  CREATE INDEX IF NOT EXISTS refunds_by_claim ON refunds (claim_id);
 `;
