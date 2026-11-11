@@ -231,6 +231,8 @@ const SCHEMA = `
   -- When an administrator verified the listing (request 70), or NULL until it is verified. A change of its city or of its location
   -- sets it back to NULL, so a verification holds only for the address that was checked.
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS verified_at TEXT;
+  -- The country a listing is in (request 84): an ISO 3166-1 alpha-2 code in capitals. Every listing made before it was kept is in France.
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS country TEXT NOT NULL DEFAULT 'FR';
   -- What an administrator did to a listing for a report (request 65), with the note they wrote: 'suspended' or 'reinstated'.
   CREATE TABLE IF NOT EXISTS listing_moderation (
     seq BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

@@ -144,6 +144,7 @@ describe('creating a listing', () => {
     expect(await read.json()).toEqual({
       id,
       hostId: owner.id,
+      country: 'FR',
       ...DESCRIPTION,
       ...DEFAULT_STAY,
       ...DEFAULT_TAX,
@@ -277,6 +278,7 @@ describe('changing a listing', () => {
       expect(await response.json()).toEqual({
         id,
         hostId: owner.id,
+        country: 'FR',
         ...replacement,
         ...DEFAULT_STAY,
         ...DEFAULT_TAX,
@@ -540,6 +542,7 @@ describe('what the application keeps', () => {
     expect(await response.json()).toEqual({
       id,
       hostId: owner.id,
+      country: 'FR',
       ...DESCRIPTION,
       ...DEFAULT_STAY,
       ...DEFAULT_TAX,

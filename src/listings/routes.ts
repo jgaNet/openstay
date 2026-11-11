@@ -121,6 +121,13 @@ const registrationNumberSchema = {
   properties: { number: { type: 'string' } },
 } as const;
 
+/** A country as a host gives it: a code, which the listing checks against its list (422) rather than the schema (400). */
+const countrySchema = {
+  type: 'object',
+  required: ['country'],
+  properties: { country: { type: 'string' } },
+} as const;
+
 const locationSchema = {
   type: 'object',
   required: ['latitude', 'longitude'],
@@ -169,9 +176,15 @@ export async function listingRoutes(
   const signedIn = requireAccount(accounts);
   const host = [requireAccount(accounts), requireRole('host')];
 
-  app.post<{ Body: DescriptionInput }>(
+  // A listing made without a country is in France (request 84); a country given must be one of the list.
+  app.post<{ Body: DescriptionInput & { country?: string } }>(
     '/listings',
-    { schema: { body: descriptionSchema }, preValidation: host },
+    {
+      schema: {
+        body: { ...descriptionSchema, properties: { ...descriptionSchema.properties, country: { type: 'string' } } },
+      },
+      preValidation: host,
+    },
     async (request, reply) => {
       const id = await listings.create(request.account!.id, request.body);
       return reply.code(201).send({ id });
@@ -387,6 +400,17 @@ export async function listingRoutes(
     { schema: { body: locationSchema }, preValidation: signedIn },
     async (request, reply) => {
       return reply.code(200).send(await listings.setLocation(request.params.id, request.account!.id, request.body));
+    },
+  );
+
+  // The country a listing is in (request 84). A change of country undoes a verification, as a change of city does.
+  app.put<{ Params: { id: string }; Body: { country: unknown } }>(
+    '/listings/:id/country',
+    { schema: { body: countrySchema }, preValidation: signedIn },
+    async (request, reply) => {
+      return reply
+        .code(200)
+        .send(await listings.setCountry(request.params.id, request.account!.id, request.body.country));
     },
   );
 

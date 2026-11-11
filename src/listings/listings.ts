@@ -11,6 +11,7 @@ import { Amenity, checkAmenities } from './amenities';
 import { ArrivalDays, ArrivalDaysInput, checkArrivalDays, Day, dayNameOf } from './arrival-days';
 import { BookingWindow, checkBookingWindow } from './booking-window';
 import { CalendarDay, checkRange, checkStayLimits, NightRange, nightsOf, StayLimits } from './calendar';
+import { checkCountry, Country, DEFAULT_COUNTRY } from './countries';
 import { checkHouseRules, HouseRules } from './house-rules';
 import { checkLocation, Location } from './location';
 import { checkNightPrices, NightPriceInput } from './night-prices';
@@ -111,7 +112,9 @@ export interface Listing extends Description, StayLimits {
   arrivalDays: ArrivalDays;
   /** The organisation the listing belongs to, or `null` when it belongs to none. */
   organisationId: string | null;
-  /** Whether an administrator has verified the listing's address (request 70). A change of city or location undoes it. */
+  /** The country the listing is in (request 84): `FR` until its host names another. A change of country undoes a verification. */
+  country: Country;
+  /** Whether an administrator has verified the listing's address (request 70). A change of city, country or location undoes it. */
   verified: boolean;
   /** When the listing was verified, as an ISO 8601 time; `null` while it is not verified. */
   verifiedAt: string | null;
@@ -208,6 +211,7 @@ interface Row {
   check_out_days: string;
   organisation_id: string | null;
   verified_at: string | null;
+  country: Country;
 }
 
 function toListing(row: Row): Listing {
@@ -245,6 +249,7 @@ function toListing(row: Row): Listing {
       checkOutDays: JSON.parse(row.check_out_days) as Day[],
     },
     organisationId: row.organisation_id,
+    country: row.country,
     verified: row.verified_at !== null,
     verifiedAt: row.verified_at,
   };
@@ -269,14 +274,18 @@ type Scope = 'host' | 'manager';
 export class Listings {
   constructor(private readonly database: Database) {}
 
-  /** Creates a draft listing for the host and returns its id. */
-  async create(hostId: string, input: DescriptionInput): Promise<string> {
+  /**
+   * Creates a draft listing for the host and returns its id. The country is one of `COUNTRIES` when given, and France
+   * when it is left out (request 84).
+   */
+  async create(hostId: string, input: DescriptionInput & { country?: unknown }): Promise<string> {
     const description = checkDescription(input);
+    const country = input.country === undefined ? DEFAULT_COUNTRY : checkCountry(input.country);
     const id = randomUUID();
     await this.database
       .prepare(
-        `INSERT INTO listings (id, host_id, title, city, city_key, capacity, nightly_price, cleaning_fee, cancellation_policy, status, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)`,
+        `INSERT INTO listings (id, host_id, title, city, city_key, capacity, nightly_price, cleaning_fee, cancellation_policy, status, created_at, country)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?)`,
       )
       .run(
         id,
@@ -289,6 +298,7 @@ export class Listings {
         description.cleaningFee,
         description.cancellationPolicy,
         clockIso(),
+        country,
       );
     return id;
   }
@@ -676,6 +686,25 @@ export class Listings {
       .prepare('SELECT registration_number FROM listings WHERE id = ?')
       .get(id)) as unknown as { registration_number: string | null } | undefined;
     return row?.registration_number ?? null;
+  }
+
+  /**
+   * Sets the country of a listing the account may change (its host, or a manager of its organisation; request 84). Refused (422)
+   * when the code is not one of `COUNTRIES`. A different country undoes a verification of the listing, as a change of city
+   * does; the same country keeps it.
+   */
+  async setCountry(id: string, accountId: string, input: unknown): Promise<Listing> {
+    const listing = await this.changeable(id, accountId);
+    const country = checkCountry(input);
+    const moved = listing.country !== country;
+    await this.database
+      .prepare(
+        `UPDATE listings SET country = ?,
+            verified_at = CASE WHEN CAST(? AS BOOLEAN) THEN NULL ELSE verified_at END
+          WHERE id = ?`,
+      )
+      .run(country, moved, id);
+    return moved ? { ...listing, country, ...NOT_VERIFIED } : { ...listing, country };
   }
 
   /**
