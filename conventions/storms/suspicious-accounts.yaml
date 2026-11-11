@@ -3,7 +3,7 @@ schemaVersion: 1
 feature: suspicious-accounts
 intent: Many cancellations, or the same first message to many hosts, flag an account for the administrators; a flag decides
   nothing.
-done: false
+done: true
 hotSpots:
 - question: Counting across contexts?
   decision: 'Moderation keeps its own counts from the facts it receives: Booking''s BookingCancelled and Messaging''s ConversationStarted
