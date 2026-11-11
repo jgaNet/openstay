@@ -101,8 +101,8 @@ export async function accountRoutes(
   );
 
   app.get('/accounts/me', { preHandler: requireAccount(accounts) }, async (request, reply) => {
-    const { id, email, roles } = request.account!;
-    return reply.code(200).send({ id, email, roles });
+    const { id, email, roles, emailVerified } = request.account!;
+    return reply.code(200).send({ id, email, roles, emailVerified });
   });
 
   // Closing ends the account's sign-ins: its token proves nothing from now on, and its email is free for a new account.

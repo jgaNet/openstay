@@ -175,7 +175,12 @@ describe('reading one’s own account', () => {
 
     const response = await send(app, 'GET', '/accounts/me', undefined, token);
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ id: ada.id, email: 'ada@example.com', roles: ['traveller'] });
+    expect(await response.json()).toEqual({
+      id: ada.id,
+      email: 'ada@example.com',
+      roles: ['traveller'],
+      emailVerified: false,
+    });
   });
 
   it('answers 401 without a token', async () => {
@@ -213,7 +218,12 @@ describe('what the application keeps', () => {
 
     const second = await start(databaseUrl);
     const me = await send(second, 'GET', '/accounts/me', undefined, token);
-    expect(await me.json()).toEqual({ id, email: 'ada@example.com', roles: ['traveller', 'host'] });
+    expect(await me.json()).toEqual({
+      id,
+      email: 'ada@example.com',
+      roles: ['traveller', 'host'],
+      emailVerified: false,
+    });
     await signIn(second, 'ada@example.com');
     const duplicate = await send(second, 'POST', '/accounts', {
       email: 'ADA@example.com',

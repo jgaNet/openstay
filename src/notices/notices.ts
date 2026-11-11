@@ -6,8 +6,8 @@ import { NoticePreferenceStore } from './preferences';
 /** What a notice tells the host: a booking confirmed at once, or a request waiting for the host's decision. */
 export type BookingNoticeKind = 'booking-confirmed' | 'booking-requested';
 
-/** The table that keeps a notice until it is accepted: a booking's notices, or a message's. */
-type NoticeTable = 'notices' | 'message_notices' | 'cancellation_notices';
+/** The table that keeps a notice until it is accepted: a booking's notices, a message's, or an email verification code's. */
+type NoticeTable = 'notices' | 'message_notices' | 'cancellation_notices' | 'email_verification_notices';
 
 /** A notice the notification service has not accepted yet: its own id, the table that keeps it, and the JSON body it is sent with. */
 export interface Notice {
@@ -60,6 +60,15 @@ function messageNotice(id: string, accountId: string, conversationId: string): N
 /** The notice of a booking the platform cancelled: its traveller is told. */
 function cancellationNotice(id: string, accountId: string, bookingId: string): Notice {
   return { id, table: 'cancellation_notices', body: { id, kind: 'booking-cancelled', accountId, bookingId } };
+}
+
+/** The notice of an email verification code: the account is sent its email and the code to give back (request 76). */
+function emailVerificationNotice(id: string, accountId: string, email: string, code: string): Notice {
+  return {
+    id,
+    table: 'email_verification_notices',
+    body: { id, kind: 'email-verification', accountId, email, code },
+  };
 }
 
 /**
@@ -121,6 +130,29 @@ export class Notices {
   }
 
   /**
+   * Records the notice carrying an email verification code (request 76), to `email` of `accountId`. Call it inside the transaction
+   * that stores the code. Returns the notice to `deliver` once that transaction has committed, or `undefined` when no service is
+   * configured: nothing is sent then, and nothing is kept. It is not turned off by any preference: a security notice is always sent.
+   */
+  async recordEmailVerification(
+    accountId: string,
+    email: string,
+    code: string,
+    at: string,
+  ): Promise<Notice | undefined> {
+    if (this.url === undefined) {
+      return undefined;
+    }
+    const notice = emailVerificationNotice(randomUUID(), accountId, email, code);
+    await this.database
+      .prepare(
+        'INSERT INTO email_verification_notices (id, account_id, email, code, created_at) VALUES (?, ?, ?, ?, ?)',
+      )
+      .run(notice.id, accountId, email, code, at);
+    return notice;
+  }
+
+  /**
    * Records the notice of a new message sent at `at` in `conversationId`, to `accountId`. Call it inside the transaction that
    * writes the message, after the message's lock is taken, so the window is read as it stands. Returns the notice to `deliver`
    * once that transaction has committed; `undefined` when no service is configured, when the account has turned message notices off,
@@ -177,6 +209,14 @@ export class Notices {
       .all()) as unknown as { id: string; account_id: string; conversation_id: string }[];
     for (const row of messages) {
       await this.start(messageNotice(row.id, row.account_id, row.conversation_id));
+    }
+    const verifications = (await this.database
+      .prepare(
+        'SELECT id, account_id, email, code FROM email_verification_notices WHERE accepted_at IS NULL ORDER BY created_at, id',
+      )
+      .all()) as unknown as { id: string; account_id: string; email: string; code: string }[];
+    for (const row of verifications) {
+      await this.start(emailVerificationNotice(row.id, row.account_id, row.email, row.code));
     }
   }
 

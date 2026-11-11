@@ -4,6 +4,8 @@ import { Accounts } from './accounts/accounts';
 import { AccountClosings } from './accounts/closing';
 import { AccountSuspensions } from './accounts/suspension';
 import { suspensionRoutes } from './accounts/suspension-routes';
+import { checkEmailCodeTtl, DEFAULT_EMAIL_CODE_TTL_SECONDS, EmailVerifications } from './accounts/email-verification';
+import { emailRoutes } from './accounts/email-routes';
 import { accountRoutes } from './accounts/routes';
 import { bookingRoutes } from './bookings/routes';
 import { Bookings, checkBookingRequestTtl, DEFAULT_BOOKING_REQUEST_TTL_SECONDS } from './bookings/bookings';
@@ -97,7 +99,9 @@ export interface Application {
  * given (`NOTIFY_URL` by default), every new booking sends its host a notice to that address until it is accepted, and every
  * new message sends the other side of its conversation a notice, at most once per conversation per `messageNoticeWindowSeconds`
  * (`MESSAGE_NOTICE_WINDOW_SECONDS` by default, 900). An account may turn off its notices of a booking or of a message; a notice of
- * a kind turned off is not made at all. A hold keeps its nights for `holdTtlSeconds` (`HOLD_TTL_SECONDS` by
+ * a kind turned off is not made at all. An account asks for a six-digit email verification code, which is sent to its address
+ * as a notice; the code is valid for `emailCodeTtlSeconds` (`EMAIL_CODE_TTL_SECONDS` by default, 900). Without a `notifyUrl`
+ * nothing is sent. A hold keeps its nights for `holdTtlSeconds` (`HOLD_TTL_SECONDS` by
  * default, 900) unless it is released or used first.
  * The payment provider is at `paymentProviderUrl` (`PAYMENT_PROVIDER_URL`), called with `paymentProviderKey` (`PAYMENT_PROVIDER_KEY`,
  * required with the URL). Its webhooks are checked with `paymentWebhookSecret` (`PAYMENT_WEBHOOK_SECRET`). Without a URL the
@@ -127,6 +131,7 @@ export async function createApplication({
   messageNoticeWindowSeconds = Number(
     process.env.MESSAGE_NOTICE_WINDOW_SECONDS || DEFAULT_MESSAGE_NOTICE_WINDOW_SECONDS,
   ),
+  emailCodeTtlSeconds = Number(process.env.EMAIL_CODE_TTL_SECONDS || DEFAULT_EMAIL_CODE_TTL_SECONDS),
   paymentProviderUrl = process.env.PAYMENT_PROVIDER_URL || undefined,
   paymentProviderKey = process.env.PAYMENT_PROVIDER_KEY || undefined,
   paymentWebhookSecret = process.env.PAYMENT_WEBHOOK_SECRET || undefined,
@@ -144,6 +149,7 @@ export async function createApplication({
   holdTtlSeconds?: number;
   notifyUrl?: string;
   messageNoticeWindowSeconds?: number;
+  emailCodeTtlSeconds?: number;
   paymentProviderUrl?: string;
   paymentProviderKey?: string;
   paymentWebhookSecret?: string;
@@ -170,6 +176,7 @@ export async function createApplication({
     checkNotifyUrl(notifyUrl);
   }
   checkMessageNoticeWindow(messageNoticeWindowSeconds);
+  checkEmailCodeTtl(emailCodeTtlSeconds);
   if (paymentProviderUrl !== undefined) {
     checkPaymentProviderUrl(paymentProviderUrl);
     if (paymentProviderKey === undefined) {
@@ -186,6 +193,7 @@ export async function createApplication({
   const quotes = new Quotes(database, listings, quoteTtlSeconds);
   const notices = new Notices(database, notifyUrl, messageNoticeWindowSeconds);
   const noticePreferences = new NoticePreferenceStore(database);
+  const verifications = new EmailVerifications(database, notices, emailCodeTtlSeconds);
   const suspensions = new AccountSuspensions(database, notices);
   const bookings = new Bookings(database, listings, quotes, notices, bookingRequestTtlSeconds, paymentTtlSeconds);
   const promotionCodes = new PromotionCodes(database, listings);
@@ -244,6 +252,7 @@ export async function createApplication({
   await server.register(
     async routes => {
       await routes.register(accountRoutes, { accounts, closings });
+      await routes.register(emailRoutes, { accounts, verifications, notices });
       await routes.register(suspensionRoutes, {
         accounts,
         administrators,

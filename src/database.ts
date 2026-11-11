@@ -822,4 +822,24 @@ const SCHEMA = `
     seq BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
   );
   CREATE INDEX IF NOT EXISTS support_messages_by_ticket ON support_messages (ticket_id, seq);
+
+  -- When an account's email was verified (request 76). Null until a right code is given, and again after the email changes.
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS email_verified_at TEXT;
+  -- The code an account was last sent to verify its email (request 76): one per account, replaced when another is asked for.
+  -- It is spent when wrong reaches five, and gone once the right code verifies the email or the email changes.
+  CREATE TABLE IF NOT EXISTS email_codes (
+    account_id TEXT PRIMARY KEY REFERENCES accounts(id),
+    code TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    wrong INTEGER NOT NULL DEFAULT 0
+  );
+  -- The notice carrying a verification code, written with the code. It is kept until the notification service accepts it.
+  CREATE TABLE IF NOT EXISTS email_verification_notices (
+    id TEXT PRIMARY KEY,
+    account_id TEXT NOT NULL REFERENCES accounts(id),
+    email TEXT NOT NULL,
+    code TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    accepted_at TEXT
+  );
 `;

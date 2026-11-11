@@ -11,6 +11,8 @@ export interface Account {
   id: string;
   email: string;
   roles: Role[];
+  /** Whether the account's email is verified (request 76). */
+  emailVerified: boolean;
 }
 
 export interface NewAccount {
@@ -25,12 +27,18 @@ export const UNIQUE_VIOLATION = '23505';
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LENGTH = 8;
 
-/** Checks what a sign-up may carry. Returns the email trimmed, with roles without duplicates. */
-export function checkNewAccount({ email, password, roles }: NewAccount): { email: string; roles: Role[] } {
+/** Checks an email address: it must look like one. Returns it trimmed. */
+export function checkEmail(email: string): string {
   const trimmed = email.trim();
   if (!EMAIL_PATTERN.test(trimmed)) {
     throw new Refusal(422, 'the email is not a valid email address');
   }
+  return trimmed;
+}
+
+/** Checks what a sign-up may carry. Returns the email trimmed, with roles without duplicates. */
+export function checkNewAccount({ email, password, roles }: NewAccount): { email: string; roles: Role[] } {
+  const trimmed = checkEmail(email);
   if (password.length < MIN_PASSWORD_LENGTH) {
     throw new Refusal(422, `the password has at least ${MIN_PASSWORD_LENGTH} characters`);
   }
@@ -105,14 +113,20 @@ export class Accounts {
   async accountForToken(token: string): Promise<Account | undefined> {
     const row = (await this.database
       .prepare(
-        `SELECT accounts.id, accounts.email, accounts.roles
+        `SELECT accounts.id, accounts.email, accounts.roles, accounts.email_verified_at
            FROM sessions JOIN accounts ON accounts.id = sessions.account_id
           WHERE sessions.token_hash = ? AND accounts.closed_at IS NULL AND accounts.suspended_at IS NULL`,
       )
-      .get(tokenHash(token))) as { id: string; email: string; roles: string } | undefined;
+      .get(tokenHash(token))) as
+      { id: string; email: string; roles: string; email_verified_at: string | null } | undefined;
     if (!row) {
       return undefined;
     }
-    return { id: row.id, email: row.email, roles: JSON.parse(row.roles) as Role[] };
+    return {
+      id: row.id,
+      email: row.email,
+      roles: JSON.parse(row.roles) as Role[],
+      emailVerified: row.email_verified_at !== null,
+    };
   }
 }
