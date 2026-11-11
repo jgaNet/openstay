@@ -874,4 +874,22 @@ const SCHEMA = `
   );
   -- The registration number of a listing, as its host or a manager gave it; NULL until it is given.
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS registration_number TEXT;
+  -- A donation (request 80), given by an account in cents, kept once the provider answered its payment (provider_id, pay_url).
+  -- status is 'pending', 'paid' or 'failed'; fee and settled_at are set once it is paid. It is never a booking's payment.
+  CREATE TABLE IF NOT EXISTS donations (
+    id TEXT PRIMARY KEY,
+    account_id TEXT NOT NULL REFERENCES accounts(id),
+    booking_id TEXT REFERENCES bookings(id),
+    amount INTEGER NOT NULL,
+    is_public BOOLEAN NOT NULL,
+    name TEXT,
+    status TEXT NOT NULL,
+    provider_id TEXT NOT NULL UNIQUE,
+    pay_url TEXT NOT NULL,
+    fee INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    settled_at TEXT,
+    seq BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
+  );
+  CREATE INDEX IF NOT EXISTS donations_by_account ON donations (account_id, seq);
 `;

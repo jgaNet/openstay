@@ -85,6 +85,8 @@ import { Claims } from './claims/claims';
 import { claimRoutes } from './claims/routes';
 import { Support } from './support/support';
 import { supportRoutes } from './support/routes';
+import { Donations } from './donations/donations';
+import { donationRoutes } from './donations/routes';
 
 /** The running application: what the server entry point and the tests start and stop. */
 export interface Application {
@@ -128,6 +130,9 @@ export interface Application {
  * reconcile a day of the provider's transactions with OpenStay's own movements of it.
  * OpenStay's time is the machine's time moved by `clockOffsetDays` whole days (`CLOCK_OFFSET_DAYS` by default, 0): every date and
  * deadline reads it. The age of a provider's webhook signature keeps the machine's time.
+ * A donation (request 80) is a payment the provider is asked for with `donation:<id>` as its reference, given to the donor at the
+ * `payUrl` the provider gave. It is never a booking's money: no host is paid it, no statement lists it, and no receipt is made for it.
+ * Reconciliation counts its charge and fee.
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
@@ -225,6 +230,7 @@ export async function createApplication({
       ? undefined
       : new PaymentProvider(paymentProviderUrl, paymentProviderKey);
   const bookingPayments = new BookingPayments(database, bookings, provider, transferConfirmDays);
+  const donations = new Donations(database, bookings, provider);
   const transfers = new Transfers(database, bookings, bookingPayments);
   const refunds = new Refunds(database, provider);
   const payouts = new Payouts(database, provider);
@@ -342,9 +348,11 @@ export async function createApplication({
         replies,
         reports: reviewReports,
       });
+      await routes.register(donationRoutes, { accounts, donations });
       await routes.register(paymentWebhookRoutes, {
         payoutAccounts,
         bookingPayments,
+        donations,
         refunds,
         payouts,
         disputes,

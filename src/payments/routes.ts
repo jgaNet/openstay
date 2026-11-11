@@ -10,6 +10,7 @@ import type { Refunds } from './refunds';
 import type { Disputes, DisputeOutcome, ProviderDisputeEvent } from './disputes';
 import type { Payouts } from './payouts';
 import type { WebhookEvents } from './webhook-events';
+import type { Donations } from '../donations/donations';
 
 /**
  * The payout account routes. Only a signed-in host has one, and reads only their own. Opening it needs the payment provider:
@@ -53,13 +54,15 @@ export async function payoutAccountRoutes(
  * name the refund and its payment is refused (400) the same way, and a payout event whose data does not name the payout and its
  * booking reference is refused (400) likewise. A dispute event whose data does not name the dispute, its payment and its amount
  * (and, for a close, its outcome, `won` or `lost`) is refused (400) likewise. After an event is applied, `afterChange` is called, so the
- * background work that follows (a refund of a payment paid too late, say) runs without waiting for its next time.
+ * background work that follows (a refund of a payment paid too late, say) runs without waiting for its next time. A payment event
+ * about a donation (request 80) settles that donation, and no booking's payment: a donation's success makes no receipt.
  */
 export async function paymentWebhookRoutes(
   app: FastifyInstance,
   {
     payoutAccounts,
     bookingPayments,
+    donations,
     refunds,
     payouts,
     disputes,
@@ -69,6 +72,7 @@ export async function paymentWebhookRoutes(
   }: {
     payoutAccounts: PayoutAccounts;
     bookingPayments: BookingPayments;
+    donations: Donations;
     refunds: Refunds;
     payouts: Payouts;
     disputes: Disputes;
@@ -90,7 +94,7 @@ export async function paymentWebhookRoutes(
     const body = typeof request.body === 'string' ? request.body : '';
     checkSignature(body, request.headers['provider-signature'] as string | undefined, webhookSecret, new Date());
     const event = eventOf(body);
-    const apply = changeOf(event, { payoutAccounts, bookingPayments, refunds, payouts, disputes });
+    const apply = changeOf(event, { payoutAccounts, bookingPayments, donations, refunds, payouts, disputes });
     await webhookEvents.receive(event, apply);
     afterChange();
     return reply.code(200).send({ received: true });
@@ -106,12 +110,14 @@ function changeOf(
   {
     payoutAccounts,
     bookingPayments,
+    donations,
     refunds,
     payouts,
     disputes,
   }: {
     payoutAccounts: PayoutAccounts;
     bookingPayments: BookingPayments;
+    donations: Donations;
     refunds: Refunds;
     payouts: Payouts;
     disputes: Disputes;
@@ -138,14 +144,20 @@ function changeOf(
     if (paid === undefined) {
       throw new Refusal(400, 'the payment does not name its id and its fee');
     }
-    return () => bookingPayments.applySucceeded(paid.id, paid.fee, settledAt);
+    return async () => {
+      await bookingPayments.applySucceeded(paid.id, paid.fee, settledAt);
+      await donations.applySucceeded(paid.id, paid.fee, settledAt);
+    };
   }
   if (event.type === 'payment.failed') {
     const id = idOf(event.data);
     if (id === undefined) {
       throw new Refusal(400, 'the payment does not name its id');
     }
-    return () => bookingPayments.applyFailed(id);
+    return async () => {
+      await bookingPayments.applyFailed(id);
+      await donations.applyFailed(id);
+    };
   }
   if (event.type === 'refund.succeeded' || event.type === 'refund.failed') {
     const report = refundOf(event.data);
