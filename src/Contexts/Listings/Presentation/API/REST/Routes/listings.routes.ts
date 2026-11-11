@@ -20,6 +20,8 @@ import {
   GetListingResSchema,
   ReinstateListingBodySchema,
   ReinstateListingResSchema,
+  VerifyListingBodySchema,
+  VerifyListingResSchema,
   GetMyListingsResSchema,
 } from '@Contexts/Listings/Presentation/API/REST/Routes/listings.routes.schema';
 
@@ -112,6 +114,18 @@ export const listingRoutes = function (
       },
     },
     controller.reinstate.bind(controller),
+  );
+
+  fastify.post(
+    '/admin/listings/:id/verify',
+    {
+      schema: {
+        tags: ['listings'],
+        body: VerifyListingBodySchema,
+        response: VerifyListingResSchema,
+      },
+    },
+    controller.verify.bind(controller),
   );
 
   fastify.post(

@@ -56,5 +56,7 @@ function toTerms(listing: ListingView): ListingTerms {
       checkInDays: [...listing.arrivalDays.checkInDays],
       checkOutDays: [...listing.arrivalDays.checkOutDays],
     },
+    verified: listing.verified,
+    verifiedAt: listing.verifiedAt,
   };
 }

@@ -34,6 +34,10 @@ export interface ListingTerms {
   bookingWindow: { minNoticeDays: number; maxAdvanceDays: number };
   /** The weekdays a stay may start on and may end on, each a list of `monday` … `sunday`: a quote and a search refuse the rest. */
   arrivalDays: { checkInDays: string[]; checkOutDays: string[] };
+  /** Whether an administrator verified the listing, and it has not changed its address since: a search shows it, and nothing else follows (feature 70). */
+  verified: boolean;
+  /** When the listing was verified, ISO 8601; `null` while it is not verified. */
+  verifiedAt: string | null;
 }
 
 /**

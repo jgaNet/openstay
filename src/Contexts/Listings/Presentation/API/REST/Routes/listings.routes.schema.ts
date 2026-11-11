@@ -188,6 +188,8 @@ const ListingProperties = {
   bookingWindow: BookingWindowSchema,
   arrivalDays: ArrivalDaysSchema,
   organisationId: { type: ['string', 'null'] },
+  verified: { type: 'boolean' },
+  verifiedAt: { type: ['string', 'null'] },
 } as const;
 
 const ListingSchema = {
@@ -214,6 +216,24 @@ export const ReinstateListingResSchema = {
     type: 'object',
     required: ['id', 'status'],
     properties: { id: { type: 'string' }, status: { type: 'string', enum: ['published'] } },
+  },
+  403: RefusedSchema,
+  404: RefusedSchema,
+} as const;
+
+/** The shape only: a note is text. Its length, 1 to 500 characters, is the listing's to refuse (API-BODY-SHAPE). */
+export const VerifyListingBodySchema = {
+  type: 'object',
+  required: ['note'],
+  properties: { note: { type: 'string' } },
+} as const;
+
+/** The verified listing, `{ id, verifiedAt }` once it is verified; a refusal named by its rule otherwise (feature 70). */
+export const VerifyListingResSchema = {
+  200: {
+    type: 'object',
+    required: ['id', 'verifiedAt'],
+    properties: { id: { type: 'string' }, verifiedAt: { type: 'string' } },
   },
   403: RefusedSchema,
   404: RefusedSchema,

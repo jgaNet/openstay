@@ -39,6 +39,8 @@ const ListingSchema = {
     'cleaningFee',
     'cancellationPolicy',
     'status',
+    'verified',
+    'verifiedAt',
   ],
   properties: {
     id: { type: 'string' },
@@ -50,6 +52,8 @@ const ListingSchema = {
     cleaningFee: { type: 'number' },
     cancellationPolicy: { type: 'string', enum: ['flexible', 'moderate', 'strict'] },
     status: { type: 'string', enum: ['draft', 'published', 'suspended', 'archived'] },
+    verified: { type: 'boolean' },
+    verifiedAt: { type: ['string', 'null'] },
     rating: {
       type: ['object', 'null'],
       required: ['cleanliness', 'accuracy', 'communication', 'overall', 'count'],

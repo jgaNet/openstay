@@ -607,11 +607,11 @@ relationships:
     downstream: Backoffice
     patterns: [published-language, anti-corruption-layer]
     mechanism: integration-event
-    planned: true
     why: >-
-      Reinstating a listing suspended by moderation is an administrator's decision that its host will ask about. Listings says it as
-      AdministratorDecided (listing-reinstated), in its own words; Backoffice writes one audit entry for it, once (ADR 70). Carried by the
-      integration event AdministratorDecided (SharedKernel), read by Backoffice through an anti-corruption handler.
+      Reinstating a listing suspended by moderation, and verifying a listing (that it is where it says it is), are administrators'
+      decisions that the host or the traveller will ask about. Listings says each one as AdministratorDecided (listing-reinstated,
+      listing-verified), in its own words; Backoffice writes one audit entry for it, once (ADR 70, ADR 73). Carried by the integration
+      event AdministratorDecided (SharedKernel), read by Backoffice through an anti-corruption handler.
   - upstream: Accounts
     downstream: Backoffice
     patterns: [customer-supplier, anti-corruption-layer]

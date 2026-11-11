@@ -55,3 +55,14 @@ export class ListingReinstatedEvent extends DomainEvent<{
   adminId: string;
   at: string;
 }> {}
+
+/**
+ * An administrator verified a listing: it is where it says it is, as the note says it was checked, and the administrator who
+ * did it and when (the audit log, feature 67). `at` is an ISO 8601 instant. A change of address undoes it, and writes no entry.
+ */
+export class ListingVerifiedEvent extends DomainEvent<{
+  listingId: string;
+  note: string;
+  adminId: string;
+  at: string;
+}> {}

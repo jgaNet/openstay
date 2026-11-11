@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: listing-verification
 intent: An administrator verifies a listing; a change of its address undoes it.
-done: false
+done: true
 hotSpots:
 - question: Lost on a change of address?
   decision: Listings' own rule, in the behaviours that change the city or the location; losing it is no decision and writes

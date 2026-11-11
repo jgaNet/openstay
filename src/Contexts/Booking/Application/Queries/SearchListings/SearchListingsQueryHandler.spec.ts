@@ -57,6 +57,8 @@ function listing(id: string, overrides: Partial<ListingTerms> = {}): ListingTerm
       checkOutDays: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'],
     },
     bookingMode: 'instant',
+    verified: false,
+    verifiedAt: null,
     ...overrides,
   };
 }

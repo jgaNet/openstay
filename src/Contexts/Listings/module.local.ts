@@ -50,11 +50,14 @@ import { AccountClosedIntegrationEventHandler } from '@Contexts/Listings/Applica
 import { AccountClosedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
 import { ReportUpheldIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ModerationIntegrationEvents';
 import { ReinstateListingCommandEvent } from '@Contexts/Listings/Application/Commands/ReinstateListing/ReinstateListingCommandEvent';
+import { VerifyListingCommandEvent } from '@Contexts/Listings/Application/Commands/VerifyListing/VerifyListingCommandEvent';
+import { VerifyListingCommandHandler } from '@Contexts/Listings/Application/Commands/VerifyListing/VerifyListingCommandHandler';
+import { ListingVerifiedHandler } from '@Contexts/Listings/Application/Events/ListingVerifiedHandler';
 import { ReinstateListingCommandHandler } from '@Contexts/Listings/Application/Commands/ReinstateListing/ReinstateListingCommandHandler';
 import { ReportUpheldIntegrationEventHandler } from '@Contexts/Listings/Application/Events/ReportUpheldIntegrationEventHandler';
 import { IAdministrators } from '@Contexts/Listings/Application/Ports/IAdministrators';
 import { ListingReinstatedHandler } from '@Contexts/Listings/Application/Events/ListingReinstatedHandler';
-import { ListingReinstatedEvent } from '@Contexts/Listings/Domain/Listing/ListingEvents';
+import { ListingReinstatedEvent, ListingVerifiedEvent } from '@Contexts/Listings/Domain/Listing/ListingEvents';
 
 /**
  * The Listings context, wired to the database the application keeps its state in. `hosts` answers whether
@@ -109,6 +112,7 @@ export function listingsWiring(
         event: ReinstateListingCommandEvent,
         handlers: [new ReinstateListingCommandHandler(listings, administrators)],
       },
+      { event: VerifyListingCommandEvent, handlers: [new VerifyListingCommandHandler(listings, administrators)] },
     ],
     queries: [
       new GetListingQueryHandler(listingQueries, collaborators, pricing, ratings, clock),
@@ -125,7 +129,10 @@ export function listingsWiring(
         handlers: [new ReportUpheldIntegrationEventHandler(listings)],
       },
     ],
-    domainEvents: [{ event: ListingReinstatedEvent, handlers: [new ListingReinstatedHandler()] }],
+    domainEvents: [
+      { event: ListingReinstatedEvent, handlers: [new ListingReinstatedHandler()] },
+      { event: ListingVerifiedEvent, handlers: [new ListingVerifiedHandler()] },
+    ],
   });
   return { module, listingQueries };
 }

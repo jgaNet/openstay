@@ -349,3 +349,22 @@ export class InvalidReinstatementNote extends Exception {
     });
   }
 }
+
+/** A verified listing is not verified again: its verification stands until its address changes. */
+export class ListingAlreadyVerified extends Exception {
+  constructor() {
+    super({ service: 'Listings', type: 'ListingAlreadyVerified', message: 'The listing is verified already' });
+  }
+}
+
+/** The note that verifies a listing is 1 to 500 characters. */
+export class InvalidVerificationNote extends Exception {
+  constructor(length: number | null) {
+    super({
+      service: 'Listings',
+      type: 'InvalidVerificationNote',
+      message: 'A note is 1 to 500 characters',
+      context: { length },
+    });
+  }
+}

@@ -5,6 +5,7 @@ import { ArrivalDays } from './ArrivalDays';
 import { ListingDescription } from './ListingDescription';
 import {
   ListingAlreadyInOrganisation,
+  ListingAlreadyVerified,
   ListingIsArchived,
   ListingIsSuspendedByModeration,
   ListingNotSuspendedByModeration,
@@ -13,6 +14,7 @@ import {
   NotYourListing,
 } from './ListingExceptions';
 import { ReinstatementNote } from './ReinstatementNote';
+import { VerificationNote } from './VerificationNote';
 import { SuspendedBy } from './SuspendedBy';
 import { Amenities } from './Amenities';
 import { BookingMode } from './BookingMode';
@@ -32,6 +34,7 @@ import {
   ArrivalDaysSetEvent,
   BookingWindowSetEvent,
   ListingReinstatedEvent,
+  ListingVerifiedEvent,
   ListingSuspendedByModerationEvent,
   ListingSuspendedEvent,
   StayLimitsSetEvent,
@@ -80,6 +83,8 @@ export interface ListingSnapshot {
   arrivalDays: { checkInDays: string[]; checkOutDays: string[] };
   /** The organisation the listing belongs to, or `null` while it belongs to none: a listing belongs to one at most. */
   organisationId: string | null;
+  /** When an administrator verified the listing, ISO 8601; `null` until one does, and again after a change of its address. */
+  verifiedAt: string | null;
   /** As stored: validated by `fromSnapshot`, never trusted. */
   version: number;
 }
@@ -104,6 +109,7 @@ export class Listing extends AggregateRoot {
   #bookingWindow: BookingWindow;
   #arrivalDays: ArrivalDays;
   #organisationId: Id | null;
+  #verifiedAt: Date | null;
 
   private constructor(
     id: Id,
@@ -121,9 +127,11 @@ export class Listing extends AggregateRoot {
     bookingWindow: BookingWindow,
     arrivalDays: ArrivalDays,
     organisationId: Id | null,
+    verifiedAt: Date | null,
     version: number,
   ) {
     super(id, version);
+    this.#verifiedAt = verifiedAt;
     this.#organisationId = organisationId;
     this.#bookingWindow = bookingWindow;
     this.#arrivalDays = arrivalDays;
@@ -157,6 +165,7 @@ export class Listing extends AggregateRoot {
       null,
       BookingWindow.unset(),
       ArrivalDays.unset(),
+      null,
       null,
       0,
     );
@@ -228,6 +237,7 @@ export class Listing extends AggregateRoot {
       bookingWindow.data,
       arrivalDays.data,
       snapshot.organisationId ? new Id(snapshot.organisationId) : null,
+      snapshot.verifiedAt ? new Date(snapshot.verifiedAt) : null,
       snapshot.version,
     );
   }
@@ -289,23 +299,36 @@ export class Listing extends AggregateRoot {
     return this.#arrivalDays;
   }
 
-  /** The host places the listing on the map, or moves it, at any time until the listing is archived. */
+  /** When an administrator verified the listing; `null` while it is not verified. */
+  get verifiedAt(): Date | null {
+    return this.#verifiedAt;
+  }
+
+  /**
+   * The host places the listing on the map, or moves it, at any time until the listing is archived. A place that is not the one
+   * the listing had undoes its verification: an administrator verifies it again, and no entry is written for the loss.
+   */
   locate(by: ListingCaller, location: Location): IResult<undefined> {
     const owned = this.ownedBy(by);
     if (owned.isFailure()) return owned;
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
 
+    if (!this.#location?.equals(location)) this.#verifiedAt = null;
     this.#location = location;
     this.record(ListingLocatedEvent.set({ listingId: this._id.value }));
     return Result.ok();
   }
 
-  /** The host replaces the description, at any time until the listing is archived. */
+  /**
+   * The host replaces the description, at any time until the listing is archived. A changed city undoes its verification: the
+   * place is no longer the one an administrator checked. The same city, or any other change, keeps it.
+   */
   describe(by: ListingCaller, description: ListingDescription): IResult<undefined> {
     const owned = this.ownedBy(by);
     if (owned.isFailure()) return owned;
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
 
+    if (description.value.city !== this.#description.value.city) this.#verifiedAt = null;
     this.#description = description;
     this.record(ListingDescribedEvent.set({ listingId: this._id.value }));
     return Result.ok();
@@ -468,6 +491,26 @@ export class Listing extends AggregateRoot {
     return Result.ok();
   }
 
+  /**
+   * An administrator verifies a listing that is not archived, with the note of what was checked. A listing already verified is
+   * not verified again. The administrator, the note and the time of the decision are recorded with the fact, for the audit log (feature 67).
+   */
+  verify(note: VerificationNote, by: Id, at: Date = new Date()): IResult<undefined> {
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+    if (this.#verifiedAt) return Result.fail(new ListingAlreadyVerified());
+
+    this.#verifiedAt = at;
+    this.record(
+      ListingVerifiedEvent.set({
+        listingId: this._id.value,
+        note: note.value,
+        adminId: by.value,
+        at: at.toISOString(),
+      }),
+    );
+    return Result.ok();
+  }
+
   /** The host moves the listing into an organisation, once: a listing belongs to one organisation at most, and an archived one changes no more. */
   moveToOrganisation(by: Id, organisationId: Id): IResult<undefined> {
     const owned = this.hostOnly(by);
@@ -524,6 +567,7 @@ export class Listing extends AggregateRoot {
         checkOutDays: this.#arrivalDays.checkOutDays,
       },
       organisationId: this.#organisationId?.value ?? null,
+      verifiedAt: this.#verifiedAt?.toISOString() ?? null,
       version: this.version,
     };
   }

@@ -18,6 +18,7 @@ import { SetBookingWindowCommandEvent } from '@Contexts/Listings/Application/Com
 import { SetArrivalDaysCommandEvent } from '@Contexts/Listings/Application/Commands/SetArrivalDays/SetArrivalDaysCommandEvent';
 import { SuspendListingCommandEvent } from '@Contexts/Listings/Application/Commands/SuspendListing/SuspendListingCommandEvent';
 import { ReinstateListingCommandEvent } from '@Contexts/Listings/Application/Commands/ReinstateListing/ReinstateListingCommandEvent';
+import { VerifyListingCommandEvent } from '@Contexts/Listings/Application/Commands/VerifyListing/VerifyListingCommandEvent';
 import { MoveListingToOrganisationCommandEvent } from '@Contexts/Listings/Application/Commands/MoveListingToOrganisation/MoveListingToOrganisationCommandEvent';
 import { GetListingQueryHandler } from '@Contexts/Listings/Application/Queries/GetListing/GetListingQueryHandler';
 import { GetMyListingsQueryHandler } from '@Contexts/Listings/Application/Queries/GetMyListings/GetMyListingsQueryHandler';
@@ -124,6 +125,11 @@ export class FastifyListingController {
   /** Reinstates a listing an upheld report suspended: `{ id, status }` once it is done, a refusal named by its rule otherwise. */
   async reinstate(req: FastifyRequest<{ Params: { id: string }; Body: { note: string } }>, reply: FastifyReply) {
     return reply.awaitCommand(ReinstateListingCommandEvent.set({ listingId: req.params.id, note: req.body.note }));
+  }
+
+  /** Verifies a listing an administrator checked: `{ id, verifiedAt }` once it is done, a refusal named by its rule otherwise (feature 70). */
+  async verify(req: FastifyRequest<{ Params: { id: string }; Body: { note: string } }>, reply: FastifyReply) {
+    return reply.awaitCommand(VerifyListingCommandEvent.set({ listingId: req.params.id, note: req.body.note }));
   }
 
   async archive(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {

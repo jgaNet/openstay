@@ -33,6 +33,10 @@ export interface ListingView {
   arrivalDays: { checkInDays: string[]; checkOutDays: string[] };
   /** The organisation the listing belongs to, or `null` while it belongs to none. */
   organisationId: string | null;
+  /** Whether an administrator verified the listing, and it has not changed its address since; `false` until one does. */
+  verified: boolean;
+  /** When the listing was verified, ISO 8601; `null` while it is not verified. */
+  verifiedAt: string | null;
 }
 
 /** The house rules as a screen reads them: what is allowed, and the times of arrival and departure, as HH:MM. */

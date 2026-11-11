@@ -122,9 +122,18 @@ describe('GET /listings', () => {
         'rating',
         'status',
         'title',
+        'verified',
+        'verifiedAt',
       ].sort(),
     );
-    expect(found[0]).toMatchObject({ city: 'Lisbon', status: 'published', nightlyPrice: 9000, rating: null });
+    expect(found[0]).toMatchObject({
+      city: 'Lisbon',
+      status: 'published',
+      nightlyPrice: 9000,
+      rating: null,
+      verified: false,
+      verifiedAt: null,
+    });
   });
 
   it('keeps the listings that take the guests, one guest when none is given', async () => {

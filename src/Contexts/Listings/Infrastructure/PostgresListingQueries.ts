@@ -36,6 +36,7 @@ type Row = {
   check_in_days_json: string;
   check_out_days_json: string;
   organisation_id: string | null;
+  verified_at: string | null;
 };
 
 /** The listings' read models, read from the table the aggregates are saved to. Created by PostgresListings. */
@@ -126,6 +127,8 @@ function toView(row: Row): ListingView {
       checkOutDays: JSON.parse(row.check_out_days_json) as string[],
     },
     organisationId: row.organisation_id,
+    verified: row.verified_at !== null,
+    verifiedAt: row.verified_at,
   };
 }
 
