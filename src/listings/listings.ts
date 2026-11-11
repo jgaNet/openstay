@@ -110,7 +110,14 @@ export interface Listing extends Description, StayLimits {
   arrivalDays: ArrivalDays;
   /** The organisation the listing belongs to, or `null` when it belongs to none. */
   organisationId: string | null;
+  /** Whether an administrator has verified the listing's address (request 70). A change of city or location undoes it. */
+  verified: boolean;
+  /** When the listing was verified, as an ISO 8601 time; `null` while it is not verified. */
+  verifiedAt: string | null;
 }
+
+/** What a listing reads as once its address has changed, and until an administrator verifies it again. */
+const NOT_VERIFIED = { verified: false, verifiedAt: null } as const;
 
 const MAX_TITLE_LENGTH = 100;
 const MIN_CAPACITY = 1;
@@ -199,6 +206,7 @@ interface Row {
   check_in_days: string;
   check_out_days: string;
   organisation_id: string | null;
+  verified_at: string | null;
 }
 
 function toListing(row: Row): Listing {
@@ -236,6 +244,8 @@ function toListing(row: Row): Listing {
       checkOutDays: JSON.parse(row.check_out_days) as Day[],
     },
     organisationId: row.organisation_id,
+    verified: row.verified_at !== null,
+    verifiedAt: row.verified_at,
   };
 }
 
@@ -314,9 +324,12 @@ export class Listings {
   async update(id: string, hostId: string, input: DescriptionInput): Promise<Listing> {
     const listing = await this.changeable(id, hostId);
     const description = checkDescription(input);
+    // A new city is a new address: a verification of the old one no longer holds. The same city, in any case, is the same place.
+    const cityChanged = cityKey(description.city) !== cityKey(listing.city);
     await this.database
       .prepare(
-        `UPDATE listings SET title = ?, city = ?, city_key = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ?
+        `UPDATE listings SET title = ?, city = ?, city_key = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ?,
+            verified_at = CASE WHEN CAST(? AS BOOLEAN) THEN NULL ELSE verified_at END
           WHERE id = ?`,
       )
       .run(
@@ -327,9 +340,10 @@ export class Listings {
         description.nightlyPrice,
         description.cleaningFee,
         description.cancellationPolicy,
+        cityChanged,
         id,
       );
-    return { ...listing, ...description };
+    return cityChanged ? { ...listing, ...description, ...NOT_VERIFIED } : { ...listing, ...description };
   }
 
   /**
@@ -643,14 +657,23 @@ export class Listings {
     return { ...listing, houseRules };
   }
 
-  /** Places a listing its host owns: the latitude and longitude it is given, in degrees. Refused (422) when out of range. */
+  /**
+   * Places a listing its host owns: the latitude and longitude it is given, in degrees. Refused (422) when out of range. A place
+   * other than the one it had undoes a verification of the listing; the same place keeps it.
+   */
   async setLocation(id: string, hostId: string, input: unknown): Promise<Listing> {
     const listing = await this.changeable(id, hostId);
     const location = checkLocation(input);
+    const moved =
+      listing.location?.latitude !== location.latitude || listing.location?.longitude !== location.longitude;
     await this.database
-      .prepare('UPDATE listings SET latitude = ?, longitude = ? WHERE id = ?')
-      .run(location.latitude, location.longitude, id);
-    return { ...listing, location };
+      .prepare(
+        `UPDATE listings SET latitude = ?, longitude = ?,
+            verified_at = CASE WHEN CAST(? AS BOOLEAN) THEN NULL ELSE verified_at END
+          WHERE id = ?`,
+      )
+      .run(location.latitude, location.longitude, moved, id);
+    return moved ? { ...listing, location, ...NOT_VERIFIED } : { ...listing, location };
   }
 
   /**

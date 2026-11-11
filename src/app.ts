@@ -21,6 +21,8 @@ import { HostTouristTax } from './hosts/tourist-tax';
 import { hostRoutes } from './hosts/routes';
 import { Listings } from './listings/listings';
 import { ListingReports } from './listings/listing-reports';
+import { Verification } from './listings/verification';
+import { verificationRoutes } from './listings/verification-routes';
 import { listingRoutes } from './listings/routes';
 import { organisationRoutes } from './organisations/routes';
 import { Organisations } from './organisations/organisations';
@@ -203,6 +205,7 @@ export async function createApplication({
   const upholding = new Upholding(database, moderation, listings);
   const audit = new AuditLog(database);
   const flags = new AccountFlags(database);
+  const verification = new Verification(database, listings);
   // The background work: lapses, then the refunds, then the payouts they leave due. A run that fails is logged, and the next run still happens.
   const jobs = new Jobs(
     async () => {
@@ -269,6 +272,7 @@ export async function createApplication({
         upholding,
         listings,
       });
+      await routes.register(verificationRoutes, { accounts, administrators, verification });
       await routes.register(auditRoutes, { accounts, administrators, audit });
       await routes.register(flagRoutes, { accounts, administrators, flags });
       await routes.register(receiptRoutes, { accounts, database });

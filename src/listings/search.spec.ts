@@ -136,6 +136,8 @@ describe('who may search, and what they find', () => {
         status: 'published',
         suspendedBy: null,
         rating: null,
+        verified: false,
+        verifiedAt: null,
       },
     ]);
   });

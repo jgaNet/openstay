@@ -31,6 +31,9 @@ const DEFAULT_RULES = {
   organisationId: null,
 };
 
+/** What a listing reads until an administrator verifies it: not verified, and no time of verification. */
+const NOT_VERIFIED = { verified: false, verifiedAt: null };
+
 interface Listing {
   id: string;
   hostId: string;
@@ -149,6 +152,7 @@ describe('creating a listing', () => {
       ...DEFAULT_RULES,
       ...DEFAULT_WINDOW,
       ...DEFAULT_ARRIVAL,
+      ...NOT_VERIFIED,
       rating: null,
       status: 'draft',
       suspendedBy: null,
@@ -279,6 +283,8 @@ describe('changing a listing', () => {
         ...DEFAULT_RULES,
         ...DEFAULT_WINDOW,
         ...DEFAULT_ARRIVAL,
+        ...NOT_VERIFIED,
+        ...NOT_VERIFIED,
         status,
         suspendedBy: status === 'suspended' ? 'host' : null,
       });
@@ -540,6 +546,7 @@ describe('what the application keeps', () => {
       ...DEFAULT_RULES,
       ...DEFAULT_WINDOW,
       ...DEFAULT_ARRIVAL,
+      ...NOT_VERIFIED,
       rating: null,
       status: 'suspended',
       suspendedBy: 'host',
