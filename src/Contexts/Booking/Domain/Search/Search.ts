@@ -14,6 +14,7 @@ import {
   SearchNeedsCityOrArea,
   SouthAboveNorth,
   UnknownFilterAmenity,
+  UnknownSort,
   WestEastOfEast,
 } from './SearchExceptions';
 import { DAY_MS, parseDay } from '@Contexts/Booking/Domain/Night';
@@ -48,8 +49,14 @@ export interface SearchArea {
 }
 
 /**
- * What a traveller asks for: a city, an area, or both, a stay if one is given, the guests (1 when none is given) and
- * the filters. The city is `null` when the search names none; the area is `null` when it names none.
+ * How a search orders the listings it finds: `default` is the order the port gives, and `rating` is the highest rating
+ * first, with the unrated last (ADR 64). Sorting only changes the order: it never finds other listings.
+ */
+export type SearchSort = 'default' | 'rating';
+
+/**
+ * What a traveller asks for: a city, an area, or both, a stay if one is given, the guests (1 when none is given), the
+ * filters and the order. The city is `null` when the search names none; the area is `null` when it names none.
  */
 export interface SearchDetails {
   city: string | null;
@@ -57,6 +64,7 @@ export interface SearchDetails {
   stay: Stay | null;
   guests: number;
   filters: SearchFilters;
+  sort: SearchSort;
 }
 
 const LATITUDE_MAX = 90;
@@ -82,6 +90,7 @@ export class Search extends ValueObject<SearchDetails> {
     maxPrice?: unknown;
     amenities?: unknown;
     pets?: unknown;
+    sort?: unknown;
   }): IResult<Search> {
     const city = parseCity(raw.city);
     if (city.isFailure()) return city;
@@ -99,6 +108,9 @@ export class Search extends ValueObject<SearchDetails> {
     const filters = parseFilters(raw);
     if (filters.isFailure()) return Result.fail(filters.error);
 
+    const sort = parseSort(raw.sort);
+    if (sort.isFailure()) return Result.fail(sort.error);
+
     return Result.ok(
       new Search({
         city: city.data,
@@ -106,6 +118,7 @@ export class Search extends ValueObject<SearchDetails> {
         stay: stay.data,
         guests: guests as number,
         filters: filters.data,
+        sort: sort.data,
       }),
     );
   }
@@ -119,6 +132,7 @@ export class Search extends ValueObject<SearchDetails> {
         ? a.stay === b.stay
         : a.stay.checkIn.getTime() === b.stay.checkIn.getTime() &&
           a.stay.checkOut.getTime() === b.stay.checkOut.getTime()) &&
+      a.sort === b.sort &&
       a.filters.maxPrice === b.filters.maxPrice &&
       a.filters.pets === b.filters.pets &&
       a.filters.amenities.length === b.filters.amenities.length &&
@@ -209,6 +223,13 @@ function parsePets(raw: unknown): IResult<boolean> {
   if (raw === undefined || raw === 'false') return Result.ok(false);
   if (raw === 'true') return Result.ok(true);
   return Result.fail(new InvalidPets(raw));
+}
+
+/** Not given, or `default`: the order the port gives. `rating`: the highest rating first. Any other value is refused. */
+function parseSort(raw: unknown): IResult<SearchSort> {
+  if (raw === undefined || raw === 'default') return Result.ok('default');
+  if (raw === 'rating') return Result.ok('rating');
+  return Result.fail(new UnknownSort(raw));
 }
 
 function parseStay(checkIn: unknown, checkOut: unknown): IResult<Stay | null> {

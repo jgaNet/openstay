@@ -143,3 +143,15 @@ export class InvalidPets extends Exception {
     });
   }
 }
+
+/** A search is sorted by `default` (or not sorted) or by `rating`: any other order is refused. */
+export class UnknownSort extends Exception {
+  constructor(sort: unknown) {
+    super({
+      service: 'Booking',
+      type: 'UnknownSort',
+      message: 'A search is sorted by default or by rating',
+      context: { sort },
+    });
+  }
+}

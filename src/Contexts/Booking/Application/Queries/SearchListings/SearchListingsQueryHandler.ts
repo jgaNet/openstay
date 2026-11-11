@@ -5,7 +5,7 @@ import { Clock, dayOf } from '@SharedKernel/Application/Clock';
 import { IListingCalendars } from '@Contexts/Booking/Application/Ports/IListingCalendars';
 import { IListingRatings, ListingRatingView } from '@Contexts/Booking/Application/Ports/IListingRatings';
 import { IListingTerms, ListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
-import { Search, Stay } from '@Contexts/Booking/Domain/Search/Search';
+import { Search, SearchSort, Stay } from '@Contexts/Booking/Domain/Search/Search';
 import { staysOnArrivalDays } from '@Contexts/Booking/Domain/Quote/ArrivalDays';
 import { stayWithinWindow } from '@Contexts/Booking/Domain/Quote/BookingWindow';
 import { nightOf } from '@Contexts/Booking/Domain/Night';
@@ -23,20 +23,27 @@ export type SearchListingsQuery = {
   maxPrice?: unknown;
   amenities?: unknown;
   pets?: unknown;
+  sort?: unknown;
 };
 
 /** A listing a search finds: what the listing is, and its rating as of the day of the search, `null` with no published review (ADR 61). */
 export type SearchedListing = ListingTerms & { rating: ListingRatingView | null };
 
+/** What a search answers: the listings it finds, in the order asked, and that order, which the answer states (ADR 64). */
+export interface SearchAnswer {
+  listings: SearchedListing[];
+  order: SearchSort;
+}
+
 /**
  * The published listings of a place (a city, an area of the map, or both) that take the guests, pass the filters, take a stay of this many nights, and can
- * give every night of the stay, in the order the port states. A search that makes no sense is a refusal. It keeps the
- * port's order: it never sorts. Each listing it finds carries its rating, which Reviews states (ADR 61).
+ * give every night of the stay, in the order the port states, or by rating when the search asks for it (ADR 64). A search that makes no
+ * sense is a refusal. Each listing it finds carries its rating, which Reviews states (ADR 61); sorting changes only the order.
  */
 export class SearchListingsQueryHandler extends QueryHandler<
   IListingTerms,
   SearchListingsQuery,
-  IResult<SearchedListing[]>
+  IResult<SearchAnswer>
 > {
   constructor(
     listings: IListingTerms,
@@ -47,11 +54,11 @@ export class SearchListingsQueryHandler extends QueryHandler<
     super(listings);
   }
 
-  async execute(query: SearchListingsQuery, _: ExecutionContext): Promise<IResult<SearchedListing[]>> {
+  async execute(query: SearchListingsQuery, _: ExecutionContext): Promise<IResult<SearchAnswer>> {
     const search = Search.create(query);
     if (search.isFailure()) return Result.fail(search.error);
 
-    const { city, area, guests, stay, filters } = search.data.value;
+    const { city, area, guests, stay, filters, sort } = search.data.value;
     const found = await this.queries.findPublished({ city, area }, guests, filters);
     const listings = stay ? await this.freeForStay(found, stay) : found;
 
@@ -59,7 +66,8 @@ export class SearchListingsQueryHandler extends QueryHandler<
       listings.map(listing => listing.id),
       dayOf(this.clock()),
     );
-    return Result.ok(listings.map(listing => ({ ...listing, rating: ratings.get(listing.id) ?? null })));
+    const rated = listings.map(listing => ({ ...listing, rating: ratings.get(listing.id) ?? null }));
+    return Result.ok({ listings: sort === 'rating' ? byRating(rated) : rated, order: sort });
   }
 
   /** The listings of the search that can give every night of the stay, in the order they came. */
@@ -73,4 +81,15 @@ export class SearchListingsQueryHandler extends QueryHandler<
     }
     return free;
   }
+}
+
+/**
+ * The highest rating first, by `overall`, and the unrated last. Listings with the same overall, and the unrated among themselves,
+ * keep the order they came in, as the sort is stable: the order a search gives without `sort` (ADR 64).
+ */
+function byRating(listings: SearchedListing[]): SearchedListing[] {
+  return [...listings].sort((a, b) => {
+    if (a.rating === null || b.rating === null) return a.rating === null ? (b.rating === null ? 0 : 1) : -1;
+    return b.rating.overall - a.rating.overall;
+  });
 }

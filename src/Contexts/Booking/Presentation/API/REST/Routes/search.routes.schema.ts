@@ -2,7 +2,7 @@
  * The search's query string is checked for its shape only: each parameter is text when it is given. Which
  * searches make sense (a city or an area or both, an area's four edges in range and in order, dates given in pairs,
  * a stay of a night, a number of guests of 1 or more, a highest price of 0 or more, amenities from the list, pets
- * true or false) is the domain's to refuse, as a 400 that names the rule.
+ * true or false, a sort of default or rating) is the domain's to refuse, as a 400 that names the rule.
  */
 export const SearchQuerySchema = {
   type: 'object',
@@ -18,6 +18,7 @@ export const SearchQuerySchema = {
     maxPrice: { type: 'string' },
     amenities: { type: 'string' },
     pets: { type: 'string' },
+    sort: { type: 'string' },
   },
 } as const;
 
@@ -64,6 +65,14 @@ const ListingSchema = {
 } as const;
 
 export const SearchListingsResSchema = {
-  200: { type: 'array', items: ListingSchema, description: 'The listings found, in the order the search states' },
+  200: {
+    type: 'array',
+    items: ListingSchema,
+    headers: {
+      type: 'object',
+      properties: { 'X-Order': { type: 'string', enum: ['rating', 'default'] } },
+    },
+    description: 'The listings found, in the order the search states, which the X-Order header names',
+  },
   400: { ...RefusedSchema, description: 'A search that makes no sense; the message names the rule it broke' },
 } as const;

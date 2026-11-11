@@ -252,3 +252,60 @@ describe('Reviews → Booking', () => {
     });
   });
 });
+
+describe('Booking → sort by rating', () => {
+  it('sorts a search by rating when asked, unrated last, and says which order it is in (ADR 64)', async () => {
+    await start(0);
+    const host = await account('ratings-sort-host-1@example.com', ['host']);
+    const traveller = await account('ratings-sort-traveller-1@example.com', ['traveller']);
+    const rated5 = await listing(host.token);
+    const rated3 = await listing(host.token);
+    const unrated = await listing(host.token);
+    const stay5 = await book(traveller.token, rated5, day(1), day(3));
+    const stay3 = await book(traveller.token, rated3, day(1), day(3));
+    await app.stop();
+
+    // On day +4 both stays are reviewed in full: the listing of 5 is rated 5, the one of 3 is rated 3, and the third has no review.
+    await start(4);
+    for (const [stay, rating] of [
+      [stay5, 5],
+      [stay3, 3],
+    ] as const) {
+      expect(
+        (
+          await command(
+            'POST',
+            `/bookings/${stay}/review`,
+            { cleanliness: rating, accuracy: rating, communication: rating, comment: COMMENT },
+            traveller.token,
+          )
+        ).status,
+      ).toBe('SUCCESS');
+      expect(
+        (await command('POST', `/bookings/${stay}/guest-review`, { rating: 5, comment: COMMENT }, host.token)).status,
+      ).toBe('SUCCESS');
+    }
+
+    const sorted = await request('GET', '/listings?city=Lisbon&sort=rating');
+    expect(sorted.status).toBe(200);
+    expect(sorted.headers.get('x-order')).toBe('rating');
+    const found = (await sorted.json()) as { id: string; rating: Rating }[];
+    // Every rated listing comes before every unrated one, and the rated ones are in descending order of overall: a rank that
+    // ascends along the answer means the order is the one asked.
+    const rank = (rating: Rating) => (rating === null ? 1000 : -rating.overall);
+    const ranks = found.map(each => rank(each.rating));
+    expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
+    expect(found.map(each => each.id).filter(id => [rated5, rated3, unrated].includes(id))).toEqual([
+      rated5,
+      rated3,
+      unrated,
+    ]);
+
+    const defaults = await request('GET', '/listings?city=Lisbon&sort=default');
+    expect(defaults.status).toBe(200);
+    expect(defaults.headers.get('x-order')).toBe('default');
+    expect((await request('GET', '/listings?city=Lisbon')).headers.get('x-order')).toBe('default');
+
+    expect((await request('GET', '/listings?city=Lisbon&sort=price')).status).toBe(400);
+  });
+});

@@ -86,7 +86,7 @@ describe('SearchListingsQueryHandler', () => {
     ).handle({ city: 'Lisbon' }, context);
     expect(result.isFailure()).toBe(false);
     if (result.isFailure()) return;
-    expect(result.data.map(each => each.id)).toEqual(['c', 'a', 'b']);
+    expect(result.data.listings.map(each => each.id)).toEqual(['c', 'a', 'b']);
   });
 
   it('keeps those whose calendar gives every night of the stay, in the same order', async () => {
@@ -97,7 +97,7 @@ describe('SearchListingsQueryHandler', () => {
       context,
     );
     if (result.isFailure()) throw new Error('expected a result');
-    expect(result.data.map(each => each.id)).toEqual(['x', 'z']);
+    expect(result.data.listings.map(each => each.id)).toEqual(['x', 'z']);
     expect(calendars.asked).toEqual(['x', 'y', 'z']);
   });
 
@@ -110,7 +110,7 @@ describe('SearchListingsQueryHandler', () => {
       clock,
     ).handle({ city: 'Lisbon' }, context);
     if (result.isFailure()) throw new Error('expected a result');
-    expect(result.data.map(each => each.id)).toEqual(['x']);
+    expect(result.data.listings.map(each => each.id)).toEqual(['x']);
     expect(calendars.asked).toEqual([]);
   });
 
@@ -139,7 +139,7 @@ describe('SearchListingsQueryHandler', () => {
       },
     ]);
     if (result.isFailure()) throw new Error('expected a result');
-    expect(result.data.map(each => each.id)).toEqual(['c', 'a']);
+    expect(result.data.listings.map(each => each.id)).toEqual(['c', 'a']);
   });
 
   it('refuses a filter that makes no sense as a failed Result, and asks the port nothing', async () => {
@@ -174,10 +174,73 @@ describe('SearchListingsQueryHandler ratings', () => {
 
     expect(asked).toEqual([{ ids: ['b', 'a', 'c'], today: '2026-06-01' }]);
     expect(result.isFailure()).toBe(false);
-    expect(result.data?.map(found => [found.id, found.rating])).toEqual([
+    expect(result.data?.listings.map(found => [found.id, found.rating])).toEqual([
       ['b', null],
       ['a', { cleanliness: 4.3, accuracy: 4, communication: 5, overall: 4.4, count: 2 }],
       ['c', null],
     ]);
+  });
+});
+
+describe('SearchListingsQueryHandler sorting by rating', () => {
+  const rating = (overall: number, count = 1): ListingRatingView => ({
+    cleanliness: overall,
+    accuracy: overall,
+    communication: overall,
+    overall,
+    count,
+  });
+
+  /** Answers the ratings given, by listing id, whatever the day. */
+  function ratingsOf(byId: Record<string, ListingRatingView>): IListingRatings {
+    return { findRatings: async () => new Map(Object.entries(byId)) };
+  }
+
+  it('sorts by rating when asked: the highest overall first, the unrated last', async () => {
+    const terms = new FakeListingTerms([listing('n'), listing('a'), listing('b'), listing('c')]);
+    const ratings = ratingsOf({ a: rating(4.2), b: rating(4.9), c: rating(3.1) });
+    const result = await new SearchListingsQueryHandler(terms, new FakeCalendars(), ratings, clock).handle(
+      { city: 'Lisbon', sort: 'rating' },
+      context,
+    );
+    if (result.isFailure()) throw new Error('expected a result');
+    expect(result.data.order).toBe('rating');
+    expect(result.data.listings.map(each => each.id)).toEqual(['b', 'a', 'c', 'n']);
+  });
+
+  it('keeps the port order among listings with the same overall, and among the unrated', async () => {
+    const terms = new FakeListingTerms([listing('u1'), listing('x'), listing('u2'), listing('y'), listing('z')]);
+    const ratings = ratingsOf({ x: rating(4.5), y: rating(4.5), z: rating(4.5) });
+    const result = await new SearchListingsQueryHandler(terms, new FakeCalendars(), ratings, clock).handle(
+      { city: 'Lisbon', sort: 'rating' },
+      context,
+    );
+    if (result.isFailure()) throw new Error('expected a result');
+    expect(result.data.listings.map(each => each.id)).toEqual(['x', 'y', 'z', 'u1', 'u2']);
+  });
+
+  it('keeps the port order when sorted by default, and says so', async () => {
+    const terms = new FakeListingTerms([listing('n'), listing('a'), listing('b')]);
+    const ratings = ratingsOf({ a: rating(4.2), b: rating(4.9) });
+    for (const sort of [undefined, 'default']) {
+      const result = await new SearchListingsQueryHandler(terms, new FakeCalendars(), ratings, clock).handle(
+        { city: 'Lisbon', sort },
+        context,
+      );
+      if (result.isFailure()) throw new Error('expected a result');
+      expect(result.data.order).toBe('default');
+      expect(result.data.listings.map(each => each.id)).toEqual(['n', 'a', 'b']);
+    }
+  });
+
+  it('refuses an order that makes no sense as a failed Result, and asks the port nothing', async () => {
+    const terms = new FakeListingTerms([listing('a'), listing('b')]);
+    const ratings = ratingsOf({ a: rating(3), b: rating(5) });
+    const handler = new SearchListingsQueryHandler(terms, new FakeCalendars(), ratings, clock);
+
+    const refused = await handler.handle({ city: 'Lisbon', sort: 'price' }, context);
+    expect(refused.isFailure()).toBe(true);
+    if (refused.isFailure()) expect(refused.error.type).toBe('UnknownSort');
+    expect(terms.asked).toEqual([]);
   });
 });

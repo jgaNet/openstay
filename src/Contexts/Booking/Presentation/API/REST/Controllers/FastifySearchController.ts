@@ -16,6 +16,7 @@ type SearchQuerystring = {
   maxPrice?: string;
   amenities?: string;
   pets?: string;
+  sort?: string;
 };
 
 export class FastifySearchController {
@@ -27,7 +28,7 @@ export class FastifySearchController {
 
   /** Anyone may search. A search that makes no sense is a 400 with the rule it broke; a query's answer is read at once. */
   async search(req: FastifyRequest<{ Querystring: SearchQuerystring }>, reply: FastifyReply) {
-    const { city, south, west, north, east, checkIn, checkOut, guests, maxPrice, amenities, pets } = req.query;
+    const { city, south, west, north, east, checkIn, checkOut, guests, maxPrice, amenities, pets, sort } = req.query;
     // The query string is text: the number of guests is read as a number here, and the area's edges and the filters are read by the domain, which refuses what does not make sense.
     const result = await this.#module.getQuery(SearchListingsQueryHandler).handle(
       {
@@ -42,11 +43,14 @@ export class FastifySearchController {
         maxPrice,
         amenities,
         pets,
+        sort,
       },
       req.executionContext,
     );
 
     if (result.isFailure()) return reply.code(400).send({ message: result.error.message });
-    return result.data;
+    // The order the listings are in is stated, so a client knows which order it is looking at (ADR 64).
+    reply.header('X-Order', result.data.order);
+    return result.data.listings;
   }
 }

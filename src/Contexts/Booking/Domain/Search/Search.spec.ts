@@ -11,6 +11,7 @@ describe('Search', () => {
       stay: null,
       guests: 1,
       filters: { maxPrice: null, amenities: [], pets: false },
+      sort: 'default',
     });
   });
 
@@ -75,5 +76,26 @@ describe('Search', () => {
     const search = Search.create(raw);
     expect(search.isFailure()).toBe(true);
     if (search.isFailure()) expect(search.error.type).toBe(type);
+  });
+
+  it('reads the order as default when none is given or default is named, and as rating when asked', () => {
+    for (const [sort, expected] of [
+      [undefined, 'default'],
+      ['default', 'default'],
+      ['rating', 'rating'],
+    ] as const) {
+      const search = Search.create({ city: 'Lisbon', sort });
+      expect(search.isFailure()).toBe(false);
+      if (search.isFailure()) return;
+      expect(search.data.value.sort).toBe(expected);
+    }
+  });
+
+  it('refuses an order other than default or rating as UnknownSort', () => {
+    for (const sort of ['price', 'Rating', '']) {
+      const search = Search.create({ city: 'Lisbon', sort });
+      expect(search.isFailure()).toBe(true);
+      if (search.isFailure()) expect(search.error.type).toBe('UnknownSort');
+    }
   });
 });
