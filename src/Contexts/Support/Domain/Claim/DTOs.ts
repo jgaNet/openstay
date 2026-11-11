@@ -14,12 +14,16 @@ export interface ClaimAnswer {
   at: string;
 }
 
-/** The administrator's decision, with its note, who took it and when. */
+/**
+ * The administrator's decision, with its note, who took it and when. `amount` is the amount decided, in cents, for a claim the traveller
+ * opened and decided for the traveller (request 72), and null for every other decision.
+ */
 export interface ClaimDecision {
   outcome: DecisionOutcome;
   note: string;
   by: string;
   at: string;
+  amount: number | null;
 }
 
 /** A claim as it is kept, with the version it was read at. */
@@ -58,10 +62,11 @@ export interface AnswerClaimInput {
   at: Date;
 }
 
-/** A decision, taken by an administrator. */
+/** A decision, taken by an administrator. `amount` is the amount given, or null when none was (request 72). */
 export interface DecideClaimInput {
   outcome: string;
   note: string;
+  amount: number | null;
   by: string;
   at: Date;
 }

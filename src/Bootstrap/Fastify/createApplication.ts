@@ -18,6 +18,7 @@ import { backofficeWiring } from '@Contexts/Backoffice/module.local';
 import { AccountsAdministrators as BackofficeAccountsAdministrators } from '@Contexts/Backoffice/Infrastructure/AccountsAdministrators';
 import { auditRoutes } from '@Contexts/Backoffice/Presentation/API/REST/Routes/audit.routes';
 import { reviewsWiring } from '@Contexts/Reviews/module.local';
+import { PaymentsClaimRefunds } from '@Contexts/Support/Infrastructure/PaymentsClaimRefunds';
 import { supportWiring } from '@Contexts/Support/module.local';
 import { claimRoutes } from '@Contexts/Support/Presentation/API/REST/Routes/claims.routes';
 import { BookingStays as SupportBookingStays } from '@Contexts/Support/Infrastructure/BookingStays';
@@ -282,6 +283,8 @@ export async function createApplication({
       ),
     ),
     new SupportAccountsAdministrators(accounts.accountQueries),
+    // A claim shows the refund its decision made, as Payments' read model says it (request 72, ADR 75).
+    new PaymentsClaimRefunds(new PostgresPaymentQueries(database)),
     clock,
   );
   // A conversation's notices are at most one per `messageNoticeWindowSeconds` (feature 55, ADR 57): a whole number of seconds, 1 or more.

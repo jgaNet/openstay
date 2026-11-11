@@ -6,12 +6,14 @@ import {
   ClaimAlreadyDecided,
   ClaimAlreadyOpen,
   ClaimWindowClosed,
+  DecidedAmountNotAllowed,
   NotTheOtherSide,
   StayDidNotTakePlace,
 } from './ClaimExceptions';
 import {
   checkAmount,
   checkAnswerText,
+  checkDecidedAmount,
   checkDecisionNote,
   checkDecisionOutcome,
   checkDescription,
@@ -24,6 +26,7 @@ import {
   ClaimSnapshot,
   ClaimStatus,
   DecideClaimInput,
+  DecisionOutcome,
   OpenClaimInput,
   OpenedBy,
 } from './DTOs';
@@ -118,20 +121,37 @@ export class Claim extends AggregateRoot {
     if (outcome.isFailure()) return Result.fail(outcome.error);
     const note = checkDecisionNote(input.note);
     if (note.isFailure()) return Result.fail(note.error);
+    const amount = this.#decidedAmount(outcome.data, input.amount);
+    if (amount.isFailure()) return Result.fail(amount.error);
 
     const at = input.at.toISOString();
-    this.#decision = { outcome: outcome.data, note: note.data, by: input.by, at };
+    this.#decision = { outcome: outcome.data, note: note.data, by: input.by, at, amount: amount.data };
     this.record(
       ClaimDecidedEvent.set({
         claimId,
         bookingId: this.#bookingId,
         outcome: outcome.data,
         note: note.data,
+        amount: amount.data,
         by: input.by,
         at,
       }),
     );
     return Result.ok(claimId);
+  }
+
+  /**
+   * The amount a decision for the traveller moves (request 72): only a claim the traveller opened and decided for the traveller has one,
+   * which is the amount given or else the claim's amount, from 1 cent up to the claim's amount. Every other decision has none.
+   */
+  #decidedAmount(outcome: DecisionOutcome, given: number | null): IResult<number | null> {
+    const eligible = outcome === 'traveller' && this.#openedBy === 'traveller';
+    if (!eligible) {
+      return given === null ? Result.ok(null) : Result.fail(new DecidedAmountNotAllowed(this._id.value));
+    }
+    if (given === null) return Result.ok(this.#amount);
+    const checked = checkDecidedAmount(given, this.#amount);
+    return checked.isFailure() ? Result.fail(checked.error) : Result.ok(checked.data);
   }
 
   get status(): ClaimStatus {

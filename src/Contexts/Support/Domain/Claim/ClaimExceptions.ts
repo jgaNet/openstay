@@ -60,6 +60,30 @@ export class InvalidDecisionOutcome extends Exception {
   }
 }
 
+/** A decided amount is 1 cent up to the claim's amount. */
+export class InvalidDecidedAmount extends Exception {
+  constructor(amount: number, claimAmount: number) {
+    super({
+      service: 'Support',
+      type: 'InvalidDecidedAmount',
+      message: 'A decided amount is a whole number of cents, from 1 up to the claim amount',
+      context: { amount, claimAmount },
+    });
+  }
+}
+
+/** Only a claim the traveller opened and decided for the traveller has an amount decided. */
+export class DecidedAmountNotAllowed extends Exception {
+  constructor(claimId: string) {
+    super({
+      service: 'Support',
+      type: 'DecidedAmountNotAllowed',
+      message: 'Only a claim the traveller opened and decided for the traveller has an amount decided',
+      context: { claimId },
+    });
+  }
+}
+
 /** A claim is opened only on a stay that took place. */
 export class StayDidNotTakePlace extends Exception {
   constructor(bookingId: string) {

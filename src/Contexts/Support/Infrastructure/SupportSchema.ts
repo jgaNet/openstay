@@ -20,6 +20,7 @@ export const SUPPORT_SCHEMA = `
     decision_note TEXT,
     decision_by TEXT,
     decision_at TEXT,
+    decision_amount INTEGER,
     status TEXT NOT NULL,
     version INTEGER NOT NULL
   );

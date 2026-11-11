@@ -9,8 +9,8 @@ import { IClaimRepository } from '@Contexts/Support/Domain/Claim/Ports/IClaimRep
 import { DecideClaimCommandEvent } from './DecideClaimCommandEvent';
 
 /**
- * An administrator decides an open or answered claim, once (request 71). Only an administrator, which Accounts says, may; the decision
- * moves no money. It is saved at the version it was read at, so of two decisions one wins and the other is refused as decided already.
+ * An administrator decides an open or answered claim, once (request 71). Only an administrator, which Accounts says, may. The decision
+ * moves no money: the policy on the decision says what is refunded (request 72). It is saved at the version it was read at, so of two decisions one wins and the other is refused as decided already.
  */
 export class DecideClaimCommandHandler extends CommandHandler<DecideClaimCommandEvent> {
   constructor(
@@ -40,6 +40,7 @@ export class DecideClaimCommandHandler extends CommandHandler<DecideClaimCommand
     const decided = claim.decide({
       outcome: payload.outcome,
       note: payload.note,
+      amount: payload.amount,
       by: by.data.value,
       at: this.clock(),
     });
