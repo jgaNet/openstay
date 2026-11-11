@@ -253,7 +253,7 @@ describe('without a payment provider', () => {
       const { operationId } = (await accepted.json()) as { operationId: string };
       const outcome = await followed(operationId, token, base);
       expect(outcome.status).toBe('ERROR');
-      expect(outcome.error).toMatchObject({ type: 'PaymentProviderNotConfigured' });
+      expect(outcome.error).toBe('PaymentProviderNotConfigured');
 
       const read = await fetch(`${base}/hosts/me/payout-account`, { headers: { authorization: `Bearer ${token}` } });
       expect(read.status).toBe(404);

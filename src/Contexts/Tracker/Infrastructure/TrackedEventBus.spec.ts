@@ -66,13 +66,13 @@ describe('TrackedEventBus', () => {
     });
   });
 
-  it('records a failed operation with the error, in client words', async () => {
+  it('records a failed operation with the name of the rule that refused it', async () => {
     const operation = bus.publish(Greet.set({ name: 'nobody' }), contextFor('alice'));
     await flush();
 
     expect(store.collection.get(operation.id)).toMatchObject({
       status: OperationStatus.ERROR,
-      error: { type: 'NotFound', message: 'Nobody to greet' },
+      error: 'NotFound',
     });
   });
 

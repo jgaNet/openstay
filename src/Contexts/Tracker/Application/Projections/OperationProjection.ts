@@ -7,7 +7,7 @@ import { OperationRecord } from '@Contexts/Tracker/Application/ReadModel/Operati
  * The projection itself: from what the bus knows about an operation to what a client may
  * see. It keeps the trace and the caller, drops the execution context (logger, bus, unit of
  * work have no place in a read model) and the payload (it may carry a secret), and flattens
- * the Result into `result` / `error`.
+ * the Result into `result` / `error`: the error is the name of the rule that refused, a string (ADR 53, the API's shapes).
  */
 export function toOperationRecord(operation: IOperation<Event<unknown>>): OperationRecord {
   const { result } = operation;
@@ -19,7 +19,7 @@ export function toOperationRecord(operation: IOperation<Event<unknown>>): Operat
     traceId: operation.context.traceId,
     subjectId: operation.context.auth.subjectId || undefined,
     result: result?.isSuccess() ? result.data : undefined,
-    error: result?.isFailure() ? { type: result.error.type, message: result.error.message } : undefined,
+    error: result?.isFailure() ? result.error.type : undefined,
     createdAt: operation.createdAt,
     finishedAt: operation.finishedAt,
   };

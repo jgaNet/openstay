@@ -35,7 +35,7 @@ const request = (method: string, path: string, body?: unknown, token?: string) =
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 
-type Settled = { status: string; result?: { id: string }; error?: { type: string } };
+type Settled = { status: string; result?: { id: string }; error?: string };
 
 async function settled(operationId: string, token?: string): Promise<Settled> {
   for (let attempt = 0; attempt < 200; attempt++) {
@@ -115,9 +115,9 @@ describe('Booking → Reviews', () => {
     const reviewId = reviewed.result!.id;
 
     const again = await command('POST', `/bookings/${bookingId}/review`, ratings, traveller.token);
-    expect(again.error?.type).toBe('StayAlreadyReviewed');
+    expect(again.error).toBe('StayAlreadyReviewed');
     const byHost = await command('POST', `/bookings/${bookingId}/review`, ratings, host.token);
-    expect(byHost.error?.type).toBe('NotTheTraveller');
+    expect(byHost.error).toBe('NotTheTraveller');
 
     const mine = (await (
       await request('GET', `/bookings/${bookingId}/reviews`, undefined, traveller.token)
@@ -165,7 +165,7 @@ describe('Booking → Reviews', () => {
       { cleanliness: 5, accuracy: 5, communication: 5, comment: COMMENT },
       traveller.token,
     );
-    expect(refused.error?.type).toBe('StayDidNotTakePlace');
+    expect(refused.error).toBe('StayDidNotTakePlace');
   });
 });
 
@@ -238,14 +238,14 @@ describe('Host → Reviews', () => {
 
     // On day +4 the stay took place: the traveller cannot review the guest, a stranger cannot, and the host can, once.
     await start(4);
-    expect((await command('POST', `/bookings/${bookingId}/guest-review`, GUEST, traveller.token)).error?.type).toBe(
+    expect((await command('POST', `/bookings/${bookingId}/guest-review`, GUEST, traveller.token)).error).toBe(
       'NotTheHost',
     );
     expect((await command('POST', `/bookings/${bookingId}/guest-review`, GUEST, stranger.token)).status).toBe('ERROR');
     const hostReview = await command('POST', `/bookings/${bookingId}/guest-review`, GUEST, host.token);
     expect(hostReview.status).toBe('SUCCESS');
     const hostReviewId = hostReview.result!.id;
-    expect((await command('POST', `/bookings/${bookingId}/guest-review`, GUEST, host.token)).error?.type).toBe(
+    expect((await command('POST', `/bookings/${bookingId}/guest-review`, GUEST, host.token)).error).toBe(
       'GuestAlreadyReviewed',
     );
 

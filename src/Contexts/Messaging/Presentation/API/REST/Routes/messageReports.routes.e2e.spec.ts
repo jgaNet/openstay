@@ -24,7 +24,7 @@ const request = (method: string, path: string, body?: unknown, token?: string) =
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 
-type Settled = { status: string; result?: { id: string }; error?: { type: string } };
+type Settled = { status: string; result?: { id: string }; error?: string };
 
 async function settled(operationId: string, token?: string): Promise<Settled> {
   for (let attempt = 0; attempt < 200; attempt++) {
@@ -131,11 +131,11 @@ describe('Reporting a message', () => {
     const stranger = await account('rep-stranger-2@example.com', ['traveller']);
 
     expect((await report(fromTraveller, 'Abusive', host.token)).status).toBe('SUCCESS');
-    expect((await report(fromTraveller, 'Abusive', host.token)).error?.type).toBe('MessageAlreadyReported');
-    expect((await report(fromTraveller, 'Mine', traveller.token)).error?.type).toBe('CannotReportThisMessage');
-    expect((await report(fromHost, 'Same side', host.token)).error?.type).toBe('CannotReportThisMessage');
-    expect((await report(fromHost, '', traveller.token)).error?.type).toBe('InvalidReportReason');
-    expect((await report(fromHost, 'a'.repeat(501), traveller.token)).error?.type).toBe('InvalidReportReason');
+    expect((await report(fromTraveller, 'Abusive', host.token)).error).toBe('MessageAlreadyReported');
+    expect((await report(fromTraveller, 'Mine', traveller.token)).error).toBe('CannotReportThisMessage');
+    expect((await report(fromHost, 'Same side', host.token)).error).toBe('CannotReportThisMessage');
+    expect((await report(fromHost, '', traveller.token)).error).toBe('InvalidReportReason');
+    expect((await report(fromHost, 'a'.repeat(501), traveller.token)).error).toBe('InvalidReportReason');
     expect((await report(fromHost, 'x', stranger.token)).status).toBe('ERROR');
     expect((await report('no-such-message', 'x', traveller.token)).status).toBe('ERROR');
     expect((await request('POST', `/messages/${fromHost}/report`, {}, traveller.token)).status).toBe(400);
@@ -176,7 +176,7 @@ describe('Accounts → Messaging', () => {
     const conversationId = (await write(traveller.token, listingId, 'Hello')).result!.id;
     const messageId = (await read(conversationId, owner.token)).body.messages[0].id;
 
-    expect((await report(messageId, 'Spam', viewer.token)).error?.type).toBe('CannotReportThisMessage');
+    expect((await report(messageId, 'Spam', viewer.token)).error).toBe('CannotReportThisMessage');
     expect((await report(messageId, 'Spam', manager.token)).status).toBe('SUCCESS');
     expect((await read(conversationId, manager.token)).body.messages).toEqual([]);
     expect((await read(conversationId, viewer.token)).body.messages).toHaveLength(1);

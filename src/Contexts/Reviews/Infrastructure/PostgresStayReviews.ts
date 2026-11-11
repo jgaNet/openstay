@@ -3,7 +3,7 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 
 import { IStayReviewQueries } from '@Contexts/Reviews/Domain/StayReview/Ports/IStayReviewQueries';
 import { IStayReviewRepository } from '@Contexts/Reviews/Domain/StayReview/Ports/IStayReviewRepository';
-import { StayReviewSnapshot } from '@Contexts/Reviews/Domain/StayReview/DTOs';
+import { ReviewReportSnapshot, StayReviewSnapshot } from '@Contexts/Reviews/Domain/StayReview/DTOs';
 import { StayReviewsReadModel } from '@Contexts/Reviews/Domain/StayReview/StayReviewReadModels';
 import { StayReviews } from '@Contexts/Reviews/Domain/StayReview/StayReviews';
 
@@ -37,7 +37,19 @@ export const STAY_REVIEWS_SCHEMA = `
   CREATE INDEX IF NOT EXISTS stay_reviews_by_traveller ON stay_reviews (traveller_id);
   ALTER TABLE stay_reviews ADD COLUMN IF NOT EXISTS reply_text TEXT;
   ALTER TABLE stay_reviews ADD COLUMN IF NOT EXISTS reply_created_at TEXT;
+  CREATE TABLE IF NOT EXISTS stay_review_reports (
+    id TEXT PRIMARY KEY,
+    booking_id TEXT NOT NULL,
+    review_id TEXT NOT NULL,
+    reporter_id TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    reported_at TEXT NOT NULL,
+    UNIQUE (review_id, reporter_id)
+  );
+  CREATE INDEX IF NOT EXISTS stay_review_reports_by_booking ON stay_review_reports (booking_id);
 `;
+
+type ReportRow = { id: string; review_id: string; reporter_id: string; reason: string; reported_at: string };
 
 type ReviewRow = {
   id: string;
@@ -61,7 +73,7 @@ type ReviewRow = {
   version: number;
 };
 
-function toSnapshot(row: ReviewRow): StayReviewSnapshot {
+function toSnapshot(row: ReviewRow, reports: ReviewReportSnapshot[] = []): StayReviewSnapshot {
   return {
     id: row.id,
     bookingId: row.booking_id,
@@ -91,6 +103,7 @@ function toSnapshot(row: ReviewRow): StayReviewSnapshot {
             comment: row.guest_comment!,
             createdAt: row.guest_created_at!,
           },
+    reports,
     version: row.version,
   };
 }
@@ -115,7 +128,7 @@ export class PostgresStayReviews implements IStayReviewRepository {
 
   async findByBooking(bookingId: string): Promise<StayReviews | null> {
     const row = await this.database.get<ReviewRow>('SELECT * FROM stay_reviews WHERE booking_id = ?', bookingId);
-    return row ? StayReviews.fromSnapshot(toSnapshot(row)) : null;
+    return row ? this.#aggregateOf(row) : null;
   }
 
   async findByReview(reviewId: string): Promise<StayReviews | null> {
@@ -124,7 +137,28 @@ export class PostgresStayReviews implements IStayReviewRepository {
       reviewId,
       reviewId,
     );
-    return row ? StayReviews.fromSnapshot(toSnapshot(row)) : null;
+    return row ? this.#aggregateOf(row) : null;
+  }
+
+  /** The stay's row with its reports, read as the aggregate they make; the reports are kept in the order they were made. */
+  async #aggregateOf(row: ReviewRow): Promise<StayReviews> {
+    const reports = await this.database.all<ReportRow>(
+      `SELECT id, review_id, reporter_id, reason, reported_at FROM stay_review_reports
+       WHERE booking_id = ? ORDER BY reported_at COLLATE "C", id`,
+      row.booking_id,
+    );
+    return StayReviews.fromSnapshot(
+      toSnapshot(
+        row,
+        reports.map(each => ({
+          id: each.id,
+          reviewId: each.review_id,
+          reporterId: each.reporter_id,
+          reason: each.reason,
+          reportedAt: each.reported_at,
+        })),
+      ),
+    );
   }
 
   async save(reviews: StayReviews): Promise<IResult<undefined>> {
@@ -178,6 +212,19 @@ export class PostgresStayReviews implements IStayReviewRepository {
           new ConcurrencyConflictException('Reviews', 'The reviews of the stay changed since they were read', {
             bookingId: s.bookingId,
           }),
+        );
+      }
+      // A report is stored with the stay's reviews; the unique (review, reporter) refuses a second one a concurrent writer made.
+      for (const each of s.reports) {
+        await this.database.run(
+          `INSERT INTO stay_review_reports (id, booking_id, review_id, reporter_id, reason, reported_at)
+           VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+          each.id,
+          s.bookingId,
+          each.reviewId,
+          each.reporterId,
+          each.reason,
+          each.reportedAt,
         );
       }
       return Result.ok();

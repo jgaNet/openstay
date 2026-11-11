@@ -24,7 +24,7 @@ const request = (method: string, path: string, body?: unknown, token?: string) =
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 
-type Settled = { status: string; result?: { id: string }; error?: { type: string } };
+type Settled = { status: string; result?: { id: string }; error?: string };
 
 async function settled(operationId: string, token?: string): Promise<Settled> {
   for (let attempt = 0; attempt < 200; attempt++) {
@@ -159,9 +159,9 @@ describe('Writing to a host', () => {
     const id = await listing(host.token);
     const draft = await listing(host.token, false);
 
-    expect((await write(host.token, id, 'Hello me')).error?.type).toBe('CannotWriteToYourOwnListing');
-    expect((await write(traveller.token, id, '')).error?.type).toBe('InvalidMessageText');
-    expect((await write(traveller.token, id, 'x'.repeat(2001))).error?.type).toBe('InvalidMessageText');
+    expect((await write(host.token, id, 'Hello me')).error).toBe('CannotWriteToYourOwnListing');
+    expect((await write(traveller.token, id, '')).error).toBe('InvalidMessageText');
+    expect((await write(traveller.token, id, 'x'.repeat(2001))).error).toBe('InvalidMessageText');
     expect((await write(traveller.token, id, 'x'.repeat(2000))).status).toBe('SUCCESS');
     expect((await write(traveller.token, draft, 'Hello')).status).toBe('ERROR');
     expect((await write(traveller.token, 'no-such-listing', 'Hello')).status).toBe('ERROR');
@@ -179,8 +179,8 @@ describe('Writing to a host', () => {
     const notOfTheListing = await book(traveller.token, otherListing, '2027-05-02', '2027-05-04');
     const notTheirs = await book(other.token, id, '2027-07-02', '2027-07-04');
 
-    expect((await write(traveller.token, id, 'About a stay', notTheirs)).error?.type).toBe('NotYourBooking');
-    expect((await write(traveller.token, id, 'About a stay', notOfTheListing)).error?.type).toBe('NotYourBooking');
+    expect((await write(traveller.token, id, 'About a stay', notTheirs)).error).toBe('NotYourBooking');
+    expect((await write(traveller.token, id, 'About a stay', notOfTheListing)).error).toBe('NotYourBooking');
     const started = await write(traveller.token, id, 'About a stay', first);
     expect((await read(started.result!.id, traveller.token)).body.bookingId).toBe(first);
 
@@ -188,7 +188,7 @@ describe('Writing to a host', () => {
     expect((await read(started.result!.id, host.token)).body.bookingId).toBe(second);
     await write(traveller.token, id, 'Still the same');
     expect((await read(started.result!.id, host.token)).body.bookingId).toBe(second);
-    expect((await write(traveller.token, id, 'Hello', notTheirs)).error?.type).toBe('NotYourBooking');
+    expect((await write(traveller.token, id, 'Hello', notTheirs)).error).toBe('NotYourBooking');
   });
 
   it('lets a traveller write to the host of a listing no longer published when they have a booking of it', async () => {
@@ -248,7 +248,7 @@ describe('Who reads and who writes', () => {
     ).toBe('SUCCESS');
     expect(
       (await command('POST', `/conversations/${conversationId}/messages`, { text: 'From the viewer' }, viewer.token))
-        .error?.type,
+        .error,
     ).toBe('ViewersDoNotWrite');
 
     const asViewer = await read(conversationId, viewer.token);

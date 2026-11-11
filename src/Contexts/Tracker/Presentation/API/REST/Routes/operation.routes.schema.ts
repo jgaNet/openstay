@@ -9,10 +9,7 @@ const OperationRecordSchema = {
     traceId: { type: 'string', format: 'uuid' },
     subjectId: { type: 'string' },
     result: { description: 'What the handler returned, on success' },
-    error: {
-      type: 'object',
-      properties: { type: { type: 'string' }, message: { type: 'string' } },
-    },
+    error: { type: 'string', description: 'The name of the rule that refused the operation' },
     createdAt: { type: 'string', format: 'date-time' },
     finishedAt: { type: 'string', format: 'date-time' },
   },

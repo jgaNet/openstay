@@ -35,7 +35,7 @@ const request = (method: string, path: string, body?: unknown, token?: string) =
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 
-type Settled = { status: string; result?: { id: string }; error?: { type: string } };
+type Settled = { status: string; result?: { id: string }; error?: string };
 
 async function settled(operationId: string, token?: string): Promise<Settled> {
   for (let attempt = 0; attempt < 200; attempt++) {

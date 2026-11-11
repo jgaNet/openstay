@@ -9,6 +9,8 @@ import { GetListingReviewsQueryHandler } from '@Contexts/Reviews/Application/Que
 import { ReplyToReviewCommandEvent } from '@Contexts/Reviews/Application/Commands/ReplyToReview/ReplyToReviewCommandEvent';
 import { ReviewGuestCommandEvent } from '@Contexts/Reviews/Application/Commands/ReviewGuest/ReviewGuestCommandEvent';
 import { ReviewStayCommandEvent } from '@Contexts/Reviews/Application/Commands/ReviewStay/ReviewStayCommandEvent';
+import { ReportReviewCommandEvent } from '@Contexts/Reviews/Application/Commands/ReportReview/ReportReviewCommandEvent';
+import { GetReviewRulesQueryHandler } from '@Contexts/Reviews/Application/Queries/GetReviewRules/GetReviewRulesQueryHandler';
 
 /** The reviews over HTTP: a review is accepted at once and its outcome followed by the operation; the reads answer now. */
 export class FastifyReviewsController {
@@ -53,6 +55,18 @@ export class FastifyReviewsController {
   /** The host's reply to a traveller's review: its text; accepted at once, its outcome followed by the operation. */
   async reply(req: FastifyRequest<{ Params: { id: string }; Body: { text: string } }>, reply: FastifyReply) {
     return reply.acceptCommand(ReplyToReviewCommandEvent.set({ reviewId: req.params.id, text: req.body.text }));
+  }
+
+  /** A signed-in account's report of a published review: its reason; accepted at once, its outcome followed by the operation (ADR 63). */
+  async report(req: FastifyRequest<{ Params: { id: string }; Body: { reason: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(ReportReviewCommandEvent.set({ reviewId: req.params.id, reason: req.body.reason }));
+  }
+
+  /** The published rules a comment and a host's reply are held to, for anyone (feature 61). */
+  async reviewRules(req: FastifyRequest, reply: FastifyReply) {
+    const result = await this.#module.getQuery(GetReviewRulesQueryHandler).handle(undefined, req.executionContext);
+    if (result.isFailure()) return reply.code(500).send({ message: result.error.message });
+    return result.data;
   }
 
   /** The reviews of the booking, each one for anyone who reads the booking and may read it; a booking they do not read is a 404. */

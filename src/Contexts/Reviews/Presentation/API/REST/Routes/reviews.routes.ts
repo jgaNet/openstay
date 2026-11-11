@@ -34,6 +34,15 @@ const GuestReviewBodySchema = {
   },
 };
 
+/** The report's shape only: whether its reason is 1 to 500 characters is the report's to refuse (API-BODY-SHAPE). */
+const ReportBodySchema = {
+  type: 'object',
+  required: ['reason'],
+  properties: {
+    reason: { type: 'string' },
+  },
+};
+
 /** A host's rating: `overall` is `null` with no published review, and `count` is 0 then; the shape is all the transport checks. */
 const HostRatingResSchema = {
   type: 'object',
@@ -67,6 +76,8 @@ export const reviewRoutes = function (
     reviews.guestReview.bind(reviews),
   );
   fastify.post('/reviews/:id/reply', { schema: { body: ReplyBodySchema } }, reviews.reply.bind(reviews));
+  fastify.post('/reviews/:id/report', { schema: { body: ReportBodySchema } }, reviews.report.bind(reviews));
+  fastify.get('/review-rules', {}, reviews.reviewRules.bind(reviews));
   fastify.get('/bookings/:id/reviews', {}, reviews.bookingReviews.bind(reviews));
   fastify.get('/listings/:id/reviews', {}, reviews.listingReviews.bind(reviews));
   fastify.get('/accounts/:id/guest-reviews', {}, reviews.guestReviewsOf.bind(reviews));

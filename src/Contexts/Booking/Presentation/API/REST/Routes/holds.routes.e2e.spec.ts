@@ -6,7 +6,7 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
  * search, calendar) but stay theirs to quote and book; a booking of theirs uses the hold up; a release, or its time
  * passing, frees the nights at once; and a fourth hold running is refused.
  */
-type Settled = { status: string; result?: { id: string }; error?: { type: string } };
+type Settled = { status: string; result?: { id: string }; error?: string };
 
 function client(app: () => FastifyApplication) {
   const api = () => `${app().address}/${app().apiPrefix}`;
@@ -127,7 +127,7 @@ describe('A hold', () => {
 
     // Taken for everyone else.
     expect((await quote(other, id, '2027-03-04', '2027-03-06')).status).toBe('ERROR');
-    expect((await book(other, earlierQuote)).error?.type).toBe('NightsNotAvailable');
+    expect((await book(other, earlierQuote)).error).toBe('NightsNotAvailable');
     expect((await hold(other, id, '2027-03-03', '2027-03-04')).status).toBe('ERROR');
     expect(
       (await command('POST', `/listings/${id}/block`, { from: '2027-03-02', to: '2027-03-03' }, host)).status,
@@ -163,9 +163,7 @@ describe('A hold', () => {
     const id = await listing(host);
     const holdId = (await hold(holder, id)).result!.id;
 
-    expect((await command('POST', `/holds/${holdId}/release`, undefined, other)).error?.type).toBe(
-      'HoldNotTheTravellers',
-    );
+    expect((await command('POST', `/holds/${holdId}/release`, undefined, other)).error).toBe('HoldNotTheTravellers');
     expect((await command('POST', `/holds/no-such-hold/release`, undefined, holder)).status).toBe('ERROR');
     expect((await command('POST', `/holds/${holdId}/release`, undefined, holder)).status).toBe('SUCCESS');
 
@@ -180,14 +178,14 @@ describe('A hold', () => {
     const id = await listing(host);
 
     expect((await hold(host, id)).status).toBe('ERROR');
-    expect((await hold(holder, id, '2027-03-02', '2027-03-05', 3)).error?.type).toBe('TooManyGuests');
+    expect((await hold(holder, id, '2027-03-02', '2027-03-05', 3)).error).toBe('TooManyGuests');
     expect((await hold(holder, id, '2020-01-02', '2020-01-05')).status).toBe('ERROR');
     expect((await hold(holder, 'no-such-listing')).status).toBe('ERROR');
 
     expect((await hold(holder, id, '2027-04-01', '2027-04-02')).status).toBe('SUCCESS');
     expect((await hold(holder, id, '2027-04-03', '2027-04-04')).status).toBe('SUCCESS');
     expect((await hold(holder, id, '2027-04-05', '2027-04-06')).status).toBe('SUCCESS');
-    expect((await hold(holder, id, '2027-04-07', '2027-04-08')).error?.type).toBe('TooManyHolds');
+    expect((await hold(holder, id, '2027-04-07', '2027-04-08')).error).toBe('TooManyHolds');
 
     expect((await request('POST', '/holds', { listingId: id, checkIn: '2027-03-02' }, holder)).status).toBe(400);
     expect(

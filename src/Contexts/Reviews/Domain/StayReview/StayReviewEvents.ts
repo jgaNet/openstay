@@ -8,3 +8,18 @@ export class GuestReviewedEvent extends DomainEvent<{ reviewId: string; bookingI
 
 /** The host, or a manager of the listing's organisation, replied to the traveller's review of a stay: the one reply it will have. */
 export class ReviewRepliedEvent extends DomainEvent<{ reviewId: string; bookingId: string; authorId: string }> {}
+
+/**
+ * An account other than its author reported a published review of a stay. The report has its own id, born here, and is the one the
+ * integration event carries to Moderation (ADR 63): `reviewKind` is `stay` for the traveller's review and `guest` for the host's.
+ */
+export class ReviewReportedEvent extends DomainEvent<{
+  reportId: string;
+  reviewId: string;
+  reviewKind: 'stay' | 'guest';
+  bookingId: string;
+  authorId: string;
+  reporterId: string;
+  reason: string;
+  reportedAt: string;
+}> {}

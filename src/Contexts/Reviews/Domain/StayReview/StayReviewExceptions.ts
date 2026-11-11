@@ -1,5 +1,7 @@
 import { Exception } from '@Architecture/Domain';
 
+import type { ReviewRule } from './ReviewRules';
+
 /** Only a stay that took place is reviewed: confirmed, checked out, and not lapsed unpaid. */
 export class StayDidNotTakePlace extends Exception {
   constructor(bookingId: string) {
@@ -84,14 +86,61 @@ export class InvalidRating extends Exception {
   }
 }
 
-/** A comment is 20 to 2,000 characters. */
-export class InvalidComment extends Exception {
+/** The messages each review rule's refusal says, by the rule's name (feature 61). */
+const RULE_MESSAGES: Record<ReviewRule, string> = {
+  COMMENT_TOO_SHORT: 'A comment or a reply is at least 20 characters',
+  COMMENT_TOO_LONG: 'A comment or a reply is at most 2,000 characters',
+  CONTACT_DETAILS: 'A comment or a reply carries no email address or phone number',
+  LINK: 'A comment or a reply carries no link',
+};
+
+/**
+ * A text breaks a review rule: a comment or a host's reply. The refusal is named by the rule, which is its type, so the operation's
+ * `ERROR` and a refusal at once carry the same name (feature 61).
+ */
+export class BrokenReviewRule extends Exception {
+  constructor(rule: ReviewRule, length: number) {
+    super({
+      service: 'Reviews',
+      type: rule,
+      message: RULE_MESSAGES[rule],
+      context: { length },
+    });
+  }
+}
+
+/** A reason for reporting a review is 1 to 500 characters. */
+export class InvalidReviewReportReason extends Exception {
   constructor(length: number) {
     super({
       service: 'Reviews',
-      type: 'InvalidComment',
-      message: 'A comment is 20 to 2,000 characters',
+      type: 'InvalidReviewReportReason',
+      message: 'A reason for reporting a review is 1 to 500 characters',
       context: { length },
+    });
+  }
+}
+
+/** An account reports a review once. */
+export class ReviewAlreadyReported extends Exception {
+  constructor(reviewId: string) {
+    super({
+      service: 'Reviews',
+      type: 'ReviewAlreadyReported',
+      message: 'An account reports a review once',
+      context: { reviewId },
+    });
+  }
+}
+
+/** A review is reported by an account other than its author, once it is published: the author reports none of their own. */
+export class CannotReportThisReview extends Exception {
+  constructor(reviewId: string) {
+    super({
+      service: 'Reviews',
+      type: 'CannotReportThisReview',
+      message: 'A review is reported by an account other than its author, once it is published',
+      context: { reviewId },
     });
   }
 }
@@ -140,18 +189,6 @@ export class ReviewNotReplyable extends Exception {
       type: 'ReviewNotReplyable',
       message: "Only a traveller's review has a reply",
       context: { reviewId },
-    });
-  }
-}
-
-/** A reply is 20 to 2,000 characters. */
-export class InvalidReply extends Exception {
-  constructor(length: number) {
-    super({
-      service: 'Reviews',
-      type: 'InvalidReply',
-      message: 'A reply is 20 to 2,000 characters',
-      context: { length },
     });
   }
 }

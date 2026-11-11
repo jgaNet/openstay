@@ -35,7 +35,7 @@ const request = (method: string, path: string, body?: unknown, token?: string) =
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 
-type Settled = { status: string; result?: { id: string }; error?: { type: string } };
+type Settled = { status: string; result?: { id: string }; error?: string };
 
 async function settled(operationId: string, token?: string): Promise<Settled> {
   for (let attempt = 0; attempt < 200; attempt++) {
@@ -122,24 +122,24 @@ describe('Reviews: the host replies to a traveller’s review', () => {
       .id;
 
     // Only the host or a manager of the listing's organisation replies; the traveller and a stranger are refused.
-    expect(
-      (await command('POST', `/reviews/${travellerReview}/reply`, { text: REPLY }, traveller.token)).error?.type,
-    ).toBe('NotTheListingHost');
-    expect(
-      (await command('POST', `/reviews/${travellerReview}/reply`, { text: REPLY }, stranger.token)).error?.type,
-    ).toBe('NotTheListingHost');
+    expect((await command('POST', `/reviews/${travellerReview}/reply`, { text: REPLY }, traveller.token)).error).toBe(
+      'NotTheListingHost',
+    );
+    expect((await command('POST', `/reviews/${travellerReview}/reply`, { text: REPLY }, stranger.token)).error).toBe(
+      'NotTheListingHost',
+    );
 
     // A host's review of a guest has no reply, and a short reply is refused by the review.
-    expect((await command('POST', `/reviews/${guestReview}/reply`, { text: REPLY }, host.token)).error?.type).toBe(
+    expect((await command('POST', `/reviews/${guestReview}/reply`, { text: REPLY }, host.token)).error).toBe(
       'ReviewNotReplyable',
     );
-    expect(
-      (await command('POST', `/reviews/${travellerReview}/reply`, { text: 'Too short.' }, host.token)).error?.type,
-    ).toBe('InvalidReply');
+    expect((await command('POST', `/reviews/${travellerReview}/reply`, { text: 'Too short.' }, host.token)).error).toBe(
+      'COMMENT_TOO_SHORT',
+    );
     expect((await request('POST', `/reviews/${travellerReview}/reply`, {}, host.token)).status).toBe(400);
 
     // A review of a stay whose reviews are not both written, and before the window closes, is not replied to yet.
-    expect((await command('POST', `/reviews/${pendingReview}/reply`, { text: REPLY }, host.token)).error?.type).toBe(
+    expect((await command('POST', `/reviews/${pendingReview}/reply`, { text: REPLY }, host.token)).error).toBe(
       'ReviewNotPublished',
     );
 
@@ -147,7 +147,7 @@ describe('Reviews: the host replies to a traveller’s review', () => {
     const replied = await command('POST', `/reviews/${travellerReview}/reply`, { text: REPLY }, host.token);
     expect(replied.status).toBe('SUCCESS');
     expect(
-      (await command('POST', `/reviews/${travellerReview}/reply`, { text: `${REPLY} Again.` }, host.token)).error?.type,
+      (await command('POST', `/reviews/${travellerReview}/reply`, { text: `${REPLY} Again.` }, host.token)).error,
     ).toBe('ReviewAlreadyReplied');
 
     // The reply shows with the review on the listing and on the booking, to anyone who reads them.

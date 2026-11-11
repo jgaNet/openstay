@@ -50,12 +50,12 @@ describe('toOperationRecord', () => {
     expect(record.error).toBeUndefined();
   });
 
-  it('flattens a failure into error, in words a client can show', () => {
+  it('flattens a failure into error: the name of the rule that refused it', () => {
     const record = toOperationRecord(anOperation('alice').failed(new NotFoundException('Notes', 'Note not found')));
 
     expect(record.status).toBe(OperationStatus.ERROR);
     expect(record.result).toBeUndefined();
-    expect(record.error).toEqual({ type: 'NotFound', message: 'Note not found' });
+    expect(record.error).toBe('NotFound');
   });
 
   it('leaves subjectId out for an anonymous caller', () => {
