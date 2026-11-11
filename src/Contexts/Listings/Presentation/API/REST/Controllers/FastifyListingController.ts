@@ -17,6 +17,7 @@ import { SetStayLimitsCommandEvent } from '@Contexts/Listings/Application/Comman
 import { SetBookingWindowCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingWindow/SetBookingWindowCommandEvent';
 import { SetArrivalDaysCommandEvent } from '@Contexts/Listings/Application/Commands/SetArrivalDays/SetArrivalDaysCommandEvent';
 import { SuspendListingCommandEvent } from '@Contexts/Listings/Application/Commands/SuspendListing/SuspendListingCommandEvent';
+import { ReinstateListingCommandEvent } from '@Contexts/Listings/Application/Commands/ReinstateListing/ReinstateListingCommandEvent';
 import { MoveListingToOrganisationCommandEvent } from '@Contexts/Listings/Application/Commands/MoveListingToOrganisation/MoveListingToOrganisationCommandEvent';
 import { GetListingQueryHandler } from '@Contexts/Listings/Application/Queries/GetListing/GetListingQueryHandler';
 import { GetMyListingsQueryHandler } from '@Contexts/Listings/Application/Queries/GetMyListings/GetMyListingsQueryHandler';
@@ -118,6 +119,11 @@ export class FastifyListingController {
 
   async suspend(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
     return reply.acceptCommand(SuspendListingCommandEvent.set({ listingId: req.params.id }));
+  }
+
+  /** Reinstates a listing an upheld report suspended: `{ id, status }` once it is done, a refusal named by its rule otherwise. */
+  async reinstate(req: FastifyRequest<{ Params: { id: string }; Body: { note: string } }>, reply: FastifyReply) {
+    return reply.awaitCommand(ReinstateListingCommandEvent.set({ listingId: req.params.id, note: req.body.note }));
   }
 
   async archive(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {

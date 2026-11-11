@@ -174,6 +174,7 @@ const ListingProperties = {
   cleaningFee: { type: 'number' },
   cancellationPolicy: { type: 'string', enum: ['flexible', 'moderate', 'strict'] },
   status: { type: 'string', enum: ['draft', 'published', 'suspended', 'archived'] },
+  suspendedBy: { type: ['string', 'null'], enum: ['host', 'moderation', null] },
   minNights: { type: 'number' },
   maxNights: { type: 'number' },
   touristTax: { type: 'number' },
@@ -198,6 +199,24 @@ const ListingSchema = {
 export const DraftListingResSchema = {
   202: { ...AcceptedSchema, description: 'Accepted: the new listing id is the operation result' },
   401: RefusedSchema,
+} as const;
+
+/** The shape only: a note is text. Its length, 1 to 500 characters, is the listing's to refuse (API-BODY-SHAPE). */
+export const ReinstateListingBodySchema = {
+  type: 'object',
+  required: ['note'],
+  properties: { note: { type: 'string' } },
+} as const;
+
+/** The reinstated listing, `{ id, status }` once it is published again; a refusal named by its rule otherwise. */
+export const ReinstateListingResSchema = {
+  200: {
+    type: 'object',
+    required: ['id', 'status'],
+    properties: { id: { type: 'string' }, status: { type: 'string', enum: ['published'] } },
+  },
+  403: RefusedSchema,
+  404: RefusedSchema,
 } as const;
 
 export const ActionResSchema = {

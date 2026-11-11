@@ -1,5 +1,6 @@
 import { CancellationPolicy } from '@Contexts/Listings/Domain/Listing/ListingDescription';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
+import { SuspendedBy } from '@Contexts/Listings/Domain/Listing/SuspendedBy';
 
 /** A listing as a screen reads it: what the host said about it, and where it is in its life. */
 export interface ListingView {
@@ -12,6 +13,8 @@ export interface ListingView {
   cleaningFee: number;
   cancellationPolicy: CancellationPolicy;
   status: ListingStatus;
+  /** Who suspended the listing: its host or moderation; `null` while it is not suspended. */
+  suspendedBy: SuspendedBy | null;
   /** The shortest and the longest stay the listing takes, in nights. */
   minNights: number;
   maxNights: number;

@@ -6,6 +6,7 @@ import { IListingQueries, ListingFilters, ListingPlace } from '@Contexts/Listing
 import { ListingView } from '@Contexts/Listings/Domain/Listing/ListingReadModels';
 import { CancellationPolicy } from '@Contexts/Listings/Domain/Listing/ListingDescription';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
+import { SuspendedBy } from '@Contexts/Listings/Domain/Listing/SuspendedBy';
 
 type Row = {
   id: string;
@@ -17,6 +18,7 @@ type Row = {
   cleaning_fee: number;
   cancellation_policy: string;
   status: string;
+  suspended_by: string | null;
   min_nights: number;
   max_nights: number;
   tourist_tax: number;
@@ -103,6 +105,7 @@ function toView(row: Row): ListingView {
     cleaningFee: row.cleaning_fee,
     cancellationPolicy: row.cancellation_policy as CancellationPolicy,
     status: row.status as ListingStatus,
+    suspendedBy: row.suspended_by as SuspendedBy | null,
     minNights: row.min_nights,
     maxNights: row.max_nights,
     touristTax: row.tourist_tax,

@@ -18,6 +18,8 @@ import {
   MoveListingToOrganisationBodySchema,
   DraftListingResSchema,
   GetListingResSchema,
+  ReinstateListingBodySchema,
+  ReinstateListingResSchema,
   GetMyListingsResSchema,
 } from '@Contexts/Listings/Presentation/API/REST/Routes/listings.routes.schema';
 
@@ -98,6 +100,18 @@ export const listingRoutes = function (
     '/listings/:id/suspend',
     { schema: { tags: ['listings'], response: ActionResSchema } },
     controller.suspend.bind(controller),
+  );
+
+  fastify.post(
+    '/admin/listings/:id/reinstate',
+    {
+      schema: {
+        tags: ['listings'],
+        body: ReinstateListingBodySchema,
+        response: ReinstateListingResSchema,
+      },
+    },
+    controller.reinstate.bind(controller),
   );
 
   fastify.post(

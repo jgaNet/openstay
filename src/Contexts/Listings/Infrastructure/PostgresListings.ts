@@ -18,7 +18,8 @@ import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/ILis
  * - the booking window: a listing made before it gets 0 and 365, the window every listing has until its host sets one;
  * - the arrival days: a listing made before them gets every day, for a start and for an end, until its host sets them;
  * - the organisation: a listing made before it gets no organisation, `NULL`, until its host moves it into one;
- * - the amenities and the house rules: a listing made before them gets none, and the unset rules: 15:00 and 11:00.
+ * - the amenities and the house rules: a listing made before them gets none, and the unset rules: 15:00 and 11:00;
+ * - who suspended it: a listing made before it that is suspended was suspended by its host, and the rest have none, `NULL`.
  */
 export const LISTINGS_SCHEMA = `
   CREATE TABLE IF NOT EXISTS listings (
@@ -52,6 +53,7 @@ export const LISTINGS_SCHEMA = `
     check_in_days_json TEXT NOT NULL DEFAULT '["monday","tuesday","wednesday","thursday","friday","saturday","sunday"]',
     check_out_days_json TEXT NOT NULL DEFAULT '["monday","tuesday","wednesday","thursday","friday","saturday","sunday"]',
     organisation_id TEXT,
+    suspended_by TEXT,
     version INTEGER NOT NULL
   );
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS min_nights INTEGER NOT NULL DEFAULT 1;
@@ -73,6 +75,8 @@ export const LISTINGS_SCHEMA = `
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS check_in_days_json TEXT NOT NULL DEFAULT '["monday","tuesday","wednesday","thursday","friday","saturday","sunday"]';
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS check_out_days_json TEXT NOT NULL DEFAULT '["monday","tuesday","wednesday","thursday","friday","saturday","sunday"]';
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS organisation_id TEXT;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS suspended_by TEXT;
+  UPDATE listings SET suspended_by = 'host' WHERE status = 'suspended' AND suspended_by IS NULL;
   CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, seq);
   CREATE TABLE IF NOT EXISTS listing_seasonal_prices (
     listing_id TEXT NOT NULL REFERENCES listings (id),
@@ -110,6 +114,7 @@ type Row = {
   check_in_days_json: string;
   check_out_days_json: string;
   organisation_id: string | null;
+  suspended_by: string | null;
   version: number;
 };
 
@@ -139,7 +144,7 @@ export class PostgresListings implements IListingRepository {
 
     if (listing.version === 0) {
       await this.database.run(
-        'INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, first_published_at, min_nights, max_nights, tourist_tax, booking_mode, amenities_json, pets, smoking, events, check_in_from, check_out_before, latitude, longitude, min_notice_days, max_advance_days, check_in_days_json, check_out_days_json, organisation_id, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, first_published_at, min_nights, max_nights, tourist_tax, booking_mode, amenities_json, pets, smoking, events, check_in_from, check_out_before, latitude, longitude, min_notice_days, max_advance_days, check_in_days_json, check_out_days_json, organisation_id, suspended_by, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         s.id,
         s.hostId,
         s.title,
@@ -162,13 +167,14 @@ export class PostgresListings implements IListingRepository {
         JSON.stringify(s.arrivalDays.checkInDays),
         JSON.stringify(s.arrivalDays.checkOutDays),
         s.organisationId,
+        s.suspendedBy,
         1,
       );
       return Result.ok();
     }
 
     const changes = await this.database.run(
-      'UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ?, status = ?, first_published_at = ?, min_nights = ?, max_nights = ?, tourist_tax = ?, booking_mode = ?, amenities_json = ?, pets = ?, smoking = ?, events = ?, check_in_from = ?, check_out_before = ?, latitude = ?, longitude = ?, min_notice_days = ?, max_advance_days = ?, check_in_days_json = ?, check_out_days_json = ?, organisation_id = ?, version = ? WHERE id = ? AND version = ?',
+      'UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ?, status = ?, first_published_at = ?, min_nights = ?, max_nights = ?, tourist_tax = ?, booking_mode = ?, amenities_json = ?, pets = ?, smoking = ?, events = ?, check_in_from = ?, check_out_before = ?, latitude = ?, longitude = ?, min_notice_days = ?, max_advance_days = ?, check_in_days_json = ?, check_out_days_json = ?, organisation_id = ?, suspended_by = ?, version = ? WHERE id = ? AND version = ?',
       s.title,
       s.city,
       s.capacity,
@@ -189,6 +195,7 @@ export class PostgresListings implements IListingRepository {
       JSON.stringify(s.arrivalDays.checkInDays),
       JSON.stringify(s.arrivalDays.checkOutDays),
       s.organisationId,
+      s.suspendedBy,
       listing.version + 1,
       s.id,
       listing.version,
@@ -214,6 +221,7 @@ function toSnapshot(row: Row): ListingSnapshot {
     cleaningFee: row.cleaning_fee,
     cancellationPolicy: row.cancellation_policy,
     status: row.status,
+    suspendedBy: row.suspended_by,
     firstPublishedAt: row.first_published_at,
     minNights: row.min_nights,
     maxNights: row.max_nights,
