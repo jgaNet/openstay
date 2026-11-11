@@ -23,7 +23,7 @@ const request = (base: string, method: string, path: string, body?: unknown, tok
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 
-type Settled = { status: string; result?: Record<string, unknown>; error?: { type: string } };
+type Settled = { status: string; result?: Record<string, unknown>; error?: string };
 
 async function settled(base: string, operationId: string, token?: string): Promise<Settled> {
   for (let attempt = 0; attempt < 200; attempt++) {
@@ -211,7 +211,7 @@ describe('Attaching a file to a message', () => {
       { text: 'Not mine', attachmentIds: [file.id] },
       host.token,
     );
-    expect(byHost).toMatchObject({ status: 'ERROR', error: { type: 'NotYourAttachment' } });
+    expect(byHost).toMatchObject({ status: 'ERROR', error: 'NotYourAttachment' });
 
     await command(
       api,
@@ -227,7 +227,7 @@ describe('Attaching a file to a message', () => {
       { text: 'Twice', attachmentIds: [file.id] },
       traveller.token,
     );
-    expect(again).toMatchObject({ status: 'ERROR', error: { type: 'AttachmentAlreadyAttached' } });
+    expect(again).toMatchObject({ status: 'ERROR', error: 'AttachmentAlreadyAttached' });
   });
 
   it('Listings → Messaging: the conversation is about the listing Listings answered, and its host reads the file through it', async () => {

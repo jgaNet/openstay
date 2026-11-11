@@ -77,6 +77,11 @@ export class PostgresOperationRecords implements IOperationRecords {
   }
 }
 
+/** The name of the rule that refused. A record written before the error was a name holds the `{ type, message }` it was. */
+function errorName(stored: string | { type: string }): string {
+  return typeof stored === 'string' ? stored : stored.type;
+}
+
 function toRecord(row: Row): OperationRecord {
   return {
     id: row.id,
@@ -85,7 +90,7 @@ function toRecord(row: Row): OperationRecord {
     traceId: row.trace_id,
     subjectId: row.subject_id ?? undefined,
     result: row.result === null ? undefined : JSON.parse(row.result),
-    error: row.error === null ? undefined : JSON.parse(row.error),
+    error: row.error === null ? undefined : errorName(JSON.parse(row.error)),
     createdAt: new Date(row.created_at),
     finishedAt: row.finished_at === null ? undefined : new Date(row.finished_at),
   };

@@ -22,12 +22,12 @@ const post = (path: string, body: unknown, token?: string) =>
   });
 
 /** An operation is followed by the account that made it: a closing's is read with its token. */
-async function settled(operationId: string, token?: string): Promise<{ status: string; error?: { type?: string } }> {
+async function settled(operationId: string, token?: string): Promise<{ status: string; error?: string }> {
   for (let attempt = 0; attempt < 200; attempt++) {
     const headers: Record<string, string> = token ? { authorization: `Bearer ${token}` } : {};
     const record = (await (await fetch(`${api}/operations/${operationId}`, { headers })).json()) as {
       status: string;
-      error?: { type?: string };
+      error?: string;
     };
     if (record.status && record.status !== 'PENDING' && record.status !== 'SENT') return record;
     await new Promise(resolve => setTimeout(resolve, 5));

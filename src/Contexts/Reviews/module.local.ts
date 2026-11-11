@@ -6,8 +6,13 @@ import { GetBookingReviewsQueryHandler } from '@Contexts/Reviews/Application/Que
 import { GetGuestReviewsQueryHandler } from '@Contexts/Reviews/Application/Queries/GetGuestReviews/GetGuestReviewsQueryHandler';
 import { GetListingReviewsQueryHandler } from '@Contexts/Reviews/Application/Queries/GetListingReviews/GetListingReviewsQueryHandler';
 import { GetHostRatingQueryHandler } from '@Contexts/Reviews/Application/Queries/GetHostRating/GetHostRatingQueryHandler';
+import { GetReviewRulesQueryHandler } from '@Contexts/Reviews/Application/Queries/GetReviewRules/GetReviewRulesQueryHandler';
 import { ReplyToReviewCommandEvent } from '@Contexts/Reviews/Application/Commands/ReplyToReview/ReplyToReviewCommandEvent';
 import { ReplyToReviewCommandHandler } from '@Contexts/Reviews/Application/Commands/ReplyToReview/ReplyToReviewCommandHandler';
+import { ReportReviewCommandEvent } from '@Contexts/Reviews/Application/Commands/ReportReview/ReportReviewCommandEvent';
+import { ReportReviewCommandHandler } from '@Contexts/Reviews/Application/Commands/ReportReview/ReportReviewCommandHandler';
+import { ReviewReportedHandler } from '@Contexts/Reviews/Application/Events/ReviewReportedHandler';
+import { ReviewReportedEvent } from '@Contexts/Reviews/Domain/StayReview/StayReviewEvents';
 import { ReviewGuestCommandEvent } from '@Contexts/Reviews/Application/Commands/ReviewGuest/ReviewGuestCommandEvent';
 import { ReviewGuestCommandHandler } from '@Contexts/Reviews/Application/Commands/ReviewGuest/ReviewGuestCommandHandler';
 import { ReviewStayCommandEvent } from '@Contexts/Reviews/Application/Commands/ReviewStay/ReviewStayCommandEvent';
@@ -48,12 +53,18 @@ export function reviewsWiring(
         event: ReplyToReviewCommandEvent,
         handlers: [new ReplyToReviewCommandHandler(reviews, listings, clock)],
       },
+      {
+        event: ReportReviewCommandEvent,
+        handlers: [new ReportReviewCommandHandler(reviews, clock)],
+      },
     ],
     queries: [
       new GetBookingReviewsQueryHandler(queries, stays, clock),
       new GetListingReviewsQueryHandler(queries, clock),
       new GetGuestReviewsQueryHandler(queries, clock),
       new GetHostRatingQueryHandler(queries, listings, accounts, clock),
+      new GetReviewRulesQueryHandler(),
     ],
+    domainEvents: [{ event: ReviewReportedEvent, handlers: [new ReviewReportedHandler()] }],
   });
 }

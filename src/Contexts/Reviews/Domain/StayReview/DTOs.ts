@@ -64,7 +64,16 @@ export interface GuestReviewSnapshot {
   createdAt: string;
 }
 
-/** The stored aggregate: the stay, its two reviews where they are written, and the version it was read at. */
+/** A report of a published review, as stored: its id, the review reported, who reported it, why and when. */
+export interface ReviewReportSnapshot {
+  id: string;
+  reviewId: string;
+  reporterId: string;
+  reason: string;
+  reportedAt: string;
+}
+
+/** The stored aggregate: the stay, its two reviews where they are written, their reports, and the version it was read at. */
 export interface StayReviewSnapshot {
   id: string;
   bookingId: string;
@@ -73,5 +82,16 @@ export interface StayReviewSnapshot {
   checkOut: string;
   traveller: TravellerReviewSnapshot | null;
   guest: GuestReviewSnapshot | null;
+  /** The reports of the stay's reviews, in the order they were made. */
+  reports: ReviewReportSnapshot[];
   version: number;
+}
+
+/** The report of a published review as it is written: the review, its reporter, the day and instant, and the reason. */
+export interface ReviewReportInput {
+  reviewId: string;
+  reporterId: string;
+  today: string;
+  at: Date;
+  reason: string;
 }

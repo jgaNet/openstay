@@ -93,9 +93,11 @@ describe('StayReviews: the traveller reviews the stay', () => {
     expect(opened().reviewByTraveller(travellerReview({ cleanliness: 0 })).error!.type).toBe('InvalidRating');
     expect(opened().reviewByTraveller(travellerReview({ accuracy: 6 })).error!.type).toBe('InvalidRating');
     expect(opened().reviewByTraveller(travellerReview({ communication: 3.5 })).error!.type).toBe('InvalidRating');
-    expect(opened().reviewByTraveller(travellerReview({ comment: 'Too short.' })).error!.type).toBe('InvalidComment');
+    expect(opened().reviewByTraveller(travellerReview({ comment: 'Too short.' })).error!.type).toBe(
+      'COMMENT_TOO_SHORT',
+    );
     expect(opened().reviewByTraveller(travellerReview({ comment: 'x'.repeat(2001) })).error!.type).toBe(
-      'InvalidComment',
+      'COMMENT_TOO_LONG',
     );
     expect(
       opened()
@@ -151,7 +153,7 @@ describe('StayReviews: the host reviews the guest', () => {
     expect(opened().reviewByGuest(guestReview({ today: '2026-11-25' })).error!.type).toBe('OutsideReviewWindow');
     expect(opened().reviewByGuest(guestReview({ rating: 0 })).error!.type).toBe('InvalidRating');
     expect(opened().reviewByGuest(guestReview({ rating: 5.5 })).error!.type).toBe('InvalidRating');
-    expect(opened().reviewByGuest(guestReview({ comment: 'Short.' })).error!.type).toBe('InvalidComment');
+    expect(opened().reviewByGuest(guestReview({ comment: 'Short.' })).error!.type).toBe('COMMENT_TOO_SHORT');
   });
 });
 
@@ -257,10 +259,10 @@ describe('StayReviews: the host replies to the traveller’s review', () => {
   it('holds its text to 20 to 2,000 characters', () => {
     const { reviews, travellerReviewId } = bothWritten();
     expect(reviews.replyToTravellerReview(replyTo(travellerReviewId, { text: 'x'.repeat(19) })).error!.type).toBe(
-      'InvalidReply',
+      'COMMENT_TOO_SHORT',
     );
     expect(reviews.replyToTravellerReview(replyTo(travellerReviewId, { text: 'x'.repeat(2001) })).error!.type).toBe(
-      'InvalidReply',
+      'COMMENT_TOO_LONG',
     );
     expect(reviews.replyToTravellerReview(replyTo(travellerReviewId, { text: 'x'.repeat(2000) })).isFailure()).toBe(
       false,

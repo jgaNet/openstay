@@ -220,7 +220,7 @@ contexts:
       What people report to the administrators, kept open until an administrator closes it (ADR 58).
     language:
       - term: Report
-        meaning: what one account said of one message of a conversation, and when, kept open for the administrators until one closes it; it keeps the id Messaging gave it.
+        meaning: what one account said of one message of a conversation, or of one published review, and when, kept open for the administrators until one closes it; it keeps the id the context that holds the thing gave it (Messaging's or Reviews').
       - term: Reporter
         meaning: the account that reported, on the other side of the conversation from the message's sender.
   - id: Messaging
@@ -337,6 +337,16 @@ relationships:
       hides it from the reporter at once; it says that a message was reported, in its own words, with the id it gave the report;
       Moderation opens the report on that id and keeps it for the administrators (ADR 58). Carried by the integration event
       MessageReported (SharedKernel), read by Moderation through an anti-corruption handler.
+  - upstream: Reviews
+    downstream: Moderation
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    planned: true
+    why: >-
+      A published review is the administrators' to keep once someone other than its author reports it. Reviews decides who may report
+      which published review and refuses a second report by the same account; it says that a review was reported, in its own words, with
+      the id it gave the report; Moderation opens the report on that id and keeps it for the administrators (ADR 63). Carried by the
+      integration event ReviewReported (SharedKernel), read by Moderation through an anti-corruption handler.
   - upstream: Accounts
     downstream: Moderation
     patterns: [customer-supplier, anti-corruption-layer]
