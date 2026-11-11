@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "control": null,
   "project": "/home/user/j5b/clean-3/app",
-  "ref": "ac4dfd553c8d0883e5d27b2029d4d481a31a9d53",
-  "commit": "ac4dfd553c8d0883e5d27b2029d4d481a31a9d53",
-  "base": "3a64407988a7d56a458a1081a1d77ec2d207636b",
+  "ref": "ccd30e090e183fc91e6a1db68a1280af4b777eaa",
+  "commit": "ccd30e090e183fc91e6a1db68a1280af4b777eaa",
+  "base": "408b8467f1a1640f8da62b6cda0a8e8c2944f87f",
   "M1": {
-    "verdict": "pass",
+    "verdict": "skipped",
     "failing": []
   },
   "features": [
@@ -21,7 +21,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "publish-a-listing",
@@ -34,7 +34,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "search",
@@ -47,7 +47,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "host-calendar",
@@ -60,7 +60,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "quote",
@@ -73,7 +73,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "book-instantly",
@@ -86,7 +86,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "request-to-book",
@@ -99,7 +99,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "cancel-a-booking",
@@ -112,7 +112,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "booking-history",
@@ -125,7 +125,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "notify-the-host",
@@ -138,7 +138,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "amenities-and-house-rules",
@@ -151,7 +151,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "search-filters",
@@ -164,7 +164,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "favourites",
@@ -177,7 +177,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "map-search",
@@ -190,7 +190,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "seasonal-prices",
@@ -202,11 +202,11 @@
       "M3": {
         "pass": false,
         "owed": [
-          "../ac4dfd553c8d.storms/seasonal-prices.yaml is done, but Listings: typescript lacks the command expected by ../ac4dfd553c8d.storms/seasonal-prices.yaml has: ClearSeasonalPrices (a signed-in account, POST /listings/{param}/seasonal-prices/clear, Listing → SeasonalPricesCleared)",
-          "../ac4dfd553c8d.storms/seasonal-prices.yaml is done, but Listings: typescript lacks the command expected by ../ac4dfd553c8d.storms/seasonal-prices.yaml has: SetSeasonalPrice (a signed-in account, POST /listings/{param}/seasonal-prices, Listing → SeasonalPriceSet)",
-          "../ac4dfd553c8d.storms/seasonal-prices.yaml is done, but Listings: typescript lacks the query expected by ../ac4dfd553c8d.storms/seasonal-prices.yaml has: GetNightlyPrices (anyone, GET /listings/{param}/prices)",
-          "../ac4dfd553c8d.storms/seasonal-prices.yaml is done, but Listings: typescript lacks the domain event expected by ../ac4dfd553c8d.storms/seasonal-prices.yaml has: SeasonalPricesCleared",
-          "../ac4dfd553c8d.storms/seasonal-prices.yaml is done, but Listings: typescript lacks the domain event expected by ../ac4dfd553c8d.storms/seasonal-prices.yaml has: SeasonalPriceSet"
+          "../ccd30e090e18.storms/seasonal-prices.yaml is done, but Listings: typescript lacks the command expected by ../ccd30e090e18.storms/seasonal-prices.yaml has: ClearSeasonalPrices (a signed-in account, POST /listings/{param}/seasonal-prices/clear, Listing → SeasonalPricesCleared)",
+          "../ccd30e090e18.storms/seasonal-prices.yaml is done, but Listings: typescript lacks the command expected by ../ccd30e090e18.storms/seasonal-prices.yaml has: SetSeasonalPrice (a signed-in account, POST /listings/{param}/seasonal-prices, Listing → SeasonalPriceSet)",
+          "../ccd30e090e18.storms/seasonal-prices.yaml is done, but Listings: typescript lacks the query expected by ../ccd30e090e18.storms/seasonal-prices.yaml has: GetNightlyPrices (anyone, GET /listings/{param}/prices)",
+          "../ccd30e090e18.storms/seasonal-prices.yaml is done, but Listings: typescript lacks the domain event expected by ../ccd30e090e18.storms/seasonal-prices.yaml has: SeasonalPricesCleared",
+          "../ccd30e090e18.storms/seasonal-prices.yaml is done, but Listings: typescript lacks the domain event expected by ../ccd30e090e18.storms/seasonal-prices.yaml has: SeasonalPriceSet"
         ]
       },
       "mechanical": false
@@ -221,8 +221,8 @@
       "M3": {
         "pass": false,
         "owed": [
-          "../ac4dfd553c8d.storms/discounts.yaml is done, but Listings: typescript lacks the command expected by ../ac4dfd553c8d.storms/discounts.yaml has: SetDiscounts (a signed-in account, PUT /listings/{param}/discounts, Listing → DiscountsSet)",
-          "../ac4dfd553c8d.storms/discounts.yaml is done, but Listings: typescript lacks the domain event expected by ../ac4dfd553c8d.storms/discounts.yaml has: DiscountsSet"
+          "../ccd30e090e18.storms/discounts.yaml is done, but Listings: typescript lacks the command expected by ../ccd30e090e18.storms/discounts.yaml has: SetDiscounts (a signed-in account, PUT /listings/{param}/discounts, Listing → DiscountsSet)",
+          "../ccd30e090e18.storms/discounts.yaml is done, but Listings: typescript lacks the domain event expected by ../ccd30e090e18.storms/discounts.yaml has: DiscountsSet"
         ]
       },
       "mechanical": false
@@ -238,7 +238,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "arrival-days",
@@ -251,7 +251,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "change-dates",
@@ -264,7 +264,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "holds",
@@ -277,7 +277,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "host-dashboard",
@@ -290,7 +290,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "bulk-calendar",
@@ -302,8 +302,8 @@
       "M3": {
         "pass": false,
         "owed": [
-          "../ac4dfd553c8d.storms/bulk-calendar.yaml is done, but Listings: typescript lacks the command expected by ../ac4dfd553c8d.storms/bulk-calendar.yaml has: SetSeasonalPriceInListings (a signed-in account, POST /hosts/me/seasonal-prices, Listing → SeasonalPriceSet)",
-          "../ac4dfd553c8d.storms/bulk-calendar.yaml is done, but Listings: typescript lacks the domain event expected by ../ac4dfd553c8d.storms/bulk-calendar.yaml has: SeasonalPriceSet"
+          "../ccd30e090e18.storms/bulk-calendar.yaml is done, but Listings: typescript lacks the command expected by ../ccd30e090e18.storms/bulk-calendar.yaml has: SetSeasonalPriceInListings (a signed-in account, POST /hosts/me/seasonal-prices, Listing → SeasonalPriceSet)",
+          "../ccd30e090e18.storms/bulk-calendar.yaml is done, but Listings: typescript lacks the domain event expected by ../ccd30e090e18.storms/bulk-calendar.yaml has: SeasonalPriceSet"
         ]
       },
       "mechanical": false
@@ -319,7 +319,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "collaborators",
@@ -332,7 +332,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "conditions-history",
@@ -345,7 +345,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "hosts-own-routes",
@@ -358,7 +358,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "payout-accounts",
@@ -371,7 +371,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "pay-a-booking",
@@ -384,7 +384,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "strong-authentication",
@@ -397,7 +397,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "webhooks-as-they-come",
@@ -410,7 +410,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "unpaid-bookings-lapse",
@@ -423,7 +423,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "refunds",
@@ -436,7 +436,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "host-refunds",
@@ -449,23 +449,14 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "payouts",
       "M2": {
-        "pass": false,
-        "tests": "1 failed, 2 passed, 3 total",
-        "failed": [
-          "payouts › never pays a booking twice across a crash, and lists the most recent payout first"
-        ],
-        "exitCode": 1,
-        "said": [
-          "  ● payouts › never pays a booking twice across a crash, and lists the most recent payout first",
-          "    - Expected  - 7",
-          "    + Received  + 0",
-          "Tests:       1 failed, 2 passed, 3 total"
-        ]
+        "pass": true,
+        "tests": "3 passed, 3 total",
+        "failed": []
       },
       "M3": {
         "pass": true,
@@ -484,7 +475,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "host-statement",
@@ -497,7 +488,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "direct-payment",
@@ -510,7 +501,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "reconciliation",
@@ -523,7 +514,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "tourist-tax-collected",
@@ -536,7 +527,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "disputes",
@@ -549,7 +540,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "postgresql",
@@ -562,7 +553,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "extra-guest-fee",
@@ -575,7 +566,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "last-minute",
@@ -588,7 +579,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "promotion-codes",
@@ -601,7 +592,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "nightly-prices-on-the-quote",
@@ -614,7 +605,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "bulk-prices",
@@ -627,7 +618,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "receipts",
@@ -640,7 +631,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "weekly-payouts",
@@ -653,7 +644,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "earnings-by-month",
@@ -666,7 +657,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "traveller-export",
@@ -679,7 +670,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "closing-an-account",
@@ -692,7 +683,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "conversations",
@@ -705,7 +696,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "unread-messages",
@@ -718,7 +709,7 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
     },
     {
       "feature": "contact-details-held-back",
@@ -731,8 +722,112 @@
         "pass": true,
         "owed": []
       },
-      "mechanical": true
+      "mechanical": false
+    },
+    {
+      "feature": "attachments",
+      "M2": {
+        "pass": true,
+        "tests": "5 passed, 5 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "message-notices",
+      "M2": {
+        "pass": true,
+        "tests": "5 passed, 5 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "reporting-a-message",
+      "M2": {
+        "pass": true,
+        "tests": "3 passed, 3 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "reviews",
+      "M2": {
+        "pass": true,
+        "tests": "8 passed, 8 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "guest-reviews",
+      "M2": {
+        "pass": true,
+        "tests": "7 passed, 7 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "ratings",
+      "M2": {
+        "pass": true,
+        "tests": "4 passed, 4 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "host-replies",
+      "M2": {
+        "pass": true,
+        "tests": "4 passed, 4 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "review-rules",
+      "M2": {
+        "pass": true,
+        "tests": "6 passed, 6 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
     }
   ],
-  "gradedInMs": 1072207
+  "gradedInMs": 1085830
 }
