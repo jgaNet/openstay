@@ -90,6 +90,15 @@ subdomains:
       traveller chooses by what guests actually said: necessary to choose with confidence, and the same in any marketplace.
     contexts:
       - Reviews
+  - id: administration
+    name: Administration
+    kind: supporting
+    why: >-
+      Writing down what administrators decided, so the person it concerns can ask why and who decided: necessary wherever
+      administrators decide, and the same in any marketplace.
+    contexts:
+      - Backoffice
+
 contexts:
   - id: Tracker
     purpose: >-
@@ -255,6 +264,14 @@ contexts:
         meaning: a stay's two reviews, published together; until then each is read by its author only, on the booking. A traveller's published guest reviews are read by any signed-in account.
       - term: Rating
         meaning: the averages of the published stay reviews of a listing (cleanliness, accuracy, communication, and their overall), rounded half up to one decimal, with how many; a listing with none has no rating, and a host's rating averages all the reviews of all their listings (ADR 61).
+  - id: Backoffice
+    purpose: >-
+      What administrators decided, written down once per decision as an audit entry nothing changes, and read by subject
+      (ADR 70).
+    language:
+      - term: Audit entry
+        meaning: one administrator decision, who took it, when, what it was, about which subject and why (the note, or none); written with the decision, never changed or removed.
+
 relationships:
   - upstream: Booking
     downstream: Reviews
@@ -550,3 +567,38 @@ relationships:
       A search shows each listing it finds with its rating, as of the day of the search. Booking asks Reviews for it in its own words,
       through the port IListingRatings it owns, answered from Reviews' read model; the search's order is Booking's and does not change
       (ADR 61, the ListingRatings contract).
+  - upstream: Moderation
+    downstream: Backoffice
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    planned: true
+    why: >-
+      Every administrator decision is written down, and only the administrators' record keeps the log. Moderation says that a decision was
+      taken (report-dismissed, report-upheld), in its own words, with the administrator, the subject, the note and the time; Backoffice writes
+      one audit entry for it, once (ADR 70). Carried by the integration event AdministratorDecided (SharedKernel), read by Backoffice through
+      an anti-corruption handler.
+  - upstream: Accounts
+    downstream: Backoffice
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    planned: true
+    why: >-
+      Suspending and reinstating an account are administrators' decisions that the person concerned will ask about. Accounts says each one
+      as AdministratorDecided (account-suspended, account-reinstated), in its own words; Backoffice writes one audit entry for it, once
+      (ADR 70). Carried by the integration event AdministratorDecided (SharedKernel), read by Backoffice through an anti-corruption handler.
+  - upstream: Listings
+    downstream: Backoffice
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    planned: true
+    why: >-
+      Reinstating a listing suspended by moderation is an administrator's decision that its host will ask about. Listings says it as
+      AdministratorDecided (listing-reinstated), in its own words; Backoffice writes one audit entry for it, once (ADR 70). Carried by the
+      integration event AdministratorDecided (SharedKernel), read by Backoffice through an anti-corruption handler.
+  - upstream: Accounts
+    downstream: Backoffice
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      Who is an administrator (an account whose email is in ADMIN_EMAILS) is Accounts' fact: Backoffice asks in its own words, through the
+      port IAdministrators it owns, answered from Accounts' read model, as Moderation's and Payments' do (ADR 70, ADR 58).

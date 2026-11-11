@@ -75,3 +75,4 @@ it from this table and from wherever the rule is stated.
 | [67](0067-an-upheld-report-is-said-once-per-subject-and-each-context-changes-what-it-keeps.md) | An upheld report is said once per subject as ReportUpheld, and each context changes what it keeps in its own words; Listings asks Accounts who the administrators are |
 | [68](0068-a-suspended-account-signs-in-no-more-and-its-tokens-stand-behind-a-session-epoch.md) | A suspended account signs in no more, and each token stands behind the session epoch it was issued at |
 | [69](0069-a-platform-cancelled-stay-owes-its-traveller-one-notice-kept-per-kind.md) | A stay the platform cancelled owes its traveller one notice, and Notifications keeps one notice per kind for a booking |
+| [70](0070-every-administrator-decision-is-one-audit-entry-kept-by-backoffice.md) | Every administrator decision is one audit entry, kept by Backoffice and never changed |

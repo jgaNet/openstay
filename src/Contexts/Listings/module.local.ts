@@ -53,6 +53,8 @@ import { ReinstateListingCommandEvent } from '@Contexts/Listings/Application/Com
 import { ReinstateListingCommandHandler } from '@Contexts/Listings/Application/Commands/ReinstateListing/ReinstateListingCommandHandler';
 import { ReportUpheldIntegrationEventHandler } from '@Contexts/Listings/Application/Events/ReportUpheldIntegrationEventHandler';
 import { IAdministrators } from '@Contexts/Listings/Application/Ports/IAdministrators';
+import { ListingReinstatedHandler } from '@Contexts/Listings/Application/Events/ListingReinstatedHandler';
+import { ListingReinstatedEvent } from '@Contexts/Listings/Domain/Listing/ListingEvents';
 
 /**
  * The Listings context, wired to the database the application keeps its state in. `hosts` answers whether
@@ -123,6 +125,7 @@ export function listingsWiring(
         handlers: [new ReportUpheldIntegrationEventHandler(listings)],
       },
     ],
+    domainEvents: [{ event: ListingReinstatedEvent, handlers: [new ListingReinstatedHandler()] }],
   });
   return { module, listingQueries };
 }

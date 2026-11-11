@@ -45,5 +45,13 @@ export class ListingMovedToOrganisationEvent extends DomainEvent<{ listingId: st
 /** An upheld report suspended a listing: it is no longer bookable, and its host cannot publish it until an administrator reinstates it. */
 export class ListingSuspendedByModerationEvent extends DomainEvent<{ listingId: string }> {}
 
-/** An administrator reinstated a listing that moderation suspended: it is published again, with the note that says why. */
-export class ListingReinstatedEvent extends DomainEvent<{ listingId: string; note: string }> {}
+/**
+ * An administrator reinstated a listing that moderation suspended: it is published again, with the note that says why, and the
+ * administrator who decided it and when (the audit log, feature 67). `at` is an ISO 8601 instant.
+ */
+export class ListingReinstatedEvent extends DomainEvent<{
+  listingId: string;
+  note: string;
+  adminId: string;
+  at: string;
+}> {}
