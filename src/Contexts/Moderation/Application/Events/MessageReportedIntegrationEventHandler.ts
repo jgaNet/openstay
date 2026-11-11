@@ -20,6 +20,7 @@ export class MessageReportedIntegrationEventHandler extends EventHandler<Message
 
     const report = Report.create({
       id: p.reportId,
+      kind: 'message',
       messageId: p.messageId,
       conversationId: p.conversationId,
       senderId: p.senderId,
