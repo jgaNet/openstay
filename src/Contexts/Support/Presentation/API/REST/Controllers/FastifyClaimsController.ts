@@ -38,11 +38,16 @@ export class FastifyClaimsController {
 
   /** An administrator decides the claim, once: `{ id, status }` once it is done. */
   async decide(
-    req: FastifyRequest<{ Params: { id: string }; Body: { outcome: string; note: string } }>,
+    req: FastifyRequest<{ Params: { id: string }; Body: { outcome: string; note: string; amount?: number | null } }>,
     reply: FastifyReply,
   ) {
     return reply.awaitCommand(
-      DecideClaimCommandEvent.set({ claimId: req.params.id, outcome: req.body.outcome, note: req.body.note }),
+      DecideClaimCommandEvent.set({
+        claimId: req.params.id,
+        outcome: req.body.outcome,
+        note: req.body.note,
+        amount: req.body.amount ?? null,
+      }),
     );
   }
 

@@ -4,24 +4,29 @@ import { Clock, dayOf } from '@SharedKernel/Application/Clock';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { IAdministrators } from '@Contexts/Support/Application/Ports/IAdministrators';
+import { IClaimRefunds } from '@Contexts/Support/Application/Ports/IClaimRefunds';
 import { IStays } from '@Contexts/Support/Application/Ports/IStays';
 import { IClaimQueries } from '@Contexts/Support/Domain/Claim/Ports/IClaimQueries';
-import { ClaimView } from '@Contexts/Support/Domain/Claim/ReadModels';
+import { ClaimDetailView } from '@Contexts/Support/Domain/Claim/ReadModels';
 
 export type GetClaimQuery = { id: string };
 
-/** A claim is read by the traveller, by whoever may read its booking as its host side, and by the administrators; to anyone else it does not exist. */
-export class GetClaimQueryHandler extends QueryHandler<IClaimQueries, GetClaimQuery, IResult<ClaimView>> {
+/**
+ * A claim is read by the traveller, by whoever may read its booking as its host side, and by the administrators; to anyone else it does not
+ * exist. It is read with the refund its decision made, as Payments says it (request 72).
+ */
+export class GetClaimQueryHandler extends QueryHandler<IClaimQueries, GetClaimQuery, IResult<ClaimDetailView>> {
   constructor(
     queries: IClaimQueries,
     private readonly stays: IStays,
     private readonly administrators: IAdministrators,
+    private readonly refunds: IClaimRefunds,
     private readonly clock: Clock,
   ) {
     super(queries);
   }
 
-  async execute({ id }: GetClaimQuery, context: ExecutionContext): Promise<IResult<ClaimView>> {
+  async execute({ id }: GetClaimQuery, context: ExecutionContext): Promise<IResult<ClaimDetailView>> {
     const by = requireSignedIn(context, 'Support');
     if (by.isFailure()) return Result.fail(by.error);
 
@@ -33,6 +38,6 @@ export class GetClaimQueryHandler extends QueryHandler<IClaimQueries, GetClaimQu
     const admin = await this.administrators.isAdministrator(by.data.value);
     if (!admin && !stay?.mayRead) return Result.fail(new NotFoundException('Support', 'Claim not found'));
 
-    return Result.ok(claim);
+    return Result.ok({ ...claim, refund: await this.refunds.findByClaim(claim.id) });
   }
 }

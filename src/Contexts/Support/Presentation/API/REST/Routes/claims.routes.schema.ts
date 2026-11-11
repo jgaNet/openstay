@@ -26,7 +26,18 @@ const ClaimProperties = {
       outcome: { type: 'string', enum: ['traveller', 'host', 'rejected'] },
       note: { type: 'string' },
       at: { type: 'string' },
+      amount: { type: ['number', 'null'] },
     },
+  },
+} as const;
+
+/** A claim as one read on its own: with the refund its decision made, or null (request 72). */
+const ClaimDetailProperties = {
+  ...ClaimProperties,
+  refund: {
+    type: ['object', 'null'],
+    required: ['amount', 'status'],
+    properties: { amount: { type: 'number' }, status: { type: 'string', enum: ['owed', 'pending', 'refunded'] } },
   },
 } as const;
 
@@ -49,7 +60,7 @@ export const ListClaimsResSchema = {
 
 /** One claim. */
 export const GetClaimResSchema = {
-  200: { type: 'object', required: CLAIM_REQUIRED, properties: ClaimProperties },
+  200: { type: 'object', required: [...CLAIM_REQUIRED, 'refund'], properties: ClaimDetailProperties },
 } as const;
 
 /** The body that opens a claim: an amount and a description. The domain decides what they may be. */
@@ -66,9 +77,9 @@ export const AnswerClaimBodySchema = {
   properties: { text: { type: 'string' } },
 } as const;
 
-/** The body of a decision: its outcome and its note. */
+/** The body of a decision: its outcome and its note, and an amount for a decision for the traveller (request 72). */
 export const DecideClaimBodySchema = {
   type: 'object',
   required: ['outcome', 'note'],
-  properties: { outcome: { type: 'string' }, note: { type: 'string' } },
+  properties: { outcome: { type: 'string' }, note: { type: 'string' }, amount: { type: ['number', 'null'] } },
 } as const;

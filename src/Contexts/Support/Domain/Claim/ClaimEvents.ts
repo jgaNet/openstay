@@ -19,12 +19,16 @@ export class ClaimAnsweredEvent extends DomainEvent<{
   at: string;
 }> {}
 
-/** An administrator decided a claim, once. Its policy says the decision for the audit log (ADR 74). */
+/**
+ * An administrator decided a claim, once. Its policies say the decision for the audit log (ADR 74) and, for a decision for the traveller
+ * with an amount, the refund it owes (request 72, ADR 75).
+ */
 export class ClaimDecidedEvent extends DomainEvent<{
   claimId: string;
   bookingId: string;
   outcome: DecisionOutcome;
   note: string;
+  amount: number | null;
   by: string;
   at: string;
 }> {}

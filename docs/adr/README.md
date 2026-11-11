@@ -80,3 +80,4 @@ it from this table and from wherever the rule is stated.
 | [72](0072-a-host-sets-the-bank-details-they-are-paid-on-directly-and-the-traveller-of-a-due-booking-reads-them.md) | A host sets the bank details they are paid on directly, and the traveller of a due booking reads them with a recent change flagged |
 | [73](0073-a-listing-is-verified-by-an-administrator-and-a-change-of-its-address-undoes-it.md) | A listing is verified by an administrator, and a change of its address undoes the verification |
 | [74](0074-a-claim-after-a-stay-is-opened-answered-and-decided-in-support.md) | A claim after a stay is opened, answered and decided in Support, and its decision is one audit entry |
+| [75](0075-a-claim-decided-for-the-traveller-with-an-amount-is-refunded-by-payments.md) | A claim decided for the traveller with an amount is refunded by Payments, never more than is still refundable |

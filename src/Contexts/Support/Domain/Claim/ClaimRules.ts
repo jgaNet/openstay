@@ -4,6 +4,7 @@ import {
   InvalidClaimAmount,
   InvalidClaimAnswer,
   InvalidClaimDescription,
+  InvalidDecidedAmount,
   InvalidDecisionNote,
   InvalidDecisionOutcome,
 } from './ClaimExceptions';
@@ -43,6 +44,12 @@ export function checkAnswerText(text: string): IResult<string> {
 /** A decision's note is 1 to 500 characters, saying why. */
 export function checkDecisionNote(note: string): IResult<string> {
   return note.length >= 1 && note.length <= 500 ? Result.ok(note) : Result.fail(new InvalidDecisionNote(note.length));
+}
+
+/** An amount decided is a whole number of cents, from 1 up to the claim's amount (request 72). */
+export function checkDecidedAmount(amount: number, claimAmount: number): IResult<number> {
+  const valid = Number.isInteger(amount) && amount >= 1 && amount <= claimAmount;
+  return valid ? Result.ok(amount) : Result.fail(new InvalidDecidedAmount(amount, claimAmount));
 }
 
 /** An outcome is the traveller, the host or rejected. */

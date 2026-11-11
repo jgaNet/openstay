@@ -9,7 +9,9 @@ import { DecideClaimCommandHandler } from '@Contexts/Support/Application/Command
 import { OpenClaimCommandEvent } from '@Contexts/Support/Application/Commands/OpenClaim/OpenClaimCommandEvent';
 import { OpenClaimCommandHandler } from '@Contexts/Support/Application/Commands/OpenClaim/OpenClaimCommandHandler';
 import { ClaimDecidedHandler } from '@Contexts/Support/Application/Events/ClaimDecidedHandler';
+import { ClaimRefundDecidedHandler } from '@Contexts/Support/Application/Events/ClaimRefundDecidedHandler';
 import { IAdministrators } from '@Contexts/Support/Application/Ports/IAdministrators';
+import { IClaimRefunds } from '@Contexts/Support/Application/Ports/IClaimRefunds';
 import { IStays } from '@Contexts/Support/Application/Ports/IStays';
 import { GetBookingClaimsQueryHandler } from '@Contexts/Support/Application/Queries/GetBookingClaims/GetBookingClaimsQueryHandler';
 import { GetClaimQueryHandler } from '@Contexts/Support/Application/Queries/GetClaim/GetClaimQueryHandler';
@@ -20,13 +22,16 @@ import { PostgresClaims } from '@Contexts/Support/Infrastructure/PostgresClaims'
 
 /**
  * The Support context, wired to the database (ADR 74). `stays` answers, from Booking's read model, whether a stay took place, who may
- * read its booking and which side the account is on; `administrators` answers, from Accounts, who one is; `clock` is OpenStay's date.
- * A decided claim is said to the audit log as AdministratorDecided by its policy.
+ * read its booking and which side the account is on; `administrators` answers, from Accounts, who one is; `refunds` answers, from
+ * Payments' read model, the refund a claim's decision made (request 72); `clock` is OpenStay's date.
+ * A decided claim is said to the audit log as AdministratorDecided by its policy, and a decision for the traveller with an amount is
+ * said to Payments as ClaimRefundDecided by another (ADR 75).
  */
 export function supportWiring(
   database: PostgresDatabase,
   stays: IStays,
   administrators: IAdministrators,
+  refunds: IClaimRefunds,
   clock: Clock,
 ): Module {
   const claims = new PostgresClaims(database);
@@ -41,9 +46,11 @@ export function supportWiring(
     ],
     queries: [
       new GetBookingClaimsQueryHandler(queries, stays, administrators, clock),
-      new GetClaimQueryHandler(queries, stays, administrators, clock),
+      new GetClaimQueryHandler(queries, stays, administrators, refunds, clock),
       new GetClaimsToDecideQueryHandler(queries, administrators),
     ],
-    domainEvents: [{ event: ClaimDecidedEvent, handlers: [new ClaimDecidedHandler()] }],
+    domainEvents: [
+      { event: ClaimDecidedEvent, handlers: [new ClaimDecidedHandler(), new ClaimRefundDecidedHandler()] },
+    ],
   });
 }

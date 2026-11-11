@@ -296,7 +296,9 @@ contexts:
       - term: Answer
         meaning: the other side's one reply to a claim, a text of 1 to 2,000 characters, written once.
       - term: Decision
-        meaning: an administrator's outcome for a claim, for the traveller, for the host or rejected, with a note of why; a claim is decided once, and the decision moves no money.
+        meaning: an administrator's outcome for a claim, for the traveller, for the host or rejected, with a note of why; a claim is decided once. A decision for the traveller with an amount is refunded by Payments, never more than is still refundable (ADR 75).
+      - term: Refund
+        meaning: the money a claim's decision for the traveller moves, as Payments makes it through the provider and says it back; owed, pending or refunded, and null when none was made (ADR 75).
       - term: Undecided
         meaning: a claim that is open or answered, waiting for an answer or for an administrator; a decided claim is not undecided.
 
@@ -665,3 +667,19 @@ relationships:
       Every administrator decision is written down, and a claim's decision is one. Support says it as AdministratorDecided (claim-decided), in its
       own words, with the claim's id, the administrator, the note and the time; Backoffice writes one audit entry for it, once (ADR 70, ADR 74).
       Carried by the integration event AdministratorDecided (SharedKernel), read by Backoffice through an anti-corruption handler.
+  - upstream: Support
+    downstream: Payments
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    why: >-
+      A claim decided for the traveller with an amount is refunded through the provider, as a host's refund is (ADR 75). Support says it as
+      ClaimRefundDecided (SharedKernel), in its own words, with the claim's id as the id it announces, the booking, the amount decided, the
+      administrator, the note and the time; Payments refunds what is still refundable of what was paid, once, and nothing when the booking
+      was not paid through the provider. Payments reads it through an anti-corruption handler.
+  - upstream: Payments
+    downstream: Support
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      The refund a claim's decision made is Payments' fact: Support asks in its own words, through the port IClaimRefunds it owns, answered
+      from Payments' read model, so that the claim shows its refund and its status (owed, pending, refunded) (ADR 75, the ClaimRefunds contract).

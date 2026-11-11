@@ -24,6 +24,7 @@ export type ClaimRow = {
   decision_note: string | null;
   decision_by: string | null;
   decision_at: string | null;
+  decision_amount: number | null;
   status: ClaimStatus;
   version: number;
 };
@@ -49,7 +50,13 @@ export function snapshotOf(row: ClaimRow): ClaimSnapshot {
       row.decision_by === null ||
       row.decision_at === null
         ? null
-        : { outcome: row.decision_outcome, note: row.decision_note, by: row.decision_by, at: row.decision_at },
+        : {
+            outcome: row.decision_outcome,
+            note: row.decision_note,
+            by: row.decision_by,
+            at: row.decision_at,
+            amount: row.decision_amount,
+          },
   };
 }
 
@@ -92,7 +99,8 @@ export class PostgresClaims implements IClaimRepository {
             )
           : await this.database.run(
               `UPDATE claims SET answer_text = ?, answer_by = ?, answer_at = ?,
-                 decision_outcome = ?, decision_note = ?, decision_by = ?, decision_at = ?, status = ?, version = ?
+                 decision_outcome = ?, decision_note = ?, decision_by = ?, decision_at = ?, decision_amount = ?,
+                 status = ?, version = ?
                WHERE id = ? AND version = ?`,
               s.answer?.text ?? null,
               s.answer?.by ?? null,
@@ -101,6 +109,7 @@ export class PostgresClaims implements IClaimRepository {
               s.decision?.note ?? null,
               s.decision?.by ?? null,
               s.decision?.at ?? null,
+              s.decision?.amount ?? null,
               status,
               s.version + 1,
               s.id,
