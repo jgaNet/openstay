@@ -77,6 +77,13 @@ async function listing(token: string): Promise<string> {
   return id;
 }
 
+/** An administrator's decision answers once it is done: 200 with its outcome, a refusal named by its rule otherwise. */
+async function decided(method: string, path: string, body: unknown, token: string): Promise<Response> {
+  const res = await request(method, path, body, token);
+  expect(res.status).toBe(200);
+  return res;
+}
+
 type Entry = { id: string; at: string; adminId: string; action: string; subjectId: string; note: string | null };
 
 /** The entries about a subject, read by the administrator; the decision's entry is written within a few seconds of its answer. */
@@ -100,8 +107,7 @@ describe('Moderation → Backoffice', () => {
     const made = await request('POST', `/listings/${listingId}/report`, { reason: 'scam' }, reporter.token);
     expect(made.status).toBe(201);
     const reportId = ((await made.json()) as { id: string }).id;
-    const closed = await command('POST', `/admin/reports/${reportId}/dismiss`, { note: 'Fine' }, admin.token);
-    expect(closed.status).toBe('DONE');
+    await decided('POST', `/admin/reports/${reportId}/dismiss`, { note: 'Fine' }, admin.token);
 
     const entries = await entriesOf(listingId, admin.token, 'report-dismissed');
     expect(entries.find(each => each.action === 'report-dismissed')).toMatchObject({
@@ -117,10 +123,12 @@ describe('Accounts → Backoffice', () => {
     const host = await account('audit-rel-host-2@example.com', ['host']);
     const admin = await account(FIRST_ADMIN, ['traveller']);
 
-    const suspended = await command('POST', `/admin/accounts/${host.id}/suspend`, { reason: 'Spam' }, admin.token);
-    expect(suspended.status).toBe('DONE');
-    const reinstated = await command('POST', `/admin/accounts/${host.id}/reinstate`, { note: 'Appealed' }, admin.token);
-    expect(reinstated.status).toBe('DONE');
+    expect((await command('POST', `/admin/accounts/${host.id}/suspend`, { reason: 'Spam' }, admin.token)).status).toBe(
+      'SUCCESS',
+    );
+    expect(
+      (await command('POST', `/admin/accounts/${host.id}/reinstate`, { note: 'Appealed' }, admin.token)).status,
+    ).toBe('SUCCESS');
 
     const entries = await entriesOf(host.id, admin.token, 'account-reinstated');
     expect(entries).toEqual(
@@ -146,11 +154,8 @@ describe('Listings → Backoffice', () => {
 
     const made = await request('POST', `/listings/${listingId}/report`, { reason: 'unsafe' }, reporter.token);
     const reportId = ((await made.json()) as { id: string }).id;
-    expect(
-      (await command('POST', `/admin/reports/${reportId}/uphold`, { note: 'Breaks the rules' }, admin.token)).status,
-    ).toBe('DONE');
-    const reinstated = await command('POST', `/admin/listings/${listingId}/reinstate`, { note: 'Fixed' }, admin.token);
-    expect(reinstated.status).toBe('DONE');
+    await decided('POST', `/admin/reports/${reportId}/uphold`, { note: 'Breaks the rules' }, admin.token);
+    await decided('POST', `/admin/listings/${listingId}/reinstate`, { note: 'Fixed' }, admin.token);
 
     const entries = await entriesOf(listingId, admin.token, 'listing-reinstated');
     expect(entries.find(each => each.action === 'listing-reinstated')).toMatchObject({
