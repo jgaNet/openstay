@@ -6,6 +6,7 @@ import { Refusal } from '../errors';
 import { inTransaction } from '../transactions';
 import { PaymentProvider } from './provider';
 import { weekdayOf } from './payout-schedule';
+import { Currency, currencyOf } from '../listings/currencies';
 
 /** A payout's status: opening (asked, not yet answered with its id), pending (under way at the provider), paid, or failed. */
 export type PayoutStatus = 'opening' | 'pending' | 'paid' | 'failed';
@@ -24,6 +25,8 @@ export interface PayoutListing {
   id: string;
   bookingIds: string[];
   amount: number;
+  /** The payout's currency: the bookings' it pays, which are all in one (request 87). */
+  currency: Currency;
   status: ListedPayoutStatus;
   at: string;
 }
@@ -40,13 +43,15 @@ interface DueRow {
   host_id: string;
   account_id: string;
   schedule: 'daily' | 'weekly';
+  currency: string;
   amount: number;
 }
 
-/** The bookings one payout pays, to one host's account. */
+/** The bookings one payout pays, to one host's account, all in one currency. */
 interface PayoutPlan {
   hostId: string;
   accountId: string;
+  currency: string;
   weekly: boolean;
   bookings: DueRow[];
 }
@@ -65,8 +70,9 @@ interface PayoutPlan {
  *
  * How a host is paid is its schedule (see `PayoutSchedules`). A daily host is paid each booking on its own, by a payout of that
  * booking, referenced by the booking's id. A weekly host is paid on its weekday (in UTC) only: the bookings due to it at that time
- * are paid together, in one payout, referenced by its own id, or by the booking's id when there is only one. A weekly host has at
- * most one payout a day, so a booking that falls due after that day's payout is paid on the host's next weekday. On other days a
+ * are paid together, in one payout, referenced by its own id, or by the booking's id when there is only one. A weekly payout is in one
+ * currency (request 87), and a weekly host has at most one payout a day in each, so a booking that falls due after that day's payout
+ * in its currency is paid on the host's next weekday. On other days a
  * weekly host is paid nothing new; a payout asked on an earlier day and still opening is asked again, as below.
  *
  * `send` opens a payout for what is due and has no live payout (opening, pending or paid), in the same transaction that checks it,
@@ -91,7 +97,7 @@ export class Payouts {
       const today = dateText(now);
       const due = (await this.database
         .prepare(
-          `SELECT b.id AS booking_id, b.host_id, pa.id AS account_id, COALESCE(s.schedule, 'daily') AS schedule,
+          `SELECT b.id AS booking_id, b.host_id, pa.id AS account_id, COALESCE(s.schedule, 'daily') AS schedule, p.currency,
                     p.amount - p.fee - (SELECT COALESCE(SUM(r.amount), 0) FROM refunds r
                                          WHERE r.payment_id = p.id AND r.status = 'succeeded') AS amount
                FROM payments p
@@ -102,7 +108,8 @@ export class Payouts {
                 AND b.status IN ('confirmed', 'cancelled')
                 AND b.check_in <= ?
                 AND (s.schedule IS NULL OR s.schedule = 'daily'
-                     OR (s.weekday = ? AND NOT EXISTS (SELECT 1 FROM payouts w WHERE w.host_id = b.host_id AND w.weekly_on = ?)))
+                     OR (s.weekday = ? AND NOT EXISTS (SELECT 1 FROM payouts w
+                                                        WHERE w.host_id = b.host_id AND w.weekly_on = ? AND w.currency = p.currency)))
                 AND NOT EXISTS (SELECT 1 FROM payout_bookings pb JOIN payouts o ON o.id = pb.payout_id
                                  WHERE pb.booking_id = b.id AND o.status IN ('opening', 'pending', 'paid'))
                 AND NOT EXISTS (SELECT 1 FROM refunds r WHERE r.payment_id = p.id AND r.status IN ('opening', 'pending'))
@@ -115,8 +122,8 @@ export class Payouts {
         .all(today, weekdayOf(now), today)) as unknown as DueRow[];
       const at = clockIso();
       const open = this.database.prepare(
-        `INSERT INTO payouts (id, host_id, account_id, reference, amount, status, created_at, weekly_on)
-           VALUES (?, ?, ?, ?, ?, 'opening', ?, ?)`,
+        `INSERT INTO payouts (id, host_id, account_id, reference, amount, status, created_at, weekly_on, currency)
+           VALUES (?, ?, ?, ?, ?, 'opening', ?, ?, ?)`,
       );
       const line = this.database.prepare(
         'INSERT INTO payout_bookings (payout_id, booking_id, amount, live) VALUES (?, ?, ?, TRUE)',
@@ -126,21 +133,36 @@ export class Payouts {
         const amount = plan.bookings.reduce((sum, booking) => sum + booking.amount, 0);
         // A payout of one booking keeps the booking's id as its reference; one of several is referenced by its own id.
         const reference = plan.bookings.length === 1 ? plan.bookings[0].booking_id : id;
-        await open.run(id, plan.hostId, plan.accountId, reference, amount, at, plan.weekly ? today : null);
+        await open.run(
+          id,
+          plan.hostId,
+          plan.accountId,
+          reference,
+          amount,
+          at,
+          plan.weekly ? today : null,
+          plan.currency,
+        );
         for (const booking of plan.bookings) {
           await line.run(id, booking.booking_id, booking.amount);
         }
       }
       return (await this.database
         .prepare(
-          `SELECT id, account_id, reference, amount FROM payouts WHERE status = 'opening' ORDER BY created_at, seq`,
+          `SELECT id, account_id, reference, amount, currency FROM payouts WHERE status = 'opening' ORDER BY created_at, seq`,
         )
-        .all()) as unknown as { id: string; account_id: string; reference: string; amount: number }[];
+        .all()) as unknown as { id: string; account_id: string; reference: string; amount: number; currency: string }[];
     });
     for (const ask of asks) {
       let answered: { id: string };
       try {
-        answered = await this.provider.createPayout(ask.account_id, ask.amount, ask.reference, ask.id);
+        answered = await this.provider.createPayout(
+          ask.account_id,
+          ask.amount,
+          currencyOf(ask.currency),
+          ask.reference,
+          ask.id,
+        );
       } catch (error) {
         if (error instanceof Refusal) {
           continue;
@@ -188,7 +210,7 @@ export class Payouts {
   async listOf(hostId: string): Promise<PayoutListing[]> {
     const rows = (await this.database
       .prepare(
-        `SELECT o.id, o.amount, o.status, o.created_at, pb.booking_id
+        `SELECT o.id, o.amount, o.currency, o.status, o.created_at, pb.booking_id
            FROM payouts o
            JOIN payout_bookings pb ON pb.payout_id = o.id
           WHERE o.host_id = ?
@@ -197,6 +219,7 @@ export class Payouts {
       .all(hostId)) as unknown as {
       id: string;
       amount: number;
+      currency: string;
       status: PayoutStatus;
       created_at: string;
       booking_id: string;
@@ -209,6 +232,7 @@ export class Payouts {
           id: row.id,
           bookingIds: [row.booking_id],
           amount: row.amount,
+          currency: currencyOf(row.currency),
           status: row.status === 'opening' ? 'pending' : row.status,
           at: row.created_at,
         });
@@ -231,10 +255,11 @@ function plansOf(due: DueRow[]): PayoutPlan[] {
       continue;
     }
     const weekly = row.schedule === 'weekly';
-    const key = weekly ? `weekly:${row.host_id}` : `booking:${row.booking_id}`;
+    // A weekly payout is one host's, in one currency; a daily one is one booking's, so it is in that booking's currency alone.
+    const key = weekly ? `weekly:${row.host_id}:${row.currency}` : `booking:${row.booking_id}`;
     let plan = plans.get(key);
     if (plan === undefined) {
-      plan = { hostId: row.host_id, accountId: row.account_id, weekly, bookings: [] };
+      plan = { hostId: row.host_id, accountId: row.account_id, currency: row.currency, weekly, bookings: [] };
       plans.set(key, plan);
     }
     plan.bookings.push(row);

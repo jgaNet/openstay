@@ -5,6 +5,7 @@ import { clockIso, clockNow } from '../clock';
 import type { Database } from '../database';
 import { dayOf, daysFromToday } from '../dates';
 import { Refusal } from '../errors';
+import { Currency, currencyOf } from '../listings/currencies';
 import { MAX_NOTE } from '../moderation/moderation';
 import type { RefundStatus, Refunds } from '../payments/refunds';
 import { inTransaction } from '../transactions';
@@ -61,6 +62,8 @@ export interface Claim {
   id: string;
   bookingId: string;
   openedBy: ClaimOpener;
+  /** The claim's amount is in this currency, the booking's (request 87). */
+  currency: Currency;
   amount: number;
   description: string;
   createdAt: string;
@@ -76,6 +79,7 @@ interface ClaimRow {
   booking_id: string;
   opened_by: ClaimOpener;
   opener_id: string;
+  currency: string;
   amount: number;
   description: string;
   created_at: string;
@@ -92,7 +96,7 @@ interface ClaimRow {
 }
 
 /** The columns a claim is read from, with the refund of the claim read from the refunds it is the reason of. */
-const CLAIM_COLUMNS = `id, booking_id, opened_by, opener_id, amount, description, created_at, status, answer_text, answer_by, answer_at,
+const CLAIM_COLUMNS = `id, booking_id, opened_by, opener_id, currency, amount, description, created_at, status, answer_text, answer_by, answer_at,
   decision_outcome, decision_note, decision_at, decision_amount,
   (SELECT r.amount FROM refunds r WHERE r.claim_id = booking_claims.id AND r.status <> 'failed' ORDER BY r.seq DESC LIMIT 1) AS refund_amount,
   (SELECT r.status FROM refunds r WHERE r.claim_id = booking_claims.id AND r.status <> 'failed' ORDER BY r.seq DESC LIMIT 1) AS refund_status`;
@@ -156,10 +160,10 @@ export class Claims {
       const id = randomUUID();
       await this.database
         .prepare(
-          `INSERT INTO booking_claims (id, booking_id, opened_by, opener_id, amount, description, created_at, status)
-             VALUES (?, ?, ?, ?, ?, ?, ?, 'open')`,
+          `INSERT INTO booking_claims (id, booking_id, opened_by, opener_id, amount, description, created_at, status, currency)
+             VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?)`,
         )
-        .run(id, bookingId, side, accountId, input.amount, input.description, clockIso());
+        .run(id, bookingId, side, accountId, input.amount, input.description, clockIso(), row.currency);
       return id;
     });
   }
@@ -343,6 +347,7 @@ function toClaim(row: ClaimRow): Claim {
     id: row.id,
     bookingId: row.booking_id,
     openedBy: row.opened_by,
+    currency: currencyOf(row.currency),
     amount: row.amount,
     description: row.description,
     createdAt: row.created_at,

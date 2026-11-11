@@ -142,6 +142,13 @@ const countrySchema = {
   properties: { country: { type: 'string' } },
 } as const;
 
+/** A currency as a host gives it: a code, which the listing checks against its list (422) rather than the schema (400). */
+const currencySchema = {
+  type: 'object',
+  required: ['currency'],
+  properties: { currency: { type: 'string' } },
+} as const;
+
 const locationSchema = {
   type: 'object',
   required: ['latitude', 'longitude'],
@@ -190,12 +197,16 @@ export async function listingRoutes(
   const signedIn = requireAccount(accounts);
   const host = [requireAccount(accounts), requireRole('host')];
 
-  // A listing made without a country is in France (request 84); a country given must be one of the list.
-  app.post<{ Body: DescriptionInput & { country?: string } }>(
+  // A listing made without a country is in France (request 84); a country given must be one of the list. A listing made without
+  // a currency is in euros (request 87); a currency given must be one of the list.
+  app.post<{ Body: DescriptionInput & { country?: string; currency?: string } }>(
     '/listings',
     {
       schema: {
-        body: { ...descriptionSchema, properties: { ...descriptionSchema.properties, country: { type: 'string' } } },
+        body: {
+          ...descriptionSchema,
+          properties: { ...descriptionSchema.properties, country: { type: 'string' }, currency: { type: 'string' } },
+        },
       },
       preValidation: host,
     },
@@ -214,7 +225,9 @@ export async function listingRoutes(
     const found = await listings.inLanguage(await listings.search(search), request.headers['accept-language']);
     const ratingOf = await ratings.ofListings(found.map(listing => listing.id));
     const rated = found.map(listing => ({ ...listing, rating: ratingOf.get(listing.id) ?? null }));
-    const answer = search.sort === 'rating' ? inRatingOrder(rated) : rated;
+    // Listings come by currency, in the alphabetical order of its code, then in the search's own order (request 87); the sort is stable.
+    const ordered = search.sort === 'rating' ? inRatingOrder(rated) : rated;
+    const answer = [...ordered].sort((a, b) => (a.currency < b.currency ? -1 : a.currency > b.currency ? 1 : 0));
     return reply.code(200).header('X-Order', search.sort).send(answer);
   });
 
@@ -461,6 +474,17 @@ export async function listingRoutes(
       return reply
         .code(200)
         .send(await listings.setCountry(request.params.id, request.account!.id, request.body.country));
+    },
+  );
+
+  // The currency a listing's amounts are in (request 87). A change is refused once the listing has a booking or a valid quote.
+  app.put<{ Params: { id: string }; Body: { currency: unknown } }>(
+    '/listings/:id/currency',
+    { schema: { body: currencySchema }, preValidation: signedIn },
+    async (request, reply) => {
+      return reply
+        .code(200)
+        .send(await listings.setCurrency(request.params.id, request.account!.id, request.body.currency));
     },
   );
 

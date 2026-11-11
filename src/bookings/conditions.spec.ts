@@ -165,6 +165,7 @@ describe('the conditions of a booking', () => {
 
     expect(conditions).toEqual([
       {
+        currency: 'EUR',
         version: 1,
         since: history.at,
         by: guest.id,
@@ -212,6 +213,7 @@ describe('the conditions of a booking', () => {
     expect(conditions).toHaveLength(2);
     expect(conditions[0]).toEqual(first);
     expect(conditions[1]).toEqual({
+      currency: 'EUR',
       version: 2,
       since: changed[0].at,
       by: guest.id,

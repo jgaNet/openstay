@@ -292,9 +292,17 @@ describe('a refund by the host', () => {
 
     const refund = await hostRefund(app, id, host, 1000, 'a broken shower');
     await until(() => refundAsks(provider).length === 1);
-    expect(refundAsks(provider)[0].body).toEqual({ payment: paymentId, amount: 1000, reference: id });
+    expect(refundAsks(provider)[0].body).toEqual({ payment: paymentId, amount: 1000, reference: id, currency: 'EUR' });
     expect(await listed(app, id, traveller)).toEqual([
-      { id: refund, amount: 1000, reason: 'a broken shower', by: host.id, status: 'pending', at: expect.any(String) },
+      {
+        id: refund,
+        amount: 1000,
+        currency: 'EUR',
+        reason: 'a broken shower',
+        by: host.id,
+        status: 'pending',
+        at: expect.any(String),
+      },
     ]);
 
     const providerRefund = provider.refunds.get('re_1')!;
@@ -477,8 +485,17 @@ describe('a refund by the host', () => {
     const refund = await hostRefund(app, id, host, 500, 'a day lost to a storm');
     await until(() => refundAsks(provider).length === 2);
     expect(await listed(app, id, traveller)).toEqual([
-      { id: expect.any(String), amount: owed, reason: null, by: null, status: 'pending', at: expect.any(String) },
       {
+        id: expect.any(String),
+        amount: owed,
+        currency: 'EUR',
+        reason: null,
+        by: null,
+        status: 'pending',
+        at: expect.any(String),
+      },
+      {
+        currency: 'EUR',
         id: refund,
         amount: 500,
         reason: 'a day lost to a storm',

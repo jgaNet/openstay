@@ -174,7 +174,7 @@ export class Transfers {
       const booking = await this.bookings.get(bookingId, hostId);
       const status = (await this.payments.of(booking))?.status;
       if (status === 'due') {
-        await this.payments.recordDeclared(bookingId, booking.total);
+        await this.payments.recordDeclared(bookingId, booking.total, booking.currency);
       } else if (status !== 'declared') {
         throw new Refusal(409, 'only a due payment is confirmed paid by a transfer');
       }

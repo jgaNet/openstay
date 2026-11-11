@@ -5,6 +5,7 @@ import type { Booking, Bookings } from '../bookings/bookings';
 import { Refusal } from '../errors';
 import { inTransaction } from '../transactions';
 import { PaymentProvider } from './provider';
+import type { Currency } from '../listings/currencies';
 import { disputedOf, disputeOutcomeOf, DisputeOutcome } from './disputes';
 import { refundedOf } from './refunds';
 import { issueReceipt } from '../receipts/receipts';
@@ -74,6 +75,7 @@ interface Row {
   id: string;
   provider_id: string | null;
   amount: number;
+  currency: Currency;
   status: RowStatus;
   pay_url: string | null;
   fee: number;
@@ -230,14 +232,15 @@ export class BookingPayments {
       const id = randomUUID();
       await this.database
         .prepare(
-          `INSERT INTO payments (id, booking_id, provider_id, amount, status, pay_url, fee, created_at)
-             VALUES (?, ?, NULL, ?, 'opening', NULL, 0, ?)`,
+          `INSERT INTO payments (id, booking_id, provider_id, amount, status, pay_url, fee, created_at, currency)
+             VALUES (?, ?, NULL, ?, 'opening', NULL, 0, ?, ?)`,
         )
-        .run(id, bookingId, booking.total, clockIso());
+        .run(id, bookingId, booking.total, clockIso(), booking.currency);
       return {
         id,
         provider_id: null,
         amount: booking.total,
+        currency: booking.currency,
         status: 'opening',
         pay_url: null,
         fee: 0,
@@ -255,7 +258,7 @@ export class BookingPayments {
         actionUrl: row.action_url!,
       };
     }
-    const asked = await this.provider.createPayment(row.amount, bookingId, row.id);
+    const asked = await this.provider.createPayment(row.amount, row.currency, bookingId, row.id);
     const kept = await this.database
       .prepare(
         "UPDATE payments SET status = 'pending', provider_id = ?, pay_url = ? WHERE id = ? AND status = 'opening'",
@@ -292,18 +295,18 @@ export class BookingPayments {
       if ((await this.of(booking))?.status !== 'due') {
         throw new Refusal(409, 'only a payment that is due can be declared paid');
       }
-      await this.recordDeclared(bookingId, booking.total);
+      await this.recordDeclared(bookingId, booking.total, booking.currency);
     });
   }
 
   /** Keeps the booking's payment as `declared` for `amount`, with no provider payment behind it. Call it inside a transaction. */
-  async recordDeclared(bookingId: string, amount: number): Promise<void> {
+  async recordDeclared(bookingId: string, amount: number, currency: Currency): Promise<void> {
     await this.database
       .prepare(
-        `INSERT INTO payments (id, booking_id, provider_id, amount, status, pay_url, fee, created_at)
-           VALUES (?, ?, NULL, ?, 'declared', NULL, 0, ?)`,
+        `INSERT INTO payments (id, booking_id, provider_id, amount, status, pay_url, fee, created_at, currency)
+           VALUES (?, ?, NULL, ?, 'declared', NULL, 0, ?, ?)`,
       )
-      .run(randomUUID(), bookingId, amount, clockIso());
+      .run(randomUUID(), bookingId, amount, clockIso(), currency);
   }
 
   /**
@@ -331,10 +334,10 @@ export class BookingPayments {
     // own time at which it learned of the success (request 82), which is what the month of the transparency indicators reads.
     const paid = (await this.database
       .prepare(
-        "UPDATE payments SET status = 'succeeded', fee = ?, settled_at = ?, learned_at = ? WHERE provider_id = ? AND status IN ('pending', 'requires_action') RETURNING id, booking_id, amount",
+        "UPDATE payments SET status = 'succeeded', fee = ?, settled_at = ?, learned_at = ? WHERE provider_id = ? AND status IN ('pending', 'requires_action') RETURNING id, booking_id, amount, currency",
       )
       .get(fee, settledAt, clockIso(), providerPaymentId)) as unknown as
-      { id: string; booking_id: string; amount: number } | undefined;
+      { id: string; booking_id: string; amount: number; currency: Currency } | undefined;
     // Only the success that changed the payment is receipted: a repeated one changes nothing, and so makes no receipt.
     if (paid !== undefined) {
       await issueReceipt(this.database, {
@@ -342,6 +345,7 @@ export class BookingPayments {
         source: paid.id,
         bookingId: paid.booking_id,
         amount: paid.amount,
+        currency: paid.currency,
         at: settledAt,
       });
     }
@@ -364,7 +368,7 @@ export class BookingPayments {
   private async latest(bookingId: string): Promise<Row | undefined> {
     return (await this.database
       .prepare(
-        'SELECT id, provider_id, amount, status, pay_url, fee, action_url FROM payments WHERE booking_id = ? ORDER BY seq DESC LIMIT 1',
+        'SELECT id, provider_id, amount, currency, status, pay_url, fee, action_url FROM payments WHERE booking_id = ? ORDER BY seq DESC LIMIT 1',
       )
       .get(bookingId)) as unknown as Row | undefined;
   }

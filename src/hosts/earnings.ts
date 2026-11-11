@@ -39,6 +39,7 @@ export class HostEarnings {
                 SUM(CASE WHEN m.type = 'payout' THEN -m.amount ELSE 0 END) AS paid_out
            FROM (${MOVEMENTS}) m
           WHERE m.host_id = ? AND substr(m.at, 1, 4) = ? AND m.type IN ('charge', 'fee', 'refund', 'payout')
+            AND m.currency = 'EUR'
           GROUP BY substr(m.at, 1, 7)
           ORDER BY month`,
       )

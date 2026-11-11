@@ -118,6 +118,7 @@ describe("a traveller's quotes", () => {
     const read = await send(app, 'GET', `/quotes/${second}`, undefined, guest.token);
     const quote = (await read.json()) as { validUntil: string; total: number };
     expect(quotes[1]).toEqual({
+      currency: 'EUR',
       id: second,
       listingId,
       checkIn: daysFromToday(20),

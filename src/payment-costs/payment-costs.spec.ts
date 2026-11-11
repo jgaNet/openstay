@@ -231,7 +231,7 @@ describe('the payment costs of a month', () => {
     const response = await send(app, 'GET', '/admin/payment-costs?month=2001-01', undefined, token);
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ month: '2001-01', ...ZEROS });
+    expect(await response.json()).toEqual({ month: '2001-01', ...ZEROS, currency: 'EUR' });
   });
 
   it('answers 401 to anyone signed out and 403 to anyone else, before the month is read', async () => {
@@ -274,6 +274,7 @@ describe('the payment costs of a month', () => {
     expect(await succeed(app, await payBooking(app, provider, guest, second), 500)).toBe(200);
 
     expect(await costs(app, thisMonth())).toEqual({
+      currency: 'EUR',
       month: thisMonth(),
       provider: {
         payments: 2,
@@ -395,6 +396,7 @@ describe('the payment costs of a month', () => {
     expect((await send(app, 'POST', `/bookings/${bookingId}/declare-paid`, undefined, owner.token)).status).toBe(200);
 
     expect(await costs(app, thisMonth())).toEqual({
+      currency: 'EUR',
       month: thisMonth(),
       provider: ZEROS.provider,
       direct: { payments: 1, amount: total, fees: 0 },

@@ -460,7 +460,7 @@ const SCHEMA = `
   -- (the provider said it failed, so the booking is owed again). A booking has at most one live payout (opening, pending or paid).
   -- A payout the provider makes to a host: one of one booking (its reference is that booking's id), or of several bookings paid
   -- together on a weekly schedule (its reference is the payout's own id). The reference is what the provider was given and what
-  -- it reports back. weekly_on is the UTC day a weekly payout was opened on: a host has at most one weekly payout a day. booking_id
+  -- it reports back. weekly_on is the UTC day a weekly payout was opened on: a host has at most one weekly payout a day in each currency. booking_id
   -- is the booking of a payout made before a payout could pay several bookings; it is kept, unused, and its bookings are copied below.
   CREATE TABLE IF NOT EXISTS payouts (
     id TEXT PRIMARY KEY,
@@ -925,4 +925,17 @@ const SCHEMA = `
   ALTER TABLE cancellation_notices ADD COLUMN IF NOT EXISTS lang TEXT NOT NULL DEFAULT 'en';
   ALTER TABLE email_verification_notices ADD COLUMN IF NOT EXISTS lang TEXT NOT NULL DEFAULT 'en';
   ALTER TABLE message_notices ADD COLUMN IF NOT EXISTS lang TEXT NOT NULL DEFAULT 'en';
+  -- The currency of a listing's amounts (request 87): one of EUR, GBP, CHF, JPY. EUR until its host sets another; every listing made
+  -- before this was kept is in euros. A quote, a booking, its conditions, a payment, a refund, a payout, a dispute, a claim and a
+  -- receipt are in the currency of the listing they come from, and keep it: the same column, as it was when the row was made.
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'EUR';
+  ALTER TABLE quotes ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'EUR';
+  ALTER TABLE bookings ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'EUR';
+  ALTER TABLE booking_conditions ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'EUR';
+  ALTER TABLE payments ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'EUR';
+  ALTER TABLE refunds ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'EUR';
+  ALTER TABLE payouts ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'EUR';
+  ALTER TABLE disputes ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'EUR';
+  ALTER TABLE booking_claims ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'EUR';
+  ALTER TABLE receipts ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'EUR';
 `;

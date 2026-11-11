@@ -101,7 +101,7 @@ describe('saving a published listing', () => {
     const response = await send(app, 'GET', '/favourites', undefined, traveller.token);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual([
-      { id: listing, title: 'Harbour loft', city: 'Lisbon', nightlyPrice: 12000, status: 'published' },
+      { id: listing, title: 'Harbour loft', city: 'Lisbon', nightlyPrice: 12000, currency: 'EUR', status: 'published' },
     ]);
   });
 

@@ -258,6 +258,7 @@ describe('a weekly payout', () => {
     await until(() => payoutAsks(provider).length === 1);
     const [ask] = payoutAsks(provider);
     expect(ask.body).toEqual({
+      currency: 'EUR',
       account: accountId,
       amount: first.total - 300 + second.total,
       reference: keyOf(ask),
@@ -266,6 +267,7 @@ describe('a weekly payout', () => {
     await untilListed(app, owner, payouts => payouts.length === 1 && payouts[0].status === 'pending');
     expect(await listed(app, owner)).toEqual([
       {
+        currency: 'EUR',
         id: keyOf(ask),
         bookingIds: [first.id, second.id],
         amount: first.total - 300 + second.total,
@@ -292,7 +294,12 @@ describe('a weekly payout', () => {
 
     await choose(app, owner, { schedule: 'weekly', weekday: weekdayOf(0) });
     await until(() => payoutAsks(provider).length === 1);
-    expect(payoutAsks(provider)[0].body).toEqual({ account: accountId, amount: stay.total, reference: stay.id });
+    expect(payoutAsks(provider)[0].body).toEqual({
+      account: accountId,
+      amount: stay.total,
+      reference: stay.id,
+      currency: 'EUR',
+    });
   });
 
   it('is one payout a day: a booking that falls due after that day’s payout is paid on the next weekday', async () => {
@@ -326,7 +333,12 @@ describe('a weekly payout', () => {
     const first = await paidStay(app, provider, owner, guest);
     expect(await succeed(app, first.paymentId)).toBe(200);
     await until(() => payoutAsks(provider).length === 1);
-    expect(payoutAsks(provider)[0].body).toEqual({ account: accountId, amount: first.total, reference: first.id });
+    expect(payoutAsks(provider)[0].body).toEqual({
+      account: accountId,
+      amount: first.total,
+      reference: first.id,
+      currency: 'EUR',
+    });
 
     await choose(app, owner, { schedule: 'weekly', weekday: weekdayOf(0) });
     await pause(1500);
@@ -336,7 +348,12 @@ describe('a weekly payout', () => {
     const second = await paidStay(app, provider, owner, guest);
     expect(await succeed(app, second.paymentId)).toBe(200);
     await until(() => payoutAsks(provider).length === 2);
-    expect(payoutAsks(provider)[1].body).toEqual({ account: accountId, amount: second.total, reference: second.id });
+    expect(payoutAsks(provider)[1].body).toEqual({
+      account: accountId,
+      amount: second.total,
+      reference: second.id,
+      currency: 'EUR',
+    });
     expect((await listed(app, owner)).map(payout => payout.bookingIds)).toEqual([[second.id], [first.id]]);
   });
 
@@ -355,7 +372,12 @@ describe('a weekly payout', () => {
 
     await choose(app, owner, { schedule: 'daily' });
     await until(() => payoutAsks(provider).length === 1);
-    expect(payoutAsks(provider)[0].body).toEqual({ account: accountId, amount: stay.total, reference: stay.id });
+    expect(payoutAsks(provider)[0].body).toEqual({
+      account: accountId,
+      amount: stay.total,
+      reference: stay.id,
+      currency: 'EUR',
+    });
     await pause(1500);
     expect(payoutAsks(provider)).toHaveLength(1);
   });
@@ -382,6 +404,7 @@ describe('a weekly payout', () => {
     expect(payoutAsks(provider)).toHaveLength(1);
     expect(await listed(app, owner)).toEqual([
       {
+        currency: 'EUR',
         id: keyOf(payoutAsks(provider)[0]),
         bookingIds: [first.id, second.id],
         amount: expect.any(Number),
@@ -452,6 +475,7 @@ describe('a weekly payout', () => {
         id: `txn_${provider.transactions.length + 1}`,
         type,
         amount,
+        currency: 'EUR',
         reference,
         object: `obj_${provider.transactions.length + 1}`,
         at,
@@ -491,7 +515,7 @@ describe('a weekly payout', () => {
     await pause(1500);
     expect(payoutAsks(provider)).toHaveLength(0);
     expect(await listed(app, owner)).toEqual([
-      { id: expect.any(String), bookingIds: [stay.id], amount: stay.total, status: 'paid', at: when },
+      { id: expect.any(String), bookingIds: [stay.id], amount: stay.total, currency: 'EUR', status: 'paid', at: when },
     ]);
   });
 });

@@ -50,10 +50,10 @@ export class Disputes {
       }
       await this.database
         .prepare(
-          `INSERT INTO disputes (id, payment_id, booking_id, provider_id, amount, status, created_at)
-             VALUES (?, ?, ?, ?, ?, 'open', ?) ON CONFLICT DO NOTHING`,
+          `INSERT INTO disputes (id, payment_id, booking_id, provider_id, amount, status, created_at, currency)
+             VALUES (?, ?, ?, ?, ?, 'open', ?, ?) ON CONFLICT DO NOTHING`,
         )
-        .run(randomUUID(), payment.id, payment.booking_id, report.id, report.amount, clockIso());
+        .run(randomUUID(), payment.id, payment.booking_id, report.id, report.amount, clockIso(), payment.currency);
     });
   }
 
@@ -75,17 +75,29 @@ export class Disputes {
       }
       await this.database
         .prepare(
-          `INSERT INTO disputes (id, payment_id, booking_id, provider_id, amount, status, created_at, settled_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO disputes (id, payment_id, booking_id, provider_id, amount, status, created_at, settled_at, currency)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
-        .run(randomUUID(), payment.id, payment.booking_id, report.id, report.amount, outcome, clockIso(), settledAt);
+        .run(
+          randomUUID(),
+          payment.id,
+          payment.booking_id,
+          report.id,
+          report.amount,
+          outcome,
+          clockIso(),
+          settledAt,
+          payment.currency,
+        );
     });
   }
 
-  /** The id and booking of the payment the provider names, or `undefined` when OpenStay holds no such payment. */
-  private async paymentOf(providerPaymentId: string): Promise<{ id: string; booking_id: string } | undefined> {
+  /** The id, booking and currency of the payment the provider names, or `undefined` when OpenStay holds no such payment. */
+  private async paymentOf(
+    providerPaymentId: string,
+  ): Promise<{ id: string; booking_id: string; currency: string } | undefined> {
     return await this.database
-      .prepare('SELECT id, booking_id FROM payments WHERE provider_id = ?')
-      .get<{ id: string; booking_id: string }>(providerPaymentId);
+      .prepare('SELECT id, booking_id, currency FROM payments WHERE provider_id = ?')
+      .get<{ id: string; booking_id: string; currency: string }>(providerPaymentId);
   }
 }

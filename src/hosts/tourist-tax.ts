@@ -2,17 +2,20 @@ import type { Database } from '../database';
 import { TAX_RECIPIENT } from '../bookings/cancellation';
 import { Refusal } from '../errors';
 import type { QuoteLine } from '../quotes/quotes';
+import type { Currency } from '../listings/currencies';
 
-/** The tourist tax one city collected: the city's name and the amount in cents. */
+/** The tourist tax one city collected in one currency: the city's name, the currency, and the amount in its minor unit. */
 export interface CollectedTax {
   city: string;
+  currency: Currency;
   collected: number;
 }
 
 const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
 
 /**
- * The tourist tax a host collected in a month, per city, for remitting it. A booking counts when its check-in falls in the
+ * The tourist tax a host collected in a month, per city and currency, for remitting it (request 87: one line for each, never two
+ * currencies added up). A booking counts when its check-in falls in the
  * month, its payment succeeded through the provider (a payment the host declared counts nothing), and it is confirmed or
  * cancelled: a lapsed one counts nothing. Its tax is the external line of its lines. What counts is the tax not refunded:
  * refunds of the booking, the ones the provider said succeeded, come off the tax first, since the tax is the part a
@@ -22,8 +25,8 @@ export class HostTouristTax {
   constructor(private readonly database: Database) {}
 
   /**
-   * The cities with something collected in the month (`YYYY-MM`), in alphabetical order. A month that is not `YYYY-MM`
-   * is refused (400).
+   * The cities with something collected in the month (`YYYY-MM`), in alphabetical order, each with its currencies in alphabetical
+   * order. A month that is not `YYYY-MM` is refused (400).
    */
   async collectedOf(hostId: string, month: string): Promise<CollectedTax[]> {
     if (!MONTH.test(month)) {
@@ -31,7 +34,7 @@ export class HostTouristTax {
     }
     const rows = (await this.database
       .prepare(
-        `SELECT l.city AS city, b.lines AS lines, p.amount AS paid,
+        `SELECT l.city AS city, p.currency AS currency, b.lines AS lines, p.amount AS paid,
                 (SELECT COALESCE(SUM(r.amount), 0) FROM refunds r
                   WHERE r.booking_id = b.id AND r.status = 'succeeded') AS refunded
            FROM payments p
@@ -40,20 +43,34 @@ export class HostTouristTax {
           WHERE p.status = 'succeeded' AND b.host_id = ? AND b.status IN ('confirmed', 'cancelled')
             AND substr(b.check_in, 1, 7) = ?`,
       )
-      .all(hostId, month)) as unknown as { city: string; lines: string; paid: number; refunded: number }[];
+      .all(hostId, month)) as unknown as {
+      city: string;
+      currency: Currency;
+      lines: string;
+      paid: number;
+      refunded: number;
+    }[];
 
-    const cities = new Map<string, number>();
+    const collections = new Map<string, CollectedTax>();
     for (const row of rows) {
       const tax = (JSON.parse(row.lines) as QuoteLine[])
         .filter(line => line.for === TAX_RECIPIENT)
         .reduce((sum, line) => sum + line.amount, 0);
       const collected = Math.max(0, Math.min(tax, row.paid) - row.refunded);
       if (collected > 0) {
-        cities.set(row.city, (cities.get(row.city) ?? 0) + collected);
+        const key = JSON.stringify([row.city, row.currency]);
+        const sum = collections.get(key);
+        collections.set(key, {
+          city: row.city,
+          currency: row.currency,
+          collected: (sum?.collected ?? 0) + collected,
+        });
       }
     }
-    return [...cities]
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-      .map(([city, collected]) => ({ city, collected }));
+    return [...collections.values()].sort(
+      (a, b) =>
+        (a.city < b.city ? -1 : a.city > b.city ? 1 : 0) ||
+        (a.currency < b.currency ? -1 : a.currency > b.currency ? 1 : 0),
+    );
   }
 }

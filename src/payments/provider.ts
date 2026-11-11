@@ -1,4 +1,5 @@
 import { Refusal } from '../errors';
+import { Currency, CURRENCIES } from '../listings/currencies';
 
 /** The statuses a payout account can have at the payment provider. */
 export const ACCOUNT_STATUSES = ['pending', 'enabled', 'disabled'] as const;
@@ -15,20 +16,23 @@ export interface ProviderAccount {
   onboardingUrl: string;
 }
 
-/** A payment as the provider answers its creation: its id there, and the address where the traveller pays it. */
+/** A payment as the provider answers its creation: its id there, the address where the traveller pays it, and its currency. */
 export interface ProviderPayment {
   id: string;
   payUrl: string;
+  currency: Currency;
 }
 
-/** A refund as the provider answers its creation: its id there. */
+/** A refund as the provider answers its creation: its id there, and its currency, the payment's. */
 export interface ProviderRefund {
   id: string;
+  currency: Currency;
 }
 
-/** A payout as the provider answers its creation: its id there. It starts `pending`. */
+/** A payout as the provider answers its creation: its id there, and its currency. It starts `pending`. */
 export interface ProviderPayout {
   id: string;
+  currency: Currency;
 }
 
 /** The kinds of transaction the provider reports: a payment (`charge`), its `fee`, a `refund`, a `payout`, or a `dispute`. */
@@ -40,13 +44,15 @@ export function isTransactionType(value: unknown): value is ProviderTransactionT
 }
 
 /**
- * A transaction as the provider reports it for a day: its own id, its kind, its signed amount in cents (money in positive, money
- * out negative), the reference it was made with (the booking's id), the provider object it belongs to, and when it happened.
+ * A transaction as the provider reports it for a day: its own id, its kind, its signed amount in the currency's minor unit (money
+ * in positive, money out negative), its currency, the reference it was made with (the booking's id), the provider object it
+ * belongs to, and when it happened.
  */
 export interface ProviderTransaction {
   id: string;
   type: ProviderTransactionType;
   amount: number;
+  currency: Currency;
   reference: string;
   object: string;
   at: string;
@@ -96,41 +102,51 @@ export class PaymentProvider {
   }
 
   /**
-   * Asks the provider for a payment of `amount` (cents) with `reference` (the booking's id). The `idempotencyKey` is sent with
-   * it, so asking again with the same key gives the payment the first answer made, and never a second payment.
+   * Asks the provider for a payment of `amount` in `currency` (the currency's minor unit) with `reference` (the booking's id). The
+   * `idempotencyKey` is sent with it, so asking again with the same key gives the payment the first answer made, and never a
+   * second payment.
    */
-  async createPayment(amount: number, reference: string, idempotencyKey: string): Promise<ProviderPayment> {
-    const answer = await this.call('POST', '/payments', { amount, reference }, idempotencyKey);
+  async createPayment(
+    amount: number,
+    currency: Currency,
+    reference: string,
+    idempotencyKey: string,
+  ): Promise<ProviderPayment> {
+    const answer = await this.call('POST', '/payments', { amount, currency, reference }, idempotencyKey);
     return paymentOf(answer);
   }
 
   /**
-   * Asks the provider to refund `amount` (cents) of its payment `payment` (the provider's id), with `reference` (the booking's
-   * id). The `idempotencyKey` is sent with it, so asking again with the same key gives the refund the first answer made, and
-   * never a second refund. A refund the provider refuses (for an amount over what is left to refund, say) is unavailable.
+   * Asks the provider to refund `amount` of its payment `payment` (the provider's id), in `currency` (the payment's), with
+   * `reference` (the booking's id). The `idempotencyKey` is sent with it, so asking again with the same key gives the refund the
+   * first answer made, and never a second refund. A refund the provider refuses (for an amount over what is left to refund, or
+   * another currency than the payment's, say) is unavailable.
    */
   async createRefund(
     payment: string,
     amount: number,
+    currency: Currency,
     reference: string,
     idempotencyKey: string,
   ): Promise<ProviderRefund> {
-    const answer = await this.call('POST', '/refunds', { payment, amount, reference }, idempotencyKey);
+    const answer = await this.call('POST', '/refunds', { payment, amount, currency, reference }, idempotencyKey);
     return refundOf(answer);
   }
 
   /**
-   * Asks the provider to pay `amount` (cents) to `account` (the provider's id of a payout account), with `reference` (the
-   * booking's id). The `idempotencyKey` is sent with it, so asking again with the same key gives the payout the first answer
-   * made, and never a second payout. The provider refuses an account that is not enabled, which is unavailable here.
+   * Asks the provider to pay `amount` in `currency` to `account` (the provider's id of a payout account), with `reference` (the
+   * booking's id, or the payout's own id for a weekly payout). The `idempotencyKey` is sent with it, so asking again with the same
+   * key gives the payout the first answer made, and never a second payout. The provider refuses an account that is not enabled,
+   * which is unavailable here.
    */
   async createPayout(
     account: string,
     amount: number,
+    currency: Currency,
     reference: string,
     idempotencyKey: string,
   ): Promise<ProviderPayout> {
-    const answer = await this.call('POST', '/payouts', { account, amount, reference }, idempotencyKey);
+    const answer = await this.call('POST', '/payouts', { account, amount, currency, reference }, idempotencyKey);
     return payoutOf(answer);
   }
 
@@ -182,34 +198,45 @@ function accountOf(value: unknown): ProviderAccount {
   return { id: answer.id, status: answer.status, onboardingUrl: answer.onboardingUrl };
 }
 
+/** Whether a value is a currency the application knows: one of `CURRENCIES`. */
+function isCurrency(value: unknown): value is Currency {
+  return typeof value === 'string' && (CURRENCIES as readonly string[]).includes(value);
+}
+
 /** Reads a payment out of the provider's answer. Anything the API does not say is unavailable, not stored. */
 function paymentOf(value: unknown): ProviderPayment {
   const answer = value as Partial<Record<keyof ProviderPayment, unknown>> | null;
   if (typeof answer !== 'object' || answer === null) {
     throw new Refusal(424, UNAVAILABLE);
   }
-  if (typeof answer.id !== 'string' || typeof answer.payUrl !== 'string') {
+  if (typeof answer.id !== 'string' || typeof answer.payUrl !== 'string' || !isCurrency(answer.currency)) {
     throw new Refusal(424, UNAVAILABLE);
   }
-  return { id: answer.id, payUrl: answer.payUrl };
+  return { id: answer.id, payUrl: answer.payUrl, currency: answer.currency };
 }
 
 /** Reads a refund out of the provider's answer. Anything the API does not say is unavailable, not stored. */
 function refundOf(value: unknown): ProviderRefund {
   const answer = value as Partial<Record<keyof ProviderRefund, unknown>> | null;
-  if (typeof answer !== 'object' || answer === null || typeof answer.id !== 'string') {
+  if (typeof answer !== 'object' || answer === null || typeof answer.id !== 'string' || !isCurrency(answer.currency)) {
     throw new Refusal(424, UNAVAILABLE);
   }
-  return { id: answer.id };
+  return { id: answer.id, currency: answer.currency };
 }
 
-/** Reads a payout out of the provider's answer: its id, and a status of `pending`. Anything else is unavailable, not stored. */
+/** Reads a payout out of the provider's answer: its id, its currency, and a status of `pending`. Anything else is unavailable, not stored. */
 function payoutOf(value: unknown): ProviderPayout {
-  const answer = value as { id?: unknown; status?: unknown } | null;
-  if (typeof answer !== 'object' || answer === null || typeof answer.id !== 'string' || answer.status !== 'pending') {
+  const answer = value as { id?: unknown; status?: unknown; currency?: unknown } | null;
+  if (
+    typeof answer !== 'object' ||
+    answer === null ||
+    typeof answer.id !== 'string' ||
+    answer.status !== 'pending' ||
+    !isCurrency(answer.currency)
+  ) {
     throw new Refusal(424, UNAVAILABLE);
   }
-  return { id: answer.id };
+  return { id: answer.id, currency: answer.currency };
 }
 
 /** Reads the transactions out of the provider's answer. Anything the API does not say is unavailable, not used. */
@@ -226,6 +253,7 @@ function transactionsOf(value: unknown): ProviderTransaction[] {
       !isTransactionType(answer.type) ||
       typeof answer.amount !== 'number' ||
       !Number.isInteger(answer.amount) ||
+      !isCurrency(answer.currency) ||
       typeof answer.reference !== 'string' ||
       typeof answer.object !== 'string' ||
       typeof answer.at !== 'string'
@@ -236,6 +264,7 @@ function transactionsOf(value: unknown): ProviderTransaction[] {
       id: answer.id,
       type: answer.type,
       amount: answer.amount,
+      currency: answer.currency,
       reference: answer.reference,
       object: answer.object,
       at: answer.at,

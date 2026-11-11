@@ -208,6 +208,7 @@ describe('opening a claim', () => {
     const { id } = (await response.json()) as { id: string };
 
     expect(await claimOf(app, id, guest.token)).toEqual({
+      currency: 'EUR',
       id,
       bookingId,
       openedBy: 'traveller',

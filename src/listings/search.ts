@@ -1,6 +1,7 @@
 import { dayOf } from '../dates';
 import { Refusal } from '../errors';
 import { AMENITIES, Amenity } from './amenities';
+import { currencyOfQuery, Currency } from './currencies';
 import { inDegrees, LATITUDE, LONGITUDE } from './location';
 
 /**
@@ -17,8 +18,9 @@ export interface Area {
 /**
  * What a traveller searches for. A search names a city, or an area, or both. `checkIn` and `checkOut` are both given
  * or both absent; the stay is the nights from `checkIn` up to, not including, `checkOut`. Dates are `YYYY-MM-DD`.
- * The filters only remove listings: `maxPrice` is the highest nightly price in cents, `amenities` are
- * the amenities every listing found must have, and `pets` keeps only the listings that allow pets.
+ * The filters only remove listings: `maxPrice` is the highest nightly price in the currency's minor unit, in `currency` (euros when
+ * none is given) and keeps only the listings in that currency; `currency` keeps only the listings priced in it (request 87);
+ * `amenities` are the amenities every listing found must have, and `pets` keeps only the listings that allow pets.
  */
 export interface Search {
   city?: string;
@@ -26,6 +28,7 @@ export interface Search {
   guests: number;
   checkIn?: string;
   checkOut?: string;
+  currency?: Currency;
   maxPrice?: number;
   amenities: Amenity[];
   pets: boolean;
@@ -48,6 +51,7 @@ export interface SearchQuery {
   checkIn?: unknown;
   checkOut?: unknown;
   guests?: unknown;
+  currency?: unknown;
   maxPrice?: unknown;
   amenities?: unknown;
   pets?: unknown;
@@ -155,11 +159,12 @@ export function parseSearch(query: SearchQuery): Search {
     throw new Refusal(400, 'the guests are at least 1');
   }
 
-  // The filters: a highest price in cents, 0 or more; the amenities named; and whether pets must be allowed.
+  // The filters: a currency, a highest price in its minor unit, 0 or more; the amenities named; and whether pets must be allowed.
+  const currency = currencyOfQuery(given(query.currency, 'the currency'));
   const priceText = given(query.maxPrice, 'the highest price');
   const maxPrice = priceText === undefined ? undefined : WHOLE.test(priceText) ? Number(priceText) : NaN;
   if (maxPrice !== undefined && !Number.isSafeInteger(maxPrice)) {
-    throw new Refusal(400, 'the highest price is in whole cents, 0 or more');
+    throw new Refusal(400, 'the highest price is in whole units of the currency, 0 or more');
   }
   const amenitiesText = given(query.amenities, 'the amenities');
   const amenities = amenitiesText === undefined ? [] : amenitiesOf(amenitiesText);
@@ -167,7 +172,7 @@ export function parseSearch(query: SearchQuery): Search {
   if (petsText !== undefined && petsText !== 'true' && petsText !== 'false') {
     throw new Refusal(400, 'pets is true or false');
   }
-  const filters = { maxPrice, amenities, pets: petsText === 'true' };
+  const filters = { currency, maxPrice, amenities, pets: petsText === 'true' };
   const sort = sortOf(given(query.sort, 'the sort'));
 
   if (checkIn === undefined || checkOut === undefined) {

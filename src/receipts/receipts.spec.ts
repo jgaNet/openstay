@@ -196,6 +196,7 @@ describe('a payment that succeeds', () => {
 
     expect(await receiptsOf(app, guest.token)).toEqual([
       {
+        currency: 'EUR',
         number: 1,
         kind: 'payment',
         bookingId: id,
@@ -321,8 +322,8 @@ describe('a refund that succeeds', () => {
     expect(await deliver(app, reported)).toBe(200);
 
     expect(await receiptsOf(app, guest.token)).toEqual([
-      { number: 2, kind: 'refund', bookingId: id, amount, at: expect.any(String) },
-      { number: 1, kind: 'payment', bookingId: id, amount, at: expect.any(String) },
+      { number: 2, kind: 'refund', bookingId: id, amount, currency: 'EUR', at: expect.any(String) },
+      { number: 1, kind: 'payment', bookingId: id, amount, currency: 'EUR', at: expect.any(String) },
     ]);
     expect(amount).toBeGreaterThan(0);
   });

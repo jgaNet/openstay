@@ -230,7 +230,7 @@ describe('a paid booking that is cancelled', () => {
     const { id, total, paymentId, traveller } = await paidAndCancelled(app, provider);
 
     await until(() => refundAsks(provider).length === 1);
-    expect(refundAsks(provider)[0].body).toEqual({ payment: paymentId, amount: total, reference: id });
+    expect(refundAsks(provider)[0].body).toEqual({ payment: paymentId, amount: total, reference: id, currency: 'EUR' });
     expect(keyOf(refundAsks(provider)[0])).toMatch(/.+/);
 
     // Asked, and the provider is working on it: pending, not yet refunded, and the booking stays cancelled.
@@ -272,7 +272,12 @@ describe('a paid booking that is cancelled', () => {
     const expected = Math.floor(paid.total / 2);
 
     await until(() => refundAsks(provider).length === 1);
-    expect(refundAsks(provider)[0].body).toEqual({ payment: paid.paymentId, amount: expected, reference: paid.id });
+    expect(refundAsks(provider)[0].body).toEqual({
+      payment: paid.paymentId,
+      amount: expected,
+      reference: paid.id,
+      currency: 'EUR',
+    });
     expect((await read(app, paid.id, paid.traveller)).refund).toEqual({ amount: expected, status: 'pending' });
   });
 
@@ -284,7 +289,12 @@ describe('a paid booking that is cancelled', () => {
     await cancel(app, paid.id, paid.host);
 
     await until(() => refundAsks(provider).length === 1);
-    expect(refundAsks(provider)[0].body).toEqual({ payment: paid.paymentId, amount: paid.total, reference: paid.id });
+    expect(refundAsks(provider)[0].body).toEqual({
+      payment: paid.paymentId,
+      amount: paid.total,
+      reference: paid.id,
+      currency: 'EUR',
+    });
   });
 
   it('a refund the provider refuses is asked again with the same key, until the provider accepts it', async () => {
@@ -353,7 +363,12 @@ describe('a paid booking that is cancelled', () => {
 
     expect(await succeed(app, paid.paymentId)).toBe(200);
     await until(() => refundAsks(provider).length === 1);
-    expect(refundAsks(provider)[0].body).toEqual({ payment: paid.paymentId, amount: paid.total, reference: paid.id });
+    expect(refundAsks(provider)[0].body).toEqual({
+      payment: paid.paymentId,
+      amount: paid.total,
+      reference: paid.id,
+      currency: 'EUR',
+    });
   });
 
   it('is not asked again once the provider says it succeeded, and is not refunded twice', async () => {

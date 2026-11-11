@@ -6,6 +6,7 @@ import { Refusal } from '../errors';
 import { dayNameOf } from '../listings/arrival-days';
 import { inBookingWindow } from '../listings/booking-window';
 import { checkRange, NightRange } from '../listings/calendar';
+import { Currency, currencyOf } from '../listings/currencies';
 import { HouseRules } from '../listings/house-rules';
 import { CancellationPolicy, Listing, Listings } from '../listings/listings';
 import { PromotionDiscount, promotionOf } from './promotion-codes';
@@ -60,9 +61,11 @@ export interface Quote {
   houseRules: HouseRules;
   validUntil: string;
   code: string | null;
+  /** The currency of the quote's amounts: the listing's, when the quote was made (request 87). */
+  currency: Currency;
 }
 
-/** A quote as its traveller lists it: its stay and total, until when it is valid, and whether it still is. */
+/** A quote as its traveller lists it: its stay and total, its currency, until when it is valid, and whether it still is. */
 export interface QuoteSummary {
   id: string;
   listingId: string;
@@ -70,6 +73,7 @@ export interface QuoteSummary {
   checkOut: string;
   guests: number;
   total: number;
+  currency: Currency;
   validUntil: string;
   valid: boolean;
 }
@@ -100,6 +104,7 @@ interface Row {
   valid_until: string;
   promotion_code: string | null;
   nightly_prices: string;
+  currency: string;
 }
 
 /** The shortest stay that gets the weekly discount, in nights. */
@@ -320,8 +325,8 @@ export class Quotes {
     await this.database
       .prepare(
         `INSERT INTO quotes (id, traveller_id, listing_id, check_in, check_out, guests, nights, lines, total,
-                             cancellation_policy, house_rules, created_at, valid_until, promotion_code, nightly_prices)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                             cancellation_policy, house_rules, created_at, valid_until, promotion_code, nightly_prices, currency)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -339,6 +344,7 @@ export class Quotes {
         new Date(now + this.ttlSeconds * 1000).toISOString(),
         code,
         JSON.stringify(nightlyPrices),
+        listing.currency,
       );
     return id;
   }
@@ -359,6 +365,7 @@ export class Quotes {
       checkOut: row.check_out,
       guests: row.guests,
       total: row.total,
+      currency: currencyOf(row.currency),
       validUntil: row.valid_until,
       valid: Date.parse(row.valid_until) > now,
     }));
@@ -386,6 +393,7 @@ export class Quotes {
       houseRules: JSON.parse(row.house_rules) as HouseRules,
       validUntil: row.valid_until,
       code: row.promotion_code,
+      currency: currencyOf(row.currency),
     };
   }
 }

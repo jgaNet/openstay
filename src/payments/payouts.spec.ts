@@ -247,12 +247,18 @@ describe('the payout of a paid booking', () => {
     expect(await succeed(app, stay.paymentId, 300)).toBe(200);
 
     await until(() => payoutAsks(provider).length === 1);
-    expect(payoutAsks(provider)[0].body).toEqual({ account: accountId, amount: stay.total - 300, reference: stay.id });
+    expect(payoutAsks(provider)[0].body).toEqual({
+      account: accountId,
+      amount: stay.total - 300,
+      reference: stay.id,
+      currency: 'EUR',
+    });
     expect(await listed(app, owner)).toEqual([
       {
         id: expect.any(String),
         bookingIds: [stay.id],
         amount: stay.total - 300,
+        currency: 'EUR',
         status: 'pending',
         at: expect.any(String),
       },
@@ -288,7 +294,12 @@ describe('the payout of a paid booking', () => {
 
     await enable(app, provider, accountId);
     await until(() => payoutAsks(provider).length === 1);
-    expect(payoutAsks(provider)[0].body).toEqual({ account: accountId, amount: stay.total, reference: stay.id });
+    expect(payoutAsks(provider)[0].body).toEqual({
+      account: accountId,
+      amount: stay.total,
+      reference: stay.id,
+      currency: 'EUR',
+    });
   });
 
   it('is made once per booking: however many runs follow, the provider is asked once', async () => {
@@ -386,6 +397,7 @@ describe('the payout of a paid booking', () => {
     ).toBe(200);
     await until(() => payoutAsks(provider).length === 1);
     expect(payoutAsks(provider)[0].body).toEqual({
+      currency: 'EUR',
       account: accountId,
       amount: stay.total - 300 - 1000,
       reference: stay.id,
@@ -405,7 +417,12 @@ describe('the payout of a paid booking', () => {
     const cancelled = await send(app, 'POST', `/bookings/${stay.id}/cancel`, undefined, guest.token);
     expect(cancelled.status).toBe(200);
     await until(() => refundAsks(provider).length === 1);
-    expect(refundAsks(provider)[0].body).toEqual({ payment: stay.paymentId, amount: 3000, reference: stay.id });
+    expect(refundAsks(provider)[0].body).toEqual({
+      payment: stay.paymentId,
+      amount: 3000,
+      reference: stay.id,
+      currency: 'EUR',
+    });
     expect(
       await deliver(app, 'refund.succeeded', { id: [...provider.refunds.values()][0].id, payment: stay.paymentId }),
     ).toBe(200);
@@ -416,6 +433,7 @@ describe('the payout of a paid booking', () => {
       account: accountId,
       amount: stay.total - 300 - 3000,
       reference: stay.id,
+      currency: 'EUR',
     });
   });
 
@@ -430,7 +448,12 @@ describe('the payout of a paid booking', () => {
 
     expect((await send(app, 'POST', `/bookings/${stay.id}/cancel`, undefined, owner.token)).status).toBe(200);
     await until(() => refundAsks(provider).length === 1);
-    expect(refundAsks(provider)[0].body).toEqual({ payment: stay.paymentId, amount: stay.total, reference: stay.id });
+    expect(refundAsks(provider)[0].body).toEqual({
+      payment: stay.paymentId,
+      amount: stay.total,
+      reference: stay.id,
+      currency: 'EUR',
+    });
     expect(
       await deliver(app, 'refund.succeeded', { id: [...provider.refunds.values()][0].id, payment: stay.paymentId }),
     ).toBe(200);
@@ -453,7 +476,12 @@ describe('the payout of a paid booking', () => {
     await pause(2500);
     expect(await succeed(app, stay.paymentId)).toBe(200);
     await until(() => refundAsks(provider).length === 1);
-    expect(refundAsks(provider)[0].body).toEqual({ payment: stay.paymentId, amount: stay.total, reference: stay.id });
+    expect(refundAsks(provider)[0].body).toEqual({
+      payment: stay.paymentId,
+      amount: stay.total,
+      reference: stay.id,
+      currency: 'EUR',
+    });
     expect(
       await deliver(app, 'refund.succeeded', { id: [...provider.refunds.values()][0].id, payment: stay.paymentId }),
     ).toBe(200);
@@ -517,6 +545,7 @@ describe('the payout of a paid booking', () => {
     const payouts = await listed(app, owner);
     expect(payouts).toEqual([
       {
+        currency: 'EUR',
         id: expect.any(String),
         bookingIds: [stay.id],
         amount: stay.total - 300,
@@ -524,6 +553,7 @@ describe('the payout of a paid booking', () => {
         at: expect.any(String),
       },
       {
+        currency: 'EUR',
         id: expect.any(String),
         bookingIds: [stay.id],
         amount: stay.total - 300,
@@ -577,7 +607,12 @@ describe('the payout of a paid booking', () => {
 
     await enable(app, provider, accountId);
     await until(() => payoutAsks(provider).length === 1);
-    expect(payoutAsks(provider)[0].body).toEqual({ account: accountId, amount: stay.total - 300, reference: stay.id });
+    expect(payoutAsks(provider)[0].body).toEqual({
+      account: accountId,
+      amount: stay.total - 300,
+      reference: stay.id,
+      currency: 'EUR',
+    });
   });
 
   it('a payout that fails while the account is disabled is replaced once the provider enables the account again', async () => {

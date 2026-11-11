@@ -5,6 +5,7 @@ import { Refusal } from '../errors';
 import { inTransaction } from '../transactions';
 import { PaymentProvider } from './provider';
 import { issueReceipt } from '../receipts/receipts';
+import { Currency, currencyOf } from '../listings/currencies';
 
 /** A refund's status: opening (asked, not yet answered with its id), pending (under way at the provider), succeeded or failed. */
 export type RefundStatus = 'opening' | 'pending' | 'succeeded' | 'failed';
@@ -28,10 +29,19 @@ export type ListedRefundStatus = 'pending' | 'refunded' | 'failed';
 export interface RefundRead {
   id: string;
   amount: number;
+  /** The refund's currency: its payment's (request 87). */
+  currency: Currency;
   reason: string | null;
   by: string | null;
   status: ListedRefundStatus;
   at: string;
+}
+
+/** A paid payment as the refunds read it: its id, its amount and its currency (request 87). */
+interface PaymentAmount {
+  id: string;
+  amount: number;
+  currency: string;
 }
 
 /** The payment rows `send` works from: a payment that succeeded, its booking's state, and what was already refunded of it automatically. */
@@ -39,6 +49,7 @@ interface PaidRow {
   id: string;
   booking_id: string;
   amount: number;
+  currency: string;
   booking_status: 'lapsed' | 'cancelled';
   refundable: number | null;
   refunded: number;
@@ -155,7 +166,7 @@ export class Refunds {
     const asks = await inTransaction(this.database, async () => {
       const paid = (await this.database
         .prepare(
-          `SELECT p.id, p.booking_id, p.amount, b.status AS booking_status, b.refundable,
+          `SELECT p.id, p.booking_id, p.amount, p.currency, b.status AS booking_status, b.refundable,
                     (SELECT COALESCE(SUM(r.amount), 0) FROM refunds r
                       WHERE r.payment_id = p.id AND r.status = 'succeeded' AND r.by_account IS NULL) AS refunded,
                     (SELECT COALESCE(SUM(r.amount), 0) FROM refunds r
@@ -168,19 +179,19 @@ export class Refunds {
         )
         .all()) as unknown as PaidRow[];
       const open = this.database.prepare(
-        `INSERT INTO refunds (id, payment_id, booking_id, provider_id, amount, reason, by_account, status, created_at)
-           VALUES (?, ?, ?, NULL, ?, NULL, NULL, 'opening', ?)`,
+        `INSERT INTO refunds (id, payment_id, booking_id, provider_id, amount, reason, by_account, status, created_at, currency)
+           VALUES (?, ?, ?, NULL, ?, NULL, NULL, 'opening', ?, ?)`,
       );
       const at = clockIso();
       for (const payment of paid) {
         const amount = stillOwed(payment);
         if (amount > 0) {
-          await open.run(randomUUID(), payment.id, payment.booking_id, amount, at);
+          await open.run(randomUUID(), payment.id, payment.booking_id, amount, at, payment.currency);
         }
       }
       return (await this.database
         .prepare(
-          `SELECT r.id, r.booking_id, r.amount, p.provider_id AS payment_provider_id
+          `SELECT r.id, r.booking_id, r.amount, r.currency, p.provider_id AS payment_provider_id
                FROM refunds r JOIN payments p ON p.id = r.payment_id
               WHERE r.status = 'opening' ORDER BY r.created_at, r.seq`,
         )
@@ -188,13 +199,20 @@ export class Refunds {
         id: string;
         booking_id: string;
         amount: number;
+        currency: string;
         payment_provider_id: string;
       }[];
     });
     for (const ask of asks) {
       let answered: { id: string };
       try {
-        answered = await this.provider.createRefund(ask.payment_provider_id, ask.amount, ask.booking_id, ask.id);
+        answered = await this.provider.createRefund(
+          ask.payment_provider_id,
+          ask.amount,
+          currencyOf(ask.currency),
+          ask.booking_id,
+          ask.id,
+        );
       } catch (error) {
         if (error instanceof Refusal) {
           continue;
@@ -221,18 +239,18 @@ export class Refunds {
     }
     return inTransaction(this.database, async () => {
       const payment = (await this.database
-        .prepare("SELECT id, amount FROM payments WHERE booking_id = ? AND status = 'succeeded'")
-        .get(bookingId)) as unknown as { id: string; amount: number } | undefined;
+        .prepare("SELECT id, amount, currency FROM payments WHERE booking_id = ? AND status = 'succeeded'")
+        .get(bookingId)) as unknown as PaymentAmount | undefined;
       if (payment === undefined || (await this.committed(bookingId, payment)) + amount > payment.amount) {
         throw new Refusal(409, 'the refunds of the booking would come to more than was paid');
       }
       const id = randomUUID();
       await this.database
         .prepare(
-          `INSERT INTO refunds (id, payment_id, booking_id, provider_id, amount, reason, by_account, status, created_at)
-             VALUES (?, ?, ?, NULL, ?, ?, ?, 'opening', ?)`,
+          `INSERT INTO refunds (id, payment_id, booking_id, provider_id, amount, reason, by_account, status, created_at, currency)
+             VALUES (?, ?, ?, NULL, ?, ?, ?, 'opening', ?, ?)`,
         )
-        .run(id, payment.id, bookingId, amount, reason, accountId, clockIso());
+        .run(id, payment.id, bookingId, amount, reason, accountId, clockIso(), payment.currency);
       return id;
     });
   }
@@ -254,8 +272,8 @@ export class Refunds {
   ): Promise<void> {
     await inTransaction(this.database, async () => {
       const payment = (await this.database
-        .prepare("SELECT id, amount FROM payments WHERE booking_id = ? AND status = 'succeeded'")
-        .get(bookingId)) as unknown as { id: string; amount: number } | undefined;
+        .prepare("SELECT id, amount, currency FROM payments WHERE booking_id = ? AND status = 'succeeded'")
+        .get(bookingId)) as unknown as PaymentAmount | undefined;
       if (payment === undefined) {
         return;
       }
@@ -268,10 +286,20 @@ export class Refunds {
       }
       await this.database
         .prepare(
-          `INSERT INTO refunds (id, payment_id, booking_id, provider_id, amount, reason, by_account, claim_id, status, created_at)
-             VALUES (?, ?, ?, NULL, ?, ?, ?, ?, 'opening', ?)`,
+          `INSERT INTO refunds (id, payment_id, booking_id, provider_id, amount, reason, by_account, claim_id, status, created_at, currency)
+             VALUES (?, ?, ?, NULL, ?, ?, ?, ?, 'opening', ?, ?)`,
         )
-        .run(randomUUID(), payment.id, bookingId, moved, reason, administratorId, claimId, clockIso());
+        .run(
+          randomUUID(),
+          payment.id,
+          bookingId,
+          moved,
+          reason,
+          administratorId,
+          claimId,
+          clockIso(),
+          payment.currency,
+        );
     });
   }
 
@@ -299,12 +327,13 @@ export class Refunds {
   async listOf(bookingId: string): Promise<RefundRead[]> {
     const rows = (await this.database
       .prepare(
-        `SELECT id, amount, reason, by_account, status, created_at FROM refunds
+        `SELECT id, amount, currency, reason, by_account, status, created_at FROM refunds
           WHERE booking_id = ? ORDER BY created_at, seq`,
       )
       .all(bookingId)) as unknown as {
       id: string;
       amount: number;
+      currency: string;
       reason: string | null;
       by_account: string | null;
       status: RefundStatus;
@@ -313,6 +342,7 @@ export class Refunds {
     return rows.map(row => ({
       id: row.id,
       amount: row.amount,
+      currency: currencyOf(row.currency),
       reason: row.reason,
       by: row.by_account,
       status: listedStatusOf(row.status),
@@ -330,7 +360,7 @@ export class Refunds {
     await inTransaction(this.database, async () => {
       const held = (await this.database
         .prepare(
-          `SELECT id, payment_id, booking_id, amount, reason, by_account, claim_id FROM refunds
+          `SELECT id, payment_id, booking_id, amount, currency, reason, by_account, claim_id FROM refunds
               WHERE status IN ('opening', 'pending') AND (provider_id IS NULL OR provider_id = ?)
                 AND payment_id = (SELECT id FROM payments WHERE provider_id = ?)`,
         )
@@ -339,6 +369,7 @@ export class Refunds {
         payment_id: string;
         booking_id: string;
         amount: number;
+        currency: string;
         reason: string | null;
         by_account: string | null;
         claim_id: string | null;
@@ -347,8 +378,8 @@ export class Refunds {
         'UPDATE refunds SET status = ?, provider_id = ?, settled_at = ? WHERE id = ?',
       );
       const reopen = this.database.prepare(
-        `INSERT INTO refunds (id, payment_id, booking_id, provider_id, amount, reason, by_account, claim_id, status, created_at)
-           VALUES (?, ?, ?, NULL, ?, ?, ?, ?, 'opening', ?)`,
+        `INSERT INTO refunds (id, payment_id, booking_id, provider_id, amount, reason, by_account, claim_id, status, created_at, currency)
+           VALUES (?, ?, ?, NULL, ?, ?, ?, ?, 'opening', ?, ?)`,
       );
       const at = clockIso();
       for (const refund of held) {
@@ -359,6 +390,7 @@ export class Refunds {
             source: refund.id,
             bookingId: refund.booking_id,
             amount: refund.amount,
+            currency: currencyOf(refund.currency),
             at: settledAt,
           });
         }
@@ -372,6 +404,7 @@ export class Refunds {
             refund.by_account,
             refund.claim_id,
             at,
+            refund.currency,
           );
         }
       }

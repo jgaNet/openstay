@@ -1,4 +1,5 @@
 import type { Database } from '../database';
+import { Currency, currencyOf } from '../listings/currencies';
 import { inTransaction } from '../transactions';
 
 /** What a receipt is for: a payment that succeeded, or a refund that succeeded. */
@@ -13,6 +14,8 @@ export interface ReceiptRead {
   kind: ReceiptKind;
   bookingId: string;
   amount: number;
+  /** The currency of the amount: the payment's or the refund's, which is its booking's (request 87). */
+  currency: Currency;
   at: string;
 }
 
@@ -24,15 +27,25 @@ export interface ReceiptRead {
  */
 export async function issueReceipt(
   database: Database,
-  receipt: { kind: ReceiptKind; source: string; bookingId: string; amount: number; at: string },
+  receipt: { kind: ReceiptKind; source: string; bookingId: string; amount: number; currency: Currency; at: string },
 ): Promise<void> {
   await inTransaction(database, async () => {
     const last = (await database.prepare('SELECT COALESCE(MAX(number), 0) AS last FROM receipts').get()) as unknown as {
       last: number;
     };
     await database
-      .prepare('INSERT INTO receipts (number, kind, source, booking_id, amount, at) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(last.last + 1, receipt.kind, receipt.source, receipt.bookingId, receipt.amount, receipt.at);
+      .prepare(
+        'INSERT INTO receipts (number, kind, source, booking_id, amount, at, currency) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      )
+      .run(
+        last.last + 1,
+        receipt.kind,
+        receipt.source,
+        receipt.bookingId,
+        receipt.amount,
+        receipt.at,
+        receipt.currency,
+      );
   });
 }
 
@@ -40,7 +53,7 @@ export async function issueReceipt(
 export async function receiptsOf(database: Database, travellerId: string): Promise<ReceiptRead[]> {
   const rows = (await database
     .prepare(
-      `SELECT r.number, r.kind, r.booking_id, r.amount, r.at
+      `SELECT r.number, r.kind, r.booking_id, r.amount, r.currency, r.at
          FROM receipts r JOIN bookings b ON b.id = r.booking_id
         WHERE b.traveller_id = ?
         ORDER BY r.number DESC`,
@@ -50,6 +63,7 @@ export async function receiptsOf(database: Database, travellerId: string): Promi
     kind: ReceiptKind;
     booking_id: string;
     amount: number;
+    currency: string;
     at: string;
   }[];
   return rows.map(row => ({
@@ -57,6 +71,7 @@ export async function receiptsOf(database: Database, travellerId: string): Promi
     kind: row.kind,
     bookingId: row.booking_id,
     amount: row.amount,
+    currency: currencyOf(row.currency),
     at: row.at,
   }));
 }

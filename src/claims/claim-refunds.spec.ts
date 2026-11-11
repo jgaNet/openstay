@@ -335,6 +335,7 @@ describe('a claim decided with money (request 72)', () => {
     expect((await claimOf(app, claim, traveller.token)).refund).toEqual({ amount: CLAIM.amount, status: 'refunded' });
     expect(await refundsOf(app, id, traveller)).toEqual([
       {
+        currency: 'EUR',
         id: expect.any(String),
         amount: CLAIM.amount,
         reason: NOTE,

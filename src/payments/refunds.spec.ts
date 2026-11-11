@@ -209,7 +209,7 @@ describe('a payment that succeeds after its booking lapsed', () => {
     expect(await succeed(app, paymentId, 40)).toBe(200);
 
     await until(() => refundAsks(provider).length === 1);
-    expect(refundAsks(provider)[0].body).toEqual({ payment: paymentId, amount: total, reference: id });
+    expect(refundAsks(provider)[0].body).toEqual({ payment: paymentId, amount: total, reference: id, currency: 'EUR' });
     expect(keyOf(refundAsks(provider)[0])).toMatch(/.+/);
     // The booking stays lapsed, and owes nothing.
     // The payment reads as paid, as the provider says, with its fee: the booking is lapsed, and the payment refunded.

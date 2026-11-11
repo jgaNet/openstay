@@ -279,6 +279,7 @@ describe('a dispute of a payment', () => {
     });
     await until(() => payoutAsks(provider).length === 1);
     expect(payoutAsks(provider)[0].body).toEqual({
+      currency: 'EUR',
       account: expect.any(String),
       amount: stay.total,
       reference: stay.id,
@@ -329,7 +330,14 @@ describe('a dispute of a payment', () => {
     expect(await closed(app, stay.paymentId, stay.total, 'lost')).toBe(200);
 
     expect(await payouts(app, owner)).toEqual([
-      { id: expect.any(String), bookingIds: [stay.id], amount: stay.total, status: 'paid', at: expect.any(String) },
+      {
+        id: expect.any(String),
+        bookingIds: [stay.id],
+        amount: stay.total,
+        currency: 'EUR',
+        status: 'paid',
+        at: expect.any(String),
+      },
     ]);
     expect(payoutAsks(provider)).toHaveLength(1);
     const body = await statement(app, owner);

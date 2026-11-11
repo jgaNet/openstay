@@ -1,3 +1,4 @@
+import { Currency, currencyOf } from '../listings/currencies';
 import { clockIso } from '../clock';
 import type { Database } from '../database';
 import { Refusal } from '../errors';
@@ -10,6 +11,8 @@ export interface Favourite {
   title: string;
   city: string;
   nightlyPrice: number;
+  /** The currency of the listing's prices (request 87). */
+  currency: Currency;
   status: ListingStatus;
 }
 
@@ -18,6 +21,7 @@ interface Row {
   title: string;
   city: string;
   nightly_price: number;
+  currency: string;
   status: ListingStatus;
 }
 
@@ -60,7 +64,7 @@ export class Favourites {
   async mine(accountId: string): Promise<Favourite[]> {
     const rows = await this.database
       .prepare(
-        `SELECT listings.id, listings.title, listings.city, listings.nightly_price, listings.status
+        `SELECT listings.id, listings.title, listings.city, listings.nightly_price, listings.currency, listings.status
            FROM favourites JOIN listings ON listings.id = favourites.listing_id
           WHERE favourites.account_id = ?
           ORDER BY favourites.saved_at DESC, favourites.seq DESC`,
@@ -71,6 +75,7 @@ export class Favourites {
       title: row.title,
       city: row.city,
       nightlyPrice: row.nightly_price,
+      currency: currencyOf(row.currency),
       status: row.status,
     }));
   }

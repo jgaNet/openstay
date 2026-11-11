@@ -242,8 +242,8 @@ describe('the tourist tax a host collected', () => {
     }
 
     expect(await collected(app, owner, monthOf(IN_MONTH))).toEqual([
-      { city: 'Lisbon', collected: lisbon.tax + again.tax },
-      { city: 'Porto', collected: porto.tax },
+      { city: 'Lisbon', currency: 'EUR', collected: lisbon.tax + again.tax },
+      { city: 'Porto', currency: 'EUR', collected: porto.tax },
     ]);
   });
 
@@ -256,7 +256,9 @@ describe('the tourist tax a host collected', () => {
     expect(await succeed(app, stay.paymentId)).toBe(200);
 
     expect(await collected(app, owner, monthOf(IN_MONTH))).toEqual([]);
-    expect(await collected(app, owner, monthOf(OTHER_MONTH))).toEqual([{ city: 'Lisbon', collected: stay.tax }]);
+    expect(await collected(app, owner, monthOf(OTHER_MONTH))).toEqual([
+      { city: 'Lisbon', currency: 'EUR', collected: stay.tax },
+    ]);
   });
 
   it('counts nothing for a stay not yet paid, nor one whose payment is still under way', async () => {
@@ -295,7 +297,9 @@ describe('the tourist tax a host collected', () => {
     await until(() => refundAsks(provider).length === 1);
 
     // The refund of the whole total is not yet succeeded, so nothing of the tax is refunded yet.
-    expect(await collected(app, owner, monthOf(IN_MONTH))).toEqual([{ city: 'Lisbon', collected: stay.tax }]);
+    expect(await collected(app, owner, monthOf(IN_MONTH))).toEqual([
+      { city: 'Lisbon', currency: 'EUR', collected: stay.tax },
+    ]);
 
     expect(await refunded(app, stay.paymentId, [...provider.refunds.values()][0].id)).toBe(200);
     expect(await collected(app, owner, monthOf(IN_MONTH))).toEqual([]);
@@ -319,7 +323,9 @@ describe('the tourist tax a host collected', () => {
     expect(partial.status).toBe(201);
     await until(() => refundAsks(provider).length === 1);
     expect(await refunded(app, stay.paymentId, 're_1')).toBe(200);
-    expect(await collected(app, owner, monthOf(IN_MONTH))).toEqual([{ city: 'Lisbon', collected: stay.tax - 500 }]);
+    expect(await collected(app, owner, monthOf(IN_MONTH))).toEqual([
+      { city: 'Lisbon', currency: 'EUR', collected: stay.tax - 500 },
+    ]);
 
     const rest = await send(
       app,
@@ -368,7 +374,9 @@ describe('the tourist tax a host collected', () => {
       guest.token,
     );
     expect(asTraveller.status).toBe(403);
-    expect(await collected(app, owner, monthOf(IN_MONTH))).toEqual([{ city: 'Lisbon', collected: stay.tax }]);
+    expect(await collected(app, owner, monthOf(IN_MONTH))).toEqual([
+      { city: 'Lisbon', currency: 'EUR', collected: stay.tax },
+    ]);
     const empty = await account(app, 'empty@example.com', ['host']);
     expect(await collected(app, empty, monthOf(IN_MONTH))).toEqual([]);
   });

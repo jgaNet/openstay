@@ -1,5 +1,6 @@
 import type { Database } from '../database';
 import { checkMonth } from '../transparency/transparency';
+import { Currency, DEFAULT_CURRENCY } from '../listings/currencies';
 
 /**
  * What the provider took for the payments of a month, and who bore it. `payments` and `amount` count the bookings' and the donations'
@@ -25,9 +26,13 @@ export interface DirectCosts {
   fees: number;
 }
 
-/** The payment costs of one month (`YYYY-MM`, UTC, by OpenStay's clock). A month with nothing reads zeros everywhere. */
+/**
+ * The payment costs of one month (`YYYY-MM`, UTC, by OpenStay's clock) in one currency (request 87). A month with nothing reads zeros
+ * everywhere.
+ */
 export interface PaymentCostsOfMonth {
   month: string;
+  currency: Currency;
   provider: ProviderCosts;
   direct: DirectCosts;
 }
@@ -52,34 +57,40 @@ const NOTHING: Omit<Branch, 'source'> = { payments: 0, amount: 0, fees: 0 };
  *   OpenStay;
  * - a booking its host declared paid directly counts in the month the declaration was kept (`created_at`), with no fee.
  *
- * A payment that failed, one still under way, and a refund are not read at all.
+ * A payment that failed, one still under way, and a refund are not read at all. Only the payments in the currency asked are counted, and
+ * donations, which are in euros, only when euros are asked.
  */
 export class PaymentCosts {
   constructor(private readonly database: Database) {}
 
-  /** The costs of `month` (`YYYY-MM`). Refused (400) for a month that is not one. */
-  async of(month: string): Promise<PaymentCostsOfMonth> {
+  /**
+   * The costs of `month` (`YYYY-MM`) in `currency`, euros when none is given. Refused (400) for a month that is not one.
+   */
+  async of(month: string, currency: Currency = DEFAULT_CURRENCY): Promise<PaymentCostsOfMonth> {
     checkMonth(month);
+    // Donations are in euros: they are counted only for euros.
+    const donationsCount = currency === 'EUR';
     const rows = await this.database
       .prepare(
         `SELECT 'booking' AS source, COUNT(*) AS payments, COALESCE(SUM(amount), 0) AS amount, COALESCE(SUM(fee), 0) AS fees
            FROM payments
-          WHERE status = 'succeeded' AND substr(COALESCE(learned_at, settled_at), 1, 7) = ?
+          WHERE status = 'succeeded' AND currency = ? AND substr(COALESCE(learned_at, settled_at), 1, 7) = ?
          UNION ALL
          SELECT 'donation', COUNT(*), COALESCE(SUM(amount), 0), COALESCE(SUM(fee), 0)
            FROM donations
-          WHERE status = 'paid' AND substr(settled_at, 1, 7) = ?
+          WHERE status = 'paid' AND ? AND substr(settled_at, 1, 7) = ?
          UNION ALL
          SELECT 'direct', COUNT(*), COALESCE(SUM(amount), 0), 0
            FROM payments
-          WHERE status = 'declared' AND substr(created_at, 1, 7) = ?`,
+          WHERE status = 'declared' AND currency = ? AND substr(created_at, 1, 7) = ?`,
       )
-      .all<Branch>(month, month, month);
+      .all<Branch>(currency, month, donationsCount, month, currency, month);
     const booking = rowOf(rows, 'booking');
     const donation = rowOf(rows, 'donation');
     const direct = rowOf(rows, 'direct');
     return {
       month,
+      currency,
       provider: {
         payments: booking.payments + donation.payments,
         amount: booking.amount + donation.amount,

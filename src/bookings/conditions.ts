@@ -1,4 +1,6 @@
 import type { Database } from '../database';
+import type { Currency } from '../listings/currencies';
+import { currencyOf } from '../listings/currencies';
 import type { HouseRules } from '../listings/house-rules';
 import type { CancellationPolicy } from '../listings/listings';
 import type { QuoteLine } from '../quotes/quotes';
@@ -17,6 +19,8 @@ export interface Conditions {
   guests: number;
   lines: QuoteLine[];
   total: number;
+  /** The currency of the version's amounts, the booking's (request 87). */
+  currency: Currency;
   cancellationPolicy: CancellationPolicy;
   houseRules: HouseRules;
 }
@@ -33,6 +37,7 @@ interface Row {
   guests: number;
   lines: string;
   total: number;
+  currency: string;
   cancellation_policy: CancellationPolicy;
   house_rules: string;
 }
@@ -52,8 +57,8 @@ export async function recordConditions(
   await database
     .prepare(
       `INSERT INTO booking_conditions (booking_id, version, since, by_account, check_in, check_out, guests, lines, total,
-                                       cancellation_policy, house_rules)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                                       cancellation_policy, house_rules, currency)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       bookingId,
@@ -67,6 +72,7 @@ export async function recordConditions(
       conditions.total,
       conditions.cancellationPolicy,
       JSON.stringify(conditions.houseRules),
+      conditions.currency,
     );
 }
 
@@ -84,6 +90,7 @@ export async function conditionsOf(database: Database, bookingId: string): Promi
     guests: row.guests,
     lines: JSON.parse(row.lines) as QuoteLine[],
     total: row.total,
+    currency: currencyOf(row.currency),
     cancellationPolicy: row.cancellation_policy,
     houseRules: JSON.parse(row.house_rules) as HouseRules,
   }));

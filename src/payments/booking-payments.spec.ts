@@ -287,7 +287,7 @@ describe('paying a booking', () => {
 
     const asked = provider.requests.filter(request => request.path === '/payments');
     expect(asked).toHaveLength(1);
-    expect(asked[0].body).toEqual({ amount: total, reference: id });
+    expect(asked[0].body).toEqual({ amount: total, reference: id, currency: 'EUR' });
     expect(provider.payments.get(paymentId)).toMatchObject({ amount: total, reference: id, payUrl });
   });
 

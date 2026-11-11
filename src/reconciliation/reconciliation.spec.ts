@@ -236,7 +236,15 @@ const refundAsks = (provider: FakeProvider): ReceivedRequest[] =>
 /** The provider reports a transaction of `amount` of `type` for `reference`, at `at`. */
 function reportedBy(provider: FakeProvider, type: string, amount: number, reference: string, at: string): void {
   const number = provider.transactions.length + 1;
-  provider.transactions.push({ id: `txn_${number}`, type, amount, reference, object: `obj_${number}`, at });
+  provider.transactions.push({
+    id: `txn_${number}`,
+    type,
+    amount,
+    currency: 'EUR',
+    reference,
+    object: `obj_${number}`,
+    at,
+  });
 }
 
 async function reconcile(app: Application, token: string, date: string): Promise<Reconciliation> {
@@ -317,8 +325,8 @@ describe('the reconciliation of a day', () => {
       date: '2020-03-05',
       matched: 1,
       mismatches: [
-        { type: 'fee', reference: stay.id, provider: null, openstay: -300 },
-        { type: 'dispute', reference: stay.id, provider: -5000, openstay: null },
+        { type: 'fee', reference: stay.id, currency: 'EUR', provider: null, openstay: -300 },
+        { type: 'dispute', reference: stay.id, currency: 'EUR', provider: -5000, openstay: null },
       ],
     });
   });
@@ -337,7 +345,9 @@ describe('the reconciliation of a day', () => {
     expect(await reconcile(app, admin.token, '2020-03-05')).toEqual({
       date: '2020-03-05',
       matched: 0,
-      mismatches: [{ type: 'charge', reference: stay.id, provider: stay.total - 1, openstay: stay.total }],
+      mismatches: [
+        { type: 'charge', reference: stay.id, currency: 'EUR', provider: stay.total - 1, openstay: stay.total },
+      ],
     });
   });
 

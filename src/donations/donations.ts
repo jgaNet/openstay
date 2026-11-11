@@ -62,11 +62,13 @@ interface Row {
  * given (`donation:<id>`). Donations are not in `MOVEMENTS`, so no host's statement, earnings or tourist tax lists them.
  */
 export const DONATION_MOVEMENTS = `
-  SELECT COALESCE(d.settled_at, d.created_at) AS at, 'charge' AS type, 'donation:' || d.id AS reference, d.amount AS amount
+  SELECT COALESCE(d.settled_at, d.created_at) AS at, 'charge' AS type, 'donation:' || d.id AS reference, 'EUR' AS currency,
+         d.amount AS amount
     FROM donations d
    WHERE d.status = 'paid'
   UNION ALL
-  SELECT COALESCE(d.settled_at, d.created_at) AS at, 'fee' AS type, 'donation:' || d.id AS reference, -d.fee AS amount
+  SELECT COALESCE(d.settled_at, d.created_at) AS at, 'fee' AS type, 'donation:' || d.id AS reference, 'EUR' AS currency,
+         -d.fee AS amount
     FROM donations d
    WHERE d.status = 'paid' AND d.fee > 0
 `;
@@ -115,7 +117,8 @@ export class Donations {
       }
     }
     const id = randomUUID();
-    const asked = await this.provider.createPayment(input.amount, `donation:${id}`, id);
+    // A donation is in euros (request 87).
+    const asked = await this.provider.createPayment(input.amount, 'EUR', `donation:${id}`, id);
     await this.database
       .prepare(
         `INSERT INTO donations (id, account_id, booking_id, amount, is_public, name, status, provider_id, pay_url, fee, created_at)

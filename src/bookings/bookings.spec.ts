@@ -180,6 +180,7 @@ describe('booking from a quote', () => {
 
     const booking = (await (await send(app, 'GET', `/bookings/${id}`, undefined, guest.token)).json()) as Booking;
     expect(booking).toEqual({
+      currency: 'EUR',
       id,
       listingId,
       travellerId: guest.id,

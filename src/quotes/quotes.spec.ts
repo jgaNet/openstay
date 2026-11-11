@@ -131,6 +131,7 @@ describe('asking for a quote', () => {
 
     const quote = (await (await read(app, id, guest)).json()) as Quote;
     expect(quote).toEqual({
+      currency: 'EUR',
       id,
       listingId,
       checkIn: daysFromToday(10),

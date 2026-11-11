@@ -4,6 +4,7 @@ import type { Database } from '../database';
 import { DAY_MS, daysFromToday, dayOf } from '../dates';
 import { checkRange, nightsOf, NightRange } from '../listings/calendar';
 import { CancellationPolicy, Listings } from '../listings/listings';
+import { Currency, currencyOf } from '../listings/currencies';
 import { Refusal } from '../errors';
 import { HouseRules } from '../listings/house-rules';
 import { Notice, Notices } from '../notices/notices';
@@ -62,6 +63,8 @@ export interface Booking {
   nightlyPrices: NightlyPrice[];
   lines: QuoteLine[];
   total: number;
+  /** The currency of the booking's amounts: its quote's, which a change of dates keeps (request 87). */
+  currency: Currency;
   cancellationPolicy: CancellationPolicy;
   houseRules: HouseRules;
   status: BookingStatus;
@@ -93,6 +96,7 @@ export interface Row {
   nightly_prices: string;
   lines: string;
   total: number;
+  currency: string;
   cancellation_policy: CancellationPolicy;
   house_rules: string;
   status: BookingStatus;
@@ -156,6 +160,7 @@ export class Bookings {
       nightlyPrices: JSON.parse(row.nightly_prices) as NightlyPrice[],
       lines: JSON.parse(row.lines) as QuoteLine[],
       total: row.total,
+      currency: currencyOf(row.currency),
       cancellationPolicy: row.cancellation_policy,
       houseRules: JSON.parse(row.house_rules) as HouseRules,
       status,
@@ -229,8 +234,8 @@ export class Bookings {
         .prepare(
           `INSERT INTO bookings (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, lines,
                                    total, cancellation_policy, house_rules, status, idempotency_key, created_at, expires_at,
-                                   payment_due_at, nightly_prices)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                                   payment_due_at, nightly_prices, currency)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           id,
@@ -253,6 +258,7 @@ export class Bookings {
           // A booking confirmed at once is due its payment a TTL after now; a request is due one when its host accepts it.
           requested ? null : new Date(now + this.paymentTtlSeconds * 1000).toISOString(),
           JSON.stringify(quote.nightlyPrices),
+          quote.currency,
         );
       const holdNight = this.database.prepare(
         'INSERT INTO booked_nights (listing_id, night, booking_id) VALUES (?, ?, ?)',
@@ -271,6 +277,7 @@ export class Bookings {
         guests: quote.guests,
         lines: quote.lines,
         total: quote.total,
+        currency: quote.currency,
         cancellationPolicy: quote.cancellationPolicy,
         houseRules: quote.houseRules,
       });
@@ -419,6 +426,7 @@ export class Bookings {
         guests: row.guests,
         lines: priced.lines,
         total: priced.total,
+        currency: currencyOf(row.currency),
         cancellationPolicy: row.cancellation_policy,
         houseRules: JSON.parse(row.house_rules) as HouseRules,
       });

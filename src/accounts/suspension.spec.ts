@@ -490,7 +490,7 @@ describe('suspending a host with a paid stay to come', () => {
 
     expect((await suspend(app, admin, host.id)).status).toBe(200);
     await until(() => refundAsks(provider).length === 1);
-    expect(refundAsks(provider)[0].body).toEqual({ payment: paymentId, amount: total, reference: id });
+    expect(refundAsks(provider)[0].body).toEqual({ payment: paymentId, amount: total, reference: id, currency: 'EUR' });
     expect((await booking(app, id, guest)).refund).toEqual({ amount: total, status: 'pending' });
 
     const refund = provider.refunds.get('re_1')!;
@@ -522,7 +522,12 @@ describe('suspending a host with a paid stay to come', () => {
 
     expect((await suspend(app, admin, host.id)).status).toBe(200);
     await until(() => refundAsks(provider).length === 2);
-    expect(refundAsks(provider)[1].body).toEqual({ payment: paymentId, amount: total - 5000, reference: id });
+    expect(refundAsks(provider)[1].body).toEqual({
+      payment: paymentId,
+      amount: total - 5000,
+      reference: id,
+      currency: 'EUR',
+    });
   });
 
   it('sends nothing to the provider for a stay declared paid directly', async () => {

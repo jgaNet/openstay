@@ -33,11 +33,14 @@ export class HostStatement {
     const start = `${from}T00:00:00.000Z`;
     const end = `${to}T00:00:00.000Z`;
     const { balance } = (await this.database
-      .prepare(`SELECT COALESCE(SUM(amount), 0) AS balance FROM (${MOVEMENTS}) WHERE host_id = ? AND at < ?`)
+      .prepare(
+        `SELECT COALESCE(SUM(amount), 0) AS balance FROM (${MOVEMENTS}) WHERE host_id = ? AND at < ? AND currency = 'EUR'`,
+      )
       .get(hostId, end)) as unknown as { balance: number };
     const rows = (await this.database
       .prepare(
-        `SELECT at, type, booking_id, amount FROM (${MOVEMENTS}) WHERE host_id = ? AND at >= ? AND at < ? ORDER BY at, ord, id`,
+        `SELECT at, type, booking_id, amount FROM (${MOVEMENTS})
+          WHERE host_id = ? AND at >= ? AND at < ? AND currency = 'EUR' ORDER BY at, ord, id`,
       )
       .all(hostId, start, end)) as unknown as { at: string; type: MovementType; booking_id: string; amount: number }[];
     return {

@@ -7,29 +7,32 @@ import { AddressInfo } from 'node:net';
  */
 export type ProviderMode = 'ok' | 'down' | 'opened-then-down' | 'malformed';
 
-/** A payment the fake provider holds: what was asked for, its status there, and where it is paid. */
+/** A payment the fake provider holds: what was asked for and in what currency, its status there, and where it is paid. */
 export interface FakePayment {
   id: string;
   amount: number;
+  currency: string;
   reference: string;
   status: string;
   payUrl: string;
 }
 
-/** A refund the fake provider holds: the payment it refunds, what was asked for, its status there, and the booking it is for. */
+/** A refund the fake provider holds: the payment it refunds, what was asked for and in what currency, its status there, and the booking it is for. */
 export interface FakeRefund {
   id: string;
   payment: string;
   amount: number;
+  currency: string;
   reference: string;
   status: string;
 }
 
-/** A payout the fake provider holds: the account it pays, what was asked for, the booking it is for, and its status there. */
+/** A payout the fake provider holds: the account it pays, what was asked for and in what currency, the booking it is for, and its status there. */
 export interface FakePayout {
   id: string;
   account: string;
   amount: number;
+  currency: string;
   reference: string;
   status: string;
 }
@@ -39,6 +42,7 @@ export interface FakeTransaction {
   id: string;
   type: string;
   amount: number;
+  currency: string;
   reference: string;
   object: string;
   at: string;
@@ -149,7 +153,15 @@ export async function startFakeProvider(key: string): Promise<FakeProvider> {
       if (provider.mode === 'malformed') {
         return send(201, { id: 'malformed' });
       }
-      const asked = JSON.parse(text) as { reference: string; amount?: number; payment?: string; account?: string };
+      const asked = JSON.parse(text) as {
+        reference: string;
+        amount?: number;
+        currency?: string;
+        payment?: string;
+        account?: string;
+      };
+      // A payment, refund or payout is in EUR when the request names no currency (request 26).
+      const currency = asked.currency ?? 'EUR';
       let answered: { code: number; body: unknown };
       if (request.url === '/accounts') {
         opened += 1;
@@ -167,6 +179,10 @@ export async function startFakeProvider(key: string): Promise<FakeProvider> {
         if (payment === undefined) {
           return send(404, { message: 'no such payment' });
         }
+        // A refund is in its payment's currency, and no other (request 87).
+        if (currency !== payment.currency) {
+          return send(400, { message: 'the refund is in another currency than its payment' });
+        }
         // What is left to refund is the payment less every refund not failed.
         const refundedSoFar = [...refunds.values()]
           .filter(refund => refund.payment === payment.id && refund.status !== 'failed')
@@ -179,6 +195,7 @@ export async function startFakeProvider(key: string): Promise<FakeProvider> {
           id: `re_${refunded}`,
           payment: payment.id,
           amount: asked.amount ?? 0,
+          currency,
           reference: asked.reference,
           status: 'pending',
         };
@@ -195,6 +212,7 @@ export async function startFakeProvider(key: string): Promise<FakeProvider> {
           id: `po_${paidOut}`,
           account: account.id,
           amount: asked.amount ?? 0,
+          currency,
           reference: asked.reference,
           status: 'pending',
         };
@@ -206,6 +224,7 @@ export async function startFakeProvider(key: string): Promise<FakeProvider> {
         const payment: FakePayment = {
           id,
           amount: asked.amount ?? 0,
+          currency,
           reference: asked.reference,
           status: 'requires_payment',
           payUrl: `https://pay.example.test/${id}`,

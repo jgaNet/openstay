@@ -117,6 +117,7 @@ describe('who may search, and what they find', () => {
         id,
         hostId: owner.id,
         country: 'FR',
+        currency: 'EUR',
         ...DESCRIPTION,
         minNights: 1,
         maxNights: 365,

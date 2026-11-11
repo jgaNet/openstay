@@ -3,6 +3,7 @@ import { clockIso } from '../clock';
 import type { Database } from '../database';
 import { Refusal } from '../errors';
 import { inTransaction } from '../transactions';
+import type { Currency } from '../listings/currencies';
 
 /** The most running costs a month may have, in cents: what the amount column holds. */
 export const MAX_RUNNING_COSTS = 2_147_483_647;
@@ -10,13 +11,15 @@ export const MAX_RUNNING_COSTS = 2_147_483_647;
 const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
 
 /**
- * The transparency indicators of one month (request 82). `bookings` is a count; the amounts are in cents. `costPerBooking` is in
- * cents too, and `null` when the month has no booking.
+ * The transparency indicators of one month (request 82). `bookings` is a count; the amounts are in cents. `providerFees` and
+ * `costPerBooking` are in euros, and `costPerBooking` is `null` when the month has no booking. `otherProviderFees` are the provider's
+ * fees in the other currencies (request 87), one for each currency with a fee in the month, in alphabetical order of its code.
  */
 export interface Indicators {
   month: string;
   bookings: number;
   providerFees: number;
+  otherProviderFees: { currency: Currency; amount: number }[];
   donations: number;
   runningCosts: number;
   costPerBooking: number | null;
@@ -90,15 +93,23 @@ export class Transparency {
     );
     // A payment through the provider counts by the month OpenStay learned it succeeded (`learned_at`, or `settled_at` for one
     // succeeded before that was kept). A donation is paid through the provider too, and is dated by `settled_at` (its learning time).
-    const providerFees = await this.count(
-      `SELECT COALESCE(SUM(f.fee), 0) AS total FROM (
-         SELECT fee, COALESCE(learned_at, settled_at) AS at FROM payments WHERE status = 'succeeded'
-         UNION ALL
-         SELECT fee, settled_at AS at FROM donations WHERE status = 'paid'
-       ) f
-        WHERE substr(f.at, 1, 7) = ?`,
-      month,
-    );
+    // Donations are in euros; the fees are added up per currency, never across two (request 87).
+    const fees = (await this.database
+      .prepare(
+        `SELECT f.currency AS currency, COALESCE(SUM(f.fee), 0) AS total FROM (
+           SELECT fee, currency, COALESCE(learned_at, settled_at) AS at FROM payments WHERE status = 'succeeded'
+           UNION ALL
+           SELECT fee, 'EUR' AS currency, settled_at AS at FROM donations WHERE status = 'paid'
+         ) f
+          WHERE substr(f.at, 1, 7) = ?
+          GROUP BY f.currency
+          ORDER BY f.currency`,
+      )
+      .all<{ currency: Currency; total: number }>(month)) as { currency: Currency; total: number }[];
+    const providerFees = Number(fees.find(fee => fee.currency === 'EUR')?.total ?? 0);
+    const otherProviderFees = fees
+      .filter(fee => fee.currency !== 'EUR' && Number(fee.total) > 0)
+      .map(fee => ({ currency: fee.currency, amount: Number(fee.total) }));
     const donations = await this.count(
       "SELECT COALESCE(SUM(amount), 0) AS total FROM donations WHERE status = 'paid' AND substr(settled_at, 1, 7) = ?",
       month,
@@ -108,6 +119,7 @@ export class Transparency {
       month,
       bookings,
       providerFees,
+      otherProviderFees,
       donations,
       runningCosts,
       costPerBooking: costPerBooking(runningCosts, providerFees, bookings),

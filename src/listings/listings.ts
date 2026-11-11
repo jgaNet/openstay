@@ -12,6 +12,7 @@ import { ArrivalDays, ArrivalDaysInput, checkArrivalDays, Day, dayNameOf } from 
 import { BookingWindow, checkBookingWindow } from './booking-window';
 import { CalendarDay, checkRange, checkStayLimits, NightRange, nightsOf, StayLimits } from './calendar';
 import { checkCountry, Country, DEFAULT_COUNTRY } from './countries';
+import { checkCurrency, Currency, currencyOf, DEFAULT_CURRENCY } from './currencies';
 import { checkHouseRules, HouseRules } from './house-rules';
 import { byLanguage, checkLanguage, languageFor, MAX_DESCRIPTION_LENGTH, Text } from './languages';
 import { checkLocation, Location } from './location';
@@ -119,6 +120,8 @@ export interface Listing extends Description, StayLimits {
   organisationId: string | null;
   /** The country the listing is in (request 84): `FR` until its host names another. A change of country undoes a verification. */
   country: Country;
+  /** The currency the listing's amounts are in (request 87): `EUR` until its host sets another. */
+  currency: Currency;
   /** Whether an administrator has verified the listing's address (request 70). A change of city, country or location undoes it. */
   verified: boolean;
   /** When the listing was verified, as an ISO 8601 time; `null` while it is not verified. */
@@ -231,6 +234,7 @@ interface Row {
   organisation_id: string | null;
   verified_at: string | null;
   country: Country;
+  currency: string;
   description: string;
   default_language: string;
 }
@@ -281,6 +285,7 @@ function toListing(row: Row): Listing {
     },
     organisationId: row.organisation_id,
     country: row.country,
+    currency: currencyOf(row.currency),
     verified: row.verified_at !== null,
     verifiedAt: row.verified_at,
   };
@@ -307,16 +312,17 @@ export class Listings {
 
   /**
    * Creates a draft listing for the host and returns its id. The country is one of `COUNTRIES` when given, and France
-   * when it is left out (request 84).
+   * when it is left out (request 84). The currency is one of `CURRENCIES` when given, and euros when it is left out (request 87).
    */
-  async create(hostId: string, input: DescriptionInput & { country?: unknown }): Promise<string> {
+  async create(hostId: string, input: DescriptionInput & { country?: unknown; currency?: unknown }): Promise<string> {
     const description = checkDescription(input);
     const country = input.country === undefined ? DEFAULT_COUNTRY : checkCountry(input.country);
+    const currency = input.currency === undefined ? DEFAULT_CURRENCY : checkCurrency(input.currency);
     const id = randomUUID();
     await this.database
       .prepare(
-        `INSERT INTO listings (id, host_id, title, city, city_key, capacity, nightly_price, cleaning_fee, cancellation_policy, status, created_at, country)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?)`,
+        `INSERT INTO listings (id, host_id, title, city, city_key, capacity, nightly_price, cleaning_fee, cancellation_policy, status, created_at, country, currency)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?)`,
       )
       .run(
         id,
@@ -330,6 +336,7 @@ export class Listings {
         description.cancellationPolicy,
         clockIso(),
         country,
+        currency,
       );
     return id;
   }
@@ -716,13 +723,21 @@ export class Listings {
       const statement = this.database.prepare(
         'INSERT INTO seasonal_prices (listing_id, night, nightly_price) VALUES (?, ?, ?) ON CONFLICT (listing_id, night) DO UPDATE SET nightly_price = EXCLUDED.nightly_price',
       );
-      const answers: ListingPrices[] = [];
+      // Every listing is checked before any is changed: a bulk season is all or none, and its listings must share one currency
+      // (request 87), since one nightly price cannot be in two.
+      const listed: Listing[] = [];
       for (const id of named) {
-        const listing = await this.changeable(id, accountId, scope);
+        listed.push(await this.changeable(id, accountId, scope));
+      }
+      if (new Set(listed.map(listing => listing.currency)).size > 1) {
+        throw new Refusal(409, 'the listings named are not in one currency, so their season cannot be set at once');
+      }
+      const answers: ListingPrices[] = [];
+      for (const listing of listed) {
         for (const night of nights) {
-          await statement.run(id, night, nightlyPrice);
+          await statement.run(listing.id, night, nightlyPrice);
         }
-        answers.push({ listingId: id, prices: await this.nightPrices(listing, range) });
+        answers.push({ listingId: listing.id, prices: await this.nightPrices(listing, range) });
       }
       return answers;
     });
@@ -849,6 +864,29 @@ export class Listings {
       )
       .run(country, moved, id);
     return moved ? { ...listing, country, ...NOT_VERIFIED } : { ...listing, country };
+  }
+
+  /**
+   * Sets the currency of a listing the account may change (its host, or a manager of its organisation; request 87). Refused (422)
+   * when it is not one of `CURRENCIES`. Once the listing has a booking, whatever its status, or a quote still valid, a different
+   * currency is refused (409); the same currency is no change and is kept.
+   */
+  async setCurrency(id: string, accountId: string, input: unknown): Promise<Listing> {
+    const listing = await this.changeable(id, accountId);
+    const currency = checkCurrency(input);
+    if (currency === listing.currency) {
+      return listing;
+    }
+    const booked = await this.database.prepare('SELECT 1 FROM bookings WHERE listing_id = ? LIMIT 1').get(id);
+    const quoted = (await this.database
+      .prepare('SELECT valid_until FROM quotes WHERE listing_id = ?')
+      .all(id)) as unknown as { valid_until: string }[];
+    const now = clockNow();
+    if (booked !== undefined || quoted.some(quote => Date.parse(quote.valid_until) > now)) {
+      throw new Refusal(409, 'the currency of a listing with a booking or a valid quote cannot be changed');
+    }
+    await this.database.prepare('UPDATE listings SET currency = ? WHERE id = ?').run(currency, id);
+    return { ...listing, currency };
   }
 
   /**
@@ -982,6 +1020,9 @@ export class Listings {
     // The filters: a listing above the highest price is left out; a listing must have every amenity named; and
     // pets, when asked for, must be allowed. A filter that is not given leaves out none.
     const maxPrice = search.maxPrice ?? null;
+    // The highest price is in the search's currency (euros when none is given); a search with a highest price keeps only listings in it.
+    const priceCurrency = search.currency ?? DEFAULT_CURRENCY;
+    const currency = search.currency ?? null;
     // The place: a city, compared in its key, and/or a box of the map. A listing with no location is never in a box.
     const city = search.city === undefined ? null : cityKey(search.city);
     const area = search.area;
@@ -1006,10 +1047,11 @@ export class Listings {
             AND (CAST(? AS INTEGER) IS NULL OR (min_notice_days <= CAST(? AS INTEGER) AND max_advance_days >= CAST(? AS INTEGER)))
             AND (CAST(? AS TEXT) IS NULL OR (EXISTS (SELECT 1 FROM json_array_elements_text(listings.check_in_days::json) AS day(value) WHERE day.value = ?)
                                AND EXISTS (SELECT 1 FROM json_array_elements_text(listings.check_out_days::json) AS day(value) WHERE day.value = ?)))
-            AND (CAST(? AS INTEGER) IS NULL OR nightly_price <= CAST(? AS INTEGER))
+            AND (CAST(? AS TEXT) IS NULL OR currency = CAST(? AS TEXT))
+            AND (CAST(? AS INTEGER) IS NULL OR (currency = CAST(? AS TEXT) AND nightly_price <= CAST(? AS INTEGER)))
             AND (CAST(? AS INTEGER) = 0 OR (listings.house_rules::json ->> 'pets') = 'true')
             ${amenityClauses}
-          ORDER BY nightly_price ASC, published_at ASC NULLS FIRST, id ASC`,
+          ORDER BY currency ASC, nightly_price ASC, published_at ASC NULLS FIRST, id ASC`,
       )
       .all(
         search.guests,
@@ -1032,7 +1074,10 @@ export class Listings {
         stay?.checkInDay ?? null,
         stay?.checkInDay ?? null,
         stay?.checkOutDay ?? null,
+        currency,
+        currency,
         maxPrice,
+        priceCurrency,
         maxPrice,
         search.pets ? 1 : 0,
         ...search.amenities,

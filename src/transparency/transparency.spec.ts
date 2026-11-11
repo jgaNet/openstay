@@ -233,6 +233,7 @@ describe('the indicators of a month', () => {
       month: '2001-01',
       bookings: 0,
       providerFees: 0,
+      otherProviderFees: [],
       donations: 0,
       runningCosts: 0,
       costPerBooking: null,
@@ -338,6 +339,7 @@ describe('the indicators of a month', () => {
       month: thisMonth(),
       bookings: 1,
       providerFees: 1234,
+      otherProviderFees: [],
       donations: 0,
       runningCosts: 50000,
       costPerBooking: 51234,
@@ -355,7 +357,7 @@ describe('the indicators of a month', () => {
     const read = await indicators(app, thisMonth());
 
     expect(Object.keys(read).sort()).toEqual(
-      ['bookings', 'costPerBooking', 'donations', 'month', 'providerFees', 'runningCosts'].sort(),
+      ['bookings', 'costPerBooking', 'donations', 'month', 'otherProviderFees', 'providerFees', 'runningCosts'].sort(),
     );
   });
 });

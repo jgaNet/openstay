@@ -192,7 +192,7 @@ describe('giving a donation', () => {
 
     expect(paymentAsks(provider)).toHaveLength(1);
     const asked = paymentAsks(provider)[0];
-    expect(asked.body).toEqual({ amount: 500, reference: `donation:${id}` });
+    expect(asked.body).toEqual({ amount: 500, reference: `donation:${id}`, currency: 'EUR' });
     expect(asked.headers['idempotency-key']).toBe(id);
     expect(await read(app, id, giver)).toEqual({
       id,
@@ -413,8 +413,8 @@ describe('reconciling a day with a paid donation', () => {
     expect(await succeed(app, providerPaymentOf(provider, id).id, 45)).toBe(200);
     const at = new Date().toISOString();
     provider.transactions.push(
-      { id: 'txn_1', type: 'charge', amount: 1500, reference: `donation:${id}`, object: 'pay_1', at },
-      { id: 'txn_2', type: 'fee', amount: -45, reference: `donation:${id}`, object: 'pay_1', at },
+      { id: 'txn_1', type: 'charge', amount: 1500, currency: 'EUR', reference: `donation:${id}`, object: 'pay_1', at },
+      { id: 'txn_2', type: 'fee', amount: -45, currency: 'EUR', reference: `donation:${id}`, object: 'pay_1', at },
     );
 
     const response = await send(app, 'GET', `/admin/reconciliation?date=${today()}`, undefined, admin.token);
@@ -434,7 +434,7 @@ describe('reconciling a day with a paid donation', () => {
     expect(await response.json()).toEqual({
       date: today(),
       matched: 0,
-      mismatches: [{ type: 'charge', reference: `donation:${id}`, provider: null, openstay: 1500 }],
+      mismatches: [{ type: 'charge', reference: `donation:${id}`, currency: 'EUR', provider: null, openstay: 1500 }],
     });
   });
 });

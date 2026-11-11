@@ -4,11 +4,16 @@ import { Refusal } from '../errors';
 import { MOVEMENTS } from '../payments/movements';
 import { DONATION_MOVEMENTS } from '../donations/donations';
 import { PaymentProvider, ProviderTransactionType, TRANSACTION_TYPES } from '../payments/provider';
+import type { Currency } from '../listings/currencies';
 
-/** A movement as either side records it: its kind, what the provider was given for it (its reference), and its signed amount in cents. */
+/**
+ * A movement as either side records it: its kind, what the provider was given for it (its reference), its currency, and its
+ * signed amount in the currency's minor unit.
+ */
 export interface Movement {
   type: ProviderTransactionType;
   reference: string;
+  currency: Currency;
   amount: number;
 }
 
@@ -19,6 +24,8 @@ export interface Movement {
 export interface Mismatch {
   type: ProviderTransactionType;
   reference: string;
+  /** The currency the two sides are compared in: movements of one currency only are paired (request 87). */
+  currency: Currency;
   provider: number | null;
   openstay: number | null;
 }
@@ -33,17 +40,23 @@ export interface Reconciliation {
 interface Total {
   type: ProviderTransactionType;
   reference: string;
+  currency: Currency;
   amount: number;
 }
 
-/** The movements of each type and reference, their amounts added up. */
+/** The movements of each type, reference and currency, their amounts added up. */
 function totals(movements: Movement[]): Map<string, Total> {
   const sums = new Map<string, Total>();
   for (const movement of movements) {
-    const key = JSON.stringify([movement.type, movement.reference]);
+    const key = JSON.stringify([movement.type, movement.reference, movement.currency]);
     const sum = sums.get(key);
     if (sum === undefined) {
-      sums.set(key, { type: movement.type, reference: movement.reference, amount: movement.amount });
+      sums.set(key, {
+        type: movement.type,
+        reference: movement.reference,
+        currency: movement.currency,
+        amount: movement.amount,
+      });
     } else {
       sum.amount += movement.amount;
     }
@@ -52,9 +65,9 @@ function totals(movements: Movement[]): Map<string, Total> {
 }
 
 /**
- * Compares the provider's movements of a day with OpenStay's. Movements are paired by type and reference, each side's amounts for a
- * pair added up. A pair agrees when both sides have it and the sums are equal; every other pair is a mismatch, in order of type
- * (as the provider lists them) and then reference.
+ * Compares the provider's movements of a day with OpenStay's. Movements are paired by type, reference and currency, each side's
+ * amounts for a pair added up. A pair agrees when both sides have it and the sums are equal; every other pair is a mismatch, in
+ * order of type (as the provider lists them), then reference, then currency.
  */
 export function compareMovements(
   provider: Movement[],
@@ -76,13 +89,17 @@ export function compareMovements(
     mismatches.push({
       type: either.type,
       reference: either.reference,
+      currency: either.currency,
       provider: theirs?.amount ?? null,
       openstay: ours?.amount ?? null,
     });
   }
   const order = (type: ProviderTransactionType) => TRANSACTION_TYPES.indexOf(type);
   mismatches.sort(
-    (a, b) => order(a.type) - order(b.type) || (a.reference < b.reference ? -1 : a.reference > b.reference ? 1 : 0),
+    (a, b) =>
+      order(a.type) - order(b.type) ||
+      (a.reference < b.reference ? -1 : a.reference > b.reference ? 1 : 0) ||
+      (a.currency < b.currency ? -1 : a.currency > b.currency ? 1 : 0),
   );
   return { matched, mismatches };
 }
@@ -111,10 +128,10 @@ export class Reconciler {
     const end = `${dateText(day + DAY_MS)}T00:00:00.000Z`;
     const ours = (await this.database
       .prepare(
-        `SELECT type, reference, amount FROM (
-           SELECT at, type, reference, amount FROM (${MOVEMENTS})
+        `SELECT type, reference, currency, amount FROM (
+           SELECT at, type, reference, currency, amount FROM (${MOVEMENTS})
            UNION ALL
-           SELECT at, type, reference, amount FROM (${DONATION_MOVEMENTS})
+           SELECT at, type, reference, currency, amount FROM (${DONATION_MOVEMENTS})
          ) WHERE at >= ? AND at < ?`,
       )
       .all(start, end)) as unknown as Movement[];
