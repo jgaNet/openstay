@@ -5,7 +5,7 @@ import { ReportUpheldIntegrationEvent } from '@SharedKernel/Application/Integrat
 import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/IListingRepository';
 
 /**
- * The reaction to Moderation's word that a report was upheld (ADR 66): a listing upheld is suspended by moderation, in the same
+ * The reaction to Moderation's word that a report was upheld (ADR 67): a listing upheld is suspended by moderation, in the same
  * transaction as the suspension is saved. A report about a message or a review is another context's; a listing already suspended
  * by moderation, or archived, is left as it is, so a fact delivered twice changes nothing the second time.
  */
