@@ -172,6 +172,21 @@ describe('ModerationCase: closing', () => {
     expect(events[0].payload).toMatchObject({ kind: 'listing', subjectId: 'l1', closedBy: 'admin' });
   });
 
+  it('records the note and the time of a dismissal, for the audit log, once for every report it closed', () => {
+    const { moderationCase, first } = two();
+    close(moderationCase, { reportId: first, note: 'Checked' });
+    const [event] = moderationCase.pullDomainEvents();
+    expect(event.payload).toMatchObject({ note: 'Checked', at: later.toISOString(), closedBy: 'admin' });
+    expect((event.payload as { reportIds: string[] }).reportIds).toHaveLength(2);
+  });
+
+  it('records the note and the time of an uphold, for the audit log', () => {
+    const { moderationCase, first } = two();
+    close(moderationCase, { reportId: first, decision: 'UPHELD', note: 'Removed' });
+    const [event] = moderationCase.pullDomainEvents();
+    expect(event.payload).toMatchObject({ note: 'Removed', at: later.toISOString(), closedBy: 'admin' });
+  });
+
   it('upholds with the status upheld and records ReportUpheld', () => {
     const { moderationCase, first } = two();
     close(moderationCase, { reportId: first, decision: 'UPHELD' });
