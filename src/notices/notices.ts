@@ -1,9 +1,10 @@
 import { clockIso } from '../clock';
 import { randomUUID } from 'node:crypto';
 import type { Database } from '../database';
+import { NoticePreferenceStore } from './preferences';
 
 /** What a notice tells the host: a booking confirmed at once, or a request waiting for the host's decision. */
-export type NoticeKind = 'booking-confirmed' | 'booking-requested';
+export type BookingNoticeKind = 'booking-confirmed' | 'booking-requested';
 
 /** The table that keeps a notice until it is accepted: a booking's notices, or a message's. */
 type NoticeTable = 'notices' | 'message_notices' | 'cancellation_notices';
@@ -47,7 +48,7 @@ export function checkMessageNoticeWindow(seconds: number): number {
 }
 
 /** The notice of a new booking: the host is told it is confirmed, or that it awaits the host's decision. */
-function bookingNotice(id: string, kind: NoticeKind, hostId: string, bookingId: string): Notice {
+function bookingNotice(id: string, kind: BookingNoticeKind, hostId: string, bookingId: string): Notice {
   return { id, table: 'notices', body: { id, kind, hostId, bookingId } };
 }
 
@@ -78,19 +79,23 @@ export class Notices {
   private readonly deliveries = new Map<string, Promise<void>>();
   private readonly aborts = new AbortController();
   private stopped = false;
+  private readonly preferences: NoticePreferenceStore;
 
   constructor(
     private readonly database: Database,
     private readonly url?: string,
     private readonly messageWindowSeconds = DEFAULT_MESSAGE_NOTICE_WINDOW_SECONDS,
-  ) {}
+  ) {
+    this.preferences = new NoticePreferenceStore(database);
+  }
 
   /**
    * Records the notice of a new booking. Call it inside the transaction that makes the booking. Returns the notice to
-   * `deliver` once that transaction has committed, or `undefined` when no service is configured.
+   * `deliver` once that transaction has committed, or `undefined` when no service is configured, or when the host has turned
+   * this kind of notice off: a notice not sent is not recorded.
    */
-  async record(bookingId: string, hostId: string, kind: NoticeKind, at: string): Promise<Notice | undefined> {
-    if (this.url === undefined) {
+  async record(bookingId: string, hostId: string, kind: BookingNoticeKind, at: string): Promise<Notice | undefined> {
+    if (this.url === undefined || !(await this.preferences.isOn(hostId, kind))) {
       return undefined;
     }
     const notice = bookingNotice(randomUUID(), kind, hostId, bookingId);
@@ -118,11 +123,12 @@ export class Notices {
   /**
    * Records the notice of a new message sent at `at` in `conversationId`, to `accountId`. Call it inside the transaction that
    * writes the message, after the message's lock is taken, so the window is read as it stands. Returns the notice to `deliver`
-   * once that transaction has committed; `undefined` when no service is configured, or when the account was sent a notice for the
-   * conversation within the window before `at`.
+   * once that transaction has committed; `undefined` when no service is configured, when the account has turned message notices off,
+   * or when the account was sent a notice for the conversation within the window before `at`. A notice not sent is not recorded, so
+   * it does not open the window.
    */
   async recordMessage(conversationId: string, accountId: string, at: string): Promise<Notice | undefined> {
-    if (this.url === undefined) {
+    if (this.url === undefined || !(await this.preferences.isOn(accountId, 'message'))) {
       return undefined;
     }
     const last = (await this.database
@@ -152,7 +158,7 @@ export class Notices {
     }
     const bookings = (await this.database
       .prepare('SELECT id, kind, host_id, booking_id FROM notices WHERE accepted_at IS NULL ORDER BY created_at, id')
-      .all()) as unknown as { id: string; kind: NoticeKind; host_id: string; booking_id: string }[];
+      .all()) as unknown as { id: string; kind: BookingNoticeKind; host_id: string; booking_id: string }[];
     for (const row of bookings) {
       await this.start(bookingNotice(row.id, row.kind, row.host_id, row.booking_id));
     }

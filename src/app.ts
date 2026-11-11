@@ -32,6 +32,8 @@ import {
   DEFAULT_MESSAGE_NOTICE_WINDOW_SECONDS,
   Notices,
 } from './notices/notices';
+import { NoticePreferenceStore } from './notices/preferences';
+import { noticePreferenceRoutes } from './notices/preference-routes';
 import { checkQuoteTtl, DEFAULT_QUOTE_TTL_SECONDS, Quotes } from './quotes/quotes';
 import { quoteRoutes } from './quotes/routes';
 import { PromotionCodes } from './quotes/promotion-codes';
@@ -94,7 +96,8 @@ export interface Application {
  * `bookingRequestTtlSeconds` (`BOOKING_REQUEST_TTL_SECONDS` by default, 86400) before it expires. When `notifyUrl` is
  * given (`NOTIFY_URL` by default), every new booking sends its host a notice to that address until it is accepted, and every
  * new message sends the other side of its conversation a notice, at most once per conversation per `messageNoticeWindowSeconds`
- * (`MESSAGE_NOTICE_WINDOW_SECONDS` by default, 900). A hold keeps its nights for `holdTtlSeconds` (`HOLD_TTL_SECONDS` by
+ * (`MESSAGE_NOTICE_WINDOW_SECONDS` by default, 900). An account may turn off its notices of a booking or of a message; a notice of
+ * a kind turned off is not made at all. A hold keeps its nights for `holdTtlSeconds` (`HOLD_TTL_SECONDS` by
  * default, 900) unless it is released or used first.
  * The payment provider is at `paymentProviderUrl` (`PAYMENT_PROVIDER_URL`), called with `paymentProviderKey` (`PAYMENT_PROVIDER_KEY`,
  * required with the URL). Its webhooks are checked with `paymentWebhookSecret` (`PAYMENT_WEBHOOK_SECRET`). Without a URL the
@@ -182,6 +185,7 @@ export async function createApplication({
   const listingReports = new ListingReports(database, listings);
   const quotes = new Quotes(database, listings, quoteTtlSeconds);
   const notices = new Notices(database, notifyUrl, messageNoticeWindowSeconds);
+  const noticePreferences = new NoticePreferenceStore(database);
   const suspensions = new AccountSuspensions(database, notices);
   const bookings = new Bookings(database, listings, quotes, notices, bookingRequestTtlSeconds, paymentTtlSeconds);
   const promotionCodes = new PromotionCodes(database, listings);
@@ -297,6 +301,7 @@ export async function createApplication({
         afterChange: () => jobs.nudge(),
       });
       await routes.register(supportRoutes, { accounts, administrators, support });
+      await routes.register(noticePreferenceRoutes, { accounts, preferences: noticePreferences });
       await routes.register(receiptRoutes, { accounts, database });
       await routes.register(exportRoutes, { accounts, travellerExport });
       await routes.register(reviewRoutes, {

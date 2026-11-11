@@ -593,6 +593,13 @@ const SCHEMA = `
     accepted_at TEXT
   );
   CREATE INDEX IF NOT EXISTS message_notices_by_account ON message_notices (conversation_id, account_id, created_at);
+  -- The notice kinds an account turned on or off (request 75). A kind with no row is on; a row says whether it is.
+  CREATE TABLE IF NOT EXISTS notice_preferences (
+    account_id TEXT NOT NULL REFERENCES accounts(id),
+    kind TEXT NOT NULL,
+    enabled BOOLEAN NOT NULL,
+    PRIMARY KEY (account_id, kind)
+  );
   -- A report of a message by an account on the other side of its conversation: one per account and message. The reporter no
   -- longer sees the message; everyone else does. The report stays open (closed_at NULL) until an administrator closes it.
   CREATE TABLE IF NOT EXISTS message_reports (
