@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: moderation-queue
 intent: Administrators read the open reports, oldest first, and dismiss or uphold each subject once.
-done: false
+done: true
 hotSpots:
 - question: Closing every report on a subject?
   decision: 'One decision per subject: a ModerationCase per subject holds its reports and closes them all at once; its version

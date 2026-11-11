@@ -185,14 +185,16 @@ describe('Reviews → Moderation', () => {
     expect(report).toMatchObject({
       id: reportId,
       kind: 'review',
-      reviewId: travellerReview,
-      reviewKind: 'stay',
-      bookingId: stayed,
+      subjectId: travellerReview,
       reporterId: host.id,
       reason: 'Not a review',
-      status: 'OPEN',
+      details: null,
+      status: 'open',
+      note: null,
+      closedBy: null,
+      closedAt: null,
     });
-    expect(new Date(report.reportedAt).toISOString()).toBe(report.reportedAt);
+    expect(new Date(report.createdAt).toISOString()).toBe(report.createdAt);
 
     expect((await request('GET', `/admin/reports/${reportId}`, undefined, host.token)).status).toBe(403);
   });

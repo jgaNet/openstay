@@ -3,13 +3,16 @@ import { IResult, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { IAdministrators } from '@Contexts/Moderation/Application/Ports/IAdministrators';
-import { NotAnAdministrator, ReportNotFound } from '@Contexts/Moderation/Domain/Report/ReportExceptions';
-import { IReportQueries } from '@Contexts/Moderation/Domain/Report/Ports/IReportQueries';
-import { ReportReadModel } from '@Contexts/Moderation/Domain/Report/ReportReadModels';
+import {
+  NotAnAdministrator,
+  ReportNotFound,
+} from '@Contexts/Moderation/Domain/ModerationCase/ModerationCaseExceptions';
+import { IReportQueries } from '@Contexts/Moderation/Domain/ModerationCase/Ports/IReportQueries';
+import { ReportReadModel } from '@Contexts/Moderation/Domain/ModerationCase/ReadModels';
 
 export type GetReportQuery = { id: string };
 
-/** An administrator reads a report by the id Messaging answered when the message was reported. Nobody else does. */
+/** An administrator reads a report, open or closed, by the id it was born with. Nobody else does. */
 export class GetReportQueryHandler extends QueryHandler<IReportQueries, GetReportQuery, IResult<ReportReadModel>> {
   constructor(
     queries: IReportQueries,

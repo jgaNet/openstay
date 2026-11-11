@@ -109,12 +109,16 @@ describe('Messaging → Moderation', () => {
     expect(report).toMatchObject({
       id: reportId,
       kind: 'message',
-      messageId,
+      subjectId: messageId,
       reporterId: host.id,
       reason: 'A scam',
-      status: 'OPEN',
+      details: null,
+      status: 'open',
+      note: null,
+      closedBy: null,
+      closedAt: null,
     });
-    expect(new Date(report.reportedAt).toISOString()).toBe(report.reportedAt);
+    expect(new Date(report.createdAt).toISOString()).toBe(report.createdAt);
 
     expect((await request('GET', `/admin/reports/${reportId}`, undefined, host.token)).status).toBe(403);
     expect((await request('GET', `/admin/reports/${reportId}`)).status).toBe(401);

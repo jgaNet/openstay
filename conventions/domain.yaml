@@ -217,14 +217,15 @@ contexts:
         meaning: a host's code giving a discount, with a number of uses that never goes below zero.
   - id: Moderation
     purpose: >-
-      What people report to the administrators, kept open until an administrator closes it (ADR 58, ADR 65).
+      What people report to the administrators, kept open until an administrator closes it, and decided once for the subject
+      reported (ADR 58, ADR 65, ADR 66).
     language:
       - term: Report
-        meaning: what one account said of one message of a conversation, or of one published review, and when, kept open for the administrators until one closes it; it keeps the id the context that holds the thing gave it (Messaging's or Reviews').
+        meaning: what one account said of one message of a conversation, of one published review, or of one listing, and when, kept open for the administrators until one closes it; a message's or a review's report keeps the id the context that holds the thing gave it (Messaging's or Reviews').
       - term: Reporter
         meaning: the account that reported, on the other side of the conversation from the message's sender.
       - term: Case
-        meaning: the reports of one listing, kept for the administrators; one account has one open report of a listing at a time, and a second is refused until the administrators close the first (ADR 65).
+        meaning: the reports of one subject (a message, a published review or a listing), kept for the administrators; closing one report closes every open report of the subject with the same decision and note, and one account has one open report of a listing at a time (ADR 65, ADR 66).
   - id: Messaging
     purpose: >-
       What a traveller and the host side of a listing say to each other, inside OpenStay: one conversation per traveller and
@@ -357,7 +358,7 @@ relationships:
       Whether a listing can be seen by an account, and whether the account is its host or a member of the organisation it is in, are
       Listings' and Accounts' facts. Moderation asks in its own words, through the port IListingHosts it owns, answered from Listings'
       read model and from Accounts' read model: a report of a listing is kept only from an account that can see it and is neither its
-      host nor a member of its organisation, and one open report per account and listing is kept in the ModerationCase of the listing
+      host nor a member of its organisation, and one open report per account and listing is kept in the case of the listing (ADR 66)
       (ADR 65, the ListingHosts contract).
   - upstream: Accounts
     downstream: Moderation

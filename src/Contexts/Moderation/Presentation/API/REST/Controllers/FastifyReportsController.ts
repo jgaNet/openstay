@@ -3,9 +3,12 @@ import { FastifyReply, FastifyRequest } from 'fastify';
 import { Module } from '@Architecture/Application';
 
 import { ReportListingCommandEvent } from '@Contexts/Moderation/Application/Commands/ReportListing/ReportListingCommandEvent';
-import { GetReportQueryHandler } from '@Contexts/Moderation/Application/Queries';
+import { DismissReportCommandEvent } from '@Contexts/Moderation/Application/Commands/DismissReport/DismissReportCommandEvent';
+import { UpholdReportCommandEvent } from '@Contexts/Moderation/Application/Commands/UpholdReport/UpholdReportCommandEvent';
+import { GetOpenReportsQueryHandler } from '@Contexts/Moderation/Application/Queries/GetOpenReports/GetOpenReportsQueryHandler';
+import { GetReportQueryHandler } from '@Contexts/Moderation/Application/Queries/GetReport/GetReportQueryHandler';
 
-/** An administrator's reading of a report over HTTP. */
+/** The administrators' reports over HTTP, and a signed-in account's report of a listing (ADR 65, ADR 66). */
 export class FastifyReportsController {
   #module: Module;
 
@@ -28,17 +31,37 @@ export class FastifyReportsController {
     );
   }
 
+  /** The queue, the oldest open report first. */
+  async list(req: FastifyRequest, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const result = await this.#module.getQuery(GetOpenReportsQueryHandler).handle({}, req.executionContext);
+    if (result.isFailure()) return reply.code(this.#status(result.error.type)).send({ message: result.error.message });
+    return result.data;
+  }
+
+  /** Any report, open or closed, by its id. */
   async get(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
     if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
 
     const result = await this.#module
       .getQuery(GetReportQueryHandler)
       .handle({ id: req.params.id }, req.executionContext);
-    if (result.isFailure()) {
-      const status =
-        result.error.type === 'NotAnAdministrator' ? 403 : result.error.type === 'ReportNotFound' ? 404 : 400;
-      return reply.code(status).send({ message: result.error.message });
-    }
+    if (result.isFailure()) return reply.code(this.#status(result.error.type)).send({ message: result.error.message });
     return result.data;
+  }
+
+  /** Closes the report as dismissed: `{ id, status }` once it is done, a refusal named by its rule otherwise. */
+  async dismiss(req: FastifyRequest<{ Params: { id: string }; Body: { note: string } }>, reply: FastifyReply) {
+    return reply.awaitCommand(DismissReportCommandEvent.set({ reportId: req.params.id, note: req.body.note }));
+  }
+
+  /** Closes the report as upheld: `{ id, status }` once it is done, a refusal named by its rule otherwise. */
+  async uphold(req: FastifyRequest<{ Params: { id: string }; Body: { note: string } }>, reply: FastifyReply) {
+    return reply.awaitCommand(UpholdReportCommandEvent.set({ reportId: req.params.id, note: req.body.note }));
+  }
+
+  #status(type: string): number {
+    return type === 'NotAnAdministrator' ? 403 : type === 'ReportNotFound' ? 404 : 400;
   }
 }

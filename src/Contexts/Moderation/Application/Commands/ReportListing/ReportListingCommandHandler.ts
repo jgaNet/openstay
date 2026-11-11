@@ -31,8 +31,8 @@ export class ReportListingCommandHandler extends CommandHandler<ReportListingCom
     const listing = await this.listings.findListing(payload.listingId, reporterId);
     if (!listing) return Result.fail(new NotFoundException('Moderation', 'Listing not found'));
 
-    const moderationCase =
-      (await this.cases.findByListing(payload.listingId)) ?? ModerationCase.create(payload.listingId);
+    const subject = { kind: 'listing' as const, subjectId: payload.listingId };
+    const moderationCase = (await this.cases.findBySubject(subject)) ?? ModerationCase.open(subject);
     const reported = moderationCase.reportListing({
       reporterId,
       reason: payload.reason,

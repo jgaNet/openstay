@@ -1,28 +1,79 @@
-/** The report to read, by the id Messaging answered. */
-export const GetReportParamsSchema = {
+/** The report's id, in the path. */
+export const ReportParamsSchema = {
   type: 'object',
   required: ['id'],
   properties: { id: { type: 'string' } },
 } as const;
 
-/** A report as an administrator reads it: `kind` says what it is of; a message report names its message, a review report its review. */
+/** A report as the queue lists it: its subject, who reported it and why, and when. `details` is a listing's, else `null`. */
+const QueueItemProperties = {
+  id: { type: 'string' },
+  kind: { type: 'string', enum: ['message', 'review', 'listing'] },
+  subjectId: { type: 'string' },
+  reporterId: { type: 'string' },
+  reason: { type: 'string' },
+  details: { type: ['string', 'null'] },
+  createdAt: { type: 'string' },
+} as const;
+
+/** The open reports, the oldest first. */
+export const ListOpenReportsResSchema = {
+  200: {
+    type: 'array',
+    items: {
+      type: 'object',
+      required: ['id', 'kind', 'subjectId', 'reporterId', 'reason', 'details', 'createdAt'],
+      properties: QueueItemProperties,
+    },
+  },
+} as const;
+
+/** Any report, open or closed: how it was closed, its note, who closed it and when, are `null` while it is open. */
 export const GetReportResSchema = {
   200: {
     type: 'object',
-    required: ['id', 'kind', 'reporterId', 'reason', 'reportedAt', 'status'],
+    required: [
+      'id',
+      'kind',
+      'subjectId',
+      'reporterId',
+      'reason',
+      'details',
+      'createdAt',
+      'status',
+      'note',
+      'closedBy',
+      'closedAt',
+    ],
     properties: {
-      id: { type: 'string' },
-      kind: { type: 'string', enum: ['message', 'review'] },
-      messageId: { type: 'string' },
-      reviewId: { type: 'string' },
-      reviewKind: { type: 'string', enum: ['stay', 'guest'] },
-      bookingId: { type: 'string' },
-      reporterId: { type: 'string' },
-      reason: { type: 'string' },
-      reportedAt: { type: 'string' },
-      status: { type: 'string' },
+      ...QueueItemProperties,
+      status: { type: 'string', enum: ['open', 'dismissed', 'upheld'] },
+      note: { type: ['string', 'null'] },
+      closedBy: { type: ['string', 'null'] },
+      closedAt: { type: ['string', 'null'] },
     },
   },
+} as const;
+
+/** The shape only: a note is text. Its length, 1 to 500 characters, is the report's to refuse (API-BODY-SHAPE). */
+export const CloseReportBodySchema = {
+  type: 'object',
+  required: ['note'],
+  properties: { note: { type: 'string' } },
+} as const;
+
+/** The report's id and how it is closed now, once the operation has run; a refusal is named by the rule that refused it. */
+export const CloseReportResSchema = {
+  200: {
+    type: 'object',
+    required: ['id', 'status'],
+    properties: { id: { type: 'string' }, status: { type: 'string', enum: ['dismissed', 'upheld'] } },
+  },
+  401: { type: 'object', properties: { message: { type: 'string' } } },
+  403: { type: 'object', properties: { error: { type: 'string' }, message: { type: 'string' } } },
+  404: { type: 'object', properties: { error: { type: 'string' }, message: { type: 'string' } } },
+  409: { type: 'object', properties: { error: { type: 'string' }, message: { type: 'string' } } },
+  422: { type: 'object', properties: { error: { type: 'string' }, message: { type: 'string' } } },
 } as const;
 
 /** The shape only: a reason is one of the list and the details at most 1,000 characters, which the report refuses (API-BODY-SHAPE). */

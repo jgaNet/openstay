@@ -12,13 +12,25 @@ export class InvalidListingReportReason extends Exception {
   }
 }
 
-/** The details of a report are at most 1,000 characters. */
+/** The details of a listing report are at most 1,000 characters. */
 export class InvalidListingReportDetails extends Exception {
   constructor(length: number | null) {
     super({
       service: 'Moderation',
       type: 'InvalidListingReportDetails',
       message: 'The details of a report are at most 1,000 characters',
+      context: { length },
+    });
+  }
+}
+
+/** A reason of a message or a review report is 1 to 500 characters. */
+export class InvalidReportReason extends Exception {
+  constructor(length: number) {
+    super({
+      service: 'Moderation',
+      type: 'InvalidReportReason',
+      message: 'A reason is 1 to 500 characters',
       context: { length },
     });
   }
@@ -45,5 +57,43 @@ export class ListingAlreadyReported extends Exception {
       message: 'You have an open report of this listing already',
       context: { listingId },
     });
+  }
+}
+
+/** A note that closes a report is 1 to 500 characters. */
+export class InvalidClosingNote extends Exception {
+  constructor(length: number | null) {
+    super({
+      service: 'Moderation',
+      type: 'InvalidClosingNote',
+      message: 'A note is 1 to 500 characters',
+      context: { length },
+    });
+  }
+}
+
+/** A report is closed once: a second dismissal or upholding is refused. */
+export class ReportAlreadyClosed extends Exception {
+  constructor(reportId: string, status: string) {
+    super({
+      service: 'Moderation',
+      type: 'ReportAlreadyClosed',
+      message: 'This report is closed already',
+      context: { reportId, status },
+    });
+  }
+}
+
+/** Only an administrator reads a report. */
+export class NotAnAdministrator extends Exception {
+  constructor() {
+    super({ service: 'Moderation', type: 'NotAnAdministrator', message: 'Only an administrator reads a report' });
+  }
+}
+
+/** No report has this id. */
+export class ReportNotFound extends Exception {
+  constructor(id: string) {
+    super({ service: 'Moderation', type: 'ReportNotFound', message: 'No report has this id', context: { id } });
   }
 }

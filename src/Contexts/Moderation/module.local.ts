@@ -2,22 +2,28 @@ import { Module } from '@Architecture/Application';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 import { MessageReportedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/MessagingIntegrationEvents';
 import { ReviewReportedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ReviewIntegrationEvents';
+import { Clock } from '@SharedKernel/Application/Clock';
 
 import { ReportListingCommandEvent } from '@Contexts/Moderation/Application/Commands/ReportListing/ReportListingCommandEvent';
 import { ReportListingCommandHandler } from '@Contexts/Moderation/Application/Commands/ReportListing/ReportListingCommandHandler';
+import { DismissReportCommandEvent } from '@Contexts/Moderation/Application/Commands/DismissReport/DismissReportCommandEvent';
+import { DismissReportCommandHandler } from '@Contexts/Moderation/Application/Commands/DismissReport/DismissReportCommandHandler';
+import { UpholdReportCommandEvent } from '@Contexts/Moderation/Application/Commands/UpholdReport/UpholdReportCommandEvent';
+import { UpholdReportCommandHandler } from '@Contexts/Moderation/Application/Commands/UpholdReport/UpholdReportCommandHandler';
 import { MessageReportedIntegrationEventHandler } from '@Contexts/Moderation/Application/Events/MessageReportedIntegrationEventHandler';
 import { ReviewReportedIntegrationEventHandler } from '@Contexts/Moderation/Application/Events/ReviewReportedIntegrationEventHandler';
 import { IAdministrators } from '@Contexts/Moderation/Application/Ports/IAdministrators';
 import { IListingHosts } from '@Contexts/Moderation/Application/Ports/IListingHosts';
-import { GetReportQueryHandler } from '@Contexts/Moderation/Application/Queries';
+import { GetOpenReportsQueryHandler } from '@Contexts/Moderation/Application/Queries/GetOpenReports/GetOpenReportsQueryHandler';
+import { GetReportQueryHandler } from '@Contexts/Moderation/Application/Queries/GetReport/GetReportQueryHandler';
 import { PostgresModerationCases } from '@Contexts/Moderation/Infrastructure/PostgresModerationCases';
-import { PostgresReportQueries, PostgresReports } from '@Contexts/Moderation/Infrastructure/PostgresReports';
-import { Clock } from '@SharedKernel/Application/Clock';
+import { PostgresReportQueries } from '@Contexts/Moderation/Infrastructure/PostgresReportQueries';
 
 /**
- * The Moderation context, wired to the database. A message Messaging says was reported, or a review Reviews says was reported, opens
- * a report, kept open for the administrators; `administrators` answers, from Accounts, who one is. A listing is reported on its case
- * (ADR 65): `listings` answers whether the caller can see it and is its host or a member of its organisation, `clock` says when.
+ * The Moderation context, wired to the database (ADR 66). The reports of a message, a review or a listing are kept on the case of their
+ * subject; an administrator reads the queue, dismisses or upholds a report, and reads any report. `administrators` answers, from Accounts,
+ * who one is; `listings` answers whether the caller can see a listing and is its host or a member of its organisation (ADR 65); `clock`
+ * says when a report is made and closed.
  */
 export function moderationWiring(
   database: PostgresDatabase,
@@ -25,8 +31,8 @@ export function moderationWiring(
   listings: IListingHosts,
   clock: Clock,
 ) {
-  const reports = new PostgresReports(database);
   const cases = new PostgresModerationCases(database);
+  const queries = new PostgresReportQueries(database);
 
   const module = new Module({
     name: 'Moderation',
@@ -35,11 +41,22 @@ export function moderationWiring(
         event: ReportListingCommandEvent,
         handlers: [new ReportListingCommandHandler(cases, listings, clock)],
       },
+      {
+        event: DismissReportCommandEvent,
+        handlers: [new DismissReportCommandHandler(cases, administrators, clock)],
+      },
+      {
+        event: UpholdReportCommandEvent,
+        handlers: [new UpholdReportCommandHandler(cases, administrators, clock)],
+      },
     ],
-    queries: [new GetReportQueryHandler(new PostgresReportQueries(database), administrators)],
+    queries: [
+      new GetReportQueryHandler(queries, administrators),
+      new GetOpenReportsQueryHandler(queries, administrators),
+    ],
     integrationEvents: [
-      { event: MessageReportedIntegrationEvent, handlers: [new MessageReportedIntegrationEventHandler(reports)] },
-      { event: ReviewReportedIntegrationEvent, handlers: [new ReviewReportedIntegrationEventHandler(reports)] },
+      { event: MessageReportedIntegrationEvent, handlers: [new MessageReportedIntegrationEventHandler(cases)] },
+      { event: ReviewReportedIntegrationEvent, handlers: [new ReviewReportedIntegrationEventHandler(cases)] },
     ],
   });
 

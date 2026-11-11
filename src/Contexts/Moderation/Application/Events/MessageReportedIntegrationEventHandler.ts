@@ -2,37 +2,43 @@ import { EventHandler, ExecutionContext, publishDomainEvents } from '@Architectu
 import { IResult, Result } from '@Architecture/Domain';
 import { MessageReportedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/MessagingIntegrationEvents';
 
-import { Report } from '@Contexts/Moderation/Domain/Report/Report';
-import { IReportRepository } from '@Contexts/Moderation/Domain/Report/Ports/IReportRepository';
+import { ModerationCase } from '@Contexts/Moderation/Domain/ModerationCase/ModerationCase';
+import { IModerationCaseRepository } from '@Contexts/Moderation/Domain/ModerationCase/Ports/IModerationCaseRepository';
+
+/** How many times the reaction re-reads the case when another writer saved it first (ADR 53). */
+const CONFLICT_ATTEMPTS = 3;
 
 /**
- * The anti-corruption reaction to Messaging's reported message: a report is opened on the id Messaging born for it, so the id the
- * reporter was answered finds it here. A fact told twice opens it once. Messaging's payload is read here and nowhere else.
+ * The anti-corruption reaction to Messaging's reported message: the report is kept on the case of the message, under the id Messaging born for it, so the id the reporter was answered finds it here (ADR 66).
+ * A fact told twice is kept once. A conflict re-reads the case and re-decides, up to three attempts.
  */
 export class MessageReportedIntegrationEventHandler extends EventHandler<MessageReportedIntegrationEvent> {
-  constructor(private readonly reports: IReportRepository) {
+  constructor(private readonly cases: IModerationCaseRepository) {
     super();
   }
 
   async execute(event: MessageReportedIntegrationEvent, context: ExecutionContext): Promise<IResult<unknown>> {
     const p = event.payload;
-    if (await this.reports.findById(p.reportId)) return Result.ok();
+    const subject = { kind: 'message' as const, subjectId: p.messageId };
+    for (let attempt = 1; ; attempt++) {
+      const moderationCase = (await this.cases.findBySubject(subject)) ?? ModerationCase.open(subject);
+      if (moderationCase.holds(p.reportId)) return Result.ok();
 
-    const report = Report.create({
-      id: p.reportId,
-      kind: 'message',
-      messageId: p.messageId,
-      conversationId: p.conversationId,
-      senderId: p.senderId,
-      reporterId: p.reporterId,
-      reason: p.reason,
-      reportedAt: p.reportedAt,
-    });
-    if (report.isFailure()) return report;
+      const received = moderationCase.receive({
+        id: p.reportId,
+        reporterId: p.reporterId,
+        reason: p.reason,
+        reportedAt: p.reportedAt,
+      });
+      if (received.isFailure()) return received;
 
-    const saved = await this.reports.save(report.data);
-    if (saved.isFailure()) return saved;
-    publishDomainEvents(report.data, context);
-    return Result.ok();
+      const saved = await this.cases.save(moderationCase);
+      if (saved.isFailure()) {
+        if (saved.error.type === 'ConcurrencyConflict' && attempt < CONFLICT_ATTEMPTS) continue;
+        return saved;
+      }
+      publishDomainEvents(moderationCase, context);
+      return Result.ok();
+    }
   }
 }

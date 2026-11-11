@@ -1,73 +1,57 @@
 import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Domain';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
-import { ModerationCaseSnapshot } from '@Contexts/Moderation/Domain/ModerationCase/DTOs';
-import { ListingReportReason } from '@Contexts/Moderation/Domain/ModerationCase/ListingReportRules';
-import { IModerationCaseRepository } from '@Contexts/Moderation/Domain/ModerationCase/Ports/IModerationCaseRepository';
+import {
+  CaseSubject,
+  ModerationCaseSnapshot,
+  ReportEntrySnapshot,
+  ReportKind,
+  ReportStatus,
+} from '@Contexts/Moderation/Domain/ModerationCase/DTOs';
 import { ModerationCase } from '@Contexts/Moderation/Domain/ModerationCase/ModerationCase';
+import { IModerationCaseRepository } from '@Contexts/Moderation/Domain/ModerationCase/Ports/IModerationCaseRepository';
 
-/**
- * The cases of listings and their reports. A case is one row per listing (unique), and a report one row per report; while a report is
- * open, one account has one of a listing, enforced by the partial unique index, so a concurrent second report cannot be kept.
- */
-export const MODERATION_CASES_SCHEMA = `
-  CREATE TABLE IF NOT EXISTS moderation_cases (
-    seq SERIAL PRIMARY KEY,
-    id TEXT NOT NULL UNIQUE,
-    listing_id TEXT NOT NULL UNIQUE,
-    version INTEGER NOT NULL
-  );
-  CREATE TABLE IF NOT EXISTS moderation_listing_reports (
-    seq SERIAL PRIMARY KEY,
-    id TEXT NOT NULL UNIQUE,
-    case_id TEXT NOT NULL,
-    listing_id TEXT NOT NULL,
-    reporter_id TEXT NOT NULL,
-    reason TEXT NOT NULL,
-    details TEXT,
-    reported_at TEXT NOT NULL,
-    status TEXT NOT NULL
-  );
-  CREATE UNIQUE INDEX IF NOT EXISTS moderation_listing_reports_one_open
-    ON moderation_listing_reports (listing_id, reporter_id) WHERE status = 'OPEN';
-`;
+import { MODERATION_SCHEMA } from './ModerationSchema';
 
-type CaseRow = { id: string; listing_id: string; version: number };
+type CaseRow = { id: string; subject_kind: ReportKind; subject_id: string; version: number };
 type ReportRow = {
   id: string;
   reporter_id: string;
-  reason: ListingReportReason;
+  reason: string;
   details: string | null;
   reported_at: string;
-  status: 'OPEN';
+  status: ReportStatus;
+  note: string | null;
+  closed_by: string | null;
+  closed_at: string | null;
 };
 
-/** The cases in the database, read as the aggregates they make, and saved at the version they were read at. */
+/**
+ * The cases in the database, read as the aggregates they make and saved at the version they were read at (ADR 66). A case is one row
+ * per subject, unique; a report one row per report, upserted with its case so a closing is kept with the case that decided it.
+ */
 export class PostgresModerationCases implements IModerationCaseRepository {
   constructor(private readonly database: PostgresDatabase) {
-    database.declare('moderation', MODERATION_CASES_SCHEMA);
+    database.declare('moderation', MODERATION_SCHEMA);
   }
 
-  async findByListing(listingId: string): Promise<ModerationCase | null> {
-    const row = await this.database.get<CaseRow>('SELECT * FROM moderation_cases WHERE listing_id = ?', listingId);
-    if (!row) return null;
-    const reports = await this.database.all<ReportRow>(
-      'SELECT id, reporter_id, reason, details, reported_at, status FROM moderation_listing_reports WHERE case_id = ? ORDER BY seq',
-      row.id,
+  async findBySubject(subject: CaseSubject): Promise<ModerationCase | null> {
+    const row = await this.database.get<CaseRow>(
+      'SELECT * FROM moderation_subject_cases WHERE subject_kind = ? AND subject_id = ?',
+      subject.kind,
+      subject.subjectId,
     );
-    return ModerationCase.fromSnapshot({
-      id: row.id,
-      version: row.version,
-      listingId: row.listing_id,
-      reports: reports.map(each => ({
-        id: each.id,
-        reporterId: each.reporter_id,
-        reason: each.reason,
-        details: each.details,
-        reportedAt: each.reported_at,
-        status: each.status,
-      })),
-    });
+    return row ? this.load(row) : null;
+  }
+
+  async findByReport(reportId: string): Promise<ModerationCase | null> {
+    const row = await this.database.get<CaseRow>(
+      `SELECT c.* FROM moderation_case_reports AS r
+       JOIN moderation_subject_cases AS c ON c.id = r.case_id
+       WHERE r.id = ?`,
+      reportId,
+    );
+    return row ? this.load(row) : null;
   }
 
   async save(moderationCase: ModerationCase): Promise<IResult<undefined>> {
@@ -76,41 +60,74 @@ export class PostgresModerationCases implements IModerationCaseRepository {
       const changes =
         s.version === 0
           ? await this.database.run(
-              'INSERT INTO moderation_cases (id, listing_id, version) VALUES (?, ?, 1) ON CONFLICT (listing_id) DO NOTHING',
+              'INSERT INTO moderation_subject_cases (id, subject_kind, subject_id, version) VALUES (?, ?, ?, 1) ON CONFLICT (subject_kind, subject_id) DO NOTHING',
               s.id,
-              s.listingId,
+              s.kind,
+              s.subjectId,
             )
           : await this.database.run(
-              'UPDATE moderation_cases SET version = ? WHERE id = ? AND version = ?',
+              'UPDATE moderation_subject_cases SET version = ? WHERE id = ? AND version = ?',
               s.version + 1,
               s.id,
               s.version,
             );
       if (changes === 0) {
         return Result.fail(
-          new ConcurrencyConflictException('Moderation', 'The reports of the listing changed since they were read', {
-            listingId: s.listingId,
+          new ConcurrencyConflictException('Moderation', 'The reports of the subject changed since they were read', {
+            kind: s.kind,
+            subjectId: s.subjectId,
           }),
         );
       }
-      // A report is kept with its case; its id is unique, so a report kept already is left as it is.
       for (const each of s.reports) {
         await this.database.run(
-          `INSERT INTO moderation_listing_reports (id, case_id, listing_id, reporter_id, reason, details, reported_at, status)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`,
+          `INSERT INTO moderation_case_reports
+             (id, case_id, subject_kind, subject_id, reporter_id, reason, details, reported_at, status, note, closed_by, closed_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT (id) DO UPDATE SET
+             status = EXCLUDED.status, note = EXCLUDED.note, closed_by = EXCLUDED.closed_by, closed_at = EXCLUDED.closed_at`,
           each.id,
           s.id,
-          s.listingId,
+          s.kind,
+          s.subjectId,
           each.reporterId,
           each.reason,
           each.details,
           each.reportedAt,
           each.status,
+          each.note,
+          each.closedBy,
+          each.closedAt,
         );
       }
       return Result.ok();
     } catch (error) {
       return Result.fail(error);
     }
+  }
+
+  private async load(row: CaseRow): Promise<ModerationCase> {
+    const reports = await this.database.all<ReportRow>(
+      `SELECT id, reporter_id, reason, details, reported_at, status, note, closed_by, closed_at
+       FROM moderation_case_reports WHERE case_id = ? ORDER BY seq`,
+      row.id,
+    );
+    return ModerationCase.fromSnapshot({
+      id: row.id,
+      version: row.version,
+      kind: row.subject_kind,
+      subjectId: row.subject_id,
+      reports: reports.map((each): ReportEntrySnapshot => ({
+        id: each.id,
+        reporterId: each.reporter_id,
+        reason: each.reason,
+        details: each.details,
+        reportedAt: each.reported_at,
+        status: each.status,
+        note: each.note,
+        closedBy: each.closed_by,
+        closedAt: each.closed_at,
+      })),
+    });
   }
 }
