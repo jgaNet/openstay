@@ -1,13 +1,20 @@
 import type { FastifyInstance } from 'fastify';
 import { Accounts } from '../accounts/accounts';
 import { requireAccount, requireRole } from '../accounts/routes';
-import { answerErrors } from '../errors';
+import { answerErrors, Refusal } from '../errors';
 import { NightRange } from '../listings/calendar';
 import { Listings, SeasonalPriceInput } from '../listings/listings';
 import { HostDashboard } from './dashboard';
 import { HostEarnings } from './earnings';
 import { HostStatement } from './statement';
 import { HostTouristTax } from './tourist-tax';
+import { HostBankDetails } from '../payments/bank-details';
+
+const bankDetailsSchema = {
+  type: 'object',
+  required: ['iban', 'holder'],
+  properties: { iban: { type: 'string' }, holder: { type: 'string' } },
+} as const;
 
 const rangeSchema = {
   type: 'object',
@@ -58,7 +65,8 @@ const bulkSeasonalPriceSchema = {
  * Only a signed-in host uses them, and each host reads its own listings only: the bookings of all of them over a range of nights,
  * the occupancy of each, the money of their bookings over a range of dates, what they earned in each month of a year, and the
  * tourist tax they collected in a month, per city. A bulk change to several listings is all or nothing: every listing named
- * changes, or none does.
+ * changes, or none does. A host also sets the bank details it is paid on directly, and reads them back: a host has none until
+ * it sets some, and setting them again replaces them.
  */
 export async function hostRoutes(
   app: FastifyInstance,
@@ -69,6 +77,7 @@ export async function hostRoutes(
     statement,
     touristTax,
     earnings,
+    bankDetails,
   }: {
     accounts: Accounts;
     listings: Listings;
@@ -76,11 +85,33 @@ export async function hostRoutes(
     statement: HostStatement;
     touristTax: HostTouristTax;
     earnings: HostEarnings;
+    bankDetails: HostBankDetails;
   },
 ) {
   app.setErrorHandler(answerErrors);
 
   const host = [requireAccount(accounts), requireRole('host')];
+
+  app.put<{ Body: { iban: string; holder: string } }>(
+    '/hosts/me/bank-details',
+    { schema: { body: bankDetailsSchema }, preValidation: host },
+    async (request, reply) => {
+      const { iban, holder, changedAt } = await bankDetails.set(
+        request.account!.id,
+        request.body.iban,
+        request.body.holder,
+      );
+      return reply.code(200).send({ iban, holder, changedAt });
+    },
+  );
+
+  app.get('/hosts/me/bank-details', { preValidation: host }, async (request, reply) => {
+    const details = await bankDetails.forHost(request.account!.id);
+    if (details === undefined) {
+      throw new Refusal(404, 'the host has no bank details yet');
+    }
+    return reply.code(200).send(details);
+  });
 
   app.get<{ Querystring: NightRange }>(
     '/hosts/me/statement',

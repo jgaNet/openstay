@@ -483,6 +483,14 @@ const SCHEMA = `
     schedule TEXT NOT NULL,
     weekday TEXT
   );
+  -- The bank details a host is paid on directly, one per host: its IBAN (kept upper-case, without spaces) and the name of its holder.
+  -- changed_at is when the IBAN took its current value; setting the same IBAN again keeps it.
+  CREATE TABLE IF NOT EXISTS host_bank_details (
+    host_id TEXT PRIMARY KEY REFERENCES accounts(id),
+    iban TEXT NOT NULL,
+    holder TEXT NOT NULL,
+    changed_at TEXT NOT NULL
+  );
   -- A dispute of a payment, raised by the traveller's bank and reported by the provider, with the provider's own id. Its status is
   -- open (the provider said it was created), won or lost (the provider said it closed so). A dispute reported closed before it
   -- was reported created is kept as closed, and a dispute created after it was closed does not reopen it.

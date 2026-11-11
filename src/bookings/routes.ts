@@ -5,6 +5,7 @@ import { answerErrors, Refusal } from '../errors';
 import { Listings } from '../listings/listings';
 import { checkIdempotencyKey, Bookings } from './bookings';
 import type { BookingPayments } from '../payments/booking-payments';
+import { changedRecently, HostBankDetails } from '../payments/bank-details';
 
 const bookingSchema = {
   type: 'object',
@@ -34,12 +35,14 @@ export async function bookingRoutes(
     listings,
     bookings,
     payments,
+    bankDetails,
     afterChange,
   }: {
     accounts: Accounts;
     listings: Listings;
     bookings: Bookings;
     payments: BookingPayments;
+    bankDetails: HostBankDetails;
     afterChange: () => void;
   },
 ) {
@@ -71,6 +74,28 @@ export async function bookingRoutes(
     const booking = await bookings.get(request.params.id, request.account!.id);
     return reply.code(200).send({ ...booking, payment: await payments.of(booking) });
   });
+
+  // The bank details a traveller pays a due booking to by transfer: the host's IBAN and holder as they are now, and the booking's
+  // id as the transfer's reference. Only the booking's traveller reads them, and only while its payment is due and the host has
+  // set bank details; in every other case the booking has none (404). `changedRecently` flags an IBAN that took its value lately.
+  app.get<{ Params: { id: string } }>(
+    '/bookings/:id/payment-instructions',
+    { preValidation: signedIn },
+    async (request, reply) => {
+      const booking = await bookings.get(request.params.id, request.account!.id);
+      const due = booking.travellerId === request.account!.id && (await payments.of(booking))?.status === 'due';
+      const details = due ? await bankDetails.forHost(booking.hostId) : undefined;
+      if (details === undefined) {
+        throw new Refusal(404, 'there are no payment instructions for this booking');
+      }
+      return reply.code(200).send({
+        iban: details.iban,
+        holder: details.holder,
+        reference: booking.id,
+        changedRecently: changedRecently(details.changedAt),
+      });
+    },
+  );
 
   // The traveller pays the booking's total at the provider: its payment's id and where it is paid, as the provider gave them.
   // Asking again while a payment is under way answers that same payment, and 200; a new payment answers 201. A payment the

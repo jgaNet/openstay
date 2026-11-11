@@ -38,6 +38,7 @@ import { checkPaymentProviderUrl, PaymentProvider } from './payments/provider';
 import { PayoutAccounts } from './payments/payout-accounts';
 import { BookingPayments, checkPaymentTtl, DEFAULT_PAYMENT_TTL_SECONDS } from './payments/booking-payments';
 import { paymentWebhookRoutes, payoutAccountRoutes } from './payments/routes';
+import { HostBankDetails } from './payments/bank-details';
 import { Refunds } from './payments/refunds';
 import { refundRoutes } from './payments/refund-routes';
 import { Payouts } from './payments/payouts';
@@ -180,6 +181,7 @@ export async function createApplication({
   const earnings = new HostEarnings(database);
   const organisations = new Organisations(database, listings);
   const payoutAccounts = new PayoutAccounts(database);
+  const bankDetails = new HostBankDetails(database);
   const webhookEvents = new WebhookEvents(database);
   const provider =
     paymentProviderUrl === undefined || paymentProviderKey === undefined
@@ -235,12 +237,21 @@ export async function createApplication({
         listings,
         bookings,
         payments: bookingPayments,
+        bankDetails,
         afterChange: () => jobs.nudge(),
       });
       await routes.register(favouriteRoutes, { accounts, favourites });
       await routes.register(conversationRoutes, { accounts, conversations });
       await routes.register(holdRoutes, { accounts, holds });
-      await routes.register(hostRoutes, { accounts, listings, dashboard, statement, touristTax, earnings });
+      await routes.register(hostRoutes, {
+        accounts,
+        listings,
+        dashboard,
+        statement,
+        touristTax,
+        earnings,
+        bankDetails,
+      });
       await routes.register(organisationRoutes, { accounts, organisations });
       await routes.register(payoutAccountRoutes, { accounts, payoutAccounts, provider });
       await routes.register(payoutRoutes, { accounts, payouts, schedules: payoutSchedules });
