@@ -54,10 +54,15 @@ export interface BookingLapsedPayload {
 
 /**
  * A confirmed booking was cancelled: what the cancellation owes back is `refundable`, in cents, never more than was paid. Payments owes
- * that back to the traveller, once the booking's payment is made or at once if it is made (ADR 35).
+ * that back to the traveller, once the booking's payment is made or at once if it is made (ADR 35). `travellerId` is the traveller
+ * the booking is theirs, the account a notice of it is for. `by` is who cancelled: the traveller, the host of the listing, or the
+ * platform, when the host's account was suspended and its stays to come are cancelled (request 66). Notifications tells the traveller
+ * of a cancellation by the platform.
  */
 export interface BookingCancelledPayload {
   bookingId: string;
+  travellerId: string;
+  by: 'traveller' | 'host' | 'platform';
   refundable: number;
 }
 
