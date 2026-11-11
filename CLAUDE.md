@@ -77,9 +77,10 @@ never answers `5xx`. A `5xx` says the server itself is broken.
 
 ## The API's shapes
 
-When a request fixes what the API answers, its shape wins over the code's own habit: change the code that projects
-the answer, not the request. An operation's error is the name of the rule that refused it (`"<NAME>"`), the same name
-a refusal at once carries.
+When a request says what the API answers, that is the shape, even where the code already answers otherwise: change
+the code that projects the answer — the read model, its projection and its route's schema — and the tree's own tests
+that read the old shape, never the request. An operation's `error`, as `GET /operations/{id}` answers it, is a
+string: the name of the rule that refused it (`"<NAME>"`), the same name a refusal at once carries; never an object.
 
 ## What is owed and what was moved
 
