@@ -15,7 +15,13 @@ import { PostgresNotices } from '@Contexts/Notifications/Infrastructure/Postgres
 
 /** Booking's cancelled stay, as the integration event carries it. */
 const cancelled = (by: 'traveller' | 'host' | 'platform', bookingId = 'booking-1') =>
-  BookingCancelledIntegrationEvent.set({ bookingId, travellerId: 'traveller-1', by, refundable: 12000 });
+  BookingCancelledIntegrationEvent.set({
+    bookingId,
+    travellerId: 'traveller-1',
+    by,
+    refundable: 12000,
+    cancelledAt: '2026-11-10T10:00:00.000Z',
+  });
 
 describe('a stay the platform cancelled owes its traveller one notice', () => {
   let database: PostgresDatabase;

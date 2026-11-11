@@ -27,6 +27,7 @@ import { reviewRoutes } from '@Contexts/Reviews/Presentation/API/REST/Routes/rev
 import { BookingStayFacts } from '@Contexts/Booking/Infrastructure/BookingStayFacts';
 import { BookingStays } from '@Contexts/Reviews/Infrastructure/BookingStays';
 import { openStayClock } from '@SharedKernel/Application/Clock';
+import { flagRoutes } from '@Contexts/Moderation/Presentation/API/REST/Routes/flags.routes';
 import { reportRoutes } from '@Contexts/Moderation/Presentation/API/REST/Routes/reports.routes';
 import { notificationsWiring } from '@Contexts/Notifications/module.local';
 import { paymentsWiring } from '@Contexts/Payments/module.local';
@@ -202,6 +203,7 @@ export async function createApplication({
     new MessagingListingsHosts(listings.listingQueries, accounts.organisationQueries),
     new MessagingBookingsOfTravellers(new PostgresBookingQueries(database)),
     new MessagingPaidBookings(new PostgresBookingQueries(database)),
+    clock,
   );
   const booking = bookingWiring(
     database,
@@ -295,6 +297,7 @@ export async function createApplication({
     .registerRoutes('/', pricingRoutes, { pricingModule: pricing })
     .registerRoutes('/', conversationRoutes, { messagingModule: messaging })
     .registerRoutes('/', reportRoutes, { moderationModule: moderation.module })
+    .registerRoutes('/', flagRoutes, { moderationModule: moderation.module })
     .registerRoutes('/', auditRoutes, { backofficeModule: backoffice.module })
     .registerRoutes('/', reviewRoutes, { reviewsModule: reviews })
     .registerRoutes('/', searchRoutes, { bookingModule: booking })

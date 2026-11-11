@@ -100,4 +100,6 @@ export class BookingCancelledEvent extends DomainEvent<{
   travellerId: string;
   by: CancelledBy;
   refundable: number;
+  /** When it was cancelled, as an ISO 8601 instant. */
+  cancelledAt: string;
 }> {}

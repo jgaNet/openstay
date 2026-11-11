@@ -16,6 +16,7 @@ export class BookingCancelledHandler extends EventHandler<BookingCancelledEvent>
         travellerId: event.payload.travellerId,
         by: event.payload.by,
         refundable: event.payload.refundable,
+        cancelledAt: event.payload.cancelledAt,
       }),
       context,
     );

@@ -76,3 +76,4 @@ it from this table and from wherever the rule is stated.
 | [68](0068-a-suspended-account-signs-in-no-more-and-its-tokens-stand-behind-a-session-epoch.md) | A suspended account signs in no more, and each token stands behind the session epoch it was issued at |
 | [69](0069-a-platform-cancelled-stay-owes-its-traveller-one-notice-kept-per-kind.md) | A stay the platform cancelled owes its traveller one notice, and Notifications keeps one notice per kind for a booking |
 | [70](0070-every-administrator-decision-is-one-audit-entry-kept-by-backoffice.md) | Every administrator decision is one audit entry, kept by Backoffice and never changed |
+| [71](0071-a-suspicious-account-is-flagged-by-moderation-from-the-facts-it-receives-once-a-kind-a-day.md) | A suspicious account is flagged by Moderation from the facts it receives, once of a kind a day, and the flag decides nothing |
