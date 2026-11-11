@@ -35,7 +35,7 @@ export class ReinstateAccountCommandHandler extends CommandHandler<ReinstateAcco
     const account = await this.accounts.findById(payload.accountId);
     if (!account) return Result.fail(new NotFoundException('Accounts', 'Account not found'));
 
-    const reinstated = account.reinstate({ note: payload.note });
+    const reinstated = account.reinstate({ by: by.data.value, note: payload.note });
     if (reinstated.isFailure()) return reinstated;
 
     const saved = await this.accounts.save(account);

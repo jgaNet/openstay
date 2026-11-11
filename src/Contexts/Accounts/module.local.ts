@@ -32,6 +32,8 @@ import { ReinstateAccountCommandHandler } from '@Contexts/Accounts/Application/C
 import { GetAccountQueryHandler } from '@Contexts/Accounts/Application/Queries/GetAccount/GetAccountQueryHandler';
 import { AccountSuspendedHandler } from '@Contexts/Accounts/Application/Events/AccountSuspendedHandler';
 import { AccountReinstatedHandler } from '@Contexts/Accounts/Application/Events/AccountReinstatedHandler';
+import { AccountSuspensionDecidedHandler } from '@Contexts/Accounts/Application/Events/AccountSuspensionDecidedHandler';
+import { AccountReinstatementDecidedHandler } from '@Contexts/Accounts/Application/Events/AccountReinstatementDecidedHandler';
 import { AccountSuspendedEvent, AccountReinstatedEvent } from '@Contexts/Accounts/Domain/Account/AccountSuspension';
 import { PostgresAccountQueries } from '@Contexts/Accounts/Infrastructure/PostgresAccountQueries';
 import { PostgresAccounts } from '@Contexts/Accounts/Infrastructure/PostgresAccounts';
@@ -85,8 +87,14 @@ export function accountsWiring(
     ],
     domainEvents: [
       { event: AccountClosedEvent, handlers: [new AccountClosedHandler()] },
-      { event: AccountSuspendedEvent, handlers: [new AccountSuspendedHandler()] },
-      { event: AccountReinstatedEvent, handlers: [new AccountReinstatedHandler()] },
+      {
+        event: AccountSuspendedEvent,
+        handlers: [new AccountSuspendedHandler(), new AccountSuspensionDecidedHandler()],
+      },
+      {
+        event: AccountReinstatedEvent,
+        handlers: [new AccountReinstatedHandler(), new AccountReinstatementDecidedHandler()],
+      },
     ],
     queries: [
       new GetAccountQueryHandler(accountQueries),
