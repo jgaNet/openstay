@@ -1,5 +1,6 @@
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { IResult, NotFoundException, Result } from '@Architecture/Domain';
+import { Clock } from '@SharedKernel/Application/Clock';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { Conversation } from '@Contexts/Messaging/Domain/Conversation/Conversation';
@@ -21,6 +22,7 @@ export class StartConversationCommandHandler extends CommandHandler<StartConvers
     private readonly conversations: IConversationRepository,
     private readonly listings: IListingHosts,
     private readonly bookings: ITravellerBookings,
+    private readonly clock: Clock = () => new Date(),
   ) {
     super();
   }
@@ -49,7 +51,7 @@ export class StartConversationCommandHandler extends CommandHandler<StartConvers
         const named = existing.aboutBooking(by.data, bookingId, bookings);
         if (named.isFailure()) return named;
       }
-      const sent = existing.send(accessOf(facts, by.data), text.data);
+      const sent = existing.send(accessOf(facts, by.data), text.data, this.clock());
       if (sent.isFailure()) return sent;
       conversation = existing;
     } else {
@@ -60,6 +62,7 @@ export class StartConversationCommandHandler extends CommandHandler<StartConvers
         text: text.data,
         bookingId,
         bookings,
+        sentAt: this.clock(),
       });
       if (started.isFailure()) return started;
       conversation = started.data;

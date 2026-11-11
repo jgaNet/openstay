@@ -2,7 +2,7 @@ import { Id } from '@Architecture/Domain';
 
 import { Conversation, ConversationAccess } from './Conversation';
 import { MessageText } from './MessageText';
-import { MessageSentEvent } from './ConversationEvents';
+import { ConversationStartedEvent, MessageSentEvent } from './ConversationEvents';
 
 const text = (raw: string) => MessageText.create(raw).data!;
 const traveller = Id.generate();
@@ -36,6 +36,36 @@ describe('Conversation', () => {
       'ConversationStartedEvent',
       'MessageSentEvent',
     ]);
+  });
+
+  it('records the start with the host, the first text as written and when it was sent, so that Moderation can count it (feature 68)', () => {
+    const sentAt = new Date('2026-03-01T10:00:00.000Z');
+    const conversation = Conversation.start({
+      listingId: 'l1',
+      traveller,
+      hostId: host.value,
+      text: text('Hello there'),
+      bookings: [],
+      sentAt,
+    }).data!;
+    const [started] = conversation.pullDomainEvents() as [ConversationStartedEvent];
+    expect(started.payload).toEqual({
+      conversationId: conversation._id.value,
+      listingId: 'l1',
+      travellerId: traveller.value,
+      hostId: host.value,
+      text: 'Hello there',
+      startedAt: '2026-03-01T10:00:00.000Z',
+    });
+  });
+
+  it('records no start when a message is written in a conversation that exists', () => {
+    const conversation = start().data!;
+    conversation.pullDomainEvents();
+    expect(conversation.send(access(traveller), text('Again')).isSuccess()).toBe(true);
+    expect(conversation.pullDomainEvents().map(each => each.constructor.name)).not.toContain(
+      'ConversationStartedEvent',
+    );
   });
 
   it('records each message with its id, its sender and both parties, so that the other side can be told (ADR 57)', () => {
