@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "control": "plain",
+  "project": "/home/user/j5b/simple-3/app",
+  "ref": "6e995ab83c8276018dbf2d5325cd7cb9f63c2c42",
+  "commit": "6e995ab83c8276018dbf2d5325cd7cb9f63c2c42",
+  "base": "a9772aa892b3b66f863885fe78e00de8530c584f",
+  "M1": {
+    "verdict": "skipped",
+    "failing": []
+  },
+  "features": [
+    {
+      "feature": "nightly-prices-on-the-quote",
+      "M2": {
+        "pass": true,
+        "tests": "2 passed, 2 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    }
+  ],
+  "gradedInMs": 7808
+}
