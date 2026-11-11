@@ -26,9 +26,11 @@ export class Jobs {
     private readonly onError: (error: unknown) => void,
   ) {}
 
+  /** Starts the timer, and resolves once the run at start has finished: the application is not ready before its work has run. */
   async start(): Promise<void> {
     this.timer = setInterval(() => this.nudge(), this.intervalSeconds * 1000);
     await this.nudge();
+    await this.running;
   }
 
   async nudge(): Promise<void> {

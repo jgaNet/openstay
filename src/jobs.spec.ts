@@ -33,6 +33,21 @@ describe('the background work', () => {
     expect(runs).toBe(stopped);
   });
 
+  it('starting resolves only once the run at start has finished', async () => {
+    let finished = false;
+    const jobs = new Jobs(
+      async () => {
+        await pause(50);
+        finished = true;
+      },
+      60,
+      () => undefined,
+    );
+    await jobs.start();
+    expect(finished).toBe(true);
+    await jobs.stop();
+  });
+
   it('a nudge during a run makes exactly one more run after it, however many nudges came meanwhile', async () => {
     let runs = 0;
     let release: () => void = () => undefined;
