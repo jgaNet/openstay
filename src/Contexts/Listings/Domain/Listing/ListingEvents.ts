@@ -41,3 +41,9 @@ export class ArrivalDaysSetEvent extends DomainEvent<{ listingId: string }> {}
 
 /** A host moved a listing into an organisation: from then on it belongs to that organisation, and to no other. */
 export class ListingMovedToOrganisationEvent extends DomainEvent<{ listingId: string; organisationId: string }> {}
+
+/** An upheld report suspended a listing: it is no longer bookable, and its host cannot publish it until an administrator reinstates it. */
+export class ListingSuspendedByModerationEvent extends DomainEvent<{ listingId: string }> {}
+
+/** An administrator reinstated a listing that moderation suspended: it is published again, with the note that says why. */
+export class ListingReinstatedEvent extends DomainEvent<{ listingId: string; note: string }> {}

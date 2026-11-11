@@ -315,3 +315,37 @@ export class ListingAlreadyInOrganisation extends Exception {
     });
   }
 }
+
+/** A listing an upheld report suspended is not published again by its host or a manager: only an administrator reinstates it. */
+export class ListingIsSuspendedByModeration extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'ListingIsSuspendedByModeration',
+      message: 'The listing is suspended by moderation, and only an administrator reinstates it',
+    });
+  }
+}
+
+/** Only a listing suspended by moderation is reinstated: one suspended by its host, or not suspended, is refused. */
+export class ListingNotSuspendedByModeration extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'ListingNotSuspendedByModeration',
+      message: 'Only a listing suspended by moderation is reinstated',
+    });
+  }
+}
+
+/** The note that reinstates a listing is 1 to 500 characters. */
+export class InvalidReinstatementNote extends Exception {
+  constructor(length: number | null) {
+    super({
+      service: 'Listings',
+      type: 'InvalidReinstatementNote',
+      message: 'A note is 1 to 500 characters',
+      context: { length },
+    });
+  }
+}

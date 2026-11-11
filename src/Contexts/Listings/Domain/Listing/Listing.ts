@@ -6,10 +6,14 @@ import { ListingDescription } from './ListingDescription';
 import {
   ListingAlreadyInOrganisation,
   ListingIsArchived,
+  ListingIsSuspendedByModeration,
+  ListingNotSuspendedByModeration,
   ListingCannotBePublished,
   ListingCannotBeSuspended,
   NotYourListing,
 } from './ListingExceptions';
+import { ReinstatementNote } from './ReinstatementNote';
+import { SuspendedBy } from './SuspendedBy';
 import { Amenities } from './Amenities';
 import { BookingMode } from './BookingMode';
 import { BookingWindow } from './BookingWindow';
@@ -27,6 +31,8 @@ import {
   ListingPublishedEvent,
   ArrivalDaysSetEvent,
   BookingWindowSetEvent,
+  ListingReinstatedEvent,
+  ListingSuspendedByModerationEvent,
   ListingSuspendedEvent,
   StayLimitsSetEvent,
   TouristTaxDeclaredEvent,
@@ -45,6 +51,8 @@ export interface ListingSnapshot {
   cleaningFee: number;
   cancellationPolicy: string;
   status: string;
+  /** Who suspended the listing, `host` or `moderation`; `null` unless its status is `suspended`. */
+  suspendedBy: string | null;
   /** The moment the listing was first published; a second publication keeps it. */
   firstPublishedAt: string | null;
   /** The shortest and the longest stay, in nights; 1 and 365 until the host sets them. */
@@ -85,6 +93,7 @@ export class Listing extends AggregateRoot {
   readonly #hostId: Id;
   #description: ListingDescription;
   #status: ListingStatus;
+  #suspendedBy: SuspendedBy | null;
   #firstPublishedAt: Date | null;
   #stayLimits: StayLimits;
   #touristTax: TouristTax;
@@ -101,6 +110,7 @@ export class Listing extends AggregateRoot {
     hostId: Id,
     description: ListingDescription,
     status: ListingStatus,
+    suspendedBy: SuspendedBy | null,
     firstPublishedAt: Date | null,
     stayLimits: StayLimits,
     touristTax: TouristTax,
@@ -120,6 +130,7 @@ export class Listing extends AggregateRoot {
     this.#hostId = hostId;
     this.#description = description;
     this.#status = status;
+    this.#suspendedBy = suspendedBy;
     this.#firstPublishedAt = firstPublishedAt;
     this.#stayLimits = stayLimits;
     this.#touristTax = touristTax;
@@ -136,6 +147,7 @@ export class Listing extends AggregateRoot {
       hostId,
       description,
       ListingStatus.DRAFT,
+      null,
       null,
       StayLimits.unset(),
       TouristTax.unset(),
@@ -165,6 +177,16 @@ export class Listing extends AggregateRoot {
     if (description.isFailure()) throw new Error(`Listing ${snapshot.id} holds an invalid description`);
     const status = Object.values(ListingStatus).find(each => each === snapshot.status);
     if (!status) throw new Error(`Listing ${snapshot.id} holds an unknown status`);
+    const suspendedBy =
+      snapshot.suspendedBy === null
+        ? null
+        : (Object.values(SuspendedBy).find(each => each === snapshot.suspendedBy) ?? null);
+    if (snapshot.suspendedBy !== null && suspendedBy === null) {
+      throw new Error(`Listing ${snapshot.id} holds an unknown suspension`);
+    }
+    if ((status === ListingStatus.SUSPENDED) !== (suspendedBy !== null)) {
+      throw new Error(`Listing ${snapshot.id} holds a suspension that does not match its status`);
+    }
 
     const stayLimits = StayLimits.create({ minNights: snapshot.minNights, maxNights: snapshot.maxNights });
     if (stayLimits.isFailure()) throw new Error(`Listing ${snapshot.id} holds invalid stay limits`);
@@ -195,6 +217,7 @@ export class Listing extends AggregateRoot {
       new Id(snapshot.hostId),
       description.data,
       status,
+      suspendedBy,
       snapshot.firstPublishedAt ? new Date(snapshot.firstPublishedAt) : null,
       stayLimits.data,
       touristTax.data,
@@ -219,6 +242,11 @@ export class Listing extends AggregateRoot {
 
   get status(): ListingStatus {
     return this.#status;
+  }
+
+  /** Who suspended the listing: its host, or moderation; `null` while it is not suspended. */
+  get suspendedBy(): SuspendedBy | null {
+    return this.#suspendedBy;
   }
 
   get firstPublishedAt(): Date | null {
@@ -372,15 +400,20 @@ export class Listing extends AggregateRoot {
     return Result.ok();
   }
 
-  /** A draft or a suspended listing becomes bookable. Publishing again keeps the first moment it was published. */
+  /**
+   * A draft or a host-suspended listing becomes bookable. Publishing again keeps the first moment it was published. A listing
+   * moderation suspended is not published again by its host or a manager: only an administrator reinstates it.
+   */
   publish(by: ListingCaller, at: Date = new Date()): IResult<undefined> {
     const owned = this.ownedBy(by);
     if (owned.isFailure()) return owned;
+    if (this.#suspendedBy === SuspendedBy.MODERATION) return Result.fail(new ListingIsSuspendedByModeration());
     if (this.#status !== ListingStatus.DRAFT && this.#status !== ListingStatus.SUSPENDED) {
       return Result.fail(new ListingCannotBePublished(this.#status));
     }
 
     this.#status = ListingStatus.PUBLISHED;
+    this.#suspendedBy = null;
     this.#firstPublishedAt ??= at;
     this.record(ListingPublishedEvent.set({ listingId: this._id.value }));
     return Result.ok();
@@ -393,7 +426,35 @@ export class Listing extends AggregateRoot {
     if (this.#status !== ListingStatus.PUBLISHED) return Result.fail(new ListingCannotBeSuspended(this.#status));
 
     this.#status = ListingStatus.SUSPENDED;
+    this.#suspendedBy = SuspendedBy.HOST;
     this.record(ListingSuspendedEvent.set({ listingId: this._id.value }));
+    return Result.ok();
+  }
+
+  /**
+   * An upheld report suspends the listing by moderation, whatever its state but archived: a listing the host suspended is
+   * suspended by moderation from then on, and one already suspended by moderation is left as it is. An archived listing stays archived.
+   * Says whether the listing changed, so that a reaction saves only what it changed.
+   */
+  suspendByModeration(): boolean {
+    if (this.#status === ListingStatus.ARCHIVED) return false;
+    if (this.#suspendedBy === SuspendedBy.MODERATION) return false;
+
+    this.#status = ListingStatus.SUSPENDED;
+    this.#suspendedBy = SuspendedBy.MODERATION;
+    this.record(ListingSuspendedByModerationEvent.set({ listingId: this._id.value }));
+    return true;
+  }
+
+  /** An administrator reinstates a listing moderation suspended: it is published again, found and booked as before. */
+  reinstate(note: ReinstatementNote): IResult<undefined> {
+    if (this.#status !== ListingStatus.SUSPENDED || this.#suspendedBy !== SuspendedBy.MODERATION) {
+      return Result.fail(new ListingNotSuspendedByModeration());
+    }
+
+    this.#status = ListingStatus.PUBLISHED;
+    this.#suspendedBy = null;
+    this.record(ListingReinstatedEvent.set({ listingId: this._id.value, note: note.value }));
     return Result.ok();
   }
 
@@ -418,6 +479,7 @@ export class Listing extends AggregateRoot {
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
 
     this.#status = ListingStatus.ARCHIVED;
+    this.#suspendedBy = null;
     this.record(ListingArchivedEvent.set({ listingId: this._id.value }));
     return Result.ok();
   }
@@ -434,6 +496,7 @@ export class Listing extends AggregateRoot {
       cleaningFee,
       cancellationPolicy,
       status: this.#status,
+      suspendedBy: this.#suspendedBy,
       firstPublishedAt: this.#firstPublishedAt?.toISOString() ?? null,
       minNights: this.#stayLimits.value.minNights,
       maxNights: this.#stayLimits.value.maxNights,

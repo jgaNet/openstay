@@ -48,13 +48,18 @@ import { PostgresListingQueries } from '@Contexts/Listings/Infrastructure/Postgr
 import { PostgresListings } from '@Contexts/Listings/Infrastructure/PostgresListings';
 import { AccountClosedIntegrationEventHandler } from '@Contexts/Listings/Application/Events/AccountClosedIntegrationEventHandler';
 import { AccountClosedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
+import { ReportUpheldIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ModerationIntegrationEvents';
+import { ReinstateListingCommandEvent } from '@Contexts/Listings/Application/Commands/ReinstateListing/ReinstateListingCommandEvent';
+import { ReinstateListingCommandHandler } from '@Contexts/Listings/Application/Commands/ReinstateListing/ReinstateListingCommandHandler';
+import { ReportUpheldIntegrationEventHandler } from '@Contexts/Listings/Application/Events/ReportUpheldIntegrationEventHandler';
+import { IAdministrators } from '@Contexts/Listings/Application/Ports/IAdministrators';
 
 /**
  * The Listings context, wired to the database the application keeps its state in. `hosts` answers whether
  * an account is a host: the composition root gives the adapter over Accounts' read model (ADR 3). `collaborators`
  * answers whether an account owns an organisation, for a move into it (ADR 26). `pricing` answers the discounts and the
  * extra guest fee a listing shows, from Pricing (ADR 45). `ratings` answers a listing's rating, from Reviews' published reviews as of
- * `clock`'s day (ADR 61). It returns the module and the read model, which the composition root gives to Booking's search (ADR 4).
+ * `clock`'s day (ADR 61). `administrators` answers whether an account is an administrator, who alone reinstates a listing (ADR 3). It returns the module and the read model, which the composition root gives to Booking's search (ADR 4).
  */
 export function listingsWiring(
   database: PostgresDatabase,
@@ -63,6 +68,7 @@ export function listingsWiring(
   pricing: IListingPricing,
   ratings: IListingRatings,
   clock: Clock,
+  administrators: IAdministrators,
 ): { module: Module; listingQueries: IListingQueries } {
   const listings = new PostgresListings(database);
   const listingQueries = new PostgresListingQueries(database);
@@ -97,6 +103,10 @@ export function listingsWiring(
       },
       { event: FavouriteListingCommandEvent, handlers: [new FavouriteListingCommandHandler(listings, favourites)] },
       { event: UnfavouriteListingCommandEvent, handlers: [new UnfavouriteListingCommandHandler(favourites)] },
+      {
+        event: ReinstateListingCommandEvent,
+        handlers: [new ReinstateListingCommandHandler(listings, administrators)],
+      },
     ],
     queries: [
       new GetListingQueryHandler(listingQueries, collaborators, pricing, ratings, clock),
@@ -107,6 +117,10 @@ export function listingsWiring(
       {
         event: AccountClosedIntegrationEvent,
         handlers: [new AccountClosedIntegrationEventHandler(listings, favourites)],
+      },
+      {
+        event: ReportUpheldIntegrationEvent,
+        handlers: [new ReportUpheldIntegrationEventHandler(listings)],
       },
     ],
   });
