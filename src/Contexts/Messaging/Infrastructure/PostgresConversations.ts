@@ -56,6 +56,11 @@ export const MESSAGING_SCHEMA = `
     UNIQUE (message_id, reporter_id)
   );
   CREATE INDEX IF NOT EXISTS conversation_message_reports_by_conversation ON conversation_message_reports (conversation_id);
+  CREATE TABLE IF NOT EXISTS conversation_hidden_messages (
+    message_id TEXT NOT NULL PRIMARY KEY,
+    conversation_id TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS conversation_hidden_messages_by_conversation ON conversation_hidden_messages (conversation_id);
 `;
 
 export type ConversationRow = {
@@ -193,6 +198,14 @@ export class PostgresConversations implements IConversationRepository {
         each.reportedAt,
       );
     }
+    // A message hidden by an upheld report is stored once: the primary key on the message refuses a second hiding.
+    for (const messageId of s.hiddenMessageIds ?? []) {
+      await this.database.run(
+        'INSERT INTO conversation_hidden_messages (message_id, conversation_id) VALUES (?, ?) ON CONFLICT DO NOTHING',
+        messageId,
+        s.id,
+      );
+    }
     return Result.ok();
   }
 
@@ -214,7 +227,12 @@ export class PostgresConversations implements IConversationRepository {
       'SELECT id, message_id, reporter_id, reason, reported_at FROM conversation_message_reports WHERE conversation_id = ? ORDER BY reported_at, id',
       row.id,
     );
+    const hidden = await this.database.all<{ message_id: string }>(
+      'SELECT message_id FROM conversation_hidden_messages WHERE conversation_id = ?',
+      row.id,
+    );
     return Conversation.fromSnapshot({
+      hiddenMessageIds: hidden.map(each => each.message_id),
       reports: reports.map(each => ({
         id: each.id,
         messageId: each.message_id,

@@ -29,6 +29,12 @@ export class MessageSentEvent extends DomainEvent<{
   hostId: string;
 }> {}
 
+/** A message of a conversation was hidden from both parties, because a report of it was upheld: no one reads it from then on. */
+export class MessageHiddenEvent extends DomainEvent<{
+  conversationId: string;
+  messageId: string;
+}> {}
+
 /** Someone reported a message of a conversation; the report has its own id, born here (ADR 58). */
 export class MessageReportedEvent extends DomainEvent<{
   reportId: string;

@@ -15,10 +15,14 @@ export interface MessageView {
   attachments: AttachmentView[];
 }
 
-/** An upload as stored, with the conversation it belongs to and that conversation's parties; `messageId` is the message it is attached to, if any. */
+/**
+ * An upload as stored, with the conversation it belongs to and that conversation's parties; `messageId` is the message it is attached to,
+ * if any, and `messageHidden` whether an upheld report hid that message.
+ */
 export interface AttachmentRecord extends AttachmentView {
   uploaderId: string;
   messageId: string | null;
+  messageHidden: boolean;
   conversationId: string;
   listingId: string;
   travellerId: string;
