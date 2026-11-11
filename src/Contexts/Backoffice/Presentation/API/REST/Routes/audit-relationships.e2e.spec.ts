@@ -165,3 +165,46 @@ describe('Listings → Backoffice', () => {
     });
   });
 });
+
+describe('Accounts → Backoffice', () => {
+  it('finds the entry of a suspension by the account id the suspension was made for, with the administrator who made it', async () => {
+    const host = await account('audit-rel-host-4@example.com', ['host']);
+    const admin = await account(FIRST_ADMIN, ['traveller']);
+
+    const suspended = await command(
+      'POST',
+      `/admin/accounts/${host.id}/suspend`,
+      { reason: 'Spam again' },
+      admin.token,
+    );
+    expect(suspended.status).toBe('SUCCESS');
+
+    const entries = await entriesOf(host.id, admin.token, 'account-suspended');
+    expect(entries.find(each => each.action === 'account-suspended')).toMatchObject({
+      adminId: admin.id,
+      subjectId: host.id,
+      note: 'Spam again',
+    });
+  });
+});
+
+describe('Moderation → Backoffice', () => {
+  it('finds the entry of a report upheld by the reported listing, the report id the report answered being the one upheld', async () => {
+    const host = await account('audit-rel-host-5@example.com', ['host']);
+    const reporter = await account('audit-rel-reporter-5@example.com', ['traveller']);
+    const admin = await account(FIRST_ADMIN, ['traveller']);
+    const listingId = await listing(host.token);
+
+    const made = await request('POST', `/listings/${listingId}/report`, { reason: 'unsafe' }, reporter.token);
+    expect(made.status).toBe(201);
+    const reportId = ((await made.json()) as { id: string }).id;
+    await decided('POST', `/admin/reports/${reportId}/uphold`, { note: 'Confirmed' }, admin.token);
+
+    const entries = await entriesOf(listingId, admin.token, 'report-upheld');
+    expect(entries.find(each => each.action === 'report-upheld')).toMatchObject({
+      adminId: admin.id,
+      subjectId: listingId,
+      note: 'Confirmed',
+    });
+  });
+});

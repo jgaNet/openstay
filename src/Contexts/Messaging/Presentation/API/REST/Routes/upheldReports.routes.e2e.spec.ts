@@ -150,3 +150,25 @@ describe('Moderation → Messaging', () => {
     expect((await download(fileId, host.token)).status).toBe(404);
   });
 });
+
+describe('Moderation → Messaging', () => {
+  it('hides the message of the report the report command answered, once that report is upheld by its id', async () => {
+    const admin = await account(ADMIN, ['traveller']);
+    const host = await account('upheld-host-id@example.com', ['host']);
+    const traveller = await account('upheld-traveller-id@example.com', ['traveller']);
+    const listingId = await listing(host.token);
+    const conversationId = (
+      await command('POST', '/conversations', { listingId, text: 'Hello there' }, traveller.token)
+    ).result!.id;
+    await command('POST', `/conversations/${conversationId}/messages`, { text: 'Spam to hide' }, traveller.token);
+
+    const message = (await read(conversationId, host.token)).body.messages.find(each => each.text === 'Spam to hide')!;
+    const reported = await command('POST', `/messages/${message.id}/report`, { reason: 'Spam' }, host.token);
+    const reportId = reported.result!.id;
+    const upheld = await request('POST', `/admin/reports/${reportId}/uphold`, { note: 'Spam confirmed' }, admin.token);
+    expect(upheld.status).toBe(200);
+
+    const seen = await untilHidden(conversationId, traveller.token, message.id);
+    expect(seen.messages.map(each => each.id)).not.toContain(message.id);
+  });
+});

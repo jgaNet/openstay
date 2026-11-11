@@ -233,3 +233,41 @@ describe('Moderation → Reviews', () => {
     expect(again.status).toBe('ERROR');
   });
 });
+
+describe('Moderation → Reviews', () => {
+  it('removes the review of the report the report command answered, once that report is upheld by its id', async () => {
+    await start(0);
+    const host = await account('upheld-host-2@example.com', ['host']);
+    const traveller = await account('upheld-traveller-2@example.com', ['traveller']);
+    const admin = await account(ADMIN, ['traveller']);
+    const listingId = await listing(host.token);
+    const stayed = await book(traveller.token, listingId, day(1), day(3));
+    await app.stop();
+
+    await start(8);
+    const travellerReview = (
+      await command(
+        'POST',
+        `/bookings/${stayed}/review`,
+        { cleanliness: 5, accuracy: 4, communication: 5, comment: COMMENT },
+        traveller.token,
+      )
+    ).result!.id;
+    await command('POST', `/bookings/${stayed}/guest-review`, { rating: 5, comment: GUEST_COMMENT }, host.token);
+
+    const reportId = (
+      await command('POST', `/reviews/${travellerReview}/report`, { reason: 'Not a review' }, host.token)
+    ).result!.id;
+    const upheld = await request(
+      'POST',
+      `/admin/reports/${reportId}/uphold`,
+      { note: 'Not about the stay' },
+      admin.token,
+    );
+    expect(upheld.status).toBe(200);
+    await until(
+      async () => ((await (await request('GET', `/listings/${listingId}/reviews`)).json()) as unknown[]).length === 0,
+    );
+    expect(await (await request('GET', `/listings/${listingId}/reviews`)).json()).toEqual([]);
+  });
+});
