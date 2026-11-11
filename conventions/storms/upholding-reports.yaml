@@ -3,7 +3,7 @@ schemaVersion: 1
 feature: upholding-reports
 intent: An upheld report suspends the listing by moderation, removes the review, or hides the message; an administrator reinstates
   a listing.
-done: true
+done: false
 hotSpots:
 - question: Applying the decision?
   decision: Moderation publishes ReportUpheld, with the kind and the subject, once per subject; Listings suspends by moderation,
