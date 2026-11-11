@@ -7,8 +7,18 @@ export interface AccountView {
   roles: AccountRole[];
 }
 
-/** What signing in needs to know about an account: who it is, and the hash to check a password against. */
+/** An account as an administrator reads it: `email` is null once it is closed, and `status` says which it is (request 66). */
+export interface AdministeredAccountView {
+  id: string;
+  email: string | null;
+  roles: AccountRole[];
+  status: 'active' | 'suspended' | 'closed';
+}
+
+/** What signing in needs to know about an account: who it is, the hash to check a password against, and whether it may sign in. */
 export interface AccountCredentials {
   id: string;
   passwordHash: string;
+  suspended: boolean;
+  sessionEpoch: number;
 }

@@ -4,6 +4,13 @@ import { Module } from '@Architecture/Application';
 
 import { FastifyAccountController } from '@Contexts/Accounts/Presentation/API/REST/Controllers/FastifyAccountController';
 import {
+  AdminAccountParamsSchema,
+  AdminCommandResSchema,
+  GetAccountResSchema,
+  ReinstateAccountBodySchema,
+  SuspendAccountBodySchema,
+} from '@Contexts/Accounts/Presentation/API/REST/Routes/admin-accounts.routes.schema';
+import {
   CloseAccountResSchema,
   ExportMyDataResSchema,
   GetMyAccountResSchema,
@@ -49,6 +56,38 @@ export const accountRoutes = function (
     '/accounts/me/close',
     { schema: { tags: ['accounts'], response: CloseAccountResSchema } },
     controller.closeMyAccount.bind(controller),
+  );
+
+  fastify.post(
+    '/admin/accounts/:id/suspend',
+    {
+      schema: {
+        tags: ['accounts'],
+        params: AdminAccountParamsSchema,
+        body: SuspendAccountBodySchema,
+        response: AdminCommandResSchema,
+      },
+    },
+    controller.suspend.bind(controller),
+  );
+
+  fastify.post(
+    '/admin/accounts/:id/reinstate',
+    {
+      schema: {
+        tags: ['accounts'],
+        params: AdminAccountParamsSchema,
+        body: ReinstateAccountBodySchema,
+        response: AdminCommandResSchema,
+      },
+    },
+    controller.reinstate.bind(controller),
+  );
+
+  fastify.get(
+    '/admin/accounts/:id',
+    { schema: { tags: ['accounts'], params: AdminAccountParamsSchema, response: GetAccountResSchema } },
+    controller.getAccount.bind(controller),
   );
 
   done();

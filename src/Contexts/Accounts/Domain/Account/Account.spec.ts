@@ -3,6 +3,7 @@ import { Email } from '@SharedKernel/Domain';
 import { Account } from './Account';
 import { AccountClosedEvent } from './AccountClosed';
 import { AccountRegisteredEvent } from './AccountRegistered';
+import { AccountReinstatedEvent, AccountSuspendedEvent } from './AccountSuspension';
 import { AccountRole, AccountRoles } from './AccountRoles';
 import { Password } from './Password';
 
@@ -45,6 +46,8 @@ describe('Account', () => {
       email: 'alice@example.com',
       passwordHash: 'hash',
       roles: ['traveller'],
+      suspended: false,
+      sessionEpoch: 0,
       version: 3,
     };
 
@@ -83,12 +86,117 @@ describe('Account', () => {
   });
 
   it('refuses a second closing, and rebuilds a closed account from storage', () => {
-    const account = Account.fromSnapshot({ id: 'a-1', email: null, passwordHash: null, roles: ['host'], version: 2 });
+    const account = Account.fromSnapshot({
+      id: 'a-1',
+      email: null,
+      passwordHash: null,
+      roles: ['host'],
+      suspended: false,
+      sessionEpoch: 0,
+      version: 2,
+    });
 
     expect(account.isClosed).toBe(true);
     expect(account.close({ staysToCome: false }).isFailure()).toBe(true);
     expect(() =>
-      Account.fromSnapshot({ id: 'a-1', email: null, passwordHash: 'hash', roles: ['host'], version: 2 }),
+      Account.fromSnapshot({
+        id: 'a-1',
+        email: null,
+        passwordHash: 'hash',
+        roles: ['host'],
+        suspended: false,
+        sessionEpoch: 0,
+        version: 2,
+      }),
     ).toThrow('half closed');
+  });
+});
+
+describe('Account suspension (request 66)', () => {
+  const active = () =>
+    Account.fromSnapshot({
+      id: 'a-1',
+      email: 'alice@example.com',
+      passwordHash: 'hash',
+      roles: ['host'],
+      suspended: false,
+      sessionEpoch: 0,
+      version: 1,
+    });
+
+  it('suspends an active account, moves its session epoch on, and records AccountSuspended', () => {
+    const account = active();
+
+    expect(account.suspend({ by: 'admin-1', reason: 'cheats travellers' }).isSuccess()).toBe(true);
+    expect(account.isSuspended).toBe(true);
+    expect(account.sessionEpoch).toBe(1);
+    expect(account.pullDomainEvents()).toEqual([expect.any(AccountSuspendedEvent)]);
+  });
+
+  it('refuses an administrator suspending their own account, a second suspension, and a reason out of range', () => {
+    const account = active();
+
+    expect(account.suspend({ by: 'a-1', reason: 'me' }).isFailure()).toBe(true);
+    expect(account.suspend({ by: 'admin-1', reason: '' }).isFailure()).toBe(true);
+    expect(account.suspend({ by: 'admin-1', reason: 'x'.repeat(501) }).isFailure()).toBe(true);
+    expect(account.isSuspended).toBe(false);
+    expect(account.pullDomainEvents()).toEqual([]);
+
+    expect(account.suspend({ by: 'admin-1', reason: 'cheats' }).isSuccess()).toBe(true);
+    expect(account.suspend({ by: 'admin-1', reason: 'again' }).isFailure()).toBe(true);
+  });
+
+  it('reinstates a suspended account and moves its session epoch on again; refuses one not suspended', () => {
+    const account = active();
+    expect(account.reinstate({ note: 'ok' }).isFailure()).toBe(true);
+
+    account.suspend({ by: 'admin-1', reason: 'cheats' });
+    account.pullDomainEvents();
+    expect(account.reinstate({ note: '' }).isFailure()).toBe(true);
+    expect(account.reinstate({ note: 'appealed' }).isSuccess()).toBe(true);
+
+    expect(account.isSuspended).toBe(false);
+    expect(account.sessionEpoch).toBe(2);
+    expect(account.pullDomainEvents()).toEqual([expect.any(AccountReinstatedEvent)]);
+  });
+
+  it('refuses to suspend or reinstate a closed account', () => {
+    const closed = Account.fromSnapshot({
+      id: 'a-1',
+      email: null,
+      passwordHash: null,
+      roles: ['host'],
+      suspended: false,
+      sessionEpoch: 0,
+      version: 2,
+    });
+
+    expect(closed.suspend({ by: 'admin-1', reason: 'cheats' }).isFailure()).toBe(true);
+    expect(closed.reinstate({ note: 'ok' }).isFailure()).toBe(true);
+  });
+
+  it('rebuilds a suspended account from storage, and refuses a suspended closed one as corrupted', () => {
+    const account = Account.fromSnapshot({
+      id: 'a-1',
+      email: 'alice@example.com',
+      passwordHash: 'hash',
+      roles: ['host'],
+      suspended: true,
+      sessionEpoch: 1,
+      version: 2,
+    });
+    expect(account.toSnapshot()).toMatchObject({ suspended: true, sessionEpoch: 1 });
+
+    expect(() =>
+      Account.fromSnapshot({
+        id: 'a-1',
+        email: null,
+        passwordHash: null,
+        roles: ['host'],
+        suspended: true,
+        sessionEpoch: 1,
+        version: 2,
+      }),
+    ).toThrow('closed and suspended');
   });
 });

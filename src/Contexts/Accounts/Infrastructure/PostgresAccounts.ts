@@ -7,7 +7,7 @@ import { IAccounts } from '@Contexts/Accounts/Application/Ports/IAccounts';
 
 /**
  * A closed account keeps its row with no email and no password (ADR 52): a UNIQUE column takes any number of NULLs, so the
- * email is free again. The two ALTERs bring a database created before closing to the same shape.
+ * email is free again. The ALTERs bring a database created before closing, and before suspending (ADR 68), to the same shape.
  */
 export const ACCOUNTS_SCHEMA = `
   CREATE TABLE IF NOT EXISTS accounts (
@@ -19,9 +19,21 @@ export const ACCOUNTS_SCHEMA = `
   );
   ALTER TABLE accounts ALTER COLUMN email DROP NOT NULL;
   ALTER TABLE accounts ALTER COLUMN password_hash DROP NOT NULL;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS suspended INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS session_epoch INTEGER NOT NULL DEFAULT 0;
 `;
 
-type Row = { id: string; email: string | null; password_hash: string | null; roles: string; version: number };
+const COLUMNS = 'id, email, password_hash, roles, suspended, session_epoch, version';
+
+type Row = {
+  id: string;
+  email: string | null;
+  password_hash: string | null;
+  roles: string;
+  suspended: number;
+  session_epoch: number;
+  version: number;
+};
 
 /**
  * The accounts in the database. The version is the optimistic-concurrency check (ADR 8): an account read at version n is
@@ -33,18 +45,12 @@ export class PostgresAccounts implements IAccounts {
   }
 
   async findByEmail(email: Email): Promise<Account | null> {
-    const row = await this.database.get<Row>(
-      'SELECT id, email, password_hash, roles, version FROM accounts WHERE email = ?',
-      email.value,
-    );
+    const row = await this.database.get<Row>(`SELECT ${COLUMNS} FROM accounts WHERE email = ?`, email.value);
     return row ? Account.fromSnapshot(toSnapshot(row)) : null;
   }
 
   async findById(id: string): Promise<Account | null> {
-    const row = await this.database.get<Row>(
-      'SELECT id, email, password_hash, roles, version FROM accounts WHERE id = ?',
-      id,
-    );
+    const row = await this.database.get<Row>(`SELECT ${COLUMNS} FROM accounts WHERE id = ?`, id);
     return row ? Account.fromSnapshot(toSnapshot(row)) : null;
   }
 
@@ -53,21 +59,25 @@ export class PostgresAccounts implements IAccounts {
 
     if (account.version === 0) {
       await this.database.run(
-        'INSERT INTO accounts (id, email, password_hash, roles, version) VALUES (?, ?, ?, ?, ?)',
+        'INSERT INTO accounts (id, email, password_hash, roles, suspended, session_epoch, version) VALUES (?, ?, ?, ?, ?, ?, ?)',
         snapshot.id,
         snapshot.email,
         snapshot.passwordHash,
         JSON.stringify(snapshot.roles),
+        flag(snapshot.suspended),
+        snapshot.sessionEpoch,
         1,
       );
       return Result.ok();
     }
 
     const changes = await this.database.run(
-      'UPDATE accounts SET email = ?, password_hash = ?, roles = ?, version = ? WHERE id = ? AND version = ?',
+      'UPDATE accounts SET email = ?, password_hash = ?, roles = ?, suspended = ?, session_epoch = ?, version = ? WHERE id = ? AND version = ?',
       snapshot.email,
       snapshot.passwordHash,
       JSON.stringify(snapshot.roles),
+      flag(snapshot.suspended),
+      snapshot.sessionEpoch,
       account.version + 1,
       snapshot.id,
       account.version,
@@ -82,12 +92,18 @@ export class PostgresAccounts implements IAccounts {
   }
 }
 
+function flag(value: boolean): number {
+  return value ? 1 : 0;
+}
+
 function toSnapshot(row: Row): AccountSnapshot {
   return {
     id: row.id,
     email: row.email,
     passwordHash: row.password_hash,
     roles: JSON.parse(row.roles),
+    suspended: row.suspended === 1,
+    sessionEpoch: row.session_epoch,
     version: row.version,
   };
 }
