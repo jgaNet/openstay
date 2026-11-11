@@ -172,14 +172,17 @@ export class Conversation extends AggregateRoot {
       new Set(),
       0,
     );
+    const message = conversation.#append(input.traveller, input.text, input.sentAt ?? new Date());
     conversation.record(
       ConversationStartedEvent.set({
         conversationId: conversation._id.value,
         listingId: input.listingId,
         travellerId: input.traveller.value,
+        hostId: input.hostId,
+        text: input.text.value,
+        startedAt: message.sentAt.toISOString(),
       }),
     );
-    const message = conversation.#append(input.traveller, input.text, input.sentAt ?? new Date());
     conversation.record(
       MessageSentEvent.set({
         conversationId: conversation._id.value,

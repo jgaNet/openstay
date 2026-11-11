@@ -1,10 +1,16 @@
 import { DomainEvent } from '@Architecture/Domain';
 
-/** A traveller wrote to the host side of a listing for the first time: the conversation exists. */
+/**
+ * A traveller wrote to the host side of a listing for the first time: the conversation exists. `hostId` is the listing's host, `text`
+ * the first message as written and `startedAt` when it was sent (feature 68).
+ */
 export class ConversationStartedEvent extends DomainEvent<{
   conversationId: string;
   listingId: string;
   travellerId: string;
+  hostId: string;
+  text: string;
+  startedAt: string;
 }> {}
 
 /** A reader marked the conversation read: every message in it so far is read for them. */

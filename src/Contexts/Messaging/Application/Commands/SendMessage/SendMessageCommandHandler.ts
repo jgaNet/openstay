@@ -1,5 +1,6 @@
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { IResult, NotFoundException, Result } from '@Architecture/Domain';
+import { Clock } from '@SharedKernel/Application/Clock';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { MessageText } from '@Contexts/Messaging/Domain/Conversation/MessageText';
@@ -18,6 +19,7 @@ export class SendMessageCommandHandler extends CommandHandler<SendMessageCommand
   constructor(
     private readonly conversations: IConversationRepository,
     private readonly listings: IListingHosts,
+    private readonly clock: Clock = () => new Date(),
   ) {
     super();
   }
@@ -35,7 +37,7 @@ export class SendMessageCommandHandler extends CommandHandler<SendMessageCommand
     const facts = await this.listings.findListing(conversation.listingId, by.data.value);
     if (!facts) return Result.fail(new NotFoundException('Messaging', 'Conversation not found'));
 
-    const sent = conversation.send(accessOf(facts, by.data), text.data, undefined, payload.attachmentIds ?? []);
+    const sent = conversation.send(accessOf(facts, by.data), text.data, this.clock(), payload.attachmentIds ?? []);
     if (sent.isFailure()) return sent;
 
     const saved = await this.conversations.save(conversation);

@@ -33,3 +33,21 @@ export interface MessageReportedPayload {
 }
 
 export class MessageReportedIntegrationEvent extends IntegrationEvent<MessageReportedPayload> {}
+
+/**
+ * A traveller wrote to the host of a listing for the first time: a conversation was started (feature 68). `conversationId` is the id of
+ * the conversation, the thing it announces, born in Messaging. `travellerId` is who started it and `hostId` the listing's host, whatever
+ * organisation the listing is in: two listings of one host have one `hostId`. `text` is the first message, exactly as written, and
+ * `startedAt` when it was sent, as an ISO 8601 instant of OpenStay's clock. A message written in a conversation that already exists
+ * starts none.
+ */
+export interface ConversationStartedPayload {
+  conversationId: string;
+  listingId: string;
+  travellerId: string;
+  hostId: string;
+  text: string;
+  startedAt: string;
+}
+
+export class ConversationStartedIntegrationEvent extends IntegrationEvent<ConversationStartedPayload> {}
