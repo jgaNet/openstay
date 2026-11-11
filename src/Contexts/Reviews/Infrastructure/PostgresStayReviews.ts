@@ -37,6 +37,8 @@ export const STAY_REVIEWS_SCHEMA = `
   CREATE INDEX IF NOT EXISTS stay_reviews_by_traveller ON stay_reviews (traveller_id);
   ALTER TABLE stay_reviews ADD COLUMN IF NOT EXISTS reply_text TEXT;
   ALTER TABLE stay_reviews ADD COLUMN IF NOT EXISTS reply_created_at TEXT;
+  ALTER TABLE stay_reviews ADD COLUMN IF NOT EXISTS traveller_removed BOOLEAN NOT NULL DEFAULT FALSE;
+  ALTER TABLE stay_reviews ADD COLUMN IF NOT EXISTS guest_removed BOOLEAN NOT NULL DEFAULT FALSE;
   CREATE TABLE IF NOT EXISTS stay_review_reports (
     id TEXT PRIMARY KEY,
     booking_id TEXT NOT NULL,
@@ -70,6 +72,8 @@ type ReviewRow = {
   guest_created_at: string | null;
   reply_text: string | null;
   reply_created_at: string | null;
+  traveller_removed: boolean;
+  guest_removed: boolean;
   version: number;
 };
 
@@ -92,6 +96,7 @@ function toSnapshot(row: ReviewRow, reports: ReviewReportSnapshot[] = []): StayR
             comment: row.traveller_comment!,
             createdAt: row.traveller_created_at!,
             reply: row.reply_created_at === null ? null : { text: row.reply_text!, createdAt: row.reply_created_at },
+            removed: row.traveller_removed,
           },
     guest:
       row.guest_review_id === null
@@ -102,6 +107,7 @@ function toSnapshot(row: ReviewRow, reports: ReviewReportSnapshot[] = []): StayR
             rating: row.guest_rating!,
             comment: row.guest_comment!,
             createdAt: row.guest_created_at!,
+            removed: row.guest_removed,
           },
     reports,
     version: row.version,
@@ -184,6 +190,8 @@ export class PostgresStayReviews implements IStayReviewRepository {
       g?.createdAt ?? null,
       t?.reply?.text ?? null,
       t?.reply?.createdAt ?? null,
+      t?.removed ?? false,
+      g?.removed ?? false,
     ];
     try {
       const changes =
@@ -191,8 +199,8 @@ export class PostgresStayReviews implements IStayReviewRepository {
           ? await this.database.run(
               `INSERT INTO stay_reviews (id, booking_id, listing_id, traveller_id, check_out, traveller_review_id, cleanliness,
                  accuracy, communication, traveller_comment, traveller_created_at, guest_review_id, guest_author_id, guest_rating,
-                 guest_comment, guest_created_at, reply_text, reply_created_at, version)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+                 guest_comment, guest_created_at, reply_text, reply_created_at, traveller_removed, guest_removed, version)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
                ON CONFLICT (booking_id) DO NOTHING`,
               ...columns,
             )
@@ -200,7 +208,8 @@ export class PostgresStayReviews implements IStayReviewRepository {
               `UPDATE stay_reviews SET id = ?, booking_id = ?, listing_id = ?, traveller_id = ?, check_out = ?,
                  traveller_review_id = ?, cleanliness = ?, accuracy = ?, communication = ?, traveller_comment = ?,
                  traveller_created_at = ?, guest_review_id = ?, guest_author_id = ?, guest_rating = ?, guest_comment = ?,
-                 guest_created_at = ?, reply_text = ?, reply_created_at = ?, version = ?
+                 guest_created_at = ?, reply_text = ?, reply_created_at = ?, traveller_removed = ?, guest_removed = ?,
+                 version = ?
                WHERE booking_id = ? AND version = ?`,
               ...columns,
               s.version + 1,

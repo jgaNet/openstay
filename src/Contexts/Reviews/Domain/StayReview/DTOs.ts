@@ -53,6 +53,8 @@ export interface TravellerReviewSnapshot {
   comment: string;
   createdAt: string;
   reply: ReplySnapshot | null;
+  /** Whether an upheld report removed it: a removed review is read by no one, its reply with it, and its author cannot write it again. */
+  removed: boolean;
 }
 
 /** The guest review as stored: its id, its author (the host or a manager), its rating, its comment and when it was written. */
@@ -62,6 +64,8 @@ export interface GuestReviewSnapshot {
   rating: number;
   comment: string;
   createdAt: string;
+  /** Whether an upheld report removed it: a removed review is read by no one and its author cannot write it again. */
+  removed: boolean;
 }
 
 /** A report of a published review, as stored: its id, the review reported, who reported it, why and when. */

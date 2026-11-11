@@ -41,8 +41,12 @@ export class GetBookingReviewsQueryHandler extends QueryHandler<
     const published = publishedOn(reviews, dayOf(at));
     const { traveller, guest } = reviews;
     return Result.ok({
-      traveller: traveller && (traveller.authorId === by.data.value || published) ? toReviewView(traveller) : null,
-      host: guest && (guest.authorId === by.data.value || published) ? toGuestReviewView(guest) : null,
+      traveller:
+        traveller && !traveller.removed && (traveller.authorId === by.data.value || published)
+          ? toReviewView(traveller)
+          : null,
+      host:
+        guest && !guest.removed && (guest.authorId === by.data.value || published) ? toGuestReviewView(guest) : null,
     });
   }
 }

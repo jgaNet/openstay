@@ -9,7 +9,13 @@ import {
   StayReviewSnapshot,
   TravellerReviewInput,
 } from './DTOs';
-import { GuestReviewedEvent, ReviewRepliedEvent, ReviewReportedEvent, StayReviewedEvent } from './StayReviewEvents';
+import {
+  GuestReviewedEvent,
+  ReviewRemovedEvent,
+  ReviewRepliedEvent,
+  ReviewReportedEvent,
+  StayReviewedEvent,
+} from './StayReviewEvents';
 import {
   CannotReportThisReview,
   GuestAlreadyReviewed,
@@ -32,6 +38,7 @@ type Data = Omit<StayReviewSnapshot, 'id' | 'version'>;
 interface ReviewOf {
   kind: 'stay' | 'guest';
   authorId: string;
+  removed: boolean;
 }
 
 function isRating(value: unknown): boolean {
@@ -92,6 +99,7 @@ export class StayReviews extends AggregateRoot {
         comment: input.comment,
         createdAt: input.at.toISOString(),
         reply: null,
+        removed: false,
       },
     };
     this.record(StayReviewedEvent.set({ reviewId: id, bookingId: this.#data.bookingId, authorId: input.authorId }));
@@ -122,6 +130,7 @@ export class StayReviews extends AggregateRoot {
         rating: input.rating,
         comment: input.comment,
         createdAt: input.at.toISOString(),
+        removed: false,
       },
     };
     this.record(GuestReviewedEvent.set({ reviewId: id, bookingId: this.#data.bookingId, authorId: input.authorId }));
@@ -136,6 +145,7 @@ export class StayReviews extends AggregateRoot {
   replyToTravellerReview(input: ReplyInput): IResult<undefined> {
     const traveller = this.#data.traveller;
     if (!traveller || traveller.id !== input.reviewId) return Result.fail(new ReviewNotReplyable(input.reviewId));
+    if (traveller.removed) return Result.fail(new NotFoundException('Reviews', 'Review not found'));
     if (!isPublished(this.#data.checkOut, input.today, this.#data.guest !== null)) {
       return Result.fail(new ReviewNotPublished(input.reviewId));
     }
@@ -160,7 +170,7 @@ export class StayReviews extends AggregateRoot {
    */
   reportReview(input: ReviewReportInput): IResult<string> {
     const review = this.#reviewOf(input.reviewId);
-    if (!review) return Result.fail(new NotFoundException('Reviews', 'Review not found'));
+    if (!review || review.removed) return Result.fail(new NotFoundException('Reviews', 'Review not found'));
 
     const published = isPublished(this.#data.checkOut, input.today, this.#data.guest !== null);
     if (!published && review.authorId !== input.reporterId) {
@@ -200,12 +210,35 @@ export class StayReviews extends AggregateRoot {
     return Result.ok(id);
   }
 
-  /** The review with this id, the traveller's or the guest's, and who wrote it; `null` when the stay has no such review. */
+  /**
+   * Removes the review with this id, the traveller's or the guest's, with its reply, because an administrator upheld a report of it
+   * (feature 65). Its slot stays taken, so its author cannot write it again. A review already removed is left as it is: the fact is
+   * recorded once, and the result is `false`; the first removal gives `true`. A review the stay does not have is a not-found.
+   */
+  removeUpheld(reviewId: string): IResult<boolean> {
+    const review = this.#reviewOf(reviewId);
+    if (!review) return Result.fail(new NotFoundException('Reviews', 'Review not found'));
+    if (review.removed) return Result.ok(false);
+
+    const traveller = this.#data.traveller;
+    const guest = this.#data.guest;
+    this.#data = {
+      ...this.#data,
+      traveller: traveller && traveller.id === reviewId ? { ...traveller, removed: true } : traveller,
+      guest: guest && guest.id === reviewId ? { ...guest, removed: true } : guest,
+    };
+    this.record(ReviewRemovedEvent.set({ reviewId, bookingId: this.#data.bookingId, authorId: review.authorId }));
+    return Result.ok(true);
+  }
+
+  /** The review with this id, the traveller's or the guest's, who wrote it and whether it is removed; `null` when the stay has no such review. */
   #reviewOf(reviewId: string): ReviewOf | null {
     const traveller = this.#data.traveller;
-    if (traveller && traveller.id === reviewId) return { kind: 'stay', authorId: traveller.authorId };
+    if (traveller && traveller.id === reviewId) {
+      return { kind: 'stay', authorId: traveller.authorId, removed: traveller.removed };
+    }
     const guest = this.#data.guest;
-    if (guest && guest.id === reviewId) return { kind: 'guest', authorId: guest.authorId };
+    if (guest && guest.id === reviewId) return { kind: 'guest', authorId: guest.authorId, removed: guest.removed };
     return null;
   }
 

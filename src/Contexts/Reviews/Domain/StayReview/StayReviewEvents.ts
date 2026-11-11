@@ -10,6 +10,12 @@ export class GuestReviewedEvent extends DomainEvent<{ reviewId: string; bookingI
 export class ReviewRepliedEvent extends DomainEvent<{ reviewId: string; bookingId: string; authorId: string }> {}
 
 /**
+ * A review of a stay was removed because an administrator upheld a report of it (feature 65). The reply goes with it; the ratings of its
+ * listing and its host are those of the reviews that remain.
+ */
+export class ReviewRemovedEvent extends DomainEvent<{ reviewId: string; bookingId: string; authorId: string }> {}
+
+/**
  * An account other than its author reported a published review of a stay. The report has its own id, born here, and is the one the
  * integration event carries to Moderation (ADR 63): `reviewKind` is `stay` for the traveller's review and `guest` for the host's.
  */

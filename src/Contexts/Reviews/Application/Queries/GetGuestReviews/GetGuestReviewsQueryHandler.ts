@@ -32,7 +32,7 @@ export class GetGuestReviewsQueryHandler extends QueryHandler<
     const today = dayOf(this.clock());
     const stays = await this.queries.findByTraveller(travellerId);
     const reviews = stays.flatMap(stay =>
-      stay.guest && publishedOn(stay, today) ? [toGuestReviewView(stay.guest)] : [],
+      stay.guest && !stay.guest.removed && publishedOn(stay, today) ? [toGuestReviewView(stay.guest)] : [],
     );
     return Result.ok(reviews);
   }
