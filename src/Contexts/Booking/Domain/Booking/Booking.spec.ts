@@ -286,6 +286,7 @@ describe('A confirmed booking is cancelled by the platform when its host is susp
       travellerId: traveller.value,
       by: 'platform',
       refundable: 35000,
+      cancelledAt: at.toISOString(),
     });
   });
 
