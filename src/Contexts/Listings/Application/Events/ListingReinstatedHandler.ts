@@ -1,6 +1,6 @@
 import { EventHandler, ExecutionContext, publishIntegrationEvent } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
-import { AdministratorDecidedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ListingIntegrationEvents';
+import { AdministratorDecidedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ModerationIntegrationEvents';
 
 import { ListingReinstatedEvent } from '@Contexts/Listings/Domain/Listing/ListingEvents';
 
