@@ -114,6 +114,20 @@ const houseRulesSchema = {
   },
 } as const;
 
+/** A listing's text in a language (request 85): a title and a description, which the listing checks (422) rather than the schema (400). */
+const translationSchema = {
+  type: 'object',
+  required: ['title', 'description'],
+  properties: { title: { type: 'string' }, description: { type: 'string' } },
+} as const;
+
+/** A default language as a host gives it: a tag, which the listing checks (422) rather than the schema (400). */
+const defaultLanguageSchema = {
+  type: 'object',
+  required: ['language'],
+  properties: { language: { type: 'string' } },
+} as const;
+
 /** A registration number as a host gives it: the text, checked by the listing (1 to 50 characters, not only spaces). */
 const registrationNumberSchema = {
   type: 'object',
@@ -196,7 +210,8 @@ export async function listingRoutes(
   // `X-Order` states which one the answer is in.
   app.get<{ Querystring: SearchQuery }>('/listings', async (request, reply) => {
     const search = parseSearch(request.query);
-    const found = await listings.search(search);
+    // Each listing is answered in the best language of the `Accept-Language` header (request 85); the order is not changed by it.
+    const found = await listings.inLanguage(await listings.search(search), request.headers['accept-language']);
     const ratingOf = await ratings.ofListings(found.map(listing => listing.id));
     const rated = found.map(listing => ({ ...listing, rating: ratingOf.get(listing.id) ?? null }));
     const answer = search.sort === 'rating' ? inRatingOrder(rated) : rated;
@@ -211,7 +226,11 @@ export async function listingRoutes(
     '/listings/:id',
     { preHandler: optionalAccount(accounts) },
     async (request, reply) => {
-      const listing = await listings.get(request.params.id, request.account?.id);
+      // The listing is answered in the best language of the `Accept-Language` header (request 85).
+      const [listing] = await listings.inLanguage(
+        [await listings.get(request.params.id, request.account?.id)],
+        request.headers['accept-language'],
+      );
       // The host's trader information as it stands (request 78): null while the host is private. The registration number (request 79): null until given.
       const trader = (await traders.forHost(listing.hostId)) ?? null;
       const registrationNumber = await listings.registrationNumberOf(listing.id);
@@ -226,6 +245,37 @@ export async function listingRoutes(
     { schema: { body: descriptionSchema }, preValidation: signedIn },
     async (request, reply) => {
       return reply.code(200).send(await listings.update(request.params.id, request.account!.id, request.body));
+    },
+  );
+
+  // A listing's text in a language (request 85): its title and description, replaced as a whole. In the default language they are
+  // the listing's own, so the host or a manager writes them here as well as through PUT /listings/:id for the title.
+  app.put<{ Params: { id: string; lang: string }; Body: { title: string; description: string } }>(
+    '/listings/:id/translations/:lang',
+    { schema: { body: translationSchema }, preValidation: signedIn },
+    async (request, reply) => {
+      const { id, lang } = request.params;
+      return reply.code(200).send(await listings.writeTranslation(id, request.account!.id, lang, request.body));
+    },
+  );
+
+  // Every language a listing has a text in, the default included (request 85); anyone who sees the listing reads them.
+  app.get<{ Params: { id: string } }>(
+    '/listings/:id/translations',
+    { preHandler: optionalAccount(accounts) },
+    async (request, reply) => {
+      return reply.code(200).send(await listings.translations(request.params.id, request.account?.id));
+    },
+  );
+
+  // The default language of a listing: one of its languages with a text (request 85).
+  app.put<{ Params: { id: string }; Body: { language: string } }>(
+    '/listings/:id/default-language',
+    { schema: { body: defaultLanguageSchema }, preValidation: signedIn },
+    async (request, reply) => {
+      return reply
+        .code(200)
+        .send(await listings.setDefaultLanguage(request.params.id, request.account!.id, request.body.language));
     },
   );
 

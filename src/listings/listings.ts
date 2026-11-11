@@ -13,6 +13,7 @@ import { BookingWindow, checkBookingWindow } from './booking-window';
 import { CalendarDay, checkRange, checkStayLimits, NightRange, nightsOf, StayLimits } from './calendar';
 import { checkCountry, Country, DEFAULT_COUNTRY } from './countries';
 import { checkHouseRules, HouseRules } from './house-rules';
+import { byLanguage, checkLanguage, languageFor, MAX_DESCRIPTION_LENGTH, Text } from './languages';
 import { checkLocation, Location } from './location';
 import { checkNightPrices, NightPriceInput } from './night-prices';
 import { checkPublishable, checkRegistrationNumber, cityRegistrationRule } from './registration';
@@ -90,6 +91,10 @@ export interface Listing extends Description, StayLimits {
   id: string;
   hostId: string;
   status: ListingStatus;
+  /** The listing's description, in its default language: empty until written (request 85). */
+  description: string;
+  /** The language the listing's own title and description are in: `en` until its host makes another one the default (request 85). */
+  defaultLanguage: string;
   /** Who suspended the listing while it is suspended (`host` or `moderation`); `null` in any other status. */
   suspendedBy: Suspender | null;
   /** The city's tourist tax per guest and per night, in cents. */
@@ -148,12 +153,26 @@ export function checkListingIds(ids: string[]): string[] {
   return ids;
 }
 
-/** Checks a description. Returns it with the title and city trimmed. */
-export function checkDescription(input: DescriptionInput): Description {
-  const title = input.title.trim();
+/** Checks a title: 1 to 100 characters once trimmed, not only spaces. Returns it trimmed. */
+export function checkTitle(input: string): string {
+  const title = input.trim();
   if (title.length === 0 || [...title].length > MAX_TITLE_LENGTH) {
     throw new Refusal(422, `the title has from 1 to ${MAX_TITLE_LENGTH} characters`);
   }
+  return title;
+}
+
+/** Checks a description: 0 to 5,000 characters, kept as written (request 85). */
+export function checkLongDescription(input: string): string {
+  if ([...input].length > MAX_DESCRIPTION_LENGTH) {
+    throw new Refusal(422, `the description has at most ${MAX_DESCRIPTION_LENGTH} characters`);
+  }
+  return input;
+}
+
+/** Checks a description. Returns it with the title and city trimmed. */
+export function checkDescription(input: DescriptionInput): Description {
+  const title = checkTitle(input.title);
   const city = input.city.trim();
   if (city.length === 0) {
     throw new Refusal(422, 'the city is needed');
@@ -212,6 +231,16 @@ interface Row {
   organisation_id: string | null;
   verified_at: string | null;
   country: Country;
+  description: string;
+  default_language: string;
+}
+
+/** A listing's text in a language other than its default, as the database keeps it. */
+interface TranslationRow {
+  listing_id: string;
+  language: string;
+  title: string;
+  description: string;
 }
 
 function toListing(row: Row): Listing {
@@ -219,6 +248,8 @@ function toListing(row: Row): Listing {
     id: row.id,
     hostId: row.host_id,
     title: row.title,
+    description: row.description,
+    defaultLanguage: row.default_language,
     city: row.city,
     capacity: row.capacity,
     nightlyPrice: row.nightly_price,
@@ -355,6 +386,119 @@ export class Listings {
         id,
       );
     return cityChanged ? { ...listing, ...description, ...NOT_VERIFIED } : { ...listing, ...description };
+  }
+
+  /**
+   * Writes the text of a listing in a language (request 85): its title and description, replacing what the language had. In the
+   * default language they are the listing's own title and description. Refused (404, 403 or 409) as any change is, and
+   * (422) when the language or a text is not valid; nothing is changed then. Answers the text as it is kept.
+   */
+  async writeTranslation(
+    id: string,
+    accountId: string,
+    language: unknown,
+    input: { title: string; description: string },
+  ): Promise<Text> {
+    const listing = await this.changeable(id, accountId);
+    const tag = checkLanguage(language);
+    const title = checkTitle(input.title);
+    const description = checkLongDescription(input.description);
+    if (tag === listing.defaultLanguage) {
+      await this.database
+        .prepare('UPDATE listings SET title = ?, description = ? WHERE id = ?')
+        .run(title, description, id);
+    } else {
+      await this.database
+        .prepare(
+          `INSERT INTO listing_translations (listing_id, language, title, description) VALUES (?, ?, ?, ?)
+           ON CONFLICT (listing_id, language) DO UPDATE SET title = EXCLUDED.title, description = EXCLUDED.description`,
+        )
+        .run(id, tag, title, description);
+    }
+    return { language: tag, title, description };
+  }
+
+  /**
+   * Makes a language the default of a listing its host or a manager may change (request 85), one the listing has a text in. The
+   * listing's own title and description become that text, and the former default's text is kept as a translation in its language.
+   * Refused (404, 403 or 409) as any change is, and (422) when the language is not valid or has no text on the listing; nothing is
+   * changed then. Making the default the default again changes nothing.
+   */
+  async setDefaultLanguage(id: string, accountId: string, language: unknown): Promise<Listing> {
+    const listing = await this.changeable(id, accountId);
+    const tag = checkLanguage(language);
+    if (tag === listing.defaultLanguage) {
+      return listing;
+    }
+    return inTransaction(this.database, async () => {
+      const text = await this.database
+        .prepare('SELECT title, description FROM listing_translations WHERE listing_id = ? AND language = ?')
+        .get<{ title: string; description: string }>(id, tag);
+      if (text === undefined) {
+        throw new Refusal(422, 'the listing has no text in that language');
+      }
+      await this.database
+        .prepare('DELETE FROM listing_translations WHERE listing_id = ? AND language = ?')
+        .run(id, tag);
+      await this.database
+        .prepare('INSERT INTO listing_translations (listing_id, language, title, description) VALUES (?, ?, ?, ?)')
+        .run(id, listing.defaultLanguage, listing.title, listing.description);
+      await this.database
+        .prepare('UPDATE listings SET default_language = ?, title = ?, description = ? WHERE id = ?')
+        .run(tag, text.title, text.description, id);
+      return { ...listing, defaultLanguage: tag, title: text.title, description: text.description };
+    });
+  }
+
+  /**
+   * Every language the listing has a text in, the default included, in alphabetical order of tags. The listing must be visible
+   * to the viewer: anyone who sees it reads its translations.
+   */
+  async translations(id: string, viewerId: string | undefined): Promise<Text[]> {
+    const listing = await this.seen(id, viewerId);
+    const others = (await this.translationsOf([id])).get(id) ?? [];
+    return [
+      { language: listing.defaultLanguage, title: listing.title, description: listing.description },
+      ...others,
+    ].sort(byLanguage);
+  }
+
+  /**
+   * The listings as a reader asks for them in an `Accept-Language` header (request 85): each one's title and description are the
+   * text of the best language for the header, and `language` says which. The listings keep their order.
+   */
+  async inLanguage(found: Listing[], acceptLanguage: string | undefined): Promise<(Listing & { language: string })[]> {
+    const others = await this.translationsOf(found.map(listing => listing.id));
+    return found.map(listing => {
+      const texts: Text[] = [
+        { language: listing.defaultLanguage, title: listing.title, description: listing.description },
+        ...(others.get(listing.id) ?? []),
+      ];
+      const language = languageFor(
+        texts.map(text => text.language),
+        listing.defaultLanguage,
+        acceptLanguage,
+      );
+      const { title, description } = texts.find(text => text.language === language) ?? texts[0];
+      return { ...listing, title, description, language };
+    });
+  }
+
+  /** The texts of the listings named in languages other than their default, by listing id. */
+  private async translationsOf(ids: string[]): Promise<Map<string, Text[]>> {
+    const texts = new Map<string, Text[]>();
+    if (ids.length === 0) {
+      return texts;
+    }
+    const rows = (await this.database
+      .prepare('SELECT listing_id, language, title, description FROM listing_translations WHERE listing_id = ANY(?)')
+      .all(ids)) as unknown as TranslationRow[];
+    for (const row of rows) {
+      const listed = texts.get(row.listing_id) ?? [];
+      listed.push({ language: row.language, title: row.title, description: row.description });
+      texts.set(row.listing_id, listed);
+    }
+    return texts;
   }
 
   /**

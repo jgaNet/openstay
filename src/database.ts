@@ -903,4 +903,17 @@ const SCHEMA = `
   -- When OpenStay learned that a booking's payment succeeded (request 82), by its own clock. settled_at keeps the time the provider's
   -- webhook gives; a payment succeeded before this column existed has none, and reads its settled_at instead.
   ALTER TABLE payments ADD COLUMN IF NOT EXISTS learned_at TEXT;
+  -- A listing's description (request 85), empty until written, and the language its own title and description are in: 'en' until
+  -- its host makes another one the default. Every listing made before this was kept is 'en'.
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT '';
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS default_language TEXT NOT NULL DEFAULT 'en';
+  -- A listing's title and description in a language other than its default (request 85), one row per language a text is written in.
+  -- The default language's text is the listing's own title and description, so it has no row here.
+  CREATE TABLE IF NOT EXISTS listing_translations (
+    listing_id TEXT NOT NULL REFERENCES listings(id),
+    language TEXT NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL,
+    PRIMARY KEY (listing_id, language)
+  );
 `;
