@@ -213,9 +213,12 @@ export class Refunds {
    * `reason`. It is refused (409) when the refunds of the booking would come to more than was paid, this one included; a booking
    * with nothing paid is refused the same way. The check and the insert are one transaction, so of two refunds made at
    * the same moment that together would exceed what was paid, the second is refused. Answers the refund's id. `send` asks the
-   * provider for it.
+   * provider for it. A server with no payment provider refuses it (409): the refund could never be asked, so none is kept.
    */
   async hostRefund(bookingId: string, amount: number, reason: string, accountId: string): Promise<string> {
+    if (this.provider === undefined) {
+      throw new Refusal(409, 'payments are not set up on this server');
+    }
     return inTransaction(this.database, async () => {
       const payment = (await this.database
         .prepare("SELECT id, amount FROM payments WHERE booking_id = ? AND status = 'succeeded'")

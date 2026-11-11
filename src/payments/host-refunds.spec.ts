@@ -371,6 +371,22 @@ describe('a refund by the host', () => {
     ]);
   });
 
+  it('is refused (409) on a server with no payment provider, which could never ask it: nothing is kept', async () => {
+    const provider = await providerAt();
+    const withProvider = await start(provider);
+    const { id, paymentId, traveller, host } = await paidAt(withProvider, provider);
+    expect(await succeed(withProvider, paymentId)).toBe(200);
+    // A second server on the same database, with no provider configured, as the same database may be shared with one.
+    const withoutProvider = await createApplication({ databaseUrl, jobsIntervalSeconds: 60 });
+    await withoutProvider.start(0);
+    started.push(withoutProvider);
+
+    expect(await attempt(withoutProvider, id, host, 100)).toBe(409);
+    expect(await listed(withoutProvider, id, traveller)).toEqual([]);
+    // The same request is made by the server that has the provider.
+    await hostRefund(withProvider, id, host, 100);
+  });
+
   it('is never more than was paid together with the refunds already made', async () => {
     const provider = await providerAt();
     const app = await start(provider);
