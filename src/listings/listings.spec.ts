@@ -157,6 +157,7 @@ describe('creating a listing', () => {
       status: 'draft',
       suspendedBy: null,
       trader: null,
+      registrationNumber: null,
     });
   });
 
@@ -552,6 +553,7 @@ describe('what the application keeps', () => {
       status: 'suspended',
       suspendedBy: 'host',
       trader: null,
+      registrationNumber: null,
     });
   });
 });

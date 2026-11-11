@@ -14,6 +14,7 @@ import { CalendarDay, checkRange, checkStayLimits, NightRange, nightsOf, StayLim
 import { checkHouseRules, HouseRules } from './house-rules';
 import { checkLocation, Location } from './location';
 import { checkNightPrices, NightPriceInput } from './night-prices';
+import { checkPublishable, checkRegistrationNumber, cityRegistrationRule } from './registration';
 import type { Search } from './search';
 
 export const CANCELLATION_POLICIES = ['flexible', 'moderate', 'strict'] as const;
@@ -658,6 +659,26 @@ export class Listings {
   }
 
   /**
+   * Sets the registration number of a listing its host or a manager of its organisation may change, until it is archived (request 79).
+   * Refused (422) when it is not 1 to 50 characters, or only spaces; it is kept as given. Answers the number as it is kept. Publishing
+   * checks it against the city's rule, and a listing already published is not checked again.
+   */
+  async setRegistrationNumber(id: string, accountId: string, number: string): Promise<string> {
+    await this.changeable(id, accountId);
+    const checked = checkRegistrationNumber(number);
+    await this.database.prepare('UPDATE listings SET registration_number = ? WHERE id = ?').run(checked, id);
+    return checked;
+  }
+
+  /** The registration number of a listing as it stands, or `null` until one is given. Read for a listing the viewer can see. */
+  async registrationNumberOf(id: string): Promise<string | null> {
+    const row = (await this.database
+      .prepare('SELECT registration_number FROM listings WHERE id = ?')
+      .get(id)) as unknown as { registration_number: string | null } | undefined;
+    return row?.registration_number ?? null;
+  }
+
+  /**
    * Places a listing its host owns: the latitude and longitude it is given, in degrees. Refused (422) when out of range. A place
    * other than the one it had undoes a verification of the listing; the same place keeps it.
    */
@@ -919,6 +940,11 @@ export class Listings {
     }
     if (!from.includes(listing.status)) {
       throw new Refusal(409, `the listing cannot be ${to} from ${listing.status}`);
+    }
+    // Publishing checks the listing's number against its city's rule (request 79); a listing published before is not checked again.
+    if (to === 'published') {
+      const rule = await cityRegistrationRule(this.database, cityKey(listing.city));
+      checkPublishable(rule, await this.registrationNumberOf(id));
     }
     // The first time a listing is published is kept: a listing published again after a suspension keeps its place.
     const publishedAt = to === 'published' ? clockIso() : null;

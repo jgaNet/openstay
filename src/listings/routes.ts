@@ -114,6 +114,13 @@ const houseRulesSchema = {
   },
 } as const;
 
+/** A registration number as a host gives it: the text, checked by the listing (1 to 50 characters, not only spaces). */
+const registrationNumberSchema = {
+  type: 'object',
+  required: ['number'],
+  properties: { number: { type: 'string' } },
+} as const;
+
 const locationSchema = {
   type: 'object',
   required: ['latitude', 'longitude'],
@@ -192,9 +199,12 @@ export async function listingRoutes(
     { preHandler: optionalAccount(accounts) },
     async (request, reply) => {
       const listing = await listings.get(request.params.id, request.account?.id);
-      // The host's trader information as it stands (request 78): null while the host is private.
+      // The host's trader information as it stands (request 78): null while the host is private. The registration number (request 79): null until given.
       const trader = (await traders.forHost(listing.hostId)) ?? null;
-      return reply.code(200).send({ ...listing, rating: await ratings.ofListing(listing.id), trader });
+      const registrationNumber = await listings.registrationNumberOf(listing.id);
+      return reply
+        .code(200)
+        .send({ ...listing, rating: await ratings.ofListing(listing.id), trader, registrationNumber });
     },
   );
 
@@ -352,6 +362,21 @@ export async function listingRoutes(
       return reply
         .code(200)
         .send(await listings.setAmenities(request.params.id, request.account!.id, request.body.amenities));
+    },
+  );
+
+  // The registration number a city may ask of a listing (request 79): its host or a manager gives it, until the listing is archived.
+  // Answers the number as it is kept.
+  app.put<{ Params: { id: string }; Body: { number: string } }>(
+    '/listings/:id/registration-number',
+    { schema: { body: registrationNumberSchema }, preValidation: signedIn },
+    async (request, reply) => {
+      const registrationNumber = await listings.setRegistrationNumber(
+        request.params.id,
+        request.account!.id,
+        request.body.number,
+      );
+      return reply.code(200).send({ registrationNumber });
     },
   );
 

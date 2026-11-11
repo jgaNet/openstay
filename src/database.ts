@@ -865,4 +865,13 @@ const SCHEMA = `
     used_at TEXT,
     PRIMARY KEY (account_id, code_hash)
   );
+  -- The registration number a city asks of its short-term lets (request 79), by the city's key: whether its listings must show one,
+  -- and the pattern it must match as a whole. A city with no row requires none.
+  CREATE TABLE IF NOT EXISTS city_registration_rules (
+    city_key TEXT PRIMARY KEY,
+    required BOOLEAN NOT NULL,
+    pattern TEXT
+  );
+  -- The registration number of a listing, as its host or a manager gave it; NULL until it is given.
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS registration_number TEXT;
 `;
