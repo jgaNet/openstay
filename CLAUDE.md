@@ -51,3 +51,9 @@ a refusal at once carries.
 Each value a request names is stored as that request defines it. A later rule that limits it (a cap, an exemption,
 what was already refunded or paid out) is applied where the value is used, not by changing what is stored. What a
 decision says is owed and what was actually moved are two values, and they stay apart.
+
+## What null means
+
+A field a request says is `null` in one case is `null` in that case only: in every other state the thing reaches,
+later ones included, it keeps the value the requests give it. A state a later request adds does not make an earlier
+value disappear.
