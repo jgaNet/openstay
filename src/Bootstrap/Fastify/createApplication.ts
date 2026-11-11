@@ -9,6 +9,7 @@ import { trackerWiring } from '@Contexts/Tracker/module.local';
 import { accountsWiring } from '@Contexts/Accounts/module.local';
 import { listingsWiring } from '@Contexts/Listings/module.local';
 import { PostgresListingQueries } from '@Contexts/Listings/Infrastructure/PostgresListingQueries';
+import { AccountsAdministrators as ListingsAccountsAdministrators } from '@Contexts/Listings/Infrastructure/AccountsAdministrators';
 import { bookingWiring } from '@Contexts/Booking/module.local';
 import { AccountsAdministrators as ModerationAccountsAdministrators } from '@Contexts/Moderation/Infrastructure/AccountsAdministrators';
 import { ListingsHosts as ModerationListingsHosts } from '@Contexts/Moderation/Infrastructure/ListingsHosts';
@@ -185,6 +186,8 @@ export async function createApplication({
     new PricingOfListings(new PostgresListingPriceQueries(database)),
     new ListingsRatings(new PostgresStayReviewQueries(database)),
     clock,
+    // Reinstating a listing suspended by moderation asks whether the caller is an administrator, which Accounts decides (ADR 67).
+    new ListingsAccountsAdministrators(accounts.accountQueries),
   );
   // Pricing is declared after Listings: its copy of the prices reads the listings' tables (ADR 45). It asks Listings whose listing it
   // is, and Accounts who manages the organisation it is in, over their read models.
