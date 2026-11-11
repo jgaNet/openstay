@@ -79,6 +79,8 @@ export interface PaymentSnapshot {
   dueBy: string | null;
   /** Whether the booking lapsed: a payment that then succeeds is refunded in full (ADR 34). */
   lapsed: boolean;
+  /** Whether the booking was cancelled: its payment, if not paid, is no longer one to make (ADR 72). */
+  cancelled: boolean;
   /** Every refund of the payment, oldest first. */
   refunds: PaymentRefund[];
   /**
@@ -120,6 +122,7 @@ export class Payment extends AggregateRoot {
   #fee: number;
   #dueBy: string | null;
   #lapsed: boolean;
+  #cancelled: boolean;
   #refunds: PaymentRefund[];
   #cancelledRefund: number;
   #disputed: boolean;
@@ -144,6 +147,7 @@ export class Payment extends AggregateRoot {
     this.#fee = fields.fee;
     this.#dueBy = fields.dueBy;
     this.#lapsed = fields.lapsed;
+    this.#cancelled = fields.cancelled;
     this.#refunds = fields.refunds.map(refund => ({ ...refund }));
     this.#cancelledRefund = fields.cancelledRefund;
     this.#disputed = fields.disputed;
@@ -197,6 +201,7 @@ export class Payment extends AggregateRoot {
         fee: 0,
         dueBy,
         lapsed: false,
+        cancelled: false,
         refunds: [],
         cancelledRefund: 0,
         disputed: false,
@@ -375,6 +380,7 @@ export class Payment extends AggregateRoot {
    * cancellation already owed. What is owed is never more than what is left of what was paid. Cancelling again is nothing new.
    */
   cancel(refundable: number, at: Date = new Date()): void {
+    this.#cancelled = true;
     if (this.#hasSystemRefund() || refundable <= 0) return;
 
     if (this.#status === 'paid') {
@@ -733,6 +739,11 @@ export class Payment extends AggregateRoot {
     return this.#dueBy;
   }
 
+  /** Whether the booking was cancelled (ADR 72). */
+  get cancelled(): boolean {
+    return this.#cancelled;
+  }
+
   /** Whether the booking lapsed: it can no longer be paid (ADR 34). */
   get lapsed(): boolean {
     return this.#lapsed;
@@ -827,6 +838,7 @@ export class Payment extends AggregateRoot {
       fee: this.#fee,
       dueBy: this.#dueBy,
       lapsed: this.#lapsed,
+      cancelled: this.#cancelled,
       refunds: this.refunds,
       cancelledRefund: this.#cancelledRefund,
       disputed: this.#disputed,

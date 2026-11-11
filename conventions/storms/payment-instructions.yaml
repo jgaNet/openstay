@@ -3,7 +3,7 @@ schemaVersion: 1
 feature: payment-instructions
 intent: A host sets the bank details they are paid on directly; the traveller of a booking due reads them, a recent change
   flagged.
-done: false
+done: true
 hotSpots:
 - question: Where are the bank details?
   decision: In Payments, with the direct payments (V12); only a host sets them, asked through the Hosts port.

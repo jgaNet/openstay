@@ -40,6 +40,7 @@ import { AccountsAdministrators } from '@Contexts/Payments/Infrastructure/Accoun
 import { PaymentsOfBookings } from '@Contexts/Booking/Infrastructure/PaymentsOfBookings';
 import { HttpPaymentProvider } from '@Contexts/Payments/Infrastructure/HttpPaymentProvider';
 import { NoPaymentProvider } from '@Contexts/Payments/Infrastructure/NoPaymentProvider';
+import { bankDetailsRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/bank-details.routes';
 import { payoutRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/payouts.routes';
 import { receiptRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/receipts.routes';
 import { statementRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/statement.routes';
@@ -236,6 +237,7 @@ export async function createApplication({
     new AccountsAdministrators(accounts.accountQueries),
     paymentProviderUrl ? new HttpPaymentProvider(paymentProviderUrl, paymentProviderKey) : new NoPaymentProvider(),
     paymentWebhookSecret,
+    clock,
   );
   // Moderation keeps the reports for the administrators, whom Accounts decides from ADMIN_EMAILS (ADR 58).
   const moderation = moderationWiring(
@@ -311,6 +313,7 @@ export async function createApplication({
     .registerRoutes('/', statementRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', earningsRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', touristTaxRoutes, { paymentsModule: payments.module })
+    .registerRoutes('/', bankDetailsRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', paymentRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', reconciliationRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', webhookRoutes, { webhookSignatures: payments.webhookSignatures });

@@ -29,6 +29,7 @@ export const PAYMENTS_SCHEMA = `
   ALTER TABLE payments ADD COLUMN IF NOT EXISTS action_url TEXT;
   ALTER TABLE payments ADD COLUMN IF NOT EXISTS due_by TEXT;
   ALTER TABLE payments ADD COLUMN IF NOT EXISTS lapsed INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE payments ADD COLUMN IF NOT EXISTS cancelled INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE payments ADD COLUMN IF NOT EXISTS cancelled_refund INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE payments ADD COLUMN IF NOT EXISTS listing_id TEXT;
   ALTER TABLE payments ADD COLUMN IF NOT EXISTS host_id TEXT;
@@ -79,6 +80,7 @@ type PaymentRow = {
   fee: number;
   due_by: string | null;
   lapsed: number;
+  cancelled: number;
   cancelled_refund: number;
   disputed: number;
   dispute_id: string | null;
@@ -160,7 +162,7 @@ export class PostgresPayments implements IPaymentRepository {
     try {
       if (payment.version === 0) {
         await this.database.run(
-          'INSERT INTO payments (id, booking_id, traveller_id, listing_id, host_id, check_in, city, tourist_tax, amount, status, attempt, provider_payment_id, pay_url, action_url, fee, due_by, lapsed, cancelled_refund, disputed, dispute_id, dispute_outcome, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
+          'INSERT INTO payments (id, booking_id, traveller_id, listing_id, host_id, check_in, city, tourist_tax, amount, status, attempt, provider_payment_id, pay_url, action_url, fee, due_by, lapsed, cancelled, cancelled_refund, disputed, dispute_id, dispute_outcome, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
           s.id,
           s.bookingId,
           s.travellerId,
@@ -178,6 +180,7 @@ export class PostgresPayments implements IPaymentRepository {
           s.fee,
           s.dueBy,
           s.lapsed ? 1 : 0,
+          s.cancelled ? 1 : 0,
           s.cancelledRefund,
           s.disputed ? 1 : 0,
           s.disputeId,
@@ -190,7 +193,7 @@ export class PostgresPayments implements IPaymentRepository {
       const changes = await this.database.run(
         `UPDATE payments
             SET amount = ?, status = ?, attempt = ?, provider_payment_id = ?, pay_url = ?, action_url = ?, fee = ?,
-                due_by = ?, lapsed = ?, cancelled_refund = ?, check_in = ?, tourist_tax = ?,
+                due_by = ?, lapsed = ?, cancelled = ?, cancelled_refund = ?, check_in = ?, tourist_tax = ?,
                 disputed = ?, dispute_id = ?, dispute_outcome = ?, version = ?
           WHERE id = ? AND version = ?`,
         s.amount,
@@ -202,6 +205,7 @@ export class PostgresPayments implements IPaymentRepository {
         s.fee,
         s.dueBy,
         s.lapsed ? 1 : 0,
+        s.cancelled ? 1 : 0,
         s.cancelledRefund,
         s.checkIn,
         s.touristTax,
@@ -288,6 +292,7 @@ function toSnapshot(row: PaymentRow, refunds: PaymentRefund[]): PaymentSnapshot 
     fee: row.fee,
     dueBy: row.due_by,
     lapsed: row.lapsed === 1,
+    cancelled: row.cancelled === 1,
     refunds,
     cancelledRefund: row.cancelled_refund,
     disputed: row.disputed === 1,

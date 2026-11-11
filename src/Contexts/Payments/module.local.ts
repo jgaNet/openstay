@@ -1,6 +1,13 @@
 import { Module } from '@Architecture/Application';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
+import { SetBankDetailsCommandEvent } from '@Contexts/Payments/Application/Commands/SetBankDetails/SetBankDetailsCommandEvent';
+import { SetBankDetailsCommandHandler } from '@Contexts/Payments/Application/Commands/SetBankDetails/SetBankDetailsCommandHandler';
+import { GetBankDetailsQueryHandler } from '@Contexts/Payments/Application/Queries/GetBankDetails/GetBankDetailsQueryHandler';
+import { GetPaymentInstructionsQueryHandler } from '@Contexts/Payments/Application/Queries/GetPaymentInstructions/GetPaymentInstructionsQueryHandler';
+import { PostgresBankDetails } from '@Contexts/Payments/Infrastructure/PostgresBankDetails';
+import { PostgresBankDetailsQueries } from '@Contexts/Payments/Infrastructure/PostgresBankDetailsQueries';
+import { Clock } from '@SharedKernel/Application/Clock';
 import { ApplyProviderEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderEvent/ApplyProviderEventEventCommandEvent';
 import { ApplyProviderEventEventCommandHandler } from '@Contexts/Payments/Application/Commands/ApplyProviderEvent/ApplyProviderEventEventCommandHandler';
 import { ApplyPayoutEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyPayoutEvent/ApplyPayoutEventEventCommandEvent';
@@ -79,7 +86,8 @@ import {
  * succeeds for it is refunded in full: a sweep asks the provider for each owed refund until it accepts (ADR 34). A host is paid per booking,
  * or weekly on a weekday (ADR 49): the schedule is kept on the payout account, and the sweep pays by it. `administrators` answers
  * whether the caller is an administrator, who alone reconciles the provider's transactions with the ledger (ADR 41). It returns the module,
- * and the webhook check the routes of the webhook use.
+ * and the webhook check the routes of the webhook use. A host sets the bank details they are paid on directly, and the traveller of a booking
+ * whose payment is due reads them with the booking's reference; `clock` is OpenStay's time, which says whether the IBAN changed recently (ADR 72).
  */
 export function paymentsWiring(
   database: PostgresDatabase,
@@ -88,6 +96,7 @@ export function paymentsWiring(
   administrators: IAdministrators,
   provider: IPaymentProvider,
   webhookSecret: string | undefined,
+  clock: Clock,
 ): { module: Module; webhookSignatures: IWebhookSignatures } {
   const accounts = new PostgresPayoutAccounts(database);
   const accountQueries = new PostgresPayoutAccountQueries(database);
@@ -100,6 +109,9 @@ export function paymentsWiring(
   const receipts = new PostgresReceipts(database);
   const receiptNumbers = new PostgresReceiptNumbers(database);
 
+  const bankDetails = new PostgresBankDetails(database);
+  const bankDetailsQueries = new PostgresBankDetailsQueries(database);
+
   const module = new Module({
     name: 'Payments',
     commands: [
@@ -110,6 +122,10 @@ export function paymentsWiring(
       {
         event: SetPayoutScheduleCommandEvent,
         handlers: [new SetPayoutScheduleCommandHandler(accounts, hosts)],
+      },
+      {
+        event: SetBankDetailsCommandEvent,
+        handlers: [new SetBankDetailsCommandHandler(bankDetails, hosts, clock)],
       },
       {
         event: ApplyProviderEventEventCommandEvent,
@@ -188,6 +204,8 @@ export function paymentsWiring(
     queries: [
       new GetPayoutAccountQueryHandler(accountQueries, hosts),
       new GetPayoutScheduleQueryHandler(accountQueries, hosts),
+      new GetBankDetailsQueryHandler(bankDetailsQueries, hosts),
+      new GetPaymentInstructionsQueryHandler(bankDetailsQueries, clock),
       new GetMyPayoutsQueryHandler(payoutQueries, hosts),
       new GetMyStatementQueryHandler(new PostgresStatementQueries(database), hosts),
       new GetMyEarningsQueryHandler(new PostgresEarningsQueries(database), hosts),

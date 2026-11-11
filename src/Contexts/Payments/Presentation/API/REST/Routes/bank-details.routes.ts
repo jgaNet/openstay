@@ -1,0 +1,41 @@
+import { FastifyInstance } from 'fastify';
+
+import { Module } from '@Architecture/Application';
+
+import { FastifyBankDetailsController } from '@Contexts/Payments/Presentation/API/REST/Controllers/FastifyBankDetailsController';
+import {
+  GetBankDetailsResSchema,
+  GetPaymentInstructionsResSchema,
+  SetBankDetailsBodySchema,
+  SetBankDetailsResSchema,
+} from '@Contexts/Payments/Presentation/API/REST/Routes/bank-details.routes.schema';
+
+/**
+ * Mounted at the root, with full paths (ADR 16): a host sets and reads the bank details they are paid on directly, and the traveller of
+ * a booking whose payment is due reads where to transfer it (ADR 72).
+ */
+export const bankDetailsRoutes = function (
+  fastify: FastifyInstance,
+  { paymentsModule }: { paymentsModule: Module },
+  done: () => void,
+) {
+  const controller = new FastifyBankDetailsController({ module: paymentsModule });
+
+  fastify.put(
+    '/hosts/me/bank-details',
+    { schema: { tags: ['payments'], body: SetBankDetailsBodySchema, response: SetBankDetailsResSchema } },
+    controller.set.bind(controller),
+  );
+  fastify.get(
+    '/hosts/me/bank-details',
+    { schema: { tags: ['payments'], response: GetBankDetailsResSchema } },
+    controller.read.bind(controller),
+  );
+  fastify.get(
+    '/bookings/:id/payment-instructions',
+    { schema: { tags: ['payments'], response: GetPaymentInstructionsResSchema } },
+    controller.instructions.bind(controller),
+  );
+
+  done();
+};

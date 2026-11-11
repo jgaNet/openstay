@@ -2,10 +2,10 @@ import { Exception } from '@Architecture/Domain';
 
 /** The refusals of the PayoutAccount aggregate: one class per rule, so that a client can act on each differently. */
 
-/** Only a host has a payout account. */
+/** Only a host has a payout account or bank details. */
 export class NotAHost extends Exception {
   constructor() {
-    super({ service: 'Payments', type: 'NotAHost', message: 'Only a host has a payout account' });
+    super({ service: 'Payments', type: 'NotAHost', message: 'Only a host has a payout account or bank details' });
   }
 }
 
