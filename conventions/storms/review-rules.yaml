@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: review-rules
 intent: The review rules are public, a review that breaks one is refused naming it, and a published review can be reported.
-done: false
+done: true
 hotSpots:
 - question: Shared with 53?
   decision: 'No: the patterns are Reviews'' own value object; Messaging''s are its own (one rule each, not a shared helper).'
