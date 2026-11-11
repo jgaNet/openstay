@@ -7,11 +7,13 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
  * side by the id the report named it with.
  */
 const ADMIN = 'upholding-listings-admin@example.com';
+/** A second administrator, made by the test itself through Accounts' sign-up, so its sign-up answers a fresh id. */
+const ADMIN_MADE_HERE = 'upholding-listings-accounts-admin@example.com';
 
 let app: FastifyApplication;
 let api: string;
 beforeAll(async () => {
-  app = await createApplication({ adminEmails: ADMIN });
+  app = await createApplication({ adminEmails: `${ADMIN},${ADMIN_MADE_HERE}` });
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
 });
@@ -126,7 +128,7 @@ describe('an administrator reinstates a listing moderation suspended', () => {
   it('answers 403 to anyone but an administrator, and refuses a note outside 1 to 500 characters by name', async () => {
     const host = await account('ul-host-2@example.com', ['host']);
     const traveller = await account('ul-traveller-2@example.com', ['traveller']);
-    const admin = await account('ul-admin-2@example.com', ['traveller']);
+    const admin = await account(ADMIN, ['traveller']);
     const listingId = await publishedListing(host);
     const made = await request('POST', `/listings/${listingId}/report`, { reason: 'scam' }, traveller.token);
     const { id: reportId } = (await made.json()) as { id: string };
@@ -149,7 +151,7 @@ describe('an administrator reinstates a listing moderation suspended', () => {
   it('publishes the listing again, as before, and refuses a second reinstatement', async () => {
     const host = await account('ul-host-3@example.com', ['host']);
     const traveller = await account('ul-traveller-3@example.com', ['traveller']);
-    const admin = await account('ul-admin-3@example.com', ['traveller']);
+    const admin = await account(ADMIN, ['traveller']);
     const listingId = await publishedListing(host);
     const made = await request('POST', `/listings/${listingId}/report`, { reason: 'scam' }, traveller.token);
     const { id: reportId } = (await made.json()) as { id: string };
@@ -176,7 +178,7 @@ describe('suspendedBy', () => {
   it('reads host for a listing its host suspended, and moderation once an upheld report suspends it over that', async () => {
     const host = await account('ul-host-4@example.com', ['host']);
     const traveller = await account('ul-traveller-4@example.com', ['traveller']);
-    const admin = await account('ul-admin-4@example.com', ['traveller']);
+    const admin = await account(ADMIN, ['traveller']);
     const listingId = await publishedListing(host);
     expect((await read(listingId)).body.suspendedBy).toBeNull();
 
@@ -192,5 +194,37 @@ describe('suspendedBy', () => {
     expect(await read(listingId, host.token)).toMatchObject({
       body: { status: 'suspended', suspendedBy: 'moderation' },
     });
+  });
+});
+
+describe('Accounts → Listings: an administrator is an account Accounts made, and Listings finds it by that id', () => {
+  it('reinstates for the administrator Accounts made, and refuses a host who is not one', async () => {
+    const signedUp = await request('POST', '/accounts', {
+      email: ADMIN_MADE_HERE,
+      password: 'a-long-password',
+      roles: ['traveller'],
+    });
+    await settled(((await signedUp.json()) as { operationId: string }).operationId);
+    const login = await request('POST', '/accounts/login', { email: ADMIN_MADE_HERE, password: 'a-long-password' });
+    const adminToken = ((await login.json()) as { token: string }).token;
+    const administrator = (await (await request('GET', '/accounts/me', undefined, adminToken)).json()) as {
+      id: string;
+    };
+    expect(administrator.id).toEqual(expect.any(String));
+
+    const host = await account('ul-host-5@example.com', ['host']);
+    const traveller = await account('ul-traveller-5@example.com', ['traveller']);
+    const listingId = await publishedListing(host);
+    const made = await request('POST', `/listings/${listingId}/report`, { reason: 'scam' }, traveller.token);
+    const { id: reportId } = (await made.json()) as { id: string };
+    await request('POST', `/admin/reports/${reportId}/uphold`, { note: 'Upheld' }, adminToken);
+    await eventually(async () => (await read(listingId, host.token)).body.status === 'suspended');
+
+    expect(
+      (await request('POST', `/admin/listings/${listingId}/reinstate`, { note: 'Checked' }, host.token)).status,
+    ).toBe(403);
+    const reinstated = await request('POST', `/admin/listings/${listingId}/reinstate`, { note: 'Checked' }, adminToken);
+    expect(reinstated.status).toBe(200);
+    expect(await reinstated.json()).toEqual({ id: listingId, status: 'published' });
   });
 });
