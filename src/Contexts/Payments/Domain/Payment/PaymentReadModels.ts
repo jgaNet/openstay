@@ -66,6 +66,16 @@ export interface BookingRefundsView {
 }
 
 /**
+ * The refund a claim decided for the traveller owes or has been paid, as the claim shows it: the amount refunded for it, in cents,
+ * and where it is (request 72, ADR 75). A claim with no refund has none: the view is then absent, not zero.
+ */
+export interface ClaimRefundView {
+  claimId: string;
+  amount: number;
+  status: RefundStatus;
+}
+
+/**
  * What paying answers: the provider's payment id and the page the traveller pays on, as the provider gave them. `actionUrl` is
  * present only while the payment requires the traveller's action, and it is the page to act on then (ADR 33).
  */
