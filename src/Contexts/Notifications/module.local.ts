@@ -1,11 +1,13 @@
 import { Module } from '@Architecture/Application';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 import {
+  BookingCancelledIntegrationEvent,
   BookingConfirmedIntegrationEvent,
   BookingRequestedIntegrationEvent,
 } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
 import { MessageSentIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/MessagingIntegrationEvents';
 
+import { BookingCancelledIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingCancelledIntegrationEventHandler';
 import { BookingConfirmedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingConfirmedIntegrationEventHandler';
 import { BookingRequestedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingRequestedIntegrationEventHandler';
 import { MessageSentIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/MessageSentIntegrationEventHandler';
@@ -20,7 +22,8 @@ import { PostgresNotices } from '@Contexts/Notifications/Infrastructure/Postgres
  * The Notifications context, wired to the database and to the outside notification service at `notifyUrl`. It is only wired
  * when there is a service: without one nothing is owed, nothing is stored and nothing is sent. Every new booking and every
  * new request owes its host one notice, from the facts Booking publishes; every new message owes the other side of its
- * conversation one notice per `messageNoticeWindowSeconds`, from the fact Messaging publishes. `delivery` offers the owed
+ * conversation one notice per `messageNoticeWindowSeconds`, from the fact Messaging publishes; a stay the platform cancelled owes
+ * its traveller one notice, from the fact Booking publishes. `delivery` offers the owed
  * notices to the service until it accepts them, and the composition root runs it on a timer
  * (docs/adr/0012-a-booking-owes-its-host-one-notice-sent-until-accepted.md, docs/adr/0057-a-sent-message-is-announced-to-notifications-which-owes-the-notices.md).
  */
@@ -40,6 +43,10 @@ export function notificationsWiring(database: PostgresDatabase, notifyUrl: strin
       {
         event: BookingRequestedIntegrationEvent,
         handlers: [new BookingRequestedIntegrationEventHandler(owing)],
+      },
+      {
+        event: BookingCancelledIntegrationEvent,
+        handlers: [new BookingCancelledIntegrationEventHandler(owing)],
       },
       {
         event: MessageSentIntegrationEvent,

@@ -6,12 +6,15 @@ import { Notice } from '@Contexts/Notifications/Domain/Notice/Notice';
 import { INoticeRepository } from '@Contexts/Notifications/Domain/Notice/Ports/INoticeRepository';
 
 /**
- * One row a notice. A booking notice has `host_id` and `booking_id` (unique: a booking owes its host one notice, whatever the
- * rule above it says, so storage refuses a second one as well); a message notice has `account_id` and `conversation_id`
- * (not unique: an account is told of a conversation once per window, not once ever). The columns a kind does not have are null.
+ * One row a notice. A booking notice has `host_id` and `booking_id`; a cancellation notice has `account_id` (the traveller)
+ * and `booking_id`; a message notice has `account_id` and `conversation_id`. The columns a kind does not have are null.
  *
- * The ALTERs widen a table an earlier run made with the booking columns required, so that it takes message notices too:
- * a table is not recreated, so its rows are kept.
+ * A booking owes one notice per kind (a confirmed stay's host notice and its cancellation's traveller notice are two notices
+ * about one booking), so `(kind, booking_id)` is unique and storage refuses a second of the same kind. A message notice has
+ * no booking, so it is not constrained here: an account is told of a conversation once per window, not once ever.
+ *
+ * The ALTERs widen a table an earlier run made with the booking columns required, and made `booking_id` unique on its own,
+ * so that it takes the other kinds too: a table is not recreated, so its rows are kept.
  */
 export const NOTICES_SCHEMA = `
   CREATE TABLE IF NOT EXISTS notices (
@@ -19,7 +22,7 @@ export const NOTICES_SCHEMA = `
     id TEXT NOT NULL UNIQUE,
     kind TEXT NOT NULL,
     host_id TEXT,
-    booking_id TEXT UNIQUE,
+    booking_id TEXT,
     account_id TEXT,
     conversation_id TEXT,
     accepted_at TEXT,
@@ -29,6 +32,8 @@ export const NOTICES_SCHEMA = `
   ALTER TABLE notices ADD COLUMN IF NOT EXISTS conversation_id TEXT;
   ALTER TABLE notices ALTER COLUMN host_id DROP NOT NULL;
   ALTER TABLE notices ALTER COLUMN booking_id DROP NOT NULL;
+  ALTER TABLE notices DROP CONSTRAINT IF EXISTS notices_booking_id_key;
+  CREATE UNIQUE INDEX IF NOT EXISTS notices_kind_booking_id ON notices (kind, booking_id);
 `;
 
 type NoticeRow = {
@@ -61,8 +66,11 @@ export class PostgresNotices implements INoticeRepository {
     return rows.map(row => Notice.fromSnapshot(toSnapshot(row)));
   }
 
-  async existsForBooking(bookingId: string): Promise<boolean> {
-    return (await this.database.get('SELECT 1 FROM notices WHERE booking_id = ?', bookingId)) !== undefined;
+  async existsForBooking(bookingId: string, kind: NoticeKind): Promise<boolean> {
+    return (
+      (await this.database.get('SELECT 1 FROM notices WHERE booking_id = ? AND kind = ?', bookingId, kind)) !==
+      undefined
+    );
   }
 
   async save(notice: Notice): Promise<IResult<undefined>> {
@@ -102,10 +110,13 @@ export class PostgresNotices implements INoticeRepository {
   }
 }
 
-/** The columns a body is kept in: the booking's pair for a booking notice, the account's pair for a message notice. */
+/** The columns a body is kept in: the host and booking of a stay, the account and booking of a cancellation, the account and conversation of a message. */
 function columnsOf(body: NoticeBody) {
   if (body.kind === 'message') {
     return { hostId: null, bookingId: null, accountId: body.accountId, conversationId: body.conversationId };
+  }
+  if (body.kind === 'booking-cancelled') {
+    return { hostId: null, bookingId: body.bookingId, accountId: body.accountId, conversationId: null };
   }
   return { hostId: body.hostId, bookingId: body.bookingId, accountId: null, conversationId: null };
 }
@@ -115,7 +126,9 @@ function toSnapshot(row: NoticeRow): NoticeSnapshot {
   const body: NoticeBody =
     row.kind === 'message'
       ? { kind: 'message', accountId: row.account_id!, conversationId: row.conversation_id! }
-      : { kind: row.kind, hostId: row.host_id!, bookingId: row.booking_id! };
+      : row.kind === 'booking-cancelled'
+        ? { kind: 'booking-cancelled', accountId: row.account_id!, bookingId: row.booking_id! }
+        : { kind: row.kind, hostId: row.host_id!, bookingId: row.booking_id! };
   return {
     id: row.id,
     ...body,
