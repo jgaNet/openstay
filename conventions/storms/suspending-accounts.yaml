@@ -3,7 +3,7 @@ schemaVersion: 1
 feature: suspending-accounts
 intent: 'An administrator suspends an account: it no longer signs in, its listings leave search, its stays to come as a host
   are cancelled by the platform and refunded.'
-done: false
+done: true
 hotSpots:
 - question: Who suspends?
   decision: Accounts decides, as it decides who signs in (V4); AccountSuspended and AccountReinstated are integration events.
