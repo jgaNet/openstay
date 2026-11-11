@@ -105,39 +105,43 @@ export class ModerationCase extends AggregateRoot {
   /** Dismisses the report asked for, and every other open report of its subject, with the same note (ADR 66). */
   dismiss(input: CloseReportInput): IResult<string[]> {
     const closed = this.#close(input, 'DISMISSED');
-    if (closed.isFailure()) return closed;
+    if (closed.isFailure()) return Result.fail(closed.error);
     this.record(
       ReportDismissedEvent.set({
-        reportIds: closed.data,
+        reportIds: closed.data.reportIds,
         kind: this.#subject.kind,
         subjectId: this.#subject.subjectId,
         closedBy: input.by,
+        note: closed.data.note,
+        at: input.at.toISOString(),
       }),
     );
-    return closed;
+    return Result.ok(closed.data.reportIds);
   }
 
   /** Upholds the report asked for, and every other open report of its subject, with the same note (ADR 66). */
   uphold(input: CloseReportInput): IResult<string[]> {
     const closed = this.#close(input, 'UPHELD');
-    if (closed.isFailure()) return closed;
+    if (closed.isFailure()) return Result.fail(closed.error);
     this.record(
       ReportUpheldEvent.set({
         reportId: input.reportId,
-        reportIds: closed.data,
+        reportIds: closed.data.reportIds,
         kind: this.#subject.kind,
         subjectId: this.#subject.subjectId,
         closedBy: input.by,
+        note: closed.data.note,
+        at: input.at.toISOString(),
       }),
     );
-    return closed;
+    return Result.ok(closed.data.reportIds);
   }
 
   /**
    * Closes the report asked for and every other open report of the subject, the same way and with the same note. A report already
-   * closed is refused: it is closed once. Returns the ids of the reports closed.
+   * closed is refused: it is closed once. Returns the ids of the reports closed and the note they were closed with.
    */
-  #close(input: CloseReportInput, decision: ReportDecision): IResult<string[]> {
+  #close(input: CloseReportInput, decision: ReportDecision): IResult<{ reportIds: string[]; note: string }> {
     const target = this.#reports.find(each => each.id === input.reportId);
     if (!target) return Result.fail(new NotFoundException('Moderation', 'Report not found'));
     const note = checkClosingNote(input.note);
@@ -151,7 +155,7 @@ export class ModerationCase extends AggregateRoot {
       closed.push(each.id);
       return { ...each, status: decision, note: note.data, closedBy: input.by, closedAt: at };
     });
-    return Result.ok(closed);
+    return Result.ok({ reportIds: closed, note: note.data });
   }
 
   toSnapshot(): ModerationCaseSnapshot {
