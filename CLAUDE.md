@@ -54,6 +54,7 @@ decision says is owed and what was actually moved are two values, and they stay 
 
 ## What null means
 
-A field a request says is `null` in one case is `null` in that case only: in every other state the thing reaches,
-later ones included, it keeps the value the requests give it. A state a later request adds does not make an earlier
-value disappear.
+A field a request says is `null` in one case is `null` in that case only. When a later request adds a state the
+thing can be in, its fields keep in that state the values the requests give them, unless the request that adds the
+state says otherwise. Code that answers `null` for a state no request makes `null` is wrong: change it, with its
+tests, as soon as that state appears. Before a field answers `null`, find the request that says so.
