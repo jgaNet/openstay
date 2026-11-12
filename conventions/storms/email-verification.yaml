@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: email-verification
 intent: An account verifies its email with a code sent through the notice service, and may change its email.
-done: false
+done: true
 hotSpots:
 - question: The code?
   decision: Accounts' aggregate makes, keeps and spends it; Notifications sends it, on Accounts' EmailVerificationRequested,
