@@ -3,7 +3,7 @@ schemaVersion: 1
 feature: registration-numbers
 intent: An administrator says which cities require a registration number and its format; a listing there is published only
   with one that matches.
-done: false
+done: true
 hotSpots:
 - question: Where are the city rules?
   decision: In a new context, Regulations (V7), the brief's versioned catalogue of rules; Accounts says who the administrators
