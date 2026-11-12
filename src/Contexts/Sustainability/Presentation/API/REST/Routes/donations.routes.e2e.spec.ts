@@ -85,8 +85,8 @@ async function act(base: string, method: string, path: string, body: unknown, to
 
 type Person = { token: string };
 
-async function account(email: string): Promise<Person> {
-  const accepted = await request(api, 'POST', '/accounts', { email, password: 'a-long-password', roles: ['traveller'] });
+async function account(email: string, roles: string[] = ['traveller']): Promise<Person> {
+  const accepted = await request(api, 'POST', '/accounts', { email, password: 'a-long-password', roles });
   const { operationId } = (await accepted.json()) as { operationId: string };
   await settle(operationId);
   const login = await request(api, 'POST', '/accounts/login', { email, password: 'a-long-password' });
@@ -246,5 +246,67 @@ describe('Donations (request 80)', () => {
     expect(mine.map(d => d.id)).toEqual([second.result.id, first.result.id]);
     const theirs = (await (await request(api, 'GET', '/donations/mine', undefined, other.token)).json()) as DonationBody[];
     expect(theirs).toEqual([]);
+  });
+});
+
+function day(days: number): string {
+  return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** A command answered 202 whose operation succeeds: its result's id, the id the thing was made with, or '' when it made none. */
+async function commandAccepted(method: string, path: string, body: unknown, token: string): Promise<string> {
+  const accepted = await request(api, method, path, body, token);
+  expect(accepted.status).toBe(202);
+  const { operationId } = (await accepted.json()) as { operationId: string };
+  for (let attempt = 0; attempt < 200; attempt++) {
+    const record = (await (await request(api, 'GET', `/operations/${operationId}`, undefined, token)).json()) as {
+      status: string;
+      result?: { id: string };
+      error?: string;
+    };
+    if (record.status && record.status !== 'PENDING' && record.status !== 'SENT') {
+      if (record.status !== 'SUCCESS') throw new Error(`${path} ended ${record.status} ${record.error ?? ''}`);
+      return record.result ? record.result.id : '';
+    }
+    await new Promise(resolve => setTimeout(resolve, 5));
+  }
+  throw new Error('The operation never ended');
+}
+
+describe('Booking → Sustainability', () => {
+  it('a donation is given beside the donor\'s own booking, and a booking that is not theirs is refused', async () => {
+    const host = await account('booking-host@example.com', ['host']);
+    const traveller = await account('booking-traveller@example.com', ['traveller']);
+    const stranger = await account('booking-stranger@example.com', ['traveller']);
+
+    const listingId = await commandAccepted(
+      'POST',
+      '/listings',
+      { title: 'A place', city: 'Lisbon', capacity: 2, nightlyPrice: 10000, cleaningFee: 0, cancellationPolicy: 'flexible' },
+      host.token,
+    );
+    await commandAccepted('POST', `/listings/${listingId}/publish`, undefined, host.token);
+    const quoteId = await commandAccepted(
+      'POST',
+      '/quotes',
+      { listingId, checkIn: day(1), checkOut: day(3), guests: 2 },
+      traveller.token,
+    );
+    const bookingId = await commandAccepted('POST', '/bookings', { quoteId }, traveller.token);
+
+    const given = await act(api, 'POST', '/donations', { amount: 500, bookingId }, traveller.token);
+    expect(given.ok).toBe(true);
+    if (!given.ok) return;
+    const donation = await read(given.result.id, traveller.token);
+    expect(donation).toMatchObject({ bookingId, amount: 500, status: 'pending' });
+
+    expect(await act(api, 'POST', '/donations', { amount: 500, bookingId }, stranger.token)).toEqual({
+      ok: false,
+      error: 'DonationBookingNotYours',
+    });
+    expect(await act(api, 'POST', '/donations', { amount: 500, bookingId: 'no-such-booking' }, traveller.token)).toEqual({
+      ok: false,
+      error: 'DonationBookingNotYours',
+    });
   });
 });
