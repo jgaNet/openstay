@@ -68,6 +68,8 @@ import { PricingStayPrices } from '@Contexts/Booking/Infrastructure/PricingStayP
 import { PostgresPromotionCodeUses } from '@Contexts/Pricing/Infrastructure/PostgresPromotionCodeUses';
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
 import { accountRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/accounts.routes';
+import { IEmailVerificationCodes } from '@Contexts/Accounts/Application/Ports/IEmailVerificationCodes';
+import { RandomEmailVerificationCodes } from '@Contexts/Accounts/Infrastructure/RandomEmailVerificationCodes';
 import { organisationRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/organisations.routes';
 import { BookingsOfTravellers } from '@Contexts/Accounts/Infrastructure/BookingsOfTravellers';
 import { FavouritesOfTravellers } from '@Contexts/Accounts/Infrastructure/FavouritesOfTravellers';
@@ -122,6 +124,8 @@ const NOTICE_DELIVERY_MS = 1_000;
  * (docs/adr/0034-an-unpaid-booking-lapses-and-a-late-payment-is-refunded.md). The work nobody asks for runs every `JOBS_INTERVAL_SECONDS` (60 when not set).
  * ADMIN_EMAILS names the administrators, a comma-separated list of emails; Accounts decides who they are, and Payments reconciles
  * the provider's transactions with the ledger for them alone (docs/adr/0041).
+ * A code to verify an email stays valid for `EMAIL_CODE_TTL_SECONDS` (900 when not set), and Accounts makes the code from the
+ * randomness the root gives: six digits, kept by the account until it is spent (request 76).
  * A new context is wired here as those are: its module after the others, its routes as full paths from the root, as
  * Booking's and Listings' are (docs/adr/0016-listings-mounts-its-routes-from-the-root.md).
  */
@@ -146,6 +150,8 @@ export async function createApplication({
   adminEmails = process.env.ADMIN_EMAILS || '',
   clockOffsetDays = Number(process.env.CLOCK_OFFSET_DAYS || 0),
   transferConfirmDays = Number(process.env.TRANSFER_CONFIRM_DAYS || 7),
+  emailCodeTtlSeconds = Number(process.env.EMAIL_CODE_TTL_SECONDS || 900),
+  emailVerificationCodes = new RandomEmailVerificationCodes(),
 }: {
   logger?: Logger;
   apiPrefix?: string;
@@ -165,6 +171,8 @@ export async function createApplication({
   adminEmails?: string;
   clockOffsetDays?: number;
   transferConfirmDays?: number;
+  emailCodeTtlSeconds?: number;
+  emailVerificationCodes?: IEmailVerificationCodes;
 } = {}): Promise<FastifyApplication> {
   // The state is kept in the PostgreSQL database `databaseUrl` names; without one, the application gets a database of its own
   // on the test server (the tests give none). Every adapter is constructed before the database is migrated (ADR 44).
@@ -176,6 +184,10 @@ export async function createApplication({
   // A proof of transfer nobody answered reads unconfirmed TRANSFER_CONFIRM_DAYS days after it was sent, 7 when not set (feature 73).
   if (!Number.isInteger(transferConfirmDays) || transferConfirmDays < 0) {
     throw new Error('TRANSFER_CONFIRM_DAYS is a whole number of days, 0 or more');
+  }
+  // A code to verify an email is valid EMAIL_CODE_TTL_SECONDS seconds, a whole number, 1 or more (request 76).
+  if (!Number.isInteger(emailCodeTtlSeconds) || emailCodeTtlSeconds < 1) {
+    throw new Error('EMAIL_CODE_TTL_SECONDS is a whole number of seconds, 1 or more');
   }
   // Accounts asks Listings which listings an organisation holds, over Listings' read model; Listings asks Accounts whether
   // the caller owns an organisation, over Accounts' read model. Each read model is stateless over the one database (ADR 26).
@@ -193,6 +205,9 @@ export async function createApplication({
     // Closing an account is refused while a stay is to come, which Booking's read model answers (ADR 52).
     new StaysOfAccounts(new PostgresBookingQueries(database, clock)),
     adminEmails,
+    clock,
+    emailCodeTtlSeconds,
+    emailVerificationCodes,
   );
   // Listings shows the discounts and the extra guest fee of a listing from Pricing's read model, which is stateless over the one database (ADR 45).
   const collaborators = new AccountsCollaborators(accounts.organisationQueries);

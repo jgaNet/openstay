@@ -15,6 +15,7 @@ export class ReinstateAccountCommandHandler extends CommandHandler<ReinstateAcco
   constructor(
     private readonly accounts: IAccounts,
     private readonly queries: IAccountQueries,
+    private readonly clock: () => Date,
   ) {
     super();
   }
@@ -35,7 +36,7 @@ export class ReinstateAccountCommandHandler extends CommandHandler<ReinstateAcco
     const account = await this.accounts.findById(payload.accountId);
     if (!account) return Result.fail(new NotFoundException('Accounts', 'Account not found'));
 
-    const reinstated = account.reinstate({ by: by.data.value, note: payload.note });
+    const reinstated = account.reinstate({ by: by.data.value, note: payload.note, at: this.clock() });
     if (reinstated.isFailure()) return reinstated;
 
     const saved = await this.accounts.save(account);

@@ -16,6 +16,7 @@ export class SuspendAccountCommandHandler extends CommandHandler<SuspendAccountC
   constructor(
     private readonly accounts: IAccounts,
     private readonly queries: IAccountQueries,
+    private readonly clock: () => Date,
   ) {
     super();
   }
@@ -36,7 +37,7 @@ export class SuspendAccountCommandHandler extends CommandHandler<SuspendAccountC
     const account = await this.accounts.findById(payload.accountId);
     if (!account) return Result.fail(new NotFoundException('Accounts', 'Account not found'));
 
-    const suspended = account.suspend({ by: by.data.value, reason: payload.reason });
+    const suspended = account.suspend({ by: by.data.value, reason: payload.reason, at: this.clock() });
     if (suspended.isFailure()) return suspended;
 
     const saved = await this.accounts.save(account);

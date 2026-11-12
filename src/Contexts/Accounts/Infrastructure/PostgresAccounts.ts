@@ -21,9 +21,15 @@ export const ACCOUNTS_SCHEMA = `
   ALTER TABLE accounts ALTER COLUMN password_hash DROP NOT NULL;
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS suspended INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS session_epoch INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS email_verified INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS email_code_id TEXT;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS email_code TEXT;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS email_code_expires_at TEXT;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS email_code_wrong INTEGER NOT NULL DEFAULT 0;
 `;
 
-const COLUMNS = 'id, email, password_hash, roles, suspended, session_epoch, version';
+const COLUMNS =
+  'id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, version';
 
 type Row = {
   id: string;
@@ -32,6 +38,11 @@ type Row = {
   roles: string;
   suspended: number;
   session_epoch: number;
+  email_verified: number;
+  email_code_id: string | null;
+  email_code: string | null;
+  email_code_expires_at: string | null;
+  email_code_wrong: number;
   version: number;
 };
 
@@ -59,25 +70,29 @@ export class PostgresAccounts implements IAccounts {
 
     if (account.version === 0) {
       await this.database.run(
-        'INSERT INTO accounts (id, email, password_hash, roles, suspended, session_epoch, version) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        `INSERT INTO accounts (id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         snapshot.id,
         snapshot.email,
         snapshot.passwordHash,
         JSON.stringify(snapshot.roles),
         flag(snapshot.suspended),
         snapshot.sessionEpoch,
+        flag(snapshot.emailVerified),
+        ...codeColumns(snapshot.emailCode),
         1,
       );
       return Result.ok();
     }
 
     const changes = await this.database.run(
-      'UPDATE accounts SET email = ?, password_hash = ?, roles = ?, suspended = ?, session_epoch = ?, version = ? WHERE id = ? AND version = ?',
+      'UPDATE accounts SET email = ?, password_hash = ?, roles = ?, suspended = ?, session_epoch = ?, email_verified = ?, email_code_id = ?, email_code = ?, email_code_expires_at = ?, email_code_wrong = ?, version = ? WHERE id = ? AND version = ?',
       snapshot.email,
       snapshot.passwordHash,
       JSON.stringify(snapshot.roles),
       flag(snapshot.suspended),
       snapshot.sessionEpoch,
+      flag(snapshot.emailVerified),
+      ...codeColumns(snapshot.emailCode),
       account.version + 1,
       snapshot.id,
       account.version,
@@ -96,6 +111,11 @@ function flag(value: boolean): number {
   return value ? 1 : 0;
 }
 
+/** The code's columns, in the order the statements name them: all null when no code is kept. */
+function codeColumns(code: AccountSnapshot['emailCode']): [string | null, string | null, string | null, number] {
+  return code ? [code.id, code.code, code.expiresAt, code.wrongCodes] : [null, null, null, 0];
+}
+
 function toSnapshot(row: Row): AccountSnapshot {
   return {
     id: row.id,
@@ -104,6 +124,16 @@ function toSnapshot(row: Row): AccountSnapshot {
     roles: JSON.parse(row.roles),
     suspended: row.suspended === 1,
     sessionEpoch: row.session_epoch,
+    emailVerified: row.email_verified === 1,
+    emailCode:
+      row.email_code === null
+        ? null
+        : {
+            id: row.email_code_id as string,
+            code: row.email_code,
+            expiresAt: row.email_code_expires_at as string,
+            wrongCodes: row.email_code_wrong,
+          },
     version: row.version,
   };
 }

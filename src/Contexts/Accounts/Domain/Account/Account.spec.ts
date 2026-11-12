@@ -7,6 +7,8 @@ import { AccountReinstatedEvent, AccountSuspendedEvent } from './AccountSuspensi
 import { AccountRole, AccountRoles } from './AccountRoles';
 import { Password } from './Password';
 
+const NOW = new Date('2026-11-12T10:00:00.000Z');
+
 describe('Password', () => {
   it('needs at least 8 characters', () => {
     expect(Password.create('1234567').isFailure()).toBe(true);
@@ -48,6 +50,8 @@ describe('Account', () => {
       roles: ['traveller'],
       suspended: false,
       sessionEpoch: 0,
+      emailVerified: false,
+      emailCode: null,
       version: 3,
     };
 
@@ -93,6 +97,8 @@ describe('Account', () => {
       roles: ['host'],
       suspended: false,
       sessionEpoch: 0,
+      emailVerified: false,
+      emailCode: null,
       version: 2,
     });
 
@@ -106,6 +112,8 @@ describe('Account', () => {
         roles: ['host'],
         suspended: false,
         sessionEpoch: 0,
+        emailVerified: false,
+        emailCode: null,
         version: 2,
       }),
     ).toThrow('half closed');
@@ -121,13 +129,15 @@ describe('Account suspension (request 66)', () => {
       roles: ['host'],
       suspended: false,
       sessionEpoch: 0,
+      emailVerified: false,
+      emailCode: null,
       version: 1,
     });
 
   it('suspends an active account, moves its session epoch on, and records AccountSuspended', () => {
     const account = active();
 
-    expect(account.suspend({ by: 'admin-1', reason: 'cheats travellers' }).isSuccess()).toBe(true);
+    expect(account.suspend({ by: 'admin-1', reason: 'cheats travellers', at: NOW }).isSuccess()).toBe(true);
     expect(account.isSuspended).toBe(true);
     expect(account.sessionEpoch).toBe(1);
     expect(account.pullDomainEvents()).toEqual([expect.any(AccountSuspendedEvent)]);
@@ -136,24 +146,24 @@ describe('Account suspension (request 66)', () => {
   it('refuses an administrator suspending their own account, a second suspension, and a reason out of range', () => {
     const account = active();
 
-    expect(account.suspend({ by: 'a-1', reason: 'me' }).isFailure()).toBe(true);
-    expect(account.suspend({ by: 'admin-1', reason: '' }).isFailure()).toBe(true);
-    expect(account.suspend({ by: 'admin-1', reason: 'x'.repeat(501) }).isFailure()).toBe(true);
+    expect(account.suspend({ by: 'a-1', reason: 'me', at: NOW }).isFailure()).toBe(true);
+    expect(account.suspend({ by: 'admin-1', reason: '', at: NOW }).isFailure()).toBe(true);
+    expect(account.suspend({ by: 'admin-1', reason: 'x'.repeat(501), at: NOW }).isFailure()).toBe(true);
     expect(account.isSuspended).toBe(false);
     expect(account.pullDomainEvents()).toEqual([]);
 
-    expect(account.suspend({ by: 'admin-1', reason: 'cheats' }).isSuccess()).toBe(true);
-    expect(account.suspend({ by: 'admin-1', reason: 'again' }).isFailure()).toBe(true);
+    expect(account.suspend({ by: 'admin-1', reason: 'cheats', at: NOW }).isSuccess()).toBe(true);
+    expect(account.suspend({ by: 'admin-1', reason: 'again', at: NOW }).isFailure()).toBe(true);
   });
 
   it('reinstates a suspended account and moves its session epoch on again; refuses one not suspended', () => {
     const account = active();
-    expect(account.reinstate({ by: 'admin-1', note: 'ok' }).isFailure()).toBe(true);
+    expect(account.reinstate({ by: 'admin-1', note: 'ok', at: NOW }).isFailure()).toBe(true);
 
-    account.suspend({ by: 'admin-1', reason: 'cheats' });
+    account.suspend({ by: 'admin-1', reason: 'cheats', at: NOW });
     account.pullDomainEvents();
-    expect(account.reinstate({ by: 'admin-1', note: '' }).isFailure()).toBe(true);
-    expect(account.reinstate({ by: 'admin-1', note: 'appealed' }).isSuccess()).toBe(true);
+    expect(account.reinstate({ by: 'admin-1', note: '', at: NOW }).isFailure()).toBe(true);
+    expect(account.reinstate({ by: 'admin-1', note: 'appealed', at: NOW }).isSuccess()).toBe(true);
 
     expect(account.isSuspended).toBe(false);
     expect(account.sessionEpoch).toBe(2);
@@ -187,11 +197,13 @@ describe('Account suspension (request 66)', () => {
       roles: ['host'],
       suspended: false,
       sessionEpoch: 0,
+      emailVerified: false,
+      emailCode: null,
       version: 2,
     });
 
-    expect(closed.suspend({ by: 'admin-1', reason: 'cheats' }).isFailure()).toBe(true);
-    expect(closed.reinstate({ by: 'admin-1', note: 'ok' }).isFailure()).toBe(true);
+    expect(closed.suspend({ by: 'admin-1', reason: 'cheats', at: NOW }).isFailure()).toBe(true);
+    expect(closed.reinstate({ by: 'admin-1', note: 'ok', at: NOW }).isFailure()).toBe(true);
   });
 
   it('rebuilds a suspended account from storage, and refuses a suspended closed one as corrupted', () => {
@@ -202,6 +214,8 @@ describe('Account suspension (request 66)', () => {
       roles: ['host'],
       suspended: true,
       sessionEpoch: 1,
+      emailVerified: false,
+      emailCode: null,
       version: 2,
     });
     expect(account.toSnapshot()).toMatchObject({ suspended: true, sessionEpoch: 1 });
@@ -214,6 +228,8 @@ describe('Account suspension (request 66)', () => {
         roles: ['host'],
         suspended: true,
         sessionEpoch: 1,
+        emailVerified: false,
+        emailCode: null,
         version: 2,
       }),
     ).toThrow('closed and suspended');

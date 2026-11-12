@@ -15,6 +15,7 @@ export class CloseAccountCommandHandler extends CommandHandler<CloseAccountComma
   constructor(
     private readonly accounts: IAccounts,
     private readonly staysToCome: IStaysToCome,
+    private readonly clock: () => Date,
   ) {
     super();
   }
@@ -26,7 +27,7 @@ export class CloseAccountCommandHandler extends CommandHandler<CloseAccountComma
     const account = await this.accounts.findById(by.data.value);
     if (!account) return Result.fail(new NotFoundException('Accounts', 'Account not found'));
 
-    const now = new Date();
+    const now = this.clock();
     const closed = account.close({ staysToCome: await this.staysToCome.hasStayToCome(by.data.value, now) });
     if (closed.isFailure()) return closed;
 
