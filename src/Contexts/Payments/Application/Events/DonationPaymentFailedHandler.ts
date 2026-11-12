@@ -1,6 +1,6 @@
 import { EventHandler, ExecutionContext, publishIntegrationEvent } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
-import { DonationFailedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/DonationPaymentIntegrationEvents';
+import { DonationFailedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/PaymentIntegrationEvents';
 
 import { DonationPaymentFailedEvent } from '@Contexts/Payments/Domain/DonationPayment/DonationPaymentEvents';
 

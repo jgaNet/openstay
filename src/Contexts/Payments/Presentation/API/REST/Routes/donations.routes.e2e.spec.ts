@@ -91,12 +91,6 @@ async function settled(operationId: string, token?: string): Promise<Settled> {
   throw new Error('The operation never ended');
 }
 
-async function command(method: string, path: string, body: unknown, token: string): Promise<Settled> {
-  const accepted = await request(method, path, body, token);
-  expect(accepted.status).toBe(202);
-  return settled(((await accepted.json()) as { operationId: string }).operationId, token);
-}
-
 async function account(email: string, roles: string[]): Promise<string> {
   const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles });
   await settled(((await accepted.json()) as { operationId: string }).operationId);
@@ -132,9 +126,9 @@ async function until<T>(read: () => Promise<T>, done: (value: T) => boolean): Pr
 describe('Sustainability → Payments', () => {
   it('opens the payment of the donation Sustainability answered by its id, asked of the provider once under that donation', async () => {
     const donor = await account('donor-rel-1@example.com', ['traveller']);
-    const pledged = await command('POST', '/donations', { amount: 1500 }, donor);
-    expect(pledged.status).toBe('SUCCESS');
-    const donationId = pledged.result!.id as string;
+    const made = await request('POST', '/donations', { amount: 1500 }, donor);
+    expect(made.status).toBe(200);
+    const donationId = ((await made.json()) as { id: string }).id;
 
     await until(
       async () => providerCalls.filter(call => call.reference === `donation:${donationId}`),
