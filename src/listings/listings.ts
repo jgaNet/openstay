@@ -539,19 +539,27 @@ export class Listings {
 
   /**
    * The calendar of a listing for a range of nights: one day per night, in date order, saying whether the night
-   * can be booked. The listing must be visible to `viewerId`; a range that is not a valid query is a 400.
+   * can be booked, and its `source`: `import` when an imported event blocks it (request 96), `null` otherwise. The listing must be visible to `viewerId`; a range that is not a valid query is a 400.
    */
   async calendar(id: string, viewerId: string | undefined, input: NightRange): Promise<CalendarDay[]> {
     await this.seen(id, viewerId);
     const range = checkRange(input, 400);
-    const unavailable = new Set(
-      (
-        (await this.database
-          .prepare('SELECT night FROM unavailable_nights(?) WHERE listing_id = ? AND night >= ? AND night < ?')
-          .all(clockIso(), id, range.from, range.to)) as unknown as { night: string }[]
-      ).map(row => row.night),
-    );
-    return nightsOf(range).map(date => ({ date, available: !unavailable.has(date) }));
+    const now = clockIso();
+    const nightsIn = async (source: 'unavailable_nights' | 'imported_nights_now') =>
+      new Set(
+        (
+          (await this.database
+            .prepare(`SELECT night FROM ${source}(?) WHERE listing_id = ? AND night >= ? AND night < ?`)
+            .all(now, id, range.from, range.to)) as unknown as { night: string }[]
+        ).map(row => row.night),
+      );
+    const unavailable = await nightsIn('unavailable_nights');
+    const imported = await nightsIn('imported_nights_now');
+    return nightsOf(range).map(date => ({
+      date,
+      available: !unavailable.has(date),
+      source: imported.has(date) ? ('import' as const) : null,
+    }));
   }
 
   /** Sets the shortest and the longest stay a listing its host owns takes, in nights. */

@@ -20,6 +20,7 @@ interface Account {
 interface CalendarDay {
   date: string;
   available: boolean;
+  source: 'import' | null;
 }
 
 interface NightPrice {
@@ -150,7 +151,7 @@ async function pricesOf(app: Application, id: string, from = 10, to = 13): Promi
 function calendar(from: number, to: number, blocked: number[] = []): CalendarDay[] {
   const days: CalendarDay[] = [];
   for (let night = from; night < to; night++) {
-    days.push({ date: daysFromToday(night), available: !blocked.includes(night) });
+    days.push({ date: daysFromToday(night), available: !blocked.includes(night), source: null });
   }
   return days;
 }

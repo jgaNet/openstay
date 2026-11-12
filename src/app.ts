@@ -104,6 +104,8 @@ import { hostsReportRoutes } from './hosts-report/routes';
 import { CalendarLinks } from './calendar-export/calendar-links';
 import { CalendarExport } from './calendar-export/calendar-export';
 import { calendarRoutes } from './calendar-export/routes';
+import { DEFAULT_IMPORT_TIMEOUT_MS, ImportedCalendars } from './calendar-import/imported-calendars';
+import { calendarImportRoutes } from './calendar-import/routes';
 
 /** The running application: what the server entry point and the tests start and stop. */
 export interface Application {
@@ -169,6 +171,9 @@ export interface Application {
  * (`GET /listings/{id}/calendar-link`, replaced by `POST .../rotate`). Whoever knows the secret reads the listing's calendar without signing
  * in, as an iCalendar file of the nights it gives away (its confirmed or waiting bookings, and its blocked nights), with the dates only.
  * The file is read from what is stored at the time of the read: a replaced secret answers 404 at once.
+ * A listing imports up to 10 outside calendars (request 96, `PUT`/`GET /listings/{id}/imported-calendars`). Each sweep fetches every
+ * address, with `importTimeoutMs` (10,000) to answer; the events of a successful fetch replace those of the one before, and block their
+ * nights from today on, except those a booking or a hold has. A calendar night they block shows `source: "import"`; the export leaves them out.
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
@@ -190,6 +195,7 @@ export async function createApplication({
   adminEmails = process.env.ADMIN_EMAILS || '',
   clockOffsetDays = Number(process.env.CLOCK_OFFSET_DAYS || DEFAULT_CLOCK_OFFSET_DAYS),
   transferConfirmDays = Number(process.env.TRANSFER_CONFIRM_DAYS || DEFAULT_TRANSFER_CONFIRM_DAYS),
+  importTimeoutMs = DEFAULT_IMPORT_TIMEOUT_MS,
 }: {
   apiPrefix?: string;
   port?: number;
@@ -208,6 +214,7 @@ export async function createApplication({
   adminEmails?: string;
   clockOffsetDays?: number;
   transferConfirmDays?: number;
+  importTimeoutMs?: number;
 } = {}): Promise<Application> {
   // Body fields keep their JSON types: a number sent where a string is due is refused, not converted.
   if (databaseUrl === undefined) {
@@ -241,6 +248,7 @@ export async function createApplication({
   const listings = new Listings(database);
   const calendarLinks = new CalendarLinks(database, listings);
   const calendarExport = new CalendarExport(database);
+  const importedCalendars = new ImportedCalendars(database, listings, importTimeoutMs);
   const listingReports = new ListingReports(database, listings);
   const provider =
     paymentProviderUrl === undefined || paymentProviderKey === undefined
@@ -303,12 +311,13 @@ export async function createApplication({
   const verification = new Verification(database, listings);
   const claims = new Claims(database, bookings, refunds);
   const support = new Support(database);
-  // The background work: lapses, then the refunds, then the payouts they leave due. A run that fails is logged, and the next run still happens.
+  // The background work: lapses, then the refunds, then the payouts they leave due, then the imported calendars. A run that fails is logged, and the next run still happens.
   const jobs = new Jobs(
     async () => {
       await inTransaction(database, () => lapseUnpaid(database, clockNow()));
       await refunds.send();
       await payouts.send();
+      await importedCalendars.sweep();
     },
     jobsIntervalSeconds,
     error => server.log.error(error),
@@ -412,6 +421,7 @@ export async function createApplication({
       await routes.register(paymentCostRoutes, { accounts, administrators, paymentCosts });
       await routes.register(hostsReportRoutes, { accounts, administrators, report: hostsReport });
       await routes.register(calendarRoutes, { accounts, links: calendarLinks, exporter: calendarExport, apiPrefix });
+      await routes.register(calendarImportRoutes, { accounts, imported: importedCalendars });
       await routes.register(paymentWebhookRoutes, {
         payoutAccounts,
         bookingPayments,

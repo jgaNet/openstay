@@ -19,6 +19,7 @@ interface Account {
 interface Day {
   date: string;
   available: boolean;
+  source: 'import' | null;
 }
 
 let databaseUrl: string;
@@ -106,7 +107,7 @@ function days(from: string, to: string, blocked: string[] = []): Day[] {
   const result: Day[] = [];
   for (let time = Date.parse(`${from}T00:00:00Z`); time < Date.parse(`${to}T00:00:00Z`); time += 86_400_000) {
     const date = new Date(time).toISOString().slice(0, 10);
-    result.push({ date, available: !blocked.includes(date) });
+    result.push({ date, available: !blocked.includes(date), source: null });
   }
   return result;
 }
@@ -137,10 +138,10 @@ describe('blocking and freeing nights', () => {
     const response = await calendarOf(app, id, { from: '2026-11-30', to: '2026-12-04' });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual([
-      { date: '2026-11-30', available: true },
-      { date: '2026-12-01', available: false },
-      { date: '2026-12-02', available: false },
-      { date: '2026-12-03', available: true },
+      { date: '2026-11-30', available: true, source: null },
+      { date: '2026-12-01', available: false, source: null },
+      { date: '2026-12-02', available: false, source: null },
+      { date: '2026-12-03', available: true, source: null },
     ]);
   });
 
@@ -374,9 +375,9 @@ describe('the calendar', () => {
 
     const response = await calendarOf(app, id, { from: '2026-12-30', to: '2027-01-02' });
     expect(await response.json()).toEqual([
-      { date: '2026-12-30', available: true },
-      { date: '2026-12-31', available: true },
-      { date: '2027-01-01', available: true },
+      { date: '2026-12-30', available: true, source: null },
+      { date: '2026-12-31', available: true, source: null },
+      { date: '2027-01-01', available: true, source: null },
     ]);
   });
 

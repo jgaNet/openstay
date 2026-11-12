@@ -2,11 +2,15 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import pg from 'pg';
 import { DEFAULT_ARRIVAL_DAYS } from './listings/arrival-days';
 import { DEFAULT_HOUSE_RULES } from './listings/house-rules';
+import { MAX_ADVANCE_DAYS } from './listings/booking-window';
+import { MAX_NIGHTS } from './listings/calendar';
 
 /** The house rules as a column holds them until a host declares some: the defaults, as JSON (which has no quote marks). */
 const DEFAULT_HOUSE_RULES_JSON = JSON.stringify(DEFAULT_HOUSE_RULES);
 /** A list of days as a column holds it until a host declares one: every day, as JSON. */
 const ALL_DAYS_JSON = JSON.stringify(DEFAULT_ARRIVAL_DAYS.checkInDays);
+/** How far ahead an imported event blocks nights: the latest check-in a listing may take, plus the longest stay. */
+const IMPORT_HORIZON_DAYS = MAX_ADVANCE_DAYS + MAX_NIGHTS;
 
 const { Pool, types } = pg;
 type PoolClient = pg.PoolClient;
@@ -249,6 +253,28 @@ const SCHEMA = `
     night TEXT NOT NULL,
     PRIMARY KEY (listing_id, night)
   );
+  -- The outside calendars a listing imports (request 96), in the order given (position), with when each was last fetched and
+  -- last fetched successfully (NULL until then).
+  CREATE TABLE IF NOT EXISTS imported_calendars (
+    listing_id TEXT NOT NULL REFERENCES listings(id),
+    url TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    last_attempt_at TEXT,
+    last_sync_at TEXT,
+    PRIMARY KEY (listing_id, url)
+  );
+  -- The events an imported calendar held at its last successful fetch: first_night up to, not including, end_night. They are
+  -- kept as the calendar gave them; which of their nights block is read at the time asked (see imported_nights_now). Removing
+  -- the calendar removes its events.
+  CREATE TABLE IF NOT EXISTS imported_events (
+    listing_id TEXT NOT NULL,
+    url TEXT NOT NULL,
+    uid TEXT NOT NULL,
+    first_night TEXT NOT NULL,
+    end_night TEXT NOT NULL,
+    FOREIGN KEY (listing_id, url) REFERENCES imported_calendars (listing_id, url) ON DELETE CASCADE
+  );
+  CREATE INDEX IF NOT EXISTS imported_events_by_listing ON imported_events (listing_id, url);
   -- A quote: the price of a stay as it was given, valid until valid_until.
   CREATE TABLE IF NOT EXISTS quotes (
     id TEXT PRIMARY KEY,
@@ -696,16 +722,36 @@ const SCHEMA = `
   -- The nights taken for everyone: those blocked or booked (taken_nights), and those a hold keeps until its time passes
   -- (held_nights_now). unavailable_nights is both, which is what a calendar and a search read. A quote or a booking reads
   -- taken_nights and the holds of others, so the holder of a hold can still book its nights.
+  CREATE OR REPLACE FUNCTION held_nights_now(TEXT) RETURNS TABLE (listing_id TEXT, night TEXT, traveller_id TEXT) LANGUAGE sql STABLE AS $$
+    SELECT n.listing_id, n.night, h.traveller_id FROM held_nights n JOIN holds h ON h.id = n.hold_id
+     WHERE h.expires_at > $1;
+  $$;
+  -- The nights an imported event blocks (request 96): its nights from today (the date of OpenStay's time) on, up to the last night
+  -- a stay could take (${IMPORT_HORIZON_DAYS} days ahead), but none a booking (confirmed, or a request still waiting) or a hold has:
+  -- those stay theirs, and become the event's only once they are given back.
+  CREATE OR REPLACE FUNCTION imported_nights_now(TEXT) RETURNS TABLE (listing_id TEXT, night TEXT) LANGUAGE sql STABLE AS $$
+    SELECT DISTINCT e.listing_id, to_char(d, 'YYYY-MM-DD') AS night
+      FROM imported_events e,
+           generate_series(
+             GREATEST(e.first_night::date, left($1, 10)::date),
+             LEAST(e.end_night::date, left($1, 10)::date + ${IMPORT_HORIZON_DAYS}) - 1,
+             interval '1 day'
+           ) d
+     WHERE NOT EXISTS (
+             SELECT 1 FROM held_nights_now($1) h WHERE h.listing_id = e.listing_id AND h.night = to_char(d, 'YYYY-MM-DD'))
+       AND NOT EXISTS (
+             SELECT 1 FROM booked_nights b JOIN bookings k ON k.id = b.booking_id
+              WHERE b.listing_id = e.listing_id AND b.night = to_char(d, 'YYYY-MM-DD')
+                AND (k.id IN (SELECT live.id FROM live_confirmed($1) live) OR (k.status = 'requested' AND k.expires_at > $1)));
+  $$;
   CREATE OR REPLACE FUNCTION taken_nights(TEXT) RETURNS TABLE (listing_id TEXT, night TEXT) LANGUAGE sql STABLE AS $$
     SELECT blocked_nights.listing_id, blocked_nights.night FROM blocked_nights
+    UNION
+    SELECT i.listing_id, i.night FROM imported_nights_now($1) i
     UNION
     SELECT b.listing_id, b.night FROM booked_nights b JOIN bookings k ON k.id = b.booking_id
      WHERE k.id IN (SELECT live.id FROM live_confirmed($1) live)
         OR (k.status = 'requested' AND k.expires_at > $1);
-  $$;
-  CREATE OR REPLACE FUNCTION held_nights_now(TEXT) RETURNS TABLE (listing_id TEXT, night TEXT, traveller_id TEXT) LANGUAGE sql STABLE AS $$
-    SELECT n.listing_id, n.night, h.traveller_id FROM held_nights n JOIN holds h ON h.id = n.hold_id
-     WHERE h.expires_at > $1;
   $$;
   CREATE OR REPLACE FUNCTION unavailable_nights(TEXT) RETURNS TABLE (listing_id TEXT, night TEXT) LANGUAGE sql STABLE AS $$
     SELECT t.listing_id, t.night FROM taken_nights($1) t

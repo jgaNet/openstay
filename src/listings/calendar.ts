@@ -10,10 +10,11 @@ export interface NightRange {
   to: string;
 }
 
-/** A night of a calendar, and whether it can be booked. */
+/** A night of a calendar, whether it can be booked, and `import` when an imported event blocks it (request 96). */
 export interface CalendarDay {
   date: string;
   available: boolean;
+  source: 'import' | null;
 }
 
 /** The shortest and the longest stay a listing takes, in nights. */
