@@ -13,3 +13,35 @@ export class BookingPaidIntegrationEvent extends IntegrationEvent<BookingPaidPay
  * for BookingPaid. The payment is never verified by OpenStay, and the booking's status does not change (ADR 40).
  */
 export class BookingDeclaredPaidIntegrationEvent extends IntegrationEvent<BookingPaidPayload> {}
+
+/**
+ * The traveller sent a proof of a direct transfer for a booking whose payment was due (feature 73). The proof is the traveller's word,
+ * never verified; Booking holds the lapse while the host side checks (the lapse stays Booking's own rule).
+ */
+export interface TransferProofSentPayload {
+  /** The proof's own id, born in Payments: the thing this event announces. */
+  proofId: string;
+  bookingId: string;
+  /** When the proof was sent, ISO 8601, on OpenStay's clock. */
+  sentAt: string;
+}
+
+/** Published by Payments when a traveller sent a proof of transfer: Booking holds the booking's lapse. */
+export class TransferProofSentIntegrationEvent extends IntegrationEvent<TransferProofSentPayload> {}
+
+/**
+ * The host side contested a proof of transfer: the payment is due again under its original dueBy, and the lapse resumes — a booking
+ * whose dueBy has passed lapses at the next sweep (feature 73).
+ */
+export interface TransferContestedPayload {
+  /** The contested proof's id. */
+  proofId: string;
+  bookingId: string;
+  /** The host side's reason, 1 to 500 characters. */
+  reason: string;
+  /** When it was contested, ISO 8601, on OpenStay's clock. */
+  contestedAt: string;
+}
+
+/** Published by Payments when the host side contested a proof of transfer: Booking resumes the booking's lapse. */
+export class TransferContestedIntegrationEvent extends IntegrationEvent<TransferContestedPayload> {}

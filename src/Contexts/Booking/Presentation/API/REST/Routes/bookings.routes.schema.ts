@@ -130,7 +130,7 @@ export const BookingSchema = {
     expiresAt: { type: 'string', description: 'Only a request waiting for its host has one' },
     payment: {
       type: ['object', 'null'],
-      required: ['status', 'amount', 'fee', 'verified', 'disputed'],
+      required: ['status', 'amount', 'fee', 'verified', 'disputed', 'transfer'],
       properties: {
         status: {
           type: 'string',
@@ -173,6 +173,31 @@ export const BookingSchema = {
           type: 'number',
           description:
             'What has been refunded to the traveller so far, in cents; 0 until the provider says a refund was made',
+        },
+        transfer: {
+          type: ['object', 'null'],
+          required: ['status', 'proof', 'at'],
+          properties: {
+            status: {
+              type: 'string',
+              enum: ['proof-sent', 'confirmed-by-host', 'contested', 'unconfirmed'],
+              description:
+                'proof-sent while the host side checks; unconfirmed once nobody did in time; confirmed-by-host or contested once the host side said',
+            },
+            proof: {
+              type: 'object',
+              required: ['id', 'name', 'type', 'size'],
+              properties: {
+                id: { type: 'string' },
+                name: { type: 'string' },
+                type: { type: 'string', description: 'application/pdf, image/jpeg or image/png' },
+                size: { type: 'number', description: 'In bytes' },
+              },
+            },
+            at: { type: 'string', description: 'When the proof was sent, an ISO 8601 time' },
+          },
+          description:
+            "The traveller's proof of a direct transfer; null while none was sent. Never makes the payment verified",
         },
       },
       description:

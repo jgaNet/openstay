@@ -76,3 +76,36 @@ export const BookingRefundsResSchema = {
     properties: { message: { type: 'string' } },
   },
 } as const;
+
+/** The proof's name, in the query; its length is the domain's to refuse (feature 73). */
+export const SendTransferProofQuerySchema = {
+  type: 'object',
+  required: ['name'],
+  properties: { name: { type: 'string' } },
+} as const;
+
+/** The proof as it is kept: its id, its type read from its bytes, and its size in bytes (feature 73). */
+export const SendTransferProofResSchema = {
+  201: {
+    type: 'object',
+    required: ['id', 'type', 'size'],
+    properties: {
+      id: { type: 'string' },
+      type: { type: 'string', description: 'application/pdf, image/jpeg or image/png, read from the bytes' },
+      size: { type: 'integer', description: 'In bytes' },
+    },
+  },
+} as const;
+
+/** Accepted at once: whether the caller may confirm the transfer, and whether one waits, are decided when it runs (feature 73). */
+export const ConfirmTransferResSchema = DeclarePaidResSchema;
+
+/** The host side's reason for contesting a transfer; its length is the domain's to refuse (feature 73). */
+export const ContestTransferBodySchema = {
+  type: 'object',
+  required: ['reason'],
+  properties: { reason: { type: 'string' } },
+} as const;
+
+/** Accepted at once: whether the caller may contest the transfer, the reason, and whether one waits are decided when it runs. */
+export const ContestTransferResSchema = DeclarePaidResSchema;

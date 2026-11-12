@@ -1,16 +1,22 @@
 import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Domain';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
-import { Payment, PaymentRefund, PaymentSnapshot } from '@Contexts/Payments/Domain/Payment/Payment';
+import { Payment, PaymentRefund, PaymentSnapshot, PaymentTransfer } from '@Contexts/Payments/Domain/Payment/Payment';
 import { Weekday } from '@Contexts/Payments/Domain/PayoutAccount/DTOs';
-import { DisputeOutcome, PaymentStatus, RefundStatus } from '@Contexts/Payments/Domain/Payment/PaymentReadModels';
+import {
+  DisputeOutcome,
+  PaymentStatus,
+  RefundStatus,
+  TransferProofType,
+} from '@Contexts/Payments/Domain/Payment/PaymentReadModels';
 import { IPaymentRepository } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentRepository';
 
 /**
  * One row a payment. `booking_id` is unique: a booking owes one payment, whatever the rule above it says, so storage refuses a
  * second one as well. The provider's payment id is unique where there is one, and is looked up by a webhook (ADR 32).
  * The columns after the first payments are added with IF NOT EXISTS: `action_url` came with strong authentication (ADR 33); the
- * deadline, the lapse with ADR 34; the cancellation's refund amount with ADR 35; the listing with ADR 36; the dispute with ADR 43.
+ * deadline, the lapse with ADR 34; the cancellation's refund amount with ADR 35; the listing with ADR 36; the dispute with ADR 43;
+ * the proof of a direct transfer with feature 73 (its bytes are in `transfer_proof_files`).
  */
 export const PAYMENTS_SCHEMA = `
   CREATE TABLE IF NOT EXISTS payments (
@@ -39,6 +45,14 @@ export const PAYMENTS_SCHEMA = `
   ALTER TABLE payments ADD COLUMN IF NOT EXISTS disputed INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE payments ADD COLUMN IF NOT EXISTS dispute_id TEXT;
   ALTER TABLE payments ADD COLUMN IF NOT EXISTS dispute_outcome TEXT;
+  ALTER TABLE payments ADD COLUMN IF NOT EXISTS transfer_proof_id TEXT;
+  ALTER TABLE payments ADD COLUMN IF NOT EXISTS transfer_name TEXT;
+  ALTER TABLE payments ADD COLUMN IF NOT EXISTS transfer_type TEXT;
+  ALTER TABLE payments ADD COLUMN IF NOT EXISTS transfer_size INTEGER;
+  ALTER TABLE payments ADD COLUMN IF NOT EXISTS transfer_status TEXT;
+  ALTER TABLE payments ADD COLUMN IF NOT EXISTS transfer_at TEXT;
+  ALTER TABLE payments ADD COLUMN IF NOT EXISTS transfer_reason TEXT;
+  ALTER TABLE payments ADD COLUMN IF NOT EXISTS transfer_decided_at TEXT;
 `;
 
 /**
@@ -87,6 +101,14 @@ type PaymentRow = {
   disputed: number;
   dispute_id: string | null;
   dispute_outcome: DisputeOutcome | null;
+  transfer_proof_id: string | null;
+  transfer_name: string | null;
+  transfer_type: TransferProofType | null;
+  transfer_size: number | null;
+  transfer_status: PaymentTransfer['status'] | null;
+  transfer_at: string | null;
+  transfer_reason: string | null;
+  transfer_decided_at: string | null;
   version: number;
 };
 
@@ -190,6 +212,7 @@ export class PostgresPayments implements IPaymentRepository {
           s.disputeOutcome,
         );
         await this.#saveRefunds(s);
+        await this.#saveTransfer(s);
         return Result.ok();
       }
 
@@ -225,6 +248,7 @@ export class PostgresPayments implements IPaymentRepository {
         );
       }
       await this.#saveRefunds(s);
+      await this.#saveTransfer(s);
       return Result.ok();
     } catch (error) {
       return Result.fail(error);
@@ -253,6 +277,26 @@ export class PostgresPayments implements IPaymentRepository {
         refund.at,
       );
     }
+  }
+
+  /** Stores the proof of transfer as it is now, on the payment's row, which this write already holds at its new version. */
+  async #saveTransfer(s: PaymentSnapshot): Promise<void> {
+    const t = s.transfer;
+    await this.database.run(
+      `UPDATE payments
+          SET transfer_proof_id = ?, transfer_name = ?, transfer_type = ?, transfer_size = ?, transfer_status = ?, transfer_at = ?,
+              transfer_reason = ?, transfer_decided_at = ?
+        WHERE id = ?`,
+      t?.proofId ?? null,
+      t?.name ?? null,
+      t?.type ?? null,
+      t?.size ?? null,
+      t?.status ?? null,
+      t?.at ?? null,
+      t?.reason ?? null,
+      t?.decidedAt ?? null,
+      s.id,
+    );
   }
 
   async #hydrate(row: PaymentRow): Promise<Payment> {
@@ -303,6 +347,30 @@ function toSnapshot(row: PaymentRow, refunds: PaymentRefund[]): PaymentSnapshot 
     disputed: row.disputed === 1,
     disputeId: row.dispute_id,
     disputeOutcome: row.dispute_outcome,
+    transfer: toTransfer(row),
     version: row.version,
+  };
+}
+
+function toTransfer(row: PaymentRow): PaymentTransfer | null {
+  if (row.transfer_proof_id === null || row.transfer_proof_id === undefined) return null;
+  if (
+    row.transfer_name === null ||
+    row.transfer_type === null ||
+    row.transfer_size === null ||
+    row.transfer_status === null ||
+    row.transfer_at === null
+  ) {
+    throw new Error(`Payment ${row.id} has a proof of transfer with missing fields`);
+  }
+  return {
+    proofId: row.transfer_proof_id,
+    name: row.transfer_name,
+    type: row.transfer_type,
+    size: row.transfer_size,
+    status: row.transfer_status,
+    at: row.transfer_at,
+    reason: row.transfer_reason,
+    decidedAt: row.transfer_decided_at,
   };
 }

@@ -115,7 +115,7 @@ describe('The sweep that expires requests nobody decided', () => {
     await bookings.save(expiredOne.booking);
     await bookings.save(waiting.booking);
 
-    const result = await new ExpireBookingRequestsCommandHandler(bookings, calendars).execute(
+    const result = await new ExpireBookingRequestsCommandHandler(bookings, calendars, () => new Date()).execute(
       ExpireBookingRequestsCommandEvent.set({}),
       context(),
     );
@@ -133,7 +133,7 @@ describe('The sweep that expires requests nobody decided', () => {
     const waiting = requestMadeAt(new Date(), 3600, '2027-09-02', '2027-09-05');
     await bookings.save(waiting.booking);
 
-    const result = await new ExpireBookingRequestsCommandHandler(bookings, calendars).execute(
+    const result = await new ExpireBookingRequestsCommandHandler(bookings, calendars, () => new Date()).execute(
       ExpireBookingRequestsCommandEvent.set({}),
       context(),
     );

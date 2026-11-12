@@ -55,7 +55,11 @@ import { LapseUnpaidBookingsCommandHandler } from '@Contexts/Booking/Application
 import {
   BookingDeclaredPaidIntegrationEvent,
   BookingPaidIntegrationEvent,
+  TransferContestedIntegrationEvent,
+  TransferProofSentIntegrationEvent,
 } from '@SharedKernel/Application/IntegrationEvents/PaymentIntegrationEvents';
+import { TransferProofSentIntegrationEventHandler } from '@Contexts/Booking/Application/Events/TransferProofSentIntegrationEventHandler';
+import { TransferContestedIntegrationEventHandler } from '@Contexts/Booking/Application/Events/TransferContestedIntegrationEventHandler';
 import { BookingDeclaredPaidIntegrationEventHandler } from '@Contexts/Booking/Application/Events/BookingDeclaredPaidIntegrationEventHandler';
 import { AccountClosedIntegrationEventHandler } from '@Contexts/Booking/Application/Events/AccountClosedIntegrationEventHandler';
 import {
@@ -144,7 +148,7 @@ export function bookingWiring(
   const holds = new PostgresHolds(database);
   const quotes = new PostgresQuotes(database);
   const bookings = new PostgresBookings(database);
-  const bookingQueries = new PostgresBookingQueries(database);
+  const bookingQueries = new PostgresBookingQueries(database, clock);
   const quoteQueries = new PostgresQuoteQueries(database);
   const suspended: ISuspendedHosts = new PostgresSuspendedHosts(database);
 
@@ -153,11 +157,11 @@ export function bookingWiring(
     commands: [
       {
         event: BlockNightsCommandEvent,
-        handlers: [new BlockNightsCommandHandler(listingTerms, calendars, collaborators)],
+        handlers: [new BlockNightsCommandHandler(listingTerms, calendars, collaborators, clock)],
       },
       {
         event: BlockNightsInListingsCommandEvent,
-        handlers: [new BlockNightsInListingsCommandHandler(listingTerms, calendars)],
+        handlers: [new BlockNightsInListingsCommandHandler(listingTerms, calendars, clock)],
       },
       {
         event: UnblockNightsCommandEvent,
@@ -174,6 +178,7 @@ export function bookingWiring(
             quoteTtlSeconds,
             stayPrices,
             suspended,
+            clock,
           ),
         ],
       },
@@ -190,18 +195,26 @@ export function bookingWiring(
             paymentTtlSeconds,
             stayPrices,
             suspended,
+            clock,
           ),
         ],
       },
       {
         event: AcceptBookingRequestCommandEvent,
         handlers: [
-          new AcceptBookingRequestCommandHandler(bookings, calendars, listingTerms, collaborators, paymentTtlSeconds),
+          new AcceptBookingRequestCommandHandler(
+            bookings,
+            calendars,
+            listingTerms,
+            collaborators,
+            paymentTtlSeconds,
+            clock,
+          ),
         ],
       },
       {
         event: DeclineBookingRequestCommandEvent,
-        handlers: [new DeclineBookingRequestCommandHandler(bookings, calendars, listingTerms, collaborators)],
+        handlers: [new DeclineBookingRequestCommandHandler(bookings, calendars, listingTerms, collaborators, clock)],
       },
       {
         event: CancelBookingCommandEvent,
@@ -217,24 +230,27 @@ export function bookingWiring(
             quoteTtlSeconds,
             payments,
             stayPrices,
+            clock,
           ),
         ],
       },
       {
         event: HoldNightsCommandEvent,
-        handlers: [new HoldNightsCommandHandler(listingTerms, travellers, calendars, holds, holdTtlSeconds, suspended)],
+        handlers: [
+          new HoldNightsCommandHandler(listingTerms, travellers, calendars, holds, holdTtlSeconds, suspended, clock),
+        ],
       },
       {
         event: ReleaseHoldCommandEvent,
-        handlers: [new ReleaseHoldCommandHandler(holds, calendars)],
+        handlers: [new ReleaseHoldCommandHandler(holds, calendars, clock)],
       },
       {
         event: ExpireBookingRequestsCommandEvent,
-        handlers: [new ExpireBookingRequestsCommandHandler(bookings, calendars)],
+        handlers: [new ExpireBookingRequestsCommandHandler(bookings, calendars, clock)],
       },
       {
         event: LapseUnpaidBookingsCommandEvent,
-        handlers: [new LapseUnpaidBookingsCommandHandler(bookings, calendars)],
+        handlers: [new LapseUnpaidBookingsCommandHandler(bookings, calendars, clock)],
       },
     ],
     domainEvents: [
@@ -266,15 +282,23 @@ export function bookingWiring(
     integrationEvents: [
       {
         event: BookingPaidIntegrationEvent,
-        handlers: [new BookingPaidIntegrationEventHandler(bookings)],
+        handlers: [new BookingPaidIntegrationEventHandler(bookings, clock)],
       },
       {
         event: BookingDeclaredPaidIntegrationEvent,
-        handlers: [new BookingDeclaredPaidIntegrationEventHandler(bookings)],
+        handlers: [new BookingDeclaredPaidIntegrationEventHandler(bookings, clock)],
+      },
+      {
+        event: TransferProofSentIntegrationEvent,
+        handlers: [new TransferProofSentIntegrationEventHandler(bookings, clock)],
+      },
+      {
+        event: TransferContestedIntegrationEvent,
+        handlers: [new TransferContestedIntegrationEventHandler(bookings, clock)],
       },
       {
         event: AccountClosedIntegrationEvent,
-        handlers: [new AccountClosedIntegrationEventHandler(holds, calendars)],
+        handlers: [new AccountClosedIntegrationEventHandler(holds, calendars, clock)],
       },
       {
         event: AccountSuspendedIntegrationEvent,
@@ -287,15 +311,15 @@ export function bookingWiring(
     ],
     queries: [
       new SearchListingsQueryHandler(listingTerms, new CalendarsOfListings(calendars), ratings, clock, suspended),
-      new GetCalendarQueryHandler(listingTerms, calendars, collaborators),
+      new GetCalendarQueryHandler(listingTerms, calendars, collaborators, clock),
       new GetQuoteQueryHandler(quoteQueries),
-      new GetMyQuotesQueryHandler(quoteQueries),
+      new GetMyQuotesQueryHandler(quoteQueries, clock),
       new GetBookingQueryHandler(bookingQueries, contacts, listingTerms, collaborators, payments),
       new GetBookingHistoryQueryHandler(bookingQueries, listingTerms, collaborators),
       new GetBookingConditionsQueryHandler(bookingQueries, listingTerms, collaborators),
       new GetMyBookingsQueryHandler(bookingQueries),
       new GetListingBookingsQueryHandler(bookingQueries, listingTerms, collaborators),
-      new GetMyHoldsQueryHandler(new PostgresHoldQueries(database)),
+      new GetMyHoldsQueryHandler(new PostgresHoldQueries(database), clock),
       new GetHostBookingsQueryHandler(bookingQueries, hosts),
       new GetHostOccupancyQueryHandler(listingTerms, calendars, hosts),
     ],

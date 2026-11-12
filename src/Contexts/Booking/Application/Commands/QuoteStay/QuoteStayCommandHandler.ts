@@ -1,6 +1,7 @@
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
+import { Clock } from '@SharedKernel/Application/Clock';
 
 import { IListingCalendarRepository } from '@Contexts/Booking/Domain/Calendar/Ports/IListingCalendarRepository';
 import { NotATraveller } from '@Contexts/Booking/Domain/Quote/QuoteExceptions';
@@ -29,6 +30,7 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
     private readonly ttlSeconds: number,
     private readonly stayPrices: IStayPrices,
     private readonly suspended: ISuspendedHosts,
+    private readonly clock: Clock,
   ) {
     super();
   }
@@ -46,7 +48,7 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
     if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
     if (await this.suspended.isSuspended(listing.hostId)) return Result.fail(new HostSuspended());
 
-    const at = new Date();
+    const at = this.clock();
     const calendar = await this.calendars.findByListing(payload.listingId);
     // The nights the caller's own hold keeps are free for them, and for them only.
     const nightsFree = calendar ? calendar.givesEveryNight(stay.data.nightList, at, { for: by.data }) : true;

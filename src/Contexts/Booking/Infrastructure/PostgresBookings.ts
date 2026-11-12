@@ -48,6 +48,9 @@ const CANCELLATION_COLUMNS = `
 /** The payment came last: a booking made before it has no payment, and is not paid (ADR 32). */
 const PAID_COLUMN = `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS paid_at TEXT;`;
 
+/** The hold of the lapse came with the proof of transfer (feature 73): a booking made before it is not held. */
+const LAPSE_HELD_COLUMN = `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS lapse_held_by TEXT;`;
+
 /** The sweep looks for the requests still waiting, by when they expire: an index on the two. */
 const WAITING_INDEX = `CREATE INDEX IF NOT EXISTS bookings_waiting ON bookings (status, expires_at);`;
 
@@ -219,6 +222,7 @@ export type BookingRow = {
   cancelled_at: string | null;
   refundable: number | null;
   paid_at: string | null;
+  lapse_held_by: string | null;
   due_by: string | null;
   city: string | null;
   version: number;
@@ -238,6 +242,7 @@ export class PostgresBookings implements IBookingRepository {
         BOOKINGS_SCHEMA,
         CANCELLATION_COLUMNS,
         PAID_COLUMN,
+        LAPSE_HELD_COLUMN,
         DUE_BY_COLUMN,
         CITY_COLUMN,
         NIGHTLY_PRICES_COLUMN,
@@ -281,7 +286,7 @@ export class PostgresBookings implements IBookingRepository {
   async findUnpaidPastDue(at: Date, limit: number): Promise<Booking[]> {
     const rows = await this.database.all<BookingRow>(
       `SELECT * FROM bookings
-        WHERE status = 'confirmed' AND paid_at IS NULL AND due_by IS NOT NULL AND due_by <= ?
+        WHERE status = 'confirmed' AND paid_at IS NULL AND lapse_held_by IS NULL AND due_by IS NOT NULL AND due_by <= ?
         ORDER BY due_by COLLATE "C" ASC, seq ASC
         LIMIT ?`,
       at.toISOString(),
@@ -342,8 +347,8 @@ export class PostgresBookings implements IBookingRepository {
 
     const changes = await this.database.run(
       `UPDATE bookings
-          SET status = ?, expires_at = ?, cancelled_by = ?, cancelled_at = ?, refundable = ?, paid_at = ?, due_by = ?,
-              check_in = ?, check_out = ?, lines_json = ?, nightly_prices_json = ?, version = ?
+          SET status = ?, expires_at = ?, cancelled_by = ?, cancelled_at = ?, refundable = ?, paid_at = ?, lapse_held_by = ?,
+              due_by = ?, check_in = ?, check_out = ?, lines_json = ?, nightly_prices_json = ?, version = ?
         WHERE id = ? AND version = ?`,
       s.status,
       s.expiresAt,
@@ -351,6 +356,7 @@ export class PostgresBookings implements IBookingRepository {
       s.cancellation?.at ?? null,
       s.cancellation?.refundable ?? null,
       s.paidAt,
+      s.lapseHeldBy,
       s.dueBy,
       s.checkIn,
       s.checkOut,
@@ -429,6 +435,7 @@ function toSnapshot(row: BookingRow, conditions: ConditionsVersionSnapshot[]): B
     status: row.status,
     expiresAt: row.expires_at,
     paidAt: row.paid_at,
+    lapseHeldBy: row.lapse_held_by ?? null,
     dueBy: row.due_by,
     cancellation:
       row.cancelled_by === null || row.cancelled_at === null || row.refundable === null

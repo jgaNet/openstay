@@ -174,6 +174,18 @@ export class BookingIsPaid extends Exception {
   }
 }
 
+/** A proof of transfer holds the booking's lapse while the host side checks it (feature 73). */
+export class BookingLapseHeld extends Exception {
+  constructor(proofId: string) {
+    super({
+      service: 'Booking',
+      type: 'BookingLapseHeld',
+      message: 'A booking does not lapse while the host side checks a proof of transfer',
+      context: { proofId },
+    });
+  }
+}
+
 /** A booking lapses only once its payment's deadline has passed (ADR 34). */
 export class PaymentNotOverdue extends Exception {
   constructor(dueBy: string) {

@@ -1,6 +1,7 @@
 import { EventHandler, ExecutionContext, publishDomainEvents } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
 import { AccountClosedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
+import { Clock } from '@SharedKernel/Application/Clock';
 
 import { IListingCalendarRepository } from '@Contexts/Booking/Domain/Calendar/Ports/IListingCalendarRepository';
 import { HoldOnCalendar } from '@Contexts/Booking/Domain/Hold/HoldOnCalendar';
@@ -15,12 +16,13 @@ export class AccountClosedIntegrationEventHandler extends EventHandler<AccountCl
   constructor(
     private readonly holds: IHoldRepository,
     private readonly calendars: IListingCalendarRepository,
+    private readonly clock: Clock,
   ) {
     super();
   }
 
   async execute(event: AccountClosedIntegrationEvent, context: ExecutionContext): Promise<IResult<unknown>> {
-    const at = new Date();
+    const at = this.clock();
     const running = await this.holds.findRunningByTraveller(event.payload.accountId, at);
 
     for (const hold of running) {

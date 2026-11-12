@@ -1,4 +1,5 @@
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
+import { Clock } from '@SharedKernel/Application/Clock';
 
 import {
   BookingRefundsView,
@@ -8,6 +9,10 @@ import {
   PaymentView,
   RefundStatus,
   RefundView,
+  TransferProofFileView,
+  TransferProofType,
+  TransferStatus,
+  TransferView,
 } from '@Contexts/Payments/Domain/Payment/PaymentReadModels';
 import { IPaymentQueries } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentQueries';
 
@@ -23,7 +28,15 @@ type PaymentViewRow = {
   due_by: string | null;
   disputed: number;
   dispute_outcome: DisputeOutcome | null;
+  transfer_proof_id: string | null;
+  transfer_name: string | null;
+  transfer_type: TransferProofType | null;
+  transfer_size: number | null;
+  transfer_status: Exclude<TransferStatus, 'unconfirmed'> | null;
+  transfer_at: string | null;
 };
+
+const DAY_MS = 86_400_000;
 
 type RefundViewRow = {
   id: string;
@@ -34,13 +47,23 @@ type RefundViewRow = {
   at: string;
 };
 
-/** The payments as read models, straight from the tables the payments and their refunds are kept in (ADR 32, ADR 36). */
+/**
+ * The payments as read models, straight from the tables the payments and their refunds are kept in (ADR 32, ADR 36). `clock` is
+ * OpenStay's time and `confirmDays` is `TRANSFER_CONFIRM_DAYS`: a proof still waiting for the host side that many days after it was
+ * sent reads `unconfirmed`, with nobody acting (feature 73).
+ */
 export class PostgresPaymentQueries implements IPaymentQueries {
-  constructor(private readonly database: PostgresDatabase) {}
+  constructor(
+    private readonly database: PostgresDatabase,
+    private readonly clock: Clock,
+    private readonly confirmDays: number,
+  ) {}
 
   async findByBooking(bookingId: string): Promise<PaymentView | null> {
     const row = await this.database.get<PaymentViewRow>(
-      'SELECT id, booking_id, traveller_id, listing_id, status, amount, fee, action_url, due_by, disputed, dispute_outcome FROM payments WHERE booking_id = ?',
+      `SELECT id, booking_id, traveller_id, listing_id, status, amount, fee, action_url, due_by, disputed, dispute_outcome,
+              transfer_proof_id, transfer_name, transfer_type, transfer_size, transfer_status, transfer_at
+         FROM payments WHERE booking_id = ?`,
       bookingId,
     );
     if (!row) return null;
@@ -57,6 +80,7 @@ export class PostgresPaymentQueries implements IPaymentQueries {
       // Only the provider's word verifies a payment: a payment declared directly is not (ADR 40).
       verified: row.status === 'paid',
       disputed: row.disputed === 1,
+      transfer: this.#transferOf(row),
     };
     const withDispute = row.dispute_outcome === null ? view : { ...view, dispute: { outcome: row.dispute_outcome } };
     const withDueBy = row.due_by === null ? withDispute : { ...withDispute, dueBy: row.due_by };
@@ -92,6 +116,51 @@ export class PostgresPaymentQueries implements IPaymentQueries {
       claimId,
     );
     return row ? { claimId: row.claim_id, amount: row.amount, status: row.status } : null;
+  }
+
+  async findTransferProofFile(bookingId: string): Promise<TransferProofFileView | null> {
+    const row = await this.database.get<{
+      booking_id: string;
+      traveller_id: string;
+      listing_id: string | null;
+      type: TransferProofType;
+      bytes: Buffer;
+    }>(
+      `SELECT p.booking_id, p.traveller_id, p.listing_id, f.type, f.bytes
+         FROM payments p JOIN transfer_proof_files f ON f.id = p.transfer_proof_id
+        WHERE p.booking_id = ?`,
+      bookingId,
+    );
+    if (!row) return null;
+    return {
+      bookingId: row.booking_id,
+      travellerId: row.traveller_id,
+      listingId: row.listing_id,
+      type: row.type,
+      bytes: new Uint8Array(row.bytes),
+    };
+  }
+
+  /** The proof as a screen reads it: one still waiting for the host side past `confirmDays` days reads `unconfirmed` (feature 73). */
+  #transferOf(row: PaymentViewRow): TransferView | null {
+    if (
+      row.transfer_proof_id === null ||
+      row.transfer_name === null ||
+      row.transfer_type === null ||
+      row.transfer_size === null ||
+      row.transfer_status === null ||
+      row.transfer_at === null
+    ) {
+      return null;
+    }
+    const lapsedWait = this.clock().getTime() >= Date.parse(row.transfer_at) + this.confirmDays * DAY_MS;
+    const status: TransferStatus =
+      row.transfer_status === 'proof-sent' && lapsedWait ? 'unconfirmed' : row.transfer_status;
+    return {
+      status,
+      proof: { id: row.transfer_proof_id, name: row.transfer_name, type: row.transfer_type, size: row.transfer_size },
+      at: row.transfer_at,
+    };
   }
 
   async #refundsOf(paymentId: string): Promise<RefundView[]> {

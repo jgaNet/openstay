@@ -1,3 +1,4 @@
+import { Clock, openStayClock } from '@SharedKernel/Application/Clock';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
 import { statusAt } from '@Contexts/Booking/Domain/Booking/Booking';
@@ -15,11 +16,15 @@ import { BookingRow, conditionsOf } from './PostgresBookings';
 
 /** The bookings' read models, read from the table the bookings are written to. Created by PostgresBookings. */
 export class PostgresBookingQueries implements IBookingQueries {
-  constructor(private readonly database: PostgresDatabase) {}
+  /** `clock` is OpenStay's now, which says whether a request is past its time (ADR 59). */
+  constructor(
+    private readonly database: PostgresDatabase,
+    private readonly clock: Clock = openStayClock(0),
+  ) {}
 
   async findView(id: string): Promise<BookingView | null> {
     const row = await this.database.get<BookingRow>('SELECT * FROM bookings WHERE id = ?', id);
-    return row ? toView(row) : null;
+    return row ? toView(row, this.clock()) : null;
   }
 
   /**
@@ -39,7 +44,7 @@ export class PostgresBookingQueries implements IBookingQueries {
       by: entry.by_account,
       at: entry.at,
     }));
-    if (row.status === 'requested' && statusAt(row.status, row.expires_at, new Date()) === 'expired') {
+    if (row.status === 'requested' && statusAt(row.status, row.expires_at, this.clock()) === 'expired') {
       entries.push({ status: 'expired', by: null, at: row.expires_at as string });
     }
     return { travellerId: row.traveller_id, hostId: row.host_id, entries };
@@ -113,7 +118,7 @@ export class PostgresBookingQueries implements IBookingQueries {
       to,
       from,
     );
-    return rows.map(row => toView(row));
+    return rows.map(row => toView(row, this.clock()));
   }
 
   /** The most recently made first; two made at one instant, the one stored later first. */
@@ -122,12 +127,12 @@ export class PostgresBookingQueries implements IBookingQueries {
       `SELECT * FROM bookings WHERE ${column} = ? ORDER BY made_at COLLATE "C" DESC, seq DESC`,
       value,
     );
-    return rows.map(row => toView(row));
+    return rows.map(row => toView(row, this.clock()));
   }
 }
 
 /** The view reads the status at the moment it is read: a request past its time reads as expired. */
-function toView(row: BookingRow, at: Date = new Date()): BookingView {
+function toView(row: BookingRow, at: Date): BookingView {
   const lines = JSON.parse(row.lines_json) as QuoteLine[];
   const status = statusAt(row.status, row.expires_at, at);
   return {

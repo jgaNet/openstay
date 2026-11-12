@@ -8,6 +8,7 @@ import {
   PaymentBookingLapsed,
   PaymentDeclaredDirectly,
   PaymentNotDue,
+  PaymentTransferAwaitingHost,
 } from '@Contexts/Payments/Domain/Payment/PaymentExceptions';
 import { PaymentOffer } from '@Contexts/Payments/Domain/Payment/PaymentReadModels';
 import { Payment } from '@Contexts/Payments/Domain/Payment/Payment';
@@ -45,6 +46,8 @@ export class PayBookingCommandHandler extends CommandHandler<PayBookingCommandEv
     // A booking the host declared paid directly is not paid through OpenStay: the provider is not asked for it (ADR 40).
     if (payment.status === 'declared') return Result.fail(new PaymentDeclaredDirectly());
     if (payment.status === 'pending' || payment.status === 'requires_action') return Result.ok(offerOf(payment));
+    // While the host side checks a proof of transfer, the provider is not asked for the booking (feature 73).
+    if (payment.transferAwaitsHost) return Result.fail(new PaymentTransferAwaitingHost());
 
     const asked = await this.provider.createPayment({
       amount: payment.amount,

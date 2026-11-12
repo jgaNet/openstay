@@ -1,5 +1,6 @@
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { Id, IResult, Result } from '@Architecture/Domain';
+import { Clock } from '@SharedKernel/Application/Clock';
 
 import { IBookingRepository } from '@Contexts/Booking/Domain/Booking/Ports/IBookingRepository';
 import { ListingCalendar } from '@Contexts/Booking/Domain/Calendar/ListingCalendar';
@@ -19,12 +20,13 @@ export class LapseUnpaidBookingsCommandHandler extends CommandHandler<LapseUnpai
   constructor(
     private readonly bookings: IBookingRepository,
     private readonly calendars: IListingCalendarRepository,
+    private readonly clock: Clock,
   ) {
     super();
   }
 
   async execute(_event: LapseUnpaidBookingsCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
-    const at = new Date();
+    const at = this.clock();
     const due = await this.bookings.findUnpaidPastDue(at, LAPSE_BATCH);
 
     const loaded = new Map<string, ListingCalendar | null>();

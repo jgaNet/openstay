@@ -1,6 +1,7 @@
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { Id, IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
+import { Clock } from '@SharedKernel/Application/Clock';
 
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { ITravellers } from '@Contexts/Booking/Application/Ports/ITravellers';
@@ -32,6 +33,7 @@ export class HoldNightsCommandHandler extends CommandHandler<HoldNightsCommandEv
     private readonly holds: IHoldRepository,
     private readonly ttlSeconds: number,
     private readonly suspended: ISuspendedHosts,
+    private readonly clock: Clock,
   ) {
     super();
     this.#limit = new HoldingLimit(holds);
@@ -50,7 +52,7 @@ export class HoldNightsCommandHandler extends CommandHandler<HoldNightsCommandEv
     if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
     if (await this.suspended.isSuspended(listing.hostId)) return Result.fail(new HostSuspended());
 
-    const at = new Date();
+    const at = this.clock();
     const calendar =
       (await this.calendars.findByListing(listing.id)) ??
       ListingCalendar.create({ listingId: listing.id, hostId: new Id(listing.hostId) });

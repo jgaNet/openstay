@@ -1,6 +1,7 @@
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { Id, IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
+import { Clock } from '@SharedKernel/Application/Clock';
 
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { ListingCalendar } from '@Contexts/Booking/Domain/Calendar/ListingCalendar';
@@ -23,6 +24,7 @@ export class BlockNightsInListingsCommandHandler extends CommandHandler<BlockNig
   constructor(
     private readonly listings: IListingTerms,
     private readonly calendars: IListingCalendarRepository,
+    private readonly clock: Clock,
   ) {
     super();
   }
@@ -47,7 +49,7 @@ export class BlockNightsInListingsCommandHandler extends CommandHandler<BlockNig
         ListingCalendar.create({ listingId, hostId: new Id(listing.hostId) });
 
       // The host alone: a manager of the listing's organisation is not the host, and the calendar refuses it as such.
-      const blocked = calendar.block({ id: by.data, managesOrganisation: false }, range.data);
+      const blocked = calendar.block({ id: by.data, managesOrganisation: false }, range.data, this.clock());
       if (blocked.isFailure()) return blocked;
       changed.push(calendar);
     }

@@ -65,24 +65,25 @@ export class SearchListingsQueryHandler extends QueryHandler<
     // A suspended host's listings are left out of the search, whatever the place (request 66).
     const suspended = await this.suspended.suspendedAmong(found.map(listing => listing.hostId));
     const visible = found.filter(listing => !suspended.has(listing.hostId));
-    const listings = stay ? await this.freeForStay(visible, stay) : visible;
+    const at = this.clock();
+    const listings = stay ? await this.freeForStay(visible, stay, at) : visible;
 
     const ratings = await this.ratings.findRatings(
       listings.map(listing => listing.id),
-      dayOf(this.clock()),
+      dayOf(at),
     );
     const rated = listings.map(listing => ({ ...listing, rating: ratings.get(listing.id) ?? null }));
     return Result.ok({ listings: sort === 'rating' ? byRating(rated) : rated, order: sort });
   }
 
   /** The listings of the search that can give every night of the stay, in the order they came. */
-  private async freeForStay(listings: ListingTerms[], stay: Stay): Promise<ListingTerms[]> {
+  private async freeForStay(listings: ListingTerms[], stay: Stay, at: Date): Promise<ListingTerms[]> {
     const free: ListingTerms[] = [];
     for (const listing of listings) {
       if (stay.nights < listing.minNights || stay.nights > listing.maxNights) continue;
-      if (stayWithinWindow(listing.bookingWindow, nightOf(stay.checkIn)).isFailure()) continue;
+      if (stayWithinWindow(listing.bookingWindow, nightOf(stay.checkIn), at).isFailure()) continue;
       if (staysOnArrivalDays(listing.arrivalDays, nightOf(stay.checkIn), nightOf(stay.checkOut)).isFailure()) continue;
-      if (await this.calendars.canGiveEveryNight(listing.id, stay)) free.push(listing);
+      if (await this.calendars.canGiveEveryNight(listing.id, stay, at)) free.push(listing);
     }
     return free;
   }

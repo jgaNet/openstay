@@ -1,6 +1,7 @@
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { Id, IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
+import { Clock } from '@SharedKernel/Application/Clock';
 
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { IPaymentStatus } from '@Contexts/Booking/Application/Ports/IPaymentStatus';
@@ -30,6 +31,7 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
     private readonly quoteTtlSeconds: number,
     private readonly payments: IPaymentStatus,
     private readonly stayPrices: IStayPrices,
+    private readonly clock: Clock,
   ) {
     super();
   }
@@ -50,7 +52,7 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
     const listing = await this.listings.findById(booking.listingId);
     if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
 
-    const at = new Date();
+    const at = this.clock();
     const calendar =
       (await this.calendars.findByListing(booking.listingId)) ??
       ListingCalendar.create({ listingId: booking.listingId, hostId: new Id(listing.hostId) });

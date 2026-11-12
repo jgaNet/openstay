@@ -1,11 +1,12 @@
 import { ExecutionContext, QueryHandler } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
+import { Clock } from '@SharedKernel/Application/Clock';
 
 import { IQuoteQueries } from '@Contexts/Booking/Domain/Quote/Ports/IQuoteQueries';
 import { isValidAt, MyQuoteView } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
 
-/** `at` is the moment validity is read at; it defaults to now, so a caller may read the list at another time. */
+/** `at` is the moment validity is read at; it defaults to OpenStay's now, so a caller may read the list at another time. */
 export type GetMyQuotesQuery = { at?: Date };
 
 /**
@@ -13,7 +14,14 @@ export type GetMyQuotesQuery = { at?: Date };
  * `validUntil`, booked or not (ADR 28).
  */
 export class GetMyQuotesQueryHandler extends QueryHandler<IQuoteQueries, GetMyQuotesQuery, IResult<MyQuoteView[]>> {
-  async execute({ at = new Date() }: GetMyQuotesQuery, context: ExecutionContext): Promise<IResult<MyQuoteView[]>> {
+  constructor(
+    queries: IQuoteQueries,
+    private readonly clock: Clock,
+  ) {
+    super(queries);
+  }
+
+  async execute({ at = this.clock() }: GetMyQuotesQuery, context: ExecutionContext): Promise<IResult<MyQuoteView[]>> {
     const by = requireSignedIn(context, 'Booking');
     if (by.isFailure()) return Result.fail(by.error);
 

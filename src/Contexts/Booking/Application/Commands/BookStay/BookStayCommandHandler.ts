@@ -1,6 +1,7 @@
 import { CommandHandler, ExecutionContext, IOperation, OperationStatus } from '@Architecture/Application';
 import { Id, IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
+import { Clock } from '@SharedKernel/Application/Clock';
 
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { Booking } from '@Contexts/Booking/Domain/Booking/Booking';
@@ -41,6 +42,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     private readonly paymentTtlSeconds: number,
     private readonly stayPrices: IStayPrices,
     private readonly suspended: ISuspendedHosts,
+    private readonly clock: Clock,
   ) {
     super();
   }
@@ -104,7 +106,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
     if (await this.suspended.isSuspended(listing.hostId)) return Result.fail(new HostSuspended());
 
-    const at = new Date();
+    const at = this.clock();
     const booking = Booking.book({
       quote,
       listing,
