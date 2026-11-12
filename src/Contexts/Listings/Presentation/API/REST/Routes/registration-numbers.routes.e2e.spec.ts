@@ -143,7 +143,7 @@ describe('Regulations → Listings', () => {
       { required: true, pattern: '[A-Z]{2}\\d{3}' },
       admin,
     );
-    expect(set.status).toBe(202);
+    expect(set.status).toBe(200);
     expect(await (await request('GET', `/cities/${city}/registration`)).json()).toEqual({
       required: true,
       pattern: '[A-Z]{2}\\d{3}',
