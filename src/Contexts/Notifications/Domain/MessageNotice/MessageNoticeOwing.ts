@@ -4,6 +4,8 @@ import { Notice } from '@Contexts/Notifications/Domain/Notice/Notice';
 import { INoticeRepository } from '@Contexts/Notifications/Domain/Notice/Ports/INoticeRepository';
 import { NoticeWindow } from '@Contexts/Notifications/Domain/MessageNotice/NoticeWindow';
 import { INoticeWindowRepository } from '@Contexts/Notifications/Domain/MessageNotice/Ports/INoticeWindowRepository';
+import { NoticePreferences } from '@Contexts/Notifications/Domain/Preferences/NoticePreferences';
+import { INoticePreferencesRepository } from '@Contexts/Notifications/Domain/Preferences/Ports/INoticePreferencesRepository';
 
 /** A message as Notifications reads it: its id, its conversation, who wrote it and the two parties of the conversation. */
 export interface SentMessage {
@@ -20,18 +22,25 @@ export interface SentMessage {
  * manager writes; the host is told when the traveller writes; the sender is never told, and nobody else is. Whether the
  * window is open is a fact about the account's windows, so it is a domain service over them.
  *
+ * An account that has turned message notices off is owed none, and its window is not opened either: a notice not sent counts
+ * for nothing, so turning them on again sends only the notices that arise afterwards (request 75).
+ *
  * Answers the notice it made owed, to be saved and announced by the caller, or null when the message owes nothing.
  */
 export class MessageNoticeOwing {
   constructor(
     private readonly windows: INoticeWindowRepository,
     private readonly notices: INoticeRepository,
+    private readonly preferences: INoticePreferencesRepository,
     private readonly windowSeconds: number,
   ) {}
 
   async owe(message: SentMessage, at: Date = new Date()): Promise<IResult<Notice | null>> {
     const told = otherSide(message);
     if (told === null) return Result.ok(null);
+
+    const preferences = (await this.preferences.findByAccount(told)) ?? NoticePreferences.defaultsFor(told);
+    if (!preferences.allows('message')) return Result.ok(null);
 
     const window =
       (await this.windows.findFor(told, message.conversationId)) ?? NoticeWindow.open(told, message.conversationId);

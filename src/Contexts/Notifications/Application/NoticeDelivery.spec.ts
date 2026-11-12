@@ -10,6 +10,7 @@ import { PostgresUnitOfWork } from '@Architecture/Infrastructure/Postgres/Postgr
 import { INoticeService, NoticeToSend } from '@Contexts/Notifications/Application/Ports/INoticeService';
 import { NoticeDelivery } from '@Contexts/Notifications/Application/NoticeDelivery';
 import { NoticeOwing } from '@Contexts/Notifications/Domain/Notice/NoticeOwing';
+import { PostgresNoticePreferences } from '@Contexts/Notifications/Infrastructure/PostgresNoticePreferences';
 import { PostgresNotices } from '@Contexts/Notifications/Infrastructure/PostgresNotices';
 
 /** A service that answers each offer with the next answer of the script, and accepts once the script is spent. */
@@ -43,7 +44,7 @@ describe('a booking owes its host one notice, offered until the service accepts 
   beforeEach(async () => {
     database = await openEphemeralDatabase();
     notices = new PostgresNotices(database);
-    owing = new NoticeOwing(notices);
+    owing = new NoticeOwing(notices, new PostgresNoticePreferences(database));
     bus = new InMemoryEventBus({ eventEmitter: new EventEmitter() });
     await database.migrate();
   });

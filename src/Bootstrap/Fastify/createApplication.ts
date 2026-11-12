@@ -22,6 +22,7 @@ import { PaymentsClaimRefunds } from '@Contexts/Support/Infrastructure/PaymentsC
 import { supportWiring } from '@Contexts/Support/module.local';
 import { claimRoutes } from '@Contexts/Support/Presentation/API/REST/Routes/claims.routes';
 import { ticketRoutes } from '@Contexts/Support/Presentation/API/REST/Routes/tickets.routes';
+import { noticePreferenceRoutes } from '@Contexts/Notifications/Presentation/API/REST/Routes/notice-preferences.routes';
 import { BookingStays as SupportBookingStays } from '@Contexts/Support/Infrastructure/BookingStays';
 import { AccountsAdministrators as SupportAccountsAdministrators } from '@Contexts/Support/Infrastructure/AccountsAdministrators';
 import { ListingsHosts as ReviewsListingHosts } from '@Contexts/Reviews/Infrastructure/ListingsHosts';
@@ -299,8 +300,9 @@ export async function createApplication({
   if (!Number.isInteger(messageNoticeWindowSeconds) || messageNoticeWindowSeconds < 1) {
     throw new Error('MESSAGE_NOTICE_WINDOW_SECONDS is a whole number of seconds, 1 or more');
   }
-  // Without an outside notification service there is no Notifications context: nothing is owed, stored or sent.
-  const notifications = notifyUrl ? notificationsWiring(database, notifyUrl, messageNoticeWindowSeconds) : undefined;
+  // Notifications keeps the account's notice preferences always (request 75); without an outside notification service its notices
+  // are not wired: nothing is owed, stored or sent.
+  const notifications = notificationsWiring(database, notifyUrl, messageNoticeWindowSeconds);
 
   const app = new FastifyApplication({
     logger,
@@ -322,6 +324,7 @@ export async function createApplication({
     .registerModule(backoffice.module)
     .registerModule(reviews)
     .registerModule(support)
+    .registerModule(notifications.module)
     .registerRoutes('/operations', operationRoutes, { operationsModule: tracker.module })
     .registerRoutes('/', accountRoutes, { accountsModule: accounts.module })
     .registerRoutes('/', organisationRoutes, { accountsModule: accounts.module })
@@ -335,6 +338,7 @@ export async function createApplication({
     .registerRoutes('/', reviewRoutes, { reviewsModule: reviews })
     .registerRoutes('/', claimRoutes, { supportModule: support })
     .registerRoutes('/', ticketRoutes, { supportModule: support })
+    .registerRoutes('/', noticePreferenceRoutes, { notificationsModule: notifications.module })
     .registerRoutes('/', searchRoutes, { bookingModule: booking })
     .registerRoutes('/', calendarRoutes, { bookingModule: booking })
     .registerRoutes('/', quoteRoutes, { bookingModule: booking })
@@ -374,13 +378,14 @@ export async function createApplication({
 
   // The scheduled sender offers the owed notices to the outside service, one round per tick. A round that is still
   // running is not doubled: a notice is offered again only after its attempt has ended (docs/adr/0012-a-booking-owes-its-host-one-notice-sent-until-accepted.md).
-  if (notifications) {
-    app.registerModule(notifications.module);
+  const { reactions, delivery } = notifications;
+  if (reactions && delivery) {
+    app.registerModule(reactions);
     let delivering = false;
     const deliver = setInterval(() => {
       if (delivering) return;
       delivering = true;
-      notifications.delivery
+      delivery
         .deliverOwed(app.executionContext('notices'))
         .catch(error => logger.error('Notices could not be delivered', error))
         .finally(() => {

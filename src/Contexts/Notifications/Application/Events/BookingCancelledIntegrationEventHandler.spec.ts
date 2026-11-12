@@ -11,6 +11,7 @@ import { BookingCancelledIntegrationEvent } from '@SharedKernel/Application/Inte
 import { BookingCancelledIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingCancelledIntegrationEventHandler';
 import { Notice } from '@Contexts/Notifications/Domain/Notice/Notice';
 import { NoticeOwing } from '@Contexts/Notifications/Domain/Notice/NoticeOwing';
+import { PostgresNoticePreferences } from '@Contexts/Notifications/Infrastructure/PostgresNoticePreferences';
 import { PostgresNotices } from '@Contexts/Notifications/Infrastructure/PostgresNotices';
 
 /** Booking's cancelled stay, as the integration event carries it. */
@@ -40,7 +41,9 @@ describe('a stay the platform cancelled owes its traveller one notice', () => {
   beforeEach(async () => {
     database = await openEphemeralDatabase();
     notices = new PostgresNotices(database);
-    handler = new BookingCancelledIntegrationEventHandler(new NoticeOwing(notices));
+    handler = new BookingCancelledIntegrationEventHandler(
+      new NoticeOwing(notices, new PostgresNoticePreferences(database)),
+    );
     bus = new InMemoryEventBus({ eventEmitter: new EventEmitter() });
     await database.migrate();
   });

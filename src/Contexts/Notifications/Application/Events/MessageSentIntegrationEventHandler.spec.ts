@@ -11,6 +11,7 @@ import { MessageSentIntegrationEvent } from '@SharedKernel/Application/Integrati
 import { MessageSentIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/MessageSentIntegrationEventHandler';
 import { MessageNoticeOwing } from '@Contexts/Notifications/Domain/MessageNotice/MessageNoticeOwing';
 import { PostgresNoticeWindows } from '@Contexts/Notifications/Infrastructure/PostgresNoticeWindows';
+import { PostgresNoticePreferences } from '@Contexts/Notifications/Infrastructure/PostgresNoticePreferences';
 import { PostgresNotices } from '@Contexts/Notifications/Infrastructure/PostgresNotices';
 
 /** Messaging's sent message, as the integration event carries it. */
@@ -41,7 +42,12 @@ describe('a sent message reaches Notifications as the notice of the other side',
     database = await openEphemeralDatabase();
     notices = new PostgresNotices(database);
     handler = new MessageSentIntegrationEventHandler(
-      new MessageNoticeOwing(new PostgresNoticeWindows(database), notices, 900),
+      new MessageNoticeOwing(
+        new PostgresNoticeWindows(database),
+        notices,
+        new PostgresNoticePreferences(database),
+        900,
+      ),
     );
     bus = new InMemoryEventBus({ eventEmitter: new EventEmitter() });
     await database.migrate();

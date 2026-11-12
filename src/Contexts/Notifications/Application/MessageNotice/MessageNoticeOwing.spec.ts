@@ -4,6 +4,7 @@ import { createEphemeralUrl, openEphemeralDatabase } from '@Architecture/Infrast
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
 import { PostgresNoticeWindows } from '@Contexts/Notifications/Infrastructure/PostgresNoticeWindows';
+import { PostgresNoticePreferences } from '@Contexts/Notifications/Infrastructure/PostgresNoticePreferences';
 import { PostgresNotices } from '@Contexts/Notifications/Infrastructure/PostgresNotices';
 import { MessageNoticeOwing, SentMessage } from '@Contexts/Notifications/Domain/MessageNotice/MessageNoticeOwing';
 
@@ -22,7 +23,12 @@ const message = (overrides: Partial<SentMessage> = {}): SentMessage => ({
 
 /** One server's view of the same database: its own connection, its own repositories. */
 function serverOn(database: PostgresDatabase) {
-  return new MessageNoticeOwing(new PostgresNoticeWindows(database), new PostgresNotices(database), WINDOW_SECONDS);
+  return new MessageNoticeOwing(
+    new PostgresNoticeWindows(database),
+    new PostgresNotices(database),
+    new PostgresNoticePreferences(database),
+    WINDOW_SECONDS,
+  );
 }
 
 describe('a new message tells the other side of its conversation, once per window', () => {

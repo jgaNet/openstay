@@ -7,34 +7,59 @@ import {
 } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
 import { MessageSentIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/MessagingIntegrationEvents';
 
+import { SetNoticePreferencesCommandEvent } from '@Contexts/Notifications/Application/Commands/SetNoticePreferences/SetNoticePreferencesCommandEvent';
+import { SetNoticePreferencesCommandHandler } from '@Contexts/Notifications/Application/Commands/SetNoticePreferences/SetNoticePreferencesCommandHandler';
 import { BookingCancelledIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingCancelledIntegrationEventHandler';
 import { BookingConfirmedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingConfirmedIntegrationEventHandler';
 import { BookingRequestedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingRequestedIntegrationEventHandler';
 import { MessageSentIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/MessageSentIntegrationEventHandler';
+import { GetNoticePreferencesQueryHandler } from '@Contexts/Notifications/Application/Queries/GetNoticePreferences/GetNoticePreferencesQueryHandler';
 import { NoticeDelivery } from '@Contexts/Notifications/Application/NoticeDelivery';
 import { MessageNoticeOwing } from '@Contexts/Notifications/Domain/MessageNotice/MessageNoticeOwing';
 import { NoticeOwing } from '@Contexts/Notifications/Domain/Notice/NoticeOwing';
 import { HttpNoticeService } from '@Contexts/Notifications/Infrastructure/HttpNoticeService';
+import { PostgresNoticePreferenceQueries } from '@Contexts/Notifications/Infrastructure/PostgresNoticePreferenceQueries';
+import { PostgresNoticePreferences } from '@Contexts/Notifications/Infrastructure/PostgresNoticePreferences';
 import { PostgresNoticeWindows } from '@Contexts/Notifications/Infrastructure/PostgresNoticeWindows';
 import { PostgresNotices } from '@Contexts/Notifications/Infrastructure/PostgresNotices';
 
 /**
- * The Notifications context, wired to the database and to the outside notification service at `notifyUrl`. It is only wired
- * when there is a service: without one nothing is owed, nothing is stored and nothing is sent. Every new booking and every
- * new request owes its host one notice, from the facts Booking publishes; every new message owes the other side of its
- * conversation one notice per `messageNoticeWindowSeconds`, from the fact Messaging publishes; a stay the platform cancelled owes
- * its traveller one notice, from the fact Booking publishes. `delivery` offers the owed
- * notices to the service until it accepts them, and the composition root runs it on a timer
- * (docs/adr/0012-a-booking-owes-its-host-one-notice-sent-until-accepted.md, docs/adr/0057-a-sent-message-is-announced-to-notifications-which-owes-the-notices.md).
+ * The Notifications context, wired to the database. Its notice preferences (request 75) are kept and read whether or not there is an
+ * outside notification service: `module` holds their command and query, and is always registered. The notices are wired to the
+ * outside service at `notifyUrl` only: without one nothing is owed, nothing is stored and nothing is sent, so `reactions` and
+ * `delivery` exist only with one. Every new booking and every new request owes its host one notice, from the facts Booking publishes;
+ * every new message owes the other side of its conversation one notice per `messageNoticeWindowSeconds`, from the fact Messaging
+ * publishes; a stay the platform cancelled owes its traveller one notice, from the fact Booking publishes. A kind an account has turned
+ * off owes nothing (request 75). `delivery` offers the owed notices to the service until it accepts them, and the composition root runs
+ * it on a timer (docs/adr/0012-a-booking-owes-its-host-one-notice-sent-until-accepted.md, docs/adr/0057-a-sent-message-is-announced-to-notifications-which-owes-the-notices.md).
+ *
+ * `reactions` is a module of its own because a module's name is its key in the application: it is named for the notices it owes.
  */
-export function notificationsWiring(database: PostgresDatabase, notifyUrl: string, messageNoticeWindowSeconds = 900) {
+export function notificationsWiring(
+  database: PostgresDatabase,
+  notifyUrl: string | undefined,
+  messageNoticeWindowSeconds = 900,
+) {
+  const preferences = new PostgresNoticePreferences(database);
+  const preferenceQueries = new PostgresNoticePreferenceQueries(database);
   const notices = new PostgresNotices(database);
   const windows = new PostgresNoticeWindows(database);
-  const owing = new NoticeOwing(notices);
-  const messageOwing = new MessageNoticeOwing(windows, notices, messageNoticeWindowSeconds);
+  const owing = new NoticeOwing(notices, preferences);
+  const messageOwing = new MessageNoticeOwing(windows, notices, preferences, messageNoticeWindowSeconds);
 
   const module = new Module({
     name: 'Notifications',
+    commands: [
+      {
+        event: SetNoticePreferencesCommandEvent,
+        handlers: [new SetNoticePreferencesCommandHandler(preferences)],
+      },
+    ],
+    queries: [new GetNoticePreferencesQueryHandler(preferenceQueries)],
+  });
+
+  const reactions = new Module({
+    name: 'Notifications notices',
     integrationEvents: [
       {
         event: BookingConfirmedIntegrationEvent,
@@ -55,6 +80,6 @@ export function notificationsWiring(database: PostgresDatabase, notifyUrl: strin
     ],
   });
 
-  const delivery = new NoticeDelivery(notices, new HttpNoticeService(notifyUrl));
-  return { module, delivery };
+  if (!notifyUrl) return { module, reactions: undefined, delivery: undefined };
+  return { module, reactions, delivery: new NoticeDelivery(notices, new HttpNoticeService(notifyUrl)) };
 }
