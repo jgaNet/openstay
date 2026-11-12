@@ -7,7 +7,8 @@ import { INoticeRepository } from '@Contexts/Notifications/Domain/Notice/Ports/I
 
 /**
  * One row a notice. A booking notice has `host_id` and `booking_id`; a cancellation notice has `account_id` (the traveller)
- * and `booking_id`; a message notice has `account_id` and `conversation_id`. The columns a kind does not have are null.
+ * and `booking_id`; a message notice has `account_id` and `conversation_id`; an email verification has `account_id`, `email`
+ * and `code`. The columns a kind does not have are null.
  *
  * A booking owes one notice per kind (a confirmed stay's host notice and its cancellation's traveller notice are two notices
  * about one booking), so `(kind, booking_id)` is unique and storage refuses a second of the same kind. A message notice has
@@ -30,6 +31,8 @@ export const NOTICES_SCHEMA = `
   );
   ALTER TABLE notices ADD COLUMN IF NOT EXISTS account_id TEXT;
   ALTER TABLE notices ADD COLUMN IF NOT EXISTS conversation_id TEXT;
+  ALTER TABLE notices ADD COLUMN IF NOT EXISTS email TEXT;
+  ALTER TABLE notices ADD COLUMN IF NOT EXISTS code TEXT;
   ALTER TABLE notices ALTER COLUMN host_id DROP NOT NULL;
   ALTER TABLE notices ALTER COLUMN booking_id DROP NOT NULL;
   ALTER TABLE notices DROP CONSTRAINT IF EXISTS notices_booking_id_key;
@@ -43,6 +46,8 @@ type NoticeRow = {
   booking_id: string | null;
   account_id: string | null;
   conversation_id: string | null;
+  email: string | null;
+  code: string | null;
   accepted_at: string | null;
   version: number;
 };
@@ -77,15 +82,17 @@ export class PostgresNotices implements INoticeRepository {
     const s: NoticeSnapshot = notice.toSnapshot();
     try {
       if (notice.version === 0) {
-        const { hostId, bookingId, accountId, conversationId } = columnsOf(notice.body);
+        const { hostId, bookingId, accountId, conversationId, email, code } = columnsOf(notice.body);
         await this.database.run(
-          'INSERT INTO notices (id, kind, host_id, booking_id, account_id, conversation_id, accepted_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, 1)',
+          'INSERT INTO notices (id, kind, host_id, booking_id, account_id, conversation_id, email, code, accepted_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
           s.id,
           s.kind,
           hostId,
           bookingId,
           accountId,
           conversationId,
+          email,
+          code,
           s.acceptedAt,
         );
         return Result.ok();
@@ -110,15 +117,22 @@ export class PostgresNotices implements INoticeRepository {
   }
 }
 
-/** The columns a body is kept in: the host and booking of a stay, the account and booking of a cancellation, the account and conversation of a message. */
+/**
+ * The columns a body is kept in: the host and booking of a stay, the account and booking of a cancellation, the account and
+ * conversation of a message, the account, email and code of an email verification.
+ */
 function columnsOf(body: NoticeBody) {
+  const none = { hostId: null, bookingId: null, accountId: null, conversationId: null, email: null, code: null };
   if (body.kind === 'message') {
-    return { hostId: null, bookingId: null, accountId: body.accountId, conversationId: body.conversationId };
+    return { ...none, accountId: body.accountId, conversationId: body.conversationId };
   }
   if (body.kind === 'booking-cancelled') {
-    return { hostId: null, bookingId: body.bookingId, accountId: body.accountId, conversationId: null };
+    return { ...none, bookingId: body.bookingId, accountId: body.accountId };
   }
-  return { hostId: body.hostId, bookingId: body.bookingId, accountId: null, conversationId: null };
+  if (body.kind === 'email-verification') {
+    return { ...none, accountId: body.accountId, email: body.email, code: body.code };
+  }
+  return { ...none, hostId: body.hostId, bookingId: body.bookingId };
 }
 
 /** The body is rebuilt in the field order it is sent in, so the service receives the same JSON every time. */
@@ -128,7 +142,9 @@ function toSnapshot(row: NoticeRow): NoticeSnapshot {
       ? { kind: 'message', accountId: row.account_id!, conversationId: row.conversation_id! }
       : row.kind === 'booking-cancelled'
         ? { kind: 'booking-cancelled', accountId: row.account_id!, bookingId: row.booking_id! }
-        : { kind: row.kind, hostId: row.host_id!, bookingId: row.booking_id! };
+        : row.kind === 'email-verification'
+          ? { kind: 'email-verification', accountId: row.account_id!, email: row.email!, code: row.code! }
+          : { kind: row.kind, hostId: row.host_id!, bookingId: row.booking_id! };
   return {
     id: row.id,
     ...body,
