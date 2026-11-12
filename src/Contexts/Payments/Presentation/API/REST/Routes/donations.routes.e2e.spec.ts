@@ -1,4 +1,3 @@
-import { createHmac } from 'node:crypto';
 import { createServer, IncomingMessage, Server, ServerResponse } from 'node:http';
 import { AddressInfo } from 'node:net';
 
@@ -7,8 +6,8 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
  * The relationships between Sustainability and Payments for a donation (feature 80), over HTTP, against a fake of the provider (ADR 32).
- * A donation Sustainability answers by its id opens a payment at Payments, asked of the provider once under `donation:<id>`; the
- * provider's webhooks then say that payment is paid, with its fee, or failed, and the donation the id names shows it.
+ * A donation Sustainability answers by its id opens a payment at Payments, asked of the provider once under `donation:<id>`, and the
+ * donation the id names shows its page. The paid and failed outcomes are tested on Sustainability's side.
  */
 const PROVIDER_KEY = 'sk_test_donations';
 const WEBHOOK_SECRET = 'whsec_test_donations';
@@ -105,19 +104,6 @@ async function account(email: string, roles: string[]): Promise<string> {
   return ((await login.json()) as { token: string }).token;
 }
 
-/** A webhook as the provider sends it: its body as sent, and the signature the provider would put on it. */
-async function webhook(event: unknown): Promise<number> {
-  const raw = JSON.stringify(event);
-  const at = Math.floor(Date.now() / 1000);
-  const v1 = createHmac('sha256', WEBHOOK_SECRET).update(`${at}.${raw}`).digest('hex');
-  const response = await fetch(`${api}/payments/webhook`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'provider-signature': `t=${at},v1=${v1}` },
-    body: raw,
-  });
-  return response.status;
-}
-
 type Donation = {
   id: string;
   amount: number;
@@ -165,50 +151,5 @@ describe('Sustainability → Payments', () => {
     );
     expect(shown).toMatchObject({ id: donationId, amount: 1500, status: 'pending', bookingId: null, fee: 0 });
     expect(shown.payUrl).toMatch(/^https:\/\/provider\.test\/pay\/pay_don_/);
-  });
-});
-
-describe('Payments → Sustainability', () => {
-  it('shows a donation paid with the provider fee when the provider says so, once, and failed when it says that', async () => {
-    const donor = await account('donor-rel-2@example.com', ['traveller']);
-    const paidOne = (await command('POST', '/donations', { amount: 2000, public: true, name: 'Ada' }, donor)).result!
-      .id as string;
-    const failedOne = (await command('POST', '/donations', { amount: 300 }, donor)).result!.id as string;
-
-    const paymentOf = async (donationId: string) =>
-      (await until(
-        async () => paymentsByKey.get(`donation-payment:${donationId}`),
-        value => value !== undefined,
-      )) as { id: string; amount: number };
-    const payment = await paymentOf(paidOne);
-    const other = await paymentOf(failedOne);
-
-    const success = {
-      id: 'evt_don_paid',
-      type: 'payment.succeeded',
-      created: 1,
-      data: { id: payment.id, amount: payment.amount, reference: `donation:${paidOne}`, status: 'succeeded', fee: 60 },
-    };
-    expect(await webhook(success)).toBe(200);
-    expect(await webhook(success)).toBe(200);
-    const paid = await until(
-      () => readDonation(paidOne, donor),
-      donation => donation.status === 'paid',
-    );
-    expect(paid).toMatchObject({ status: 'paid', fee: 60, public: true, name: 'Ada', bookingId: null });
-
-    expect(
-      await webhook({
-        id: 'evt_don_failed',
-        type: 'payment.failed',
-        created: 2,
-        data: { id: other.id, amount: other.amount, reference: `donation:${failedOne}`, reason: 'card_declined' },
-      }),
-    ).toBe(200);
-    const failed = await until(
-      () => readDonation(failedOne, donor),
-      donation => donation.status === 'failed',
-    );
-    expect(failed).toMatchObject({ status: 'failed', fee: 0 });
   });
 });
