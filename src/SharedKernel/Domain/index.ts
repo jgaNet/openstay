@@ -7,3 +7,4 @@ export * from './Amenities';
 export * from './Email';
 export * from './Role';
 export * from './ListingCaller';
+export * from './RegistrationPattern';
