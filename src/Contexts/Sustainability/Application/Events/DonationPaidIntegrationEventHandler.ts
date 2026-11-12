@@ -1,7 +1,7 @@
 import { EventHandler, ExecutionContext, publishDomainEvents } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
 import { Clock } from '@SharedKernel/Application/Clock';
-import { DonationPaidIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/DonationPaymentIntegrationEvents';
+import { DonationPaidIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/PaymentIntegrationEvents';
 
 import { IDonationRepository } from '@Contexts/Sustainability/Domain/Donation/Ports/IDonationRepository';
 

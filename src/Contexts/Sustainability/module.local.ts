@@ -4,7 +4,7 @@ import { Clock } from '@SharedKernel/Application/Clock';
 import {
   DonationPaidIntegrationEvent,
   DonationFailedIntegrationEvent,
-} from '@SharedKernel/Application/IntegrationEvents/DonationPaymentIntegrationEvents';
+} from '@SharedKernel/Application/IntegrationEvents/PaymentIntegrationEvents';
 
 import { DonateCommandEvent } from '@Contexts/Sustainability/Application/Commands/Donate/DonateCommandEvent';
 import { DonateCommandHandler } from '@Contexts/Sustainability/Application/Commands/Donate/DonateCommandHandler';
