@@ -444,6 +444,9 @@ const SCHEMA = `
     seq BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
   );
   CREATE INDEX IF NOT EXISTS payments_by_booking ON payments (booking_id);
+  -- When the provider's \`payment.failed\` webhook failed the payment (request 99), as OpenStay's time at which it was applied. NULL for
+  -- a payment that did not fail by that webhook, and for one that failed before this column was kept.
+  ALTER TABLE payments ADD COLUMN IF NOT EXISTS failed_at TEXT;
   CREATE UNIQUE INDEX IF NOT EXISTS payments_one_live_per_booking ON payments (booking_id)
     WHERE status IN ('opening', 'pending', 'requires_action', 'succeeded', 'declared');
   -- The proof a booking's traveller sent of a bank transfer, kept as it was sent (content), at most one per booking. \`decision\`

@@ -101,6 +101,8 @@ import { CityTouristTaxes } from './quotes/city-tourist-tax';
 import { cityTouristTaxRoutes } from './quotes/city-tourist-tax-routes';
 import { HostsReport } from './hosts-report/hosts-report';
 import { hostsReportRoutes } from './hosts-report/routes';
+import { OperationsDashboard } from './operations/dashboard';
+import { operationsRoutes } from './operations/routes';
 import { CalendarLinks } from './calendar-export/calendar-links';
 import { CalendarExport } from './calendar-export/calendar-export';
 import { calendarRoutes } from './calendar-export/routes';
@@ -305,6 +307,7 @@ export async function createApplication({
   const paymentCosts = new PaymentCosts(database);
   const rates = new Rates(database);
   const hostsReport = new HostsReport(database, rates);
+  const operationsDashboard = new OperationsDashboard(database);
   const transfers = new Transfers(database, bookings, bookingPayments);
   const refunds = new Refunds(database, provider);
   const payouts = new Payouts(database, provider);
@@ -434,6 +437,7 @@ export async function createApplication({
       await routes.register(transparencyRoutes, { accounts, administrators, transparency });
       await routes.register(paymentCostRoutes, { accounts, administrators, paymentCosts });
       await routes.register(hostsReportRoutes, { accounts, administrators, report: hostsReport });
+      await routes.register(operationsRoutes, { accounts, administrators, dashboard: operationsDashboard });
       await routes.register(calendarRoutes, { accounts, links: calendarLinks, exporter: calendarExport, apiPrefix });
       await routes.register(calendarImportRoutes, {
         accounts,

@@ -57,6 +57,21 @@ interface PayoutPlan {
 }
 
 /**
+ * The conditions a paid booking's payment meets to be owed what is left of it (request 33), with `?` the date (UTC) a booking's check-in
+ * must have begun by. `Payouts.send` adds the host's schedule and its disputes to them; the operations dashboard (request 99) reads the
+ * same conditions, adding the host's payout account and the disputes that hold a booking back.
+ */
+export const OWED_CONDITIONS = `p.status = 'succeeded'
+                AND b.status IN ('confirmed', 'cancelled')
+                AND b.check_in <= ?
+                AND NOT EXISTS (SELECT 1 FROM payout_bookings pb JOIN payouts o ON o.id = pb.payout_id
+                                 WHERE pb.booking_id = b.id AND o.status IN ('opening', 'pending', 'paid'))
+                AND NOT EXISTS (SELECT 1 FROM refunds r WHERE r.payment_id = p.id AND r.status IN ('opening', 'pending'))
+                AND (SELECT COALESCE(SUM(r.amount), 0) FROM refunds r
+                      WHERE r.payment_id = p.id AND r.status = 'succeeded' AND r.by_account IS NULL)
+                    >= CASE WHEN b.status = 'cancelled' THEN LEAST(COALESCE(b.refundable, 0), p.amount) ELSE 0 END`;
+
+/**
  * The host payouts. A host is owed what its paid booking earned: the payment's amount (the booking's total), less the provider's
  * fee for it, less what was refunded of it. The tourist tax is part of the total, so it goes to the host with the rest.
  *
@@ -104,19 +119,11 @@ export class Payouts {
                JOIN bookings b ON b.id = p.booking_id
                JOIN payout_accounts pa ON pa.host_id = b.host_id AND pa.status = 'enabled'
                LEFT JOIN payout_schedules s ON s.host_id = b.host_id
-              WHERE p.status = 'succeeded'
-                AND b.status IN ('confirmed', 'cancelled')
-                AND b.check_in <= ?
+              WHERE ${OWED_CONDITIONS}
                 AND (s.schedule IS NULL OR s.schedule = 'daily'
                      OR (s.weekday = ? AND NOT EXISTS (SELECT 1 FROM payouts w
                                                         WHERE w.host_id = b.host_id AND w.weekly_on = ? AND w.currency = p.currency)))
-                AND NOT EXISTS (SELECT 1 FROM payout_bookings pb JOIN payouts o ON o.id = pb.payout_id
-                                 WHERE pb.booking_id = b.id AND o.status IN ('opening', 'pending', 'paid'))
-                AND NOT EXISTS (SELECT 1 FROM refunds r WHERE r.payment_id = p.id AND r.status IN ('opening', 'pending'))
                 AND NOT EXISTS (SELECT 1 FROM disputes d WHERE d.payment_id = p.id AND d.status IN ('open', 'lost'))
-                AND (SELECT COALESCE(SUM(r.amount), 0) FROM refunds r
-                      WHERE r.payment_id = p.id AND r.status = 'succeeded' AND r.by_account IS NULL)
-                    >= CASE WHEN b.status = 'cancelled' THEN LEAST(COALESCE(b.refundable, 0), p.amount) ELSE 0 END
               ORDER BY p.seq`,
         )
         .all(today, weekdayOf(now), today)) as unknown as DueRow[];

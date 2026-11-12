@@ -52,7 +52,7 @@ export const MESSAGE_NOT_UPHELD = (messageId: string) =>
  * names the message as `message_id`; the others live in `reports`, which names what is reported as `target_id`. Both keep their
  * close the same way: `closed_at`, `outcome`, `note` and `closed_by`, all set together when an administrator closes the report.
  */
-const ALL_REPORTS = `(
+export const ALL_REPORTS = `(
   SELECT id, '${MESSAGE_REPORT_KIND}' AS kind, message_id AS subject_id, reporter_id, reason,
          CAST(NULL AS TEXT) AS details, created_at, closed_at, outcome, note, closed_by
     FROM message_reports

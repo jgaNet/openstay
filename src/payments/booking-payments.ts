@@ -359,9 +359,9 @@ export class BookingPayments {
   async applyFailed(providerPaymentId: string): Promise<void> {
     await this.database
       .prepare(
-        "UPDATE payments SET status = 'failed' WHERE provider_id = ? AND status IN ('pending', 'requires_action')",
+        "UPDATE payments SET status = 'failed', failed_at = ? WHERE provider_id = ? AND status IN ('pending', 'requires_action')",
       )
-      .run(providerPaymentId);
+      .run(clockIso(), providerPaymentId);
   }
 
   /** The booking's most recent payment, whatever its status; `undefined` when it has none. */
