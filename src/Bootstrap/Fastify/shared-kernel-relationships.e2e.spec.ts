@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 
 import { Client } from 'pg';
 
+import { createEphemeralUrl } from '@Architecture/Infrastructure/Postgres/ephemeral';
+
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
@@ -568,5 +570,118 @@ describe('Moderation → Reviews', () => {
       async () => ((await (await request('GET', `/listings/${listingId}/reviews`)).json()) as unknown[]).length === 0,
     );
     expect(await (await request('GET', `/listings/${listingId}/reviews`)).json()).toEqual([]);
+  });
+});
+
+describe('Accounts → Regulations', () => {
+  useApplication(() => ({ adminEmails: ADMIN }));
+
+  it('sets a city rule for the administrator Accounts answered the sign-up with, and refuses an account that is not one', async () => {
+    const admin = await account(ADMIN, ['traveller']);
+    const visitor = await account('shared-kernel-regulations-visitor-1@example.com', ['traveller']);
+    const rule = { required: true, pattern: '[A-Z]{2}\\d{3}' };
+
+    expect((await request('PUT', '/admin/cities/Porto/registration', rule, visitor.token)).status).toBe(403);
+    const set = await decided('PUT', '/admin/cities/Porto/registration', rule, admin.token);
+    expect(await set.json()).toEqual(rule);
+
+    // The decision names the administrator by the id Accounts answered, and the rule is read by the city.
+    const entries = await entriesOf('porto', admin.token, 'city-registration-set');
+    expect(entries.find(each => each.action === 'city-registration-set')).toMatchObject({
+      adminId: admin.id,
+      subjectId: 'porto',
+      note: null,
+    });
+    expect(await (await request('GET', '/cities/PORTO/registration')).json()).toEqual(rule);
+  });
+});
+
+describe('Regulations → Backoffice', () => {
+  useApplication(() => ({ adminEmails: ADMIN }));
+
+  it('writes the entry of a city rule set, found by the city it was set for, and reads the rule the same city answers', async () => {
+    const admin = await account(ADMIN, ['traveller']);
+
+    await decided('PUT', '/admin/cities/Madrid/registration', { required: false, pattern: null }, admin.token);
+    const set = await decided(
+      'PUT',
+      '/admin/cities/Madrid/registration',
+      { required: true, pattern: '\\d{6}' },
+      admin.token,
+    );
+    expect(set.status).toBe(200);
+
+    const entries = await entriesOf('madrid', admin.token, 'city-registration-set');
+    expect(entries.filter(each => each.action === 'city-registration-set')).toHaveLength(2);
+    expect(entries.find(each => each.action === 'city-registration-set')).toMatchObject({
+      adminId: admin.id,
+      subjectId: 'madrid',
+      note: null,
+    });
+    expect(await (await request('GET', '/cities/madrid/registration')).json()).toEqual({
+      required: true,
+      pattern: '\\d{6}',
+    });
+  });
+});
+
+describe('Support → Backoffice', () => {
+  // A claim is opened after its stay took place, so the server is restarted on the same database with a later clock (as claims do).
+  let databaseUrl: string;
+  const day = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+  const startAt = async (clockOffsetDays: number) => {
+    app = await createApplication({
+      databaseUrl,
+      clockOffsetDays,
+      adminEmails: ADMIN,
+      paymentTtlSeconds: YEAR_SECONDS,
+    });
+    await app.start(0);
+    api = `${app.address}/${app.apiPrefix}`;
+  };
+  beforeAll(async () => {
+    databaseUrl = await createEphemeralUrl();
+  });
+  afterEach(() => app.stop());
+
+  it('writes the entry of a claim decided, found by the claim id the opening answered, with the administrator who decided it', async () => {
+    await startAt(0);
+    const host = await account('shared-kernel-support-host-1@example.com', ['host']);
+    const traveller = await account('shared-kernel-support-traveller-1@example.com', ['traveller']);
+    const admin = await account(ADMIN, ['traveller']);
+    const listingId = await publishedListing(host, 'A place with a claim');
+    const quoteId = (
+      await command('POST', '/quotes', { listingId, checkIn: day(1), checkOut: day(3), guests: 2 }, traveller.token)
+    ).result!.id;
+    const bookingAccepted = await request('POST', '/bookings', { quoteId }, traveller.token);
+    expect(bookingAccepted.status).toBe(202);
+    const bookingId = (
+      await settled(((await bookingAccepted.json()) as { operationId: string }).operationId, traveller.token)
+    ).result!.id;
+    await app.stop();
+
+    await startAt(4);
+    const opened = await decided(
+      'POST',
+      `/bookings/${bookingId}/claims`,
+      { amount: 300, description: 'The window was broken.' },
+      traveller.token,
+    );
+    const claimId = ((await opened.json()) as { id: string }).id;
+    expect(claimId).toEqual(expect.any(String));
+    expect((await request('POST', `/claims/${claimId}/answer`, { text: 'We replaced it.' }, host.token)).status).toBe(
+      200,
+    );
+    expect(
+      (await request('POST', `/admin/claims/${claimId}/decide`, { outcome: 'host', note: 'Replaced' }, admin.token))
+        .status,
+    ).toBe(200);
+
+    const entries = await entriesOf(claimId, admin.token, 'claim-decided');
+    expect(entries.find(each => each.action === 'claim-decided')).toMatchObject({
+      adminId: admin.id,
+      subjectId: claimId,
+      note: 'Replaced',
+    });
   });
 });
