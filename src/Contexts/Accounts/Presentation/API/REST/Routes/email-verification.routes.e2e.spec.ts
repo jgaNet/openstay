@@ -95,6 +95,19 @@ describe('POST /v1/accounts/me/email/verify-request', () => {
     expect((await me(token)).emailVerified).toBe(false);
   });
 
+  it('answers its result as { id }: the id of the request, which the notice carries', async () => {
+    const { token } = await signUpAndSignIn('answers-id@example.com');
+    codes.push('112233');
+    const accepted = await post('/accounts/me/email/verify-request', {}, token);
+    const { operationId } = (await accepted.json()) as { operationId: string };
+    expect((await settled(operationId, token)).status).toBe('SUCCESS');
+
+    const record = (await (
+      await fetch(`${api}/operations/${operationId}`, { headers: { authorization: `Bearer ${token}` } })
+    ).json()) as { result: { id: string } };
+    expect(record.result.id).toEqual(expect.any(String));
+  });
+
   it('refuses a code once the email is verified', async () => {
     const { token } = await signUpAndSignIn('already-verified@example.com');
     codes.push('246801', '999999');

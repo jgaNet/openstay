@@ -211,7 +211,7 @@ export class Account extends AggregateRoot {
     code: string;
     at: Date;
     validForSeconds: number;
-  }): IResult<undefined> {
+  }): IResult<string> {
     if (this.#email === null) return Result.fail(new AccountIsClosed());
     if (this.#emailVerified) return Result.fail(new EmailAlreadyVerified());
     if (!EMAIL_CODE_FORMAT.test(code)) return Result.fail(new MalformedEmailCode());
@@ -224,7 +224,7 @@ export class Account extends AggregateRoot {
       wrongCodes: 0,
     };
     this.record(EmailVerificationRequestedEvent.set({ id, accountId: this._id.value, email: this.#email.value, code }));
-    return Result.ok();
+    return Result.ok(id);
   }
 
   /**

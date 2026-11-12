@@ -11,6 +11,7 @@ import { RequestEmailVerificationCommandEvent } from './RequestEmailVerification
  * The caller asks for a code to verify its email (request 76). The code is proposed by the port, and kept by the aggregate with the
  * time it stops being valid, which is `validForSeconds` from the clock's now. A new request replaces the code before it. The
  * account refuses a request once its email is verified, and a closed one. The notice is sent by Notifications, from the event.
+ * The operation's result is `{ id }`, the id of the request: the notice carries the same id, so the request is found there too.
  */
 export class RequestEmailVerificationCommandHandler extends CommandHandler<RequestEmailVerificationCommandEvent> {
   constructor(
@@ -40,6 +41,6 @@ export class RequestEmailVerificationCommandHandler extends CommandHandler<Reque
     if (saved.isFailure()) return saved;
 
     this.publishDomainEvents(account, context);
-    return Result.ok();
+    return Result.ok({ id: requested.data });
   }
 }
