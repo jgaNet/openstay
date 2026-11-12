@@ -20,6 +20,8 @@ export const DECISION_ACTIONS = [
   'city-tourist-tax-set',
   'city-night-cap-set',
   'terms-published',
+  'payouts-paused',
+  'payouts-resumed',
 ] as const;
 export type DecisionAction = (typeof DECISION_ACTIONS)[number];
 

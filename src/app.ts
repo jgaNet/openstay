@@ -57,6 +57,8 @@ import { refundRoutes } from './payments/refund-routes';
 import { Payouts } from './payments/payouts';
 import { Disputes } from './payments/disputes';
 import { payoutRoutes } from './payments/payout-routes';
+import { PayoutPause } from './payments/payout-pause';
+import { payoutPauseRoutes } from './payments/payout-pause-routes';
 import { PayoutSchedules } from './payments/payout-schedule';
 import { WebhookEvents } from './payments/webhook-events';
 import { checkTransferConfirmDays, DEFAULT_TRANSFER_CONFIRM_DAYS, Transfers } from './payments/transfers';
@@ -186,6 +188,10 @@ export interface Application {
  * and none exists until one is published. Anyone reads the current version or one by its name. An account accepts the current version,
  * and needs to have accepted it to book (as its traveller) or to publish a listing (as its host or a manager of its organisation): until
  * then it is refused (403). A booking keeps the version its traveller had accepted, as `termsVersion`, `null` when none existed then.
+ * An administrator pauses every payout (request 100, `POST /admin/payouts/pause` with a `reason` of 1 to 500 characters) and resumes them
+ * (`POST /admin/payouts/resume`); `GET /admin/payouts/status` reads whether they are paused, since when and why. While paused no server
+ * sends a payout to the provider, and what is owed waits for the resume; payments, refunds and webhooks go on. Each pause and resume is an
+ * entry of the audit log, and a pause is refused (409) while paused, a resume while not paused.
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
@@ -307,10 +313,11 @@ export async function createApplication({
   const paymentCosts = new PaymentCosts(database);
   const rates = new Rates(database);
   const hostsReport = new HostsReport(database, rates);
-  const operationsDashboard = new OperationsDashboard(database);
+  const payoutPauses = new PayoutPause(database);
+  const operationsDashboard = new OperationsDashboard(database, payoutPauses);
   const transfers = new Transfers(database, bookings, bookingPayments);
   const refunds = new Refunds(database, provider);
-  const payouts = new Payouts(database, provider);
+  const payouts = new Payouts(database, provider, payoutPauses);
   const payoutSchedules = new PayoutSchedules(database);
   const disputes = new Disputes(database);
   const reconciler = new Reconciler(database, provider);
@@ -398,6 +405,12 @@ export async function createApplication({
       await routes.register(organisationRoutes, { accounts, organisations });
       await routes.register(payoutAccountRoutes, { accounts, payoutAccounts, provider });
       await routes.register(payoutRoutes, { accounts, payouts, schedules: payoutSchedules });
+      await routes.register(payoutPauseRoutes, {
+        accounts,
+        administrators,
+        pauses: payoutPauses,
+        afterChange: () => jobs.nudge(),
+      });
       await routes.register(refundRoutes, {
         accounts,
         bookings,

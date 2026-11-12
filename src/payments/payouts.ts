@@ -6,6 +6,7 @@ import { Refusal } from '../errors';
 import { inTransaction } from '../transactions';
 import { PaymentProvider } from './provider';
 import { weekdayOf } from './payout-schedule';
+import { PAYOUT_ASK_LOCK, PayoutPause } from './payout-pause';
 import { Currency, currencyOf } from '../listings/currencies';
 
 /** A payout's status: opening (asked, not yet answered with its id), pending (under way at the provider), paid, or failed. */
@@ -95,19 +96,29 @@ export const OWED_CONDITIONS = `p.status = 'succeeded'
  * own id as the `Idempotency-Key`, and the provider's id is kept once it answers. So a payout asked but never answered (a crash,
  * say) is asked again with the same key, and the provider makes it once. A payout the provider reports failed frees its bookings:
  * the next `send` opens a new payout for them.
+ *
+ * While the payouts are paused (see `PayoutPause`) `send` opens and asks nothing, and each ask checks the pause under a lock a pause
+ * takes exclusively, so no payout is sent once a pause is answered.
  */
 export class Payouts {
   constructor(
     private readonly database: Database,
     private readonly provider: PaymentProvider | undefined,
+    private readonly pauses: PayoutPause,
   ) {}
 
-  /** Opens and asks, as described on the class. Refusals are kept for the next run; nothing else is thrown past this. */
+  /**
+   * Opens and asks, as described on the class. Refusals are kept for the next run; nothing else is thrown past this. While the
+   * payouts are paused (request 100) nothing is opened or asked: what is due waits for the resume.
+   */
   async send(): Promise<void> {
     if (this.provider === undefined) {
       return;
     }
     const asks = await inTransaction(this.database, async () => {
+      if (await this.pauses.isPaused()) {
+        return [];
+      }
       const now = clockNow();
       const today = dateText(now);
       const due = (await this.database
@@ -160,26 +171,39 @@ export class Payouts {
         )
         .all()) as unknown as { id: string; account_id: string; reference: string; amount: number; currency: string }[];
     });
+    const provider = this.provider;
     for (const ask of asks) {
-      let answered: { id: string };
-      try {
-        answered = await this.provider.createPayout(
-          ask.account_id,
-          ask.amount,
-          currencyOf(ask.currency),
-          ask.reference,
-          ask.id,
-        );
-      } catch (error) {
-        if (error instanceof Refusal) {
-          continue;
+      // Each ask is sent under the shared lock a pause takes exclusively, and checks the pause again first: once a pause is
+      // answered, no ask is sent, and the asks not yet sent stop here. The payouts asked stay opening, and are asked on resume.
+      const answer = await this.database.withSharedLock(PAYOUT_ASK_LOCK, async () => {
+        if (await this.pauses.isPaused()) {
+          return 'paused' as const;
         }
-        throw error;
+        try {
+          return await provider.createPayout(
+            ask.account_id,
+            ask.amount,
+            currencyOf(ask.currency),
+            ask.reference,
+            ask.id,
+          );
+        } catch (error) {
+          if (error instanceof Refusal) {
+            return 'refused' as const;
+          }
+          throw error;
+        }
+      });
+      if (answer === 'paused') {
+        break;
+      }
+      if (answer === 'refused') {
+        continue;
       }
       // The provider's answer is kept only while the payout is still opening: a webhook that already reported it is the later word.
       await this.database
         .prepare("UPDATE payouts SET status = 'pending', provider_id = ? WHERE id = ? AND status = 'opening'")
-        .run(answered.id, ask.id);
+        .run(answer.id, ask.id);
     }
   }
 

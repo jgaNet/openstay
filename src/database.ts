@@ -39,6 +39,8 @@ export interface Statement {
 interface Scope {
   readonly owner: Database;
   readonly client: PoolClient;
+  /** Set for the work under a shared lock (see `withSharedLock`): it reads and writes on that connection, but is in no transaction. */
+  readonly shared?: true;
 }
 
 /** The transaction the current asynchronous work runs in, if any: work inside it reads and writes through its connection. */
@@ -79,7 +81,8 @@ export class Database {
    * Called while a transaction of this database is already open, `work` joins it: what it writes is kept or rolled back with that one.
    */
   async transaction<T>(work: () => Promise<T>): Promise<T> {
-    if (scopes.getStore()?.owner === this) {
+    const scope = scopes.getStore();
+    if (scope?.owner === this && scope.shared !== true) {
       return work();
     }
     const client = await this.pool.connect();
@@ -99,6 +102,30 @@ export class Database {
       }
       throw error;
     } finally {
+      client.release(broken === undefined ? undefined : true);
+    }
+  }
+
+  /**
+   * Runs `work` while holding the shared advisory lock `key`, on a connection of its own and outside any transaction. Holders of
+   * a key share it. A transaction that takes the same key exclusively (`pg_advisory_xact_lock`) waits until every holder has
+   * finished, and the holders that come after it wait until it has committed. The lock is released however `work` finishes.
+   */
+  async withSharedLock<T>(key: number, work: () => Promise<T>): Promise<T> {
+    const client = await this.pool.connect();
+    let broken: unknown;
+    try {
+      await client.query('SELECT pg_advisory_lock_shared($1)', [key]);
+      // The work reads through this connection, not the pool: a holder waiting for a pooled connection while every connection
+      // waits on a write lock held behind an exclusive request for `key` would never finish.
+      return await scopes.run({ owner: this, client, shared: true }, work);
+    } finally {
+      try {
+        await client.query('SELECT pg_advisory_unlock_shared($1)', [key]);
+      } catch (unlockError) {
+        // The connection is no good any more: closing it releases the lock.
+        broken = unlockError;
+      }
       client.release(broken === undefined ? undefined : true);
     }
   }
@@ -1094,4 +1121,12 @@ const SCHEMA = `
   -- The version a booking's traveller had accepted when booking (request 98), or NULL for a booking made while no version existed.
   -- A booking keeps it whatever is published afterwards.
   ALTER TABLE bookings ADD COLUMN IF NOT EXISTS terms_version TEXT;
+  -- The pause of every payout (request 100): one row while an administrator has paused the payouts, none while they run. Its
+  -- reason is the one the administrator gave, and since is when the pause was answered.
+  CREATE TABLE IF NOT EXISTS payout_pauses (
+    singleton BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (singleton),
+    since TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    admin_id TEXT NOT NULL
+  );
 `;
