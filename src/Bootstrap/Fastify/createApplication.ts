@@ -7,6 +7,7 @@ import { createEphemeralUrl } from '@Architecture/Infrastructure/Postgres/epheme
 
 import { trackerWiring } from '@Contexts/Tracker/module.local';
 import { regulationsWiring } from '@Contexts/Regulations/module.local';
+import { RegulationsCityRegistrations } from '@Contexts/Listings/Infrastructure/RegulationsCityRegistrations';
 import { AccountsAdministrators as RegulationsAccountsAdministrators } from '@Contexts/Regulations/Infrastructure/AccountsAdministrators';
 import { regulationsRoutes } from '@Contexts/Regulations/Presentation/API/REST/Routes/regulations.routes';
 import { accountsWiring } from '@Contexts/Accounts/module.local';
@@ -234,6 +235,8 @@ export async function createApplication({
     clock,
     // Reinstating a listing suspended by moderation asks whether the caller is an administrator, which Accounts decides (ADR 67).
     new ListingsAccountsAdministrators(accounts.accountQueries),
+    // Publishing a listing asks Regulations whether its city requires a registration number, and its pattern (feature 79, ADR 81).
+    new RegulationsCityRegistrations(regulations.queries),
   );
   // Pricing is declared after Listings: its copy of the prices reads the listings' tables (ADR 45). It asks Listings whose listing it
   // is, and Accounts who manages the organisation it is in, over their read models.
