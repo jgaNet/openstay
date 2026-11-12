@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: transfer-proof
 intent: The traveller sends a proof of transfer, which stops the lapse while the host side confirms or contests it.
-done: false
+done: true
 hotSpots:
 - question: Is the lapse stopped?
   decision: Payments publishes TransferProofSent, and TransferContested when the host side contests, so that the lapse stays
