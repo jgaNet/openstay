@@ -95,6 +95,8 @@ import { Rates } from './rates/rates';
 import { CardFees } from './quotes/card-fees';
 import { cardFeeRoutes } from './quotes/card-fee-routes';
 import { rateRoutes } from './rates/routes';
+import { CityTouristTaxes } from './quotes/city-tourist-tax';
+import { cityTouristTaxRoutes } from './quotes/city-tourist-tax-routes';
 
 /** The running application: what the server entry point and the tests start and stop. */
 export interface Application {
@@ -150,6 +152,9 @@ export interface Application {
  * The card fee (request 90) is the provider's fee for paying a booking. In the countries an administrator lists (`PUT /admin/fee-pass-through`,
  * each setting in the audit log, none until set), the traveller pays it: a quote for such a listing has a `cardFee` line, which the provider's
  * schedule prices on the whole payment, and which no refund takes back. Elsewhere the host bears the fee, as before.
+ * A city's tourist tax (request 91) is set by an administrator (`PUT /admin/cities/{city}/tourist-tax`, each setting in the audit log), and
+ * the quotes of every listing in that city price its tax by the rule, in place of the host's own figure. A quote or a booking may give its
+ * `children`, whom the city may exempt; they are guests for everything else.
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
@@ -226,7 +231,8 @@ export async function createApplication({
       ? undefined
       : new PaymentProvider(paymentProviderUrl, paymentProviderKey);
   const cardFees = new CardFees(database, provider);
-  const quotes = new Quotes(database, listings, quoteTtlSeconds, cardFees);
+  const cityTaxes = new CityTouristTaxes(database);
+  const quotes = new Quotes(database, listings, quoteTtlSeconds, cardFees, cityTaxes);
   const notices = new Notices(database, notifyUrl, messageNoticeWindowSeconds);
   const noticePreferences = new NoticePreferenceStore(database);
   const verifications = new EmailVerifications(database, notices, emailCodeTtlSeconds);
@@ -240,6 +246,7 @@ export async function createApplication({
     bookingRequestTtlSeconds,
     paymentTtlSeconds,
     cardFees,
+    cityTaxes,
   );
   const promotionCodes = new PromotionCodes(database, listings);
   const favourites = new Favourites(database, listings);
@@ -314,9 +321,11 @@ export async function createApplication({
         reports: listingReports,
         traders,
         rates,
+        cityTaxes,
       });
       await routes.register(rateRoutes, { accounts, administrators, rates });
       await routes.register(cardFeeRoutes, { accounts, administrators, cardFees });
+      await routes.register(cityTouristTaxRoutes, { accounts, administrators, cityTaxes });
       await routes.register(cityRegistrationRoutes, { accounts, administrators, registrations: cityRegistrations });
       await routes.register(quoteRoutes, { accounts, quotes, rates });
       await routes.register(promotionCodeRoutes, { accounts, promotionCodes });

@@ -17,6 +17,7 @@ export const DECISION_ACTIONS = [
   'running-costs-set',
   'rates-set',
   'fee-pass-through-set',
+  'city-tourist-tax-set',
 ] as const;
 export type DecisionAction = (typeof DECISION_ACTIONS)[number];
 

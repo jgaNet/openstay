@@ -11,6 +11,7 @@ import { HouseRules } from '../listings/house-rules';
 import { CancellationPolicy, Listing, Listings } from '../listings/listings';
 import { PromotionDiscount, promotionOf } from './promotion-codes';
 import type { CardFees } from './card-fees';
+import { CityTouristTaxes, CityTouristTaxRule, touristTaxOf } from './city-tourist-tax';
 
 /** Who a line of a quote is for: the host, an external body such as the city, or the platform. */
 export const LINE_RECIPIENTS = ['host', 'external', 'platform'] as const;
@@ -38,6 +39,8 @@ export interface QuoteInput {
   checkIn: string;
   checkOut: string;
   guests: number;
+  /** How many of the guests are children younger than the age the city exempts (request 91); 0 when not given. */
+  children?: number;
   /** A promotion code of the listing, given by the traveller; see `Quotes.create`. */
   code?: string;
 }
@@ -54,6 +57,8 @@ export interface Quote {
   checkIn: string;
   checkOut: string;
   guests: number;
+  /** The guests who are children (request 91): 0 unless given, and never more than the guests. */
+  children: number;
   nights: number;
   nightlyPrices: NightlyPrice[];
   lines: QuoteLine[];
@@ -97,6 +102,7 @@ interface Row {
   check_in: string;
   check_out: string;
   guests: number;
+  children: number;
   nights: number;
   lines: string;
   total: number;
@@ -177,10 +183,12 @@ function extraGuestsLine(listing: Listing, guests: number, nights: number): Quot
 
 /**
  * The lines of a quote for a stay: the nights at their own prices (`nightPrices`, one per night, in cents), the discount
- * for a stay that gets one (see `discountLine`), the cleaning fee, the tourist tax (guests times nights times the tax), and
- * the platform's share, which is zero. The total is the sum of the lines. `daysAhead` is the days from today to check-in.
+ * for a stay that gets one (see `discountLine`), the cleaning fee, the tourist tax (see `touristTaxOf`: the city's rule when
+ * it has one, else guests times nights times the listing's tax), and the platform's share, which is zero. The total is the sum
+ * of the lines. `daysAhead` is the days from today to check-in.
  * `promotion` is the promotion code the traveller gave, if any; `code` answers the code whose discount is the line given,
- * or `null`. These are the listing's own lines: the card fee line, where the country passes it on, is added by `priceStay`.
+ * or `null`. `children` and `cityRule` are the stay's children and its city's rule, if any (request 91). These are the listing's
+ * own lines: the card fee line, where the country passes it on, is added by `priceStay`.
  */
 export function priceLines(
   listing: Listing,
@@ -188,17 +196,20 @@ export function priceLines(
   nightPrices: number[],
   daysAhead: number,
   promotion?: PromotionDiscount,
+  children = 0,
+  cityRule?: CityTouristTaxRule,
 ): { lines: QuoteLine[]; total: number; code: string | null } {
   const nights = nightPrices.length;
   const nightsTotal = nightPrices.reduce((sum, price) => sum + price, 0);
   const discount = discountLine(listing, nights, nightsTotal, daysAhead, promotion);
   const extra = extraGuestsLine(listing, guests, nights);
+  const tax = touristTaxOf(cityRule, listing.touristTax, guests, children, nightPrices);
   const lines: QuoteLine[] = [
     { label: 'Nights', for: 'host', amount: nightsTotal },
     ...(discount ? [discount.line] : []),
     { label: 'Cleaning fee', for: 'host', amount: listing.cleaningFee },
     ...(extra ? [extra] : []),
-    { label: 'Tourist tax', for: 'external', amount: guests * nights * listing.touristTax },
+    { label: 'Tourist tax', for: 'external', amount: tax },
     { label: 'Platform share', for: 'platform', amount: 0 },
   ];
   const total = lines.reduce((sum, line) => sum + line.amount, 0);
@@ -228,6 +239,9 @@ export interface PricedStay {
  * `promotion` is the promotion code's discount the traveller gave, already read (see `promotionOf`), if any.
  * `cardFees` gives the card fee line where the listing's country passes the card fee on (request 90): the line is the last of the
  * lines, and the total includes it. Without it no line is given.
+ * `stay` gives the children of the stay, 0 when not given, which are refused (422) when they are fewer than 0 or more than the
+ * guests; and `cityTaxes` the tourist tax rules of the cities, whose rule for the listing's city prices the tourist tax (request 91).
+ * Without `cityTaxes` the listing's own tax stands.
  */
 export async function priceStay(
   listings: Listings,
@@ -237,12 +251,17 @@ export async function priceStay(
   viewerId?: string,
   promotion?: PromotionDiscount,
   cardFees?: CardFees,
+  stay: { children?: number; cityTaxes?: CityTouristTaxes } = {},
 ): Promise<PricedStay> {
   if (!Number.isSafeInteger(guests) || guests < 1) {
     throw new Refusal(422, 'the guests are at least 1');
   }
   if (guests > listing.capacity) {
     throw new Refusal(422, `the listing takes ${listing.capacity} guests at most`);
+  }
+  const children = stay.children ?? 0;
+  if (!Number.isSafeInteger(children) || children < 0 || children > guests) {
+    throw new Refusal(422, 'the children are from 0 to the guests');
   }
   const today = Math.floor(clockNow() / DAY_MS) * DAY_MS;
   if ((dayOf(range.from) ?? NaN) < today) {
@@ -283,7 +302,8 @@ export async function priceStay(
   const nightly = await listings.nightPrices(listing, range);
   const nightlyPrices = nightly.map(night => ({ date: night.date, price: night.nightlyPrice }));
   const nightPrices = nightly.map(night => night.nightlyPrice);
-  const priced = priceLines(listing, guests, nightPrices, days, promotion);
+  const cityRule = await stay.cityTaxes?.ruleOf(listing.city);
+  const priced = priceLines(listing, guests, nightPrices, days, promotion, children, cityRule);
   const cardFee = await cardFees?.lineFor(listing.country, listing.currency, priced.total);
   if (cardFee === undefined) {
     return { nights, nightlyPrices, ...priced };
@@ -307,6 +327,7 @@ export class Quotes {
     private readonly listings: Listings,
     private readonly ttlSeconds: number = DEFAULT_QUOTE_TTL_SECONDS,
     private readonly cardFees?: CardFees,
+    private readonly cityTaxes?: CityTouristTaxes,
   ) {}
 
   /**
@@ -317,6 +338,7 @@ export class Quotes {
    * A `code` the traveller gives must be a code of the listing with a use left (see `promotionOf`), or the quote is refused.
    * Its discount is one more candidate for the listing's largest discount: the quote keeps the code only when that discount
    * is the one it gives, otherwise its `code` is `null` and it gives the other discount as it would without a code.
+   * Its `children` (request 91) are 0 unless given; the tourist tax is the city's rule as it is when the quote is made.
    */
   async create(travellerId: string, input: QuoteInput): Promise<string> {
     const range = checkRange({ from: input.checkIn, to: input.checkOut }, 422);
@@ -328,6 +350,7 @@ export class Quotes {
       throw new Refusal(403, 'the host of a listing cannot quote its own stay');
     }
     const promotion = input.code === undefined ? undefined : await promotionOf(this.database, listing.id, input.code);
+    const children = input.children ?? 0;
     const { nights, nightlyPrices, lines, total, code } = await priceStay(
       this.listings,
       listing,
@@ -336,14 +359,15 @@ export class Quotes {
       travellerId,
       promotion,
       this.cardFees,
+      { children, cityTaxes: this.cityTaxes },
     );
     const now = clockNow();
     const id = randomUUID();
     await this.database
       .prepare(
-        `INSERT INTO quotes (id, traveller_id, listing_id, check_in, check_out, guests, nights, lines, total,
+        `INSERT INTO quotes (id, traveller_id, listing_id, check_in, check_out, guests, children, nights, lines, total,
                              cancellation_policy, house_rules, created_at, valid_until, promotion_code, nightly_prices, currency)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -352,6 +376,7 @@ export class Quotes {
         range.from,
         range.to,
         input.guests,
+        children,
         nights,
         JSON.stringify(lines),
         total,
@@ -402,6 +427,7 @@ export class Quotes {
       checkIn: row.check_in,
       checkOut: row.check_out,
       guests: row.guests,
+      children: row.children,
       nights: row.nights,
       nightlyPrices: JSON.parse(row.nightly_prices) as NightlyPrice[],
       lines: JSON.parse(row.lines) as QuoteLine[],

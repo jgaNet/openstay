@@ -163,6 +163,7 @@ describe('creating a listing', () => {
       suspendedBy: null,
       trader: null,
       registrationNumber: null,
+      cityTouristTax: null,
     });
   });
 
@@ -568,6 +569,7 @@ describe('what the application keeps', () => {
       suspendedBy: 'host',
       trader: null,
       registrationNumber: null,
+      cityTouristTax: null,
     });
   });
 });

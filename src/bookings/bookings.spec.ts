@@ -188,6 +188,7 @@ describe('booking from a quote', () => {
       checkIn: daysFromToday(10),
       checkOut: daysFromToday(13),
       guests: 2,
+      children: 0,
       nightlyPrices: quote.nightlyPrices,
       lines: quote.lines,
       total: quote.total,

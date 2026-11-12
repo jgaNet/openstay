@@ -948,4 +948,18 @@ const SCHEMA = `
     currency TEXT PRIMARY KEY,
     millionths BIGINT NOT NULL
   );
+  -- The tourist tax a city's administrator sets (request 91), by the city's key: a per-guest-night amount, or a percent of each night's
+  -- price per guest with a cap per guest and night. children_under is the age children are exempt under, NULL when nobody is. A city with
+  -- no row has no rule, and its listings keep their hosts' own figures.
+  CREATE TABLE IF NOT EXISTS city_tourist_tax_rules (
+    city_key TEXT PRIMARY KEY,
+    kind TEXT NOT NULL CHECK (kind IN ('per-guest-night', 'percent')),
+    amount INTEGER,
+    percent INTEGER,
+    cap_per_guest_night INTEGER,
+    children_under INTEGER
+  );
+  -- The children of a quote and of its booking (request 91): how many of its guests are younger than the age the city exempts; 0 when none.
+  ALTER TABLE quotes ADD COLUMN IF NOT EXISTS children INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE bookings ADD COLUMN IF NOT EXISTS children INTEGER NOT NULL DEFAULT 0;
 `;

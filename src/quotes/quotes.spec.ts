@@ -137,6 +137,7 @@ describe('asking for a quote', () => {
       checkIn: daysFromToday(10),
       checkOut: daysFromToday(13),
       guests: 2,
+      children: 0,
       nights: 3,
       nightlyPrices: quote.nightlyPrices,
       lines: quote.lines,

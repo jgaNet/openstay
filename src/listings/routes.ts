@@ -18,6 +18,7 @@ import { parseSearch, SearchQuery } from './search';
 import { inRatingOrder, Ratings } from '../reviews/ratings';
 import { HostTraders } from '../hosts/trader';
 import { displayOfQuery, indicativeOf, Rates } from '../rates/rates';
+import type { CityTouristTaxes } from '../quotes/city-tourist-tax';
 
 const rangeSchema = {
   type: 'object',
@@ -192,12 +193,14 @@ export async function listingRoutes(
     reports,
     traders,
     rates,
+    cityTaxes,
   }: {
     accounts: Accounts;
     listings: Listings;
     ratings: Ratings;
     reports: ListingReports;
     traders: HostTraders;
+    cityTaxes: CityTouristTaxes;
     rates: Rates;
   },
 ) {
@@ -268,9 +271,15 @@ export async function listingRoutes(
       // The host's trader information as it stands (request 78): null while the host is private. The registration number (request 79): null until given.
       const trader = (await traders.forHost(listing.hostId)) ?? null;
       const registrationNumber = await listings.registrationNumberOf(listing.id);
-      return reply
-        .code(200)
-        .send({ ...listing, rating: await ratings.ofListing(listing.id), trader, registrationNumber });
+      // The city's tourist tax rule (request 91) as it stands, or null while no administrator set one for the city.
+      const cityTouristTax = (await cityTaxes.ruleOf(listing.city)) ?? null;
+      return reply.code(200).send({
+        ...listing,
+        rating: await ratings.ofListing(listing.id),
+        trader,
+        registrationNumber,
+        cityTouristTax,
+      });
     },
   );
 

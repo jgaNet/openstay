@@ -10,6 +10,7 @@ import { HouseRules } from '../listings/house-rules';
 import { Notice, Notices } from '../notices/notices';
 import { NightlyPrice, priceStay, Quotes, QuoteLine } from '../quotes/quotes';
 import type { CardFees } from '../quotes/card-fees';
+import type { CityTouristTaxes } from '../quotes/city-tourist-tax';
 import { useUpPromotionCode } from '../quotes/promotion-codes';
 import { inTransaction } from '../transactions';
 import { Canceller, refundableOf } from './cancellation';
@@ -61,6 +62,8 @@ export interface Booking {
   checkIn: string;
   checkOut: string;
   guests: number;
+  /** The guests who are children (request 91), as its quote had them; a change of dates keeps them. */
+  children: number;
   nightlyPrices: NightlyPrice[];
   lines: QuoteLine[];
   total: number;
@@ -94,6 +97,7 @@ export interface Row {
   check_in: string;
   check_out: string;
   guests: number;
+  children: number;
   nightly_prices: string;
   lines: string;
   total: number;
@@ -141,6 +145,7 @@ export class Bookings {
     private readonly requestTtlSeconds: number = DEFAULT_BOOKING_REQUEST_TTL_SECONDS,
     private readonly paymentTtlSeconds: number = DEFAULT_PAYMENT_TTL_SECONDS,
     private readonly cardFees?: CardFees,
+    private readonly cityTaxes?: CityTouristTaxes,
   ) {}
 
   /**
@@ -159,6 +164,7 @@ export class Bookings {
       checkIn: row.check_in,
       checkOut: row.check_out,
       guests: row.guests,
+      children: row.children,
       nightlyPrices: JSON.parse(row.nightly_prices) as NightlyPrice[],
       lines: JSON.parse(row.lines) as QuoteLine[],
       total: row.total,
@@ -234,10 +240,10 @@ export class Bookings {
       const at = new Date(now).toISOString();
       await this.database
         .prepare(
-          `INSERT INTO bookings (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, lines,
+          `INSERT INTO bookings (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, children, lines,
                                    total, cancellation_policy, house_rules, status, idempotency_key, created_at, expires_at,
                                    payment_due_at, nightly_prices, currency)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           id,
@@ -248,6 +254,7 @@ export class Bookings {
           quote.checkIn,
           quote.checkOut,
           quote.guests,
+          quote.children,
           JSON.stringify(quote.lines),
           quote.total,
           quote.cancellationPolicy,
@@ -397,7 +404,11 @@ export class Bookings {
       }
       // The booking's own nights are free while the new stay is checked. A refusal rolls this back with the rest.
       await this.database.prepare('DELETE FROM booked_nights WHERE booking_id = ?').run(id);
-      const priced = await priceStay(this.listings, listing, range, row.guests, travellerId, undefined, this.cardFees);
+      // The new stay is priced as a quote would be today, with the booking's children (request 91).
+      const priced = await priceStay(this.listings, listing, range, row.guests, travellerId, undefined, this.cardFees, {
+        children: row.children,
+        cityTaxes: this.cityTaxes,
+      });
       await this.database
         .prepare(
           'UPDATE bookings SET check_in = ?, check_out = ?, nightly_prices = ?, lines = ?, total = ? WHERE id = ?',
