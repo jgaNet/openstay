@@ -22,7 +22,7 @@ export interface MessageNoticeBody {
 /**
  * A code to verify an account's email, told to that account at its current address. It is a security notice: it is sent
  * whatever the account's preferences say (request 75 does not reach it). Its id is the verification request's id, which
- * Accounts announced.
+ * Accounts announced (docs/adr/0078-an-email-is-verified-with-a-code-the-account-keeps-and-counts-its-wrong-tries.md).
  */
 export interface EmailVerificationNoticeBody {
   kind: 'email-verification';
