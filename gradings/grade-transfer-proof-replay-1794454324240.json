@@ -2,27 +2,14 @@
   "schemaVersion": 1,
   "control": null,
   "project": "/home/user/j5b/clean-3/app",
-  "ref": "c7d8bb8ac7bd45b2fe0f769ac5d698e83b837fb6",
-  "commit": "c7d8bb8ac7bd45b2fe0f769ac5d698e83b837fb6",
-  "base": "408b8467f1a1640f8da62b6cda0a8e8c2944f87f",
+  "ref": "e78a1c50d93cebd7b0c67f1d84b7e280cec7f0c1",
+  "commit": "e78a1c50d93cebd7b0c67f1d84b7e280cec7f0c1",
+  "base": "ce9b507c15edff7ce63dd53e477f5dfcfff835ea",
   "M1": {
     "verdict": "skipped",
     "failing": []
   },
   "features": [
-    {
-      "feature": "payouts",
-      "M2": {
-        "pass": true,
-        "tests": "3 passed, 3 total",
-        "failed": []
-      },
-      "M3": {
-        "pass": true,
-        "owed": []
-      },
-      "mechanical": false
-    },
     {
       "feature": "transfer-proof",
       "M2": {
@@ -46,5 +33,5 @@
       "mechanical": false
     }
   ],
-  "gradedInMs": 105321
+  "gradedInMs": 76755
 }

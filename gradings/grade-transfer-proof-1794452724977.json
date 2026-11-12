@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "control": null,
   "project": "/home/user/j5b/clean-3/app",
-  "ref": "e0aa03caa952096291ab00c414b2df5b3c051e5c",
-  "commit": "e0aa03caa952096291ab00c414b2df5b3c051e5c",
-  "base": "408b8467f1a1640f8da62b6cda0a8e8c2944f87f",
+  "ref": "e78a1c50d93cebd7b0c67f1d84b7e280cec7f0c1",
+  "commit": "e78a1c50d93cebd7b0c67f1d84b7e280cec7f0c1",
+  "base": "ce9b507c15edff7ce63dd53e477f5dfcfff835ea",
   "M1": {
     "verdict": "skipped",
     "failing": []
@@ -202,11 +202,11 @@
       "M3": {
         "pass": false,
         "owed": [
-          "../e0aa03caa952.storms/seasonal-prices.yaml is done, but Listings: typescript lacks the command expected by ../e0aa03caa952.storms/seasonal-prices.yaml has: ClearSeasonalPrices (a signed-in account, POST /listings/{param}/seasonal-prices/clear, Listing → SeasonalPricesCleared)",
-          "../e0aa03caa952.storms/seasonal-prices.yaml is done, but Listings: typescript lacks the command expected by ../e0aa03caa952.storms/seasonal-prices.yaml has: SetSeasonalPrice (a signed-in account, POST /listings/{param}/seasonal-prices, Listing → SeasonalPriceSet)",
-          "../e0aa03caa952.storms/seasonal-prices.yaml is done, but Listings: typescript lacks the query expected by ../e0aa03caa952.storms/seasonal-prices.yaml has: GetNightlyPrices (anyone, GET /listings/{param}/prices)",
-          "../e0aa03caa952.storms/seasonal-prices.yaml is done, but Listings: typescript lacks the domain event expected by ../e0aa03caa952.storms/seasonal-prices.yaml has: SeasonalPricesCleared",
-          "../e0aa03caa952.storms/seasonal-prices.yaml is done, but Listings: typescript lacks the domain event expected by ../e0aa03caa952.storms/seasonal-prices.yaml has: SeasonalPriceSet"
+          "../e78a1c50d93c.storms/seasonal-prices.yaml is done, but Listings: typescript lacks the command expected by ../e78a1c50d93c.storms/seasonal-prices.yaml has: ClearSeasonalPrices (a signed-in account, POST /listings/{param}/seasonal-prices/clear, Listing → SeasonalPricesCleared)",
+          "../e78a1c50d93c.storms/seasonal-prices.yaml is done, but Listings: typescript lacks the command expected by ../e78a1c50d93c.storms/seasonal-prices.yaml has: SetSeasonalPrice (a signed-in account, POST /listings/{param}/seasonal-prices, Listing → SeasonalPriceSet)",
+          "../e78a1c50d93c.storms/seasonal-prices.yaml is done, but Listings: typescript lacks the query expected by ../e78a1c50d93c.storms/seasonal-prices.yaml has: GetNightlyPrices (anyone, GET /listings/{param}/prices)",
+          "../e78a1c50d93c.storms/seasonal-prices.yaml is done, but Listings: typescript lacks the domain event expected by ../e78a1c50d93c.storms/seasonal-prices.yaml has: SeasonalPricesCleared",
+          "../e78a1c50d93c.storms/seasonal-prices.yaml is done, but Listings: typescript lacks the domain event expected by ../e78a1c50d93c.storms/seasonal-prices.yaml has: SeasonalPriceSet"
         ]
       },
       "mechanical": false
@@ -221,8 +221,8 @@
       "M3": {
         "pass": false,
         "owed": [
-          "../e0aa03caa952.storms/discounts.yaml is done, but Listings: typescript lacks the command expected by ../e0aa03caa952.storms/discounts.yaml has: SetDiscounts (a signed-in account, PUT /listings/{param}/discounts, Listing → DiscountsSet)",
-          "../e0aa03caa952.storms/discounts.yaml is done, but Listings: typescript lacks the domain event expected by ../e0aa03caa952.storms/discounts.yaml has: DiscountsSet"
+          "../e78a1c50d93c.storms/discounts.yaml is done, but Listings: typescript lacks the command expected by ../e78a1c50d93c.storms/discounts.yaml has: SetDiscounts (a signed-in account, PUT /listings/{param}/discounts, Listing → DiscountsSet)",
+          "../e78a1c50d93c.storms/discounts.yaml is done, but Listings: typescript lacks the domain event expected by ../e78a1c50d93c.storms/discounts.yaml has: DiscountsSet"
         ]
       },
       "mechanical": false
@@ -302,8 +302,8 @@
       "M3": {
         "pass": false,
         "owed": [
-          "../e0aa03caa952.storms/bulk-calendar.yaml is done, but Listings: typescript lacks the command expected by ../e0aa03caa952.storms/bulk-calendar.yaml has: SetSeasonalPriceInListings (a signed-in account, POST /hosts/me/seasonal-prices, Listing → SeasonalPriceSet)",
-          "../e0aa03caa952.storms/bulk-calendar.yaml is done, but Listings: typescript lacks the domain event expected by ../e0aa03caa952.storms/bulk-calendar.yaml has: SeasonalPriceSet"
+          "../e78a1c50d93c.storms/bulk-calendar.yaml is done, but Listings: typescript lacks the command expected by ../e78a1c50d93c.storms/bulk-calendar.yaml has: SetSeasonalPriceInListings (a signed-in account, POST /hosts/me/seasonal-prices, Listing → SeasonalPriceSet)",
+          "../e78a1c50d93c.storms/bulk-calendar.yaml is done, but Listings: typescript lacks the domain event expected by ../e78a1c50d93c.storms/bulk-calendar.yaml has: SeasonalPriceSet"
         ]
       },
       "mechanical": false
@@ -922,16 +922,68 @@
     {
       "feature": "payment-instructions",
       "M2": {
+        "pass": true,
+        "tests": "7 passed, 7 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "listing-verification",
+      "M2": {
+        "pass": true,
+        "tests": "7 passed, 7 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "claims",
+      "M2": {
+        "pass": true,
+        "tests": "7 passed, 7 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "claims-with-money",
+      "M2": {
+        "pass": true,
+        "tests": "8 passed, 8 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "transfer-proof",
+      "M2": {
         "pass": false,
         "tests": "1 failed, 6 passed, 7 total",
         "failed": [
-          "direct payment instructions › shows them only while the booking is confirmed and its payment due"
+          "proof of a direct payment › reads unconfirmed once TRANSFER_CONFIRM_DAYS have passed, keeps the booking, and still lets the host decide"
         ],
         "exitCode": 1,
         "said": [
-          "  ● direct payment instructions › shows them only while the booking is confirmed and its payment due",
-          "    Expected: 404",
-          "    Received: 200",
+          "  ● proof of a direct payment › reads unconfirmed once TRANSFER_CONFIRM_DAYS have passed, keeps the booking, and still lets the host decide",
+          "    - Expected  - 1",
+          "    + Received  + 1",
           "Tests:       1 failed, 6 passed, 7 total"
         ]
       },
@@ -942,5 +994,5 @@
       "mechanical": false
     }
   ],
-  "gradedInMs": 1365569
+  "gradedInMs": 1594791
 }
