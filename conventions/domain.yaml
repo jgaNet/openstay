@@ -116,6 +116,16 @@ subdomains:
     contexts:
       - Regulations
 
+  - id: sustainability
+    name: Sustainability
+    kind: supporting
+    why: >-
+      Giving to the platform the people who use it choose to fund: a donation is an account's own gift, never a commission and never
+      part of a booking's money, so it is kept apart from every booking. Necessary for any platform that lives on what people give, and
+      the same in any marketplace that asks for it.
+    contexts:
+      - Sustainability
+
 contexts:
   - id: Tracker
     purpose: >-
@@ -322,6 +332,18 @@ contexts:
         meaning: the money a claim's decision for the traveller moves, as Payments makes it through the provider and says it back; owed, pending or refunded, and null when none was made (ADR 75).
       - term: Undecided
         meaning: a claim that is open or answered, waiting for an answer or for an administrator; a decided claim is not undecided.
+
+  - id: Sustainability
+    purpose: >-
+      What an account gives to OpenStay through the provider, alone or beside one of its own bookings: a donation that is never a
+      booking's money, never a commission, and never on a statement, receipt or tax (feature 80, ADR 82).
+    language:
+      - term: Donation
+        meaning: an amount in cents an account gives to OpenStay, at least 100; pending until the provider says it is paid, with its fee, or failed; paid is final.
+      - term: Public donation
+        meaning: a donation its donor chose to show by name, with a name of 1 to 100 characters; a donation that is not public keeps no name.
+      - term: Beside a booking
+        meaning: a donation given with one of the donor's own bookings named; it is still a donation of its own, never the booking's money.
 
 relationships:
   - upstream: Booking
@@ -740,3 +762,34 @@ relationships:
       AdministratorDecided (city-registration-set), in its own words, with the city, the administrator and the time; Backoffice writes
       one audit entry for it, once (ADR 70, ADR 81). Carried by the integration event AdministratorDecided (SharedKernel), read by
       Backoffice through an anti-corruption handler.
+  - upstream: Sustainability
+    downstream: Payments
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    planned: true
+    why: >-
+      A pledged donation is paid through the provider by Payments, which opens its payment once and keeps it apart from every
+      booking's money. Sustainability says so in its public words (DonationPledged) with the donation's id, which Payments answers back
+      by (feature 80, ADR 82).
+  - upstream: Payments
+    downstream: Sustainability
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    planned: true
+    why: >-
+      The provider's word that a donation is paid, with its fee, or failed is Payments' fact: Sustainability keeps it on the donation
+      through an anti-corruption handler, and paid is final (DonationPaid, DonationFailed; feature 80, ADR 82).
+  - upstream: Payments
+    downstream: Sustainability
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      A donation shows the provider's page the donor pays at, and whether a provider is configured at all: Sustainability asks Payments in
+      its own words, through the port DonationPayments it owns, answered from Payments' read model (feature 80, ADR 82).
+  - upstream: Booking
+    downstream: Sustainability
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      A donation may be given beside one of its donor's own bookings and no other: whose booking it is, is Booking's fact. Sustainability
+      asks in its own words, through the port TravellerBookings it owns, answered from Booking's read model (feature 80, ADR 82).

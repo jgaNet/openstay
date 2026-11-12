@@ -42,6 +42,11 @@ import { flagRoutes } from '@Contexts/Moderation/Presentation/API/REST/Routes/fl
 import { reportRoutes } from '@Contexts/Moderation/Presentation/API/REST/Routes/reports.routes';
 import { notificationsWiring } from '@Contexts/Notifications/module.local';
 import { paymentsWiring } from '@Contexts/Payments/module.local';
+import { PostgresDonationPaymentQueries } from '@Contexts/Payments/Infrastructure/PostgresDonationPaymentQueries';
+import { sustainabilityWiring } from '@Contexts/Sustainability/module.local';
+import { BookingTravellerBookings } from '@Contexts/Sustainability/Infrastructure/BookingTravellerBookings';
+import { PaymentsDonationPayments } from '@Contexts/Sustainability/Infrastructure/PaymentsDonationPayments';
+import { donationRoutes } from '@Contexts/Sustainability/Presentation/API/REST/Routes/donations.routes';
 import { ListingsActors } from '@Contexts/Payments/Infrastructure/ListingsActors';
 import { AccountsHosts as PaymentsAccountsHosts } from '@Contexts/Payments/Infrastructure/AccountsHosts';
 import { PostgresPaymentQueries } from '@Contexts/Payments/Infrastructure/PostgresPaymentQueries';
@@ -273,16 +278,28 @@ export async function createApplication({
   // Payments believes the provider, and asks Accounts whether the caller is a host (docs/adr/0031). Without a provider URL
   // it is wired all the same: what needs the provider is refused, and the rest runs as before.
   // Payments asks Listings who may refund a booking and who may read its refunds, over Listings' and Accounts' read models (ADR 36).
+  // The provider Payments pays through: one instance, shared with Sustainability's question whether a provider is configured (feature 80).
+  const paymentProvider = paymentProviderUrl
+    ? new HttpPaymentProvider(paymentProviderUrl, paymentProviderKey)
+    : new NoPaymentProvider();
   const payments = paymentsWiring(
     database,
     new PaymentsAccountsHosts(accounts.accountQueries),
     new ListingsActors(listings.listingQueries, accounts.organisationQueries),
     // Reconciliation asks whether the caller is an administrator, which Accounts decides from ADMIN_EMAILS (ADR 41).
     new AccountsAdministrators(accounts.accountQueries),
-    paymentProviderUrl ? new HttpPaymentProvider(paymentProviderUrl, paymentProviderKey) : new NoPaymentProvider(),
+    paymentProvider,
     paymentWebhookSecret,
     clock,
     transferConfirmDays,
+  );
+  // Sustainability asks Booking whether a booking named with a donation is the donor's, and Payments whether a provider is configured and
+  // the provider's page of a donation: each through its own port (feature 80, ADR 82).
+  const sustainability = sustainabilityWiring(
+    database,
+    new BookingTravellerBookings(new PostgresBookingQueries(database, clock)),
+    new PaymentsDonationPayments(new PostgresDonationPaymentQueries(database, paymentProvider)),
+    clock,
   );
   // Moderation keeps the reports for the administrators, whom Accounts decides from ADMIN_EMAILS (ADR 58).
   const moderation = moderationWiring(
@@ -355,6 +372,7 @@ export async function createApplication({
     .registerModule(backoffice.module)
     .registerModule(reviews)
     .registerModule(support)
+    .registerModule(sustainability)
     .registerModule(notifications.module)
     .registerModule(regulations.module)
     .registerRoutes('/operations', operationRoutes, { operationsModule: tracker.module })
@@ -372,6 +390,7 @@ export async function createApplication({
     .registerRoutes('/', reviewRoutes, { reviewsModule: reviews })
     .registerRoutes('/', claimRoutes, { supportModule: support })
     .registerRoutes('/', ticketRoutes, { supportModule: support })
+    .registerRoutes('/', donationRoutes, { sustainabilityModule: sustainability })
     .registerRoutes('/', noticePreferenceRoutes, { notificationsModule: notifications.module })
     .registerRoutes('/', searchRoutes, { bookingModule: booking })
     .registerRoutes('/', calendarRoutes, { bookingModule: booking })
