@@ -5,6 +5,7 @@ import { ListingDescription } from './ListingDescription';
 import { ListingStatus } from './ListingStatus';
 import { Location } from './Location';
 import { VerificationNote } from './VerificationNote';
+import { CityRegistrationRule } from './CityRegistrationRule';
 
 const description = (overrides: { title?: string; city?: string } = {}) =>
   ListingDescription.create({
@@ -25,7 +26,7 @@ const place = (latitude: number, longitude: number) => Location.create({ latitud
 
 function published(): Listing {
   const listing = Listing.create({ hostId: host, description: description() });
-  listing.publish(asHost);
+  listing.publish(asHost, CityRegistrationRule.unset(), new Date('2026-01-01T10:00:00Z'));
   listing.locate(asHost, place(38.7, -9.1));
   listing.pullDomainEvents();
   return listing;
@@ -107,7 +108,7 @@ describe('Listing verification (feature 70)', () => {
     const listing = published();
     listing.verify(note, admin, at);
     listing.suspend(asHost);
-    listing.publish(asHost);
+    listing.publish(asHost, CityRegistrationRule.unset(), new Date('2026-01-01T10:00:00Z'));
     expect(listing.verifiedAt).toEqual(at);
     expect(listing.status).toBe(ListingStatus.PUBLISHED);
   });

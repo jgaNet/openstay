@@ -37,6 +37,8 @@ export interface ListingView {
   verified: boolean;
   /** When the listing was verified, ISO 8601; `null` while it is not verified. */
   verifiedAt: string | null;
+  /** The registration number the host gave the listing, as given; `null` until one is set. */
+  registrationNumber: string | null;
 }
 
 /** The house rules as a screen reads them: what is allowed, and the times of arrival and departure, as HH:MM. */

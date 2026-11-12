@@ -5,6 +5,7 @@ import { ListingDescription } from './ListingDescription';
 import { ListingStatus } from './ListingStatus';
 import { ReinstatementNote } from './ReinstatementNote';
 import { SuspendedBy } from './SuspendedBy';
+import { CityRegistrationRule } from './CityRegistrationRule';
 
 const description = ListingDescription.create({
   title: 'A flat by the harbour',
@@ -22,7 +23,7 @@ const admin = new Id('admin-1');
 
 function published(): Listing {
   const listing = Listing.create({ hostId: host, description });
-  listing.publish(asHost);
+  listing.publish(asHost, CityRegistrationRule.unset(), new Date('2026-01-01T10:00:00Z'));
   listing.pullDomainEvents();
   return listing;
 }
@@ -57,8 +58,18 @@ describe('Listing suspended by moderation (feature 65)', () => {
     const listing = published();
     listing.suspendByModeration();
 
-    expect(listing.publish(asHost).isFailure()).toBe(true);
-    expect(listing.publish({ id: new Id('manager'), managesOrganisation: true }).isFailure()).toBe(true);
+    expect(listing.publish(asHost, CityRegistrationRule.unset(), new Date('2026-01-01T10:00:00Z')).isFailure()).toBe(
+      true,
+    );
+    expect(
+      listing
+        .publish(
+          { id: new Id('manager'), managesOrganisation: true },
+          CityRegistrationRule.unset(),
+          new Date('2026-01-01T10:00:00Z'),
+        )
+        .isFailure(),
+    ).toBe(true);
     expect(listing.suspend(asHost).isFailure()).toBe(true);
     expect(listing.status).toBe(ListingStatus.SUSPENDED);
   });

@@ -11,6 +11,7 @@ import { Location } from '@Contexts/Listings/Domain/Listing/Location';
 import { ListingArea, ListingFilters } from '@Contexts/Listings/Domain/Listing/Ports/IListingQueries';
 import { PostgresListingQueries } from './PostgresListingQueries';
 import { PostgresListings } from './PostgresListings';
+import { CityRegistrationRule } from '@Contexts/Listings/Domain/Listing/CityRegistrationRule';
 
 /**
  * The contract of Booking's ListingTerms port, held where it is answered: the published listings of a city, in the
@@ -79,7 +80,12 @@ async function save(
     if (place.isFailure()) throw new Error('the location is invalid');
     listing.locate({ id: host, managesOrganisation: false }, place.data);
   }
-  if (!options.draft) listing.publish({ id: host, managesOrganisation: false }, options.at);
+  if (!options.draft)
+    listing.publish(
+      { id: host, managesOrganisation: false },
+      CityRegistrationRule.unset(),
+      options.at ?? new Date('2026-01-01T10:00:00Z'),
+    );
   await listings.save(listing);
   return listing.toSnapshot().id;
 }
@@ -105,11 +111,19 @@ describe('PostgresListingQueries.findPublished', () => {
     const published = await save(host, { at: new Date('2027-01-01T10:00:00Z') });
     await save(host, { draft: true });
     const suspended = Listing.create({ hostId: host, description: description() });
-    suspended.publish({ id: host, managesOrganisation: false }, new Date('2027-01-02T10:00:00Z'));
+    suspended.publish(
+      { id: host, managesOrganisation: false },
+      CityRegistrationRule.unset(),
+      new Date('2027-01-02T10:00:00Z'),
+    );
     suspended.suspend({ id: host, managesOrganisation: false });
     await listings.save(suspended);
     const archived = Listing.create({ hostId: host, description: description() });
-    archived.publish({ id: host, managesOrganisation: false }, new Date('2027-01-03T10:00:00Z'));
+    archived.publish(
+      { id: host, managesOrganisation: false },
+      CityRegistrationRule.unset(),
+      new Date('2027-01-03T10:00:00Z'),
+    );
     archived.archive({ id: host, managesOrganisation: false });
     await listings.save(archived);
 

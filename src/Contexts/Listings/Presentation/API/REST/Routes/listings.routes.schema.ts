@@ -30,6 +30,13 @@ export const MoveListingToOrganisationBodySchema = {
 } as const;
 
 /** The shape only: the values (1 to 365, the shortest not above the longest) are the domain's to refuse. */
+/** The shape only: a number is text. Its length and its format are the domain's to refuse, as the operation's error (API-BODY-SHAPE). */
+export const SetRegistrationNumberBodySchema = {
+  type: 'object',
+  required: ['number'],
+  properties: { number: { type: 'string' } },
+} as const;
+
 export const SetStayLimitsBodySchema = {
   type: 'object',
   required: ['minNights', 'maxNights'],
@@ -190,6 +197,7 @@ const ListingProperties = {
   organisationId: { type: ['string', 'null'] },
   verified: { type: 'boolean' },
   verifiedAt: { type: ['string', 'null'] },
+  registrationNumber: { type: ['string', 'null'] },
 } as const;
 
 const ListingSchema = {
