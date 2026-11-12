@@ -66,3 +66,6 @@ export class ListingVerifiedEvent extends DomainEvent<{
   adminId: string;
   at: string;
 }> {}
+
+/** A host, or a manager of its organisation, set the registration number of the listing. */
+export class RegistrationNumberSetEvent extends DomainEvent<{ listingId: string }> {}

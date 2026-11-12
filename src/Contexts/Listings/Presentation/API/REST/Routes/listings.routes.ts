@@ -12,6 +12,7 @@ import {
   SetBookingModeBodySchema,
   LocateListingBodySchema,
   SetStayLimitsBodySchema,
+  SetRegistrationNumberBodySchema,
   SetBookingWindowBodySchema,
   SetArrivalDaysBodySchema,
   DraftListingBodySchema,
@@ -48,6 +49,12 @@ export const listingRoutes = function (
     '/listings/:id/stay-limits',
     { schema: { tags: ['listings'], body: SetStayLimitsBodySchema, response: ActionResSchema } },
     controller.setStayLimits.bind(controller),
+  );
+
+  fastify.put(
+    '/listings/:id/registration-number',
+    { schema: { tags: ['listings'], body: SetRegistrationNumberBodySchema, response: ActionResSchema } },
+    controller.setRegistrationNumber.bind(controller),
   );
 
   fastify.put(

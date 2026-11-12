@@ -1,0 +1,37 @@
+import { Clock } from '@SharedKernel/Application/Clock';
+import { Module } from '@Architecture/Application';
+import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
+
+import { SetCityRegistrationCommandEvent } from '@Contexts/Regulations/Application/Commands/SetCityRegistration/SetCityRegistrationCommandEvent';
+import { SetCityRegistrationCommandHandler } from '@Contexts/Regulations/Application/Commands/SetCityRegistration/SetCityRegistrationCommandHandler';
+import { CityRegistrationSetHandler } from '@Contexts/Regulations/Application/Events/CityRegistrationSetHandler';
+import { IAdministrators } from '@Contexts/Regulations/Application/Ports/IAdministrators';
+import { GetCityRegistrationQueryHandler } from '@Contexts/Regulations/Application/Queries/GetCityRegistration/GetCityRegistrationQueryHandler';
+import { CityRegistrationSetEvent } from '@Contexts/Regulations/Domain/CityRules/CityRulesEvents';
+import { PostgresCityRuleQueries } from '@Contexts/Regulations/Infrastructure/PostgresCityRuleQueries';
+import { PostgresCityRules } from '@Contexts/Regulations/Infrastructure/PostgresCityRules';
+
+/**
+ * The Regulations context, wired to the database (feature 79, ADR 81): the rule each city sets for the registration number of the places
+ * let in it. `administrators` answers, from Accounts, who may set a rule; `clock` says when a rule is set. Setting a rule records
+ * CityRegistrationSet, and the policy on it says the decision to the audit log (Backoffice). The read side is returned for the other
+ * contexts that ask for a rule (Listings, through its port `CityRegistrations`).
+ */
+export function regulationsWiring(database: PostgresDatabase, administrators: IAdministrators, clock: Clock) {
+  const rules = new PostgresCityRules(database);
+  const queries = new PostgresCityRuleQueries(database);
+
+  const module = new Module({
+    name: 'Regulations',
+    commands: [
+      {
+        event: SetCityRegistrationCommandEvent,
+        handlers: [new SetCityRegistrationCommandHandler(rules, administrators, clock)],
+      },
+    ],
+    queries: [new GetCityRegistrationQueryHandler(queries)],
+    domainEvents: [{ event: CityRegistrationSetEvent, handlers: [new CityRegistrationSetHandler()] }],
+  });
+
+  return { module, queries };
+}

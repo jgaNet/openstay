@@ -5,6 +5,9 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/IListingRepository';
 import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborators';
 import { callerOf } from '@Contexts/Listings/Application/ListingCallers';
+import { ICityRegistrations } from '@Contexts/Listings/Application/Ports/ICityRegistrations';
+import { CityRegistrationRule } from '@Contexts/Listings/Domain/Listing/CityRegistrationRule';
+import { Clock } from '@SharedKernel/Application/Clock';
 
 import { PublishListingCommandEvent } from './PublishListingCommandEvent';
 
@@ -13,6 +16,8 @@ export class PublishListingCommandHandler extends CommandHandler<PublishListingC
   constructor(
     private readonly listings: IListingRepository,
     private readonly collaborators: ICollaborators,
+    private readonly cityRegistrations: ICityRegistrations,
+    private readonly clock: Clock,
   ) {
     super();
   }
@@ -24,7 +29,16 @@ export class PublishListingCommandHandler extends CommandHandler<PublishListingC
     const listing = await this.listings.findById(payload.listingId);
     if (!listing) return Result.fail(new NotFoundException('Listings', 'Listing not found'));
 
-    const published = listing.publish(await callerOf(listing.organisationId, by.data, this.collaborators));
+    const rule = CityRegistrationRule.create(
+      await this.cityRegistrations.registrationOf(listing.description.value.city),
+    );
+    if (rule.isFailure()) return rule;
+
+    const published = listing.publish(
+      await callerOf(listing.organisationId, by.data, this.collaborators),
+      rule.data,
+      this.clock(),
+    );
     if (published.isFailure()) return published;
 
     const saved = await this.listings.save(listing);

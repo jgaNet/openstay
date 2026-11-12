@@ -279,3 +279,51 @@ describe('Moderation → Listings', () => {
     expect(await read(listingId, host.token)).toMatchObject({ body: { verified: true, status: 'published' } });
   });
 });
+
+describe('Listings → Backoffice', () => {
+  it('verifies a listing through the API, and the audit log finds its entry by the listing id the verification answered', async () => {
+    const host = await account('lb-host@example.com', ['host']);
+    const admin = await account(ADMIN, ['traveller']);
+    const listingId = await publishedListing(host);
+
+    const verified = await request(
+      'POST',
+      `/admin/listings/${listingId}/verify`,
+      { note: 'Checked the deeds' },
+      admin.token,
+    );
+    expect(verified.status).toBe(200);
+    const { id } = (await verified.json()) as { id: string };
+
+    await eventually(async () => (await auditOf(id, admin)).length === 1);
+    expect(await auditOf(id, admin)).toEqual([
+      expect.objectContaining({
+        action: 'listing-verified',
+        subjectId: id,
+        adminId: admin.id,
+        note: 'Checked the deeds',
+      }),
+    ]);
+  });
+});
+
+describe('Moderation → Listings', () => {
+  it('finds a listing reported and upheld through the API suspended by moderation, which its host reads', async () => {
+    const host = await account('ml-host@example.com', ['host']);
+    const traveller = await account('ml-traveller@example.com', ['traveller']);
+    const admin = await account(ADMIN, ['traveller']);
+    const listingId = await publishedListing(host);
+
+    const reported = await request('POST', `/listings/${listingId}/report`, { reason: 'scam' }, traveller.token);
+    const { id: reportId } = (await reported.json()) as { id: string };
+    expect((await request('POST', `/admin/reports/${reportId}/uphold`, { note: 'Upheld' }, admin.token)).status).toBe(
+      200,
+    );
+
+    await eventually(async () => (await read(listingId, host.token)).body.status === 'suspended');
+    const mine = (await (await request('GET', `/listings/${listingId}`, undefined, host.token)).json()) as {
+      suspendedBy: string | null;
+    };
+    expect(mine.suspendedBy).toBe('moderation');
+  });
+});

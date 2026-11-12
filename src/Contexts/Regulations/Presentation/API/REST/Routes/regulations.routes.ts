@@ -1,0 +1,39 @@
+import { FastifyInstance } from 'fastify';
+
+import { Module } from '@Architecture/Application';
+
+import { FastifyRegulationsController } from '@Contexts/Regulations/Presentation/API/REST/Controllers/FastifyRegulationsController';
+import {
+  GetCityRegistrationResSchema,
+  SetCityRegistrationBodySchema,
+  SetCityRegistrationResSchema,
+} from '@Contexts/Regulations/Presentation/API/REST/Routes/regulations.routes.schema';
+
+/** Mounted at the root, with the full paths: a city's registration rule, set by an administrator and read by anyone (feature 79). */
+export const regulationsRoutes = function (
+  fastify: FastifyInstance,
+  { regulationsModule }: { regulationsModule: Module },
+  done: () => void,
+) {
+  const controller = new FastifyRegulationsController({ module: regulationsModule });
+
+  fastify.put(
+    '/admin/cities/:city/registration',
+    {
+      schema: {
+        tags: ['regulations'],
+        body: SetCityRegistrationBodySchema,
+        response: SetCityRegistrationResSchema,
+      },
+    },
+    controller.set.bind(controller),
+  );
+
+  fastify.get(
+    '/cities/:city/registration',
+    { schema: { tags: ['regulations'], response: GetCityRegistrationResSchema } },
+    controller.get.bind(controller),
+  );
+
+  done();
+};

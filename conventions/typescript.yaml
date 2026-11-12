@@ -25,6 +25,7 @@ contexts:
   - Payments
   - Pricing
   - Messaging
+  - Regulations
   - Moderation
   - Reviews
   - Backoffice

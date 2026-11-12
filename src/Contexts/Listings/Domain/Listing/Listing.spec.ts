@@ -3,6 +3,7 @@ import { Id } from '@Architecture/Domain';
 import { Listing } from './Listing';
 import { ListingDescription } from './ListingDescription';
 import { ListingStatus } from './ListingStatus';
+import { CityRegistrationRule } from './CityRegistrationRule';
 
 const description = ListingDescription.create({
   title: 'A flat by the harbour',
@@ -32,10 +33,18 @@ describe('Listing', () => {
     const listing = drafted();
     const first = new Date('2026-01-01T10:00:00Z');
 
-    expect(listing.publish({ id: host, managesOrganisation: false }, first).isSuccess()).toBe(true);
+    expect(
+      listing.publish({ id: host, managesOrganisation: false }, CityRegistrationRule.unset(), first).isSuccess(),
+    ).toBe(true);
     expect(listing.suspend({ id: host, managesOrganisation: false }).isSuccess()).toBe(true);
     expect(
-      listing.publish({ id: host, managesOrganisation: false }, new Date('2026-02-01T10:00:00Z')).isSuccess(),
+      listing
+        .publish(
+          { id: host, managesOrganisation: false },
+          CityRegistrationRule.unset(),
+          new Date('2026-02-01T10:00:00Z'),
+        )
+        .isSuccess(),
     ).toBe(true);
 
     expect(listing.status).toBe(ListingStatus.PUBLISHED);
@@ -45,7 +54,15 @@ describe('Listing', () => {
   it('refuses a change by anyone but its host', () => {
     const listing = drafted();
 
-    expect(listing.publish({ id: someoneElse, managesOrganisation: false }).isFailure()).toBe(true);
+    expect(
+      listing
+        .publish(
+          { id: someoneElse, managesOrganisation: false },
+          CityRegistrationRule.unset(),
+          new Date('2026-01-01T10:00:00Z'),
+        )
+        .isFailure(),
+    ).toBe(true);
     expect(listing.archive({ id: someoneElse, managesOrganisation: false }).isFailure()).toBe(true);
     expect(listing.status).toBe(ListingStatus.DRAFT);
   });
@@ -53,7 +70,15 @@ describe('Listing', () => {
   it('refuses publishing an archived listing, suspending one that is not published, and any change once archived', () => {
     const archived = drafted();
     expect(archived.archive({ id: host, managesOrganisation: false }).isSuccess()).toBe(true);
-    expect(archived.publish({ id: host, managesOrganisation: false }).isFailure()).toBe(true);
+    expect(
+      archived
+        .publish(
+          { id: host, managesOrganisation: false },
+          CityRegistrationRule.unset(),
+          new Date('2026-01-01T10:00:00Z'),
+        )
+        .isFailure(),
+    ).toBe(true);
     expect(archived.describe({ id: host, managesOrganisation: false }, description).isFailure()).toBe(true);
     expect(archived.archive({ id: host, managesOrganisation: false }).isFailure()).toBe(true);
 
@@ -62,7 +87,11 @@ describe('Listing', () => {
 
   it('is archived from any state', () => {
     const suspended = drafted();
-    suspended.publish({ id: host, managesOrganisation: false });
+    suspended.publish(
+      { id: host, managesOrganisation: false },
+      CityRegistrationRule.unset(),
+      new Date('2026-01-01T10:00:00Z'),
+    );
     suspended.suspend({ id: host, managesOrganisation: false });
 
     expect(suspended.archive({ id: host, managesOrganisation: false }).isSuccess()).toBe(true);

@@ -13,6 +13,7 @@ import { UnfavouriteListingCommandEvent } from '@Contexts/Listings/Application/C
 import { SetBookingModeCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingMode/SetBookingModeCommandEvent';
 import { PublishListingCommandEvent } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandEvent';
 import { LocateListingCommandEvent } from '@Contexts/Listings/Application/Commands/LocateListing/LocateListingCommandEvent';
+import { SetRegistrationNumberCommandEvent } from '@Contexts/Listings/Application/Commands/SetRegistrationNumber/SetRegistrationNumberCommandEvent';
 import { SetStayLimitsCommandEvent } from '@Contexts/Listings/Application/Commands/SetStayLimits/SetStayLimitsCommandEvent';
 import { SetBookingWindowCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingWindow/SetBookingWindowCommandEvent';
 import { SetArrivalDaysCommandEvent } from '@Contexts/Listings/Application/Commands/SetArrivalDays/SetArrivalDaysCommandEvent';
@@ -62,6 +63,16 @@ export class FastifyListingController {
     reply: FastifyReply,
   ) {
     return reply.acceptCommand(SetStayLimitsCommandEvent.set({ listingId: req.params.id, ...req.body }));
+  }
+
+  /** Accepted at once: the number is checked by the domain when the operation runs; a number it does not hold is its error. */
+  async setRegistrationNumber(
+    req: FastifyRequest<{ Params: { id: string }; Body: { number: string } }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(
+      SetRegistrationNumberCommandEvent.set({ listingId: req.params.id, number: req.body.number }),
+    );
   }
 
   /** Accepted at once: each day count is checked by the domain when the operation runs; a window it does not hold is its error. */

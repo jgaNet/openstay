@@ -12,6 +12,8 @@ import {
   ListingCannotBePublished,
   ListingCannotBeSuspended,
   NotYourListing,
+  RegistrationNumberDoesNotMatch,
+  RegistrationNumberRequired,
 } from './ListingExceptions';
 import { ReinstatementNote } from './ReinstatementNote';
 import { VerificationNote } from './VerificationNote';
@@ -37,10 +39,13 @@ import {
   ListingVerifiedEvent,
   ListingSuspendedByModerationEvent,
   ListingSuspendedEvent,
+  RegistrationNumberSetEvent,
   StayLimitsSetEvent,
   TouristTaxDeclaredEvent,
 } from './ListingEvents';
 import { ListingStatus } from './ListingStatus';
+import { RegistrationNumber } from './RegistrationNumber';
+import { CityRegistrationRule } from './CityRegistrationRule';
 import { StayLimits } from './StayLimits';
 import { TouristTax } from './TouristTax';
 
@@ -85,6 +90,8 @@ export interface ListingSnapshot {
   organisationId: string | null;
   /** When an administrator verified the listing, ISO 8601; `null` until one does, and again after a change of its address. */
   verifiedAt: string | null;
+  /** The registration number the host gave the listing, as given; `null` until one is set. */
+  registrationNumber: string | null;
   /** As stored: validated by `fromSnapshot`, never trusted. */
   version: number;
 }
@@ -110,6 +117,7 @@ export class Listing extends AggregateRoot {
   #arrivalDays: ArrivalDays;
   #organisationId: Id | null;
   #verifiedAt: Date | null;
+  #registrationNumber: RegistrationNumber | null;
 
   private constructor(
     id: Id,
@@ -128,9 +136,11 @@ export class Listing extends AggregateRoot {
     arrivalDays: ArrivalDays,
     organisationId: Id | null,
     verifiedAt: Date | null,
+    registrationNumber: RegistrationNumber | null,
     version: number,
   ) {
     super(id, version);
+    this.#registrationNumber = registrationNumber;
     this.#verifiedAt = verifiedAt;
     this.#organisationId = organisationId;
     this.#bookingWindow = bookingWindow;
@@ -165,6 +175,7 @@ export class Listing extends AggregateRoot {
       null,
       BookingWindow.unset(),
       ArrivalDays.unset(),
+      null,
       null,
       null,
       0,
@@ -221,6 +232,12 @@ export class Listing extends AggregateRoot {
     const arrivalDays = ArrivalDays.create(snapshot.arrivalDays);
     if (arrivalDays.isFailure()) throw new Error(`Listing ${snapshot.id} holds invalid arrival days`);
 
+    const registrationNumber =
+      snapshot.registrationNumber === null ? null : RegistrationNumber.create(snapshot.registrationNumber);
+    if (registrationNumber?.isFailure()) {
+      throw new Error(`Listing ${snapshot.id} holds an invalid registration number`);
+    }
+
     return new Listing(
       new Id(snapshot.id),
       new Id(snapshot.hostId),
@@ -238,6 +255,7 @@ export class Listing extends AggregateRoot {
       arrivalDays.data,
       snapshot.organisationId ? new Id(snapshot.organisationId) : null,
       snapshot.verifiedAt ? new Date(snapshot.verifiedAt) : null,
+      registrationNumber?.data ?? null,
       snapshot.version,
     );
   }
@@ -302,6 +320,11 @@ export class Listing extends AggregateRoot {
   /** When an administrator verified the listing; `null` while it is not verified. */
   get verifiedAt(): Date | null {
     return this.#verifiedAt;
+  }
+
+  /** The registration number the host gave the listing; `null` until one is set. */
+  get registrationNumber(): RegistrationNumber | null {
+    return this.#registrationNumber;
   }
 
   /**
@@ -424,15 +447,35 @@ export class Listing extends AggregateRoot {
   }
 
   /**
-   * A draft or a host-suspended listing becomes bookable. Publishing again keeps the first moment it was published. A listing
-   * moderation suspended is not published again by its host or a manager: only an administrator reinstates it.
+   * The host, or a manager of its organisation, sets the registration number of the listing, at any time until the listing is archived.
+   * The number is checked against the city's format when the listing is published, not here: a listing published before a change stays published.
    */
-  publish(by: ListingCaller, at: Date = new Date()): IResult<undefined> {
+  setRegistrationNumber(by: ListingCaller, number: RegistrationNumber): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+
+    this.#registrationNumber = number;
+    this.record(RegistrationNumberSetEvent.set({ listingId: this._id.value }));
+    return Result.ok();
+  }
+
+  /**
+   * A draft or a host-suspended listing becomes bookable. Publishing again keeps the first moment it was published. A listing
+   * moderation suspended is not published again by its host or a manager: only an administrator reinstates it. Its city's rule is
+   * checked here and only here: a listing whose city requires a number is published with one that matches the city's format.
+   */
+  publish(by: ListingCaller, cityRule: CityRegistrationRule, at: Date): IResult<undefined> {
     const owned = this.ownedBy(by);
     if (owned.isFailure()) return owned;
     if (this.#suspendedBy === SuspendedBy.MODERATION) return Result.fail(new ListingIsSuspendedByModeration());
     if (this.#status !== ListingStatus.DRAFT && this.#status !== ListingStatus.SUSPENDED) {
       return Result.fail(new ListingCannotBePublished(this.#status));
+    }
+    if (!cityRule.accepts(this.#registrationNumber?.value.number ?? null)) {
+      return Result.fail(
+        this.#registrationNumber ? new RegistrationNumberDoesNotMatch() : new RegistrationNumberRequired(),
+      );
     }
 
     this.#status = ListingStatus.PUBLISHED;
@@ -568,6 +611,7 @@ export class Listing extends AggregateRoot {
       },
       organisationId: this.#organisationId?.value ?? null,
       verifiedAt: this.#verifiedAt?.toISOString() ?? null,
+      registrationNumber: this.#registrationNumber?.value.number ?? null,
       version: this.version,
     };
   }

@@ -26,6 +26,8 @@ import { SetBookingModeCommandEvent } from '@Contexts/Listings/Application/Comma
 import { SetBookingModeCommandHandler } from '@Contexts/Listings/Application/Commands/SetBookingMode/SetBookingModeCommandHandler';
 import { LocateListingCommandEvent } from '@Contexts/Listings/Application/Commands/LocateListing/LocateListingCommandEvent';
 import { LocateListingCommandHandler } from '@Contexts/Listings/Application/Commands/LocateListing/LocateListingCommandHandler';
+import { SetRegistrationNumberCommandEvent } from '@Contexts/Listings/Application/Commands/SetRegistrationNumber/SetRegistrationNumberCommandEvent';
+import { SetRegistrationNumberCommandHandler } from '@Contexts/Listings/Application/Commands/SetRegistrationNumber/SetRegistrationNumberCommandHandler';
 import { SetStayLimitsCommandEvent } from '@Contexts/Listings/Application/Commands/SetStayLimits/SetStayLimitsCommandEvent';
 import { SetStayLimitsCommandHandler } from '@Contexts/Listings/Application/Commands/SetStayLimits/SetStayLimitsCommandHandler';
 import { SetBookingWindowCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingWindow/SetBookingWindowCommandEvent';
@@ -56,6 +58,7 @@ import { ListingVerifiedHandler } from '@Contexts/Listings/Application/Events/Li
 import { ReinstateListingCommandHandler } from '@Contexts/Listings/Application/Commands/ReinstateListing/ReinstateListingCommandHandler';
 import { ReportUpheldIntegrationEventHandler } from '@Contexts/Listings/Application/Events/ReportUpheldIntegrationEventHandler';
 import { IAdministrators } from '@Contexts/Listings/Application/Ports/IAdministrators';
+import { ICityRegistrations } from '@Contexts/Listings/Application/Ports/ICityRegistrations';
 import { ListingReinstatedHandler } from '@Contexts/Listings/Application/Events/ListingReinstatedHandler';
 import { ListingReinstatedEvent, ListingVerifiedEvent } from '@Contexts/Listings/Domain/Listing/ListingEvents';
 
@@ -74,6 +77,7 @@ export function listingsWiring(
   ratings: IListingRatings,
   clock: Clock,
   administrators: IAdministrators,
+  cityRegistrations: ICityRegistrations,
 ): { module: Module; listingQueries: IListingQueries } {
   const listings = new PostgresListings(database);
   const listingQueries = new PostgresListingQueries(database);
@@ -85,9 +89,16 @@ export function listingsWiring(
     commands: [
       { event: DraftListingCommandEvent, handlers: [new DraftListingCommandHandler(listings, hosts)] },
       { event: DescribeListingCommandEvent, handlers: [new DescribeListingCommandHandler(listings, collaborators)] },
-      { event: PublishListingCommandEvent, handlers: [new PublishListingCommandHandler(listings, collaborators)] },
+      {
+        event: PublishListingCommandEvent,
+        handlers: [new PublishListingCommandHandler(listings, collaborators, cityRegistrations, clock)],
+      },
       { event: SuspendListingCommandEvent, handlers: [new SuspendListingCommandHandler(listings, collaborators)] },
       { event: SetStayLimitsCommandEvent, handlers: [new SetStayLimitsCommandHandler(listings, collaborators)] },
+      {
+        event: SetRegistrationNumberCommandEvent,
+        handlers: [new SetRegistrationNumberCommandHandler(listings, collaborators)],
+      },
       { event: SetBookingWindowCommandEvent, handlers: [new SetBookingWindowCommandHandler(listings, collaborators)] },
       { event: SetArrivalDaysCommandEvent, handlers: [new SetArrivalDaysCommandHandler(listings, collaborators)] },
       {

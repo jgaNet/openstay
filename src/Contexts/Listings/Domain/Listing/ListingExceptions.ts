@@ -368,3 +368,48 @@ export class InvalidVerificationNote extends Exception {
     });
   }
 }
+
+export class InvalidRegistrationNumber extends Exception {
+  constructor(number: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidRegistrationNumber',
+      message: 'The registration number has 1 to 50 characters, and is not only spaces',
+      context: { number },
+    });
+  }
+}
+
+/** The city requires a registration number and the listing has none, so it cannot be published. */
+export class RegistrationNumberRequired extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'RegistrationNumberRequired',
+      message: 'The city requires a registration number, and the listing has none',
+    });
+  }
+}
+
+/** The listing's registration number does not match the format its city requires, so it cannot be published. */
+export class RegistrationNumberDoesNotMatch extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'RegistrationNumberDoesNotMatch',
+      message: 'The registration number does not match the format its city requires',
+    });
+  }
+}
+
+/** The city's rule is not one this context can apply: a number is required without a format, or the format is not a regular expression. */
+export class InvalidCityRegistrationRule extends Exception {
+  constructor(rule: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidCityRegistrationRule',
+      message: 'The city registration rule is a required flag with a pattern that is a regular expression',
+      context: { rule },
+    });
+  }
+}
