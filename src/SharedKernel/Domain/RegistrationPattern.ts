@@ -17,7 +17,8 @@ export class RegistrationPattern extends ValueObject<string> {
   }
 
   static create(raw: string): IResult<RegistrationPattern> {
-    if (typeof raw !== 'string' || raw === '') return Result.fail(new InvalidRegistrationPattern({ pattern: String(raw) }));
+    if (typeof raw !== 'string' || raw === '')
+      return Result.fail(new InvalidRegistrationPattern({ pattern: String(raw) }));
     try {
       return Result.ok(new RegistrationPattern(raw, new RegExp(`^(?:${raw})$`)));
     } catch {

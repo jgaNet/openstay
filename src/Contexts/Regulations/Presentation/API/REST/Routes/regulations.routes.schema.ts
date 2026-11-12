@@ -1,0 +1,34 @@
+/** A refusal, named by the rule that refused it (request 1): `error` is the rule's name, `message` says why in words. */
+export const RefusedSchema = {
+  type: 'object',
+  required: ['error', 'message'],
+  properties: { error: { type: 'string' }, message: { type: 'string' } },
+} as const;
+
+/** The rule a city has: whether a listing there must show a registration number, and the pattern it must match (`null` when none). */
+export const CityRegistrationRuleSchema = {
+  type: 'object',
+  required: ['required', 'pattern'],
+  properties: { required: { type: 'boolean' }, pattern: { type: ['string', 'null'] } },
+} as const;
+
+/**
+ * The body an administrator sends to set a city's rule. Its shape only is checked here; whether the pattern is a regular expression, and
+ * whether a rule that requires a number names one, is the domain's to refuse (API-BODY-SHAPE).
+ */
+export const SetCityRegistrationBodySchema = {
+  type: 'object',
+  required: ['required', 'pattern'],
+  properties: { required: { type: 'boolean' }, pattern: { type: ['string', 'null'] } },
+} as const;
+
+export const SetCityRegistrationResSchema = {
+  200: CityRegistrationRuleSchema,
+  401: { type: 'object', required: ['message'], properties: { message: { type: 'string' } } },
+  403: RefusedSchema,
+  422: RefusedSchema,
+} as const;
+
+export const GetCityRegistrationResSchema = {
+  200: CityRegistrationRuleSchema,
+} as const;

@@ -6,6 +6,9 @@ import { PostgresUnitOfWork } from '@Architecture/Infrastructure/Postgres/Postgr
 import { createEphemeralUrl } from '@Architecture/Infrastructure/Postgres/ephemeral';
 
 import { trackerWiring } from '@Contexts/Tracker/module.local';
+import { regulationsWiring } from '@Contexts/Regulations/module.local';
+import { AccountsAdministrators as RegulationsAccountsAdministrators } from '@Contexts/Regulations/Infrastructure/AccountsAdministrators';
+import { regulationsRoutes } from '@Contexts/Regulations/Presentation/API/REST/Routes/regulations.routes';
 import { accountsWiring } from '@Contexts/Accounts/module.local';
 import { listingsWiring } from '@Contexts/Listings/module.local';
 import { PostgresListingQueries } from '@Contexts/Listings/Infrastructure/PostgresListingQueries';
@@ -214,6 +217,13 @@ export async function createApplication({
   );
   // Listings shows the discounts and the extra guest fee of a listing from Pricing's read model, which is stateless over the one database (ADR 45).
   const collaborators = new AccountsCollaborators(accounts.organisationQueries);
+  // Regulations keeps the registration rule of each city (feature 79, ADR 81). It is wired before Listings, which reads a city's rule
+  // through its port CityRegistrations, answered from Regulations' read model; it asks Accounts who an administrator is.
+  const regulations = regulationsWiring(
+    database,
+    new RegulationsAccountsAdministrators(accounts.accountQueries),
+    clock,
+  );
   // Listings and Booking show each listing's rating from Reviews' published reviews, read from its read model (ADR 61).
   const listings = listingsWiring(
     database,
@@ -343,6 +353,7 @@ export async function createApplication({
     .registerModule(reviews)
     .registerModule(support)
     .registerModule(notifications.module)
+    .registerModule(regulations.module)
     .registerRoutes('/operations', operationRoutes, { operationsModule: tracker.module })
     .registerRoutes('/', accountRoutes, { accountsModule: accounts.module, tokens: accounts.tokens })
     .registerRoutes('/', organisationRoutes, { accountsModule: accounts.module })
@@ -354,6 +365,7 @@ export async function createApplication({
     .registerRoutes('/', reportRoutes, { moderationModule: moderation.module })
     .registerRoutes('/', flagRoutes, { moderationModule: moderation.module })
     .registerRoutes('/', auditRoutes, { backofficeModule: backoffice.module })
+    .registerRoutes('/', regulationsRoutes, { regulationsModule: regulations.module })
     .registerRoutes('/', reviewRoutes, { reviewsModule: reviews })
     .registerRoutes('/', claimRoutes, { supportModule: support })
     .registerRoutes('/', ticketRoutes, { supportModule: support })

@@ -106,6 +106,15 @@ subdomains:
       before it is money, and nothing else in a marketplace settles it as well.
     contexts:
       - Support
+  - id: regulation
+    name: Regulation
+    kind: supporting
+    why: >-
+      What a city requires of the places let in it, such as the number the town hall gave each one, set by its administrators and
+      checked when a place is published: a rule that changes with each city's law, and the same in any marketplace that lets in cities
+      with rules.
+    contexts:
+      - Regulations
 
 contexts:
   - id: Tracker
@@ -284,6 +293,18 @@ contexts:
     language:
       - term: Audit entry
         meaning: one administrator decision, who took it, when, what it was, about which subject and why (the note, or none); written with the decision, never changed or removed.
+  - id: Regulations
+    purpose: >-
+      The rules a city sets for the places let in it: whether a listing there must show the registration number the town hall gave it,
+      and the format that number must match. Set by an administrator, read by anyone, and checked by Listings when a listing is published
+      (feature 79, ADR 81).
+    language:
+      - term: City rule
+        meaning: the rule one city has, whether a listing there requires a registration number and the pattern it must match; one per city, set again to replace it.
+      - term: Registration pattern
+        meaning: a regular expression the whole registration number must match, letters' case included, as if written ^(?:pattern)$.
+      - term: Registration number
+        meaning: the number the town hall gave a place let as a short-term let, 1 to 50 characters, kept as given (the listing's, not Regulations').
   - id: Support
     purpose: >-
       What the two sides of a stay that took place say when something went wrong in it: a claim for amends, opened by the traveller or by
@@ -694,3 +715,28 @@ relationships:
     why: >-
       The refund a claim's decision made is Payments' fact: Support asks in its own words, through the port IClaimRefunds it owns, answered
       from Payments' read model, so that the claim shows its refund and its status (owed, pending, refunded) (ADR 75, the ClaimRefunds contract).
+  - upstream: Regulations
+    downstream: Listings
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    planned: true
+    why: >-
+      Whether a city requires a registration number, and the pattern it must match, are Regulations' facts: Listings asks in its own words,
+      through the port CityRegistrations it owns, when a listing is published and only then, answered from Regulations' read model (feature
+      79, ADR 81, the CityRegistrations contract).
+  - upstream: Accounts
+    downstream: Regulations
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      Who is an administrator (an account whose email is in ADMIN_EMAILS) is Accounts' fact: Regulations asks in its own words, through the
+      port IAdministrators it owns, answered from Accounts' read model, as Backoffice's and Moderation's do (feature 79, ADR 81).
+  - upstream: Regulations
+    downstream: Backoffice
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    why: >-
+      Every administrator decision is written down, and setting a city's registration rule is one. Regulations says it as
+      AdministratorDecided (city-registration-set), in its own words, with the city, the administrator and the time; Backoffice writes
+      one audit entry for it, once (ADR 70, ADR 81). Carried by the integration event AdministratorDecided (SharedKernel), read by
+      Backoffice through an anti-corruption handler.

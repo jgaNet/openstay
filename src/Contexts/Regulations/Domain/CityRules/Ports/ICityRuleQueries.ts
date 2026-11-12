@@ -1,4 +1,4 @@
-import { CityRegistrationRule } from '../ReadModels';
+import { CityRegistrationRule } from '@Contexts/Regulations/Domain/CityRules/ReadModels';
 
 /**
  * The read side of the city rules, for the other contexts that ask (ADR 81) and for the public read of a city's rule. `registrationOf`

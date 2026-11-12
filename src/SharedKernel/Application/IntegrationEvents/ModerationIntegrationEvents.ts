@@ -36,7 +36,8 @@ export type AdministratorAction =
   | 'listing-verified'
   | 'account-suspended'
   | 'account-reinstated'
-  | 'claim-decided';
+  | 'claim-decided'
+  | 'city-registration-set';
 
 export interface AdministratorDecidedPayload {
   action: AdministratorAction;
