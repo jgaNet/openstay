@@ -22,6 +22,7 @@ import { historyOf, HistoryEntry, recordStatus } from './history';
 import { Conditions, conditionsOf, recordConditions } from './conditions';
 import { abandonAsked, DEFAULT_PAYMENT_TTL_SECONDS, paymentStarted } from '../payments/booking-payments';
 import { BookingRefundStatus, refundStateOf } from '../payments/refunds';
+import { NightCaps } from './night-cap';
 
 /**
  * `requested` waits for the host to accept or decline; `confirmed` is a stay the host accepted, or booked at once;
@@ -146,7 +147,12 @@ export class Bookings {
     private readonly paymentTtlSeconds: number = DEFAULT_PAYMENT_TTL_SECONDS,
     private readonly cardFees?: CardFees,
     private readonly cityTaxes?: CityTouristTaxes,
-  ) {}
+  ) {
+    this.nightCaps = new NightCaps(database);
+  }
+
+  /** The cities' night caps (request 93): a booking confirmed at once, accepted, or whose dates change is checked against them. */
+  private readonly nightCaps: NightCaps;
 
   /**
    * A booking row as its readers see it at `now`. A cancelled one says what it owes back, and where that money is: its refund
@@ -236,6 +242,10 @@ export class Bookings {
 
       const id = randomUUID();
       const requested = listing.bookingMode === 'request';
+      // A request is not refused by the cap: its host is, when it accepts it (request 93). A stay confirmed at once is checked now.
+      if (!requested) {
+        await this.nightCaps.checkStay(listing.id, range);
+      }
       const expiresAt = requested ? new Date(now + this.requestTtlSeconds * 1000).toISOString() : null;
       const at = new Date(now).toISOString();
       await this.database
@@ -421,6 +431,8 @@ export class Bookings {
           priced.total,
           id,
         );
+      // The new stay must keep its city's cap, the booking's own old nights left out (request 93). A refusal rolls this back.
+      await this.nightCaps.checkStay(listing.id, range, id);
       const holdNight = this.database.prepare(
         'INSERT INTO booked_nights (listing_id, night, booking_id) VALUES (?, ?, ?)',
       );
@@ -594,6 +606,10 @@ export class Bookings {
       // A suspended host's requests are left to expire: nobody accepts them.
       if (outcome === 'confirmed' && (await this.listings.hostSuspended(row.host_id))) {
         throw new Refusal(409, 'the listing is not published');
+      }
+      // Accepting confirms the stay, so it must keep its city's cap (request 93). A declined request takes no nights.
+      if (outcome === 'confirmed') {
+        await this.nightCaps.checkStay(row.listing_id, { from: row.check_in, to: row.check_out }, id);
       }
       // Accepted now: its payment is due a TTL after this time. A declined request was never confirmed, so is due nothing.
       await this.database

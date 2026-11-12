@@ -10,6 +10,8 @@ import { TwoFactor } from './accounts/two-factor';
 import { twoFactorRoutes } from './accounts/two-factor-routes';
 import { accountRoutes } from './accounts/routes';
 import { bookingRoutes } from './bookings/routes';
+import { NightCaps } from './bookings/night-cap';
+import { nightCapRoutes } from './bookings/night-cap-routes';
 import { Bookings, checkBookingRequestTtl, DEFAULT_BOOKING_REQUEST_TTL_SECONDS } from './bookings/bookings';
 import { openDatabase } from './database';
 import { Conversations } from './conversations/conversations';
@@ -326,6 +328,7 @@ export async function createApplication({
       await routes.register(rateRoutes, { accounts, administrators, rates });
       await routes.register(cardFeeRoutes, { accounts, administrators, cardFees });
       await routes.register(cityTouristTaxRoutes, { accounts, administrators, cityTaxes });
+      await routes.register(nightCapRoutes, { accounts, administrators, listings, caps: new NightCaps(database) });
       await routes.register(cityRegistrationRoutes, { accounts, administrators, registrations: cityRegistrations });
       await routes.register(quoteRoutes, { accounts, quotes, rates });
       await routes.register(promotionCodeRoutes, { accounts, promotionCodes });

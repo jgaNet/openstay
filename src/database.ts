@@ -985,4 +985,9 @@ const SCHEMA = `
   -- The children of a quote and of its booking (request 91): how many of its guests are younger than the age the city exempts; 0 when none.
   ALTER TABLE quotes ADD COLUMN IF NOT EXISTS children INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE bookings ADD COLUMN IF NOT EXISTS children INTEGER NOT NULL DEFAULT 0;
+  -- The night cap of a city (request 93): the most nights a listing of the city may take in a calendar year, or NULL when the cap was lifted.
+  CREATE TABLE IF NOT EXISTS city_night_caps (
+    city_key TEXT PRIMARY KEY,
+    nights INTEGER
+  );
 `;
