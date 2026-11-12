@@ -1,9 +1,4 @@
 import { DonationPayment } from '@Contexts/Payments/Domain/DonationPayment/DonationPayment';
-import {
-  DonationPaymentFailedEvent,
-  DonationPaymentStartedEvent,
-  DonationPaymentSucceededEvent,
-} from '@Contexts/Payments/Domain/DonationPayment/DonationPaymentEvents';
 
 function requested(amount = 500) {
   const made = DonationPayment.request({ donationId: 'donation-1', amount });
