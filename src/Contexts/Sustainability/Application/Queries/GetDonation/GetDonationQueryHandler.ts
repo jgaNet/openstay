@@ -9,11 +9,7 @@ import { DonationRecord, DonationView } from '@Contexts/Sustainability/Domain/Do
 export type GetDonationQuery = { id: string };
 
 /** A donation is read by its donor alone; to anyone else it does not exist (request 80). */
-export class GetDonationQueryHandler extends QueryHandler<
-  IDonationQueries,
-  GetDonationQuery,
-  IResult<DonationView>
-> {
+export class GetDonationQueryHandler extends QueryHandler<IDonationQueries, GetDonationQuery, IResult<DonationView>> {
   constructor(
     queries: IDonationQueries,
     private readonly payments: IDonationPayments,

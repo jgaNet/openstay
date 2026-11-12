@@ -1,7 +1,11 @@
 import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 
 import { DONATION_STATUSES, DonationSnapshot, DonationStatus } from './DTOs';
-import { DonationFailedEvent, DonationPaidEvent, DonationPledgedEvent } from './Events/DonationEvents';
+import {
+  DonationFailedEvent,
+  DonationPaidEvent,
+  DonationPledgedEvent,
+} from '@Contexts/Sustainability/Domain/Donation/Events/DonationEvents';
 import { InvalidDonationAmount, InvalidDonationName } from './DonationExceptions';
 
 /**
@@ -102,9 +106,7 @@ export class Donation extends AggregateRoot {
     if (this.#status !== 'pending') return Result.ok(donationId);
 
     this.#status = 'failed';
-    this.record(
-      DonationFailedEvent.set({ donationId, accountId: this.#accountId, at: input.at.toISOString() }),
-    );
+    this.record(DonationFailedEvent.set({ donationId, accountId: this.#accountId, at: input.at.toISOString() }));
     return Result.ok(donationId);
   }
 

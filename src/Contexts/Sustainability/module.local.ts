@@ -1,7 +1,10 @@
 import { Module } from '@Architecture/Application';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 import { Clock } from '@SharedKernel/Application/Clock';
-import { DonationPaidIntegrationEvent, DonationFailedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/DonationPaymentIntegrationEvents';
+import {
+  DonationPaidIntegrationEvent,
+  DonationFailedIntegrationEvent,
+} from '@SharedKernel/Application/IntegrationEvents/DonationPaymentIntegrationEvents';
 
 import { DonateCommandEvent } from '@Contexts/Sustainability/Application/Commands/Donate/DonateCommandEvent';
 import { DonateCommandHandler } from '@Contexts/Sustainability/Application/Commands/Donate/DonateCommandHandler';
@@ -33,12 +36,17 @@ export function sustainabilityWiring(
 
   return new Module({
     name: 'Sustainability',
-    commands: [{ event: DonateCommandEvent, handlers: [new DonateCommandHandler(donations, bookings, payments, clock)] }],
+    commands: [
+      { event: DonateCommandEvent, handlers: [new DonateCommandHandler(donations, bookings, payments, clock)] },
+    ],
     queries: [new GetDonationQueryHandler(queries, payments), new GetMyDonationsQueryHandler(queries, payments)],
     domainEvents: [{ event: DonationPledgedEvent, handlers: [new DonationPledgedHandler()] }],
     integrationEvents: [
       { event: DonationPaidIntegrationEvent, handlers: [new DonationPaidIntegrationEventHandler(donations, clock)] },
-      { event: DonationFailedIntegrationEvent, handlers: [new DonationFailedIntegrationEventHandler(donations, clock)] },
+      {
+        event: DonationFailedIntegrationEvent,
+        handlers: [new DonationFailedIntegrationEventHandler(donations, clock)],
+      },
     ],
   });
 }

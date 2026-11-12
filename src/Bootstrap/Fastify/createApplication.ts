@@ -279,7 +279,9 @@ export async function createApplication({
   // it is wired all the same: what needs the provider is refused, and the rest runs as before.
   // Payments asks Listings who may refund a booking and who may read its refunds, over Listings' and Accounts' read models (ADR 36).
   // The provider Payments pays through: one instance, shared with Sustainability's question whether a provider is configured (feature 80).
-  const paymentProvider = paymentProviderUrl ? new HttpPaymentProvider(paymentProviderUrl, paymentProviderKey) : new NoPaymentProvider();
+  const paymentProvider = paymentProviderUrl
+    ? new HttpPaymentProvider(paymentProviderUrl, paymentProviderKey)
+    : new NoPaymentProvider();
   const payments = paymentsWiring(
     database,
     new PaymentsAccountsHosts(accounts.accountQueries),

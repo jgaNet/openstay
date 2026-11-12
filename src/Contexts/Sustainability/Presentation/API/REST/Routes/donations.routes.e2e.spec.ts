@@ -2,7 +2,6 @@ import { createHmac, randomUUID } from 'node:crypto';
 import { createServer, Server } from 'node:http';
 import { AddressInfo } from 'node:net';
 
-import { createEphemeralUrl } from '@Architecture/Infrastructure/Postgres/ephemeral';
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
@@ -36,14 +35,15 @@ beforeAll(async () => {
       const id = `pay_${asked.length}`;
       issued[reference] = id;
       res.writeHead(201, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ id, amount, reference, status: 'requires_payment', payUrl: `https://pay.example/${id}` }));
+      res.end(
+        JSON.stringify({ id, amount, reference, status: 'requires_payment', payUrl: `https://pay.example/${id}` }),
+      );
     });
   });
   await new Promise<void>(resolve => provider.listen(0, '127.0.0.1', resolve));
   providerUrl = `http://127.0.0.1:${(provider.address() as AddressInfo).port}`;
 
   app = await createApplication({
-    databaseUrl: await createEphemeralUrl(),
     clockOffsetDays: 0,
     paymentTtlSeconds: YEAR_SECONDS,
     paymentProviderUrl: providerUrl,
@@ -54,7 +54,7 @@ beforeAll(async () => {
   api = `${app.address}/${app.apiPrefix}`;
 
   // Without a payment provider, a donation is refused.
-  bare = await createApplication({ databaseUrl: await createEphemeralUrl(), clockOffsetDays: 0, paymentTtlSeconds: YEAR_SECONDS });
+  bare = await createApplication({ clockOffsetDays: 0, paymentTtlSeconds: YEAR_SECONDS });
   await bare.start(0);
   bareApi = `${bare.address}/${bare.apiPrefix}`;
 });
@@ -142,14 +142,23 @@ function webhook(type: string, data: Record<string, unknown>) {
 describe('Donations (request 80)', () => {
   it('is refused without a payment provider', async () => {
     const person = await (async () => {
-      const accepted = await request(bareApi, 'POST', '/accounts', { email: 'bare@example.com', password: 'a-long-password', roles: ['traveller'] });
+      const accepted = await request(bareApi, 'POST', '/accounts', {
+        email: 'bare@example.com',
+        password: 'a-long-password',
+        roles: ['traveller'],
+      });
       const { operationId } = (await accepted.json()) as { operationId: string };
       for (let attempt = 0; attempt < 200; attempt++) {
-        const record = (await (await request(bareApi, 'GET', `/operations/${operationId}`)).json()) as { status: string };
+        const record = (await (await request(bareApi, 'GET', `/operations/${operationId}`)).json()) as {
+          status: string;
+        };
         if (record.status && record.status !== 'PENDING' && record.status !== 'SENT') break;
         await new Promise(resolve => setTimeout(resolve, 5));
       }
-      const login = await request(bareApi, 'POST', '/accounts/login', { email: 'bare@example.com', password: 'a-long-password' });
+      const login = await request(bareApi, 'POST', '/accounts/login', {
+        email: 'bare@example.com',
+        password: 'a-long-password',
+      });
       return { token: ((await login.json()) as { token: string }).token };
     })();
 
@@ -242,9 +251,13 @@ describe('Donations (request 80)', () => {
     expect((await request(api, 'GET', `/donations/${first.result.id}`, undefined, other.token)).status).toBe(404);
     expect((await request(api, 'GET', '/donations/no-such-donation', undefined, donor.token)).status).toBe(404);
 
-    const mine = (await (await request(api, 'GET', '/donations/mine', undefined, donor.token)).json()) as DonationBody[];
+    const mine = (await (
+      await request(api, 'GET', '/donations/mine', undefined, donor.token)
+    ).json()) as DonationBody[];
     expect(mine.map(d => d.id)).toEqual([second.result.id, first.result.id]);
-    const theirs = (await (await request(api, 'GET', '/donations/mine', undefined, other.token)).json()) as DonationBody[];
+    const theirs = (await (
+      await request(api, 'GET', '/donations/mine', undefined, other.token)
+    ).json()) as DonationBody[];
     expect(theirs).toEqual([]);
   });
 });
@@ -274,7 +287,7 @@ async function commandAccepted(method: string, path: string, body: unknown, toke
 }
 
 describe('Booking → Sustainability', () => {
-  it('a donation is given beside the donor\'s own booking, and a booking that is not theirs is refused', async () => {
+  it("a donation is given beside the donor's own booking, and a booking that is not theirs is refused", async () => {
     const host = await account('booking-host@example.com', ['host']);
     const traveller = await account('booking-traveller@example.com', ['traveller']);
     const stranger = await account('booking-stranger@example.com', ['traveller']);
@@ -282,7 +295,14 @@ describe('Booking → Sustainability', () => {
     const listingId = await commandAccepted(
       'POST',
       '/listings',
-      { title: 'A place', city: 'Lisbon', capacity: 2, nightlyPrice: 10000, cleaningFee: 0, cancellationPolicy: 'flexible' },
+      {
+        title: 'A place',
+        city: 'Lisbon',
+        capacity: 2,
+        nightlyPrice: 10000,
+        cleaningFee: 0,
+        cancellationPolicy: 'flexible',
+      },
       host.token,
     );
     await commandAccepted('POST', `/listings/${listingId}/publish`, undefined, host.token);
@@ -304,7 +324,9 @@ describe('Booking → Sustainability', () => {
       ok: false,
       error: 'DonationBookingNotYours',
     });
-    expect(await act(api, 'POST', '/donations', { amount: 500, bookingId: 'no-such-booking' }, traveller.token)).toEqual({
+    expect(
+      await act(api, 'POST', '/donations', { amount: 500, bookingId: 'no-such-booking' }, traveller.token),
+    ).toEqual({
       ok: false,
       error: 'DonationBookingNotYours',
     });

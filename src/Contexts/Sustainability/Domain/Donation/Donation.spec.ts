@@ -1,5 +1,9 @@
 import { Donation } from './Donation';
-import { DonationFailedEvent, DonationPaidEvent, DonationPledgedEvent } from './Events/DonationEvents';
+import {
+  DonationFailedEvent,
+  DonationPaidEvent,
+  DonationPledgedEvent,
+} from '@Contexts/Sustainability/Domain/Donation/Events/DonationEvents';
 
 const at = new Date('2026-05-01T10:00:00.000Z');
 const given = { accountId: 'account-1', amount: 500, bookingId: null, public: false, name: null, at };

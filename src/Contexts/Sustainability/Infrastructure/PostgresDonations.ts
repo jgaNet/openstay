@@ -75,7 +75,9 @@ export class PostgresDonations implements IDonationRepository {
           );
     if (changes === 0) {
       return Result.fail(
-        new ConcurrencyConflictException('Sustainability', 'The donation changed since it was read', { donationId: s.id }),
+        new ConcurrencyConflictException('Sustainability', 'The donation changed since it was read', {
+          donationId: s.id,
+        }),
       );
     }
     return Result.ok(undefined);
