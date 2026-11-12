@@ -130,7 +130,11 @@ async function bookStay(traveller: string, id: string, checkIn: string, checkOut
   return booked.result!.id as string;
 }
 
-type Booking = { status: string; total: number; payment: { status: string; amount: number; fee: number } | null };
+type Booking = {
+  status: string;
+  total: number;
+  payment: { status: string; amount: number; fee: number; transfer?: unknown } | null;
+};
 
 /**
  * Reads a booking. Its payment carries `transfer`, null while no proof of transfer was sent (feature 73); the field is shown by
