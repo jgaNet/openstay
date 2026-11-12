@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --detectOpenHandles",
     "test:units": "yarn test --passWithNoTests --testPathIgnorePatterns=e2e.spec.ts",
-    "test:e2e": "yarn test --passWithNoTests --testPathPatterns=e2e.spec.ts",
+    "test:e2e": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --passWithNoTests --testPathPatterns=e2e.spec.ts",
     "lint": "eslint .",
     "format": "prettier \"./**\" --write --ignore-unknown",
     "format:check": "prettier \"./**\" --ignore-unknown --check",
