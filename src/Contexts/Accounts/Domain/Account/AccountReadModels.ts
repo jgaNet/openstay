@@ -1,10 +1,11 @@
 import { AccountRole } from '@Contexts/Accounts/Domain/Account/AccountRoles';
 
-/** An account as its owner reads it. */
+/** An account as its owner reads it: `emailVerified` is false until the owner verifies the email (request 76). */
 export interface AccountView {
   id: string;
   email: string;
   roles: AccountRole[];
+  emailVerified: boolean;
 }
 
 /** An account as an administrator reads it: `email` is null once it is closed, and `status` says which it is (request 66). */

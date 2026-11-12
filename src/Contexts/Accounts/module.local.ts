@@ -43,6 +43,16 @@ import { ScryptPasswordHasher } from '@Contexts/Accounts/Infrastructure/ScryptPa
 import { HmacTokens } from '@Contexts/Accounts/Infrastructure/HmacTokens';
 import { bearerAuthenticator } from '@Contexts/Accounts/Presentation/API/REST/authenticate';
 import { Administrators } from '@Contexts/Accounts/Domain/Account/Administrators';
+import { Clock } from '@SharedKernel/Application/Clock';
+import { RequestEmailVerificationCommandEvent } from '@Contexts/Accounts/Application/Commands/RequestEmailVerification/RequestEmailVerificationCommandEvent';
+import { RequestEmailVerificationCommandHandler } from '@Contexts/Accounts/Application/Commands/RequestEmailVerification/RequestEmailVerificationCommandHandler';
+import { VerifyEmailCommandEvent } from '@Contexts/Accounts/Application/Commands/VerifyEmail/VerifyEmailCommandEvent';
+import { VerifyEmailCommandHandler } from '@Contexts/Accounts/Application/Commands/VerifyEmail/VerifyEmailCommandHandler';
+import { ChangeEmailCommandEvent } from '@Contexts/Accounts/Application/Commands/ChangeEmail/ChangeEmailCommandEvent';
+import { ChangeEmailCommandHandler } from '@Contexts/Accounts/Application/Commands/ChangeEmail/ChangeEmailCommandHandler';
+import { EmailVerificationRequestedHandler } from '@Contexts/Accounts/Application/Events/EmailVerificationRequestedHandler';
+import { EmailVerificationRequestedEvent } from '@Contexts/Accounts/Domain/Account/EmailVerification';
+import { IEmailVerificationCodes } from '@Contexts/Accounts/Application/Ports/IEmailVerificationCodes';
 
 /**
  * The Accounts context, wired to the database the application keeps its state in. The signing key
@@ -51,6 +61,9 @@ import { Administrators } from '@Contexts/Accounts/Domain/Account/Administrators
  * listings an organisation holds: the composition root gives the adapter over Listings' read model (ADR 26).
  * `travellerBookings`, `travellerFavourites` and `travellerReceipts` answer what Booking, Listings and Payments hold about a traveller, for
  * their export (ADR 51). `administratorEmails` is ADMIN_EMAILS, the comma-separated emails of the administrators; Accounts decides who they are (ADR 41).
+ * `clock` is what time it is, and `emailCodeTtlSeconds` how long a code to verify an email stays valid (EMAIL_CODE_TTL_SECONDS, 900 when not
+ * set): a code is kept until then, and is refused after it (request 76). `emailCodes` proposes the codes, six digits from the randomness
+ * the composition root gives; a test gives one that proposes a known code.
  */
 export function accountsWiring(
   database: PostgresDatabase,
@@ -60,6 +73,9 @@ export function accountsWiring(
   travellerReceipts: ITravellerReceipts,
   staysToCome: IStaysToCome,
   administratorEmails: string,
+  clock: Clock,
+  emailCodeTtlSeconds: number,
+  emailCodes: IEmailVerificationCodes,
 ) {
   const accounts = new PostgresAccounts(database);
   const accountQueries = new PostgresAccountQueries(database, new Administrators(administratorEmails));
@@ -80,13 +96,26 @@ export function accountsWiring(
       { event: RemoveMemberCommandEvent, handlers: [new RemoveMemberCommandHandler(organisations)] },
       {
         event: CloseAccountCommandEvent,
-        handlers: [new CloseAccountCommandHandler(accounts, staysToCome)],
+        handlers: [new CloseAccountCommandHandler(accounts, staysToCome, clock)],
       },
-      { event: SuspendAccountCommandEvent, handlers: [new SuspendAccountCommandHandler(accounts, accountQueries)] },
-      { event: ReinstateAccountCommandEvent, handlers: [new ReinstateAccountCommandHandler(accounts, accountQueries)] },
+      {
+        event: SuspendAccountCommandEvent,
+        handlers: [new SuspendAccountCommandHandler(accounts, accountQueries, clock)],
+      },
+      {
+        event: ReinstateAccountCommandEvent,
+        handlers: [new ReinstateAccountCommandHandler(accounts, accountQueries, clock)],
+      },
+      {
+        event: RequestEmailVerificationCommandEvent,
+        handlers: [new RequestEmailVerificationCommandHandler(accounts, emailCodes, clock, emailCodeTtlSeconds)],
+      },
+      { event: VerifyEmailCommandEvent, handlers: [new VerifyEmailCommandHandler(accounts, clock)] },
+      { event: ChangeEmailCommandEvent, handlers: [new ChangeEmailCommandHandler(accounts)] },
     ],
     domainEvents: [
       { event: AccountClosedEvent, handlers: [new AccountClosedHandler()] },
+      { event: EmailVerificationRequestedEvent, handlers: [new EmailVerificationRequestedHandler()] },
       {
         event: AccountSuspendedEvent,
         handlers: [new AccountSuspendedHandler(), new AccountSuspensionDecidedHandler()],
@@ -100,7 +129,7 @@ export function accountsWiring(
       new GetAccountQueryHandler(accountQueries),
       new GetMyAccountQueryHandler(accountQueries),
       new SignInQueryHandler(accountQueries, hasher, tokens),
-      new ExportMyDataQueryHandler(accountQueries, travellerBookings, travellerFavourites, travellerReceipts),
+      new ExportMyDataQueryHandler(accountQueries, travellerBookings, travellerFavourites, travellerReceipts, clock),
       new GetOrganisationQueryHandler(organisationQueries, organisationListings),
       new GetMyOrganisationsQueryHandler(organisationQueries, organisationListings),
     ],

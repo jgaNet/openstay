@@ -16,6 +16,7 @@ function handler(known = true) {
     { bookingsOf: note('bookings'), quotesOf: note('quotes'), holdsOf: note('holds') },
     { favouritesOf: note('favourites') },
     { receiptsOf: note('receipts') },
+    () => new Date('2026-11-12T10:00:00.000Z'),
   );
 }
 

@@ -36,6 +36,29 @@ export const CloseAccountResSchema = {
   },
 } as const;
 
+/** The verification's bodies: the code given back, and the new address. Their values are the domain's to refuse (request 76). */
+export const VerifyEmailBodySchema = {
+  type: 'object',
+  required: ['code'],
+  properties: { code: { type: 'string' } },
+} as const;
+
+export const ChangeEmailBodySchema = {
+  type: 'object',
+  required: ['email'],
+  properties: { email: { type: 'string' } },
+} as const;
+
+/** The three email commands are accepted at once; their outcome is followed at the operation (request 76). */
+export const EmailCommandResSchema = {
+  202: {
+    description: 'Accepted: the outcome is followed at GET /v1/operations/{operationId}',
+    type: 'object',
+    required: ['operationId'],
+    properties: { operationId: { type: 'string' } },
+  },
+} as const;
+
 export const SignUpResSchema = {
   202: {
     description: 'Accepted: the outcome is followed at GET /v1/operations/{operationId}',
@@ -57,11 +80,12 @@ export const SignInResSchema = {
 export const GetMyAccountResSchema = {
   200: {
     type: 'object',
-    required: ['id', 'email', 'roles'],
+    required: ['id', 'email', 'roles', 'emailVerified'],
     properties: {
       id: { type: 'string' },
       email: { type: 'string' },
       roles: { type: 'array', items: { type: 'string', enum: ['traveller', 'host'] } },
+      emailVerified: { type: 'boolean' },
     },
   },
   401: RefusedSchema,

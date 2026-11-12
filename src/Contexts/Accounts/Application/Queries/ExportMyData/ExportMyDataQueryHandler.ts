@@ -23,7 +23,7 @@ export interface TravellerExport {
   receipts: ExportedReceipt[];
 }
 
-/** `at` is the moment the running holds are read at; it defaults to now. */
+/** `at` is the moment the running holds are read at; it defaults to the clock's now. */
 export type ExportMyDataQuery = { at?: Date };
 
 /** A signed-in account exports its own data, and nobody else's: every port is asked for the caller alone. */
@@ -37,11 +37,15 @@ export class ExportMyDataQueryHandler extends QueryHandler<
     private readonly bookings: ITravellerBookings,
     private readonly favourites: ITravellerFavourites,
     private readonly receipts: ITravellerReceipts,
+    private readonly clock: () => Date,
   ) {
     super(queries);
   }
 
-  async execute({ at = new Date() }: ExportMyDataQuery, context: ExecutionContext): Promise<IResult<TravellerExport>> {
+  async execute(
+    { at = this.clock() }: ExportMyDataQuery,
+    context: ExecutionContext,
+  ): Promise<IResult<TravellerExport>> {
     const signedIn = requireSignedIn(context, 'Accounts');
     if (signedIn.isFailure()) return signedIn;
     const id = signedIn.data.value;

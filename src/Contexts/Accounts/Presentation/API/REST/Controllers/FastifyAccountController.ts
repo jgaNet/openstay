@@ -5,6 +5,9 @@ import { Module } from '@Architecture/Application';
 import { SignUpCommandEvent } from '@Contexts/Accounts/Application/Commands/SignUp/SignUpCommandEvent';
 import { CloseAccountCommandEvent } from '@Contexts/Accounts/Application/Commands/CloseAccount/CloseAccountCommandEvent';
 import { SuspendAccountCommandEvent } from '@Contexts/Accounts/Application/Commands/SuspendAccount/SuspendAccountCommandEvent';
+import { RequestEmailVerificationCommandEvent } from '@Contexts/Accounts/Application/Commands/RequestEmailVerification/RequestEmailVerificationCommandEvent';
+import { VerifyEmailCommandEvent } from '@Contexts/Accounts/Application/Commands/VerifyEmail/VerifyEmailCommandEvent';
+import { ChangeEmailCommandEvent } from '@Contexts/Accounts/Application/Commands/ChangeEmail/ChangeEmailCommandEvent';
 import { ReinstateAccountCommandEvent } from '@Contexts/Accounts/Application/Commands/ReinstateAccount/ReinstateAccountCommandEvent';
 import { GetAccountQueryHandler } from '@Contexts/Accounts/Application/Queries/GetAccount/GetAccountQueryHandler';
 import { ExportMyDataQueryHandler } from '@Contexts/Accounts/Application/Queries/ExportMyData/ExportMyDataQueryHandler';
@@ -41,6 +44,21 @@ export class FastifyAccountController {
     if (result.isFailure())
       return reply.code(result.error.type === 'NotFound' ? 404 : 403).send({ message: result.error.message });
     return result.data;
+  }
+
+  /** Accepted at once: the signed-in account asks for a code to verify its email; a notice sends it (request 76). */
+  async requestEmailVerification(_: FastifyRequest, reply: FastifyReply) {
+    return reply.acceptCommand(RequestEmailVerificationCommandEvent.set({}));
+  }
+
+  /** Accepted at once: the signed-in account gives back the code sent to its email (request 76). */
+  async verifyEmail(req: FastifyRequest<{ Body: { code: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(VerifyEmailCommandEvent.set({ code: req.body.code }));
+  }
+
+  /** Accepted at once: the signed-in account changes its email; the new one is not verified (request 76). */
+  async changeEmail(req: FastifyRequest<{ Body: { email: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(ChangeEmailCommandEvent.set({ email: req.body.email }));
   }
 
   /** Accepted at once: the account closes itself, and the outcome is followed at the operation (request 50). */

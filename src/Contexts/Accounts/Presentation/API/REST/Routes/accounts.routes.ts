@@ -11,13 +11,16 @@ import {
   SuspendAccountBodySchema,
 } from '@Contexts/Accounts/Presentation/API/REST/Routes/admin-accounts.routes.schema';
 import {
+  ChangeEmailBodySchema,
   CloseAccountResSchema,
+  EmailCommandResSchema,
   ExportMyDataResSchema,
   GetMyAccountResSchema,
   SignInBodySchema,
   SignInResSchema,
   SignUpBodySchema,
   SignUpResSchema,
+  VerifyEmailBodySchema,
 } from '@Contexts/Accounts/Presentation/API/REST/Routes/accounts.routes.schema';
 
 /** Mounted from the root, with full paths, as Listings' and Booking's are (ADR 16, ADR 26). */
@@ -56,6 +59,24 @@ export const accountRoutes = function (
     '/accounts/me/close',
     { schema: { tags: ['accounts'], response: CloseAccountResSchema } },
     controller.closeMyAccount.bind(controller),
+  );
+
+  fastify.post(
+    '/accounts/me/email/verify-request',
+    { schema: { tags: ['accounts'], response: EmailCommandResSchema } },
+    controller.requestEmailVerification.bind(controller),
+  );
+
+  fastify.post(
+    '/accounts/me/email/verify',
+    { schema: { tags: ['accounts'], body: VerifyEmailBodySchema, response: EmailCommandResSchema } },
+    controller.verifyEmail.bind(controller),
+  );
+
+  fastify.put(
+    '/accounts/me/email',
+    { schema: { tags: ['accounts'], body: ChangeEmailBodySchema, response: EmailCommandResSchema } },
+    controller.changeEmail.bind(controller),
   );
 
   fastify.post(

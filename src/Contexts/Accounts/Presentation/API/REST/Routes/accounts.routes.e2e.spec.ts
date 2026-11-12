@@ -91,7 +91,12 @@ describe('POST /v1/accounts/login and GET /v1/accounts/me', () => {
 
     const me = await fetch(`${api}/accounts/me`, { headers: { authorization: `Bearer ${token}` } });
     expect(me.status).toBe(200);
-    expect(await me.json()).toEqual({ id: expect.any(String), email: 'alice@example.com', roles: ['traveller'] });
+    expect(await me.json()).toEqual({
+      id: expect.any(String),
+      email: 'alice@example.com',
+      roles: ['traveller'],
+      emailVerified: false,
+    });
   });
 
   it('refuses a wrong password and an unknown email with the same answer', async () => {

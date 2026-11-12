@@ -373,6 +373,16 @@ relationships:
       BookingRequested (SharedKernel), read by Notifications through an anti-corruption handler (ADR 12). A stay the platform
       cancelled for a suspended host is said as BookingCancelled, which carries the traveller and who cancelled; Notifications owes
       its traveller one notice for it (feature 66, ADR 69).
+  - upstream: Accounts
+    downstream: Notifications
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    why: >-
+      An account's email is verified with a code only its owner can give back, and the code is sent to that address by the outside
+      notice service. Accounts makes and keeps the code, and says that one was asked for, in its own words: the request's id, the
+      account, its address and the code. Notifications sends it as a security notice that is always sent, one notice per request id,
+      and decides nothing about it (feature 76, ADR 78). Carried by the integration event EmailVerificationRequested (SharedKernel),
+      read by Notifications through an anti-corruption handler.
   - upstream: Messaging
     downstream: Notifications
     patterns: [published-language, anti-corruption-layer]
