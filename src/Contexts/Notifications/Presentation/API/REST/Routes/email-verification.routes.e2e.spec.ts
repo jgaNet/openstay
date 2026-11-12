@@ -120,6 +120,7 @@ describe('Accounts → Notifications', () => {
       accountId: expect.any(String),
       email: 'owner-verify@example.com',
       code: expect.stringMatching(/^\d{6}$/),
+      lang: 'en',
       answered: 503,
     });
     expect(mine[1].code).toEqual(mine[0].code);

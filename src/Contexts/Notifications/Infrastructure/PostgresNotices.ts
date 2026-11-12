@@ -36,6 +36,7 @@ export const NOTICES_SCHEMA = `
   ALTER TABLE notices ALTER COLUMN host_id DROP NOT NULL;
   ALTER TABLE notices ALTER COLUMN booking_id DROP NOT NULL;
   ALTER TABLE notices DROP CONSTRAINT IF EXISTS notices_booking_id_key;
+  ALTER TABLE notices ADD COLUMN IF NOT EXISTS lang TEXT NOT NULL DEFAULT 'en';
   CREATE UNIQUE INDEX IF NOT EXISTS notices_kind_booking_id ON notices (kind, booking_id);
 `;
 
@@ -48,6 +49,7 @@ type NoticeRow = {
   conversation_id: string | null;
   email: string | null;
   code: string | null;
+  lang: string;
   accepted_at: string | null;
   version: number;
 };
@@ -84,7 +86,7 @@ export class PostgresNotices implements INoticeRepository {
       if (notice.version === 0) {
         const { hostId, bookingId, accountId, conversationId, email, code } = columnsOf(notice.body);
         await this.database.run(
-          'INSERT INTO notices (id, kind, host_id, booking_id, account_id, conversation_id, email, code, accepted_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
+          'INSERT INTO notices (id, kind, host_id, booking_id, account_id, conversation_id, email, code, lang, accepted_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
           s.id,
           s.kind,
           hostId,
@@ -93,6 +95,7 @@ export class PostgresNotices implements INoticeRepository {
           conversationId,
           email,
           code,
+          notice.body.lang,
           s.acceptedAt,
         );
         return Result.ok();
@@ -137,14 +140,15 @@ function columnsOf(body: NoticeBody) {
 
 /** The body is rebuilt in the field order it is sent in, so the service receives the same JSON every time. */
 function toSnapshot(row: NoticeRow): NoticeSnapshot {
+  const lang = row.lang;
   const body: NoticeBody =
     row.kind === 'message'
-      ? { kind: 'message', accountId: row.account_id!, conversationId: row.conversation_id! }
+      ? { kind: 'message', accountId: row.account_id!, conversationId: row.conversation_id!, lang }
       : row.kind === 'booking-cancelled'
-        ? { kind: 'booking-cancelled', accountId: row.account_id!, bookingId: row.booking_id! }
+        ? { kind: 'booking-cancelled', accountId: row.account_id!, bookingId: row.booking_id!, lang }
         : row.kind === 'email-verification'
-          ? { kind: 'email-verification', accountId: row.account_id!, email: row.email!, code: row.code! }
-          : { kind: row.kind, hostId: row.host_id!, bookingId: row.booking_id! };
+          ? { kind: 'email-verification', accountId: row.account_id!, email: row.email!, code: row.code!, lang }
+          : { kind: row.kind, hostId: row.host_id!, bookingId: row.booking_id!, lang };
   return {
     id: row.id,
     ...body,

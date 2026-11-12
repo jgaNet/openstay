@@ -46,6 +46,7 @@ describe('a sent message reaches Notifications as the notice of the other side',
         new PostgresNoticeWindows(database),
         notices,
         new PostgresNoticePreferences(database),
+        { languageOf: async () => 'en' },
         900,
       ),
     );
@@ -62,7 +63,7 @@ describe('a sent message reaches Notifications as the notice of the other side',
 
     expect(done.status).toBe('SENT');
     const [owed] = await notices.findOwed();
-    expect(owed.body).toEqual({ kind: 'message', accountId: 'host-1', conversationId: 'conversation-1' });
+    expect(owed.body).toEqual({ kind: 'message', accountId: 'host-1', conversationId: 'conversation-1', lang: 'en' });
   });
 
   it('owes nothing for the same message handled again, as a restart redelivers it', async () => {
@@ -78,6 +79,11 @@ describe('a sent message reaches Notifications as the notice of the other side',
 
     const owed = await notices.findOwed();
     expect(owed).toHaveLength(1);
-    expect(owed[0].body).toEqual({ kind: 'message', accountId: 'traveller-1', conversationId: 'conversation-1' });
+    expect(owed[0].body).toEqual({
+      kind: 'message',
+      accountId: 'traveller-1',
+      conversationId: 'conversation-1',
+      lang: 'en',
+    });
   });
 });

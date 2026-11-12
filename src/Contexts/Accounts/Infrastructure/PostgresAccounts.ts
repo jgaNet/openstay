@@ -33,10 +33,11 @@ export const ACCOUNTS_SCHEMA = `
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS trader_legal_name TEXT;
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS trader_registration_number TEXT;
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS trader_address TEXT;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS language TEXT NOT NULL DEFAULT 'en';
 `;
 
 const COLUMNS =
-  'id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, version';
+  'id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, language, version';
 
 type Row = {
   id: string;
@@ -57,6 +58,7 @@ type Row = {
   trader_legal_name: string | null;
   trader_registration_number: string | null;
   trader_address: string | null;
+  language: string;
   version: number;
 };
 
@@ -84,7 +86,7 @@ export class PostgresAccounts implements IAccounts {
 
     if (account.version === 0) {
       await this.database.run(
-        `INSERT INTO accounts (id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO accounts (id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, language, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         snapshot.id,
         snapshot.email,
         snapshot.passwordHash,
@@ -95,13 +97,14 @@ export class PostgresAccounts implements IAccounts {
         ...codeColumns(snapshot.emailCode),
         ...twoFactorColumns(snapshot),
         ...traderColumns(snapshot),
+        snapshot.language,
         1,
       );
       return Result.ok();
     }
 
     const changes = await this.database.run(
-      'UPDATE accounts SET email = ?, password_hash = ?, roles = ?, suspended = ?, session_epoch = ?, email_verified = ?, email_code_id = ?, email_code = ?, email_code_expires_at = ?, email_code_wrong = ?, two_factor_pending_secret = ?, two_factor_secret = ?, two_factor_last_step = ?, two_factor_recovery = ?, trader_legal_name = ?, trader_registration_number = ?, trader_address = ?, version = ? WHERE id = ? AND version = ?',
+      'UPDATE accounts SET email = ?, password_hash = ?, roles = ?, suspended = ?, session_epoch = ?, email_verified = ?, email_code_id = ?, email_code = ?, email_code_expires_at = ?, email_code_wrong = ?, two_factor_pending_secret = ?, two_factor_secret = ?, two_factor_last_step = ?, two_factor_recovery = ?, trader_legal_name = ?, trader_registration_number = ?, trader_address = ?, language = ?, version = ? WHERE id = ? AND version = ?',
       snapshot.email,
       snapshot.passwordHash,
       JSON.stringify(snapshot.roles),
@@ -111,6 +114,7 @@ export class PostgresAccounts implements IAccounts {
       ...codeColumns(snapshot.emailCode),
       ...twoFactorColumns(snapshot),
       ...traderColumns(snapshot),
+      snapshot.language,
       account.version + 1,
       snapshot.id,
       account.version,
@@ -186,6 +190,7 @@ function toSnapshot(row: Row): AccountSnapshot {
             registrationNumber: row.trader_registration_number as string,
             address: row.trader_address as string,
           },
+    language: row.language,
     version: row.version,
   };
 }

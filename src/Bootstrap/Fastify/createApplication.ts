@@ -41,6 +41,7 @@ import { openStayClock } from '@SharedKernel/Application/Clock';
 import { flagRoutes } from '@Contexts/Moderation/Presentation/API/REST/Routes/flags.routes';
 import { reportRoutes } from '@Contexts/Moderation/Presentation/API/REST/Routes/reports.routes';
 import { notificationsWiring } from '@Contexts/Notifications/module.local';
+import { AccountsRecipientLanguages } from '@Contexts/Notifications/Infrastructure/AccountsRecipientLanguages';
 import { paymentsWiring } from '@Contexts/Payments/module.local';
 import { PostgresDonationPaymentQueries } from '@Contexts/Payments/Infrastructure/PostgresDonationPaymentQueries';
 import { sustainabilityWiring } from '@Contexts/Sustainability/module.local';
@@ -360,7 +361,13 @@ export async function createApplication({
   }
   // Notifications keeps the account's notice preferences always (request 75); without an outside notification service its notices
   // are not wired: nothing is owed, stored or sent.
-  const notifications = notificationsWiring(database, notifyUrl, messageNoticeWindowSeconds);
+  // Notifications asks each recipient's language (feature 86) over Accounts' read model: the notice keeps it, in the language it was owed in.
+  const notifications = notificationsWiring(
+    database,
+    new AccountsRecipientLanguages(accounts.accountQueries),
+    notifyUrl,
+    messageNoticeWindowSeconds,
+  );
 
   const app = new FastifyApplication({
     logger,

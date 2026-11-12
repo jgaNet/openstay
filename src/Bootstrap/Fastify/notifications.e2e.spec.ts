@@ -142,6 +142,7 @@ describe('Notifying the host', () => {
       kind: 'booking-confirmed',
       hostId: expect.any(String),
       bookingId,
+      lang: 'en',
       answered: 503,
     });
   }, 20_000);

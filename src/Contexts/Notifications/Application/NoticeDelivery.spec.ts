@@ -44,7 +44,7 @@ describe('a booking owes its host one notice, offered until the service accepts 
   beforeEach(async () => {
     database = await openEphemeralDatabase();
     notices = new PostgresNotices(database);
-    owing = new NoticeOwing(notices, new PostgresNoticePreferences(database));
+    owing = new NoticeOwing(notices, new PostgresNoticePreferences(database), { languageOf: async () => 'en' });
     bus = new InMemoryEventBus({ eventEmitter: new EventEmitter() });
     await database.migrate();
   });
@@ -56,7 +56,12 @@ describe('a booking owes its host one notice, offered until the service accepts 
     const again = await owing.owe(booking);
 
     expect(first.isSuccess()).toBe(true);
-    expect(first.data?.body).toEqual({ kind: 'booking-confirmed', hostId: 'host-1', bookingId: 'booking-1' });
+    expect(first.data?.body).toEqual({
+      kind: 'booking-confirmed',
+      hostId: 'host-1',
+      bookingId: 'booking-1',
+      lang: 'en',
+    });
     expect(again.isSuccess()).toBe(true);
     expect(again.data).toBeNull();
     expect(await notices.findOwed()).toHaveLength(1);
@@ -79,6 +84,7 @@ describe('a booking owes its host one notice, offered until the service accepts 
       kind: 'booking-confirmed',
       hostId: 'host-1',
       bookingId: 'booking-1',
+      lang: 'en',
     });
     expect(await notices.findOwed()).toHaveLength(0);
   });

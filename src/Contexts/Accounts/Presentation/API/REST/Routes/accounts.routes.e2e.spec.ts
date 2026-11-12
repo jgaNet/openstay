@@ -97,6 +97,7 @@ describe('POST /v1/accounts/login and GET /v1/accounts/me', () => {
       roles: ['traveller'],
       emailVerified: false,
       twoFactor: false,
+      language: 'en',
     });
   });
 

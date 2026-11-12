@@ -9,7 +9,15 @@ export const SignUpBodySchema = {
     email: { type: 'string' },
     password: { type: 'string' },
     roles: { type: 'array', items: { type: 'string' } },
+    language: { type: 'string' },
   },
+} as const;
+
+/** The language the account reads its notices in: a tag, whose shape is the domain's to refuse (feature 86). */
+export const SetLanguageBodySchema = {
+  type: 'object',
+  required: ['language'],
+  properties: { language: { type: 'string' } },
 } as const;
 
 /** Signing in: the email and the password, and with two-factor sign-in on, a code or a recovery code. Which one is valid is the domain's. */
@@ -145,13 +153,14 @@ export const SignInResSchema = {
 export const GetMyAccountResSchema = {
   200: {
     type: 'object',
-    required: ['id', 'email', 'roles', 'emailVerified', 'twoFactor'],
+    required: ['id', 'email', 'roles', 'emailVerified', 'twoFactor', 'language'],
     properties: {
       id: { type: 'string' },
       email: { type: 'string' },
       roles: { type: 'array', items: { type: 'string', enum: ['traveller', 'host'] } },
       emailVerified: { type: 'boolean' },
       twoFactor: { type: 'boolean' },
+      language: { type: 'string' },
     },
   },
   401: RefusedSchema,

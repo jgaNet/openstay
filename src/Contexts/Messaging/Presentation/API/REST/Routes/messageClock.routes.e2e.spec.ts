@@ -128,7 +128,7 @@ describe('Messaging → Notifications', () => {
     const conversationId = written.result!.id;
 
     const notice = await untilOffered(conversationId);
-    expect(notice).toEqual({ id: expect.any(String), kind: 'message', accountId: host.id, conversationId });
+    expect(notice).toEqual({ id: expect.any(String), kind: 'message', accountId: host.id, conversationId, lang: 'en' });
 
     const replied = await command('POST', `/conversations/${conversationId}/messages`, { text: 'Yes' }, host.token);
     expect(replied.status).toBe('SUCCESS');

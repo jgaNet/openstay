@@ -17,6 +17,7 @@ import { EmailVerificationRequestedIntegrationEventHandler } from '@Contexts/Not
 import { MessageSentIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/MessageSentIntegrationEventHandler';
 import { GetNoticePreferencesQueryHandler } from '@Contexts/Notifications/Application/Queries/GetNoticePreferences/GetNoticePreferencesQueryHandler';
 import { NoticeDelivery } from '@Contexts/Notifications/Application/NoticeDelivery';
+import { IRecipientLanguages } from '@Contexts/Notifications/Domain/Notice/Ports/IRecipientLanguages';
 import { EmailVerificationNoticeOwing } from '@Contexts/Notifications/Domain/EmailVerificationNotice/EmailVerificationNoticeOwing';
 import { MessageNoticeOwing } from '@Contexts/Notifications/Domain/MessageNotice/MessageNoticeOwing';
 import { NoticeOwing } from '@Contexts/Notifications/Domain/Notice/NoticeOwing';
@@ -43,6 +44,7 @@ import { PostgresNotices } from '@Contexts/Notifications/Infrastructure/Postgres
  */
 export function notificationsWiring(
   database: PostgresDatabase,
+  languages: IRecipientLanguages,
   notifyUrl: string | undefined,
   messageNoticeWindowSeconds = 900,
 ) {
@@ -50,9 +52,9 @@ export function notificationsWiring(
   const preferenceQueries = new PostgresNoticePreferenceQueries(database);
   const notices = new PostgresNotices(database);
   const windows = new PostgresNoticeWindows(database);
-  const owing = new NoticeOwing(notices, preferences);
-  const messageOwing = new MessageNoticeOwing(windows, notices, preferences, messageNoticeWindowSeconds);
-  const verificationOwing = new EmailVerificationNoticeOwing(notices);
+  const owing = new NoticeOwing(notices, preferences, languages);
+  const messageOwing = new MessageNoticeOwing(windows, notices, preferences, languages, messageNoticeWindowSeconds);
+  const verificationOwing = new EmailVerificationNoticeOwing(notices, languages);
 
   const module = new Module({
     name: 'Notifications',

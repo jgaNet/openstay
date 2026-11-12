@@ -61,6 +61,8 @@ import { VerifyEmailCommandEvent } from '@Contexts/Accounts/Application/Commands
 import { VerifyEmailCommandHandler } from '@Contexts/Accounts/Application/Commands/VerifyEmail/VerifyEmailCommandHandler';
 import { ChangeEmailCommandEvent } from '@Contexts/Accounts/Application/Commands/ChangeEmail/ChangeEmailCommandEvent';
 import { ChangeEmailCommandHandler } from '@Contexts/Accounts/Application/Commands/ChangeEmail/ChangeEmailCommandHandler';
+import { SetLanguageCommandEvent } from '@Contexts/Accounts/Application/Commands/SetLanguage/SetLanguageCommandEvent';
+import { SetLanguageCommandHandler } from '@Contexts/Accounts/Application/Commands/SetLanguage/SetLanguageCommandHandler';
 import { EmailVerificationRequestedHandler } from '@Contexts/Accounts/Application/Events/EmailVerificationRequestedHandler';
 import { EmailVerificationRequestedEvent } from '@Contexts/Accounts/Domain/Account/EmailVerification';
 import { IEmailVerificationCodes } from '@Contexts/Accounts/Application/Ports/IEmailVerificationCodes';
@@ -150,6 +152,7 @@ export function accountsWiring(
       },
       { event: VerifyEmailCommandEvent, handlers: [new VerifyEmailCommandHandler(accounts, clock)] },
       { event: ChangeEmailCommandEvent, handlers: [new ChangeEmailCommandHandler(accounts)] },
+      { event: SetLanguageCommandEvent, handlers: [new SetLanguageCommandHandler(accounts)] },
       {
         event: DeclareTraderInformationCommandEvent,
         handlers: [new DeclareTraderInformationCommandHandler(accounts)],

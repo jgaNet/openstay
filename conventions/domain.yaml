@@ -436,6 +436,15 @@ relationships:
       account, its address and the code. Notifications sends it as a security notice that is always sent, one notice per request id,
       and decides nothing about it (feature 76, ADR 78). Carried by the integration event EmailVerificationRequested (SharedKernel),
       read by Notifications through an anti-corruption handler.
+  - upstream: Accounts
+    downstream: Notifications
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      The language an account reads in is Accounts' fact, set by the account and read back by it. Every notice OpenStay sends
+      carries the language of the account it is for, as it was when the notice arose (feature 86, ADR 85). Notifications asks in its
+      own words, through the port IRecipientLanguages it owns, when a notice is owed, and keeps the answer in the notice; the adapter
+      that answers it reads Accounts' read model, as Booking's and Reviews' adapters do (ADR 3). The contract is RecipientLanguages.
   - upstream: Messaging
     downstream: Notifications
     patterns: [published-language, anti-corruption-layer]

@@ -150,6 +150,7 @@ describe('Booking → Notifications', () => {
       kind: 'booking-cancelled',
       accountId: traveller.id,
       bookingId,
+      lang: 'en',
     });
     expect(offers.filter(offer => offer.bookingId === bookingId && offer.kind === 'booking-cancelled')).toHaveLength(1);
     expect(

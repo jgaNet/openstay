@@ -6,6 +6,7 @@ import { NoticeWindow } from '@Contexts/Notifications/Domain/MessageNotice/Notic
 import { INoticeWindowRepository } from '@Contexts/Notifications/Domain/MessageNotice/Ports/INoticeWindowRepository';
 import { NoticePreferences } from '@Contexts/Notifications/Domain/Preferences/NoticePreferences';
 import { INoticePreferencesRepository } from '@Contexts/Notifications/Domain/Preferences/Ports/INoticePreferencesRepository';
+import { IRecipientLanguages } from '@Contexts/Notifications/Domain/Notice/Ports/IRecipientLanguages';
 
 /** A message as Notifications reads it: its id, its conversation, who wrote it and the two parties of the conversation. */
 export interface SentMessage {
@@ -32,6 +33,7 @@ export class MessageNoticeOwing {
     private readonly windows: INoticeWindowRepository,
     private readonly notices: INoticeRepository,
     private readonly preferences: INoticePreferencesRepository,
+    private readonly languages: IRecipientLanguages,
     private readonly windowSeconds: number,
   ) {}
 
@@ -50,7 +52,8 @@ export class MessageNoticeOwing {
     if (windowSaved.isFailure()) return windowSaved;
     if (!owed) return Result.ok(null);
 
-    const notice = Notice.create({ kind: 'message', accountId: told, conversationId: message.conversationId });
+    const lang = await this.languages.languageOf(told);
+    const notice = Notice.create({ kind: 'message', accountId: told, conversationId: message.conversationId, lang });
     const saved = await this.notices.save(notice);
     if (saved.isFailure()) return saved;
     return Result.ok(notice);

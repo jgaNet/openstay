@@ -38,7 +38,7 @@ describe('a kind an account has turned off arises as nothing (request 75)', () =
   afterEach(() => database.close());
 
   it('owes its host no booking notice while the kind is off, and owes one for a stay after it is on again', async () => {
-    const owing = new NoticeOwing(notices, preferences);
+    const owing = new NoticeOwing(notices, preferences, { languageOf: async () => 'en' });
     await change('host-1', { 'booking-confirmed': false });
 
     const refused = await owing.owe({ kind: 'booking-confirmed', hostId: 'host-1', bookingId: 'booking-1' });
@@ -47,19 +47,29 @@ describe('a kind an account has turned off arises as nothing (request 75)', () =
 
     await change('host-1', { 'booking-confirmed': true });
     const owed = await owing.owe({ kind: 'booking-confirmed', hostId: 'host-1', bookingId: 'booking-2' });
-    expect(owed.data?.body).toEqual({ kind: 'booking-confirmed', hostId: 'host-1', bookingId: 'booking-2' });
+    expect(owed.data?.body).toEqual({
+      kind: 'booking-confirmed',
+      hostId: 'host-1',
+      bookingId: 'booking-2',
+      lang: 'en',
+    });
   });
 
   it('owes a traveller its cancellation notice whatever else it has turned off', async () => {
-    const owing = new NoticeOwing(notices, preferences);
+    const owing = new NoticeOwing(notices, preferences, { languageOf: async () => 'en' });
     await change('traveller-1', { message: false, 'booking-requested': false });
 
     const owed = await owing.owe({ kind: 'booking-cancelled', accountId: 'traveller-1', bookingId: 'booking-3' });
-    expect(owed.data?.body).toEqual({ kind: 'booking-cancelled', accountId: 'traveller-1', bookingId: 'booking-3' });
+    expect(owed.data?.body).toEqual({
+      kind: 'booking-cancelled',
+      accountId: 'traveller-1',
+      bookingId: 'booking-3',
+      lang: 'en',
+    });
   });
 
   it('opens no window for a message it does not owe, so the next message after the kind is on is sent', async () => {
-    const owing = new MessageNoticeOwing(windows, notices, preferences, 900);
+    const owing = new MessageNoticeOwing(windows, notices, preferences, { languageOf: async () => 'en' }, 900);
     const message = (messageId: string): SentMessage => ({
       messageId,
       conversationId: 'conversation-1',
@@ -74,6 +84,11 @@ describe('a kind an account has turned off arises as nothing (request 75)', () =
 
     await change('host-1', { message: true });
     const sent = await owing.owe(message('message-2'), later(60));
-    expect(sent.data?.body).toEqual({ kind: 'message', accountId: 'host-1', conversationId: 'conversation-1' });
+    expect(sent.data?.body).toEqual({
+      kind: 'message',
+      accountId: 'host-1',
+      conversationId: 'conversation-1',
+      lang: 'en',
+    });
   });
 });

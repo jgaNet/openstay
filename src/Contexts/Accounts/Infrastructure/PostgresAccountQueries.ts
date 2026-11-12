@@ -98,6 +98,11 @@ export class PostgresAccountQueries implements IAccountQueries {
     };
   }
 
+  async findLanguage(id: string): Promise<string | null> {
+    const row = await this.database.get<{ language: string }>('SELECT language FROM accounts WHERE id = ?', id);
+    return row ? row.language : null;
+  }
+
   async findCredentials(email: Email): Promise<AccountCredentials | null> {
     const row = await this.database.get<{
       id: string;

@@ -27,6 +27,7 @@ function serverOn(database: PostgresDatabase) {
     new PostgresNoticeWindows(database),
     new PostgresNotices(database),
     new PostgresNoticePreferences(database),
+    { languageOf: async () => 'en' },
     WINDOW_SECONDS,
   );
 }
@@ -56,11 +57,13 @@ describe('a new message tells the other side of its conversation, once per windo
       kind: 'message',
       accountId: 'host-1',
       conversationId: 'conversation-1',
+      lang: 'en',
     });
     expect(fromHost.data?.body).toEqual({
       kind: 'message',
       accountId: 'traveller-1',
       conversationId: 'conversation-2',
+      lang: 'en',
     });
   });
 
@@ -71,6 +74,7 @@ describe('a new message tells the other side of its conversation, once per windo
       kind: 'message',
       accountId: 'traveller-1',
       conversationId: 'conversation-1',
+      lang: 'en',
     });
     expect(await notices.findOwed()).toHaveLength(1);
   });
@@ -100,6 +104,7 @@ describe('a new message tells the other side of its conversation, once per windo
       kind: 'message',
       accountId: 'traveller-2',
       conversationId: 'conversation-1',
+      lang: 'en',
     });
   });
 

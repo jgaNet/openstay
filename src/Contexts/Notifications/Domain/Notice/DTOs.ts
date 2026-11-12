@@ -1,8 +1,15 @@
+/**
+ * Every notice's body carries `lang`: the language of the account it is for, as it was when the notice arose (feature 86). It is
+ * asked for when the notice is owed, from the account's own language, and kept with the notice, so a notice not accepted yet is
+ * sent again in the language it was owed in (docs/adr/0085-the-language-of-an-account-is-accounts-fact-and-each-notice-keeps-the-language-it-was-owed-in.md).
+ */
+
 /** A notice about a stay, told to its host: a stay confirmed at once, or a request waiting for them. */
 export interface BookingNoticeBody {
   kind: 'booking-confirmed' | 'booking-requested';
   hostId: string;
   bookingId: string;
+  lang: string;
 }
 
 /** A stay the platform cancelled, told to its traveller: the account is the traveller's, the booking is the stay. */
@@ -10,6 +17,7 @@ export interface BookingCancelledNoticeBody {
   kind: 'booking-cancelled';
   accountId: string;
   bookingId: string;
+  lang: string;
 }
 
 /** A notice about a message, told to one of the two parties of a conversation (the other side of the message). */
@@ -17,6 +25,7 @@ export interface MessageNoticeBody {
   kind: 'message';
   accountId: string;
   conversationId: string;
+  lang: string;
 }
 
 /**
@@ -29,6 +38,7 @@ export interface EmailVerificationNoticeBody {
   accountId: string;
   email: string;
   code: string;
+  lang: string;
 }
 
 /**
@@ -37,6 +47,12 @@ export interface EmailVerificationNoticeBody {
  */
 export type NoticeBody =
   BookingNoticeBody | BookingCancelledNoticeBody | MessageNoticeBody | EmailVerificationNoticeBody;
+
+/** A body without its language: what the rules decide, before the language of its recipient is asked for. */
+export type WithoutLanguage<T> = T extends unknown ? Omit<T, 'lang'> : never;
+
+/** The facts a notice is owed for: a body the rules have decided, whose language is still to be asked for. */
+export type NoticeFacts = WithoutLanguage<NoticeBody>;
 
 export type NoticeKind = NoticeBody['kind'];
 

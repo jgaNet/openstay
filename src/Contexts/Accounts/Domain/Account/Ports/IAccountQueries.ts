@@ -20,6 +20,11 @@ export interface IAccountQueries {
   findAdministeredView(id: string): Promise<AdministeredAccountView | null>;
   findCredentials(email: Email): Promise<AccountCredentials | null>;
   /**
+   * The language the account reads its notices in, or null when there is no such account (feature 86). A closed account keeps its
+   * language: it is read here, though its view is not.
+   */
+  findLanguage(id: string): Promise<string | null>;
+  /**
    * The trader information the account declared, or null while it is private or there is no such account (request 78). Whether
    * the account is a host is the caller's to read from its view: this answers the stored information only.
    */

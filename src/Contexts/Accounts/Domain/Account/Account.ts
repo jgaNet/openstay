@@ -5,6 +5,7 @@ import { AccountClosedEvent } from './AccountClosed';
 import { AccountIsClosed, StayToCome } from './AccountClosureExceptions';
 import { AccountRegisteredEvent } from './AccountRegistered';
 import { AccountRole, AccountRoles } from './AccountRoles';
+import { AccountLanguage, LanguageSetEvent } from './AccountLanguage';
 import {
   AccountIsSuspended,
   AccountNotSuspended,
@@ -81,6 +82,8 @@ export interface AccountSnapshot {
   twoFactor: TwoFactorSnapshot | null;
   /** The trader information a professional host declared, null while the host is private (request 78). */
   trader: TraderInformationValue | null;
+  /** The language the account reads in, as kept: `en` until it is set (feature 86). Validated by `fromSnapshot`. */
+  language: string;
   version: number;
 }
 
@@ -112,6 +115,7 @@ export class Account extends AggregateRoot {
   #pendingTwoFactorSecret: string | null;
   #twoFactor: TwoFactorSnapshot | null;
   #trader: TraderInformation | null;
+  #language: AccountLanguage;
 
   private constructor(
     id: Id,
@@ -125,6 +129,7 @@ export class Account extends AggregateRoot {
     pendingTwoFactorSecret: string | null,
     twoFactor: TwoFactorSnapshot | null,
     trader: TraderInformation | null,
+    language: AccountLanguage,
     version: number,
   ) {
     super(id, version);
@@ -138,18 +143,39 @@ export class Account extends AggregateRoot {
     this.#pendingTwoFactorSecret = pendingTwoFactorSecret;
     this.#twoFactor = twoFactor;
     this.#trader = trader;
+    this.#language = language;
   }
 
+  /**
+   * Makes an account. It reads in `language`, which is `en` unless the sign-up gave one (feature 86); the value object has already
+   * checked it, so registering cannot fail for it.
+   */
   static register({
     email,
     passwordHash,
     roles,
+    language = AccountLanguage.default(),
   }: {
     email: Email;
     passwordHash: string;
     roles: AccountRoles;
+    language?: AccountLanguage;
   }): Account {
-    const account = new Account(Id.generate(), email, passwordHash, roles, false, 0, false, null, null, null, null, 0);
+    const account = new Account(
+      Id.generate(),
+      email,
+      passwordHash,
+      roles,
+      false,
+      0,
+      false,
+      null,
+      null,
+      null,
+      null,
+      language,
+      0,
+    );
     account.record(
       AccountRegisteredEvent.set({ accountId: account._id.value, email: email.value, roles: roles.value }),
     );
@@ -197,6 +223,8 @@ export class Account extends AggregateRoot {
       if (parsed.isFailure()) throw new Error(`Account ${snapshot.id} holds invalid trader information`);
       trader = parsed.data;
     }
+    const language = AccountLanguage.create(snapshot.language);
+    if (language.isFailure()) throw new Error(`Account ${snapshot.id} holds an invalid language`);
 
     return new Account(
       new Id(snapshot.id),
@@ -210,8 +238,27 @@ export class Account extends AggregateRoot {
       snapshot.twoFactorPendingSecret,
       snapshot.twoFactor,
       trader,
+      language.data,
       snapshot.version,
     );
+  }
+
+  /**
+   * The account sets the language it reads in (feature 86). The value object has checked the tag. Setting the language it reads in
+   * already changes nothing and records nothing. Refused when the account is closed.
+   */
+  setLanguage({ language }: { language: AccountLanguage }): IResult<undefined> {
+    if (this.#email === null) return Result.fail(new AccountIsClosed());
+    if (this.#language.equals(language)) return Result.ok();
+
+    this.#language = language;
+    this.record(LanguageSetEvent.set({ accountId: this._id.value, language: language.value }));
+    return Result.ok();
+  }
+
+  /** The language the account reads its notices in: `en` until it sets one (feature 86). */
+  get language(): AccountLanguage {
+    return this.#language;
   }
 
   /**
@@ -545,6 +592,7 @@ export class Account extends AggregateRoot {
       twoFactor:
         this.#twoFactor === null ? null : { ...this.#twoFactor, recoveryCodes: [...this.#twoFactor.recoveryCodes] },
       trader: this.#trader === null ? null : { ...this.#trader.value },
+      language: this.#language.value,
       version: this.version,
     };
   }

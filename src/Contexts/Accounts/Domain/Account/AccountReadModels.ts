@@ -12,6 +12,11 @@ export interface AccountView {
   twoFactor: boolean;
 }
 
+/** An account as its owner reads it on its own page: the view, and the language it reads its notices in (feature 86). */
+export interface MyAccountView extends AccountView {
+  language: string;
+}
+
 /** An account as an administrator reads it: `email` is null once it is closed, and `status` says which it is (request 66). */
 export interface AdministeredAccountView {
   id: string;

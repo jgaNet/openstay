@@ -135,6 +135,7 @@ describe('Messaging → Notifications', () => {
       kind: 'message',
       accountId: host.id,
       conversationId,
+      lang: 'en',
     });
     await sleep(200);
     expect(offers.filter(offer => offer.conversationId === conversationId).map(offer => offer.accountId)).toEqual([

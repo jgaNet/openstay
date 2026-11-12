@@ -25,7 +25,7 @@ describe('a request for an email code owes its account one notice, under the req
   beforeEach(async () => {
     database = await openEphemeralDatabase();
     notices = new PostgresNotices(database);
-    owing = new EmailVerificationNoticeOwing(notices);
+    owing = new EmailVerificationNoticeOwing(notices, { languageOf: async () => 'en' });
     await database.migrate();
   });
 
@@ -40,6 +40,7 @@ describe('a request for an email code owes its account one notice, under the req
       accountId: 'account-1',
       email: 'owner@example.com',
       code: '042917',
+      lang: 'en',
     });
     const stored = await notices.findOwed();
     expect(stored.map(notice => notice.toSnapshot())).toEqual([

@@ -16,6 +16,7 @@ import { SuspendAccountCommandEvent } from '@Contexts/Accounts/Application/Comma
 import { RequestEmailVerificationCommandEvent } from '@Contexts/Accounts/Application/Commands/RequestEmailVerification/RequestEmailVerificationCommandEvent';
 import { VerifyEmailCommandEvent } from '@Contexts/Accounts/Application/Commands/VerifyEmail/VerifyEmailCommandEvent';
 import { ChangeEmailCommandEvent } from '@Contexts/Accounts/Application/Commands/ChangeEmail/ChangeEmailCommandEvent';
+import { SetLanguageCommandEvent } from '@Contexts/Accounts/Application/Commands/SetLanguage/SetLanguageCommandEvent';
 import { ReinstateAccountCommandEvent } from '@Contexts/Accounts/Application/Commands/ReinstateAccount/ReinstateAccountCommandEvent';
 import { GetAccountQueryHandler } from '@Contexts/Accounts/Application/Queries/GetAccount/GetAccountQueryHandler';
 import { ExportMyDataQueryHandler } from '@Contexts/Accounts/Application/Queries/ExportMyData/ExportMyDataQueryHandler';
@@ -36,9 +37,9 @@ export class FastifyAccountController {
     this.#tokens = tokens;
   }
 
-  /** Accepted at once; the new account's id is the operation's result. */
+  /** Accepted at once; the new account's id is the operation's result. The language is `en` when it is left out (feature 86). */
   async signUp(
-    req: FastifyRequest<{ Body: { email: string; password: string; roles: string[] } }>,
+    req: FastifyRequest<{ Body: { email: string; password: string; roles: string[]; language?: string } }>,
     reply: FastifyReply,
   ) {
     return reply.acceptCommand(SignUpCommandEvent.set(req.body));
@@ -109,6 +110,11 @@ export class FastifyAccountController {
   /** Accepted at once: the signed-in account gives back the code sent to its email (request 76). */
   async verifyEmail(req: FastifyRequest<{ Body: { code: string } }>, reply: FastifyReply) {
     return reply.acceptCommand(VerifyEmailCommandEvent.set({ code: req.body.code }));
+  }
+
+  /** Accepted at once: the signed-in account sets the language it reads its notices in (feature 86). */
+  async setLanguage(req: FastifyRequest<{ Body: { language: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(SetLanguageCommandEvent.set({ language: req.body.language }));
   }
 
   /** Accepted at once: the signed-in account changes its email; the new one is not verified (request 76). */

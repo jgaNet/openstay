@@ -42,7 +42,7 @@ describe('a stay the platform cancelled owes its traveller one notice', () => {
     database = await openEphemeralDatabase();
     notices = new PostgresNotices(database);
     handler = new BookingCancelledIntegrationEventHandler(
-      new NoticeOwing(notices, new PostgresNoticePreferences(database)),
+      new NoticeOwing(notices, new PostgresNoticePreferences(database), { languageOf: async () => 'en' }),
     );
     bus = new InMemoryEventBus({ eventEmitter: new EventEmitter() });
     await database.migrate();
@@ -57,7 +57,12 @@ describe('a stay the platform cancelled owes its traveller one notice', () => {
 
     expect(done.status).toBe('SENT');
     const [owed] = await notices.findOwed();
-    expect(owed.body).toEqual({ kind: 'booking-cancelled', accountId: 'traveller-1', bookingId: 'booking-1' });
+    expect(owed.body).toEqual({
+      kind: 'booking-cancelled',
+      accountId: 'traveller-1',
+      bookingId: 'booking-1',
+      lang: 'en',
+    });
   });
 
   it('owes nothing when the traveller or the host cancelled it', async () => {
@@ -75,7 +80,9 @@ describe('a stay the platform cancelled owes its traveller one notice', () => {
   });
 
   it('keeps the cancellation notice apart from the host notice the same booking already owes', async () => {
-    await notices.save(Notice.create({ kind: 'booking-confirmed', hostId: 'host-1', bookingId: 'booking-1' }));
+    await notices.save(
+      Notice.create({ kind: 'booking-confirmed', hostId: 'host-1', bookingId: 'booking-1', lang: 'en' }),
+    );
 
     await handle(cancelled('platform'));
 

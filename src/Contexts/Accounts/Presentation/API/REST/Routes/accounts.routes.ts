@@ -22,6 +22,7 @@ import {
   EmailCommandResSchema,
   ExportMyDataResSchema,
   GetMyAccountResSchema,
+  SetLanguageBodySchema,
   SignInBodySchema,
   SignInResSchema,
   SignUpBodySchema,
@@ -95,6 +96,12 @@ export const accountRoutes = function (
     '/accounts/me/2fa/disable',
     { schema: { tags: ['accounts'], body: DisableTwoFactorBodySchema, response: DisableTwoFactorResSchema } },
     controller.disableTwoFactor.bind(controller),
+  );
+
+  fastify.put(
+    '/accounts/me/language',
+    { schema: { tags: ['accounts'], body: SetLanguageBodySchema, response: EmailCommandResSchema } },
+    controller.setLanguage.bind(controller),
   );
 
   fastify.put(

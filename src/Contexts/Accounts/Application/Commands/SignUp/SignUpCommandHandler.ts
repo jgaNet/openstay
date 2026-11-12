@@ -3,6 +3,7 @@ import { IResult, Result } from '@Architecture/Domain';
 import { Email } from '@SharedKernel/Domain';
 
 import { Account } from '@Contexts/Accounts/Domain/Account/Account';
+import { DEFAULT_LANGUAGE, AccountLanguage } from '@Contexts/Accounts/Domain/Account/AccountLanguage';
 import { EmailAlreadyUsed } from '@Contexts/Accounts/Domain/Account/AccountExceptions';
 import { Password } from '@Contexts/Accounts/Domain/Account/Password';
 import { AccountRoles } from '@Contexts/Accounts/Domain/Account/AccountRoles';
@@ -37,6 +38,9 @@ export class SignUpCommandHandler extends CommandHandler<SignUpCommandEvent> {
     const roles = AccountRoles.create(payload.roles);
     if (roles.isFailure()) return roles;
 
+    const language = AccountLanguage.create(payload.language ?? DEFAULT_LANGUAGE);
+    if (language.isFailure()) return language;
+
     if (await this.accounts.findByEmail(email.data)) {
       return Result.fail(new EmailAlreadyUsed(email.data.value));
     }
@@ -45,6 +49,7 @@ export class SignUpCommandHandler extends CommandHandler<SignUpCommandEvent> {
       email: email.data,
       passwordHash: await this.hasher.hash(password.data.value),
       roles: roles.data,
+      language: language.data,
     });
 
     const saved = await this.accounts.save(account);

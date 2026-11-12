@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: user-language
 intent: An account has a language, and every notice carries the language of its recipient.
-done: false
+done: true
 hotSpots:
 - question: On every notice?
   decision: 'V10: Accounts owns the language; Notifications asks it through a port it owns when a notice is owed, and the
