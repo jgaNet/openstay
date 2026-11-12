@@ -92,10 +92,8 @@ async function sendProof(bookingId: string, traveller: string): Promise<{ id: st
     headers: { 'content-type': 'application/octet-stream', authorization: `Bearer ${traveller}` },
     body: PDF,
   });
-  expect(accepted.status).toBe(202);
-  const done = await settled(((await accepted.json()) as { operationId: string }).operationId, traveller);
-  expect(done.status).toBe('SUCCESS');
-  return done.result as { id: string; type: string; size: number };
+  expect(accepted.status).toBe(201);
+  return (await accepted.json()) as { id: string; type: string; size: number };
 }
 
 type Transfer = {
