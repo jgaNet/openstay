@@ -6,7 +6,7 @@ import { NightRange } from '../listings/calendar';
 import { Listings, SeasonalPriceInput } from '../listings/listings';
 import { HostDashboard } from './dashboard';
 import { HostEarnings } from './earnings';
-import { HostStatement } from './statement';
+import { HostStatement, StatementQuery } from './statement';
 import { HostTouristTax } from './tourist-tax';
 import { HostBankDetails } from '../payments/bank-details';
 import { HostTraders, TraderInformation } from './trader';
@@ -33,6 +33,12 @@ const rangeSchema = {
   properties: { from: { type: 'string' }, to: { type: 'string' } },
 } as const;
 
+const statementSchema = {
+  type: 'object',
+  required: ['from', 'to'],
+  properties: { from: { type: 'string' }, to: { type: 'string' }, currency: { type: 'string' } },
+} as const;
+
 const monthSchema = {
   type: 'object',
   required: ['month'],
@@ -42,7 +48,7 @@ const monthSchema = {
 const yearSchema = {
   type: 'object',
   required: ['year'],
-  properties: { year: { type: 'string' } },
+  properties: { year: { type: 'string' }, currency: { type: 'string' } },
 } as const;
 
 /** A bulk change: the listings it names, and the range of nights it changes on each of them. */
@@ -74,7 +80,8 @@ const bulkSeasonalPriceSchema = {
 /**
  * The host dashboard routes, the host statement, the earnings by month, the tourist tax collected and the bulk calendar routes.
  * Only a signed-in host uses them, and each host reads its own listings only: the bookings of all of them over a range of nights,
- * the occupancy of each, the money of their bookings over a range of dates, what they earned in each month of a year, and the
+ * the occupancy of each, the money of their bookings over a range of dates, what they earned in each month of a year (the statement
+ * and the earnings each in one currency, euros when none is asked; request 89), and the
  * tourist tax they collected in a month, per city. A bulk change to several listings is all or nothing: every listing named
  * changes, or none does. A host also sets the bank details it is paid on directly, and reads them back: a host has none until
  * it sets some, and setting them again replaces them.
@@ -147,19 +154,21 @@ export async function hostRoutes(
     return reply.code(200).send(trader);
   });
 
-  app.get<{ Querystring: NightRange }>(
+  app.get<{ Querystring: StatementQuery }>(
     '/hosts/me/statement',
-    { schema: { querystring: rangeSchema }, preValidation: host },
+    { schema: { querystring: statementSchema }, preValidation: host },
     async (request, reply) => {
       return reply.code(200).send(await statement.statementOf(request.account!.id, request.query));
     },
   );
 
-  app.get<{ Querystring: { year: string } }>(
+  app.get<{ Querystring: { year: string; currency?: string } }>(
     '/hosts/me/earnings',
     { schema: { querystring: yearSchema }, preValidation: host },
     async (request, reply) => {
-      return reply.code(200).send(await earnings.earningsOf(request.account!.id, request.query.year));
+      return reply
+        .code(200)
+        .send(await earnings.earningsOf(request.account!.id, request.query.year, request.query.currency));
     },
   );
 

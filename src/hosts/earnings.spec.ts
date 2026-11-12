@@ -30,6 +30,7 @@ interface Account {
 
 interface Month {
   month: string;
+  currency: string;
   charged: number;
   fees: number;
   refunded: number;
@@ -126,8 +127,14 @@ async function account(app: Application, email: string, roles: string[]): Promis
 }
 
 /** A published listing of the host. */
-async function published(app: Application, owner: Account): Promise<string> {
-  const created = await send(app, 'POST', '/listings', DESCRIPTION, owner.token);
+async function published(app: Application, owner: Account, currency?: string): Promise<string> {
+  const created = await send(
+    app,
+    'POST',
+    '/listings',
+    currency === undefined ? DESCRIPTION : { ...DESCRIPTION, currency },
+    owner.token,
+  );
   expect(created.status).toBe(201);
   const id = ((await created.json()) as { id: string }).id;
   expect((await send(app, 'POST', `/listings/${id}/publish`, undefined, owner.token)).status).toBe(200);
@@ -157,8 +164,9 @@ async function paidStay(
   owner: Account,
   guest: Account,
   checkIn = 0,
+  currency?: string,
 ): Promise<Stay> {
-  const id = await bookingOf(app, guest, await published(app, owner), checkIn);
+  const id = await bookingOf(app, guest, await published(app, owner, currency), checkIn);
   const booked = await send(app, 'GET', `/bookings/${id}`, undefined, guest.token);
   const total = ((await booked.json()) as { total: number }).total;
   const response = await send(app, 'POST', `/bookings/${id}/pay`, undefined, guest.token);
@@ -225,8 +233,9 @@ const refundAsks = (provider: FakeProvider): ReceivedRequest[] =>
   provider.requests.filter(request => request.method === 'POST' && request.path === '/refunds');
 
 /** The host's earnings by month of a year, as the API answers them. */
-async function earningsOf(app: Application, host: Account, year: string): Promise<Month[]> {
-  const response = await send(app, 'GET', `/hosts/me/earnings?year=${year}`, undefined, host.token);
+async function earningsOf(app: Application, host: Account, year: string, currency?: string): Promise<Month[]> {
+  const query = currency === undefined ? '' : `&currency=${currency}`;
+  const response = await send(app, 'GET', `/hosts/me/earnings?year=${year}${query}`, undefined, host.token);
   expect(response.status).toBe(200);
   return (await response.json()) as Month[];
 }
@@ -248,8 +257,8 @@ describe('the earnings of a host by month', () => {
     expect(await succeed(app, may.paymentId, 0, '2020-05-02T08:00:00Z')).toBe(200);
 
     expect(await earningsOf(app, owner, '2020')).toEqual([
-      { month: '2020-03', charged: march.total, fees: 300, refunded: 0, paidOut: march.total - 300 },
-      { month: '2020-05', charged: may.total, fees: 0, refunded: 0, paidOut: 0 },
+      { month: '2020-03', currency: 'EUR', charged: march.total, fees: 300, refunded: 0, paidOut: march.total - 300 },
+      { month: '2020-05', currency: 'EUR', charged: may.total, fees: 0, refunded: 0, paidOut: 0 },
     ]);
   });
 
@@ -263,7 +272,7 @@ describe('the earnings of a host by month', () => {
     await hostRefund(app, provider, stay.id, owner, 1000);
 
     expect(await earningsOf(app, owner, '2020')).toEqual([
-      { month: '2020-03', charged: stay.total, fees: 0, refunded: 0, paidOut: 0 },
+      { month: '2020-03', currency: 'EUR', charged: stay.total, fees: 0, refunded: 0, paidOut: 0 },
     ]);
 
     const refund = provider.refunds.get('re_1')!;
@@ -277,8 +286,8 @@ describe('the earnings of a host by month', () => {
     ).toBe(200);
 
     expect(await earningsOf(app, owner, '2020')).toEqual([
-      { month: '2020-03', charged: stay.total, fees: 0, refunded: 0, paidOut: 0 },
-      { month: '2020-04', charged: 0, fees: 0, refunded: 1000, paidOut: 0 },
+      { month: '2020-03', currency: 'EUR', charged: stay.total, fees: 0, refunded: 0, paidOut: 0 },
+      { month: '2020-04', currency: 'EUR', charged: 0, fees: 0, refunded: 1000, paidOut: 0 },
     ]);
   });
 
@@ -322,7 +331,7 @@ describe('the earnings of a host by month', () => {
     ).toBe(200);
 
     expect(await earningsOf(app, owner, '2020')).toEqual([
-      { month: '2020-06', charged: stay.total, fees: 0, refunded: 0, paidOut: 0 },
+      { month: '2020-06', currency: 'EUR', charged: stay.total, fees: 0, refunded: 0, paidOut: 0 },
     ]);
   });
 
@@ -340,13 +349,13 @@ describe('the earnings of a host by month', () => {
     expect(await succeed(app, next.paymentId, 0, '2021-03-05T10:00:00Z')).toBe(200);
 
     expect(await earningsOf(app, owner, '2020')).toEqual([
-      { month: '2020-03', charged: stay.total, fees: 0, refunded: 0, paidOut: 0 },
+      { month: '2020-03', currency: 'EUR', charged: stay.total, fees: 0, refunded: 0, paidOut: 0 },
     ]);
     expect(await earningsOf(app, owner, '2021')).toEqual([
-      { month: '2021-03', charged: next.total, fees: 0, refunded: 0, paidOut: 0 },
+      { month: '2021-03', currency: 'EUR', charged: next.total, fees: 0, refunded: 0, paidOut: 0 },
     ]);
     expect(await earningsOf(app, other, '2020')).toEqual([
-      { month: '2020-03', charged: theirs.total, fees: 0, refunded: 0, paidOut: 0 },
+      { month: '2020-03', currency: 'EUR', charged: theirs.total, fees: 0, refunded: 0, paidOut: 0 },
     ]);
     const empty = await account(app, 'empty@example.com', ['host']);
     expect(await earningsOf(app, empty, '2020')).toEqual([]);
@@ -364,5 +373,57 @@ describe('the earnings of a host by month', () => {
       const response = await send(app, 'GET', `/hosts/me/earnings${query}`, undefined, owner.token);
       expect(response.status).toBe(400);
     }
+  });
+});
+
+describe('the earnings of a host in a currency', () => {
+  it('counts the currency asked only: euros when none is asked, and each month says its currency', async () => {
+    const provider = await providerAt();
+    const app = await start(provider);
+    const owner = await account(app, 'host@example.com', ['host']);
+    const guest = await account(app, 'traveller@example.com', ['traveller']);
+    const euros = await paidStay(app, provider, owner, guest, 10);
+    const pounds = await paidStay(app, provider, owner, guest, 20, 'GBP');
+    expect(await succeed(app, euros.paymentId, 300, '2020-03-05T10:00:00Z')).toBe(200);
+    expect(await succeed(app, pounds.paymentId, 200, '2020-03-06T10:00:00Z')).toBe(200);
+
+    expect(await earningsOf(app, owner, '2020')).toEqual([
+      { month: '2020-03', currency: 'EUR', charged: euros.total, fees: 300, refunded: 0, paidOut: 0 },
+    ]);
+    expect(await earningsOf(app, owner, '2020', 'GBP')).toEqual([
+      { month: '2020-03', currency: 'GBP', charged: pounds.total, fees: 200, refunded: 0, paidOut: 0 },
+    ]);
+    expect(await earningsOf(app, owner, '2020', 'CHF')).toEqual([]);
+  });
+
+  it('a payout counts in the currency it is paid in: pounds paid out are in the pounds of the month, and not in the euros', async () => {
+    const provider = await providerAt();
+    const app = await start(provider);
+    const owner = await account(app, 'host@example.com', ['host']);
+    const guest = await account(app, 'traveller@example.com', ['traveller']);
+    await enableAccount(app, provider, owner);
+    // A host is paid for a stay once it has begun, so this one checks in today.
+    const pounds = await paidStay(app, provider, owner, guest, 0, 'GBP');
+    expect(await succeed(app, pounds.paymentId, 200, '2020-03-05T10:00:00Z')).toBe(200);
+    await until(() => payoutAsks(provider).length === 1);
+    const payout = [...provider.payouts.values()].at(-1)!;
+    expect(payout.currency).toBe('GBP');
+    expect(await deliver(app, 'payout.paid', { id: payout.id, reference: pounds.id }, '2020-03-15T09:00:00Z')).toBe(
+      200,
+    );
+
+    expect(await earningsOf(app, owner, '2020', 'GBP')).toEqual([
+      { month: '2020-03', currency: 'GBP', charged: pounds.total, fees: 200, refunded: 0, paidOut: pounds.total - 200 },
+    ]);
+    expect(await earningsOf(app, owner, '2020')).toEqual([]);
+  });
+
+  it('a currency that is not one of the four is refused (400)', async () => {
+    const provider = await providerAt();
+    const app = await start(provider);
+    const owner = await account(app, 'host@example.com', ['host']);
+
+    const response = await send(app, 'GET', '/hosts/me/earnings?year=2020&currency=USD', undefined, owner.token);
+    expect(response.status).toBe(400);
   });
 });

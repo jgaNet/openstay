@@ -41,6 +41,7 @@ interface BookingBody {
 }
 
 interface StatementBody {
+  currency: string;
   lines: { at: string; type: string; bookingId: string; amount: number }[];
   balance: number;
 }
@@ -306,6 +307,7 @@ describe('a dispute of a payment', () => {
     expect(payoutAsks(provider)).toHaveLength(0);
     expect(await payouts(app, owner)).toEqual([]);
     expect(await statement(app, owner)).toEqual({
+      currency: 'EUR',
       lines: [
         { at: expect.any(String), type: 'charge', bookingId: stay.id, amount: stay.total },
         { at: expect.any(String), type: 'dispute', bookingId: stay.id, amount: -stay.total },

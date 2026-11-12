@@ -483,3 +483,47 @@ describe('the provider’s currency', () => {
     expect(provider.payments.get(payment.id)!.currency).toBe('EUR');
   });
 });
+
+describe('a hold or a stop of payouts is kept to its currency', () => {
+  it('a dispute open on a payment in pounds holds the pounds payout only: the euro payout is made', async () => {
+    const provider = await providerAt();
+    const app = await start(provider);
+    const owner = await account(app, 'host@example.com', ['host']);
+    const guest = await account(app, 'guest@example.com', ['traveller']);
+    await enable(app, provider, owner);
+    const euros = await paidStay(app, provider, guest, await published(app, owner, 'EUR'));
+    const pounds = await paidStay(app, provider, guest, await published(app, owner, 'GBP'));
+    expect(await succeed(app, euros.paymentId, 100)).toBe(200);
+    expect(await succeed(app, pounds.paymentId, 100)).toBe(200);
+    expect(await deliver(app, 'dispute.created', { id: 'dp_1', payment: pounds.paymentId, amount: 1000 })).toBe(200);
+
+    await until(() => requestsTo(provider, 'POST', '/payouts').length === 1);
+    await pause(1200);
+    const asked = requestsTo(provider, 'POST', '/payouts');
+    expect(asked).toHaveLength(1);
+    expect(asked[0].body).toMatchObject({ currency: 'EUR', reference: euros.id });
+  });
+
+  it('while the account is disabled nothing is paid, in pounds or in euros; both are paid once it is enabled again', async () => {
+    const provider = await providerAt();
+    const app = await start(provider);
+    const owner = await account(app, 'host@example.com', ['host']);
+    const guest = await account(app, 'guest@example.com', ['traveller']);
+    await enable(app, provider, owner);
+    const [accountId] = [...provider.accounts.keys()];
+    expect(await deliver(app, 'account.updated', { id: accountId, status: 'disabled' })).toBe(200);
+    const euros = await paidStay(app, provider, guest, await published(app, owner, 'EUR'));
+    const pounds = await paidStay(app, provider, guest, await published(app, owner, 'GBP'));
+    expect(await succeed(app, euros.paymentId)).toBe(200);
+    expect(await succeed(app, pounds.paymentId)).toBe(200);
+
+    await pause(1200);
+    expect(requestsTo(provider, 'POST', '/payouts')).toHaveLength(0);
+
+    provider.setStatus(accountId, 'enabled');
+    expect(await deliver(app, 'account.updated', { id: accountId, status: 'enabled' })).toBe(200);
+    await until(() => requestsTo(provider, 'POST', '/payouts').length === 2);
+    const asked = requestsTo(provider, 'POST', '/payouts').map(request => request.body as { currency: string });
+    expect(asked.map(body => body.currency).sort()).toEqual(['EUR', 'GBP']);
+  });
+});

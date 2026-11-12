@@ -36,6 +36,7 @@ interface Line {
 }
 
 interface StatementBody {
+  currency: string;
   lines: Line[];
   balance: number;
 }
@@ -124,8 +125,14 @@ async function account(app: Application, email: string, roles: string[]): Promis
 }
 
 /** A published listing of the host. */
-async function published(app: Application, owner: Account): Promise<string> {
-  const created = await send(app, 'POST', '/listings', DESCRIPTION, owner.token);
+async function published(app: Application, owner: Account, currency?: string): Promise<string> {
+  const created = await send(
+    app,
+    'POST',
+    '/listings',
+    currency === undefined ? DESCRIPTION : { ...DESCRIPTION, currency },
+    owner.token,
+  );
   expect(created.status).toBe(201);
   const id = ((await created.json()) as { id: string }).id;
   expect((await send(app, 'POST', `/listings/${id}/publish`, undefined, owner.token)).status).toBe(200);
@@ -155,8 +162,9 @@ async function paidStay(
   owner: Account,
   guest: Account,
   checkIn = 0,
+  currency?: string,
 ): Promise<{ id: string; total: number; paymentId: string }> {
-  const id = await bookingOf(app, guest, await published(app, owner), checkIn);
+  const id = await bookingOf(app, guest, await published(app, owner, currency), checkIn);
   const booked = await send(app, 'GET', `/bookings/${id}`, undefined, guest.token);
   const total = ((await booked.json()) as { total: number }).total;
   const response = await send(app, 'POST', `/bookings/${id}/pay`, undefined, guest.token);
@@ -228,6 +236,20 @@ async function statement(app: Application, host: Account, from: string, to: stri
   return (await response.json()) as StatementBody;
 }
 
+/** The host's statement of a range in `currency`, or of the default currency when none is given. */
+async function statementIn(
+  app: Application,
+  host: Account,
+  from: string,
+  to: string,
+  currency?: string,
+): Promise<StatementBody> {
+  const query = currency === undefined ? '' : `&currency=${currency}`;
+  const response = await send(app, 'GET', `/hosts/me/statement?from=${from}&to=${to}${query}`, undefined, host.token);
+  expect(response.status).toBe(200);
+  return (await response.json()) as StatementBody;
+}
+
 describe('the statement of a host', () => {
   it('lists a payment and its fee at the time the provider said it succeeded, the charge first, and the balance is what they leave', async () => {
     const provider = await providerAt();
@@ -239,6 +261,7 @@ describe('the statement of a host', () => {
     expect(await succeed(app, stay.paymentId, 300, '2020-03-05T10:00:00Z')).toBe(200);
 
     expect(await statement(app, owner, '2020-03-01', '2020-04-01')).toEqual({
+      currency: 'EUR',
       lines: [
         { at: '2020-03-05T10:00:00.000Z', type: 'charge', bookingId: stay.id, amount: stay.total },
         { at: '2020-03-05T10:00:00.000Z', type: 'fee', bookingId: stay.id, amount: -300 },
@@ -291,6 +314,7 @@ describe('the statement of a host', () => {
     ).toBe(200);
 
     expect(await statement(app, owner, '2020-03-01', '2020-04-01')).toEqual({
+      currency: 'EUR',
       lines: [
         { at: '2020-03-05T10:00:00.000Z', type: 'charge', bookingId: stay.id, amount: stay.total },
         { at: '2020-03-12T12:00:00.000Z', type: 'refund', bookingId: stay.id, amount: -1000 },
@@ -318,6 +342,7 @@ describe('the statement of a host', () => {
     expect(await deliver(app, 'payout.paid', { id: payout.id, reference: stay.id }, '2020-03-15T09:00:00Z')).toBe(200);
 
     expect(await statement(app, owner, '2020-03-01', '2020-04-01')).toEqual({
+      currency: 'EUR',
       lines: [
         { at: '2020-03-05T10:00:00.000Z', type: 'charge', bookingId: stay.id, amount: stay.total },
         { at: '2020-03-05T10:00:00.000Z', type: 'fee', bookingId: stay.id, amount: -300 },
@@ -340,14 +365,17 @@ describe('the statement of a host', () => {
     expect(await succeed(app, next.paymentId, 0, '2020-04-01T00:00:00Z')).toBe(200);
 
     expect(await statement(app, owner, '2020-03-01', '2020-04-01')).toEqual({
+      currency: 'EUR',
       lines: [{ at: '2020-03-31T23:59:59.000Z', type: 'charge', bookingId: last.id, amount: last.total }],
       balance: early.total + last.total,
     });
     expect(await statement(app, owner, '2020-04-01', '2020-04-02')).toEqual({
+      currency: 'EUR',
       lines: [{ at: '2020-04-01T00:00:00.000Z', type: 'charge', bookingId: next.id, amount: next.total }],
       balance: early.total + last.total + next.total,
     });
     expect(await statement(app, owner, '2020-02-01', '2020-03-01')).toEqual({
+      currency: 'EUR',
       lines: [{ at: '2020-02-20T10:00:00.000Z', type: 'charge', bookingId: early.id, amount: early.total }],
       balance: early.total,
     });
@@ -365,11 +393,12 @@ describe('the statement of a host', () => {
     expect(await succeed(app, theirs.paymentId, 0, '2020-03-06T10:00:00Z')).toBe(200);
 
     expect(await statement(app, owner, '2020-03-01', '2020-04-01')).toEqual({
+      currency: 'EUR',
       lines: [{ at: '2020-03-05T10:00:00.000Z', type: 'charge', bookingId: stay.id, amount: stay.total }],
       balance: stay.total,
     });
     const empty = await account(app, 'empty@example.com', ['host']);
-    expect(await statement(app, empty, '2020-03-01', '2020-04-01')).toEqual({ lines: [], balance: 0 });
+    expect(await statement(app, empty, '2020-03-01', '2020-04-01')).toEqual({ currency: 'EUR', lines: [], balance: 0 });
   });
 
   it('is for a host only (403 for a traveller), and its range must have a night and real dates (400)', async () => {
@@ -396,5 +425,75 @@ describe('the statement of a host', () => {
       owner.token,
     );
     expect(notADate.status).toBe(400);
+  });
+});
+
+describe('the statement of a host in a currency', () => {
+  it('is in euros when no currency is asked; a currency asked lists its own movements and its own balance, and says so', async () => {
+    const provider = await providerAt();
+    const app = await start(provider);
+    const owner = await account(app, 'host@example.com', ['host']);
+    const guest = await account(app, 'traveller@example.com', ['traveller']);
+    const euros = await paidStay(app, provider, owner, guest, 10);
+    const pounds = await paidStay(app, provider, owner, guest, 20, 'GBP');
+    expect(await succeed(app, euros.paymentId, 300, '2020-03-05T10:00:00Z')).toBe(200);
+    expect(await succeed(app, pounds.paymentId, 200, '2020-03-06T10:00:00Z')).toBe(200);
+
+    expect(await statementIn(app, owner, '2020-03-01', '2020-04-01')).toEqual({
+      currency: 'EUR',
+      lines: [
+        { at: '2020-03-05T10:00:00.000Z', type: 'charge', bookingId: euros.id, amount: euros.total },
+        { at: '2020-03-05T10:00:00.000Z', type: 'fee', bookingId: euros.id, amount: -300 },
+      ],
+      balance: euros.total - 300,
+    });
+    expect(await statementIn(app, owner, '2020-03-01', '2020-04-01', 'GBP')).toEqual({
+      currency: 'GBP',
+      lines: [
+        { at: '2020-03-06T10:00:00.000Z', type: 'charge', bookingId: pounds.id, amount: pounds.total },
+        { at: '2020-03-06T10:00:00.000Z', type: 'fee', bookingId: pounds.id, amount: -200 },
+      ],
+      balance: pounds.total - 200,
+    });
+    expect(await statementIn(app, owner, '2020-03-01', '2020-04-01', 'CHF')).toEqual({
+      currency: 'CHF',
+      lines: [],
+      balance: 0,
+    });
+  });
+
+  it('the balance of a currency is what it holds before the end of the range, in that currency only', async () => {
+    const provider = await providerAt();
+    const app = await start(provider);
+    const owner = await account(app, 'host@example.com', ['host']);
+    const guest = await account(app, 'traveller@example.com', ['traveller']);
+    const euros = await paidStay(app, provider, owner, guest, 10);
+    const pounds = await paidStay(app, provider, owner, guest, 20, 'GBP');
+    expect(await succeed(app, euros.paymentId, 0, '2020-02-20T10:00:00Z')).toBe(200);
+    expect(await succeed(app, pounds.paymentId, 0, '2020-02-21T10:00:00Z')).toBe(200);
+
+    expect(await statementIn(app, owner, '2020-03-01', '2020-04-01', 'GBP')).toEqual({
+      currency: 'GBP',
+      lines: [],
+      balance: pounds.total,
+    });
+    expect((await statementIn(app, owner, '2020-03-01', '2020-04-01')).balance).toBe(euros.total);
+  });
+
+  it('a currency that is not one of the four is refused (400), a lower-case code included', async () => {
+    const provider = await providerAt();
+    const app = await start(provider);
+    const owner = await account(app, 'host@example.com', ['host']);
+
+    for (const currency of ['USD', 'gbp', '']) {
+      const response = await send(
+        app,
+        'GET',
+        `/hosts/me/statement?from=2020-03-01&to=2020-04-01&currency=${currency}`,
+        undefined,
+        owner.token,
+      );
+      expect(response.status).toBe(400);
+    }
   });
 });
