@@ -182,14 +182,14 @@ export async function createApplication({
     new ListingsOfOrganisations(new PostgresListingQueries(database)),
     // A traveller's export asks Booking, Listings and Payments what they hold, over their read models (ADR 51).
     new BookingsOfTravellers(
-      new PostgresBookingQueries(database),
+      new PostgresBookingQueries(database, clock),
       new PostgresQuoteQueries(database),
       new PostgresHoldQueries(database),
     ),
     new FavouritesOfTravellers(new PostgresFavouriteQueries(database)),
     new ReceiptsOfTravellers(new PostgresReceiptQueries(database)),
     // Closing an account is refused while a stay is to come, which Booking's read model answers (ADR 52).
-    new StaysOfAccounts(new PostgresBookingQueries(database)),
+    new StaysOfAccounts(new PostgresBookingQueries(database, clock)),
     adminEmails,
   );
   // Listings shows the discounts and the extra guest fee of a listing from Pricing's read model, which is stateless over the one database (ADR 45).
@@ -213,8 +213,8 @@ export async function createApplication({
   const messaging = messagingWiring(
     database,
     new MessagingListingsHosts(listings.listingQueries, accounts.organisationQueries),
-    new MessagingBookingsOfTravellers(new PostgresBookingQueries(database)),
-    new MessagingPaidBookings(new PostgresBookingQueries(database)),
+    new MessagingBookingsOfTravellers(new PostgresBookingQueries(database, clock)),
+    new MessagingPaidBookings(new PostgresBookingQueries(database, clock)),
     clock,
   );
   const booking = bookingWiring(
@@ -266,7 +266,7 @@ export async function createApplication({
     database,
     new BookingStays(
       new BookingStayFacts(
-        new PostgresBookingQueries(database),
+        new PostgresBookingQueries(database, clock),
         new ListingsTerms(listings.listingQueries),
         new BookingAccountsCollaborators(accounts.organisationQueries),
         new PaymentsOfBookings(new PostgresPaymentQueries(database, clock, transferConfirmDays)),
@@ -283,7 +283,7 @@ export async function createApplication({
     database,
     new SupportBookingStays(
       new BookingStayFacts(
-        new PostgresBookingQueries(database),
+        new PostgresBookingQueries(database, clock),
         new ListingsTerms(listings.listingQueries),
         new BookingAccountsCollaborators(accounts.organisationQueries),
         new PaymentsOfBookings(new PostgresPaymentQueries(database, clock, transferConfirmDays)),
