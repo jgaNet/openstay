@@ -258,7 +258,15 @@ describe('the export of a traveller', () => {
     const exported = await exportOf(app, guest.token);
 
     expect(exported.receipts).toEqual([
-      { number: 1, kind: 'payment', bookingId, amount: payment.amount, currency: 'EUR', at: expect.any(String) },
+      {
+        number: 1,
+        kind: 'payment',
+        bookingId,
+        amount: payment.amount,
+        currency: 'EUR',
+        at: expect.any(String),
+        cardFee: 0,
+      },
     ]);
     expect(exported.bookings[0].payment).toMatchObject({ status: 'paid' });
   });

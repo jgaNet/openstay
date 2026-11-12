@@ -6,6 +6,8 @@ import { inTransaction } from '../transactions';
 import { PaymentProvider } from './provider';
 import { issueReceipt } from '../receipts/receipts';
 import { Currency, currencyOf } from '../listings/currencies';
+import { isCardFee } from '../quotes/card-fees';
+import type { QuoteLine } from '../quotes/quotes';
 
 /** A refund's status: opening (asked, not yet answered with its id), pending (under way at the provider), succeeded or failed. */
 export type RefundStatus = 'opening' | 'pending' | 'succeeded' | 'failed';
@@ -42,6 +44,18 @@ interface PaymentAmount {
   id: string;
   amount: number;
   currency: string;
+}
+
+/**
+ * The card fee a booking's lines carry (request 90), in cents: the provider keeps it, so no refund of the booking takes it back.
+ * 0 for a booking without the line.
+ */
+async function cardFeeOf(database: Database, bookingId: string): Promise<number> {
+  const row = await database.prepare('SELECT lines FROM bookings WHERE id = ?').get<{ lines: string }>(bookingId);
+  if (row === undefined) {
+    return 0;
+  }
+  return (JSON.parse(row.lines) as QuoteLine[]).filter(isCardFee).reduce((sum, line) => sum + line.amount, 0);
 }
 
 /** The payment rows `send` works from: a payment that succeeded, its booking's state, and what was already refunded of it automatically. */
@@ -241,7 +255,12 @@ export class Refunds {
       const payment = (await this.database
         .prepare("SELECT id, amount, currency FROM payments WHERE booking_id = ? AND status = 'succeeded'")
         .get(bookingId)) as unknown as PaymentAmount | undefined;
-      if (payment === undefined || (await this.committed(bookingId, payment)) + amount > payment.amount) {
+      // Every refund of the booking together stays within what was paid, less the card fee the provider keeps (request 90).
+      if (
+        payment === undefined ||
+        (await this.committed(bookingId, payment)) + amount >
+          payment.amount - (await cardFeeOf(this.database, bookingId))
+      ) {
         throw new Refusal(409, 'the refunds of the booking would come to more than was paid');
       }
       const id = randomUUID();
@@ -280,7 +299,8 @@ export class Refunds {
       if (this.provider === undefined) {
         throw new Refusal(409, 'payments are not set up on this server');
       }
-      const moved = Math.min(amount, payment.amount - (await this.committed(bookingId, payment)));
+      const kept = await cardFeeOf(this.database, bookingId);
+      const moved = Math.min(amount, payment.amount - kept - (await this.committed(bookingId, payment)));
       if (moved <= 0) {
         return;
       }

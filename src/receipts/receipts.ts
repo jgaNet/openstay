@@ -1,13 +1,16 @@
 import type { Database } from '../database';
 import { Currency, currencyOf } from '../listings/currencies';
 import { inTransaction } from '../transactions';
+import { isCardFee } from '../quotes/card-fees';
+import type { QuoteLine } from '../quotes/quotes';
 
 /** What a receipt is for: a payment that succeeded, or a refund that succeeded. */
 export type ReceiptKind = 'payment' | 'refund';
 
 /**
  * A receipt as its traveller reads it: its number (from 1, across OpenStay), its kind, the booking it is for, its amount in
- * cents (positive, for a refund too), and when the success was settled.
+ * cents (positive, for a refund too), when the success was settled, and the card fee in it (request 90): the card fee line's
+ * amount for a payment of a booking that has the line, 0 otherwise, and always 0 for a refund.
  */
 export interface ReceiptRead {
   number: number;
@@ -17,6 +20,7 @@ export interface ReceiptRead {
   /** The currency of the amount: the payment's or the refund's, which is its booking's (request 87). */
   currency: Currency;
   at: string;
+  cardFee: number;
 }
 
 /**
@@ -53,7 +57,7 @@ export async function issueReceipt(
 export async function receiptsOf(database: Database, travellerId: string): Promise<ReceiptRead[]> {
   const rows = (await database
     .prepare(
-      `SELECT r.number, r.kind, r.booking_id, r.amount, r.currency, r.at
+      `SELECT r.number, r.kind, r.booking_id, r.amount, r.currency, r.at, b.lines
          FROM receipts r JOIN bookings b ON b.id = r.booking_id
         WHERE b.traveller_id = ?
         ORDER BY r.number DESC`,
@@ -65,6 +69,7 @@ export async function receiptsOf(database: Database, travellerId: string): Promi
     amount: number;
     currency: string;
     at: string;
+    lines: string;
   }[];
   return rows.map(row => ({
     number: row.number,
@@ -73,5 +78,9 @@ export async function receiptsOf(database: Database, travellerId: string): Promi
     amount: row.amount,
     currency: currencyOf(row.currency),
     at: row.at,
+    cardFee:
+      row.kind === 'payment'
+        ? (JSON.parse(row.lines) as QuoteLine[]).filter(isCardFee).reduce((sum, line) => sum + line.amount, 0)
+        : 0,
   }));
 }

@@ -1,5 +1,14 @@
 import { createServer, IncomingMessage, Server, ServerResponse } from 'node:http';
 import { AddressInfo } from 'node:net';
+import { CURRENCIES } from '../listings/currencies';
+
+/**
+ * The fee the provider's schedule charges a payment of `amount` (the currency's minor unit) in `currency` (request 90): 1.4 per cent of
+ * the amount, rounded half up to the minor unit, plus 25 in EUR, GBP and CHF, or plus 40 in JPY.
+ */
+export function feeSchedule(amount: number, currency: string): number {
+  return Math.floor((14 * amount + 500) / 1000) + (currency === 'JPY' ? 40 : 25);
+}
 
 /**
  * What the next `POST /accounts` or `POST /payments` does: answers, fails before opening anything, opens the account or
@@ -15,6 +24,8 @@ export interface FakePayment {
   reference: string;
   status: string;
   payUrl: string;
+  /** The fee the schedule charges for the payment, given in `payment.succeeded` (request 90). */
+  fee: number;
 }
 
 /** A refund the fake provider holds: the payment it refunds, what was asked for and in what currency, its status there, and the booking it is for. */
@@ -122,6 +133,20 @@ export async function startFakeProvider(key: string): Promise<FakeProvider> {
       return send(401, { message: 'the key is wrong' });
     }
     const url = new URL(request.url ?? '', 'http://provider.test');
+    if (request.method === 'GET' && url.pathname === '/fees') {
+      if (provider.mode === 'down') {
+        return send(500, { message: 'unavailable' });
+      }
+      if (provider.mode === 'malformed') {
+        return send(200, { id: 'malformed' });
+      }
+      const amount = url.searchParams.get('amount') ?? '';
+      const currency = url.searchParams.get('currency') ?? '';
+      if (!/^\d+$/.test(amount) || !(CURRENCIES as readonly string[]).includes(currency)) {
+        return send(400, { message: 'the amount and the currency are asked' });
+      }
+      return send(200, { fee: feeSchedule(Number(amount), currency) });
+    }
     if (request.method === 'GET' && url.pathname === '/transactions') {
       if (provider.mode === 'down') {
         return send(500, { message: 'unavailable' });
@@ -228,6 +253,7 @@ export async function startFakeProvider(key: string): Promise<FakeProvider> {
           reference: asked.reference,
           status: 'requires_payment',
           payUrl: `https://pay.example.test/${id}`,
+          fee: feeSchedule(asked.amount ?? 0, currency),
         };
         payments.set(id, payment);
         answered = { code: 201, body: payment };

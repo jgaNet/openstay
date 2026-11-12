@@ -6,7 +6,8 @@ import { Currency, DEFAULT_CURRENCY } from '../listings/currencies';
  * What the provider took for the payments of a month, and who bore it. `payments` and `amount` count the bookings' and the donations'
  * payments through the provider that succeeded in the month; `fees` is the provider's fees for them, as the provider gave them, which
  * `boreByHost` (a booking's fee, off what its host is paid) and `boreByOpenStay` (a donation's fee, OpenStay receiving the donation less
- * it) add up to. All amounts are in cents.
+ * it) add up to, with `boreByTraveller` (a booking's fee where the booking has the card fee line, which the traveller pays, request 90):
+ * `boreByHost + boreByOpenStay + boreByTraveller = fees`. All amounts are in cents.
  */
 export interface ProviderCosts {
   payments: number;
@@ -14,6 +15,7 @@ export interface ProviderCosts {
   fees: number;
   boreByHost: number;
   boreByOpenStay: number;
+  boreByTraveller: number;
 }
 
 /**
@@ -39,7 +41,7 @@ export interface PaymentCostsOfMonth {
 
 /** One branch of the query: what it counted, and the fees it counted. */
 interface Branch {
-  source: 'booking' | 'donation' | 'direct';
+  source: 'booking' | 'traveller' | 'donation' | 'direct';
   payments: number;
   amount: number;
   fees: number;
@@ -52,7 +54,7 @@ const NOTHING: Omit<Branch, 'source'> = { payments: 0, amount: 0, fees: 0 };
  * reads. Each branch of the one query is dated by its own moment, so the three are read in one snapshot:
  *
  * - a booking's payment through the provider counts in the month OpenStay learned it succeeded (`learned_at`, or `settled_at` for one
- *   succeeded before that was kept), and its fee is borne by its host;
+ *   succeeded before that was kept), and its fee is borne by its host, or by its traveller when the booking has the card fee line;
  * - a donation paid through the provider counts in the month it was paid (`settled_at`, OpenStay's own time), and its fee is borne by
  *   OpenStay;
  * - a booking its host declared paid directly counts in the month the declaration was kept (`created_at`), with no fee.
@@ -72,9 +74,11 @@ export class PaymentCosts {
     const donationsCount = currency === 'EUR';
     const rows = await this.database
       .prepare(
-        `SELECT 'booking' AS source, COUNT(*) AS payments, COALESCE(SUM(amount), 0) AS amount, COALESCE(SUM(fee), 0) AS fees
-           FROM payments
-          WHERE status = 'succeeded' AND currency = ? AND substr(COALESCE(learned_at, settled_at), 1, 7) = ?
+        `SELECT CASE WHEN b.lines::jsonb @> '[{"label":"cardFee"}]' THEN 'traveller' ELSE 'booking' END AS source,
+                COUNT(*) AS payments, COALESCE(SUM(p.amount), 0) AS amount, COALESCE(SUM(p.fee), 0) AS fees
+           FROM payments p JOIN bookings b ON b.id = p.booking_id
+          WHERE p.status = 'succeeded' AND p.currency = ? AND substr(COALESCE(p.learned_at, p.settled_at), 1, 7) = ?
+          GROUP BY 1
          UNION ALL
          SELECT 'donation', COUNT(*), COALESCE(SUM(amount), 0), COALESCE(SUM(fee), 0)
            FROM donations
@@ -86,17 +90,19 @@ export class PaymentCosts {
       )
       .all<Branch>(currency, month, donationsCount, month, currency, month);
     const booking = rowOf(rows, 'booking');
+    const traveller = rowOf(rows, 'traveller');
     const donation = rowOf(rows, 'donation');
     const direct = rowOf(rows, 'direct');
     return {
       month,
       currency,
       provider: {
-        payments: booking.payments + donation.payments,
-        amount: booking.amount + donation.amount,
-        fees: booking.fees + donation.fees,
+        payments: booking.payments + traveller.payments + donation.payments,
+        amount: booking.amount + traveller.amount + donation.amount,
+        fees: booking.fees + traveller.fees + donation.fees,
         boreByHost: booking.fees,
         boreByOpenStay: donation.fees,
+        boreByTraveller: traveller.fees,
       },
       direct: { payments: direct.payments, amount: direct.amount, fees: 0 },
     };

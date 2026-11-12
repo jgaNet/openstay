@@ -1,5 +1,6 @@
 import type { Database } from '../database';
 import { TAX_RECIPIENT } from '../bookings/cancellation';
+import { isCardFee } from '../quotes/card-fees';
 import { Refusal } from '../errors';
 import type { QuoteLine } from '../quotes/quotes';
 import type { Currency } from '../listings/currencies';
@@ -54,7 +55,7 @@ export class HostTouristTax {
     const collections = new Map<string, CollectedTax>();
     for (const row of rows) {
       const tax = (JSON.parse(row.lines) as QuoteLine[])
-        .filter(line => line.for === TAX_RECIPIENT)
+        .filter(line => line.for === TAX_RECIPIENT && !isCardFee(line))
         .reduce((sum, line) => sum + line.amount, 0);
       const collected = Math.max(0, Math.min(tax, row.paid) - row.refunded);
       if (collected > 0) {

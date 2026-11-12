@@ -26,12 +26,19 @@ interface Account {
 
 interface Costs {
   month: string;
-  provider: { payments: number; amount: number; fees: number; boreByHost: number; boreByOpenStay: number };
+  provider: {
+    payments: number;
+    amount: number;
+    fees: number;
+    boreByHost: number;
+    boreByOpenStay: number;
+    boreByTraveller: number;
+  };
   direct: { payments: number; amount: number; fees: number };
 }
 
 const ZEROS = {
-  provider: { payments: 0, amount: 0, fees: 0, boreByHost: 0, boreByOpenStay: 0 },
+  provider: { payments: 0, amount: 0, fees: 0, boreByHost: 0, boreByOpenStay: 0, boreByTraveller: 0 },
   direct: { payments: 0, amount: 0, fees: 0 },
 };
 
@@ -282,6 +289,7 @@ describe('the payment costs of a month', () => {
         fees: 800,
         boreByHost: 800,
         boreByOpenStay: 0,
+        boreByTraveller: 0,
       },
       direct: { payments: 0, amount: 0, fees: 0 },
     });
@@ -305,6 +313,7 @@ describe('the payment costs of a month', () => {
       fees: 1234,
       boreByHost: 1234,
       boreByOpenStay: 0,
+      boreByTraveller: 0,
     });
     expect((await costs(app, thisMonth())).provider).toEqual(ZEROS.provider);
   });
@@ -323,6 +332,7 @@ describe('the payment costs of a month', () => {
       fees: 45,
       boreByHost: 0,
       boreByOpenStay: 45,
+      boreByTraveller: 0,
     });
   });
 
@@ -354,6 +364,7 @@ describe('the payment costs of a month', () => {
       fees: 300,
       boreByHost: 300,
       boreByOpenStay: 0,
+      boreByTraveller: 0,
     });
   });
 
@@ -380,6 +391,7 @@ describe('the payment costs of a month', () => {
       fees: 100,
       boreByHost: 100,
       boreByOpenStay: 0,
+      boreByTraveller: 0,
     });
   });
 

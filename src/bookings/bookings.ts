@@ -9,6 +9,7 @@ import { Refusal } from '../errors';
 import { HouseRules } from '../listings/house-rules';
 import { Notice, Notices } from '../notices/notices';
 import { NightlyPrice, priceStay, Quotes, QuoteLine } from '../quotes/quotes';
+import type { CardFees } from '../quotes/card-fees';
 import { useUpPromotionCode } from '../quotes/promotion-codes';
 import { inTransaction } from '../transactions';
 import { Canceller, refundableOf } from './cancellation';
@@ -139,6 +140,7 @@ export class Bookings {
     private readonly notices: Notices,
     private readonly requestTtlSeconds: number = DEFAULT_BOOKING_REQUEST_TTL_SECONDS,
     private readonly paymentTtlSeconds: number = DEFAULT_PAYMENT_TTL_SECONDS,
+    private readonly cardFees?: CardFees,
   ) {}
 
   /**
@@ -395,7 +397,7 @@ export class Bookings {
       }
       // The booking's own nights are free while the new stay is checked. A refusal rolls this back with the rest.
       await this.database.prepare('DELETE FROM booked_nights WHERE booking_id = ?').run(id);
-      const priced = await priceStay(this.listings, listing, range, row.guests, travellerId);
+      const priced = await priceStay(this.listings, listing, range, row.guests, travellerId, undefined, this.cardFees);
       await this.database
         .prepare(
           'UPDATE bookings SET check_in = ?, check_out = ?, nightly_prices = ?, lines = ?, total = ? WHERE id = ?',

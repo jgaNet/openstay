@@ -940,6 +940,10 @@ const SCHEMA = `
   ALTER TABLE receipts ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'EUR';
   -- The rates an administrator sets (request 88): how much of a currency one euro buys, in millionths, as a whole number. A currency
   -- with no row has no rate; setting the rates replaces all of them. Euros have no row: their rate is always 1.
+  -- The countries where the card fee is passed on to the traveller (request 90), set by an administrator; the list is replaced as a whole.
+  CREATE TABLE IF NOT EXISTS fee_pass_through_countries (
+    country TEXT PRIMARY KEY
+  );
   CREATE TABLE IF NOT EXISTS currency_rates (
     currency TEXT PRIMARY KEY,
     millionths BIGINT NOT NULL

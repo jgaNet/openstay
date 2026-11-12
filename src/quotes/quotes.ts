@@ -10,6 +10,7 @@ import { Currency, currencyOf } from '../listings/currencies';
 import { HouseRules } from '../listings/house-rules';
 import { CancellationPolicy, Listing, Listings } from '../listings/listings';
 import { PromotionDiscount, promotionOf } from './promotion-codes';
+import type { CardFees } from './card-fees';
 
 /** Who a line of a quote is for: the host, an external body such as the city, or the platform. */
 export const LINE_RECIPIENTS = ['host', 'external', 'platform'] as const;
@@ -179,7 +180,7 @@ function extraGuestsLine(listing: Listing, guests: number, nights: number): Quot
  * for a stay that gets one (see `discountLine`), the cleaning fee, the tourist tax (guests times nights times the tax), and
  * the platform's share, which is zero. The total is the sum of the lines. `daysAhead` is the days from today to check-in.
  * `promotion` is the promotion code the traveller gave, if any; `code` answers the code whose discount is the line given,
- * or `null`.
+ * or `null`. These are the listing's own lines: the card fee line, where the country passes it on, is added by `priceStay`.
  */
 export function priceLines(
   listing: Listing,
@@ -225,6 +226,8 @@ export interface PricedStay {
  * The range must be checked already (see `checkRange`), and the listing published: the caller checks both. A booked night
  * is read from the database as it stands, so a booking changing its dates frees its own nights before it calls this.
  * `promotion` is the promotion code's discount the traveller gave, already read (see `promotionOf`), if any.
+ * `cardFees` gives the card fee line where the listing's country passes the card fee on (request 90): the line is the last of the
+ * lines, and the total includes it. Without it no line is given.
  */
 export async function priceStay(
   listings: Listings,
@@ -233,6 +236,7 @@ export async function priceStay(
   guests: number,
   viewerId?: string,
   promotion?: PromotionDiscount,
+  cardFees?: CardFees,
 ): Promise<PricedStay> {
   if (!Number.isSafeInteger(guests) || guests < 1) {
     throw new Refusal(422, 'the guests are at least 1');
@@ -279,7 +283,18 @@ export async function priceStay(
   const nightly = await listings.nightPrices(listing, range);
   const nightlyPrices = nightly.map(night => ({ date: night.date, price: night.nightlyPrice }));
   const nightPrices = nightly.map(night => night.nightlyPrice);
-  return { nights, nightlyPrices, ...priceLines(listing, guests, nightPrices, days, promotion) };
+  const priced = priceLines(listing, guests, nightPrices, days, promotion);
+  const cardFee = await cardFees?.lineFor(listing.country, listing.currency, priced.total);
+  if (cardFee === undefined) {
+    return { nights, nightlyPrices, ...priced };
+  }
+  return {
+    nights,
+    nightlyPrices,
+    lines: [...priced.lines, cardFee],
+    total: priced.total + cardFee.amount,
+    code: priced.code,
+  };
 }
 
 /**
@@ -291,6 +306,7 @@ export class Quotes {
     private readonly database: Database,
     private readonly listings: Listings,
     private readonly ttlSeconds: number = DEFAULT_QUOTE_TTL_SECONDS,
+    private readonly cardFees?: CardFees,
   ) {}
 
   /**
@@ -319,6 +335,7 @@ export class Quotes {
       input.guests,
       travellerId,
       promotion,
+      this.cardFees,
     );
     const now = clockNow();
     const id = randomUUID();

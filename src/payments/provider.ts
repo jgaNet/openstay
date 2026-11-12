@@ -151,6 +151,19 @@ export class PaymentProvider {
   }
 
   /**
+   * The provider's fee for a payment of `amount` in `currency` (the currency's minor unit), from its published schedule (request 90).
+   * Any answer that is not a whole number of cents, or a provider that does not answer, is unavailable.
+   */
+  async fee(amount: number, currency: Currency): Promise<number> {
+    const answer = await this.call(
+      'GET',
+      `/fees?${new URLSearchParams({ amount: String(amount), currency })}`,
+      undefined,
+    );
+    return feeOf(answer);
+  }
+
+  /**
    * The transactions the provider made on `date` (a `YYYY-MM-DD` day), in the order it reports them. Any answer that is not a list
    * of transactions as the API says is unavailable, as the other calls.
    */
@@ -237,6 +250,20 @@ function payoutOf(value: unknown): ProviderPayout {
     throw new Refusal(424, UNAVAILABLE);
   }
   return { id: answer.id, currency: answer.currency };
+}
+
+/** Reads a fee out of the provider's answer: `{ fee }`, a whole number of cents, 0 or more. Anything else is unavailable. */
+function feeOf(value: unknown): number {
+  const answer = value as { fee?: unknown } | null;
+  if (
+    typeof answer !== 'object' ||
+    answer === null ||
+    !Number.isSafeInteger(answer.fee) ||
+    (answer.fee as number) < 0
+  ) {
+    throw new Refusal(424, UNAVAILABLE);
+  }
+  return answer.fee as number;
 }
 
 /** Reads the transactions out of the provider's answer. Anything the API does not say is unavailable, not used. */

@@ -92,6 +92,8 @@ import { transparencyRoutes } from './transparency/routes';
 import { PaymentCosts } from './payment-costs/payment-costs';
 import { paymentCostRoutes } from './payment-costs/routes';
 import { Rates } from './rates/rates';
+import { CardFees } from './quotes/card-fees';
+import { cardFeeRoutes } from './quotes/card-fee-routes';
 import { rateRoutes } from './rates/routes';
 
 /** The running application: what the server entry point and the tests start and stop. */
@@ -145,6 +147,9 @@ export interface Application {
  * borne by hosts and by OpenStay, and the bookings paid directly, with no fee.
  * The rates (request 88) are how much of GBP, CHF and JPY one euro buys: read by anyone, and set only by an administrator, each setting in the
  * audit log. A search or a quote read with `display` gains each amount's indicative value in that currency, at the rates of the moment it is read.
+ * The card fee (request 90) is the provider's fee for paying a booking. In the countries an administrator lists (`PUT /admin/fee-pass-through`,
+ * each setting in the audit log, none until set), the traveller pays it: a quote for such a listing has a `cardFee` line, which the provider's
+ * schedule prices on the whole payment, and which no refund takes back. Elsewhere the host bears the fee, as before.
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
@@ -216,13 +221,26 @@ export async function createApplication({
   const closings = new AccountClosings(database);
   const listings = new Listings(database);
   const listingReports = new ListingReports(database, listings);
-  const quotes = new Quotes(database, listings, quoteTtlSeconds);
+  const provider =
+    paymentProviderUrl === undefined || paymentProviderKey === undefined
+      ? undefined
+      : new PaymentProvider(paymentProviderUrl, paymentProviderKey);
+  const cardFees = new CardFees(database, provider);
+  const quotes = new Quotes(database, listings, quoteTtlSeconds, cardFees);
   const notices = new Notices(database, notifyUrl, messageNoticeWindowSeconds);
   const noticePreferences = new NoticePreferenceStore(database);
   const verifications = new EmailVerifications(database, notices, emailCodeTtlSeconds);
   const twoFactor = new TwoFactor(database);
   const suspensions = new AccountSuspensions(database, notices);
-  const bookings = new Bookings(database, listings, quotes, notices, bookingRequestTtlSeconds, paymentTtlSeconds);
+  const bookings = new Bookings(
+    database,
+    listings,
+    quotes,
+    notices,
+    bookingRequestTtlSeconds,
+    paymentTtlSeconds,
+    cardFees,
+  );
   const promotionCodes = new PromotionCodes(database, listings);
   const favourites = new Favourites(database, listings);
   const conversations = new Conversations(database, listings, notices);
@@ -237,10 +255,6 @@ export async function createApplication({
   const traders = new HostTraders(database);
   const cityRegistrations = new CityRegistrations(database);
   const webhookEvents = new WebhookEvents(database);
-  const provider =
-    paymentProviderUrl === undefined || paymentProviderKey === undefined
-      ? undefined
-      : new PaymentProvider(paymentProviderUrl, paymentProviderKey);
   const bookingPayments = new BookingPayments(database, bookings, provider, transferConfirmDays);
   const donations = new Donations(database, bookings, provider);
   const transparency = new Transparency(database);
@@ -302,6 +316,7 @@ export async function createApplication({
         rates,
       });
       await routes.register(rateRoutes, { accounts, administrators, rates });
+      await routes.register(cardFeeRoutes, { accounts, administrators, cardFees });
       await routes.register(cityRegistrationRoutes, { accounts, administrators, registrations: cityRegistrations });
       await routes.register(quoteRoutes, { accounts, quotes, rates });
       await routes.register(promotionCodeRoutes, { accounts, promotionCodes });
