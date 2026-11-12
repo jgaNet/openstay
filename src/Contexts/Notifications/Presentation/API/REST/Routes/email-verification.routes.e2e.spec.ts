@@ -3,7 +3,7 @@ import { AddressInfo } from 'node:net';
 
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 
-import { createApplication } from './createApplication';
+import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
  * Accounts → Notifications (request 76). A signed-in account asks for a code to verify its email; the code is made by Accounts,
