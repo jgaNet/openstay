@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: support
 intent: Any account opens a ticket with OpenStay; it and the administrators write in it until it is closed.
-done: false
+done: true
 hotSpots:
 - question: Who may read?
   decision: 'Support''s rule: the ticket''s account and the administrators, whom Accounts names through Support''s port.'

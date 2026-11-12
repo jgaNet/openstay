@@ -21,6 +21,7 @@ import { reviewsWiring } from '@Contexts/Reviews/module.local';
 import { PaymentsClaimRefunds } from '@Contexts/Support/Infrastructure/PaymentsClaimRefunds';
 import { supportWiring } from '@Contexts/Support/module.local';
 import { claimRoutes } from '@Contexts/Support/Presentation/API/REST/Routes/claims.routes';
+import { ticketRoutes } from '@Contexts/Support/Presentation/API/REST/Routes/tickets.routes';
 import { BookingStays as SupportBookingStays } from '@Contexts/Support/Infrastructure/BookingStays';
 import { AccountsAdministrators as SupportAccountsAdministrators } from '@Contexts/Support/Infrastructure/AccountsAdministrators';
 import { ListingsHosts as ReviewsListingHosts } from '@Contexts/Reviews/Infrastructure/ListingsHosts';
@@ -333,6 +334,7 @@ export async function createApplication({
     .registerRoutes('/', auditRoutes, { backofficeModule: backoffice.module })
     .registerRoutes('/', reviewRoutes, { reviewsModule: reviews })
     .registerRoutes('/', claimRoutes, { supportModule: support })
+    .registerRoutes('/', ticketRoutes, { supportModule: support })
     .registerRoutes('/', searchRoutes, { bookingModule: booking })
     .registerRoutes('/', calendarRoutes, { bookingModule: booking })
     .registerRoutes('/', quoteRoutes, { bookingModule: booking })
