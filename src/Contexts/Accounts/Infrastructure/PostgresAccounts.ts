@@ -26,10 +26,14 @@ export const ACCOUNTS_SCHEMA = `
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS email_code TEXT;
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS email_code_expires_at TEXT;
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS email_code_wrong INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS two_factor_pending_secret TEXT;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS two_factor_secret TEXT;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS two_factor_last_step INTEGER;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS two_factor_recovery TEXT;
 `;
 
 const COLUMNS =
-  'id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, version';
+  'id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, version';
 
 type Row = {
   id: string;
@@ -43,6 +47,10 @@ type Row = {
   email_code: string | null;
   email_code_expires_at: string | null;
   email_code_wrong: number;
+  two_factor_pending_secret: string | null;
+  two_factor_secret: string | null;
+  two_factor_last_step: number | null;
+  two_factor_recovery: string | null;
   version: number;
 };
 
@@ -70,7 +78,7 @@ export class PostgresAccounts implements IAccounts {
 
     if (account.version === 0) {
       await this.database.run(
-        `INSERT INTO accounts (id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO accounts (id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         snapshot.id,
         snapshot.email,
         snapshot.passwordHash,
@@ -79,13 +87,14 @@ export class PostgresAccounts implements IAccounts {
         snapshot.sessionEpoch,
         flag(snapshot.emailVerified),
         ...codeColumns(snapshot.emailCode),
+        ...twoFactorColumns(snapshot),
         1,
       );
       return Result.ok();
     }
 
     const changes = await this.database.run(
-      'UPDATE accounts SET email = ?, password_hash = ?, roles = ?, suspended = ?, session_epoch = ?, email_verified = ?, email_code_id = ?, email_code = ?, email_code_expires_at = ?, email_code_wrong = ?, version = ? WHERE id = ? AND version = ?',
+      'UPDATE accounts SET email = ?, password_hash = ?, roles = ?, suspended = ?, session_epoch = ?, email_verified = ?, email_code_id = ?, email_code = ?, email_code_expires_at = ?, email_code_wrong = ?, two_factor_pending_secret = ?, two_factor_secret = ?, two_factor_last_step = ?, two_factor_recovery = ?, version = ? WHERE id = ? AND version = ?',
       snapshot.email,
       snapshot.passwordHash,
       JSON.stringify(snapshot.roles),
@@ -93,6 +102,7 @@ export class PostgresAccounts implements IAccounts {
       snapshot.sessionEpoch,
       flag(snapshot.emailVerified),
       ...codeColumns(snapshot.emailCode),
+      ...twoFactorColumns(snapshot),
       account.version + 1,
       snapshot.id,
       account.version,
@@ -116,6 +126,17 @@ function codeColumns(code: AccountSnapshot['emailCode']): [string | null, string
   return code ? [code.id, code.code, code.expiresAt, code.wrongCodes] : [null, null, null, 0];
 }
 
+/** The two-factor columns, in the order the statements name them: the pending secret, the secret on, its last step, and the recovery codes. */
+function twoFactorColumns(snapshot: AccountSnapshot): [string | null, string | null, number | null, string | null] {
+  const twoFactor = snapshot.twoFactor;
+  return [
+    snapshot.twoFactorPendingSecret,
+    twoFactor?.secret ?? null,
+    twoFactor?.lastStep ?? null,
+    twoFactor ? JSON.stringify(twoFactor.recoveryCodes) : null,
+  ];
+}
+
 function toSnapshot(row: Row): AccountSnapshot {
   return {
     id: row.id,
@@ -133,6 +154,15 @@ function toSnapshot(row: Row): AccountSnapshot {
             code: row.email_code,
             expiresAt: row.email_code_expires_at as string,
             wrongCodes: row.email_code_wrong,
+          },
+    twoFactorPendingSecret: row.two_factor_pending_secret,
+    twoFactor:
+      row.two_factor_secret === null
+        ? null
+        : {
+            secret: row.two_factor_secret,
+            lastStep: row.two_factor_last_step,
+            recoveryCodes: JSON.parse(row.two_factor_recovery ?? '[]'),
           },
     version: row.version,
   };

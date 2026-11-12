@@ -208,6 +208,8 @@ export async function createApplication({
     clock,
     emailCodeTtlSeconds,
     emailVerificationCodes,
+    // Two-factor codes follow the machine's own clock, never CLOCK_OFFSET_DAYS: a code is the one the authenticator app shows (request 77).
+    () => new Date(),
   );
   // Listings shows the discounts and the extra guest fee of a listing from Pricing's read model, which is stateless over the one database (ADR 45).
   const collaborators = new AccountsCollaborators(accounts.organisationQueries);
@@ -341,7 +343,7 @@ export async function createApplication({
     .registerModule(support)
     .registerModule(notifications.module)
     .registerRoutes('/operations', operationRoutes, { operationsModule: tracker.module })
-    .registerRoutes('/', accountRoutes, { accountsModule: accounts.module })
+    .registerRoutes('/', accountRoutes, { accountsModule: accounts.module, tokens: accounts.tokens })
     .registerRoutes('/', organisationRoutes, { accountsModule: accounts.module })
     .registerRoutes('/', listingRoutes, { listingsModule: listings.module })
     .registerRoutes('/', favouriteRoutes, { listingsModule: listings.module })

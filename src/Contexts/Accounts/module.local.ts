@@ -14,7 +14,18 @@ import { RemoveMemberCommandHandler } from '@Contexts/Accounts/Application/Comma
 import { GetMyAccountQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyAccount/GetMyAccountQueryHandler';
 import { GetOrganisationQueryHandler } from '@Contexts/Accounts/Application/Queries/GetOrganisation/GetOrganisationQueryHandler';
 import { GetMyOrganisationsQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyOrganisations/GetMyOrganisationsQueryHandler';
-import { SignInQueryHandler } from '@Contexts/Accounts/Application/Queries/SignIn/SignInQueryHandler';
+import { SignInCommandEvent } from '@Contexts/Accounts/Application/Commands/SignIn/SignInCommandEvent';
+import { SignInCommandHandler } from '@Contexts/Accounts/Application/Commands/SignIn/SignInCommandHandler';
+import { StartTwoFactorCommandEvent } from '@Contexts/Accounts/Application/Commands/StartTwoFactor/StartTwoFactorCommandEvent';
+import { StartTwoFactorCommandHandler } from '@Contexts/Accounts/Application/Commands/StartTwoFactor/StartTwoFactorCommandHandler';
+import { ConfirmTwoFactorCommandEvent } from '@Contexts/Accounts/Application/Commands/ConfirmTwoFactor/ConfirmTwoFactorCommandEvent';
+import { ConfirmTwoFactorCommandHandler } from '@Contexts/Accounts/Application/Commands/ConfirmTwoFactor/ConfirmTwoFactorCommandHandler';
+import { DisableTwoFactorCommandEvent } from '@Contexts/Accounts/Application/Commands/DisableTwoFactor/DisableTwoFactorCommandEvent';
+import { DisableTwoFactorCommandHandler } from '@Contexts/Accounts/Application/Commands/DisableTwoFactor/DisableTwoFactorCommandHandler';
+import { ITwoFactorCodes } from '@Contexts/Accounts/Application/Ports/ITwoFactorCodes';
+import { ITwoFactorSecrets } from '@Contexts/Accounts/Application/Ports/ITwoFactorSecrets';
+import { RandomTwoFactorSecrets } from '@Contexts/Accounts/Infrastructure/RandomTwoFactorSecrets';
+import { Rfc6238TwoFactorCodes } from '@Contexts/Accounts/Infrastructure/Rfc6238TwoFactorCodes';
 import { IOrganisationListings } from '@Contexts/Accounts/Application/Ports/IOrganisationListings';
 import { ExportMyDataQueryHandler } from '@Contexts/Accounts/Application/Queries/ExportMyData/ExportMyDataQueryHandler';
 import { ITravellerBookings } from '@Contexts/Accounts/Application/Ports/ITravellerBookings';
@@ -64,6 +75,9 @@ import { IEmailVerificationCodes } from '@Contexts/Accounts/Application/Ports/IE
  * `clock` is what time it is, and `emailCodeTtlSeconds` how long a code to verify an email stays valid (EMAIL_CODE_TTL_SECONDS, 900 when not
  * set): a code is kept until then, and is refused after it (request 76). `emailCodes` proposes the codes, six digits from the randomness
  * the composition root gives; a test gives one that proposes a known code.
+ * `machineClock` is the machine's own time, which the two-factor codes follow and OpenStay's clock does not (request 77, ADR 79).
+ * `twoFactorSecrets` proposes the secrets and recovery codes, and `twoFactorCodes` the codes of a step; both are the real ones unless
+ * a test gives its own (ADR 79).
  */
 export function accountsWiring(
   database: PostgresDatabase,
@@ -76,6 +90,9 @@ export function accountsWiring(
   clock: Clock,
   emailCodeTtlSeconds: number,
   emailCodes: IEmailVerificationCodes,
+  machineClock: () => Date,
+  twoFactorSecrets: ITwoFactorSecrets = new RandomTwoFactorSecrets(),
+  twoFactorCodes: ITwoFactorCodes = new Rfc6238TwoFactorCodes(),
 ) {
   const accounts = new PostgresAccounts(database);
   const accountQueries = new PostgresAccountQueries(database, new Administrators(administratorEmails));
@@ -88,6 +105,22 @@ export function accountsWiring(
     name: 'Accounts',
     commands: [
       { event: SignUpCommandEvent, handlers: [new SignUpCommandHandler(accounts, hasher)] },
+      {
+        event: SignInCommandEvent,
+        handlers: [new SignInCommandHandler(accounts, hasher, twoFactorCodes, clock, machineClock)],
+      },
+      {
+        event: StartTwoFactorCommandEvent,
+        handlers: [new StartTwoFactorCommandHandler(accounts, twoFactorSecrets, clock)],
+      },
+      {
+        event: ConfirmTwoFactorCommandEvent,
+        handlers: [new ConfirmTwoFactorCommandHandler(accounts, twoFactorCodes, twoFactorSecrets, clock, machineClock)],
+      },
+      {
+        event: DisableTwoFactorCommandEvent,
+        handlers: [new DisableTwoFactorCommandHandler(accounts, twoFactorCodes, clock, machineClock)],
+      },
       {
         event: CreateOrganisationCommandEvent,
         handlers: [new CreateOrganisationCommandHandler(organisations, accountQueries)],
@@ -128,12 +161,17 @@ export function accountsWiring(
     queries: [
       new GetAccountQueryHandler(accountQueries),
       new GetMyAccountQueryHandler(accountQueries),
-      new SignInQueryHandler(accountQueries, hasher, tokens),
       new ExportMyDataQueryHandler(accountQueries, travellerBookings, travellerFavourites, travellerReceipts, clock),
       new GetOrganisationQueryHandler(organisationQueries, organisationListings),
       new GetMyOrganisationsQueryHandler(organisationQueries, organisationListings),
     ],
   });
 
-  return { module, authenticate: bearerAuthenticator(tokens, accountQueries), accountQueries, organisationQueries };
+  return {
+    module,
+    authenticate: bearerAuthenticator(tokens, accountQueries),
+    accountQueries,
+    organisationQueries,
+    tokens,
+  };
 }

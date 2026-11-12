@@ -52,6 +52,8 @@ describe('Account', () => {
       sessionEpoch: 0,
       emailVerified: false,
       emailCode: null,
+      twoFactorPendingSecret: null,
+      twoFactor: null,
       version: 3,
     };
 
@@ -99,6 +101,8 @@ describe('Account', () => {
       sessionEpoch: 0,
       emailVerified: false,
       emailCode: null,
+      twoFactorPendingSecret: null,
+      twoFactor: null,
       version: 2,
     });
 
@@ -114,6 +118,8 @@ describe('Account', () => {
         sessionEpoch: 0,
         emailVerified: false,
         emailCode: null,
+        twoFactorPendingSecret: null,
+        twoFactor: null,
         version: 2,
       }),
     ).toThrow('half closed');
@@ -131,6 +137,8 @@ describe('Account suspension (request 66)', () => {
       sessionEpoch: 0,
       emailVerified: false,
       emailCode: null,
+      twoFactorPendingSecret: null,
+      twoFactor: null,
       version: 1,
     });
 
@@ -199,6 +207,8 @@ describe('Account suspension (request 66)', () => {
       sessionEpoch: 0,
       emailVerified: false,
       emailCode: null,
+      twoFactorPendingSecret: null,
+      twoFactor: null,
       version: 2,
     });
 
@@ -216,6 +226,8 @@ describe('Account suspension (request 66)', () => {
       sessionEpoch: 1,
       emailVerified: false,
       emailCode: null,
+      twoFactorPendingSecret: null,
+      twoFactor: null,
       version: 2,
     });
     expect(account.toSnapshot()).toMatchObject({ suspended: true, sessionEpoch: 1 });
@@ -230,6 +242,8 @@ describe('Account suspension (request 66)', () => {
         sessionEpoch: 1,
         emailVerified: false,
         emailCode: null,
+        twoFactorPendingSecret: null,
+        twoFactor: null,
         version: 2,
       }),
     ).toThrow('closed and suspended');

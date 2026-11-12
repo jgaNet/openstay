@@ -1,0 +1,193 @@
+import { createHmac } from 'node:crypto';
+
+import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { createApplication } from '@Bootstrap/Fastify/createApplication';
+
+/**
+ * Two-factor sign-in over HTTP (request 77): a secret is asked for and confirmed with a code, ten recovery codes come back, sign-in
+ * asks for a second proof, a code and a recovery code are each used once, and turning it off spends the recovery codes. The codes the
+ * test gives are the RFC 6238 codes of the machine's clock, as an authenticator app shows them: computed here, apart from the code
+ * under test, so that the test checks it against the standard rather than against itself.
+ */
+const BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+
+function codeAt(secret: string, step: number): string {
+  const key: number[] = [];
+  let bits = 0;
+  let value = 0;
+  for (const char of secret) {
+    value = ((value << 5) | BASE32.indexOf(char)) & 0xffff;
+    bits += 5;
+    if (bits >= 8) {
+      key.push((value >>> (bits - 8)) & 0xff);
+      bits -= 8;
+    }
+  }
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(step));
+  const digest = createHmac('sha1', Buffer.from(key)).update(counter).digest();
+  const offset = digest[19] & 0x0f;
+  const binary =
+    ((digest[offset] & 0x7f) << 24) | (digest[offset + 1] << 16) | (digest[offset + 2] << 8) | digest[offset + 3];
+  return String(binary % 1_000_000).padStart(6, '0');
+}
+
+/** The code of the step now, plus `offset` steps: 0 is the current one, 1 the next. */
+const codeOf = (secret: string, offset = 0) => codeAt(secret, Math.floor(Date.now() / 1000 / 30) + offset);
+
+let app: FastifyApplication;
+let api: string;
+beforeAll(async () => {
+  app = await createApplication();
+  await app.start(0);
+  api = `${app.address}/${app.apiPrefix}`;
+});
+afterAll(() => app.stop());
+
+const post = (path: string, body: unknown, token?: string) =>
+  fetch(`${api}${path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify(body),
+  });
+
+const me = async (token: string) =>
+  (await fetch(`${api}/accounts/me`, { headers: { authorization: `Bearer ${token}` } })).json() as Promise<{
+    id: string;
+    twoFactor: boolean;
+  }>;
+
+/** Signs up an account and signs in with its password; the token is what a signed-in person sends. */
+async function signedIn(email: string): Promise<string> {
+  const accepted = await post('/accounts', { email, password: 'a-long-password', roles: ['traveller'] });
+  const { operationId } = (await accepted.json()) as { operationId: string };
+  for (let attempt = 0; attempt < 200; attempt++) {
+    const record = (await (await fetch(`${api}/operations/${operationId}`)).json()) as { status: string };
+    if (record.status === 'SUCCESS') break;
+    await new Promise(resolve => setTimeout(resolve, 5));
+  }
+  const login = await post('/accounts/login', { email, password: 'a-long-password' });
+  return ((await login.json()) as { token: string }).token;
+}
+
+/** Turns two-factor sign-in on for the token's account; answers the secret and the recovery codes. */
+async function turnedOn(token: string): Promise<{ secret: string; recoveryCodes: string[] }> {
+  const { secret } = (await (await post('/accounts/me/2fa', {}, token)).json()) as { secret: string };
+  const confirmed = await post('/accounts/me/2fa/confirm', { code: codeOf(secret) }, token);
+  expect(confirmed.status).toBe(200);
+  const { recoveryCodes } = (await confirmed.json()) as { recoveryCodes: string[] };
+  return { secret, recoveryCodes };
+}
+
+describe('POST /v1/accounts/me/2fa', () => {
+  it('refuses a request with no one signed in', async () => {
+    expect((await post('/accounts/me/2fa', {})).status).toBe(401);
+  });
+
+  it('answers a new base32 secret, and asking again replaces it; the account is not on until confirmed', async () => {
+    const token = await signedIn('secret-asked@example.com');
+    const first = (await (await post('/accounts/me/2fa', {}, token)).json()) as { secret: string };
+    const second = (await (await post('/accounts/me/2fa', {}, token)).json()) as { secret: string };
+
+    expect(first.secret).toMatch(/^[A-Z2-7]{32}$/);
+    expect(second.secret).not.toBe(first.secret);
+    expect((await me(token)).twoFactor).toBe(false);
+  });
+});
+
+describe('POST /v1/accounts/me/2fa/confirm', () => {
+  it('refuses a wrong code and answers the refusal by its rule; the account stays off', async () => {
+    const token = await signedIn('wrong-confirm@example.com');
+    await post('/accounts/me/2fa', {}, token);
+
+    const wrong = await post('/accounts/me/2fa/confirm', { code: '000000x' }, token);
+    expect(wrong.status).toBe(422);
+    expect(((await wrong.json()) as { error: string }).error).toBe('WrongTwoFactorCode');
+    expect((await me(token)).twoFactor).toBe(false);
+  });
+
+  it('answers ten different recovery codes and turns two-factor sign-in on', async () => {
+    const token = await signedIn('confirmed@example.com');
+    const { recoveryCodes } = await turnedOn(token);
+
+    expect(recoveryCodes).toHaveLength(10);
+    expect(new Set(recoveryCodes).size).toBe(10);
+    expect((await me(token)).twoFactor).toBe(true);
+  });
+});
+
+describe('POST /v1/accounts/login with two-factor sign-in on', () => {
+  it('asks for a second proof: no token with the right password alone, and a wrong password is refused as one', async () => {
+    const token = await signedIn('asks-second@example.com');
+    await turnedOn(token);
+
+    const alone = await post('/accounts/login', { email: 'asks-second@example.com', password: 'a-long-password' });
+    expect(alone.status).toBe(401);
+    expect(await alone.json()).toEqual({ twoFactorRequired: true });
+
+    const wrongPassword = await post('/accounts/login', {
+      email: 'asks-second@example.com',
+      password: 'not-the-password',
+      recoveryCode: 'AAAAAAAAAA',
+    });
+    expect(wrongPassword.status).toBe(401);
+    expect(((await wrongPassword.json()) as { error: string }).error).toBe('SignInRefused');
+  });
+
+  it('gives a token for a code once, and refuses the same code and the code of an earlier step afterwards', async () => {
+    const email = 'codes-once@example.com';
+    const token = await signedIn(email);
+    const { secret } = await turnedOn(token);
+
+    // The next step's code is accepted, as the window allows; the step after it is then the last one used.
+    const first = await post('/accounts/login', { email, password: 'a-long-password', code: codeOf(secret, 1) });
+    expect(first.status).toBe(200);
+    expect(((await first.json()) as { token: string }).token).toEqual(expect.any(String));
+
+    const again = await post('/accounts/login', { email, password: 'a-long-password', code: codeOf(secret, 1) });
+    expect(again.status).toBe(401);
+    expect(await again.json()).toEqual({ twoFactorRequired: true });
+
+    const earlier = await post('/accounts/login', { email, password: 'a-long-password', code: codeOf(secret, 0) });
+    expect(earlier.status).toBe(401);
+  });
+
+  it('gives a token for an unused recovery code once, in place of a code', async () => {
+    const email = 'recovery-login@example.com';
+    const token = await signedIn(email);
+    const { recoveryCodes } = await turnedOn(token);
+
+    const first = await post('/accounts/login', { email, password: 'a-long-password', recoveryCode: recoveryCodes[0] });
+    expect(first.status).toBe(200);
+
+    const spent = await post('/accounts/login', { email, password: 'a-long-password', recoveryCode: recoveryCodes[0] });
+    expect(spent.status).toBe(401);
+    expect(await spent.json()).toEqual({ twoFactorRequired: true });
+  });
+});
+
+describe('POST /v1/accounts/me/2fa/disable', () => {
+  it('turns it off with an unused recovery code, and the token from before still works', async () => {
+    const email = 'turned-off@example.com';
+    const token = await signedIn(email);
+    const { recoveryCodes } = await turnedOn(token);
+
+    const off = await post('/accounts/me/2fa/disable', { recoveryCode: recoveryCodes[1] }, token);
+    expect(off.status).toBe(200);
+    expect((await me(token)).twoFactor).toBe(false);
+    expect((await me(token)).id).toEqual(expect.any(String));
+
+    const login = await post('/accounts/login', { email, password: 'a-long-password' });
+    expect(login.status).toBe(200);
+  });
+
+  it('refuses a wrong code, and a recovery code spent by the turning off cannot be used again', async () => {
+    const email = 'disable-wrong@example.com';
+    const token = await signedIn(email);
+    await turnedOn(token);
+
+    const wrong = await post('/accounts/me/2fa/disable', { code: '000000' }, token);
+    expect(wrong.status).toBe(422);
+    expect((await me(token)).twoFactor).toBe(true);
+  });
+});

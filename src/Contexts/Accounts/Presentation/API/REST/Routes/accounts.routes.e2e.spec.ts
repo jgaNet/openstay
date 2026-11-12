@@ -96,6 +96,7 @@ describe('POST /v1/accounts/login and GET /v1/accounts/me', () => {
       email: 'alice@example.com',
       roles: ['traveller'],
       emailVerified: false,
+      twoFactor: false,
     });
   });
 

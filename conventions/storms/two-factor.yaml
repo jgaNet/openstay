@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: two-factor
 intent: An account turns on a second proof at sign-in, time-based codes each used once, with recovery codes.
-done: false
+done: true
 hotSpots:
 - question: A code used once?
   decision: Accounts keeps the last step used on the Account; its version check gives one token for the same code sent twice

@@ -83,3 +83,4 @@ it from this table and from wherever the rule is stated.
 | [75](0075-a-claim-decided-for-the-traveller-with-an-amount-is-refunded-by-payments.md) | A claim decided for the traveller with an amount is refunded by Payments, never more than is still refundable |
 | [76](0076-a-proof-of-a-direct-transfer-holds-the-lapse-while-the-host-side-checks-it.md) | A proof of a direct transfer holds the lapse while the host side checks it, and never verifies a payment |
 | [78](0078-an-email-is-verified-with-a-code-the-account-keeps-and-counts-its-wrong-tries.md) | An email is verified with a code the account keeps, and its wrong codes are counted |
+| [79](0079-two-factor-sign-in-keeps-the-last-step-used-and-signs-in-as-a-command.md) | Two-factor sign-in keeps the last step used on the account, and signing in is a command that answers the account |

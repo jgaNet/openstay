@@ -1,7 +1,15 @@
 import { FastifyReply, FastifyRequest } from 'fastify';
 
-import { Module } from '@Architecture/Application';
+import { awaitOperation, Module, OperationStatus } from '@Architecture/Application';
+import { Exception } from '@Architecture/Domain';
 
+import { SignInCommandEvent } from '@Contexts/Accounts/Application/Commands/SignIn/SignInCommandEvent';
+import { SignInRefused } from '@Contexts/Accounts/Application/Commands/SignIn/SignInCommandHandler';
+import { StartTwoFactorCommandEvent } from '@Contexts/Accounts/Application/Commands/StartTwoFactor/StartTwoFactorCommandEvent';
+import { ConfirmTwoFactorCommandEvent } from '@Contexts/Accounts/Application/Commands/ConfirmTwoFactor/ConfirmTwoFactorCommandEvent';
+import { DisableTwoFactorCommandEvent } from '@Contexts/Accounts/Application/Commands/DisableTwoFactor/DisableTwoFactorCommandEvent';
+import { ITokens } from '@Contexts/Accounts/Application/Ports/ITokens';
+import { TwoFactorRequired } from '@Contexts/Accounts/Domain/Account/TwoFactorExceptions';
 import { SignUpCommandEvent } from '@Contexts/Accounts/Application/Commands/SignUp/SignUpCommandEvent';
 import { CloseAccountCommandEvent } from '@Contexts/Accounts/Application/Commands/CloseAccount/CloseAccountCommandEvent';
 import { SuspendAccountCommandEvent } from '@Contexts/Accounts/Application/Commands/SuspendAccount/SuspendAccountCommandEvent';
@@ -12,13 +20,20 @@ import { ReinstateAccountCommandEvent } from '@Contexts/Accounts/Application/Com
 import { GetAccountQueryHandler } from '@Contexts/Accounts/Application/Queries/GetAccount/GetAccountQueryHandler';
 import { ExportMyDataQueryHandler } from '@Contexts/Accounts/Application/Queries/ExportMyData/ExportMyDataQueryHandler';
 import { GetMyAccountQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyAccount/GetMyAccountQueryHandler';
-import { SignInQueryHandler } from '@Contexts/Accounts/Application/Queries/SignIn/SignInQueryHandler';
+
+/** What signing in answers: the account the token is issued to, and the session epoch it is issued at (ADR 68). */
+interface SignedInAccount {
+  accountId: string;
+  sessionEpoch: number;
+}
 
 export class FastifyAccountController {
   #module: Module;
+  #tokens: ITokens;
 
-  constructor({ module }: { module: Module }) {
+  constructor({ module, tokens }: { module: Module; tokens: ITokens }) {
     this.#module = module;
+    this.#tokens = tokens;
   }
 
   /** Accepted at once; the new account's id is the operation's result. */
@@ -29,11 +44,51 @@ export class FastifyAccountController {
     return reply.acceptCommand(SignUpCommandEvent.set(req.body));
   }
 
-  async signIn(req: FastifyRequest<{ Body: { email: string; password: string } }>, reply: FastifyReply) {
-    const result = await this.#module.getQuery(SignInQueryHandler).handle(req.body, req.executionContext);
+  /**
+   * Signing in is a command anyone may send (request 77), answered here at once. The operation keeps the account and its session epoch,
+   * never the token: the token is issued here. A wrong password is `401 { error, message }`; a missing or wrong second proof is
+   * `401 { twoFactorRequired: true }`, and no token either way. Past the deadline the answer is the operation, as a command's is.
+   */
+  async signIn(
+    req: FastifyRequest<{ Body: { email: string; password: string; code?: string; recoveryCode?: string } }>,
+    reply: FastifyReply,
+  ) {
+    const { email, password, code, recoveryCode } = req.body;
+    const operation = await awaitOperation(
+      req.executionContext.eventBus.publish(
+        SignInCommandEvent.set({ email, password, code, recoveryCode }),
+        req.executionContext,
+      ),
+    );
 
-    if (result.isFailure()) return reply.code(401).send({ message: result.error.message });
-    return result.data;
+    if (operation.status === OperationStatus.SUCCESS && operation.result?.isSuccess()) {
+      const signedIn = operation.result.data as SignedInAccount;
+      return { token: await this.#tokens.issue(signedIn.accountId, signedIn.sessionEpoch) };
+    }
+    if (operation.status === OperationStatus.ERROR && operation.result?.isFailure()) {
+      const error = operation.result.error;
+      if (error instanceof TwoFactorRequired) return reply.code(401).send({ twoFactorRequired: true });
+      if (error instanceof SignInRefused) return reply.code(401).send({ error: error.type, message: error.message });
+      if (!Exception.isException(error)) return reply.code(500).send({ message: 'The command failed' });
+      return reply.code(422).send({ error: error.type, message: error.message });
+    }
+    return reply.code(202).send({ operationId: operation.id });
+  }
+
+  /** Answered at once: the signed-in account's new secret, `{ secret }`; the account is not protected until it confirms it (request 77). */
+  async startTwoFactor(_: FastifyRequest, reply: FastifyReply) {
+    return reply.awaitCommand(StartTwoFactorCommandEvent.set({}));
+  }
+
+  /** Answered at once with the ten recovery codes, `{ recoveryCodes }`: the code confirms the pending secret (request 77). */
+  async confirmTwoFactor(req: FastifyRequest<{ Body: { code: string } }>, reply: FastifyReply) {
+    return reply.awaitCommand(ConfirmTwoFactorCommandEvent.set({ code: req.body.code }));
+  }
+
+  /** Answered at once: two-factor sign-in is off, with a code or an unused recovery code (request 77). */
+  async disableTwoFactor(req: FastifyRequest<{ Body: { code?: string; recoveryCode?: string } }>, reply: FastifyReply) {
+    const { code, recoveryCode } = req.body;
+    return reply.awaitCommand(DisableTwoFactorCommandEvent.set({ code, recoveryCode }));
   }
 
   async getMyAccount(req: FastifyRequest, reply: FastifyReply) {

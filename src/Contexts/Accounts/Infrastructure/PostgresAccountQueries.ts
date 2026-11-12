@@ -10,12 +10,21 @@ import {
 import { Administrators } from '@Contexts/Accounts/Domain/Account/Administrators';
 import { AccountRole } from '@Contexts/Accounts/Domain/Account/AccountRoles';
 
-function toView(row: { id: string; email: string; roles: string; email_verified: number }): AccountView {
+type ViewRow = {
+  id: string;
+  email: string;
+  roles: string;
+  email_verified: number;
+  two_factor_secret: string | null;
+};
+
+function toView(row: ViewRow): AccountView {
   return {
     id: row.id,
     email: row.email,
     roles: JSON.parse(row.roles),
     emailVerified: row.email_verified === 1,
+    twoFactor: row.two_factor_secret !== null,
   };
 }
 
@@ -27,16 +36,16 @@ export class PostgresAccountQueries implements IAccountQueries {
   ) {}
 
   async findView(id: string): Promise<AccountView | null> {
-    const row = await this.database.get<{ id: string; email: string; roles: string; email_verified: number }>(
-      'SELECT id, email, roles, email_verified FROM accounts WHERE id = ? AND email IS NOT NULL',
+    const row = await this.database.get<ViewRow>(
+      'SELECT id, email, roles, email_verified, two_factor_secret FROM accounts WHERE id = ? AND email IS NOT NULL',
       id,
     );
     return row ? toView(row) : null;
   }
 
   async findViewByEmail(email: Email): Promise<AccountView | null> {
-    const row = await this.database.get<{ id: string; email: string; roles: string; email_verified: number }>(
-      'SELECT id, email, roles, email_verified FROM accounts WHERE email = ?',
+    const row = await this.database.get<ViewRow>(
+      'SELECT id, email, roles, email_verified, two_factor_secret FROM accounts WHERE email = ?',
       email.value,
     );
     return row ? toView(row) : null;

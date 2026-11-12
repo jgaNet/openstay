@@ -12,18 +12,83 @@ export const SignUpBodySchema = {
   },
 } as const;
 
+/** Signing in: the email and the password, and with two-factor sign-in on, a code or a recovery code. Which one is valid is the domain's. */
 export const SignInBodySchema = {
   type: 'object',
   required: ['email', 'password'],
   properties: {
     email: { type: 'string' },
     password: { type: 'string' },
+    code: { type: 'string' },
+    recoveryCode: { type: 'string' },
   },
 } as const;
 
 const RefusedSchema = {
   type: 'object',
   properties: { message: { type: 'string' } },
+} as const;
+
+/** A refused sign-in is named by its rule; a missing second proof answers `twoFactorRequired` (request 77). */
+const SignInRefusedSchema = {
+  type: 'object',
+  properties: {
+    error: { type: 'string' },
+    message: { type: 'string' },
+    twoFactorRequired: { type: 'boolean' },
+  },
+} as const;
+
+/** The two-factor bodies: a code for confirming, and a code or a recovery code for turning it off. Which values are valid is the domain's. */
+export const ConfirmTwoFactorBodySchema = {
+  type: 'object',
+  required: ['code'],
+  properties: { code: { type: 'string' } },
+} as const;
+
+export const DisableTwoFactorBodySchema = {
+  type: 'object',
+  properties: { code: { type: 'string' }, recoveryCode: { type: 'string' } },
+} as const;
+
+/** Asking for a secret: answered at once as `{ secret }`, or followed at the operation when the deadline passes (request 77). */
+export const StartTwoFactorResSchema = {
+  200: {
+    type: 'object',
+    required: ['secret'],
+    properties: { secret: { type: 'string' } },
+  },
+  202: {
+    description: 'Accepted: the outcome is followed at GET /v1/operations/{operationId}',
+    type: 'object',
+    required: ['operationId'],
+    properties: { operationId: { type: 'string' } },
+  },
+} as const;
+
+/** Confirming: answered at once as the ten recovery codes, `{ recoveryCodes }` (request 77). */
+export const ConfirmTwoFactorResSchema = {
+  200: {
+    type: 'object',
+    required: ['recoveryCodes'],
+    properties: { recoveryCodes: { type: 'array', items: { type: 'string' } } },
+  },
+  202: {
+    description: 'Accepted: the outcome is followed at GET /v1/operations/{operationId}',
+    type: 'object',
+    required: ['operationId'],
+    properties: { operationId: { type: 'string' } },
+  },
+} as const;
+
+/** Turning it off: answered at once with no body (request 77). */
+export const DisableTwoFactorResSchema = {
+  202: {
+    description: 'Accepted: the outcome is followed at GET /v1/operations/{operationId}',
+    type: 'object',
+    required: ['operationId'],
+    properties: { operationId: { type: 'string' } },
+  },
 } as const;
 
 /** A closing is accepted at once; its outcome is followed at the operation (request 50). */
@@ -74,18 +139,19 @@ export const SignInResSchema = {
     required: ['token'],
     properties: { token: { type: 'string' } },
   },
-  401: RefusedSchema,
+  401: SignInRefusedSchema,
 } as const;
 
 export const GetMyAccountResSchema = {
   200: {
     type: 'object',
-    required: ['id', 'email', 'roles', 'emailVerified'],
+    required: ['id', 'email', 'roles', 'emailVerified', 'twoFactor'],
     properties: {
       id: { type: 'string' },
       email: { type: 'string' },
       roles: { type: 'array', items: { type: 'string', enum: ['traveller', 'host'] } },
       emailVerified: { type: 'boolean' },
+      twoFactor: { type: 'boolean' },
     },
   },
   401: RefusedSchema,

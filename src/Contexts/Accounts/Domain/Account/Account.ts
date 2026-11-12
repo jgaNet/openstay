@@ -30,6 +30,27 @@ import {
   NoValidEmailCode,
   WrongEmailCode,
 } from './EmailVerificationExceptions';
+import {
+  areRecoveryCodes,
+  isStoredRecoveryCodes,
+  stepOfCode,
+  TWO_FACTOR_SECRET_FORMAT,
+  TwoFactorCodeAt,
+  TwoFactorCodeUsedEvent,
+  TwoFactorDisabledEvent,
+  TwoFactorEnabledEvent,
+  TwoFactorSecretIssuedEvent,
+  TwoFactorSnapshot,
+} from './TwoFactor';
+import {
+  MalformedRecoveryCodes,
+  MalformedTwoFactorSecret,
+  TwoFactorAlreadyOn,
+  TwoFactorNotOn,
+  TwoFactorNotStarted,
+  TwoFactorRequired,
+  WrongTwoFactorCode,
+} from './TwoFactorExceptions';
 
 export interface AccountSnapshot {
   id: string;
@@ -47,6 +68,10 @@ export interface AccountSnapshot {
   emailVerified: boolean;
   /** The code asked for and not yet spent, expired or replaced; null when there is none (request 76). */
   emailCode: PendingEmailCode | null;
+  /** The secret asked for and not yet confirmed, null when none is pending (request 77). */
+  twoFactorPendingSecret: string | null;
+  /** What is kept while two-factor sign-in is on, null when it is off (request 77). */
+  twoFactor: TwoFactorSnapshot | null;
   version: number;
 }
 
@@ -75,6 +100,8 @@ export class Account extends AggregateRoot {
   #sessionEpoch: number;
   #emailVerified: boolean;
   #emailCode: PendingEmailCode | null;
+  #pendingTwoFactorSecret: string | null;
+  #twoFactor: TwoFactorSnapshot | null;
 
   private constructor(
     id: Id,
@@ -85,6 +112,8 @@ export class Account extends AggregateRoot {
     sessionEpoch: number,
     emailVerified: boolean,
     emailCode: PendingEmailCode | null,
+    pendingTwoFactorSecret: string | null,
+    twoFactor: TwoFactorSnapshot | null,
     version: number,
   ) {
     super(id, version);
@@ -95,6 +124,8 @@ export class Account extends AggregateRoot {
     this.#sessionEpoch = sessionEpoch;
     this.#emailVerified = emailVerified;
     this.#emailCode = emailCode;
+    this.#pendingTwoFactorSecret = pendingTwoFactorSecret;
+    this.#twoFactor = twoFactor;
   }
 
   static register({
@@ -106,7 +137,7 @@ export class Account extends AggregateRoot {
     passwordHash: string;
     roles: AccountRoles;
   }): Account {
-    const account = new Account(Id.generate(), email, passwordHash, roles, false, 0, false, null, 0);
+    const account = new Account(Id.generate(), email, passwordHash, roles, false, 0, false, null, null, null, 0);
     account.record(
       AccountRegisteredEvent.set({ accountId: account._id.value, email: email.value, roles: roles.value }),
     );
@@ -136,6 +167,18 @@ export class Account extends AggregateRoot {
     if (snapshot.emailCode !== null && !isStoredCode(snapshot.emailCode)) {
       throw new Error(`Account ${snapshot.id} holds an invalid email code`);
     }
+    if (email === null && (snapshot.twoFactor !== null || snapshot.twoFactorPendingSecret !== null)) {
+      throw new Error(`Account ${snapshot.id} is closed and keeps two-factor sign-in`);
+    }
+    if (snapshot.twoFactor !== null && snapshot.twoFactorPendingSecret !== null) {
+      throw new Error(`Account ${snapshot.id} is on for two-factor sign-in and holds a pending secret`);
+    }
+    if (snapshot.twoFactorPendingSecret !== null && !TWO_FACTOR_SECRET_FORMAT.test(snapshot.twoFactorPendingSecret)) {
+      throw new Error(`Account ${snapshot.id} holds an invalid two-factor secret`);
+    }
+    if (snapshot.twoFactor !== null && !isStoredTwoFactor(snapshot.twoFactor)) {
+      throw new Error(`Account ${snapshot.id} holds an invalid two-factor sign-in`);
+    }
 
     return new Account(
       new Id(snapshot.id),
@@ -146,6 +189,8 @@ export class Account extends AggregateRoot {
       snapshot.sessionEpoch,
       snapshot.emailVerified,
       snapshot.emailCode,
+      snapshot.twoFactorPendingSecret,
+      snapshot.twoFactor,
       snapshot.version,
     );
   }
@@ -162,6 +207,8 @@ export class Account extends AggregateRoot {
     this.#passwordHash = null;
     this.#emailVerified = false;
     this.#emailCode = null;
+    this.#pendingTwoFactorSecret = null;
+    this.#twoFactor = null;
     this.record(AccountClosedEvent.set({ accountId: this._id.value }));
     return Result.ok();
   }
@@ -268,9 +315,143 @@ export class Account extends AggregateRoot {
     return Result.ok();
   }
 
+  /**
+   * The account asks for a secret to turn two-factor sign-in on (request 77). The port proposed `secret`; the aggregate checks its
+   * shape and keeps it as the pending one, which a new request replaces. Refused when the account is closed, two-factor sign-in is
+   * on already, or the secret is not 32 base32 characters. Nothing is on until the secret is confirmed.
+   */
+  startTwoFactor({ secret, at }: { secret: string; at: Date }): IResult<string> {
+    if (this.#email === null) return Result.fail(new AccountIsClosed());
+    if (this.#twoFactor !== null) return Result.fail(new TwoFactorAlreadyOn());
+    if (!TWO_FACTOR_SECRET_FORMAT.test(secret)) return Result.fail(new MalformedTwoFactorSecret());
+
+    this.#pendingTwoFactorSecret = secret;
+    this.record(TwoFactorSecretIssuedEvent.set({ accountId: this._id.value, at: at.toISOString() }));
+    return Result.ok(secret);
+  }
+
+  /**
+   * The account confirms the pending secret with a code made from it (request 77): the code of the step at `at`, or of a step around
+   * it. Two-factor sign-in is then on, the code's step is the last one used, and the account answers the ten recovery codes the
+   * port proposed. Refused when the account is closed, is on already, asked for no secret, or the code is wrong.
+   */
+  confirmTwoFactor({
+    code,
+    at,
+    currentStep,
+    recoveryCodes,
+    codeAt,
+  }: {
+    code: string;
+    /** When it happens, on OpenStay's clock: what is recorded. */
+    at: Date;
+    /** The step the machine's clock is at: the codes around it are the ones accepted. */
+    currentStep: number;
+    recoveryCodes: string[];
+    codeAt: TwoFactorCodeAt;
+  }): IResult<string[]> {
+    if (this.#email === null) return Result.fail(new AccountIsClosed());
+    if (this.#twoFactor !== null) return Result.fail(new TwoFactorAlreadyOn());
+    const secret = this.#pendingTwoFactorSecret;
+    if (secret === null) return Result.fail(new TwoFactorNotStarted());
+
+    const step = stepOfCode({ code, secret, currentStep, lastStep: null, codeAt });
+    if (step === null) return Result.fail(new WrongTwoFactorCode());
+    if (!areRecoveryCodes(recoveryCodes)) return Result.fail(new MalformedRecoveryCodes());
+
+    this.#pendingTwoFactorSecret = null;
+    this.#twoFactor = { secret, lastStep: step, recoveryCodes: [...recoveryCodes] };
+    const accountId = this._id.value;
+    const when = at.toISOString();
+    this.record(TwoFactorCodeUsedEvent.set({ accountId, purpose: 'confirm', at: when }));
+    this.record(TwoFactorEnabledEvent.set({ accountId, at: when }));
+    return Result.ok([...recoveryCodes]);
+  }
+
+  /**
+   * The account turns two-factor sign-in off (request 77) with a code of a step later than the last one used, or with an unused
+   * recovery code. Its recovery codes go with it: turning it on again gives new ones. Refused when the account is closed, two-factor
+   * sign-in is not on, or neither proof is valid.
+   */
+  disableTwoFactor({
+    code,
+    recoveryCode,
+    at,
+    currentStep,
+    codeAt,
+  }: {
+    code?: string;
+    recoveryCode?: string;
+    at: Date;
+    currentStep: number;
+    codeAt: TwoFactorCodeAt;
+  }): IResult<undefined> {
+    if (this.#email === null) return Result.fail(new AccountIsClosed());
+    const twoFactor = this.#twoFactor;
+    if (twoFactor === null) return Result.fail(new TwoFactorNotOn());
+
+    const step =
+      code === undefined
+        ? null
+        : stepOfCode({ code, secret: twoFactor.secret, currentStep, lastStep: twoFactor.lastStep, codeAt });
+    const recovered = recoveryCode !== undefined && twoFactor.recoveryCodes.includes(recoveryCode);
+    if (step === null && !recovered) return Result.fail(new WrongTwoFactorCode());
+
+    this.#twoFactor = null;
+    const accountId = this._id.value;
+    const when = at.toISOString();
+    if (step !== null) this.record(TwoFactorCodeUsedEvent.set({ accountId, purpose: 'disable', at: when }));
+    this.record(TwoFactorDisabledEvent.set({ accountId, at: when }));
+    return Result.ok();
+  }
+
+  /**
+   * The second proof of a sign-in (request 77). With two-factor sign-in on, the account gives a code of a step later than the last
+   * one used, which becomes the last one, or an unused recovery code, which is spent. Neither is refused as `TwoFactorRequired`. With
+   * it off there is nothing to prove, and the answer is a success that changes nothing.
+   */
+  proveTwoFactor({
+    code,
+    recoveryCode,
+    at,
+    currentStep,
+    codeAt,
+  }: {
+    code?: string;
+    recoveryCode?: string;
+    at: Date;
+    currentStep: number;
+    codeAt: TwoFactorCodeAt;
+  }): IResult<undefined> {
+    const twoFactor = this.#twoFactor;
+    if (twoFactor === null) return Result.ok();
+
+    const step =
+      code === undefined
+        ? null
+        : stepOfCode({ code, secret: twoFactor.secret, currentStep, lastStep: twoFactor.lastStep, codeAt });
+    if (step !== null) {
+      this.#twoFactor = { ...twoFactor, lastStep: step };
+      this.record(TwoFactorCodeUsedEvent.set({ accountId: this._id.value, purpose: 'sign-in', at: at.toISOString() }));
+      return Result.ok();
+    }
+
+    const index = recoveryCode === undefined ? -1 : twoFactor.recoveryCodes.indexOf(recoveryCode);
+    if (index >= 0) {
+      this.#twoFactor = { ...twoFactor, recoveryCodes: twoFactor.recoveryCodes.filter((_, i) => i !== index) };
+      return Result.ok();
+    }
+    return Result.fail(new TwoFactorRequired());
+  }
+
   /** Whether the account closed itself: it has no email and no password, and signs in no more. */
   get isClosed(): boolean {
     return this.#email === null;
+  }
+
+  /** Whether two-factor sign-in is on: false until a secret is confirmed, and false again once it is turned off (request 77). */
+  get twoFactorEnabled(): boolean {
+    return this.#twoFactor !== null;
   }
 
   get isSuspended(): boolean {
@@ -308,9 +489,21 @@ export class Account extends AggregateRoot {
       sessionEpoch: this.#sessionEpoch,
       emailVerified: this.#emailVerified,
       emailCode: this.#emailCode,
+      twoFactorPendingSecret: this.#pendingTwoFactorSecret,
+      twoFactor:
+        this.#twoFactor === null ? null : { ...this.#twoFactor, recoveryCodes: [...this.#twoFactor.recoveryCodes] },
       version: this.version,
     };
   }
+}
+
+/** Two-factor sign-in as kept: a secret of the right shape, a last step that is a whole number, and recovery codes not yet spent. */
+function isStoredTwoFactor(twoFactor: TwoFactorSnapshot): boolean {
+  return (
+    TWO_FACTOR_SECRET_FORMAT.test(twoFactor.secret) &&
+    (twoFactor.lastStep === null || (Number.isInteger(twoFactor.lastStep) && twoFactor.lastStep >= 0)) &&
+    isStoredRecoveryCodes(twoFactor.recoveryCodes)
+  );
 }
 
 /** A stored code is what the aggregate keeps: six digits, a time it stops at, and fewer wrong codes than the limit. */

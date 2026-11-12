@@ -2,6 +2,7 @@ import { FastifyInstance } from 'fastify';
 
 import { Module } from '@Architecture/Application';
 
+import { ITokens } from '@Contexts/Accounts/Application/Ports/ITokens';
 import { FastifyAccountController } from '@Contexts/Accounts/Presentation/API/REST/Controllers/FastifyAccountController';
 import {
   AdminAccountParamsSchema,
@@ -11,6 +12,11 @@ import {
   SuspendAccountBodySchema,
 } from '@Contexts/Accounts/Presentation/API/REST/Routes/admin-accounts.routes.schema';
 import {
+  ConfirmTwoFactorBodySchema,
+  ConfirmTwoFactorResSchema,
+  DisableTwoFactorBodySchema,
+  DisableTwoFactorResSchema,
+  StartTwoFactorResSchema,
   ChangeEmailBodySchema,
   CloseAccountResSchema,
   EmailCommandResSchema,
@@ -26,10 +32,10 @@ import {
 /** Mounted from the root, with full paths, as Listings' and Booking's are (ADR 16, ADR 26). */
 export const accountRoutes = function (
   fastify: FastifyInstance,
-  { accountsModule }: { accountsModule: Module },
+  { accountsModule, tokens }: { accountsModule: Module; tokens: ITokens },
   done: () => void,
 ) {
-  const controller = new FastifyAccountController({ module: accountsModule });
+  const controller = new FastifyAccountController({ module: accountsModule, tokens });
 
   fastify.post(
     '/accounts',
@@ -71,6 +77,24 @@ export const accountRoutes = function (
     '/accounts/me/email/verify',
     { schema: { tags: ['accounts'], body: VerifyEmailBodySchema, response: EmailCommandResSchema } },
     controller.verifyEmail.bind(controller),
+  );
+
+  fastify.post(
+    '/accounts/me/2fa',
+    { schema: { tags: ['accounts'], response: StartTwoFactorResSchema } },
+    controller.startTwoFactor.bind(controller),
+  );
+
+  fastify.post(
+    '/accounts/me/2fa/confirm',
+    { schema: { tags: ['accounts'], body: ConfirmTwoFactorBodySchema, response: ConfirmTwoFactorResSchema } },
+    controller.confirmTwoFactor.bind(controller),
+  );
+
+  fastify.post(
+    '/accounts/me/2fa/disable',
+    { schema: { tags: ['accounts'], body: DisableTwoFactorBodySchema, response: DisableTwoFactorResSchema } },
+    controller.disableTwoFactor.bind(controller),
   );
 
   fastify.put(
