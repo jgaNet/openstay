@@ -56,6 +56,8 @@ export interface SearchQuery {
   amenities?: unknown;
   pets?: unknown;
   sort?: unknown;
+  /** The currency the listings' indicative prices are shown in (request 88); read by the route, which never filters by it. */
+  display?: unknown;
 }
 
 const WHOLE = /^\d+$/;

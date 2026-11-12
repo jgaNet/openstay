@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { Accounts } from '../accounts/accounts';
 import { requireAccount } from '../accounts/routes';
 import { answerErrors } from '../errors';
+import { displayOfQuery, indicativeOf, Rates } from '../rates/rates';
 import { QuoteInput, Quotes } from './quotes';
 
 const quoteSchema = {
@@ -17,7 +18,10 @@ const quoteSchema = {
 } as const;
 
 /** The quote routes. Anyone signed in may ask for a quote; only the one who asked may read it. */
-export async function quoteRoutes(app: FastifyInstance, { accounts, quotes }: { accounts: Accounts; quotes: Quotes }) {
+export async function quoteRoutes(
+  app: FastifyInstance,
+  { accounts, quotes, rates }: { accounts: Accounts; quotes: Quotes; rates: Rates },
+) {
   app.setErrorHandler(answerErrors);
 
   const signedIn = requireAccount(accounts);
@@ -36,7 +40,22 @@ export async function quoteRoutes(app: FastifyInstance, { accounts, quotes }: { 
     return reply.code(200).send(await quotes.mine(request.account!.id));
   });
 
-  app.get<{ Params: { id: string } }>('/quotes/:id', { preValidation: signedIn }, async (request, reply) => {
-    return reply.code(200).send(await quotes.get(request.params.id, request.account!.id));
-  });
+  // `display` (request 88) adds the quote's indicative total in that currency; the quote's own terms and total are as they were.
+  app.get<{ Params: { id: string }; Querystring: { display?: unknown } }>(
+    '/quotes/:id',
+    { preValidation: signedIn },
+    async (request, reply) => {
+      const display = displayOfQuery(request.query.display);
+      const quote = await quotes.get(request.params.id, request.account!.id);
+      const indicative = indicativeOf(quote.currency, quote.total, display, await rates.current());
+      return reply.code(200).send(
+        indicative === undefined
+          ? quote
+          : {
+              ...quote,
+              indicative: { currency: indicative.currency, total: indicative.amount, rate: indicative.rate },
+            },
+      );
+    },
+  );
 }

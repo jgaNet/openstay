@@ -10,6 +10,9 @@ export type Currency = (typeof CURRENCIES)[number];
 /** The currency a listing is in until its host sets another, and the currency of every listing made before currencies were kept. */
 export const DEFAULT_CURRENCY: Currency = 'EUR';
 
+/** The minor unit of each currency: how many digits its amounts have after the point. JPY has none. */
+export const MINOR_UNITS: Record<Currency, number> = { CHF: 2, EUR: 2, GBP: 2, JPY: 0 };
+
 /**
  * Checks a currency code: one of `CURRENCIES`, exactly as written, in capitals. Anything else, a lower-case code included, is
  * refused with a 422.

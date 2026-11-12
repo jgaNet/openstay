@@ -17,6 +17,7 @@ import { NightPriceInput } from './night-prices';
 import { parseSearch, SearchQuery } from './search';
 import { inRatingOrder, Ratings } from '../reviews/ratings';
 import { HostTraders } from '../hosts/trader';
+import { displayOfQuery, indicativeOf, Rates } from '../rates/rates';
 
 const rangeSchema = {
   type: 'object',
@@ -190,7 +191,15 @@ export async function listingRoutes(
     ratings,
     reports,
     traders,
-  }: { accounts: Accounts; listings: Listings; ratings: Ratings; reports: ListingReports; traders: HostTraders },
+    rates,
+  }: {
+    accounts: Accounts;
+    listings: Listings;
+    ratings: Ratings;
+    reports: ListingReports;
+    traders: HostTraders;
+    rates: Rates;
+  },
 ) {
   app.setErrorHandler(answerErrors);
 
@@ -221,13 +230,25 @@ export async function listingRoutes(
   // `X-Order` states which one the answer is in.
   app.get<{ Querystring: SearchQuery }>('/listings', async (request, reply) => {
     const search = parseSearch(request.query);
+    // `display` (request 88) adds each listing's indicative price in that currency; it never changes which listings are found.
+    const display = displayOfQuery(request.query.display);
     // Each listing is answered in the best language of the `Accept-Language` header (request 85); the order is not changed by it.
     const found = await listings.inLanguage(await listings.search(search), request.headers['accept-language']);
     const ratingOf = await ratings.ofListings(found.map(listing => listing.id));
     const rated = found.map(listing => ({ ...listing, rating: ratingOf.get(listing.id) ?? null }));
     // Listings come by currency, in the alphabetical order of its code, then in the search's own order (request 87); the sort is stable.
     const ordered = search.sort === 'rating' ? inRatingOrder(rated) : rated;
-    const answer = [...ordered].sort((a, b) => (a.currency < b.currency ? -1 : a.currency > b.currency ? 1 : 0));
+    const sorted = [...ordered].sort((a, b) => (a.currency < b.currency ? -1 : a.currency > b.currency ? 1 : 0));
+    const table = await rates.current();
+    const answer = sorted.map(listing => {
+      const indicative = indicativeOf(listing.currency, listing.nightlyPrice, display, table);
+      return indicative === undefined
+        ? listing
+        : {
+            ...listing,
+            indicative: { currency: indicative.currency, nightlyPrice: indicative.amount, rate: indicative.rate },
+          };
+    });
     return reply.code(200).header('X-Order', search.sort).send(answer);
   });
 
