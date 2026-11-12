@@ -85,6 +85,18 @@ import { PostgresPayments } from '@Contexts/Payments/Infrastructure/PostgresPaym
 import { GetMyReceiptsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyReceipts/GetMyReceiptsQueryHandler';
 import { PostgresReceipts } from '@Contexts/Payments/Infrastructure/PostgresReceipts';
 import { PostgresReceiptNumbers } from '@Contexts/Payments/Infrastructure/PostgresReceiptNumbers';
+import { ApplyProviderDonationEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderDonationEvent/ApplyProviderDonationEventCommandEvent';
+import { ApplyProviderDonationEventCommandHandler } from '@Contexts/Payments/Application/Commands/ApplyProviderDonationEvent/ApplyProviderDonationEventCommandHandler';
+import { DonationPaymentSucceededHandler } from '@Contexts/Payments/Application/Events/DonationPaymentSucceededHandler';
+import { DonationPaymentFailedHandler } from '@Contexts/Payments/Application/Events/DonationPaymentFailedHandler';
+import { DonationPledgedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/DonationPledgedIntegrationEventHandler';
+import { DonationPledgedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/DonationIntegrationEvents';
+import {
+  DonationPaymentFailedEvent,
+  DonationPaymentSucceededEvent,
+} from '@Contexts/Payments/Domain/DonationPayment/DonationPaymentEvents';
+import { PostgresDonationPayments } from '@Contexts/Payments/Infrastructure/PostgresDonationPayments';
+import { PostgresDonationLedger } from '@Contexts/Payments/Infrastructure/PostgresDonationLedger';
 import { PostgresReceiptQueries } from '@Contexts/Payments/Infrastructure/PostgresReceiptQueries';
 import {
   BookingAcceptedIntegrationEvent,
@@ -128,6 +140,8 @@ export function paymentsWiring(
   const taxLedger: ITouristTaxLedger = new PostgresTouristTaxLedger(database);
   const receipts = new PostgresReceipts(database);
   const receiptNumbers = new PostgresReceiptNumbers(database);
+  const donations = new PostgresDonationPayments(database);
+  const donationLedger = new PostgresDonationLedger(database);
 
   const proofFiles = new PostgresTransferProofFiles(database);
   const paymentQueries = new PostgresPaymentQueries(database, clock, transferConfirmDays);
@@ -172,6 +186,10 @@ export function paymentsWiring(
         ],
       },
       {
+        event: ApplyProviderDonationEventCommandEvent,
+        handlers: [new ApplyProviderDonationEventCommandHandler(donations, donationLedger)],
+      },
+      {
         event: PayBookingCommandEvent,
         handlers: [new PayBookingCommandHandler(payments, provider)],
       },
@@ -214,6 +232,14 @@ export function paymentsWiring(
         handlers: [new PaymentDeclaredHandler()],
       },
       {
+        event: DonationPaymentSucceededEvent,
+        handlers: [new DonationPaymentSucceededHandler()],
+      },
+      {
+        event: DonationPaymentFailedEvent,
+        handlers: [new DonationPaymentFailedHandler()],
+      },
+      {
         event: TransferProofSentEvent,
         handlers: [new TransferProofSentHandler()],
       },
@@ -242,6 +268,10 @@ export function paymentsWiring(
       {
         event: BookingCancelledIntegrationEvent,
         handlers: [new BookingCancelledIntegrationEventHandler(payments)],
+      },
+      {
+        event: DonationPledgedIntegrationEvent,
+        handlers: [new DonationPledgedIntegrationEventHandler(donations, provider)],
       },
       {
         event: ClaimRefundDecidedIntegrationEvent,
