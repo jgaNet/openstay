@@ -30,4 +30,9 @@ export interface IBookingQueries {
    * Messaging asks it before it shows contact details in a conversation.
    */
   hasPaidStay(travellerId: string, listingId: string): Promise<boolean>;
+  /**
+   * How many bookings were confirmed from `from` up to `to`, written as the history's times are (feature 82): a booking made confirmed at
+   * once, or a request its host accepted, counted once whatever happened to it since. Transparency asks it for a month.
+   */
+  countConfirmedBetween(from: string, to: string): Promise<number>;
 }

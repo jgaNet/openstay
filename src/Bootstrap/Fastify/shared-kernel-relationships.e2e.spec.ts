@@ -685,3 +685,30 @@ describe('Support → Backoffice', () => {
     });
   });
 });
+
+describe('Sustainability → Backoffice', () => {
+  useApplication(() => ({ adminEmails: ADMIN }));
+
+  it('writes the entries of running costs entered, found by the month they were entered for, with the administrator who entered them', async () => {
+    const admin = await account(ADMIN, ['traveller']);
+
+    await decided('PUT', '/admin/running-costs/2026-10', { amount: 50000 }, admin.token);
+    const again = await decided('PUT', '/admin/running-costs/2026-10', { amount: 12000 }, admin.token);
+    expect(await again.json()).toEqual({ month: '2026-10', amount: 12000 });
+
+    // Each entry is written within a few seconds of its answer, the second one after the first.
+    await eventually(
+      async () =>
+        (await entriesOf('2026-10', admin.token, 'running-costs-set')).filter(
+          each => each.action === 'running-costs-set',
+        ).length === 2,
+      'The two entries of the month were never written',
+    );
+    const entries = await entriesOf('2026-10', admin.token, 'running-costs-set');
+    expect(entries.find(each => each.action === 'running-costs-set')).toMatchObject({
+      adminId: admin.id,
+      subjectId: '2026-10',
+      note: null,
+    });
+  });
+});

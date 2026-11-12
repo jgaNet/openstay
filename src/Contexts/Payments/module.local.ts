@@ -97,6 +97,8 @@ import {
 } from '@Contexts/Payments/Domain/DonationPayment/DonationPaymentEvents';
 import { PostgresDonationPayments } from '@Contexts/Payments/Infrastructure/PostgresDonationPayments';
 import { PostgresDonationLedger } from '@Contexts/Payments/Infrastructure/PostgresDonationLedger';
+import { PostgresProviderFees } from '@Contexts/Payments/Infrastructure/PostgresProviderFees';
+import { IProviderFeeQueries } from '@Contexts/Payments/Domain/ProviderFee/Ports/IProviderFeeQueries';
 import { PostgresReceiptQueries } from '@Contexts/Payments/Infrastructure/PostgresReceiptQueries';
 import {
   BookingAcceptedIntegrationEvent,
@@ -129,7 +131,7 @@ export function paymentsWiring(
   webhookSecret: string | undefined,
   clock: Clock,
   transferConfirmDays: number,
-): { module: Module; webhookSignatures: IWebhookSignatures } {
+): { module: Module; webhookSignatures: IWebhookSignatures; providerFeeQueries: IProviderFeeQueries } {
   const accounts = new PostgresPayoutAccounts(database);
   const accountQueries = new PostgresPayoutAccountQueries(database);
   const payments = new PostgresPayments(database);
@@ -142,6 +144,8 @@ export function paymentsWiring(
   const receiptNumbers = new PostgresReceiptNumbers(database);
   const donations = new PostgresDonationPayments(database);
   const donationLedger = new PostgresDonationLedger(database);
+  // The provider's fees, kept at OpenStay's clock for the transparency figures (feature 82, ADR 83).
+  const providerFees = new PostgresProviderFees(database);
 
   const proofFiles = new PostgresTransferProofFiles(database);
   const paymentQueries = new PostgresPaymentQueries(database, clock, transferConfirmDays);
@@ -182,12 +186,14 @@ export function paymentsWiring(
             taxLedger,
             receipts,
             receiptNumbers,
+            providerFees,
+            clock,
           ),
         ],
       },
       {
         event: ApplyProviderDonationEventEventCommandEvent,
-        handlers: [new ApplyProviderDonationEventEventCommandHandler(donations, donationLedger)],
+        handlers: [new ApplyProviderDonationEventEventCommandHandler(donations, donationLedger, providerFees, clock)],
       },
       {
         event: PayBookingCommandEvent,
@@ -294,5 +300,5 @@ export function paymentsWiring(
     ],
   });
 
-  return { module, webhookSignatures: new HmacWebhookSignatures(webhookSecret) };
+  return { module, webhookSignatures: new HmacWebhookSignatures(webhookSecret), providerFeeQueries: providerFees };
 }

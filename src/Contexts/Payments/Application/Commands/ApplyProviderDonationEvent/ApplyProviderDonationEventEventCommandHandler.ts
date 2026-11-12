@@ -1,8 +1,10 @@
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
+import { Clock } from '@SharedKernel/Application/Clock';
 
 import { ApplyProviderDonationEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderDonationEvent/ApplyProviderDonationEventEventCommandEvent';
 import { IDonationLedger } from '@Contexts/Payments/Application/Ports/IDonationLedger';
+import { IProviderFeeLedger } from '@Contexts/Payments/Application/Ports/IProviderFeeLedger';
 import { donationEntries } from '@Contexts/Payments/Application/Statement/DonationEntries';
 import { providerMoment } from '@Contexts/Payments/Application/Statement/StatementEntries';
 import { IDonationPaymentRepository } from '@Contexts/Payments/Domain/DonationPayment/Ports/IDonationPaymentRepository';
@@ -20,6 +22,8 @@ export class ApplyProviderDonationEventEventCommandHandler extends CommandHandle
   constructor(
     private readonly donations: IDonationPaymentRepository,
     private readonly ledger: IDonationLedger,
+    private readonly fees: IProviderFeeLedger,
+    private readonly clock: Clock,
   ) {
     super();
   }
@@ -52,6 +56,8 @@ export class ApplyProviderDonationEventEventCommandHandler extends CommandHandle
     this.publishDomainEvents(donation, context);
 
     if (before !== 'paid' && donation.status === 'paid') {
+      // The fee counts in the month OpenStay learned of it, by its clock, as a booking's does (feature 82, ADR 83).
+      if (donation.fee > 0) await this.fees.record(`provider-fee:${id}`, donation.fee, this.clock().toISOString());
       await this.ledger.record(donationEntries(donation, providerMoment(payload.created).toISOString()));
     }
     return Result.ok();

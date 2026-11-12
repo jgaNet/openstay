@@ -27,6 +27,15 @@ export class PostgresBookingQueries implements IBookingQueries {
     return row ? toView(row, this.clock()) : null;
   }
 
+  async countConfirmedBetween(from: string, to: string): Promise<number> {
+    const row = await this.database.get<{ n: string | number }>(
+      "SELECT COUNT(DISTINCT booking_id) AS n FROM booking_history WHERE status = 'confirmed' AND at >= ? AND at < ?",
+      from,
+      to,
+    );
+    return row ? Number(row.n) : 0;
+  }
+
   /**
    * The history as stored, with one more entry when a request ran out and nobody has recorded it yet: the sweep records
    * the expiry later, but the booking reads as expired from its moment (ADR 8), so its history says so from that moment too.

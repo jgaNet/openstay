@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: transparency
 intent: An administrator enters a month's running costs; anyone reads the month's bookings, fees, donations and cost per booking.
-done: false
+done: true
 hotSpots:
 - question: Its numbers?
   decision: Sustainability asks Booking and Payments through ports it owns; Accounts says who the administrators are.

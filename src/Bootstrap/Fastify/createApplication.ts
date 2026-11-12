@@ -47,6 +47,10 @@ import { sustainabilityWiring } from '@Contexts/Sustainability/module.local';
 import { BookingTravellerBookings } from '@Contexts/Sustainability/Infrastructure/BookingTravellerBookings';
 import { PaymentsDonationPayments } from '@Contexts/Sustainability/Infrastructure/PaymentsDonationPayments';
 import { donationRoutes } from '@Contexts/Sustainability/Presentation/API/REST/Routes/donations.routes';
+import { transparencyRoutes } from '@Contexts/Sustainability/Presentation/API/REST/Routes/transparency.routes';
+import { BookingMonthlyBookings } from '@Contexts/Sustainability/Infrastructure/BookingMonthlyBookings';
+import { PaymentsProviderFees } from '@Contexts/Sustainability/Infrastructure/PaymentsProviderFees';
+import { AccountsAdministrators as SustainabilityAccountsAdministrators } from '@Contexts/Sustainability/Infrastructure/AccountsAdministrators';
 import { ListingsActors } from '@Contexts/Payments/Infrastructure/ListingsActors';
 import { AccountsHosts as PaymentsAccountsHosts } from '@Contexts/Payments/Infrastructure/AccountsHosts';
 import { PostgresPaymentQueries } from '@Contexts/Payments/Infrastructure/PostgresPaymentQueries';
@@ -299,6 +303,11 @@ export async function createApplication({
     database,
     new BookingTravellerBookings(new PostgresBookingQueries(database, clock)),
     new PaymentsDonationPayments(new PostgresDonationPaymentQueries(database, paymentProvider)),
+    // The transparency figures (feature 82, ADR 83): bookings confirmed from Booking's read model, the provider's fees from Payments' read
+    // model, and who is an administrator from Accounts' read model.
+    new BookingMonthlyBookings(new PostgresBookingQueries(database, clock)),
+    new PaymentsProviderFees(payments.providerFeeQueries),
+    new SustainabilityAccountsAdministrators(accounts.accountQueries),
     clock,
   );
   // Moderation keeps the reports for the administrators, whom Accounts decides from ADMIN_EMAILS (ADR 58).
@@ -391,6 +400,7 @@ export async function createApplication({
     .registerRoutes('/', claimRoutes, { supportModule: support })
     .registerRoutes('/', ticketRoutes, { supportModule: support })
     .registerRoutes('/', donationRoutes, { sustainabilityModule: sustainability })
+    .registerRoutes('/', transparencyRoutes, { sustainabilityModule: sustainability })
     .registerRoutes('/', noticePreferenceRoutes, { notificationsModule: notifications.module })
     .registerRoutes('/', searchRoutes, { bookingModule: booking })
     .registerRoutes('/', calendarRoutes, { bookingModule: booking })

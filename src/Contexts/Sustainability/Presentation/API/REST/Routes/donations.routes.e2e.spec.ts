@@ -331,6 +331,40 @@ describe('Booking → Sustainability', () => {
       error: 'DonationBookingNotYours',
     });
   });
+
+  it('counts a booking in the transparency figures of the month it was confirmed, which the booking answer names', async () => {
+    const thisMonth = new Date().toISOString().slice(0, 7);
+    const bookingsOf = async () =>
+      ((await (await fetch(`${api}/transparency?month=${thisMonth}`)).json()) as { bookings: number }).bookings;
+    const before = await bookingsOf();
+
+    const host = await account('booking-count-host@example.com', ['host']);
+    const traveller = await account('booking-count-traveller@example.com', ['traveller']);
+    const listingId = await commandAccepted(
+      'POST',
+      '/listings',
+      {
+        title: 'A counted place',
+        city: 'Lisbon',
+        capacity: 2,
+        nightlyPrice: 10000,
+        cleaningFee: 0,
+        cancellationPolicy: 'flexible',
+      },
+      host.token,
+    );
+    await commandAccepted('POST', `/listings/${listingId}/publish`, undefined, host.token);
+    const quoteId = await commandAccepted(
+      'POST',
+      '/quotes',
+      { listingId, checkIn: day(1), checkOut: day(3), guests: 2 },
+      traveller.token,
+    );
+    await commandAccepted('POST', '/bookings', { quoteId }, traveller.token);
+
+    // An instant booking is confirmed at once, so the month counts it once (feature 82).
+    expect(await bookingsOf()).toBe(before + 1);
+  });
 });
 
 describe('Donors (request 81)', () => {

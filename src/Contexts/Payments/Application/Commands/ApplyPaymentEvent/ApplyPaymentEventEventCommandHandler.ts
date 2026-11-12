@@ -1,8 +1,10 @@
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
+import { Clock } from '@SharedKernel/Application/Clock';
 
 import { ProviderEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderEvent/ApplyProviderEventEventCommandEvent';
 import { IProviderEvents } from '@Contexts/Payments/Application/Ports/IProviderEvents';
+import { IProviderFeeLedger } from '@Contexts/Payments/Application/Ports/IProviderFeeLedger';
 import { IReceiptNumbers } from '@Contexts/Payments/Application/Ports/IReceiptNumbers';
 import { IStatementLedger } from '@Contexts/Payments/Application/Ports/IStatementLedger';
 import { ITouristTaxLedger } from '@Contexts/Payments/Application/Ports/ITouristTaxLedger';
@@ -56,6 +58,8 @@ export class ApplyPaymentEventEventCommandHandler extends CommandHandler<ApplyPa
     private readonly taxLedger: ITouristTaxLedger,
     private readonly receipts: IReceiptRepository,
     private readonly receiptNumbers: IReceiptNumbers,
+    private readonly fees: IProviderFeeLedger,
+    private readonly clock: Clock,
   ) {
     super();
   }
@@ -148,6 +152,8 @@ export class ApplyPaymentEventEventCommandHandler extends CommandHandler<ApplyPa
         if (saved.isFailure()) return saved;
         this.publishDomainEvents(payment, context);
         if (before !== 'paid' && payment.status === 'paid') {
+          // The fee counts in the month OpenStay learned of it, by its clock, whatever the webhook's time (feature 82, ADR 83).
+          if (payment.fee > 0) await this.fees.record(`provider-fee:${id}`, payment.fee, this.clock().toISOString());
           await this.ledger.record(paymentEntries(payment, providerMoment(payload.created).toISOString()));
           await this.recordTax(payment);
           const issued = await this.issueReceipt(

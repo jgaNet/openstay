@@ -234,6 +234,8 @@ contexts:
         meaning: the numbered record of a payment or a refund that succeeded; numbers run with no gap.
       - term: Reconciliation
         meaning: a day's movements of the provider compared with the ledger, matched by type and booking; a mismatch is a pair one side does not have or whose amounts differ (ADR 41).
+      - term: Provider fee
+        meaning: the fee the provider took on a payment that succeeded, as it gave it in payment.succeeded, kept with the moment OpenStay learned of it (its clock, not the webhook's), for transparency's monthly figures (feature 82, ADR 83).
   - id: Pricing
     purpose: >-
       What a stay costs, night by night, which discount applies and what the extra guests cost. The prices of a listing
@@ -336,7 +338,9 @@ contexts:
   - id: Sustainability
     purpose: >-
       What an account gives to OpenStay through the provider, alone or beside one of its own bookings: a donation that is never a
-      booking's money, never a commission, and never on a statement, receipt or tax (feature 80, ADR 82).
+      booking's money, never a commission, and never on a statement, receipt or tax (feature 80, ADR 82). It also keeps what
+      OpenStay costs to run, month by month, and reads each month's bookings, provider fees and donations beside it, so that anyone sees
+      what the money paid for and what each booking cost (feature 82, ADR 83).
     language:
       - term: Donation
         meaning: an amount in cents an account gives to OpenStay, at least 100; pending until the provider says it is paid, with its fee, or failed; paid is final.
@@ -344,6 +348,12 @@ contexts:
         meaning: a donation its donor chose to show by name, with a name of 1 to 100 characters; a donation that is not public keeps no name.
       - term: Beside a booking
         meaning: a donation given with one of the donor's own bookings named; it is still a donation of its own, never the booking's money.
+      - term: Running costs
+        meaning: an amount in cents, 0 or more, that an administrator enters for a month, being what running OpenStay cost that month, everything but the provider's fees; entering it again replaces it, and a month with none reads 0 (feature 82, ADR 83).
+      - term: Transparency month
+        meaning: a calendar month written YYYY-MM, in UTC by OpenStay's clock, that the transparency figures are read of; a figure counts in the month it happened (feature 82, ADR 83).
+      - term: Cost per booking
+        meaning: running costs plus the provider's fees of the month, divided by the bookings confirmed in it, rounded half up to the cent; null when there was no booking (feature 82, ADR 83).
 
 relationships:
   - upstream: Booking
@@ -793,3 +803,20 @@ relationships:
     why: >-
       A donation may be given beside one of its donor's own bookings and no other: whose booking it is, is Booking's fact. Sustainability
       asks in its own words, through the port TravellerBookings it owns, answered from Booking's read model (feature 80, ADR 82).
+  - upstream: Accounts
+    downstream: Sustainability
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      Who is an administrator (an account whose email is in ADMIN_EMAILS) is Accounts' fact: Sustainability asks in its own words, through
+      the port IAdministrators it owns, answered from Accounts' read model, as Regulations and Backoffice do (feature 82, ADR 83). Only an
+      administrator enters a month's running costs.
+  - upstream: Sustainability
+    downstream: Backoffice
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    why: >-
+      Every administrator decision is written down, and a month's running costs are one. Sustainability says it as AdministratorDecided
+      (running-costs-set), in its own words, with the month as the subject, the administrator and the time; Backoffice writes one audit
+      entry for it, once (ADR 70, ADR 83). Carried by the integration event AdministratorDecided (SharedKernel), read by Backoffice through an
+      anti-corruption handler.
