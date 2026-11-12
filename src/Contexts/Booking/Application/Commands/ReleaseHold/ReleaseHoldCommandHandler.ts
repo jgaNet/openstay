@@ -1,6 +1,7 @@
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
+import { Clock } from '@SharedKernel/Application/Clock';
 
 import { IListingCalendarRepository } from '@Contexts/Booking/Domain/Calendar/Ports/IListingCalendarRepository';
 import { HoldOnCalendar } from '@Contexts/Booking/Domain/Hold/HoldOnCalendar';
@@ -13,6 +14,7 @@ export class ReleaseHoldCommandHandler extends CommandHandler<ReleaseHoldCommand
   constructor(
     private readonly holds: IHoldRepository,
     private readonly calendars: IListingCalendarRepository,
+    private readonly clock: Clock,
   ) {
     super();
   }
@@ -24,7 +26,7 @@ export class ReleaseHoldCommandHandler extends CommandHandler<ReleaseHoldCommand
     const hold = await this.holds.findById(payload.holdId);
     if (!hold) return Result.fail(new NotFoundException('Booking', 'Hold not found'));
 
-    const released = hold.releaseBy(by.data, new Date());
+    const released = hold.releaseBy(by.data, this.clock());
     if (released.isFailure()) return released;
 
     const calendar = await this.calendars.findByListing(hold.listingId);

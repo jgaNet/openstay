@@ -1,6 +1,7 @@
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { Id, IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
+import { Clock } from '@SharedKernel/Application/Clock';
 
 import { ICollaborators } from '@Contexts/Booking/Application/Ports/ICollaborators';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
@@ -20,6 +21,7 @@ export class DeclineBookingRequestCommandHandler extends CommandHandler<DeclineB
     private readonly calendars: IListingCalendarRepository,
     private readonly listings: IListingTerms,
     private readonly collaborators: ICollaborators,
+    private readonly clock: Clock,
   ) {
     super();
   }
@@ -34,7 +36,7 @@ export class DeclineBookingRequestCommandHandler extends CommandHandler<DeclineB
     const listing = await this.listings.findById(booking.listingId);
     if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
 
-    const declined = booking.decline(await callerOf(listing.organisationId, by.data, this.collaborators), new Date());
+    const declined = booking.decline(await callerOf(listing.organisationId, by.data, this.collaborators), this.clock());
     if (declined.isFailure()) return declined;
 
     const calendar = await this.calendars.findByListing(booking.listingId);

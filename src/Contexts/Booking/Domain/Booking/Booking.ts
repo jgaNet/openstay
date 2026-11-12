@@ -14,6 +14,8 @@ import {
   BookingCancelledEvent,
   BookingConfirmedEvent,
   BookingLapsedEvent,
+  BookingLapseHeldEvent,
+  BookingLapseResumedEvent,
   BookingMarkedPaidEvent,
   BookingDatesChangedEvent,
   BookingDeclinedEvent,
@@ -24,6 +26,7 @@ import {
 import {
   BookingDatesNotChangeable,
   BookingIsPaid,
+  BookingLapseHeld,
   BookingNotConfirmed,
   BookingNotLapsable,
   BookingNotRequested,
@@ -98,6 +101,11 @@ export interface BookingSnapshot {
   expiresAt: string | null;
   /** When Payments said the booking was paid, an ISO instant; null until then. Its status does not change (ADR 32). */
   paidAt: string | null;
+  /**
+   * The proof of transfer that holds the booking's lapse while the host side checks it, by the proof's id as Payments announced it;
+   * null while nothing holds it (feature 73). A held booking does not lapse; its `dueBy` is kept as it was.
+   */
+  lapseHeldBy: string | null;
   /**
    * When the payment is due by, an ISO instant: `paymentTtlSeconds` after the booking was confirmed. Null while a request waits
    * for its host, and for a booking made before deadlines were kept (ADR 34).
@@ -195,6 +203,7 @@ export class Booking extends AggregateRoot {
         status,
         expiresAt: expiresAt ? expiresAt.toISOString() : null,
         paidAt: null,
+        lapseHeldBy: null,
         dueBy,
         cancellation: null,
       },
@@ -313,6 +322,7 @@ export class Booking extends AggregateRoot {
   lapse(at: Date = new Date()): IResult<undefined> {
     if (this.#snapshot.status !== 'confirmed') return Result.fail(new BookingNotLapsable(this.#snapshot.status));
     if (this.#snapshot.paidAt !== null) return Result.fail(new BookingIsPaid());
+    if (this.#snapshot.lapseHeldBy !== null) return Result.fail(new BookingLapseHeld(this.#snapshot.lapseHeldBy));
 
     const dueBy = this.#snapshot.dueBy;
     if (dueBy === null || new Date(dueBy).getTime() > at.getTime()) {
@@ -335,6 +345,50 @@ export class Booking extends AggregateRoot {
 
     this.#snapshot = { ...this.#snapshot, paidAt: at.toISOString() };
     this.record(BookingMarkedPaidEvent.set({ bookingId: this._id.value, listingId: this.listingId }));
+  }
+
+  /**
+   * Payments says the traveller sent a proof of transfer: the booking no longer lapses while the host side checks it, and keeps its
+   * `dueBy` (feature 73). The first word of a proof records `BookingLapseHeld`; the same word again is nothing new. A booking that is
+   * no longer confirmed, or already paid, has no lapse to hold, and nothing changes.
+   */
+  holdLapse(proofId: string, at: Date): void {
+    if (this.#snapshot.lapseHeldBy === proofId) return;
+    if (this.#snapshot.status !== 'confirmed' || this.#snapshot.paidAt !== null) return;
+
+    this.#snapshot = { ...this.#snapshot, lapseHeldBy: proofId };
+    this.record(
+      BookingLapseHeldEvent.set({
+        bookingId: this._id.value,
+        listingId: this.listingId,
+        proofId,
+        at: at.toISOString(),
+      }),
+    );
+  }
+
+  /**
+   * Payments says the host side contested the proof that held the lapse: the booking lapses again under its original `dueBy`, at the
+   * next sweep once it has passed (feature 73). Records `BookingLapseResumed`; a word about a proof that does not hold the lapse (the
+   * same word again) is nothing new.
+   */
+  resumeLapse(proofId: string, at: Date): void {
+    if (this.#snapshot.lapseHeldBy !== proofId) return;
+
+    this.#snapshot = { ...this.#snapshot, lapseHeldBy: null };
+    this.record(
+      BookingLapseResumedEvent.set({
+        bookingId: this._id.value,
+        listingId: this.listingId,
+        proofId,
+        at: at.toISOString(),
+      }),
+    );
+  }
+
+  /** Whether a proof of transfer holds the booking's lapse. */
+  get lapseHeld(): boolean {
+    return this.#snapshot.lapseHeldBy !== null;
   }
 
   /** Whether Payments said the booking was paid. */

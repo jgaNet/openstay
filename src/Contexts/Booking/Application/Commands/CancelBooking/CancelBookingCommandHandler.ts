@@ -22,7 +22,7 @@ export class CancelBookingCommandHandler extends CommandHandler<CancelBookingCom
     private readonly calendars: IListingCalendarRepository,
     private readonly listings: IListingTerms,
     private readonly collaborators: ICollaborators,
-    private readonly clock: Clock = () => new Date(),
+    private readonly clock: Clock,
   ) {
     super();
   }

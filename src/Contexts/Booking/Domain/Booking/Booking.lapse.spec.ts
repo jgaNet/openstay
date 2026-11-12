@@ -4,7 +4,7 @@ import { Quote, QuotedListing } from '@Contexts/Booking/Domain/Quote/Quote';
 import { QuoteStay } from '@Contexts/Booking/Domain/Quote/QuoteStay';
 
 import { Booking, BookedListing } from './Booking';
-import { BookingIsPaid, BookingNotLapsable, PaymentNotOverdue } from './BookingExceptions';
+import { BookingIsPaid, BookingLapseHeld, BookingNotLapsable, PaymentNotOverdue } from './BookingExceptions';
 
 const quotedAt = new Date('2027-03-01T10:00:00Z');
 const traveller = new Id('traveller-1');
@@ -136,5 +136,70 @@ describe('A booking owes its payment by a deadline, and lapses past it (ADR 34)'
 
     expect(restored.dueBy).toEqual(due);
     expect(restored.toSnapshot().dueBy).toBe(due.toISOString());
+  });
+});
+
+describe('A proof of transfer holds the lapse while the host side checks it (feature 73)', () => {
+  const sent = new Date(at.getTime() + 60_000);
+
+  it('does not lapse past its deadline while a proof holds it, and keeps its deadline', () => {
+    const booking = confirmed();
+    booking.pullDomainEvents();
+
+    booking.holdLapse('proof-1', sent);
+    expect(booking.lapseHeld).toBe(true);
+    expect(booking.dueBy).toEqual(due);
+    expect(booking.pullDomainEvents().map(event => event.constructor.name)).toEqual(['BookingLapseHeldEvent']);
+
+    const lapsed = booking.lapse(later);
+    expect(lapsed.isFailure()).toBe(true);
+    expect(lapsed.error).toBeInstanceOf(BookingLapseHeld);
+    expect(booking.toSnapshot().status).toBe('confirmed');
+  });
+
+  it('hears the same proof twice as nothing new', () => {
+    const booking = confirmed();
+    booking.holdLapse('proof-1', sent);
+    booking.pullDomainEvents();
+
+    booking.holdLapse('proof-1', sent);
+    expect(booking.pullDomainEvents()).toEqual([]);
+  });
+
+  it('lapses again under its original deadline once the proof is contested', () => {
+    const booking = confirmed();
+    booking.holdLapse('proof-1', sent);
+    booking.pullDomainEvents();
+
+    booking.resumeLapse('proof-1', later);
+    expect(booking.lapseHeld).toBe(false);
+    expect(booking.pullDomainEvents().map(event => event.constructor.name)).toEqual(['BookingLapseResumedEvent']);
+    booking.resumeLapse('proof-1', later);
+    expect(booking.pullDomainEvents()).toEqual([]);
+
+    expect(booking.lapse(later).isSuccess()).toBe(true);
+    expect(booking.changes().at(-1)).toEqual({ status: 'lapsed', by: null, at: due.toISOString() });
+  });
+
+  it('holds nothing for a booking already paid or no longer confirmed', () => {
+    const paid = confirmed();
+    paid.markPaid(sent);
+    paid.pullDomainEvents();
+    paid.holdLapse('proof-1', sent);
+    expect(paid.lapseHeld).toBe(false);
+    expect(paid.pullDomainEvents()).toEqual([]);
+
+    const lapsed = confirmed();
+    lapsed.lapse(later);
+    lapsed.holdLapse('proof-1', later);
+    expect(lapsed.lapseHeld).toBe(false);
+  });
+
+  it('keeps the hold through the snapshot', () => {
+    const booking = confirmed();
+    booking.holdLapse('proof-1', sent);
+    const read = Booking.fromSnapshot(booking.toSnapshot());
+    expect(read.lapseHeld).toBe(true);
+    expect(read.toSnapshot().lapseHeldBy).toBe('proof-1');
   });
 });

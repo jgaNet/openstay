@@ -1,6 +1,7 @@
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { Id, IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
+import { Clock } from '@SharedKernel/Application/Clock';
 
 import { ICollaborators } from '@Contexts/Booking/Application/Ports/ICollaborators';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
@@ -23,6 +24,7 @@ export class AcceptBookingRequestCommandHandler extends CommandHandler<AcceptBoo
     private readonly listings: IListingTerms,
     private readonly collaborators: ICollaborators,
     private readonly paymentTtlSeconds: number,
+    private readonly clock: Clock,
   ) {
     super();
   }
@@ -37,7 +39,7 @@ export class AcceptBookingRequestCommandHandler extends CommandHandler<AcceptBoo
     const listing = await this.listings.findById(booking.listingId);
     if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
 
-    const at = new Date();
+    const at = this.clock();
     const accepted = booking.accept(
       await callerOf(listing.organisationId, by.data, this.collaborators),
       at,

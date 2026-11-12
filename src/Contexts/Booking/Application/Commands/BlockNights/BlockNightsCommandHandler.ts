@@ -1,6 +1,7 @@
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { Id, IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
+import { Clock } from '@SharedKernel/Application/Clock';
 
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { ICollaborators } from '@Contexts/Booking/Application/Ports/ICollaborators';
@@ -20,6 +21,7 @@ export class BlockNightsCommandHandler extends CommandHandler<BlockNightsCommand
     private readonly listings: IListingTerms,
     private readonly calendars: IListingCalendarRepository,
     private readonly collaborators: ICollaborators,
+    private readonly clock: Clock,
   ) {
     super();
   }
@@ -38,7 +40,11 @@ export class BlockNightsCommandHandler extends CommandHandler<BlockNightsCommand
       (await this.calendars.findByListing(payload.listingId)) ??
       ListingCalendar.create({ listingId: payload.listingId, hostId: new Id(listing.hostId) });
 
-    const blocked = calendar.block(await callerOf(listing.organisationId, by.data, this.collaborators), range.data);
+    const blocked = calendar.block(
+      await callerOf(listing.organisationId, by.data, this.collaborators),
+      range.data,
+      this.clock(),
+    );
     if (blocked.isFailure()) return blocked;
 
     const saved = await this.calendars.save(calendar);

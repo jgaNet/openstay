@@ -1,6 +1,7 @@
 import { EventHandler, ExecutionContext, publishDomainEvents } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
 import { BookingDeclaredPaidIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/PaymentIntegrationEvents';
+import { Clock } from '@SharedKernel/Application/Clock';
 
 import { IBookingRepository } from '@Contexts/Booking/Domain/Booking/Ports/IBookingRepository';
 
@@ -10,7 +11,10 @@ import { IBookingRepository } from '@Contexts/Booking/Domain/Booking/Ports/IBook
  * A booking that is not there is nothing to mark.
  */
 export class BookingDeclaredPaidIntegrationEventHandler extends EventHandler<BookingDeclaredPaidIntegrationEvent> {
-  constructor(private readonly bookings: IBookingRepository) {
+  constructor(
+    private readonly bookings: IBookingRepository,
+    private readonly clock: Clock,
+  ) {
     super();
   }
 
@@ -18,7 +22,7 @@ export class BookingDeclaredPaidIntegrationEventHandler extends EventHandler<Boo
     const booking = await this.bookings.findById(event.payload.bookingId);
     if (!booking) return Result.ok();
 
-    booking.markPaid(new Date());
+    booking.markPaid(this.clock());
     const saved = await this.bookings.save(booking);
     if (saved.isFailure()) return saved;
 

@@ -1,5 +1,6 @@
 import { QueryHandler, ExecutionContext } from '@Architecture/Application';
 import { IResult, NotFoundException, Result } from '@Architecture/Domain';
+import { Clock } from '@SharedKernel/Application/Clock';
 
 import { ICollaborators } from '@Contexts/Booking/Application/Ports/ICollaborators';
 import { IListingTerms, ListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
@@ -24,6 +25,7 @@ export class GetCalendarQueryHandler extends QueryHandler<
     listings: IListingTerms,
     private readonly calendars: IListingCalendarRepository,
     private readonly collaborators: ICollaborators,
+    private readonly clock: Clock,
   ) {
     super(listings);
   }
@@ -49,7 +51,9 @@ export class GetCalendarQueryHandler extends QueryHandler<
 
     const nights = range.data.nights();
     const calendar = await this.calendars.findByListing(listingId);
-    return Result.ok(calendar ? calendar.availability(nights) : nights.map(date => ({ date, available: true })));
+    return Result.ok(
+      calendar ? calendar.availability(nights, this.clock()) : nights.map(date => ({ date, available: true })),
+    );
   }
 }
 

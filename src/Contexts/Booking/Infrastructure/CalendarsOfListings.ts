@@ -10,8 +10,8 @@ import { IListingCalendarRepository } from '@Contexts/Booking/Domain/Calendar/Po
 export class CalendarsOfListings implements IListingCalendars {
   constructor(private readonly calendars: IListingCalendarRepository) {}
 
-  async canGiveEveryNight(listingId: string, stay: Stay): Promise<boolean> {
+  async canGiveEveryNight(listingId: string, stay: Stay, at: Date): Promise<boolean> {
     const calendar = await this.calendars.findByListing(listingId);
-    return calendar ? calendar.givesEveryNight(nightsFrom(stay.checkIn, stay.nights)) : true;
+    return calendar ? calendar.givesEveryNight(nightsFrom(stay.checkIn, stay.nights), at) : true;
   }
 }

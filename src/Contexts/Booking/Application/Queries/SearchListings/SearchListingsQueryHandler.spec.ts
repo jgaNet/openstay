@@ -82,7 +82,7 @@ class FakeListingTerms implements IListingTerms {
 class FakeCalendars implements IListingCalendars {
   asked: string[] = [];
   constructor(private readonly blocked: string[] = []) {}
-  async canGiveEveryNight(listingId: string, _stay: Stay): Promise<boolean> {
+  async canGiveEveryNight(listingId: string, _stay: Stay, _at: Date): Promise<boolean> {
     this.asked.push(listingId);
     return !this.blocked.includes(listingId);
   }

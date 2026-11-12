@@ -121,4 +121,17 @@ export interface PaymentStatusView {
   disputed: boolean;
   /** How the payment's dispute closed, once it has closed; absent while it is open or none has been (ADR 43). */
   dispute?: { outcome: 'won' | 'lost' };
+  /** The traveller's proof of a direct transfer and where the host side's check of it is; null while none was sent (feature 73). */
+  transfer: TransferStatusView | null;
+}
+
+/**
+ * A proof of a direct transfer as a booking shows it: `proof-sent` while the host side checks, `unconfirmed` once nobody did within
+ * the time Payments gives, `confirmed-by-host` or `contested` once the host side said. `at` is when the proof was sent. The proof is
+ * the traveller's word: nothing here makes the payment verified (feature 73).
+ */
+export interface TransferStatusView {
+  status: 'proof-sent' | 'confirmed-by-host' | 'contested' | 'unconfirmed';
+  proof: { id: string; name: string; type: string; size: number };
+  at: string;
 }
