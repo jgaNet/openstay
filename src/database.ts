@@ -1078,4 +1078,17 @@ const SCHEMA = `
     accepted_at TEXT,
     UNIQUE (listing_id, url, uid, booking_id)
   );
+  -- The versions of OpenStay's terms (request 98): published once by an administrator, never changed. The one published last (the
+  -- highest seq) is the current one.
+  CREATE TABLE IF NOT EXISTS terms_versions (
+    version TEXT PRIMARY KEY,
+    body TEXT NOT NULL,
+    published_at TEXT NOT NULL,
+    seq BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
+  );
+  -- The version an account accepted last (request 98), or NULL until it accepts one.
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS terms_accepted TEXT;
+  -- The version a booking's traveller had accepted when booking (request 98), or NULL for a booking made while no version existed.
+  -- A booking keeps it whatever is published afterwards.
+  ALTER TABLE bookings ADD COLUMN IF NOT EXISTS terms_version TEXT;
 `;

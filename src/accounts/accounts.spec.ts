@@ -182,6 +182,8 @@ describe('reading one’s own account', () => {
       emailVerified: false,
       twoFactor: false,
       language: 'en',
+      // No version of the terms is accepted yet (request 98).
+      termsAccepted: null,
     });
   });
 
@@ -227,6 +229,7 @@ describe('what the application keeps', () => {
       emailVerified: false,
       twoFactor: false,
       language: 'en',
+      termsAccepted: null,
     });
     await signIn(second, 'ada@example.com');
     const duplicate = await send(second, 'POST', '/accounts', {

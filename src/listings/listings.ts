@@ -8,6 +8,7 @@ import { expireHolds } from '../holds/expiry';
 import { Refusal } from '../errors';
 import { newCalendarSecret } from '../calendar-export/calendar-links';
 import { inTransaction } from '../transactions';
+import type { Terms } from '../terms/terms';
 import { Amenity, checkAmenities } from './amenities';
 import { ArrivalDays, ArrivalDaysInput, checkArrivalDays, Day, dayNameOf } from './arrival-days';
 import { BookingWindow, checkBookingWindow } from './booking-window';
@@ -309,7 +310,10 @@ type Scope = 'host' | 'manager';
  * changes a listing; anyone sees a published one, and the host and the members of its organisation see the others.
  */
 export class Listings {
-  constructor(private readonly database: Database) {}
+  constructor(
+    private readonly database: Database,
+    private readonly terms: Terms,
+  ) {}
 
   /**
    * Creates a draft listing for the host and returns its id. The country is one of `COUNTRIES` when given, and France
@@ -928,7 +932,8 @@ export class Listings {
    * it (see `reinstate`), and its host or managers publish it no more.
    */
   async publish(id: string, hostId: string): Promise<Listing> {
-    return this.move(id, hostId, ['draft', 'suspended'], 'published');
+    // In one transaction with the check of the terms (request 98), so a version published meanwhile is seen by this publication.
+    return inTransaction(this.database, () => this.move(id, hostId, ['draft', 'suspended'], 'published'));
   }
 
   /** Stops a published listing from being booked, until its host publishes it again. */
@@ -1168,6 +1173,10 @@ export class Listings {
 
   private async move(id: string, accountId: string, from: ListingStatus[], to: ListingStatus): Promise<Listing> {
     const listing = await this.allowed(id, accountId, 'manager');
+    // Publishing needs the current terms accepted by the account that publishes (request 98); a suspension needs nothing.
+    if (to === 'published') {
+      await this.terms.requireAccepted(accountId);
+    }
     if (to === 'published' && listing.suspendedBy === 'moderation') {
       throw new Refusal(409, 'a listing suspended by moderation is reinstated by an administrator');
     }

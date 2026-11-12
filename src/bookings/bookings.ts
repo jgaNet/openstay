@@ -23,6 +23,7 @@ import { Conditions, conditionsOf, recordConditions } from './conditions';
 import { abandonAsked, DEFAULT_PAYMENT_TTL_SECONDS, paymentStarted } from '../payments/booking-payments';
 import { BookingRefundStatus, refundStateOf } from '../payments/refunds';
 import { NightCaps } from './night-cap';
+import type { Terms } from '../terms/terms';
 
 /**
  * `requested` waits for the host to accept or decline; `confirmed` is a stay the host accepted, or booked at once;
@@ -77,6 +78,8 @@ export interface Booking {
   cancellation?: { by: Canceller; at: string; refundable: number };
   refund?: { amount: number; status: BookingRefundStatus };
   contact?: { email: string };
+  /** The version of the terms its traveller had accepted when booking (request 98); `null` for a booking made while none existed. */
+  termsVersion: string | null;
 }
 
 /** The answer to a booking: its id, and whether this request made it (`false` when an earlier one with the same key did). */
@@ -111,6 +114,7 @@ export interface Row {
   cancelled_by: Canceller | null;
   cancelled_at: string | null;
   refundable: number | null;
+  terms_version: string | null;
 }
 
 /** The status a booking reads as at `now`: a request whose time has passed reads as expired, whether or not it was ended yet. */
@@ -145,8 +149,9 @@ export class Bookings {
     private readonly notices: Notices,
     private readonly requestTtlSeconds: number = DEFAULT_BOOKING_REQUEST_TTL_SECONDS,
     private readonly paymentTtlSeconds: number = DEFAULT_PAYMENT_TTL_SECONDS,
-    private readonly cardFees?: CardFees,
-    private readonly cityTaxes?: CityTouristTaxes,
+    private readonly cardFees: CardFees | undefined,
+    private readonly cityTaxes: CityTouristTaxes | undefined,
+    private readonly terms: Terms,
   ) {
     this.nightCaps = new NightCaps(database);
   }
@@ -178,6 +183,7 @@ export class Bookings {
       cancellationPolicy: row.cancellation_policy,
       houseRules: JSON.parse(row.house_rules) as HouseRules,
       status,
+      termsVersion: row.terms_version ?? null,
       ...(status === 'requested' ? { expiresAt: row.expires_at ?? undefined } : {}),
       ...(cancelled
         ? {
@@ -220,6 +226,8 @@ export class Bookings {
           return { id: earlier.id, created: false };
         }
       }
+      // The traveller must have accepted the current terms (request 98), and the booking keeps the version it accepted.
+      const termsVersion = await this.terms.requireAccepted(travellerId);
 
       const quote = await this.quotes.get(quoteId, travellerId);
       if (Date.parse(quote.validUntil) <= now) {
@@ -252,8 +260,8 @@ export class Bookings {
         .prepare(
           `INSERT INTO bookings (id, quote_id, listing_id, traveller_id, host_id, check_in, check_out, guests, children, lines,
                                    total, cancellation_policy, house_rules, status, idempotency_key, created_at, expires_at,
-                                   payment_due_at, nightly_prices, currency)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                                   payment_due_at, nightly_prices, currency, terms_version)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           id,
@@ -278,6 +286,7 @@ export class Bookings {
           requested ? null : new Date(now + this.paymentTtlSeconds * 1000).toISOString(),
           JSON.stringify(quote.nightlyPrices),
           quote.currency,
+          termsVersion,
         );
       const holdNight = this.database.prepare(
         'INSERT INTO booked_nights (listing_id, night, booking_id) VALUES (?, ?, ?)',

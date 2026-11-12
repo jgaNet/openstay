@@ -3,6 +3,7 @@ import { answerErrors } from '../errors';
 import { Account, Accounts, NewAccount, Role } from './accounts';
 import { Administrators } from './administrators';
 import { AccountClosings } from './closing';
+import type { Terms } from '../terms/terms';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -68,7 +69,7 @@ const credentials = {
 /** The account routes: sign-up, sign-in, reading and closing one's own account. */
 export async function accountRoutes(
   app: FastifyInstance,
-  { accounts, closings }: { accounts: Accounts; closings: AccountClosings },
+  { accounts, closings, terms }: { accounts: Accounts; closings: AccountClosings; terms: Terms },
 ) {
   app.setErrorHandler(answerErrors);
 
@@ -109,9 +110,11 @@ export async function accountRoutes(
     },
   );
 
+  // `termsAccepted` is the version of the terms the account accepted last, or null (request 98).
   app.get('/accounts/me', { preHandler: requireAccount(accounts) }, async (request, reply) => {
     const { id, email, roles, emailVerified, twoFactor, language } = request.account!;
-    return reply.code(200).send({ id, email, roles, emailVerified, twoFactor, language });
+    const termsAccepted = await terms.acceptedBy(id);
+    return reply.code(200).send({ id, email, roles, emailVerified, twoFactor, language, termsAccepted });
   });
 
   // The language the account reads its notices in (request 86). Only the account itself sets it; a language that is not a tag is refused (422).

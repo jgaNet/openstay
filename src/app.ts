@@ -107,6 +107,8 @@ import { calendarRoutes } from './calendar-export/routes';
 import { CalendarConflicts } from './calendar-import/conflicts';
 import { DEFAULT_IMPORT_TIMEOUT_MS, ImportedCalendars } from './calendar-import/imported-calendars';
 import { calendarImportRoutes } from './calendar-import/routes';
+import { Terms } from './terms/terms';
+import { termsRoutes } from './terms/routes';
 
 /** The running application: what the server entry point and the tests start and stop. */
 export interface Application {
@@ -178,6 +180,10 @@ export interface Application {
  * An event that shares a night with a confirmed booking is a conflict (request 97, `GET /listings/{id}/calendar-conflicts`): the sweep
  * records it once, and the host is sent a `calendar-conflict` notice (with `NOTIFY_URL`). The shared nights stay the booking's; a
  * booking that leaves frees its nights at once, and the event blocks them again at the next sweep.
+ * The terms (request 98) are published by an administrator, one version each, never changed; the one published last is the current one,
+ * and none exists until one is published. Anyone reads the current version or one by its name. An account accepts the current version,
+ * and needs to have accepted it to book (as its traveller) or to publish a listing (as its host or a manager of its organisation): until
+ * then it is refused (403). A booking keeps the version its traveller had accepted, as `termsVersion`, `null` when none existed then.
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
@@ -249,7 +255,8 @@ export async function createApplication({
 
   const accounts = new Accounts(database);
   const closings = new AccountClosings(database);
-  const listings = new Listings(database);
+  const terms = new Terms(database);
+  const listings = new Listings(database, terms);
   const calendarLinks = new CalendarLinks(database, listings);
   const calendarExport = new CalendarExport(database);
   const listingReports = new ListingReports(database, listings);
@@ -276,6 +283,7 @@ export async function createApplication({
     paymentTtlSeconds,
     cardFees,
     cityTaxes,
+    terms,
   );
   const promotionCodes = new PromotionCodes(database, listings);
   const favourites = new Favourites(database, listings);
@@ -336,7 +344,8 @@ export async function createApplication({
   await server.register(cors);
   await server.register(
     async routes => {
-      await routes.register(accountRoutes, { accounts, closings });
+      await routes.register(accountRoutes, { accounts, closings, terms });
+      await routes.register(termsRoutes, { accounts, administrators, terms });
       await routes.register(emailRoutes, { accounts, verifications, notices });
       await routes.register(twoFactorRoutes, { accounts, twoFactor });
       await routes.register(suspensionRoutes, {

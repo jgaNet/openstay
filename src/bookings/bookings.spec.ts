@@ -195,6 +195,8 @@ describe('booking from a quote', () => {
       cancellationPolicy: 'moderate',
       houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
       status: 'confirmed',
+      // No version of the terms was published when it was booked (request 98).
+      termsVersion: null,
       // The traveller reads the host's email, once the stay is confirmed.
       contact: { email: 'host@example.com' },
       // A confirmed booking owes its total until it is paid.
