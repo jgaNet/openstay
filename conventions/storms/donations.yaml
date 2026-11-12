@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: donations
 intent: An account gives to OpenStay through the provider, alone or beside a booking, never as part of a booking's money.
-done: true
+done: false
 hotSpots:
 - question: Where do donations live?
   decision: In a new context, Sustainability (V8); it asks Booking through a port whether a named booking is the donor's.

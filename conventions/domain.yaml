@@ -766,6 +766,7 @@ relationships:
     downstream: Payments
     patterns: [published-language, anti-corruption-layer]
     mechanism: integration-event
+    planned: true
     why: >-
       A pledged donation is paid through the provider by Payments, which opens its payment once and keeps it apart from every
       booking's money. Sustainability says so in its public words (DonationPledged) with the donation's id, which Payments answers back
@@ -774,6 +775,7 @@ relationships:
     downstream: Sustainability
     patterns: [published-language, anti-corruption-layer]
     mechanism: integration-event
+    planned: true
     why: >-
       The provider's word that a donation is paid, with its fee, or failed is Payments' fact: Sustainability keeps it on the donation
       through an anti-corruption handler, and paid is final (DonationPaid, DonationFailed; feature 80, ADR 82).
