@@ -18,6 +18,7 @@ export type DonationRow = {
   status: DonationStatus;
   fee: number;
   created_at: string;
+  paid_at: string | null;
   version: number;
 };
 
@@ -34,6 +35,7 @@ export function donationSnapshotOf(row: DonationRow): DonationSnapshot {
     status: row.status,
     fee: row.fee,
     createdAt: row.created_at,
+    paidAt: row.paid_at,
   };
 }
 
@@ -66,9 +68,10 @@ export class PostgresDonations implements IDonationRepository {
             s.createdAt,
           )
         : await this.database.run(
-            'UPDATE donations SET status = ?, fee = ?, version = ? WHERE id = ? AND version = ?',
+            'UPDATE donations SET status = ?, fee = ?, paid_at = ?, version = ? WHERE id = ? AND version = ?',
             s.status,
             s.fee,
+            s.paidAt,
             s.version + 1,
             s.id,
             s.version,

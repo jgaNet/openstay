@@ -22,6 +22,7 @@ export class Donation extends AggregateRoot {
   readonly #createdAt: string;
   #status: DonationStatus;
   #fee: number;
+  #paidAt: string | null;
 
   private constructor(id: Id, version: number, s: Omit<DonationSnapshot, 'id' | 'version'>) {
     super(id, version);
@@ -33,6 +34,7 @@ export class Donation extends AggregateRoot {
     this.#createdAt = s.createdAt;
     this.#status = s.status;
     this.#fee = s.fee;
+    this.#paidAt = s.paidAt;
   }
 
   /**
@@ -69,6 +71,7 @@ export class Donation extends AggregateRoot {
       createdAt: at,
       status: 'pending',
       fee: 0,
+      paidAt: null,
     });
     donation.record(
       DonationPledgedEvent.set({
@@ -89,6 +92,7 @@ export class Donation extends AggregateRoot {
 
     this.#status = 'paid';
     this.#fee = input.fee;
+    this.#paidAt = input.at.toISOString();
     this.record(
       DonationPaidEvent.set({
         donationId,
@@ -135,6 +139,7 @@ export class Donation extends AggregateRoot {
       status: this.#status,
       fee: this.#fee,
       createdAt: this.#createdAt,
+      paidAt: this.#paidAt,
     };
   }
 }

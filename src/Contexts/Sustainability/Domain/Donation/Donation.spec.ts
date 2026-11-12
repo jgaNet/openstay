@@ -98,3 +98,15 @@ describe('Donation', () => {
     expect(() => Donation.fromSnapshot({ ...snapshot, status: 'lost' as 'pending' })).toThrow();
   });
 });
+
+describe('Donation paid time (request 81)', () => {
+  it('is kept as the time the provider was heard, by the clock, and a paid donation keeps its first paid time', () => {
+    const donation = pledged();
+    expect(donation.toSnapshot().paidAt).toBeNull();
+
+    donation.markPaid({ fee: 10, at: new Date('2026-05-02T08:00:00.000Z') });
+    donation.markPaid({ fee: 99, at: new Date('2026-06-01T00:00:00.000Z') });
+
+    expect(donation.toSnapshot()).toMatchObject({ status: 'paid', fee: 10, paidAt: '2026-05-02T08:00:00.000Z' });
+  });
+});

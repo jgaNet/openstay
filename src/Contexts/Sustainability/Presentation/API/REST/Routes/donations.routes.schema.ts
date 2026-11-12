@@ -42,3 +42,22 @@ export const ListDonationsResSchema = {
     items: { type: 'object', required: DONATION_REQUIRED, properties: DonationProperties },
   },
 } as const;
+
+/** The month the donors are read of, as the query asks for it: `month` written YYYY-MM. Shape only; the domain refuses a month that is not one. */
+export const GetDonorsQuerySchema = {
+  type: 'object',
+  required: ['month'],
+  properties: { month: { type: 'string' } },
+} as const;
+
+/** A month's public donors, the largest first: a name and an amount, nothing else (request 81). */
+export const ListDonorsResSchema = {
+  200: {
+    type: 'array',
+    items: {
+      type: 'object',
+      required: ['name', 'amount'],
+      properties: { name: { type: 'string' }, amount: { type: 'integer' } },
+    },
+  },
+} as const;

@@ -47,3 +47,15 @@ export class NoPaymentProvider extends Exception {
     });
   }
 }
+
+/** The month the donors are read of is a calendar month written YYYY-MM, with a month from 01 to 12 (request 81). */
+export class InvalidDonationMonth extends Exception {
+  constructor(month: unknown) {
+    super({
+      service: 'Sustainability',
+      type: 'InvalidDonationMonth',
+      message: 'A month is written YYYY-MM',
+      context: { month: String(month) },
+    });
+  }
+}

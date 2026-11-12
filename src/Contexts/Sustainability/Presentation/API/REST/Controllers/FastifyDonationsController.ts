@@ -5,6 +5,7 @@ import { Module } from '@Architecture/Application';
 import { DonateCommandEvent } from '@Contexts/Sustainability/Application/Commands/Donate/DonateCommandEvent';
 import { GetDonationQueryHandler } from '@Contexts/Sustainability/Application/Queries/GetDonation/GetDonationQueryHandler';
 import { GetMyDonationsQueryHandler } from '@Contexts/Sustainability/Application/Queries/GetMyDonations/GetMyDonationsQueryHandler';
+import { GetDonorsQueryHandler } from '@Contexts/Sustainability/Application/Queries/GetDonors/GetDonorsQueryHandler';
 
 /** Donations over HTTP (request 80). A donation is answered as request 1 says; a refusal is named by its rule. */
 export class FastifyDonationsController {
@@ -46,6 +47,15 @@ export class FastifyDonationsController {
     if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
     const result = await this.#module.getQuery(GetMyDonationsQueryHandler).handle(undefined, req.executionContext);
     if (result.isFailure()) return reply.code(401).send({ message: result.error.message });
+    return result.data;
+  }
+
+  /** A month's public donors, anyone may read them; a month that is not YYYY-MM is 400, with the reason the domain gave (request 81). */
+  async listDonors(req: FastifyRequest<{ Querystring: { month: string } }>, reply: FastifyReply) {
+    const result = await this.#module
+      .getQuery(GetDonorsQueryHandler)
+      .handle({ month: req.query.month }, req.executionContext);
+    if (result.isFailure()) return reply.code(400).send({ message: result.error.message });
     return result.data;
   }
 }

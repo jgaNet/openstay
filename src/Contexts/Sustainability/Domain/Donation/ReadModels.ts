@@ -24,3 +24,9 @@ export interface DonationView {
   payUrl: string | null;
   fee: number;
 }
+
+/** A donor as the public reads them (request 81): a name and an amount, nothing that says who gave beyond the name they chose. */
+export interface DonorView {
+  name: string;
+  amount: number;
+}

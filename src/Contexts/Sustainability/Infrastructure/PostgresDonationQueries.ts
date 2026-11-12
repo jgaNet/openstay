@@ -1,7 +1,7 @@
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
 import { IDonationQueries } from '@Contexts/Sustainability/Domain/Donation/Ports/IDonationQueries';
-import { DonationRecord } from '@Contexts/Sustainability/Domain/Donation/ReadModels';
+import { DonationRecord, DonorView } from '@Contexts/Sustainability/Domain/Donation/ReadModels';
 
 import { SUSTAINABILITY_SCHEMA } from './SustainabilitySchema';
 import { DonationRow, donationSnapshotOf } from './PostgresDonations';
@@ -23,6 +23,17 @@ export class PostgresDonationQueries implements IDonationQueries {
       accountId,
     );
     return rows.map(row => record(donationSnapshotOf(row)));
+  }
+
+  async listPublicPaidDonors(from: string, to: string): Promise<DonorView[]> {
+    const rows = await this.database.all<{ name: string; amount: number }>(
+      `SELECT name, amount FROM donations
+       WHERE is_public = 1 AND status = 'paid' AND paid_at >= ? AND paid_at < ?
+       ORDER BY amount DESC, paid_at ASC, seq ASC`,
+      from,
+      to,
+    );
+    return rows.map(row => ({ name: row.name, amount: row.amount }));
   }
 }
 

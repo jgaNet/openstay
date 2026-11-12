@@ -15,6 +15,7 @@ import { DonationPaidIntegrationEventHandler } from '@Contexts/Sustainability/Ap
 import { DonationFailedIntegrationEventHandler } from '@Contexts/Sustainability/Application/Events/DonationFailedIntegrationEventHandler';
 import { GetDonationQueryHandler } from '@Contexts/Sustainability/Application/Queries/GetDonation/GetDonationQueryHandler';
 import { GetMyDonationsQueryHandler } from '@Contexts/Sustainability/Application/Queries/GetMyDonations/GetMyDonationsQueryHandler';
+import { GetDonorsQueryHandler } from '@Contexts/Sustainability/Application/Queries/GetDonors/GetDonorsQueryHandler';
 import { DonationPledgedEvent } from '@Contexts/Sustainability/Domain/Donation/Events/DonationEvents';
 import { PostgresDonations } from '@Contexts/Sustainability/Infrastructure/PostgresDonations';
 import { PostgresDonationQueries } from '@Contexts/Sustainability/Infrastructure/PostgresDonationQueries';
@@ -39,7 +40,11 @@ export function sustainabilityWiring(
     commands: [
       { event: DonateCommandEvent, handlers: [new DonateCommandHandler(donations, bookings, payments, clock)] },
     ],
-    queries: [new GetDonationQueryHandler(queries, payments), new GetMyDonationsQueryHandler(queries, payments)],
+    queries: [
+      new GetDonationQueryHandler(queries, payments),
+      new GetMyDonationsQueryHandler(queries, payments),
+      new GetDonorsQueryHandler(queries),
+    ],
     domainEvents: [{ event: DonationPledgedEvent, handlers: [new DonationPledgedHandler()] }],
     integrationEvents: [
       { event: DonationPaidIntegrationEvent, handlers: [new DonationPaidIntegrationEventHandler(donations, clock)] },

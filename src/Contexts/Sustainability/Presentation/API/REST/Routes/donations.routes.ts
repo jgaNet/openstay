@@ -7,10 +7,12 @@ import {
   DonateBodySchema,
   DonationParamsSchema,
   GetDonationResSchema,
+  GetDonorsQuerySchema,
   ListDonationsResSchema,
+  ListDonorsResSchema,
 } from '@Contexts/Sustainability/Presentation/API/REST/Routes/donations.routes.schema';
 
-/** Mounted at the root, under the API's prefix: giving a donation, reading it and reading the donor's own (request 80). */
+/** Mounted at the root, under the API's prefix: giving a donation, reading it, reading the donor's own (request 80) and reading a month's donors (request 81). */
 export const donationRoutes = function (
   fastify: FastifyInstance,
   { sustainabilityModule }: { sustainabilityModule: Module },
@@ -34,6 +36,12 @@ export const donationRoutes = function (
     '/donations/:id',
     { schema: { tags: ['donations'], params: DonationParamsSchema, response: GetDonationResSchema } },
     donations.getDonation.bind(donations),
+  );
+
+  fastify.get(
+    '/donors',
+    { schema: { tags: ['donations'], querystring: GetDonorsQuerySchema, response: ListDonorsResSchema } },
+    donations.listDonors.bind(donations),
   );
 
   done();

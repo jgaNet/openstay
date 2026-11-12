@@ -332,3 +332,78 @@ describe('Booking → Sustainability', () => {
     });
   });
 });
+
+describe('Donors (request 81)', () => {
+  /** The month the clock is in now, in UTC, as OpenStay reads it (no offset in this test). */
+  const thisMonth = new Date().toISOString().slice(0, 7);
+
+  /** Gives a donation, and has the provider say it is paid, so the donation is paid at the clock's moment. */
+  async function paidDonation(
+    donor: Person,
+    fields: { amount: number; public?: boolean; name?: string | null },
+  ): Promise<string> {
+    const given = await act(api, 'POST', '/donations', fields, donor.token);
+    if (!given.ok) throw new Error(given.error);
+    const id = given.result.id;
+    await until(id, donor.token, d => d.payUrl !== null);
+    const res = await webhook('payment.succeeded', {
+      id: issued[`donation:${id}`],
+      reference: `donation:${id}`,
+      amount: fields.amount,
+      fee: 0,
+    });
+    expect(res.status).toBe(200);
+    await until(id, donor.token, d => d.status === 'paid');
+    return id;
+  }
+
+  it('refuses a month that is not YYYY-MM, and says nothing of who gave', async () => {
+    for (const path of ['/donors', '/donors?month=2026-13', '/donors?month=2026-1', '/donors?month=May']) {
+      const res = await request(api, 'GET', path);
+      expect(res.status).toBe(400);
+    }
+  });
+
+  it('lists a month with no public donors as []', async () => {
+    const res = await request(api, 'GET', '/donors?month=1999-01');
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual([]);
+  });
+
+  it('lists only the public paid donations of the month, largest first, the earlier paid first on a tie, each on its own', async () => {
+    const donor = await account('donors-list@example.com');
+    await paidDonation(donor, { amount: 1000, public: true, name: 'Ana-r81' });
+    await paidDonation(donor, { amount: 2500, public: true, name: 'Bo-r81' });
+    await paidDonation(donor, { amount: 5000, public: false, name: null });
+    await paidDonation(donor, { amount: 1000, public: true, name: 'Ana-r81' });
+    // Pending and failed donations are never listed.
+    await act(api, 'POST', '/donations', { amount: 9000, public: true, name: 'Pending-r81' }, donor.token);
+    const failedGiven = await act(
+      api,
+      'POST',
+      '/donations',
+      { amount: 8000, public: true, name: 'Failed-r81' },
+      donor.token,
+    );
+    if (!failedGiven.ok) throw new Error(failedGiven.error);
+    await until(failedGiven.result.id, donor.token, d => d.payUrl !== null);
+    await webhook('payment.failed', {
+      id: issued[`donation:${failedGiven.result.id}`],
+      reference: `donation:${failedGiven.result.id}`,
+      amount: 8000,
+    });
+
+    const res = await request(api, 'GET', `/donors?month=${thisMonth}`);
+    expect(res.status).toBe(200);
+    const list = (await res.json()) as Array<{ name: string; amount: number }>;
+    for (const entry of list) expect(Object.keys(entry).sort()).toEqual(['amount', 'name']);
+
+    const mine = list.filter(d => /-r81$/.test(d.name));
+    expect(mine).toEqual([
+      { name: 'Bo-r81', amount: 2500 },
+      { name: 'Ana-r81', amount: 1000 },
+      { name: 'Ana-r81', amount: 1000 },
+    ]);
+    expect(list.some(d => d.name === 'Pending-r81' || d.name === 'Failed-r81')).toBe(false);
+  });
+});

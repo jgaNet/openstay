@@ -16,4 +16,6 @@ export interface DonationSnapshot {
   status: DonationStatus;
   fee: number;
   createdAt: string;
+  /** When the provider said the donation was paid, by OpenStay's clock; null until then (request 81). */
+  paidAt: string | null;
 }

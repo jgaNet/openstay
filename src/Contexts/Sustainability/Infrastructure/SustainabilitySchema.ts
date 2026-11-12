@@ -16,5 +16,7 @@ export const SUSTAINABILITY_SCHEMA = `
     created_at TEXT NOT NULL,
     version INTEGER NOT NULL
   );
+  ALTER TABLE donations ADD COLUMN IF NOT EXISTS paid_at TEXT;
   CREATE INDEX IF NOT EXISTS donations_by_account ON donations (account_id, created_at, seq);
+  CREATE INDEX IF NOT EXISTS donations_paid_public ON donations (status, is_public, paid_at);
 `;

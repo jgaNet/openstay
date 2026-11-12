@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: donations-never-rank
 intent: Anyone reads a month's public donors; search knows nothing of donations.
-done: false
+done: true
 hotSpots:
 - question: The test of invariant 9?
   decision: 'Search knows nothing of donations: nothing to decide; no link from Sustainability to Booking.'
