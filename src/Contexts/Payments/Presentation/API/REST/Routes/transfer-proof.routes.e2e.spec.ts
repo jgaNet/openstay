@@ -131,7 +131,7 @@ async function dueBooking(tag: string) {
   ).result!.id as string;
   const bookingId = (await command('POST', '/bookings', { quoteId }, traveller)).result!.id as string;
   expect((await readBooking(bookingId, traveller)).payment).toMatchObject({ status: 'due' });
-  return { host, traveller, stranger, bookingId };
+  return { host, traveller, stranger, bookingId, listingId };
 }
 
 describe('A proof of a direct transfer (feature 73)', () => {
@@ -213,5 +213,35 @@ describe('A proof of a direct transfer (feature 73)', () => {
     });
     // Contested, the booking may be paid through the provider again.
     expect((await command('POST', `/bookings/${bookingId}/pay`, undefined, traveller)).status).toBe('SUCCESS');
+  });
+});
+
+describe('Listings → Payments', () => {
+  it('Listings → Payments: the host of the listing Listings made, by its id, is the one Payments lets confirm and read the proof', async () => {
+    const { host, traveller, stranger, bookingId, listingId } = await dueBooking('transfer-link-listings');
+    const listing = (await (await request('GET', `/listings/${listingId}`, undefined, host)).json()) as { id: string };
+    expect(listing.id).toBe(listingId);
+
+    const proof = (await (await sendProof(bookingId, 'proof.pdf', PDF, traveller)).json()) as { id: string };
+    expect(proof.id).toEqual(expect.any(String));
+    expect((await download(bookingId, host)).status).toBe(200);
+    expect((await download(bookingId, stranger)).status).toBe(404);
+    expect((await command('POST', `/bookings/${bookingId}/transfer/confirm`, undefined, stranger)).status).toBe(
+      'ERROR',
+    );
+    expect((await command('POST', `/bookings/${bookingId}/transfer/confirm`, undefined, host)).status).toBe('SUCCESS');
+  });
+});
+
+describe('Accounts → Payments', () => {
+  it('Accounts → Payments: the traveller Accounts made, by its id, is the only one Payments lets send a proof', async () => {
+    const { traveller, host, bookingId } = await dueBooking('transfer-link-accounts');
+    const me = (await (await request('GET', '/accounts/me', undefined, traveller)).json()) as { id: string };
+    expect(me.id).toEqual(expect.any(String));
+
+    expect(await (await sendProof(bookingId, 'proof.pdf', PDF, host)).json()).toMatchObject({
+      error: 'NotTheTraveller',
+    });
+    expect((await sendProof(bookingId, 'proof.pdf', PDF, traveller)).status).toBe(201);
   });
 });

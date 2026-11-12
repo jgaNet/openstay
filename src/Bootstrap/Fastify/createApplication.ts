@@ -168,6 +168,13 @@ export async function createApplication({
   // on the test server (the tests give none). Every adapter is constructed before the database is migrated (ADR 44).
   const database = await PostgresDatabase.open(databaseUrl ?? (await createEphemeralUrl()));
   const tracker = trackerWiring(database);
+  // OpenStay's date is the machine's time plus CLOCK_OFFSET_DAYS days, a whole number, 0 when not set (ADR 59).
+  if (!Number.isInteger(clockOffsetDays)) throw new Error('CLOCK_OFFSET_DAYS is a whole number of days');
+  const clock = openStayClock(clockOffsetDays);
+  // A proof of transfer nobody answered reads unconfirmed TRANSFER_CONFIRM_DAYS days after it was sent, 7 when not set (feature 73).
+  if (!Number.isInteger(transferConfirmDays) || transferConfirmDays < 0) {
+    throw new Error('TRANSFER_CONFIRM_DAYS is a whole number of days, 0 or more');
+  }
   // Accounts asks Listings which listings an organisation holds, over Listings' read model; Listings asks Accounts whether
   // the caller owns an organisation, over Accounts' read model. Each read model is stateless over the one database (ADR 26).
   const accounts = accountsWiring(
@@ -185,13 +192,6 @@ export async function createApplication({
     new StaysOfAccounts(new PostgresBookingQueries(database)),
     adminEmails,
   );
-  // OpenStay's date is the machine's time plus CLOCK_OFFSET_DAYS days, a whole number, 0 when not set (ADR 59).
-  if (!Number.isInteger(clockOffsetDays)) throw new Error('CLOCK_OFFSET_DAYS is a whole number of days');
-  const clock = openStayClock(clockOffsetDays);
-  // A proof of transfer nobody answered reads unconfirmed TRANSFER_CONFIRM_DAYS days after it was sent, 7 when not set (feature 73).
-  if (!Number.isInteger(transferConfirmDays) || transferConfirmDays < 0) {
-    throw new Error('TRANSFER_CONFIRM_DAYS is a whole number of days, 0 or more');
-  }
   // Listings shows the discounts and the extra guest fee of a listing from Pricing's read model, which is stateless over the one database (ADR 45).
   const collaborators = new AccountsCollaborators(accounts.organisationQueries);
   // Listings and Booking show each listing's rating from Reviews' published reviews, read from its read model (ADR 61).
