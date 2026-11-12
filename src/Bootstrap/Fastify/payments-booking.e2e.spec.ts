@@ -26,7 +26,7 @@ const request = (method: string, path: string, body?: unknown, token?: string, r
       ...(raw !== undefined ? { 'content-type': 'application/octet-stream' } : {}),
       ...(token ? { authorization: `Bearer ${token}` } : {}),
     },
-    body: raw !== undefined ? raw : body !== undefined ? JSON.stringify(body) : undefined,
+    body: raw !== undefined ? new Uint8Array(raw) : body !== undefined ? JSON.stringify(body) : undefined,
   });
 
 type Person = { token: string };
