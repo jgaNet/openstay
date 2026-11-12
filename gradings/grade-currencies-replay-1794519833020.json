@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "control": null,
+  "project": "/home/user/j5b/clean-3/app",
+  "ref": "0f4a2ad6ab81994e3ba6a52e8e59fbb0b4683c2f",
+  "commit": "0f4a2ad6ab81994e3ba6a52e8e59fbb0b4683c2f",
+  "base": "ce9b507c15edff7ce63dd53e477f5dfcfff835ea",
+  "M1": {
+    "verdict": "skipped",
+    "failing": []
+  },
+  "features": [
+    {
+      "feature": "currencies",
+      "M2": {
+        "pass": false,
+        "tests": "4 failed, 4 total",
+        "failed": [
+          "currencies › prices a listing in EUR until its host gives another of the four, and refuses a change once it was quoted or booked",
+          "currencies › keeps a GBP stay and a JPY stay in their currency from the quote to the payout and the receipt",
+          "currencies › finds listings in every currency, by currency in the order of its code, and filters a price in the currency asked",
+          "currencies › adds up the tourist tax, the cost of payments and the reconciliation one currency at a time, and sets no season across two"
+        ],
+        "exitCode": 1,
+        "said": [
+          "  ● currencies › prices a listing in EUR until its host gives another of the four, and refuses a change once it was quoted or booked",
+          "    - Expected  -  1",
+          "    + Received  + 16",
+          "  ● currencies › keeps a GBP stay and a JPY stay in their currency from the quote to the payout and the receipt",
+          "    - Expected  - 1",
+          "    + Received  + 0",
+          "  ● currencies › finds listings in every currency, by currency in the order of its code, and filters a price in the currency asked",
+          "    - Expected  - 9",
+          "    + Received  + 9",
+          "  ● currencies › adds up the tourist tax, the cost of payments and the reconciliation one currency at a time, and sets no season across two",
+          "    - Expected  - 8",
+          "    + Received  + 2",
+          "Tests:       4 failed, 4 total"
+        ]
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    }
+  ],
+  "gradedInMs": 26484,
+  "workers": 1
+}
