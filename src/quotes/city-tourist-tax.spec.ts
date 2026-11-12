@@ -1,5 +1,11 @@
 import { Refusal } from '../errors';
-import { checkCityTouristTaxRule, touristTaxOf } from './city-tourist-tax';
+import {
+  checkCityTouristTaxRule,
+  checkRuleFrom,
+  DatedCityTouristTaxRule,
+  ruleOn,
+  touristTaxOf,
+} from './city-tourist-tax';
 
 const PER_NIGHT = { kind: 'per-guest-night', amount: 300, childrenUnder: null } as const;
 const PERCENT = { kind: 'percent', percent: 5, capPerGuestNight: 250, childrenUnder: null } as const;
@@ -121,5 +127,58 @@ describe('checkCityTouristTaxRule', () => {
     }
     expect(thrown).toBeInstanceOf(Refusal);
     expect((thrown as Refusal).statusCode).toBe(422);
+  });
+});
+
+describe('checkRuleFrom: the date a rule applies from (request 92)', () => {
+  it('is today when no date is given', () => {
+    expect(checkRuleFrom(undefined, '2027-01-01')).toBe('2027-01-01');
+  });
+
+  it('keeps a date today or later', () => {
+    expect(checkRuleFrom('2027-01-01', '2027-01-01')).toBe('2027-01-01');
+    expect(checkRuleFrom('2027-12-31', '2027-01-01')).toBe('2027-12-31');
+  });
+
+  it.each([
+    ['a date before today', '2026-12-31'],
+    ['a date that is not a day of the calendar', '2027-02-30'],
+    ['a date that is not YYYY-MM-DD', '2027-1-5'],
+    ['a date with a time', '2027-01-05T00:00:00Z'],
+    ['words', 'tomorrow'],
+  ])('refuses %s (422)', (_, from) => {
+    let thrown: unknown;
+    try {
+      checkRuleFrom(from, '2027-01-01');
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(Refusal);
+    expect((thrown as Refusal).statusCode).toBe(422);
+  });
+});
+
+describe('ruleOn: the rule that taxes a night (request 92)', () => {
+  const EARLY: DatedCityTouristTaxRule = { from: '2027-01-01', rule: { ...PER_NIGHT, amount: 300 } };
+  const LATE: DatedCityTouristTaxRule = { from: '2027-01-03', rule: { ...PERCENT } };
+
+  it('is none when the city has no rule', () => {
+    expect(ruleOn([], '2027-01-01')).toBeUndefined();
+  });
+
+  it('is none for a night before every rule, which is taxed as the host declared it', () => {
+    expect(ruleOn([EARLY, LATE], '2026-12-31')).toBeUndefined();
+  });
+
+  it('is the rule with the latest from on or before the night, the night of a from included', () => {
+    expect(ruleOn([EARLY, LATE], '2027-01-01')).toEqual(EARLY.rule);
+    expect(ruleOn([EARLY, LATE], '2027-01-02')).toEqual(EARLY.rule);
+    expect(ruleOn([EARLY, LATE], '2027-01-03')).toEqual(LATE.rule);
+    expect(ruleOn([EARLY, LATE], '2030-06-01')).toEqual(LATE.rule);
+  });
+
+  it('does not depend on the order the rules are given in', () => {
+    expect(ruleOn([LATE, EARLY], '2027-01-02')).toEqual(EARLY.rule);
+    expect(ruleOn([LATE, EARLY], '2027-01-03')).toEqual(LATE.rule);
   });
 });

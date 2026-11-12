@@ -11,7 +11,7 @@ import { HouseRules } from '../listings/house-rules';
 import { CancellationPolicy, Listing, Listings } from '../listings/listings';
 import { PromotionDiscount, promotionOf } from './promotion-codes';
 import type { CardFees } from './card-fees';
-import { CityTouristTaxes, CityTouristTaxRule, touristTaxOf } from './city-tourist-tax';
+import { CityTouristTaxes, CityTouristTaxRule, ruleOn, touristTaxOf } from './city-tourist-tax';
 
 /** Who a line of a quote is for: the host, an external body such as the city, or the platform. */
 export const LINE_RECIPIENTS = ['host', 'external', 'platform'] as const;
@@ -183,12 +183,13 @@ function extraGuestsLine(listing: Listing, guests: number, nights: number): Quot
 
 /**
  * The lines of a quote for a stay: the nights at their own prices (`nightPrices`, one per night, in cents), the discount
- * for a stay that gets one (see `discountLine`), the cleaning fee, the tourist tax (see `touristTaxOf`: the city's rule when
- * it has one, else guests times nights times the listing's tax), and the platform's share, which is zero. The total is the sum
- * of the lines. `daysAhead` is the days from today to check-in.
+ * for a stay that gets one (see `discountLine`), the cleaning fee, the tourist tax (see `touristTaxOf`), and the platform's share,
+ * which is zero. The total is the sum of the lines. `daysAhead` is the days from today to check-in.
  * `promotion` is the promotion code the traveller gave, if any; `code` answers the code whose discount is the line given,
- * or `null`. `children` and `cityRule` are the stay's children and its city's rule, if any (request 91). These are the listing's
- * own lines: the card fee line, where the country passes it on, is added by `priceStay`.
+ * or `null`. `children` are the stay's children, and `nightRules` is the city rule that taxes each night, aligned with `nightPrices`
+ * (request 91): a night with no rule, or no `nightRules` at all, is taxed as the host declared it. The tourist tax is the sum of the
+ * nights' taxes (request 92). These are the listing's own lines: the card fee line, where the country passes it on, is added by
+ * `priceStay`.
  */
 export function priceLines(
   listing: Listing,
@@ -197,13 +198,16 @@ export function priceLines(
   daysAhead: number,
   promotion?: PromotionDiscount,
   children = 0,
-  cityRule?: CityTouristTaxRule,
+  nightRules: readonly (CityTouristTaxRule | undefined)[] = [],
 ): { lines: QuoteLine[]; total: number; code: string | null } {
   const nights = nightPrices.length;
   const nightsTotal = nightPrices.reduce((sum, price) => sum + price, 0);
   const discount = discountLine(listing, nights, nightsTotal, daysAhead, promotion);
   const extra = extraGuestsLine(listing, guests, nights);
-  const tax = touristTaxOf(cityRule, listing.touristTax, guests, children, nightPrices);
+  const tax = nightPrices.reduce(
+    (sum, price, night) => sum + touristTaxOf(nightRules[night], listing.touristTax, guests, children, [price]),
+    0,
+  );
   const lines: QuoteLine[] = [
     { label: 'Nights', for: 'host', amount: nightsTotal },
     ...(discount ? [discount.line] : []),
@@ -302,8 +306,9 @@ export async function priceStay(
   const nightly = await listings.nightPrices(listing, range);
   const nightlyPrices = nightly.map(night => ({ date: night.date, price: night.nightlyPrice }));
   const nightPrices = nightly.map(night => night.nightlyPrice);
-  const cityRule = await stay.cityTaxes?.ruleOf(listing.city);
-  const priced = priceLines(listing, guests, nightPrices, days, promotion, children, cityRule);
+  const cityRules = (await stay.cityTaxes?.rulesOf(listing.city)) ?? [];
+  const nightRules = nightly.map(night => ruleOn(cityRules, night.date));
+  const priced = priceLines(listing, guests, nightPrices, days, promotion, children, nightRules);
   const cardFee = await cardFees?.lineFor(listing.country, listing.currency, priced.total);
   if (cardFee === undefined) {
     return { nights, nightlyPrices, ...priced };

@@ -950,15 +950,38 @@ const SCHEMA = `
   );
   -- The tourist tax a city's administrator sets (request 91), by the city's key: a per-guest-night amount, or a percent of each night's
   -- price per guest with a cap per guest and night. children_under is the age children are exempt under, NULL when nobody is. A city with
-  -- no row has no rule, and its listings keep their hosts' own figures.
+  -- no row has no rule, and its listings keep their hosts' own figures. A city has one rule per from_date (request 92): the first night
+  -- the rule taxes, as YYYY-MM-DD. A night is taxed by the rule with the latest from_date on or before it.
   CREATE TABLE IF NOT EXISTS city_tourist_tax_rules (
-    city_key TEXT PRIMARY KEY,
+    city_key TEXT NOT NULL,
+    from_date TEXT NOT NULL,
     kind TEXT NOT NULL CHECK (kind IN ('per-guest-night', 'percent')),
     amount INTEGER,
     percent INTEGER,
     cap_per_guest_night INTEGER,
-    children_under INTEGER
+    children_under INTEGER,
+    PRIMARY KEY (city_key, from_date)
   );
+  -- A database prepared before rules were dated (request 92) has one rule per city, keyed by the city alone. Each such rule applies from
+  -- the day it was set, as its audit entry says; the rows are then keyed by city and date.
+  DO $$
+  BEGIN
+    IF NOT EXISTS (
+      SELECT 1 FROM information_schema.columns
+       WHERE table_schema = current_schema() AND table_name = 'city_tourist_tax_rules' AND column_name = 'from_date'
+    ) THEN
+      ALTER TABLE city_tourist_tax_rules ADD COLUMN from_date TEXT;
+      UPDATE city_tourist_tax_rules SET from_date = COALESCE(
+        (SELECT substr(audit_log.at, 1, 10) FROM audit_log
+          WHERE audit_log.action = 'city-tourist-tax-set' AND audit_log.subject_id = city_tourist_tax_rules.city_key
+          ORDER BY audit_log.at DESC, audit_log.seq DESC LIMIT 1),
+        to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD'));
+      ALTER TABLE city_tourist_tax_rules ALTER COLUMN from_date SET NOT NULL;
+      ALTER TABLE city_tourist_tax_rules DROP CONSTRAINT city_tourist_tax_rules_pkey;
+      ALTER TABLE city_tourist_tax_rules ADD PRIMARY KEY (city_key, from_date);
+    END IF;
+  END;
+  $$;
   -- The children of a quote and of its booking (request 91): how many of its guests are younger than the age the city exempts; 0 when none.
   ALTER TABLE quotes ADD COLUMN IF NOT EXISTS children INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE bookings ADD COLUMN IF NOT EXISTS children INTEGER NOT NULL DEFAULT 0;

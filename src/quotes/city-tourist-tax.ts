@@ -1,7 +1,8 @@
 import { recordDecision } from '../audit/audit';
-import { clockIso } from '../clock';
+import { clockIso, clockNow } from '../clock';
 import type { Database } from '../database';
 import { Refusal } from '../errors';
+import { dateText, dayOf } from '../dates';
 import { cityKey } from '../listings/listings';
 import { inTransaction } from '../transactions';
 
@@ -24,13 +25,51 @@ export type CityTouristTaxRule =
   | { kind: 'per-guest-night'; amount: number; childrenUnder: number | null }
   | { kind: 'percent'; percent: number; capPerGuestNight: number; childrenUnder: number | null };
 
-/** A rule as an administrator sends it, before it is checked: only the fields its kind takes may be given. */
+/** A rule as an administrator sends it, before it is checked: only the fields its kind takes may be given. `from` is the first night it taxes. */
 export interface CityTouristTaxInput {
   kind: string;
   amount?: number;
   percent?: number;
   capPerGuestNight?: number;
   childrenUnder?: number | null;
+  from?: string;
+}
+
+/** A rule of a city with the date it applies from (request 92): the first night it taxes, as `YYYY-MM-DD`. */
+export interface DatedCityTouristTaxRule {
+  from: string;
+  rule: CityTouristTaxRule;
+}
+
+/**
+ * The date a rule set now applies from (request 92): `from` as the administrator gives it, else `today`. Refused (422) when `from`
+ * is not a real `YYYY-MM-DD` date, or is before `today`.
+ */
+export function checkRuleFrom(from: string | undefined, today: string): string {
+  if (from === undefined) {
+    return today;
+  }
+  if (dayOf(from) === undefined) {
+    throw new Refusal(422, 'from is a date, YYYY-MM-DD');
+  }
+  if (from < today) {
+    throw new Refusal(422, 'a rule applies from today or later');
+  }
+  return from;
+}
+
+/**
+ * The rule that taxes the night `date` among a city's dated rules, in any order (request 92): the one with the latest `from` on or
+ * before the night. `undefined` when the night is before every rule, which is taxed as the host declared it.
+ */
+export function ruleOn(rules: readonly DatedCityTouristTaxRule[], date: string): CityTouristTaxRule | undefined {
+  let found: DatedCityTouristTaxRule | undefined;
+  for (const dated of rules) {
+    if (dated.from <= date && (found === undefined || dated.from > found.from)) {
+      found = dated;
+    }
+  }
+  return found?.rule;
 }
 
 /**
@@ -103,6 +142,7 @@ export function touristTaxOf(
 }
 
 interface Row {
+  from_date: string;
   kind: TouristTaxKind;
   amount: number | null;
   percent: number | null;
@@ -114,49 +154,47 @@ interface Row {
 export class CityTouristTaxes {
   constructor(private readonly database: Database) {}
 
-  /** The rule of the city, read whatever the case of its name; `undefined` when no administrator set one. */
-  async ruleOf(city: string): Promise<CityTouristTaxRule | undefined> {
-    const row = await this.database
+  /** The dated rules of the city, read whatever the case of its name, in the order of `from`; none when no administrator set one. */
+  async rulesOf(city: string): Promise<DatedCityTouristTaxRule[]> {
+    const rows = await this.database
       .prepare(
-        'SELECT kind, amount, percent, cap_per_guest_night, children_under FROM city_tourist_tax_rules WHERE city_key = ?',
+        `SELECT from_date, kind, amount, percent, cap_per_guest_night, children_under
+           FROM city_tourist_tax_rules WHERE city_key = ? ORDER BY from_date`,
       )
-      .get<Row>(cityKey(city));
-    if (row === undefined) {
-      return undefined;
-    }
-    const childrenUnder = row.children_under ?? null;
-    if (row.kind === 'per-guest-night') {
-      return { kind: 'per-guest-night', amount: row.amount!, childrenUnder };
-    }
-    return {
-      kind: 'percent',
-      percent: row.percent!,
-      capPerGuestNight: row.cap_per_guest_night!,
-      childrenUnder,
-    };
+      .all<Row>(cityKey(city));
+    return rows.map(row => ({ from: row.from_date, rule: ruleOfRow(row) }));
+  }
+
+  /** The rule the city has today (request 91, dated by request 92): the one `ruleOn` gives for today; `undefined` when there is none. */
+  async ruleInForce(city: string): Promise<CityTouristTaxRule | undefined> {
+    return ruleOn(await this.rulesOf(city), dateText(clockNow()));
   }
 
   /**
-   * Sets the rule of a city, whatever the case of its name, replacing the one it had, and writes its entry of the audit log (request 67)
-   * in the same transaction. Refused (422) when the rule is not checkable (see `checkCityTouristTaxRule`) or the city is empty; then
-   * nothing is kept. Answers the rule as it is kept.
+   * Sets a rule of a city from its `from` date (today when not given), whatever the case of its name: it replaces the rule the city
+   * has from that date, and the others stay. Writes its entry of the audit log (request 67) in the same transaction. Refused (422)
+   * when the rule is not checkable (see `checkCityTouristTaxRule`), the date is not one or is before today (see `checkRuleFrom`), or
+   * the city is empty; then nothing is kept. Answers the dated rule as it is kept.
    */
-  async set(adminId: string, city: string, input: CityTouristTaxInput): Promise<CityTouristTaxRule> {
+  async set(adminId: string, city: string, input: CityTouristTaxInput): Promise<DatedCityTouristTaxRule> {
     const key = cityKey(city);
     if (key === '') {
       throw new Refusal(422, 'the city is needed');
     }
     const rule = checkCityTouristTaxRule(input);
+    const from = checkRuleFrom(input.from, dateText(clockNow()));
     return inTransaction(this.database, async () => {
       await this.database
         .prepare(
-          `INSERT INTO city_tourist_tax_rules (city_key, kind, amount, percent, cap_per_guest_night, children_under)
-           VALUES (?, ?, ?, ?, ?, ?)
-           ON CONFLICT (city_key) DO UPDATE SET kind = EXCLUDED.kind, amount = EXCLUDED.amount, percent = EXCLUDED.percent,
-             cap_per_guest_night = EXCLUDED.cap_per_guest_night, children_under = EXCLUDED.children_under`,
+          `INSERT INTO city_tourist_tax_rules (city_key, from_date, kind, amount, percent, cap_per_guest_night, children_under)
+           VALUES (?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT (city_key, from_date) DO UPDATE SET kind = EXCLUDED.kind, amount = EXCLUDED.amount,
+             percent = EXCLUDED.percent, cap_per_guest_night = EXCLUDED.cap_per_guest_night,
+             children_under = EXCLUDED.children_under`,
         )
         .run(
           key,
+          from,
           rule.kind,
           rule.kind === 'per-guest-night' ? rule.amount : null,
           rule.kind === 'percent' ? rule.percent : null,
@@ -170,7 +208,21 @@ export class CityTouristTaxes {
         subjectId: key,
         note: null,
       });
-      return rule;
+      return { from, rule };
     });
   }
+}
+
+/** The rule a row of the table keeps. */
+function ruleOfRow(row: Row): CityTouristTaxRule {
+  const childrenUnder = row.children_under ?? null;
+  if (row.kind === 'per-guest-night') {
+    return { kind: 'per-guest-night', amount: row.amount as number, childrenUnder };
+  }
+  return {
+    kind: 'percent',
+    percent: row.percent as number,
+    capPerGuestNight: row.cap_per_guest_night as number,
+    childrenUnder,
+  };
 }

@@ -255,6 +255,40 @@ describe('changing the dates of a confirmed booking', () => {
     expect(changed.total).toBe(32900);
   });
 
+  it('prices the new nights under the city rule each night has today, as a quote would, and keeps the booking tax', async () => {
+    const app = await createApplication({ databaseUrl, adminEmails: 'admin@example.com' });
+    await app.start(0);
+    started.push(app);
+    const admin = await account(app, 'admin@example.com', ['traveller']);
+    const owner = await host(app);
+    const guest = await traveller(app);
+    const listingId = await published(app, owner);
+    const id = await bookingOf(app, guest, listingId, 10, 13);
+
+    // The city's rules come after the booking: 100 a guest and night from day 15, and 500 from day 21.
+    for (const [from, amount] of [
+      [daysFromToday(15), 100],
+      [daysFromToday(21), 500],
+    ]) {
+      const set = await send(
+        app,
+        'PUT',
+        '/admin/cities/Lisbon/tourist-tax',
+        { kind: 'per-guest-night', amount, childrenUnder: null, from },
+        admin.token,
+      );
+      expect(set.status).toBe(200);
+    }
+
+    const changed = (await (await changeTo(app, id, guest, 20, 22)).json()) as BookingBody;
+    // Night 20 at 100 and night 21 at 500, for 2 guests each.
+    expect(changed.lines.find(line => line.label === 'Tourist tax')).toEqual({
+      label: 'Tourist tax',
+      for: 'external',
+      amount: 2 * 100 + 2 * 500,
+    });
+  });
+
   it("keeps the booking's own cancellation policy and house rules, not the listing's new ones", async () => {
     const app = await start();
     const owner = await host(app);

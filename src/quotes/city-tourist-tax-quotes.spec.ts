@@ -370,3 +370,63 @@ describe('a booking under a city rule', () => {
     expect(taxOf(booking)).toBe(1 * 2 * 500);
   });
 });
+
+describe('a quote under dated city rules (request 92)', () => {
+  it('taxes each night by the rule of its own night: the example, 300 from the first night and 400 from the third gives 2 000', async () => {
+    const app = await start();
+    const owner = await account(app, 'host@example.com', ['host']);
+    const traveller = await account(app, 'guest@example.com', ['traveller']);
+    const listingId = await published(app, owner);
+    await setRule(app, { kind: 'per-guest-night', amount: 300, childrenUnder: null, from: daysFromToday(1) });
+    await setRule(app, { kind: 'per-guest-night', amount: 400, childrenUnder: null, from: daysFromToday(3) });
+
+    const stay = await quoted(app, traveller, listingId, { guests: 2, checkIn: 1, nights: 3 });
+
+    expect(taxOf(stay)).toBe(600 + 600 + 800);
+    expect(stay.lines.filter(line => line.for === 'external')).toHaveLength(1);
+    expect(stay.total).toBe(stay.lines.reduce((sum, line) => sum + line.amount, 0));
+  });
+
+  it('taxes a night before every rule of its city as the host declared it', async () => {
+    const app = await start();
+    const owner = await account(app, 'host@example.com', ['host']);
+    const traveller = await account(app, 'guest@example.com', ['traveller']);
+    const listingId = await published(app, owner, { touristTax: 200 });
+    await setRule(app, { kind: 'per-guest-night', amount: 300, childrenUnder: null, from: daysFromToday(2) });
+
+    // Night one is before the rule: 2 guests at the host's 200. Night two is under it: 2 guests at 300.
+    const stay = await quoted(app, traveller, listingId, { guests: 2, checkIn: 1, nights: 2 });
+
+    expect(taxOf(stay)).toBe(2 * 200 + 2 * 300);
+  });
+
+  it('exempts the children of a night under the age of that night’s own rule', async () => {
+    const app = await start();
+    const owner = await account(app, 'host@example.com', ['host']);
+    const traveller = await account(app, 'guest@example.com', ['traveller']);
+    const listingId = await published(app, owner);
+    await setRule(app, { kind: 'per-guest-night', amount: 300, childrenUnder: 12, from: daysFromToday(1) });
+    await setRule(app, { kind: 'per-guest-night', amount: 400, childrenUnder: null, from: daysFromToday(2) });
+
+    // Night one: the child is exempt, 1 guest at 300. Night two: nobody is exempt, 2 guests at 400.
+    const stay = await quoted(app, traveller, listingId, { guests: 2, children: 1, checkIn: 1, nights: 2 });
+
+    expect(taxOf(stay)).toBe(1 * 300 + 2 * 400);
+  });
+
+  it('keeps the tax a quote showed when a rule starts on its nights, and prices a new quote under it', async () => {
+    const app = await start();
+    const owner = await account(app, 'host@example.com', ['host']);
+    const traveller = await account(app, 'guest@example.com', ['traveller']);
+    const listingId = await published(app, owner, { touristTax: 200 });
+    const before = await quoted(app, traveller, listingId, { guests: 2, checkIn: 1, nights: 2 });
+    expect(taxOf(before)).toBe(2 * 200 * 2);
+
+    await setRule(app, { kind: 'per-guest-night', amount: 300, childrenUnder: null, from: daysFromToday(1) });
+
+    const read = await send(app, 'GET', `/quotes/${before.id}`, undefined, traveller.token);
+    expect(taxOf((await read.json()) as Stay)).toBe(2 * 200 * 2);
+    const after = await quoted(app, traveller, listingId, { guests: 2, checkIn: 1, nights: 2 });
+    expect(taxOf(after)).toBe(2 * 300 * 2);
+  });
+});

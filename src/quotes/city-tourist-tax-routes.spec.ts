@@ -1,5 +1,5 @@
 import { Application, createApplication } from '../app';
-import { testDatabase } from '../testing/database';
+import { openFixture, testDatabase } from '../testing/database';
 
 const PASSWORD = 'correct horse';
 const ADMIN = 'admin@example.com';
@@ -42,11 +42,22 @@ afterEach(async () => {
   }
 });
 
-async function start(): Promise<Application> {
-  const app = await createApplication({ databaseUrl, adminEmails: ADMIN, paymentProviderUrl: undefined });
+async function start(clockOffsetDays?: number): Promise<Application> {
+  const app = await createApplication({
+    databaseUrl,
+    adminEmails: ADMIN,
+    paymentProviderUrl: undefined,
+    clockOffsetDays,
+  });
   await app.start(0);
   started.push(app);
   return app;
+}
+
+const DAY_MS = 86_400_000;
+/** The date `days` days from today, as the machine counts it: `YYYY-MM-DD`. */
+function dateOf(days: number): string {
+  return new Date(Math.floor(Date.now() / DAY_MS) * DAY_MS + days * DAY_MS).toISOString().slice(0, 10);
 }
 
 async function send(app: Application, method: string, path: string, body?: unknown, token?: string) {
@@ -258,5 +269,147 @@ describe('setting a city tourist tax', () => {
       ['city-tourist-tax-set', 'saint malo', null, admin.id],
       ['city-tourist-tax-set', 'saint malo', null, admin.id],
     ]);
+  });
+});
+
+describe('dated rules of a city (request 92)', () => {
+  it('sets a rule from a date, and answers the rules of the city in the order of from', async () => {
+    const app = await start();
+    const admin = await account(app, ADMIN, ['traveller']);
+
+    const later = await setRule(app, admin, 'Lisbon', { ...PER_NIGHT, from: dateOf(10) });
+    expect(later.status).toBe(200);
+    expect(await later.json()).toEqual(PER_NIGHT);
+    expect((await setRule(app, admin, 'Lisbon', { ...PERCENT, from: dateOf(3) })).status).toBe(200);
+
+    const response = await send(app, 'GET', '/admin/cities/Lisbon/tourist-tax', undefined, admin.token);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual([
+      { from: dateOf(3), ...PERCENT },
+      { from: dateOf(10), ...PER_NIGHT },
+    ]);
+  });
+
+  it('is from today when no date is given', async () => {
+    const app = await start();
+    const admin = await account(app, ADMIN, ['traveller']);
+
+    await setRule(app, admin, 'Lisbon', PER_NIGHT);
+
+    const rules = await (await send(app, 'GET', '/admin/cities/Lisbon/tourist-tax', undefined, admin.token)).json();
+    expect(rules).toEqual([{ from: dateOf(0), ...PER_NIGHT }]);
+  });
+
+  it('answers no rules for a city with none, and reads it whatever the case of its name', async () => {
+    const app = await start();
+    const admin = await account(app, ADMIN, ['traveller']);
+
+    const none = await send(app, 'GET', '/admin/cities/Porto/tourist-tax', undefined, admin.token);
+    expect(await none.json()).toEqual([]);
+
+    await setRule(app, admin, 'Saint Malo', { ...PER_NIGHT, from: dateOf(2) });
+    const read = await send(app, 'GET', '/admin/cities/SAINT%20MALO/tourist-tax', undefined, admin.token);
+    expect(await read.json()).toEqual([{ from: dateOf(2), ...PER_NIGHT }]);
+  });
+
+  it('replaces the rule from the same date and keeps the others', async () => {
+    const app = await start();
+    const admin = await account(app, ADMIN, ['traveller']);
+    await setRule(app, admin, 'Lisbon', { ...PER_NIGHT, from: dateOf(5) });
+    await setRule(app, admin, 'Lisbon', { ...PERCENT, from: dateOf(9) });
+
+    await setRule(app, admin, 'Lisbon', { ...PERCENT, capPerGuestNight: 100, from: dateOf(5) });
+
+    const rules = await (await send(app, 'GET', '/admin/cities/Lisbon/tourist-tax', undefined, admin.token)).json();
+    expect(rules).toEqual([
+      { from: dateOf(5), ...PERCENT, capPerGuestNight: 100 },
+      { from: dateOf(9), ...PERCENT },
+    ]);
+  });
+
+  it.each([
+    ['a date before today', dateOf(-1)],
+    ['a date that is not a day of the calendar', '2099-02-30'],
+    ['a date that is not YYYY-MM-DD', '2099-1-5'],
+  ])('refuses %s (422), and keeps the rules the city had', async (_, from) => {
+    const app = await start();
+    const admin = await account(app, ADMIN, ['traveller']);
+    await setRule(app, admin, 'Lisbon', { ...PER_NIGHT, from: dateOf(4) });
+
+    expect((await setRule(app, admin, 'Lisbon', { ...PERCENT, from })).status).toBe(422);
+
+    const rules = await (await send(app, 'GET', '/admin/cities/Lisbon/tourist-tax', undefined, admin.token)).json();
+    expect(rules).toEqual([{ from: dateOf(4), ...PER_NIGHT }]);
+  });
+
+  it('shows the listing the rule in force today, and none while the first rule is still to come', async () => {
+    const app = await start();
+    const admin = await account(app, ADMIN, ['traveller']);
+    const owner = await account(app, 'host@example.com', ['host']);
+    const listingId = await published(app, owner);
+    await setRule(app, admin, 'Lisbon', { ...PER_NIGHT, from: dateOf(1) });
+    expect(await cityTaxOf(app, listingId)).toBeNull();
+
+    await setRule(app, admin, 'Lisbon', { ...PERCENT, from: dateOf(0) });
+    expect(await cityTaxOf(app, listingId)).toEqual(PERCENT);
+  });
+
+  it('moves to the rule that starts on a day as the clock reaches that day, with nothing stored at the change', async () => {
+    const app = await start();
+    const admin = await account(app, ADMIN, ['traveller']);
+    const owner = await account(app, 'host@example.com', ['host']);
+    const listingId = await published(app, owner);
+    await setRule(app, admin, 'Lisbon', { ...PERCENT, from: dateOf(0) });
+    await setRule(app, admin, 'Lisbon', { ...PER_NIGHT, from: dateOf(3) });
+    expect(await cityTaxOf(app, listingId)).toEqual(PERCENT);
+
+    // The same database, the clock three days on: the second rule is the one in force, and nothing was written to move it.
+    const later = await start(3);
+    expect(await cityTaxOf(later, listingId)).toEqual(PER_NIGHT);
+    const rules = await (await send(later, 'GET', '/admin/cities/Lisbon/tourist-tax', undefined, admin.token)).json();
+    expect(rules).toEqual([
+      { from: dateOf(0), ...PERCENT },
+      { from: dateOf(3), ...PER_NIGHT },
+    ]);
+  });
+
+  it('refuses a date that is before the day of the server clock, which CLOCK_OFFSET_DAYS moves', async () => {
+    const app = await start(3);
+    const admin = await account(app, ADMIN, ['traveller']);
+
+    expect((await setRule(app, admin, 'Lisbon', { ...PER_NIGHT, from: dateOf(2) })).status).toBe(422);
+    expect((await setRule(app, admin, 'Lisbon', { ...PER_NIGHT, from: dateOf(3) })).status).toBe(200);
+  });
+
+  it('answers the rules to an administrator only: 401 signed out, 403 to anyone else', async () => {
+    const app = await start();
+    const admin = await account(app, ADMIN, ['traveller']);
+    const owner = await account(app, 'host@example.com', ['host']);
+    await setRule(app, admin, 'Lisbon', PER_NIGHT);
+
+    expect((await send(app, 'GET', '/admin/cities/Lisbon/tourist-tax')).status).toBe(401);
+    expect((await send(app, 'GET', '/admin/cities/Lisbon/tourist-tax', undefined, owner.token)).status).toBe(403);
+  });
+
+  it('keeps a database prepared before rules were dated: each rule is from the day it was set', async () => {
+    // The rules are set on the clock three days on, so the day they were set is not today's.
+    const app = await start(3);
+    const admin = await account(app, ADMIN, ['traveller']);
+    await setRule(app, admin, 'Lisbon', PER_NIGHT);
+    await setRule(app, admin, 'Saint Malo', PERCENT);
+    // The shape request 91 left: one rule per city, keyed by the city alone.
+    const database = await openFixture(databaseUrl);
+    await database.exec(`
+      ALTER TABLE city_tourist_tax_rules DROP CONSTRAINT city_tourist_tax_rules_pkey;
+      ALTER TABLE city_tourist_tax_rules DROP COLUMN from_date;
+      ALTER TABLE city_tourist_tax_rules ADD PRIMARY KEY (city_key);
+    `);
+
+    const migrated = await start();
+
+    const lisbon = await send(migrated, 'GET', '/admin/cities/Lisbon/tourist-tax', undefined, admin.token);
+    expect(await lisbon.json()).toEqual([{ from: dateOf(3), ...PER_NIGHT }]);
+    const malo = await send(migrated, 'GET', '/admin/cities/saint%20malo/tourist-tax', undefined, admin.token);
+    expect(await malo.json()).toEqual([{ from: dateOf(3), ...PERCENT }]);
   });
 });

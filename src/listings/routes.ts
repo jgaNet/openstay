@@ -272,7 +272,7 @@ export async function listingRoutes(
       const trader = (await traders.forHost(listing.hostId)) ?? null;
       const registrationNumber = await listings.registrationNumberOf(listing.id);
       // The city's tourist tax rule (request 91) as it stands, or null while no administrator set one for the city.
-      const cityTouristTax = (await cityTaxes.ruleOf(listing.city)) ?? null;
+      const cityTouristTax = (await cityTaxes.ruleInForce(listing.city)) ?? null;
       return reply.code(200).send({
         ...listing,
         rating: await ratings.ofListing(listing.id),
