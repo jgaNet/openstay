@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "control": "plain",
+  "project": "/home/user/j5b/simple-3/app",
+  "ref": "d2114a3e3456f4621b6ea28f2c678dddc2f61d98",
+  "commit": "d2114a3e3456f4621b6ea28f2c678dddc2f61d98",
+  "base": "a9772aa892b3b66f863885fe78e00de8530c584f",
+  "M1": {
+    "verdict": "skipped",
+    "failing": []
+  },
+  "features": [
+    {
+      "feature": "calendar-import",
+      "M2": {
+        "pass": false,
+        "tests": "1 failed, 5 passed, 6 total",
+        "failed": [
+          "calendar import › leaves the host's own blocks apart, and takes nothing from a booking or a hold"
+        ],
+        "exitCode": 1,
+        "said": [
+          "  ● calendar import › leaves the host's own blocks apart, and takes nothing from a booking or a hold",
+          "Tests:       1 failed, 5 passed, 6 total"
+        ]
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    }
+  ],
+  "gradedInMs": 39191
+}
