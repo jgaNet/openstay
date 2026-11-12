@@ -20,10 +20,23 @@ export interface MessageNoticeBody {
 }
 
 /**
+ * A code to verify an account's email, told to that account at its current address. It is a security notice: it is sent
+ * whatever the account's preferences say (request 75 does not reach it). Its id is the verification request's id, which
+ * Accounts announced.
+ */
+export interface EmailVerificationNoticeBody {
+  kind: 'email-verification';
+  accountId: string;
+  email: string;
+  code: string;
+}
+
+/**
  * What a notice says, fixed when it is made: every attempt to deliver it sends this body under the notice's own id, so the
  * service recognises a repeat. The kind names which fields the body has.
  */
-export type NoticeBody = BookingNoticeBody | BookingCancelledNoticeBody | MessageNoticeBody;
+export type NoticeBody =
+  BookingNoticeBody | BookingCancelledNoticeBody | MessageNoticeBody | EmailVerificationNoticeBody;
 
 export type NoticeKind = NoticeBody['kind'];
 

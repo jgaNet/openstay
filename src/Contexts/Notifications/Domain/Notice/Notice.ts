@@ -18,9 +18,15 @@ export class Notice extends AggregateRoot {
     this.#acceptedAt = acceptedAt;
   }
 
-  /** Makes a notice owed: it generates its own id and records that it is owed. */
-  static create(body: NoticeBody): Notice {
-    const notice = new Notice(Id.generate(), { ...body }, null, 0);
+  /**
+   * Makes a notice owed and records that it is owed. A notice about a thing made in another context takes that thing's id
+   * (the email verification notice takes its request's id, so a redelivered request owes one notice); any other notice
+   * generates its own id.
+   */
+  static create(input: NoticeBody & { id?: string }): Notice {
+    const { id, ...fields } = input;
+    const body = { ...fields } as NoticeBody;
+    const notice = new Notice(id ? new Id(id) : Id.generate(), body, null, 0);
     notice.record(NoticeOwedEvent.set({ noticeId: notice._id.value, body: { ...body } }));
     return notice;
   }
