@@ -20,6 +20,8 @@ export class RegistrationPattern extends ValueObject<string> {
     if (typeof raw !== 'string' || raw === '')
       return Result.fail(new InvalidRegistrationPattern({ pattern: String(raw) }));
     try {
+      // The text must be a regular expression on its own first: wrapped, `a)|(b` would close its own group and compile as something else.
+      new RegExp(raw);
       return Result.ok(new RegistrationPattern(raw, new RegExp(`^(?:${raw})$`)));
     } catch {
       return Result.fail(new InvalidRegistrationPattern({ pattern: raw }));

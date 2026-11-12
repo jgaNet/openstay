@@ -31,7 +31,7 @@ describe('RegistrationPattern', () => {
   });
 
   it('is refused, as a Result, when the text is not a regular expression or is empty', () => {
-    for (const text of ['[A-Z', '(', '', '*']) {
+    for (const text of ['[A-Z', '(', '', '*', 'a)|(b']) {
       const made = RegistrationPattern.create(text);
       expect(made.isFailure()).toBe(true);
       if (made.isSuccess()) return;
