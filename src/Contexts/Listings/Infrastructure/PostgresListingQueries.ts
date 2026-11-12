@@ -3,8 +3,9 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 import { AMENITIES, AmenityName } from '@SharedKernel/Domain/Amenities';
 
 import { IListingQueries, ListingFilters, ListingPlace } from '@Contexts/Listings/Domain/Listing/Ports/IListingQueries';
-import { ListingView } from '@Contexts/Listings/Domain/Listing/ListingReadModels';
+import { ListingTranslationView, ListingView } from '@Contexts/Listings/Domain/Listing/ListingReadModels';
 import { CountryCode } from '@Contexts/Listings/Domain/Listing/Country';
+import { chooseLanguage } from '@Contexts/Listings/Domain/Listing/Language';
 import { CancellationPolicy } from '@Contexts/Listings/Domain/Listing/ListingDescription';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 import { SuspendedBy } from '@Contexts/Listings/Domain/Listing/SuspendedBy';
@@ -13,6 +14,8 @@ type Row = {
   id: string;
   host_id: string;
   title: string;
+  description: string;
+  default_language: string;
   city: string;
   country: string;
   capacity: number;
@@ -42,13 +45,47 @@ type Row = {
   registration_number: string | null;
 };
 
+type TranslationRow = { listing_id: string; language: string; title: string; description: string };
+
 /** The listings' read models, read from the table the aggregates are saved to. Created by PostgresListings. */
 export class PostgresListingQueries implements IListingQueries {
   constructor(private readonly database: PostgresDatabase) {}
 
-  async findView(id: string): Promise<ListingView | null> {
+  async findView(id: string, acceptLanguage: string | null = null): Promise<ListingView | null> {
     const row = await this.database.get<Row>('SELECT * FROM listings WHERE id = ?', id);
-    return row ? toView(row) : null;
+    if (!row) return null;
+    const [view] = await this.toViews([row], acceptLanguage);
+    return view;
+  }
+
+  /** The listings as read models, each with its title and description in the language the reader is given; one query for the translations. */
+  private async toViews(rows: Row[], acceptLanguage: string | null): Promise<ListingView[]> {
+    if (rows.length === 0) return [];
+    const translations = await this.database.all<TranslationRow>(
+      'SELECT listing_id, language, title, description FROM listing_translations WHERE listing_id IN (SELECT value FROM json_array_elements_text(?::json))',
+      JSON.stringify(rows.map(row => row.id)),
+    );
+    return rows.map(row =>
+      toView(
+        row,
+        translations.filter(each => each.listing_id === row.id),
+        acceptLanguage,
+      ),
+    );
+  }
+
+  async findTranslations(listingId: string): Promise<ListingTranslationView[]> {
+    const row = await this.database.get<Row>('SELECT * FROM listings WHERE id = ?', listingId);
+    if (!row) return [];
+    const translations = await this.database.all<TranslationRow>(
+      'SELECT listing_id, language, title, description FROM listing_translations WHERE listing_id = ?',
+      listingId,
+    );
+    const texts = [
+      { language: row.default_language, title: row.title, description: row.description },
+      ...translations.map(({ language, title, description }) => ({ language, title, description })),
+    ];
+    return texts.sort((a, b) => (a.language < b.language ? -1 : a.language > b.language ? 1 : 0));
   }
 
   async findIdsByOrganisation(organisationId: string): Promise<string[]> {
@@ -61,7 +98,7 @@ export class PostgresListingQueries implements IListingQueries {
 
   async findByHost(hostId: string): Promise<ListingView[]> {
     const rows = await this.database.all<Row>('SELECT * FROM listings WHERE host_id = ? ORDER BY seq DESC', hostId);
-    return rows.map(toView);
+    return this.toViews(rows, null);
   }
 
   async findByHostOrOrganisations(hostId: string, organisationIds: string[]): Promise<ListingView[]> {
@@ -70,10 +107,15 @@ export class PostgresListingQueries implements IListingQueries {
       hostId,
       JSON.stringify(organisationIds),
     );
-    return rows.map(toView);
+    return this.toViews(rows, null);
   }
 
-  async findPublished(place: ListingPlace, guests: number, filters: ListingFilters): Promise<ListingView[]> {
+  async findPublished(
+    place: ListingPlace,
+    guests: number,
+    filters: ListingFilters,
+    acceptLanguage: string | null = null,
+  ): Promise<ListingView[]> {
     // The order is the port's: cheapest first, then first published, then id, compared byte by byte. The city and the
     // amenities are matched in JavaScript so that the city's case folds the same way beyond ASCII, and the amenities are
     // read from their JSON column. The price, the pets and the area are filtered in SQL, where the columns are; a NULL
@@ -91,18 +133,29 @@ export class PostgresListingQueries implements IListingQueries {
       ...params,
     );
     const wanted = place.city === null ? null : place.city.toLowerCase();
-    return rows
-      .map(toView)
+    return (await this.toViews(rows, acceptLanguage))
       .filter(listing => wanted === null || listing.city.toLowerCase() === wanted)
       .filter(listing => filters.amenities.every(name => listing.amenities.includes(name)));
   }
 }
 
-function toView(row: Row): ListingView {
+function toView(row: Row, translations: TranslationRow[], acceptLanguage: string | null): ListingView {
+  const language = chooseLanguage(
+    acceptLanguage,
+    [row.default_language, ...translations.map(each => each.language)],
+    row.default_language,
+  );
+  const text =
+    language === row.default_language
+      ? { title: row.title, description: row.description }
+      : (translations.find(each => each.language === language) ?? { title: row.title, description: row.description });
   return {
     id: row.id,
     hostId: row.host_id,
-    title: row.title,
+    title: text.title,
+    description: text.description,
+    language,
+    defaultLanguage: row.default_language,
     city: row.city,
     country: row.country as CountryCode,
     capacity: row.capacity,

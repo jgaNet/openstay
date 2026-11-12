@@ -28,6 +28,11 @@ import { LocateListingCommandEvent } from '@Contexts/Listings/Application/Comman
 import { LocateListingCommandHandler } from '@Contexts/Listings/Application/Commands/LocateListing/LocateListingCommandHandler';
 import { SetListingCountryCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingCountry/SetListingCountryCommandEvent';
 import { SetListingCountryCommandHandler } from '@Contexts/Listings/Application/Commands/SetListingCountry/SetListingCountryCommandHandler';
+import { TranslateListingCommandEvent } from '@Contexts/Listings/Application/Commands/TranslateListing/TranslateListingCommandEvent';
+import { TranslateListingCommandHandler } from '@Contexts/Listings/Application/Commands/TranslateListing/TranslateListingCommandHandler';
+import { SetListingDefaultLanguageCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingDefaultLanguage/SetListingDefaultLanguageCommandEvent';
+import { SetListingDefaultLanguageCommandHandler } from '@Contexts/Listings/Application/Commands/SetListingDefaultLanguage/SetListingDefaultLanguageCommandHandler';
+import { GetListingTranslationsQueryHandler } from '@Contexts/Listings/Application/Queries/GetListingTranslations/GetListingTranslationsQueryHandler';
 import { SetRegistrationNumberCommandEvent } from '@Contexts/Listings/Application/Commands/SetRegistrationNumber/SetRegistrationNumberCommandEvent';
 import { SetRegistrationNumberCommandHandler } from '@Contexts/Listings/Application/Commands/SetRegistrationNumber/SetRegistrationNumberCommandHandler';
 import { SetStayLimitsCommandEvent } from '@Contexts/Listings/Application/Commands/SetStayLimits/SetStayLimitsCommandEvent';
@@ -118,6 +123,14 @@ export function listingsWiring(
         event: SetListingCountryCommandEvent,
         handlers: [new SetListingCountryCommandHandler(listings, collaborators)],
       },
+      {
+        event: TranslateListingCommandEvent,
+        handlers: [new TranslateListingCommandHandler(listings, collaborators)],
+      },
+      {
+        event: SetListingDefaultLanguageCommandEvent,
+        handlers: [new SetListingDefaultLanguageCommandHandler(listings, collaborators)],
+      },
       { event: ArchiveListingCommandEvent, handlers: [new ArchiveListingCommandHandler(listings, collaborators)] },
       {
         event: MoveListingToOrganisationCommandEvent,
@@ -134,6 +147,7 @@ export function listingsWiring(
     queries: [
       new GetListingQueryHandler(listingQueries, collaborators, pricing, ratings, hosts, clock),
       new GetMyListingsQueryHandler(listingQueries, collaborators, pricing),
+      new GetListingTranslationsQueryHandler(listingQueries, collaborators),
       new GetMyFavouritesQueryHandler(favouriteQueries),
     ],
     integrationEvents: [

@@ -7,7 +7,14 @@ import { SuspendedBy } from '@Contexts/Listings/Domain/Listing/SuspendedBy';
 export interface ListingView {
   id: string;
   hostId: string;
+  /** The title in `language`: the listing's own when `language` is its default, the translation's otherwise. */
   title: string;
+  /** The description in `language`; `''` until one was written. */
+  description: string;
+  /** The language the title and the description are in: the best match for the reader's `Accept-Language`, else the default. */
+  language: string;
+  /** The language the listing's own title and description are in: `en` until its host makes another the default. */
+  defaultLanguage: string;
   city: string;
   /** The country the listing is in, as its ISO 3166-1 alpha-2 code: `FR` until its host sets another. */
   country: CountryCode;
@@ -42,6 +49,13 @@ export interface ListingView {
   verifiedAt: string | null;
   /** The registration number the host gave the listing, as given; `null` until one is set. */
   registrationNumber: string | null;
+}
+
+/** The title and the description a listing has in one language, as a screen reads them in that language. */
+export interface ListingTranslationView {
+  language: string;
+  title: string;
+  description: string;
 }
 
 /** The house rules as a screen reads them: what is allowed, and the times of arrival and departure, as HH:MM. */

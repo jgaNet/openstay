@@ -16,6 +16,9 @@ import {
   SetBookingWindowBodySchema,
   SetArrivalDaysBodySchema,
   SetListingCountryBodySchema,
+  TranslateListingBodySchema,
+  SetListingDefaultLanguageBodySchema,
+  GetListingTranslationsResSchema,
   DraftListingBodySchema,
   MoveListingToOrganisationBodySchema,
   DraftListingResSchema,
@@ -80,6 +83,24 @@ export const listingRoutes = function (
     '/listings/:id/country',
     { schema: { tags: ['listings'], body: SetListingCountryBodySchema, response: ActionResSchema } },
     controller.setCountry.bind(controller),
+  );
+
+  fastify.put(
+    '/listings/:id/translations/:lang',
+    { schema: { tags: ['listings'], body: TranslateListingBodySchema, response: ActionResSchema } },
+    controller.translate.bind(controller),
+  );
+
+  fastify.put(
+    '/listings/:id/default-language',
+    { schema: { tags: ['listings'], body: SetListingDefaultLanguageBodySchema, response: ActionResSchema } },
+    controller.setDefaultLanguage.bind(controller),
+  );
+
+  fastify.get(
+    '/listings/:id/translations',
+    { schema: { tags: ['listings'], response: GetListingTranslationsResSchema } },
+    controller.getTranslations.bind(controller),
   );
 
   fastify.put(

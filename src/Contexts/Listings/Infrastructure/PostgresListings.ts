@@ -22,7 +22,9 @@ import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/ILis
  * - who suspended it: a listing made before it that is suspended was suspended by its host, and the rest have none, `NULL`;
  * - the verification (feature 70): a listing made before it is not verified, `NULL`, until an administrator verifies it;
  * - the registration number (feature 79): a listing made before it has none, `NULL`, until its host sets one;
- * - the country (feature 84): a listing made before it is in France, `FR`, until its host sets another.
+ * - the country (feature 84): a listing made before it is in France, `FR`, until its host sets another;
+ * - the languages (feature 85): a listing made before them is written in English, `en`, its own description is empty, and it
+ *   has no translation; the translations of a listing are in their own table, one row per language, replaced when it is saved.
  */
 export const LISTINGS_SCHEMA = `
   CREATE TABLE IF NOT EXISTS listings (
@@ -85,6 +87,8 @@ export const LISTINGS_SCHEMA = `
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS verified_at TEXT;
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS registration_number TEXT;
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS country TEXT NOT NULL DEFAULT 'FR';
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS default_language TEXT NOT NULL DEFAULT 'en';
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT '';
   UPDATE listings SET suspended_by = 'host' WHERE status = 'suspended' AND suspended_by IS NULL;
   CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, seq);
   CREATE TABLE IF NOT EXISTS listing_seasonal_prices (
@@ -92,6 +96,13 @@ export const LISTINGS_SCHEMA = `
     night TEXT NOT NULL,
     nightly_price INTEGER NOT NULL,
     PRIMARY KEY (listing_id, night)
+  );
+  CREATE TABLE IF NOT EXISTS listing_translations (
+    listing_id TEXT NOT NULL REFERENCES listings (id),
+    language TEXT NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL,
+    PRIMARY KEY (listing_id, language)
   );
 `;
 
@@ -127,8 +138,12 @@ type Row = {
   verified_at: string | null;
   registration_number: string | null;
   country: string;
+  default_language: string;
+  description: string;
   version: number;
 };
+
+type TranslationRow = { listing_id: string; language: string; title: string; description: string };
 
 /**
  * The listings in the database. The version is the optimistic-concurrency check (ADR 8): a listing read at
@@ -143,12 +158,26 @@ export class PostgresListings implements IListingRepository {
   async findById(id: string): Promise<Listing | null> {
     const row = await this.database.get<Row>('SELECT * FROM listings WHERE id = ?', id);
     if (!row) return null;
-    return Listing.fromSnapshot(toSnapshot(row));
+    const translations = await this.translationsOf([row.id]);
+    return Listing.fromSnapshot(toSnapshot(row, translations.get(row.id) ?? []));
   }
 
   async findByHost(hostId: string): Promise<Listing[]> {
     const rows = await this.database.all<Row>('SELECT * FROM listings WHERE host_id = ? ORDER BY seq', hostId);
-    return rows.map(row => Listing.fromSnapshot(toSnapshot(row)));
+    const translations = await this.translationsOf(rows.map(row => row.id));
+    return rows.map(row => Listing.fromSnapshot(toSnapshot(row, translations.get(row.id) ?? [])));
+  }
+
+  /** The translations of the listings given, by listing: one query for all of them. */
+  private async translationsOf(ids: string[]): Promise<Map<string, TranslationRow[]>> {
+    const byListing = new Map<string, TranslationRow[]>();
+    if (ids.length === 0) return byListing;
+    const rows = await this.database.all<TranslationRow>(
+      'SELECT listing_id, language, title, description FROM listing_translations WHERE listing_id IN (SELECT value FROM json_array_elements_text(?::json))',
+      JSON.stringify(ids),
+    );
+    for (const row of rows) byListing.set(row.listing_id, [...(byListing.get(row.listing_id) ?? []), row]);
+    return byListing;
   }
 
   async save(listing: Listing): Promise<IResult<undefined>> {
@@ -156,7 +185,7 @@ export class PostgresListings implements IListingRepository {
 
     if (listing.version === 0) {
       await this.database.run(
-        'INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, first_published_at, min_nights, max_nights, tourist_tax, booking_mode, amenities_json, pets, smoking, events, check_in_from, check_out_before, latitude, longitude, min_notice_days, max_advance_days, check_in_days_json, check_out_days_json, organisation_id, suspended_by, verified_at, registration_number, country, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, first_published_at, min_nights, max_nights, tourist_tax, booking_mode, amenities_json, pets, smoking, events, check_in_from, check_out_before, latitude, longitude, min_notice_days, max_advance_days, check_in_days_json, check_out_days_json, organisation_id, suspended_by, verified_at, registration_number, country, default_language, description, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         s.id,
         s.hostId,
         s.title,
@@ -183,13 +212,16 @@ export class PostgresListings implements IListingRepository {
         s.verifiedAt,
         s.registrationNumber,
         s.country,
+        s.defaultLanguage,
+        s.description,
         1,
       );
+      await this.saveTranslations(s.id, s.translations);
       return Result.ok();
     }
 
     const changes = await this.database.run(
-      'UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ?, status = ?, first_published_at = ?, min_nights = ?, max_nights = ?, tourist_tax = ?, booking_mode = ?, amenities_json = ?, pets = ?, smoking = ?, events = ?, check_in_from = ?, check_out_before = ?, latitude = ?, longitude = ?, min_notice_days = ?, max_advance_days = ?, check_in_days_json = ?, check_out_days_json = ?, organisation_id = ?, suspended_by = ?, verified_at = ?, registration_number = ?, country = ?, version = ? WHERE id = ? AND version = ?',
+      'UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ?, status = ?, first_published_at = ?, min_nights = ?, max_nights = ?, tourist_tax = ?, booking_mode = ?, amenities_json = ?, pets = ?, smoking = ?, events = ?, check_in_from = ?, check_out_before = ?, latitude = ?, longitude = ?, min_notice_days = ?, max_advance_days = ?, check_in_days_json = ?, check_out_days_json = ?, organisation_id = ?, suspended_by = ?, verified_at = ?, registration_number = ?, country = ?, default_language = ?, description = ?, version = ? WHERE id = ? AND version = ?',
       s.title,
       s.city,
       s.capacity,
@@ -214,6 +246,8 @@ export class PostgresListings implements IListingRepository {
       s.verifiedAt,
       s.registrationNumber,
       s.country,
+      s.defaultLanguage,
+      s.description,
       listing.version + 1,
       s.id,
       listing.version,
@@ -224,11 +258,26 @@ export class PostgresListings implements IListingRepository {
         new ConcurrencyConflictException('Listings', 'The listing changed since it was read', { id: s.id }),
       );
     }
+    await this.saveTranslations(s.id, s.translations);
     return Result.ok();
+  }
+
+  /** The translations are replaced as a whole: the listing's are the ones the aggregate holds, and a save stores exactly those. */
+  private async saveTranslations(listingId: string, translations: ListingSnapshot['translations']): Promise<void> {
+    await this.database.run('DELETE FROM listing_translations WHERE listing_id = ?', listingId);
+    for (const translation of translations) {
+      await this.database.run(
+        'INSERT INTO listing_translations (listing_id, language, title, description) VALUES (?, ?, ?, ?)',
+        listingId,
+        translation.language,
+        translation.title,
+        translation.description,
+      );
+    }
   }
 }
 
-function toSnapshot(row: Row): ListingSnapshot {
+function toSnapshot(row: Row, translations: TranslationRow[]): ListingSnapshot {
   return {
     id: row.id,
     hostId: row.host_id,
@@ -264,6 +313,13 @@ function toSnapshot(row: Row): ListingSnapshot {
     organisationId: row.organisation_id,
     verifiedAt: row.verified_at,
     registrationNumber: row.registration_number,
+    defaultLanguage: row.default_language,
+    description: row.description,
+    translations: translations.map(each => ({
+      language: each.language,
+      title: each.title,
+      description: each.description,
+    })),
     version: row.version,
   };
 }

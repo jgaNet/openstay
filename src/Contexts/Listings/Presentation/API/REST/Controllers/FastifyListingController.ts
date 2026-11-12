@@ -14,6 +14,9 @@ import { SetBookingModeCommandEvent } from '@Contexts/Listings/Application/Comma
 import { PublishListingCommandEvent } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandEvent';
 import { LocateListingCommandEvent } from '@Contexts/Listings/Application/Commands/LocateListing/LocateListingCommandEvent';
 import { SetListingCountryCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingCountry/SetListingCountryCommandEvent';
+import { TranslateListingCommandEvent } from '@Contexts/Listings/Application/Commands/TranslateListing/TranslateListingCommandEvent';
+import { SetListingDefaultLanguageCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingDefaultLanguage/SetListingDefaultLanguageCommandEvent';
+import { GetListingTranslationsQueryHandler } from '@Contexts/Listings/Application/Queries/GetListingTranslations/GetListingTranslationsQueryHandler';
 import { SetRegistrationNumberCommandEvent } from '@Contexts/Listings/Application/Commands/SetRegistrationNumber/SetRegistrationNumberCommandEvent';
 import { SetStayLimitsCommandEvent } from '@Contexts/Listings/Application/Commands/SetStayLimits/SetStayLimitsCommandEvent';
 import { SetBookingWindowCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingWindow/SetBookingWindowCommandEvent';
@@ -61,6 +64,41 @@ export class FastifyListingController {
   /** Accepted at once: the country is checked by the domain when the operation runs; a code that is not a listed country is its error. */
   async setCountry(req: FastifyRequest<{ Params: { id: string }; Body: { country: string } }>, reply: FastifyReply) {
     return reply.acceptCommand(SetListingCountryCommandEvent.set({ listingId: req.params.id, ...req.body }));
+  }
+
+  /** Accepted at once: the language, the title's length and the description's are checked by the domain when the operation runs. */
+  async translate(
+    req: FastifyRequest<{ Params: { id: string; lang: string }; Body: { title: string; description: string } }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(
+      TranslateListingCommandEvent.set({
+        listingId: req.params.id,
+        language: req.params.lang,
+        title: req.body.title,
+        description: req.body.description,
+      }),
+    );
+  }
+
+  /** Accepted at once: whether the language is a tag, and whether the listing has a text in it, are checked by the domain when the operation runs. */
+  async setDefaultLanguage(
+    req: FastifyRequest<{ Params: { id: string }; Body: { language: string } }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(
+      SetListingDefaultLanguageCommandEvent.set({ listingId: req.params.id, language: req.body.language }),
+    );
+  }
+
+  async getTranslations(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    const result = await this.#module
+      .getQuery(GetListingTranslationsQueryHandler)
+      .handle({ listingId: req.params.id }, req.executionContext);
+
+    if (result.isFailure())
+      return reply.code(result.error.type === 'NotFound' ? 404 : 403).send({ message: result.error.message });
+    return result.data;
   }
 
   /** Accepted at once: the shortest and the longest stay, in nights, are checked by the domain when the operation runs. */
@@ -164,10 +202,14 @@ export class FastifyListingController {
     );
   }
 
+  /** The listing in the language the reader's `Accept-Language` matches best, the default when none does. */
   async get(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
     const result = await this.#module
       .getQuery(GetListingQueryHandler)
-      .handle({ listingId: req.params.id }, req.executionContext);
+      .handle(
+        { listingId: req.params.id, acceptLanguage: req.headers['accept-language'] ?? null },
+        req.executionContext,
+      );
 
     if (result.isFailure())
       return reply.code(result.error.type === 'NotFound' ? 404 : 403).send({ message: result.error.message });

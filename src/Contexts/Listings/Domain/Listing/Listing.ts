@@ -11,6 +11,7 @@ import {
   ListingNotSuspendedByModeration,
   ListingCannotBePublished,
   ListingCannotBeSuspended,
+  NoTextInLanguage,
   NotYourListing,
   RegistrationNumberDoesNotMatch,
   RegistrationNumberRequired,
@@ -24,14 +25,18 @@ import { BookingWindow } from './BookingWindow';
 import { HouseRules } from './HouseRules';
 import { Location } from './Location';
 import { Country } from './Country';
+import { Language } from './Language';
+import { ListingTranslation, checkDescriptionText } from './ListingTranslation';
 import {
   AmenitiesDeclaredEvent,
   BookingModeSetEvent,
   HouseRulesDeclaredEvent,
   ListingArchivedEvent,
   ListingCountrySetEvent,
+  ListingDefaultLanguageSetEvent,
   ListingDescribedEvent,
   ListingDraftedEvent,
+  ListingTranslatedEvent,
   ListingLocatedEvent,
   ListingMovedToOrganisationEvent,
   ListingPublishedEvent,
@@ -96,6 +101,12 @@ export interface ListingSnapshot {
   verifiedAt: string | null;
   /** The registration number the host gave the listing, as given; `null` until one is set. */
   registrationNumber: string | null;
+  /** The language the listing's own title and description are in; `en` until its host makes another the default. */
+  defaultLanguage: string;
+  /** The description of the listing in its default language, `''` until written: its title is `title`. */
+  description: string;
+  /** The title and description the listing has in its other languages, each under its tag. */
+  translations: { language: string; title: string; description: string }[];
   /** As stored: validated by `fromSnapshot`, never trusted. */
   version: number;
 }
@@ -123,6 +134,9 @@ export class Listing extends AggregateRoot {
   #verifiedAt: Date | null;
   #registrationNumber: RegistrationNumber | null;
   #country: Country;
+  #defaultLanguage: Language;
+  #text: string;
+  #translations: ListingTranslation[];
 
   private constructor(
     id: Id,
@@ -143,9 +157,15 @@ export class Listing extends AggregateRoot {
     verifiedAt: Date | null,
     registrationNumber: RegistrationNumber | null,
     country: Country,
+    defaultLanguage: Language,
+    text: string,
+    translations: ListingTranslation[],
     version: number,
   ) {
     super(id, version);
+    this.#defaultLanguage = defaultLanguage;
+    this.#text = text;
+    this.#translations = translations;
     this.#country = country;
     this.#registrationNumber = registrationNumber;
     this.#verifiedAt = verifiedAt;
@@ -194,6 +214,9 @@ export class Listing extends AggregateRoot {
       null,
       null,
       country,
+      Language.default(),
+      '',
+      [],
       0,
     );
     listing.record(ListingDraftedEvent.set({ listingId: listing._id.value, hostId: hostId.value }));
@@ -257,6 +280,19 @@ export class Listing extends AggregateRoot {
     const country = Country.create(snapshot.country);
     if (country.isFailure()) throw new Error(`Listing ${snapshot.id} holds an unknown country`);
 
+    const defaultLanguage = Language.create(snapshot.defaultLanguage);
+    if (defaultLanguage.isFailure()) throw new Error(`Listing ${snapshot.id} holds an unknown default language`);
+    const text = checkDescriptionText(snapshot.description);
+    if (text.isFailure()) throw new Error(`Listing ${snapshot.id} holds an invalid description`);
+    const translations = snapshot.translations.map(each => {
+      const language = Language.create(each.language);
+      const translation = language.isFailure()
+        ? language
+        : ListingTranslation.create({ language: language.data, title: each.title, description: each.description });
+      if (translation.isFailure()) throw new Error(`Listing ${snapshot.id} holds an invalid translation`);
+      return translation.data;
+    });
+
     return new Listing(
       new Id(snapshot.id),
       new Id(snapshot.hostId),
@@ -276,6 +312,9 @@ export class Listing extends AggregateRoot {
       snapshot.verifiedAt ? new Date(snapshot.verifiedAt) : null,
       registrationNumber?.data ?? null,
       country.data,
+      defaultLanguage.data,
+      text.data,
+      translations,
       snapshot.version,
     );
   }
@@ -352,6 +391,21 @@ export class Listing extends AggregateRoot {
     return this.#country;
   }
 
+  /** The language the listing's own title and description are in: English until its host makes another the default. */
+  get defaultLanguage(): Language {
+    return this.#defaultLanguage;
+  }
+
+  /** The description of the listing in its default language; its title is the description's, and `''` until written. */
+  get descriptionText(): string {
+    return this.#text;
+  }
+
+  /** The title and description the listing has in its languages other than the default, in the order they were written. */
+  get translations(): ListingTranslation[] {
+    return [...this.#translations];
+  }
+
   /**
    * The host places the listing on the map, or moves it, at any time until the listing is archived. A place that is not the one
    * the listing had undoes its verification: an administrator verifies it again, and no entry is written for the loss.
@@ -394,6 +448,60 @@ export class Listing extends AggregateRoot {
     if (description.value.city !== this.#description.value.city) this.#verifiedAt = null;
     this.#description = description;
     this.record(ListingDescribedEvent.set({ listingId: this._id.value }));
+    return Result.ok();
+  }
+
+  /**
+   * The host writes the listing's title and description in a language, at any time until the listing is archived. In the default
+   * language they are the listing's own; in another, that language's text is replaced, or written if it had none.
+   */
+  translate(by: ListingCaller, translation: ListingTranslation): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+
+    if (translation.language.equals(this.#defaultLanguage)) {
+      const description = this.#description.withTitle(translation.title);
+      if (description.isFailure()) return description;
+      this.#description = description.data;
+      this.#text = translation.description;
+    } else {
+      this.#translations = [
+        ...this.#translations.filter(each => !each.language.equals(translation.language)),
+        translation,
+      ];
+    }
+    this.record(ListingTranslatedEvent.set({ listingId: this._id.value, language: translation.language.tag }));
+    return Result.ok();
+  }
+
+  /**
+   * The host makes another language the listing's default, at any time until the listing is archived. The listing has to have
+   * a text in it. The listing's own title and description become that language's, and the former default's text stays as a
+   * translation in its language. The default already is the language asked for: nothing changes and nothing is recorded.
+   */
+  setDefaultLanguage(by: ListingCaller, language: Language): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+    if (language.equals(this.#defaultLanguage)) return Result.ok();
+
+    const next = this.#translations.find(each => each.language.equals(language));
+    if (!next) return Result.fail(new NoTextInLanguage(language.tag));
+    const former = ListingTranslation.create({
+      language: this.#defaultLanguage,
+      title: this.#description.value.title,
+      description: this.#text,
+    });
+    if (former.isFailure()) return former;
+    const description = this.#description.withTitle(next.title);
+    if (description.isFailure()) return description;
+
+    this.#description = description.data;
+    this.#text = next.description;
+    this.#defaultLanguage = language;
+    this.#translations = [...this.#translations.filter(each => !each.language.equals(language)), former.data];
+    this.record(ListingDefaultLanguageSetEvent.set({ listingId: this._id.value, language: language.tag }));
     return Result.ok();
   }
 
@@ -653,6 +761,13 @@ export class Listing extends AggregateRoot {
       organisationId: this.#organisationId?.value ?? null,
       verifiedAt: this.#verifiedAt?.toISOString() ?? null,
       registrationNumber: this.#registrationNumber?.value.number ?? null,
+      defaultLanguage: this.#defaultLanguage.tag,
+      description: this.#text,
+      translations: this.#translations.map(each => ({
+        language: each.language.tag,
+        title: each.title,
+        description: each.description,
+      })),
       version: this.version,
     };
   }

@@ -72,3 +72,9 @@ export class ListingVerifiedEvent extends DomainEvent<{
 
 /** A host, or a manager of its organisation, set the registration number of the listing. */
 export class RegistrationNumberSetEvent extends DomainEvent<{ listingId: string }> {}
+
+/** A host, or a manager of its organisation, wrote a listing's title and description in a language. */
+export class ListingTranslatedEvent extends DomainEvent<{ listingId: string; language: string }> {}
+
+/** A host, or a manager of its organisation, made another language the listing's default: its own text is that language's now. */
+export class ListingDefaultLanguageSetEvent extends DomainEvent<{ listingId: string; language: string }> {}

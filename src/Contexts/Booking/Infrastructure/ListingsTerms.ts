@@ -10,12 +10,22 @@ import { IListingQueries } from '@Contexts/Listings/Domain/Listing/Ports/IListin
 export class ListingsTerms implements IListingTerms {
   constructor(private readonly listings: IListingQueries) {}
 
-  async findPublished(place: SearchPlace, guests: number, filters: SearchFilters): Promise<ListingTerms[]> {
-    const listings = await this.listings.findPublished(place, guests, {
-      maxNightlyPrice: filters.maxPrice,
-      amenities: filters.amenities,
-      petsAllowed: filters.pets,
-    });
+  async findPublished(
+    place: SearchPlace,
+    guests: number,
+    filters: SearchFilters,
+    acceptLanguage: string | null = null,
+  ): Promise<ListingTerms[]> {
+    const listings = await this.listings.findPublished(
+      place,
+      guests,
+      {
+        maxNightlyPrice: filters.maxPrice,
+        amenities: filters.amenities,
+        petsAllowed: filters.pets,
+      },
+      acceptLanguage,
+    );
     return listings.map(toTerms);
   }
 
@@ -37,6 +47,9 @@ function toTerms(listing: ListingView): ListingTerms {
     hostId: listing.hostId,
     organisationId: listing.organisationId,
     title: listing.title,
+    description: listing.description,
+    language: listing.language,
+    defaultLanguage: listing.defaultLanguage,
     city: listing.city,
     country: listing.country,
     capacity: listing.capacity,

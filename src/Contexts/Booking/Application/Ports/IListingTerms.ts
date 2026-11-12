@@ -13,7 +13,14 @@ export interface ListingTerms {
   hostId: string;
   /** The organisation the listing belongs to, or null while it belongs to none: its owner and members act on it (ADR 27). */
   organisationId: string | null;
+  /** The title in `language`: the listing's own when `language` is its default, the translation's otherwise (Listings' rule, ADR 85). */
   title: string;
+  /** The description in `language`; `''` until one was written. */
+  description: string;
+  /** The language the title and the description are in: the best match for the reader's `Accept-Language`, else the default. */
+  language: string;
+  /** The language the listing's own title and description are in. */
+  defaultLanguage: string;
   city: string;
   /** The ISO 3166-1 alpha-2 code of the country the listing is in: a search shows it, and nothing else follows from it. */
   country: string;
@@ -63,7 +70,16 @@ export interface ListingTerms {
  * and a search read; whether a stay's dates fall on them is Booking's, decided in `staysOnArrivalDays`.
  */
 export interface IListingTerms {
-  findPublished(place: SearchPlace, guests: number, filters: SearchFilters): Promise<ListingTerms[]>;
+  /**
+   * `acceptLanguage` is the reader's `Accept-Language` header as it came, or none: Listings answers each listing's title and
+   * description in the language it matches best, the default when none does. The order and the filters do not depend on it.
+   */
+  findPublished(
+    place: SearchPlace,
+    guests: number,
+    filters: SearchFilters,
+    acceptLanguage?: string | null,
+  ): Promise<ListingTerms[]>;
   findById(listingId: string): Promise<ListingTerms | null>;
   /**
    * Every listing the host has, in whatever state it is, ordered by id, the same for every caller. A host's dashboard reads

@@ -25,6 +25,8 @@ export type SearchListingsQuery = {
   amenities?: unknown;
   pets?: unknown;
   sort?: unknown;
+  /** The reader's `Accept-Language` header, or none: each listing's title and description are in the language it matches best (ADR 85). */
+  acceptLanguage?: string | null;
 };
 
 /** A listing a search finds: what the listing is, and its rating as of the day of the search, `null` with no published review (ADR 61). */
@@ -61,7 +63,7 @@ export class SearchListingsQueryHandler extends QueryHandler<
     if (search.isFailure()) return Result.fail(search.error);
 
     const { city, area, guests, stay, filters, sort } = search.data.value;
-    const found = await this.queries.findPublished({ city, area }, guests, filters);
+    const found = await this.queries.findPublished({ city, area }, guests, filters, query.acceptLanguage ?? null);
     // A suspended host's listings are left out of the search, whatever the place (request 66).
     const suspended = await this.suspended.suspendedAmong(found.map(listing => listing.hostId));
     const visible = found.filter(listing => !suspended.has(listing.hostId));

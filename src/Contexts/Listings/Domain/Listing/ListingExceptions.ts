@@ -425,3 +425,40 @@ export class InvalidCityRegistrationRule extends Exception {
     });
   }
 }
+
+/** A language is a tag of two or three letters, optionally a dash and a two-letter region: `en`, `fr`, `en-GB`, `pt-BR`. */
+export class InvalidLanguage extends Exception {
+  constructor(language: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidLanguage',
+      message:
+        'A language is a tag of two or three letters, optionally a dash and a two-letter region, such as en, fr or pt-BR',
+      context: { language },
+    });
+  }
+}
+
+/** A listing's description has 0 to 5,000 characters. */
+export class InvalidDescription extends Exception {
+  constructor(description: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidDescription',
+      message: 'The description has 0 to 5,000 characters',
+      context: { length: typeof description === 'string' ? [...description].length : null },
+    });
+  }
+}
+
+/** A listing becomes default in a language only once it has a text in it: the text is written first. */
+export class NoTextInLanguage extends Exception {
+  constructor(language: string) {
+    super({
+      service: 'Listings',
+      type: 'NoTextInLanguage',
+      message: 'The listing has no text in that language: write its title and description there first',
+      context: { language },
+    });
+  }
+}

@@ -34,6 +34,20 @@ export const SetListingCountryBodySchema = {
   properties: { country: { type: 'string' } },
 } as const;
 
+/** The shape only: the title and the description are text; the title's length and the description's are the domain's to refuse (API-BODY-SHAPE). */
+export const TranslateListingBodySchema = {
+  type: 'object',
+  required: ['title', 'description'],
+  properties: { title: { type: 'string' }, description: { type: 'string' } },
+} as const;
+
+/** The shape only: the language is text; whether it is a tag, and whether the listing has a text in it, is the domain's to refuse. */
+export const SetListingDefaultLanguageBodySchema = {
+  type: 'object',
+  required: ['language'],
+  properties: { language: { type: 'string' } },
+} as const;
+
 /** The shape only: the organisation is an id, which is the domain's to refuse when the caller does not own it. */
 export const MoveListingToOrganisationBodySchema = {
   type: 'object',
@@ -187,6 +201,9 @@ const ListingProperties = {
   id: { type: 'string' },
   hostId: { type: 'string' },
   title: { type: 'string' },
+  description: { type: 'string' },
+  language: { type: 'string' },
+  defaultLanguage: { type: 'string' },
   city: { type: 'string' },
   country: { type: 'string' },
   capacity: { type: 'number' },
@@ -295,6 +312,19 @@ export const GetListingResSchema = {
     required: [...Object.keys(ListingProperties), 'rating', 'trader'],
     properties: { ...ListingProperties, rating: RatingSchema, trader: TraderSchema },
   },
+  403: RefusedSchema,
+  404: RefusedSchema,
+} as const;
+
+/** The title and the description a listing has in one language. */
+const TranslationSchema = {
+  type: 'object',
+  required: ['language', 'title', 'description'],
+  properties: { language: { type: 'string' }, title: { type: 'string' }, description: { type: 'string' } },
+} as const;
+
+export const GetListingTranslationsResSchema = {
+  200: { type: 'array', items: TranslationSchema },
   403: RefusedSchema,
   404: RefusedSchema,
 } as const;

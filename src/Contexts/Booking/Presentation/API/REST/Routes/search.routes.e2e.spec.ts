@@ -81,6 +81,13 @@ async function search(query: string) {
   return request('GET', `/listings${query}`);
 }
 
+/** A search as a reader whose browser says which languages it takes (feature 85). */
+async function searchIn(query: string, acceptLanguage: string | undefined) {
+  return fetch(`${api}/listings${query}`, {
+    headers: acceptLanguage === undefined ? {} : { 'accept-language': acceptLanguage },
+  });
+}
+
 describe('Listings → Booking', () => {
   it('finds a listing by the id its host was answered, in the country the host last set', async () => {
     const token = await host('search-countries@example.com');
@@ -107,6 +114,49 @@ describe('Listings → Booking', () => {
     await command('PUT', `/listings/${id}/country`, { country: 'DE' }, token);
     const after = (await (await search('?city=Lyon')).json()) as { id: string; country: string }[];
     expect(after).toEqual([expect.objectContaining({ id, country: 'DE' })]);
+  });
+});
+
+describe('Listings → Booking', () => {
+  it('answers each found listing in the best match for the Accept-Language, and finds the same listings whatever it is', async () => {
+    const token = await host('search-languages@example.com');
+    const drafted = await command(
+      'POST',
+      '/listings',
+      {
+        title: 'A place',
+        city: 'Coimbra',
+        capacity: 2,
+        nightlyPrice: 10000,
+        cleaningFee: 0,
+        cancellationPolicy: 'flexible',
+      },
+      token,
+    );
+    const id = drafted.result!.id;
+    await command('POST', `/listings/${id}/publish`, undefined, token);
+    await command(
+      'PUT',
+      `/listings/${id}/translations/pt-br`,
+      { title: 'Um lugar', description: 'Perto do mar' },
+      token,
+    );
+
+    const english = (await (await searchIn('?city=Coimbra', undefined)).json()) as { id: string }[];
+    const portuguese = (await (await searchIn('?city=Coimbra', 'pt-BR, en;q=0.5')).json()) as Record<string, unknown>[];
+
+    expect(english).toEqual([
+      expect.objectContaining({ id, title: 'A place', description: '', language: 'en', defaultLanguage: 'en' }),
+    ]);
+    expect(portuguese).toEqual([
+      expect.objectContaining({
+        id,
+        title: 'Um lugar',
+        description: 'Perto do mar',
+        language: 'pt-BR',
+        defaultLanguage: 'en',
+      }),
+    ]);
   });
 });
 
@@ -146,8 +196,11 @@ describe('GET /listings', () => {
         'city',
         'cleaningFee',
         'country',
+        'defaultLanguage',
+        'description',
         'hostId',
         'id',
+        'language',
         'nightlyPrice',
         'rating',
         'status',

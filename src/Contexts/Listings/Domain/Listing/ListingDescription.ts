@@ -75,6 +75,11 @@ export class ListingDescription extends ValueObject<ListingDetails> {
     );
   }
 
+  /** The same description with another title, as the host wrote it: every other field stays as it is. */
+  withTitle(title: string): IResult<ListingDescription> {
+    return ListingDescription.create({ ...this.value, title });
+  }
+
   protected equalsValue(a: ListingDetails, b: ListingDetails): boolean {
     return (
       a.title === b.title &&

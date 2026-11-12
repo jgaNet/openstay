@@ -18,11 +18,12 @@ import { Clock, dayOf } from '@SharedKernel/Application/Clock';
  * that is not there. Membership is read from Collaborators when the query runs (ADR 27). The discounts and the extra guest fee
  * it shows are Pricing's, asked through the port (ADR 45). Its rating is Reviews' published reviews as of the day asked, `null`
  * when it has none (ADR 61). The trader information it shows is its host's, asked through the port `IHosts` as it is now: `null` while
- * the host is private (request 78, ADR 80).
+ * the host is private (request 78, ADR 80). Its title and description are in the language the reader's `Accept-Language` matches
+ * best, the default when none does (request 85).
  */
 export class GetListingQueryHandler extends QueryHandler<
   IListingQueries,
-  { listingId: string },
+  { listingId: string; acceptLanguage?: string | null },
   IResult<ListingDetailView & { rating: ListingRatingView | null; trader: HostTrader | null }>
 > {
   constructor(
@@ -37,10 +38,10 @@ export class GetListingQueryHandler extends QueryHandler<
   }
 
   async execute(
-    { listingId }: { listingId: string },
+    { listingId, acceptLanguage = null }: { listingId: string; acceptLanguage?: string | null },
     context: ExecutionContext,
   ): Promise<IResult<ListingDetailView & { rating: ListingRatingView | null; trader: HostTrader | null }>> {
-    const listing = await this.queries.findView(listingId);
+    const listing = await this.queries.findView(listingId, acceptLanguage);
     if (!listing) return Result.fail(new NotFoundException('Listings', 'Listing not found'));
 
     const callerId = context.auth.subjectId;

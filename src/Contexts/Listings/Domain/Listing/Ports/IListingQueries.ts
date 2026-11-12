@@ -1,6 +1,6 @@
 import { AmenityName } from '@SharedKernel/Domain/Amenities';
 
-import { ListingView } from '@Contexts/Listings/Domain/Listing/ListingReadModels';
+import { ListingTranslationView, ListingView } from '@Contexts/Listings/Domain/Listing/ListingReadModels';
 
 /**
  * What a search narrows the published listings by. Each filter only removes listings: a highest nightly price
@@ -31,8 +31,13 @@ export interface ListingPlace {
 
 /** The listings as read models, for the screens and for other contexts that ask. Never an aggregate. */
 export interface IListingQueries {
-  /** The listing with this id, in whatever state it is, or null when there is none. */
-  findView(id: string): Promise<ListingView | null>;
+  /**
+   * The listing with this id, in whatever state it is, or null when there is none. Its title and description are in the
+   * language the reader's `Accept-Language` matches best, the default when none does (or none is given).
+   */
+  findView(id: string, acceptLanguage?: string | null): Promise<ListingView | null>;
+  /** Every language the listing has text in, the default included, in alphabetical order of tags; none when there is no listing. */
+  findTranslations(listingId: string): Promise<ListingTranslationView[]>;
   /** The host's listings in every state, the most recently created first. */
   findByHost(hostId: string): Promise<ListingView[]>;
   /**
@@ -46,7 +51,12 @@ export interface IListingQueries {
    * nightly price first, then the listing first published, then by id. The same for everyone. The filters and the
    * place remove listings and never reorder them.
    */
-  findPublished(place: ListingPlace, guests: number, filters: ListingFilters): Promise<ListingView[]>;
+  findPublished(
+    place: ListingPlace,
+    guests: number,
+    filters: ListingFilters,
+    acceptLanguage?: string | null,
+  ): Promise<ListingView[]>;
   /** The ids of the listings an organisation holds, in the order they were created; none when it holds none. */
   findIdsByOrganisation(organisationId: string): Promise<string[]>;
 }
