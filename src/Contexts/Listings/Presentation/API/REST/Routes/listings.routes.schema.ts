@@ -257,11 +257,22 @@ const RatingSchema = {
   },
 } as const;
 
+/** A host's trader information as a listing shows it: who the business is; `null` while the host is private (request 78). */
+const TraderSchema = {
+  type: ['object', 'null'],
+  required: ['legalName', 'registrationNumber', 'address'],
+  properties: {
+    legalName: { type: 'string' },
+    registrationNumber: { type: 'string' },
+    address: { type: 'string' },
+  },
+} as const;
+
 export const GetListingResSchema = {
   200: {
     type: 'object',
-    required: [...Object.keys(ListingProperties), 'rating'],
-    properties: { ...ListingProperties, rating: RatingSchema },
+    required: [...Object.keys(ListingProperties), 'rating', 'trader'],
+    properties: { ...ListingProperties, rating: RatingSchema, trader: TraderSchema },
   },
   403: RefusedSchema,
   404: RefusedSchema,

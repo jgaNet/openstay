@@ -4,7 +4,7 @@ import { Email } from '@SharedKernel/Domain';
 import { AccountClosedEvent } from './AccountClosed';
 import { AccountIsClosed, StayToCome } from './AccountClosureExceptions';
 import { AccountRegisteredEvent } from './AccountRegistered';
-import { AccountRoles } from './AccountRoles';
+import { AccountRole, AccountRoles } from './AccountRoles';
 import {
   AccountIsSuspended,
   AccountNotSuspended,
@@ -51,6 +51,13 @@ import {
   TwoFactorRequired,
   WrongTwoFactorCode,
 } from './TwoFactorExceptions';
+import {
+  TraderInformation,
+  TraderInformationClearedEvent,
+  TraderInformationDeclaredEvent,
+  TraderInformationValue,
+} from './TraderInformation';
+import { NotAHost } from './TraderInformationExceptions';
 
 export interface AccountSnapshot {
   id: string;
@@ -72,6 +79,8 @@ export interface AccountSnapshot {
   twoFactorPendingSecret: string | null;
   /** What is kept while two-factor sign-in is on, null when it is off (request 77). */
   twoFactor: TwoFactorSnapshot | null;
+  /** The trader information a professional host declared, null while the host is private (request 78). */
+  trader: TraderInformationValue | null;
   version: number;
 }
 
@@ -102,6 +111,7 @@ export class Account extends AggregateRoot {
   #emailCode: PendingEmailCode | null;
   #pendingTwoFactorSecret: string | null;
   #twoFactor: TwoFactorSnapshot | null;
+  #trader: TraderInformation | null;
 
   private constructor(
     id: Id,
@@ -114,6 +124,7 @@ export class Account extends AggregateRoot {
     emailCode: PendingEmailCode | null,
     pendingTwoFactorSecret: string | null,
     twoFactor: TwoFactorSnapshot | null,
+    trader: TraderInformation | null,
     version: number,
   ) {
     super(id, version);
@@ -126,6 +137,7 @@ export class Account extends AggregateRoot {
     this.#emailCode = emailCode;
     this.#pendingTwoFactorSecret = pendingTwoFactorSecret;
     this.#twoFactor = twoFactor;
+    this.#trader = trader;
   }
 
   static register({
@@ -137,7 +149,7 @@ export class Account extends AggregateRoot {
     passwordHash: string;
     roles: AccountRoles;
   }): Account {
-    const account = new Account(Id.generate(), email, passwordHash, roles, false, 0, false, null, null, null, 0);
+    const account = new Account(Id.generate(), email, passwordHash, roles, false, 0, false, null, null, null, null, 0);
     account.record(
       AccountRegisteredEvent.set({ accountId: account._id.value, email: email.value, roles: roles.value }),
     );
@@ -179,6 +191,12 @@ export class Account extends AggregateRoot {
     if (snapshot.twoFactor !== null && !isStoredTwoFactor(snapshot.twoFactor)) {
       throw new Error(`Account ${snapshot.id} holds an invalid two-factor sign-in`);
     }
+    let trader: TraderInformation | null = null;
+    if (snapshot.trader !== null) {
+      const parsed = TraderInformation.create(snapshot.trader);
+      if (parsed.isFailure()) throw new Error(`Account ${snapshot.id} holds invalid trader information`);
+      trader = parsed.data;
+    }
 
     return new Account(
       new Id(snapshot.id),
@@ -191,6 +209,7 @@ export class Account extends AggregateRoot {
       snapshot.emailCode,
       snapshot.twoFactorPendingSecret,
       snapshot.twoFactor,
+      trader,
       snapshot.version,
     );
   }
@@ -444,6 +463,39 @@ export class Account extends AggregateRoot {
     return Result.fail(new TwoFactorRequired());
   }
 
+  /**
+   * The host declares its trader information (request 78): the business it trades as, replacing what it declared before. Refused
+   * when the account is closed, and when it is not a host: a traveller has no trader information. The values are the value
+   * object's, already checked, so the only refusals left are these two.
+   */
+  declareTraderInformation({ trader }: { trader: TraderInformation }): IResult<undefined> {
+    if (this.#email === null) return Result.fail(new AccountIsClosed());
+    if (!this.#roles.has(AccountRole.HOST)) return Result.fail(new NotAHost());
+
+    this.#trader = trader;
+    this.record(TraderInformationDeclaredEvent.set({ accountId: this._id.value }));
+    return Result.ok();
+  }
+
+  /**
+   * The host clears its trader information (request 78), and is a private host again. Clearing what is not there changes nothing and
+   * records nothing. Refused when the account is closed, and when it is not a host, as declaring is.
+   */
+  clearTraderInformation(): IResult<undefined> {
+    if (this.#email === null) return Result.fail(new AccountIsClosed());
+    if (!this.#roles.has(AccountRole.HOST)) return Result.fail(new NotAHost());
+    if (this.#trader === null) return Result.ok();
+
+    this.#trader = null;
+    this.record(TraderInformationClearedEvent.set({ accountId: this._id.value }));
+    return Result.ok();
+  }
+
+  /** The trader information the host declared, or `null` while it is private (request 78). */
+  get traderInformation(): TraderInformation | null {
+    return this.#trader;
+  }
+
   /** Whether the account closed itself: it has no email and no password, and signs in no more. */
   get isClosed(): boolean {
     return this.#email === null;
@@ -492,6 +544,7 @@ export class Account extends AggregateRoot {
       twoFactorPendingSecret: this.#pendingTwoFactorSecret,
       twoFactor:
         this.#twoFactor === null ? null : { ...this.#twoFactor, recoveryCodes: [...this.#twoFactor.recoveryCodes] },
+      trader: this.#trader === null ? null : { ...this.#trader.value },
       version: this.version,
     };
   }

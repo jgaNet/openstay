@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: trader-information
 intent: A host declares themselves professional with their trader information, shown on each of their listings.
-done: false
+done: true
 hotSpots:
 - question: Where?
   decision: In Accounts, which knows who someone is (V12).

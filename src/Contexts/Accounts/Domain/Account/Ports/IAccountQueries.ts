@@ -4,6 +4,7 @@ import {
   AccountCredentials,
   AccountView,
   AdministeredAccountView,
+  TraderInformationView,
 } from '@Contexts/Accounts/Domain/Account/AccountReadModels';
 
 /**
@@ -18,6 +19,11 @@ export interface IAccountQueries {
   /** The account as an administrator reads it, closed ones included (request 66). */
   findAdministeredView(id: string): Promise<AdministeredAccountView | null>;
   findCredentials(email: Email): Promise<AccountCredentials | null>;
+  /**
+   * The trader information the account declared, or null while it is private or there is no such account (request 78). Whether
+   * the account is a host is the caller's to read from its view: this answers the stored information only.
+   */
+  findTraderInformation(id: string): Promise<TraderInformationView | null>;
   /**
    * Whether a token issued at `sessionEpoch` to the account still proves it: the account is not suspended, and nothing
    * moved its session epoch on since (request 66, ADR 68).

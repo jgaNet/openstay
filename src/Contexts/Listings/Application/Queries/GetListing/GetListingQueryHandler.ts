@@ -8,6 +8,7 @@ import { canBeSeenBy } from '@Contexts/Listings/Domain/Listing/ListingVisibility
 import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborators';
 import { IListingPricing } from '@Contexts/Listings/Application/Ports/IListingPricing';
 import { IListingRatings, ListingRatingView } from '@Contexts/Listings/Application/Ports/IListingRatings';
+import { HostTrader, IHosts } from '@Contexts/Listings/Application/Ports/IHosts';
 import { withPricing } from '@Contexts/Listings/Application/ListingPricingView';
 import { Clock, dayOf } from '@SharedKernel/Application/Clock';
 
@@ -16,18 +17,20 @@ import { Clock, dayOf } from '@SharedKernel/Application/Clock';
  * any other state. To anyone else a listing that is not published does not exist, so the answer is the same as for an id
  * that is not there. Membership is read from Collaborators when the query runs (ADR 27). The discounts and the extra guest fee
  * it shows are Pricing's, asked through the port (ADR 45). Its rating is Reviews' published reviews as of the day asked, `null`
- * when it has none (ADR 61).
+ * when it has none (ADR 61). The trader information it shows is its host's, asked through the port `IHosts` as it is now: `null` while
+ * the host is private (request 78, ADR 80).
  */
 export class GetListingQueryHandler extends QueryHandler<
   IListingQueries,
   { listingId: string },
-  IResult<ListingDetailView & { rating: ListingRatingView | null }>
+  IResult<ListingDetailView & { rating: ListingRatingView | null; trader: HostTrader | null }>
 > {
   constructor(
     queries: IListingQueries,
     private readonly collaborators: ICollaborators,
     private readonly pricing: IListingPricing,
     private readonly ratings: IListingRatings,
+    private readonly hosts: IHosts,
     private readonly clock: Clock,
   ) {
     super(queries);
@@ -36,7 +39,7 @@ export class GetListingQueryHandler extends QueryHandler<
   async execute(
     { listingId }: { listingId: string },
     context: ExecutionContext,
-  ): Promise<IResult<ListingDetailView & { rating: ListingRatingView | null }>> {
+  ): Promise<IResult<ListingDetailView & { rating: ListingRatingView | null; trader: HostTrader | null }>> {
     const listing = await this.queries.findView(listingId);
     if (!listing) return Result.fail(new NotFoundException('Listings', 'Listing not found'));
 
@@ -52,6 +55,7 @@ export class GetListingQueryHandler extends QueryHandler<
     }
     const today = dayOf(this.clock());
     const rating = (await this.ratings.findRatings([listing.id], today)).get(listing.id) ?? null;
-    return Result.ok({ ...withPricing(listing, await this.pricing.findTerms([listing.id])), rating });
+    const trader = await this.hosts.traderOf(listing.hostId);
+    return Result.ok({ ...withPricing(listing, await this.pricing.findTerms([listing.id])), rating, trader });
   }
 }

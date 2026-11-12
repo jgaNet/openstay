@@ -30,10 +30,13 @@ export const ACCOUNTS_SCHEMA = `
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS two_factor_secret TEXT;
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS two_factor_last_step INTEGER;
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS two_factor_recovery TEXT;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS trader_legal_name TEXT;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS trader_registration_number TEXT;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS trader_address TEXT;
 `;
 
 const COLUMNS =
-  'id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, version';
+  'id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, version';
 
 type Row = {
   id: string;
@@ -51,6 +54,9 @@ type Row = {
   two_factor_secret: string | null;
   two_factor_last_step: number | null;
   two_factor_recovery: string | null;
+  trader_legal_name: string | null;
+  trader_registration_number: string | null;
+  trader_address: string | null;
   version: number;
 };
 
@@ -78,7 +84,7 @@ export class PostgresAccounts implements IAccounts {
 
     if (account.version === 0) {
       await this.database.run(
-        `INSERT INTO accounts (id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO accounts (id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         snapshot.id,
         snapshot.email,
         snapshot.passwordHash,
@@ -88,13 +94,14 @@ export class PostgresAccounts implements IAccounts {
         flag(snapshot.emailVerified),
         ...codeColumns(snapshot.emailCode),
         ...twoFactorColumns(snapshot),
+        ...traderColumns(snapshot),
         1,
       );
       return Result.ok();
     }
 
     const changes = await this.database.run(
-      'UPDATE accounts SET email = ?, password_hash = ?, roles = ?, suspended = ?, session_epoch = ?, email_verified = ?, email_code_id = ?, email_code = ?, email_code_expires_at = ?, email_code_wrong = ?, two_factor_pending_secret = ?, two_factor_secret = ?, two_factor_last_step = ?, two_factor_recovery = ?, version = ? WHERE id = ? AND version = ?',
+      'UPDATE accounts SET email = ?, password_hash = ?, roles = ?, suspended = ?, session_epoch = ?, email_verified = ?, email_code_id = ?, email_code = ?, email_code_expires_at = ?, email_code_wrong = ?, two_factor_pending_secret = ?, two_factor_secret = ?, two_factor_last_step = ?, two_factor_recovery = ?, trader_legal_name = ?, trader_registration_number = ?, trader_address = ?, version = ? WHERE id = ? AND version = ?',
       snapshot.email,
       snapshot.passwordHash,
       JSON.stringify(snapshot.roles),
@@ -103,6 +110,7 @@ export class PostgresAccounts implements IAccounts {
       flag(snapshot.emailVerified),
       ...codeColumns(snapshot.emailCode),
       ...twoFactorColumns(snapshot),
+      ...traderColumns(snapshot),
       account.version + 1,
       snapshot.id,
       account.version,
@@ -137,6 +145,12 @@ function twoFactorColumns(snapshot: AccountSnapshot): [string | null, string | n
   ];
 }
 
+/** The trader columns, in the order the statements name them: all null while the host is private. */
+function traderColumns(snapshot: AccountSnapshot): [string | null, string | null, string | null] {
+  const trader = snapshot.trader;
+  return trader ? [trader.legalName, trader.registrationNumber, trader.address] : [null, null, null];
+}
+
 function toSnapshot(row: Row): AccountSnapshot {
   return {
     id: row.id,
@@ -163,6 +177,14 @@ function toSnapshot(row: Row): AccountSnapshot {
             secret: row.two_factor_secret,
             lastStep: row.two_factor_last_step,
             recoveryCodes: JSON.parse(row.two_factor_recovery ?? '[]'),
+          },
+    trader:
+      row.trader_legal_name === null
+        ? null
+        : {
+            legalName: row.trader_legal_name,
+            registrationNumber: row.trader_registration_number as string,
+            address: row.trader_address as string,
           },
     version: row.version,
   };

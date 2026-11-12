@@ -115,7 +115,7 @@ export function listingsWiring(
       { event: VerifyListingCommandEvent, handlers: [new VerifyListingCommandHandler(listings, administrators)] },
     ],
     queries: [
-      new GetListingQueryHandler(listingQueries, collaborators, pricing, ratings, clock),
+      new GetListingQueryHandler(listingQueries, collaborators, pricing, ratings, hosts, clock),
       new GetMyListingsQueryHandler(listingQueries, collaborators, pricing),
       new GetMyFavouritesQueryHandler(favouriteQueries),
     ],

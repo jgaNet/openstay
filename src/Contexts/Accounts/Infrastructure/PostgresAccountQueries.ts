@@ -6,6 +6,7 @@ import {
   AccountCredentials,
   AccountView,
   AdministeredAccountView,
+  TraderInformationView,
 } from '@Contexts/Accounts/Domain/Account/AccountReadModels';
 import { Administrators } from '@Contexts/Accounts/Domain/Account/Administrators';
 import { AccountRole } from '@Contexts/Accounts/Domain/Account/AccountRoles';
@@ -74,6 +75,27 @@ export class PostgresAccountQueries implements IAccountQueries {
   async isAdministrator(id: string): Promise<boolean> {
     const view = await this.findView(id);
     return view !== null && this.administrators.includes(view.email);
+  }
+
+  async findTraderInformation(id: string): Promise<TraderInformationView | null> {
+    const row = await this.database.get<{
+      trader_legal_name: string | null;
+      trader_registration_number: string | null;
+      trader_address: string | null;
+    }>('SELECT trader_legal_name, trader_registration_number, trader_address FROM accounts WHERE id = ?', id);
+    if (
+      !row ||
+      row.trader_legal_name === null ||
+      row.trader_registration_number === null ||
+      row.trader_address === null
+    ) {
+      return null;
+    }
+    return {
+      legalName: row.trader_legal_name,
+      registrationNumber: row.trader_registration_number,
+      address: row.trader_address,
+    };
   }
 
   async findCredentials(email: Email): Promise<AccountCredentials | null> {

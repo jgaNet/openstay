@@ -64,6 +64,11 @@ import { ChangeEmailCommandHandler } from '@Contexts/Accounts/Application/Comman
 import { EmailVerificationRequestedHandler } from '@Contexts/Accounts/Application/Events/EmailVerificationRequestedHandler';
 import { EmailVerificationRequestedEvent } from '@Contexts/Accounts/Domain/Account/EmailVerification';
 import { IEmailVerificationCodes } from '@Contexts/Accounts/Application/Ports/IEmailVerificationCodes';
+import { DeclareTraderInformationCommandEvent } from '@Contexts/Accounts/Application/Commands/DeclareTraderInformation/DeclareTraderInformationCommandEvent';
+import { DeclareTraderInformationCommandHandler } from '@Contexts/Accounts/Application/Commands/DeclareTraderInformation/DeclareTraderInformationCommandHandler';
+import { ClearTraderInformationCommandEvent } from '@Contexts/Accounts/Application/Commands/ClearTraderInformation/ClearTraderInformationCommandEvent';
+import { ClearTraderInformationCommandHandler } from '@Contexts/Accounts/Application/Commands/ClearTraderInformation/ClearTraderInformationCommandHandler';
+import { GetTraderInformationQueryHandler } from '@Contexts/Accounts/Application/Queries/GetTraderInformation/GetTraderInformationQueryHandler';
 
 /**
  * The Accounts context, wired to the database the application keeps its state in. The signing key
@@ -145,6 +150,11 @@ export function accountsWiring(
       },
       { event: VerifyEmailCommandEvent, handlers: [new VerifyEmailCommandHandler(accounts, clock)] },
       { event: ChangeEmailCommandEvent, handlers: [new ChangeEmailCommandHandler(accounts)] },
+      {
+        event: DeclareTraderInformationCommandEvent,
+        handlers: [new DeclareTraderInformationCommandHandler(accounts)],
+      },
+      { event: ClearTraderInformationCommandEvent, handlers: [new ClearTraderInformationCommandHandler(accounts)] },
     ],
     domainEvents: [
       { event: AccountClosedEvent, handlers: [new AccountClosedHandler()] },
@@ -164,6 +174,7 @@ export function accountsWiring(
       new ExportMyDataQueryHandler(accountQueries, travellerBookings, travellerFavourites, travellerReceipts, clock),
       new GetOrganisationQueryHandler(organisationQueries, organisationListings),
       new GetMyOrganisationsQueryHandler(organisationQueries, organisationListings),
+      new GetTraderInformationQueryHandler(accountQueries),
     ],
   });
 

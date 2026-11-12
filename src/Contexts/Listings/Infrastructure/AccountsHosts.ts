@@ -1,11 +1,11 @@
 import { IAccountQueries } from '@Contexts/Accounts/Domain/Account/Ports/IAccountQueries';
 import { AccountRole } from '@Contexts/Accounts/Domain/Account/AccountRoles';
-import { IHosts } from '@Contexts/Listings/Application/Ports/IHosts';
+import { HostTrader, IHosts } from '@Contexts/Listings/Application/Ports/IHosts';
 
 /**
- * Answers whether an account is a host from Accounts' read model: the account's view carries the host role
- * (ADR 3). The Listings context owns the question; Accounts owns the roles, and this is the only place they
- * are read here.
+ * Answers whether an account is a host, and its trader information, from Accounts' read model: the account's view carries the
+ * host role (ADR 3), and the trader information is what the host declared (ADR 80). The Listings context owns the questions;
+ * Accounts owns the roles and the information, and this is the only place they are read here.
  */
 export class AccountsHosts implements IHosts {
   constructor(private readonly accounts: IAccountQueries) {}
@@ -13,5 +13,9 @@ export class AccountsHosts implements IHosts {
   async isHost(accountId: string): Promise<boolean> {
     const account = await this.accounts.findView(accountId);
     return account?.roles.includes(AccountRole.HOST) ?? false;
+  }
+
+  async traderOf(hostId: string): Promise<HostTrader | null> {
+    return this.accounts.findTraderInformation(hostId);
   }
 }

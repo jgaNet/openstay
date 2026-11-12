@@ -20,6 +20,15 @@ export interface AdministeredAccountView {
   status: 'active' | 'suspended' | 'closed';
 }
 
+/**
+ * A professional host's trader information as its owner reads it, and as a listing shows it (request 78): who the business is.
+ */
+export interface TraderInformationView {
+  legalName: string;
+  registrationNumber: string;
+  address: string;
+}
+
 /** What signing in needs to know about an account: who it is, the hash to check a password against, and whether it may sign in. */
 export interface AccountCredentials {
   id: string;
