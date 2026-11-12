@@ -101,6 +101,9 @@ import { CityTouristTaxes } from './quotes/city-tourist-tax';
 import { cityTouristTaxRoutes } from './quotes/city-tourist-tax-routes';
 import { HostsReport } from './hosts-report/hosts-report';
 import { hostsReportRoutes } from './hosts-report/routes';
+import { CalendarLinks } from './calendar-export/calendar-links';
+import { CalendarExport } from './calendar-export/calendar-export';
+import { calendarRoutes } from './calendar-export/routes';
 
 /** The running application: what the server entry point and the tests start and stop. */
 export interface Application {
@@ -162,6 +165,10 @@ export interface Application {
  * The yearly report on hosts (request 94) is read by administrators only: for a year, each host's bookings whose payment succeeded and
  * were not refunded in full, by country and currency, with their nights, what was paid less refunds, and the fees, and whether the host
  * is reportable (30 bookings, or 2,000 euros paid, across its rows).
+ * Each listing has a secret calendar address (request 95), made with the listing and read by its host and the managers of its organisation
+ * (`GET /listings/{id}/calendar-link`, replaced by `POST .../rotate`). Whoever knows the secret reads the listing's calendar without signing
+ * in, as an iCalendar file of the nights it gives away (its confirmed or waiting bookings, and its blocked nights), with the dates only.
+ * The file is read from what is stored at the time of the read: a replaced secret answers 404 at once.
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
@@ -232,6 +239,8 @@ export async function createApplication({
   const accounts = new Accounts(database);
   const closings = new AccountClosings(database);
   const listings = new Listings(database);
+  const calendarLinks = new CalendarLinks(database, listings);
+  const calendarExport = new CalendarExport(database);
   const listingReports = new ListingReports(database, listings);
   const provider =
     paymentProviderUrl === undefined || paymentProviderKey === undefined
@@ -402,6 +411,7 @@ export async function createApplication({
       await routes.register(transparencyRoutes, { accounts, administrators, transparency });
       await routes.register(paymentCostRoutes, { accounts, administrators, paymentCosts });
       await routes.register(hostsReportRoutes, { accounts, administrators, report: hostsReport });
+      await routes.register(calendarRoutes, { accounts, links: calendarLinks, exporter: calendarExport, apiPrefix });
       await routes.register(paymentWebhookRoutes, {
         payoutAccounts,
         bookingPayments,

@@ -990,4 +990,16 @@ const SCHEMA = `
     city_key TEXT PRIMARY KEY,
     nights INTEGER
   );
+  -- The secret calendar address of each listing (request 95): whoever knows the secret reads the listing's calendar. It is made with
+  -- the listing, and replaced by its host or a manager; a replaced secret belongs to no listing. Reads never store it.
+  CREATE TABLE IF NOT EXISTS calendar_links (
+    listing_id TEXT PRIMARY KEY REFERENCES listings(id),
+    secret TEXT NOT NULL UNIQUE,
+    created_at TEXT NOT NULL
+  );
+  -- A listing made before its calendar address was kept gets one here, once: 64 hex digits from two random UUIDs.
+  INSERT INTO calendar_links (listing_id, secret, created_at)
+    SELECT l.id, replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', ''), l.created_at
+      FROM listings l
+     WHERE NOT EXISTS (SELECT 1 FROM calendar_links c WHERE c.listing_id = l.id);
 `;

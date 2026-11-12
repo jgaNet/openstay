@@ -6,6 +6,7 @@ import { expireRequests } from '../bookings/expiry';
 import { daysFromToday, dayOf, nightsBetween } from '../dates';
 import { expireHolds } from '../holds/expiry';
 import { Refusal } from '../errors';
+import { newCalendarSecret } from '../calendar-export/calendar-links';
 import { inTransaction } from '../transactions';
 import { Amenity, checkAmenities } from './amenities';
 import { ArrivalDays, ArrivalDaysInput, checkArrivalDays, Day, dayNameOf } from './arrival-days';
@@ -319,25 +320,31 @@ export class Listings {
     const country = input.country === undefined ? DEFAULT_COUNTRY : checkCountry(input.country);
     const currency = input.currency === undefined ? DEFAULT_CURRENCY : checkCurrency(input.currency);
     const id = randomUUID();
-    await this.database
-      .prepare(
-        `INSERT INTO listings (id, host_id, title, city, city_key, capacity, nightly_price, cleaning_fee, cancellation_policy, status, created_at, country, currency)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?)`,
-      )
-      .run(
-        id,
-        hostId,
-        description.title,
-        description.city,
-        cityKey(description.city),
-        description.capacity,
-        description.nightlyPrice,
-        description.cleaningFee,
-        description.cancellationPolicy,
-        clockIso(),
-        country,
-        currency,
-      );
+    // The listing and its secret calendar address (request 95) are made together, so a listing always has one.
+    await inTransaction(this.database, async () => {
+      await this.database
+        .prepare(
+          `INSERT INTO listings (id, host_id, title, city, city_key, capacity, nightly_price, cleaning_fee, cancellation_policy, status, created_at, country, currency)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?)`,
+        )
+        .run(
+          id,
+          hostId,
+          description.title,
+          description.city,
+          cityKey(description.city),
+          description.capacity,
+          description.nightlyPrice,
+          description.cleaningFee,
+          description.cancellationPolicy,
+          clockIso(),
+          country,
+          currency,
+        );
+      await this.database
+        .prepare('INSERT INTO calendar_links (listing_id, secret, created_at) VALUES (?, ?, ?)')
+        .run(id, newCalendarSecret(), clockIso());
+    });
     return id;
   }
 
