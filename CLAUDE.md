@@ -87,3 +87,12 @@ string: the name of the rule that refused it (`"<NAME>"`), the same name a refus
 Each value a request names is stored as that request defines it. A later rule that limits it (a cap, an exemption,
 what was already refunded or paid out) is applied where the value is used, not by changing what is stored. What a
 decision says is owed and what was actually moved are two values, and they stay apart.
+
+## OpenStay's now
+
+OpenStay has one now: the clock request 57 gives, the machine's time plus `CLOCK_OFFSET_DAYS` days. Everything that
+decides or records a time a request speaks of takes it from that clock, passed in from the wiring: a command handler,
+an event handler, a sweep or a job, a query that derives a state from time, a time that is stored or answered. Nothing
+there reads `new Date()` or `Date.now()`, and a domain method's time parameter is always given, never left to its
+default. When a request makes a rule depend on the date, every earlier place that reads the time is moved to the clock,
+with its tests.
