@@ -18,6 +18,8 @@ let provider: Server;
 let providerUrl: string;
 /** The references the fake provider was asked for, one entry per request. */
 const asked: string[] = [];
+/** The provider's payment id it issued per reference, as the provider's webhooks name the payment. */
+const issued: Record<string, string> = {};
 
 let app: FastifyApplication;
 let bare: FastifyApplication;
@@ -32,6 +34,7 @@ beforeAll(async () => {
       const { amount, reference } = JSON.parse(body) as { amount: number; reference: string };
       asked.push(reference);
       const id = `pay_${asked.length}`;
+      issued[reference] = id;
       res.writeHead(201, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ id, amount, reference, status: 'requires_payment', payUrl: `https://pay.example/${id}` }));
     });
@@ -197,7 +200,12 @@ describe('Donations (request 80)', () => {
     const id = given.result.id;
     await until(id, donor.token, d => d.payUrl !== null);
 
-    const res = await webhook('payment.succeeded', { id: `pay_paid_${id}`, reference: `donation:${id}`, amount: 1000, fee: 25 });
+    const res = await webhook('payment.succeeded', {
+      id: issued[`donation:${id}`],
+      reference: `donation:${id}`,
+      amount: 1000,
+      fee: 25,
+    });
     expect(res.status).toBe(200);
 
     const paid = await until(id, donor.token, d => d.status === 'paid');
@@ -211,7 +219,12 @@ describe('Donations (request 80)', () => {
     const id = given.result.id;
     await until(id, donor.token, d => d.payUrl !== null);
 
-    await webhook('payment.failed', { id: `pay_failed_${id}`, reference: `donation:${id}`, amount: 300, reason: 'declined' });
+    await webhook('payment.failed', {
+      id: issued[`donation:${id}`],
+      reference: `donation:${id}`,
+      amount: 300,
+      reason: 'declined',
+    });
 
     const failed = await until(id, donor.token, d => d.status === 'failed');
     expect(failed).toMatchObject({ id, status: 'failed', fee: 0 });
