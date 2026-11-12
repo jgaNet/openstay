@@ -70,6 +70,17 @@ const flat = {
   cancellationPolicy: 'moderate',
 };
 
+describe('Accounts → Listings', () => {
+  it('drafts a listing for a host with its country, and finds it by the id the request answered', async () => {
+    const host = await accountWith('host.countries@example.com', ['host']);
+    const outcome = await command('POST', '/listings', { ...flat, country: 'PT' }, host);
+    expect(outcome).toMatchObject({ status: 'SUCCESS', result: { id: expect.any(String) } });
+
+    const found = await request('GET', `/listings/${outcome.result!.id}`, undefined, host);
+    expect(await found.json()).toMatchObject({ id: outcome.result!.id, country: 'PT' });
+  });
+});
+
 describe('POST /v1/listings', () => {
   it('drafts a listing for a host, whose id is the operation result', async () => {
     const host = await accountWith('host.draft@example.com', ['host']);

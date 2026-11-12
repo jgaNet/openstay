@@ -21,7 +21,8 @@ import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/ILis
  * - the amenities and the house rules: a listing made before them gets none, and the unset rules: 15:00 and 11:00;
  * - who suspended it: a listing made before it that is suspended was suspended by its host, and the rest have none, `NULL`;
  * - the verification (feature 70): a listing made before it is not verified, `NULL`, until an administrator verifies it;
- * - the registration number (feature 79): a listing made before it has none, `NULL`, until its host sets one.
+ * - the registration number (feature 79): a listing made before it has none, `NULL`, until its host sets one;
+ * - the country (feature 84): a listing made before it is in France, `FR`, until its host sets another.
  */
 export const LISTINGS_SCHEMA = `
   CREATE TABLE IF NOT EXISTS listings (
@@ -58,6 +59,7 @@ export const LISTINGS_SCHEMA = `
     suspended_by TEXT,
     verified_at TEXT,
     registration_number TEXT,
+    country TEXT NOT NULL DEFAULT 'FR',
     version INTEGER NOT NULL
   );
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS min_nights INTEGER NOT NULL DEFAULT 1;
@@ -82,6 +84,7 @@ export const LISTINGS_SCHEMA = `
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS suspended_by TEXT;
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS verified_at TEXT;
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS registration_number TEXT;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS country TEXT NOT NULL DEFAULT 'FR';
   UPDATE listings SET suspended_by = 'host' WHERE status = 'suspended' AND suspended_by IS NULL;
   CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, seq);
   CREATE TABLE IF NOT EXISTS listing_seasonal_prices (
@@ -123,6 +126,7 @@ type Row = {
   suspended_by: string | null;
   verified_at: string | null;
   registration_number: string | null;
+  country: string;
   version: number;
 };
 
@@ -152,7 +156,7 @@ export class PostgresListings implements IListingRepository {
 
     if (listing.version === 0) {
       await this.database.run(
-        'INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, first_published_at, min_nights, max_nights, tourist_tax, booking_mode, amenities_json, pets, smoking, events, check_in_from, check_out_before, latitude, longitude, min_notice_days, max_advance_days, check_in_days_json, check_out_days_json, organisation_id, suspended_by, verified_at, registration_number, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, first_published_at, min_nights, max_nights, tourist_tax, booking_mode, amenities_json, pets, smoking, events, check_in_from, check_out_before, latitude, longitude, min_notice_days, max_advance_days, check_in_days_json, check_out_days_json, organisation_id, suspended_by, verified_at, registration_number, country, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         s.id,
         s.hostId,
         s.title,
@@ -178,13 +182,14 @@ export class PostgresListings implements IListingRepository {
         s.suspendedBy,
         s.verifiedAt,
         s.registrationNumber,
+        s.country,
         1,
       );
       return Result.ok();
     }
 
     const changes = await this.database.run(
-      'UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ?, status = ?, first_published_at = ?, min_nights = ?, max_nights = ?, tourist_tax = ?, booking_mode = ?, amenities_json = ?, pets = ?, smoking = ?, events = ?, check_in_from = ?, check_out_before = ?, latitude = ?, longitude = ?, min_notice_days = ?, max_advance_days = ?, check_in_days_json = ?, check_out_days_json = ?, organisation_id = ?, suspended_by = ?, verified_at = ?, registration_number = ?, version = ? WHERE id = ? AND version = ?',
+      'UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ?, status = ?, first_published_at = ?, min_nights = ?, max_nights = ?, tourist_tax = ?, booking_mode = ?, amenities_json = ?, pets = ?, smoking = ?, events = ?, check_in_from = ?, check_out_before = ?, latitude = ?, longitude = ?, min_notice_days = ?, max_advance_days = ?, check_in_days_json = ?, check_out_days_json = ?, organisation_id = ?, suspended_by = ?, verified_at = ?, registration_number = ?, country = ?, version = ? WHERE id = ? AND version = ?',
       s.title,
       s.city,
       s.capacity,
@@ -208,6 +213,7 @@ export class PostgresListings implements IListingRepository {
       s.suspendedBy,
       s.verifiedAt,
       s.registrationNumber,
+      s.country,
       listing.version + 1,
       s.id,
       listing.version,
@@ -228,6 +234,7 @@ function toSnapshot(row: Row): ListingSnapshot {
     hostId: row.host_id,
     title: row.title,
     city: row.city,
+    country: row.country,
     capacity: row.capacity,
     nightlyPrice: row.nightly_price,
     cleaningFee: row.cleaning_fee,

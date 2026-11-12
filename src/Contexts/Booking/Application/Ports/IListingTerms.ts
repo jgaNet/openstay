@@ -15,6 +15,8 @@ export interface ListingTerms {
   organisationId: string | null;
   title: string;
   city: string;
+  /** The ISO 3166-1 alpha-2 code of the country the listing is in: a search shows it, and nothing else follows from it. */
+  country: string;
   capacity: number;
   /** The listing's own nightly price, in cents: what each night costs unless a season prices it (Pricing's, ADR 45). */
   nightlyPrice: number;

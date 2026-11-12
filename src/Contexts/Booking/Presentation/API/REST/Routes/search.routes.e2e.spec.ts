@@ -81,6 +81,35 @@ async function search(query: string) {
   return request('GET', `/listings${query}`);
 }
 
+describe('Listings → Booking', () => {
+  it('finds a listing by the id its host was answered, in the country the host last set', async () => {
+    const token = await host('search-countries@example.com');
+    const drafted = await command(
+      'POST',
+      '/listings',
+      {
+        title: 'A place',
+        city: 'Lyon',
+        capacity: 2,
+        nightlyPrice: 10000,
+        cleaningFee: 0,
+        cancellationPolicy: 'flexible',
+        country: 'IT',
+      },
+      token,
+    );
+    const id = drafted.result!.id;
+    await command('POST', `/listings/${id}/publish`, undefined, token);
+
+    const before = (await (await search('?city=Lyon')).json()) as { id: string; country: string }[];
+    expect(before).toEqual([expect.objectContaining({ id, country: 'IT' })]);
+
+    await command('PUT', `/listings/${id}/country`, { country: 'DE' }, token);
+    const after = (await (await search('?city=Lyon')).json()) as { id: string; country: string }[];
+    expect(after).toEqual([expect.objectContaining({ id, country: 'DE' })]);
+  });
+});
+
 describe('GET /listings', () => {
   let token: string;
   let cheap: string;
@@ -116,6 +145,7 @@ describe('GET /listings', () => {
         'capacity',
         'city',
         'cleaningFee',
+        'country',
         'hostId',
         'id',
         'nightlyPrice',

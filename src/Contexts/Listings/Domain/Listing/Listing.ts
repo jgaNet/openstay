@@ -23,11 +23,13 @@ import { BookingMode } from './BookingMode';
 import { BookingWindow } from './BookingWindow';
 import { HouseRules } from './HouseRules';
 import { Location } from './Location';
+import { Country } from './Country';
 import {
   AmenitiesDeclaredEvent,
   BookingModeSetEvent,
   HouseRulesDeclaredEvent,
   ListingArchivedEvent,
+  ListingCountrySetEvent,
   ListingDescribedEvent,
   ListingDraftedEvent,
   ListingLocatedEvent,
@@ -54,6 +56,8 @@ export interface ListingSnapshot {
   hostId: string;
   title: string;
   city: string;
+  /** The ISO 3166-1 alpha-2 code of the country the listing is in; `FR` for a listing made before countries. */
+  country: string;
   capacity: number;
   nightlyPrice: number;
   cleaningFee: number;
@@ -118,6 +122,7 @@ export class Listing extends AggregateRoot {
   #organisationId: Id | null;
   #verifiedAt: Date | null;
   #registrationNumber: RegistrationNumber | null;
+  #country: Country;
 
   private constructor(
     id: Id,
@@ -137,9 +142,11 @@ export class Listing extends AggregateRoot {
     organisationId: Id | null,
     verifiedAt: Date | null,
     registrationNumber: RegistrationNumber | null,
+    country: Country,
     version: number,
   ) {
     super(id, version);
+    this.#country = country;
     this.#registrationNumber = registrationNumber;
     this.#verifiedAt = verifiedAt;
     this.#organisationId = organisationId;
@@ -159,7 +166,15 @@ export class Listing extends AggregateRoot {
   }
 
   /** A new listing is a draft. It records that a host drafted it. */
-  static create({ hostId, description }: { hostId: Id; description: ListingDescription }): Listing {
+  static create({
+    hostId,
+    description,
+    country = Country.unset(),
+  }: {
+    hostId: Id;
+    description: ListingDescription;
+    country?: Country;
+  }): Listing {
     const listing = new Listing(
       Id.generate(),
       hostId,
@@ -178,6 +193,7 @@ export class Listing extends AggregateRoot {
       null,
       null,
       null,
+      country,
       0,
     );
     listing.record(ListingDraftedEvent.set({ listingId: listing._id.value, hostId: hostId.value }));
@@ -238,6 +254,9 @@ export class Listing extends AggregateRoot {
       throw new Error(`Listing ${snapshot.id} holds an invalid registration number`);
     }
 
+    const country = Country.create(snapshot.country);
+    if (country.isFailure()) throw new Error(`Listing ${snapshot.id} holds an unknown country`);
+
     return new Listing(
       new Id(snapshot.id),
       new Id(snapshot.hostId),
@@ -256,6 +275,7 @@ export class Listing extends AggregateRoot {
       snapshot.organisationId ? new Id(snapshot.organisationId) : null,
       snapshot.verifiedAt ? new Date(snapshot.verifiedAt) : null,
       registrationNumber?.data ?? null,
+      country.data,
       snapshot.version,
     );
   }
@@ -327,6 +347,11 @@ export class Listing extends AggregateRoot {
     return this.#registrationNumber;
   }
 
+  /** The country the listing is in: France until its host sets another. */
+  get country(): Country {
+    return this.#country;
+  }
+
   /**
    * The host places the listing on the map, or moves it, at any time until the listing is archived. A place that is not the one
    * the listing had undoes its verification: an administrator verifies it again, and no entry is written for the loss.
@@ -339,6 +364,21 @@ export class Listing extends AggregateRoot {
     if (!this.#location?.equals(location)) this.#verifiedAt = null;
     this.#location = location;
     this.record(ListingLocatedEvent.set({ listingId: this._id.value }));
+    return Result.ok();
+  }
+
+  /**
+   * The host sets the country the listing is in, at any time until the listing is archived. A different country undoes its
+   * verification, as a changed city does: the place is no longer the one an administrator checked. The same country keeps it.
+   */
+  changeCountry(by: ListingCaller, country: Country): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+
+    if (!this.#country.equals(country)) this.#verifiedAt = null;
+    this.#country = country;
+    this.record(ListingCountrySetEvent.set({ listingId: this._id.value }));
     return Result.ok();
   }
 
@@ -587,6 +627,7 @@ export class Listing extends AggregateRoot {
       hostId: this.#hostId.value,
       title,
       city,
+      country: this.#country.code,
       capacity,
       nightlyPrice,
       cleaningFee,

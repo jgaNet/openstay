@@ -8,4 +8,6 @@ export class DraftListingCommandEvent extends CommandEvent<{
   nightlyPrice: number;
   cleaningFee: number;
   cancellationPolicy: string;
+  /** The country, as its ISO 3166-1 alpha-2 code; left out, the listing is in France. */
+  country?: string;
 }> {}

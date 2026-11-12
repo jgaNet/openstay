@@ -3,6 +3,9 @@ import { DomainEvent } from '@Architecture/Domain';
 /** A host drafted a listing: the fact the Listing aggregate records when it is created. */
 export class ListingDraftedEvent extends DomainEvent<{ listingId: string; hostId: string }> {}
 
+/** A host, or a manager of its organisation, set the country a listing is in: a different country undoes its verification. */
+export class ListingCountrySetEvent extends DomainEvent<{ listingId: string }> {}
+
 /** A host changed what a listing says about its place. */
 export class ListingDescribedEvent extends DomainEvent<{ listingId: string }> {}
 

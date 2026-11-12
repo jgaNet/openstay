@@ -20,6 +20,18 @@ export class InvalidCity extends Exception {
   }
 }
 
+/** A country is one of the codes OpenStay lists, in capitals: any other code, or one in lower case, is refused. */
+export class InvalidCountry extends Exception {
+  constructor(country: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidCountry',
+      message: 'The country is one of AT, BE, CH, DE, ES, FR, GB, IE, IT, JP, LU, NL, PT or US, in capitals',
+      context: { country },
+    });
+  }
+}
+
 export class InvalidCapacity extends Exception {
   constructor(capacity: unknown) {
     super({

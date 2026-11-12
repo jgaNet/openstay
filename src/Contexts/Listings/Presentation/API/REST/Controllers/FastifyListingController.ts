@@ -13,6 +13,7 @@ import { UnfavouriteListingCommandEvent } from '@Contexts/Listings/Application/C
 import { SetBookingModeCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingMode/SetBookingModeCommandEvent';
 import { PublishListingCommandEvent } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandEvent';
 import { LocateListingCommandEvent } from '@Contexts/Listings/Application/Commands/LocateListing/LocateListingCommandEvent';
+import { SetListingCountryCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingCountry/SetListingCountryCommandEvent';
 import { SetRegistrationNumberCommandEvent } from '@Contexts/Listings/Application/Commands/SetRegistrationNumber/SetRegistrationNumberCommandEvent';
 import { SetStayLimitsCommandEvent } from '@Contexts/Listings/Application/Commands/SetStayLimits/SetStayLimitsCommandEvent';
 import { SetBookingWindowCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingWindow/SetBookingWindowCommandEvent';
@@ -55,6 +56,11 @@ export class FastifyListingController {
     reply: FastifyReply,
   ) {
     return reply.acceptCommand(LocateListingCommandEvent.set({ listingId: req.params.id, ...req.body }));
+  }
+
+  /** Accepted at once: the country is checked by the domain when the operation runs; a code that is not a listed country is its error. */
+  async setCountry(req: FastifyRequest<{ Params: { id: string }; Body: { country: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(SetListingCountryCommandEvent.set({ listingId: req.params.id, ...req.body }));
   }
 
   /** Accepted at once: the shortest and the longest stay, in nights, are checked by the domain when the operation runs. */

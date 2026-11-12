@@ -15,6 +15,7 @@ import {
   SetRegistrationNumberBodySchema,
   SetBookingWindowBodySchema,
   SetArrivalDaysBodySchema,
+  SetListingCountryBodySchema,
   DraftListingBodySchema,
   MoveListingToOrganisationBodySchema,
   DraftListingResSchema,
@@ -73,6 +74,12 @@ export const listingRoutes = function (
     '/listings/:id/location',
     { schema: { tags: ['listings'], body: LocateListingBodySchema, response: ActionResSchema } },
     controller.locate.bind(controller),
+  );
+
+  fastify.put(
+    '/listings/:id/country',
+    { schema: { tags: ['listings'], body: SetListingCountryBodySchema, response: ActionResSchema } },
+    controller.setCountry.bind(controller),
   );
 
   fastify.put(

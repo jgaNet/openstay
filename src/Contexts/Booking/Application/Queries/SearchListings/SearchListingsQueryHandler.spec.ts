@@ -41,6 +41,7 @@ function listing(id: string, overrides: Partial<ListingTerms> = {}): ListingTerm
     hostId: 'host',
     organisationId: null,
     title: id,
+    country: 'FR',
     city: 'Lisbon',
     capacity: 2,
     nightlyPrice: 10000,

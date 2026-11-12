@@ -38,6 +38,7 @@ function toTerms(listing: ListingView): ListingTerms {
     organisationId: listing.organisationId,
     title: listing.title,
     city: listing.city,
+    country: listing.country,
     capacity: listing.capacity,
     nightlyPrice: listing.nightlyPrice,
     cleaningFee: listing.cleaningFee,

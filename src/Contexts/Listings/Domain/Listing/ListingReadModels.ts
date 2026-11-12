@@ -1,3 +1,4 @@
+import { CountryCode } from '@Contexts/Listings/Domain/Listing/Country';
 import { CancellationPolicy } from '@Contexts/Listings/Domain/Listing/ListingDescription';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 import { SuspendedBy } from '@Contexts/Listings/Domain/Listing/SuspendedBy';
@@ -8,6 +9,8 @@ export interface ListingView {
   hostId: string;
   title: string;
   city: string;
+  /** The country the listing is in, as its ISO 3166-1 alpha-2 code: `FR` until its host sets another. */
+  country: CountryCode;
   capacity: number;
   nightlyPrice: number;
   cleaningFee: number;

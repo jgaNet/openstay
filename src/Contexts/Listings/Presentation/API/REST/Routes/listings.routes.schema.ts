@@ -14,13 +14,25 @@ const DescriptionProperties = {
 
 const DescriptionFields = ['title', 'city', 'capacity', 'nightlyPrice', 'cleaningFee', 'cancellationPolicy'];
 
+/** A listing is drafted with its country, which may be left out: France then. Its describe has none: a country is set on its own route. */
 export const DraftListingBodySchema = {
+  type: 'object',
+  required: DescriptionFields,
+  properties: { ...DescriptionProperties, country: { type: 'string' } },
+} as const;
+
+export const DescribeListingBodySchema = {
   type: 'object',
   required: DescriptionFields,
   properties: DescriptionProperties,
 } as const;
 
-export const DescribeListingBodySchema = DraftListingBodySchema;
+/** The shape only: the code is text, and whether it is one of the listed countries is the domain's to refuse (API-BODY-SHAPE). */
+export const SetListingCountryBodySchema = {
+  type: 'object',
+  required: ['country'],
+  properties: { country: { type: 'string' } },
+} as const;
 
 /** The shape only: the organisation is an id, which is the domain's to refuse when the caller does not own it. */
 export const MoveListingToOrganisationBodySchema = {
@@ -176,6 +188,7 @@ const ListingProperties = {
   hostId: { type: 'string' },
   title: { type: 'string' },
   city: { type: 'string' },
+  country: { type: 'string' },
   capacity: { type: 'number' },
   nightlyPrice: { type: 'number' },
   cleaningFee: { type: 'number' },

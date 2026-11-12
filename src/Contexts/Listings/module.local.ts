@@ -26,6 +26,8 @@ import { SetBookingModeCommandEvent } from '@Contexts/Listings/Application/Comma
 import { SetBookingModeCommandHandler } from '@Contexts/Listings/Application/Commands/SetBookingMode/SetBookingModeCommandHandler';
 import { LocateListingCommandEvent } from '@Contexts/Listings/Application/Commands/LocateListing/LocateListingCommandEvent';
 import { LocateListingCommandHandler } from '@Contexts/Listings/Application/Commands/LocateListing/LocateListingCommandHandler';
+import { SetListingCountryCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingCountry/SetListingCountryCommandEvent';
+import { SetListingCountryCommandHandler } from '@Contexts/Listings/Application/Commands/SetListingCountry/SetListingCountryCommandHandler';
 import { SetRegistrationNumberCommandEvent } from '@Contexts/Listings/Application/Commands/SetRegistrationNumber/SetRegistrationNumberCommandEvent';
 import { SetRegistrationNumberCommandHandler } from '@Contexts/Listings/Application/Commands/SetRegistrationNumber/SetRegistrationNumberCommandHandler';
 import { SetStayLimitsCommandEvent } from '@Contexts/Listings/Application/Commands/SetStayLimits/SetStayLimitsCommandEvent';
@@ -112,6 +114,10 @@ export function listingsWiring(
         handlers: [new DeclareHouseRulesCommandHandler(listings, collaborators)],
       },
       { event: LocateListingCommandEvent, handlers: [new LocateListingCommandHandler(listings, collaborators)] },
+      {
+        event: SetListingCountryCommandEvent,
+        handlers: [new SetListingCountryCommandHandler(listings, collaborators)],
+      },
       { event: ArchiveListingCommandEvent, handlers: [new ArchiveListingCommandHandler(listings, collaborators)] },
       {
         event: MoveListingToOrganisationCommandEvent,

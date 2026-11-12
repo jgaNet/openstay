@@ -4,6 +4,7 @@ import { AMENITIES, AmenityName } from '@SharedKernel/Domain/Amenities';
 
 import { IListingQueries, ListingFilters, ListingPlace } from '@Contexts/Listings/Domain/Listing/Ports/IListingQueries';
 import { ListingView } from '@Contexts/Listings/Domain/Listing/ListingReadModels';
+import { CountryCode } from '@Contexts/Listings/Domain/Listing/Country';
 import { CancellationPolicy } from '@Contexts/Listings/Domain/Listing/ListingDescription';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 import { SuspendedBy } from '@Contexts/Listings/Domain/Listing/SuspendedBy';
@@ -13,6 +14,7 @@ type Row = {
   host_id: string;
   title: string;
   city: string;
+  country: string;
   capacity: number;
   nightly_price: number;
   cleaning_fee: number;
@@ -102,6 +104,7 @@ function toView(row: Row): ListingView {
     hostId: row.host_id,
     title: row.title,
     city: row.city,
+    country: row.country as CountryCode,
     capacity: row.capacity,
     nightlyPrice: row.nightly_price,
     cleaningFee: row.cleaning_fee,

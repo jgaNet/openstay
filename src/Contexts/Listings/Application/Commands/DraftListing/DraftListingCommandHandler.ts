@@ -4,6 +4,7 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { IHosts } from '@Contexts/Listings/Application/Ports/IHosts';
 import { Listing } from '@Contexts/Listings/Domain/Listing/Listing';
+import { Country } from '@Contexts/Listings/Domain/Listing/Country';
 import { ListingDescription } from '@Contexts/Listings/Domain/Listing/ListingDescription';
 import { NotAHost } from '@Contexts/Listings/Domain/Listing/ListingExceptions';
 import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/IListingRepository';
@@ -31,7 +32,10 @@ export class DraftListingCommandHandler extends CommandHandler<DraftListingComma
     const description = ListingDescription.create(payload);
     if (description.isFailure()) return description;
 
-    const listing = Listing.create({ hostId: hostId.data, description: description.data });
+    const country = payload.country === undefined ? Result.ok(Country.unset()) : Country.create(payload.country);
+    if (country.isFailure()) return country;
+
+    const listing = Listing.create({ hostId: hostId.data, description: description.data, country: country.data });
 
     const saved = await this.listings.save(listing);
     if (saved.isFailure()) return saved;
