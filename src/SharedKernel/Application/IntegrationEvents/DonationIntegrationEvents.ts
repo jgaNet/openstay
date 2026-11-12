@@ -9,6 +9,10 @@ import { IntegrationEvent } from '@Architecture/Domain/EventTypes';
  */
 export interface DonationPledgedPayload {
   donationId: string;
+  /** The account that gave, the donor. */
+  accountId: string;
+  /** The booking the donation was given beside, one of the donor's own, or null. It is never the booking's money. */
+  bookingId: string | null;
   amount: number;
   at: string;
 }
