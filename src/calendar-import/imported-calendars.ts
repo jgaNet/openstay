@@ -3,6 +3,7 @@ import type { Database } from '../database';
 import { Refusal } from '../errors';
 import type { Listings } from '../listings/listings';
 import { inTransaction } from '../transactions';
+import type { CalendarConflicts } from './conflicts';
 import { ImportedEvent, readCalendar } from './ical-read';
 
 /** The most outside calendars a listing imports. */
@@ -71,6 +72,7 @@ export class ImportedCalendars {
   constructor(
     private readonly database: Database,
     private readonly listings: Listings,
+    private readonly conflicts: CalendarConflicts,
     private readonly timeoutMs: number = DEFAULT_IMPORT_TIMEOUT_MS,
   ) {}
 
@@ -103,7 +105,10 @@ export class ImportedCalendars {
     return this.list(listingId);
   }
 
-  /** Fetches every linked address, a few at a time, and keeps what each fetch brought. */
+  /**
+   * Fetches every linked address, a few at a time, and keeps what each fetch brought; then records the conflicts with the bookings
+   * of the listings (request 97), which every sweep does, whether or not a fetch succeeded.
+   */
   async sweep(): Promise<void> {
     const rows = (await this.database
       .prepare('SELECT listing_id, url FROM imported_calendars ORDER BY listing_id, position')
@@ -116,6 +121,7 @@ export class ImportedCalendars {
       }
     };
     await Promise.all(Array.from({ length: Math.min(FETCHES_AT_ONCE, rows.length) }, worker));
+    await this.conflicts.refresh();
   }
 
   /**

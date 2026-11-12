@@ -17,18 +17,21 @@ export interface Service {
 
 /**
  * A notification service on this machine. Each notice it receives is answered as `answer` says, given how many notices it
- * has received before: `accept` (204), `refuse` (500), or `silent` (never answered).
+ * has received before and the notice's body: `accept` (204), `refuse` (500), or `silent` (never answered).
  */
-export async function serviceAnswering(answer: (received: number) => 'accept' | 'refuse' | 'silent'): Promise<Service> {
+export async function serviceAnswering(
+  answer: (received: number, body: Record<string, string>) => 'accept' | 'refuse' | 'silent',
+): Promise<Service> {
   const arrivals: Arrival[] = [];
   const server: Server = createServer((request, response) => {
     let text = '';
     request.setEncoding('utf8');
     request.on('data', chunk => (text += chunk));
     request.on('end', () => {
-      const outcome = answer(arrivals.length);
+      const body = JSON.parse(text) as Record<string, string>;
+      const outcome = answer(arrivals.length, body);
       const answered = outcome === 'accept' ? 'accepted' : outcome === 'refuse' ? 'refused' : 'silent';
-      arrivals.push({ at: Date.now(), body: JSON.parse(text) as Record<string, string>, answered });
+      arrivals.push({ at: Date.now(), body, answered });
       if (outcome === 'silent') {
         return;
       }

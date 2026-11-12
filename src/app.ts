@@ -104,6 +104,7 @@ import { hostsReportRoutes } from './hosts-report/routes';
 import { CalendarLinks } from './calendar-export/calendar-links';
 import { CalendarExport } from './calendar-export/calendar-export';
 import { calendarRoutes } from './calendar-export/routes';
+import { CalendarConflicts } from './calendar-import/conflicts';
 import { DEFAULT_IMPORT_TIMEOUT_MS, ImportedCalendars } from './calendar-import/imported-calendars';
 import { calendarImportRoutes } from './calendar-import/routes';
 
@@ -174,6 +175,9 @@ export interface Application {
  * A listing imports up to 10 outside calendars (request 96, `PUT`/`GET /listings/{id}/imported-calendars`). Each sweep fetches every
  * address, with `importTimeoutMs` (10,000) to answer; the events of a successful fetch replace those of the one before, and block their
  * nights from today on, except those a booking or a hold has. A calendar night they block shows `source: "import"`; the export leaves them out.
+ * An event that shares a night with a confirmed booking is a conflict (request 97, `GET /listings/{id}/calendar-conflicts`): the sweep
+ * records it once, and the host is sent a `calendar-conflict` notice (with `NOTIFY_URL`). The shared nights stay the booking's; a
+ * booking that leaves frees its nights at once, and the event blocks them again at the next sweep.
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
@@ -248,7 +252,6 @@ export async function createApplication({
   const listings = new Listings(database);
   const calendarLinks = new CalendarLinks(database, listings);
   const calendarExport = new CalendarExport(database);
-  const importedCalendars = new ImportedCalendars(database, listings, importTimeoutMs);
   const listingReports = new ListingReports(database, listings);
   const provider =
     paymentProviderUrl === undefined || paymentProviderKey === undefined
@@ -258,6 +261,8 @@ export async function createApplication({
   const cityTaxes = new CityTouristTaxes(database);
   const quotes = new Quotes(database, listings, quoteTtlSeconds, cardFees, cityTaxes);
   const notices = new Notices(database, notifyUrl, messageNoticeWindowSeconds);
+  const calendarConflicts = new CalendarConflicts(database, listings, notices);
+  const importedCalendars = new ImportedCalendars(database, listings, calendarConflicts, importTimeoutMs);
   const noticePreferences = new NoticePreferenceStore(database);
   const verifications = new EmailVerifications(database, notices, emailCodeTtlSeconds);
   const twoFactor = new TwoFactor(database);
@@ -421,7 +426,11 @@ export async function createApplication({
       await routes.register(paymentCostRoutes, { accounts, administrators, paymentCosts });
       await routes.register(hostsReportRoutes, { accounts, administrators, report: hostsReport });
       await routes.register(calendarRoutes, { accounts, links: calendarLinks, exporter: calendarExport, apiPrefix });
-      await routes.register(calendarImportRoutes, { accounts, imported: importedCalendars });
+      await routes.register(calendarImportRoutes, {
+        accounts,
+        imported: importedCalendars,
+        conflicts: calendarConflicts,
+      });
       await routes.register(paymentWebhookRoutes, {
         payoutAccounts,
         bookingPayments,

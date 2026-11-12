@@ -8,7 +8,8 @@ import { DEFAULT_ACCOUNT_LANGUAGE } from '../accounts/accounts';
 export type BookingNoticeKind = 'booking-confirmed' | 'booking-requested';
 
 /** The table that keeps a notice until it is accepted: a booking's notices, a message's, or an email verification code's. */
-type NoticeTable = 'notices' | 'message_notices' | 'cancellation_notices' | 'email_verification_notices';
+type NoticeTable =
+  'notices' | 'message_notices' | 'cancellation_notices' | 'email_verification_notices' | 'calendar_conflicts';
 
 /** A notice the notification service has not accepted yet: its own id, the table that keeps it, and the JSON body it is sent with. */
 export interface Notice {
@@ -49,7 +50,7 @@ export function checkMessageNoticeWindow(seconds: number): number {
 }
 
 /** The language an account reads its notices in (request 86), as it is now. */
-async function languageOf(database: Database, accountId: string): Promise<string> {
+export async function languageOf(database: Database, accountId: string): Promise<string> {
   const row = (await database.prepare('SELECT language FROM accounts WHERE id = ?').get(accountId)) as
     { language: string } | undefined;
   return row === undefined ? DEFAULT_ACCOUNT_LANGUAGE : row.language;
@@ -85,8 +86,36 @@ function emailVerificationNotice(id: string, accountId: string, email: string, c
 }
 
 /**
- * Sends the notices of the application to the notification service at `url`: a host's notice of a booking, and an account's
- * notice of a message. Without a `url` nothing is recorded and nothing is sent.
+ * The notice of a calendar conflict (request 97): the host of the listing is told that an outside calendar's event shares nights
+ * with a confirmed booking. Its body names the calendar's address, the event's UID, and its nights as `from` (the first) and `to`
+ * (the day after the last).
+ */
+export function calendarConflictNotice(
+  id: string,
+  event: { hostId: string; listingId: string; bookingId: string; url: string; uid: string; from: string; to: string },
+  lang: string,
+): Notice {
+  return {
+    id,
+    table: 'calendar_conflicts',
+    body: {
+      id,
+      kind: 'calendar-conflict',
+      hostId: event.hostId,
+      bookingId: event.bookingId,
+      listingId: event.listingId,
+      url: event.url,
+      uid: event.uid,
+      from: event.from,
+      to: event.to,
+      lang,
+    },
+  };
+}
+
+/**
+ * Sends the notices of the application to the notification service at `url`: a host's notice of a booking, an account's
+ * notice of a message, and a host's notice of a calendar conflict. Without a `url` nothing is recorded and nothing is sent.
  *
  * A notice is written in the same transaction as the booking or the message it is about, so one recorded has its notice and
  * one not recorded has none. It is sent once the transaction has committed, and sent again, with the same id and body, until
@@ -109,6 +138,11 @@ export class Notices {
     private readonly messageWindowSeconds = DEFAULT_MESSAGE_NOTICE_WINDOW_SECONDS,
   ) {
     this.preferences = new NoticePreferenceStore(database);
+  }
+
+  /** Whether a notification service is configured: without one, no notice is kept or sent. */
+  get configured(): boolean {
+    return this.url !== undefined;
   }
 
   /**
@@ -242,6 +276,39 @@ export class Notices {
       .all()) as unknown as { id: string; account_id: string; email: string; code: string; lang: string }[];
     for (const row of verifications) {
       await this.start(emailVerificationNotice(row.id, row.account_id, row.email, row.code, row.lang));
+    }
+    const conflicts = (await this.database
+      .prepare(
+        `SELECT id, listing_id, url, uid, booking_id, host_id, first_night, end_night, lang FROM calendar_conflicts
+          WHERE noticed AND accepted_at IS NULL ORDER BY created_at, id`,
+      )
+      .all()) as unknown as {
+      id: string;
+      listing_id: string;
+      url: string;
+      uid: string;
+      booking_id: string;
+      host_id: string;
+      first_night: string;
+      end_night: string;
+      lang: string;
+    }[];
+    for (const row of conflicts) {
+      await this.start(
+        calendarConflictNotice(
+          row.id,
+          {
+            hostId: row.host_id,
+            listingId: row.listing_id,
+            bookingId: row.booking_id,
+            url: row.url,
+            uid: row.uid,
+            from: row.first_night,
+            to: row.end_night,
+          },
+          row.lang,
+        ),
+      );
     }
   }
 

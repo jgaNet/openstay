@@ -548,8 +548,14 @@ describe('imported nights and the others', () => {
     // The holder still books the nights of the hold.
     expect((await book(app, holder, listingId, 6, 8)).status).toBe(201);
 
-    // A cancelled booking gives its nights back, and the event blocks them.
+    // A cancelled booking gives its nights back at once; the event blocks them at the next sweep (request 97). The cancellation
+    // starts a sweep, whose fetch takes a while, so the read that follows is not overtaken by it.
+    answers.get('/a.ics')!.delayMs = 1_500;
     expect((await send(app, 'POST', `/bookings/${bookingId}/cancel`, undefined, guest.token)).status).toBe(200);
+    expect(await states(app, listingId, 1, 5)).toEqual(['import', 'free', 'free', 'import']);
+    // Two sweeps: the second starts once the first, which stores the nights the booking left, has finished.
+    await synced(app, owner, listingId);
+    await synced(app, owner, listingId);
     expect(await states(app, listingId, 1, 5)).toEqual(['import', 'import', 'import', 'import']);
   });
 

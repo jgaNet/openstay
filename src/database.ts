@@ -275,6 +275,14 @@ const SCHEMA = `
     FOREIGN KEY (listing_id, url) REFERENCES imported_calendars (listing_id, url) ON DELETE CASCADE
   );
   CREATE INDEX IF NOT EXISTS imported_events_by_listing ON imported_events (listing_id, url);
+  -- The nights a live booking (confirmed, or a request still waiting) kept at the last sweep (request 97). An imported event blocks
+  -- none of them: a booking that leaves frees its nights at once, and an event blocks them again at the next sweep, which rebuilds
+  -- this table (see CalendarConflicts.refresh).
+  CREATE TABLE IF NOT EXISTS imported_exclusions (
+    listing_id TEXT NOT NULL REFERENCES listings(id),
+    night TEXT NOT NULL,
+    PRIMARY KEY (listing_id, night)
+  );
   -- A quote: the price of a stay as it was given, valid until valid_until.
   CREATE TABLE IF NOT EXISTS quotes (
     id TEXT PRIMARY KEY,
@@ -727,8 +735,9 @@ const SCHEMA = `
      WHERE h.expires_at > $1;
   $$;
   -- The nights an imported event blocks (request 96): its nights from today (the date of OpenStay's time) on, up to the last night
-  -- a stay could take (${IMPORT_HORIZON_DAYS} days ahead), but none a booking (confirmed, or a request still waiting) or a hold has:
-  -- those stay theirs, and become the event's only once they are given back.
+  -- a stay could take (${IMPORT_HORIZON_DAYS} days ahead), but none a hold has, nor one a booking (confirmed, or a request still
+  -- waiting) keeps: those stay theirs. A booking that is no longer live frees its nights at once, but they are blocked again only
+  -- at the next sweep, which rebuilds imported_exclusions with the nights the live bookings then keep (request 97).
   CREATE OR REPLACE FUNCTION imported_nights_now(TEXT) RETURNS TABLE (listing_id TEXT, night TEXT) LANGUAGE sql STABLE AS $$
     SELECT DISTINCT e.listing_id, to_char(d, 'YYYY-MM-DD') AS night
       FROM imported_events e,
@@ -739,6 +748,8 @@ const SCHEMA = `
            ) d
      WHERE NOT EXISTS (
              SELECT 1 FROM held_nights_now($1) h WHERE h.listing_id = e.listing_id AND h.night = to_char(d, 'YYYY-MM-DD'))
+       AND NOT EXISTS (
+             SELECT 1 FROM imported_exclusions x WHERE x.listing_id = e.listing_id AND x.night = to_char(d, 'YYYY-MM-DD'))
        AND NOT EXISTS (
              SELECT 1 FROM booked_nights b JOIN bookings k ON k.id = b.booking_id
               WHERE b.listing_id = e.listing_id AND b.night = to_char(d, 'YYYY-MM-DD')
@@ -1048,4 +1059,23 @@ const SCHEMA = `
     SELECT l.id, replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', ''), l.created_at
       FROM listings l
      WHERE NOT EXISTS (SELECT 1 FROM calendar_links c WHERE c.listing_id = l.id);
+  -- A conflict (request 97): an imported event that shares a night with a confirmed booking of its listing. The sweep that first saw
+  -- it records it, once per calendar address, UID and booking, ever, with the one notice of it: noticed says whether a notice was
+  -- kept (a notification service was configured then), and the notice is kept until the service accepts it. Which conflicts are
+  -- listed is read at the time asked (see CalendarConflicts.of). The row's own id is the notice's id.
+  CREATE TABLE IF NOT EXISTS calendar_conflicts (
+    id TEXT PRIMARY KEY,
+    listing_id TEXT NOT NULL REFERENCES listings(id),
+    url TEXT NOT NULL,
+    uid TEXT NOT NULL,
+    booking_id TEXT NOT NULL REFERENCES bookings(id),
+    host_id TEXT NOT NULL REFERENCES accounts(id),
+    first_night TEXT NOT NULL,
+    end_night TEXT NOT NULL,
+    lang TEXT NOT NULL,
+    noticed BOOLEAN NOT NULL,
+    created_at TEXT NOT NULL,
+    accepted_at TEXT,
+    UNIQUE (listing_id, url, uid, booking_id)
+  );
 `;
