@@ -99,6 +99,8 @@ import { cardFeeRoutes } from './quotes/card-fee-routes';
 import { rateRoutes } from './rates/routes';
 import { CityTouristTaxes } from './quotes/city-tourist-tax';
 import { cityTouristTaxRoutes } from './quotes/city-tourist-tax-routes';
+import { HostsReport } from './hosts-report/hosts-report';
+import { hostsReportRoutes } from './hosts-report/routes';
 
 /** The running application: what the server entry point and the tests start and stop. */
 export interface Application {
@@ -157,6 +159,9 @@ export interface Application {
  * A city's tourist tax (request 91) is set by an administrator (`PUT /admin/cities/{city}/tourist-tax`, each setting in the audit log), and
  * the quotes of every listing in that city price its tax by the rule, in place of the host's own figure. A quote or a booking may give its
  * `children`, whom the city may exempt; they are guests for everything else.
+ * The yearly report on hosts (request 94) is read by administrators only: for a year, each host's bookings whose payment succeeded and
+ * were not refunded in full, by country and currency, with their nights, what was paid less refunds, and the fees, and whether the host
+ * is reportable (30 bookings, or 2,000 euros paid, across its rows).
  */
 export async function createApplication({
   apiPrefix = process.env.API_PREFIX || 'v1',
@@ -269,6 +274,7 @@ export async function createApplication({
   const transparency = new Transparency(database);
   const paymentCosts = new PaymentCosts(database);
   const rates = new Rates(database);
+  const hostsReport = new HostsReport(database, rates);
   const transfers = new Transfers(database, bookings, bookingPayments);
   const refunds = new Refunds(database, provider);
   const payouts = new Payouts(database, provider);
@@ -395,6 +401,7 @@ export async function createApplication({
       await routes.register(donationRoutes, { accounts, donations });
       await routes.register(transparencyRoutes, { accounts, administrators, transparency });
       await routes.register(paymentCostRoutes, { accounts, administrators, paymentCosts });
+      await routes.register(hostsReportRoutes, { accounts, administrators, report: hostsReport });
       await routes.register(paymentWebhookRoutes, {
         payoutAccounts,
         bookingPayments,
