@@ -742,9 +742,21 @@ export class Payment extends AggregateRoot {
     if (this.#transfer === null || this.#transfer.status !== 'proof-sent') {
       return Result.fail(new TransferNotAwaitingHost());
     }
-    const declared = this.declarePaid();
-    if (declared.isFailure()) return declared;
+    // Declared exactly as a host declares it (ADR 40): a payment paid, lapsed or no longer due is refused.
+    if (this.#status === 'paid') return Result.fail(new PaymentAlreadyPaid());
+    if (this.#lapsed) return Result.fail(new PaymentBookingLapsed());
+    if (this.#status !== 'due' && this.#status !== 'declared') return Result.fail(new PaymentNotDue());
 
+    if (this.#status === 'due') {
+      this.#status = 'declared';
+      this.record(
+        PaymentDeclaredEvent.set({
+          paymentId: this._id.value,
+          bookingId: this.#bookingId,
+          amount: this.#amount,
+        }),
+      );
+    }
     this.#transfer = { ...this.#transfer, status: 'confirmed-by-host', decidedAt: at.toISOString() };
     this.record(
       TransferConfirmedEvent.set({
