@@ -1,11 +1,14 @@
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
-import { IProviderFeeLedger } from '@Contexts/Payments/Application/Ports/IProviderFeeLedger';
+import { IProviderFeeLedger, ProviderSuccess } from '@Contexts/Payments/Application/Ports/IProviderFeeLedger';
 import { IProviderFeeQueries } from '@Contexts/Payments/Domain/ProviderFee/Ports/IProviderFeeQueries';
 
 /**
- * The provider's fees, one line per payment that succeeded, with the moment OpenStay learned of it (feature 82, ADR 83). It is kept apart
- * from the statement, which keeps the provider's own times (ADR 39): a month counts a fee when OpenStay heard of it.
+ * The payments through the provider that succeeded, one line each, with the moment OpenStay learned of it (features 82 and 83, ADR 83 and
+ * ADR 84). `amount` is the provider's fee (feature 82's name for it); `took` is what the provider took, and `kind` says whether it was a
+ * booking's or a donation's. The columns after the first three are added with IF NOT EXISTS: a line written before feature 83 has no kind
+ * or took, counts in the fee total of feature 82 and in no month of the payment costs. It is kept apart from the statement, which keeps
+ * the provider's own times (ADR 39): a month counts a payment when OpenStay heard of it.
  */
 export const PROVIDER_FEES_SCHEMA = `
   CREATE TABLE IF NOT EXISTS provider_fees (
@@ -14,6 +17,8 @@ export const PROVIDER_FEES_SCHEMA = `
     at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS provider_fees_by_at ON provider_fees (at);
+  ALTER TABLE provider_fees ADD COLUMN IF NOT EXISTS kind TEXT;
+  ALTER TABLE provider_fees ADD COLUMN IF NOT EXISTS took INTEGER;
 `;
 
 export class PostgresProviderFees implements IProviderFeeLedger, IProviderFeeQueries {
@@ -21,12 +26,14 @@ export class PostgresProviderFees implements IProviderFeeLedger, IProviderFeeQue
     database.declare('payments', PROVIDER_FEES_SCHEMA);
   }
 
-  async record(fact: string, fee: number, at: string): Promise<void> {
+  async record({ fact, kind, took, fee, at }: ProviderSuccess): Promise<void> {
     await this.database.run(
-      'INSERT INTO provider_fees (fact, amount, at) VALUES (?, ?, ?) ON CONFLICT (fact) DO NOTHING',
+      'INSERT INTO provider_fees (fact, amount, at, kind, took) VALUES (?, ?, ?, ?, ?) ON CONFLICT (fact) DO NOTHING',
       fact,
       fee,
       at,
+      kind,
+      took,
     );
   }
 

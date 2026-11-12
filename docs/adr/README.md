@@ -85,3 +85,4 @@ it from this table and from wherever the rule is stated.
 | [78](0078-an-email-is-verified-with-a-code-the-account-keeps-and-counts-its-wrong-tries.md) | An email is verified with a code the account keeps, and its wrong codes are counted |
 | [79](0079-two-factor-sign-in-keeps-the-last-step-used-and-signs-in-as-a-command.md) | Two-factor sign-in keeps the last step used on the account, and signing in is a command that answers the account |
 | [82](0082-donations-are-a-context-beside-the-booking-money-that-payments-pays-through-the-provider.md) | Donations are a new context, Sustainability, beside the booking money, that Payments pays through the provider |
+| [84](0084-a-payment-costs-month-reads-the-provider-successes-and-the-direct-declarations-kept-at-the-clock.md) | A month's payment costs are read from the provider's successes and the direct declarations, both kept at OpenStay's clock |

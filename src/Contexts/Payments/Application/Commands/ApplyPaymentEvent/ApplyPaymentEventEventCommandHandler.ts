@@ -152,8 +152,14 @@ export class ApplyPaymentEventEventCommandHandler extends CommandHandler<ApplyPa
         if (saved.isFailure()) return saved;
         this.publishDomainEvents(payment, context);
         if (before !== 'paid' && payment.status === 'paid') {
-          // The fee counts in the month OpenStay learned of it, by its clock, whatever the webhook's time (feature 82, ADR 83).
-          if (payment.fee > 0) await this.fees.record(`provider-fee:${id}`, payment.fee, this.clock().toISOString());
+          // The success counts in the month OpenStay learned of it, by its clock, whatever the webhook's time (features 82 and 83, ADR 83).
+          await this.fees.record({
+            fact: `provider-fee:${id}`,
+            kind: 'booking',
+            took: payment.amount,
+            fee: payment.fee,
+            at: this.clock().toISOString(),
+          });
           await this.ledger.record(paymentEntries(payment, providerMoment(payload.created).toISOString()));
           await this.recordTax(payment);
           const issued = await this.issueReceipt(

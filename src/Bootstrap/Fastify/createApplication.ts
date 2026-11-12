@@ -56,6 +56,7 @@ import { AccountsHosts as PaymentsAccountsHosts } from '@Contexts/Payments/Infra
 import { PostgresPaymentQueries } from '@Contexts/Payments/Infrastructure/PostgresPaymentQueries';
 import { paymentRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/payments.routes';
 import { reconciliationRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/reconciliation.routes';
+import { paymentCostsRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/payment-costs.routes';
 import { AccountsAdministrators } from '@Contexts/Payments/Infrastructure/AccountsAdministrators';
 import { PaymentsOfBookings } from '@Contexts/Booking/Infrastructure/PaymentsOfBookings';
 import { HttpPaymentProvider } from '@Contexts/Payments/Infrastructure/HttpPaymentProvider';
@@ -416,6 +417,7 @@ export async function createApplication({
     .registerRoutes('/', bankDetailsRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', paymentRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', reconciliationRoutes, { paymentsModule: payments.module })
+    .registerRoutes('/', paymentCostsRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', webhookRoutes, { webhookSignatures: payments.webhookSignatures });
 
   if (!Number.isInteger(jobsIntervalSeconds) || jobsIntervalSeconds < 1) {

@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: payment-costs
 intent: Administrators read, month by month, what the provider took and who bore it.
-done: false
+done: true
 hotSpots:
 - question: Who bore the fee?
   decision: 'Payments'' ledger already knows: a booking''s fee is its host''s, a donation''s OpenStay''s.'

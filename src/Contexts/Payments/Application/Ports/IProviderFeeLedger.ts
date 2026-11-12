@@ -1,7 +1,22 @@
+import { ProviderKind } from '@Contexts/Payments/Domain/PaymentCosts/PaymentCostsReadModels';
+
 /**
- * Keeps the provider's fee of each payment that succeeded, at the moment OpenStay learned of it (feature 82, ADR 83). Written in the
- * transaction that makes the payment paid; the provider's fact is the key, so a repeated webhook counts once.
+ * One payment through the provider that succeeded, as the ledger keeps it: what the provider took (`took`), the fee it gave (`fee`), the
+ * kind of payment (a booking's bears its fee on its host, a donation's on OpenStay) and the moment OpenStay learned of it. `fact` is the
+ * provider's fact, so a repeated webhook counts once.
+ */
+export type ProviderSuccess = {
+  fact: string;
+  kind: ProviderKind;
+  took: number;
+  fee: number;
+  at: string;
+};
+
+/**
+ * Keeps every payment through the provider that succeeded, at the moment OpenStay learned of it (features 82 and 83, ADR 83 and ADR 84).
+ * Written in the transaction that makes the payment paid, whatever its fee: a zero fee is still a payment that counts.
  */
 export interface IProviderFeeLedger {
-  record(fact: string, fee: number, at: string): Promise<void>;
+  record(success: ProviderSuccess): Promise<void>;
 }

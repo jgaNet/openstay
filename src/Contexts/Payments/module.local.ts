@@ -98,6 +98,9 @@ import {
 import { PostgresDonationPayments } from '@Contexts/Payments/Infrastructure/PostgresDonationPayments';
 import { PostgresDonationLedger } from '@Contexts/Payments/Infrastructure/PostgresDonationLedger';
 import { PostgresProviderFees } from '@Contexts/Payments/Infrastructure/PostgresProviderFees';
+import { PostgresDirectPayments } from '@Contexts/Payments/Infrastructure/PostgresDirectPayments';
+import { PostgresPaymentCostsQueries } from '@Contexts/Payments/Infrastructure/PostgresPaymentCostsQueries';
+import { GetPaymentCostsQueryHandler } from '@Contexts/Payments/Application/Queries/GetPaymentCosts/GetPaymentCostsQueryHandler';
 import { IProviderFeeQueries } from '@Contexts/Payments/Domain/ProviderFee/Ports/IProviderFeeQueries';
 import { PostgresReceiptQueries } from '@Contexts/Payments/Infrastructure/PostgresReceiptQueries';
 import {
@@ -146,6 +149,8 @@ export function paymentsWiring(
   const donationLedger = new PostgresDonationLedger(database);
   // The provider's fees, kept at OpenStay's clock for the transparency figures (feature 82, ADR 83).
   const providerFees = new PostgresProviderFees(database);
+  // The bookings declared paid directly, kept at OpenStay's clock for the payment costs (feature 83, ADR 84).
+  const directPayments = new PostgresDirectPayments(database);
 
   const proofFiles = new PostgresTransferProofFiles(database);
   const paymentQueries = new PostgresPaymentQueries(database, clock, transferConfirmDays);
@@ -201,7 +206,7 @@ export function paymentsWiring(
       },
       {
         event: DeclarePaidDirectlyCommandEvent,
-        handlers: [new DeclarePaidDirectlyCommandHandler(payments, listingActors)],
+        handlers: [new DeclarePaidDirectlyCommandHandler(payments, listingActors, clock, directPayments)],
       },
       {
         event: SendTransferProofCommandEvent,
@@ -209,7 +214,7 @@ export function paymentsWiring(
       },
       {
         event: ConfirmTransferCommandEvent,
-        handlers: [new ConfirmTransferCommandHandler(payments, listingActors, clock)],
+        handlers: [new ConfirmTransferCommandHandler(payments, listingActors, clock, directPayments)],
       },
       {
         event: ContestTransferCommandEvent,
@@ -296,6 +301,7 @@ export function paymentsWiring(
       new GetBookingRefundsQueryHandler(paymentQueries, listingActors),
       new GetTransferProofQueryHandler(paymentQueries, listingActors),
       new ReconcileQueryHandler(new PostgresLedgerMovements(database), administrators, provider),
+      new GetPaymentCostsQueryHandler(new PostgresPaymentCostsQueries(database), administrators),
       new GetMyReceiptsQueryHandler(new PostgresReceiptQueries(database)),
     ],
   });
