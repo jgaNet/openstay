@@ -232,6 +232,7 @@ describe('A host refunds part of a paid booking (ADR 36)', () => {
       {
         id: first.result!.id,
         amount: 2500,
+        currency: 'EUR',
         reason: 'Broken shower',
         by: expect.any(String),
         status: 'refunded',

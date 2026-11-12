@@ -14,6 +14,7 @@ type SearchQuerystring = {
   checkOut?: string;
   guests?: string;
   maxPrice?: string;
+  currency?: string;
   amenities?: string;
   pets?: string;
   sort?: string;
@@ -28,7 +29,8 @@ export class FastifySearchController {
 
   /** Anyone may search. A search that makes no sense is a 400 with the rule it broke; a query's answer is read at once. */
   async search(req: FastifyRequest<{ Querystring: SearchQuerystring }>, reply: FastifyReply) {
-    const { city, south, west, north, east, checkIn, checkOut, guests, maxPrice, amenities, pets, sort } = req.query;
+    const { city, south, west, north, east, checkIn, checkOut, guests, maxPrice, currency, amenities, pets, sort } =
+      req.query;
     // The reader's language is read as the header came: Listings matches it, and the search finds the same listings for every language.
     // The query string is text: the number of guests is read as a number here, and the area's edges and the filters are read by the domain, which refuses what does not make sense.
     const result = await this.#module.getQuery(SearchListingsQueryHandler).handle(
@@ -42,6 +44,7 @@ export class FastifySearchController {
         checkOut,
         guests: guests === undefined ? undefined : Number(guests),
         maxPrice,
+        currency,
         amenities,
         pets,
         sort,

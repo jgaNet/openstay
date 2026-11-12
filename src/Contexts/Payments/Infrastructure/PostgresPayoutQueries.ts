@@ -6,6 +6,7 @@ import { IPayoutQueries } from '@Contexts/Payments/Domain/Payout/Ports/IPayoutQu
 type PayoutViewRow = {
   id: string;
   amount: number;
+  currency: string;
   status: 'pending' | 'paid' | 'failed';
   requested_at: string;
 };
@@ -19,7 +20,7 @@ export class PostgresPayoutQueries implements IPayoutQueries {
 
   async findViewsByHost(hostId: string): Promise<PayoutView[]> {
     const rows = await this.database.all<PayoutViewRow>(
-      `SELECT id, amount, status, requested_at FROM payouts
+      `SELECT id, amount, currency, status, requested_at FROM payouts
         WHERE host_id = ? AND status IN ('pending', 'paid', 'failed')
         ORDER BY requested_at COLLATE "C" DESC NULLS LAST, seq DESC`,
       hostId,
@@ -35,6 +36,7 @@ export class PostgresPayoutQueries implements IPayoutQueries {
       id: row.id,
       bookingIds: bookings.filter(booking => booking.payout_id === row.id).map(booking => booking.booking_id),
       amount: row.amount,
+      currency: row.currency,
       status: row.status,
       at: row.requested_at,
     }));

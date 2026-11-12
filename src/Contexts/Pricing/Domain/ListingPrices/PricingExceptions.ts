@@ -157,3 +157,14 @@ export class NightInThePast extends Exception {
     });
   }
 }
+
+export class ListingsInSeveralCurrencies extends Exception {
+  constructor(currencies: string[]) {
+    super({
+      service: 'Pricing',
+      type: 'ListingsInSeveralCurrencies',
+      message: 'A season is set on several listings at once only when they share one currency',
+      context: { currencies },
+    });
+  }
+}

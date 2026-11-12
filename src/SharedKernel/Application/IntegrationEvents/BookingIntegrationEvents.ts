@@ -15,6 +15,8 @@ export interface BookedStayPayload {
   /** The tourist tax the stay carries for the city, in cents: collected for the city, not for the host (ADR 42). */
   touristTax: number;
   total: number;
+  /** The currency every amount of the booking is in, ISO 4217; a fact told before currencies has none, and is in euros (ADR 86). */
+  currency?: string;
 }
 
 /**

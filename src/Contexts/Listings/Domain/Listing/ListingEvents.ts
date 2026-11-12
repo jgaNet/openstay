@@ -78,3 +78,6 @@ export class ListingTranslatedEvent extends DomainEvent<{ listingId: string; lan
 
 /** A host, or a manager of its organisation, made another language the listing's default: its own text is that language's now. */
 export class ListingDefaultLanguageSetEvent extends DomainEvent<{ listingId: string; language: string }> {}
+
+/** A host, or a manager of its organisation, set the currency the listing is priced in: every amount of it is in it now (ADR 86). */
+export class ListingCurrencySetEvent extends DomainEvent<{ listingId: string; currency: string }> {}

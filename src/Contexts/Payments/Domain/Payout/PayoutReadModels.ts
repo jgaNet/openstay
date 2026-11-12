@@ -9,6 +9,8 @@ export interface PayoutView {
   id: string;
   bookingIds: string[];
   amount: number;
+  /** The currency of the amount, ISO 4217 (ADR 86). */
+  currency: string;
   status: 'pending' | 'paid' | 'failed';
   at: string;
 }

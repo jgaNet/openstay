@@ -28,6 +28,8 @@ export interface ListingTerms {
   /** The listing's own nightly price, in cents: what each night costs unless a season prices it (Pricing's, ADR 45). */
   nightlyPrice: number;
   cleaningFee: number;
+  /** The currency every amount of the listing is in, ISO 4217: a quote is in it, and the booking made from it (ADR 86). */
+  currency: string;
   cancellationPolicy: string;
   status: string;
   /** The shortest and the longest stay the listing takes, in nights. */
@@ -53,8 +55,8 @@ export interface ListingTerms {
  * The listings Booking reads, asked of Listings through this port, which Booking owns (ADR 4, ADR 5).
  *
  * Contracts: `findPublished` answers the published listings of the place (a city, whatever its case, and an area, its
- * edges inclusive, where a listing with no location is never in an area) that take that many guests and pass the filters (a highest nightly price, every amenity named, pets when asked; ADR 15), in the
- * stated order, the same for everyone — the lowest nightly price first, then the listing first published, then by
+ * edges inclusive, where a listing with no location is never in an area) that take that many guests and pass the filters (a currency, a highest nightly price in the search's currency, every amenity named, pets when asked; ADR 15, ADR 86), in the
+ * stated order, the same for everyone — by currency, in the order of its code (ADR 86), then the lowest nightly price first, then the listing first published, then by
  * id. The filters remove listings and never reorder them. The order is kept by the answer, not by the caller: the
  * search never sorts what the port returns, and the contract test of the adapter holds it to this order.
  *

@@ -1,3 +1,4 @@
+import { Currency } from '@SharedKernel/Domain/Money';
 import { ExecutionContext, QueryHandler } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
@@ -9,7 +10,7 @@ import { PaymentCostsFigures } from '@Contexts/Payments/Domain/PaymentCosts/Paym
 import { IPaymentCostsQueries } from '@Contexts/Payments/Domain/PaymentCosts/Ports/IPaymentCostsQueries';
 import { NotAnAdministrator } from '@Contexts/Payments/Domain/Reconciliation/ReconciliationExceptions';
 
-export type GetPaymentCostsQuery = { month: unknown };
+export type GetPaymentCostsQuery = { month: unknown; currency?: unknown };
 
 /**
  * An administrator reads a month's payment costs (feature 83): what the provider took on the payments that succeeded in the month and the
@@ -28,7 +29,10 @@ export class GetPaymentCostsQueryHandler extends QueryHandler<
     super(queries);
   }
 
-  async execute({ month }: GetPaymentCostsQuery, context: ExecutionContext): Promise<IResult<PaymentCostsFigures>> {
+  async execute(
+    { month, currency }: GetPaymentCostsQuery,
+    context: ExecutionContext,
+  ): Promise<IResult<PaymentCostsFigures>> {
     const caller = requireSignedIn(context, 'Payments');
     if (caller.isFailure()) return Result.fail(caller.error);
 
@@ -37,9 +41,15 @@ export class GetPaymentCostsQueryHandler extends QueryHandler<
     const period = PaymentCostsMonth.create(month);
     if (period.isFailure()) return Result.fail(period.error);
 
+    // The payments of one currency are counted, the one asked, the euro when none is (ADR 86).
+    const asked =
+      currency === undefined || currency === null ? Result.ok(Currency.default()) : Currency.create(currency);
+    if (asked.isFailure()) return Result.fail(asked.error);
+    const code = (asked.data as Currency).code;
+
     const { key, from, to } = period.data;
-    const lines = await this.queries.providerLinesBetween(from, to);
-    const direct = await this.queries.directBetween(from, to);
-    return Result.ok(paymentCostsOf(key, lines, direct));
+    const lines = await this.queries.providerLinesBetween(from, to, code);
+    const direct = await this.queries.directBetween(from, to, code);
+    return Result.ok({ ...paymentCostsOf(key, lines, direct), currency: code });
   }
 }

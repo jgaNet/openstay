@@ -41,6 +41,7 @@ export class BookingStayFacts implements IStayFacts {
       tookPlace,
       mayRead,
       hostSide,
+      currency: booking.currency,
     };
   }
 }

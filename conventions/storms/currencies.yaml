@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: currencies
 intent: A listing is priced in a currency, and every amount that follows from a stay stays in it.
-done: false
+done: true
 hotSpots:
 - question: How does money gain a currency?
   decision: A Money value, amount and currency in minor units, in the shared kernel, used by every context that carries an

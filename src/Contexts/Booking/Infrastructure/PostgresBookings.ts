@@ -69,6 +69,9 @@ const HOST_INDEX = `CREATE INDEX IF NOT EXISTS bookings_by_host ON bookings (hos
  */
 const CITY_COLUMN = `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS city TEXT;`;
 
+/** The currency came with request 87 (ADR 86): every booking made before it is in euros. */
+const CURRENCY_COLUMN = `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'EUR';`;
+
 /**
  * The price of each night came with the nights of the stay (request 44): a booking made before it has none, and its nights read as
  * none, because the seasons it was priced by are not kept. Nothing is guessed for it. Declared before the conditions backfill, which
@@ -225,6 +228,7 @@ export type BookingRow = {
   lapse_held_by: string | null;
   due_by: string | null;
   city: string | null;
+  currency: string;
   version: number;
   seq: number;
 };
@@ -245,6 +249,7 @@ export class PostgresBookings implements IBookingRepository {
         LAPSE_HELD_COLUMN,
         DUE_BY_COLUMN,
         CITY_COLUMN,
+        CURRENCY_COLUMN,
         NIGHTLY_PRICES_COLUMN,
         WAITING_INDEX,
         DUE_INDEX,
@@ -314,12 +319,13 @@ export class PostgresBookings implements IBookingRepository {
     if (booking.version === 0) {
       try {
         await this.database.run(
-          'INSERT INTO bookings (id, listing_id, traveller_id, host_id, city, check_in, check_out, guests, cancellation_policy, house_rules_json, lines_json, nightly_prices_json, idempotency_key, made_at, status, expires_at, due_by, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
+          'INSERT INTO bookings (id, listing_id, traveller_id, host_id, city, currency, check_in, check_out, guests, cancellation_policy, house_rules_json, lines_json, nightly_prices_json, idempotency_key, made_at, status, expires_at, due_by, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
           s.id,
           s.listingId,
           s.travellerId,
           s.hostId,
           s.city,
+          s.currency,
           s.checkIn,
           s.checkOut,
           s.guests,
@@ -423,6 +429,7 @@ function toSnapshot(row: BookingRow, conditions: ConditionsVersionSnapshot[]): B
     travellerId: row.traveller_id,
     hostId: row.host_id,
     city: row.city,
+    currency: row.currency,
     checkIn: row.check_in,
     checkOut: row.check_out,
     guests: row.guests,

@@ -96,9 +96,14 @@ describe('Booking → Payments', () => {
     const booking = (await (await request('GET', `/bookings/${bookingId}`, undefined, traveller)).json()) as {
       status: string;
       total: number;
+      currency: string;
       cancellation: { refundable: number; at: string };
     };
-    expect(booking).toMatchObject({ status: 'cancelled', cancellation: { refundable: booking.total } });
+    expect(booking).toMatchObject({
+      status: 'cancelled',
+      currency: 'EUR',
+      cancellation: { refundable: booking.total },
+    });
     const cancelledAt = Date.parse(booking.cancellation.at);
     expect(cancelledAt).toBeGreaterThanOrEqual(before + OFFSET_DAYS * DAY_MS);
     expect(cancelledAt).toBeLessThanOrEqual(after + OFFSET_DAYS * DAY_MS);

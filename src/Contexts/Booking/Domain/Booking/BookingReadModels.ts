@@ -40,6 +40,8 @@ export interface BookingView {
   /** The price of each night of the stay before any discount, as the quote showed them: they add up to the nights line. */
   nightlyPrices: QuoteNight[];
   total: number;
+  /** The currency every amount is in, ISO 4217 (ADR 86). */
+  currency: string;
   cancellationPolicy: string;
   /** The house rules the quote showed, as they were accepted. */
   houseRules: HouseRules;
@@ -77,6 +79,8 @@ export interface ConditionsVersionView {
   lines: QuoteLine[];
   nightlyPrices: QuoteNight[];
   total: number;
+  /** The currency every amount is in, ISO 4217 (ADR 86). */
+  currency: string;
   cancellationPolicy: string;
   houseRules: HouseRules;
 }

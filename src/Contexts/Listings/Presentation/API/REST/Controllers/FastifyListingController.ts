@@ -15,6 +15,7 @@ import { PublishListingCommandEvent } from '@Contexts/Listings/Application/Comma
 import { LocateListingCommandEvent } from '@Contexts/Listings/Application/Commands/LocateListing/LocateListingCommandEvent';
 import { SetListingCountryCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingCountry/SetListingCountryCommandEvent';
 import { TranslateListingCommandEvent } from '@Contexts/Listings/Application/Commands/TranslateListing/TranslateListingCommandEvent';
+import { SetListingCurrencyCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingCurrency/SetListingCurrencyCommandEvent';
 import { SetListingDefaultLanguageCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingDefaultLanguage/SetListingDefaultLanguageCommandEvent';
 import { GetListingTranslationsQueryHandler } from '@Contexts/Listings/Application/Queries/GetListingTranslations/GetListingTranslationsQueryHandler';
 import { SetRegistrationNumberCommandEvent } from '@Contexts/Listings/Application/Commands/SetRegistrationNumber/SetRegistrationNumberCommandEvent';
@@ -35,6 +36,8 @@ type ListingBody = {
   nightlyPrice: number;
   cleaningFee: number;
   cancellationPolicy: string;
+  country?: string;
+  currency?: string;
 };
 
 export class FastifyListingController {
@@ -88,6 +91,13 @@ export class FastifyListingController {
   ) {
     return reply.acceptCommand(
       SetListingDefaultLanguageCommandEvent.set({ listingId: req.params.id, language: req.body.language }),
+    );
+  }
+
+  /** Accepted at once: whether the code is a currency, and whether the listing may still change it, are checked by the domain (ADR 86). */
+  async setCurrency(req: FastifyRequest<{ Params: { id: string }; Body: { currency: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(
+      SetListingCurrencyCommandEvent.set({ listingId: req.params.id, currency: req.body.currency }),
     );
   }
 

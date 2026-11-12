@@ -115,8 +115,8 @@ describe('GET /v1/admin/reconciliation', () => {
       date: DAY,
       matched: 0,
       mismatches: [
-        { type: 'charge', reference: 'bk_1', provider: 12000, openstay: null },
-        { type: 'payout', reference: 'bk_2', provider: -9000, openstay: null },
+        { type: 'charge', reference: 'bk_1', currency: 'EUR', provider: 12000, openstay: null },
+        { type: 'payout', reference: 'bk_2', currency: 'EUR', provider: -9000, openstay: null },
       ],
     });
     expect(asked).toEqual([DAY]);

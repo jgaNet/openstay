@@ -70,7 +70,7 @@ export const NightlyPriceSchema = {
 /** A quote in the caller's list: its stay and total, when it stops being valid, and whether it is still valid (ADR 28). */
 const MyQuoteSchema = {
   type: 'object',
-  required: ['id', 'listingId', 'checkIn', 'checkOut', 'guests', 'total', 'validUntil', 'valid'],
+  required: ['id', 'listingId', 'checkIn', 'checkOut', 'guests', 'total', 'currency', 'validUntil', 'valid'],
   properties: {
     id: { type: 'string' },
     listingId: { type: 'string' },
@@ -78,6 +78,7 @@ const MyQuoteSchema = {
     checkOut: { type: 'string' },
     guests: { type: 'number' },
     total: { type: 'number' },
+    currency: { type: 'string' },
     validUntil: { type: 'string', description: 'When the quote stops being valid, an ISO instant' },
     valid: { type: 'boolean', description: 'Not past its validUntil, booked or not' },
   },
@@ -101,6 +102,7 @@ export const GetQuoteResSchema = {
       'lines',
       'nightlyPrices',
       'total',
+      'currency',
       'cancellationPolicy',
       'houseRules',
       'validUntil',
@@ -119,6 +121,7 @@ export const GetQuoteResSchema = {
         description: 'The price of each night, in date order, before any discount: they add up to the nights line',
       },
       total: { type: 'number' },
+      currency: { type: 'string' },
       cancellationPolicy: { type: 'string' },
       houseRules: HouseRulesSchema,
       validUntil: { type: 'string' },

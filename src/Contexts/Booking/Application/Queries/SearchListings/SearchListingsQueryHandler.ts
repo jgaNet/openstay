@@ -22,6 +22,7 @@ export type SearchListingsQuery = {
   checkOut?: unknown;
   guests?: unknown;
   maxPrice?: unknown;
+  currency?: unknown;
   amenities?: unknown;
   pets?: unknown;
   sort?: unknown;

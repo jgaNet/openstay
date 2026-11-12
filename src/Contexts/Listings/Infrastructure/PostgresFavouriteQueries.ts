@@ -4,7 +4,7 @@ import { FavouriteView } from '@Contexts/Listings/Domain/Favourites/FavouriteRea
 import { IFavouriteQueries } from '@Contexts/Listings/Domain/Favourites/Ports/IFavouriteQueries';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 
-type Row = { id: string; title: string; city: string; nightly_price: number; status: string };
+type Row = { id: string; title: string; city: string; nightly_price: number; currency: string; status: string };
 
 /**
  * The favourites as read models: each saved listing joined to the listings table, as it is now. A listing suspended or
@@ -15,7 +15,7 @@ export class PostgresFavouriteQueries implements IFavouriteQueries {
 
   async findByTraveller(travellerId: string): Promise<FavouriteView[]> {
     const rows = await this.database.all<Row>(
-      `SELECT l.id, l.title, l.city, l.nightly_price, l.status
+      `SELECT l.id, l.title, l.city, l.nightly_price, l.currency, l.status
          FROM favourite_listings f
          JOIN listings l ON l.id = f.listing_id
         WHERE f.traveller_id = ?
@@ -27,6 +27,7 @@ export class PostgresFavouriteQueries implements IFavouriteQueries {
       title: row.title,
       city: row.city,
       nightlyPrice: row.nightly_price,
+      currency: row.currency,
       status: row.status as ListingStatus,
     }));
   }

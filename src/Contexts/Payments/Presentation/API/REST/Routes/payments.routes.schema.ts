@@ -59,10 +59,11 @@ export const BookingRefundsResSchema = {
     type: 'array',
     items: {
       type: 'object',
-      required: ['id', 'amount', 'reason', 'by', 'status', 'at'],
+      required: ['id', 'amount', 'currency', 'reason', 'by', 'status', 'at'],
       properties: {
         id: { type: 'string' },
         amount: { type: 'number' },
+        currency: { type: 'string' },
         reason: { type: ['string', 'null'] },
         by: { type: ['string', 'null'] },
         status: { type: 'string', enum: ['owed', 'pending', 'refunded'] },

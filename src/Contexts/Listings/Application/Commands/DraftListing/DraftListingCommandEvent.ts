@@ -10,4 +10,6 @@ export class DraftListingCommandEvent extends CommandEvent<{
   cancellationPolicy: string;
   /** The country, as its ISO 3166-1 alpha-2 code; left out, the listing is in France. */
   country?: string;
+  /** The currency every amount of the listing is in, ISO 4217; left out, the euro (ADR 86). */
+  currency?: string;
 }> {}

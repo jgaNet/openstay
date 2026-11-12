@@ -3,5 +3,8 @@
  * Payments owns them; the adapter answers from Payments' read model.
  */
 export interface IProviderFees {
+  /** The fees in euros (ADR 86). */
   feesBetween(from: string, to: string): Promise<number>;
+  /** The fees in other currencies, one per currency with a fee, in alphabetical order of its code (ADR 86). */
+  otherFeesBetween(from: string, to: string): Promise<{ currency: string; amount: number }[]>;
 }

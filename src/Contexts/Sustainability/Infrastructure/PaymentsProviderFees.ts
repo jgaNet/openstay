@@ -8,4 +8,8 @@ export class PaymentsProviderFees implements IProviderFees {
   feesBetween(from: string, to: string): Promise<number> {
     return this.fees.totalBetween(from, to);
   }
+
+  otherFeesBetween(from: string, to: string): Promise<{ currency: string; amount: number }[]> {
+    return this.fees.otherTotalsBetween(from, to);
+  }
 }

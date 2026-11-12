@@ -11,9 +11,10 @@ export const GetTouristTaxResSchema = {
     type: 'array',
     items: {
       type: 'object',
-      required: ['city', 'collected'],
+      required: ['city', 'currency', 'collected'],
       properties: {
         city: { type: 'string' },
+        currency: { type: 'string' },
         collected: { type: 'number' },
       },
     },

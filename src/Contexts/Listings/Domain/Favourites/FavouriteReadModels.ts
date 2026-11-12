@@ -9,5 +9,7 @@ export interface FavouriteView {
   title: string;
   city: string;
   nightlyPrice: number;
+  /** The currency of the nightly price, ISO 4217 (ADR 86). */
+  currency: string;
   status: ListingStatus;
 }

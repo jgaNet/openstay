@@ -36,8 +36,12 @@ const ClaimDetailProperties = {
   ...ClaimProperties,
   refund: {
     type: ['object', 'null'],
-    required: ['amount', 'status'],
-    properties: { amount: { type: 'number' }, status: { type: 'string', enum: ['owed', 'pending', 'refunded'] } },
+    required: ['amount', 'currency', 'status'],
+    properties: {
+      amount: { type: 'number' },
+      currency: { type: 'string' },
+      status: { type: 'string', enum: ['owed', 'pending', 'refunded'] },
+    },
   },
 } as const;
 
@@ -60,7 +64,11 @@ export const ListClaimsResSchema = {
 
 /** One claim. */
 export const GetClaimResSchema = {
-  200: { type: 'object', required: [...CLAIM_REQUIRED, 'refund'], properties: ClaimDetailProperties },
+  200: {
+    type: 'object',
+    required: [...CLAIM_REQUIRED, 'currency', 'refund'],
+    properties: { ...ClaimDetailProperties, currency: { type: 'string' } },
+  },
 } as const;
 
 /** The body that opens a claim: an amount and a description. The domain decides what they may be. */

@@ -19,6 +19,8 @@ export type DirectCosts = { payments: number; amount: number; fees: 0 };
 /** A month's payment costs, as an administrator reads them (feature 83). */
 export type PaymentCostsFigures = {
   month: string;
+  /** The one currency the figures count, ISO 4217 (ADR 86). */
+  currency?: string;
   provider: ProviderCosts;
   direct: DirectCosts;
 };

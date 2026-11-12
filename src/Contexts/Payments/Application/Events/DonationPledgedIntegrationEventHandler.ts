@@ -34,6 +34,8 @@ export class DonationPledgedIntegrationEventHandler extends EventHandler<Donatio
 
     const asked = await this.provider.createPayment({
       amount,
+      // Donations stay in euros (feature 87, ADR 86).
+      currency: 'EUR',
       reference: `donation:${donationId}`,
       idempotencyKey: donation.providerIdempotencyKey,
     });

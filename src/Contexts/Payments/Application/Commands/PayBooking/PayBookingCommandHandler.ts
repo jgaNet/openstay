@@ -51,6 +51,7 @@ export class PayBookingCommandHandler extends CommandHandler<PayBookingCommandEv
 
     const asked = await this.provider.createPayment({
       amount: payment.amount,
+      currency: payment.currency,
       reference: payment.bookingId,
       idempotencyKey: payment.providerIdempotencyKey,
     });

@@ -70,10 +70,12 @@ export class HttpPaymentProvider implements IPaymentProvider {
 
   async createPayment({
     amount,
+    currency,
     reference,
     idempotencyKey,
   }: {
     amount: number;
+    currency: string;
     reference: string;
     idempotencyKey: string;
   }): Promise<IResult<ProviderPayment>> {
@@ -85,7 +87,7 @@ export class HttpPaymentProvider implements IPaymentProvider {
           'content-type': 'application/json',
           'idempotency-key': idempotencyKey,
         },
-        body: JSON.stringify({ amount, reference }),
+        body: JSON.stringify({ amount, currency, reference }),
         signal: AbortSignal.timeout(this.timeoutMs),
       });
       if (!response.ok) {
@@ -101,6 +103,7 @@ export class HttpPaymentProvider implements IPaymentProvider {
       return Result.ok({
         id: body.id as string,
         amount: body.amount as number,
+        currency: typeof body.currency === 'string' ? body.currency : currency,
         reference: body.reference as string,
         status: body.status as string,
         payUrl: body.payUrl as string,
@@ -113,11 +116,13 @@ export class HttpPaymentProvider implements IPaymentProvider {
   async refund({
     payment,
     amount,
+    currency,
     reference,
     idempotencyKey,
   }: {
     payment: string;
     amount: number;
+    currency: string;
     reference: string;
     idempotencyKey: string;
   }): Promise<IResult<ProviderRefund>> {
@@ -129,7 +134,7 @@ export class HttpPaymentProvider implements IPaymentProvider {
           'content-type': 'application/json',
           'idempotency-key': idempotencyKey,
         },
-        body: JSON.stringify({ payment, amount, reference }),
+        body: JSON.stringify({ payment, amount, currency, reference }),
         signal: AbortSignal.timeout(this.timeoutMs),
       });
       if (!response.ok) {
@@ -146,6 +151,7 @@ export class HttpPaymentProvider implements IPaymentProvider {
         id: body.id as string,
         payment: body.payment as string,
         amount: body.amount as number,
+        currency: typeof body.currency === 'string' ? body.currency : currency,
         reference: body.reference as string,
         status: body.status as string,
       });
@@ -157,11 +163,13 @@ export class HttpPaymentProvider implements IPaymentProvider {
   async payout({
     account,
     amount,
+    currency,
     reference,
     idempotencyKey,
   }: {
     account: string;
     amount: number;
+    currency: string;
     reference: string;
     idempotencyKey: string;
   }): Promise<IResult<ProviderPayout>> {
@@ -173,7 +181,7 @@ export class HttpPaymentProvider implements IPaymentProvider {
           'content-type': 'application/json',
           'idempotency-key': idempotencyKey,
         },
-        body: JSON.stringify({ account, amount, reference }),
+        body: JSON.stringify({ account, amount, currency, reference }),
         signal: AbortSignal.timeout(this.timeoutMs),
       });
       if (!response.ok) {
@@ -190,6 +198,7 @@ export class HttpPaymentProvider implements IPaymentProvider {
         id: body.id as string,
         account: body.account as string,
         amount: body.amount as number,
+        currency: typeof body.currency === 'string' ? body.currency : currency,
         reference: body.reference as string,
         status: body.status as string,
       });
@@ -221,6 +230,8 @@ export class HttpPaymentProvider implements IPaymentProvider {
           id: t.id,
           type: t.type,
           amount: t.amount,
+          currency:
+            typeof (t as { currency?: unknown }).currency === 'string' ? (t as { currency: string }).currency : 'EUR',
           reference: t.reference,
           object: t.object,
           at: t.at,

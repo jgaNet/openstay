@@ -1,5 +1,5 @@
 import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
-import { ListingCaller } from '@SharedKernel/Domain';
+import { Currency, ListingCaller } from '@SharedKernel/Domain';
 
 import { ArrivalDays } from './ArrivalDays';
 import { ListingDescription } from './ListingDescription';
@@ -7,6 +7,7 @@ import {
   ListingAlreadyInOrganisation,
   ListingAlreadyVerified,
   ListingIsArchived,
+  ListingCurrencyIsCommitted,
   ListingIsSuspendedByModeration,
   ListingNotSuspendedByModeration,
   ListingCannotBePublished,
@@ -34,6 +35,7 @@ import {
   ListingArchivedEvent,
   ListingCountrySetEvent,
   ListingDefaultLanguageSetEvent,
+  ListingCurrencySetEvent,
   ListingDescribedEvent,
   ListingDraftedEvent,
   ListingTranslatedEvent,
@@ -107,6 +109,8 @@ export interface ListingSnapshot {
   description: string;
   /** The title and description the listing has in its other languages, each under its tag. */
   translations: { language: string; title: string; description: string }[];
+  /** The currency every amount of the listing is in, ISO 4217; `EUR` until its host sets another (ADR 86). */
+  currency: string;
   /** As stored: validated by `fromSnapshot`, never trusted. */
   version: number;
 }
@@ -137,6 +141,7 @@ export class Listing extends AggregateRoot {
   #defaultLanguage: Language;
   #text: string;
   #translations: ListingTranslation[];
+  #currency: Currency;
 
   private constructor(
     id: Id,
@@ -160,9 +165,11 @@ export class Listing extends AggregateRoot {
     defaultLanguage: Language,
     text: string,
     translations: ListingTranslation[],
+    currency: Currency,
     version: number,
   ) {
     super(id, version);
+    this.#currency = currency;
     this.#defaultLanguage = defaultLanguage;
     this.#text = text;
     this.#translations = translations;
@@ -190,10 +197,12 @@ export class Listing extends AggregateRoot {
     hostId,
     description,
     country = Country.unset(),
+    currency = Currency.default(),
   }: {
     hostId: Id;
     description: ListingDescription;
     country?: Country;
+    currency?: Currency;
   }): Listing {
     const listing = new Listing(
       Id.generate(),
@@ -217,6 +226,7 @@ export class Listing extends AggregateRoot {
       Language.default(),
       '',
       [],
+      currency,
       0,
     );
     listing.record(ListingDraftedEvent.set({ listingId: listing._id.value, hostId: hostId.value }));
@@ -293,6 +303,9 @@ export class Listing extends AggregateRoot {
       return translation.data;
     });
 
+    const currency = Currency.create(snapshot.currency);
+    if (currency.isFailure()) throw new Error(`Listing ${snapshot.id} holds an unknown currency`);
+
     return new Listing(
       new Id(snapshot.id),
       new Id(snapshot.hostId),
@@ -315,6 +328,7 @@ export class Listing extends AggregateRoot {
       defaultLanguage.data,
       text.data,
       translations,
+      currency.data,
       snapshot.version,
     );
   }
@@ -394,6 +408,28 @@ export class Listing extends AggregateRoot {
   /** The language the listing's own title and description are in: English until its host makes another the default. */
   get defaultLanguage(): Language {
     return this.#defaultLanguage;
+  }
+
+  /** The currency every amount of the listing is in: the euro until its host sets another (ADR 86). */
+  get currency(): Currency {
+    return this.#currency;
+  }
+
+  /**
+   * The host, or a manager of its organisation, sets the currency the listing is priced in, until it is archived. Once the
+   * listing has a booking, whatever its status, or a quote still valid, its amounts are promised in its currency: the change is
+   * refused. The caller says whether it has, read when the command runs. The same currency changes nothing and records nothing.
+   */
+  setCurrency(by: ListingCaller, currency: Currency, committed: boolean): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+    if (currency.equals(this.#currency)) return Result.ok();
+    if (committed) return Result.fail(new ListingCurrencyIsCommitted());
+
+    this.#currency = currency;
+    this.record(ListingCurrencySetEvent.set({ listingId: this._id.value, currency: currency.code }));
+    return Result.ok();
   }
 
   /** The description of the listing in its default language; its title is the description's, and `''` until written. */
@@ -768,6 +804,7 @@ export class Listing extends AggregateRoot {
         title: each.title,
         description: each.description,
       })),
+      currency: this.#currency.code,
       version: this.version,
     };
   }

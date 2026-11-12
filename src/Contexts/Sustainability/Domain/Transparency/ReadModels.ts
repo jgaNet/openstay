@@ -6,6 +6,8 @@ export interface TransparencyFigures {
   month: string;
   bookings: number;
   providerFees: number;
+  /** The provider's fees in currencies other than the euro, one per currency with a fee, by code (ADR 86): never added to the euros. */
+  otherProviderFees: { currency: string; amount: number }[];
   donations: number;
   runningCosts: number;
   costPerBooking: number | null;

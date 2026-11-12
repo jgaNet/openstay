@@ -1,3 +1,4 @@
+import { Currency, DEFAULT_CURRENCY } from '@SharedKernel/Domain/Money';
 import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 
 import { nightOf } from '@Contexts/Booking/Domain/Night';
@@ -27,6 +28,8 @@ export interface QuotedListing {
   capacity: number;
   nightlyPrice: number;
   cleaningFee: number;
+  /** The currency every amount of the listing is in, ISO 4217: the quote's, and the booking's made from it; the euro when not stated (ADR 86). */
+  currency?: string;
   cancellationPolicy: string;
   minNights: number;
   maxNights: number;
@@ -54,6 +57,8 @@ export interface QuoteSnapshot {
   validUntil: string;
   /** The promotion code (in capitals) whose discount the quote applied, or `null` (ADR 47). */
   code: string | null;
+  /** The currency every amount of the quote is in, ISO 4217 (ADR 86). */
+  currency: string;
   /** As stored: validated by `fromSnapshot`, never trusted. */
   version: number;
 }
@@ -92,7 +97,7 @@ export function stayQuotable({
 }
 
 /**
- * What a stay would cost, given to one traveller and never changed afterwards. Its lines name every euro: the nights, the
+ * What a stay would cost, given to one traveller and never changed afterwards. Its lines name every amount, in the listing's currency (ADR 86): the nights, the
  * discount that applies to them and the extra guests, as Pricing states them (ADR 45); the cleaning fee for the host, the
  * tourist tax for the city, and the platform's share, which is zero. It is not
  * a booking: a quote never booked is a quote, not a stay that did not happen. A quote is valid until `validUntil`.
@@ -107,6 +112,7 @@ export class Quote extends AggregateRoot {
   readonly #nightlyPrices: QuoteNight[];
   readonly #validUntil: Date;
   readonly #code: string | null;
+  readonly #currency: Currency;
 
   private constructor(
     id: Id,
@@ -119,9 +125,11 @@ export class Quote extends AggregateRoot {
     nightlyPrices: QuoteNight[],
     validUntil: Date,
     code: string | null,
+    currency: Currency,
     version: number,
   ) {
     super(id, version);
+    this.#currency = currency;
     this.#listingId = listingId;
     this.#travellerId = travellerId;
     this.#stay = stay;
@@ -165,6 +173,8 @@ export class Quote extends AggregateRoot {
     const quotable = stayQuotable({ listing, traveller, stay, nightsFree, at });
     if (quotable.isFailure()) return Result.fail(quotable.error);
     const { nights } = stay;
+    const currency = Currency.create(listing.currency ?? DEFAULT_CURRENCY);
+    if (currency.isFailure()) return Result.fail(currency.error);
 
     const lines: QuoteLine[] = [
       ...prices.map(line => ({ ...line })),
@@ -184,6 +194,7 @@ export class Quote extends AggregateRoot {
       nightlyPrices.map(night => ({ ...night })),
       new Date(at.getTime() + ttlSeconds * 1000),
       promotionCode,
+      currency.data,
       0,
     );
     quote.record(
@@ -196,6 +207,8 @@ export class Quote extends AggregateRoot {
   static fromSnapshot(snapshot: QuoteSnapshot): Quote {
     const stay = QuoteStay.create({ checkIn: snapshot.checkIn, checkOut: snapshot.checkOut, guests: snapshot.guests });
     if (stay.isFailure()) throw new Error(`Quote ${snapshot.id} holds an invalid stay`);
+    const currency = Currency.create(snapshot.currency);
+    if (currency.isFailure()) throw new Error(`Quote ${snapshot.id} holds an unknown currency`);
 
     return new Quote(
       new Id(snapshot.id),
@@ -208,6 +221,7 @@ export class Quote extends AggregateRoot {
       snapshot.nightlyPrices.map(night => ({ ...night })),
       new Date(snapshot.validUntil),
       snapshot.code,
+      currency.data,
       snapshot.version,
     );
   }
@@ -251,6 +265,11 @@ export class Quote extends AggregateRoot {
     return this.#code;
   }
 
+  /** The currency every amount of the quote is in: the listing's when it was given (ADR 86). */
+  get currency(): Currency {
+    return this.#currency;
+  }
+
   toSnapshot(): QuoteSnapshot {
     return {
       id: this._id.value,
@@ -265,6 +284,7 @@ export class Quote extends AggregateRoot {
       nightlyPrices: this.nightlyPrices,
       validUntil: this.#validUntil.toISOString(),
       code: this.#code,
+      currency: this.#currency.code,
       version: this.version,
     };
   }

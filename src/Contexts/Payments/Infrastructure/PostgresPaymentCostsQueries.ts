@@ -1,3 +1,5 @@
+import { PAYMENTS_SCHEMA } from '@Contexts/Payments/Infrastructure/PostgresPayments';
+import { PAYOUTS_SCHEMA } from '@Contexts/Payments/Infrastructure/PostgresPayouts';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
 import { ProviderLine } from '@Contexts/Payments/Domain/PaymentCosts/PaymentCostsReadModels';
@@ -20,16 +22,20 @@ export class PostgresPaymentCostsQueries implements IPaymentCostsQueries {
   constructor(private readonly database: PostgresDatabase) {
     database.declare('payments', PROVIDER_FEES_SCHEMA);
     database.declare('payments', DIRECT_PAYMENTS_SCHEMA);
+    // The currency of a line is its payment's or its payout's (ADR 86).
+    database.declare('payments', PAYMENTS_SCHEMA);
+    database.declare('payouts', PAYOUTS_SCHEMA);
   }
 
-  async providerLinesBetween(from: string, to: string): Promise<ProviderLine[]> {
+  async providerLinesBetween(from: string, to: string, currency: string): Promise<ProviderLine[]> {
     const rows = await this.database.all<ProviderRow>(
       `SELECT kind, COUNT(*) AS payments, COALESCE(SUM(took), 0) AS amount, COALESCE(SUM(amount), 0) AS fees
          FROM provider_fees
-        WHERE kind IS NOT NULL AND at >= ? AND at < ?
+        WHERE kind IS NOT NULL AND at >= ? AND at < ? AND currency = ?
         GROUP BY kind`,
       from,
       to,
+      currency,
     );
     return rows.map(row => ({
       kind: row.kind,
@@ -39,11 +45,14 @@ export class PostgresPaymentCostsQueries implements IPaymentCostsQueries {
     }));
   }
 
-  async directBetween(from: string, to: string): Promise<{ payments: number; amount: number }> {
+  async directBetween(from: string, to: string, currency: string): Promise<{ payments: number; amount: number }> {
     const row = await this.database.get<{ payments: string | number; amount: string | number }>(
-      'SELECT COUNT(*) AS payments, COALESCE(SUM(amount), 0) AS amount FROM direct_payments WHERE at >= ? AND at < ?',
+      `SELECT COUNT(*) AS payments, COALESCE(SUM(d.amount), 0) AS amount FROM direct_payments d
+        WHERE d.at >= ? AND d.at < ?
+          AND COALESCE((SELECT p.currency FROM payments p WHERE p.booking_id = d.booking_id LIMIT 1), 'EUR') = ?`,
       from,
       to,
+      currency,
     );
     return row ? { payments: Number(row.payments), amount: Number(row.amount) } : { payments: 0, amount: 0 };
   }

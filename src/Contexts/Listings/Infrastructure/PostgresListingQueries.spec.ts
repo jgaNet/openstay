@@ -1,3 +1,4 @@
+import { Currency, CurrencyCode } from '@SharedKernel/Domain/Money';
 import { Id } from '@Architecture/Domain';
 import { openEphemeralDatabase } from '@Architecture/Infrastructure/Postgres/ephemeral';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
@@ -29,7 +30,7 @@ beforeEach(async () => {
 });
 afterEach(() => database.close());
 
-const NO_FILTERS: ListingFilters = { maxNightlyPrice: null, amenities: [], petsAllowed: false };
+const NO_FILTERS: ListingFilters = { currency: null, maxNightlyPrice: null, amenities: [], petsAllowed: false };
 
 function description(overrides: { city?: string; capacity?: number; nightlyPrice?: number } = {}) {
   const created = ListingDescription.create({
@@ -56,9 +57,14 @@ async function save(
     amenities?: AmenityName[];
     pets?: boolean;
     location?: { latitude: number; longitude: number };
+    currency?: CurrencyCode;
   } = {},
 ): Promise<string> {
-  const listing = Listing.create({ hostId: host, description: description(options) });
+  const listing = Listing.create({
+    hostId: host,
+    description: description(options),
+    currency: Currency.create(options.currency ?? 'EUR').data as Currency,
+  });
   if (options.amenities) {
     const amenities = Amenities.create(options.amenities);
     if (amenities.isFailure()) throw new Error('the amenities are invalid');
@@ -210,12 +216,47 @@ describe('PostgresListingQueries.findPublished', () => {
     await save(host, { nightlyPrice: 15000, amenities: ['pool'], pets: true, at: early });
 
     const found = await queries.findPublished({ city: 'Lisbon', area: null }, 1, {
+      currency: null,
       maxNightlyPrice: 9000,
       amenities: ['pool'],
       petsAllowed: true,
     });
 
     expect(found.map(each => each.id)).toEqual([dearEarlier, dearLater]);
+  });
+});
+
+describe('PostgresListingQueries.findPublished in several currencies', () => {
+  it('orders by currency code first, never comparing two currencies, and keeps the stated order within each', async () => {
+    const host = Id.generate();
+    const yen = await save(host, { nightlyPrice: 100, currency: 'JPY' });
+    const dearEuro = await save(host, { nightlyPrice: 20000 });
+    const franc = await save(host, { nightlyPrice: 50000, currency: 'CHF' });
+    const cheapEuro = await save(host, { nightlyPrice: 9000 });
+
+    const found = await queries.findPublished({ city: 'Lisbon', area: null }, 1, NO_FILTERS);
+
+    expect(found.map(each => [each.id, each.currency])).toEqual([
+      [franc, 'CHF'],
+      [cheapEuro, 'EUR'],
+      [dearEuro, 'EUR'],
+      [yen, 'JPY'],
+    ]);
+  });
+
+  it('keeps one currency when asked, and a highest price only in the search currency, the euro by default', async () => {
+    const host = Id.generate();
+    const yen = await save(host, { nightlyPrice: 100, currency: 'JPY' });
+    const euro = await save(host, { nightlyPrice: 9000 });
+
+    const inYen = await queries.findPublished({ city: 'Lisbon', area: null }, 1, { ...NO_FILTERS, currency: 'JPY' });
+    const cheap = await queries.findPublished({ city: 'Lisbon', area: null }, 1, {
+      ...NO_FILTERS,
+      maxNightlyPrice: 10000,
+    });
+
+    expect(inYen.map(each => each.id)).toEqual([yen]);
+    expect(cheap.map(each => each.id)).toEqual([euro]);
   });
 });
 

@@ -10,6 +10,8 @@ export interface StayAsked {
   tookPlace: boolean;
   mayRead: boolean;
   hostSide: boolean;
+  /** The currency the booking is in, ISO 4217: a claim's amount and its refund are in it (ADR 86). */
+  currency: string;
 }
 
 export interface IStays {

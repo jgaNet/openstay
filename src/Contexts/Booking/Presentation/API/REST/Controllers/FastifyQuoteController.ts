@@ -34,6 +34,7 @@ export class FastifyQuoteController {
       checkOut: quote.checkOut,
       guests: quote.guests,
       total: quote.total,
+      currency: quote.currency,
       validUntil: quote.validUntil,
       valid: quote.valid,
     }));
@@ -61,6 +62,7 @@ export class FastifyQuoteController {
       lines: quote.lines,
       nightlyPrices: quote.nightlyPrices,
       total: quote.total,
+      currency: quote.currency,
       cancellationPolicy: quote.cancellationPolicy,
       houseRules: quote.houseRules,
       validUntil: quote.validUntil,

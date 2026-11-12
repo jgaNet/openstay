@@ -23,6 +23,7 @@ type PaymentViewRow = {
   listing_id: string | null;
   status: PaymentStatus;
   amount: number;
+  currency: string;
   fee: number;
   action_url: string | null;
   due_by: string | null;
@@ -61,7 +62,7 @@ export class PostgresPaymentQueries implements IPaymentQueries {
 
   async findByBooking(bookingId: string): Promise<PaymentView | null> {
     const row = await this.database.get<PaymentViewRow>(
-      `SELECT id, booking_id, traveller_id, listing_id, status, amount, fee, action_url, due_by, disputed, dispute_outcome,
+      `SELECT id, booking_id, traveller_id, listing_id, status, amount, currency, fee, action_url, due_by, disputed, dispute_outcome,
               transfer_proof_id, transfer_name, transfer_type, transfer_size, transfer_status, transfer_at
          FROM payments WHERE booking_id = ?`,
       bookingId,
@@ -75,6 +76,7 @@ export class PostgresPaymentQueries implements IPaymentQueries {
       bookingId: row.booking_id,
       status: row.status,
       amount: row.amount,
+      currency: row.currency,
       fee: row.fee,
       refunded,
       // Only the provider's word verifies a payment: a payment declared directly is not (ADR 40).
@@ -111,11 +113,12 @@ export class PostgresPaymentQueries implements IPaymentQueries {
   }
 
   async findClaimRefund(claimId: string): Promise<ClaimRefundView | null> {
-    const row = await this.database.get<{ claim_id: string; amount: number; status: RefundStatus }>(
-      'SELECT claim_id, amount, status FROM payment_refunds WHERE claim_id = ?',
+    const row = await this.database.get<{ claim_id: string; amount: number; currency: string; status: RefundStatus }>(
+      `SELECT r.claim_id, r.amount, p.currency, r.status
+         FROM payment_refunds r JOIN payments p ON p.id = r.payment_id WHERE r.claim_id = ?`,
       claimId,
     );
-    return row ? { claimId: row.claim_id, amount: row.amount, status: row.status } : null;
+    return row ? { claimId: row.claim_id, amount: row.amount, currency: row.currency, status: row.status } : null;
   }
 
   async findTransferProofFile(bookingId: string): Promise<TransferProofFileView | null> {
@@ -164,13 +167,16 @@ export class PostgresPaymentQueries implements IPaymentQueries {
   }
 
   async #refundsOf(paymentId: string): Promise<RefundView[]> {
-    const rows = await this.database.all<RefundViewRow>(
-      'SELECT id, amount, reason, by_account, status, at FROM payment_refunds WHERE payment_id = ? ORDER BY seq ASC',
+    const rows = await this.database.all<RefundViewRow & { currency: string }>(
+      `SELECT r.id, r.amount, p.currency, r.reason, r.by_account, r.status, r.at
+         FROM payment_refunds r JOIN payments p ON p.id = r.payment_id
+        WHERE r.payment_id = ? ORDER BY r.seq ASC`,
       paymentId,
     );
     return rows.map(row => ({
       id: row.id,
       amount: row.amount,
+      currency: row.currency,
       reason: row.reason,
       by: row.by_account,
       status: row.status,

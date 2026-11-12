@@ -37,8 +37,10 @@ export interface PayoutSnapshot {
   /** The day the sweep owed the payout, YYYY-MM-DD in UTC. */
   owedOn: string;
   bookings: PayoutBooking[];
-  /** What the provider is asked to pay: the sum of the bookings, in cents. */
+  /** What the provider is asked to pay: the sum of the bookings, in the minor unit of `currency`. */
   amount: number;
+  /** The one currency of the payout, ISO 4217: its bookings' (ADR 86). A payout never mixes two. */
+  currency: string;
   status: PayoutStatus;
   /**
    * Which payout of its reference this is, from 1: the provider request carries it in its key, so a payout given way to by a failed
@@ -69,6 +71,7 @@ export class Payout extends AggregateRoot {
   readonly #providerAccountId: string;
   readonly #owedOn: string;
   readonly #bookings: PayoutBooking[];
+  readonly #currency: string;
   #status: PayoutStatus;
   readonly #attempt: number;
   #providerPayoutId: string | null;
@@ -82,6 +85,7 @@ export class Payout extends AggregateRoot {
     this.#providerAccountId = fields.providerAccountId;
     this.#owedOn = fields.owedOn;
     this.#bookings = fields.bookings.map(booking => ({ ...booking }));
+    this.#currency = fields.currency;
     this.#status = fields.status;
     this.#attempt = fields.attempt;
     this.#providerPayoutId = fields.providerPayoutId;
@@ -93,9 +97,11 @@ export class Payout extends AggregateRoot {
    * The reference a payout of these bookings is asked under: the booking's id when it pays one booking (request 33), or else an id of
    * OpenStay's own, the same for a host and a day (ADR 49). The sweep reads the payouts that carry it before it opens one.
    */
-  static referenceFor(hostId: string, owedOn: string, bookingIds: string[]): string {
+  static referenceFor(hostId: string, owedOn: string, bookingIds: string[], currency: string = 'EUR'): string {
     if (bookingIds.length === 1) return bookingIds[0] as string;
-    return uuidv5(`payout:${hostId}:${owedOn}`, BATCH_NAMESPACE);
+    // A weekly payout in euros keeps the reference it had before currencies; one in another currency is its own (ADR 86).
+    const key = currency === 'EUR' ? `payout:${hostId}:${owedOn}` : `payout:${hostId}:${owedOn}:${currency}`;
+    return uuidv5(key, BATCH_NAMESPACE);
   }
 
   /**
@@ -110,12 +116,15 @@ export class Payout extends AggregateRoot {
     owedOn,
     bookings,
     attempt,
+    currency = 'EUR',
   }: {
     hostId: string;
     providerAccountId: string;
     owedOn: string;
     bookings: PayoutBooking[];
     attempt: number;
+    /** The currency of every booking the payout pays (ADR 86). */
+    currency?: string;
   }): IResult<Payout> {
     const ids = bookings.map(booking => booking.bookingId);
     if (
@@ -136,12 +145,13 @@ export class Payout extends AggregateRoot {
       new Payout(
         Id.generate(),
         {
-          reference: Payout.referenceFor(hostId, owedOn, ids),
+          reference: Payout.referenceFor(hostId, owedOn, ids, currency),
           hostId,
           providerAccountId,
           owedOn,
           bookings: bookings.map(booking => ({ bookingId: booking.bookingId, amount: booking.amount })),
           amount: bookings.reduce((sum, booking) => sum + booking.amount, 0),
+          currency,
           status: 'owed',
           attempt,
           providerPayoutId: null,
@@ -277,6 +287,11 @@ export class Payout extends AggregateRoot {
   }
 
   /** What the provider is asked to pay: the sum of the bookings, in cents. */
+  /** The one currency the payout is in (ADR 86). */
+  get currency(): string {
+    return this.#currency;
+  }
+
   get amount(): number {
     return this.#bookings.reduce((sum, booking) => sum + booking.amount, 0);
   }
@@ -298,6 +313,7 @@ export class Payout extends AggregateRoot {
       owedOn: this.#owedOn,
       bookings: this.bookings,
       amount: this.amount,
+      currency: this.#currency,
       status: this.#status,
       attempt: this.#attempt,
       providerPayoutId: this.#providerPayoutId,

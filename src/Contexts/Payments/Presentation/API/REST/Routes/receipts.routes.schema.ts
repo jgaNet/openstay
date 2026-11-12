@@ -7,12 +7,13 @@ export const GetMyReceiptsResSchema = {
     type: 'array',
     items: {
       type: 'object',
-      required: ['number', 'kind', 'bookingId', 'amount', 'at'],
+      required: ['number', 'kind', 'bookingId', 'amount', 'currency', 'at'],
       properties: {
         number: { type: 'number' },
         kind: { type: 'string', enum: ['payment', 'refund'] },
         bookingId: { type: 'string' },
         amount: { type: 'number' },
+        currency: { type: 'string' },
         at: { type: 'string' },
       },
     },

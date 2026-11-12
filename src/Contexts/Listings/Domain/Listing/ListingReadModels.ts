@@ -21,6 +21,8 @@ export interface ListingView {
   capacity: number;
   nightlyPrice: number;
   cleaningFee: number;
+  /** The currency every amount of the listing is in, ISO 4217: `EUR` until its host sets another (ADR 86). */
+  currency: string;
   cancellationPolicy: CancellationPolicy;
   status: ListingStatus;
   /** Who suspended the listing: its host or moderation; `null` while it is not suspended. */

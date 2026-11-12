@@ -12,6 +12,6 @@ export class PaymentsClaimRefunds implements IClaimRefunds {
 
   async findByClaim(claimId: string): Promise<ClaimRefundView | null> {
     const refund = await this.payments.findClaimRefund(claimId);
-    return refund ? { amount: refund.amount, status: refund.status } : null;
+    return refund ? { amount: refund.amount, currency: refund.currency, status: refund.status } : null;
   }
 }

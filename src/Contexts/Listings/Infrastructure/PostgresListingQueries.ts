@@ -43,6 +43,7 @@ type Row = {
   organisation_id: string | null;
   verified_at: string | null;
   registration_number: string | null;
+  currency: string;
 };
 
 type TranslationRow = { listing_id: string; language: string; title: string; description: string };
@@ -116,11 +117,16 @@ export class PostgresListingQueries implements IListingQueries {
     filters: ListingFilters,
     acceptLanguage: string | null = null,
   ): Promise<ListingView[]> {
-    // The order is the port's: cheapest first, then first published, then id, compared byte by byte. The city and the
+    // The order is the port's: by currency, in the order of its code, then cheapest first, then first published, then id, compared byte by byte. The city and the
     // amenities are matched in JavaScript so that the city's case folds the same way beyond ASCII, and the amenities are
     // read from their JSON column. The price, the pets and the area are filtered in SQL, where the columns are; a NULL
     // place never satisfies the area's BETWEEN, so a listing with no location is never in one. Filters only remove.
-    const params: number[] = [guests];
+    // A currency asked keeps only the listings priced in it; a highest price is in the search's currency, the euro when
+    // none is asked, and keeps only the listings priced in that currency: two currencies are never compared (ADR 86).
+    const params: (number | string)[] = [guests];
+    const currency = filters.currency ?? (filters.maxNightlyPrice === null ? null : 'EUR');
+    const currencyClause = currency === null ? '' : 'AND currency = ?';
+    if (currency !== null) params.push(currency);
     const priceClause = filters.maxNightlyPrice === null ? '' : 'AND nightly_price <= ?';
     if (filters.maxNightlyPrice !== null) params.push(filters.maxNightlyPrice);
     const petsClause = filters.petsAllowed ? 'AND pets = 1' : '';
@@ -128,8 +134,8 @@ export class PostgresListingQueries implements IListingQueries {
     if (place.area) params.push(place.area.south, place.area.north, place.area.west, place.area.east);
     const rows = await this.database.all<Row>(
       `SELECT * FROM listings
-        WHERE status = 'published' AND capacity >= ? ${priceClause} ${petsClause} ${areaClause}
-        ORDER BY nightly_price ASC, first_published_at COLLATE "C" ASC NULLS FIRST, id COLLATE "C" ASC`,
+        WHERE status = 'published' AND capacity >= ? ${currencyClause} ${priceClause} ${petsClause} ${areaClause}
+        ORDER BY currency COLLATE "C" ASC, nightly_price ASC, first_published_at COLLATE "C" ASC NULLS FIRST, id COLLATE "C" ASC`,
       ...params,
     );
     const wanted = place.city === null ? null : place.city.toLowerCase();
@@ -161,6 +167,7 @@ function toView(row: Row, translations: TranslationRow[], acceptLanguage: string
     capacity: row.capacity,
     nightlyPrice: row.nightly_price,
     cleaningFee: row.cleaning_fee,
+    currency: row.currency,
     cancellationPolicy: row.cancellation_policy as CancellationPolicy,
     status: row.status as ListingStatus,
     suspendedBy: row.suspended_by as SuspendedBy | null,

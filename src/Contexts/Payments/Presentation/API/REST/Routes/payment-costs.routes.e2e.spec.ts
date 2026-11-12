@@ -180,6 +180,7 @@ describe('An administrator reads a month’s payment costs (feature 83)', () => 
     expect(res.status).toBe(200);
     expect((await res.json()) as Costs).toEqual({
       month: '2001-01',
+      currency: 'EUR',
       provider: { payments: 0, amount: 0, fees: 0, boreByHost: 0, boreByOpenStay: 0 },
       direct: { payments: 0, amount: 0, fees: 0 },
     });
@@ -247,6 +248,7 @@ describe('An administrator reads a month’s payment costs (feature 83)', () => 
     const read = (await (await costsOf(`?month=${MONTH}`, admin)).json()) as Costs;
     expect(read).toEqual({
       month: MONTH,
+      currency: 'EUR',
       provider: {
         payments: 2,
         amount: paid.total + 2500,

@@ -5,6 +5,8 @@
 export interface Movement {
   type: string;
   reference: string;
+  /** The currency of the amount, ISO 4217: a pair is matched within one currency (ADR 86). */
+  currency: string;
   amount: number;
 }
 
@@ -12,6 +14,7 @@ export interface Movement {
 export interface Mismatch {
   type: string;
   reference: string;
+  currency: string;
   provider: number | null;
   openstay: number | null;
 }
@@ -24,20 +27,21 @@ export interface Reconciliation {
 }
 
 /**
- * Compares the provider's movements of a day with OpenStay's ledger of the same day (ADR 41). A movement is matched by its type and
- * its reference: the amounts of each pair are added up on each side, and a pair agrees when the two sums are the same. A pair one
- * side does not have, or whose sums differ, is a mismatch. The mismatches come in order of type, then of reference.
+ * Compares the provider's movements of a day with OpenStay's ledger of the same day (ADR 41). A movement is matched by its type,
+ * its reference and its currency (ADR 86): the amounts of each pair are added up on each side, and a pair agrees when the two sums are the same. A pair one
+ * side does not have, or whose sums differ, is a mismatch. The mismatches come in order of type, then of reference, then of currency.
  */
 export function reconcile(date: string, provider: Movement[], openstay: Movement[]): Reconciliation {
   const pairs = new Map<
     string,
-    { type: string; reference: string; provider: number | null; openstay: number | null }
+    { type: string; reference: string; currency: string; provider: number | null; openstay: number | null }
   >();
   const add = (side: 'provider' | 'openstay', movement: Movement) => {
-    const key = JSON.stringify([movement.type, movement.reference]);
+    const key = JSON.stringify([movement.type, movement.reference, movement.currency]);
     const pair = pairs.get(key) ?? {
       type: movement.type,
       reference: movement.reference,
+      currency: movement.currency,
       provider: null,
       openstay: null,
     };
@@ -53,7 +57,10 @@ export function reconcile(date: string, provider: Movement[], openstay: Movement
     if (pair.provider !== null && pair.provider === pair.openstay) matched += 1;
     else mismatches.push(pair);
   }
-  mismatches.sort((a, b) => a.type.localeCompare(b.type) || a.reference.localeCompare(b.reference));
+  mismatches.sort(
+    (a, b) =>
+      a.type.localeCompare(b.type) || a.reference.localeCompare(b.reference) || a.currency.localeCompare(b.currency),
+  );
 
   return { date, matched, mismatches };
 }

@@ -35,6 +35,7 @@ export class RequestOwedRefundsCommandHandler extends CommandHandler<RequestOwed
         const asked = await this.provider.refund({
           payment: payment.providerPaymentId,
           amount: refund.amount,
+          currency: payment.currency,
           reference: payment.bookingId,
           idempotencyKey: payment.refundIdempotencyKey(refund),
         });

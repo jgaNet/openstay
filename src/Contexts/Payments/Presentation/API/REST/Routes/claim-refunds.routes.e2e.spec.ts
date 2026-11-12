@@ -309,7 +309,7 @@ describe('Support → Payments', () => {
       () => readClaim(claimId, traveller.token),
       read => read.refund?.status === 'refunded',
     );
-    expect(refunded.refund).toEqual({ amount: 200, status: 'refunded' });
+    expect(refunded.refund).toEqual({ amount: 200, currency: 'EUR', status: 'refunded' });
 
     // The refund is one of the booking's refunds, by the administrator who decided, with the note as its reason; asked once.
     const refunds = (await (

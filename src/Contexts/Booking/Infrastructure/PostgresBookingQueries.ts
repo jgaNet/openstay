@@ -69,7 +69,7 @@ export class PostgresBookingQueries implements IBookingQueries {
       listingId: row.listing_id,
       travellerId: row.traveller_id,
       hostId: row.host_id,
-      versions: versions.map(version => ({ ...version, total: totalOf(version.lines) })),
+      versions: versions.map(version => ({ ...version, total: totalOf(version.lines), currency: row.currency })),
     };
   }
 
@@ -155,6 +155,7 @@ function toView(row: BookingRow, at: Date): BookingView {
     lines,
     nightlyPrices: JSON.parse(row.nightly_prices_json) as QuoteNight[],
     total: totalOf(lines),
+    currency: row.currency,
     cancellationPolicy: row.cancellation_policy,
     houseRules: JSON.parse(row.house_rules_json) as HouseRules,
     status,

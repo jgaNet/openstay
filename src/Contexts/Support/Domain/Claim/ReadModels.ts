@@ -8,6 +8,8 @@ export type ClaimRefundStatus = 'owed' | 'pending' | 'refunded';
 
 export interface ClaimRefundView {
   amount: number;
+  /** The currency of the refund: the booking's (ADR 86). */
+  currency: string;
   status: ClaimRefundStatus;
 }
 
@@ -26,5 +28,7 @@ export interface ClaimView {
 
 /** One claim, as it is read on its own: with the refund its decision made, or null when there is none (request 72). */
 export interface ClaimDetailView extends ClaimView {
+  /** The currency of the claim's amount and its refund: the booking's, ISO 4217 (ADR 86). */
+  currency: string;
   refund: ClaimRefundView | null;
 }

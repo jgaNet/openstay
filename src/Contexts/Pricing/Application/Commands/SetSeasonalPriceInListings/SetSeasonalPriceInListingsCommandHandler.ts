@@ -1,3 +1,4 @@
+import { shareOneCurrency } from '@Contexts/Pricing/Domain/ListingPrices/OneCurrency';
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
@@ -41,9 +42,11 @@ export class SetSeasonalPriceInListingsCommandHandler extends CommandHandler<Set
     if (listingIds.length === 0) return Result.fail(new NoListingNamed());
 
     const changed: ListingPrices[] = [];
+    const currencies: string[] = [];
     for (const listingId of listingIds) {
       const facts = await this.listings.findListing(listingId, by.data.value);
       if (!facts) return Result.fail(new NotFoundException('Pricing', 'Listing not found'));
+      currencies.push(facts.currency);
 
       // The host alone: a manager of the listing's organisation is not the host, and the listing refuses it as such.
       const prices = await pricesOf(this.prices, listingId);
@@ -51,6 +54,10 @@ export class SetSeasonalPriceInListingsCommandHandler extends CommandHandler<Set
       if (set.isFailure()) return set;
       changed.push(prices);
     }
+
+    // One season, one price: the listings must share one currency, or none of them changes (ADR 86).
+    const shared = shareOneCurrency(currencies);
+    if (shared.isFailure()) return shared;
 
     for (const prices of changed) {
       const saved = await this.prices.save(prices);

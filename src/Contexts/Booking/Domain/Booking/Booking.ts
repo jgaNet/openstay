@@ -82,6 +82,8 @@ export interface BookingSnapshot {
   hostId: string;
   /** The city the listing was in when the booking was made; null for a booking made before cities were kept (ADR 42). */
   city: string | null;
+  /** The currency every amount of the booking is in, ISO 4217: its quote's, kept by a change of dates (ADR 86). */
+  currency: string;
   checkIn: string;
   checkOut: string;
   guests: number;
@@ -191,6 +193,7 @@ export class Booking extends AggregateRoot {
         travellerId: traveller.value,
         hostId: listing.hostId,
         city: listing.city,
+        currency: quote.currency.code,
         checkIn: quote.stay.checkIn,
         checkOut: quote.stay.checkOut,
         guests: quote.stay.guests,
@@ -219,6 +222,7 @@ export class Booking extends AggregateRoot {
       checkOut: quote.stay.checkOut,
       city: listing.city,
       touristTax: touristTaxOf(quote.lines),
+      currency: quote.currency.code,
       total: booking.total,
     };
     booking.#changes.push({
@@ -266,7 +270,12 @@ export class Booking extends AggregateRoot {
     return this.#snapshot.guests;
   }
 
-  /** What the stay costs: the sum of the lines it was booked with, in cents. */
+  /** The currency every amount of the booking is in: its quote's (ADR 86). */
+  get currency(): string {
+    return this.#snapshot.currency;
+  }
+
+  /** What the stay costs: the sum of the lines it was booked with, in the minor unit of its currency. */
   get total(): number {
     return totalOf(this.#snapshot.lines);
   }
@@ -307,6 +316,7 @@ export class Booking extends AggregateRoot {
         checkOut: this.#snapshot.checkOut,
         city: this.#snapshot.city,
         touristTax: touristTaxOf(this.#snapshot.lines),
+        currency: this.#snapshot.currency,
         total: this.total,
         dueBy,
       }),
@@ -540,6 +550,7 @@ export class Booking extends AggregateRoot {
         checkIn,
         checkOut,
         touristTax: touristTaxOf(lines),
+        currency: this.#snapshot.currency,
         total: this.total,
       }),
     );

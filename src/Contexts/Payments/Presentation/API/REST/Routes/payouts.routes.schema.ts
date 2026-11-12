@@ -31,11 +31,12 @@ export const GetMyPayoutsResSchema = {
     type: 'array',
     items: {
       type: 'object',
-      required: ['id', 'bookingIds', 'amount', 'status', 'at'],
+      required: ['id', 'bookingIds', 'amount', 'currency', 'status', 'at'],
       properties: {
         id: { type: 'string' },
         bookingIds: { type: 'array', items: { type: 'string' } },
         amount: { type: 'number' },
+        currency: { type: 'string' },
         status: { type: 'string', enum: ['pending', 'paid', 'failed'] },
         at: { type: 'string' },
       },

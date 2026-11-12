@@ -33,11 +33,19 @@ export const GetTransparencyQuerySchema = {
 export const GetTransparencyResSchema = {
   200: {
     type: 'object',
-    required: ['month', 'bookings', 'providerFees', 'donations', 'runningCosts', 'costPerBooking'],
+    required: ['month', 'bookings', 'providerFees', 'otherProviderFees', 'donations', 'runningCosts', 'costPerBooking'],
     properties: {
       month: { type: 'string' },
       bookings: { type: 'integer' },
       providerFees: { type: 'integer' },
+      otherProviderFees: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['currency', 'amount'],
+          properties: { currency: { type: 'string' }, amount: { type: 'integer' } },
+        },
+      },
       donations: { type: 'integer' },
       runningCosts: { type: 'integer' },
       costPerBooking: { type: ['integer', 'null'] },

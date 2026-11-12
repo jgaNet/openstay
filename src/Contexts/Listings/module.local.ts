@@ -32,6 +32,9 @@ import { TranslateListingCommandEvent } from '@Contexts/Listings/Application/Com
 import { TranslateListingCommandHandler } from '@Contexts/Listings/Application/Commands/TranslateListing/TranslateListingCommandHandler';
 import { SetListingDefaultLanguageCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingDefaultLanguage/SetListingDefaultLanguageCommandEvent';
 import { SetListingDefaultLanguageCommandHandler } from '@Contexts/Listings/Application/Commands/SetListingDefaultLanguage/SetListingDefaultLanguageCommandHandler';
+import { SetListingCurrencyCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingCurrency/SetListingCurrencyCommandEvent';
+import { SetListingCurrencyCommandHandler } from '@Contexts/Listings/Application/Commands/SetListingCurrency/SetListingCurrencyCommandHandler';
+import { IListingCommitments } from '@Contexts/Listings/Application/Ports/IListingCommitments';
 import { GetListingTranslationsQueryHandler } from '@Contexts/Listings/Application/Queries/GetListingTranslations/GetListingTranslationsQueryHandler';
 import { SetRegistrationNumberCommandEvent } from '@Contexts/Listings/Application/Commands/SetRegistrationNumber/SetRegistrationNumberCommandEvent';
 import { SetRegistrationNumberCommandHandler } from '@Contexts/Listings/Application/Commands/SetRegistrationNumber/SetRegistrationNumberCommandHandler';
@@ -74,7 +77,7 @@ import { ListingReinstatedEvent, ListingVerifiedEvent } from '@Contexts/Listings
  * an account is a host: the composition root gives the adapter over Accounts' read model (ADR 3). `collaborators`
  * answers whether an account owns an organisation, for a move into it (ADR 26). `pricing` answers the discounts and the
  * extra guest fee a listing shows, from Pricing (ADR 45). `ratings` answers a listing's rating, from Reviews' published reviews as of
- * `clock`'s day (ADR 61). `administrators` answers whether an account is an administrator, who alone reinstates a listing (ADR 3). It returns the module and the read model, which the composition root gives to Booking's search (ADR 4).
+ * `clock`'s day (ADR 61). `administrators` answers whether an account is an administrator, who alone reinstates a listing (ADR 3). `commitments` answers whether a listing has a booking or a quote still valid, from Booking, before its currency changes (ADR 86). It returns the module and the read model, which the composition root gives to Booking's search (ADR 4).
  */
 export function listingsWiring(
   database: PostgresDatabase,
@@ -85,6 +88,7 @@ export function listingsWiring(
   clock: Clock,
   administrators: IAdministrators,
   cityRegistrations: ICityRegistrations,
+  commitments: IListingCommitments,
 ): { module: Module; listingQueries: IListingQueries } {
   const listings = new PostgresListings(database);
   const listingQueries = new PostgresListingQueries(database);
@@ -130,6 +134,10 @@ export function listingsWiring(
       {
         event: SetListingDefaultLanguageCommandEvent,
         handlers: [new SetListingDefaultLanguageCommandHandler(listings, collaborators)],
+      },
+      {
+        event: SetListingCurrencyCommandEvent,
+        handlers: [new SetListingCurrencyCommandHandler(listings, collaborators, commitments, clock)],
       },
       { event: ArchiveListingCommandEvent, handlers: [new ArchiveListingCommandHandler(listings, collaborators)] },
       {

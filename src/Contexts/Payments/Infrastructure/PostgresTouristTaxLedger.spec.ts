@@ -46,9 +46,9 @@ describe('The tourist tax ledger, read per host, city and month (ADR 42)', () =>
     await ledger.record(entry({ paymentId: 'pay-3', city: 'Braga', tax: 500 }));
 
     expect(await queries.collectedByCity('host-1', month('2031-03'))).toEqual([
-      { city: 'Braga', collected: 500 },
-      { city: 'Porto', collected: 2000 },
-      { city: 'porto', collected: 500 },
+      { city: 'Braga', currency: 'EUR', collected: 500 },
+      { city: 'Porto', currency: 'EUR', collected: 2000 },
+      { city: 'porto', currency: 'EUR', collected: 500 },
     ]);
   });
 
@@ -59,14 +59,18 @@ describe('The tourist tax ledger, read per host, city and month (ADR 42)', () =>
     await ledger.record(entry({ paymentId: 'pay-4', checkIn: '2031-02-28', tax: 800 }));
     await ledger.record(entry({ paymentId: 'pay-5', hostId: 'host-2', tax: 1600 }));
 
-    expect(await queries.collectedByCity('host-1', month('2031-03'))).toEqual([{ city: 'Porto', collected: 300 }]);
+    expect(await queries.collectedByCity('host-1', month('2031-03'))).toEqual([
+      { city: 'Porto', currency: 'EUR', collected: 300 },
+    ]);
   });
 
   it('takes off what was refunded of the tax, and leaves out a city whose tax was all refunded', async () => {
     await ledger.record(entry({ paymentId: 'pay-1', city: 'Porto', tax: 1000 }));
     await ledger.record(entry({ paymentId: 'pay-2', city: 'Braga', tax: 1000, refunded: 1000 }));
 
-    expect(await queries.collectedByCity('host-1', month('2031-03'))).toEqual([{ city: 'Porto', collected: 1000 }]);
+    expect(await queries.collectedByCity('host-1', month('2031-03'))).toEqual([
+      { city: 'Porto', currency: 'EUR', collected: 1000 },
+    ]);
   });
 
   it('moves the refunded part of a payment with each confirmed refund, and keeps one row per payment', async () => {

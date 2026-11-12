@@ -603,6 +603,14 @@ relationships:
       A listing's screens show its discounts and its extra guest fee; Listings asks Pricing for them through a port it owns
       (IListingPricing), answered from Pricing's read model, so Listings keeps no copy of the prices (ADR 45).
   - upstream: Booking
+    downstream: Listings
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      A listing's currency changes no more once the listing has a booking, whatever its status, or a quote still valid;
+      Listings asks Booking whether it has, through a port it owns (IListingCommitments), answered from Booking's read
+      models, so Listings keeps no copy of the bookings nor the quotes (feature 87, ADR 86).
+  - upstream: Booking
     downstream: Accounts
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port

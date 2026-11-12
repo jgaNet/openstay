@@ -158,6 +158,7 @@ export class ApplyPaymentEventEventCommandHandler extends CommandHandler<ApplyPa
             kind: 'booking',
             took: payment.amount,
             fee: payment.fee,
+            currency: payment.currency,
             at: this.clock().toISOString(),
           });
           await this.ledger.record(paymentEntries(payment, providerMoment(payload.created).toISOString()));

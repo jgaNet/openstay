@@ -52,6 +52,8 @@ export interface QuoteView {
   validUntil: string;
   /** The promotion code (in capitals) whose discount the quote applied, or `null` (ADR 47). */
   code: string | null;
+  /** The currency every amount of the quote is in, ISO 4217 (ADR 86). */
+  currency: string;
 }
 
 /** The total of a quote: the sum of its lines, in cents. */

@@ -18,6 +18,7 @@ import {
   SetListingCountryBodySchema,
   TranslateListingBodySchema,
   SetListingDefaultLanguageBodySchema,
+  SetListingCurrencyBodySchema,
   GetListingTranslationsResSchema,
   DraftListingBodySchema,
   MoveListingToOrganisationBodySchema,
@@ -89,6 +90,12 @@ export const listingRoutes = function (
     '/listings/:id/translations/:lang',
     { schema: { tags: ['listings'], body: TranslateListingBodySchema, response: ActionResSchema } },
     controller.translate.bind(controller),
+  );
+
+  fastify.put(
+    '/listings/:id/currency',
+    { schema: { tags: ['listings'], body: SetListingCurrencyBodySchema, response: ActionResSchema } },
+    controller.setCurrency.bind(controller),
   );
 
   fastify.put(

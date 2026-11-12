@@ -44,6 +44,7 @@ export class RequestOwedPayoutsCommandHandler extends CommandHandler<RequestOwed
       const asked = await this.provider.payout({
         account: payout.providerAccountId,
         amount: payout.amount,
+        currency: payout.currency,
         reference: payout.reference,
         idempotencyKey: payout.idempotencyKey,
       });
@@ -85,7 +86,8 @@ export class RequestOwedPayoutsCommandHandler extends CommandHandler<RequestOwed
         continue;
       }
 
-      const groups = account.schedule === 'weekly' ? [payments] : payments.map(payment => [payment]);
+      // A weekly payout pays the host's bookings of one currency: one payout per currency, never two mixed (ADR 86).
+      const groups = account.schedule === 'weekly' ? byCurrency(payments) : payments.map(payment => [payment]);
       for (const group of groups) {
         if (opened >= PAYOUT_BATCH) return;
 
@@ -98,6 +100,7 @@ export class RequestOwedPayoutsCommandHandler extends CommandHandler<RequestOwed
           hostId,
           day,
           bookings.map(booking => booking.bookingId),
+          group[0]?.currency ?? 'EUR',
         );
         const asked = await this.payouts.findByReference(reference);
         if (asked.some(payout => payout.status !== 'failed')) continue;
@@ -109,6 +112,7 @@ export class RequestOwedPayoutsCommandHandler extends CommandHandler<RequestOwed
           owedOn: day,
           bookings,
           attempt: asked.length + 1,
+          currency: group[0]?.currency ?? 'EUR',
         });
         if (owed.isFailure()) continue;
 
@@ -118,4 +122,11 @@ export class RequestOwedPayoutsCommandHandler extends CommandHandler<RequestOwed
       }
     }
   }
+}
+
+/** The payments grouped by their currency, in the order of the currency's code: each group is one payout (ADR 86). */
+function byCurrency(payments: Payment[]): Payment[][] {
+  const groups = new Map<string, Payment[]>();
+  for (const payment of payments) groups.set(payment.currency, [...(groups.get(payment.currency) ?? []), payment]);
+  return [...groups.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, group]) => group);
 }

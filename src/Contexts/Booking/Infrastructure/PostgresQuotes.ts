@@ -28,6 +28,7 @@ export const QUOTES_SCHEMA = `
     seq BIGSERIAL
   );
   ALTER TABLE quotes ADD COLUMN IF NOT EXISTS code TEXT;
+  ALTER TABLE quotes ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'EUR';
   ALTER TABLE quotes ADD COLUMN IF NOT EXISTS nightly_prices_json TEXT NOT NULL DEFAULT '[]';
   CREATE INDEX IF NOT EXISTS quotes_by_traveller ON quotes (traveller_id);
 `;
@@ -45,6 +46,7 @@ export type QuoteRow = {
   nightly_prices_json: string;
   valid_until: string;
   code: string | null;
+  currency: string;
   version: number;
   seq: number;
 };
@@ -72,7 +74,7 @@ export class PostgresQuotes implements IQuoteRepository {
     }
 
     await this.database.run(
-      'INSERT INTO quotes (id, listing_id, traveller_id, check_in, check_out, guests, cancellation_policy, house_rules_json, lines_json, nightly_prices_json, valid_until, code, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO quotes (id, listing_id, traveller_id, check_in, check_out, guests, cancellation_policy, house_rules_json, lines_json, nightly_prices_json, valid_until, code, currency, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       s.id,
       s.listingId,
       s.travellerId,
@@ -85,6 +87,7 @@ export class PostgresQuotes implements IQuoteRepository {
       JSON.stringify(s.nightlyPrices),
       s.validUntil,
       s.code,
+      s.currency,
       1,
     );
     return Result.ok();
@@ -105,6 +108,7 @@ function toSnapshot(row: QuoteRow): QuoteSnapshot {
     nightlyPrices: JSON.parse(row.nightly_prices_json) as QuoteNight[],
     validUntil: row.valid_until,
     code: row.code,
+    currency: row.currency,
     version: row.version,
   };
 }

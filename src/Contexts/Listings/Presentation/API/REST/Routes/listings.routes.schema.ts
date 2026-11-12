@@ -14,11 +14,11 @@ const DescriptionProperties = {
 
 const DescriptionFields = ['title', 'city', 'capacity', 'nightlyPrice', 'cleaningFee', 'cancellationPolicy'];
 
-/** A listing is drafted with its country, which may be left out: France then. Its describe has none: a country is set on its own route. */
+/** A listing is drafted with its country and its currency, which may be left out: France and the euro then (ADR 86). Its describe has none: a country is set on its own route. */
 export const DraftListingBodySchema = {
   type: 'object',
   required: DescriptionFields,
-  properties: { ...DescriptionProperties, country: { type: 'string' } },
+  properties: { ...DescriptionProperties, country: { type: 'string' }, currency: { type: 'string' } },
 } as const;
 
 export const DescribeListingBodySchema = {
@@ -32,6 +32,13 @@ export const SetListingCountryBodySchema = {
   type: 'object',
   required: ['country'],
   properties: { country: { type: 'string' } },
+} as const;
+
+/** The shape only: the code is text, and whether it is one of the currencies is the domain's to refuse (API-BODY-SHAPE). */
+export const SetListingCurrencyBodySchema = {
+  type: 'object',
+  required: ['currency'],
+  properties: { currency: { type: 'string' } },
 } as const;
 
 /** The shape only: the title and the description are text; the title's length and the description's are the domain's to refuse (API-BODY-SHAPE). */
@@ -209,6 +216,7 @@ const ListingProperties = {
   capacity: { type: 'number' },
   nightlyPrice: { type: 'number' },
   cleaningFee: { type: 'number' },
+  currency: { type: 'string' },
   cancellationPolicy: { type: 'string', enum: ['flexible', 'moderate', 'strict'] },
   status: { type: 'string', enum: ['draft', 'published', 'suspended', 'archived'] },
   suspendedBy: { type: ['string', 'null'], enum: ['host', 'moderation', null] },

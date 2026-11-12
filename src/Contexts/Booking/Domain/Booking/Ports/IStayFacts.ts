@@ -13,6 +13,8 @@ export interface StayFacts {
   mayRead: boolean;
   /** Whether the account is on the host side: the listing's host, or the owner or a manager of the organisation it is in (ADR 74). */
   hostSide: boolean;
+  /** The currency every amount of the booking is in, ISO 4217 (ADR 86). */
+  currency: string;
 }
 
 export interface IStayFacts {

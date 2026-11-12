@@ -43,5 +43,10 @@ export class ReconcileQueryHandler extends QueryHandler<ILedgerMovements, Reconc
 }
 
 function toMovement(transaction: ProviderTransaction): Movement {
-  return { type: transaction.type, reference: transaction.reference, amount: transaction.amount };
+  return {
+    type: transaction.type,
+    reference: transaction.reference,
+    currency: transaction.currency,
+    amount: transaction.amount,
+  };
 }

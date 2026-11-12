@@ -11,6 +11,8 @@ export interface ProviderAccount {
 export interface ProviderPayment {
   id: string;
   amount: number;
+  /** The currency of the amount, ISO 4217, as the provider answers it (ADR 86). */
+  currency: string;
   reference: string;
   status: string;
   payUrl: string;
@@ -21,6 +23,8 @@ export interface ProviderRefund {
   id: string;
   payment: string;
   amount: number;
+  /** The currency of the amount, ISO 4217, as the provider answers it (ADR 86). */
+  currency: string;
   reference: string;
   status: string;
 }
@@ -30,6 +34,8 @@ export interface ProviderPayout {
   id: string;
   account: string;
   amount: number;
+  /** The currency of the amount, ISO 4217, as the provider answers it (ADR 86). */
+  currency: string;
   reference: string;
   status: string;
 }
@@ -39,6 +45,8 @@ export interface ProviderTransaction {
   id: string;
   type: string;
   amount: number;
+  /** The currency of the movement, ISO 4217; `EUR` when the provider names none (ADR 86). */
+  currency: string;
   reference: string;
   object: string;
   at: string;
@@ -60,6 +68,8 @@ export interface IPaymentProvider {
    */
   createPayment(request: {
     amount: number;
+    /** The currency of the amount, ISO 4217: OpenStay always sends it (ADR 86). */
+    currency: string;
     reference: string;
     idempotencyKey: string;
   }): Promise<IResult<ProviderPayment>>;
@@ -71,6 +81,8 @@ export interface IPaymentProvider {
   refund(request: {
     payment: string;
     amount: number;
+    /** The currency of the amount, ISO 4217: OpenStay always sends it (ADR 86). */
+    currency: string;
     reference: string;
     idempotencyKey: string;
   }): Promise<IResult<ProviderRefund>>;
@@ -82,6 +94,8 @@ export interface IPaymentProvider {
   payout(request: {
     account: string;
     amount: number;
+    /** The currency of the amount, ISO 4217: OpenStay always sends it (ADR 86). */
+    currency: string;
     reference: string;
     idempotencyKey: string;
   }): Promise<IResult<ProviderPayout>>;

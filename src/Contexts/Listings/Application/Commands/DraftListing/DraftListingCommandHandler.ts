@@ -1,3 +1,4 @@
+import { Currency } from '@SharedKernel/Domain/Money';
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
@@ -35,7 +36,15 @@ export class DraftListingCommandHandler extends CommandHandler<DraftListingComma
     const country = payload.country === undefined ? Result.ok(Country.unset()) : Country.create(payload.country);
     if (country.isFailure()) return country;
 
-    const listing = Listing.create({ hostId: hostId.data, description: description.data, country: country.data });
+    const currency = payload.currency === undefined ? Result.ok(Currency.default()) : Currency.create(payload.currency);
+    if (currency.isFailure()) return currency;
+
+    const listing = Listing.create({
+      hostId: hostId.data,
+      description: description.data,
+      country: country.data,
+      currency: currency.data,
+    });
 
     const saved = await this.listings.save(listing);
     if (saved.isFailure()) return saved;

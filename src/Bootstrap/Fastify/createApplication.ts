@@ -79,6 +79,7 @@ import { ListingsHosts } from '@Contexts/Pricing/Infrastructure/ListingsHosts';
 import { PostgresListingPriceQueries } from '@Contexts/Pricing/Infrastructure/PostgresListingPriceQueries';
 import { pricingRoutes } from '@Contexts/Pricing/Presentation/API/REST/Routes/pricing.routes';
 import { PricingOfListings } from '@Contexts/Listings/Infrastructure/PricingOfListings';
+import { BookingCommitments } from '@Contexts/Listings/Infrastructure/BookingCommitments';
 import { PricingStayPrices } from '@Contexts/Booking/Infrastructure/PricingStayPrices';
 import { PostgresPromotionCodeUses } from '@Contexts/Pricing/Infrastructure/PostgresPromotionCodeUses';
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
@@ -248,6 +249,8 @@ export async function createApplication({
     new ListingsAccountsAdministrators(accounts.accountQueries),
     // Publishing a listing asks Regulations whether its city requires a registration number, and its pattern (feature 79, ADR 81).
     new RegulationsCityRegistrations(regulations.queries),
+    // Changing a listing's currency asks Booking whether it has a booking or a quote still valid (feature 87, ADR 86).
+    new BookingCommitments(new PostgresBookingQueries(database, clock), new PostgresQuoteQueries(database)),
   );
   // Pricing is declared after Listings: its copy of the prices reads the listings' tables (ADR 45). It asks Listings whose listing it
   // is, and Accounts who manages the organisation it is in, over their read models.

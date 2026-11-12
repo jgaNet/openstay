@@ -26,6 +26,15 @@ export class PostgresQuoteQueries implements IQuoteQueries {
     );
     return rows.map(row => toView(row));
   }
+
+  async hasValidForListing(listingId: string, at: Date): Promise<boolean> {
+    const row = await this.database.get<{ id: string }>(
+      'SELECT id FROM quotes WHERE listing_id = ? AND valid_until::timestamptz > ?::timestamptz LIMIT 1',
+      listingId,
+      at.toISOString(),
+    );
+    return row !== undefined;
+  }
 }
 
 function toView(row: QuoteRow): QuoteView {
@@ -47,5 +56,6 @@ function toView(row: QuoteRow): QuoteView {
     houseRules: JSON.parse(row.house_rules_json) as HouseRules,
     validUntil: row.valid_until,
     code: row.code,
+    currency: row.currency,
   };
 }

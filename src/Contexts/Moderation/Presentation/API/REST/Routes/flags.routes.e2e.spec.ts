@@ -149,6 +149,10 @@ describe('Booking → Moderation', () => {
     const listingId = await listing(host.token);
     const bookings: string[] = [];
     for (let n = 0; n < 5; n++) bookings.push(await book(traveller.token, listingId, n));
+    expect(await (await request('GET', `/bookings/${bookings[0]}`, undefined, traveller.token)).json()).toMatchObject({
+      id: bookings[0],
+      currency: 'EUR',
+    });
 
     for (const bookingId of bookings.slice(0, 3)) {
       expect((await command('POST', `/bookings/${bookingId}/cancel`, undefined, traveller.token)).status).toBe(

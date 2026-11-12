@@ -99,6 +99,8 @@ export interface PaymentSnapshot {
   /** The tourist tax the booking carries for the city, in cents, as the booking said it when it owed the total (ADR 42). */
   touristTax: number;
   amount: number;
+  /** The currency of the amount, the fee and every refund: the booking's, ISO 4217; `EUR` for a payment opened before currencies (ADR 86). */
+  currency: string;
   status: PaymentStatus;
   /** Counts the payments the booking has asked for: a payment that failed is followed by a new one. */
   attempt: number;
@@ -158,6 +160,7 @@ export class Payment extends AggregateRoot {
   #lapsed: boolean;
   #cancelled: boolean;
   #refunds: PaymentRefund[];
+  #currency: string;
   #cancelledRefund: number;
   #disputed: boolean;
   #disputeId: string | null;
@@ -174,6 +177,7 @@ export class Payment extends AggregateRoot {
     this.#city = fields.city;
     this.#touristTax = fields.touristTax;
     this.#amount = fields.amount;
+    this.#currency = fields.currency;
     this.#status = fields.status;
     this.#attempt = fields.attempt;
     this.#providerPaymentId = fields.providerPaymentId;
@@ -204,6 +208,7 @@ export class Payment extends AggregateRoot {
     city = null,
     touristTax = 0,
     amount,
+    currency = 'EUR',
     dueBy,
   }: {
     bookingId: string;
@@ -214,6 +219,8 @@ export class Payment extends AggregateRoot {
     city?: string | null;
     touristTax?: number;
     amount: unknown;
+    /** The booking's currency, ISO 4217; the euro when the fact named none (ADR 86). */
+    currency?: string;
     dueBy: string;
   }): IResult<Payment> {
     if (!isWholeAmount(amount) || amount <= 0) return Result.fail(new InvalidPaymentAmount(amount));
@@ -229,6 +236,7 @@ export class Payment extends AggregateRoot {
         city,
         touristTax,
         amount,
+        currency,
         status: 'due',
         attempt: 1,
         providerPaymentId: null,
@@ -262,6 +270,11 @@ export class Payment extends AggregateRoot {
   static fromSnapshot(snapshot: PaymentSnapshot): Payment {
     const { id, version, ...fields } = snapshot;
     return new Payment(new Id(id), fields, version);
+  }
+
+  /** The currency of the payment, its fee and its refunds: the booking's (ADR 86). */
+  get currency(): string {
+    return this.#currency;
   }
 
   /** Only the booking's traveller pays it. */
@@ -1016,6 +1029,7 @@ export class Payment extends AggregateRoot {
       city: this.#city,
       touristTax: this.#touristTax,
       amount: this.#amount,
+      currency: this.#currency,
       status: this.#status,
       attempt: this.#attempt,
       providerPaymentId: this.#providerPaymentId,

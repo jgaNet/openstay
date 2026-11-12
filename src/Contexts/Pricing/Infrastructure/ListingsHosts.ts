@@ -24,6 +24,7 @@ export class ListingsHosts implements IListingHosts {
     return {
       hostId: listing.hostId,
       nightlyPrice: listing.nightlyPrice,
+      currency: listing.currency,
       archived: listing.status === ListingStatus.ARCHIVED,
       managesOrganisation: permission === 'owner' || permission === 'manager',
       visibleToCaller: canBeSeenBy(listing, accountId ?? undefined, memberOfItsOrganisation),

@@ -10,7 +10,7 @@ describe('Search', () => {
       area: null,
       stay: null,
       guests: 1,
-      filters: { maxPrice: null, amenities: [], pets: false },
+      filters: { currency: null, maxPrice: null, amenities: [], pets: false },
       sort: 'default',
     });
   });
@@ -23,13 +23,18 @@ describe('Search', () => {
       pets: 'true',
     });
     if (search.isFailure()) throw new Error('expected a search');
-    expect(search.data.value.filters).toEqual({ maxPrice: 12000, amenities: ['wifi', 'pool'], pets: true });
+    expect(search.data.value.filters).toEqual({
+      currency: null,
+      maxPrice: 12000,
+      amenities: ['wifi', 'pool'],
+      pets: true,
+    });
   });
 
   it('reads a highest price of 0 as a filter, and pets=false as none', () => {
     const search = Search.create({ city: 'Lisbon', maxPrice: '0', pets: 'false' });
     if (search.isFailure()) throw new Error('expected a search');
-    expect(search.data.value.filters).toEqual({ maxPrice: 0, amenities: [], pets: false });
+    expect(search.data.value.filters).toEqual({ currency: null, maxPrice: 0, amenities: [], pets: false });
   });
 
   it.each([

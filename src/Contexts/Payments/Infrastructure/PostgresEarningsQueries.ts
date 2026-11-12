@@ -1,3 +1,6 @@
+import { PAYMENTS_SCHEMA } from '@Contexts/Payments/Infrastructure/PostgresPayments';
+import { PAYOUTS_SCHEMA } from '@Contexts/Payments/Infrastructure/PostgresPayouts';
+import { IN_EUROS } from '@Contexts/Payments/Infrastructure/PostgresStatementQueries';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
 import { MonthlyEarnings } from '@Contexts/Payments/Domain/Earnings/EarningsReadModels';
@@ -16,6 +19,9 @@ type MonthRow = { month: string; charged: number; fees: number; refunded: number
 export class PostgresEarningsQueries implements IEarningsQueries {
   constructor(private readonly database: PostgresDatabase) {
     database.declare('payments', STATEMENT_LINES_SCHEMA);
+    // The currency of a line is its payment's or its payout's (ADR 86).
+    database.declare('payments', PAYMENTS_SCHEMA);
+    database.declare('payouts', PAYOUTS_SCHEMA);
   }
 
   async findEarningsByMonth(hostId: string, year: EarningsYear): Promise<MonthlyEarnings[]> {
@@ -26,7 +32,7 @@ export class PostgresEarningsQueries implements IEarningsQueries {
               -COALESCE(SUM(CASE WHEN type IN ('refund', 'dispute') THEN amount ELSE 0 END), 0) AS refunded,
               -COALESCE(SUM(CASE WHEN type = 'payout' THEN amount ELSE 0 END), 0) AS "paidOut"
          FROM statement_lines
-        WHERE host_id = ? AND at >= ? AND at < ?
+        WHERE host_id = ? AND at >= ? AND at < ? AND ${IN_EUROS}
         GROUP BY substr(at, 1, 7)
         ORDER BY month ASC`,
       hostId,

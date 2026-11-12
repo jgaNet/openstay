@@ -20,6 +20,7 @@ export class ListingsTerms implements IListingTerms {
       place,
       guests,
       {
+        currency: filters.currency,
         maxNightlyPrice: filters.maxPrice,
         amenities: filters.amenities,
         petsAllowed: filters.pets,
@@ -55,6 +56,7 @@ function toTerms(listing: ListingView): ListingTerms {
     capacity: listing.capacity,
     nightlyPrice: listing.nightlyPrice,
     cleaningFee: listing.cleaningFee,
+    currency: listing.currency,
     cancellationPolicy: listing.cancellationPolicy,
     status: listing.status,
     minNights: listing.minNights,

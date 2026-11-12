@@ -8,6 +8,8 @@ export interface ListingFacts {
   hostId: string;
   /** The listing's own nightly price, in cents: what each night costs unless a season prices it. */
   nightlyPrice: number;
+  /** The currency every price of the listing is in, ISO 4217 (ADR 86). */
+  currency: string;
   /** Whether the listing is archived: its prices change no more. */
   archived: boolean;
   /** Whether the account manages the organisation the listing is in, as its owner or one of its managers; false for an account that does not. */

@@ -220,6 +220,11 @@ describe('Booking → Support', () => {
     const traveller = await account('claims-traveller-2@example.com', ['traveller']);
     const admin = await account(ADMIN, ['traveller']);
     const bookingId = await book(traveller.token, await listing(host.token), day(1), day(3));
+    // A claim's amount is in the booking's currency, which Booking states (feature 87).
+    expect(await (await request('GET', `/bookings/${bookingId}`, undefined, traveller.token)).json()).toMatchObject({
+      id: bookingId,
+      currency: 'EUR',
+    });
     await app.stop();
 
     await start(4);

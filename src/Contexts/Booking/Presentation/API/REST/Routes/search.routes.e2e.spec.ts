@@ -196,6 +196,7 @@ describe('GET /listings', () => {
         'city',
         'cleaningFee',
         'country',
+        'currency',
         'defaultLanguage',
         'description',
         'hostId',

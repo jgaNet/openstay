@@ -28,6 +28,7 @@ export const PAYOUTS_SCHEMA = `
     paid_at TEXT,
     version INTEGER NOT NULL
   );
+  ALTER TABLE payouts ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'EUR';
   CREATE TABLE IF NOT EXISTS payout_bookings (
     seq SERIAL PRIMARY KEY,
     payout_id TEXT NOT NULL,
@@ -51,6 +52,7 @@ type PayoutRow = {
   provider_account_id: string;
   owed_on: string;
   amount: number;
+  currency: string;
   status: PayoutStatus;
   attempt: number;
   provider_payout_id: string | null;
@@ -117,14 +119,15 @@ export class PostgresPayouts implements IPayoutRepository {
     try {
       if (payout.version === 0) {
         await this.database.run(
-          `INSERT INTO payouts (id, reference, host_id, provider_account_id, owed_on, amount, status, attempt, provider_payout_id, requested_at, paid_at, version)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+          `INSERT INTO payouts (id, reference, host_id, provider_account_id, owed_on, amount, currency, status, attempt, provider_payout_id, requested_at, paid_at, version)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
           s.id,
           s.reference,
           s.hostId,
           s.providerAccountId,
           s.owedOn,
           s.amount,
+          s.currency,
           s.status,
           s.attempt,
           s.providerPayoutId,
@@ -200,6 +203,7 @@ function toSnapshot(row: PayoutRow, bookings: PayoutSnapshot['bookings']): Payou
     owedOn: row.owed_on,
     bookings,
     amount: row.amount,
+    currency: row.currency,
     status: row.status,
     attempt: row.attempt,
     providerPayoutId: row.provider_payout_id,

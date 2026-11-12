@@ -34,6 +34,7 @@ export class GetTransparencyQueryHandler extends QueryHandler<
     const { key, from, to } = month.data;
     const bookings = await this.bookings.confirmedBetween(from, to);
     const providerFees = await this.fees.feesBetween(from, to);
+    const otherProviderFees = await this.fees.otherFeesBetween(from, to);
     const donations = await this.queries.donationsPaidBetween(from, to);
     const runningCosts = await this.queries.runningCostsOf(key);
 
@@ -41,6 +42,7 @@ export class GetTransparencyQueryHandler extends QueryHandler<
       month: key,
       bookings,
       providerFees,
+      otherProviderFees,
       donations,
       runningCosts,
       costPerBooking: costPerBookingOf(runningCosts, providerFees, bookings),

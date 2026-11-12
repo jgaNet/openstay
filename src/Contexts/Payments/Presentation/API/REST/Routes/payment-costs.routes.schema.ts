@@ -2,7 +2,7 @@
 export const PaymentCostsQuerySchema = {
   type: 'object',
   required: ['month'],
-  properties: { month: { type: 'string' } },
+  properties: { month: { type: 'string' }, currency: { type: 'string' } },
 } as const;
 
 const integer = { type: 'integer' } as const;
@@ -11,9 +11,10 @@ const integer = { type: 'integer' } as const;
 export const PaymentCostsResSchema = {
   200: {
     type: 'object',
-    required: ['month', 'provider', 'direct'],
+    required: ['month', 'currency', 'provider', 'direct'],
     properties: {
       month: { type: 'string' },
+      currency: { type: 'string' },
       provider: {
         type: 'object',
         required: ['payments', 'amount', 'fees', 'boreByHost', 'boreByOpenStay'],

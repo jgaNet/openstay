@@ -73,7 +73,7 @@ describe('The payment costs of a month, read from the ledgers at OpenStay’s cl
       "INSERT INTO provider_fees (fact, amount, at) VALUES ('provider-fee:old', 70, '2026-10-07T00:00:00.000Z')",
     );
 
-    const lines = await queries.providerLinesBetween(FROM, TO);
+    const lines = await queries.providerLinesBetween(FROM, TO, 'EUR');
     expect(lines.sort((a, b) => a.kind.localeCompare(b.kind))).toEqual([
       { kind: 'booking', payments: 2, amount: 27000, fees: 600 },
       { kind: 'donation', payments: 1, amount: 2500, fees: 90 },
@@ -81,7 +81,9 @@ describe('The payment costs of a month, read from the ledgers at OpenStay’s cl
   });
 
   it('has no line for a kind with no payment in the window', async () => {
-    expect(await queries.providerLinesBetween('2001-01-01T00:00:00.000Z', '2001-02-01T00:00:00.000Z')).toEqual([]);
+    expect(await queries.providerLinesBetween('2001-01-01T00:00:00.000Z', '2001-02-01T00:00:00.000Z', 'EUR')).toEqual(
+      [],
+    );
   });
 
   it('counts the bookings declared paid directly in the window, each booking once, at its first declaration', async () => {
@@ -90,8 +92,8 @@ describe('The payment costs of a month, read from the ledgers at OpenStay’s cl
     await direct.record('bk_2', 4000, '2026-10-30T12:00:00.000Z');
     await direct.record('bk_3', 4000, '2026-11-01T00:00:00.000Z');
 
-    expect(await queries.directBetween(FROM, TO)).toEqual({ payments: 2, amount: 23000 });
-    expect(await queries.directBetween('2001-01-01T00:00:00.000Z', '2001-02-01T00:00:00.000Z')).toEqual({
+    expect(await queries.directBetween(FROM, TO, 'EUR')).toEqual({ payments: 2, amount: 23000 });
+    expect(await queries.directBetween('2001-01-01T00:00:00.000Z', '2001-02-01T00:00:00.000Z', 'EUR')).toEqual({
       payments: 0,
       amount: 0,
     });

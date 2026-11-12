@@ -89,7 +89,7 @@ describe('POST /v1/listings/:id/favourite', () => {
       status: 'SUCCESS',
     });
     expect(await favourites(traveller)).toEqual([
-      { id, title: 'A saved flat', city: 'Lisbon', nightlyPrice: 12000, status: 'published' },
+      { id, title: 'A saved flat', city: 'Lisbon', nightlyPrice: 12000, currency: 'EUR', status: 'published' },
     ]);
   });
 

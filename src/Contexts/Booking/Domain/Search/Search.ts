@@ -1,5 +1,6 @@
 import { IResult, Result, ValueObject } from '@Architecture/Domain';
 import { AMENITIES, AmenityName } from '@SharedKernel/Domain/Amenities';
+import { Currency } from '@SharedKernel/Domain/Money';
 
 import {
   AreaEdgesPartial,
@@ -29,9 +30,11 @@ export interface Stay {
 /**
  * What a search narrows the listings by. Each filter only removes listings and never reorders them: a highest
  * nightly price in cents (`null` when none is given), the amenities a listing must have every one of (none when
- * none is named), and whether it must allow pets (`false` filters nothing).
+ * none is named), and whether it must allow pets (`false` filters nothing). A currency keeps only the listings priced in
+ * it (`null` keeps every currency); the highest price is in the search's currency, the euro when none is given (ADR 86).
  */
 export interface SearchFilters {
+  currency: string | null;
   maxPrice: number | null;
   amenities: AmenityName[];
   pets: boolean;
@@ -88,6 +91,7 @@ export class Search extends ValueObject<SearchDetails> {
     checkOut?: unknown;
     guests?: unknown;
     maxPrice?: unknown;
+    currency?: unknown;
     amenities?: unknown;
     pets?: unknown;
     sort?: unknown;
@@ -134,6 +138,7 @@ export class Search extends ValueObject<SearchDetails> {
           a.stay.checkOut.getTime() === b.stay.checkOut.getTime()) &&
       a.sort === b.sort &&
       a.filters.maxPrice === b.filters.maxPrice &&
+      a.filters.currency === b.filters.currency &&
       a.filters.pets === b.filters.pets &&
       a.filters.amenities.length === b.filters.amenities.length &&
       a.filters.amenities.every((name, i) => name === b.filters.amenities[i])
@@ -187,14 +192,26 @@ function sameArea(a: SearchArea, b: SearchArea): boolean {
   return a.south === b.south && a.west === b.west && a.north === b.north && a.east === b.east;
 }
 
-function parseFilters(raw: { maxPrice?: unknown; amenities?: unknown; pets?: unknown }): IResult<SearchFilters> {
+function parseFilters(raw: {
+  maxPrice?: unknown;
+  currency?: unknown;
+  amenities?: unknown;
+  pets?: unknown;
+}): IResult<SearchFilters> {
+  const currency = raw.currency === undefined || raw.currency === null ? null : Currency.create(raw.currency);
+  if (currency?.isFailure()) return Result.fail(currency.error);
   const maxPrice = parseMaxPrice(raw.maxPrice);
   if (maxPrice.isFailure()) return Result.fail(maxPrice.error);
   const amenities = parseAmenities(raw.amenities);
   if (amenities.isFailure()) return Result.fail(amenities.error);
   const pets = parsePets(raw.pets);
   if (pets.isFailure()) return Result.fail(pets.error);
-  return Result.ok({ maxPrice: maxPrice.data, amenities: amenities.data, pets: pets.data });
+  return Result.ok({
+    currency: currency ? (currency.data as Currency).code : null,
+    maxPrice: maxPrice.data,
+    amenities: amenities.data,
+    pets: pets.data,
+  });
 }
 
 /** Not given: no highest price. Given: a whole number of cents, 0 or more, as text from a query or as a number. */

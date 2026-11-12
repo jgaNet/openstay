@@ -4,12 +4,13 @@
  */
 const FavouriteSchema = {
   type: 'object',
-  required: ['id', 'title', 'city', 'nightlyPrice', 'status'],
+  required: ['id', 'title', 'city', 'nightlyPrice', 'currency', 'status'],
   properties: {
     id: { type: 'string' },
     title: { type: 'string' },
     city: { type: 'string' },
     nightlyPrice: { type: 'number' },
+    currency: { type: 'string' },
     status: { type: 'string' },
   },
 } as const;

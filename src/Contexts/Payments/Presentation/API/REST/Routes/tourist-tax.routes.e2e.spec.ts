@@ -233,8 +233,8 @@ describe('A host reads the tourist tax collected per city in a month (ADR 42)', 
       cities => cities.length === 2 && cities[1]?.collected === 2000,
     );
     expect(before).toEqual([
-      { city: 'Braga', collected: 500 },
-      { city: 'Porto', collected: 2000 },
+      { city: 'Braga', currency: 'EUR', collected: 500 },
+      { city: 'Porto', currency: 'EUR', collected: 2000 },
     ]);
 
     expect((await command('POST', `/bookings/${porto2.bookingId}/cancel`, undefined, traveller)).status).toBe(
@@ -260,8 +260,8 @@ describe('A host reads the tourist tax collected per city in a month (ADR 42)', 
       cities => cities.length === 2 && cities[1]?.collected === 1000,
     );
     expect(after).toEqual([
-      { city: 'Braga', collected: 500 },
-      { city: 'Porto', collected: 1000 },
+      { city: 'Braga', currency: 'EUR', collected: 500 },
+      { city: 'Porto', currency: 'EUR', collected: 1000 },
     ]);
 
     // Another month has nothing collected of these stays, and is an empty list.

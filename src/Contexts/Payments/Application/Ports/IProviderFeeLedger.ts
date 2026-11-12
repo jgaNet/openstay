@@ -10,6 +10,8 @@ export type ProviderSuccess = {
   kind: ProviderKind;
   took: number;
   fee: number;
+  /** The currency of `took` and `fee`: the payment's, ISO 4217; the euro when not given (ADR 86). */
+  currency?: string;
   at: string;
 };
 

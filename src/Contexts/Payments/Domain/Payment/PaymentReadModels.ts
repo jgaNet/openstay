@@ -27,6 +27,8 @@ export interface PaymentView {
   bookingId: string;
   status: PaymentStatus;
   amount: number;
+  /** The currency of the amount, the fee and the refunds: the booking's, ISO 4217 (ADR 86). */
+  currency: string;
   fee: number;
   actionUrl?: string;
   /** When the payment is due by, an ISO instant; present once the booking is confirmed (ADR 34). */
@@ -52,6 +54,8 @@ export interface PaymentView {
 export interface RefundView {
   id: string;
   amount: number;
+  /** The currency of the refund: its payment's, ISO 4217 (ADR 86). */
+  currency: string;
   reason: string | null;
   by: string | null;
   status: RefundStatus;
@@ -74,6 +78,8 @@ export interface BookingRefundsView {
 export interface ClaimRefundView {
   claimId: string;
   amount: number;
+  /** The currency of the refund: the booking's payment's (ADR 86). */
+  currency: string;
   status: RefundStatus;
 }
 

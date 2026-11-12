@@ -5,7 +5,7 @@ import { IResult } from '@Architecture/Domain';
 
 import { GetPaymentCostsQueryHandler } from '@Contexts/Payments/Application/Queries/GetPaymentCosts/GetPaymentCostsQueryHandler';
 
-type PaymentCostsRequest = { month: string };
+type PaymentCostsRequest = { month: string; currency?: string };
 
 /** The administrator's payment costs of a month over HTTP, read at once (feature 83). */
 export class FastifyPaymentCostsController {
@@ -20,7 +20,7 @@ export class FastifyPaymentCostsController {
 
     const result = await this.#module
       .getQuery(GetPaymentCostsQueryHandler)
-      .handle({ month: req.query.month }, req.executionContext);
+      .handle({ month: req.query.month, currency: req.query.currency }, req.executionContext);
     return this.#answer(result, reply);
   }
 

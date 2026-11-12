@@ -53,6 +53,7 @@ export const PAYMENTS_SCHEMA = `
   ALTER TABLE payments ADD COLUMN IF NOT EXISTS transfer_at TEXT;
   ALTER TABLE payments ADD COLUMN IF NOT EXISTS transfer_reason TEXT;
   ALTER TABLE payments ADD COLUMN IF NOT EXISTS transfer_decided_at TEXT;
+  ALTER TABLE payments ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'EUR';
 `;
 
 /**
@@ -88,6 +89,7 @@ type PaymentRow = {
   city: string | null;
   tourist_tax: number;
   amount: number;
+  currency: string;
   status: PaymentStatus;
   attempt: number;
   provider_payment_id: string | null;
@@ -187,7 +189,7 @@ export class PostgresPayments implements IPaymentRepository {
     try {
       if (payment.version === 0) {
         await this.database.run(
-          'INSERT INTO payments (id, booking_id, traveller_id, listing_id, host_id, check_in, city, tourist_tax, amount, status, attempt, provider_payment_id, pay_url, action_url, fee, due_by, lapsed, cancelled, cancelled_refund, disputed, dispute_id, dispute_outcome, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
+          'INSERT INTO payments (id, booking_id, traveller_id, listing_id, host_id, check_in, city, tourist_tax, amount, currency, status, attempt, provider_payment_id, pay_url, action_url, fee, due_by, lapsed, cancelled, cancelled_refund, disputed, dispute_id, dispute_outcome, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
           s.id,
           s.bookingId,
           s.travellerId,
@@ -197,6 +199,7 @@ export class PostgresPayments implements IPaymentRepository {
           s.city,
           s.touristTax,
           s.amount,
+          s.currency,
           s.status,
           s.attempt,
           s.providerPaymentId,
@@ -333,6 +336,7 @@ function toSnapshot(row: PaymentRow, refunds: PaymentRefund[]): PaymentSnapshot 
     city: row.city,
     touristTax: row.tourist_tax,
     amount: row.amount,
+    currency: row.currency,
     status: row.status,
     attempt: row.attempt,
     providerPaymentId: row.provider_payment_id,

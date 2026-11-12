@@ -38,6 +38,10 @@ export class GetClaimQueryHandler extends QueryHandler<IClaimQueries, GetClaimQu
     const admin = await this.administrators.isAdministrator(by.data.value);
     if (!admin && !stay?.mayRead) return Result.fail(new NotFoundException('Support', 'Claim not found'));
 
-    return Result.ok({ ...claim, refund: await this.refunds.findByClaim(claim.id) });
+    return Result.ok({
+      ...claim,
+      currency: stay?.currency ?? 'EUR',
+      refund: await this.refunds.findByClaim(claim.id),
+    });
   }
 }

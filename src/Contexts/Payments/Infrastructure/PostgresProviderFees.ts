@@ -19,6 +19,7 @@ export const PROVIDER_FEES_SCHEMA = `
   CREATE INDEX IF NOT EXISTS provider_fees_by_at ON provider_fees (at);
   ALTER TABLE provider_fees ADD COLUMN IF NOT EXISTS kind TEXT;
   ALTER TABLE provider_fees ADD COLUMN IF NOT EXISTS took INTEGER;
+  ALTER TABLE provider_fees ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'EUR';
 `;
 
 export class PostgresProviderFees implements IProviderFeeLedger, IProviderFeeQueries {
@@ -26,23 +27,36 @@ export class PostgresProviderFees implements IProviderFeeLedger, IProviderFeeQue
     database.declare('payments', PROVIDER_FEES_SCHEMA);
   }
 
-  async record({ fact, kind, took, fee, at }: ProviderSuccess): Promise<void> {
+  async record({ fact, kind, took, fee, currency = 'EUR', at }: ProviderSuccess): Promise<void> {
     await this.database.run(
-      'INSERT INTO provider_fees (fact, amount, at, kind, took) VALUES (?, ?, ?, ?, ?) ON CONFLICT (fact) DO NOTHING',
+      'INSERT INTO provider_fees (fact, amount, at, kind, took, currency) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (fact) DO NOTHING',
       fact,
       fee,
       at,
       kind,
       took,
+      currency,
     );
   }
 
   async totalBetween(from: string, to: string): Promise<number> {
     const row = await this.database.get<{ total: string | number }>(
-      'SELECT COALESCE(SUM(amount), 0) AS total FROM provider_fees WHERE at >= ? AND at < ?',
+      "SELECT COALESCE(SUM(amount), 0) AS total FROM provider_fees WHERE at >= ? AND at < ? AND currency = 'EUR'",
       from,
       to,
     );
     return row ? Number(row.total) : 0;
+  }
+
+  async otherTotalsBetween(from: string, to: string): Promise<{ currency: string; amount: number }[]> {
+    const rows = await this.database.all<{ currency: string; amount: string | number }>(
+      `SELECT currency, SUM(amount) AS amount FROM provider_fees
+        WHERE at >= ? AND at < ? AND currency <> 'EUR'
+        GROUP BY currency HAVING SUM(amount) <> 0
+        ORDER BY currency COLLATE "C" ASC`,
+      from,
+      to,
+    );
+    return rows.map(row => ({ currency: row.currency, amount: Number(row.amount) }));
   }
 }

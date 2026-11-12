@@ -14,7 +14,7 @@ const WEBHOOK_SECRET = 'whsec_test_donations';
 
 let provider: Server;
 let providerUrl: string;
-let providerCalls: { idempotencyKey?: string; amount: number; reference: string }[];
+let providerCalls: { idempotencyKey?: string; amount: number; currency?: string; reference: string }[];
 let paymentsByKey: Map<string, Record<string, unknown>>;
 
 beforeAll(async () => {
@@ -28,9 +28,13 @@ beforeAll(async () => {
         response.writeHead(401, { 'content-type': 'application/json' }).end('{"error":"key"}');
         return;
       }
-      const { amount, reference } = JSON.parse(raw) as { amount: number; reference: string };
+      const { amount, currency, reference } = JSON.parse(raw) as {
+        amount: number;
+        currency: string;
+        reference: string;
+      };
       const idempotencyKey = request.headers['idempotency-key'] as string | undefined;
-      providerCalls.push({ idempotencyKey, amount, reference });
+      providerCalls.push({ idempotencyKey, amount, currency, reference });
       const key = idempotencyKey ?? reference;
       if (!paymentsByKey.has(key)) {
         const id = `pay_don_${paymentsByKey.size + 1}`;
@@ -136,7 +140,12 @@ describe('Sustainability → Payments', () => {
     );
     const asked = providerCalls.filter(call => call.reference === `donation:${donationId}`);
     expect(asked).toEqual([
-      { idempotencyKey: `donation-payment:${donationId}`, amount: 1500, reference: `donation:${donationId}` },
+      {
+        idempotencyKey: `donation-payment:${donationId}`,
+        amount: 1500,
+        currency: 'EUR',
+        reference: `donation:${donationId}`,
+      },
     ]);
 
     const shown = await until(

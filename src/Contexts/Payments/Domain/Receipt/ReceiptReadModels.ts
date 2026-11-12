@@ -7,5 +7,7 @@ export interface ReceiptView {
   kind: ReceiptKind;
   bookingId: string;
   amount: number;
+  /** The currency of the amount: the booking's payment's, ISO 4217 (ADR 86). */
+  currency: string;
   at: string;
 }

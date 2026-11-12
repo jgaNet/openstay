@@ -462,3 +462,13 @@ export class NoTextInLanguage extends Exception {
     });
   }
 }
+
+export class ListingCurrencyIsCommitted extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'ListingCurrencyIsCommitted',
+      message: 'The listing has a booking or a quote still valid: its currency changes no more',
+    });
+  }
+}

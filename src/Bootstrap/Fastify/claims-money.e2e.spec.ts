@@ -331,7 +331,7 @@ describe('Payments → Support', () => {
       () => readClaim(claimId, traveller.token),
       claim => claim.refund !== null,
     );
-    expect(pending.refund).toEqual({ amount: 3000, status: 'pending' });
+    expect(pending.refund).toEqual({ amount: 3000, currency: 'EUR', status: 'pending' });
     expect(pending.decision).toMatchObject({ outcome: 'traveller', amount: 3000 });
 
     // The provider says it succeeded: the refund is listed with the booking's refunds, and the claim says so.
@@ -355,9 +355,21 @@ describe('Payments → Support', () => {
       refunds => refunds.length === 1 && refunds[0]?.status === 'refunded',
     );
     expect(listed).toEqual([
-      { id: expect.any(String), amount: 3000, reason: NOTE, by: admin.id, status: 'refunded', at: expect.any(String) },
+      {
+        id: expect.any(String),
+        amount: 3000,
+        currency: 'EUR',
+        reason: NOTE,
+        by: admin.id,
+        status: 'refunded',
+        at: expect.any(String),
+      },
     ]);
-    expect((await readClaim(claimId, traveller.token)).refund).toEqual({ amount: 3000, status: 'refunded' });
+    expect((await readClaim(claimId, traveller.token)).refund).toEqual({
+      amount: 3000,
+      currency: 'EUR',
+      status: 'refunded',
+    });
 
     // Decided once: a second decision is refused, and nothing is asked of the provider again.
     expect(

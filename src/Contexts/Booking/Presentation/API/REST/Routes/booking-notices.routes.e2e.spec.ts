@@ -108,6 +108,7 @@ describe('Booking → Notifications', () => {
           nightlyPrice: 10000,
           cleaningFee: 2000,
           cancellationPolicy: 'flexible',
+          currency: 'EUR',
         },
         host.token,
       )

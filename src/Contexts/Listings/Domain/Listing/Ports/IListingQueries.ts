@@ -7,6 +7,9 @@ import { ListingTranslationView, ListingView } from '@Contexts/Listings/Domain/L
  * (`null` for none, in cents), the amenities a listing must have every one of, and whether it must allow pets.
  */
 export interface ListingFilters {
+  /** Only the listings priced in this currency; `null` for every currency (ADR 86). */
+  currency: string | null;
+  /** The highest nightly price, in the search's currency (the euro when none is asked): only listings in it are kept. */
   maxNightlyPrice: number | null;
   amenities: AmenityName[];
   petsAllowed: boolean;
@@ -47,7 +50,7 @@ export interface IListingQueries {
   findByHostOrOrganisations(hostId: string, organisationIds: string[]): Promise<ListingView[]>;
   /**
    * The published listings of the place (a city, whatever its case, and an area, its edges inclusive; a listing with
-   * no location is never in an area) that take that many guests and pass the filters, in the stated order: the lowest
+   * no location is never in an area) that take that many guests and pass the filters, in the stated order: by currency, in the order of its code (ADR 86), then the lowest
    * nightly price first, then the listing first published, then by id. The same for everyone. The filters and the
    * place remove listings and never reorder them.
    */
