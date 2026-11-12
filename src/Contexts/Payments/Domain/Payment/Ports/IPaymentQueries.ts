@@ -1,4 +1,9 @@
-import { BookingRefundsView, ClaimRefundView, PaymentView } from '@Contexts/Payments/Domain/Payment/PaymentReadModels';
+import {
+  BookingRefundsView,
+  ClaimRefundView,
+  PaymentView,
+  TransferProofFileView,
+} from '@Contexts/Payments/Domain/Payment/PaymentReadModels';
 
 /** The payments as read models, for the bookings that show them and the travellers who pay. Never an aggregate. */
 export interface IPaymentQueries {
@@ -8,4 +13,6 @@ export interface IPaymentQueries {
   findRefundsByBooking(bookingId: string): Promise<BookingRefundsView | null>;
   /** The refund a claim decided for the traveller owes or has been paid; null while the claim has none (request 72). */
   findClaimRefund(claimId: string): Promise<ClaimRefundView | null>;
+  /** The proof of transfer of the booking, its bytes and who may download it; null while it has none (feature 73). */
+  findTransferProofFile(bookingId: string): Promise<TransferProofFileView | null>;
 }

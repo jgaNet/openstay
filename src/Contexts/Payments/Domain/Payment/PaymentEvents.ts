@@ -104,3 +104,28 @@ export class DisputeClosedEvent extends DomainEvent<{
   outcome: DisputeOutcome;
   amount: number;
 }> {}
+
+/** The traveller sent a proof of a direct transfer while the payment was due: the host side checks it (feature 73). */
+export class TransferProofSentEvent extends DomainEvent<{
+  paymentId: string;
+  bookingId: string;
+  proofId: string;
+  sentAt: string;
+}> {}
+
+/** The host side confirmed the transfer: the payment is declared, never verified, as a host declares it (feature 73, ADR 40). */
+export class TransferConfirmedEvent extends DomainEvent<{
+  paymentId: string;
+  bookingId: string;
+  proofId: string;
+  confirmedAt: string;
+}> {}
+
+/** The host side contested the transfer: the payment is due again, under its original dueBy (feature 73). */
+export class TransferContestedEvent extends DomainEvent<{
+  paymentId: string;
+  bookingId: string;
+  proofId: string;
+  reason: string;
+  contestedAt: string;
+}> {}

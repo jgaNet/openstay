@@ -6,6 +6,10 @@ import { GetBookingRefundsQueryHandler } from '@Contexts/Payments/Application/Qu
 import { DeclarePaidDirectlyCommandEvent } from '@Contexts/Payments/Application/Commands/DeclarePaidDirectly/DeclarePaidDirectlyCommandEvent';
 import { PayBookingCommandEvent } from '@Contexts/Payments/Application/Commands/PayBooking/PayBookingCommandEvent';
 import { RefundBookingCommandEvent } from '@Contexts/Payments/Application/Commands/RefundBooking/RefundBookingCommandEvent';
+import { SendTransferProofCommandEvent } from '@Contexts/Payments/Application/Commands/SendTransferProof/SendTransferProofCommandEvent';
+import { ConfirmTransferCommandEvent } from '@Contexts/Payments/Application/Commands/ConfirmTransfer/ConfirmTransferCommandEvent';
+import { ContestTransferCommandEvent } from '@Contexts/Payments/Application/Commands/ContestTransfer/ContestTransferCommandEvent';
+import { GetTransferProofQueryHandler } from '@Contexts/Payments/Application/Queries/GetTransferProof/GetTransferProofQueryHandler';
 
 /** The traveller's payment and the host's refunds over HTTP: asked for at once and followed at their operation (ADR 32, ADR 36). */
 export class FastifyPaymentController {
@@ -64,5 +68,47 @@ export class FastifyPaymentController {
       return reply.code(status).send({ message: result.error.message });
     }
     return result.data;
+  }
+
+  /**
+   * The file is the body, and its name the query: the domain checks who sends it, the name, the size and the type read from the bytes
+   * when the operation runs. It is answered when it has run, `{ id, type, size }`, or with the refusal, named by its rule (feature 73).
+   */
+  async sendTransferProof(
+    req: FastifyRequest<{ Params: { id: string }; Querystring: { name: string }; Body: Buffer | undefined }>,
+    reply: FastifyReply,
+  ) {
+    return reply.awaitCommand(
+      SendTransferProofCommandEvent.set({
+        bookingId: req.params.id,
+        name: req.query.name,
+        bytes: new Uint8Array(req.body ?? []),
+      }),
+      { status: 201 },
+    );
+  }
+
+  /** The proof's bytes as sent, with its type; to anyone who may not download it, and while there is none, a 404 (feature 73). */
+  async transferProof(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const result = await this.#module
+      .getQuery(GetTransferProofQueryHandler)
+      .handle({ bookingId: req.params.id }, req.executionContext);
+    if (result.isFailure()) return reply.code(404).send({ message: result.error.message });
+    return reply.type(result.data.type).send(Buffer.from(result.data.bytes));
+  }
+
+  /** Accepted at once. Whether the caller may confirm the transfer, and whether one waits, are decided when it runs (feature 73). */
+  async confirmTransfer(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(ConfirmTransferCommandEvent.set({ bookingId: req.params.id }));
+  }
+
+  /** Accepted at once. Whether the caller may contest the transfer, the reason, and whether one waits are decided when it runs. */
+  async contestTransfer(
+    req: FastifyRequest<{ Params: { id: string }; Body: { reason: string } }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(ContestTransferCommandEvent.set({ bookingId: req.params.id, reason: req.body.reason }));
   }
 }

@@ -8,6 +8,16 @@ import { GetPaymentInstructionsQueryHandler } from '@Contexts/Payments/Applicati
 import { PostgresBankDetails } from '@Contexts/Payments/Infrastructure/PostgresBankDetails';
 import { PostgresBankDetailsQueries } from '@Contexts/Payments/Infrastructure/PostgresBankDetailsQueries';
 import { Clock } from '@SharedKernel/Application/Clock';
+import { SendTransferProofCommandEvent } from '@Contexts/Payments/Application/Commands/SendTransferProof/SendTransferProofCommandEvent';
+import { SendTransferProofCommandHandler } from '@Contexts/Payments/Application/Commands/SendTransferProof/SendTransferProofCommandHandler';
+import { ConfirmTransferCommandEvent } from '@Contexts/Payments/Application/Commands/ConfirmTransfer/ConfirmTransferCommandEvent';
+import { ConfirmTransferCommandHandler } from '@Contexts/Payments/Application/Commands/ConfirmTransfer/ConfirmTransferCommandHandler';
+import { ContestTransferCommandEvent } from '@Contexts/Payments/Application/Commands/ContestTransfer/ContestTransferCommandEvent';
+import { ContestTransferCommandHandler } from '@Contexts/Payments/Application/Commands/ContestTransfer/ContestTransferCommandHandler';
+import { GetTransferProofQueryHandler } from '@Contexts/Payments/Application/Queries/GetTransferProof/GetTransferProofQueryHandler';
+import { TransferProofSentHandler } from '@Contexts/Payments/Application/Events/TransferProofSentHandler';
+import { TransferContestedHandler } from '@Contexts/Payments/Application/Events/TransferContestedHandler';
+import { PostgresTransferProofFiles } from '@Contexts/Payments/Infrastructure/PostgresTransferProofFiles';
 import { ApplyProviderEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderEvent/ApplyProviderEventEventCommandEvent';
 import { ApplyProviderEventEventCommandHandler } from '@Contexts/Payments/Application/Commands/ApplyProviderEvent/ApplyProviderEventEventCommandHandler';
 import { ApplyPayoutEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyPayoutEvent/ApplyPayoutEventEventCommandEvent';
@@ -56,7 +66,12 @@ import { IListingActors } from '@Contexts/Payments/Application/Ports/IListingAct
 import { IPaymentProvider } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
 import { IStatementLedger } from '@Contexts/Payments/Application/Ports/IStatementLedger';
 import { IWebhookSignatures } from '@Contexts/Payments/Application/Ports/IWebhookSignatures';
-import { PaymentDeclaredEvent, PaymentSucceededEvent } from '@Contexts/Payments/Domain/Payment/PaymentEvents';
+import {
+  PaymentDeclaredEvent,
+  PaymentSucceededEvent,
+  TransferContestedEvent,
+  TransferProofSentEvent,
+} from '@Contexts/Payments/Domain/Payment/PaymentEvents';
 import { HmacWebhookSignatures } from '@Contexts/Payments/Infrastructure/HmacWebhookSignatures';
 import { PostgresProviderEvents } from '@Contexts/Payments/Infrastructure/PostgresProviderEvents';
 import { PostgresPayoutAccountQueries } from '@Contexts/Payments/Infrastructure/PostgresPayoutAccountQueries';
@@ -90,6 +105,8 @@ import {
  * whether the caller is an administrator, who alone reconciles the provider's transactions with the ledger (ADR 41). It returns the module,
  * and the webhook check the routes of the webhook use. A host sets the bank details they are paid on directly, and the traveller of a booking
  * whose payment is due reads them with the booking's reference; `clock` is OpenStay's time, which says whether the IBAN changed recently (ADR 72).
+ * The traveller of a due booking sends a proof of a direct transfer, which the host side confirms (the payment is then declared) or
+ * contests; `transferConfirmDays` (`TRANSFER_CONFIRM_DAYS`) is how long, on `clock`, before an unanswered proof reads unconfirmed (feature 73).
  */
 export function paymentsWiring(
   database: PostgresDatabase,
@@ -99,6 +116,7 @@ export function paymentsWiring(
   provider: IPaymentProvider,
   webhookSecret: string | undefined,
   clock: Clock,
+  transferConfirmDays: number,
 ): { module: Module; webhookSignatures: IWebhookSignatures } {
   const accounts = new PostgresPayoutAccounts(database);
   const accountQueries = new PostgresPayoutAccountQueries(database);
@@ -110,6 +128,9 @@ export function paymentsWiring(
   const taxLedger: ITouristTaxLedger = new PostgresTouristTaxLedger(database);
   const receipts = new PostgresReceipts(database);
   const receiptNumbers = new PostgresReceiptNumbers(database);
+
+  const proofFiles = new PostgresTransferProofFiles(database);
+  const paymentQueries = new PostgresPaymentQueries(database, clock, transferConfirmDays);
 
   const bankDetails = new PostgresBankDetails(database);
   const bankDetailsQueries = new PostgresBankDetailsQueries(database);
@@ -159,6 +180,18 @@ export function paymentsWiring(
         handlers: [new DeclarePaidDirectlyCommandHandler(payments, listingActors)],
       },
       {
+        event: SendTransferProofCommandEvent,
+        handlers: [new SendTransferProofCommandHandler(payments, proofFiles, clock)],
+      },
+      {
+        event: ConfirmTransferCommandEvent,
+        handlers: [new ConfirmTransferCommandHandler(payments, listingActors, clock)],
+      },
+      {
+        event: ContestTransferCommandEvent,
+        handlers: [new ContestTransferCommandHandler(payments, listingActors, clock)],
+      },
+      {
         event: RequestOwedRefundsCommandEvent,
         handlers: [new RequestOwedRefundsCommandHandler(payments, provider)],
       },
@@ -179,6 +212,14 @@ export function paymentsWiring(
       {
         event: PaymentDeclaredEvent,
         handlers: [new PaymentDeclaredHandler()],
+      },
+      {
+        event: TransferProofSentEvent,
+        handlers: [new TransferProofSentHandler()],
+      },
+      {
+        event: TransferContestedEvent,
+        handlers: [new TransferContestedHandler()],
       },
     ],
     integrationEvents: [
@@ -216,7 +257,8 @@ export function paymentsWiring(
       new GetMyStatementQueryHandler(new PostgresStatementQueries(database), hosts),
       new GetMyEarningsQueryHandler(new PostgresEarningsQueries(database), hosts),
       new GetTouristTaxCollectedQueryHandler(new PostgresTouristTaxQueries(database), hosts),
-      new GetBookingRefundsQueryHandler(new PostgresPaymentQueries(database), listingActors),
+      new GetBookingRefundsQueryHandler(paymentQueries, listingActors),
+      new GetTransferProofQueryHandler(paymentQueries, listingActors),
       new ReconcileQueryHandler(new PostgresLedgerMovements(database), administrators, provider),
       new GetMyReceiptsQueryHandler(new PostgresReceiptQueries(database)),
     ],
