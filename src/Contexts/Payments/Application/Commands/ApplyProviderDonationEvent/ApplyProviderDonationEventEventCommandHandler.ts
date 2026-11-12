@@ -1,7 +1,7 @@
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
 
-import { ApplyProviderDonationEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderDonationEvent/ApplyProviderDonationEventCommandEvent';
+import { ApplyProviderDonationEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderDonationEvent/ApplyProviderDonationEventEventCommandEvent';
 import { IDonationLedger } from '@Contexts/Payments/Application/Ports/IDonationLedger';
 import { donationEntries } from '@Contexts/Payments/Application/Statement/DonationEntries';
 import { providerMoment } from '@Contexts/Payments/Application/Statement/StatementEntries';
@@ -13,7 +13,7 @@ import { IDonationPaymentRepository } from '@Contexts/Payments/Domain/DonationPa
  * the donations' ledger in the same transaction, at the moment the provider gave, so reconciliation counts it. A repeated webhook changes
  * nothing, since `paid` and `failed` are final in the aggregate: twice counts once.
  */
-export class ApplyProviderDonationEventCommandHandler extends CommandHandler<ApplyProviderDonationEventCommandEvent> {
+export class ApplyProviderDonationEventEventCommandHandler extends CommandHandler<ApplyProviderDonationEventEventCommandEvent> {
   /** The provider's webhook reaches it, and nobody signs in there; the signature is checked first (docs/adr/0053). */
   static readonly anonymous = true;
 
@@ -25,7 +25,7 @@ export class ApplyProviderDonationEventCommandHandler extends CommandHandler<App
   }
 
   async execute(
-    { payload }: ApplyProviderDonationEventCommandEvent,
+    { payload }: ApplyProviderDonationEventEventCommandEvent,
     context: ExecutionContext,
   ): Promise<IResult<unknown>> {
     if (payload.type !== 'payment.succeeded' && payload.type !== 'payment.failed') return Result.ok();
@@ -38,9 +38,9 @@ export class ApplyProviderDonationEventCommandHandler extends CommandHandler<App
 
     const before = donation.status;
     if (payload.type === 'payment.failed') {
-      donation.receiveFailed(typeof reason === 'string' ? reason : 'unknown');
+      donation.providerFailed(typeof reason === 'string' ? reason : 'unknown');
     } else {
-      const succeeded = donation.receiveSucceeded({
+      const succeeded = donation.providerSucceeded({
         amount: typeof amount === 'number' ? amount : Number.NaN,
         fee: typeof fee === 'number' ? fee : Number.NaN,
       });

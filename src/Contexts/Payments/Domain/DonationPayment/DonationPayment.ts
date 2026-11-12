@@ -83,7 +83,7 @@ export class DonationPayment extends AggregateRoot {
   }
 
   /** Takes the provider's answer to the request. Asking again, once it is under way, changes nothing. */
-  start(providerPayment: { id: string; payUrl: string }): IResult<undefined> {
+  beginAtProvider(providerPayment: { id: string; payUrl: string }): IResult<undefined> {
     if (
       typeof providerPayment.id !== 'string' ||
       providerPayment.id === '' ||
@@ -108,7 +108,7 @@ export class DonationPayment extends AggregateRoot {
   }
 
   /** The provider says the payment succeeded, for the amount asked and with its fee. A repeated success changes nothing. */
-  receiveSucceeded({ amount, fee }: { amount: number; fee: number }): IResult<undefined> {
+  providerSucceeded({ amount, fee }: { amount: number; fee: number }): IResult<undefined> {
     if (amount !== this.#amount || !Number.isInteger(fee) || fee < 0)
       return Result.fail(new InvalidProviderDonationPayment());
     if (this.#status === 'paid') return Result.ok();
@@ -127,7 +127,7 @@ export class DonationPayment extends AggregateRoot {
   }
 
   /** The provider says the payment failed. A donation already paid stays paid; one already failed changes nothing. */
-  receiveFailed(reason: string): void {
+  providerFailed(reason: string): void {
     if (this.#status === 'paid' || this.#status === 'failed') return;
 
     this.#status = 'failed';

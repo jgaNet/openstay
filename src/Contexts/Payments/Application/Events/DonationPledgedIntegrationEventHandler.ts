@@ -39,7 +39,7 @@ export class DonationPledgedIntegrationEventHandler extends EventHandler<Donatio
     });
     if (asked.isFailure()) return asked;
 
-    const started = donation.start({ id: asked.data.id, payUrl: asked.data.payUrl });
+    const started = donation.beginAtProvider({ id: asked.data.id, payUrl: asked.data.payUrl });
     if (started.isFailure()) return started;
 
     const saved = await this.donations.save(donation);

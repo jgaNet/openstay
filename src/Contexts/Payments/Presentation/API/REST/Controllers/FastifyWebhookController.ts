@@ -2,7 +2,7 @@ import { FastifyReply, FastifyRequest } from 'fastify';
 
 import { ApplyPayoutEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyPayoutEvent/ApplyPayoutEventEventCommandEvent';
 import { ApplyPaymentEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyPaymentEvent/ApplyPaymentEventEventCommandEvent';
-import { ApplyProviderDonationEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderDonationEvent/ApplyProviderDonationEventCommandEvent';
+import { ApplyProviderDonationEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderDonationEvent/ApplyProviderDonationEventEventCommandEvent';
 import {
   ApplyProviderEventEventCommandEvent,
   ProviderEvent,
@@ -51,7 +51,7 @@ export class FastifyWebhookController {
 
       // A donation's payment is found by the provider's payment id, and a booking's is not: each webhook is applied to both (feature 80).
       const donation = req.executionContext.eventBus.publish(
-        ApplyProviderDonationEventCommandEvent.set(event),
+        ApplyProviderDonationEventEventCommandEvent.set(event),
         req.executionContext,
       );
       if ((await donation.settled) === false) {

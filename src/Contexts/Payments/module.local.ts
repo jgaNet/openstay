@@ -85,8 +85,8 @@ import { PostgresPayments } from '@Contexts/Payments/Infrastructure/PostgresPaym
 import { GetMyReceiptsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyReceipts/GetMyReceiptsQueryHandler';
 import { PostgresReceipts } from '@Contexts/Payments/Infrastructure/PostgresReceipts';
 import { PostgresReceiptNumbers } from '@Contexts/Payments/Infrastructure/PostgresReceiptNumbers';
-import { ApplyProviderDonationEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderDonationEvent/ApplyProviderDonationEventCommandEvent';
-import { ApplyProviderDonationEventCommandHandler } from '@Contexts/Payments/Application/Commands/ApplyProviderDonationEvent/ApplyProviderDonationEventCommandHandler';
+import { ApplyProviderDonationEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderDonationEvent/ApplyProviderDonationEventEventCommandEvent';
+import { ApplyProviderDonationEventEventCommandHandler } from '@Contexts/Payments/Application/Commands/ApplyProviderDonationEvent/ApplyProviderDonationEventEventCommandHandler';
 import { DonationPaymentSucceededHandler } from '@Contexts/Payments/Application/Events/DonationPaymentSucceededHandler';
 import { DonationPaymentFailedHandler } from '@Contexts/Payments/Application/Events/DonationPaymentFailedHandler';
 import { DonationPledgedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/DonationPledgedIntegrationEventHandler';
@@ -186,8 +186,8 @@ export function paymentsWiring(
         ],
       },
       {
-        event: ApplyProviderDonationEventCommandEvent,
-        handlers: [new ApplyProviderDonationEventCommandHandler(donations, donationLedger)],
+        event: ApplyProviderDonationEventEventCommandEvent,
+        handlers: [new ApplyProviderDonationEventEventCommandHandler(donations, donationLedger)],
       },
       {
         event: PayBookingCommandEvent,
