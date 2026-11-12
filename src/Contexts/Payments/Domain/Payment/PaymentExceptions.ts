@@ -136,3 +136,82 @@ export class InvalidProviderDispute extends Exception {
     });
   }
 }
+
+/** A proof of transfer is named with a text of 1 to 255 characters (feature 73). */
+export class InvalidTransferProofName extends Exception {
+  constructor(length: number | null) {
+    super({
+      service: 'Payments',
+      type: 'InvalidTransferProofName',
+      message: 'A proof of transfer is named with a text of 1 to 255 characters',
+      context: { length },
+    });
+  }
+}
+
+/** A proof of transfer is a file of 1 byte to 5 MB (5,242,880 bytes) (feature 73). */
+export class InvalidTransferProofSize extends Exception {
+  constructor(size: number) {
+    super({
+      service: 'Payments',
+      type: 'InvalidTransferProofSize',
+      message: 'A proof of transfer is a file of 1 byte to 5 MB (5,242,880 bytes)',
+      context: { size },
+    });
+  }
+}
+
+/** A proof of transfer is a PDF, a JPEG or a PNG, as its first bytes say, whatever its name (feature 73). */
+export class UnsupportedTransferProofType extends Exception {
+  constructor() {
+    super({
+      service: 'Payments',
+      type: 'UnsupportedTransferProofType',
+      message: 'A proof of transfer is a PDF, a JPEG or a PNG',
+    });
+  }
+}
+
+/** A booking takes one proof of transfer: a second one is refused (feature 73). */
+export class TransferProofAlreadySent extends Exception {
+  constructor() {
+    super({
+      service: 'Payments',
+      type: 'TransferProofAlreadySent',
+      message: 'A proof of transfer was already sent for this booking',
+    });
+  }
+}
+
+/** Only a transfer whose proof waits for the host side (proof-sent or unconfirmed) is confirmed or contested (feature 73). */
+export class TransferNotAwaitingHost extends Exception {
+  constructor() {
+    super({
+      service: 'Payments',
+      type: 'TransferNotAwaitingHost',
+      message: 'No proof of transfer waits for the host side on this booking',
+    });
+  }
+}
+
+/** A transfer is contested with a reason of 1 to 500 characters (feature 73). */
+export class InvalidContestReason extends Exception {
+  constructor() {
+    super({
+      service: 'Payments',
+      type: 'InvalidContestReason',
+      message: 'A transfer is contested with a reason of 1 to 500 characters',
+    });
+  }
+}
+
+/** While the host side checks a proof of transfer, the booking is not paid through the provider (feature 73). */
+export class PaymentTransferAwaitingHost extends Exception {
+  constructor() {
+    super({
+      service: 'Payments',
+      type: 'PaymentTransferAwaitingHost',
+      message: 'A proof of transfer waits for the host side: the booking is not paid through the provider meanwhile',
+    });
+  }
+}

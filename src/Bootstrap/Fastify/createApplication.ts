@@ -143,6 +143,7 @@ export async function createApplication({
   paymentWebhookSecret = process.env.PAYMENT_WEBHOOK_SECRET || undefined,
   adminEmails = process.env.ADMIN_EMAILS || '',
   clockOffsetDays = Number(process.env.CLOCK_OFFSET_DAYS || 0),
+  transferConfirmDays = Number(process.env.TRANSFER_CONFIRM_DAYS || 7),
 }: {
   logger?: Logger;
   apiPrefix?: string;
@@ -161,6 +162,7 @@ export async function createApplication({
   paymentWebhookSecret?: string;
   adminEmails?: string;
   clockOffsetDays?: number;
+  transferConfirmDays?: number;
 } = {}): Promise<FastifyApplication> {
   // The state is kept in the PostgreSQL database `databaseUrl` names; without one, the application gets a database of its own
   // on the test server (the tests give none). Every adapter is constructed before the database is migrated (ADR 44).
@@ -186,6 +188,10 @@ export async function createApplication({
   // OpenStay's date is the machine's time plus CLOCK_OFFSET_DAYS days, a whole number, 0 when not set (ADR 59).
   if (!Number.isInteger(clockOffsetDays)) throw new Error('CLOCK_OFFSET_DAYS is a whole number of days');
   const clock = openStayClock(clockOffsetDays);
+  // A proof of transfer nobody answered reads unconfirmed TRANSFER_CONFIRM_DAYS days after it was sent, 7 when not set (feature 73).
+  if (!Number.isInteger(transferConfirmDays) || transferConfirmDays < 0) {
+    throw new Error('TRANSFER_CONFIRM_DAYS is a whole number of days, 0 or more');
+  }
   // Listings shows the discounts and the extra guest fee of a listing from Pricing's read model, which is stateless over the one database (ADR 45).
   const collaborators = new AccountsCollaborators(accounts.organisationQueries);
   // Listings and Booking show each listing's rating from Reviews' published reviews, read from its read model (ADR 61).
@@ -219,7 +225,7 @@ export async function createApplication({
     new BookingAccountsHosts(accounts.accountQueries),
     new BookingAccountsCollaborators(accounts.organisationQueries),
     // Booking shows a booking's payment from Payments' read model, which is stateless over the one database (ADR 32).
-    new PaymentsOfBookings(new PostgresPaymentQueries(database)),
+    new PaymentsOfBookings(new PostgresPaymentQueries(database, clock, transferConfirmDays)),
     // Booking asks Pricing for the price lines of a stay, from Pricing's read model (ADR 45), and takes the uses of a promotion code
     // through Pricing's port, in a transaction of its own (ADR 47).
     new PricingStayPrices(new PostgresListingPriceQueries(database), new PostgresPromotionCodeUses(database)),
@@ -243,6 +249,7 @@ export async function createApplication({
     paymentProviderUrl ? new HttpPaymentProvider(paymentProviderUrl, paymentProviderKey) : new NoPaymentProvider(),
     paymentWebhookSecret,
     clock,
+    transferConfirmDays,
   );
   // Moderation keeps the reports for the administrators, whom Accounts decides from ADMIN_EMAILS (ADR 58).
   const moderation = moderationWiring(
@@ -262,7 +269,7 @@ export async function createApplication({
         new PostgresBookingQueries(database),
         new ListingsTerms(listings.listingQueries),
         new BookingAccountsCollaborators(accounts.organisationQueries),
-        new PaymentsOfBookings(new PostgresPaymentQueries(database)),
+        new PaymentsOfBookings(new PostgresPaymentQueries(database, clock, transferConfirmDays)),
       ),
     ),
     new ReviewsListingHosts(listings.listingQueries, accounts.organisationQueries),
@@ -279,12 +286,12 @@ export async function createApplication({
         new PostgresBookingQueries(database),
         new ListingsTerms(listings.listingQueries),
         new BookingAccountsCollaborators(accounts.organisationQueries),
-        new PaymentsOfBookings(new PostgresPaymentQueries(database)),
+        new PaymentsOfBookings(new PostgresPaymentQueries(database, clock, transferConfirmDays)),
       ),
     ),
     new SupportAccountsAdministrators(accounts.accountQueries),
     // A claim shows the refund its decision made, as Payments' read model says it (request 72, ADR 75).
-    new PaymentsClaimRefunds(new PostgresPaymentQueries(database)),
+    new PaymentsClaimRefunds(new PostgresPaymentQueries(database, clock, transferConfirmDays)),
     clock,
   );
   // A conversation's notices are at most one per `messageNoticeWindowSeconds` (feature 55, ADR 57): a whole number of seconds, 1 or more.

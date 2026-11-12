@@ -13,6 +13,9 @@ import {
   RefundOwedEvent,
   RefundRequestedEvent,
   RefundSucceededEvent,
+  TransferConfirmedEvent,
+  TransferContestedEvent,
+  TransferProofSentEvent,
 } from './PaymentEvents';
 import {
   InvalidPaymentAmount,
@@ -27,8 +30,35 @@ import {
   PaymentNotDue,
   PaymentNotPaid,
   RefundExceedsPaid,
+  TransferNotAwaitingHost,
+  TransferProofAlreadySent,
+  InvalidContestReason,
+  PaymentTransferAwaitingHost,
 } from './PaymentExceptions';
-import { DisputeOutcome, PaymentStatus, RefundStatus } from './PaymentReadModels';
+import { DisputeOutcome, PaymentStatus, RefundStatus, TransferProofType } from './PaymentReadModels';
+import { TransferProofFile } from './TransferProofFile';
+
+/** The longest reason the host side gives for contesting a transfer, in characters (feature 73). */
+export const MAX_CONTEST_REASON = 500;
+
+/**
+ * The proof of a direct transfer the traveller sent, as the payment keeps it (feature 73): what the file is (its bytes are kept apart,
+ * under `proofId`), when it was sent, and what the host side decided. `status` is stored as `proof-sent` until the host side acts:
+ * `unconfirmed` is read from `at` and the clock, never stored. The proof is the traveller's word: nothing here verifies a payment.
+ */
+export interface PaymentTransfer {
+  proofId: string;
+  name: string;
+  type: TransferProofType;
+  size: number;
+  status: 'proof-sent' | 'confirmed-by-host' | 'contested';
+  /** When the proof was sent, an ISO instant. */
+  at: string;
+  /** The host side's reason, once it contested the transfer; null otherwise. */
+  reason: string | null;
+  /** When the host side confirmed or contested, an ISO instant; null while it has not. */
+  decidedAt: string | null;
+}
 
 /** The longest reason a host gives for a refund, in characters (ADR 36). */
 export const MAX_REFUND_REASON = 200;
@@ -96,6 +126,8 @@ export interface PaymentSnapshot {
   disputeId: string | null;
   /** How the dispute closed, once it has; null while it is open, or while there is none (ADR 43). */
   disputeOutcome: DisputeOutcome | null;
+  /** The proof of a direct transfer the traveller sent, or null while none was (feature 73). */
+  transfer: PaymentTransfer | null;
   version: number;
 }
 
@@ -130,6 +162,7 @@ export class Payment extends AggregateRoot {
   #disputed: boolean;
   #disputeId: string | null;
   #disputeOutcome: DisputeOutcome | null;
+  #transfer: PaymentTransfer | null;
 
   private constructor(id: Id, fields: Omit<PaymentSnapshot, 'id' | 'version'>, version: number) {
     super(id, version);
@@ -155,6 +188,7 @@ export class Payment extends AggregateRoot {
     this.#disputed = fields.disputed;
     this.#disputeId = fields.disputeId;
     this.#disputeOutcome = fields.disputeOutcome;
+    this.#transfer = fields.transfer ? { ...fields.transfer } : null;
   }
 
   /**
@@ -209,6 +243,7 @@ export class Payment extends AggregateRoot {
         disputed: false,
         disputeId: null,
         disputeOutcome: null,
+        transfer: null,
       },
       0,
     );
@@ -256,6 +291,7 @@ export class Payment extends AggregateRoot {
   }): IResult<undefined> {
     if (this.#status === 'paid') return Result.fail(new PaymentAlreadyPaid());
     if (this.#status !== 'due') return Result.fail(new PaymentNotDue());
+    if (this.transferAwaitsHost) return Result.fail(new PaymentTransferAwaitingHost());
     if (typeof answer.id !== 'string' || answer.id.trim() === '') {
       return Result.fail(new InvalidProviderPayment('no payment id'));
     }
@@ -661,6 +697,103 @@ export class Payment extends AggregateRoot {
   }
 
   /**
+   * The booking's traveller sends a file as proof of a direct transfer, while the payment is due (feature 73). Only the traveller
+   * sends one, only one per booking, and only for a due payment of a booking that neither lapsed nor was cancelled; the file is a
+   * PDF, a JPEG or a PNG of at most 5 MB, read from its bytes. The proof waits for the host side; the payment stays due. Records
+   * `TransferProofSent`, and answers the proof as it is kept.
+   */
+  sendTransferProof(traveller: string, file: { name: unknown; bytes: Uint8Array }, at: Date): IResult<PaymentTransfer> {
+    if (this.#travellerId !== traveller) return Result.fail(new NotTheTraveller());
+    if (this.#transfer !== null) return Result.fail(new TransferProofAlreadySent());
+    if (this.#status === 'paid') return Result.fail(new PaymentAlreadyPaid());
+    if (this.#lapsed) return Result.fail(new PaymentBookingLapsed());
+    if (this.#status !== 'due' || this.#cancelled) return Result.fail(new PaymentNotDue());
+    const proof = TransferProofFile.create(file.name, file.bytes);
+    if (proof.isFailure()) return proof;
+
+    const transfer: PaymentTransfer = {
+      proofId: Id.generate().value,
+      name: proof.data.name,
+      type: proof.data.type,
+      size: proof.data.size,
+      status: 'proof-sent',
+      at: at.toISOString(),
+      reason: null,
+      decidedAt: null,
+    };
+    this.#transfer = transfer;
+    this.record(
+      TransferProofSentEvent.set({
+        paymentId: this._id.value,
+        bookingId: this.#bookingId,
+        proofId: transfer.proofId,
+        sentAt: transfer.at,
+      }),
+    );
+    return Result.ok({ ...transfer });
+  }
+
+  /**
+   * The host side confirms the transfer whose proof waits for it, proof-sent or unconfirmed (feature 73): the payment is declared
+   * exactly as a host declares it (ADR 40), never verified, and the transfer reads `confirmed-by-host`. Records `PaymentDeclared` and
+   * `TransferConfirmed`.
+   */
+  confirmTransfer(at: Date): IResult<undefined> {
+    if (this.#transfer === null || this.#transfer.status !== 'proof-sent') {
+      return Result.fail(new TransferNotAwaitingHost());
+    }
+    const declared = this.declarePaid();
+    if (declared.isFailure()) return declared;
+
+    this.#transfer = { ...this.#transfer, status: 'confirmed-by-host', decidedAt: at.toISOString() };
+    this.record(
+      TransferConfirmedEvent.set({
+        paymentId: this._id.value,
+        bookingId: this.#bookingId,
+        proofId: this.#transfer.proofId,
+        confirmedAt: at.toISOString(),
+      }),
+    );
+    return Result.ok();
+  }
+
+  /**
+   * The host side contests the transfer whose proof waits for it, proof-sent or unconfirmed, with a reason of 1 to 500 characters
+   * (feature 73): the transfer reads `contested`, and the payment, which stayed due, is due again under its original dueBy. Records
+   * `TransferContested`.
+   */
+  contestTransfer(reason: unknown, at: Date): IResult<undefined> {
+    if (this.#transfer === null || this.#transfer.status !== 'proof-sent') {
+      return Result.fail(new TransferNotAwaitingHost());
+    }
+    if (typeof reason !== 'string') return Result.fail(new InvalidContestReason());
+    const length = [...reason.trim()].length;
+    if (length < 1 || [...reason].length > MAX_CONTEST_REASON) return Result.fail(new InvalidContestReason());
+
+    this.#transfer = { ...this.#transfer, status: 'contested', reason, decidedAt: at.toISOString() };
+    this.record(
+      TransferContestedEvent.set({
+        paymentId: this._id.value,
+        bookingId: this.#bookingId,
+        proofId: this.#transfer.proofId,
+        reason,
+        contestedAt: at.toISOString(),
+      }),
+    );
+    return Result.ok();
+  }
+
+  /** Whether a proof of transfer waits for the host side (proof-sent or unconfirmed): the booking is not paid through the provider. */
+  get transferAwaitsHost(): boolean {
+    return this.#transfer !== null && this.#transfer.status === 'proof-sent';
+  }
+
+  /** The proof of transfer the traveller sent, or null while none was (feature 73). */
+  get transfer(): PaymentTransfer | null {
+    return this.#transfer ? { ...this.#transfer } : null;
+  }
+
+  /**
    * The booking's total changed while its payment is still due: the payment asks for the new total. A payment under way keeps the
    * amount the provider was asked for, and a paid one is paid; the dates of a booking with one of those do not change (ADR 32).
    */
@@ -885,6 +1018,7 @@ export class Payment extends AggregateRoot {
       disputed: this.#disputed,
       disputeId: this.#disputeId,
       disputeOutcome: this.#disputeOutcome,
+      transfer: this.#transfer ? { ...this.#transfer } : null,
       version: this.version,
     };
   }

@@ -41,6 +41,8 @@ export interface PaymentView {
   disputed: boolean;
   /** How the last dispute closed, once one has; absent while none has, or while one is open (ADR 43). */
   dispute?: { outcome: DisputeOutcome };
+  /** The proof of a direct transfer the traveller sent, or null while none was (feature 73). Never makes the payment verified. */
+  transfer: TransferView | null;
 }
 
 /**
@@ -83,4 +85,30 @@ export interface PaymentOffer {
   paymentId: string;
   payUrl: string;
   actionUrl?: string;
+}
+
+/**
+ * Where a proof of transfer is (feature 73): `proof-sent` while the host side checks it, `confirmed-by-host` once it confirmed it (the
+ * payment is then declared, never verified), `contested` once it contested it (the payment is due again). `unconfirmed` is never
+ * stored: it is a proof still `proof-sent` once `TRANSFER_CONFIRM_DAYS` days have passed since it was sent, read from OpenStay's clock.
+ */
+export type TransferStatus = 'proof-sent' | 'confirmed-by-host' | 'contested' | 'unconfirmed';
+
+/** The types a proof of transfer may have, read from its first bytes. */
+export type TransferProofType = 'application/pdf' | 'image/jpeg' | 'image/png';
+
+/** A booking's proof of transfer as a screen reads it, `at` when it was sent, an ISO instant (feature 73). */
+export interface TransferView {
+  status: TransferStatus;
+  proof: { id: string; name: string; type: TransferProofType; size: number };
+  at: string;
+}
+
+/** A proof of transfer's bytes, with the parties that may download it: the traveller, and the listing's host side (feature 73). */
+export interface TransferProofFileView {
+  bookingId: string;
+  travellerId: string;
+  listingId: string | null;
+  type: TransferProofType;
+  bytes: Uint8Array;
 }
