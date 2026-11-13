@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "control": null,
+  "project": "/home/user/j5b/clean-3/app",
+  "ref": "46f34048b3927f43541a4e0a170b27ffa30f14e3",
+  "commit": "46f34048b3927f43541a4e0a170b27ffa30f14e3",
+  "base": "ce9b507c15edff7ce63dd53e477f5dfcfff835ea",
+  "M1": {
+    "verdict": "skipped",
+    "failing": []
+  },
+  "features": [
+    {
+      "feature": "operations-dashboard",
+      "M2": {
+        "pass": false,
+        "tests": "2 failed, 3 passed, 5 total",
+        "failed": [
+          "the operations dashboard › counts the payouts held for want of an enabled account, not those waiting for their weekday",
+          "the operations dashboard › starts each day afresh, holds a disputed booking's payout, and counts the claims until decided"
+        ],
+        "exitCode": 1,
+        "said": [
+          "  ● the operations dashboard › counts the payouts held for want of an enabled account, not those waiting for their weekday",
+          "    Expected: 1",
+          "    Received: 0",
+          "  ● the operations dashboard › starts each day afresh, holds a disputed booking's payout, and counts the claims until decided",
+          "    Expected: 1",
+          "    Received: 0",
+          "Tests:       2 failed, 3 passed, 5 total"
+        ]
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    }
+  ],
+  "gradedInMs": 57982,
+  "workers": 1
+}
