@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "control": null,
+  "project": "/home/user/j5b/clean-3/app",
+  "ref": "e224612857236d262cf5dd2bfe61ede0a382ac09",
+  "commit": "e224612857236d262cf5dd2bfe61ede0a382ac09",
+  "base": "ce9b507c15edff7ce63dd53e477f5dfcfff835ea",
+  "M1": {
+    "verdict": "skipped",
+    "failing": []
+  },
+  "features": [
+    {
+      "feature": "calendar-import",
+      "M2": {
+        "pass": false,
+        "tests": "1 failed, 5 passed, 6 total",
+        "failed": [
+          "calendar import › leaves the host's own blocks apart, and takes nothing from a booking or a hold"
+        ],
+        "exitCode": 1,
+        "said": [
+          "  ● calendar import › leaves the host's own blocks apart, and takes nothing from a booking or a hold",
+          "Tests:       1 failed, 5 passed, 6 total"
+        ]
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    }
+  ],
+  "gradedInMs": 48570,
+  "workers": 1
+}
