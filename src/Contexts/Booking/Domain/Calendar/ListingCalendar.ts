@@ -2,7 +2,13 @@ import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 import { ListingCaller } from '@SharedKernel/Domain';
 
 import { NightAvailability } from './CalendarReadModels';
-import { NightsAlreadyBooked, NightsNotAvailable, NightsNotHeld, NotTheListingHost } from './CalendarExceptions';
+import {
+  NightCapReached,
+  NightsAlreadyBooked,
+  NightsNotAvailable,
+  NightsNotHeld,
+  NotTheListingHost,
+} from './CalendarExceptions';
 import { NightsBlockedEvent, NightsReleasedEvent, NightsTakenEvent, NightsUnblockedEvent } from './CalendarEvents';
 import { NightRange } from './NightRange';
 
@@ -26,6 +32,11 @@ export interface ListingCalendarSnapshot {
   bookedNights: BookedNightSnapshot[];
   /** As stored: a version is never trusted to be the next one. */
   version: number;
+}
+
+/** The calendar year a night falls in: a night is YYYY-MM-DD. */
+function yearOf(night: string): string {
+  return night.slice(0, 4);
 }
 
 interface Taken {
@@ -148,9 +159,12 @@ export class ListingCalendar extends AggregateRoot {
       heldFor = null,
       at = new Date(),
       for: asker = null,
-    }: { heldUntil?: Date | null; heldFor?: Id | null; at?: Date } & Asker = {},
+      nightCap = null,
+    }: { heldUntil?: Date | null; heldFor?: Id | null; at?: Date; nightCap?: number | null } & Asker = {},
   ): IResult<undefined> {
     if (!this.givesEveryNight(nights, at, { for: asker })) return Result.fail(new NightsNotAvailable());
+    // A confirmed booking's nights count against the city's cap; a request's do not, until it is accepted (feature 93).
+    if (heldUntil === null && !this.withinNightCap(nights, nightCap)) return Result.fail(new NightCapReached());
 
     nights.forEach(night =>
       this.#booked.set(night, { bookingId: bookingId.value, heldUntil, heldFor: heldFor ? heldFor.value : null }),
@@ -169,12 +183,21 @@ export class ListingCalendar extends AggregateRoot {
 
   /**
    * The request is accepted: its nights are kept for good. Refused when the booking holds none, or a hold of it has run
-   * out at `at`: a request past its time is not kept. Records nothing; the booking records that it was accepted.
+   * out at `at`: a request past its time is not kept, and nor is one whose nights would pass `nightCap` in a year. Records nothing;
+   * the booking records that it was accepted.
    */
-  keep(bookingId: Id, at: Date = new Date()): IResult<undefined> {
+  keep(bookingId: Id, at: Date = new Date(), nightCap: number | null = null): IResult<undefined> {
     const mine = [...this.#booked].filter(([, taken]) => taken.bookingId === bookingId.value);
     const runOut = mine.some(([, taken]) => taken.heldUntil !== null && taken.heldUntil.getTime() <= at.getTime());
     if (mine.length === 0 || runOut) return Result.fail(new NightsNotHeld());
+    // Accepting confirms the nights: they count against the city's cap for their years, as a confirmed booking's do (feature 93).
+    if (
+      !this.withinNightCap(
+        mine.map(([night]) => night),
+        nightCap,
+      )
+    )
+      return Result.fail(new NightCapReached());
 
     mine.forEach(([night]) => this.#booked.set(night, { bookingId: bookingId.value, heldUntil: null, heldFor: null }));
     return Result.ok();
@@ -218,6 +241,14 @@ export class ListingCalendar extends AggregateRoot {
   }
 
   /**
+   * The nights a confirmed booking takes in a calendar year, by the dates of the bookings as they stand: a request's hold is not
+   * one. Records nothing (feature 93).
+   */
+  confirmedNightsIn(year: string): number {
+    return [...this.#booked].filter(([night, taken]) => taken.heldUntil === null && yearOf(night) === year).length;
+  }
+
+  /**
    * What the nights of the range say of occupancy: how many are not blocked by the host, which are the nights a booking
    * may take, and how many of those a confirmed booking takes. A confirmed night is one taken with no hold; a night a
    * request or a traveller's hold keeps is neither. Records nothing.
@@ -244,6 +275,18 @@ export class ListingCalendar extends AggregateRoot {
         })),
       version: this.version,
     };
+  }
+
+  /**
+   * Whether confirming the given nights keeps every calendar year they fall in within the cap: the nights confirmed in it already,
+   * and these. Nothing is capped when there is no cap (null). The nights given are not yet confirmed, so none is counted twice.
+   */
+  private withinNightCap(nights: string[], nightCap: number | null): boolean {
+    if (nightCap === null) return true;
+    const years = [...new Set(nights.map(yearOf))];
+    return years.every(
+      year => this.confirmedNightsIn(year) + nights.filter(night => yearOf(night) === year).length <= nightCap,
+    );
   }
 
   /**

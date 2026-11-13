@@ -6,6 +6,7 @@ import { Clock } from '@SharedKernel/Application/Clock';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { IPaymentStatus } from '@Contexts/Booking/Application/Ports/IPaymentStatus';
 import { IStayPrices } from '@Contexts/Booking/Application/Ports/IStayPrices';
+import { ICityNightCaps } from '@Contexts/Booking/Application/Ports/ICityNightCaps';
 import { IBookingRepository } from '@Contexts/Booking/Domain/Booking/Ports/IBookingRepository';
 import { ListingCalendar } from '@Contexts/Booking/Domain/Calendar/ListingCalendar';
 import { IListingCalendarRepository } from '@Contexts/Booking/Domain/Calendar/Ports/IListingCalendarRepository';
@@ -32,6 +33,7 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
     private readonly quoteTtlSeconds: number,
     private readonly payments: IPaymentStatus,
     private readonly stayPrices: IStayPrices,
+    private readonly nightCaps: ICityNightCaps,
     private readonly clock: Clock,
   ) {
     super();
@@ -111,7 +113,9 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
     });
     if (changed.isFailure()) return changed;
 
-    const taken = calendar.take(new Id(booking.id), stay.data.nightList, { at });
+    // The booking's own old nights were released above, so they do not count; the new ones may not pass the city's cap (feature 93).
+    const nightCap = await this.nightCaps.findNightCap(listing.city);
+    const taken = calendar.take(new Id(booking.id), stay.data.nightList, { at, nightCap });
     if (taken.isFailure()) return taken;
 
     const savedCalendar = await this.calendars.save(calendar);

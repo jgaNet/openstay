@@ -36,6 +36,7 @@ import { IExchangeRates } from '@Contexts/Booking/Application/Ports/IExchangeRat
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { IStayPrices } from '@Contexts/Booking/Application/Ports/IStayPrices';
 import { ITravellers } from '@Contexts/Booking/Application/Ports/ITravellers';
+import { ICityNightCaps } from '@Contexts/Booking/Application/Ports/ICityNightCaps';
 import { BookingConfirmedHandler } from '@Contexts/Booking/Application/Events/BookingConfirmedHandler';
 import { BookingRequestedHandler } from '@Contexts/Booking/Application/Events/BookingRequestedHandler';
 import {
@@ -80,6 +81,7 @@ import { GetMyBookingsQueryHandler } from '@Contexts/Booking/Application/Queries
 import { GetHostBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetHostBookings/GetHostBookingsQueryHandler';
 import { GetHostOccupancyQueryHandler } from '@Contexts/Booking/Application/Queries/GetHostOccupancy/GetHostOccupancyQueryHandler';
 import { GetCalendarQueryHandler } from '@Contexts/Booking/Application/Queries/GetCalendar/GetCalendarQueryHandler';
+import { GetNightsBookedQueryHandler } from '@Contexts/Booking/Application/Queries/GetNightsBooked/GetNightsBookedQueryHandler';
 import { GetQuoteQueryHandler } from '@Contexts/Booking/Application/Queries/GetQuote/GetQuoteQueryHandler';
 import { GetMyQuotesQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyQuotes/GetMyQuotesQueryHandler';
 import { GetBookingConditionsQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingConditions/GetBookingConditionsQueryHandler';
@@ -113,6 +115,8 @@ import { Clock } from '@SharedKernel/Application/Clock';
  * a host is asked of Accounts through `hosts`, and the listings come through `listingTerms` (docs/adr/0024-a-host-reads-the-bookings-and-occupancy-of-their-listings.md).
  * Booking keeps the hosts an administrator suspended, from Accounts' words (request 66): their listings leave search and cannot be quoted,
  * held or booked, and each confirmed stay of theirs still to come is cancelled by the platform, refunded in full and told to its traveller.
+ * A city may cap the nights a listing is let in a calendar year (feature 93): `nightCaps` answers the cap from Regulations, and a confirmed stay,
+ * an accepted request or a change of dates that would pass it is refused, inside the listing's calendar transaction.
  */
 export function bookingWiring(
   database: PostgresDatabase,
@@ -130,6 +134,7 @@ export function bookingWiring(
   ratings: IListingRatings,
   clock: Clock,
   exchangeRates: IExchangeRates,
+  nightCaps: ICityNightCaps,
 ): Module {
   if (!Number.isInteger(quoteTtlSeconds) || quoteTtlSeconds < 1) {
     throw new Error('QUOTE_TTL_SECONDS is a whole number of seconds, 1 or more');
@@ -197,6 +202,7 @@ export function bookingWiring(
             paymentTtlSeconds,
             stayPrices,
             suspended,
+            nightCaps,
             clock,
           ),
         ],
@@ -210,6 +216,7 @@ export function bookingWiring(
             listingTerms,
             collaborators,
             paymentTtlSeconds,
+            nightCaps,
             clock,
           ),
         ],
@@ -232,6 +239,7 @@ export function bookingWiring(
             quoteTtlSeconds,
             payments,
             stayPrices,
+            nightCaps,
             clock,
           ),
         ],
@@ -331,6 +339,7 @@ export function bookingWiring(
       new GetMyHoldsQueryHandler(new PostgresHoldQueries(database), clock),
       new GetHostBookingsQueryHandler(bookingQueries, hosts),
       new GetHostOccupancyQueryHandler(listingTerms, calendars, hosts),
+      new GetNightsBookedQueryHandler(listingTerms, calendars, collaborators, nightCaps),
     ],
   });
 }

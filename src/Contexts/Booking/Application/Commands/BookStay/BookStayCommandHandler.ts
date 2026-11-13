@@ -14,6 +14,7 @@ import { IHoldRepository } from '@Contexts/Booking/Domain/Hold/Ports/IHoldReposi
 import { IQuoteRepository } from '@Contexts/Booking/Domain/Quote/Ports/IQuoteRepository';
 import { IStayPrices } from '@Contexts/Booking/Application/Ports/IStayPrices';
 import { ISuspendedHosts } from '@Contexts/Booking/Application/Ports/ISuspendedHosts';
+import { ICityNightCaps } from '@Contexts/Booking/Application/Ports/ICityNightCaps';
 import { HostSuspended } from '@Contexts/Booking/Domain/Booking/BookingExceptions';
 
 import { BookStayCommandEvent } from './BookStayCommandEvent';
@@ -42,6 +43,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     private readonly paymentTtlSeconds: number,
     private readonly stayPrices: IStayPrices,
     private readonly suspended: ISuspendedHosts,
+    private readonly nightCaps: ICityNightCaps,
     private readonly clock: Clock,
   ) {
     super();
@@ -132,10 +134,13 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     }
 
     // A request holds its nights until it expires; a confirmed booking takes them for good.
+    // A confirmed stay may not pass the city's cap for a year (feature 93); a request is not refused by it.
+    const nightCap = await this.nightCaps.findNightCap(listing.city);
     const taken = calendar.take(booking.data._id, quote.stay.nightList, {
       heldUntil: booking.data.expiresAt,
       at,
       for: by.data,
+      nightCap,
     });
     if (taken.isFailure()) return taken;
 
