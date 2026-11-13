@@ -32,7 +32,7 @@ describe('ListingCalendar: a city caps the nights booked in a year (feature 93)'
     const refused = cal.take(new Id('b2'), nightsOf('2027-05-01', '2027-05-04'), { at, nightCap: 10 });
 
     expect(refused.isFailure()).toBe(true);
-    expect(refused.error.type).toBe('NightCapReached');
+    expect(refused.error?.type).toBe('NightCapReached');
     expect(cal.confirmedNightsIn('2027')).toBe(8);
   });
 
@@ -74,7 +74,7 @@ describe('ListingCalendar: a city caps the nights booked in a year (feature 93)'
     const accepted = cal.keep(new Id('r1'), at, 10);
 
     expect(accepted.isFailure()).toBe(true);
-    expect(accepted.error.type).toBe('NightCapReached');
+    expect(accepted.error?.type).toBe('NightCapReached');
     expect(cal.confirmedNightsIn('2027')).toBe(8);
   });
 
@@ -109,7 +109,7 @@ describe('ListingCalendar: a city caps the nights booked in a year (feature 93)'
     const changed = cal.take(new Id('b1'), nightsOf('2027-07-01', '2027-07-05'), { at, nightCap: 10 });
 
     expect(changed.isFailure()).toBe(true);
-    expect(changed.error.type).toBe('NightCapReached');
+    expect(changed.error?.type).toBe('NightCapReached');
     expect(cal.confirmedNightsIn('2027')).toBe(7);
   });
 
