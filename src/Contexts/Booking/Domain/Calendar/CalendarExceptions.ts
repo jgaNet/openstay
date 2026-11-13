@@ -63,3 +63,26 @@ export class NoListingNamed extends Exception {
     });
   }
 }
+
+/** Confirming the nights would pass the city's cap on nights a listing may be let in a calendar year: the booking is refused (feature 93). */
+export class NightCapReached extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'NightCapReached',
+      message: 'The nights would pass the most nights the city lets a listing be booked for in a year',
+    });
+  }
+}
+
+/** A year is written as four digits, YYYY, and names a calendar year (feature 93). */
+export class InvalidYear extends Exception {
+  constructor(year: unknown) {
+    super({
+      service: 'Booking',
+      type: 'InvalidYear',
+      message: 'A year is written as four digits, YYYY',
+      context: { year },
+    });
+  }
+}

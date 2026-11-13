@@ -48,3 +48,26 @@ export const GetCalendarResSchema = {
   400: { ...RefusedSchema, description: 'A range that makes no sense; the message names the rule it broke' },
   404: { ...RefusedSchema, description: 'No listing the caller can see has that id' },
 } as const;
+
+/** The shape only: a year is text, and whether it is four digits is the domain's to refuse (a 400 that names the rule). */
+export const NightsBookedQuerySchema = {
+  type: 'object',
+  required: ['year'],
+  properties: { year: { type: 'string' } },
+} as const;
+
+/** The nights a listing's confirmed bookings take in a year, and the cap its city sets on them: `cap` is null when none is set (feature 93). */
+export const GetNightsBookedResSchema = {
+  200: {
+    type: 'object',
+    required: ['year', 'nights', 'cap'],
+    properties: {
+      year: { type: 'integer' },
+      nights: { type: 'integer' },
+      cap: { type: ['integer', 'null'] },
+    },
+  },
+  400: { ...RefusedSchema, description: 'A year that is not four digits; the message names the rule it broke' },
+  401: RefusedSchema,
+  404: { ...RefusedSchema, description: 'No listing the caller can see has that id' },
+} as const;
