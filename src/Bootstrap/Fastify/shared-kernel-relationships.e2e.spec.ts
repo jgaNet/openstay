@@ -72,6 +72,23 @@ async function account(email: string, roles: string[]): Promise<Person> {
   return { token, id: me.id };
 }
 
+/**
+ * Signs an account up (or signs in the one that exists: the describes share a server, so ADMIN is registered once) and reads its id from
+ * /accounts/me. The sign-up answers only its operation id, not the account's id, so the id is the account's own, as the other tests read it.
+ */
+async function signedUp(email: string, roles: string[]): Promise<Person> {
+  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles });
+  expect(accepted.status).toBe(202);
+  await settled(((await accepted.json()) as { operationId: string }).operationId);
+  const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
+  const token = ((await login.json()) as { token: string }).token;
+  const me = (await (await request('GET', '/accounts/me', undefined, token)).json()) as { id: string };
+  return { token, id: me.id };
+}
+
+/** The OpenStay day `days` after the machine's today (UTC). */
+const dayAhead = (days: number): string => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+
 async function publishedListing(host: Person, title = 'A place'): Promise<string> {
   const id = (
     await command(
@@ -179,6 +196,25 @@ describe('Accounts → Backoffice', () => {
       note: 'Spam again',
     });
   });
+
+  it('finds the entries of an account reinstated by the id its sign-up answered, with the administrator the sign-up answered', async () => {
+    const host = await signedUp('shared-kernel-accounts-host-3@example.com', ['host']);
+    const admin = await signedUp(ADMIN, ['traveller']);
+
+    expect((await command('POST', `/admin/accounts/${host.id}/suspend`, { reason: 'Spam' }, admin.token)).status).toBe(
+      'SUCCESS',
+    );
+    expect(
+      (await command('POST', `/admin/accounts/${host.id}/reinstate`, { note: 'Appealed' }, admin.token)).status,
+    ).toBe('SUCCESS');
+
+    const entries = await entriesOf(host.id, admin.token, 'account-reinstated');
+    expect(entries.find(each => each.action === 'account-reinstated')).toMatchObject({
+      adminId: admin.id,
+      subjectId: host.id,
+      note: 'Appealed',
+    });
+  });
 });
 
 describe('Listings → Backoffice', () => {
@@ -201,6 +237,21 @@ describe('Listings → Backoffice', () => {
       adminId: admin.id,
       subjectId: listingId,
       note: 'Fixed',
+    });
+  });
+
+  it('writes the entry of a listing verified, found by the listing id the listing request answered', async () => {
+    const host = await signedUp('shared-kernel-listings-host-3@example.com', ['host']);
+    const admin = await signedUp(ADMIN, ['traveller']);
+    const listingId = await publishedListing(host, 'A place to verify');
+
+    await decided('POST', `/admin/listings/${listingId}/verify`, { note: 'Checked' }, admin.token);
+
+    const entries = await entriesOf(listingId, admin.token, 'listing-verified');
+    expect(entries.find(each => each.action === 'listing-verified')).toMatchObject({
+      adminId: admin.id,
+      subjectId: listingId,
+      note: 'Checked',
     });
   });
 });
@@ -242,6 +293,35 @@ describe('Moderation → Backoffice', () => {
     expect(entries.find(each => each.action === 'report-upheld')).toMatchObject({
       adminId: admin.id,
       subjectId: listingId,
+      note: 'Confirmed',
+    });
+  });
+
+  it('writes the entries of a report dismissed and of a report upheld, each found by the listing it was made on', async () => {
+    const host = await signedUp('shared-kernel-moderation-host-3@example.com', ['host']);
+    const first = await signedUp('shared-kernel-moderation-reporter-3@example.com', ['traveller']);
+    const second = await signedUp('shared-kernel-moderation-reporter-4@example.com', ['traveller']);
+    const admin = await signedUp(ADMIN, ['traveller']);
+    const dismissedListing = await publishedListing(host, 'A place to dismiss again');
+    const upheldListing = await publishedListing(host, 'A place to uphold again');
+
+    const dismissed = await request('POST', `/listings/${dismissedListing}/report`, { reason: 'scam' }, first.token);
+    const upheld = await request('POST', `/listings/${upheldListing}/report`, { reason: 'unsafe' }, second.token);
+    const dismissedId = ((await dismissed.json()) as { id: string }).id;
+    const upheldId = ((await upheld.json()) as { id: string }).id;
+    await decided('POST', `/admin/reports/${dismissedId}/dismiss`, { note: 'Fine' }, admin.token);
+    await decided('POST', `/admin/reports/${upheldId}/uphold`, { note: 'Confirmed' }, admin.token);
+
+    const dismissedEntries = await entriesOf(dismissedListing, admin.token, 'report-dismissed');
+    expect(dismissedEntries.find(each => each.action === 'report-dismissed')).toMatchObject({
+      adminId: admin.id,
+      subjectId: dismissedListing,
+      note: 'Fine',
+    });
+    const upheldEntries = await entriesOf(upheldListing, admin.token, 'report-upheld');
+    expect(upheldEntries.find(each => each.action === 'report-upheld')).toMatchObject({
+      adminId: admin.id,
+      subjectId: upheldListing,
       note: 'Confirmed',
     });
   });
@@ -288,6 +368,22 @@ describe('Moderation → Listings', () => {
     expect((await command('POST', `/listings/${listingId}/publish`, undefined, host.token)).status).toBe('ERROR');
     expect((await command('POST', `/listings/${listingId}/suspend`, undefined, host.token)).status).toBe('ERROR');
     expect((await read(host.token)).body).toMatchObject({ status: 'suspended', suspendedBy: 'moderation' });
+  });
+
+  it('keeps the listing published when its report is dismissed, found by the listing id the listing request answered', async () => {
+    const host = await signedUp('shared-kernel-listings-host-4@example.com', ['host']);
+    const traveller = await signedUp('shared-kernel-listings-traveller-4@example.com', ['traveller']);
+    const admin = await signedUp(ADMIN, ['traveller']);
+    const listingId = await publishedListing(host, 'A place to keep');
+
+    const made = await request('POST', `/listings/${listingId}/report`, { reason: 'scam' }, traveller.token);
+    const reportId = ((await made.json()) as { id: string }).id;
+    await decided('POST', `/admin/reports/${reportId}/dismiss`, { note: 'Not a scam' }, admin.token);
+    await entriesOf(listingId, admin.token, 'report-dismissed');
+
+    const read = await request('GET', `/listings/${listingId}`, undefined, host.token);
+    expect(read.status).toBe(200);
+    expect(await read.json()).toMatchObject({ status: 'published' });
   });
 });
 
@@ -380,6 +476,30 @@ describe('Moderation → Messaging', () => {
 
     const seen = await untilHidden(conversationId, traveller.token, message.id);
     expect(seen.messages.map(each => each.id)).not.toContain(message.id);
+  });
+
+  it('keeps a message whose report is dismissed, and hides the one upheld, each report found by the message it names', async () => {
+    const admin = await signedUp(ADMIN, ['traveller']);
+    const host = await signedUp('shared-kernel-messaging-host-3@example.com', ['host']);
+    const traveller = await signedUp('shared-kernel-messaging-traveller-3@example.com', ['traveller']);
+    const listingId = await publishedListing(host, 'A place with two messages');
+    const conversationId = (
+      await command('POST', '/conversations', { listingId, text: 'Hello there' }, traveller.token)
+    ).result!.id;
+    await command('POST', `/conversations/${conversationId}/messages`, { text: 'Kept message' }, traveller.token);
+    await command('POST', `/conversations/${conversationId}/messages`, { text: 'Hidden message' }, traveller.token);
+
+    const messages = (await readConversation(conversationId, host.token)).body.messages;
+    const kept = messages.find(each => each.text === 'Kept message')!;
+    const hidden = messages.find(each => each.text === 'Hidden message')!;
+    const keptReport = await command('POST', `/messages/${kept.id}/report`, { reason: 'Spam' }, host.token);
+    const hiddenReport = await command('POST', `/messages/${hidden.id}/report`, { reason: 'Spam' }, host.token);
+    await decided('POST', `/admin/reports/${keptReport.result!.id}/dismiss`, { note: 'Fine' }, admin.token);
+    await decided('POST', `/admin/reports/${hiddenReport.result!.id}/uphold`, { note: 'Spam' }, admin.token);
+
+    const seen = await untilHidden(conversationId, traveller.token, hidden.id);
+    expect(seen.messages.map(each => each.text)).toContain('Kept message');
+    expect(seen.messages.map(each => each.text)).not.toContain('Hidden message');
   });
 });
 
@@ -571,6 +691,44 @@ describe('Moderation → Reviews', () => {
     );
     expect(await (await request('GET', `/listings/${listingId}/reviews`)).json()).toEqual([]);
   });
+
+  it('keeps a review whose report is dismissed, found by the review id the review command answered', async () => {
+    await start(0);
+    const host = await signedUp('shared-kernel-reviews-host-3@example.com', ['host']);
+    const traveller = await signedUp('shared-kernel-reviews-traveller-3@example.com', ['traveller']);
+    const admin = await signedUp(ADMIN, ['traveller']);
+    const listingId = await publishedListing(host, 'A place to keep a review');
+    const stayed = await book(traveller.token, listingId, day(1), day(3));
+    await app.stop();
+
+    await start(8);
+    const travellerReview = (
+      await command(
+        'POST',
+        `/bookings/${stayed}/review`,
+        { cleanliness: 5, accuracy: 4, communication: 5, comment: COMMENT },
+        traveller.token,
+      )
+    ).result!.id;
+    await command('POST', `/bookings/${stayed}/guest-review`, { rating: 5, comment: GUEST_COMMENT }, host.token);
+    const reportId = (
+      await command('POST', `/reviews/${travellerReview}/report`, { reason: 'Not a review' }, host.token)
+    ).result!.id;
+    let response = await request('GET', `/admin/reports/${reportId}`, undefined, admin.token);
+    for (let attempt = 0; response.status === 404 && attempt < 200; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 5));
+      response = await request('GET', `/admin/reports/${reportId}`, undefined, admin.token);
+    }
+    expect(response.status).toBe(200);
+
+    await decided('POST', `/admin/reports/${reportId}/dismiss`, { note: 'It is a review' }, admin.token);
+
+    expect(
+      ((await (await request('GET', `/listings/${listingId}/reviews`)).json()) as { id: string }[]).map(
+        each => each.id,
+      ),
+    ).toEqual([travellerReview]);
+  });
 });
 
 describe('Accounts → Regulations (Administrators)', () => {
@@ -607,6 +765,24 @@ describe('Accounts → Regulations (Administrators)', () => {
       { from: '2027-11-01', kind: 'per-guest-night', amount: 200, childrenUnder: null },
     ]);
   });
+
+  it('sets a city night cap for the administrator Accounts answered the sign-up with, and refuses an account that is not one', async () => {
+    const admin = await signedUp(ADMIN, ['traveller']);
+    const visitor = await signedUp('shared-kernel-regulations-visitor-3@example.com', ['traveller']);
+
+    expect((await request('PUT', '/admin/cities/Ghent/night-cap', { nights: 30 }, visitor.token)).status).toBe(403);
+    await decided('PUT', '/admin/cities/Ghent/night-cap', { nights: 30 }, admin.token);
+    expect(await (await request('GET', '/admin/cities/ghent/night-cap', undefined, admin.token)).json()).toEqual({
+      nights: 30,
+    });
+
+    const entries = await entriesOf('ghent', admin.token, 'city-night-cap-set');
+    expect(entries.find(each => each.action === 'city-night-cap-set')).toMatchObject({
+      adminId: admin.id,
+      subjectId: 'ghent',
+      note: null,
+    });
+  });
 });
 
 describe('Regulations → Backoffice', () => {
@@ -635,6 +811,28 @@ describe('Regulations → Backoffice', () => {
       required: true,
       pattern: '\\d{6}',
     });
+  });
+
+  it('writes the entries of a city night cap set and lifted, found by the city in lower case, with the administrator the sign-up answered and no note', async () => {
+    const admin = await signedUp(ADMIN, ['traveller']);
+
+    await decided('PUT', '/admin/cities/Bruges/night-cap', { nights: 10 }, admin.token);
+    await decided('PUT', '/admin/cities/Bruges/night-cap', { nights: null }, admin.token);
+
+    await eventually(
+      async () =>
+        (await entriesOf('bruges', admin.token, 'city-night-cap-set')).filter(
+          each => each.action === 'city-night-cap-set',
+        ).length === 2,
+      'The two entries of the city were never written',
+    );
+    const entries = (await entriesOf('bruges', admin.token, 'city-night-cap-set')).filter(
+      each => each.action === 'city-night-cap-set',
+    );
+    expect(entries).toHaveLength(2);
+    expect(entries.every(each => each.adminId === admin.id && each.subjectId === 'bruges' && each.note === null)).toBe(
+      true,
+    );
   });
 });
 
@@ -677,6 +875,29 @@ describe('Pricing → Backoffice', () => {
       note: null,
     });
     expect(await (await request('GET', '/rates')).json()).toEqual({ base: 'EUR', rates: { GBP: 0.85, JPY: 160 } });
+  });
+
+  it('writes an entry each time the exchange rates are set, found by the subject rates, with the administrator the sign-up answered', async () => {
+    const admin = await signedUp(ADMIN, ['traveller']);
+    // The describe shares its server with the test before this one, which also sets the rates: count from this test's own baseline.
+    const countRates = async () =>
+      ((await (await request('GET', '/admin/audit?subjectId=rates', undefined, admin.token)).json()) as Entry[]).filter(
+        each => each.action === 'rates-set',
+      ).length;
+    const before = await countRates();
+
+    await decided('PUT', '/admin/rates', { base: 'EUR', rates: { GBP: 0.8 } }, admin.token);
+    await decided('PUT', '/admin/rates', { base: 'EUR', rates: { GBP: 0.85 } }, admin.token);
+
+    await eventually(
+      async () => (await countRates()) === before + 2,
+      'The two entries of the rates were never written',
+    );
+    const entries = (await entriesOf('rates', admin.token, 'rates-set')).filter(each => each.action === 'rates-set');
+    expect(entries.length).toBeGreaterThanOrEqual(before + 2);
+    expect(entries.every(each => each.adminId === admin.id && each.subjectId === 'rates' && each.note === null)).toBe(
+      true,
+    );
   });
 });
 
@@ -739,6 +960,52 @@ describe('Support → Backoffice', () => {
       note: 'Replaced',
     });
   });
+
+  it('writes the entry of a claim decided for the traveller, found by the claim id the opening answered, with the administrator who decided it', async () => {
+    await startAt(0);
+    const host = await account('shared-kernel-support-host-2@example.com', ['host']);
+    const traveller = await account('shared-kernel-support-traveller-2@example.com', ['traveller']);
+    const admin = await account(ADMIN, ['traveller']);
+    const listingId = await publishedListing(host, 'A place with a claim for the traveller');
+    const quoteId = (
+      await command('POST', '/quotes', { listingId, checkIn: day(1), checkOut: day(3), guests: 2 }, traveller.token)
+    ).result!.id;
+    const bookingAccepted = await request('POST', '/bookings', { quoteId }, traveller.token);
+    expect(bookingAccepted.status).toBe(202);
+    const bookingId = (
+      await settled(((await bookingAccepted.json()) as { operationId: string }).operationId, traveller.token)
+    ).result!.id;
+    await app.stop();
+
+    await startAt(4);
+    const opened = await decided(
+      'POST',
+      `/bookings/${bookingId}/claims`,
+      { amount: 300, description: 'The heating did not work.' },
+      traveller.token,
+    );
+    const claimId = ((await opened.json()) as { id: string }).id;
+    expect((await request('POST', `/claims/${claimId}/answer`, { text: 'It was fixed.' }, host.token)).status).toBe(
+      200,
+    );
+    expect(
+      (
+        await request(
+          'POST',
+          `/admin/claims/${claimId}/decide`,
+          { outcome: 'traveller', note: 'Refund due' },
+          admin.token,
+        )
+      ).status,
+    ).toBe(200);
+
+    const entries = await entriesOf(claimId, admin.token, 'claim-decided');
+    expect(entries.find(each => each.action === 'claim-decided')).toMatchObject({
+      adminId: admin.id,
+      subjectId: claimId,
+      note: 'Refund due',
+    });
+  });
 });
 
 describe('Sustainability → Backoffice', () => {
@@ -763,6 +1030,19 @@ describe('Sustainability → Backoffice', () => {
     expect(entries.find(each => each.action === 'running-costs-set')).toMatchObject({
       adminId: admin.id,
       subjectId: '2026-10',
+      note: null,
+    });
+  });
+
+  it('writes the entry of the running costs of one month, found by the month, with the administrator the sign-up answered', async () => {
+    const admin = await signedUp(ADMIN, ['traveller']);
+
+    await decided('PUT', '/admin/running-costs/2026-09', { amount: 40000 }, admin.token);
+
+    const entries = await entriesOf('2026-09', admin.token, 'running-costs-set');
+    expect(entries.find(each => each.action === 'running-costs-set')).toMatchObject({
+      adminId: admin.id,
+      subjectId: '2026-09',
       note: null,
     });
   });
@@ -1031,5 +1311,63 @@ describe('Pricing → Booking (ExchangeRates, StayPrices): the stay price a seas
       lines: { label: string; amount: number }[];
     };
     expect(quote.lines.find(line => line.label === 'Tourist tax')?.amount).toBe(800);
+  });
+});
+
+describe('Accounts → Booking (Collaborators, ContactDetails, Hosts, Travellers)', () => {
+  useApplication(() => ({ adminEmails: ADMIN }));
+
+  it('quotes and books for the traveller the sign-up answered, and shows the booking to that traveller and to its host, found by the booking id', async () => {
+    const host = await signedUp('shared-kernel-booking-host-1@example.com', ['host']);
+    const traveller = await signedUp('shared-kernel-booking-traveller-1@example.com', ['traveller']);
+    const listingId = await publishedListing(host, 'A place to book');
+    const stay = { listingId, checkIn: dayAhead(1), checkOut: dayAhead(3), guests: 2 };
+
+    // Only a traveller is given a quote: the host's request is refused.
+    expect((await command('POST', '/quotes', stay, host.token)).status).toBe('ERROR');
+
+    const quoteId = (await command('POST', '/quotes', stay, traveller.token)).result!.id;
+    const accepted = await request('POST', '/bookings', { quoteId }, traveller.token);
+    expect(accepted.status).toBe(202);
+    const bookingId = (await settled(((await accepted.json()) as { operationId: string }).operationId, traveller.token))
+      .result!.id;
+
+    const mine = (await (await request('GET', '/bookings/mine', undefined, traveller.token)).json()) as {
+      id: string;
+    }[];
+    expect(mine.map(each => each.id)).toContain(bookingId);
+    const hosted = (await (
+      await request('GET', `/hosts/me/bookings?from=${dayAhead(0)}&to=${dayAhead(5)}`, undefined, host.token)
+    ).json()) as {
+      id: string;
+    }[];
+    expect(hosted.map(each => each.id)).toContain(bookingId);
+  });
+});
+
+describe('Listings → Booking (ListingTerms)', () => {
+  useApplication(() => ({ adminEmails: ADMIN }));
+
+  it('quotes the listing the listing request answered, by its id, at the terms the host set', async () => {
+    const host = await signedUp('shared-kernel-listing-terms-host-1@example.com', ['host']);
+    const traveller = await signedUp('shared-kernel-listing-terms-traveller-1@example.com', ['traveller']);
+    const listingId = await publishedListing(host, 'A place with terms');
+
+    const quoteId = (
+      await command(
+        'POST',
+        '/quotes',
+        { listingId, checkIn: dayAhead(1), checkOut: dayAhead(3), guests: 2 },
+        traveller.token,
+      )
+    ).result!.id;
+    const quote = (await (await request('GET', `/quotes/${quoteId}`, undefined, traveller.token)).json()) as {
+      listingId: string;
+      total: number;
+    };
+
+    expect(quote).toMatchObject({ listingId });
+    // Two nights at the host's nightly price (10000) are at least that much.
+    expect(quote.total).toBeGreaterThanOrEqual(20000);
   });
 });
