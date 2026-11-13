@@ -14,6 +14,9 @@ import { INoticeRepository } from '@Contexts/Notifications/Domain/Notice/Ports/I
  * about one booking), so `(kind, booking_id)` is unique and storage refuses a second of the same kind. A message notice has
  * no booking, so it is not constrained here: an account is told of a conversation once per window, not once ever.
  *
+ * A calendar conflict has a host, a booking and a listing, and its calendar, event and nights; it is owed once per conflict, and two
+ * events on one booking are two conflicts, so its booking is not unique (feature 97).
+ *
  * The ALTERs widen a table an earlier run made with the booking columns required, and made `booking_id` unique on its own,
  * so that it takes the other kinds too: a table is not recreated, so its rows are kept.
  */
@@ -37,7 +40,13 @@ export const NOTICES_SCHEMA = `
   ALTER TABLE notices ALTER COLUMN booking_id DROP NOT NULL;
   ALTER TABLE notices DROP CONSTRAINT IF EXISTS notices_booking_id_key;
   ALTER TABLE notices ADD COLUMN IF NOT EXISTS lang TEXT NOT NULL DEFAULT 'en';
-  CREATE UNIQUE INDEX IF NOT EXISTS notices_kind_booking_id ON notices (kind, booking_id);
+  ALTER TABLE notices ADD COLUMN IF NOT EXISTS listing_id TEXT;
+  ALTER TABLE notices ADD COLUMN IF NOT EXISTS calendar_url TEXT;
+  ALTER TABLE notices ADD COLUMN IF NOT EXISTS event_uid TEXT;
+  ALTER TABLE notices ADD COLUMN IF NOT EXISTS starts_on TEXT;
+  ALTER TABLE notices ADD COLUMN IF NOT EXISTS ends_on TEXT;
+  DROP INDEX IF EXISTS notices_kind_booking_id;
+  CREATE UNIQUE INDEX IF NOT EXISTS notices_once_per_booking ON notices (kind, booking_id) WHERE kind <> 'calendar-conflict';
 `;
 
 type NoticeRow = {
@@ -49,6 +58,11 @@ type NoticeRow = {
   conversation_id: string | null;
   email: string | null;
   code: string | null;
+  listing_id: string | null;
+  calendar_url: string | null;
+  event_uid: string | null;
+  starts_on: string | null;
+  ends_on: string | null;
   lang: string;
   accepted_at: string | null;
   version: number;
@@ -84,9 +98,21 @@ export class PostgresNotices implements INoticeRepository {
     const s: NoticeSnapshot = notice.toSnapshot();
     try {
       if (notice.version === 0) {
-        const { hostId, bookingId, accountId, conversationId, email, code } = columnsOf(notice.body);
+        const {
+          hostId,
+          bookingId,
+          accountId,
+          conversationId,
+          email,
+          code,
+          listingId,
+          calendarUrl,
+          eventUid,
+          startsOn,
+          endsOn,
+        } = columnsOf(notice.body);
         await this.database.run(
-          'INSERT INTO notices (id, kind, host_id, booking_id, account_id, conversation_id, email, code, lang, accepted_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
+          'INSERT INTO notices (id, kind, host_id, booking_id, account_id, conversation_id, email, code, listing_id, calendar_url, event_uid, starts_on, ends_on, lang, accepted_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
           s.id,
           s.kind,
           hostId,
@@ -95,6 +121,11 @@ export class PostgresNotices implements INoticeRepository {
           conversationId,
           email,
           code,
+          listingId,
+          calendarUrl,
+          eventUid,
+          startsOn,
+          endsOn,
           notice.body.lang,
           s.acceptedAt,
         );
@@ -122,10 +153,35 @@ export class PostgresNotices implements INoticeRepository {
 
 /**
  * The columns a body is kept in: the host and booking of a stay, the account and booking of a cancellation, the account and
- * conversation of a message, the account, email and code of an email verification.
+ * conversation of a message, the account, email and code of an email verification, the host, booking, listing and calendar event
+ * of a calendar conflict.
  */
 function columnsOf(body: NoticeBody) {
-  const none = { hostId: null, bookingId: null, accountId: null, conversationId: null, email: null, code: null };
+  const none = {
+    hostId: null,
+    bookingId: null,
+    accountId: null,
+    conversationId: null,
+    email: null,
+    code: null,
+    listingId: null,
+    calendarUrl: null,
+    eventUid: null,
+    startsOn: null,
+    endsOn: null,
+  };
+  if (body.kind === 'calendar-conflict') {
+    return {
+      ...none,
+      hostId: body.hostId,
+      bookingId: body.bookingId,
+      listingId: body.listingId,
+      calendarUrl: body.url,
+      eventUid: body.uid,
+      startsOn: body.from,
+      endsOn: body.to,
+    };
+  }
   if (body.kind === 'message') {
     return { ...none, accountId: body.accountId, conversationId: body.conversationId };
   }
@@ -148,7 +204,19 @@ function toSnapshot(row: NoticeRow): NoticeSnapshot {
         ? { kind: 'booking-cancelled', accountId: row.account_id!, bookingId: row.booking_id!, lang }
         : row.kind === 'email-verification'
           ? { kind: 'email-verification', accountId: row.account_id!, email: row.email!, code: row.code!, lang }
-          : { kind: row.kind, hostId: row.host_id!, bookingId: row.booking_id!, lang };
+          : row.kind === 'calendar-conflict'
+            ? {
+                kind: 'calendar-conflict',
+                hostId: row.host_id!,
+                bookingId: row.booking_id!,
+                listingId: row.listing_id!,
+                url: row.calendar_url!,
+                uid: row.event_uid!,
+                from: row.starts_on!,
+                to: row.ends_on!,
+                lang,
+              }
+            : { kind: row.kind, hostId: row.host_id!, bookingId: row.booking_id!, lang };
   return {
     id: row.id,
     ...body,

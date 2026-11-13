@@ -2,7 +2,7 @@ import { INoticeService, NoticeToSend } from '@Contexts/Notifications/Applicatio
 
 /**
  * The outside service over HTTP: `POST {url}` with the notice as JSON, its id and the fields its kind says (a booking notice's
- * host and booking, a cancellation notice's traveller and booking, a message notice's account and conversation, an email verification's account, email and code). A notice counts as accepted only with a 2xx that arrives
+ * host and booking, a cancellation notice's traveller and booking, a message notice's account and conversation, an email verification's account, email and code, a calendar conflict's host, booking, listing, calendar, event and nights). A notice counts as accepted only with a 2xx that arrives
  * within `timeoutMs`; a refusal, a silence, or a service that cannot be reached counts as not accepted.
  */
 export class HttpNoticeService implements INoticeService {

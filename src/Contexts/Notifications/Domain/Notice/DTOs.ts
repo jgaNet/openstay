@@ -29,6 +29,23 @@ export interface MessageNoticeBody {
 }
 
 /**
+ * A calendar event that shares nights with a confirmed booking of the listing, told to the listing's host (feature 97). `id` is the
+ * conflict's identity, which Booking kept for its calendar, its event and its booking: a conflict is owed one notice ever. `url` is the
+ * calendar's address, `uid` the event's, `from` its first night and `to` the day after its last, YYYY-MM-DD. It cannot be turned off.
+ */
+export interface CalendarConflictNoticeBody {
+  kind: 'calendar-conflict';
+  hostId: string;
+  bookingId: string;
+  listingId: string;
+  url: string;
+  uid: string;
+  from: string;
+  to: string;
+  lang: string;
+}
+
+/**
  * A code to verify an account's email, told to that account at its current address. It is a security notice: it is sent
  * whatever the account's preferences say (request 75 does not reach it). Its id is the verification request's id, which
  * Accounts announced (docs/adr/0078-an-email-is-verified-with-a-code-the-account-keeps-and-counts-its-wrong-tries.md).
@@ -46,7 +63,11 @@ export interface EmailVerificationNoticeBody {
  * service recognises a repeat. The kind names which fields the body has.
  */
 export type NoticeBody =
-  BookingNoticeBody | BookingCancelledNoticeBody | MessageNoticeBody | EmailVerificationNoticeBody;
+  | BookingNoticeBody
+  | BookingCancelledNoticeBody
+  | MessageNoticeBody
+  | EmailVerificationNoticeBody
+  | CalendarConflictNoticeBody;
 
 /** A body without its language: what the rules decide, before the language of its recipient is asked for. */
 export type WithoutLanguage<T> = T extends unknown ? Omit<T, 'lang'> : never;
