@@ -92,11 +92,12 @@ async function command(method: string, path: string, body: unknown, token: strin
   return settled(((await accepted.json()) as { operationId: string }).operationId, token);
 }
 
-async function account(email: string, roles: string[]): Promise<string> {
+/** An account made through the API: the id its creation answered, and the token it signs in with. */
+async function account(email: string, roles: string[]): Promise<{ id: string; token: string }> {
   const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles });
-  await settled(((await accepted.json()) as { operationId: string }).operationId);
+  const made = await settled(((await accepted.json()) as { operationId: string }).operationId);
   const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
-  return ((await login.json()) as { token: string }).token;
+  return { id: made.result!.id, token: ((await login.json()) as { token: string }).token };
 }
 
 async function publishedListing(token: string): Promise<string> {
@@ -166,8 +167,8 @@ async function acceptedFor(bookingId: string, uid: string): Promise<Offer> {
 
 describe('Booking → Notifications: a calendar conflict owes the host one notice, sent once', () => {
   it('is told to the host once, under the conflict’s id, and not again when the event repeats, moves away and comes back', async () => {
-    const host = await account('host-conflict-1@example.com', ['host']);
-    const traveller = await account('traveller-conflict-1@example.com', ['traveller']);
+    const { token: host } = await account('host-conflict-1@example.com', ['host']);
+    const { token: traveller } = await account('traveller-conflict-1@example.com', ['traveller']);
     const listingId = await publishedListing(host);
 
     // The stay is booked first: an event over its nights is a conflict, not a block.
@@ -216,5 +217,29 @@ describe('Booking → Notifications: a calendar conflict owes the host one notic
     await conflictsUntil(listingId, host, 1);
     await sleep(1500);
     expect(offeredFor(bookingId, 'clash-1')).toHaveLength(2);
+  });
+});
+
+describe('Accounts → Notifications: a conflict’s notice is in the host’s language, for the host the account answered', () => {
+  it('names the host by the id its account was answered, in the language the host set through the account', async () => {
+    const host = await account('host-conflict-2@example.com', ['host']);
+    const traveller = await account('traveller-conflict-2@example.com', ['traveller']);
+    expect((await command('PUT', '/accounts/me/language', { language: 'de' }, host.token)).status).toBe('SUCCESS');
+    const listingId = await publishedListing(host.token);
+
+    const quoted = await command(
+      'POST',
+      '/quotes',
+      { listingId, checkIn: day(50), checkOut: day(53), guests: 2 },
+      traveller.token,
+    );
+    const bookingId = (await command('POST', '/bookings', { quoteId: quoted.result!.id }, traveller.token)).result!.id;
+
+    const url = `${outsideUrl}/language.ics`;
+    outside.set('/language.ics', { status: 200, body: calendarOf(['language-1', 51, 52]) });
+    await command('PUT', `/listings/${listingId}/imported-calendars`, { urls: [url] }, host.token);
+
+    const accepted = await acceptedFor(bookingId, 'language-1');
+    expect(accepted).toMatchObject({ kind: 'calendar-conflict', hostId: host.id, bookingId, lang: 'de' });
   });
 });
