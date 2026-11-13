@@ -56,17 +56,17 @@ async function account(email: string, roles: string[]): Promise<string> {
   return ((await login.json()) as { token: string }).token;
 }
 
-const listingBody = {
+const listingBody = (city: string) => ({
   title: 'A place',
-  city: 'Bruges',
+  city,
   capacity: 2,
   nightlyPrice: 10000,
   cleaningFee: 2000,
   cancellationPolicy: 'moderate',
-};
+});
 
-async function listing(token: string, mode: 'instant' | 'request' = 'instant'): Promise<string> {
-  const id = (await command('POST', '/listings', listingBody, token)).result!.id;
+async function listing(token: string, city: string, mode: 'instant' | 'request' = 'instant'): Promise<string> {
+  const id = (await command('POST', '/listings', listingBody(city), token)).result!.id;
   await command('POST', `/listings/${id}/publish`, undefined, token);
   if (mode === 'request') await command('PUT', `/listings/${id}/booking-mode`, { mode }, token);
   return id;
@@ -77,8 +77,11 @@ const bookStay = async (token: string, listingId: string, checkIn: string, check
   return command('POST', '/bookings', { quoteId }, token);
 };
 
-const setCap = (city: string, nights: number | null, token: string) =>
-  command('PUT', `/admin/cities/${encodeURIComponent(city)}/night-cap`, { nights }, token);
+/** The administrator sets or lifts a city's cap: the route answers at once. */
+const setCap = async (city: string, nights: number | null, token: string) => {
+  const response = await request('PUT', `/admin/cities/${encodeURIComponent(city)}/night-cap`, { nights }, token);
+  expect(response.status).toBe(200);
+};
 
 const nightsBooked = async (listingId: string, year: string, token: string) => {
   const response = await request('GET', `/listings/${listingId}/nights-booked?year=${year}`, undefined, token);
@@ -86,14 +89,18 @@ const nightsBooked = async (listingId: string, year: string, token: string) => {
 };
 
 describe('Regulations → Booking', () => {
+  let admin: string;
+  beforeAll(async () => {
+    admin = await account(ADMIN, ['host']);
+  });
+
   it('refuses the stay that would pass the cap of its city in a year, and confirms the one that stays within it', async () => {
-    const admin = await account(ADMIN, ['host']);
     const host = await account('host-night-cap-1@example.com', ['host']);
     const traveller = await account('traveller-night-cap-1@example.com', ['traveller']);
-    const id = await listing(host);
+    const id = await listing(host, 'Bruges');
 
     // The administrator names the city as the route does: whatever its case, it is the same city.
-    expect((await setCap('BRUGES', 10, admin)).status).toBe('SUCCESS');
+    await setCap('BRUGES', 10, admin);
 
     expect(await bookStay(traveller, id, '2027-05-01', '2027-05-09')).toMatchObject({ status: 'SUCCESS' });
     expect(await bookStay(traveller, id, '2027-06-01', '2027-06-04')).toMatchObject({
@@ -109,15 +116,14 @@ describe('Regulations → Booking', () => {
   });
 
   it('refuses the acceptance of a request that would pass the cap, and keeps the request waiting', async () => {
-    const admin = await account('admin-night-cap-2@example.com', ['host']);
     const host = await account('host-night-cap-2@example.com', ['host']);
     const traveller = await account('traveller-night-cap-2@example.com', ['traveller']);
-    const id = await listing(host, 'request');
-    await setCap('Bruges', 4, admin);
+    const id = await listing(host, 'Ghent', 'request');
+    await setCap('Ghent', 4, admin);
 
     // Two requests, each within the cap alone: 3 nights, then 2. Accepting the first confirms 3; the second would make 5.
-    const first = await bookStay(traveller, id, '2028-03-01', '2028-03-04');
-    const second = await bookStay(traveller, id, '2028-04-01', '2028-04-03');
+    const first = await bookStay(traveller, id, '2027-03-01', '2027-03-04');
+    const second = await bookStay(traveller, id, '2027-04-01', '2027-04-03');
     expect(first.status).toBe('SUCCESS');
     expect(second.status).toBe('SUCCESS');
 
@@ -128,31 +134,35 @@ describe('Regulations → Booking', () => {
       status: 'ERROR',
       error: 'NightCapReached',
     });
-    expect(await nightsBooked(id, '2028', host)).toMatchObject({ body: { nights: 3, cap: 4 } });
+    expect(await nightsBooked(id, '2027', host)).toMatchObject({ body: { nights: 3, cap: 4 } });
   });
 
-  it('answers a listing with no cap on its city as null, and a lifted cap refuses nothing', async () => {
-    const admin = await account('admin-night-cap-3@example.com', ['host']);
+  it('refuses nothing once the cap is lifted, and a stay is refused while the cap is set', async () => {
     const host = await account('host-night-cap-3@example.com', ['host']);
     const traveller = await account('traveller-night-cap-3@example.com', ['traveller']);
-    const id = await listing(host);
+    const id = await listing(host, 'Leuven');
 
-    expect(await nightsBooked(id, '2029', host)).toMatchObject({ body: { year: 2029, nights: 0, cap: null } });
+    await setCap('Leuven', 2, admin);
+    expect(await bookStay(traveller, id, '2027-07-01', '2027-07-04')).toMatchObject({ status: 'ERROR' });
 
-    await setCap('Bruges', 2, admin);
-    expect(await bookStay(traveller, id, '2029-05-01', '2029-05-04')).toMatchObject({ status: 'ERROR' });
+    await setCap('Leuven', null, admin);
+    expect(await bookStay(traveller, id, '2027-07-01', '2027-07-04')).toMatchObject({ status: 'SUCCESS' });
+    expect(await nightsBooked(id, '2027', host)).toMatchObject({ body: { nights: 3, cap: null } });
+  });
 
-    await setCap('Bruges', null, admin);
-    expect(await bookStay(traveller, id, '2029-05-01', '2029-05-04')).toMatchObject({ status: 'SUCCESS' });
-    expect(await nightsBooked(id, '2029', host)).toMatchObject({ body: { nights: 3, cap: null } });
+  it('answers a city with no cap as null', async () => {
+    const host = await account('host-night-cap-4@example.com', ['host']);
+    const id = await listing(host, 'Mons');
+
+    expect(await nightsBooked(id, '2030', host)).toMatchObject({ body: { year: 2030, nights: 0, cap: null } });
   });
 
   it('answers the nights of a listing only to its host, and refuses a year that is not four digits', async () => {
-    const host = await account('host-night-cap-4@example.com', ['host']);
-    const stranger = await account('stranger-night-cap-4@example.com', ['traveller']);
-    const id = await listing(host);
+    const host = await account('host-night-cap-5@example.com', ['host']);
+    const stranger = await account('stranger-night-cap-5@example.com', ['traveller']);
+    const id = await listing(host, 'Namur');
 
-    expect((await nightsBooked(id, '2030', stranger)).status).toBe(404);
+    expect((await nightsBooked(id, '2031', stranger)).status).toBe(404);
     expect((await nightsBooked(id, 'twenty', host)).status).toBe(400);
   });
 });
