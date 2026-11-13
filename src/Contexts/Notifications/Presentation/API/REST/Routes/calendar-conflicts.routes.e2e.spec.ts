@@ -97,7 +97,7 @@ async function account(email: string, roles: string[]): Promise<{ id: string; to
   const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles });
   const made = await settled(((await accepted.json()) as { operationId: string }).operationId);
   const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
-  return { id: made.result!.id, token: ((await login.json()) as { token: string }).token };
+  return { id: made.result as unknown as string, token: ((await login.json()) as { token: string }).token };
 }
 
 async function publishedListing(token: string): Promise<string> {
