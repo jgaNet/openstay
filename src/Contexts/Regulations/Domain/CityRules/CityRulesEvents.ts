@@ -27,3 +27,15 @@ export class CityTouristTaxSetEvent extends DomainEvent<{
   adminId: string;
   at: string;
 }> {}
+
+/**
+ * An administrator set a city's night cap (feature 93, ADR 92): `nights` is the most nights a listing there may be let in a calendar year, or
+ * `null` when the cap was lifted. `city` is the city's name in lower case; `at` is when it was set, in ISO 8601. The audit log's entry is the
+ * policy's, once per setting.
+ */
+export class CityNightCapSetEvent extends DomainEvent<{
+  city: string;
+  nights: number | null;
+  adminId: string;
+  at: string;
+}> {}

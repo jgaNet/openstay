@@ -325,6 +325,8 @@ contexts:
         meaning: the number the town hall gave a place let as a short-term let, 1 to 50 characters, kept as given (the listing's, not Regulations').
       - term: Pass-through countries
         meaning: the countries, codes of the list a listing's country is one of, where an administrator says the law lets a merchant pass the provider's card fee on to the traveller; one list, empty until set, and setting it replaces it (feature 90, ADR 89).
+      - term: Night cap
+        meaning: the most nights a listing in a city may be let in a calendar year, a whole number from 1 to 365, that an administrator sets for the city, or none to lift it; one per city, set again to replace it, and it refuses only what comes after it (feature 93, ADR 92).
   - id: Support
     purpose: >-
       What the two sides of a stay that took place say when something went wrong in it: a claim for amends, opened by the traveller or by
@@ -794,6 +796,15 @@ relationships:
       Who is an administrator (an account whose email is in ADMIN_EMAILS) is Accounts' fact: Regulations asks in its own words, through the
       port IAdministrators it owns, answered from Accounts' read model, as Backoffice's and Moderation's do (feature 79, ADR 81).
   - upstream: Regulations
+    downstream: Booking
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      The most nights a listing in a city may be let in a calendar year is Regulations' fact: Booking asks for it in its own words, through the
+      port ICityNightCaps it owns, answered from Regulations' read model (feature 93, ADR 92, the CityNightCaps contract). Booking asks when a
+      booking is confirmed, a request is accepted and when dates change, and when a host reads the nights a listing has booked; it keeps no copy
+      of the cap.
+  - upstream: Regulations
     downstream: Backoffice
     patterns: [published-language, anti-corruption-layer]
     mechanism: integration-event
@@ -801,7 +812,8 @@ relationships:
       Every administrator decision is written down, and setting a city's registration rule is one. Regulations says it as
       AdministratorDecided (city-registration-set), in its own words, with the city, the administrator and the time; Backoffice writes
       one audit entry for it, once (ADR 70, ADR 81); so is setting the countries where a card fee is passed on (fee-pass-through-set,
-      feature 90, ADR 89), and a city's tourist tax rule (city-tourist-tax-set, feature 91, ADR 90). Carried by the integration event AdministratorDecided (SharedKernel), read by
+      feature 90, ADR 89), a city's tourist tax rule (city-tourist-tax-set, feature 91, ADR 90), and a city's night cap (city-night-cap-set,
+      feature 93, ADR 92). Carried by the integration event AdministratorDecided (SharedKernel), read by
       Backoffice through an anti-corruption handler.
   - upstream: Regulations
     downstream: Pricing

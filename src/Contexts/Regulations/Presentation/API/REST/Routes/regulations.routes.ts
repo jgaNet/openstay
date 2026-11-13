@@ -4,8 +4,11 @@ import { Module } from '@Architecture/Application';
 
 import { FastifyRegulationsController } from '@Contexts/Regulations/Presentation/API/REST/Controllers/FastifyRegulationsController';
 import {
+  GetCityNightCapResSchema,
   GetCityRegistrationResSchema,
   GetCityTouristTaxesResSchema,
+  SetCityNightCapBodySchema,
+  SetCityNightCapResSchema,
   SetCityRegistrationBodySchema,
   SetCityRegistrationResSchema,
   SetCityTouristTaxBodySchema,
@@ -48,6 +51,24 @@ export const regulationsRoutes = function (
     '/admin/cities/:city/tourist-tax',
     { schema: { tags: ['regulations'], response: GetCityTouristTaxesResSchema } },
     controller.getTouristTaxes.bind(controller),
+  );
+
+  fastify.put(
+    '/admin/cities/:city/night-cap',
+    {
+      schema: {
+        tags: ['regulations'],
+        body: SetCityNightCapBodySchema,
+        response: SetCityNightCapResSchema,
+      },
+    },
+    controller.setNightCap.bind(controller),
+  );
+
+  fastify.get(
+    '/admin/cities/:city/night-cap',
+    { schema: { tags: ['regulations'], response: GetCityNightCapResSchema } },
+    controller.getNightCap.bind(controller),
   );
 
   fastify.get(

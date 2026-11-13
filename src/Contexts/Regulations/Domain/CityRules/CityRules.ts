@@ -2,8 +2,13 @@ import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 import { RegistrationPattern } from '@SharedKernel/Domain/RegistrationPattern';
 
 import { CityName } from './CityName';
-import { CityRegistrationSetEvent, CityTouristTaxSetEvent } from './CityRulesEvents';
-import { InvalidTouristTaxFrom, RegistrationPatternRequired, TouristTaxFromInPast } from './CityRulesExceptions';
+import { CityNightCapSetEvent, CityRegistrationSetEvent, CityTouristTaxSetEvent } from './CityRulesEvents';
+import {
+  InvalidNightCap,
+  InvalidTouristTaxFrom,
+  RegistrationPatternRequired,
+  TouristTaxFromInPast,
+} from './CityRulesExceptions';
 import { DatedCityTouristTaxRule } from './ReadModels';
 import { isDay, parseTouristTaxRule, TouristTaxInput } from './TouristTaxRule';
 
@@ -23,6 +28,8 @@ export interface CityRulesSnapshot {
   pattern: string | null;
   /** The city's tourist tax rules, each with the day it starts on, in the order of those days (feature 91, feature 92). */
   touristTaxes: DatedCityTouristTaxRule[];
+  /** The most nights a listing in the city may be let in a calendar year, `null` when the city has no cap (feature 93, ADR 92). */
+  nightCap: number | null;
 }
 
 /**
@@ -30,13 +37,15 @@ export interface CityRulesSnapshot {
  * hall gave it, and the format that number must match; and the tourist tax rules the city sets, each from the day it starts. There is one
  * per city, and an administrator sets each rule again whenever it changes: setting a rule replaces the rule of that same start day and keeps
  * the others. A registration rule that requires a number names its pattern; a pattern is a regular expression the whole number must match.
- * Anything else is refused as a failed Result, and a rule that is set records its event.
+ * and the night cap, the most nights a listing in the city may be let in a calendar year, or none (feature 93, ADR 92). Anything else is refused
+ * as a failed Result, and a rule that is set records its event.
  */
 export class CityRules extends AggregateRoot {
   readonly #city: string;
   #required: boolean;
   #pattern: string | null;
   #touristTaxes: DatedCityTouristTaxRule[];
+  #nightCap: number | null;
 
   private constructor(
     id: Id,
@@ -45,12 +54,14 @@ export class CityRules extends AggregateRoot {
     required: boolean,
     pattern: string | null,
     touristTaxes: DatedCityTouristTaxRule[],
+    nightCap: number | null,
   ) {
     super(id, version);
     this.#city = city;
     this.#required = required;
     this.#pattern = pattern;
     this.#touristTaxes = touristTaxes;
+    this.#nightCap = nightCap;
   }
 
   /** Sets the registration rule of a city that has none yet, and records that it was set. */
@@ -60,7 +71,7 @@ export class CityRules extends AggregateRoot {
     const rule = CityRules.#check(input.required, input.pattern);
     if (rule.isFailure()) return Result.fail(rule.error);
 
-    const rules = new CityRules(Id.generate(), 0, city.data.value, input.required, input.pattern, []);
+    const rules = new CityRules(Id.generate(), 0, city.data.value, input.required, input.pattern, [], null);
     rules.record(
       CityRegistrationSetEvent.set({
         city: rules.#city,
@@ -78,7 +89,7 @@ export class CityRules extends AggregateRoot {
    * rule set on it records the event. It is saved as the city's first row.
    */
   static startOf(city: string): CityRules {
-    return new CityRules(Id.generate(), 0, city, false, null, []);
+    return new CityRules(Id.generate(), 0, city, false, null, [], null);
   }
 
   /** Rebuilds the rules from storage. It records nothing; corrupted data is a programming error. */
@@ -90,6 +101,7 @@ export class CityRules extends AggregateRoot {
       snapshot.required,
       snapshot.pattern,
       snapshot.touristTaxes.map(rule => ({ ...rule })),
+      snapshot.nightCap,
     );
   }
 
@@ -144,6 +156,27 @@ export class CityRules extends AggregateRoot {
     return Result.ok({ ...dated });
   }
 
+  /**
+   * Sets the city's night cap (feature 93, ADR 92): the most nights a listing in the city may be let in a calendar year, a whole number from 1 to
+   * 365, or `null` to lift it. Setting it again replaces it. The cap is read only by what comes after it: it refuses no booking already
+   * confirmed. A refusal leaves the cap as it was; the setting is recorded and the cap as it now stands is returned.
+   */
+  setNightCap(nights: number | null, decision: { adminId: string; at: string }): IResult<number | null> {
+    if (nights !== null && !(Number.isInteger(nights) && nights >= 1 && nights <= 365)) {
+      return Result.fail(new InvalidNightCap());
+    }
+    this.#nightCap = nights;
+    this.record(
+      CityNightCapSetEvent.set({
+        city: this.#city,
+        nights,
+        adminId: decision.adminId,
+        at: decision.at,
+      }),
+    );
+    return Result.ok(nights);
+  }
+
   get city(): string {
     return this.#city;
   }
@@ -154,6 +187,11 @@ export class CityRules extends AggregateRoot {
 
   get pattern(): string | null {
     return this.#pattern;
+  }
+
+  /** The most nights a listing in the city may be let in a calendar year, `null` while the city has no cap. */
+  get nightCap(): number | null {
+    return this.#nightCap;
   }
 
   /** The city's tourist tax rules, copies, in the order of the day each starts on; `[]` while none is set. */
@@ -169,6 +207,7 @@ export class CityRules extends AggregateRoot {
       required: this.#required,
       pattern: this.#pattern,
       touristTaxes: this.touristTaxes,
+      nightCap: this.#nightCap,
     };
   }
 

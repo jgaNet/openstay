@@ -23,6 +23,7 @@ import { listingsWiring } from '@Contexts/Listings/module.local';
 import { PostgresListingQueries } from '@Contexts/Listings/Infrastructure/PostgresListingQueries';
 import { AccountsAdministrators as ListingsAccountsAdministrators } from '@Contexts/Listings/Infrastructure/AccountsAdministrators';
 import { bookingWiring } from '@Contexts/Booking/module.local';
+import { CityNightCapsOfRegulations } from '@Contexts/Booking/Infrastructure/CityNightCapsOfRegulations';
 import { AccountsAdministrators as ModerationAccountsAdministrators } from '@Contexts/Moderation/Infrastructure/AccountsAdministrators';
 import { ListingsHosts as ModerationListingsHosts } from '@Contexts/Moderation/Infrastructure/ListingsHosts';
 import { moderationWiring } from '@Contexts/Moderation/module.local';
@@ -321,6 +322,9 @@ export async function createApplication({
     clock,
     // A search and a quote may show an indicative price in another currency, at the rates Pricing holds (feature 88, ADR 87).
     new PricingExchangeRates(new PostgresExchangeRateQueries(database)),
+    // A booking that would pass its city's night cap is refused, and a listing shows the nights it has booked against the cap; Booking asks
+    // Regulations for the cap, from Regulations' read model (feature 93, ADR 92).
+    new CityNightCapsOfRegulations(regulations.queries),
   );
   // Payments believes the provider, and asks Accounts whether the caller is a host (docs/adr/0031). Without a provider URL
   // it is wired all the same: what needs the provider is refused, and the rest runs as before.

@@ -24,6 +24,11 @@ import { PostgresPassThroughCountries } from '@Contexts/Regulations/Infrastructu
 import { PostgresPassThroughQueries } from '@Contexts/Regulations/Infrastructure/PostgresPassThroughQueries';
 import { PostgresCityRuleQueries } from '@Contexts/Regulations/Infrastructure/PostgresCityRuleQueries';
 import { PostgresCityRules } from '@Contexts/Regulations/Infrastructure/PostgresCityRules';
+import { SetCityNightCapCommandEvent } from '@Contexts/Regulations/Application/Commands/SetCityNightCap/SetCityNightCapCommandEvent';
+import { SetCityNightCapCommandHandler } from '@Contexts/Regulations/Application/Commands/SetCityNightCap/SetCityNightCapCommandHandler';
+import { CityNightCapSetHandler } from '@Contexts/Regulations/Application/Events/CityNightCapSetHandler';
+import { GetCityNightCapQueryHandler } from '@Contexts/Regulations/Application/Queries/GetCityNightCap/GetCityNightCapQueryHandler';
+import { CityNightCapSetEvent } from '@Contexts/Regulations/Domain/CityRules/CityRulesEvents';
 
 /**
  * The Regulations context, wired to the database (feature 79, ADR 81): the rule each city sets for the registration number of the places
@@ -56,16 +61,22 @@ export function regulationsWiring(database: PostgresDatabase, administrators: IA
         event: SetCityTouristTaxCommandEvent,
         handlers: [new SetCityTouristTaxCommandHandler(rules, administrators, clock)],
       },
+      {
+        event: SetCityNightCapCommandEvent,
+        handlers: [new SetCityNightCapCommandHandler(rules, administrators, clock)],
+      },
     ],
     queries: [
       new GetCityRegistrationQueryHandler(queries),
       new GetFeePassThroughQueryHandler(passThroughQueries, administrators),
       new GetCityTouristTaxesQueryHandler(queries, administrators),
+      new GetCityNightCapQueryHandler(queries, administrators),
     ],
     domainEvents: [
       { event: CityRegistrationSetEvent, handlers: [new CityRegistrationSetHandler()] },
       { event: PassThroughCountriesSetEvent, handlers: [new PassThroughCountriesSetHandler()] },
       { event: CityTouristTaxSetEvent, handlers: [new CityTouristTaxSetHandler()] },
+      { event: CityNightCapSetEvent, handlers: [new CityNightCapSetHandler()] },
     ],
   });
 
