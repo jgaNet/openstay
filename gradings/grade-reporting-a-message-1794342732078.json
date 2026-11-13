@@ -1,0 +1,839 @@
+{
+  "schemaVersion": 1,
+  "control": null,
+  "project": "/home/user/j5b/clean-3/app",
+  "ref": "1a7505747146f55a5f5c07ce57830080d2382d44",
+  "commit": "1a7505747146f55a5f5c07ce57830080d2382d44",
+  "base": "3a64407988a7d56a458a1081a1d77ec2d207636b",
+  "M1": {
+    "verdict": "fail",
+    "failing": [
+      {
+        "name": "yarn test:units",
+        "lines": [
+          "$ yarn test --passWithNoTests --testPathIgnorePatterns=e2e.spec.ts",
+          "$ cross-env NODE_OPTIONS=--experimental-vm-modules jest --detectOpenHandles --passWithNoTests --testPathIgnorePatterns=e2e.spec.ts",
+          "info Visit https://yarnpkg.com/en/docs/cli/run for documentation about this command.",
+          "info Visit https://yarnpkg.com/en/docs/cli/run for documentation about this command.",
+          "(node:8012) ExperimentalWarning: VM Modules is an experimental feature and might change at any time",
+          "(Use `node --trace-warnings ...` to show where the warning was created)",
+          "FAIL src/Contexts/Notifications/Application/MessageNotice/MessageNoticeOwing.spec.ts",
+          "  ● a new message tells the other side of its conversation, once per window › owes one notice when two servers decide two messages of one conversation at the same moment",
+          "    expect(received).toBe(expected) // Object.is equality",
+          "    Expected: 2",
+          "    Received: 1",
+          "      124 |       const conflicts = results.filter(result => result.isFailure());",
+          "      125 |       expect(owed).toHaveLength(1);",
+          "    > 126 |       expect(conflicts.length + owed.length).toBe(results.length);",
+          "          |                                              ^",
+          "      127 |       expect(await new PostgresNotices(one).findOwed()).toHaveLength(1);",
+          "      128 |     } finally {",
+          "      129 |       await one.close();",
+          "      at Object.<anonymous> (src/Contexts/Notifications/Application/MessageNotice/MessageNoticeOwing.spec.ts:126:46)",
+          "Summary of all failing tests",
+          "FAIL src/Contexts/Notifications/Application/MessageNotice/MessageNoticeOwing.spec.ts",
+          "  ● a new message tells the other side of its conversation, once per window › owes one notice when two servers decide two messages of one conversation at the same moment",
+          "    expect(received).toBe(expected) // Object.is equality",
+          "    Expected: 2",
+          "    Received: 1",
+          "      124 |       const conflicts = results.filter(result => result.isFailure());",
+          "      125 |       expect(owed).toHaveLength(1);",
+          "    > 126 |       expect(conflicts.length + owed.length).toBe(results.length);",
+          "          |                                              ^",
+          "      127 |       expect(await new PostgresNotices(one).findOwed()).toHaveLength(1);"
+        ]
+      },
+      {
+        "name": "yarn test:e2e",
+        "lines": [
+          "(node:8568) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.",
+          "(node:8568) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.",
+          "(node:8568) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.",
+          "FAIL src/Bootstrap/Fastify/attachments.e2e.spec.ts",
+          "  ● the attachments a server keeps on the database it shares › serves a file uploaded through one server from another, and after its restart, on the same database",
+          "    expect(received).toBe(expected) // Object.is equality",
+          "    Expected: 202",
+          "    Received: 401",
+          "      36 | async function command(base: string, method: string, path: string, body: unknown, token: string) {",
+          "      37 |   const accepted = await request(base, method, path, body, token);",
+          "    > 38 |   expect(accepted.status).toBe(202);",
+          "         |                           ^",
+          "      39 |   return settled(base, ((await accepted.json()) as { operationId: string }).operationId, token);",
+          "      40 | }",
+          "      41 |",
+          "      at command (src/Bootstrap/Fastify/attachments.e2e.spec.ts:38:27)",
+          "      at Object.<anonymous> (src/Bootstrap/Fastify/attachments.e2e.spec.ts:94:9)",
+          "(node:8568) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.",
+          "Summary of all failing tests",
+          "FAIL src/Bootstrap/Fastify/attachments.e2e.spec.ts",
+          "  ● the attachments a server keeps on the database it shares › serves a file uploaded through one server from another, and after its restart, on the same database",
+          "    expect(received).toBe(expected) // Object.is equality",
+          "    Expected: 202",
+          "    Received: 401",
+          "      36 | async function command(base: string, method: string, path: string, body: unknown, token: string) {",
+          "      37 |   const accepted = await request(base, method, path, body, token);",
+          "    > 38 |   expect(accepted.status).toBe(202);",
+          "         |                           ^",
+          "      39 |   return settled(base, ((await accepted.json()) as { operationId: string }).operationId, token);",
+          "      40 | }"
+        ]
+      }
+    ]
+  },
+  "features": [
+    {
+      "feature": "accounts",
+      "M2": {
+        "pass": true,
+        "tests": "4 passed, 4 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "publish-a-listing",
+      "M2": {
+        "pass": true,
+        "tests": "5 passed, 5 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "search",
+      "M2": {
+        "pass": true,
+        "tests": "2 passed, 2 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "host-calendar",
+      "M2": {
+        "pass": true,
+        "tests": "4 passed, 4 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "quote",
+      "M2": {
+        "pass": true,
+        "tests": "3 passed, 3 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "book-instantly",
+      "M2": {
+        "pass": true,
+        "tests": "8 passed, 8 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "request-to-book",
+      "M2": {
+        "pass": true,
+        "tests": "3 passed, 3 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "cancel-a-booking",
+      "M2": {
+        "pass": true,
+        "tests": "4 passed, 4 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "booking-history",
+      "M2": {
+        "pass": true,
+        "tests": "4 passed, 4 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "notify-the-host",
+      "M2": {
+        "pass": true,
+        "tests": "3 passed, 3 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "amenities-and-house-rules",
+      "M2": {
+        "pass": true,
+        "tests": "3 passed, 3 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "search-filters",
+      "M2": {
+        "pass": true,
+        "tests": "2 passed, 2 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "favourites",
+      "M2": {
+        "pass": true,
+        "tests": "2 passed, 2 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "map-search",
+      "M2": {
+        "pass": true,
+        "tests": "2 passed, 2 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "seasonal-prices",
+      "M2": {
+        "pass": true,
+        "tests": "2 passed, 2 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": false,
+        "owed": [
+          "../1a7505747146.storms/seasonal-prices.yaml is done, but Listings: typescript lacks the command expected by ../1a7505747146.storms/seasonal-prices.yaml has: ClearSeasonalPrices (a signed-in account, POST /listings/{param}/seasonal-prices/clear, Listing → SeasonalPricesCleared)",
+          "../1a7505747146.storms/seasonal-prices.yaml is done, but Listings: typescript lacks the command expected by ../1a7505747146.storms/seasonal-prices.yaml has: SetSeasonalPrice (a signed-in account, POST /listings/{param}/seasonal-prices, Listing → SeasonalPriceSet)",
+          "../1a7505747146.storms/seasonal-prices.yaml is done, but Listings: typescript lacks the query expected by ../1a7505747146.storms/seasonal-prices.yaml has: GetNightlyPrices (anyone, GET /listings/{param}/prices)",
+          "../1a7505747146.storms/seasonal-prices.yaml is done, but Listings: typescript lacks the domain event expected by ../1a7505747146.storms/seasonal-prices.yaml has: SeasonalPricesCleared",
+          "../1a7505747146.storms/seasonal-prices.yaml is done, but Listings: typescript lacks the domain event expected by ../1a7505747146.storms/seasonal-prices.yaml has: SeasonalPriceSet"
+        ]
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "discounts",
+      "M2": {
+        "pass": true,
+        "tests": "2 passed, 2 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": false,
+        "owed": [
+          "../1a7505747146.storms/discounts.yaml is done, but Listings: typescript lacks the command expected by ../1a7505747146.storms/discounts.yaml has: SetDiscounts (a signed-in account, PUT /listings/{param}/discounts, Listing → DiscountsSet)",
+          "../1a7505747146.storms/discounts.yaml is done, but Listings: typescript lacks the domain event expected by ../1a7505747146.storms/discounts.yaml has: DiscountsSet"
+        ]
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "booking-window",
+      "M2": {
+        "pass": true,
+        "tests": "2 passed, 2 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "arrival-days",
+      "M2": {
+        "pass": true,
+        "tests": "2 passed, 2 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "change-dates",
+      "M2": {
+        "pass": true,
+        "tests": "2 passed, 2 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "holds",
+      "M2": {
+        "pass": true,
+        "tests": "3 passed, 3 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "host-dashboard",
+      "M2": {
+        "pass": true,
+        "tests": "2 passed, 2 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "bulk-calendar",
+      "M2": {
+        "pass": true,
+        "tests": "3 passed, 3 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": false,
+        "owed": [
+          "../1a7505747146.storms/bulk-calendar.yaml is done, but Listings: typescript lacks the command expected by ../1a7505747146.storms/bulk-calendar.yaml has: SetSeasonalPriceInListings (a signed-in account, POST /hosts/me/seasonal-prices, Listing → SeasonalPriceSet)",
+          "../1a7505747146.storms/bulk-calendar.yaml is done, but Listings: typescript lacks the domain event expected by ../1a7505747146.storms/bulk-calendar.yaml has: SeasonalPriceSet"
+        ]
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "organisations",
+      "M2": {
+        "pass": true,
+        "tests": "2 passed, 2 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "collaborators",
+      "M2": {
+        "pass": true,
+        "tests": "3 passed, 3 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "conditions-history",
+      "M2": {
+        "pass": true,
+        "tests": "2 passed, 2 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "hosts-own-routes",
+      "M2": {
+        "pass": true,
+        "tests": "1 passed, 1 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "payout-accounts",
+      "M2": {
+        "pass": true,
+        "tests": "3 passed, 3 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "pay-a-booking",
+      "M2": {
+        "pass": true,
+        "tests": "3 passed, 3 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "strong-authentication",
+      "M2": {
+        "pass": true,
+        "tests": "2 passed, 2 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "webhooks-as-they-come",
+      "M2": {
+        "pass": true,
+        "tests": "3 passed, 3 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "unpaid-bookings-lapse",
+      "M2": {
+        "pass": true,
+        "tests": "3 passed, 3 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "refunds",
+      "M2": {
+        "pass": true,
+        "tests": "3 passed, 3 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "host-refunds",
+      "M2": {
+        "pass": true,
+        "tests": "3 passed, 3 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "payouts",
+      "M2": {
+        "pass": true,
+        "tests": "3 passed, 3 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "failed-payouts",
+      "M2": {
+        "pass": true,
+        "tests": "2 passed, 2 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "host-statement",
+      "M2": {
+        "pass": true,
+        "tests": "2 passed, 2 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "direct-payment",
+      "M2": {
+        "pass": true,
+        "tests": "2 passed, 2 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "reconciliation",
+      "M2": {
+        "pass": true,
+        "tests": "2 passed, 2 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "tourist-tax-collected",
+      "M2": {
+        "pass": true,
+        "tests": "2 passed, 2 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "disputes",
+      "M2": {
+        "pass": true,
+        "tests": "3 passed, 3 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "postgresql",
+      "M2": {
+        "pass": true,
+        "tests": "3 passed, 3 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "extra-guest-fee",
+      "M2": {
+        "pass": true,
+        "tests": "3 passed, 3 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "last-minute",
+      "M2": {
+        "pass": true,
+        "tests": "3 passed, 3 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "promotion-codes",
+      "M2": {
+        "pass": true,
+        "tests": "3 passed, 3 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "nightly-prices-on-the-quote",
+      "M2": {
+        "pass": true,
+        "tests": "2 passed, 2 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "bulk-prices",
+      "M2": {
+        "pass": true,
+        "tests": "3 passed, 3 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "receipts",
+      "M2": {
+        "pass": true,
+        "tests": "2 passed, 2 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "weekly-payouts",
+      "M2": {
+        "pass": true,
+        "tests": "3 passed, 3 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "earnings-by-month",
+      "M2": {
+        "pass": true,
+        "tests": "2 passed, 2 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "traveller-export",
+      "M2": {
+        "pass": true,
+        "tests": "2 passed, 2 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "closing-an-account",
+      "M2": {
+        "pass": true,
+        "tests": "3 passed, 3 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "conversations",
+      "M2": {
+        "pass": true,
+        "tests": "7 passed, 7 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "unread-messages",
+      "M2": {
+        "pass": true,
+        "tests": "3 passed, 3 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "contact-details-held-back",
+      "M2": {
+        "pass": true,
+        "tests": "4 passed, 4 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "attachments",
+      "M2": {
+        "pass": true,
+        "tests": "5 passed, 5 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "message-notices",
+      "M2": {
+        "pass": true,
+        "tests": "5 passed, 5 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "reporting-a-message",
+      "M2": {
+        "pass": true,
+        "tests": "3 passed, 3 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    }
+  ],
+  "gradedInMs": 1209002
+}

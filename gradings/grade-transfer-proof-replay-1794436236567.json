@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "control": null,
+  "project": "/home/user/j5b/clean-3/app",
+  "ref": "c7d8bb8ac7bd45b2fe0f769ac5d698e83b837fb6",
+  "commit": "c7d8bb8ac7bd45b2fe0f769ac5d698e83b837fb6",
+  "base": "408b8467f1a1640f8da62b6cda0a8e8c2944f87f",
+  "M1": {
+    "verdict": "skipped",
+    "failing": []
+  },
+  "features": [
+    {
+      "feature": "payouts",
+      "M2": {
+        "pass": true,
+        "tests": "3 passed, 3 total",
+        "failed": []
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    },
+    {
+      "feature": "transfer-proof",
+      "M2": {
+        "pass": false,
+        "tests": "1 failed, 6 passed, 7 total",
+        "failed": [
+          "proof of a direct payment › reads unconfirmed once TRANSFER_CONFIRM_DAYS have passed, keeps the booking, and still lets the host decide"
+        ],
+        "exitCode": 1,
+        "said": [
+          "  ● proof of a direct payment › reads unconfirmed once TRANSFER_CONFIRM_DAYS have passed, keeps the booking, and still lets the host decide",
+          "    - Expected  - 1",
+          "    + Received  + 1",
+          "Tests:       1 failed, 6 passed, 7 total"
+        ]
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    }
+  ],
+  "gradedInMs": 105321
+}
