@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "control": null,
+  "project": "/home/user/j5b/clean-3/app",
+  "ref": "80476f881209513fd6e2799786129b42f18777c3",
+  "commit": "80476f881209513fd6e2799786129b42f18777c3",
+  "base": "ce9b507c15edff7ce63dd53e477f5dfcfff835ea",
+  "M1": {
+    "verdict": "skipped",
+    "failing": []
+  },
+  "features": [
+    {
+      "feature": "pausing-payouts",
+      "M2": {
+        "pass": false,
+        "tests": "1 failed, 2 passed, 3 total",
+        "failed": [
+          "pausing payouts › sends no payout from any server while paused, across a kill, and pays each booking once on resume"
+        ],
+        "exitCode": 1,
+        "said": [
+          "  ● pausing payouts › sends no payout from any server while paused, across a kill, and pays each booking once on resume",
+          "    Expected: 1",
+          "    Received: 0",
+          "Tests:       1 failed, 2 passed, 3 total"
+        ]
+      },
+      "M3": {
+        "pass": true,
+        "owed": []
+      },
+      "mechanical": false
+    }
+  ],
+  "gradedInMs": 47859,
+  "workers": 1
+}
