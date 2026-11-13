@@ -6,11 +6,13 @@ import {
   BookingRequestedIntegrationEvent,
 } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
 import { EmailVerificationRequestedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
+import { CalendarConflictFoundIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
 import { MessageSentIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/MessagingIntegrationEvents';
 
 import { SetNoticePreferencesCommandEvent } from '@Contexts/Notifications/Application/Commands/SetNoticePreferences/SetNoticePreferencesCommandEvent';
 import { SetNoticePreferencesCommandHandler } from '@Contexts/Notifications/Application/Commands/SetNoticePreferences/SetNoticePreferencesCommandHandler';
 import { BookingCancelledIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingCancelledIntegrationEventHandler';
+import { CalendarConflictFoundIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/CalendarConflictFoundIntegrationEventHandler';
 import { BookingConfirmedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingConfirmedIntegrationEventHandler';
 import { BookingRequestedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingRequestedIntegrationEventHandler';
 import { EmailVerificationRequestedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/EmailVerificationRequestedIntegrationEventHandler';
@@ -18,6 +20,7 @@ import { MessageSentIntegrationEventHandler } from '@Contexts/Notifications/Appl
 import { GetNoticePreferencesQueryHandler } from '@Contexts/Notifications/Application/Queries/GetNoticePreferences/GetNoticePreferencesQueryHandler';
 import { NoticeDelivery } from '@Contexts/Notifications/Application/NoticeDelivery';
 import { IRecipientLanguages } from '@Contexts/Notifications/Domain/Notice/Ports/IRecipientLanguages';
+import { CalendarConflictNoticeOwing } from '@Contexts/Notifications/Domain/CalendarConflictNotice/CalendarConflictNoticeOwing';
 import { EmailVerificationNoticeOwing } from '@Contexts/Notifications/Domain/EmailVerificationNotice/EmailVerificationNoticeOwing';
 import { MessageNoticeOwing } from '@Contexts/Notifications/Domain/MessageNotice/MessageNoticeOwing';
 import { NoticeOwing } from '@Contexts/Notifications/Domain/Notice/NoticeOwing';
@@ -40,6 +43,9 @@ import { PostgresNotices } from '@Contexts/Notifications/Infrastructure/Postgres
  * An email verification request owes its account one notice carrying the code, under the request's id, whatever the account's
  * preferences say: it is a security notice, and it exists only with the service, like the others.
  *
+ * A calendar event that shares nights with a confirmed booking owes the listing's host one notice, under the conflict's id, from the
+ * fact Booking publishes: once per conflict, and never switched off (feature 97). Without the service nothing is owed.
+ *
  * `reactions` is a module of its own because a module's name is its key in the application: it is named for the notices it owes.
  */
 export function notificationsWiring(
@@ -55,6 +61,7 @@ export function notificationsWiring(
   const owing = new NoticeOwing(notices, preferences, languages);
   const messageOwing = new MessageNoticeOwing(windows, notices, preferences, languages, messageNoticeWindowSeconds);
   const verificationOwing = new EmailVerificationNoticeOwing(notices, languages);
+  const conflictOwing = new CalendarConflictNoticeOwing(notices, languages);
 
   const module = new Module({
     name: 'Notifications',
@@ -89,6 +96,10 @@ export function notificationsWiring(
       {
         event: EmailVerificationRequestedIntegrationEvent,
         handlers: [new EmailVerificationRequestedIntegrationEventHandler(verificationOwing)],
+      },
+      {
+        event: CalendarConflictFoundIntegrationEvent,
+        handlers: [new CalendarConflictFoundIntegrationEventHandler(conflictOwing)],
       },
     ],
   });
