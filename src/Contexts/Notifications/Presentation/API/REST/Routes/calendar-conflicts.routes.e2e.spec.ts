@@ -15,7 +15,7 @@ const day = (offset: number) => new Date(Date.now() + offset * DAY_MS).toISOStri
 const ical = (offset: number) => day(offset).replace(/-/g, '');
 
 /** Every notice the stand-in service was offered: it refuses the first offer of each notice (503) and accepts the next (202). */
-type Offer = { id: string; kind: string; bookingId?: string; uid?: string; answered: number; [field: string]: unknown };
+type Offer = { id: string; kind: string; bookingId?: string; uid?: string; answered: number };
 const offers: Offer[] = [];
 const refused = new Set<string>();
 let notifyServer: Server;
