@@ -101,6 +101,12 @@ export interface IPaymentProvider {
   }): Promise<IResult<ProviderPayout>>;
 
   /**
+   * The fee the provider's published schedule gives a payment of `amount` in `currency`, in that currency's minor unit (feature 90).
+   * A refusal, a silence or an answer that cannot be read is a failed Result.
+   */
+  fee(request: { amount: number; currency: string }): Promise<IResult<number>>;
+
+  /**
    * The transactions the provider made on `date` (YYYY-MM-DD), as it lists them: what reconciliation compares with the ledger
    * (ADR 41). A refusal, a silence or an answer that cannot be read is a failed Result.
    */

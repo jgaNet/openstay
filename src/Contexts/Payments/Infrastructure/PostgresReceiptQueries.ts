@@ -11,6 +11,7 @@ type ReceiptViewRow = {
   booking_id: string;
   amount: number;
   currency: string;
+  card_fee: number;
   at: string;
 };
 
@@ -22,7 +23,8 @@ export class PostgresReceiptQueries implements IReceiptQueries {
 
   async findViewsByTraveller(travellerId: string): Promise<ReceiptView[]> {
     const rows = await this.database.all<ReceiptViewRow>(
-      `SELECT r.number, r.kind, r.booking_id, r.amount, COALESCE(p.currency, 'EUR') AS currency, r.at
+      `SELECT r.number, r.kind, r.booking_id, r.amount, COALESCE(p.currency, 'EUR') AS currency,
+              CASE WHEN r.kind = 'payment' THEN COALESCE(p.card_fee, 0) ELSE 0 END AS card_fee, r.at
          FROM receipts r LEFT JOIN payments p ON p.booking_id = r.booking_id
         WHERE r.traveller_id = ? ORDER BY r.number DESC`,
       travellerId,
@@ -33,6 +35,7 @@ export class PostgresReceiptQueries implements IReceiptQueries {
       bookingId: row.booking_id,
       amount: row.amount,
       currency: row.currency,
+      cardFee: Number(row.card_fee),
       at: row.at,
     }));
   }

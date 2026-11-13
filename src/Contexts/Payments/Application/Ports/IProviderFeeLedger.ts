@@ -12,6 +12,8 @@ export type ProviderSuccess = {
   fee: number;
   /** The currency of `took` and `fee`: the payment's, ISO 4217; the euro when not given (ADR 86). */
   currency?: string;
+  /** The card fee line of the booking, in cents, when the traveller bears the fee (feature 90); 0 or absent otherwise. */
+  cardFee?: number;
   at: string;
 };
 

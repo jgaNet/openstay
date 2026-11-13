@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: card-fees-passed-on
 intent: Where an administrator says the law allows it, the traveller pays the provider's fee, a line of the quote.
-done: false
+done: true
 hotSpots:
 - question: Who decides?
   decision: Regulations says where (the pass-through countries); Pricing adds the line, asking Payments for the provider's

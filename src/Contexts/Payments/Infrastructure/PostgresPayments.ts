@@ -54,6 +54,7 @@ export const PAYMENTS_SCHEMA = `
   ALTER TABLE payments ADD COLUMN IF NOT EXISTS transfer_reason TEXT;
   ALTER TABLE payments ADD COLUMN IF NOT EXISTS transfer_decided_at TEXT;
   ALTER TABLE payments ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'EUR';
+  ALTER TABLE payments ADD COLUMN IF NOT EXISTS card_fee INTEGER NOT NULL DEFAULT 0;
 `;
 
 /**
@@ -88,6 +89,7 @@ type PaymentRow = {
   check_in: string | null;
   city: string | null;
   tourist_tax: number;
+  card_fee: number;
   amount: number;
   currency: string;
   status: PaymentStatus;
@@ -189,7 +191,7 @@ export class PostgresPayments implements IPaymentRepository {
     try {
       if (payment.version === 0) {
         await this.database.run(
-          'INSERT INTO payments (id, booking_id, traveller_id, listing_id, host_id, check_in, city, tourist_tax, amount, currency, status, attempt, provider_payment_id, pay_url, action_url, fee, due_by, lapsed, cancelled, cancelled_refund, disputed, dispute_id, dispute_outcome, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
+          'INSERT INTO payments (id, booking_id, traveller_id, listing_id, host_id, check_in, city, tourist_tax, card_fee, amount, currency, status, attempt, provider_payment_id, pay_url, action_url, fee, due_by, lapsed, cancelled, cancelled_refund, disputed, dispute_id, dispute_outcome, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
           s.id,
           s.bookingId,
           s.travellerId,
@@ -198,6 +200,7 @@ export class PostgresPayments implements IPaymentRepository {
           s.checkIn,
           s.city,
           s.touristTax,
+          s.cardFee,
           s.amount,
           s.currency,
           s.status,
@@ -222,7 +225,7 @@ export class PostgresPayments implements IPaymentRepository {
       const changes = await this.database.run(
         `UPDATE payments
             SET amount = ?, status = ?, attempt = ?, provider_payment_id = ?, pay_url = ?, action_url = ?, fee = ?,
-                due_by = ?, lapsed = ?, cancelled = ?, cancelled_refund = ?, check_in = ?, tourist_tax = ?,
+                due_by = ?, lapsed = ?, cancelled = ?, cancelled_refund = ?, check_in = ?, tourist_tax = ?, card_fee = ?,
                 disputed = ?, dispute_id = ?, dispute_outcome = ?, version = ?
           WHERE id = ? AND version = ?`,
         s.amount,
@@ -238,6 +241,7 @@ export class PostgresPayments implements IPaymentRepository {
         s.cancelledRefund,
         s.checkIn,
         s.touristTax,
+        s.cardFee,
         s.disputed ? 1 : 0,
         s.disputeId,
         s.disputeOutcome,
@@ -335,6 +339,7 @@ function toSnapshot(row: PaymentRow, refunds: PaymentRefund[]): PaymentSnapshot 
     checkIn: row.check_in,
     city: row.city,
     touristTax: row.tourist_tax,
+    cardFee: row.card_fee,
     amount: row.amount,
     currency: row.currency,
     status: row.status,

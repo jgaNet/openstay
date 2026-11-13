@@ -75,8 +75,8 @@ describe('The payment costs of a month, read from the ledgers at OpenStay’s cl
 
     const lines = await queries.providerLinesBetween(FROM, TO, 'EUR');
     expect(lines.sort((a, b) => a.kind.localeCompare(b.kind))).toEqual([
-      { kind: 'booking', payments: 2, amount: 27000, fees: 600 },
-      { kind: 'donation', payments: 1, amount: 2500, fees: 90 },
+      { kind: 'booking', payments: 2, amount: 27000, fees: 600, feesBorneByTraveller: 0 },
+      { kind: 'donation', payments: 1, amount: 2500, fees: 90, feesBorneByTraveller: 0 },
     ]);
   });
 

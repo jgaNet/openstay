@@ -60,3 +60,17 @@ describe('What a cancellation owes back', () => {
     expect(() => refund('traveller', 'lenient', 10)).toThrow('Unknown cancellation policy');
   });
 });
+
+describe('The card fee line is never refunded (feature 90)', () => {
+  const withFee: QuoteLine[] = [...lines, { label: 'cardFee', for: 'external', amount: 167 }];
+  const owed = (by: 'traveller' | 'host' | 'platform', policy: string, days: number) =>
+    refundableOf({ by, policy, checkIn: checkInIn(days), lines: withFee, at: now });
+
+  it('leaves the line out whoever cancels, the tourist tax and the policy being as they were', () => {
+    expect(owed('traveller', 'flexible', 1)).toBe(35000);
+    expect(owed('traveller', 'flexible', 0)).toBe(3000);
+    expect(owed('traveller', 'moderate', 1)).toBe(3000 + 16000);
+    expect(owed('host', 'strict', 0)).toBe(35000);
+    expect(owed('platform', 'strict', 0)).toBe(35000);
+  });
+});

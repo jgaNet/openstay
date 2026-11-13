@@ -6,6 +6,7 @@ import {
   HouseRules,
   QuoteLine,
   QuoteNight,
+  cardFeeOf,
   touristTaxOf,
   totalOf,
 } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
@@ -222,6 +223,7 @@ export class Booking extends AggregateRoot {
       checkOut: quote.stay.checkOut,
       city: listing.city,
       touristTax: touristTaxOf(quote.lines),
+      cardFee: cardFeeOf(quote.lines),
       currency: quote.currency.code,
       total: booking.total,
     };
@@ -316,6 +318,7 @@ export class Booking extends AggregateRoot {
         checkOut: this.#snapshot.checkOut,
         city: this.#snapshot.city,
         touristTax: touristTaxOf(this.#snapshot.lines),
+        cardFee: cardFeeOf(this.#snapshot.lines),
         currency: this.#snapshot.currency,
         total: this.total,
         dueBy,
@@ -550,6 +553,7 @@ export class Booking extends AggregateRoot {
         checkIn,
         checkOut,
         touristTax: touristTaxOf(lines),
+        cardFee: cardFeeOf(lines),
         currency: this.#snapshot.currency,
         total: this.total,
       }),

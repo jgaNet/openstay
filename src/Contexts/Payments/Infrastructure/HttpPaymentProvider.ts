@@ -207,6 +207,31 @@ export class HttpPaymentProvider implements IPaymentProvider {
     }
   }
 
+  async fee({ amount, currency }: { amount: number; currency: string }): Promise<IResult<number>> {
+    try {
+      const response = await fetch(
+        `${this.baseUrl.replace(/\/+$/, '')}/fees?amount=${encodeURIComponent(amount)}&currency=${encodeURIComponent(currency)}`,
+        {
+          headers: { authorization: `Bearer ${this.key}` },
+          signal: AbortSignal.timeout(this.timeoutMs),
+        },
+      );
+      if (!response.ok) {
+        await response.body?.cancel().catch(() => undefined);
+        return Result.fail(new PaymentProviderUnavailable(`the provider answered ${response.status}`));
+      }
+
+      const body = (await response.json()) as { fee?: unknown } | null;
+      const fee = body?.fee;
+      if (typeof fee !== 'number' || !Number.isInteger(fee) || fee < 0) {
+        return Result.fail(new PaymentProviderUnavailable('the provider answered a fee it did not describe'));
+      }
+      return Result.ok(fee);
+    } catch (error) {
+      return Result.fail(new PaymentProviderUnavailable(error instanceof Error ? error.message : 'no answer'));
+    }
+  }
+
   async transactions({ date }: { date: string }): Promise<IResult<ProviderTransaction[]>> {
     try {
       const response = await fetch(

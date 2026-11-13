@@ -8,6 +8,13 @@ import { CityRegistrationSetHandler } from '@Contexts/Regulations/Application/Ev
 import { IAdministrators } from '@Contexts/Regulations/Application/Ports/IAdministrators';
 import { GetCityRegistrationQueryHandler } from '@Contexts/Regulations/Application/Queries/GetCityRegistration/GetCityRegistrationQueryHandler';
 import { CityRegistrationSetEvent } from '@Contexts/Regulations/Domain/CityRules/CityRulesEvents';
+import { SetFeePassThroughCommandEvent } from '@Contexts/Regulations/Application/Commands/SetFeePassThrough/SetFeePassThroughCommandEvent';
+import { SetFeePassThroughCommandHandler } from '@Contexts/Regulations/Application/Commands/SetFeePassThrough/SetFeePassThroughCommandHandler';
+import { PassThroughCountriesSetHandler } from '@Contexts/Regulations/Application/Events/PassThroughCountriesSetHandler';
+import { GetFeePassThroughQueryHandler } from '@Contexts/Regulations/Application/Queries/GetFeePassThrough/GetFeePassThroughQueryHandler';
+import { PassThroughCountriesSetEvent } from '@Contexts/Regulations/Domain/PassThroughCountries/PassThroughCountriesEvents';
+import { PostgresPassThroughCountries } from '@Contexts/Regulations/Infrastructure/PostgresPassThroughCountries';
+import { PostgresPassThroughQueries } from '@Contexts/Regulations/Infrastructure/PostgresPassThroughQueries';
 import { PostgresCityRuleQueries } from '@Contexts/Regulations/Infrastructure/PostgresCityRuleQueries';
 import { PostgresCityRules } from '@Contexts/Regulations/Infrastructure/PostgresCityRules';
 
@@ -15,11 +22,13 @@ import { PostgresCityRules } from '@Contexts/Regulations/Infrastructure/Postgres
  * The Regulations context, wired to the database (feature 79, ADR 81): the rule each city sets for the registration number of the places
  * let in it. `administrators` answers, from Accounts, who may set a rule; `clock` says when a rule is set. Setting a rule records
  * CityRegistrationSet, and the policy on it says the decision to the audit log (Backoffice). The read side is returned for the other
- * contexts that ask for a rule (Listings, through its port `CityRegistrations`).
+ * contexts that ask for a rule (Listings, through its port `CityRegistrations`). An administrator also sets the countries where a card fee
+ * may be passed on (feature 90, ADR 89); Pricing reads them through its port `IPassThroughCountries`.
  */
 export function regulationsWiring(database: PostgresDatabase, administrators: IAdministrators, clock: Clock) {
   const rules = new PostgresCityRules(database);
   const queries = new PostgresCityRuleQueries(database);
+  const passThroughQueries = new PostgresPassThroughQueries(database);
 
   const module = new Module({
     name: 'Regulations',
@@ -28,10 +37,22 @@ export function regulationsWiring(database: PostgresDatabase, administrators: IA
         event: SetCityRegistrationCommandEvent,
         handlers: [new SetCityRegistrationCommandHandler(rules, administrators, clock)],
       },
+      {
+        event: SetFeePassThroughCommandEvent,
+        handlers: [
+          new SetFeePassThroughCommandHandler(new PostgresPassThroughCountries(database), administrators, clock),
+        ],
+      },
     ],
-    queries: [new GetCityRegistrationQueryHandler(queries)],
-    domainEvents: [{ event: CityRegistrationSetEvent, handlers: [new CityRegistrationSetHandler()] }],
+    queries: [
+      new GetCityRegistrationQueryHandler(queries),
+      new GetFeePassThroughQueryHandler(passThroughQueries, administrators),
+    ],
+    domainEvents: [
+      { event: CityRegistrationSetEvent, handlers: [new CityRegistrationSetHandler()] },
+      { event: PassThroughCountriesSetEvent, handlers: [new PassThroughCountriesSetHandler()] },
+    ],
   });
 
-  return { module, queries };
+  return { module, queries, passThroughQueries };
 }

@@ -39,7 +39,8 @@ export type AdministratorAction =
   | 'claim-decided'
   | 'city-registration-set'
   | 'running-costs-set'
-  | 'rates-set';
+  | 'rates-set'
+  | 'fee-pass-through-set';
 
 export interface AdministratorDecidedPayload {
   action: AdministratorAction;

@@ -139,3 +139,15 @@ export class PromotionCodeNotAvailable extends Exception {
     });
   }
 }
+
+/** A card fee line is a whole number of cents, 1 or more, and a quote carries it once (feature 90). Pricing states it, so this is a programming error. */
+export class InvalidCardFee extends Exception {
+  constructor(amount: unknown) {
+    super({
+      service: 'Booking',
+      type: 'InvalidCardFee',
+      message: 'A card fee is a whole number of cents, 1 or more, and a quote has one line of it at most',
+      context: { amount },
+    });
+  }
+}

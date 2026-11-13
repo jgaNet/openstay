@@ -14,6 +14,8 @@ export interface BookedStayPayload {
   city: string | null;
   /** The tourist tax the stay carries for the city, in cents: collected for the city, not for the host (ADR 42). */
   touristTax: number;
+  /** The card fee line the booking passes on to the traveller, in cents, inside `total`; 0 or absent without one (feature 90). */
+  cardFee?: number;
   total: number;
   /** The currency every amount of the booking is in, ISO 4217; a fact told before currencies has none, and is in euros (ADR 86). */
   currency?: string;
@@ -43,6 +45,8 @@ export interface BookingDatesChangedPayload {
   checkIn: string;
   /** The new stay's tourist tax for the city, in cents (ADR 42). */
   touristTax: number;
+  /** The new stay's card fee line, in cents, inside `total`; 0 or absent without one (feature 90). */
+  cardFee?: number;
   total: number;
 }
 

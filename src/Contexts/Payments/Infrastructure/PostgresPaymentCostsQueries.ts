@@ -12,6 +12,7 @@ type ProviderRow = {
   payments: string | number;
   amount: string | number;
   fees: string | number;
+  by_traveller: string | number;
 };
 
 /**
@@ -29,7 +30,8 @@ export class PostgresPaymentCostsQueries implements IPaymentCostsQueries {
 
   async providerLinesBetween(from: string, to: string, currency: string): Promise<ProviderLine[]> {
     const rows = await this.database.all<ProviderRow>(
-      `SELECT kind, COUNT(*) AS payments, COALESCE(SUM(took), 0) AS amount, COALESCE(SUM(amount), 0) AS fees
+      `SELECT kind, COUNT(*) AS payments, COALESCE(SUM(took), 0) AS amount, COALESCE(SUM(amount), 0) AS fees,
+              COALESCE(SUM(CASE WHEN kind = 'booking' AND card_fee > 0 THEN amount ELSE 0 END), 0) AS by_traveller
          FROM provider_fees
         WHERE kind IS NOT NULL AND at >= ? AND at < ? AND currency = ?
         GROUP BY kind`,
@@ -42,6 +44,7 @@ export class PostgresPaymentCostsQueries implements IPaymentCostsQueries {
       payments: Number(row.payments),
       amount: Number(row.amount),
       fees: Number(row.fees),
+      feesBorneByTraveller: Number(row.by_traveller),
     }));
   }
 

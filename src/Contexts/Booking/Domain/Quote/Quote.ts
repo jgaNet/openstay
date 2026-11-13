@@ -7,13 +7,14 @@ import { StayQuotedEvent } from './QuoteEvents';
 import {
   CheckInInThePast,
   HostCannotQuoteOwnListing,
+  InvalidCardFee,
   ListingNotPublished,
   NightNotBookable,
   StayLongerThanListingTakes,
   StayShorterThanListingTakes,
   TooManyGuests,
 } from './QuoteExceptions';
-import { HouseRules, QuoteLine, QuoteNight } from './QuoteReadModels';
+import { CARD_FEE_LABEL, HouseRules, QuoteLine, QuoteNight, totalOf } from './QuoteReadModels';
 import { QuoteStay } from './QuoteStay';
 import { ArrivalDaysTerms, staysOnArrivalDays } from './ArrivalDays';
 import { BookingWindowTerms, stayWithinWindow } from './BookingWindow';
@@ -224,6 +225,23 @@ export class Quote extends AggregateRoot {
       currency.data,
       snapshot.version,
     );
+  }
+
+  /**
+   * Passes the provider's card fee on to the traveller (feature 90): the quote gains the line `cardFee`, for `external`, of `amount`
+   * cents, inside its total. The amount is the provider's fee on the whole payment, which Pricing states from the quote's other
+   * lines; a quote has the line once, or not at all.
+   */
+  passCardFee(amount: number): IResult<undefined> {
+    if (!Number.isInteger(amount) || amount < 1) return Result.fail(new InvalidCardFee(amount));
+    if (this.#lines.some(line => line.label === CARD_FEE_LABEL)) return Result.fail(new InvalidCardFee(amount));
+    this.#lines.push({ label: CARD_FEE_LABEL, for: 'external', amount });
+    return Result.ok();
+  }
+
+  /** What the quote costs without the card fee line: the sum of its other lines, which the provider's fee is asked on. */
+  get totalWithoutCardFee(): number {
+    return totalOf(this.#lines.filter(line => line.label !== CARD_FEE_LABEL));
   }
 
   get listingId(): string {

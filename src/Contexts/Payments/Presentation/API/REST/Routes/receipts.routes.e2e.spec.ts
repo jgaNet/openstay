@@ -209,7 +209,15 @@ describe('Receipts of the payments that succeed', () => {
     await paidAtProvider(bookingId, traveller, total, 'evt_receipts_1_succeeded');
 
     expect(await receiptsUntil(traveller, 1)).toEqual([
-      { number: 1, kind: 'payment', bookingId, amount: total, currency: 'EUR', at: '1970-01-01T00:00:01.000Z' },
+      {
+        number: 1,
+        kind: 'payment',
+        bookingId,
+        amount: total,
+        currency: 'EUR',
+        cardFee: 0,
+        at: '1970-01-01T00:00:01.000Z',
+      },
     ]);
     expect(await receiptsOf(someoneElse)).toEqual([]);
   });
@@ -288,6 +296,7 @@ describe('Receipts of the payments that succeed', () => {
       bookingId,
       amount: 2500,
       currency: 'EUR',
+      cardFee: 0,
       at: '1970-01-01T00:00:02.000Z',
     });
   });

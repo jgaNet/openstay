@@ -3,17 +3,19 @@ import { IResult, Result } from '@Architecture/Domain';
 import { IStayPrices, PricedLines, PricedStay } from '@Contexts/Booking/Application/Ports/IStayPrices';
 import { PromotionCodeNotAvailable } from '@Contexts/Booking/Domain/Quote/QuoteExceptions';
 import { IListingPriceQueries } from '@Contexts/Pricing/Domain/ListingPrices/Ports/IListingPriceQueries';
+import { CardFees } from '@Contexts/Pricing/Domain/CardFee/CardFees';
 import { IPromotionCodeUses } from '@Contexts/Pricing/Domain/PromotionCode/Ports/IPromotionCodeUses';
 
 /**
  * Answers Booking's IStayPrices from Pricing: the lines a stay costs, read from Pricing's read model, and the uses of a promotion
- * code, taken and given back through Pricing's port (ADR 45, ADR 47). Booking keeps what it is given in its quote, so a stay given
+ * code, taken and given back through Pricing's port (ADR 45, ADR 47), and the card fee line a quote passes on (feature 90). Booking keeps what it is given in its quote, so a stay given
  * is never priced again. Pricing's refusals reach Booking as Booking's own, so that Booking names what it refused.
  */
 export class PricingStayPrices implements IStayPrices {
   constructor(
     private readonly prices: IListingPriceQueries,
     private readonly codes: IPromotionCodeUses,
+    private readonly cardFees: CardFees,
   ) {}
 
   async linesOf(
@@ -41,6 +43,10 @@ export class PricingStayPrices implements IStayPrices {
       nightlyPrices: priced.data.nightlyPrices.map(night => ({ date: night.date, price: night.nightlyPrice })),
       promotionCode: priced.data.promotionCode,
     });
+  }
+
+  async cardFeeOf(country: string, currency: string, total: number): Promise<IResult<number | null>> {
+    return this.cardFees.lineFor({ country, currency, total });
   }
 
   async takeCodeUse(listingId: string, code: string): Promise<IResult<undefined>> {

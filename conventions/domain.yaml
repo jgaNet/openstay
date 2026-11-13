@@ -255,6 +255,8 @@ contexts:
         meaning: the guests a listing's price includes, and the fee for each guest above them, each night; a stay above them pays it, undiscounted.
       - term: Promotion code
         meaning: a host's code giving a discount, with a number of uses that never goes below zero.
+      - term: Card fee
+        meaning: for a listing in a pass-through country, the line of a quote that is the provider's fee on the whole payment, itself included (the smallest c for which the schedule's fee on the other lines plus c is c); inside the total, the provider keeps it, and it is never refunded (feature 90, ADR 89).
       - term: Exchange rates
         meaning: how much of GBP, CHF and JPY one euro buys, set by an administrator as a whole (setting them replaces every rate, and a currency left out has none), a number above 0 with at most six decimals, none until set; anyone reads them (feature 88, ADR 87).
   - id: Moderation
@@ -321,6 +323,8 @@ contexts:
         meaning: a regular expression the whole registration number must match, letters' case included, as if written ^(?:pattern)$.
       - term: Registration number
         meaning: the number the town hall gave a place let as a short-term let, 1 to 50 characters, kept as given (the listing's, not Regulations').
+      - term: Pass-through countries
+        meaning: the countries, codes of the list a listing's country is one of, where an administrator says the law lets a merchant pass the provider's card fee on to the traveller; one list, empty until set, and setting it replaces it (feature 90, ADR 89).
   - id: Support
     purpose: >-
       What the two sides of a stay that took place say when something went wrong in it: a claim for amends, opened by the traveller or by
@@ -795,8 +799,25 @@ relationships:
     why: >-
       Every administrator decision is written down, and setting a city's registration rule is one. Regulations says it as
       AdministratorDecided (city-registration-set), in its own words, with the city, the administrator and the time; Backoffice writes
-      one audit entry for it, once (ADR 70, ADR 81). Carried by the integration event AdministratorDecided (SharedKernel), read by
+      one audit entry for it, once (ADR 70, ADR 81); so is setting the countries where a card fee is passed on (fee-pass-through-set,
+      feature 90, ADR 89). Carried by the integration event AdministratorDecided (SharedKernel), read by
       Backoffice through an anti-corruption handler.
+  - upstream: Regulations
+    downstream: Pricing
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      The countries where the law lets a merchant pass the provider's card fee on, as an administrator says them, are Regulations' fact:
+      Pricing asks in its own words, through the port IPassThroughCountries it owns, answered from Regulations' read model at the moment a
+      quote is given, and keeps no copy of the list (feature 90, ADR 89, the PassThroughCountries contract).
+  - upstream: Payments
+    downstream: Pricing
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      The fee the provider charges is its own published schedule, and Payments is the context that knows the provider: Pricing asks for the
+      fee on an amount in its own words, through the port IProviderFees it owns, answered by an adapter over Payments' fee schedule, which
+      asks the provider each time; OpenStay keeps no copy of the schedule (feature 90, ADR 89, the ProviderFees contract).
   - upstream: Sustainability
     downstream: Payments
     patterns: [published-language, anti-corruption-layer]

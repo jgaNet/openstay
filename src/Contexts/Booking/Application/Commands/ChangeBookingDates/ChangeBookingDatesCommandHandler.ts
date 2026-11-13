@@ -9,6 +9,7 @@ import { IStayPrices } from '@Contexts/Booking/Application/Ports/IStayPrices';
 import { IBookingRepository } from '@Contexts/Booking/Domain/Booking/Ports/IBookingRepository';
 import { ListingCalendar } from '@Contexts/Booking/Domain/Calendar/ListingCalendar';
 import { IListingCalendarRepository } from '@Contexts/Booking/Domain/Calendar/Ports/IListingCalendarRepository';
+import { passCardFee } from '@Contexts/Booking/Application/PassCardFee';
 import { Quote } from '@Contexts/Booking/Domain/Quote/Quote';
 import { QuoteStay } from '@Contexts/Booking/Domain/Quote/QuoteStay';
 
@@ -74,6 +75,10 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
       at,
     });
     if (quote.isFailure()) return quote;
+
+    // The new stay is priced as a quote would be today, the card fee line or not (feature 90).
+    const passed = await passCardFee(quote.data, listing, this.stayPrices);
+    if (passed.isFailure()) return passed;
 
     const payment = await this.payments.of(booking.id);
     const changed = booking.changeDates({

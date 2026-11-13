@@ -1,5 +1,5 @@
 import { DAY_MS, parseDay } from '@Contexts/Booking/Domain/Night';
-import { QuoteLine } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
+import { CARD_FEE_LABEL, QuoteLine } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
 
 /**
  * Who cancels a booking: the traveller who made it, the host of its listing, or the platform, when the host's account was
@@ -19,7 +19,7 @@ export function daysBefore(checkIn: string, at: Date): number {
 
 /**
  * What a cancellation owes back, in cents. The tourist tax (the lines a city takes, `external`) is refunded in full,
- * always. Everything else is the rest of the total: a host cancelling refunds all of it; a traveller refunds what the
+ * always; the card fee line (feature 90) is never refunded. Everything else is the rest of the total: a host cancelling refunds all of it; a traveller refunds what the
  * booking's own policy allows by the days before check-in (flexible: all, 1 day or more before; moderate: all from 5
  * days before, half from 1 to 4; strict: half from 7 days before). A half is rounded down to the cent.
  */
@@ -36,7 +36,8 @@ export function refundableOf({
   lines: QuoteLine[];
   at: Date;
 }): number {
-  const tax = sumOf(lines.filter(line => line.for === 'external'));
+  // The card fee line is the provider's and is never refunded, whoever cancels (feature 90).
+  const tax = sumOf(lines.filter(line => line.for === 'external' && line.label !== CARD_FEE_LABEL));
   const rest = sumOf(lines.filter(line => line.for !== 'external'));
   // A host's cancellation, and the platform's for a suspended host, refund all of it.
   if (by === 'host' || by === 'platform') return tax + rest;

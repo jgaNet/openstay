@@ -28,6 +28,10 @@ export class NoPaymentProvider implements IPaymentProvider {
     return Result.fail(new PaymentProviderNotConfigured());
   }
 
+  async fee(): Promise<IResult<number>> {
+    return Result.fail(new PaymentProviderNotConfigured());
+  }
+
   async transactions(): Promise<IResult<ProviderTransaction[]>> {
     return Result.fail(new PaymentProviderNotConfigured());
   }

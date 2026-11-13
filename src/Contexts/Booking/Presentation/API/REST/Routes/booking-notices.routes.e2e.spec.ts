@@ -158,4 +158,49 @@ describe('Booking → Notifications', () => {
       offers.filter(offer => offer.bookingId === cancelledByTraveller && offer.kind === 'booking-cancelled'),
     ).toEqual([]);
   }, 20_000);
+
+  it('tells the traveller of a stay in another country than France the same, the card fee list being empty (feature 90)', async () => {
+    const host = await account('booking-notices-host-de@example.com', ['host']);
+    const traveller = await account('booking-notices-traveller-de@example.com', ['traveller']);
+    const listingId = (
+      await command(
+        'POST',
+        '/listings',
+        {
+          title: 'A flat in Berlin',
+          city: 'Berlin',
+          capacity: 2,
+          nightlyPrice: 10000,
+          cleaningFee: 2000,
+          cancellationPolicy: 'flexible',
+          country: 'DE',
+        },
+        host.token,
+      )
+    ).result!.id;
+    await command('POST', `/listings/${listingId}/publish`, undefined, host.token);
+    const quoteId = (
+      await command(
+        'POST',
+        '/quotes',
+        { listingId, checkIn: '2027-07-02', checkOut: '2027-07-05', guests: 2 },
+        traveller.token,
+      )
+    ).result!.id;
+    // No country is on the list: the quote has no card fee line, and the booking is told as any other.
+    const quote = (await (
+      await fetch(`${api}/quotes/${quoteId}`, { headers: { authorization: `Bearer ${traveller.token}` } })
+    ).json()) as {
+      lines: { label: string }[];
+    };
+    expect(quote.lines.map(line => line.label)).not.toContain('cardFee');
+    const bookingId = (await command('POST', '/bookings', { quoteId }, traveller.token)).result!.id;
+
+    expect(
+      (await command('POST', `/admin/accounts/${host.id}/suspend`, { reason: 'Cheating travellers' }, adminToken))
+        .status,
+    ).toBe('SUCCESS');
+
+    expect(await untilOffered(bookingId, 'booking-cancelled')).toMatchObject({ accountId: traveller.id, bookingId });
+  }, 20_000);
 });

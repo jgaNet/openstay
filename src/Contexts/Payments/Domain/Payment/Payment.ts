@@ -98,6 +98,8 @@ export interface PaymentSnapshot {
   city: string | null;
   /** The tourist tax the booking carries for the city, in cents, as the booking said it when it owed the total (ADR 42). */
   touristTax: number;
+  /** The card fee the booking passes on to the traveller, in cents: the line of the quote the provider keeps; 0 for a booking without one (feature 90). */
+  cardFee: number;
   amount: number;
   /** The currency of the amount, the fee and every refund: the booking's, ISO 4217; `EUR` for a payment opened before currencies (ADR 86). */
   currency: string;
@@ -149,6 +151,7 @@ export class Payment extends AggregateRoot {
   #checkIn: string | null;
   readonly #city: string | null;
   #touristTax: number;
+  #cardFee: number;
   #amount: number;
   #status: PaymentStatus;
   #attempt: number;
@@ -176,6 +179,7 @@ export class Payment extends AggregateRoot {
     this.#checkIn = fields.checkIn;
     this.#city = fields.city;
     this.#touristTax = fields.touristTax;
+    this.#cardFee = fields.cardFee;
     this.#amount = fields.amount;
     this.#currency = fields.currency;
     this.#status = fields.status;
@@ -207,6 +211,7 @@ export class Payment extends AggregateRoot {
     checkIn = null,
     city = null,
     touristTax = 0,
+    cardFee = 0,
     amount,
     currency = 'EUR',
     dueBy,
@@ -218,6 +223,7 @@ export class Payment extends AggregateRoot {
     checkIn?: string | null;
     city?: string | null;
     touristTax?: number;
+    cardFee?: number;
     amount: unknown;
     /** The booking's currency, ISO 4217; the euro when the fact named none (ADR 86). */
     currency?: string;
@@ -235,6 +241,7 @@ export class Payment extends AggregateRoot {
         checkIn,
         city,
         touristTax,
+        cardFee,
         amount,
         currency,
         status: 'due',
@@ -388,7 +395,7 @@ export class Payment extends AggregateRoot {
       }),
     );
     if (!this.#hasSystemRefund() && (this.#lapsed || this.#cancelledRefund > 0)) {
-      const owed = this.#lapsed ? this.#remaining() : Math.min(this.#cancelledRefund, this.#remaining());
+      const owed = this.#lapsed ? this.#remaining() : Math.min(this.#cancelledRefund, this.#refundable());
       if (owed > 0) {
         const refund = this.#owe(owed, null, null, at);
         this.record(
@@ -435,7 +442,7 @@ export class Payment extends AggregateRoot {
     if (this.#hasSystemRefund() || refundable <= 0) return;
 
     if (this.#status === 'paid') {
-      const owed = Math.min(refundable, this.#remaining());
+      const owed = Math.min(refundable, this.#refundable());
       if (owed > 0) {
         const refund = this.#owe(owed, null, null, at);
         this.record(
@@ -448,7 +455,7 @@ export class Payment extends AggregateRoot {
         );
       }
     } else if (this.#isUnderWay()) {
-      this.#cancelledRefund = Math.min(refundable, this.#amount);
+      this.#cancelledRefund = Math.min(refundable, this.#amount - this.#cardFee);
     }
   }
 
@@ -468,7 +475,7 @@ export class Payment extends AggregateRoot {
     const reason = typeof refund.reason === 'string' ? refund.reason.trim() : '';
     const length = Array.from(reason).length;
     if (length < 1 || length > MAX_REFUND_REASON) return Result.fail(new InvalidRefundReason());
-    if (refund.amount > this.#remaining()) return Result.fail(new RefundExceedsPaid(this.#remaining()));
+    if (refund.amount > this.#refundable()) return Result.fail(new RefundExceedsPaid(this.#refundable()));
 
     const owed = this.#owe(refund.amount, refund.by, reason, at);
     this.record(
@@ -498,7 +505,7 @@ export class Payment extends AggregateRoot {
     if (this.#status !== 'paid') return Result.ok(null);
     if (!isWholeAmount(claim.amount) || claim.amount < 1) return Result.fail(new InvalidRefundAmount(claim.amount));
 
-    const amount = Math.min(claim.amount, this.#remaining());
+    const amount = Math.min(claim.amount, this.#refundable());
     if (amount < 1) return Result.ok(null);
 
     const note = claim.note.trim();
@@ -822,13 +829,14 @@ export class Payment extends AggregateRoot {
    * The booking's total changed while its payment is still due: the payment asks for the new total. A payment under way keeps the
    * amount the provider was asked for, and a paid one is paid; the dates of a booking with one of those do not change (ADR 32).
    */
-  reprice(amount: unknown, stay: { checkIn: string; touristTax: number }): IResult<undefined> {
+  reprice(amount: unknown, stay: { checkIn: string; touristTax: number; cardFee?: number }): IResult<undefined> {
     if (this.#status !== 'due') return Result.ok();
     if (!isWholeAmount(amount) || amount <= 0) return Result.fail(new InvalidPaymentAmount(amount));
 
     this.#amount = amount;
     this.#checkIn = stay.checkIn;
     this.#touristTax = stay.touristTax;
+    this.#cardFee = stay.cardFee ?? 0;
     return Result.ok();
   }
 
@@ -862,6 +870,11 @@ export class Payment extends AggregateRoot {
   /** The city the booking's listing is in, or null for a payment opened before cities were kept (ADR 42). */
   get city(): string | null {
     return this.#city;
+  }
+
+  /** The card fee line the booking carries, in cents: the provider keeps it, and it is never refunded (feature 90). 0 without one. */
+  get cardFee(): number {
+    return this.#cardFee;
   }
 
   /** The tourist tax the booking carries for the city, in cents: collected for the city, never for the host (ADR 42). */
@@ -980,6 +993,14 @@ export class Payment extends AggregateRoot {
   }
 
   /**
+   * What a refund of the traveller's may still take, in cents: what is left of what was paid, less the card fee line, which the
+   * provider keeps (feature 90). A lapse refunds the whole payment instead, the line included (`#remaining`).
+   */
+  #refundable(): number {
+    return Math.max(0, this.#remaining() - this.#cardFee);
+  }
+
+  /**
    * The refund a provider answer is about: the one with the provider's id; else, among the refunds in one of `statuses`, the one
    * for that amount, or else the first of them, so that an answer about another amount is refused rather than taken for nothing.
    * Undefined when no refund of this payment is in those statuses.
@@ -1028,6 +1049,7 @@ export class Payment extends AggregateRoot {
       checkIn: this.#checkIn,
       city: this.#city,
       touristTax: this.#touristTax,
+      cardFee: this.#cardFee,
       amount: this.#amount,
       currency: this.#currency,
       status: this.#status,

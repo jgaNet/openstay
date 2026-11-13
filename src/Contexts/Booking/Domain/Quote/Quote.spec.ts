@@ -204,3 +204,25 @@ describe('Quote on the arrival days of its listing', () => {
     expect(earlyOut.error).toBeInstanceOf(CheckOutDayNotAllowed);
   });
 });
+
+describe('A quote that passes the card fee on (feature 90)', () => {
+  it('gains the cardFee line for the external, inside its total, and keeps it through its snapshot', () => {
+    const quote = give().data as Quote;
+    expect(quote.totalWithoutCardFee).toBe(35000);
+
+    expect(quote.passCardFee(1067).isSuccess()).toBe(true);
+
+    expect(quote.lines.at(-1)).toEqual({ label: 'cardFee', for: 'external', amount: 1067 });
+    expect(quote.totalWithoutCardFee).toBe(35000);
+    expect(Quote.fromSnapshot(quote.toSnapshot()).lines).toEqual(quote.lines);
+  });
+
+  it('has the line once, and only for a whole amount of cents of 1 or more', () => {
+    const quote = give().data as Quote;
+
+    for (const amount of [0, -5, 1.5]) expect(quote.passCardFee(amount).isFailure()).toBe(true);
+    expect(quote.passCardFee(100).isSuccess()).toBe(true);
+    expect(quote.passCardFee(100).isFailure()).toBe(true);
+    expect(quote.lines.filter(line => line.label === 'cardFee')).toHaveLength(1);
+  });
+});

@@ -3,6 +3,7 @@ import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 import { Clock } from '@SharedKernel/Application/Clock';
 
+import { passCardFee } from '@Contexts/Booking/Application/PassCardFee';
 import { IListingCalendarRepository } from '@Contexts/Booking/Domain/Calendar/Ports/IListingCalendarRepository';
 import { NotATraveller } from '@Contexts/Booking/Domain/Quote/QuoteExceptions';
 import { IQuoteRepository } from '@Contexts/Booking/Domain/Quote/Ports/IQuoteRepository';
@@ -68,6 +69,9 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
       at,
     });
     if (quote.isFailure()) return quote;
+
+    const passed = await passCardFee(quote.data, listing, this.stayPrices);
+    if (passed.isFailure()) return passed;
 
     const saved = await this.quotes.save(quote.data);
     if (saved.isFailure()) return saved;

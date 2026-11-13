@@ -9,5 +9,7 @@ export interface ReceiptView {
   amount: number;
   /** The currency of the amount: the booking's payment's, ISO 4217 (ADR 86). */
   currency: string;
+  /** The card fee line the payment carried, in cents, inside `amount`: the provider kept it. 0 for a refund and for a booking without the line (feature 90). */
+  cardFee: number;
   at: string;
 }

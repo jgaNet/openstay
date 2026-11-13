@@ -61,9 +61,20 @@ export function totalOf(lines: QuoteLine[]): number {
   return lines.reduce((sum, line) => sum + line.amount, 0);
 }
 
-/** The tourist tax a quote carries for its city: the lines a city takes (`external`), in cents (ADR 42). */
+/** The label of the line that passes the provider's card fee on to the traveller (feature 90). */
+export const CARD_FEE_LABEL = 'cardFee';
+
+/** The card fee a quote passes on to the traveller: its `cardFee` line, in cents; 0 for a quote without one (feature 90). */
+export function cardFeeOf(lines: QuoteLine[]): number {
+  return lines.reduce((sum, line) => sum + (line.label === CARD_FEE_LABEL ? line.amount : 0), 0);
+}
+
+/** The tourist tax a quote carries for its city: the lines a city takes (`external`), the card fee not among them, in cents (ADR 42). */
 export function touristTaxOf(lines: QuoteLine[]): number {
-  return lines.reduce((sum, line) => sum + (line.for === 'external' ? line.amount : 0), 0);
+  return lines.reduce(
+    (sum, line) => sum + (line.for === 'external' && line.label !== CARD_FEE_LABEL ? line.amount : 0),
+    0,
+  );
 }
 
 /**

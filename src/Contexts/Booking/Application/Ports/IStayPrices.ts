@@ -38,6 +38,13 @@ export interface IStayPrices {
     at: Date,
     code: string | null,
   ): Promise<IResult<PricedLines>>;
+  /**
+   * The card fee a stay's quote passes on to the traveller (feature 90, ADR 89), asked of Pricing: the fee of the provider on the whole
+   * payment, card fee included, when the listing's country is one where an administrator says the law allows it, or `null` when it is
+   * not (and the quote has no such line). `total` is the sum of the quote's other lines, in `currency`. A failed Result is the provider
+   * not answering, or there being none: the quote is refused with the provider's own refusal.
+   */
+  cardFeeOf(country: string, currency: string, total: number): Promise<IResult<number | null>>;
   takeCodeUse(listingId: string, code: string): Promise<IResult<undefined>>;
   giveBackCodeUse(listingId: string, code: string): Promise<IResult<undefined>>;
 }

@@ -143,6 +143,37 @@ describe('Accounts → Moderation', () => {
 });
 
 describe('Booking → Moderation', () => {
+  it('counts the cancellations of stays in another country than France as it counts the others, the card fee list being empty (feature 90)', async () => {
+    const host = await account('flags-cancel-host-de@example.com', ['host']);
+    const traveller = await account('flags-cancel-traveller-de@example.com', ['traveller']);
+    const id = (
+      await command(
+        'POST',
+        '/listings',
+        {
+          title: 'A flat in Berlin',
+          city: 'Berlin',
+          capacity: 2,
+          nightlyPrice: 10000,
+          cleaningFee: 0,
+          cancellationPolicy: 'flexible',
+          country: 'DE',
+        },
+        host.token,
+      )
+    ).result!.id;
+    await command('POST', `/listings/${id}/publish`, undefined, host.token);
+    for (let n = 0; n < 4; n++) {
+      const bookingId = await book(traveller.token, id, n);
+      expect((await command('POST', `/bookings/${bookingId}/cancel`, undefined, traveller.token)).status).toBe(
+        'SUCCESS',
+      );
+    }
+
+    const [flag] = await flagsOf(admin, traveller.id, 1);
+    expect(flag).toMatchObject({ accountId: traveller.id, kind: 'many-cancellations' });
+  }, 60_000);
+
   it('flags the traveller at the fourth cancellation in 24 hours, once that day, at the time of that cancellation', async () => {
     const host = await account('flags-cancel-host@example.com', ['host']);
     const traveller = await account('flags-cancel-traveller@example.com', ['traveller']);

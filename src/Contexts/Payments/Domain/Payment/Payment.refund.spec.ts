@@ -416,3 +416,102 @@ describe('a claim decided for the traveller with an amount (request 72, ADR 75)'
     expect(payment.refunds).toHaveLength(0);
   });
 });
+
+describe('A booking that passes the card fee on (feature 90)', () => {
+  const withFee = () => {
+    const result = Payment.due({ ...booking, hostId: 'host-1', checkIn: '2027-02-01', amount: 12167, cardFee: 167 });
+    if (result.isFailure()) throw new Error('the payment should be due');
+    return result.data;
+  };
+  const paidWithFee = () => {
+    const payment = withFee();
+    payment.start({
+      id: 'pay_1',
+      amount: 12167,
+      reference: booking.bookingId,
+      status: 'requires_payment',
+      payUrl: 'https://provider.test/pay/pay_1',
+    });
+    const succeeded = payment.receiveSucceeded({ amount: 12167, fee: 167 });
+    if (succeeded.isFailure()) throw new Error('the payment should succeed');
+    payment.pullDomainEvents();
+    return payment;
+  };
+
+  it('keeps the line through the snapshot, and reprices it with the booking while it is due', () => {
+    const payment = withFee();
+    expect(payment.cardFee).toBe(167);
+    expect(payment.toSnapshot().cardFee).toBe(167);
+
+    payment.reprice(24300, { checkIn: '2027-02-01', touristTax: 0, cardFee: 334 });
+    expect(payment.cardFee).toBe(334);
+    payment.reprice(12000, { checkIn: '2027-02-01', touristTax: 0 });
+    expect(payment.cardFee).toBe(0);
+  });
+
+  it('owes a cancellation back no more than what was paid less the line', () => {
+    const payment = paidWithFee();
+
+    payment.cancel(12167);
+
+    expect(first(payment).amount).toBe(12000);
+  });
+
+  it('owes a cancellation under way when the payment succeeds no more than what was paid less the line', () => {
+    const payment = withFee();
+    payment.start({
+      id: 'pay_1',
+      amount: 12167,
+      reference: booking.bookingId,
+      status: 'requires_payment',
+      payUrl: 'https://provider.test/pay/pay_1',
+    });
+    payment.cancel(12167);
+
+    payment.receiveSucceeded({ amount: 12167, fee: 167 });
+
+    expect(first(payment).amount).toBe(12000);
+  });
+
+  it('refuses the refunds of the booking together more than what was paid less the line', () => {
+    const payment = paidWithFee();
+    const first = payment.refundByHost({ amount: 10000, reason: 'Broken heating', by: 'host-1' });
+    expect(first.isSuccess()).toBe(true);
+
+    const more = payment.refundByHost({ amount: 2001, reason: 'More', by: 'host-1' });
+    expect(more.isFailure()).toBe(true);
+    if (more.isSuccess()) return;
+    expect(more.error.type).toBe('RefundExceedsPaid');
+    expect(payment.refundByHost({ amount: 2000, reason: 'All of it', by: 'host-1' }).isSuccess()).toBe(true);
+  });
+
+  it('owes a claim no more than what was paid less the line', () => {
+    const payment = paidWithFee();
+
+    const refund = payment.refundForClaim({ claimId: 'claim-1', amount: 99999, note: '', by: 'admin-1' });
+
+    expect(refund.isSuccess() && refund.data?.amount).toBe(12000);
+  });
+
+  it('still refunds a payment that succeeds after its booking lapsed whole, the line included', () => {
+    const payment = withFee();
+    payment.start({
+      id: 'pay_1',
+      amount: 12167,
+      reference: booking.bookingId,
+      status: 'requires_payment',
+      payUrl: 'https://provider.test/pay/pay_1',
+    });
+    payment.lapse();
+
+    payment.receiveSucceeded({ amount: 12167, fee: 167 });
+
+    expect(first(payment).amount).toBe(12167);
+  });
+
+  it('pays the host what was paid, less the provider’s fee, which is the line', () => {
+    const payment = paidWithFee();
+
+    expect(payment.hostPayoutOn('2027-02-01')).toBe(12000);
+  });
+});

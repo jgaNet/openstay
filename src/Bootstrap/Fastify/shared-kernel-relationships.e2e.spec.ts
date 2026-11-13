@@ -625,6 +625,29 @@ describe('Regulations → Backoffice', () => {
   });
 });
 
+describe('Regulations → Backoffice: the pass-through countries (feature 90)', () => {
+  useApplication(() => ({ adminEmails: ADMIN }));
+
+  it('writes the entry of the card fee countries set, found by the subject fee-pass-through, with the administrator the sign-up answered and no note', async () => {
+    const admin = await account(ADMIN, ['traveller']);
+
+    const first = await decided('PUT', '/admin/fee-pass-through', { countries: ['DE', 'AT'] }, admin.token);
+    expect(await first.json()).toEqual({ countries: ['AT', 'DE'] });
+    await decided('PUT', '/admin/fee-pass-through', { countries: ['FR'] }, admin.token);
+
+    const entries = await entriesOf('fee-pass-through', admin.token, 'fee-pass-through-set');
+    expect(entries.filter(each => each.action === 'fee-pass-through-set')).toHaveLength(2);
+    expect(entries.find(each => each.action === 'fee-pass-through-set')).toMatchObject({
+      adminId: admin.id,
+      subjectId: 'fee-pass-through',
+      note: null,
+    });
+    expect(await (await request('GET', '/admin/fee-pass-through', undefined, admin.token)).json()).toEqual({
+      countries: ['FR'],
+    });
+  });
+});
+
 describe('Pricing → Backoffice', () => {
   useApplication(() => ({ adminEmails: ADMIN }));
 

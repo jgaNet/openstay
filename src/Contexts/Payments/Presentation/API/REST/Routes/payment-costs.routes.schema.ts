@@ -17,13 +17,14 @@ export const PaymentCostsResSchema = {
       currency: { type: 'string' },
       provider: {
         type: 'object',
-        required: ['payments', 'amount', 'fees', 'boreByHost', 'boreByOpenStay'],
+        required: ['payments', 'amount', 'fees', 'boreByHost', 'boreByOpenStay', 'boreByTraveller'],
         properties: {
           payments: integer,
           amount: integer,
           fees: integer,
           boreByHost: integer,
           boreByOpenStay: integer,
+          boreByTraveller: integer,
         },
       },
       direct: {

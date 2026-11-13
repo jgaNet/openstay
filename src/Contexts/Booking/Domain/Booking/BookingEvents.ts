@@ -14,6 +14,8 @@ export class BookingConfirmedEvent extends DomainEvent<{
   city: string | null;
   /** The tourist tax the stay carries for the city, in cents (ADR 42). */
   touristTax: number;
+  /** The card fee line the booking passes on to the traveller, in cents; 0 without one (feature 90). */
+  cardFee: number;
   /** The currency every amount of the booking is in, ISO 4217: its quote's (ADR 86). */
   currency: string;
   total: number;
@@ -34,6 +36,8 @@ export class BookingRequestedEvent extends DomainEvent<{
   checkOut: string;
   city: string | null;
   touristTax: number;
+  /** The card fee line the booking passes on to the traveller, in cents; 0 without one (feature 90). */
+  cardFee: number;
   /** The currency every amount of the booking is in, ISO 4217: its quote's (ADR 86). */
   currency: string;
   total: number;
@@ -53,6 +57,8 @@ export class BookingRequestAcceptedEvent extends DomainEvent<{
   checkOut: string;
   city: string | null;
   touristTax: number;
+  /** The card fee line the booking passes on to the traveller, in cents; 0 without one (feature 90). */
+  cardFee: number;
   /** The currency every amount of the booking is in, ISO 4217: its quote's (ADR 86). */
   currency: string;
   total: number;
@@ -114,6 +120,8 @@ export class BookingDatesChangedEvent extends DomainEvent<{
   checkOut: string;
   /** The tourist tax the new stay carries for the city, in cents (ADR 42). */
   touristTax: number;
+  /** The card fee line the booking passes on to the traveller, in cents; 0 without one (feature 90). */
+  cardFee: number;
   /** The currency every amount of the booking is in, ISO 4217: its quote's (ADR 86). */
   currency: string;
   total: number;

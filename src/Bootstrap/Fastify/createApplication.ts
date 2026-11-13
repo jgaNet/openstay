@@ -6,6 +6,11 @@ import { PostgresUnitOfWork } from '@Architecture/Infrastructure/Postgres/Postgr
 import { createEphemeralUrl } from '@Architecture/Infrastructure/Postgres/ephemeral';
 
 import { trackerWiring } from '@Contexts/Tracker/module.local';
+import { CardFees } from '@Contexts/Pricing/Domain/CardFee/CardFees';
+import { RegulationsPassThroughCountries } from '@Contexts/Pricing/Infrastructure/RegulationsPassThroughCountries';
+import { PaymentsFeeSchedule } from '@Contexts/Pricing/Infrastructure/PaymentsFeeSchedule';
+import { ProviderFeeSchedule } from '@Contexts/Payments/Infrastructure/ProviderFeeSchedule';
+import { feePassThroughRoutes } from '@Contexts/Regulations/Presentation/API/REST/Routes/fee-pass-through.routes';
 import { regulationsWiring } from '@Contexts/Regulations/module.local';
 import { RegulationsCityRegistrations } from '@Contexts/Listings/Infrastructure/RegulationsCityRegistrations';
 import { AccountsAdministrators as RegulationsAccountsAdministrators } from '@Contexts/Regulations/Infrastructure/AccountsAdministrators';
@@ -265,6 +270,11 @@ export async function createApplication({
     new PricingAccountsAdministrators(accounts.accountQueries),
     clock,
   );
+  // The provider Payments pays through: one instance, shared with Sustainability's question whether a provider is configured (feature 80)
+  // and with the quotes' card fee, which Pricing asks of the provider's fee schedule (feature 90, ADR 89).
+  const paymentProvider = paymentProviderUrl
+    ? new HttpPaymentProvider(paymentProviderUrl, paymentProviderKey)
+    : new NoPaymentProvider();
   // Messaging asks Listings who hosts a listing and who acts for it, and Booking which bookings a traveller has of it, over their
   // read models (ADR 54).
   const messaging = messagingWiring(
@@ -285,7 +295,16 @@ export async function createApplication({
     new PaymentsOfBookings(new PostgresPaymentQueries(database, clock, transferConfirmDays)),
     // Booking asks Pricing for the price lines of a stay, from Pricing's read model (ADR 45), and takes the uses of a promotion code
     // through Pricing's port, in a transaction of its own (ADR 47).
-    new PricingStayPrices(new PostgresListingPriceQueries(database), new PostgresPromotionCodeUses(database)),
+    new PricingStayPrices(
+      new PostgresListingPriceQueries(database),
+      new PostgresPromotionCodeUses(database),
+      // A quote for a listing in a country where an administrator says the card fee is passed on carries it as a line: Pricing asks
+      // Regulations for the countries and the provider for its fee schedule, each time (feature 90, ADR 89).
+      new CardFees(
+        new RegulationsPassThroughCountries(regulations.passThroughQueries),
+        new PaymentsFeeSchedule(new ProviderFeeSchedule(paymentProvider)),
+      ),
+    ),
     quoteTtlSeconds,
     requestTtlSeconds,
     holdTtlSeconds,
@@ -299,10 +318,6 @@ export async function createApplication({
   // Payments believes the provider, and asks Accounts whether the caller is a host (docs/adr/0031). Without a provider URL
   // it is wired all the same: what needs the provider is refused, and the rest runs as before.
   // Payments asks Listings who may refund a booking and who may read its refunds, over Listings' and Accounts' read models (ADR 36).
-  // The provider Payments pays through: one instance, shared with Sustainability's question whether a provider is configured (feature 80).
-  const paymentProvider = paymentProviderUrl
-    ? new HttpPaymentProvider(paymentProviderUrl, paymentProviderKey)
-    : new NoPaymentProvider();
   const payments = paymentsWiring(
     database,
     new PaymentsAccountsHosts(accounts.accountQueries),
@@ -420,6 +435,7 @@ export async function createApplication({
     .registerRoutes('/', flagRoutes, { moderationModule: moderation.module })
     .registerRoutes('/', auditRoutes, { backofficeModule: backoffice.module })
     .registerRoutes('/', regulationsRoutes, { regulationsModule: regulations.module })
+    .registerRoutes('/', feePassThroughRoutes, { regulationsModule: regulations.module })
     .registerRoutes('/', reviewRoutes, { reviewsModule: reviews })
     .registerRoutes('/', claimRoutes, { supportModule: support })
     .registerRoutes('/', ticketRoutes, { supportModule: support })

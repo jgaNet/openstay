@@ -20,6 +20,7 @@ export const PROVIDER_FEES_SCHEMA = `
   ALTER TABLE provider_fees ADD COLUMN IF NOT EXISTS kind TEXT;
   ALTER TABLE provider_fees ADD COLUMN IF NOT EXISTS took INTEGER;
   ALTER TABLE provider_fees ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'EUR';
+  ALTER TABLE provider_fees ADD COLUMN IF NOT EXISTS card_fee INTEGER NOT NULL DEFAULT 0;
 `;
 
 export class PostgresProviderFees implements IProviderFeeLedger, IProviderFeeQueries {
@@ -27,15 +28,16 @@ export class PostgresProviderFees implements IProviderFeeLedger, IProviderFeeQue
     database.declare('payments', PROVIDER_FEES_SCHEMA);
   }
 
-  async record({ fact, kind, took, fee, currency = 'EUR', at }: ProviderSuccess): Promise<void> {
+  async record({ fact, kind, took, fee, currency = 'EUR', cardFee = 0, at }: ProviderSuccess): Promise<void> {
     await this.database.run(
-      'INSERT INTO provider_fees (fact, amount, at, kind, took, currency) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (fact) DO NOTHING',
+      'INSERT INTO provider_fees (fact, amount, at, kind, took, currency, card_fee) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (fact) DO NOTHING',
       fact,
       fee,
       at,
       kind,
       took,
       currency,
+      cardFee,
     );
   }
 

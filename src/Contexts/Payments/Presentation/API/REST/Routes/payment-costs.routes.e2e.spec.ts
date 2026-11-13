@@ -134,7 +134,14 @@ const readBooking = async (bookingId: string, token: string): Promise<Booking> =
 
 type Costs = {
   month: string;
-  provider: { payments: number; amount: number; fees: number; boreByHost: number; boreByOpenStay: number };
+  provider: {
+    payments: number;
+    amount: number;
+    fees: number;
+    boreByHost: number;
+    boreByOpenStay: number;
+    boreByTraveller: number;
+  };
   direct: { payments: number; amount: number; fees: number };
 };
 const costsOf = async (query: string, token: string) =>
@@ -181,7 +188,7 @@ describe('An administrator reads a month’s payment costs (feature 83)', () => 
     expect((await res.json()) as Costs).toEqual({
       month: '2001-01',
       currency: 'EUR',
-      provider: { payments: 0, amount: 0, fees: 0, boreByHost: 0, boreByOpenStay: 0 },
+      provider: { payments: 0, amount: 0, fees: 0, boreByHost: 0, boreByOpenStay: 0, boreByTraveller: 0 },
       direct: { payments: 0, amount: 0, fees: 0 },
     });
   });
@@ -255,6 +262,7 @@ describe('An administrator reads a month’s payment costs (feature 83)', () => 
         fees: 690,
         boreByHost: 600,
         boreByOpenStay: 90,
+        boreByTraveller: 0,
       },
       direct: { payments: 1, amount: direct.total, fees: 0 },
     });
