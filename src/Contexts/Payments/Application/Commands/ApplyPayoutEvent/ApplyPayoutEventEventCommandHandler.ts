@@ -35,7 +35,7 @@ export class ApplyPayoutEventEventCommandHandler extends CommandHandler<ApplyPay
     if (!PAYOUT_EVENTS.includes(payload.type)) return Result.ok();
     if (await this.events.has(payload.id)) return Result.ok();
 
-    const { id, amount } = payload.data;
+    const { id, amount, currency } = payload.data;
     if (typeof id === 'string') {
       const payout = await this.payouts.findByProviderPayoutId(id);
       if (payout) {
@@ -44,7 +44,7 @@ export class ApplyPayoutEventEventCommandHandler extends CommandHandler<ApplyPay
         if (payload.type === 'payout.failed') {
           payout.receiveFailed();
         } else {
-          const paid = payout.receivePaid({ amount }, moment);
+          const paid = payout.receivePaid({ amount, currency }, moment);
           if (paid.isFailure()) return paid;
         }
         const saved = await this.payouts.save(payout);

@@ -12,8 +12,13 @@ export interface StatementLine {
   amount: number;
 }
 
-/** A host's statement over a range: the lines in it, the oldest first, and the balance up to the end of the range (ADR 39). */
+/**
+ * A host's statement over a range, in one currency: the lines in it, the oldest first, and the balance up to the end of the range, what
+ * OpenStay holds for the host in that currency (ADR 39, ADR 88).
+ */
 export interface Statement {
+  /** The currency every amount is in, ISO 4217; `EUR` when none was asked. */
+  currency: string;
   lines: StatementLine[];
   balance: number;
 }

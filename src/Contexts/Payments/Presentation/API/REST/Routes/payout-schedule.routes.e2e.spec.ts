@@ -141,7 +141,7 @@ async function webhook(event: unknown): Promise<number> {
   return response.status;
 }
 
-type Payout = { id: string; bookingIds: string[]; amount: number; status: string; at: string };
+type Payout = { id: string; bookingIds: string[]; amount: number; currency: string; status: string; at: string };
 const readPayouts = async (token: string): Promise<Payout[]> =>
   (await (await request('GET', '/hosts/me/payouts', undefined, token)).json()) as Payout[];
 
@@ -180,8 +180,11 @@ async function hostWithAccount(tag: string): Promise<{ host: string; providerAcc
   return { host, providerAccount: last.account };
 }
 
-/** A stay that began today (UTC) at a listing of the host, paid in full, with the fee the provider took: what the host is owed is `net`. */
-async function paidStay(tag: string, host: string): Promise<{ bookingId: string; net: number }> {
+/**
+ * A stay that began today (UTC) at a listing of the host, paid in full, with the fee the provider took: what the host is owed is `net`.
+ * The listing is in the euro, or in the currency given (ADR 88).
+ */
+async function paidStay(tag: string, host: string, currency = 'EUR'): Promise<{ bookingId: string; net: number }> {
   const traveller = await account(`traveller-${tag}-schedule-e2e@example.com`, ['traveller']);
   const listingId = (
     await command(
@@ -194,6 +197,7 @@ async function paidStay(tag: string, host: string): Promise<{ bookingId: string;
         nightlyPrice: 10000,
         cleaningFee: 2000,
         cancellationPolicy: 'flexible',
+        currency,
       },
       host,
     )
@@ -237,6 +241,39 @@ describe('A host chooses how they are paid (ADR 49)', () => {
 
     const traveller = await account('traveller-default-schedule-e2e@example.com', ['traveller']);
     expect(await readSchedule(traveller)).toMatchObject({ status: 403 });
+  });
+
+  it('pays a weekly host one payout per currency on its weekday, and a live payout in one currency holds nothing back in another (ADR 88)', async () => {
+    const { host, providerAccount } = await hostWithAccount('currencies');
+    expect(
+      (await command('PUT', '/hosts/me/payout-schedule', { schedule: 'weekly', weekday: TODAYS_WEEKDAY }, host)).status,
+    ).toBe('SUCCESS');
+
+    // The euro stay is paid out first; the sterling stay is paid later the same day, and is still paid that day.
+    const euro = await paidStay('currencies-eur', host);
+    await enable(providerAccount, 'currencies');
+    await waitFor(
+      () => readPayouts(host),
+      payouts => payouts.length === 1,
+    );
+
+    const pounds = await paidStay('currencies-gbp', host, 'GBP');
+    const listed = await waitFor(
+      () => readPayouts(host),
+      payouts => payouts.length === 2,
+    );
+    expect(listed).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ bookingIds: [euro.bookingId], amount: euro.net, currency: 'EUR', status: 'pending' }),
+        expect.objectContaining({
+          bookingIds: [pounds.bookingId],
+          amount: pounds.net,
+          currency: 'GBP',
+          status: 'pending',
+        }),
+      ]),
+    );
+    expect(payoutCalls.filter(call => call.account === providerAccount)).toHaveLength(2);
   });
 
   it('refuses a weekly schedule with no weekday, a day that is not one, and a schedule that is neither daily nor weekly', async () => {

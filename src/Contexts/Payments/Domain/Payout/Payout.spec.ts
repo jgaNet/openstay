@@ -2,13 +2,16 @@ import { Payout } from './Payout';
 
 const BOOKING = { bookingId: 'booking-1', amount: 9000 };
 
-const owed = () => {
+const NOW = new Date('2026-11-02T10:00:00Z');
+
+const owed = (currency = 'EUR') => {
   const result = Payout.owe({
     hostId: 'host-1',
     providerAccountId: 'acct_1',
     owedOn: '2026-11-02',
     bookings: [BOOKING],
     attempt: 1,
+    currency,
   });
   if (result.isFailure()) throw new Error('the payout should be owed');
   return result.data;
@@ -30,6 +33,7 @@ const answer = (overrides: Record<string, unknown> = {}) => ({
   id: 'po_1',
   account: 'acct_1',
   amount: 9000,
+  currency: 'EUR',
   reference: 'booking-1',
   status: 'pending',
   ...overrides,
@@ -101,7 +105,7 @@ describe('Payout', () => {
   it('is pending once the provider accepts the payout asked for, and records that it was requested', () => {
     const payout = owed();
 
-    const result = payout.requestPayout(answer(), new Date('2026-11-02T10:00:00Z'));
+    const result = payout.requestPayout(answer(), NOW);
 
     expect(result.isSuccess()).toBe(true);
     expect(payout.status).toBe('pending');
@@ -116,7 +120,7 @@ describe('Payout', () => {
     const payout = weekly();
     const reference = payout.reference;
 
-    expect(payout.requestPayout({ ...answer({ amount: 13000, reference }) }).isSuccess()).toBe(true);
+    expect(payout.requestPayout({ ...answer({ amount: 13000, reference }) }, NOW).isSuccess()).toBe(true);
     expect(payout.status).toBe('pending');
   });
 
@@ -129,18 +133,32 @@ describe('Payout', () => {
       answer({ id: '' }),
     ]) {
       const payout = owed();
-      expect(payout.requestPayout(wrong).isFailure()).toBe(true);
+      expect(payout.requestPayout(wrong, NOW).isFailure()).toBe(true);
       expect(payout.status).toBe('owed');
     }
   });
 
+  it('is paid in the one currency it is owed in, and an answer in another currency is refused (ADR 88)', () => {
+    const payout = owed('GBP');
+    expect(payout.currency).toBe('GBP');
+
+    expect(payout.requestPayout(answer({ currency: 'EUR' }), NOW).isFailure()).toBe(true);
+    expect(payout.status).toBe('owed');
+
+    expect(payout.requestPayout(answer({ currency: 'GBP' }), NOW).isSuccess()).toBe(true);
+    expect(payout.receivePaid({ amount: 9000, currency: 'EUR' }, NOW).isFailure()).toBe(true);
+    expect(payout.status).toBe('pending');
+    expect(payout.receivePaid({ amount: 9000, currency: 'GBP' }, NOW).isSuccess()).toBe(true);
+    expect(payout.status).toBe('paid');
+  });
+
   it('is paid when the provider says so, once, and records it', () => {
     const payout = owed();
-    payout.requestPayout(answer());
+    payout.requestPayout(answer(), NOW);
 
-    expect(payout.receivePaid({ amount: 9000 }).isSuccess()).toBe(true);
+    expect(payout.receivePaid({ amount: 9000 }, NOW).isSuccess()).toBe(true);
     expect(payout.status).toBe('paid');
-    expect(payout.receivePaid({ amount: 9000 }).isSuccess()).toBe(true);
+    expect(payout.receivePaid({ amount: 9000 }, NOW).isSuccess()).toBe(true);
 
     const events = payout.pullDomainEvents();
     expect(events.map(event => event.name)).toEqual(['PayoutRequestedEvent', 'PayoutPaidEvent']);
@@ -148,11 +166,11 @@ describe('Payout', () => {
 
   it('reads failed when the provider says it failed, records it, and is never paid afterwards (ADR 38)', () => {
     const payout = owed();
-    payout.requestPayout(answer());
+    payout.requestPayout(answer(), NOW);
 
     payout.receiveFailed();
     payout.receiveFailed();
-    expect(payout.receivePaid({ amount: 9000 }).isSuccess()).toBe(true);
+    expect(payout.receivePaid({ amount: 9000 }, NOW).isSuccess()).toBe(true);
 
     expect(payout.status).toBe('failed');
     expect(payout.providerPayoutId).toBe('po_1');
@@ -192,8 +210,8 @@ describe('Payout', () => {
 
   it('is rebuilt from storage without recording anything', () => {
     const payout = weekly();
-    payout.requestPayout(answer({ amount: 13000, reference: payout.reference }));
-    payout.receivePaid({ amount: 13000 });
+    payout.requestPayout(answer({ amount: 13000, reference: payout.reference }), NOW);
+    payout.receivePaid({ amount: 13000 }, NOW);
 
     const restored = Payout.fromSnapshot({ ...payout.toSnapshot(), version: 2 });
 

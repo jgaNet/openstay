@@ -1,4 +1,6 @@
 # 86. Money has a currency in the shared kernel, and every amount of a stay stays in its listing's
+> Amended by ADR 88: the statement and the earnings take a `currency` and count the one asked, the euro by default, rather than the euros only.
+
 
 Date: 2026-11-12. Feature 87 (currencies). The storm (`conventions/storms/currencies.yaml`) decided the hot spots before the run:
 a Money value in the shared kernel, made by this feature as an architecture task; and changing a listing's currency is Listings'

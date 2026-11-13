@@ -230,7 +230,7 @@ export function paymentsWiring(
       },
       {
         event: RequestOwedPayoutsCommandEvent,
-        handlers: [new RequestOwedPayoutsCommandHandler(payments, payouts, accounts, provider)],
+        handlers: [new RequestOwedPayoutsCommandHandler(payments, payouts, accounts, provider, clock)],
       },
     ],
     domainEvents: [

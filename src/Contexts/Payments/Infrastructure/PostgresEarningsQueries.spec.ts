@@ -16,7 +16,7 @@ function year(raw: string): EarningsYear {
 function line(
   overrides: Partial<StatementEntry> & Pick<StatementEntry, 'fact' | 'type' | 'amount' | 'at'>,
 ): StatementEntry {
-  return { hostId: 'host-1', bookingId: 'booking-1', ...overrides };
+  return { hostId: 'host-1', bookingId: 'booking-1', currency: 'EUR', ...overrides };
 }
 
 describe('The earnings of a host by month, summed from the ledger (ADR 50)', () => {
@@ -43,9 +43,9 @@ describe('The earnings of a host by month, summed from the ledger (ADR 50)', () 
       line({ fact: 'charge:p3', type: 'charge', amount: 7000, at: '2026-01-05T09:00:00.000Z' }),
     ]);
 
-    expect(await queries.findEarningsByMonth('host-1', year('2026'))).toEqual([
-      { month: '2026-01', charged: 7000, fees: 0, refunded: 0, paidOut: 0 },
-      { month: '2026-03', charged: 15000, fees: 300, refunded: 2000, paidOut: 12000 },
+    expect(await queries.findEarningsByMonth('host-1', year('2026'), 'EUR')).toEqual([
+      { month: '2026-01', currency: 'EUR', charged: 7000, fees: 0, refunded: 0, paidOut: 0 },
+      { month: '2026-03', currency: 'EUR', charged: 15000, fees: 300, refunded: 2000, paidOut: 12000 },
     ]);
   });
 
@@ -56,8 +56,8 @@ describe('The earnings of a host by month, summed from the ledger (ADR 50)', () 
       line({ fact: 'dispute:d1', type: 'dispute', amount: -4000, at: '2026-06-03T09:00:00.000Z' }),
     ]);
 
-    const [june] = await queries.findEarningsByMonth('host-1', year('2026'));
-    expect(june).toEqual({ month: '2026-06', charged: 10000, fees: 0, refunded: 5000, paidOut: 0 });
+    const [june] = await queries.findEarningsByMonth('host-1', year('2026'), 'EUR');
+    expect(june).toEqual({ month: '2026-06', currency: 'EUR', charged: 10000, fees: 0, refunded: 5000, paidOut: 0 });
   });
 
   it('reads the month of the instant the provider said a line happened, in UTC, and the year up to its last instant', async () => {
@@ -68,9 +68,9 @@ describe('The earnings of a host by month, summed from the ledger (ADR 50)', () 
       line({ fact: 'charge:d', type: 'charge', amount: 800, at: '2025-12-31T23:59:59.999Z' }),
     ]);
 
-    expect(await queries.findEarningsByMonth('host-1', year('2026'))).toEqual([
-      { month: '2026-02', charged: 100, fees: 0, refunded: 0, paidOut: 0 },
-      { month: '2026-12', charged: 200, fees: 0, refunded: 0, paidOut: 0 },
+    expect(await queries.findEarningsByMonth('host-1', year('2026'), 'EUR')).toEqual([
+      { month: '2026-02', currency: 'EUR', charged: 100, fees: 0, refunded: 0, paidOut: 0 },
+      { month: '2026-12', currency: 'EUR', charged: 200, fees: 0, refunded: 0, paidOut: 0 },
     ]);
   });
 
@@ -80,12 +80,28 @@ describe('The earnings of a host by month, summed from the ledger (ADR 50)', () 
       line({ fact: 'charge:theirs', type: 'charge', amount: 900, at: '2026-04-01T09:00:00.000Z', hostId: 'host-2' }),
     ]);
 
-    expect(await queries.findEarningsByMonth('host-1', year('2026'))).toEqual([
-      { month: '2026-04', charged: 100, fees: 0, refunded: 0, paidOut: 0 },
+    expect(await queries.findEarningsByMonth('host-1', year('2026'), 'EUR')).toEqual([
+      { month: '2026-04', currency: 'EUR', charged: 100, fees: 0, refunded: 0, paidOut: 0 },
     ]);
   });
 
+  it('counts the lines of the currency asked, and never adds a line of another currency to it (ADR 88)', async () => {
+    await ledger.record([
+      line({ fact: 'charge:eur', type: 'charge', amount: 100, at: '2026-05-01T09:00:00.000Z' }),
+      line({ fact: 'charge:gbp', type: 'charge', amount: 900, at: '2026-05-02T09:00:00.000Z', currency: 'GBP' }),
+      line({ fact: 'payout:po:b', type: 'payout', amount: -900, at: '2026-05-03T09:00:00.000Z', currency: 'GBP' }),
+    ]);
+
+    expect(await queries.findEarningsByMonth('host-1', year('2026'), 'EUR')).toEqual([
+      { month: '2026-05', currency: 'EUR', charged: 100, fees: 0, refunded: 0, paidOut: 0 },
+    ]);
+    expect(await queries.findEarningsByMonth('host-1', year('2026'), 'GBP')).toEqual([
+      { month: '2026-05', currency: 'GBP', charged: 900, fees: 0, refunded: 0, paidOut: 900 },
+    ]);
+    expect(await queries.findEarningsByMonth('host-1', year('2026'), 'JPY')).toEqual([]);
+  });
+
   it('gives nothing for a year in which the host has no line', async () => {
-    expect(await queries.findEarningsByMonth('host-1', year('2030'))).toEqual([]);
+    expect(await queries.findEarningsByMonth('host-1', year('2030'), 'EUR')).toEqual([]);
   });
 });

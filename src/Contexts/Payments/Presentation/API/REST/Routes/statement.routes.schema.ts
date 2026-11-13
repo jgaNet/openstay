@@ -1,16 +1,20 @@
-/** A range of days as a host asks for it: `from` the first day, `to` the day after the last (not included). Shape only; the domain refuses a range that makes no sense. */
+/**
+ * A range of days as a host asks for it: `from` the first day, `to` the day after the last (not included), and the `currency` of the
+ * statement, `EUR` when none is given. Shape only; the domain refuses a range that makes no sense or a currency that is not one of the four.
+ */
 export const GetMyStatementQuerySchema = {
   type: 'object',
   required: ['from', 'to'],
-  properties: { from: { type: 'string' }, to: { type: 'string' } },
+  properties: { from: { type: 'string' }, to: { type: 'string' }, currency: { type: 'string' } },
 } as const;
 
-/** A line of a statement: when the provider said it happened, what it was, of which booking, and the money in cents (ADR 39). */
+/** A statement in one currency: its lines, each when the provider said it happened, what it was, of which booking, and the money in minor units (ADR 39, ADR 88). */
 export const GetMyStatementResSchema = {
   200: {
     type: 'object',
-    required: ['lines', 'balance'],
+    required: ['currency', 'lines', 'balance'],
     properties: {
+      currency: { type: 'string' },
       lines: {
         type: 'array',
         items: {

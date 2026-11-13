@@ -10,6 +10,8 @@ export interface StatementEntry {
   at: string;
   type: StatementLineType;
   bookingId: string;
+  /** The currency of the movement, ISO 4217: its payment's or its payout's, never mixed in one sum (ADR 88). */
+  currency: string;
   /** The reference the provider knows the movement by, when it is not the booking's (a weekly payout's, ADR 49); else the booking's. */
   reference?: string;
   amount: number;

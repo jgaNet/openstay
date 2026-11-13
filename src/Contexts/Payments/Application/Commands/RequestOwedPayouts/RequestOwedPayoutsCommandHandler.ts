@@ -1,5 +1,6 @@
 import { CommandHandler, ExecutionContext, publishDomainEvents } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
+import { Clock } from '@SharedKernel/Application/Clock';
 
 import { IPaymentProvider } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
 import { Payment } from '@Contexts/Payments/Domain/Payment/Payment';
@@ -15,12 +16,13 @@ import { RequestOwedPayoutsCommandEvent } from './RequestOwedPayoutsCommandEvent
 export const PAYOUT_BATCH = 20;
 
 /**
- * Pays the hosts (ADR 37, ADR 38, ADR 49), in two steps of one transaction. First, the paid payments due on the day, of hosts whose
+ * Pays the hosts (ADR 37, ADR 38, ADR 49, ADR 88), in two steps of one transaction. First, the paid payments due on the day, of hosts whose
  * payout account is enabled and paid that weekday, are opened as payouts owed: a daily host's payment is one payout, a weekly host's
- * payments on its weekday are one payout that lists them all. A payment disputed, or whose dispute was lost, is left out: its payout is
- * held (ADR 43). Then each payout owed is asked of the provider, to the host's account, under its key for this asking, with its reference
- * (the booking's id for a payout of one booking): the provider's answer is checked by the payout, and recorded in the same transaction.
- * A refusal or a silence leaves the payout owed, and the next run asks again; one payout's failure does not stop the others.
+ * payments on its weekday are one payout per currency that lists them all. A payment disputed, or whose dispute was lost, is left out: its
+ * payout is held (ADR 43). Then each payout owed is asked of the provider, to the host's account, under its key for this asking, with its
+ * reference (the booking's id for a payout of one booking): the provider's answer is checked by the payout, and recorded in the same
+ * transaction. A refusal or a silence leaves the payout owed, and the next run asks again; one payout's failure does not stop the others.
+ * The day and the moment of a request are OpenStay's clock's, passed in from the wiring.
  */
 export class RequestOwedPayoutsCommandHandler extends CommandHandler<RequestOwedPayoutsCommandEvent> {
   constructor(
@@ -28,12 +30,14 @@ export class RequestOwedPayoutsCommandHandler extends CommandHandler<RequestOwed
     private readonly payouts: IPayoutRepository,
     private readonly accounts: IPayoutAccountRepository,
     private readonly provider: IPaymentProvider,
+    private readonly clock: Clock,
   ) {
     super();
   }
 
   async execute(_event: RequestOwedPayoutsCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
-    const day = new Date().toISOString().slice(0, 10);
+    const now = this.clock();
+    const day = now.toISOString().slice(0, 10);
     await this.open(day);
 
     let requested = 0;
@@ -50,7 +54,7 @@ export class RequestOwedPayoutsCommandHandler extends CommandHandler<RequestOwed
       });
       if (asked.isFailure()) continue;
 
-      const pending = payout.requestPayout(asked.data);
+      const pending = payout.requestPayout(asked.data, now);
       if (pending.isFailure()) continue;
 
       const saved = await this.payouts.save(payout);
@@ -63,9 +67,10 @@ export class RequestOwedPayoutsCommandHandler extends CommandHandler<RequestOwed
   }
 
   /**
-   * Opens the payouts due on `day`, at most `PAYOUT_BATCH` of them. A daily host's paid payment is opened as a payout of its own; a weekly
-   * host's payments are opened together, as one payout, and only while none of that host's payouts is live on the day: what becomes
-   * payable later waits for the next weekday rather than making a second payout the same day (ADR 49).
+   * Opens the payouts due on `day`, at most `PAYOUT_BATCH` of them. A daily host's paid payment is opened as a payout of its own. A weekly
+   * host's payments are opened as one payout per currency, and a currency's payout is opened only while none of that host's payouts in
+   * that currency is live on the day: what becomes payable later waits for the next weekday rather than making a second payout the same
+   * day (ADR 49). Another currency's live payout holds nothing back (ADR 88).
    */
   private async open(day: string): Promise<void> {
     const byHost = new Map<string, Payment[]>();
@@ -78,18 +83,20 @@ export class RequestOwedPayoutsCommandHandler extends CommandHandler<RequestOwed
     for (const [hostId, payments] of byHost) {
       const account = await this.accounts.findByHost(hostId);
       if (!account || account.status !== 'enabled') continue;
-      // A weekly host has one payout on its weekday: while one of its payouts is live that day, what became payable waits for the next.
-      if (
-        account.schedule === 'weekly' &&
-        (await this.payouts.findByHostOn(hostId, day)).some(p => p.status !== 'failed')
-      ) {
-        continue;
-      }
+
+      const weekly = account.schedule === 'weekly';
+      const liveToday = weekly
+        ? (await this.payouts.findByHostOn(hostId, day)).filter(payout => payout.status !== 'failed')
+        : [];
 
       // A weekly payout pays the host's bookings of one currency: one payout per currency, never two mixed (ADR 86).
-      const groups = account.schedule === 'weekly' ? byCurrency(payments) : payments.map(payment => [payment]);
+      const groups = weekly ? byCurrency(payments) : payments.map(payment => [payment]);
       for (const group of groups) {
         if (opened >= PAYOUT_BATCH) return;
+
+        const currency = group[0]?.currency ?? 'EUR';
+        // A weekly host has one payout per currency on its weekday: while one is live that day, what became payable waits for the next.
+        if (liveToday.some(payout => payout.currency === currency)) continue;
 
         const bookings = group
           .map(payment => ({ bookingId: payment.bookingId, amount: payment.hostPayoutOn(day) }))
@@ -100,7 +107,7 @@ export class RequestOwedPayoutsCommandHandler extends CommandHandler<RequestOwed
           hostId,
           day,
           bookings.map(booking => booking.bookingId),
-          group[0]?.currency ?? 'EUR',
+          currency,
         );
         const asked = await this.payouts.findByReference(reference);
         if (asked.some(payout => payout.status !== 'failed')) continue;
@@ -112,7 +119,7 @@ export class RequestOwedPayoutsCommandHandler extends CommandHandler<RequestOwed
           owedOn: day,
           bookings,
           attempt: asked.length + 1,
-          currency: group[0]?.currency ?? 'EUR',
+          currency,
         });
         if (owed.isFailure()) continue;
 

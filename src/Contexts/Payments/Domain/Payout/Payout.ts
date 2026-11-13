@@ -11,6 +11,8 @@ export interface ProviderPayoutAnswer {
   id: unknown;
   account: unknown;
   amount: unknown;
+  /** The currency the provider paid in: the payout's own, or the answer is refused (ADR 88). */
+  currency: unknown;
   reference: unknown;
   status: unknown;
 }
@@ -181,7 +183,7 @@ export class Payout extends AggregateRoot {
    * The provider accepted the payout, to the account and amount asked, pending. Its answer is checked here: the account, the amount,
    * the reference must be the ones owed, and it must be pending. A payout that is not owed is nothing new. Records `PayoutRequested`.
    */
-  requestPayout(answer: ProviderPayoutAnswer, at: Date = new Date()): IResult<undefined> {
+  requestPayout(answer: ProviderPayoutAnswer, at: Date): IResult<undefined> {
     if (this.#status !== 'owed') return Result.ok();
     if (typeof answer.id !== 'string' || answer.id.trim() === '') {
       return Result.fail(new InvalidProviderPayout('no payout id'));
@@ -191,6 +193,9 @@ export class Payout extends AggregateRoot {
     }
     if (answer.amount !== this.amount) {
       return Result.fail(new InvalidProviderPayout('an amount other than the one owed'));
+    }
+    if (answer.currency !== this.#currency) {
+      return Result.fail(new InvalidProviderPayout('a currency other than the one owed'));
     }
     if (answer.reference !== this.#reference) {
       return Result.fail(new InvalidProviderPayout('a reference other than the one owed'));
@@ -219,10 +224,13 @@ export class Payout extends AggregateRoot {
    * The provider says the payout was paid: the host has the money. Only a pending payout moves; one paid already is nothing new, and
    * an amount other than the one owed is refused. Records `PayoutPaid`.
    */
-  receivePaid(answer: { amount?: unknown }, at: Date = new Date()): IResult<undefined> {
+  receivePaid(answer: { amount?: unknown; currency?: unknown }, at: Date): IResult<undefined> {
     if (this.#status !== 'pending') return Result.ok();
     if (answer.amount !== undefined && answer.amount !== this.amount) {
       return Result.fail(new InvalidProviderPayout('an amount other than the one owed'));
+    }
+    if (answer.currency !== undefined && answer.currency !== this.#currency) {
+      return Result.fail(new InvalidProviderPayout('a currency other than the one owed'));
     }
 
     this.#status = 'paid';
@@ -286,12 +294,12 @@ export class Payout extends AggregateRoot {
     return this.#bookings.map(booking => booking.bookingId);
   }
 
-  /** What the provider is asked to pay: the sum of the bookings, in cents. */
   /** The one currency the payout is in (ADR 86). */
   get currency(): string {
     return this.#currency;
   }
 
+  /** What the provider is asked to pay: the sum of the bookings, in the minor unit of the payout's currency. */
   get amount(): number {
     return this.#bookings.reduce((sum, booking) => sum + booking.amount, 0);
   }

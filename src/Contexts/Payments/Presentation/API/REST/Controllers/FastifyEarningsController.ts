@@ -13,16 +13,16 @@ export class FastifyEarningsController {
     this.#module = module;
   }
 
-  async readEarnings(req: FastifyRequest<{ Querystring: { year: string } }>, reply: FastifyReply) {
+  async readEarnings(req: FastifyRequest<{ Querystring: { year: string; currency?: string } }>, reply: FastifyReply) {
     if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
 
     const result = await this.#module
       .getQuery(GetMyEarningsQueryHandler)
-      .handle({ year: req.query.year }, req.executionContext);
+      .handle({ year: req.query.year, currency: req.query.currency }, req.executionContext);
     return this.#answer(result, reply);
   }
 
-  /** A caller who is not a host is 403; a year that is not four digits is 400, with the reason the domain gave. */
+  /** A caller who is not a host is 403; a year that is not four digits, or a currency that is not one of the four, is 400, with the reason. */
   #answer<T>(result: IResult<T>, reply: FastifyReply) {
     if (result.isFailure()) {
       const status = result.error.type === 'NotAHost' ? 403 : 400;

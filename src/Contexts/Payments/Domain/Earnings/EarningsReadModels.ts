@@ -5,6 +5,8 @@
  */
 export interface MonthlyEarnings {
   month: string;
+  /** The currency of the four amounts, ISO 4217 (ADR 88). */
+  currency: string;
   charged: number;
   fees: number;
   refunded: number;

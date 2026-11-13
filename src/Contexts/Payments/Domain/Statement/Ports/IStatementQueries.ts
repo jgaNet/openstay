@@ -3,6 +3,6 @@ import { Statement } from '@Contexts/Payments/Domain/Statement/StatementReadMode
 
 /** A host's statement, as a read model. Never an aggregate: the ledger has none (ADR 39). */
 export interface IStatementQueries {
-  /** The host's lines within the range, oldest first, and the balance up to the range's end. */
-  findStatement(hostId: string, range: StatementRange): Promise<Statement>;
+  /** The host's lines in one currency within the range, oldest first, and that currency's balance up to the range's end (ADR 88). */
+  findStatement(hostId: string, range: StatementRange, currency: string): Promise<Statement>;
 }

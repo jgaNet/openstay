@@ -19,10 +19,13 @@ export function paymentEntries(payment: Payment, at: string): StatementEntry[] {
   const { hostId, bookingId, providerPaymentId, amount, fee } = payment;
   if (hostId === null || providerPaymentId === null) return [];
 
+  const { currency } = payment;
   const entries: StatementEntry[] = [
-    { fact: `charge:${providerPaymentId}`, hostId, at, type: 'charge', bookingId, amount },
+    { fact: `charge:${providerPaymentId}`, hostId, at, type: 'charge', bookingId, currency, amount },
   ];
-  if (fee > 0) entries.push({ fact: `fee:${providerPaymentId}`, hostId, at, type: 'fee', bookingId, amount: -fee });
+  if (fee > 0) {
+    entries.push({ fact: `fee:${providerPaymentId}`, hostId, at, type: 'fee', bookingId, currency, amount: -fee });
+  }
   return entries;
 }
 
@@ -40,6 +43,7 @@ export function refundEntries(payment: Payment, providerRefundId: unknown, at: s
       at,
       type: 'refund',
       bookingId: payment.bookingId,
+      currency: payment.currency,
       amount: -refund.amount,
     },
   ];
@@ -65,6 +69,7 @@ export function disputeEntries(
       at,
       type: 'dispute',
       bookingId: payment.bookingId,
+      currency: payment.currency,
       amount: -amount,
     },
   ];
@@ -76,7 +81,7 @@ export function disputeEntries(
  * movement while the host's statement still reads each booking (ADR 49).
  */
 export function payoutEntries(payout: Payout, at: string): StatementEntry[] {
-  const { hostId, reference, bookings, providerPayoutId } = payout.toSnapshot();
+  const { hostId, reference, bookings, providerPayoutId, currency } = payout.toSnapshot();
   if (providerPayoutId === null) return [];
 
   return bookings.map(({ bookingId, amount }) => ({
@@ -85,6 +90,7 @@ export function payoutEntries(payout: Payout, at: string): StatementEntry[] {
     at,
     type: 'payout',
     bookingId,
+    currency,
     reference,
     amount: -amount,
   }));

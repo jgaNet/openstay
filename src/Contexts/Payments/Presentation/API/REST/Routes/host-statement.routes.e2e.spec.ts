@@ -258,6 +258,7 @@ describe('A host reads the statement of the money of their bookings (ADR 39)', (
       s => s.status === 200 && (s.body as Statement).lines.length === 2,
     );
     expect(beforePayout.body).toEqual({
+      currency: 'EUR',
       lines: [
         { at: PAID_A, type: 'charge', bookingId: a.bookingId, amount: a.total },
         { at: PAID_A, type: 'fee', bookingId: a.bookingId, amount: -FEE_A },
@@ -319,6 +320,7 @@ describe('A host reads the statement of the money of their bookings (ADR 39)', (
       s => s.status === 200 && (s.body as Statement).lines.length === 5,
     );
     expect(whole.body).toEqual({
+      currency: 'EUR',
       lines: [
         { at: PAID_A, type: 'charge', bookingId: a.bookingId, amount: a.total },
         { at: PAID_A, type: 'fee', bookingId: a.bookingId, amount: -FEE_A },
@@ -333,10 +335,12 @@ describe('A host reads the statement of the money of their bookings (ADR 39)', (
 
     // A range runs from its first day up to, not including, its last: the lines inside it, and the balance up to its end.
     expect((await readStatement('2031-03-11', '2031-03-12', host)).body).toEqual({
+      currency: 'EUR',
       lines: [{ at: PAID_B, type: 'charge', bookingId: b.bookingId, amount: b.total }],
       balance: a.total - FEE_A + b.total,
     });
     expect((await readStatement('2031-03-12', '2031-03-13', host)).body).toEqual({
+      currency: 'EUR',
       lines: [{ at: PAID_OUT_A, type: 'payout', bookingId: a.bookingId, amount: -(a.total - FEE_A) }],
       balance: b.total,
     });
@@ -350,5 +354,112 @@ describe('A host reads the statement of the money of their bookings (ADR 39)', (
     expect((await readStatement(MARCH_1, APRIL_1, stranger)).status).toBe(403);
     expect((await readStatement(MARCH_1, APRIL_1, traveller)).status).toBe(403);
     expect((await request('GET', `/hosts/me/statement?from=${MARCH_1}&to=${APRIL_1}`)).status).toBe(401);
+  });
+});
+
+describe('A host reads the statement and the earnings of each currency apart (ADR 88)', () => {
+  it('counts the lines of the currency asked, the euro when none is, and refuses a currency that is not one of the four', async () => {
+    const host = await account('host-currencies-statement-e2e@example.com', ['host']);
+    const traveller = await account('traveller-currencies-statement-e2e@example.com', ['traveller']);
+
+    // A stay that has begun, at a listing in the currency given, paid in full with the provider's fee, as the provider confirmed it at `paidAt`.
+    const payStay = async (tag: string, currency: string, paidAt: string) => {
+      const listingId = (
+        await command(
+          'POST',
+          '/listings',
+          {
+            title: `A flat for ${tag}`,
+            city: 'Porto',
+            capacity: 2,
+            nightlyPrice: 10000,
+            cleaningFee: 2000,
+            cancellationPolicy: 'flexible',
+            currency,
+          },
+          host,
+        )
+      ).result!.id as string;
+      await command('POST', `/listings/${listingId}/publish`, undefined, host);
+      const today = new Date().toISOString().slice(0, 10);
+      const dayAfterTomorrow = new Date(Date.now() + 2 * 86400_000).toISOString().slice(0, 10);
+      const quoteId = (
+        await command(
+          'POST',
+          '/quotes',
+          { listingId, checkIn: today, checkOut: dayAfterTomorrow, guests: 2 },
+          traveller,
+        )
+      ).result!.id as string;
+      const bookingId = (await command('POST', '/bookings', { quoteId }, traveller)).result!.id as string;
+      const { total } = await readBooking(bookingId, traveller);
+      expect((await command('POST', `/bookings/${bookingId}/pay`, undefined, traveller)).status).toBe('SUCCESS');
+      expect(
+        await webhook({
+          id: `evt_currency_pay_${tag}`,
+          type: 'payment.succeeded',
+          created: epoch(paidAt),
+          data: { id: last.payment, amount: total, fee: FEE_A, reference: bookingId },
+        }),
+      ).toBe(200);
+      return { bookingId, total };
+    };
+
+    const euro = await payStay('currencies-eur', 'EUR', PAID_A);
+    const pounds = await payStay('currencies-gbp', 'GBP', PAID_B);
+
+    const statement = async (query: string) => {
+      const response = await request(
+        'GET',
+        `/hosts/me/statement?from=${MARCH_1}&to=${APRIL_1}${query}`,
+        undefined,
+        host,
+      );
+      return {
+        status: response.status,
+        body: (await response.json()) as { currency: string; lines: Line[]; balance: number },
+      };
+    };
+
+    // The euro is what is read when no currency is asked, and the lines of sterling are not in it.
+    expect(await statement('')).toEqual({
+      status: 200,
+      body: {
+        currency: 'EUR',
+        lines: [
+          { at: PAID_A, type: 'charge', bookingId: euro.bookingId, amount: euro.total },
+          { at: PAID_A, type: 'fee', bookingId: euro.bookingId, amount: -FEE_A },
+        ],
+        balance: euro.total - FEE_A,
+      },
+    });
+    expect(await statement('&currency=GBP')).toEqual({
+      status: 200,
+      body: {
+        currency: 'GBP',
+        lines: [
+          { at: PAID_B, type: 'charge', bookingId: pounds.bookingId, amount: pounds.total },
+          { at: PAID_B, type: 'fee', bookingId: pounds.bookingId, amount: -FEE_A },
+        ],
+        balance: pounds.total - FEE_A,
+      },
+    });
+    expect((await statement('&currency=JPY')).status).toBe(200);
+    expect((await statement('&currency=usd')).status).toBe(400);
+    expect((await statement('&currency=USD')).status).toBe(400);
+
+    const earnings = async (query: string) => {
+      const response = await request('GET', `/hosts/me/earnings?year=2031${query}`, undefined, host);
+      return { status: response.status, body: await response.json() };
+    };
+    expect(await earnings('&currency=GBP')).toEqual({
+      status: 200,
+      body: [{ month: '2031-03', currency: 'GBP', charged: pounds.total, fees: FEE_A, refunded: 0, paidOut: 0 }],
+    });
+    expect(await earnings('')).toEqual({
+      status: 200,
+      body: [{ month: '2031-03', currency: 'EUR', charged: euro.total, fees: FEE_A, refunded: 0, paidOut: 0 }],
+    });
+    expect((await earnings('&currency=XYZ')).status).toBe(400);
   });
 });

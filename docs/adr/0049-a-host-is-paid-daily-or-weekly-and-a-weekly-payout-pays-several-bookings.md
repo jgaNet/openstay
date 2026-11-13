@@ -1,4 +1,6 @@
 # 49. A host is paid per booking or once a week, and a weekly payout pays several bookings under a reference of its own
+> Amended by ADR 88: a weekly payout is one per currency, and the guard against a second one the same day is per currency.
+
 
 ## Context
 

@@ -1,5 +1,3 @@
-import { PAYMENTS_SCHEMA } from '@Contexts/Payments/Infrastructure/PostgresPayments';
-import { PAYOUTS_SCHEMA } from '@Contexts/Payments/Infrastructure/PostgresPayouts';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
 import { StatementRange } from '@Contexts/Payments/Domain/Statement/StatementRange';
@@ -10,36 +8,29 @@ import { STATEMENT_LINES_SCHEMA } from './PostgresStatementLedger';
 
 type LineRow = { at: string; type: StatementLineType; booking_id: string; amount: number };
 
-/**
- * The statement counts the euro amounts only, as before currencies (ADR 86): a line of a booking paid in another currency, or of a
- * payout in another currency, is left out. Two currencies are never added.
- */
-export const IN_EUROS = `NOT EXISTS (SELECT 1 FROM payments p WHERE p.booking_id = statement_lines.booking_id AND p.currency <> 'EUR')
-  AND NOT EXISTS (SELECT 1 FROM payouts o WHERE o.reference = statement_lines.reference AND o.currency <> 'EUR')`;
-
 /** The host's statement, read from the ledger: the lines of the range in order, and the balance up to its end (ADR 39). */
 export class PostgresStatementQueries implements IStatementQueries {
   constructor(private readonly database: PostgresDatabase) {
     database.declare('payments', STATEMENT_LINES_SCHEMA);
-    // The currency of a line is its payment's or its payout's (ADR 86).
-    database.declare('payments', PAYMENTS_SCHEMA);
-    database.declare('payouts', PAYOUTS_SCHEMA);
   }
 
-  async findStatement(hostId: string, range: StatementRange): Promise<Statement> {
+  async findStatement(hostId: string, range: StatementRange, currency: string): Promise<Statement> {
+    // Only the lines of the currency asked are summed: two currencies are never added (ADR 86, ADR 88).
     const rows = await this.database.all<LineRow>(
       `SELECT at, type, booking_id, amount FROM statement_lines
-        WHERE host_id = ? AND at >= ? AND at < ? AND ${IN_EUROS}
+        WHERE host_id = ? AND currency = ? AND at >= ? AND at < ?
         ORDER BY at COLLATE "C" ASC, seq ASC`,
       hostId,
+      currency,
       range.fromInstant,
       range.toInstant,
     );
     const balance =
       (
         await this.database.get<{ balance: number }>(
-          `SELECT COALESCE(SUM(amount), 0) AS balance FROM statement_lines WHERE host_id = ? AND at < ? AND ${IN_EUROS}`,
+          'SELECT COALESCE(SUM(amount), 0) AS balance FROM statement_lines WHERE host_id = ? AND currency = ? AND at < ?',
           hostId,
+          currency,
           range.toInstant,
         )
       )?.balance ?? 0;
@@ -50,6 +41,6 @@ export class PostgresStatementQueries implements IStatementQueries {
       bookingId: row.booking_id,
       amount: row.amount,
     }));
-    return { lines, balance };
+    return { currency, lines, balance };
   }
 }
