@@ -942,3 +942,12 @@ relationships:
       AdministratorDecided (rates-set), in its own words, with the subject rates, the administrator and the time; Backoffice writes
       one audit entry for it, once (ADR 70, ADR 87). Carried by the integration event AdministratorDecided (SharedKernel), read by
       Backoffice through an anti-corruption handler.
+  - upstream: Payments
+    downstream: Backoffice
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    why: >-
+      Every administrator decision is written down, and pausing the payouts and resuming them are two. Payments says each as
+      AdministratorDecided (payouts-paused with the reason as the note, payouts-resumed with none), in its own words, with the subject payouts, the
+      administrator and the time; Backoffice writes one audit entry for it, once (ADR 70, ADR 98). Carried by the integration event
+      AdministratorDecided (SharedKernel), read by Backoffice through an anti-corruption handler.

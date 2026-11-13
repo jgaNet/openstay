@@ -1371,3 +1371,4 @@ describe('Listings → Booking (ListingTerms)', () => {
     expect(quote.total).toBeGreaterThanOrEqual(20000);
   });
 });
+// feature 100: the audit log's actions grew by payouts-paused and payouts-resumed

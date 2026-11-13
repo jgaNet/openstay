@@ -7,6 +7,7 @@ import { Payment } from '@Contexts/Payments/Domain/Payment/Payment';
 import { IPaymentRepository } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentRepository';
 import { Payout } from '@Contexts/Payments/Domain/Payout/Payout';
 import { IPayoutRepository } from '@Contexts/Payments/Domain/Payout/Ports/IPayoutRepository';
+import { IPayoutPauseRepository } from '@Contexts/Payments/Domain/PayoutPause/Ports/IPayoutPauseRepository';
 import { IPayoutAccountRepository } from '@Contexts/Payments/Domain/PayoutAccount/Ports/IPayoutAccountRepository';
 import { weekdayOf } from '@Contexts/Payments/Domain/PayoutAccount/DTOs';
 
@@ -22,7 +23,7 @@ export const PAYOUT_BATCH = 20;
  * payout is held (ADR 43). Then each payout owed is asked of the provider, to the host's account, under its key for this asking, with its
  * reference (the booking's id for a payout of one booking): the provider's answer is checked by the payout, and recorded in the same
  * transaction. A refusal or a silence leaves the payout owed, and the next run asks again; one payout's failure does not stop the others.
- * The day and the moment of a request are OpenStay's clock's, passed in from the wiring.
+ * While payouts are paused (feature 100, ADR 98) it does nothing. The day and the moment of a request are OpenStay's clock's, passed in from the wiring.
  */
 export class RequestOwedPayoutsCommandHandler extends CommandHandler<RequestOwedPayoutsCommandEvent> {
   constructor(
@@ -31,11 +32,17 @@ export class RequestOwedPayoutsCommandHandler extends CommandHandler<RequestOwed
     private readonly accounts: IPayoutAccountRepository,
     private readonly provider: IPaymentProvider,
     private readonly clock: Clock,
+    private readonly pauses: IPayoutPauseRepository,
   ) {
     super();
   }
 
   async execute(_event: RequestOwedPayoutsCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
+    // While payouts are paused nothing is opened and nothing is asked of the provider (feature 100). The pause is read in the sweep's
+    // own transaction, which holds the database's write lock: a pause answered before this read is seen here, and one that comes after
+    // waits for this run to end. What came due meanwhile is found again by the next run after the resume.
+    if ((await this.pauses.current()).paused) return Result.ok({ requested: 0, paused: true });
+
     const now = this.clock();
     const day = now.toISOString().slice(0, 10);
     await this.open(day);

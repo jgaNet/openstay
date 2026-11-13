@@ -16,6 +16,8 @@ import {
 } from '@Contexts/Payments/Domain/Payment/PaymentReadModels';
 import { IPaymentQueries } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentQueries';
 
+import { PAYOUT_PAUSE_SCHEMA } from './PayoutPauseSchema';
+
 type PaymentViewRow = {
   id: string;
   booking_id: string;
@@ -58,7 +60,9 @@ export class PostgresPaymentQueries implements IPaymentQueries {
     private readonly database: PostgresDatabase,
     private readonly clock: Clock,
     private readonly confirmDays: number,
-  ) {}
+  ) {
+    database.declare('payouts', PAYOUT_PAUSE_SCHEMA);
+  }
 
   async countFailedBetween(from: string, to: string): Promise<number> {
     const row = await this.database.get<{ n: string | number }>(
@@ -69,16 +73,27 @@ export class PostgresPaymentQueries implements IPaymentQueries {
     return row ? Number(row.n) : 0;
   }
 
+  /**
+   * The paid payments whose stay has begun by `day`, with something left for the host and no payout in hand, that wait: for an enabled
+   * payout account or a dispute, and, while payouts are paused, every one of them (feature 100) -- a payout still owed, not yet asked of
+   * the provider, is held too. A payout pending or paid is no longer waiting.
+   */
   async countHeldPayouts(day: string): Promise<number> {
+    const paused =
+      (await this.database.get<{ paused: number }>('SELECT paused FROM payout_pause WHERE singleton = 1'))?.paused ===
+      1;
     const row = await this.database.get<{ n: string | number }>(
       `SELECT COUNT(*) AS n FROM payments p
         WHERE p.status = 'paid' AND p.host_id IS NOT NULL
           AND p.check_in IS NOT NULL AND p.check_in <= ?
-          AND NOT EXISTS (SELECT 1 FROM payout_bookings b WHERE b.booking_id = p.booking_id AND b.live = 1)
+          AND NOT EXISTS (SELECT 1 FROM payout_bookings b JOIN payouts o ON o.id = b.payout_id
+                           WHERE b.booking_id = p.booking_id AND b.live = 1 AND (o.status <> 'owed' OR ? = 0))
           AND p.amount - p.fee - COALESCE((SELECT SUM(r.amount) FROM payment_refunds r WHERE r.payment_id = p.id), 0) > 0
-          AND (p.disputed = 1
+          AND (? = 1 OR p.disputed = 1
                OR NOT EXISTS (SELECT 1 FROM payout_accounts a WHERE a.host_id = p.host_id AND a.status = 'enabled'))`,
       day,
+      paused ? 1 : 0,
+      paused ? 1 : 0,
     );
     return row ? Number(row.n) : 0;
   }

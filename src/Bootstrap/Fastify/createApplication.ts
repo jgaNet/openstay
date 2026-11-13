@@ -59,6 +59,7 @@ import { flagRoutes } from '@Contexts/Moderation/Presentation/API/REST/Routes/fl
 import { reportRoutes } from '@Contexts/Moderation/Presentation/API/REST/Routes/reports.routes';
 import { notificationsWiring } from '@Contexts/Notifications/module.local';
 import { AccountsRecipientLanguages } from '@Contexts/Notifications/Infrastructure/AccountsRecipientLanguages';
+import { payoutPauseRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/payout-pause.routes';
 import { paymentsWiring } from '@Contexts/Payments/module.local';
 import { PostgresDonationPaymentQueries } from '@Contexts/Payments/Infrastructure/PostgresDonationPaymentQueries';
 import { sustainabilityWiring } from '@Contexts/Sustainability/module.local';
@@ -500,6 +501,7 @@ export async function createApplication({
     .registerRoutes('/', bookingRoutes, { bookingModule: booking })
     .registerRoutes('/', hostRoutes, { bookingModule: booking })
     .registerRoutes('/', payoutRoutes, { paymentsModule: payments.module })
+    .registerRoutes('/', payoutPauseRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', receiptRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', statementRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', earningsRoutes, { paymentsModule: payments.module })

@@ -7,6 +7,16 @@ import { GetBankDetailsQueryHandler } from '@Contexts/Payments/Application/Queri
 import { GetPaymentInstructionsQueryHandler } from '@Contexts/Payments/Application/Queries/GetPaymentInstructions/GetPaymentInstructionsQueryHandler';
 import { PostgresBankDetails } from '@Contexts/Payments/Infrastructure/PostgresBankDetails';
 import { PostgresBankDetailsQueries } from '@Contexts/Payments/Infrastructure/PostgresBankDetailsQueries';
+import { PausePayoutsCommandEvent } from '@Contexts/Payments/Application/Commands/PausePayouts/PausePayoutsCommandEvent';
+import { PausePayoutsCommandHandler } from '@Contexts/Payments/Application/Commands/PausePayouts/PausePayoutsCommandHandler';
+import { ResumePayoutsCommandEvent } from '@Contexts/Payments/Application/Commands/ResumePayouts/ResumePayoutsCommandEvent';
+import { ResumePayoutsCommandHandler } from '@Contexts/Payments/Application/Commands/ResumePayouts/ResumePayoutsCommandHandler';
+import { GetPayoutStatusQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutStatus/GetPayoutStatusQueryHandler';
+import { PayoutsPausedHandler } from '@Contexts/Payments/Application/Events/PayoutsPausedHandler';
+import { PayoutsResumedHandler } from '@Contexts/Payments/Application/Events/PayoutsResumedHandler';
+import { PayoutsPausedEvent, PayoutsResumedEvent } from '@Contexts/Payments/Domain/PayoutPause/PayoutPauseEvents';
+import { PostgresPayoutPause } from '@Contexts/Payments/Infrastructure/PostgresPayoutPause';
+import { PostgresPayoutPauseQueries } from '@Contexts/Payments/Infrastructure/PostgresPayoutPauseQueries';
 import { Clock } from '@SharedKernel/Application/Clock';
 import { SendTransferProofCommandEvent } from '@Contexts/Payments/Application/Commands/SendTransferProof/SendTransferProofCommandEvent';
 import { SendTransferProofCommandHandler } from '@Contexts/Payments/Application/Commands/SendTransferProof/SendTransferProofCommandHandler';
@@ -148,6 +158,8 @@ export function paymentsWiring(
   const accountQueries = new PostgresPayoutAccountQueries(database);
   const payments = new PostgresPayments(database);
   const payouts = new PostgresPayouts(database);
+  // Whether payouts are paused is one fact in the store every server shares, read by the sweep in its own transaction (feature 100, ADR 98).
+  const pauses = new PostgresPayoutPause(database);
   const payoutQueries = new PostgresPayoutQueries(database);
   const providerEvents = new PostgresProviderEvents(database);
   const ledger: IStatementLedger = new PostgresStatementLedger(database);
@@ -240,10 +252,26 @@ export function paymentsWiring(
       },
       {
         event: RequestOwedPayoutsCommandEvent,
-        handlers: [new RequestOwedPayoutsCommandHandler(payments, payouts, accounts, provider, clock)],
+        handlers: [new RequestOwedPayoutsCommandHandler(payments, payouts, accounts, provider, clock, pauses)],
+      },
+      {
+        event: PausePayoutsCommandEvent,
+        handlers: [new PausePayoutsCommandHandler(pauses, administrators, clock)],
+      },
+      {
+        event: ResumePayoutsCommandEvent,
+        handlers: [new ResumePayoutsCommandHandler(pauses, administrators, clock)],
       },
     ],
     domainEvents: [
+      {
+        event: PayoutsPausedEvent,
+        handlers: [new PayoutsPausedHandler()],
+      },
+      {
+        event: PayoutsResumedEvent,
+        handlers: [new PayoutsResumedHandler()],
+      },
       {
         event: PaymentSucceededEvent,
         handlers: [new PaymentSucceededHandler()],
@@ -319,6 +347,7 @@ export function paymentsWiring(
         exchangeRates,
         administrators,
       ),
+      new GetPayoutStatusQueryHandler(new PostgresPayoutPauseQueries(database), administrators),
       new GetMyReceiptsQueryHandler(new PostgresReceiptQueries(database)),
     ],
   });
