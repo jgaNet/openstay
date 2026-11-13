@@ -32,7 +32,13 @@ export const quoteRoutes = function (
 
   fastify.get(
     '/quotes/:id',
-    { schema: { tags: ['quotes'], response: GetQuoteResSchema } },
+    {
+      schema: {
+        tags: ['quotes'],
+        querystring: { type: 'object', properties: { display: { type: 'string' } } },
+        response: GetQuoteResSchema,
+      },
+    },
     controller.getQuote.bind(controller),
   );
 

@@ -129,6 +129,17 @@ export const GetQuoteResSchema = {
         type: ['string', 'null'],
         description: 'The promotion code (in capitals) whose discount the quote applied, or null',
       },
+      indicative: {
+        type: 'object',
+        description:
+          'The total in the display currency asked, at the rates of the moment; absent when none is asked or no rate applies (feature 88)',
+        required: ['currency', 'total', 'rate'],
+        properties: {
+          currency: { type: 'string', enum: ['CHF', 'EUR', 'GBP', 'JPY'] },
+          total: { type: 'number' },
+          rate: { type: 'number' },
+        },
+      },
     },
   },
   401: RefusedSchema,

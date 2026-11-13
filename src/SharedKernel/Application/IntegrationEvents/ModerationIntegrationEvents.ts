@@ -38,7 +38,8 @@ export type AdministratorAction =
   | 'account-reinstated'
   | 'claim-decided'
   | 'city-registration-set'
-  | 'running-costs-set';
+  | 'running-costs-set'
+  | 'rates-set';
 
 export interface AdministratorDecidedPayload {
   action: AdministratorAction;

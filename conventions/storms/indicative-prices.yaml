@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: indicative-prices
 intent: An administrator sets exchange rates; a search and a quote may show an indicative price in another currency.
-done: false
+done: true
 hotSpots:
 - question: The rates?
   decision: Pricing's, which already shows prices; Booking's search and quote ask through a port they own.

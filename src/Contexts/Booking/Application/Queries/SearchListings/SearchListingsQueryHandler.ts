@@ -1,8 +1,10 @@
 import { QueryHandler, ExecutionContext } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
 import { Clock, dayOf } from '@SharedKernel/Application/Clock';
+import { CurrencyCode } from '@SharedKernel/Domain/Money';
 
 import { IListingCalendars } from '@Contexts/Booking/Application/Ports/IListingCalendars';
+import { IExchangeRates } from '@Contexts/Booking/Application/Ports/IExchangeRates';
 import { IListingRatings, ListingRatingView } from '@Contexts/Booking/Application/Ports/IListingRatings';
 import { ISuspendedHosts } from '@Contexts/Booking/Application/Ports/ISuspendedHosts';
 import { IListingTerms, ListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
@@ -10,6 +12,11 @@ import { Search, SearchSort, Stay } from '@Contexts/Booking/Domain/Search/Search
 import { staysOnArrivalDays } from '@Contexts/Booking/Domain/Quote/ArrivalDays';
 import { stayWithinWindow } from '@Contexts/Booking/Domain/Quote/BookingWindow';
 import { nightOf } from '@Contexts/Booking/Domain/Night';
+import {
+  displayCurrency,
+  IndicativeNightlyPrice,
+  indicativeOf,
+} from '@Contexts/Booking/Domain/Indicative/IndicativePrice';
 
 /** What a traveller gave: the raw values of the search, validated by Search. */
 export type SearchListingsQuery = {
@@ -23,6 +30,8 @@ export type SearchListingsQuery = {
   guests?: unknown;
   maxPrice?: unknown;
   currency?: unknown;
+  /** The currency the nightly prices are also shown in, indicatively (feature 88); none shows no indicative price. */
+  display?: unknown;
   amenities?: unknown;
   pets?: unknown;
   sort?: unknown;
@@ -30,8 +39,11 @@ export type SearchListingsQuery = {
   acceptLanguage?: string | null;
 };
 
-/** A listing a search finds: what the listing is, and its rating as of the day of the search, `null` with no published review (ADR 61). */
-export type SearchedListing = ListingTerms & { rating: ListingRatingView | null };
+/**
+ * A listing a search finds: what the listing is, and its rating as of the day of the search, `null` with no published review (ADR 61). When
+ * the search asks for a `display` currency other than the listing's, it carries the nightly price shown in it, indicatively (feature 88).
+ */
+export type SearchedListing = ListingTerms & { rating: ListingRatingView | null; indicative?: IndicativeNightlyPrice };
 
 /** What a search answers: the listings it finds, in the order asked, and that order, which the answer states (ADR 64). */
 export interface SearchAnswer {
@@ -55,6 +67,7 @@ export class SearchListingsQueryHandler extends QueryHandler<
     private readonly ratings: IListingRatings,
     private readonly clock: Clock,
     private readonly suspended: ISuspendedHosts,
+    private readonly exchangeRates: IExchangeRates,
   ) {
     super(listings);
   }
@@ -62,6 +75,8 @@ export class SearchListingsQueryHandler extends QueryHandler<
   async execute(query: SearchListingsQuery, _: ExecutionContext): Promise<IResult<SearchAnswer>> {
     const search = Search.create(query);
     if (search.isFailure()) return Result.fail(search.error);
+    const display = displayCurrency(query.display);
+    if (display.isFailure()) return Result.fail(display.error);
 
     const { city, area, guests, stay, filters, sort } = search.data.value;
     const found = await this.queries.findPublished({ city, area }, guests, filters, query.acceptLanguage ?? null);
@@ -75,7 +90,23 @@ export class SearchListingsQueryHandler extends QueryHandler<
       listings.map(listing => listing.id),
       dayOf(at),
     );
-    const rated = listings.map(listing => ({ ...listing, rating: ratings.get(listing.id) ?? null }));
+    const rates = display.data === null ? {} : await this.exchangeRates.rates();
+    const rated = listings.map(listing => {
+      const indicative = indicativeOf(listing.nightlyPrice, listing.currency, display.data, rates);
+      return {
+        ...listing,
+        rating: ratings.get(listing.id) ?? null,
+        ...(indicative
+          ? {
+              indicative: {
+                currency: display.data as CurrencyCode,
+                nightlyPrice: indicative.amount,
+                rate: indicative.rate,
+              },
+            }
+          : {}),
+      };
+    });
     return Result.ok({ listings: sort === 'rating' ? byRating(rated) : rated, order: sort });
   }
 

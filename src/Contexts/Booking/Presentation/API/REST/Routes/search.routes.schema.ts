@@ -17,6 +17,7 @@ export const SearchQuerySchema = {
     guests: { type: 'string' },
     maxPrice: { type: 'string' },
     currency: { type: 'string' },
+    display: { type: 'string' },
     amenities: { type: 'string' },
     pets: { type: 'string' },
     sort: { type: 'string' },
@@ -65,6 +66,15 @@ const ListingSchema = {
     status: { type: 'string', enum: ['draft', 'published', 'suspended', 'archived'] },
     verified: { type: 'boolean' },
     verifiedAt: { type: ['string', 'null'] },
+    indicative: {
+      type: 'object',
+      required: ['currency', 'nightlyPrice', 'rate'],
+      properties: {
+        currency: { type: 'string', enum: ['CHF', 'EUR', 'GBP', 'JPY'] },
+        nightlyPrice: { type: 'number' },
+        rate: { type: 'number' },
+      },
+    },
     rating: {
       type: ['object', 'null'],
       required: ['cleanliness', 'accuracy', 'communication', 'overall', 'count'],

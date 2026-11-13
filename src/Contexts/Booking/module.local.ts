@@ -32,6 +32,7 @@ import { IContactDetails } from '@Contexts/Booking/Application/Ports/IContactDet
 import { IHosts } from '@Contexts/Booking/Application/Ports/IHosts';
 import { ICollaborators } from '@Contexts/Booking/Application/Ports/ICollaborators';
 import { IListingRatings } from '@Contexts/Booking/Application/Ports/IListingRatings';
+import { IExchangeRates } from '@Contexts/Booking/Application/Ports/IExchangeRates';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { IStayPrices } from '@Contexts/Booking/Application/Ports/IStayPrices';
 import { ITravellers } from '@Contexts/Booking/Application/Ports/ITravellers';
@@ -128,6 +129,7 @@ export function bookingWiring(
   paymentTtlSeconds: number,
   ratings: IListingRatings,
   clock: Clock,
+  exchangeRates: IExchangeRates,
 ): Module {
   if (!Number.isInteger(quoteTtlSeconds) || quoteTtlSeconds < 1) {
     throw new Error('QUOTE_TTL_SECONDS is a whole number of seconds, 1 or more');
@@ -310,9 +312,16 @@ export function bookingWiring(
       },
     ],
     queries: [
-      new SearchListingsQueryHandler(listingTerms, new CalendarsOfListings(calendars), ratings, clock, suspended),
+      new SearchListingsQueryHandler(
+        listingTerms,
+        new CalendarsOfListings(calendars),
+        ratings,
+        clock,
+        suspended,
+        exchangeRates,
+      ),
       new GetCalendarQueryHandler(listingTerms, calendars, collaborators, clock),
-      new GetQuoteQueryHandler(quoteQueries),
+      new GetQuoteQueryHandler(quoteQueries, exchangeRates),
       new GetMyQuotesQueryHandler(quoteQueries, clock),
       new GetBookingQueryHandler(bookingQueries, contacts, listingTerms, collaborators, payments),
       new GetBookingHistoryQueryHandler(bookingQueries, listingTerms, collaborators),

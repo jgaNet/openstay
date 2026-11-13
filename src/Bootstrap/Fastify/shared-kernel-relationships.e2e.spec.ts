@@ -625,6 +625,25 @@ describe('Regulations → Backoffice', () => {
   });
 });
 
+describe('Pricing → Backoffice', () => {
+  useApplication(() => ({ adminEmails: ADMIN }));
+
+  it('writes the entry of the exchange rates set, found by the subject rates, with the administrator the sign-up answered and no note', async () => {
+    const admin = await account(ADMIN, ['traveller']);
+
+    const set = await decided('PUT', '/admin/rates', { base: 'EUR', rates: { GBP: 0.85, JPY: 160 } }, admin.token);
+    expect(await set.json()).toEqual({ base: 'EUR', rates: { GBP: 0.85, JPY: 160 } });
+
+    const entries = await entriesOf('rates', admin.token, 'rates-set');
+    expect(entries.find(each => each.action === 'rates-set')).toMatchObject({
+      adminId: admin.id,
+      subjectId: 'rates',
+      note: null,
+    });
+    expect(await (await request('GET', '/rates')).json()).toEqual({ base: 'EUR', rates: { GBP: 0.85, JPY: 160 } });
+  });
+});
+
 describe('Support → Backoffice', () => {
   // A claim is opened after its stay took place, so the server is restarted on the same database with a later clock (as claims do).
   let databaseUrl: string;

@@ -203,6 +203,8 @@ contexts:
         meaning: what a booking was accepted under, in versions; the first when it is made, one more with each change of its dates.
       - term: Occupancy
         meaning: for a host's listing over a range of nights, the nights a booking could take (not blocked) and the share of them confirmed bookings take.
+      - term: Indicative price
+        meaning: a nightly price or a quote's total shown in another currency than the listing's, at the exchange rates of the moment it is read; never stored, never the price of a stay, which stays in the listing's currency (feature 88, ADR 87).
   - id: Notifications
     purpose: >-
       Telling people what concerns them through an outside service that may refuse or fall silent, until it
@@ -253,6 +255,8 @@ contexts:
         meaning: the guests a listing's price includes, and the fee for each guest above them, each night; a stay above them pays it, undiscounted.
       - term: Promotion code
         meaning: a host's code giving a discount, with a number of uses that never goes below zero.
+      - term: Exchange rates
+        meaning: how much of GBP, CHF and JPY one euro buys, set by an administrator as a whole (setting them replaces every rate, and a currency left out has none), a number above 0 with at most six decimals, none until set; anyone reads them (feature 88, ADR 87).
   - id: Moderation
     purpose: >-
       What people report to the administrators, kept open until an administrator closes it, and decided once for the subject
@@ -579,14 +583,18 @@ relationships:
     why: >-
       A quote's price lines come from Pricing: the nights, the discount that applies and the extra guests. Booking asks for them
       through a port it owns (IStayPrices), answered from Pricing's read model; it adds its own lines and freezes them (J4 session,
-      U8; ADR 45).
+      U8; ADR 45). A search and a quote may show an indicative price in another currency: Booking asks for the exchange rates through
+      the port IExchangeRates it owns, answered from Pricing's read model at the moment it is read, and keeps none of them (feature 88,
+      ADR 87).
   - upstream: Accounts
     downstream: Pricing
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port
     why: >-
       Who owns or manages the organisation a listing is in decides who may price it: Pricing asks Accounts in its own words,
-      through the port IListingHosts it owns, answered from Accounts' read model (ADR 27, ADR 45).
+      through the port IListingHosts it owns, answered from Accounts' read model (ADR 27, ADR 45). Who is an administrator, who alone
+      sets the exchange rates, is Accounts' fact too: Pricing asks it through the port IAdministrators it owns, answered from the same
+      read model (feature 88, ADR 87).
   - upstream: Listings
     downstream: Pricing
     patterns: [customer-supplier, anti-corruption-layer]
@@ -837,3 +845,12 @@ relationships:
       (running-costs-set), in its own words, with the month as the subject, the administrator and the time; Backoffice writes one audit
       entry for it, once (ADR 70, ADR 83). Carried by the integration event AdministratorDecided (SharedKernel), read by Backoffice through an
       anti-corruption handler.
+  - upstream: Pricing
+    downstream: Backoffice
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    why: >-
+      Every administrator decision is written down, and the exchange rates an administrator sets are one. Pricing says it as
+      AdministratorDecided (rates-set), in its own words, with the subject rates, the administrator and the time; Backoffice writes
+      one audit entry for it, once (ADR 70, ADR 87). Carried by the integration event AdministratorDecided (SharedKernel), read by
+      Backoffice through an anti-corruption handler.

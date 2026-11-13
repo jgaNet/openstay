@@ -70,6 +70,10 @@ import { earningsRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/
 import { touristTaxRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/tourist-tax.routes';
 import { webhookRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/webhooks.routes';
 import { pricingWiring } from '@Contexts/Pricing/module.local';
+import { AccountsAdministrators as PricingAccountsAdministrators } from '@Contexts/Pricing/Infrastructure/AccountsAdministrators';
+import { PostgresExchangeRateQueries } from '@Contexts/Pricing/Infrastructure/PostgresExchangeRateQueries';
+import { ratesRoutes } from '@Contexts/Pricing/Presentation/API/REST/Routes/rates.routes';
+import { PricingExchangeRates } from '@Contexts/Booking/Infrastructure/PricingExchangeRates';
 import { messagingWiring } from '@Contexts/Messaging/module.local';
 import { ListingsHosts as MessagingListingsHosts } from '@Contexts/Messaging/Infrastructure/ListingsHosts';
 import { PaidBookings as MessagingPaidBookings } from '@Contexts/Messaging/Infrastructure/PaidBookings';
@@ -254,7 +258,13 @@ export async function createApplication({
   );
   // Pricing is declared after Listings: its copy of the prices reads the listings' tables (ADR 45). It asks Listings whose listing it
   // is, and Accounts who manages the organisation it is in, over their read models.
-  const pricing = pricingWiring(database, new ListingsHosts(listings.listingQueries, accounts.organisationQueries));
+  // The exchange rates are set by an administrator, whom Accounts decides from ADMIN_EMAILS, and the time they are set is the clock's (feature 88, ADR 87).
+  const pricing = pricingWiring(
+    database,
+    new ListingsHosts(listings.listingQueries, accounts.organisationQueries),
+    new PricingAccountsAdministrators(accounts.accountQueries),
+    clock,
+  );
   // Messaging asks Listings who hosts a listing and who acts for it, and Booking which bookings a traveller has of it, over their
   // read models (ADR 54).
   const messaging = messagingWiring(
@@ -283,6 +293,8 @@ export async function createApplication({
     // A search shows each listing's rating from Reviews' read model (ADR 61).
     new BookingRatings(new PostgresStayReviewQueries(database)),
     clock,
+    // A search and a quote may show an indicative price in another currency, at the rates Pricing holds (feature 88, ADR 87).
+    new PricingExchangeRates(new PostgresExchangeRateQueries(database)),
   );
   // Payments believes the provider, and asks Accounts whether the caller is a host (docs/adr/0031). Without a provider URL
   // it is wired all the same: what needs the provider is refused, and the rest runs as before.
@@ -402,6 +414,7 @@ export async function createApplication({
     .registerRoutes('/', listingRoutes, { listingsModule: listings.module })
     .registerRoutes('/', favouriteRoutes, { listingsModule: listings.module })
     .registerRoutes('/', pricingRoutes, { pricingModule: pricing })
+    .registerRoutes('/', ratesRoutes, { pricingModule: pricing })
     .registerRoutes('/', conversationRoutes, { messagingModule: messaging })
     .registerRoutes('/', reportRoutes, { moderationModule: moderation.module })
     .registerRoutes('/', flagRoutes, { moderationModule: moderation.module })

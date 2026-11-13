@@ -40,16 +40,24 @@ export class FastifyQuoteController {
     }));
   }
 
-  /** A caller nobody signed in is a 401; a quote its caller did not ask for is a 404, the same as one that is not there. The answer leaves out the traveller. */
-  async getQuote(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+  /**
+   * A caller nobody signed in is a 401; a quote its caller did not ask for is a 404, the same as one that is not there; a `display` that is
+   * not one of the four currencies is a 400. The answer leaves out the traveller, and gains `indicative` when a display currency is asked (feature 88).
+   */
+  async getQuote(
+    req: FastifyRequest<{ Params: { id: string }; Querystring: { display?: string } }>,
+    reply: FastifyReply,
+  ) {
     if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
 
     const result = await this.#module
       .getQuery(GetQuoteQueryHandler)
-      .handle({ quoteId: req.params.id }, req.executionContext);
+      .handle({ quoteId: req.params.id, display: req.query.display }, req.executionContext);
 
-    if (result.isFailure())
-      return reply.code(result.error.type === 'NotFound' ? 404 : 403).send({ message: result.error.message });
+    if (result.isFailure()) {
+      const code = result.error.type === 'NotFound' ? 404 : result.error.type === 'InvalidCurrency' ? 400 : 403;
+      return reply.code(code).send({ message: result.error.message });
+    }
 
     const quote = result.data;
     return {
@@ -67,6 +75,7 @@ export class FastifyQuoteController {
       houseRules: quote.houseRules,
       validUntil: quote.validUntil,
       code: quote.code,
+      ...(quote.indicative ? { indicative: quote.indicative } : {}),
     };
   }
 }
