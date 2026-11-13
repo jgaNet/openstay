@@ -127,10 +127,14 @@ async function webhook(event: unknown): Promise<number> {
   return response.status;
 }
 
-/** Waits until `done` holds of the condition's reading, or fails once the time runs out. */
+/**
+ * Waits until `done` holds of the condition's reading, or fails once 30 seconds have passed. The deadline is time, not a count of
+ * reads, so a loaded test run (the whole suite at once) has as long as a quiet one to see the projection catch up.
+ */
 async function waitFor<T>(read: () => Promise<T>, done: (value: T) => boolean): Promise<T> {
+  const deadline = Date.now() + 30_000;
   let value = await read();
-  for (let attempt = 0; attempt < 400 && !done(value); attempt++) {
+  while (!done(value) && Date.now() < deadline) {
     await new Promise(resolve => setTimeout(resolve, 20));
     value = await read();
   }
