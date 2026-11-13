@@ -89,9 +89,9 @@ describe('The host calendar', () => {
     ).toBe('SUCCESS');
 
     expect(await calendar(id, '2027-03-01', '2027-03-04')).toEqual([
-      { date: '2027-03-01', available: false },
-      { date: '2027-03-02', available: false },
-      { date: '2027-03-03', available: true },
+      { date: '2027-03-01', available: false, source: null },
+      { date: '2027-03-02', available: false, source: null },
+      { date: '2027-03-03', available: true, source: null },
     ]);
     expect((await found('checkIn=2027-03-02&checkOut=2027-03-03')).map(l => l.id)).not.toContain(id);
     expect((await found('checkIn=2027-03-03&checkOut=2027-03-04')).map(l => l.id)).toContain(id);

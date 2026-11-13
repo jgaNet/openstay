@@ -97,3 +97,27 @@ export class InvalidCalendarLink extends Exception {
     });
   }
 }
+
+/** An outside calendar is given by an `http://` or `https://` address (feature 96). */
+export class InvalidOutsideCalendarUrl extends Exception {
+  constructor(url: unknown) {
+    super({
+      service: 'Booking',
+      type: 'InvalidOutsideCalendarUrl',
+      message: 'An outside calendar is an http:// or https:// address',
+      context: { url },
+    });
+  }
+}
+
+/** A listing follows at most 10 outside calendars (feature 96). */
+export class TooManyOutsideCalendars extends Exception {
+  constructor(count: number) {
+    super({
+      service: 'Booking',
+      type: 'TooManyOutsideCalendars',
+      message: 'A listing follows at most 10 outside calendars',
+      context: { count },
+    });
+  }
+}

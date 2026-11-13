@@ -15,6 +15,15 @@ export interface NightAvailability {
   /** The night, YYYY-MM-DD. */
   date: string;
   available: boolean;
+  /** `import` when an outside calendar's event blocks the night, null otherwise (feature 96). */
+  source: 'import' | null;
+}
+
+/** An outside calendar a listing follows, as its host reads it: ISO instants, null until it happens (feature 96). */
+export interface ImportedCalendarView {
+  url: string;
+  lastAttemptAt: string | null;
+  lastSyncAt: string | null;
 }
 
 /** The nights a listing's confirmed bookings take in a calendar year, and the cap its city sets on them (feature 93); `cap` is `null` when none is set. */

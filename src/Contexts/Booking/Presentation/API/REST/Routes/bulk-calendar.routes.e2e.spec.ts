@@ -112,8 +112,8 @@ describe('Bulk calendar: POST /v1/hosts/me/block', () => {
 
     for (const id of [first, second]) {
       expect(await calendar(id, '2027-04-01', '2027-04-03')).toEqual([
-        { date: '2027-04-01', available: false },
-        { date: '2027-04-02', available: false },
+        { date: '2027-04-01', available: false, source: null },
+        { date: '2027-04-02', available: false, source: null },
       ]);
     }
   });

@@ -31,3 +31,31 @@ export class NightsReleasedEvent extends DomainEvent<{
  * never the address (feature 95).
  */
 export class CalendarLinkRotatedEvent extends DomainEvent<{ listingId: string }> {}
+
+/**
+ * The host, or a manager of its organisation, gave the outside calendars a listing follows, replacing the ones it had
+ * (feature 96). Records how many, never the addresses: an outside calendar's address is often a secret of its own.
+ */
+export class OutsideCalendarsLinkedEvent extends DomainEvent<{ listingId: string; calendars: number }> {}
+
+/**
+ * Nights an outside calendar's events hold were blocked here, where no event blocked them before: from the first night
+ * to the last newly blocked (YYYY-MM-DD), and how many (feature 96).
+ */
+export class ImportedNightsBlockedEvent extends DomainEvent<{
+  listingId: string;
+  from: string;
+  to: string;
+  nights: number;
+}> {}
+
+/**
+ * Nights no outside event blocks any more were freed: their event moved or disappeared, or its calendar was unlinked.
+ * From the first night to the last freed (YYYY-MM-DD), and how many; a night the host blocked stays the host's (feature 96).
+ */
+export class ImportedNightsReleasedEvent extends DomainEvent<{
+  listingId: string;
+  from: string;
+  to: string;
+  nights: number;
+}> {}

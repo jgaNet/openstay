@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: calendar-import
 intent: A host links outside calendars, and the nights they hold are blocked here, following them at each sweep.
-done: false
+done: true
 hotSpots:
 - question: Who owns the imported nights?
   decision: 'Booking (V11): the outside calendars are behind a port Booking owns, named for what it answers (the nights an

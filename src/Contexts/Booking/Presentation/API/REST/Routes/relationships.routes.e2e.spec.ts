@@ -138,6 +138,47 @@ describe('Accounts → Booking', () => {
     });
     expect((await read(`/listings/${listingId}/calendar-link`, viewer.token)).status).toBe(404);
   });
+
+  it('lets the manager of an organisation’s listing link its outside calendars, and its viewer read them', async () => {
+    const owner = await account('rel-accounts-booking-import-owner@example.com', ['host']);
+    const manager = await account('rel-accounts-booking-import-manager@example.com', ['traveller']);
+    const viewer = await account('rel-accounts-booking-import-viewer@example.com', ['traveller']);
+    const organisationId = (await command('POST', '/organisations', { name: 'Rio Baixo' }, owner.token)).result!.id;
+    const listingId = (
+      await command(
+        'POST',
+        '/listings',
+        {
+          title: 'A place',
+          city: 'Coimbra',
+          capacity: 2,
+          nightlyPrice: 10000,
+          cleaningFee: 0,
+          cancellationPolicy: 'flexible',
+        },
+        owner.token,
+      )
+    ).result!.id;
+    await command('POST', `/listings/${listingId}/move-to-organisation`, { organisationId }, owner.token);
+    for (const [email, role] of [
+      ['rel-accounts-booking-import-manager@example.com', 'manager'],
+      ['rel-accounts-booking-import-viewer@example.com', 'viewer'],
+    ]) {
+      await command('POST', `/organisations/${organisationId}/members`, { email, role }, owner.token);
+    }
+
+    const urls = ['https://outside.invalid/a.ics'];
+    expect((await command('PUT', `/listings/${listingId}/imported-calendars`, { urls }, manager.token)).status).toBe(
+      'SUCCESS',
+    );
+    expect((await command('PUT', `/listings/${listingId}/imported-calendars`, { urls }, viewer.token)).status).toBe(
+      'ERROR',
+    );
+    expect(await read(`/listings/${listingId}/imported-calendars`, viewer.token)).toMatchObject({
+      status: 200,
+      body: [{ url: urls[0], lastAttemptAt: null, lastSyncAt: null }],
+    });
+  });
 });
 
 describe('Listings → Booking', () => {
@@ -207,5 +248,32 @@ describe('Listings → Booking', () => {
     expect(after).not.toBe(before);
     expect((await fetch(`${app.address}${after}`)).status).toBe(200);
     expect((await fetch(`${app.address}${before}`)).status).toBe(404);
+  });
+
+  it('links and reads the outside calendars of the listing the listing request answered, under that id', async () => {
+    const host = await account('rel-listings-booking-import-host@example.com', ['host']);
+    const listingId = (
+      await command(
+        'POST',
+        '/listings',
+        {
+          title: 'Another place',
+          city: 'Braga',
+          capacity: 2,
+          nightlyPrice: 10000,
+          cleaningFee: 0,
+          cancellationPolicy: 'flexible',
+        },
+        host.token,
+      )
+    ).result!.id;
+
+    const urls = ['https://outside.invalid/b.ics', 'http://outside.invalid/c.ics'];
+    expect((await command('PUT', `/listings/${listingId}/imported-calendars`, { urls }, host.token)).status).toBe(
+      'SUCCESS',
+    );
+    const list = await read(`/listings/${listingId}/imported-calendars`, host.token);
+    expect(list.status).toBe(200);
+    expect((list.body as unknown as { url: string }[]).map(each => each.url)).toEqual(urls);
   });
 });

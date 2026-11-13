@@ -8,6 +8,13 @@ import { ExportCalendarQueryHandler } from '@Contexts/Booking/Application/Querie
 import { ICalendarLinkSecrets } from '@Contexts/Booking/Application/Ports/ICalendarLinkSecrets';
 import { PostgresCalendarExports } from '@Contexts/Booking/Infrastructure/PostgresCalendarExports';
 import { RandomCalendarLinkSecrets } from '@Contexts/Booking/Infrastructure/RandomCalendarLinkSecrets';
+import { LinkOutsideCalendarsCommandEvent } from '@Contexts/Booking/Application/Commands/LinkOutsideCalendars/LinkOutsideCalendarsCommandEvent';
+import { LinkOutsideCalendarsCommandHandler } from '@Contexts/Booking/Application/Commands/LinkOutsideCalendars/LinkOutsideCalendarsCommandHandler';
+import { SyncOutsideCalendarsCommandEvent } from '@Contexts/Booking/Application/Commands/SyncOutsideCalendars/SyncOutsideCalendarsCommandEvent';
+import { SyncOutsideCalendarsCommandHandler } from '@Contexts/Booking/Application/Commands/SyncOutsideCalendars/SyncOutsideCalendarsCommandHandler';
+import { GetImportedCalendarsQueryHandler } from '@Contexts/Booking/Application/Queries/GetImportedCalendars/GetImportedCalendarsQueryHandler';
+import { IOutsideCalendars } from '@Contexts/Booking/Application/Ports/IOutsideCalendars';
+import { HttpOutsideCalendars } from '@Contexts/Booking/Infrastructure/HttpOutsideCalendars';
 
 import { AcceptBookingRequestCommandEvent } from '@Contexts/Booking/Application/Commands/AcceptBookingRequest/AcceptBookingRequestCommandEvent';
 import { AcceptBookingRequestCommandHandler } from '@Contexts/Booking/Application/Commands/AcceptBookingRequest/AcceptBookingRequestCommandHandler';
@@ -125,6 +132,8 @@ import { Clock } from '@SharedKernel/Application/Clock';
  * held or booked, and each confirmed stay of theirs still to come is cancelled by the platform, refunded in full and told to its traveller.
  * A city may cap the nights a listing is let in a calendar year (feature 93): `nightCaps` answers the cap from Regulations, and a confirmed stay,
  * an accepted request or a change of dates that would pass it is refused, inside the listing's calendar transaction.
+ * A listing follows up to 10 outside calendars (feature 96): the sweep fetches each over HTTP through `outsideCalendars`, and the
+ * calendar blocks the nights their events hold, kept apart from the host's own blocks (docs/adr/0094-a-listing-s-calendar-follows-outside-calendars-its-imported-nights-kept-apart-from-the-host-s.md).
  */
 export function bookingWiring(
   database: PostgresDatabase,
@@ -143,6 +152,7 @@ export function bookingWiring(
   clock: Clock,
   exchangeRates: IExchangeRates,
   nightCaps: ICityNightCaps,
+  outsideCalendars: IOutsideCalendars = new HttpOutsideCalendars(),
 ): Module {
   if (!Number.isInteger(quoteTtlSeconds) || quoteTtlSeconds < 1) {
     throw new Error('QUOTE_TTL_SECONDS is a whole number of seconds, 1 or more');
@@ -265,6 +275,14 @@ export function bookingWiring(
         handlers: [new RotateCalendarLinkCommandHandler(listingTerms, calendars, collaborators, linkSecrets)],
       },
       {
+        event: LinkOutsideCalendarsCommandEvent,
+        handlers: [new LinkOutsideCalendarsCommandHandler(listingTerms, calendars, collaborators, clock)],
+      },
+      {
+        event: SyncOutsideCalendarsCommandEvent,
+        handlers: [new SyncOutsideCalendarsCommandHandler(calendars, outsideCalendars, clock)],
+      },
+      {
         event: ReleaseHoldCommandEvent,
         handlers: [new ReleaseHoldCommandHandler(holds, calendars, clock)],
       },
@@ -356,6 +374,7 @@ export function bookingWiring(
       new GetNightsBookedQueryHandler(listingTerms, calendars, collaborators, nightCaps),
       new GetCalendarLinkQueryHandler(listingTerms, calendars, collaborators, linkSecrets),
       new ExportCalendarQueryHandler(calendarExports, clock),
+      new GetImportedCalendarsQueryHandler(listingTerms, calendars, collaborators),
     ],
   });
 }

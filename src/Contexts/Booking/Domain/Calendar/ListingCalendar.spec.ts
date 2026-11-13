@@ -20,11 +20,11 @@ describe('ListingCalendar', () => {
       true,
     );
 
-    expect(cal.availability(['2027-03-01', '2027-03-02', '2027-03-03', '2027-03-04'])).toEqual([
-      { date: '2027-03-01', available: false },
-      { date: '2027-03-02', available: false },
-      { date: '2027-03-03', available: false },
-      { date: '2027-03-04', available: true },
+    expect(cal.availability(['2027-03-01', '2027-03-02', '2027-03-03', '2027-03-04'], new Date('2027-01-01'))).toEqual([
+      { date: '2027-03-01', available: false, source: null },
+      { date: '2027-03-02', available: false, source: null },
+      { date: '2027-03-03', available: false, source: null },
+      { date: '2027-03-04', available: true, source: null },
     ]);
     expect(cal.pullDomainEvents().map(event => event.name)).toEqual(['NightsBlockedEvent']);
   });
@@ -94,7 +94,10 @@ describe('ListingCalendar', () => {
 
       expect(cal.givesEveryNight(['2027-03-02'])).toBe(false);
       expect(cal.givesEveryNight(['2027-03-04'])).toBe(true);
-      expect(cal.availability(['2027-03-03', '2027-03-04']).map(night => night.available)).toEqual([false, true]);
+      expect(cal.availability(['2027-03-03', '2027-03-04'], new Date()).map(night => night.available)).toEqual([
+        false,
+        true,
+      ]);
       expect(cal.pullDomainEvents().map(event => event.constructor.name)).toEqual(['NightsTakenEvent']);
     });
 

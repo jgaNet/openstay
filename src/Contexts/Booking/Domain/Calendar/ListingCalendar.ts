@@ -1,7 +1,9 @@
 import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 import { ListingCaller } from '@SharedKernel/Domain';
 
-import { NightAvailability } from './CalendarReadModels';
+import { DAY_MS, nightOf, parseDay } from '@Contexts/Booking/Domain/Night';
+
+import { ImportedCalendarView, NightAvailability } from './CalendarReadModels';
 import {
   InvalidCalendarLink,
   NightCapReached,
@@ -12,12 +14,16 @@ import {
 } from './CalendarExceptions';
 import {
   CalendarLinkRotatedEvent,
+  ImportedNightsBlockedEvent,
+  ImportedNightsReleasedEvent,
   NightsBlockedEvent,
+  OutsideCalendarsLinkedEvent,
   NightsReleasedEvent,
   NightsTakenEvent,
   NightsUnblockedEvent,
 } from './CalendarEvents';
 import { NightRange } from './NightRange';
+import { OutsideCalendarUrls, readOutsideCalendar } from './OutsideCalendar';
 
 /** A night a booking took: the booking, and when its hold ends (null once it is confirmed, so it is kept for good). */
 export interface BookedNightSnapshot {
@@ -39,6 +45,8 @@ export interface ListingCalendarSnapshot {
   bookedNights: BookedNightSnapshot[];
   /** The secret address the calendar is read at (feature 95); null until one is made. */
   calendarLink?: string | null;
+  /** The outside calendars the listing follows, in the order given, each with the nights its events block (feature 96). */
+  outsideCalendars?: OutsideCalendarSnapshot[];
   /** As stored: a version is never trusted to be the next one. */
   version: number;
 }
@@ -50,6 +58,26 @@ export interface ListingCalendarSnapshot {
 export function isValidCalendarLink(secret: string, listingId: string): boolean {
   return /^[A-Za-z0-9]{32,}$/.test(secret) && !secret.includes(listingId);
 }
+
+/** An outside calendar the listing follows: its address, its last fetch and last successful one, and the nights it blocks. */
+export interface OutsideCalendarSnapshot {
+  url: string;
+  /** ISO instants; null until it happens. */
+  lastAttemptAt: string | null;
+  lastSyncAt: string | null;
+  /** The nights its events block, each YYYY-MM-DD, as its last successful fetch left them. */
+  nights: string[];
+}
+
+interface OutsideCalendar {
+  url: string;
+  lastAttemptAt: Date | null;
+  lastSyncAt: Date | null;
+  nights: Set<string>;
+}
+
+/** How far ahead an outside event blocks nights: an event running further blocks up to this many nights from today. */
+export const IMPORT_HORIZON_DAYS = 3 * 366;
 
 /** The calendar year a night falls in: a night is YYYY-MM-DD. */
 function yearOf(night: string): string {
@@ -83,6 +111,7 @@ export class ListingCalendar extends AggregateRoot {
   readonly #blocked: Set<string>;
   readonly #booked: Map<string, Taken>;
   #calendarLink: string | null;
+  #outside: OutsideCalendar[];
 
   private constructor(
     id: Id,
@@ -91,9 +120,11 @@ export class ListingCalendar extends AggregateRoot {
     blocked: Set<string>,
     booked: Map<string, Taken>,
     calendarLink: string | null,
+    outside: OutsideCalendar[],
     version: number,
   ) {
     super(id, version);
+    this.#outside = outside;
     this.#listingId = listingId;
     this.#hostId = hostId;
     this.#blocked = blocked;
@@ -103,7 +134,7 @@ export class ListingCalendar extends AggregateRoot {
 
   /** A calendar of a listing with no night blocked yet. It records nothing: no night has changed. */
   static create({ listingId, hostId }: { listingId: string; hostId: Id }): ListingCalendar {
-    return new ListingCalendar(Id.generate(), listingId, hostId, new Set(), new Map(), null, 0);
+    return new ListingCalendar(Id.generate(), listingId, hostId, new Set(), new Map(), null, [], 0);
   }
 
   /** Rebuilds a calendar from storage. It records nothing. */
@@ -124,6 +155,12 @@ export class ListingCalendar extends AggregateRoot {
         ]),
       ),
       snapshot.calendarLink ?? null,
+      (snapshot.outsideCalendars ?? []).map(each => ({
+        url: each.url,
+        lastAttemptAt: each.lastAttemptAt ? new Date(each.lastAttemptAt) : null,
+        lastSyncAt: each.lastSyncAt ? new Date(each.lastSyncAt) : null,
+        nights: new Set(each.nights),
+      })),
       snapshot.version,
     );
   }
@@ -162,6 +199,104 @@ export class ListingCalendar extends AggregateRoot {
     this.#calendarLink = secret;
     this.record(CalendarLinkRotatedEvent.set({ listingId: this.#listingId }));
     return Result.ok(secret);
+  }
+
+  /** The addresses of the outside calendars the listing follows, in the order given (feature 96). */
+  get outsideCalendarUrls(): string[] {
+    return this.#outside.map(each => each.url);
+  }
+
+  /** The outside calendars as a screen reads them: each address with its last fetch and last successful one (feature 96). */
+  importedCalendars(): ImportedCalendarView[] {
+    return this.#outside.map(each => ({
+      url: each.url,
+      lastAttemptAt: each.lastAttemptAt ? each.lastAttemptAt.toISOString() : null,
+      lastSyncAt: each.lastSyncAt ? each.lastSyncAt.toISOString() : null,
+    }));
+  }
+
+  /**
+   * The host, or a manager of its organisation, gives the outside calendars the listing follows, replacing the list it had.
+   * An address kept keeps its nights and its fetches; one removed frees at once the nights only its events blocked.
+   * Records that they were linked, and the nights freed (feature 96).
+   */
+  linkOutsideCalendars(by: ListingCaller, urls: OutsideCalendarUrls, at: Date): IResult<undefined> {
+    if (!this.actsForHost(by)) return Result.fail(new NotTheListingHost());
+
+    const before = this.importedNights();
+    const kept = new Map(this.#outside.map(each => [each.url, each]));
+    this.#outside = urls.value.map(
+      url => kept.get(url) ?? { url, lastAttemptAt: null, lastSyncAt: null, nights: new Set<string>() },
+    );
+    this.record(OutsideCalendarsLinkedEvent.set({ listingId: this.#listingId, calendars: this.#outside.length }));
+    this.recordImportedChange(before, at);
+    return Result.ok();
+  }
+
+  /**
+   * What a fetch of an outside calendar at `at` read: `body` is the answer, or null when it failed. A fetch that failed, or
+   * whose body is not a calendar, changes nothing but the time of the last fetch. A calendar read makes its nights follow its
+   * events as they now are, from today on: a night a booking or a hold has at `at` stays theirs. Records the nights newly
+   * blocked and the nights no event blocks any more. An address the listing no longer follows changes nothing (feature 96).
+   */
+  syncOutsideCalendar(url: string, body: string | null, at: Date): void {
+    const calendar = this.#outside.find(each => each.url === url);
+    if (!calendar) return;
+
+    calendar.lastAttemptAt = at;
+    const events = body === null ? null : readOutsideCalendar(body);
+    if (events === null) return;
+
+    const today = nightOf(at);
+    const horizon = nightOf(new Date((parseDay(today) as Date).getTime() + IMPORT_HORIZON_DAYS * DAY_MS));
+    const nights = new Set<string>();
+    for (const event of events) {
+      const first = event.start < today ? today : event.start;
+      const end = event.end > horizon ? horizon : event.end;
+      for (let day = parseDay(first) as Date; nightOf(day) < end; day = new Date(day.getTime() + DAY_MS)) {
+        if (!this.holds(nightOf(day), at)) nights.add(nightOf(day));
+      }
+    }
+
+    const before = this.importedNights();
+    calendar.lastSyncAt = at;
+    calendar.nights = nights;
+    this.recordImportedChange(before, at);
+  }
+
+  /** The nights some outside calendar's event blocks. */
+  private importedNights(): Set<string> {
+    const nights = new Set<string>();
+    this.#outside.forEach(each => each.nights.forEach(night => nights.add(night)));
+    return nights;
+  }
+
+  /** Records the nights an outside event blocks now and none did `before`, and those, from today on, none blocks any more. */
+  private recordImportedChange(before: Set<string>, at: Date): void {
+    const after = this.importedNights();
+    const today = nightOf(at);
+    const blocked = [...after].filter(night => !before.has(night)).sort();
+    const released = [...before].filter(night => !after.has(night) && night >= today).sort();
+    if (blocked.length > 0) {
+      this.record(
+        ImportedNightsBlockedEvent.set({
+          listingId: this.#listingId,
+          from: blocked[0],
+          to: blocked[blocked.length - 1],
+          nights: blocked.length,
+        }),
+      );
+    }
+    if (released.length > 0) {
+      this.record(
+        ImportedNightsReleasedEvent.set({
+          listingId: this.#listingId,
+          from: released[0],
+          to: released[released.length - 1],
+          nights: released.length,
+        }),
+      );
+    }
   }
 
   /** The host of the listing, or a manager of its organisation, acts on its calendar; a viewer and anyone else do not. */
@@ -285,12 +420,21 @@ export class ListingCalendar extends AggregateRoot {
    * hold keeps is free `for` that traveller, and for them only.
    */
   givesEveryNight(nights: string[], at: Date = new Date(), { for: asker = null }: Asker = {}): boolean {
-    return nights.every(night => !this.#blocked.has(night) && !this.holds(night, at, asker));
+    const imported = this.importedNights();
+    return nights.every(night => !this.#blocked.has(night) && !imported.has(night) && !this.holds(night, at, asker));
   }
 
-  /** Each of the given nights, in the order given, with whether it may be booked at `at`. */
-  availability(nights: string[], at: Date = new Date()): NightAvailability[] {
-    return nights.map(date => ({ date, available: !this.#blocked.has(date) && !this.holds(date, at) }));
+  /**
+   * Each of the given nights, in the order given, with whether it may be booked at `at`, and `import` as its source when an
+   * outside calendar's event blocks it (feature 96).
+   */
+  availability(nights: string[], at: Date): NightAvailability[] {
+    const imported = this.importedNights();
+    return nights.map(date => ({
+      date,
+      available: !this.#blocked.has(date) && !imported.has(date) && !this.holds(date, at),
+      source: imported.has(date) ? 'import' : null,
+    }));
   }
 
   /**
@@ -307,7 +451,8 @@ export class ListingCalendar extends AggregateRoot {
    * request or a traveller's hold keeps is neither. Records nothing.
    */
   occupancy(nights: string[]): { notBlocked: number; confirmed: number } {
-    const open = nights.filter(night => !this.#blocked.has(night));
+    const imported = this.importedNights();
+    const open = nights.filter(night => !this.#blocked.has(night) && !imported.has(night));
     const confirmed = open.filter(night => this.#booked.get(night)?.heldUntil === null).length;
     return { notBlocked: open.length, confirmed };
   }
@@ -327,6 +472,12 @@ export class ListingCalendar extends AggregateRoot {
           ...(taken.heldFor !== null ? { heldFor: taken.heldFor } : {}),
         })),
       calendarLink: this.#calendarLink,
+      outsideCalendars: this.#outside.map(each => ({
+        url: each.url,
+        lastAttemptAt: each.lastAttemptAt ? each.lastAttemptAt.toISOString() : null,
+        lastSyncAt: each.lastSyncAt ? each.lastSyncAt.toISOString() : null,
+        nights: [...each.nights].sort(),
+      })),
       version: this.version,
     };
   }

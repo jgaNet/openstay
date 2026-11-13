@@ -125,6 +125,8 @@ import { bookingRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/bo
 import { hostRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/hosts.routes';
 import { calendarRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/calendar.routes';
 import { calendarLinkRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/calendar-link.routes';
+import { importedCalendarsRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/imported-calendars.routes';
+import { SyncOutsideCalendarsCommandEvent } from '@Contexts/Booking/Application/Commands/SyncOutsideCalendars/SyncOutsideCalendarsCommandEvent';
 import { holdRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/holds.routes';
 import { quoteRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/quotes.routes';
 import { AccountsHosts as BookingAccountsHosts } from '@Contexts/Booking/Infrastructure/AccountsHosts';
@@ -466,6 +468,7 @@ export async function createApplication({
     .registerRoutes('/', searchRoutes, { bookingModule: booking })
     .registerRoutes('/', calendarRoutes, { bookingModule: booking })
     .registerRoutes('/', calendarLinkRoutes, { bookingModule: booking })
+    .registerRoutes('/', importedCalendarsRoutes, { bookingModule: booking })
     .registerRoutes('/', quoteRoutes, { bookingModule: booking })
     .registerRoutes('/', holdRoutes, { bookingModule: booking })
     .registerRoutes('/', bookingRoutes, { bookingModule: booking })
@@ -487,7 +490,7 @@ export async function createApplication({
   }
   // The jobs send their commands on a timer, as nobody, every `jobsIntervalSeconds`: the requests whose time has passed expire, the
   // bookings not paid by their deadline lapse, the refunds owed are asked of the provider again, and the payouts owed to hosts are asked
-  // of the provider (ADR 37). The Tracker records each run
+  // of the provider (ADR 37), and the outside calendars the listings follow are fetched (feature 96). The Tracker records each run
   // like any operation. The timer does not keep the process alive, and it is stopped before the file is closed (ADR 34).
   // Each command gets a context of its own: a context runs one transaction at a time, and the commands run concurrently.
   const jobs = setInterval(() => {
@@ -496,6 +499,7 @@ export async function createApplication({
       LapseUnpaidBookingsCommandEvent.set({}),
       RequestOwedRefundsCommandEvent.set({}),
       RequestOwedPayoutsCommandEvent.set({}),
+      SyncOutsideCalendarsCommandEvent.set({}),
     ]) {
       app.getEventBus().publish(command, app.executionContext('jobs'));
     }

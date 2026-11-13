@@ -12,7 +12,8 @@ import { IListingCalendarRepository } from '@Contexts/Booking/Domain/Calendar/Po
 export type GetCalendarQuery = { listingId: string; from: unknown; to: unknown };
 
 /**
- * The calendar of a listing for a range of nights: whether each one may be booked, in date order. Anyone may read
+ * The calendar of a listing for a range of nights: whether each one may be booked, and whether an outside calendar blocks
+ * it (feature 96), in date order. Anyone may read
  * the calendar of a published listing; any other listing is read by its host and by the members of its organisation
  * (ADR 27), and to anyone else it does not exist.
  */
@@ -52,7 +53,9 @@ export class GetCalendarQueryHandler extends QueryHandler<
     const nights = range.data.nights();
     const calendar = await this.calendars.findByListing(listingId);
     return Result.ok(
-      calendar ? calendar.availability(nights, this.clock()) : nights.map(date => ({ date, available: true })),
+      calendar
+        ? calendar.availability(nights, this.clock())
+        : nights.map(date => ({ date, available: true, source: null })),
     );
   }
 }

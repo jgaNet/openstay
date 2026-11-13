@@ -41,8 +41,13 @@ export const GetCalendarResSchema = {
     description: 'One night per entry, from the first night to the night before the last, in date order',
     items: {
       type: 'object',
-      required: ['date', 'available'],
-      properties: { date: { type: 'string' }, available: { type: 'boolean' } },
+      required: ['date', 'available', 'source'],
+      properties: {
+        date: { type: 'string' },
+        available: { type: 'boolean' },
+        // `import` when an outside calendar's event blocks the night, null otherwise (feature 96).
+        source: { type: ['string', 'null'], enum: ['import', null] },
+      },
     },
   },
   400: { ...RefusedSchema, description: 'A range that makes no sense; the message names the rule it broke' },

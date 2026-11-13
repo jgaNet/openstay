@@ -41,6 +41,27 @@ const CALENDAR_LINK_COLUMN = [
   `CREATE UNIQUE INDEX IF NOT EXISTS listing_calendars_calendar_link ON listing_calendars (calendar_link);`,
 ].join('\n');
 
+/**
+ * The outside calendars a listing follows came after (feature 96): a row per address, at its place in the list, with its
+ * fetches, and a row per night its events block. Kept apart from the host's blocked nights, which the export reads.
+ */
+const OUTSIDE_CALENDARS_SCHEMA = `
+  CREATE TABLE IF NOT EXISTS outside_calendars (
+    listing_id TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    url TEXT NOT NULL,
+    last_attempt_at TEXT,
+    last_sync_at TEXT,
+    PRIMARY KEY (listing_id, position)
+  );
+  CREATE TABLE IF NOT EXISTS imported_nights (
+    listing_id TEXT NOT NULL,
+    url TEXT NOT NULL,
+    night TEXT NOT NULL,
+    PRIMARY KEY (listing_id, url, night)
+  );
+`;
+
 type Row = { id: string; listing_id: string; host_id: string; version: number; calendar_link: string | null };
 
 /**
@@ -52,7 +73,7 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
   constructor(private readonly database: PostgresDatabase) {
     database.declare(
       'booking',
-      [CALENDARS_SCHEMA, HELD_UNTIL_COLUMN, HELD_FOR_COLUMN, CALENDAR_LINK_COLUMN].join('\n'),
+      [CALENDARS_SCHEMA, HELD_UNTIL_COLUMN, HELD_FOR_COLUMN, CALENDAR_LINK_COLUMN, OUTSIDE_CALENDARS_SCHEMA].join('\n'),
     );
   }
 
@@ -73,6 +94,18 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
       'SELECT night, booking_id, held_until, held_for FROM booked_nights WHERE listing_id = ? ORDER BY night COLLATE "C"',
       listingId,
     );
+    const outside = await this.database.all<{
+      url: string;
+      last_attempt_at: string | null;
+      last_sync_at: string | null;
+    }>(
+      'SELECT url, last_attempt_at, last_sync_at FROM outside_calendars WHERE listing_id = ? ORDER BY position',
+      listingId,
+    );
+    const imported = await this.database.all<{ url: string; night: string }>(
+      'SELECT url, night FROM imported_nights WHERE listing_id = ? ORDER BY night COLLATE "C"',
+      listingId,
+    );
     return ListingCalendar.fromSnapshot({
       id: row.id,
       listingId: row.listing_id,
@@ -85,6 +118,12 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
         heldFor: each.held_for,
       })),
       calendarLink: row.calendar_link,
+      outsideCalendars: outside.map(each => ({
+        url: each.url,
+        lastAttemptAt: each.last_attempt_at,
+        lastSyncAt: each.last_sync_at,
+        nights: imported.filter(night => night.url === each.url).map(night => night.night),
+      })),
       version: row.version,
     });
   }
@@ -142,6 +181,61 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
         each.heldFor ?? null,
       );
     }
+
+    // The outside calendars are written in place, row by row, and only the imported nights that changed: a sweep saves
+    // every calendar it fetched, and a read outside the transaction must never see a list half written (feature 96).
+    const outside = s.outsideCalendars ?? [];
+    await this.database.run(
+      'DELETE FROM outside_calendars WHERE listing_id = ? AND position >= ?',
+      s.listingId,
+      outside.length,
+    );
+    for (const [position, each] of outside.entries()) {
+      await this.database.run(
+        `INSERT INTO outside_calendars (listing_id, position, url, last_attempt_at, last_sync_at) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (listing_id, position) DO UPDATE
+         SET url = EXCLUDED.url, last_attempt_at = EXCLUDED.last_attempt_at, last_sync_at = EXCLUDED.last_sync_at`,
+        s.listingId,
+        position,
+        each.url,
+        each.lastAttemptAt,
+        each.lastSyncAt,
+      );
+    }
+    const key = (url: string, night: string) => JSON.stringify([url, night]);
+    const wanted = new Set(outside.flatMap(each => each.nights.map(night => key(each.url, night))));
+    const stored = await this.database.all<{ url: string; night: string }>(
+      'SELECT url, night FROM imported_nights WHERE listing_id = ?',
+      s.listingId,
+    );
+    const had = new Set(stored.map(each => key(each.url, each.night)));
+    for (const each of stored) {
+      if (wanted.has(key(each.url, each.night))) continue;
+      await this.database.run(
+        'DELETE FROM imported_nights WHERE listing_id = ? AND url = ? AND night = ?',
+        s.listingId,
+        each.url,
+        each.night,
+      );
+    }
+    for (const each of outside) {
+      for (const night of each.nights) {
+        if (had.has(key(each.url, night))) continue;
+        await this.database.run(
+          'INSERT INTO imported_nights (listing_id, url, night) VALUES (?, ?, ?)',
+          s.listingId,
+          each.url,
+          night,
+        );
+      }
+    }
     return Result.ok();
+  }
+
+  async listingsWithOutsideCalendars(): Promise<string[]> {
+    const rows = await this.database.all<{ listing_id: string }>(
+      'SELECT DISTINCT listing_id FROM outside_calendars ORDER BY listing_id',
+    );
+    return rows.map(each => each.listing_id);
   }
 }
