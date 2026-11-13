@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: import-conflicts
 intent: An imported event on nights already booked here leaves the booking standing, and the host is told once.
-done: false
+done: true
 hotSpots:
 - question: Who tells the host?
   decision: Notifications, on Booking's CalendarConflictFound (V11), once per event and booking; the notice carries the host's

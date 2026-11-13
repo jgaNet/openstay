@@ -59,3 +59,19 @@ export class ImportedNightsReleasedEvent extends DomainEvent<{
   to: string;
   nights: number;
 }> {}
+
+/**
+ * An imported event shares a night with a confirmed booking of the listing, so the booking stands and its host is told (feature 97).
+ * Recorded once for the calendar, the event's UID and the booking, ever: `id` is the conflict's identity, born here and kept for that key.
+ * `from` is the event's first night and `to` the day after its last (YYYY-MM-DD). The host's listing and the booking are named by id.
+ */
+export class CalendarConflictFoundEvent extends DomainEvent<{
+  id: string;
+  listingId: string;
+  hostId: string;
+  bookingId: string;
+  url: string;
+  uid: string;
+  from: string;
+  to: string;
+}> {}

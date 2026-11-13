@@ -13,6 +13,9 @@ import { LinkOutsideCalendarsCommandHandler } from '@Contexts/Booking/Applicatio
 import { SyncOutsideCalendarsCommandEvent } from '@Contexts/Booking/Application/Commands/SyncOutsideCalendars/SyncOutsideCalendarsCommandEvent';
 import { SyncOutsideCalendarsCommandHandler } from '@Contexts/Booking/Application/Commands/SyncOutsideCalendars/SyncOutsideCalendarsCommandHandler';
 import { GetImportedCalendarsQueryHandler } from '@Contexts/Booking/Application/Queries/GetImportedCalendars/GetImportedCalendarsQueryHandler';
+import { GetCalendarConflictsQueryHandler } from '@Contexts/Booking/Application/Queries/GetCalendarConflicts/GetCalendarConflictsQueryHandler';
+import { CalendarConflictFoundHandler } from '@Contexts/Booking/Application/Events/CalendarConflictFoundHandler';
+import { CalendarConflictFoundEvent } from '@Contexts/Booking/Domain/Calendar/CalendarEvents';
 import { IOutsideCalendars } from '@Contexts/Booking/Application/Ports/IOutsideCalendars';
 import { HttpOutsideCalendars } from '@Contexts/Booking/Infrastructure/HttpOutsideCalendars';
 
@@ -134,6 +137,8 @@ import { Clock } from '@SharedKernel/Application/Clock';
  * an accepted request or a change of dates that would pass it is refused, inside the listing's calendar transaction.
  * A listing follows up to 10 outside calendars (feature 96): the sweep fetches each over HTTP through `outsideCalendars`, and the
  * calendar blocks the nights their events hold, kept apart from the host's own blocks (docs/adr/0094-a-listing-s-calendar-follows-outside-calendars-its-imported-nights-kept-apart-from-the-host-s.md).
+ * An imported event that shares a night with a confirmed booking is a conflict (feature 97): the sweep recognises it, the booking stands,
+ * and CalendarConflictFound tells Notifications of it once per calendar, event and booking (docs/adr/0095-an-imported-event-on-booked-nights-leaves-the-booking-standing-and-the-host-is-told-once.md).
  */
 export function bookingWiring(
   database: PostgresDatabase,
@@ -320,6 +325,10 @@ export function bookingWiring(
         event: BookingCancelledEvent,
         handlers: [new BookingCancelledHandler()],
       },
+      {
+        event: CalendarConflictFoundEvent,
+        handlers: [new CalendarConflictFoundHandler()],
+      },
     ],
     integrationEvents: [
       {
@@ -375,6 +384,7 @@ export function bookingWiring(
       new GetCalendarLinkQueryHandler(listingTerms, calendars, collaborators, linkSecrets),
       new ExportCalendarQueryHandler(calendarExports, clock),
       new GetImportedCalendarsQueryHandler(listingTerms, calendars, collaborators),
+      new GetCalendarConflictsQueryHandler(listingTerms, calendars, collaborators),
     ],
   });
 }

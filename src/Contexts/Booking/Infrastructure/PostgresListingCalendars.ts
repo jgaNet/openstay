@@ -62,6 +62,40 @@ const OUTSIDE_CALENDARS_SCHEMA = `
   );
 `;
 
+/**
+ * The events of the outside calendars, the conflicts the last sweep recognised, and the conflicts announced came after (feature 97).
+ * The events are kept in the order of each file; an announced conflict is kept for good, even once its event is gone.
+ */
+const CONFLICTS_SCHEMA = `
+  CREATE TABLE IF NOT EXISTS outside_calendar_events (
+    listing_id TEXT NOT NULL,
+    url TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    uid TEXT NOT NULL,
+    start_night TEXT NOT NULL,
+    end_night TEXT NOT NULL,
+    PRIMARY KEY (listing_id, url, position)
+  );
+  CREATE TABLE IF NOT EXISTS calendar_conflicts (
+    listing_id TEXT NOT NULL,
+    url TEXT NOT NULL,
+    uid TEXT NOT NULL,
+    booking_id TEXT NOT NULL,
+    from_night TEXT NOT NULL,
+    to_night TEXT NOT NULL,
+    check_in TEXT NOT NULL,
+    PRIMARY KEY (listing_id, url, uid, booking_id)
+  );
+  CREATE TABLE IF NOT EXISTS announced_conflicts (
+    listing_id TEXT NOT NULL,
+    url TEXT NOT NULL,
+    uid TEXT NOT NULL,
+    booking_id TEXT NOT NULL,
+    id TEXT NOT NULL UNIQUE,
+    PRIMARY KEY (listing_id, url, uid, booking_id)
+  );
+`;
+
 type Row = { id: string; listing_id: string; host_id: string; version: number; calendar_link: string | null };
 
 /**
@@ -73,7 +107,14 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
   constructor(private readonly database: PostgresDatabase) {
     database.declare(
       'booking',
-      [CALENDARS_SCHEMA, HELD_UNTIL_COLUMN, HELD_FOR_COLUMN, CALENDAR_LINK_COLUMN, OUTSIDE_CALENDARS_SCHEMA].join('\n'),
+      [
+        CALENDARS_SCHEMA,
+        HELD_UNTIL_COLUMN,
+        HELD_FOR_COLUMN,
+        CALENDAR_LINK_COLUMN,
+        OUTSIDE_CALENDARS_SCHEMA,
+        CONFLICTS_SCHEMA,
+      ].join('\n'),
     );
   }
 
@@ -106,6 +147,25 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
       'SELECT url, night FROM imported_nights WHERE listing_id = ? ORDER BY night COLLATE "C"',
       listingId,
     );
+    const events = await this.database.all<{ url: string; uid: string; start_night: string; end_night: string }>(
+      'SELECT url, uid, start_night, end_night FROM outside_calendar_events WHERE listing_id = ? ORDER BY position',
+      listingId,
+    );
+    const conflicts = await this.database.all<{
+      url: string;
+      uid: string;
+      booking_id: string;
+      from_night: string;
+      to_night: string;
+      check_in: string;
+    }>(
+      'SELECT url, uid, booking_id, from_night, to_night, check_in FROM calendar_conflicts WHERE listing_id = ?',
+      listingId,
+    );
+    const announced = await this.database.all<{ url: string; uid: string; booking_id: string; id: string }>(
+      'SELECT url, uid, booking_id, id FROM announced_conflicts WHERE listing_id = ?',
+      listingId,
+    );
     return ListingCalendar.fromSnapshot({
       id: row.id,
       listingId: row.listing_id,
@@ -123,6 +183,23 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
         lastAttemptAt: each.last_attempt_at,
         lastSyncAt: each.last_sync_at,
         nights: imported.filter(night => night.url === each.url).map(night => night.night),
+        events: events
+          .filter(event => event.url === each.url)
+          .map(event => ({ uid: event.uid, start: event.start_night, end: event.end_night })),
+      })),
+      conflicts: conflicts.map(each => ({
+        url: each.url,
+        uid: each.uid,
+        bookingId: each.booking_id,
+        from: each.from_night,
+        to: each.to_night,
+        checkIn: each.check_in,
+      })),
+      announcedConflicts: announced.map(each => ({
+        url: each.url,
+        uid: each.uid,
+        bookingId: each.booking_id,
+        id: each.id,
       })),
       version: row.version,
     });
@@ -228,6 +305,47 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
           night,
         );
       }
+    }
+
+    // The events and the conflicts are the sweep's, written whole with the calendar: a conflict a sweep no longer recognises is gone.
+    await this.database.run('DELETE FROM outside_calendar_events WHERE listing_id = ?', s.listingId);
+    for (const each of outside) {
+      for (const [position, event] of (each.events ?? []).entries()) {
+        await this.database.run(
+          'INSERT INTO outside_calendar_events (listing_id, url, position, uid, start_night, end_night) VALUES (?, ?, ?, ?, ?, ?)',
+          s.listingId,
+          each.url,
+          position,
+          event.uid,
+          event.start,
+          event.end,
+        );
+      }
+    }
+    await this.database.run('DELETE FROM calendar_conflicts WHERE listing_id = ?', s.listingId);
+    for (const each of s.conflicts ?? []) {
+      await this.database.run(
+        'INSERT INTO calendar_conflicts (listing_id, url, uid, booking_id, from_night, to_night, check_in) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        s.listingId,
+        each.url,
+        each.uid,
+        each.bookingId,
+        each.from,
+        each.to,
+        each.checkIn,
+      );
+    }
+    // An announced conflict is kept for good: a row is written once, and never changed or removed (feature 97).
+    for (const each of s.announcedConflicts ?? []) {
+      await this.database.run(
+        `INSERT INTO announced_conflicts (listing_id, url, uid, booking_id, id) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (listing_id, url, uid, booking_id) DO NOTHING`,
+        s.listingId,
+        each.url,
+        each.uid,
+        each.bookingId,
+        each.id,
+      );
     }
     return Result.ok();
   }

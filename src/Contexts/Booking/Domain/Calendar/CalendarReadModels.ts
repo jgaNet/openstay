@@ -64,3 +64,15 @@ export interface CalendarFile {
   stamp: string;
   events: CalendarFileEvent[];
 }
+
+/**
+ * A conflict as the host reads it (feature 97): a confirmed booking shares nights with an event of an outside calendar, so the booking
+ * stands and the event blocks nothing on them. `from` is the event's first night and `to` the day after its last (YYYY-MM-DD).
+ */
+export interface CalendarConflictView {
+  bookingId: string;
+  url: string;
+  uid: string;
+  from: string;
+  to: string;
+}
