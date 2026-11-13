@@ -3,6 +3,7 @@ import { IResult, Result } from '@Architecture/Domain';
 import { Clock } from '@SharedKernel/Application/Clock';
 
 import { ProviderEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderEvent/ApplyProviderEventEventCommandEvent';
+import { IPaymentFailures } from '@Contexts/Payments/Application/Ports/IPaymentFailures';
 import { IProviderEvents } from '@Contexts/Payments/Application/Ports/IProviderEvents';
 import { IProviderFeeLedger } from '@Contexts/Payments/Application/Ports/IProviderFeeLedger';
 import { IReceiptNumbers } from '@Contexts/Payments/Application/Ports/IReceiptNumbers';
@@ -60,6 +61,7 @@ export class ApplyPaymentEventEventCommandHandler extends CommandHandler<ApplyPa
     private readonly receiptNumbers: IReceiptNumbers,
     private readonly fees: IProviderFeeLedger,
     private readonly clock: Clock,
+    private readonly failures: IPaymentFailures,
   ) {
     super();
   }
@@ -141,6 +143,10 @@ export class ApplyPaymentEventEventCommandHandler extends CommandHandler<ApplyPa
         const before = payment.status;
         if (payload.type === 'payment.failed') {
           payment.receiveFailed(typeof reason === 'string' ? reason : 'unknown');
+          // A payment that was under way and is due again failed now, by OpenStay's clock; the provider's id makes a second word count once.
+          if (before !== 'due' && payment.status === 'due') {
+            await this.failures.record({ fact: `payment-failed:${id}`, at: this.clock().toISOString() });
+          }
         } else if (payload.type === 'payment.requires_action') {
           const waiting = payment.receiveRequiresAction({ amount, actionUrl });
           if (waiting.isFailure()) return waiting;

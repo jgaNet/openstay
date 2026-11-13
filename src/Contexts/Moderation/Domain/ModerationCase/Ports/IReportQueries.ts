@@ -5,4 +5,6 @@ export interface IReportQueries {
   read(id: string): Promise<ReportReadModel | null>;
   /** The open reports, the oldest first. */
   listOpen(): Promise<ReportQueueItem[]>;
+  /** How many reports are open, of every kind (feature 99). */
+  countOpen(): Promise<number>;
 }

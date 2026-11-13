@@ -25,6 +25,13 @@ export class PostgresClaimQueries implements IClaimQueries {
     return rows.map(view);
   }
 
+  async countToDecide(): Promise<number> {
+    const row = await this.database.get<{ n: string | number }>(
+      "SELECT COUNT(*) AS n FROM claims WHERE status <> 'decided'",
+    );
+    return row ? Number(row.n) : 0;
+  }
+
   async listToDecide(): Promise<ClaimView[]> {
     const rows = await this.database.all<ClaimRow>(
       "SELECT * FROM claims WHERE status <> 'decided' ORDER BY created_at, seq",

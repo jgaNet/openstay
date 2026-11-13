@@ -60,6 +60,29 @@ export class PostgresPaymentQueries implements IPaymentQueries {
     private readonly confirmDays: number,
   ) {}
 
+  async countFailedBetween(from: string, to: string): Promise<number> {
+    const row = await this.database.get<{ n: string | number }>(
+      'SELECT COUNT(*) AS n FROM payment_failures WHERE at >= ? AND at < ?',
+      from,
+      to,
+    );
+    return row ? Number(row.n) : 0;
+  }
+
+  async countHeldPayouts(day: string): Promise<number> {
+    const row = await this.database.get<{ n: string | number }>(
+      `SELECT COUNT(*) AS n FROM payments p
+        WHERE p.status = 'paid' AND p.host_id IS NOT NULL
+          AND p.check_in IS NOT NULL AND p.check_in <= ?
+          AND NOT EXISTS (SELECT 1 FROM payout_bookings b WHERE b.booking_id = p.booking_id AND b.live = 1)
+          AND p.amount - p.fee - COALESCE((SELECT SUM(r.amount) FROM payment_refunds r WHERE r.payment_id = p.id), 0) > 0
+          AND (p.disputed = 1
+               OR NOT EXISTS (SELECT 1 FROM payout_accounts a WHERE a.host_id = p.host_id AND a.status = 'enabled'))`,
+      day,
+    );
+    return row ? Number(row.n) : 0;
+  }
+
   async findByBooking(bookingId: string): Promise<PaymentView | null> {
     const row = await this.database.get<PaymentViewRow>(
       `SELECT id, booking_id, traveller_id, listing_id, status, amount, currency, fee, action_url, due_by, disputed, dispute_outcome,

@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: operations-dashboard
 intent: Administrators see in one glance what waits for OpenStay's people.
-done: false
+done: true
 hotSpots:
 - question: Where?
   decision: 'Backoffice (V5): the dashboard asks each context for its count through a port Backoffice owns.'

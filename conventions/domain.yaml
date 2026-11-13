@@ -311,6 +311,8 @@ contexts:
     language:
       - term: Audit entry
         meaning: one administrator decision, who took it, when, what it was, about which subject and why (the note, or none); written with the decision, never changed or removed.
+      - term: Dashboard
+        meaning: the counts of what waits for OpenStay's people, read by an administrator as they are at the moment of reading, today being the day of OpenStay's clock in UTC (ADR 97).
   - id: Regulations
     purpose: >-
       The rules a city sets for the places let in it: whether a listing there must show the registration number the town hall gave it,
@@ -759,6 +761,34 @@ relationships:
     why: >-
       Who is an administrator (an account whose email is in ADMIN_EMAILS) is Accounts' fact: Backoffice asks in its own words, through the
       port IAdministrators it owns, answered from Accounts' read model, as Moderation's and Payments' do (ADR 70, ADR 58).
+  - upstream: Booking
+    downstream: Backoffice
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      How many bookings were made in a span, whatever their status since is Booking's fact: Backoffice asks in its own words, through the port IBookingCounts it owns, answered from Booking's read model, and
+      counts it for the operations dashboard that an administrator reads (feature 99, ADR 97).
+  - upstream: Payments
+    downstream: Backoffice
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      How many payments at the provider failed in a span, and how many payouts wait for a payout account or a dispute is Payments's fact: Backoffice asks in its own words, through the port IPaymentCounts it owns, answered from Payments's read model, and
+      counts it for the operations dashboard that an administrator reads (feature 99, ADR 97).
+  - upstream: Moderation
+    downstream: Backoffice
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      How many reports are not yet closed is Moderation's fact: Backoffice asks in its own words, through the port IReportCounts it owns, answered from Moderation's read model, and
+      counts it for the operations dashboard that an administrator reads (feature 99, ADR 97).
+  - upstream: Support
+    downstream: Backoffice
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      How many claims wait for a decision and how many tickets are not answered is Support's fact: Backoffice asks in its own words, through the port ISupportCounts it owns, answered from Support's read model, and
+      counts it for the operations dashboard that an administrator reads (feature 99, ADR 97).
   - upstream: Booking
     downstream: Support
     patterns: [customer-supplier, anti-corruption-layer]

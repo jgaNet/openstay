@@ -28,6 +28,14 @@ export class PostgresTicketQueries implements ITicketQueries {
     return rows.map(row => view(ticketSnapshotOf(row)));
   }
 
+  async countByStatus(status: TicketStatus): Promise<number> {
+    const row = await this.database.get<{ n: string | number }>(
+      'SELECT COUNT(*) AS n FROM tickets WHERE status = ?',
+      status,
+    );
+    return row ? Number(row.n) : 0;
+  }
+
   async listByStatus(status: TicketStatus | null): Promise<TicketView[]> {
     const rows =
       status === null

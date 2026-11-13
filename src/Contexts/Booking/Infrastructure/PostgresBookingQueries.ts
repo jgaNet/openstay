@@ -32,6 +32,15 @@ export class PostgresBookingQueries implements IBookingQueries {
     return row ? toView(row, this.clock()) : null;
   }
 
+  async countMadeBetween(from: string, to: string): Promise<number> {
+    const row = await this.database.get<{ n: string | number }>(
+      'SELECT COUNT(*) AS n FROM bookings WHERE made_at >= ? AND made_at < ?',
+      from,
+      to,
+    );
+    return row ? Number(row.n) : 0;
+  }
+
   async countConfirmedBetween(from: string, to: string): Promise<number> {
     const row = await this.database.get<{ n: string | number }>(
       "SELECT COUNT(DISTINCT booking_id) AS n FROM booking_history WHERE status = 'confirmed' AND at >= ? AND at < ?",

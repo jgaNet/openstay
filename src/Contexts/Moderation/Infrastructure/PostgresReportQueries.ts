@@ -44,6 +44,13 @@ export class PostgresReportQueries implements IReportQueries {
     };
   }
 
+  async countOpen(): Promise<number> {
+    const row = await this.database.get<{ n: string | number }>(
+      "SELECT COUNT(*) AS n FROM moderation_case_reports WHERE status = 'OPEN'",
+    );
+    return row ? Number(row.n) : 0;
+  }
+
   async listOpen(): Promise<ReportQueueItem[]> {
     const rows = await this.database.all<Row>(
       'SELECT * FROM moderation_case_reports WHERE status = ? ORDER BY reported_at, seq',

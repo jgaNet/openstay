@@ -30,6 +30,14 @@ import { moderationWiring } from '@Contexts/Moderation/module.local';
 import { backofficeWiring } from '@Contexts/Backoffice/module.local';
 import { AccountsAdministrators as BackofficeAccountsAdministrators } from '@Contexts/Backoffice/Infrastructure/AccountsAdministrators';
 import { auditRoutes } from '@Contexts/Backoffice/Presentation/API/REST/Routes/audit.routes';
+import { dashboardRoutes } from '@Contexts/Backoffice/Presentation/API/REST/Routes/dashboard.routes';
+import { BookingBookingCounts as BackofficeBookingCounts } from '@Contexts/Backoffice/Infrastructure/BookingBookingCounts';
+import { PaymentsPaymentCounts as BackofficePaymentCounts } from '@Contexts/Backoffice/Infrastructure/PaymentsPaymentCounts';
+import { ModerationReportCounts as BackofficeReportCounts } from '@Contexts/Backoffice/Infrastructure/ModerationReportCounts';
+import { SupportSupportCounts as BackofficeSupportCounts } from '@Contexts/Backoffice/Infrastructure/SupportSupportCounts';
+import { PostgresReportQueries } from '@Contexts/Moderation/Infrastructure/PostgresReportQueries';
+import { PostgresClaimQueries } from '@Contexts/Support/Infrastructure/PostgresClaimQueries';
+import { PostgresTicketQueries } from '@Contexts/Support/Infrastructure/PostgresTicketQueries';
 import { reviewsWiring } from '@Contexts/Reviews/module.local';
 import { PaymentsClaimRefunds } from '@Contexts/Support/Infrastructure/PaymentsClaimRefunds';
 import { supportWiring } from '@Contexts/Support/module.local';
@@ -379,8 +387,6 @@ export async function createApplication({
     new ModerationListingsHosts(listings.listingQueries, accounts.organisationQueries),
     clock,
   );
-  // Backoffice writes down every administrator decision another context announces, and an administrator reads them by subject (ADR 70).
-  const backoffice = backofficeWiring(database, new BackofficeAccountsAdministrators(accounts.accountQueries));
   // Reviews asks Booking whether a stay took place and who may read its booking, through Booking's own read models (ADR 59).
   // Reviews asks Listings whose listing a stay is and who manages its organisation, over their read models, for the host's review (ADR 60).
   const reviews = reviewsWiring(
@@ -413,6 +419,17 @@ export async function createApplication({
     new SupportAccountsAdministrators(accounts.accountQueries),
     // A claim shows the refund its decision made, as Payments' read model says it (request 72, ADR 75).
     new PaymentsClaimRefunds(new PostgresPaymentQueries(database, clock, transferConfirmDays)),
+    clock,
+  );
+  // Backoffice writes down every administrator decision another context announces, and an administrator reads them by subject (ADR 70).
+  // Its dashboard counts what waits in Booking, Payments, Moderation and Support, through ports it owns over their read models (ADR 97).
+  const backoffice = backofficeWiring(
+    database,
+    new BackofficeAccountsAdministrators(accounts.accountQueries),
+    new BackofficeBookingCounts(new PostgresBookingQueries(database, clock)),
+    new BackofficePaymentCounts(new PostgresPaymentQueries(database, clock, transferConfirmDays)),
+    new BackofficeReportCounts(new PostgresReportQueries(database)),
+    new BackofficeSupportCounts(new PostgresClaimQueries(database), new PostgresTicketQueries(database)),
     clock,
   );
   // A conversation's notices are at most one per `messageNoticeWindowSeconds` (feature 55, ADR 57): a whole number of seconds, 1 or more.
@@ -464,6 +481,7 @@ export async function createApplication({
     .registerRoutes('/', reportRoutes, { moderationModule: moderation.module })
     .registerRoutes('/', flagRoutes, { moderationModule: moderation.module })
     .registerRoutes('/', auditRoutes, { backofficeModule: backoffice.module })
+    .registerRoutes('/', dashboardRoutes, { backofficeModule: backoffice.module })
     .registerRoutes('/', regulationsRoutes, { regulationsModule: regulations.module })
     .registerRoutes('/', feePassThroughRoutes, { regulationsModule: regulations.module })
     .registerRoutes('/', reviewRoutes, { reviewsModule: reviews })

@@ -35,6 +35,8 @@ export interface IBookingQueries {
    * once, or a request its host accepted, counted once whatever happened to it since. Transparency asks it for a month.
    */
   countConfirmedBetween(from: string, to: string): Promise<number>;
+  /** How many bookings were made from `from` (included) to `to` (excluded), instants as ISO strings, whatever their status since (feature 99). */
+  countMadeBetween(from: string, to: string): Promise<number>;
   /**
    * The stays whose check-in day falls from `from` up to `to`, both included, in any status, ordered by check-in day then by id
    * (feature 94). Each stay's nights are counted from its current dates, so a moved stay counts its new nights.

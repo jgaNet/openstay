@@ -97,6 +97,7 @@ import {
 } from '@Contexts/Payments/Domain/DonationPayment/DonationPaymentEvents';
 import { PostgresDonationPayments } from '@Contexts/Payments/Infrastructure/PostgresDonationPayments';
 import { PostgresDonationLedger } from '@Contexts/Payments/Infrastructure/PostgresDonationLedger';
+import { PostgresPaymentFailures } from '@Contexts/Payments/Infrastructure/PostgresPaymentFailures';
 import { PostgresProviderFees } from '@Contexts/Payments/Infrastructure/PostgresProviderFees';
 import { PostgresDirectPayments } from '@Contexts/Payments/Infrastructure/PostgresDirectPayments';
 import { PostgresPaymentCostsQueries } from '@Contexts/Payments/Infrastructure/PostgresPaymentCostsQueries';
@@ -201,6 +202,7 @@ export function paymentsWiring(
             receiptNumbers,
             providerFees,
             clock,
+            new PostgresPaymentFailures(database),
           ),
         ],
       },

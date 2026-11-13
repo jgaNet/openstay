@@ -15,4 +15,11 @@ export interface IPaymentQueries {
   findClaimRefund(claimId: string): Promise<ClaimRefundView | null>;
   /** The proof of transfer of the booking, its bytes and who may download it; null while it has none (feature 73). */
   findTransferProofFile(bookingId: string): Promise<TransferProofFileView | null>;
+  /** How many payments at the provider failed from `from` (included) to `to` (excluded), instants as ISO strings, each payment once (feature 99). */
+  countFailedBetween(from: string, to: string): Promise<number>;
+  /**
+   * How many paid payments owe their host something whose check-in has begun by `day` (YYYY-MM-DD, UTC), have no live payout, and wait because
+   * their host has no enabled payout account or because the payment is disputed (feature 99). A payment waiting only for its host's weekday is not.
+   */
+  countHeldPayouts(day: string): Promise<number>;
 }
