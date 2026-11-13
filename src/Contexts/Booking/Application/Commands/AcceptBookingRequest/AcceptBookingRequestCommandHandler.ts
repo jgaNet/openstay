@@ -5,6 +5,7 @@ import { Clock } from '@SharedKernel/Application/Clock';
 
 import { ICollaborators } from '@Contexts/Booking/Application/Ports/ICollaborators';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import { ICityNightCaps } from '@Contexts/Booking/Application/Ports/ICityNightCaps';
 import { callerOf } from '@Contexts/Booking/Application/ListingCallers';
 import { IBookingRepository } from '@Contexts/Booking/Domain/Booking/Ports/IBookingRepository';
 import { NightsNotHeld } from '@Contexts/Booking/Domain/Calendar/CalendarExceptions';
@@ -24,6 +25,7 @@ export class AcceptBookingRequestCommandHandler extends CommandHandler<AcceptBoo
     private readonly listings: IListingTerms,
     private readonly collaborators: ICollaborators,
     private readonly paymentTtlSeconds: number,
+    private readonly nightCaps: ICityNightCaps,
     private readonly clock: Clock,
   ) {
     super();
@@ -49,7 +51,9 @@ export class AcceptBookingRequestCommandHandler extends CommandHandler<AcceptBoo
 
     const calendar = await this.calendars.findByListing(booking.listingId);
     if (!calendar) return Result.fail(new NightsNotHeld());
-    const kept = calendar.keep(new Id(booking.id), at);
+    // The nights a request holds are confirmed now: they may not pass the city's cap for a year (feature 93).
+    const nightCap = await this.nightCaps.findNightCap(listing.city);
+    const kept = calendar.keep(new Id(booking.id), at, nightCap);
     if (kept.isFailure()) return kept;
 
     const savedCalendar = await this.calendars.save(calendar);

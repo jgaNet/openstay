@@ -5,6 +5,7 @@ import { Module } from '@Architecture/Application';
 import { BlockNightsCommandEvent } from '@Contexts/Booking/Application/Commands/BlockNights/BlockNightsCommandEvent';
 import { UnblockNightsCommandEvent } from '@Contexts/Booking/Application/Commands/UnblockNights/UnblockNightsCommandEvent';
 import { GetCalendarQueryHandler } from '@Contexts/Booking/Application/Queries/GetCalendar/GetCalendarQueryHandler';
+import { GetNightsBookedQueryHandler } from '@Contexts/Booking/Application/Queries/GetNightsBooked/GetNightsBookedQueryHandler';
 
 type NightRangeBody = { from: string; to: string };
 
@@ -29,6 +30,20 @@ export class FastifyCalendarController {
     const result = await this.#module
       .getQuery(GetCalendarQueryHandler)
       .handle({ listingId: req.params.id, from: req.query.from, to: req.query.to }, req.executionContext);
+
+    if (result.isFailure())
+      return reply.code(result.error.type === 'NotFound' ? 404 : 400).send({ message: result.error.message });
+    return result.data;
+  }
+
+  /** The nights a listing's confirmed bookings take in a year, and its city's cap; a year that is not YYYY, or a caller who may not see the listing, is refused. */
+  async nightsBooked(
+    req: FastifyRequest<{ Params: { id: string }; Querystring: { year: string } }>,
+    reply: FastifyReply,
+  ) {
+    const result = await this.#module
+      .getQuery(GetNightsBookedQueryHandler)
+      .handle({ listingId: req.params.id, year: req.query.year }, req.executionContext);
 
     if (result.isFailure())
       return reply.code(result.error.type === 'NotFound' ? 404 : 400).send({ message: result.error.message });

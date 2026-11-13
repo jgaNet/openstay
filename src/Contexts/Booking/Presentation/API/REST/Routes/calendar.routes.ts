@@ -8,6 +8,8 @@ import {
   CalendarQuerySchema,
   GetCalendarResSchema,
   NightRangeBodySchema,
+  NightsBookedQuerySchema,
+  GetNightsBookedResSchema,
 } from '@Contexts/Booking/Presentation/API/REST/Routes/calendar.routes.schema';
 
 /** Mounted at the root: a listing's calendar and the nights its host blocks and frees, each route writes its full path. */
@@ -34,6 +36,12 @@ export const calendarRoutes = function (
     '/listings/:id/calendar',
     { schema: { tags: ['listings'], querystring: CalendarQuerySchema, response: GetCalendarResSchema } },
     controller.get.bind(controller),
+  );
+
+  fastify.get(
+    '/listings/:id/nights-booked',
+    { schema: { tags: ['listings'], querystring: NightsBookedQuerySchema, response: GetNightsBookedResSchema } },
+    controller.nightsBooked.bind(controller),
   );
 
   done();

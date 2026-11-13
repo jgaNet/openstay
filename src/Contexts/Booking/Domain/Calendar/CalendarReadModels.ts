@@ -16,3 +16,10 @@ export interface NightAvailability {
   date: string;
   available: boolean;
 }
+
+/** The nights a listing's confirmed bookings take in a calendar year, and the cap its city sets on them (feature 93); `cap` is `null` when none is set. */
+export interface NightsBookedInYear {
+  year: number;
+  nights: number;
+  cap: number | null;
+}
