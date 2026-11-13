@@ -85,3 +85,23 @@ export class BookingAcceptedIntegrationEvent extends IntegrationEvent<BookingAcc
 export class BookingDatesChangedIntegrationEvent extends IntegrationEvent<BookingDatesChangedPayload> {}
 
 export class BookingLapsedIntegrationEvent extends IntegrationEvent<BookingLapsedPayload> {}
+
+/**
+ * An imported calendar event shares a night with a confirmed booking of the listing, so the booking stands and the host is told
+ * (feature 97). `id` is the conflict's identity, born once in Booking and kept for the same calendar, event and booking for ever:
+ * a notice of it is sent once, however often the event moves, leaves the booking's nights and comes back, or a sweep runs again.
+ * `url` is the calendar's address, `uid` the event's UID; `from` is its first night and `to` the day after its last, both
+ * YYYY-MM-DD. `hostId` and `listingId` are the listing's, `bookingId` the booking the nights are shared with.
+ */
+export interface CalendarConflictFoundPayload {
+  id: string;
+  bookingId: string;
+  listingId: string;
+  hostId: string;
+  url: string;
+  uid: string;
+  from: string;
+  to: string;
+}
+
+export class CalendarConflictFoundIntegrationEvent extends IntegrationEvent<CalendarConflictFoundPayload> {}

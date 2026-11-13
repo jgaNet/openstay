@@ -126,6 +126,7 @@ import { hostRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/hosts
 import { calendarRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/calendar.routes';
 import { calendarLinkRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/calendar-link.routes';
 import { importedCalendarsRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/imported-calendars.routes';
+import { calendarConflictsRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/calendar-conflicts.routes';
 import { SyncOutsideCalendarsCommandEvent } from '@Contexts/Booking/Application/Commands/SyncOutsideCalendars/SyncOutsideCalendarsCommandEvent';
 import { holdRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/holds.routes';
 import { quoteRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/quotes.routes';
@@ -469,6 +470,7 @@ export async function createApplication({
     .registerRoutes('/', calendarRoutes, { bookingModule: booking })
     .registerRoutes('/', calendarLinkRoutes, { bookingModule: booking })
     .registerRoutes('/', importedCalendarsRoutes, { bookingModule: booking })
+    .registerRoutes('/', calendarConflictsRoutes, { bookingModule: booking })
     .registerRoutes('/', quoteRoutes, { bookingModule: booking })
     .registerRoutes('/', holdRoutes, { bookingModule: booking })
     .registerRoutes('/', bookingRoutes, { bookingModule: booking })

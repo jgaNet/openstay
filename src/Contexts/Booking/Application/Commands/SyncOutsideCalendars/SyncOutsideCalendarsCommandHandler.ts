@@ -54,6 +54,9 @@ export class SyncOutsideCalendarsCommandHandler extends CommandHandler<SyncOutsi
       }
     }
 
+    // The conflicts are recognised once the nights follow the answers, and announced once each, ever (feature 97).
+    for (const calendar of calendars) calendar.recogniseConflicts();
+
     for (const calendar of calendars) {
       const saved = await this.calendars.save(calendar);
       if (saved.isFailure()) return saved;

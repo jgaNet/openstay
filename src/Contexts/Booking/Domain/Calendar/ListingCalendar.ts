@@ -3,7 +3,7 @@ import { ListingCaller } from '@SharedKernel/Domain';
 
 import { DAY_MS, nightOf, parseDay } from '@Contexts/Booking/Domain/Night';
 
-import { ImportedCalendarView, NightAvailability } from './CalendarReadModels';
+import { CalendarConflictView, ImportedCalendarView, NightAvailability } from './CalendarReadModels';
 import {
   InvalidCalendarLink,
   NightCapReached,
@@ -13,6 +13,7 @@ import {
   NotTheListingHost,
 } from './CalendarExceptions';
 import {
+  CalendarConflictFoundEvent,
   CalendarLinkRotatedEvent,
   ImportedNightsBlockedEvent,
   ImportedNightsReleasedEvent,
@@ -23,7 +24,7 @@ import {
   NightsUnblockedEvent,
 } from './CalendarEvents';
 import { NightRange } from './NightRange';
-import { OutsideCalendarUrls, readOutsideCalendar } from './OutsideCalendar';
+import { OutsideCalendarUrls, OutsideEvent, readOutsideCalendar } from './OutsideCalendar';
 
 /** A night a booking took: the booking, and when its hold ends (null once it is confirmed, so it is kept for good). */
 export interface BookedNightSnapshot {
@@ -47,6 +48,10 @@ export interface ListingCalendarSnapshot {
   calendarLink?: string | null;
   /** The outside calendars the listing follows, in the order given, each with the nights its events block (feature 96). */
   outsideCalendars?: OutsideCalendarSnapshot[];
+  /** The conflicts the last sweep recognised: an event shares a night with a confirmed booking (feature 97). */
+  conflicts?: CalendarConflictSnapshot[];
+  /** The conflicts already announced, each with the identity its notice is kept under, ever (feature 97). */
+  announcedConflicts?: AnnouncedConflictSnapshot[];
   /** As stored: a version is never trusted to be the next one. */
   version: number;
 }
@@ -67,6 +72,39 @@ export interface OutsideCalendarSnapshot {
   lastSyncAt: string | null;
   /** The nights its events block, each YYYY-MM-DD, as its last successful fetch left them. */
   nights: string[];
+  /** Its events as its last successful fetch read them, in the order of the file (feature 97). */
+  events?: { uid: string; start: string; end: string }[];
+}
+
+/**
+ * A conflict (feature 97): an event of an outside calendar, as its last successful fetch read it, shares a night with a confirmed
+ * booking of the listing. `from` and `to` are the event's (YYYY-MM-DD); `checkIn` is the booking's first night when it was recognised.
+ */
+export interface CalendarConflictSnapshot {
+  url: string;
+  uid: string;
+  bookingId: string;
+  from: string;
+  to: string;
+  checkIn: string;
+}
+
+/** A conflict announced once: its calendar, its event's UID and its booking, with the identity its notice is kept under (feature 97). */
+export interface AnnouncedConflictSnapshot {
+  url: string;
+  uid: string;
+  bookingId: string;
+  id: string;
+}
+
+type ConflictKey = Pick<CalendarConflictSnapshot, 'url' | 'uid' | 'bookingId'>;
+
+function sameConflict(a: ConflictKey, b: ConflictKey): boolean {
+  return a.url === b.url && a.uid === b.uid && a.bookingId === b.bookingId;
+}
+
+function ascending(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 interface OutsideCalendar {
@@ -74,6 +112,7 @@ interface OutsideCalendar {
   lastAttemptAt: Date | null;
   lastSyncAt: Date | null;
   nights: Set<string>;
+  events: OutsideEvent[];
 }
 
 /** How far ahead an outside event blocks nights: an event running further blocks up to this many nights from today. */
@@ -112,6 +151,8 @@ export class ListingCalendar extends AggregateRoot {
   readonly #booked: Map<string, Taken>;
   #calendarLink: string | null;
   #outside: OutsideCalendar[];
+  #conflicts: CalendarConflictSnapshot[];
+  #announced: AnnouncedConflictSnapshot[];
 
   private constructor(
     id: Id,
@@ -121,10 +162,14 @@ export class ListingCalendar extends AggregateRoot {
     booked: Map<string, Taken>,
     calendarLink: string | null,
     outside: OutsideCalendar[],
+    conflicts: CalendarConflictSnapshot[],
+    announced: AnnouncedConflictSnapshot[],
     version: number,
   ) {
     super(id, version);
     this.#outside = outside;
+    this.#conflicts = conflicts;
+    this.#announced = announced;
     this.#listingId = listingId;
     this.#hostId = hostId;
     this.#blocked = blocked;
@@ -134,7 +179,7 @@ export class ListingCalendar extends AggregateRoot {
 
   /** A calendar of a listing with no night blocked yet. It records nothing: no night has changed. */
   static create({ listingId, hostId }: { listingId: string; hostId: Id }): ListingCalendar {
-    return new ListingCalendar(Id.generate(), listingId, hostId, new Set(), new Map(), null, [], 0);
+    return new ListingCalendar(Id.generate(), listingId, hostId, new Set(), new Map(), null, [], [], [], 0);
   }
 
   /** Rebuilds a calendar from storage. It records nothing. */
@@ -160,7 +205,10 @@ export class ListingCalendar extends AggregateRoot {
         lastAttemptAt: each.lastAttemptAt ? new Date(each.lastAttemptAt) : null,
         lastSyncAt: each.lastSyncAt ? new Date(each.lastSyncAt) : null,
         nights: new Set(each.nights),
+        events: (each.events ?? []).map(event => ({ uid: event.uid, start: event.start, end: event.end })),
       })),
+      (snapshot.conflicts ?? []).map(each => ({ ...each })),
+      (snapshot.announcedConflicts ?? []).map(each => ({ ...each })),
       snapshot.version,
     );
   }
@@ -226,8 +274,10 @@ export class ListingCalendar extends AggregateRoot {
     const before = this.importedNights();
     const kept = new Map(this.#outside.map(each => [each.url, each]));
     this.#outside = urls.value.map(
-      url => kept.get(url) ?? { url, lastAttemptAt: null, lastSyncAt: null, nights: new Set<string>() },
+      url => kept.get(url) ?? { url, lastAttemptAt: null, lastSyncAt: null, nights: new Set<string>(), events: [] },
     );
+    // An address no longer followed ends its conflicts at once; one linked again waits for the next sweep (feature 97).
+    this.#conflicts = this.#conflicts.filter(conflict => this.#outside.some(each => each.url === conflict.url));
     this.record(OutsideCalendarsLinkedEvent.set({ listingId: this.#listingId, calendars: this.#outside.length }));
     this.recordImportedChange(before, at);
     return Result.ok();
@@ -261,6 +311,7 @@ export class ListingCalendar extends AggregateRoot {
     const before = this.importedNights();
     calendar.lastSyncAt = at;
     calendar.nights = nights;
+    calendar.events = events;
     this.recordImportedChange(before, at);
   }
 
@@ -457,6 +508,93 @@ export class ListingCalendar extends AggregateRoot {
     return { notBlocked: open.length, confirmed };
   }
 
+  /**
+   * The sweep recognises the conflicts as they stand (feature 97): an event of an outside calendar, as its last successful fetch read
+   * it, that shares a night with a confirmed booking of the listing. Each conflict is announced once, for its calendar, its event's
+   * UID and its booking, ever: the first time it is recognised it is recorded with an identity of its own, kept for that key, and it
+   * is never recorded again, however the event moves, leaves the booking's nights and comes back, or a sweep runs again. A request
+   * accepted after the last sweep is one from the next sweep. Records CalendarConflictFound for each new one.
+   */
+  recogniseConflicts(): void {
+    this.#conflicts = this.overlappingEvents();
+    for (const conflict of this.#conflicts) {
+      if (this.#announced.some(each => sameConflict(each, conflict))) continue;
+
+      const id = Id.generate().value;
+      this.#announced.push({ url: conflict.url, uid: conflict.uid, bookingId: conflict.bookingId, id });
+      this.record(
+        CalendarConflictFoundEvent.set({
+          id,
+          listingId: this.#listingId,
+          hostId: this.#hostId.value,
+          bookingId: conflict.bookingId,
+          url: conflict.url,
+          uid: conflict.uid,
+          from: conflict.from,
+          to: conflict.to,
+        }),
+      );
+    }
+  }
+
+  /**
+   * The conflicts as they are now (feature 97): each one the sweep recognised, while its booking is still confirmed on a night its
+   * event runs over. A booking that is cancelled, lapsed or moved off those nights is no conflict at once; an event that moved or went
+   * or an address unlinked is so from the sweep that saw it. Ordered by the booking's check-in, then by UID. Records nothing.
+   */
+  calendarConflicts(): CalendarConflictView[] {
+    return this.#conflicts
+      .filter(conflict => this.confirmedOver(conflict.bookingId, conflict.from, conflict.to))
+      .map(conflict => ({
+        view: {
+          bookingId: conflict.bookingId,
+          url: conflict.url,
+          uid: conflict.uid,
+          from: conflict.from,
+          to: conflict.to,
+        },
+        checkIn: this.checkInOf(conflict.bookingId),
+      }))
+      .sort((a, b) => ascending(a.checkIn, b.checkIn) || ascending(a.view.uid, b.view.uid))
+      .map(each => each.view);
+  }
+
+  /** Every event the outside calendars hold as their last fetch read it, once per address, UID and booking, that shares a night with a confirmed booking. */
+  private overlappingEvents(): CalendarConflictSnapshot[] {
+    const found: CalendarConflictSnapshot[] = [];
+    for (const calendar of this.#outside) {
+      for (const event of calendar.events) {
+        const bookings = new Set(
+          [...this.#booked]
+            .filter(([night, taken]) => taken.heldUntil === null && night >= event.start && night < event.end)
+            .map(([, taken]) => taken.bookingId),
+        );
+        for (const bookingId of [...bookings].sort()) {
+          const conflict = { url: calendar.url, uid: event.uid, bookingId };
+          if (found.some(each => sameConflict(each, conflict))) continue;
+          found.push({ ...conflict, from: event.start, to: event.end, checkIn: this.checkInOf(bookingId) });
+        }
+      }
+    }
+    return found;
+  }
+
+  /** Whether a confirmed booking takes a night in [from, to) now. */
+  private confirmedOver(bookingId: string, from: string, to: string): boolean {
+    return [...this.#booked].some(
+      ([night, taken]) => taken.heldUntil === null && taken.bookingId === bookingId && night >= from && night < to,
+    );
+  }
+
+  /** The first night a confirmed booking takes, or an empty text when it takes none. */
+  private checkInOf(bookingId: string): string {
+    const nights = [...this.#booked]
+      .filter(([, taken]) => taken.heldUntil === null && taken.bookingId === bookingId)
+      .map(([night]) => night)
+      .sort(ascending);
+    return nights[0] ?? '';
+  }
+
   toSnapshot(): ListingCalendarSnapshot {
     return {
       id: this._id.value,
@@ -477,7 +615,10 @@ export class ListingCalendar extends AggregateRoot {
         lastAttemptAt: each.lastAttemptAt ? each.lastAttemptAt.toISOString() : null,
         lastSyncAt: each.lastSyncAt ? each.lastSyncAt.toISOString() : null,
         nights: [...each.nights].sort(),
+        events: each.events.map(event => ({ uid: event.uid, start: event.start, end: event.end })),
       })),
+      conflicts: this.#conflicts.map(each => ({ ...each })),
+      announcedConflicts: this.#announced.map(each => ({ ...each })),
       version: this.version,
     };
   }

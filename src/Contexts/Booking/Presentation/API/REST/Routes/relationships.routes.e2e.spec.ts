@@ -277,3 +277,99 @@ describe('Listings → Booking', () => {
     expect((list.body as unknown as { url: string }[]).map(each => each.url)).toEqual(urls);
   });
 });
+
+const listingBody = {
+  title: 'A place',
+  city: 'Porto',
+  capacity: 2,
+  nightlyPrice: 10000,
+  cleaningFee: 2000,
+  cancellationPolicy: 'flexible',
+};
+
+describe('Accounts → Booking', () => {
+  it('answers the calendar conflicts of a listing to the host account the sign-up made, and not to another host (feature 97)', async () => {
+    const host = await account('rel-accounts-booking-conflicts-host@example.com', ['host']);
+    const other = await account('rel-accounts-booking-conflicts-other@example.com', ['host']);
+    const listingId = (await command('POST', '/listings', listingBody, host.token)).result!.id;
+    await command('POST', `/listings/${listingId}/publish`, undefined, host.token);
+
+    const own = await request('GET', `/listings/${listingId}/calendar-conflicts`, undefined, host.token);
+    expect(own.status).toBe(200);
+    expect(await own.json()).toEqual([]);
+    expect((await request('GET', `/listings/${listingId}/calendar-conflicts`, undefined, other.token)).status).toBe(
+      404,
+    );
+  });
+});
+
+describe('Listings → Booking', () => {
+  it('reads a listing Listings published, under the id it answered, for its calendar and for the stays booked on it (feature 97)', async () => {
+    const host = await account('rel-listings-booking-first-host@example.com', ['host']);
+    const traveller = await account('rel-listings-booking-first-traveller@example.com', ['traveller']);
+    const listingId = (await command('POST', '/listings', listingBody, host.token)).result!.id;
+    await command('POST', `/listings/${listingId}/publish`, undefined, host.token);
+
+    // Booking reads the published listing at once: its calendar conflicts answer to the host before any stay exists, and after
+    // the host links an outside calendar too.
+    const first = await request('GET', `/listings/${listingId}/calendar-conflicts`, undefined, host.token);
+    expect(first.status).toBe(200);
+    expect(
+      (
+        await command(
+          'PUT',
+          `/listings/${listingId}/imported-calendars`,
+          { urls: ['https://calendar.invalid/a.ics'] },
+          host.token,
+        )
+      ).status,
+    ).toBe('SUCCESS');
+    expect((await request('GET', `/listings/${listingId}/calendar-conflicts`, undefined, host.token)).status).toBe(200);
+
+    const quoteId = (
+      await command(
+        'POST',
+        '/quotes',
+        { listingId, checkIn: '2027-07-02', checkOut: '2027-07-04', guests: 2 },
+        traveller.token,
+      )
+    ).result!.id;
+    const bookingId = (await command('POST', '/bookings', { quoteId }, traveller.token)).result!.id;
+    expect(await read(`/bookings/${bookingId}`, traveller.token)).toMatchObject({
+      status: 200,
+      body: { id: bookingId, listingId },
+    });
+    const later = await request('GET', `/listings/${listingId}/calendar-conflicts`, undefined, host.token);
+    expect(later.status).toBe(200);
+  }, 30_000);
+});
+
+describe('Booking → Payments', () => {
+  it('finds the payment of a booking by the booking id the booking answered, and leaves it declared when the stay is cancelled', async () => {
+    const host = await account('rel-booking-payments-host@example.com', ['host']);
+    const traveller = await account('rel-booking-payments-traveller@example.com', ['traveller']);
+    const listingId = (await command('POST', '/listings', listingBody, host.token)).result!.id;
+    await command('POST', `/listings/${listingId}/publish`, undefined, host.token);
+    const quoteId = (
+      await command(
+        'POST',
+        '/quotes',
+        { listingId, checkIn: '2027-08-02', checkOut: '2027-08-04', guests: 2 },
+        traveller.token,
+      )
+    ).result!.id;
+    const bookingId = (await command('POST', '/bookings', { quoteId }, traveller.token)).result!.id;
+    expect((await command('POST', `/bookings/${bookingId}/declare-paid`, undefined, host.token)).status).toBe(
+      'SUCCESS',
+    );
+
+    const declared = await read(`/bookings/${bookingId}`, traveller.token);
+    expect(declared.body.payment).toMatchObject({ status: 'declared', verified: false, refunded: 0 });
+
+    expect((await command('POST', `/bookings/${bookingId}/cancel`, undefined, host.token)).status).toBe('SUCCESS');
+    await new Promise(resolve => setTimeout(resolve, 200));
+    const cancelled = await read(`/bookings/${bookingId}`, traveller.token);
+    expect(cancelled.body).toMatchObject({ id: bookingId, status: 'cancelled' });
+    expect(cancelled.body.payment).toMatchObject({ status: 'declared', verified: false, refunded: 0 });
+  }, 30_000);
+});
