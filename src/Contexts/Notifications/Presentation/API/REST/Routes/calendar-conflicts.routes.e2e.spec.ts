@@ -190,7 +190,8 @@ describe('Booking → Notifications: a calendar conflict owes the host one notic
     // The conflict is listed as it is now: the event's nights, which the stay shares.
     const [found] = await conflictsUntil(listingId, host, 1);
     expect(found).toEqual({ bookingId, url, uid: 'clash-1', from: day(41), to: day(42) });
-    expect(await conflicts(listingId, traveller)).toEqual([]);
+    // The traveller is neither the host nor an organisation member: the listing is not there for them.
+    expect((await request('GET', `/listings/${listingId}/calendar-conflicts`, undefined, traveller)).status).toBe(404);
 
     // The host is told: refused once, then accepted, under the same id the conflict's notice was made with.
     const accepted = await acceptedFor(bookingId, 'clash-1');
