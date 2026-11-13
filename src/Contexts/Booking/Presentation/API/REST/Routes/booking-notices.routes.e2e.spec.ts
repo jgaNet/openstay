@@ -203,4 +203,42 @@ describe('Booking → Notifications', () => {
 
     expect(await untilOffered(bookingId, 'booking-cancelled')).toMatchObject({ accountId: traveller.id, bookingId });
   }, 20_000);
+
+  it('tells the host of a request made at their listing by the booking id the request answered, once (feature 97)', async () => {
+    const host = await account('booking-notices-request-host@example.com', ['host']);
+    const traveller = await account('booking-notices-request-traveller@example.com', ['traveller']);
+    const listingId = (
+      await command(
+        'POST',
+        '/listings',
+        {
+          title: 'A place',
+          city: 'Lisbon',
+          capacity: 2,
+          nightlyPrice: 10000,
+          cleaningFee: 2000,
+          cancellationPolicy: 'flexible',
+          currency: 'EUR',
+        },
+        host.token,
+      )
+    ).result!.id;
+    await command('POST', `/listings/${listingId}/publish`, undefined, host.token);
+    expect((await command('PUT', `/listings/${listingId}/booking-mode`, { mode: 'request' }, host.token)).status).toBe(
+      'SUCCESS',
+    );
+    const quoteId = (
+      await command(
+        'POST',
+        '/quotes',
+        { listingId, checkIn: '2027-09-02', checkOut: '2027-09-05', guests: 2 },
+        traveller.token,
+      )
+    ).result!.id;
+    const bookingId = (await command('POST', '/bookings', { quoteId }, traveller.token)).result!.id;
+
+    const notice = await untilOffered(bookingId, 'booking-requested');
+    expect(notice).toMatchObject({ kind: 'booking-requested', bookingId });
+    expect(offers.filter(offer => offer.bookingId === bookingId && offer.kind === 'booking-requested')).toHaveLength(1);
+  }, 20_000);
 });
