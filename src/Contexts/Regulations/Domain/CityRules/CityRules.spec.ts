@@ -1,5 +1,5 @@
 import { CityRules } from './CityRules';
-import { CityRegistrationSetEvent } from './CityRulesEvents';
+import { CityNightCapSetEvent, CityRegistrationSetEvent } from './CityRulesEvents';
 
 const decision = {
   adminId: 'admin-1',
@@ -91,6 +91,7 @@ describe('CityRules', () => {
       required: false,
       pattern: '\\d+',
       touristTaxes: [],
+      nightCap: null,
     });
 
     expect(rules.version).toBe(4);
@@ -101,6 +102,66 @@ describe('CityRules', () => {
       required: false,
       pattern: '\\d+',
     });
+    expect(rules.pullDomainEvents()).toEqual([]);
+  });
+});
+
+describe('CityRules night cap (feature 93, ADR 92)', () => {
+  it('has no cap until one is set, and sets it as a whole number of nights from 1 to 365, recording the setting', () => {
+    const rules = CityRules.startOf('lisbon');
+    expect(rules.nightCap).toBeNull();
+
+    const set = rules.setNightCap(10, decision);
+    expect(set.isSuccess()).toBe(true);
+    expect(rules.nightCap).toBe(10);
+    const events = rules.pullDomainEvents();
+    expect(events).toHaveLength(1);
+    expect(events[0]).toBeInstanceOf(CityNightCapSetEvent);
+    expect(events[0].payload).toEqual({ city: 'lisbon', nights: 10, adminId: 'admin-1', at: decision.at });
+  });
+
+  it('replaces a cap already set, and lifts it with null', () => {
+    const rules = CityRules.startOf('lisbon');
+    rules.setNightCap(10, decision);
+    rules.setNightCap(365, decision);
+    expect(rules.nightCap).toBe(365);
+
+    rules.setNightCap(null, decision);
+    expect(rules.nightCap).toBeNull();
+    expect(rules.pullDomainEvents().map(each => (each as CityNightCapSetEvent).payload.nights)).toEqual([
+      10,
+      365,
+      null,
+    ]);
+  });
+
+  it.each([0, -1, 366, 2.5, Number.NaN])('refuses the cap %p and keeps the one it had', nights => {
+    const rules = CityRules.startOf('lisbon');
+    rules.setNightCap(7, decision);
+    rules.pullDomainEvents();
+
+    const refused = rules.setNightCap(nights, decision);
+
+    expect(refused.isFailure()).toBe(true);
+    if (refused.isSuccess()) return;
+    expect(refused.error.type).toBe('InvalidNightCap');
+    expect(rules.nightCap).toBe(7);
+    expect(rules.pullDomainEvents()).toEqual([]);
+  });
+
+  it('keeps the cap through storage, and sets nothing else when it is set', () => {
+    const rules = CityRules.fromSnapshot({
+      id: 'rule-2',
+      version: 3,
+      city: 'lisbon',
+      required: false,
+      pattern: null,
+      touristTaxes: [],
+      nightCap: 30,
+    });
+
+    expect(rules.nightCap).toBe(30);
+    expect(rules.toSnapshot()).toMatchObject({ nightCap: 30, required: false, pattern: null });
     expect(rules.pullDomainEvents()).toEqual([]);
   });
 });

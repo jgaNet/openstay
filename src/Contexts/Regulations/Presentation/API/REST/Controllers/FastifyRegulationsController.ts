@@ -4,6 +4,8 @@ import { Module } from '@Architecture/Application';
 
 import { SetCityRegistrationCommandEvent } from '@Contexts/Regulations/Application/Commands/SetCityRegistration/SetCityRegistrationCommandEvent';
 import { SetCityTouristTaxCommandEvent } from '@Contexts/Regulations/Application/Commands/SetCityTouristTax/SetCityTouristTaxCommandEvent';
+import { SetCityNightCapCommandEvent } from '@Contexts/Regulations/Application/Commands/SetCityNightCap/SetCityNightCapCommandEvent';
+import { GetCityNightCapQueryHandler } from '@Contexts/Regulations/Application/Queries/GetCityNightCap/GetCityNightCapQueryHandler';
 import { GetCityRegistrationQueryHandler } from '@Contexts/Regulations/Application/Queries/GetCityRegistration/GetCityRegistrationQueryHandler';
 import { GetCityTouristTaxesQueryHandler } from '@Contexts/Regulations/Application/Queries/GetCityTouristTaxes/GetCityTouristTaxesQueryHandler';
 
@@ -53,6 +55,28 @@ export class FastifyRegulationsController {
 
     const result = await this.#module
       .getQuery(GetCityTouristTaxesQueryHandler)
+      .handle({ city: req.params.city }, req.executionContext);
+    if (result.isFailure()) {
+      const status = result.error.type === 'NotAllowed' ? 403 : 422;
+      return reply.code(status).send({ error: result.error.type, message: result.error.message });
+    }
+    return result.data;
+  }
+
+  /** Answered at once, as the night cap is set or refused: 200 with the cap, 403 to anyone who is not an administrator, 422 to a cap that is not allowed. */
+  async setNightCap(
+    req: FastifyRequest<{ Params: { city: string }; Body: { nights: number | null } }>,
+    reply: FastifyReply,
+  ) {
+    return reply.awaitCommand(SetCityNightCapCommandEvent.set({ city: req.params.city, nights: req.body.nights }));
+  }
+
+  /** A city's night cap: 200 with `{ nights }`, `null` when it has none, 401 to nobody signed in, 403 to anyone who is not an administrator. */
+  async getNightCap(req: FastifyRequest<{ Params: { city: string } }>, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const result = await this.#module
+      .getQuery(GetCityNightCapQueryHandler)
       .handle({ city: req.params.city }, req.executionContext);
     if (result.isFailure()) {
       const status = result.error.type === 'NotAllowed' ? 403 : 422;

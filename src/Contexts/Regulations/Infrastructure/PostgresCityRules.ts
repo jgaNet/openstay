@@ -18,6 +18,7 @@ type CityRuleRow = {
   city: string;
   required: number;
   pattern: string | null;
+  night_cap: number | null;
   version: number;
 };
 
@@ -35,7 +36,7 @@ export class PostgresCityRules implements ICityRulesRepository {
   async findByCity(city: string): Promise<CityRules | undefined> {
     const normal = CityName.normalise(city);
     const row = await this.database.get<CityRuleRow>(
-      'SELECT id, city, required, pattern, version FROM city_rules WHERE city = ?',
+      'SELECT id, city, required, pattern, night_cap, version FROM city_rules WHERE city = ?',
       normal,
     );
     if (!row) return undefined;
@@ -52,16 +53,18 @@ export class PostgresCityRules implements ICityRulesRepository {
       const changes =
         s.version === 0
           ? await this.database.run(
-              'INSERT INTO city_rules (id, city, required, pattern, version) VALUES (?, ?, ?, ?, 1) ON CONFLICT (city) DO NOTHING',
+              'INSERT INTO city_rules (id, city, required, pattern, night_cap, version) VALUES (?, ?, ?, ?, ?, 1) ON CONFLICT (city) DO NOTHING',
               s.id,
               s.city,
               s.required ? 1 : 0,
               s.pattern,
+              s.nightCap,
             )
           : await this.database.run(
-              'UPDATE city_rules SET required = ?, pattern = ?, version = ? WHERE id = ? AND version = ?',
+              'UPDATE city_rules SET required = ?, pattern = ?, night_cap = ?, version = ? WHERE id = ? AND version = ?',
               s.required ? 1 : 0,
               s.pattern,
+              s.nightCap,
               s.version + 1,
               s.id,
               s.version,
@@ -96,6 +99,7 @@ export class PostgresCityRules implements ICityRulesRepository {
       required: row.required === 1,
       pattern: row.pattern,
       touristTaxes,
+      nightCap: row.night_cap ?? null,
     };
   }
 }

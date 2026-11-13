@@ -90,3 +90,34 @@ export const GetCityTouristTaxesResSchema = {
   403: RefusedSchema,
   422: RefusedSchema,
 } as const;
+
+/**
+ * The body an administrator sends to set a city's night cap (feature 93, ADR 92): `nights`, or `null` to lift it. The shape only is checked
+ * here; whether the number is a whole number from 1 to 365 is the domain's to refuse (API-BODY-SHAPE).
+ */
+export const SetCityNightCapBodySchema = {
+  type: 'object',
+  required: ['nights'],
+  properties: { nights: { type: ['number', 'null'] } },
+} as const;
+
+/** A city's night cap: the most nights a listing there may be let in a calendar year, `null` when it has none (feature 93, ADR 92). */
+export const CityNightCapSchema = {
+  type: 'object',
+  required: ['nights'],
+  properties: { nights: { type: ['number', 'null'] } },
+} as const;
+
+export const SetCityNightCapResSchema = {
+  200: CityNightCapSchema,
+  401: { type: 'object', required: ['message'], properties: { message: { type: 'string' } } },
+  403: RefusedSchema,
+  422: RefusedSchema,
+} as const;
+
+export const GetCityNightCapResSchema = {
+  200: CityNightCapSchema,
+  401: { type: 'object', required: ['message'], properties: { message: { type: 'string' } } },
+  403: RefusedSchema,
+  422: RefusedSchema,
+} as const;

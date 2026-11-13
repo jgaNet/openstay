@@ -58,3 +58,14 @@ export class TouristTaxFromInPast extends Exception {
     });
   }
 }
+
+/** A city's night cap is a whole number of nights from 1 to 365, or `null` to lift it (feature 93, ADR 92). */
+export class InvalidNightCap extends Exception {
+  constructor() {
+    super({
+      service: 'Regulations',
+      type: 'InvalidNightCap',
+      message: "A city's night cap is a whole number of nights from 1 to 365, or none to lift it",
+    });
+  }
+}

@@ -14,4 +14,6 @@ export interface ICityRuleQueries {
   registrationOf(city: string): Promise<CityRegistrationRule>;
   touristTaxRulesOf(city: string): Promise<DatedCityTouristTaxRule[]>;
   touristTaxOn(city: string, day: string): Promise<CityTouristTaxRule | null>;
+  /** The most nights a listing in the city may be let in a calendar year (feature 93, ADR 92); `null` when the city has no cap. */
+  nightCapOf(city: string): Promise<number | null>;
 }

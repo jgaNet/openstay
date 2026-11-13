@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: night-cap
 intent: A city caps the nights a listing may be let in a year; what would pass it is refused.
-done: false
+done: true
 hotSpots:
 - question: Two at once?
   decision: Booking checks within the listing's calendar transaction, which already prevents double bookings; it asks Regulations

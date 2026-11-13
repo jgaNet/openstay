@@ -41,7 +41,8 @@ export type AdministratorAction =
   | 'running-costs-set'
   | 'rates-set'
   | 'fee-pass-through-set'
-  | 'city-tourist-tax-set';
+  | 'city-tourist-tax-set'
+  | 'city-night-cap-set';
 
 export interface AdministratorDecidedPayload {
   action: AdministratorAction;
