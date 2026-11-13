@@ -9,10 +9,15 @@ import {
   BookingHistoryView,
   BookingView,
 } from '@Contexts/Booking/Domain/Booking/BookingReadModels';
-import { IBookingQueries } from '@Contexts/Booking/Domain/Booking/Ports/IBookingQueries';
+import { IBookingQueries, StayNightsView } from '@Contexts/Booking/Domain/Booking/Ports/IBookingQueries';
 import { HouseRules, QuoteLine, QuoteNight, totalOf } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
 
 import { BookingRow, conditionsOf } from './PostgresBookings';
+
+/** The nights from one check-in day to one check-out day, both written YYYY-MM-DD: the nights a stay takes (ADR 93). */
+function nightsBetween(checkIn: string, checkOut: string): number {
+  return Math.round((Date.parse(`${checkOut}T00:00:00Z`) - Date.parse(`${checkIn}T00:00:00Z`)) / 86_400_000);
+}
 
 /** The bookings' read models, read from the table the bookings are written to. Created by PostgresBookings. */
 export class PostgresBookingQueries implements IBookingQueries {
@@ -34,6 +39,22 @@ export class PostgresBookingQueries implements IBookingQueries {
       to,
     );
     return row ? Number(row.n) : 0;
+  }
+
+  async stayNightsCheckingInBetween(from: string, to: string): Promise<StayNightsView[]> {
+    const rows = await this.database.all<BookingRow>(
+      'SELECT * FROM bookings WHERE check_in >= ? AND check_in <= ? ORDER BY check_in, id',
+      from,
+      to,
+    );
+    return rows.map(row => ({
+      bookingId: row.id,
+      listingId: row.listing_id,
+      hostId: row.host_id,
+      currency: row.currency,
+      checkIn: row.check_in,
+      nights: nightsBetween(row.check_in, row.check_out),
+    }));
   }
 
   /**

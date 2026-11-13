@@ -35,4 +35,20 @@ export interface IBookingQueries {
    * once, or a request its host accepted, counted once whatever happened to it since. Transparency asks it for a month.
    */
   countConfirmedBetween(from: string, to: string): Promise<number>;
+  /**
+   * The stays whose check-in day falls from `from` up to `to`, both included, in any status, ordered by check-in day then by id
+   * (feature 94). Each stay's nights are counted from its current dates, so a moved stay counts its new nights.
+   */
+  stayNightsCheckingInBetween(from: string, to: string): Promise<StayNightsView[]>;
+}
+
+/** A stay as the yearly report on hosts reads it (feature 94, ADR 93): its listing, its host, its currency, its check-in and its nights. */
+export interface StayNightsView {
+  bookingId: string;
+  listingId: string;
+  hostId: string;
+  /** The currency every amount of the booking is in, ISO 4217 (ADR 86). */
+  currency: string;
+  checkIn: string;
+  nights: number;
 }

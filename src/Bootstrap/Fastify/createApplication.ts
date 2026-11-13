@@ -62,11 +62,15 @@ import { BookingMonthlyBookings } from '@Contexts/Sustainability/Infrastructure/
 import { PaymentsProviderFees } from '@Contexts/Sustainability/Infrastructure/PaymentsProviderFees';
 import { AccountsAdministrators as SustainabilityAccountsAdministrators } from '@Contexts/Sustainability/Infrastructure/AccountsAdministrators';
 import { ListingsActors } from '@Contexts/Payments/Infrastructure/ListingsActors';
+import { BookingStayNights } from '@Contexts/Payments/Infrastructure/BookingStayNights';
+import { ListingsCountries } from '@Contexts/Payments/Infrastructure/ListingsCountries';
+import { PricingExchangeRates as PaymentsExchangeRates } from '@Contexts/Payments/Infrastructure/PricingExchangeRates';
 import { AccountsHosts as PaymentsAccountsHosts } from '@Contexts/Payments/Infrastructure/AccountsHosts';
 import { PostgresPaymentQueries } from '@Contexts/Payments/Infrastructure/PostgresPaymentQueries';
 import { paymentRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/payments.routes';
 import { reconciliationRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/reconciliation.routes';
 import { paymentCostsRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/payment-costs.routes';
+import { hostsReportRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/hosts-report.routes';
 import { AccountsAdministrators } from '@Contexts/Payments/Infrastructure/AccountsAdministrators';
 import { PaymentsOfBookings } from '@Contexts/Booking/Infrastructure/PaymentsOfBookings';
 import { HttpPaymentProvider } from '@Contexts/Payments/Infrastructure/HttpPaymentProvider';
@@ -333,6 +337,11 @@ export async function createApplication({
     database,
     new PaymentsAccountsHosts(accounts.accountQueries),
     new ListingsActors(listings.listingQueries, accounts.organisationQueries),
+    // The yearly report on hosts (feature 94, ADR 93) reads the stays of a year from Booking's read model, each listing's country from
+    // Listings' and the rates an administrator set from Pricing's, each through a port Payments owns.
+    new BookingStayNights(new PostgresBookingQueries(database, clock)),
+    new ListingsCountries(listings.listingQueries),
+    new PaymentsExchangeRates(new PostgresExchangeRateQueries(database)),
     // Reconciliation asks whether the caller is an administrator, which Accounts decides from ADMIN_EMAILS (ADR 41).
     new AccountsAdministrators(accounts.accountQueries),
     paymentProvider,
@@ -468,6 +477,7 @@ export async function createApplication({
     .registerRoutes('/', paymentRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', reconciliationRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', paymentCostsRoutes, { paymentsModule: payments.module })
+    .registerRoutes('/', hostsReportRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', webhookRoutes, { webhookSignatures: payments.webhookSignatures });
 
   if (!Number.isInteger(jobsIntervalSeconds) || jobsIntervalSeconds < 1) {

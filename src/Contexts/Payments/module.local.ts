@@ -101,6 +101,11 @@ import { PostgresProviderFees } from '@Contexts/Payments/Infrastructure/Postgres
 import { PostgresDirectPayments } from '@Contexts/Payments/Infrastructure/PostgresDirectPayments';
 import { PostgresPaymentCostsQueries } from '@Contexts/Payments/Infrastructure/PostgresPaymentCostsQueries';
 import { GetPaymentCostsQueryHandler } from '@Contexts/Payments/Application/Queries/GetPaymentCosts/GetPaymentCostsQueryHandler';
+import { GetHostsReportQueryHandler } from '@Contexts/Payments/Application/Queries/GetHostsReport/GetHostsReportQueryHandler';
+import { PostgresHostsReportQueries } from '@Contexts/Payments/Infrastructure/PostgresHostsReportQueries';
+import { IStayNights } from '@Contexts/Payments/Application/Ports/IStayNights';
+import { IListingCountries } from '@Contexts/Payments/Application/Ports/IListingCountries';
+import { IExchangeRates } from '@Contexts/Payments/Application/Ports/IExchangeRates';
 import { IProviderFeeQueries } from '@Contexts/Payments/Domain/ProviderFee/Ports/IProviderFeeQueries';
 import { PostgresReceiptQueries } from '@Contexts/Payments/Infrastructure/PostgresReceiptQueries';
 import {
@@ -129,6 +134,9 @@ export function paymentsWiring(
   database: PostgresDatabase,
   hosts: IHosts,
   listingActors: IListingActors,
+  stayNights: IStayNights,
+  listingCountries: IListingCountries,
+  exchangeRates: IExchangeRates,
   administrators: IAdministrators,
   provider: IPaymentProvider,
   webhookSecret: string | undefined,
@@ -302,6 +310,13 @@ export function paymentsWiring(
       new GetTransferProofQueryHandler(paymentQueries, listingActors),
       new ReconcileQueryHandler(new PostgresLedgerMovements(database), administrators, provider),
       new GetPaymentCostsQueryHandler(new PostgresPaymentCostsQueries(database), administrators),
+      new GetHostsReportQueryHandler(
+        new PostgresHostsReportQueries(database),
+        stayNights,
+        listingCountries,
+        exchangeRates,
+        administrators,
+      ),
       new GetMyReceiptsQueryHandler(new PostgresReceiptQueries(database)),
     ],
   });

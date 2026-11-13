@@ -638,6 +638,22 @@ relationships:
     why: >-
       A traveller's export gathers their receipts; Accounts asks Payments through a port it owns (TravellerReceipts),
       answered from Payments' read model (ADR 51).
+  - upstream: Booking
+    downstream: Payments
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      The yearly report on hosts (feature 94, ADR 93) counts the stays that check in during a year: their nights, their check-in and their
+      host, listing and currency are Booking's facts. Payments asks for them in its own words, through the port IStayNights it owns, answered
+      from Booking's read model; it keeps no copy of the dates, and what was paid and refunded stays Payments' own.
+  - upstream: Pricing
+    downstream: Payments
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      The yearly report on hosts (feature 94, ADR 93) turns what a host was paid in another currency into euros, at the rates an
+      administrator set, which are Pricing's facts. Payments asks for them through the port IExchangeRates it owns, answered from Pricing's
+      read model, as Booking asks for them (feature 88, ADR 87); it keeps none of them.
   - upstream: Listings
     downstream: Payments
     patterns: [customer-supplier, anti-corruption-layer]
@@ -646,6 +662,8 @@ relationships:
       A host or a manager of the listing's organisation refunds a booking, and a host or a member of its organisation reads the
       refunds; whose listing it is and who acts for it are Listings' facts, asked through a port Payments owns, IListingActors,
       answered from Listings' and Accounts' read models (feature 32, ADR 36). A direct payment, feature 36, is asked the same way.
+      The yearly report on hosts (feature 94, ADR 93) reads the country of each listing, the one its host set or FR, through a port
+      Payments owns, IListingCountries, answered from the same read model (ADR 93).
   - upstream: Accounts
     downstream: Listings
     patterns: [published-language, anti-corruption-layer]

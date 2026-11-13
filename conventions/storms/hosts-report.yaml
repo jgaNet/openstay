@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: hosts-report
 intent: Administrators read, for a year, what each host earned through OpenStay, by country and currency.
-done: false
+done: true
 hotSpots:
 - question: Its numbers?
   decision: Payments, which knows what was paid and refunded; it asks Booking for the nights and Listings for the country
