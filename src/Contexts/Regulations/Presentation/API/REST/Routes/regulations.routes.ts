@@ -5,6 +5,7 @@ import { Module } from '@Architecture/Application';
 import { FastifyRegulationsController } from '@Contexts/Regulations/Presentation/API/REST/Controllers/FastifyRegulationsController';
 import {
   GetCityRegistrationResSchema,
+  GetCityTouristTaxesResSchema,
   SetCityRegistrationBodySchema,
   SetCityRegistrationResSchema,
   SetCityTouristTaxBodySchema,
@@ -41,6 +42,12 @@ export const regulationsRoutes = function (
       },
     },
     controller.setTouristTax.bind(controller),
+  );
+
+  fastify.get(
+    '/admin/cities/:city/tourist-tax',
+    { schema: { tags: ['regulations'], response: GetCityTouristTaxesResSchema } },
+    controller.getTouristTaxes.bind(controller),
   );
 
   fastify.get(

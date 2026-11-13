@@ -16,11 +16,13 @@ export class CityRegistrationSetEvent extends DomainEvent<{
 }> {}
 
 /**
- * An administrator set a city's tourist tax rule (feature 91, ADR 90): `rule` is the rule as it now stands, in the form the city's read model
- * answers it. `city` is the city's name in lower case; `at` is when the rule was set, in ISO 8601. The audit log's entry is the policy's.
+ * An administrator set a city's tourist tax rule (feature 91, ADR 90; feature 92, ADR 91): `rule` is the rule as set, in the form the city's
+ * read model answers it, and `from` the day it starts, `YYYY-MM-DD`. `city` is the city's name in lower case; `at` is when the rule was set,
+ * in ISO 8601. The audit log's entry is the policy's.
  */
 export class CityTouristTaxSetEvent extends DomainEvent<{
   city: string;
+  from: string;
   rule: CityTouristTaxRule;
   adminId: string;
   at: string;

@@ -157,7 +157,7 @@ export class Quote extends AggregateRoot {
     prices,
     nightlyPrices,
     promotionCode = null,
-    cityTouristTax = null,
+    touristTax,
     ttlSeconds,
     at = new Date(),
   }: {
@@ -172,10 +172,10 @@ export class Quote extends AggregateRoot {
     /** The promotion code whose discount the quote applied, in capitals, or `null` (ADR 47). */
     promotionCode?: string | null;
     /**
-     * The tourist tax of the city's rule, in cents, as Pricing states it, or `null` when the city has no rule: the line is then the host's
-     * figure per guest and night, as before (feature 91, ADR 90).
+     * The tourist tax of the stay in cents, as Pricing states it: each night by the city's rule in force on it (feature 91, ADR 90; feature 92,
+     * ADR 91). Without it, the host's figure per guest and night applies to every night.
      */
-    cityTouristTax?: number | null;
+    touristTax?: number;
     ttlSeconds: number;
     at?: Date;
   }): IResult<Quote> {
@@ -191,7 +191,7 @@ export class Quote extends AggregateRoot {
       {
         label: 'Tourist tax',
         for: 'external',
-        amount: cityTouristTax ?? stay.guests * nights * listing.touristTax,
+        amount: touristTax ?? stay.guests * nights * listing.touristTax,
       },
       { label: 'Platform share', for: 'platform', amount: 0 },
     ];

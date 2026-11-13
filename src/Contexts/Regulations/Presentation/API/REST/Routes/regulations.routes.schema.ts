@@ -42,6 +42,7 @@ export const SetCityTouristTaxBodySchema = {
   type: 'object',
   required: ['kind'],
   properties: {
+    from: { type: 'string' },
     kind: { type: 'string' },
     amount: { type: 'number' },
     percent: { type: 'number' },
@@ -63,6 +64,28 @@ export const SetCityTouristTaxResSchema = {
       childrenUnder: { type: ['number', 'null'] },
     },
   },
+  401: { type: 'object', required: ['message'], properties: { message: { type: 'string' } } },
+  403: RefusedSchema,
+  422: RefusedSchema,
+} as const;
+
+/** One of a city's tourist tax rules (feature 92, ADR 91): the day it starts, and what it charges, as the set answers it. */
+export const CityTouristTaxRuleSchema = {
+  type: 'object',
+  required: ['from', 'kind', 'childrenUnder'],
+  properties: {
+    from: { type: 'string' },
+    kind: { type: 'string' },
+    amount: { type: 'number' },
+    percent: { type: 'number' },
+    capPerGuestNight: { type: 'number' },
+    childrenUnder: { type: ['number', 'null'] },
+  },
+} as const;
+
+/** A city's tourist tax rules, in the order of the day each starts on; `[]` for a city with none (feature 92, ADR 91). */
+export const GetCityTouristTaxesResSchema = {
+  200: { type: 'array', items: CityTouristTaxRuleSchema },
   401: { type: 'object', required: ['message'], properties: { message: { type: 'string' } } },
   403: RefusedSchema,
   422: RefusedSchema,

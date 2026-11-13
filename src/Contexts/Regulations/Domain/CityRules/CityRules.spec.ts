@@ -90,7 +90,7 @@ describe('CityRules', () => {
       city: 'porto',
       required: false,
       pattern: '\\d+',
-      touristTax: null,
+      touristTaxes: [],
     });
 
     expect(rules.version).toBe(4);

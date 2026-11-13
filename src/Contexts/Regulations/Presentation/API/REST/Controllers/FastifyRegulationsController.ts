@@ -5,6 +5,7 @@ import { Module } from '@Architecture/Application';
 import { SetCityRegistrationCommandEvent } from '@Contexts/Regulations/Application/Commands/SetCityRegistration/SetCityRegistrationCommandEvent';
 import { SetCityTouristTaxCommandEvent } from '@Contexts/Regulations/Application/Commands/SetCityTouristTax/SetCityTouristTaxCommandEvent';
 import { GetCityRegistrationQueryHandler } from '@Contexts/Regulations/Application/Queries/GetCityRegistration/GetCityRegistrationQueryHandler';
+import { GetCityTouristTaxesQueryHandler } from '@Contexts/Regulations/Application/Queries/GetCityTouristTaxes/GetCityTouristTaxesQueryHandler';
 
 /** The city rules over HTTP (feature 79): an administrator sets one and anyone reads it. A city's tourist tax is set the same way (feature 91). */
 export class FastifyRegulationsController {
@@ -33,6 +34,7 @@ export class FastifyRegulationsController {
     req: FastifyRequest<{
       Params: { city: string };
       Body: {
+        from?: string;
         kind: string;
         amount?: number;
         percent?: number;
@@ -43,6 +45,20 @@ export class FastifyRegulationsController {
     reply: FastifyReply,
   ) {
     return reply.awaitCommand(SetCityTouristTaxCommandEvent.set({ city: req.params.city, ...req.body }));
+  }
+
+  /** The tourist tax rules of a city, in the order of their start day: 200 with them, 401 to nobody signed in, 403 to anyone who is not an administrator. */
+  async getTouristTaxes(req: FastifyRequest<{ Params: { city: string } }>, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const result = await this.#module
+      .getQuery(GetCityTouristTaxesQueryHandler)
+      .handle({ city: req.params.city }, req.executionContext);
+    if (result.isFailure()) {
+      const status = result.error.type === 'NotAllowed' ? 403 : 422;
+      return reply.code(status).send({ error: result.error.type, message: result.error.message });
+    }
+    return result.data;
   }
 
   /** The rule of a city, `{ required: false, pattern: null }` when it has none; anyone may read it. */

@@ -3,9 +3,9 @@ import { RegistrationPattern } from '@SharedKernel/Domain/RegistrationPattern';
 
 import { CityName } from './CityName';
 import { CityRegistrationSetEvent, CityTouristTaxSetEvent } from './CityRulesEvents';
-import { RegistrationPatternRequired } from './CityRulesExceptions';
-import { CityTouristTaxRule } from './ReadModels';
-import { parseTouristTaxRule, TouristTaxInput } from './TouristTaxRule';
+import { InvalidTouristTaxFrom, RegistrationPatternRequired, TouristTaxFromInPast } from './CityRulesExceptions';
+import { DatedCityTouristTaxRule } from './ReadModels';
+import { isDay, parseTouristTaxRule, TouristTaxInput } from './TouristTaxRule';
 
 /** What an administrator decides about one city's registration number. */
 export interface CityRegistrationDecision {
@@ -21,21 +21,22 @@ export interface CityRulesSnapshot {
   city: string;
   required: boolean;
   pattern: string | null;
-  /** The city's tourist tax rule, or `null` while no administrator has set one (feature 91). */
-  touristTax: CityTouristTaxRule | null;
+  /** The city's tourist tax rules, each with the day it starts on, in the order of those days (feature 91, feature 92). */
+  touristTaxes: DatedCityTouristTaxRule[];
 }
 
 /**
- * The rules of one city (feature 79, ADR 81; feature 91, ADR 90): whether a listing there must show the number the town hall gave it, and the
- * format that number must match; and the tourist tax the city sets, if an administrator has. There is one per city, and an administrator sets
- * each rule again whenever it changes: setting a rule replaces it. A registration rule that requires a number names its pattern; a pattern is a
- * regular expression the whole number must match. Anything else is refused as a failed Result, and a rule that is set records its event.
+ * The rules of one city (feature 79, ADR 81; feature 91, ADR 90; feature 92, ADR 91): whether a listing there must show the number the town
+ * hall gave it, and the format that number must match; and the tourist tax rules the city sets, each from the day it starts. There is one
+ * per city, and an administrator sets each rule again whenever it changes: setting a rule replaces the rule of that same start day and keeps
+ * the others. A registration rule that requires a number names its pattern; a pattern is a regular expression the whole number must match.
+ * Anything else is refused as a failed Result, and a rule that is set records its event.
  */
 export class CityRules extends AggregateRoot {
   readonly #city: string;
   #required: boolean;
   #pattern: string | null;
-  #touristTax: CityTouristTaxRule | null;
+  #touristTaxes: DatedCityTouristTaxRule[];
 
   private constructor(
     id: Id,
@@ -43,13 +44,13 @@ export class CityRules extends AggregateRoot {
     city: string,
     required: boolean,
     pattern: string | null,
-    touristTax: CityTouristTaxRule | null,
+    touristTaxes: DatedCityTouristTaxRule[],
   ) {
     super(id, version);
     this.#city = city;
     this.#required = required;
     this.#pattern = pattern;
-    this.#touristTax = touristTax;
+    this.#touristTaxes = touristTaxes;
   }
 
   /** Sets the registration rule of a city that has none yet, and records that it was set. */
@@ -59,7 +60,7 @@ export class CityRules extends AggregateRoot {
     const rule = CityRules.#check(input.required, input.pattern);
     if (rule.isFailure()) return Result.fail(rule.error);
 
-    const rules = new CityRules(Id.generate(), 0, city.data.value, input.required, input.pattern, null);
+    const rules = new CityRules(Id.generate(), 0, city.data.value, input.required, input.pattern, []);
     rules.record(
       CityRegistrationSetEvent.set({
         city: rules.#city,
@@ -73,11 +74,11 @@ export class CityRules extends AggregateRoot {
   }
 
   /**
-   * The rules of a city that has none yet: no registration number is required and no tourist tax is set. It records nothing; the first rule
-   * set on it records the event. It is saved as the city's first row.
+   * The rules of a city that has none yet: no registration number is required and no tourist tax rule is set. It records nothing; the first
+   * rule set on it records the event. It is saved as the city's first row.
    */
   static startOf(city: string): CityRules {
-    return new CityRules(Id.generate(), 0, city, false, null, null);
+    return new CityRules(Id.generate(), 0, city, false, null, []);
   }
 
   /** Rebuilds the rules from storage. It records nothing; corrupted data is a programming error. */
@@ -88,7 +89,7 @@ export class CityRules extends AggregateRoot {
       snapshot.city,
       snapshot.required,
       snapshot.pattern,
-      snapshot.touristTax,
+      snapshot.touristTaxes.map(rule => ({ ...rule })),
     );
   }
 
@@ -112,23 +113,35 @@ export class CityRules extends AggregateRoot {
   }
 
   /**
-   * Replaces the tourist tax rule of a city with the one an administrator set, and records that it was set. The rule's values are checked
-   * here (`parseTouristTaxRule`): a rule outside them is refused, and the city keeps the rule it had.
+   * Sets a tourist tax rule of the city, from the day it starts: `from` when given, today otherwise (feature 92, ADR 91). The day must be a
+   * real day and not before `today`; the values are checked by `parseTouristTaxRule` (ADR 90). A rule already set from that day is replaced,
+   * the others stay. The rule set is recorded, and returned as it now stands. A refusal leaves the city's rules as they were.
    */
-  setTouristTax(raw: TouristTaxInput, decision: { adminId: string; at: string }): IResult<CityRules> {
+  setTouristTax(
+    raw: TouristTaxInput,
+    decision: { today: string; adminId: string; at: string },
+  ): IResult<DatedCityTouristTaxRule> {
+    const from = raw.from ?? decision.today;
+    if (!isDay(from)) return Result.fail(new InvalidTouristTaxFrom());
+    if (from < decision.today) return Result.fail(new TouristTaxFromInPast());
+
     const rule = parseTouristTaxRule(raw);
     if (rule.isFailure()) return Result.fail(rule.error);
 
-    this.#touristTax = rule.data;
+    const dated: DatedCityTouristTaxRule = { ...rule.data, from };
+    this.#touristTaxes = [...this.#touristTaxes.filter(each => each.from !== from), dated].sort((a, b) =>
+      a.from < b.from ? -1 : a.from > b.from ? 1 : 0,
+    );
     this.record(
       CityTouristTaxSetEvent.set({
         city: this.#city,
+        from,
         rule: rule.data,
         adminId: decision.adminId,
         at: decision.at,
       }),
     );
-    return Result.ok(this);
+    return Result.ok({ ...dated });
   }
 
   get city(): string {
@@ -143,9 +156,9 @@ export class CityRules extends AggregateRoot {
     return this.#pattern;
   }
 
-  /** The city's tourist tax rule, a copy, or `null` while none is set. */
-  get touristTax(): CityTouristTaxRule | null {
-    return this.#touristTax ? { ...this.#touristTax } : null;
+  /** The city's tourist tax rules, copies, in the order of the day each starts on; `[]` while none is set. */
+  get touristTaxes(): DatedCityTouristTaxRule[] {
+    return this.#touristTaxes.map(rule => ({ ...rule }));
   }
 
   toSnapshot(): CityRulesSnapshot {
@@ -155,7 +168,7 @@ export class CityRules extends AggregateRoot {
       city: this.#city,
       required: this.#required,
       pattern: this.#pattern,
-      touristTax: this.touristTax,
+      touristTaxes: this.touristTaxes,
     };
   }
 

@@ -74,7 +74,7 @@ export class GetListingQueryHandler extends QueryHandler<
     const today = dayOf(this.clock());
     const rating = (await this.ratings.findRatings([listing.id], today)).get(listing.id) ?? null;
     const trader = await this.hosts.traderOf(listing.hostId);
-    const cityTouristTax = await this.cityTouristTaxes.ruleOf(listing.city);
+    const cityTouristTax = await this.cityTouristTaxes.ruleOn(listing.city, today);
     return Result.ok({
       ...withPricing(listing, await this.pricing.findTerms([listing.id])),
       rating,

@@ -76,6 +76,7 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
         guests: stay.data.guests,
         children: stay.data.children,
         city: listing.city,
+        touristTax: listing.touristTax,
       },
       at,
       null,
@@ -88,7 +89,7 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
       nightsFree: calendar.givesEveryNight(stay.data.nightList, at),
       prices: priced.data.lines,
       nightlyPrices: priced.data.nightlyPrices,
-      cityTouristTax: priced.data.cityTouristTax,
+      touristTax: priced.data.touristTax,
       ttlSeconds: this.quoteTtlSeconds,
       at,
     });

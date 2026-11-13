@@ -18,6 +18,7 @@ import { SetFeePassThroughCommandEvent } from '@Contexts/Regulations/Application
 import { SetFeePassThroughCommandHandler } from '@Contexts/Regulations/Application/Commands/SetFeePassThrough/SetFeePassThroughCommandHandler';
 import { PassThroughCountriesSetHandler } from '@Contexts/Regulations/Application/Events/PassThroughCountriesSetHandler';
 import { GetFeePassThroughQueryHandler } from '@Contexts/Regulations/Application/Queries/GetFeePassThrough/GetFeePassThroughQueryHandler';
+import { GetCityTouristTaxesQueryHandler } from '@Contexts/Regulations/Application/Queries/GetCityTouristTaxes/GetCityTouristTaxesQueryHandler';
 import { PassThroughCountriesSetEvent } from '@Contexts/Regulations/Domain/PassThroughCountries/PassThroughCountriesEvents';
 import { PostgresPassThroughCountries } from '@Contexts/Regulations/Infrastructure/PostgresPassThroughCountries';
 import { PostgresPassThroughQueries } from '@Contexts/Regulations/Infrastructure/PostgresPassThroughQueries';
@@ -30,7 +31,8 @@ import { PostgresCityRules } from '@Contexts/Regulations/Infrastructure/Postgres
  * CityRegistrationSet, and the policy on it says the decision to the audit log (Backoffice). The read side is returned for the other
  * contexts that ask for a rule (Listings, through its port `CityRegistrations`). An administrator also sets the countries where a card fee
  * may be passed on (feature 90, ADR 89); Pricing reads them through its port `IPassThroughCountries`. A city's tourist tax is set by an
- * administrator too (feature 91, ADR 90): Pricing and Listings read it through their ports `ICityTouristTaxes`.
+ * administrator too (feature 91, ADR 90), from the day it starts (feature 92, ADR 91): Pricing and Listings read the rules through their ports
+ * `ICityTouristTaxes`, and an administrator reads a city's rules.
  */
 export function regulationsWiring(database: PostgresDatabase, administrators: IAdministrators, clock: Clock) {
   const rules = new PostgresCityRules(database);
@@ -58,6 +60,7 @@ export function regulationsWiring(database: PostgresDatabase, administrators: IA
     queries: [
       new GetCityRegistrationQueryHandler(queries),
       new GetFeePassThroughQueryHandler(passThroughQueries, administrators),
+      new GetCityTouristTaxesQueryHandler(queries, administrators),
     ],
     domainEvents: [
       { event: CityRegistrationSetEvent, handlers: [new CityRegistrationSetHandler()] },

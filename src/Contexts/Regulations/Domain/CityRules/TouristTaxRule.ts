@@ -8,11 +8,20 @@ import { CityTouristTaxRule } from './ReadModels';
  * only; whether the values are allowed is the rule's to decide, in `parseTouristTaxRule` (API-BODY-SHAPE, feature 91).
  */
 export interface TouristTaxInput {
+  /** The first night the rule taxes, `YYYY-MM-DD`; today when not given (feature 92, ADR 91). */
+  from?: unknown;
   kind: unknown;
   amount?: unknown;
   percent?: unknown;
   capPerGuestNight?: unknown;
   childrenUnder?: unknown;
+}
+
+/** A day as OpenStay writes it, `YYYY-MM-DD`, that is a real calendar day (feature 92, ADR 91). */
+export function isDay(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const at = Date.parse(`${value}T00:00:00Z`);
+  return !Number.isNaN(at) && new Date(at).toISOString().slice(0, 10) === value;
 }
 
 /** A whole number of at least `min`, and at most `max` when one is given. */

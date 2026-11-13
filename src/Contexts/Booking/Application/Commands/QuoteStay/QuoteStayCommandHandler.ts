@@ -63,6 +63,7 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
         guests: stay.data.guests,
         children: stay.data.children,
         city: listing.city,
+        touristTax: listing.touristTax,
       },
       at,
       payload.code ?? null,
@@ -77,7 +78,7 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
       prices: priced.data.lines,
       nightlyPrices: priced.data.nightlyPrices,
       promotionCode: priced.data.promotionCode,
-      cityTouristTax: priced.data.cityTouristTax,
+      touristTax: priced.data.touristTax,
       ttlSeconds: this.ttlSeconds,
       at,
     });

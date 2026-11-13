@@ -200,3 +200,139 @@ describe('setting a city’s tourist tax is an administrator’s decision, refus
     expect(body).toContain('coimbra');
   });
 });
+
+describe("a city's rules each start on their own day, and each night is taxed by the rule in force on it (feature 92, ADR 91)", () => {
+  it('taxes each night of a stay by the rule from its day: 300 from the 10th, 400 from the 11th, two guests over two nights is 600 + 800', async () => {
+    const admin = await account(ADMIN, ['traveller']);
+    const host = await account('city-tax-host-4@example.com', ['host']);
+    const traveller = await account('city-tax-traveller-4@example.com', ['traveller']);
+    const setubal = await listingIn(host, 'Setubal');
+
+    expect(
+      (
+        await request(
+          'PUT',
+          '/admin/cities/Setubal/tourist-tax',
+          { kind: 'per-guest-night', amount: 300, from: '2027-10-10' },
+          admin,
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await request(
+          'PUT',
+          '/admin/cities/Setubal/tourist-tax',
+          { kind: 'per-guest-night', amount: 400, from: '2027-10-11' },
+          admin,
+        )
+      ).status,
+    ).toBe(200);
+
+    const quoted = await command(
+      'POST',
+      '/quotes',
+      { listingId: setubal, checkIn: '2027-10-10', checkOut: '2027-10-12', guests: 2 },
+      traveller,
+    );
+    const quote = (await (await request('GET', `/quotes/${quoted.result!.id}`, undefined, traveller)).json()) as Quoted;
+    expect(taxOf(quote)).toEqual({ label: 'Tourist tax', for: 'external', amount: 1400 });
+  });
+
+  it('taxes a night before every rule of the city as the host declared it, nobody exempt', async () => {
+    const admin = await account(ADMIN, ['traveller']);
+    const host = await account('city-tax-host-5@example.com', ['host']);
+    const traveller = await account('city-tax-traveller-5@example.com', ['traveller']);
+    const aveiro = await listingIn(host, 'Aveiro');
+
+    expect(
+      (
+        await request(
+          'PUT',
+          '/admin/cities/Aveiro/tourist-tax',
+          { kind: 'per-guest-night', amount: 300, childrenUnder: 12, from: '2027-10-11' },
+          admin,
+        )
+      ).status,
+    ).toBe(200);
+
+    // The 10th has no rule: 2 guests at the host's 1.00 is 200. The 11th: the child is exempt, one taxable guest at 3.00 is 300.
+    const quoted = await command(
+      'POST',
+      '/quotes',
+      { listingId: aveiro, checkIn: '2027-10-10', checkOut: '2027-10-12', guests: 2, children: 1 },
+      traveller,
+    );
+    const quote = (await (await request('GET', `/quotes/${quoted.result!.id}`, undefined, traveller)).json()) as Quoted;
+    expect(taxOf(quote)?.amount).toBe(500);
+  });
+
+  it('shows on the listing only the rule in force today, so a rule that starts later is not shown yet', async () => {
+    const admin = await account(ADMIN, ['traveller']);
+    const host = await account('city-tax-host-6@example.com', ['host']);
+    const evora = await listingIn(host, 'Evora');
+
+    expect(
+      (
+        await request(
+          'PUT',
+          '/admin/cities/Evora/tourist-tax',
+          { kind: 'per-guest-night', amount: 500, from: '2027-10-10' },
+          admin,
+        )
+      ).status,
+    ).toBe(200);
+    const listed = (await (await request('GET', `/listings/${evora}`)).json()) as { cityTouristTax: unknown };
+    expect(listed.cityTouristTax).toBeNull();
+  });
+
+  it('refuses a rule that starts before today with 422, named by the rule, and keeps the rules the city had', async () => {
+    const admin = await account(ADMIN, ['traveller']);
+    const refused = await request(
+      'PUT',
+      '/admin/cities/Evora/tourist-tax',
+      { kind: 'per-guest-night', amount: 1, from: '2020-01-01' },
+      admin,
+    );
+    expect(refused.status).toBe(422);
+    expect(await refused.json()).toMatchObject({ error: 'TouristTaxFromInPast' });
+  });
+});
+
+describe('GET /admin/cities/{city}/tourist-tax: an administrator reads a city’s rules in the order of their day', () => {
+  it('answers each rule with its day, in the order of the day, and [] for a city with none', async () => {
+    const admin = await account(ADMIN, ['traveller']);
+    await request(
+      'PUT',
+      '/admin/cities/Braganca/tourist-tax',
+      { kind: 'percent', percent: 5, capPerGuestNight: 250, childrenUnder: 12, from: '2027-12-01' },
+      admin,
+    );
+    await request(
+      'PUT',
+      '/admin/cities/BRAGANCA/tourist-tax',
+      { kind: 'per-guest-night', amount: 200, from: '2027-11-01' },
+      admin,
+    );
+
+    const read = await request('GET', '/admin/cities/braganca/tourist-tax', undefined, admin);
+    expect(read.status).toBe(200);
+    expect(await read.json()).toEqual([
+      { from: '2027-11-01', kind: 'per-guest-night', amount: 200, childrenUnder: null },
+      { from: '2027-12-01', kind: 'percent', percent: 5, capPerGuestNight: 250, childrenUnder: 12 },
+    ]);
+
+    const none = await request('GET', '/admin/cities/Portalegre/tourist-tax', undefined, admin);
+    expect(await none.json()).toEqual([]);
+  });
+
+  it('answers 403 to a traveller who is not an administrator, and 401 to a request signed in by nobody', async () => {
+    const visitor = await account('city-tax-visitor-2@example.com', ['traveller']);
+    const refused = await request('GET', '/admin/cities/Braganca/tourist-tax', undefined, visitor);
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({ error: 'NotAllowed' });
+
+    const anonymous = await request('GET', '/admin/cities/Braganca/tourist-tax');
+    expect(anonymous.status).toBe(401);
+  });
+});

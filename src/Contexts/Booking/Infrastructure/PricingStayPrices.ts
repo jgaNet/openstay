@@ -11,7 +11,7 @@ import { IPromotionCodeUses } from '@Contexts/Pricing/Domain/PromotionCode/Ports
  * Answers Booking's IStayPrices from Pricing: the lines a stay costs, read from Pricing's read model, and the uses of a promotion
  * code, taken and given back through Pricing's port (ADR 45, ADR 47), and the card fee line a quote passes on (feature 90). Booking keeps what it is given in its quote, so a stay given
  * is never priced again. Pricing's refusals reach Booking as Booking's own, so that Booking names what it refused. The city's tourist tax
- * of a stay is worked out by Pricing's domain service from the city's rule (feature 91, ADR 90).
+ * of a stay is worked out by Pricing's domain service from the city's rules, night by night (feature 91, ADR 90; feature 92, ADR 91).
  */
 export class PricingStayPrices implements IStayPrices {
   constructor(
@@ -42,17 +42,17 @@ export class PricingStayPrices implements IStayPrices {
     if (priced.isFailure()) return Result.fail(new PromotionCodeNotAvailable());
 
     const nightlyPrices = priced.data.nightlyPrices.map(night => ({ date: night.date, price: night.nightlyPrice }));
-    const cityTouristTax = await this.cityTax.of(stay.city, {
+    const touristTax = await this.cityTax.of(stay.city, stay.touristTax, {
       guests: stay.guests,
       children: stay.children,
-      nightlyPrices: nightlyPrices.map(night => night.price),
+      nights: nightlyPrices,
     });
 
     return Result.ok({
       lines: priced.data.lines.map(line => ({ label: line.label, for: line.for, amount: line.amount })),
       nightlyPrices,
       promotionCode: priced.data.promotionCode,
-      cityTouristTax,
+      touristTax,
     });
   }
 

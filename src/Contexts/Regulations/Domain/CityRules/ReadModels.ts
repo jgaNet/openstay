@@ -17,3 +17,10 @@ export interface CityRegistrationRule {
 export type CityTouristTaxRule =
   | { kind: 'per-guest-night'; amount: number; childrenUnder: number | null }
   | { kind: 'percent'; percent: number; capPerGuestNight: number; childrenUnder: number | null };
+
+/**
+ * A city's tourist tax rule with the day it starts on (feature 92, ADR 91): `from` is the first night it taxes, `YYYY-MM-DD`. A city has
+ * several, one per day; each night is taxed by the one with the latest `from` on or before it. Read by administrators, and by Pricing and
+ * Listings through their ports, answered from the rows of the city's rules.
+ */
+export type DatedCityTouristTaxRule = CityTouristTaxRule & { from: string };

@@ -7,10 +7,11 @@ export type CityTouristTaxRead =
   | { kind: 'percent'; percent: number; capPerGuestNight: number; childrenUnder: number | null };
 
 /**
- * The tourist tax rule a city has, as an administrator sets it (feature 91, ADR 90): Regulations' business. A listing shows it when it is read,
- * and asks in its own words; an adapter over Regulations' read model answers, and nothing is kept.
+ * The tourist tax rules a city has, as an administrator sets them, each from the day it starts (feature 91, ADR 90; feature 92, ADR 91):
+ * Regulations' business. A listing shows the rule in force today when it is read, and asks in its own words; an adapter over Regulations'
+ * read model answers, and nothing is kept.
  */
 export interface ICityTouristTaxes {
-  /** The rule of the city of a listing, or `null` while none is set. */
-  ruleOf(city: string): Promise<CityTouristTaxRead | null>;
+  /** The rule in force on a day in the city of a listing (the one with the latest start on or before it), or `null` while none is. */
+  ruleOn(city: string, day: string): Promise<CityTouristTaxRead | null>;
 }

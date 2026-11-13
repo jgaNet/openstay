@@ -36,3 +36,25 @@ export class InvalidTouristTaxRule extends Exception {
     });
   }
 }
+
+/** A tourist tax rule starts on a day, written `YYYY-MM-DD` as a real calendar day (feature 92, ADR 91). */
+export class InvalidTouristTaxFrom extends Exception {
+  constructor() {
+    super({
+      service: 'Regulations',
+      type: 'InvalidTouristTaxFrom',
+      message: 'A tourist tax rule starts on a day, written YYYY-MM-DD',
+    });
+  }
+}
+
+/** A tourist tax rule cannot start before today: an administrator announces it on or before the day it starts (feature 92, ADR 91). */
+export class TouristTaxFromInPast extends Exception {
+  constructor() {
+    super({
+      service: 'Regulations',
+      type: 'TouristTaxFromInPast',
+      message: 'A tourist tax rule cannot start before today',
+    });
+  }
+}
