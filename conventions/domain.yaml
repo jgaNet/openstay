@@ -780,11 +780,11 @@ relationships:
     downstream: Listings
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port
-    planned: true
     why: >-
       Whether a city requires a registration number, and the pattern it must match, are Regulations' facts: Listings asks in its own words,
       through the port CityRegistrations it owns, when a listing is published and only then, answered from Regulations' read model (feature
-      79, ADR 81, the CityRegistrations contract).
+      79, ADR 81, the CityRegistrations contract). The city's tourist tax rule is Regulations' fact too: a listing shows it, asked in its own
+      words through the port CityTouristTaxes it owns (feature 91, ADR 90, the CityTouristTaxes contract).
   - upstream: Accounts
     downstream: Regulations
     patterns: [customer-supplier, anti-corruption-layer]
@@ -800,7 +800,7 @@ relationships:
       Every administrator decision is written down, and setting a city's registration rule is one. Regulations says it as
       AdministratorDecided (city-registration-set), in its own words, with the city, the administrator and the time; Backoffice writes
       one audit entry for it, once (ADR 70, ADR 81); so is setting the countries where a card fee is passed on (fee-pass-through-set,
-      feature 90, ADR 89). Carried by the integration event AdministratorDecided (SharedKernel), read by
+      feature 90, ADR 89), and a city's tourist tax rule (city-tourist-tax-set, feature 91, ADR 90). Carried by the integration event AdministratorDecided (SharedKernel), read by
       Backoffice through an anti-corruption handler.
   - upstream: Regulations
     downstream: Pricing
@@ -809,7 +809,9 @@ relationships:
     why: >-
       The countries where the law lets a merchant pass the provider's card fee on, as an administrator says them, are Regulations' fact:
       Pricing asks in its own words, through the port IPassThroughCountries it owns, answered from Regulations' read model at the moment a
-      quote is given, and keeps no copy of the list (feature 90, ADR 89, the PassThroughCountries contract).
+      quote is given, and keeps no copy of the list (feature 90, ADR 89, the PassThroughCountries contract). The rule a city sets for its
+      tourist tax is Regulations' fact as well: Pricing asks for it in its own words, through the port ICityTouristTaxes it owns, when a quote
+      is given, and computes the line from it (feature 91, ADR 90, the CityTouristTaxes contract).
   - upstream: Payments
     downstream: Pricing
     patterns: [customer-supplier, anti-corruption-layer]

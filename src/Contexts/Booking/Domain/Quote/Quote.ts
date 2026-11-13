@@ -51,6 +51,8 @@ export interface QuoteSnapshot {
   checkIn: string;
   checkOut: string;
   guests: number;
+  /** The children among the guests (feature 91, ADR 90); 0 for a quote given before children were kept. */
+  children: number;
   cancellationPolicy: string;
   houseRules: HouseRules;
   lines: QuoteLine[];
@@ -155,6 +157,7 @@ export class Quote extends AggregateRoot {
     prices,
     nightlyPrices,
     promotionCode = null,
+    cityTouristTax = null,
     ttlSeconds,
     at = new Date(),
   }: {
@@ -168,6 +171,11 @@ export class Quote extends AggregateRoot {
     nightlyPrices: QuoteNight[];
     /** The promotion code whose discount the quote applied, in capitals, or `null` (ADR 47). */
     promotionCode?: string | null;
+    /**
+     * The tourist tax of the city's rule, in cents, as Pricing states it, or `null` when the city has no rule: the line is then the host's
+     * figure per guest and night, as before (feature 91, ADR 90).
+     */
+    cityTouristTax?: number | null;
     ttlSeconds: number;
     at?: Date;
   }): IResult<Quote> {
@@ -180,7 +188,11 @@ export class Quote extends AggregateRoot {
     const lines: QuoteLine[] = [
       ...prices.map(line => ({ ...line })),
       { label: 'Cleaning fee', for: 'host', amount: listing.cleaningFee },
-      { label: 'Tourist tax', for: 'external', amount: stay.guests * nights * listing.touristTax },
+      {
+        label: 'Tourist tax',
+        for: 'external',
+        amount: cityTouristTax ?? stay.guests * nights * listing.touristTax,
+      },
       { label: 'Platform share', for: 'platform', amount: 0 },
     ];
 
@@ -206,7 +218,12 @@ export class Quote extends AggregateRoot {
 
   /** Rebuilds a quote from storage. It records nothing: a stored quote is not a new fact. */
   static fromSnapshot(snapshot: QuoteSnapshot): Quote {
-    const stay = QuoteStay.create({ checkIn: snapshot.checkIn, checkOut: snapshot.checkOut, guests: snapshot.guests });
+    const stay = QuoteStay.create({
+      checkIn: snapshot.checkIn,
+      checkOut: snapshot.checkOut,
+      guests: snapshot.guests,
+      children: snapshot.children,
+    });
     if (stay.isFailure()) throw new Error(`Quote ${snapshot.id} holds an invalid stay`);
     const currency = Currency.create(snapshot.currency);
     if (currency.isFailure()) throw new Error(`Quote ${snapshot.id} holds an unknown currency`);
@@ -296,6 +313,7 @@ export class Quote extends AggregateRoot {
       checkIn: this.#stay.checkIn,
       checkOut: this.#stay.checkOut,
       guests: this.#stay.guests,
+      children: this.#stay.children,
       cancellationPolicy: this.#cancellationPolicy,
       houseRules: this.houseRules,
       lines: this.lines,

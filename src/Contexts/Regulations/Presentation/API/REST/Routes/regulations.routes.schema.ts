@@ -32,3 +32,38 @@ export const SetCityRegistrationResSchema = {
 export const GetCityRegistrationResSchema = {
   200: CityRegistrationRuleSchema,
 } as const;
+
+/**
+ * The body an administrator sends to set a city's tourist tax (feature 91): `kind`, and the amounts that kind takes. The shape only is
+ * checked here: a kind takes its amount (`amount` for per-guest-night, `percent` and `capPerGuestNight` for percent), and whether those
+ * values are allowed is the domain's to refuse (API-BODY-SHAPE).
+ */
+export const SetCityTouristTaxBodySchema = {
+  type: 'object',
+  required: ['kind'],
+  properties: {
+    kind: { type: 'string' },
+    amount: { type: 'number' },
+    percent: { type: 'number' },
+    capPerGuestNight: { type: 'number' },
+    childrenUnder: { type: ['number', 'null'] },
+  },
+  anyOf: [{ required: ['kind', 'amount'] }, { required: ['kind', 'percent', 'capPerGuestNight'] }],
+} as const;
+
+/** A city's tourist tax rule as the set answers it: `amount` for per-guest-night, `percent` and `capPerGuestNight` for percent. */
+export const SetCityTouristTaxResSchema = {
+  200: {
+    type: ['object', 'null'],
+    properties: {
+      kind: { type: 'string' },
+      amount: { type: 'number' },
+      percent: { type: 'number' },
+      capPerGuestNight: { type: 'number' },
+      childrenUnder: { type: ['number', 'null'] },
+    },
+  },
+  401: { type: 'object', required: ['message'], properties: { message: { type: 'string' } } },
+  403: RefusedSchema,
+  422: RefusedSchema,
+} as const;

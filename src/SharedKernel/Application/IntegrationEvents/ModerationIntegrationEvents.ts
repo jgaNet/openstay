@@ -40,7 +40,8 @@ export type AdministratorAction =
   | 'city-registration-set'
   | 'running-costs-set'
   | 'rates-set'
-  | 'fee-pass-through-set';
+  | 'fee-pass-through-set'
+  | 'city-tourist-tax-set';
 
 export interface AdministratorDecidedPayload {
   action: AdministratorAction;

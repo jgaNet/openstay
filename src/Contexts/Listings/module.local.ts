@@ -69,6 +69,7 @@ import { ReinstateListingCommandHandler } from '@Contexts/Listings/Application/C
 import { ReportUpheldIntegrationEventHandler } from '@Contexts/Listings/Application/Events/ReportUpheldIntegrationEventHandler';
 import { IAdministrators } from '@Contexts/Listings/Application/Ports/IAdministrators';
 import { ICityRegistrations } from '@Contexts/Listings/Application/Ports/ICityRegistrations';
+import { ICityTouristTaxes } from '@Contexts/Listings/Application/Ports/ICityTouristTaxes';
 import { ListingReinstatedHandler } from '@Contexts/Listings/Application/Events/ListingReinstatedHandler';
 import { ListingReinstatedEvent, ListingVerifiedEvent } from '@Contexts/Listings/Domain/Listing/ListingEvents';
 
@@ -88,6 +89,7 @@ export function listingsWiring(
   clock: Clock,
   administrators: IAdministrators,
   cityRegistrations: ICityRegistrations,
+  cityTouristTaxes: ICityTouristTaxes,
   commitments: IListingCommitments,
 ): { module: Module; listingQueries: IListingQueries } {
   const listings = new PostgresListings(database);
@@ -153,7 +155,7 @@ export function listingsWiring(
       { event: VerifyListingCommandEvent, handlers: [new VerifyListingCommandHandler(listings, administrators)] },
     ],
     queries: [
-      new GetListingQueryHandler(listingQueries, collaborators, pricing, ratings, hosts, clock),
+      new GetListingQueryHandler(listingQueries, collaborators, pricing, ratings, hosts, cityTouristTaxes, clock),
       new GetMyListingsQueryHandler(listingQueries, collaborators, pricing),
       new GetListingTranslationsQueryHandler(listingQueries, collaborators),
       new GetMyFavouritesQueryHandler(favouriteQueries),

@@ -9,5 +9,7 @@ export class QuoteStayCommandEvent extends CommandEvent<{
   checkIn: string;
   checkOut: string;
   guests: number;
+  /** How many of the guests are children, younger than the age the city exempts; 0 when none (feature 91). */
+  children?: number;
   code?: string;
 }> {}

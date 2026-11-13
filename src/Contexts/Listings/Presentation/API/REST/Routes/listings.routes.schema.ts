@@ -314,11 +314,28 @@ const TraderSchema = {
   },
 } as const;
 
+/** The tourist tax rule the listing's city has, shown on the listing alone (feature 91, ADR 90): `null` while the city has none. */
+const CityTouristTaxSchema = {
+  type: ['object', 'null'],
+  properties: {
+    kind: { type: 'string', enum: ['per-guest-night', 'percent'] },
+    amount: { type: 'number' },
+    percent: { type: 'number' },
+    capPerGuestNight: { type: 'number' },
+    childrenUnder: { type: ['number', 'null'] },
+  },
+} as const;
+
 export const GetListingResSchema = {
   200: {
     type: 'object',
-    required: [...Object.keys(ListingProperties), 'rating', 'trader'],
-    properties: { ...ListingProperties, rating: RatingSchema, trader: TraderSchema },
+    required: [...Object.keys(ListingProperties), 'rating', 'trader', 'cityTouristTax'],
+    properties: {
+      ...ListingProperties,
+      rating: RatingSchema,
+      trader: TraderSchema,
+      cityTouristTax: CityTouristTaxSchema,
+    },
   },
   403: RefusedSchema,
   404: RefusedSchema,

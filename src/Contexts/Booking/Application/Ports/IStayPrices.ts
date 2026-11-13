@@ -2,11 +2,16 @@ import { IResult } from '@Architecture/Domain';
 
 import { QuoteLine, QuoteNight } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
 
-/** A stay as a price is asked for it: its check-in, its check-out (not included) and its guests. */
+/**
+ * A stay as a price is asked for it: its check-in, its check-out (not included), its guests, how many of them are children, and the city
+ * the listing is in, whose tourist tax rule (feature 91, ADR 90) is asked for it.
+ */
 export interface PricedStay {
   checkIn: string;
   checkOut: string;
   guests: number;
+  children: number;
+  city: string;
 }
 
 /**
@@ -17,6 +22,8 @@ export interface PricedLines {
   lines: QuoteLine[];
   nightlyPrices: QuoteNight[];
   promotionCode: string | null;
+  /** The city's tourist tax of the stay in cents when the city has a rule (feature 91, ADR 90); `null` when it has none, and the listing's figure applies. */
+  cityTouristTax: number | null;
 }
 
 /**

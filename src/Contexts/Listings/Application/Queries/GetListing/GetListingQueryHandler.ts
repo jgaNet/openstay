@@ -10,6 +10,7 @@ import { IListingPricing } from '@Contexts/Listings/Application/Ports/IListingPr
 import { IListingRatings, ListingRatingView } from '@Contexts/Listings/Application/Ports/IListingRatings';
 import { HostTrader, IHosts } from '@Contexts/Listings/Application/Ports/IHosts';
 import { withPricing } from '@Contexts/Listings/Application/ListingPricingView';
+import { CityTouristTaxRead, ICityTouristTaxes } from '@Contexts/Listings/Application/Ports/ICityTouristTaxes';
 import { Clock, dayOf } from '@SharedKernel/Application/Clock';
 
 /**
@@ -19,12 +20,19 @@ import { Clock, dayOf } from '@SharedKernel/Application/Clock';
  * it shows are Pricing's, asked through the port (ADR 45). Its rating is Reviews' published reviews as of the day asked, `null`
  * when it has none (ADR 61). The trader information it shows is its host's, asked through the port `IHosts` as it is now: `null` while
  * the host is private (request 78, ADR 80). Its title and description are in the language the reader's `Accept-Language` matches
- * best, the default when none does (request 85).
+ * best, the default when none does (request 85). The tourist tax rule its city has is Regulations', asked through the port `ICityTouristTaxes`, and
+ * shown as `cityTouristTax`, `null` while the city has none (feature 91, ADR 90).
  */
 export class GetListingQueryHandler extends QueryHandler<
   IListingQueries,
   { listingId: string; acceptLanguage?: string | null },
-  IResult<ListingDetailView & { rating: ListingRatingView | null; trader: HostTrader | null }>
+  IResult<
+    ListingDetailView & {
+      rating: ListingRatingView | null;
+      trader: HostTrader | null;
+      cityTouristTax: CityTouristTaxRead | null;
+    }
+  >
 > {
   constructor(
     queries: IListingQueries,
@@ -32,6 +40,7 @@ export class GetListingQueryHandler extends QueryHandler<
     private readonly pricing: IListingPricing,
     private readonly ratings: IListingRatings,
     private readonly hosts: IHosts,
+    private readonly cityTouristTaxes: ICityTouristTaxes,
     private readonly clock: Clock,
   ) {
     super(queries);
@@ -40,7 +49,15 @@ export class GetListingQueryHandler extends QueryHandler<
   async execute(
     { listingId, acceptLanguage = null }: { listingId: string; acceptLanguage?: string | null },
     context: ExecutionContext,
-  ): Promise<IResult<ListingDetailView & { rating: ListingRatingView | null; trader: HostTrader | null }>> {
+  ): Promise<
+    IResult<
+      ListingDetailView & {
+        rating: ListingRatingView | null;
+        trader: HostTrader | null;
+        cityTouristTax: CityTouristTaxRead | null;
+      }
+    >
+  > {
     const listing = await this.queries.findView(listingId, acceptLanguage);
     if (!listing) return Result.fail(new NotFoundException('Listings', 'Listing not found'));
 
@@ -57,6 +74,12 @@ export class GetListingQueryHandler extends QueryHandler<
     const today = dayOf(this.clock());
     const rating = (await this.ratings.findRatings([listing.id], today)).get(listing.id) ?? null;
     const trader = await this.hosts.traderOf(listing.hostId);
-    return Result.ok({ ...withPricing(listing, await this.pricing.findTerms([listing.id])), rating, trader });
+    const cityTouristTax = await this.cityTouristTaxes.ruleOf(listing.city);
+    return Result.ok({
+      ...withPricing(listing, await this.pricing.findTerms([listing.id])),
+      rating,
+      trader,
+      cityTouristTax,
+    });
   }
 }

@@ -88,6 +88,8 @@ export interface BookingSnapshot {
   checkIn: string;
   checkOut: string;
   guests: number;
+  /** The children among the guests, as the quote the booking was made from states them (feature 91, ADR 90). */
+  children: number;
   cancellationPolicy: string;
   /** The house rules the quote showed, kept as they were accepted. */
   houseRules: HouseRules;
@@ -198,6 +200,7 @@ export class Booking extends AggregateRoot {
         checkIn: quote.stay.checkIn,
         checkOut: quote.stay.checkOut,
         guests: quote.stay.guests,
+        children: quote.stay.children,
         cancellationPolicy: quote.cancellationPolicy,
         houseRules: quote.houseRules,
         lines: quote.lines,
@@ -270,6 +273,11 @@ export class Booking extends AggregateRoot {
 
   get guests(): number {
     return this.#snapshot.guests;
+  }
+
+  /** The children among the guests: a change of dates keeps them (feature 91). */
+  get children(): number {
+    return this.#snapshot.children;
   }
 
   /** The currency every amount of the booking is in: its quote's (ADR 86). */

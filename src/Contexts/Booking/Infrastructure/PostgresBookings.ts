@@ -36,6 +36,7 @@ export const BOOKINGS_SCHEMA = `
   CREATE UNIQUE INDEX IF NOT EXISTS bookings_traveller_key ON bookings (traveller_id, idempotency_key);
   CREATE INDEX IF NOT EXISTS bookings_by_traveller ON bookings (traveller_id);
   CREATE INDEX IF NOT EXISTS bookings_by_listing ON bookings (listing_id);
+  ALTER TABLE bookings ADD COLUMN IF NOT EXISTS children INTEGER NOT NULL DEFAULT 0;
 `;
 
 /** The cancellation came last: a booking made before it has none, and is not cancelled. */
@@ -213,6 +214,7 @@ export type BookingRow = {
   check_in: string;
   check_out: string;
   guests: number;
+  children: number;
   cancellation_policy: string;
   house_rules_json: string;
   lines_json: string;
@@ -319,7 +321,7 @@ export class PostgresBookings implements IBookingRepository {
     if (booking.version === 0) {
       try {
         await this.database.run(
-          'INSERT INTO bookings (id, listing_id, traveller_id, host_id, city, currency, check_in, check_out, guests, cancellation_policy, house_rules_json, lines_json, nightly_prices_json, idempotency_key, made_at, status, expires_at, due_by, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
+          'INSERT INTO bookings (id, listing_id, traveller_id, host_id, city, currency, check_in, check_out, guests, children, cancellation_policy, house_rules_json, lines_json, nightly_prices_json, idempotency_key, made_at, status, expires_at, due_by, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
           s.id,
           s.listingId,
           s.travellerId,
@@ -329,6 +331,7 @@ export class PostgresBookings implements IBookingRepository {
           s.checkIn,
           s.checkOut,
           s.guests,
+          s.children,
           s.cancellationPolicy,
           JSON.stringify(s.houseRules),
           JSON.stringify(s.lines),
@@ -433,6 +436,7 @@ function toSnapshot(row: BookingRow, conditions: ConditionsVersionSnapshot[]): B
     checkIn: row.check_in,
     checkOut: row.check_out,
     guests: row.guests,
+    children: row.children,
     cancellationPolicy: row.cancellation_policy,
     houseRules: JSON.parse(row.house_rules_json) as HouseRules,
     lines: JSON.parse(row.lines_json) as QuoteLine[],

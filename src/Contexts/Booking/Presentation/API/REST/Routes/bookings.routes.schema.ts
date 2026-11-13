@@ -118,6 +118,7 @@ export const BookingSchema = {
     checkIn: { type: 'string' },
     checkOut: { type: 'string' },
     guests: { type: 'number' },
+    children: { type: 'number' },
     lines: { type: 'array', items: LineSchema },
     nightlyPrices: {
       type: 'array',
@@ -289,6 +290,7 @@ const ConditionsVersionSchema = {
     checkIn: { type: 'string' },
     checkOut: { type: 'string' },
     guests: { type: 'number' },
+    children: { type: 'number' },
     lines: { type: 'array', items: LineSchema },
     nightlyPrices: { type: 'array', items: NightlyPriceSchema },
     total: { type: 'number' },

@@ -152,6 +152,7 @@ function toView(row: BookingRow, at: Date): BookingView {
     checkIn: row.check_in,
     checkOut: row.check_out,
     guests: row.guests,
+    children: row.children,
     lines,
     nightlyPrices: JSON.parse(row.nightly_prices_json) as QuoteNight[],
     total: totalOf(lines),

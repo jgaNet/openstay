@@ -11,6 +11,11 @@ export const QuoteBodySchema = {
     checkIn: { type: 'string' },
     checkOut: { type: 'string' },
     guests: { type: 'number' },
+    children: {
+      type: 'number',
+      description:
+        'How many of the guests are children, younger than the age the city exempts; 0 when none (feature 91)',
+    },
     code: {
       type: 'string',
       description: 'A promotion code of the listing; a code it does not have, or with no use left, refuses the quote',
@@ -77,6 +82,7 @@ const MyQuoteSchema = {
     checkIn: { type: 'string' },
     checkOut: { type: 'string' },
     guests: { type: 'number' },
+    children: { type: 'number' },
     total: { type: 'number' },
     currency: { type: 'string' },
     validUntil: { type: 'string', description: 'When the quote stops being valid, an ISO instant' },
@@ -113,6 +119,7 @@ export const GetQuoteResSchema = {
       checkIn: { type: 'string' },
       checkOut: { type: 'string' },
       guests: { type: 'number' },
+      children: { type: 'number' },
       nights: { type: 'number' },
       lines: { type: 'array', items: LineSchema },
       nightlyPrices: {

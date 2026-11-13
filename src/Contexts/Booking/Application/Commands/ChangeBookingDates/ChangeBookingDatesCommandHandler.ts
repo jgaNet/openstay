@@ -47,7 +47,12 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
     const may = booking.checkChangeBy(by.data);
     if (may.isFailure()) return may;
 
-    const stay = QuoteStay.create({ checkIn: payload.checkIn, checkOut: payload.checkOut, guests: booking.guests });
+    const stay = QuoteStay.create({
+      checkIn: payload.checkIn,
+      checkOut: payload.checkOut,
+      guests: booking.guests,
+      children: booking.children,
+    });
     if (stay.isFailure()) return stay;
 
     const listing = await this.listings.findById(booking.listingId);
@@ -62,7 +67,19 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
     // unless the new stay is given and its nights taken.
     calendar.release(new Id(booking.id), { kept: true });
     // A promotion code is not given again when the dates change: the new stay is priced as the listing prices it today (ADR 47).
-    const priced = await this.stayPrices.linesOf(listing.id, listing.nightlyPrice, stay.data, at, null);
+    const priced = await this.stayPrices.linesOf(
+      listing.id,
+      listing.nightlyPrice,
+      {
+        checkIn: stay.data.checkIn,
+        checkOut: stay.data.checkOut,
+        guests: stay.data.guests,
+        children: stay.data.children,
+        city: listing.city,
+      },
+      at,
+      null,
+    );
     if (priced.isFailure()) return priced;
     const quote = Quote.create({
       listing,
@@ -71,6 +88,7 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
       nightsFree: calendar.givesEveryNight(stay.data.nightList, at),
       prices: priced.data.lines,
       nightlyPrices: priced.data.nightlyPrices,
+      cityTouristTax: priced.data.cityTouristTax,
       ttlSeconds: this.quoteTtlSeconds,
       at,
     });

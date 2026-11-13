@@ -151,3 +151,27 @@ export class InvalidCardFee extends Exception {
     });
   }
 }
+
+/** The children of a stay are a whole number of guests, 0 or more: a quote, a booking's stay and a hold count them as they are given. */
+export class InvalidChildren extends Exception {
+  constructor(children: unknown) {
+    super({
+      service: 'Booking',
+      type: 'InvalidChildren',
+      message: 'The children of a stay are a whole number, 0 or more',
+      context: { children },
+    });
+  }
+}
+
+/** Children are guests: a stay cannot have more children than guests (feature 91, ADR 90). */
+export class MoreChildrenThanGuests extends Exception {
+  constructor(children: number, guests: number) {
+    super({
+      service: 'Booking',
+      type: 'MoreChildrenThanGuests',
+      message: 'A stay cannot have more children than guests',
+      context: { children, guests },
+    });
+  }
+}

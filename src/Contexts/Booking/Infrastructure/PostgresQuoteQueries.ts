@@ -48,6 +48,7 @@ function toView(row: QuoteRow): QuoteView {
     checkIn: row.check_in,
     checkOut: row.check_out,
     guests: row.guests,
+    children: row.children,
     nights: (to.getTime() - from.getTime()) / DAY_MS,
     lines,
     nightlyPrices: JSON.parse(row.nightly_prices_json) as QuoteNight[],

@@ -7,6 +7,8 @@ import {
   GetCityRegistrationResSchema,
   SetCityRegistrationBodySchema,
   SetCityRegistrationResSchema,
+  SetCityTouristTaxBodySchema,
+  SetCityTouristTaxResSchema,
 } from '@Contexts/Regulations/Presentation/API/REST/Routes/regulations.routes.schema';
 
 /** Mounted at the root, with the full paths: a city's registration rule, set by an administrator and read by anyone (feature 79). */
@@ -27,6 +29,18 @@ export const regulationsRoutes = function (
       },
     },
     controller.set.bind(controller),
+  );
+
+  fastify.put(
+    '/admin/cities/:city/tourist-tax',
+    {
+      schema: {
+        tags: ['regulations'],
+        body: SetCityTouristTaxBodySchema,
+        response: SetCityTouristTaxResSchema,
+      },
+    },
+    controller.setTouristTax.bind(controller),
   );
 
   fastify.get(

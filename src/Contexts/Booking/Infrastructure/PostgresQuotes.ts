@@ -30,6 +30,7 @@ export const QUOTES_SCHEMA = `
   ALTER TABLE quotes ADD COLUMN IF NOT EXISTS code TEXT;
   ALTER TABLE quotes ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'EUR';
   ALTER TABLE quotes ADD COLUMN IF NOT EXISTS nightly_prices_json TEXT NOT NULL DEFAULT '[]';
+  ALTER TABLE quotes ADD COLUMN IF NOT EXISTS children INTEGER NOT NULL DEFAULT 0;
   CREATE INDEX IF NOT EXISTS quotes_by_traveller ON quotes (traveller_id);
 `;
 
@@ -40,6 +41,7 @@ export type QuoteRow = {
   check_in: string;
   check_out: string;
   guests: number;
+  children: number;
   cancellation_policy: string;
   house_rules_json: string;
   lines_json: string;
@@ -74,13 +76,14 @@ export class PostgresQuotes implements IQuoteRepository {
     }
 
     await this.database.run(
-      'INSERT INTO quotes (id, listing_id, traveller_id, check_in, check_out, guests, cancellation_policy, house_rules_json, lines_json, nightly_prices_json, valid_until, code, currency, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO quotes (id, listing_id, traveller_id, check_in, check_out, guests, children, cancellation_policy, house_rules_json, lines_json, nightly_prices_json, valid_until, code, currency, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       s.id,
       s.listingId,
       s.travellerId,
       s.checkIn,
       s.checkOut,
       s.guests,
+      s.children,
       s.cancellationPolicy,
       JSON.stringify(s.houseRules),
       JSON.stringify(s.lines),
@@ -102,6 +105,7 @@ function toSnapshot(row: QuoteRow): QuoteSnapshot {
     checkIn: row.check_in,
     checkOut: row.check_out,
     guests: row.guests,
+    children: row.children,
     cancellationPolicy: row.cancellation_policy,
     houseRules: JSON.parse(row.house_rules_json) as HouseRules,
     lines: JSON.parse(row.lines_json) as QuoteLine[],

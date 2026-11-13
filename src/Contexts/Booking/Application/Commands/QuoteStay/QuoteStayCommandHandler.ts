@@ -54,7 +54,19 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
     // The nights the caller's own hold keeps are free for them, and for them only.
     const nightsFree = calendar ? calendar.givesEveryNight(stay.data.nightList, at, { for: by.data }) : true;
 
-    const priced = await this.stayPrices.linesOf(listing.id, listing.nightlyPrice, stay.data, at, payload.code ?? null);
+    const priced = await this.stayPrices.linesOf(
+      listing.id,
+      listing.nightlyPrice,
+      {
+        checkIn: stay.data.checkIn,
+        checkOut: stay.data.checkOut,
+        guests: stay.data.guests,
+        children: stay.data.children,
+        city: listing.city,
+      },
+      at,
+      payload.code ?? null,
+    );
     if (priced.isFailure()) return priced;
 
     const quote = Quote.create({
@@ -65,6 +77,7 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
       prices: priced.data.lines,
       nightlyPrices: priced.data.nightlyPrices,
       promotionCode: priced.data.promotionCode,
+      cityTouristTax: priced.data.cityTouristTax,
       ttlSeconds: this.ttlSeconds,
       at,
     });

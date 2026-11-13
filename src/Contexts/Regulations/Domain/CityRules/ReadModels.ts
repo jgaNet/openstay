@@ -7,3 +7,13 @@ export interface CityRegistrationRule {
   required: boolean;
   pattern: string | null;
 }
+
+/**
+ * A city's tourist tax rule as Regulations answers it (feature 91, ADR 90): `per-guest-night` charges `amount` cents per guest and night;
+ * `percent` charges `percent` of each night's price per guest, at most `capPerGuestNight` cents per guest and night. `childrenUnder` is the
+ * age below which children are exempt, or `null` when nobody is. Pricing reads it through its port `ICityTouristTaxes`, and Listings through
+ * its own port of the same name, both answered by adapters over this read model.
+ */
+export type CityTouristTaxRule =
+  | { kind: 'per-guest-night'; amount: number; childrenUnder: number | null }
+  | { kind: 'percent'; percent: number; capPerGuestNight: number; childrenUnder: number | null };

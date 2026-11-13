@@ -6,7 +6,14 @@ import { QuoteStayCommandEvent } from '@Contexts/Booking/Application/Commands/Qu
 import { GetMyQuotesQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyQuotes/GetMyQuotesQueryHandler';
 import { GetQuoteQueryHandler } from '@Contexts/Booking/Application/Queries/GetQuote/GetQuoteQueryHandler';
 
-type QuoteBody = { listingId: string; checkIn: string; checkOut: string; guests: number; code?: string };
+type QuoteBody = {
+  listingId: string;
+  checkIn: string;
+  checkOut: string;
+  guests: number;
+  children?: number;
+  code?: string;
+};
 
 export class FastifyQuoteController {
   #module: Module;
@@ -66,6 +73,7 @@ export class FastifyQuoteController {
       checkIn: quote.checkIn,
       checkOut: quote.checkOut,
       guests: quote.guests,
+      children: quote.children,
       nights: quote.nights,
       lines: quote.lines,
       nightlyPrices: quote.nightlyPrices,

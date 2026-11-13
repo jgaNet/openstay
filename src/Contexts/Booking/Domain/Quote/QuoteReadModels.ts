@@ -40,6 +40,8 @@ export interface QuoteView {
   checkIn: string;
   checkOut: string;
   guests: number;
+  /** The children among the guests, 0 when none are given (feature 91). */
+  children: number;
   nights: number;
   lines: QuoteLine[];
   /** The price of each night of the stay, in date order, before any discount: they add up to the nights line. */

@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: city-tourist-tax
 intent: An administrator sets a city's tourist tax rule; the quote applies it in place of the host's figure.
-done: false
+done: true
 hotSpots:
 - question: Replaces the host's?
   decision: Pricing asks Regulations for the city's rule through a port it owns; the host's declaration stays, unused while

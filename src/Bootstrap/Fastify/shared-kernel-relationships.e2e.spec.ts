@@ -754,3 +754,151 @@ describe('Sustainability → Backoffice', () => {
     });
   });
 });
+
+describe('Regulations → Listings: the tourist tax an administrator sets for a city is shown on the listing the request answered (CityTouristTaxes)', () => {
+  useApplication(() => ({ adminEmails: ADMIN }));
+
+  it("shows the city's rule on the listing found by the id the listing request answered, whatever the case of the city, and null before one is set", async () => {
+    const admin = await account(ADMIN, ['traveller']);
+    const host = await account('shared-kernel-tax-host-1@example.com', ['host']);
+    const id = (
+      await command(
+        'POST',
+        '/listings',
+        {
+          title: 'A flat in Setubal',
+          city: 'Setubal',
+          capacity: 2,
+          nightlyPrice: 10000,
+          cleaningFee: 0,
+          cancellationPolicy: 'flexible',
+        },
+        host.token,
+      )
+    ).result!.id as string;
+
+    const before = (await (await request('GET', `/listings/${id}`, undefined, host.token)).json()) as {
+      cityTouristTax: unknown;
+    };
+    expect(before.cityTouristTax).toBeNull();
+
+    const rule = { kind: 'per-guest-night', amount: 250 };
+    const set = await decided('PUT', '/admin/cities/SETUBAL/tourist-tax', rule, admin.token);
+    expect(await set.json()).toEqual({ kind: 'per-guest-night', amount: 250, childrenUnder: null });
+
+    const after = (await (await request('GET', `/listings/${id}`, undefined, host.token)).json()) as {
+      id: string;
+      cityTouristTax: unknown;
+    };
+    expect(after.id).toBe(id);
+    expect(after.cityTouristTax).toEqual({ kind: 'per-guest-night', amount: 250, childrenUnder: null });
+  });
+});
+
+describe('Regulations → Pricing: a quote of a city with a tourist tax rule applies the rule in place of the host’s figure (CityTouristTaxes)', () => {
+  useApplication(() => ({ adminEmails: ADMIN }));
+
+  it('prices the tax of the quote the quote request answered by the city rule, and the host’s figure before a rule is set', async () => {
+    const admin = await account(ADMIN, ['traveller']);
+    const host = await account('shared-kernel-tax-host-2@example.com', ['host']);
+    const traveller = await account('shared-kernel-tax-traveller-2@example.com', ['traveller']);
+    const id = (
+      await command(
+        'POST',
+        '/listings',
+        {
+          title: 'A flat in Aveiro',
+          city: 'Aveiro',
+          capacity: 4,
+          nightlyPrice: 9000,
+          cleaningFee: 0,
+          cancellationPolicy: 'flexible',
+        },
+        host.token,
+      )
+    ).result!.id as string;
+    await command('PUT', `/listings/${id}/tourist-tax`, { perGuestPerNight: 100 }, host.token);
+    await command('POST', `/listings/${id}/publish`, undefined, host.token);
+    const taxOf = async (quoteId: string) =>
+      (
+        (await (await request('GET', `/quotes/${quoteId}`, undefined, traveller.token)).json()) as {
+          lines: { label: string; amount: number }[];
+        }
+      ).lines.find(line => line.label === 'Tourist tax')?.amount;
+
+    // Before the city has a rule: the host's 1.00 for each of 3 guests.
+    const before = await command(
+      'POST',
+      '/quotes',
+      { listingId: id, checkIn: '2027-10-10', checkOut: '2027-10-11', guests: 3 },
+      traveller.token,
+    );
+    expect(await taxOf(before.result!.id as string)).toBe(300);
+
+    await decided(
+      'PUT',
+      '/admin/cities/aveiro/tourist-tax',
+      { kind: 'percent', percent: 5, capPerGuestNight: 250, childrenUnder: 12 },
+      admin.token,
+    );
+    // 9 000 ÷ 3 guests × 5 % = 150 per guest; the child is exempt, so 2 taxable guests pay 300.
+    const after = await command(
+      'POST',
+      '/quotes',
+      { listingId: id, checkIn: '2027-10-10', checkOut: '2027-10-11', guests: 3, children: 1 },
+      traveller.token,
+    );
+    expect(await taxOf(after.result!.id as string)).toBe(300);
+  });
+});
+
+describe('Pricing → Booking: the stay price a season sets is the one a city’s tourist tax is worked out from (StayPrices)', () => {
+  useApplication(() => ({ adminEmails: ADMIN }));
+
+  it('takes the tax of the quote from the season’s price of the night, not the listing’s nightly price', async () => {
+    const admin = await account(ADMIN, ['traveller']);
+    const host = await account('shared-kernel-tax-host-3@example.com', ['host']);
+    const traveller = await account('shared-kernel-tax-traveller-3@example.com', ['traveller']);
+    const id = (
+      await command(
+        'POST',
+        '/listings',
+        {
+          title: 'A flat in Evora',
+          city: 'Evora',
+          capacity: 2,
+          nightlyPrice: 9000,
+          cleaningFee: 0,
+          cancellationPolicy: 'flexible',
+        },
+        host.token,
+      )
+    ).result!.id as string;
+    await command('POST', `/listings/${id}/publish`, undefined, host.token);
+    await decided(
+      'PUT',
+      '/admin/cities/evora/tourist-tax',
+      { kind: 'percent', percent: 5, capPerGuestNight: 1000 },
+      admin.token,
+    );
+    await command(
+      'POST',
+      `/listings/${id}/seasonal-prices`,
+      { from: '2027-10-10', to: '2027-10-11', nightlyPrice: 12000 },
+      host.token,
+    );
+
+    // 12 000 ÷ 2 guests × 5 % = 300 per guest, times 2 guests = 600; the listing's own 9 000 would have given 450.
+    const quoted = await command(
+      'POST',
+      '/quotes',
+      { listingId: id, checkIn: '2027-10-10', checkOut: '2027-10-11', guests: 2 },
+      traveller.token,
+    );
+    const quote = (await (await request('GET', `/quotes/${quoted.result!.id}`, undefined, traveller.token)).json()) as {
+      lines: { label: string; amount: number }[];
+    };
+    expect(quote.lines.find(line => line.label === 'Tourist tax')?.amount).toBe(600);
+    expect(quote.lines.find(line => line.label === 'Nights')?.amount).toBe(12000);
+  });
+});

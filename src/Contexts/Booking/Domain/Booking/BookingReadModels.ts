@@ -36,6 +36,8 @@ export interface BookingView {
   checkIn: string;
   checkOut: string;
   guests: number;
+  /** The children among the guests, as the quote the booking was made from states them (feature 91). */
+  children: number;
   lines: QuoteLine[];
   /** The price of each night of the stay before any discount, as the quote showed them: they add up to the nights line. */
   nightlyPrices: QuoteNight[];

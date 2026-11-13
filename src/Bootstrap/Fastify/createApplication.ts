@@ -8,11 +8,14 @@ import { createEphemeralUrl } from '@Architecture/Infrastructure/Postgres/epheme
 import { trackerWiring } from '@Contexts/Tracker/module.local';
 import { CardFees } from '@Contexts/Pricing/Domain/CardFee/CardFees';
 import { RegulationsPassThroughCountries } from '@Contexts/Pricing/Infrastructure/RegulationsPassThroughCountries';
+import { CityTouristTax } from '@Contexts/Pricing/Domain/CityTouristTax/CityTouristTax';
+import { RegulationsCityTouristTaxes } from '@Contexts/Pricing/Infrastructure/RegulationsCityTouristTaxes';
 import { PaymentsFeeSchedule } from '@Contexts/Pricing/Infrastructure/PaymentsFeeSchedule';
 import { ProviderFeeSchedule } from '@Contexts/Payments/Infrastructure/ProviderFeeSchedule';
 import { feePassThroughRoutes } from '@Contexts/Regulations/Presentation/API/REST/Routes/fee-pass-through.routes';
 import { regulationsWiring } from '@Contexts/Regulations/module.local';
 import { RegulationsCityRegistrations } from '@Contexts/Listings/Infrastructure/RegulationsCityRegistrations';
+import { RegulationsCityTouristTaxes as RegulationsListingsCityTouristTaxes } from '@Contexts/Listings/Infrastructure/RegulationsCityTouristTaxes';
 import { AccountsAdministrators as RegulationsAccountsAdministrators } from '@Contexts/Regulations/Infrastructure/AccountsAdministrators';
 import { regulationsRoutes } from '@Contexts/Regulations/Presentation/API/REST/Routes/regulations.routes';
 import { accountsWiring } from '@Contexts/Accounts/module.local';
@@ -258,6 +261,8 @@ export async function createApplication({
     new ListingsAccountsAdministrators(accounts.accountQueries),
     // Publishing a listing asks Regulations whether its city requires a registration number, and its pattern (feature 79, ADR 81).
     new RegulationsCityRegistrations(regulations.queries),
+    // Showing a listing shows its city's tourist tax rule, which Regulations keeps (feature 91, ADR 90).
+    new RegulationsListingsCityTouristTaxes(regulations.queries),
     // Changing a listing's currency asks Booking whether it has a booking or a quote still valid (feature 87, ADR 86).
     new BookingCommitments(new PostgresBookingQueries(database, clock), new PostgresQuoteQueries(database)),
   );
@@ -304,6 +309,8 @@ export async function createApplication({
         new RegulationsPassThroughCountries(regulations.passThroughQueries),
         new PaymentsFeeSchedule(new ProviderFeeSchedule(paymentProvider)),
       ),
+      // A quote's tourist tax follows the city's rule, which Pricing asks Regulations for, when there is one (feature 91, ADR 90).
+      new CityTouristTax(new RegulationsCityTouristTaxes(regulations.queries)),
     ),
     quoteTtlSeconds,
     requestTtlSeconds,
