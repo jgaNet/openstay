@@ -86,3 +86,14 @@ export class InvalidYear extends Exception {
     });
   }
 }
+
+/** A secret address is at least 32 letters and digits, and does not contain the listing's id (feature 95). */
+export class InvalidCalendarLink extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'InvalidCalendarLink',
+      message: 'A calendar address is at least 32 letters and digits, and does not contain the listing',
+    });
+  }
+}

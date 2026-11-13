@@ -23,3 +23,35 @@ export interface NightsBookedInYear {
   nights: number;
   cap: number | null;
 }
+
+/** A night a calendar holds, as the calendar file reads it: who took it, and when a request's hold ends (null once confirmed). */
+export interface CalendarSourceNight {
+  night: string;
+  bookingId: string;
+  heldUntil: string | null;
+  heldFor: string | null;
+}
+
+/** A calendar as its secret address reads it: the blocked nights and the nights taken, from the store (feature 95). */
+export interface CalendarSource {
+  listingId: string;
+  blockedNights: string[];
+  bookedNights: CalendarSourceNight[];
+}
+
+/** One event of the calendar file: the first night, the day after the last, and whether it is a booking or the host's block. */
+export interface CalendarFileEvent {
+  uid: string;
+  /** YYYY-MM-DD: the first night. */
+  start: string;
+  /** YYYY-MM-DD: the day after the last night, a booking's check-out. */
+  end: string;
+  summary: 'Booked' | 'Blocked';
+}
+
+/** The calendar file of a listing: its events, and the instant every event was stamped with. */
+export interface CalendarFile {
+  /** An ISO instant. */
+  stamp: string;
+  events: CalendarFileEvent[];
+}

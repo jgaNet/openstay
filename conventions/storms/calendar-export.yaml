@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: calendar-export
 intent: Each listing has a secret calendar address other sites read, which its host side may replace.
-done: false
+done: true
 hotSpots:
 - question: Where is the calendar sync?
   decision: In Booking, which owns the nights (V11).

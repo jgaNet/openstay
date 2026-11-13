@@ -98,6 +98,46 @@ describe('Accounts → Booking', () => {
       body: { id: booked.result!.id, travellerId: traveller.id, hostId: host.id },
     });
   });
+  it('gives the calendar address of an organisation’s listing to its manager, the member the owner made, and not to its viewer', async () => {
+    const owner = await account('rel-accounts-booking-calendar-owner@example.com', ['host']);
+    const manager = await account('rel-accounts-booking-calendar-manager@example.com', ['traveller']);
+    const viewer = await account('rel-accounts-booking-calendar-viewer@example.com', ['traveller']);
+    const organisationId = (await command('POST', '/organisations', { name: 'Rio Alto' }, owner.token)).result!.id;
+    const listingId = (
+      await command(
+        'POST',
+        '/listings',
+        {
+          title: 'A place',
+          city: 'Coimbra',
+          capacity: 2,
+          nightlyPrice: 10000,
+          cleaningFee: 0,
+          cancellationPolicy: 'flexible',
+        },
+        owner.token,
+      )
+    ).result!.id;
+    await command('POST', `/listings/${listingId}/move-to-organisation`, { organisationId }, owner.token);
+    await command(
+      'POST',
+      `/organisations/${organisationId}/members`,
+      { email: 'rel-accounts-booking-calendar-manager@example.com', role: 'manager' },
+      owner.token,
+    );
+    await command(
+      'POST',
+      `/organisations/${organisationId}/members`,
+      { email: 'rel-accounts-booking-calendar-viewer@example.com', role: 'viewer' },
+      owner.token,
+    );
+
+    expect(await read(`/listings/${listingId}/calendar-link`, manager.token)).toMatchObject({
+      status: 200,
+      body: { url: expect.stringMatching(/^\/v1\/calendars\/[A-Za-z0-9]{32,}\.ics$/) },
+    });
+    expect((await read(`/listings/${listingId}/calendar-link`, viewer.token)).status).toBe(404);
+  });
 });
 
 describe('Listings → Booking', () => {
@@ -139,5 +179,33 @@ describe('Listings → Booking', () => {
       status: 200,
       body: { year: 2027, nights: 2, cap: null },
     });
+  });
+
+  it('reads and replaces the calendar address of the listing the listing request answered, under that id', async () => {
+    const host = await account('rel-listings-booking-calendar-host@example.com', ['host']);
+    const listingId = (
+      await command(
+        'POST',
+        '/listings',
+        {
+          title: 'Another place',
+          city: 'Braga',
+          capacity: 2,
+          nightlyPrice: 10000,
+          cleaningFee: 0,
+          cancellationPolicy: 'flexible',
+        },
+        host.token,
+      )
+    ).result!.id;
+
+    const before = (await read(`/listings/${listingId}/calendar-link`, host.token)).body.url as string;
+    expect(before).toMatch(/^\/v1\/calendars\//);
+    const rotated = await request('POST', `/listings/${listingId}/calendar-link/rotate`, undefined, host.token);
+    expect(rotated.status).toBe(200);
+    const after = ((await rotated.json()) as { url: string }).url;
+    expect(after).not.toBe(before);
+    expect((await fetch(`${app.address}${after}`)).status).toBe(200);
+    expect((await fetch(`${app.address}${before}`)).status).toBe(404);
   });
 });

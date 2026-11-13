@@ -1,6 +1,14 @@
 import { Module } from '@Architecture/Application';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
+import { RotateCalendarLinkCommandEvent } from '@Contexts/Booking/Application/Commands/RotateCalendarLink/RotateCalendarLinkCommandEvent';
+import { RotateCalendarLinkCommandHandler } from '@Contexts/Booking/Application/Commands/RotateCalendarLink/RotateCalendarLinkCommandHandler';
+import { GetCalendarLinkQueryHandler } from '@Contexts/Booking/Application/Queries/GetCalendarLink/GetCalendarLinkQueryHandler';
+import { ExportCalendarQueryHandler } from '@Contexts/Booking/Application/Queries/ExportCalendar/ExportCalendarQueryHandler';
+import { ICalendarLinkSecrets } from '@Contexts/Booking/Application/Ports/ICalendarLinkSecrets';
+import { PostgresCalendarExports } from '@Contexts/Booking/Infrastructure/PostgresCalendarExports';
+import { RandomCalendarLinkSecrets } from '@Contexts/Booking/Infrastructure/RandomCalendarLinkSecrets';
+
 import { AcceptBookingRequestCommandEvent } from '@Contexts/Booking/Application/Commands/AcceptBookingRequest/AcceptBookingRequestCommandEvent';
 import { AcceptBookingRequestCommandHandler } from '@Contexts/Booking/Application/Commands/AcceptBookingRequest/AcceptBookingRequestCommandHandler';
 import { BookStayCommandEvent } from '@Contexts/Booking/Application/Commands/BookStay/BookStayCommandEvent';
@@ -158,6 +166,8 @@ export function bookingWiring(
   const bookingQueries = new PostgresBookingQueries(database, clock);
   const quoteQueries = new PostgresQuoteQueries(database);
   const suspended: ISuspendedHosts = new PostgresSuspendedHosts(database);
+  const calendarExports = new PostgresCalendarExports(database);
+  const linkSecrets: ICalendarLinkSecrets = new RandomCalendarLinkSecrets();
 
   return new Module({
     name: 'Booking',
@@ -251,6 +261,10 @@ export function bookingWiring(
         ],
       },
       {
+        event: RotateCalendarLinkCommandEvent,
+        handlers: [new RotateCalendarLinkCommandHandler(listingTerms, calendars, collaborators, linkSecrets)],
+      },
+      {
         event: ReleaseHoldCommandEvent,
         handlers: [new ReleaseHoldCommandHandler(holds, calendars, clock)],
       },
@@ -340,6 +354,8 @@ export function bookingWiring(
       new GetHostBookingsQueryHandler(bookingQueries, hosts),
       new GetHostOccupancyQueryHandler(listingTerms, calendars, hosts),
       new GetNightsBookedQueryHandler(listingTerms, calendars, collaborators, nightCaps),
+      new GetCalendarLinkQueryHandler(listingTerms, calendars, collaborators, linkSecrets),
+      new ExportCalendarQueryHandler(calendarExports, clock),
     ],
   });
 }

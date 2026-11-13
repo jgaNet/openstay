@@ -32,7 +32,16 @@ const HELD_UNTIL_COLUMN = `ALTER TABLE booked_nights ADD COLUMN IF NOT EXISTS he
 /** The traveller's holds came after: a night taken before them is no traveller's hold, which is NULL. */
 const HELD_FOR_COLUMN = `ALTER TABLE booked_nights ADD COLUMN IF NOT EXISTS held_for TEXT;`;
 
-type Row = { id: string; listing_id: string; host_id: string; version: number };
+/**
+ * The secret address of a calendar came last (feature 95): a calendar made before it has none, which is NULL. Unique, so that
+ * one address reads one calendar; NULLs do not clash.
+ */
+const CALENDAR_LINK_COLUMN = [
+  `ALTER TABLE listing_calendars ADD COLUMN IF NOT EXISTS calendar_link TEXT;`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS listing_calendars_calendar_link ON listing_calendars (calendar_link);`,
+].join('\n');
+
+type Row = { id: string; listing_id: string; host_id: string; version: number; calendar_link: string | null };
 
 /**
  * The calendars in the database: one row per listing, a row per blocked night, and a row per night taken. The version is
@@ -41,7 +50,10 @@ type Row = { id: string; listing_id: string; host_id: string; version: number };
  */
 export class PostgresListingCalendars implements IListingCalendarRepository {
   constructor(private readonly database: PostgresDatabase) {
-    database.declare('booking', [CALENDARS_SCHEMA, HELD_UNTIL_COLUMN, HELD_FOR_COLUMN].join('\n'));
+    database.declare(
+      'booking',
+      [CALENDARS_SCHEMA, HELD_UNTIL_COLUMN, HELD_FOR_COLUMN, CALENDAR_LINK_COLUMN].join('\n'),
+    );
   }
 
   async findByListing(listingId: string): Promise<ListingCalendar | null> {
@@ -72,6 +84,7 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
         heldUntil: each.held_until,
         heldFor: each.held_for,
       })),
+      calendarLink: row.calendar_link,
       version: row.version,
     });
   }
@@ -88,10 +101,11 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
     if (calendar.version === 0) {
       try {
         await this.database.run(
-          'INSERT INTO listing_calendars (id, listing_id, host_id, version) VALUES (?, ?, ?, 1)',
+          'INSERT INTO listing_calendars (id, listing_id, host_id, calendar_link, version) VALUES (?, ?, ?, ?, 1)',
           s.id,
           s.listingId,
           s.hostId,
+          s.calendarLink,
         );
       } catch (error) {
         // Two first blocks of one listing race on its one row; the second is a conflict, re-decided on the first's calendar.
@@ -101,8 +115,9 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
       }
     } else {
       const changes = await this.database.run(
-        'UPDATE listing_calendars SET version = ? WHERE listing_id = ? AND version = ?',
+        'UPDATE listing_calendars SET version = ?, calendar_link = ? WHERE listing_id = ? AND version = ?',
         calendar.version + 1,
+        s.calendarLink,
         s.listingId,
         calendar.version,
       );

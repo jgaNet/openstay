@@ -25,3 +25,9 @@ export class NightsReleasedEvent extends DomainEvent<{
   from: string;
   to: string;
 }> {}
+
+/**
+ * The host rotated the secret address of a listing's calendar: the one it had no longer reads it. Records the listing only,
+ * never the address (feature 95).
+ */
+export class CalendarLinkRotatedEvent extends DomainEvent<{ listingId: string }> {}

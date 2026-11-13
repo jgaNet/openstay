@@ -3,13 +3,20 @@ import { ListingCaller } from '@SharedKernel/Domain';
 
 import { NightAvailability } from './CalendarReadModels';
 import {
+  InvalidCalendarLink,
   NightCapReached,
   NightsAlreadyBooked,
   NightsNotAvailable,
   NightsNotHeld,
   NotTheListingHost,
 } from './CalendarExceptions';
-import { NightsBlockedEvent, NightsReleasedEvent, NightsTakenEvent, NightsUnblockedEvent } from './CalendarEvents';
+import {
+  CalendarLinkRotatedEvent,
+  NightsBlockedEvent,
+  NightsReleasedEvent,
+  NightsTakenEvent,
+  NightsUnblockedEvent,
+} from './CalendarEvents';
 import { NightRange } from './NightRange';
 
 /** A night a booking took: the booking, and when its hold ends (null once it is confirmed, so it is kept for good). */
@@ -30,8 +37,18 @@ export interface ListingCalendarSnapshot {
   blockedNights: string[];
   /** The nights taken by a booking, each with the booking that took it. */
   bookedNights: BookedNightSnapshot[];
+  /** The secret address the calendar is read at (feature 95); null until one is made. */
+  calendarLink?: string | null;
   /** As stored: a version is never trusted to be the next one. */
   version: number;
+}
+
+/**
+ * A calendar's secret address is a run of at least 32 letters and digits that does not contain the listing's id, so that
+ * it tells nobody which listing it is (feature 95).
+ */
+export function isValidCalendarLink(secret: string, listingId: string): boolean {
+  return /^[A-Za-z0-9]{32,}$/.test(secret) && !secret.includes(listingId);
 }
 
 /** The calendar year a night falls in: a night is YYYY-MM-DD. */
@@ -65,6 +82,7 @@ export class ListingCalendar extends AggregateRoot {
   readonly #hostId: Id;
   readonly #blocked: Set<string>;
   readonly #booked: Map<string, Taken>;
+  #calendarLink: string | null;
 
   private constructor(
     id: Id,
@@ -72,6 +90,7 @@ export class ListingCalendar extends AggregateRoot {
     hostId: Id,
     blocked: Set<string>,
     booked: Map<string, Taken>,
+    calendarLink: string | null,
     version: number,
   ) {
     super(id, version);
@@ -79,11 +98,12 @@ export class ListingCalendar extends AggregateRoot {
     this.#hostId = hostId;
     this.#blocked = blocked;
     this.#booked = booked;
+    this.#calendarLink = calendarLink;
   }
 
   /** A calendar of a listing with no night blocked yet. It records nothing: no night has changed. */
   static create({ listingId, hostId }: { listingId: string; hostId: Id }): ListingCalendar {
-    return new ListingCalendar(Id.generate(), listingId, hostId, new Set(), new Map(), 0);
+    return new ListingCalendar(Id.generate(), listingId, hostId, new Set(), new Map(), null, 0);
   }
 
   /** Rebuilds a calendar from storage. It records nothing. */
@@ -103,12 +123,45 @@ export class ListingCalendar extends AggregateRoot {
           },
         ]),
       ),
+      snapshot.calendarLink ?? null,
       snapshot.version,
     );
   }
 
   get listingId(): string {
     return this.#listingId;
+  }
+
+  /** The secret address the calendar is read at, or null while none was made. */
+  get calendarLink(): string | null {
+    return this.#calendarLink;
+  }
+
+  /**
+   * The secret address of the calendar, made the first time it is asked for: the `secret` given is kept when none is made
+   * yet, and the one already made is answered after that, so it does not change until it is rotated. Only the host or a
+   * manager of the listing has one; records nothing (feature 95).
+   */
+  ensureLink(by: ListingCaller, secret: string): IResult<string> {
+    if (!this.actsForHost(by)) return Result.fail(new NotTheListingHost());
+    if (this.#calendarLink !== null) return Result.ok(this.#calendarLink);
+    if (!isValidCalendarLink(secret, this.#listingId)) return Result.fail(new InvalidCalendarLink());
+
+    this.#calendarLink = secret;
+    return Result.ok(secret);
+  }
+
+  /**
+   * Replaces the secret address with `secret` at once: the one it had stops being the calendar's. Only the host or a
+   * manager of the listing rotates it; records that it was rotated, never the secret itself (feature 95).
+   */
+  rotateLink(by: ListingCaller, secret: string): IResult<string> {
+    if (!this.actsForHost(by)) return Result.fail(new NotTheListingHost());
+    if (!isValidCalendarLink(secret, this.#listingId)) return Result.fail(new InvalidCalendarLink());
+
+    this.#calendarLink = secret;
+    this.record(CalendarLinkRotatedEvent.set({ listingId: this.#listingId }));
+    return Result.ok(secret);
   }
 
   /** The host of the listing, or a manager of its organisation, acts on its calendar; a viewer and anyone else do not. */
@@ -273,6 +326,7 @@ export class ListingCalendar extends AggregateRoot {
           heldUntil: taken.heldUntil ? taken.heldUntil.toISOString() : null,
           ...(taken.heldFor !== null ? { heldFor: taken.heldFor } : {}),
         })),
+      calendarLink: this.#calendarLink,
       version: this.version,
     };
   }

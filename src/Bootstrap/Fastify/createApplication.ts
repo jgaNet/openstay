@@ -124,6 +124,7 @@ import { searchRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/sea
 import { bookingRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/bookings.routes';
 import { hostRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/hosts.routes';
 import { calendarRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/calendar.routes';
+import { calendarLinkRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/calendar-link.routes';
 import { holdRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/holds.routes';
 import { quoteRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/quotes.routes';
 import { AccountsHosts as BookingAccountsHosts } from '@Contexts/Booking/Infrastructure/AccountsHosts';
@@ -464,6 +465,7 @@ export async function createApplication({
     .registerRoutes('/', noticePreferenceRoutes, { notificationsModule: notifications.module })
     .registerRoutes('/', searchRoutes, { bookingModule: booking })
     .registerRoutes('/', calendarRoutes, { bookingModule: booking })
+    .registerRoutes('/', calendarLinkRoutes, { bookingModule: booking })
     .registerRoutes('/', quoteRoutes, { bookingModule: booking })
     .registerRoutes('/', holdRoutes, { bookingModule: booking })
     .registerRoutes('/', bookingRoutes, { bookingModule: booking })
