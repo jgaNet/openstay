@@ -98,6 +98,7 @@ describe('POST /v1/accounts/login and GET /v1/accounts/me', () => {
       emailVerified: false,
       twoFactor: false,
       language: 'en',
+      termsAccepted: null,
     });
   });
 

@@ -8,6 +8,8 @@ import { callerOf } from '@Contexts/Listings/Application/ListingCallers';
 import { ICityRegistrations } from '@Contexts/Listings/Application/Ports/ICityRegistrations';
 import { CityRegistrationRule } from '@Contexts/Listings/Domain/Listing/CityRegistrationRule';
 import { Clock } from '@SharedKernel/Application/Clock';
+import { ITermsAcceptances } from '@Contexts/Listings/Application/Ports/ITermsAcceptances';
+import { acceptedTerms } from '@Contexts/Listings/Domain/Listing/AcceptedTerms';
 
 import { PublishListingCommandEvent } from './PublishListingCommandEvent';
 
@@ -18,6 +20,7 @@ export class PublishListingCommandHandler extends CommandHandler<PublishListingC
     private readonly collaborators: ICollaborators,
     private readonly cityRegistrations: ICityRegistrations,
     private readonly clock: Clock,
+    private readonly termsAcceptances: ITermsAcceptances,
   ) {
     super();
   }
@@ -28,6 +31,10 @@ export class PublishListingCommandHandler extends CommandHandler<PublishListingC
 
     const listing = await this.listings.findById(payload.listingId);
     if (!listing) return Result.fail(new NotFoundException('Listings', 'Listing not found'));
+
+    // The caller accepted the terms in force before publishing (request 98).
+    const terms = acceptedTerms(await this.termsAcceptances.of(by.data.value));
+    if (terms.isFailure()) return terms;
 
     const rule = CityRegistrationRule.create(
       await this.cityRegistrations.registrationOf(listing.description.value.city),

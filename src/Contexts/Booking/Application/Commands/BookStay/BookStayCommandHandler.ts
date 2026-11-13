@@ -16,6 +16,8 @@ import { IStayPrices } from '@Contexts/Booking/Application/Ports/IStayPrices';
 import { ISuspendedHosts } from '@Contexts/Booking/Application/Ports/ISuspendedHosts';
 import { ICityNightCaps } from '@Contexts/Booking/Application/Ports/ICityNightCaps';
 import { HostSuspended } from '@Contexts/Booking/Domain/Booking/BookingExceptions';
+import { ITermsAcceptances } from '@Contexts/Booking/Application/Ports/ITermsAcceptances';
+import { termsOfBooking } from '@Contexts/Booking/Domain/Booking/BookingTerms';
 
 import { BookStayCommandEvent } from './BookStayCommandEvent';
 
@@ -45,6 +47,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     private readonly suspended: ISuspendedHosts,
     private readonly nightCaps: ICityNightCaps,
     private readonly clock: Clock,
+    private readonly termsAcceptances: ITermsAcceptances,
   ) {
     super();
   }
@@ -108,6 +111,10 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
     if (await this.suspended.isSuspended(listing.hostId)) return Result.fail(new HostSuspended());
 
+    // The traveller accepted the terms in force, and the booking keeps the version it was made under (request 98).
+    const terms = termsOfBooking(await this.termsAcceptances.of(by.data.value));
+    if (terms.isFailure()) return terms;
+
     const at = this.clock();
     const booking = Booking.book({
       quote,
@@ -117,6 +124,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
       at,
       requestTtlSeconds: this.requestTtlSeconds,
       paymentTtlSeconds: this.paymentTtlSeconds,
+      termsVersion: terms.data,
     });
     if (booking.isFailure()) return booking;
 

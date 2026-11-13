@@ -6,6 +6,7 @@ import {
   AccountCredentials,
   AccountView,
   AdministeredAccountView,
+  TermsAcceptanceView,
   TraderInformationView,
 } from '@Contexts/Accounts/Domain/Account/AccountReadModels';
 import { Administrators } from '@Contexts/Accounts/Domain/Account/Administrators';
@@ -101,6 +102,20 @@ export class PostgresAccountQueries implements IAccountQueries {
   async findLanguage(id: string): Promise<string | null> {
     const row = await this.database.get<{ language: string }>('SELECT language FROM accounts WHERE id = ?', id);
     return row ? row.language : null;
+  }
+
+  async findTermsAcceptance(id: string): Promise<TermsAcceptanceView> {
+    const account = await this.database.get<{ terms_accepted: string | null }>(
+      'SELECT terms_accepted FROM accounts WHERE id = ?',
+      id,
+    );
+    const current = await this.database.get<{ version_name: string }>(
+      'SELECT version_name FROM terms_versions ORDER BY seq DESC LIMIT 1',
+    );
+    return {
+      current: current ? current.version_name : null,
+      accepted: account ? account.terms_accepted : null,
+    };
   }
 
   async findCredentials(email: Email): Promise<AccountCredentials | null> {

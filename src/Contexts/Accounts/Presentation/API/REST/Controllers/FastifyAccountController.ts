@@ -18,6 +18,10 @@ import { VerifyEmailCommandEvent } from '@Contexts/Accounts/Application/Commands
 import { ChangeEmailCommandEvent } from '@Contexts/Accounts/Application/Commands/ChangeEmail/ChangeEmailCommandEvent';
 import { SetLanguageCommandEvent } from '@Contexts/Accounts/Application/Commands/SetLanguage/SetLanguageCommandEvent';
 import { ReinstateAccountCommandEvent } from '@Contexts/Accounts/Application/Commands/ReinstateAccount/ReinstateAccountCommandEvent';
+import { PublishTermsCommandEvent } from '@Contexts/Accounts/Application/Commands/PublishTerms/PublishTermsCommandEvent';
+import { AcceptTermsCommandEvent } from '@Contexts/Accounts/Application/Commands/AcceptTerms/AcceptTermsCommandEvent';
+import { GetCurrentTermsQueryHandler } from '@Contexts/Accounts/Application/Queries/GetCurrentTerms/GetCurrentTermsQueryHandler';
+import { GetTermsQueryHandler } from '@Contexts/Accounts/Application/Queries/GetTerms/GetTermsQueryHandler';
 import { GetAccountQueryHandler } from '@Contexts/Accounts/Application/Queries/GetAccount/GetAccountQueryHandler';
 import { ExportMyDataQueryHandler } from '@Contexts/Accounts/Application/Queries/ExportMyData/ExportMyDataQueryHandler';
 import { GetMyAccountQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyAccount/GetMyAccountQueryHandler';
@@ -139,6 +143,32 @@ export class FastifyAccountController {
     const refused = await this.#refusedAtOnce(req, req.params.id);
     if (refused) return reply.code(refused.status).send({ message: refused.message });
     return reply.acceptCommand(ReinstateAccountCommandEvent.set({ accountId: req.params.id, note: req.body.note }));
+  }
+
+  /** Accepted at once: an administrator publishes a version of the terms; anyone else is refused at once, as a 403 (request 98). */
+  async publishTerms(req: FastifyRequest<{ Body: { version: string; text: string } }>, reply: FastifyReply) {
+    const refused = await this.#refusedAtOnce(req, req.auth.subjectId ?? '');
+    if (refused) return reply.code(refused.status).send({ message: refused.message });
+    return reply.acceptCommand(PublishTermsCommandEvent.set({ version: req.body.version, text: req.body.text }));
+  }
+
+  /** Accepted at once: the signed-in account accepts a version of the terms; only the current one is accepted (request 98). */
+  async acceptTerms(req: FastifyRequest<{ Body: { version: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(AcceptTermsCommandEvent.set({ version: req.body.version }));
+  }
+
+  /** Anyone reads the current version of the terms; 404 while none is published (request 98). */
+  async getCurrentTerms(req: FastifyRequest, reply: FastifyReply) {
+    const result = await this.#module.getQuery(GetCurrentTermsQueryHandler).handle(undefined, req.executionContext);
+    return result.isSuccess() ? result.data : reply.code(404).send({ message: result.error.message });
+  }
+
+  /** Anyone reads a version of the terms by its name; 404 when there is none (request 98). */
+  async getTerms(req: FastifyRequest<{ Params: { version: string } }>, reply: FastifyReply) {
+    const result = await this.#module
+      .getQuery(GetTermsQueryHandler)
+      .handle({ version: req.params.version }, req.executionContext);
+    return result.isSuccess() ? result.data : reply.code(404).send({ message: result.error.message });
   }
 
   async getAccount(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {

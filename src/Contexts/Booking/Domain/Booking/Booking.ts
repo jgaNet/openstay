@@ -93,6 +93,8 @@ export interface BookingSnapshot {
   cancellationPolicy: string;
   /** The house rules the quote showed, kept as they were accepted. */
   houseRules: HouseRules;
+  /** The version of the terms the traveller had accepted when booking, or null while none was published (request 98). Never changed. */
+  termsVersion: string | null;
   lines: QuoteLine[];
   /** The price of each night of the stay before any discount, as the quote showed them: they add up to the nights line. */
   nightlyPrices: QuoteNight[];
@@ -170,6 +172,7 @@ export class Booking extends AggregateRoot {
     at = new Date(),
     requestTtlSeconds,
     paymentTtlSeconds,
+    termsVersion = null,
   }: {
     quote: Quote;
     listing: BookedListing;
@@ -178,6 +181,7 @@ export class Booking extends AggregateRoot {
     at?: Date;
     requestTtlSeconds: number;
     paymentTtlSeconds: number;
+    termsVersion?: string | null;
   }): IResult<Booking> {
     if (!quote.travellerId.equals(traveller)) return Result.fail(new QuoteNotTheTravellers());
     if (quote.validUntil.getTime() <= at.getTime())
@@ -203,6 +207,7 @@ export class Booking extends AggregateRoot {
         children: quote.stay.children,
         cancellationPolicy: quote.cancellationPolicy,
         houseRules: quote.houseRules,
+        termsVersion,
         lines: quote.lines,
         nightlyPrices: quote.nightlyPrices,
         idempotencyKey: idempotencyKey ? idempotencyKey.value : null,

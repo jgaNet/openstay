@@ -34,10 +34,11 @@ export const ACCOUNTS_SCHEMA = `
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS trader_registration_number TEXT;
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS trader_address TEXT;
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS language TEXT NOT NULL DEFAULT 'en';
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS terms_accepted TEXT;
 `;
 
 const COLUMNS =
-  'id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, language, version';
+  'id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, language, terms_accepted, version';
 
 type Row = {
   id: string;
@@ -59,6 +60,7 @@ type Row = {
   trader_registration_number: string | null;
   trader_address: string | null;
   language: string;
+  terms_accepted: string | null;
   version: number;
 };
 
@@ -86,7 +88,7 @@ export class PostgresAccounts implements IAccounts {
 
     if (account.version === 0) {
       await this.database.run(
-        `INSERT INTO accounts (id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, language, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO accounts (id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, language, terms_accepted, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         snapshot.id,
         snapshot.email,
         snapshot.passwordHash,
@@ -98,13 +100,14 @@ export class PostgresAccounts implements IAccounts {
         ...twoFactorColumns(snapshot),
         ...traderColumns(snapshot),
         snapshot.language,
+        snapshot.termsAccepted,
         1,
       );
       return Result.ok();
     }
 
     const changes = await this.database.run(
-      'UPDATE accounts SET email = ?, password_hash = ?, roles = ?, suspended = ?, session_epoch = ?, email_verified = ?, email_code_id = ?, email_code = ?, email_code_expires_at = ?, email_code_wrong = ?, two_factor_pending_secret = ?, two_factor_secret = ?, two_factor_last_step = ?, two_factor_recovery = ?, trader_legal_name = ?, trader_registration_number = ?, trader_address = ?, language = ?, version = ? WHERE id = ? AND version = ?',
+      'UPDATE accounts SET email = ?, password_hash = ?, roles = ?, suspended = ?, session_epoch = ?, email_verified = ?, email_code_id = ?, email_code = ?, email_code_expires_at = ?, email_code_wrong = ?, two_factor_pending_secret = ?, two_factor_secret = ?, two_factor_last_step = ?, two_factor_recovery = ?, trader_legal_name = ?, trader_registration_number = ?, trader_address = ?, language = ?, terms_accepted = ?, version = ? WHERE id = ? AND version = ?',
       snapshot.email,
       snapshot.passwordHash,
       JSON.stringify(snapshot.roles),
@@ -115,6 +118,7 @@ export class PostgresAccounts implements IAccounts {
       ...twoFactorColumns(snapshot),
       ...traderColumns(snapshot),
       snapshot.language,
+      snapshot.termsAccepted,
       account.version + 1,
       snapshot.id,
       account.version,
@@ -191,6 +195,7 @@ function toSnapshot(row: Row): AccountSnapshot {
             address: row.trader_address as string,
           },
     language: row.language,
+    termsAccepted: row.terms_accepted,
     version: row.version,
   };
 }

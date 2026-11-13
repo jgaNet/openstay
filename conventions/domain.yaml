@@ -399,6 +399,8 @@ relationships:
       into, as its owner, a manager or a viewer, and which organisations an account is a member of (ADR 3, ADR 26, ADR 27). Administrators
       is the port through which an administrator reinstates a listing suspended by moderation: who is an administrator is Accounts' fact,
       answered from Accounts' read model (ADR 67).
+      Publishing also needs the caller to have accepted the terms in force, a fact of Accounts asked through a port of its own (TermsAcceptances,
+      ADR 96).
   - upstream: Listings
     downstream: Accounts
     patterns: [customer-supplier, anti-corruption-layer]
@@ -417,7 +419,8 @@ relationships:
       Booking asks for it through a port it owns (Travellers, Hosts, Collaborators), answered from Accounts' read model (ADR 6, ADR 24,
       ADR 27): what a member may do on a listing, and so on its calendar and bookings, is read when the command or the query runs. Showing each
       party the other one's email once a stay is confirmed is Accounts' fact too, and comes with the booking through a
-      port of its own (ContactDetails).
+      port of its own (ContactDetails). Whether the traveller accepted the terms in force is Accounts' fact too, asked through a port of its
+      own (TermsAcceptances) when a booking is made, and the booking keeps the version it was made under (ADR 96).
   - upstream: Listings
     downstream: Booking
     patterns: [customer-supplier, anti-corruption-layer]

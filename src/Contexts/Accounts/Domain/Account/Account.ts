@@ -6,6 +6,7 @@ import { AccountIsClosed, StayToCome } from './AccountClosureExceptions';
 import { AccountRegisteredEvent } from './AccountRegistered';
 import { AccountRole, AccountRoles } from './AccountRoles';
 import { AccountLanguage, LanguageSetEvent } from './AccountLanguage';
+import { TermsAcceptedEvent } from './AccountTerms';
 import {
   AccountIsSuspended,
   AccountNotSuspended,
@@ -84,6 +85,8 @@ export interface AccountSnapshot {
   trader: TraderInformationValue | null;
   /** The language the account reads in, as kept: `en` until it is set (feature 86). Validated by `fromSnapshot`. */
   language: string;
+  /** The version of the terms the account accepted last, or null (request 98). */
+  termsAccepted: string | null;
   version: number;
 }
 
@@ -116,6 +119,7 @@ export class Account extends AggregateRoot {
   #twoFactor: TwoFactorSnapshot | null;
   #trader: TraderInformation | null;
   #language: AccountLanguage;
+  #termsAccepted: string | null;
 
   private constructor(
     id: Id,
@@ -130,6 +134,7 @@ export class Account extends AggregateRoot {
     twoFactor: TwoFactorSnapshot | null,
     trader: TraderInformation | null,
     language: AccountLanguage,
+    termsAccepted: string | null,
     version: number,
   ) {
     super(id, version);
@@ -144,6 +149,7 @@ export class Account extends AggregateRoot {
     this.#twoFactor = twoFactor;
     this.#trader = trader;
     this.#language = language;
+    this.#termsAccepted = termsAccepted;
   }
 
   /**
@@ -174,6 +180,7 @@ export class Account extends AggregateRoot {
       null,
       null,
       language,
+      null,
       0,
     );
     account.record(
@@ -239,6 +246,7 @@ export class Account extends AggregateRoot {
       snapshot.twoFactor,
       trader,
       language.data,
+      snapshot.termsAccepted,
       snapshot.version,
     );
   }
@@ -259,6 +267,24 @@ export class Account extends AggregateRoot {
   /** The language the account reads its notices in: `en` until it sets one (feature 86). */
   get language(): AccountLanguage {
     return this.#language;
+  }
+
+  /**
+   * The account accepts a version of the terms (request 98). The handler has checked that it is the current one. Accepting the version
+   * it already accepted changes nothing and records nothing. Refused when the account is closed.
+   */
+  acceptTerms({ version }: { version: string }): IResult<undefined> {
+    if (this.#email === null) return Result.fail(new AccountIsClosed());
+    if (this.#termsAccepted === version) return Result.ok();
+
+    this.#termsAccepted = version;
+    this.record(TermsAcceptedEvent.set({ accountId: this._id.value, version }));
+    return Result.ok();
+  }
+
+  /** The version of the terms the account accepted last, or null (request 98). */
+  get termsAccepted(): string | null {
+    return this.#termsAccepted;
   }
 
   /**
@@ -593,6 +619,7 @@ export class Account extends AggregateRoot {
         this.#twoFactor === null ? null : { ...this.#twoFactor, recoveryCodes: [...this.#twoFactor.recoveryCodes] },
       trader: this.#trader === null ? null : { ...this.#trader.value },
       language: this.#language.value,
+      termsAccepted: this.#termsAccepted,
       version: this.version,
     };
   }

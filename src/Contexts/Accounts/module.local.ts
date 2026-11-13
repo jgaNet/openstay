@@ -71,6 +71,15 @@ import { DeclareTraderInformationCommandHandler } from '@Contexts/Accounts/Appli
 import { ClearTraderInformationCommandEvent } from '@Contexts/Accounts/Application/Commands/ClearTraderInformation/ClearTraderInformationCommandEvent';
 import { ClearTraderInformationCommandHandler } from '@Contexts/Accounts/Application/Commands/ClearTraderInformation/ClearTraderInformationCommandHandler';
 import { GetTraderInformationQueryHandler } from '@Contexts/Accounts/Application/Queries/GetTraderInformation/GetTraderInformationQueryHandler';
+import { PublishTermsCommandEvent } from '@Contexts/Accounts/Application/Commands/PublishTerms/PublishTermsCommandEvent';
+import { PublishTermsCommandHandler } from '@Contexts/Accounts/Application/Commands/PublishTerms/PublishTermsCommandHandler';
+import { AcceptTermsCommandEvent } from '@Contexts/Accounts/Application/Commands/AcceptTerms/AcceptTermsCommandEvent';
+import { AcceptTermsCommandHandler } from '@Contexts/Accounts/Application/Commands/AcceptTerms/AcceptTermsCommandHandler';
+import { TermsPublishedHandler } from '@Contexts/Accounts/Application/Events/TermsPublishedHandler';
+import { TermsPublishedEvent } from '@Contexts/Accounts/Domain/Terms/TermsVersion';
+import { GetCurrentTermsQueryHandler } from '@Contexts/Accounts/Application/Queries/GetCurrentTerms/GetCurrentTermsQueryHandler';
+import { GetTermsQueryHandler } from '@Contexts/Accounts/Application/Queries/GetTerms/GetTermsQueryHandler';
+import { PostgresTerms, PostgresTermsQueries } from '@Contexts/Accounts/Infrastructure/PostgresTerms';
 
 /**
  * The Accounts context, wired to the database the application keeps its state in. The signing key
@@ -106,6 +115,8 @@ export function accountsWiring(
   const organisations = new PostgresOrganisations(database);
   const organisationQueries = new PostgresOrganisationQueries(database);
   const hasher = new ScryptPasswordHasher();
+  const terms = new PostgresTerms(database);
+  const termsQueries = new PostgresTermsQueries(database);
   const tokens = new HmacTokens(() => database.setting('accounts.token-key', () => randomBytes(32).toString('hex')));
 
   const module = new Module({
@@ -158,9 +169,15 @@ export function accountsWiring(
         handlers: [new DeclareTraderInformationCommandHandler(accounts)],
       },
       { event: ClearTraderInformationCommandEvent, handlers: [new ClearTraderInformationCommandHandler(accounts)] },
+      {
+        event: PublishTermsCommandEvent,
+        handlers: [new PublishTermsCommandHandler(terms, accountQueries, clock)],
+      },
+      { event: AcceptTermsCommandEvent, handlers: [new AcceptTermsCommandHandler(accounts, terms)] },
     ],
     domainEvents: [
       { event: AccountClosedEvent, handlers: [new AccountClosedHandler()] },
+      { event: TermsPublishedEvent, handlers: [new TermsPublishedHandler()] },
       { event: EmailVerificationRequestedEvent, handlers: [new EmailVerificationRequestedHandler()] },
       {
         event: AccountSuspendedEvent,
@@ -178,6 +195,8 @@ export function accountsWiring(
       new GetOrganisationQueryHandler(organisationQueries, organisationListings),
       new GetMyOrganisationsQueryHandler(organisationQueries, organisationListings),
       new GetTraderInformationQueryHandler(accountQueries),
+      new GetCurrentTermsQueryHandler(termsQueries),
+      new GetTermsQueryHandler(termsQueries),
     ],
   });
 

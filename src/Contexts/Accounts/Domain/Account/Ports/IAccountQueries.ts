@@ -4,6 +4,7 @@ import {
   AccountCredentials,
   AccountView,
   AdministeredAccountView,
+  TermsAcceptanceView,
   TraderInformationView,
 } from '@Contexts/Accounts/Domain/Account/AccountReadModels';
 
@@ -24,6 +25,11 @@ export interface IAccountQueries {
    * language: it is read here, though its view is not.
    */
   findLanguage(id: string): Promise<string | null>;
+  /**
+   * The current version of the terms and the one the account accepted, each or null (request 98). `accepted` is null when there is no
+   * such account. Booking and Listings read it through their own ports, and decide what it refuses.
+   */
+  findTermsAcceptance(id: string): Promise<TermsAcceptanceView>;
   /**
    * The trader information the account declared, or null while it is private or there is no such account (request 78). Whether
    * the account is a host is the caller's to read from its view: this answers the stored information only.

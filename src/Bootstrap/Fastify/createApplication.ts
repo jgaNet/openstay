@@ -133,6 +133,8 @@ import { quoteRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/quot
 import { AccountsHosts as BookingAccountsHosts } from '@Contexts/Booking/Infrastructure/AccountsHosts';
 import { AccountsCollaborators as BookingAccountsCollaborators } from '@Contexts/Booking/Infrastructure/AccountsCollaborators';
 import { AccountsTravellers } from '@Contexts/Booking/Infrastructure/AccountsTravellers';
+import { AccountsTermsAcceptances as BookingAccountsTermsAcceptances } from '@Contexts/Booking/Infrastructure/AccountsTermsAcceptances';
+import { AccountsTermsAcceptances as ListingsAccountsTermsAcceptances } from '@Contexts/Listings/Infrastructure/AccountsTermsAcceptances';
 import { AccountsContactDetails } from '@Contexts/Booking/Infrastructure/AccountsContactDetails';
 
 import { ExpireBookingRequestsCommandEvent } from '@Contexts/Booking/Application/Commands/ExpireBookingRequests/ExpireBookingRequestsCommandEvent';
@@ -274,6 +276,8 @@ export async function createApplication({
     new RegulationsListingsCityTouristTaxes(regulations.queries),
     // Changing a listing's currency asks Booking whether it has a booking or a quote still valid (feature 87, ADR 86).
     new BookingCommitments(new PostgresBookingQueries(database, clock), new PostgresQuoteQueries(database)),
+    // Publishing a listing needs the caller to have accepted the terms in force, which Accounts keeps (request 98, ADR 96).
+    new ListingsAccountsTermsAcceptances(accounts.accountQueries),
   );
   // Pricing is declared after Listings: its copy of the prices reads the listings' tables (ADR 45). It asks Listings whose listing it
   // is, and Accounts who manages the organisation it is in, over their read models.
@@ -333,6 +337,8 @@ export async function createApplication({
     // A booking that would pass its city's night cap is refused, and a listing shows the nights it has booked against the cap; Booking asks
     // Regulations for the cap, from Regulations' read model (feature 93, ADR 92).
     new CityNightCapsOfRegulations(regulations.queries),
+    // Booking needs the traveller to have accepted the terms in force, and keeps the version a booking is made under (request 98, ADR 96).
+    new BookingAccountsTermsAcceptances(accounts.accountQueries),
   );
   // Payments believes the provider, and asks Accounts whether the caller is a host (docs/adr/0031). Without a provider URL
   // it is wired all the same: what needs the provider is refused, and the rest runs as before.

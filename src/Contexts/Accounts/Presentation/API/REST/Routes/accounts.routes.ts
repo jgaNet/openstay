@@ -3,6 +3,12 @@ import { FastifyInstance } from 'fastify';
 import { Module } from '@Architecture/Application';
 
 import { ITokens } from '@Contexts/Accounts/Application/Ports/ITokens';
+import {
+  AcceptTermsBodySchema,
+  PublishTermsBodySchema,
+  TermsParamsSchema,
+  TermsResSchema,
+} from '@Contexts/Accounts/Presentation/API/REST/Routes/terms.routes.schema';
 import { FastifyAccountController } from '@Contexts/Accounts/Presentation/API/REST/Controllers/FastifyAccountController';
 import {
   AdminAccountParamsSchema,
@@ -140,6 +146,36 @@ export const accountRoutes = function (
     '/admin/accounts/:id',
     { schema: { tags: ['accounts'], params: AdminAccountParamsSchema, response: GetAccountResSchema } },
     controller.getAccount.bind(controller),
+  );
+
+  fastify.post(
+    '/admin/terms',
+    {
+      schema: {
+        tags: ['terms'],
+        body: PublishTermsBodySchema,
+        response: AdminCommandResSchema,
+      },
+    },
+    controller.publishTerms.bind(controller),
+  );
+
+  fastify.get(
+    '/terms',
+    { schema: { tags: ['terms'], response: TermsResSchema } },
+    controller.getCurrentTerms.bind(controller),
+  );
+
+  fastify.get(
+    '/terms/:version',
+    { schema: { tags: ['terms'], params: TermsParamsSchema, response: TermsResSchema } },
+    controller.getTerms.bind(controller),
+  );
+
+  fastify.post(
+    '/accounts/me/terms/accept',
+    { schema: { tags: ['accounts'], body: AcceptTermsBodySchema, response: EmailCommandResSchema } },
+    controller.acceptTerms.bind(controller),
   );
 
   done();

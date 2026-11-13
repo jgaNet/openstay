@@ -161,6 +161,7 @@ export const GetMyAccountResSchema = {
       emailVerified: { type: 'boolean' },
       twoFactor: { type: 'boolean' },
       language: { type: 'string' },
+      termsAccepted: { type: ['string', 'null'] },
     },
   },
   401: RefusedSchema,

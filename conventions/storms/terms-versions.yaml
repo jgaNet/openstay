@@ -3,7 +3,7 @@ schemaVersion: 1
 feature: terms-versions
 intent: Administrators publish versions of the terms; booking and publishing need the current one accepted, and a booking
   keeps its version.
-done: false
+done: true
 hotSpots:
 - question: Where are the terms?
   decision: In Accounts, which knows who someone is and what they agreed to (V12); Booking and Listings ask, through ports

@@ -58,6 +58,9 @@ const WAITING_INDEX = `CREATE INDEX IF NOT EXISTS bookings_waiting ON bookings (
 /** The deadline came last: a booking made before it has none, and never lapses (ADR 34). */
 const DUE_BY_COLUMN = `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS due_by TEXT;`;
 
+/** The terms came with request 98: a booking made before any were published, or before them, keeps none (null). */
+const TERMS_COLUMN = `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS terms_version TEXT;`;
+
 /** The lapse sweep looks for the confirmed bookings past their deadline: an index on the status and the deadline. */
 const DUE_INDEX = `CREATE INDEX IF NOT EXISTS bookings_due ON bookings (status, due_by);`;
 
@@ -229,6 +232,7 @@ export type BookingRow = {
   paid_at: string | null;
   lapse_held_by: string | null;
   due_by: string | null;
+  terms_version: string | null;
   city: string | null;
   currency: string;
   version: number;
@@ -250,6 +254,7 @@ export class PostgresBookings implements IBookingRepository {
         PAID_COLUMN,
         LAPSE_HELD_COLUMN,
         DUE_BY_COLUMN,
+        TERMS_COLUMN,
         CITY_COLUMN,
         CURRENCY_COLUMN,
         NIGHTLY_PRICES_COLUMN,
@@ -321,7 +326,7 @@ export class PostgresBookings implements IBookingRepository {
     if (booking.version === 0) {
       try {
         await this.database.run(
-          'INSERT INTO bookings (id, listing_id, traveller_id, host_id, city, currency, check_in, check_out, guests, children, cancellation_policy, house_rules_json, lines_json, nightly_prices_json, idempotency_key, made_at, status, expires_at, due_by, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
+          'INSERT INTO bookings (id, listing_id, traveller_id, host_id, city, currency, check_in, check_out, guests, children, cancellation_policy, house_rules_json, lines_json, nightly_prices_json, idempotency_key, made_at, status, expires_at, due_by, terms_version, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
           s.id,
           s.listingId,
           s.travellerId,
@@ -341,6 +346,7 @@ export class PostgresBookings implements IBookingRepository {
           s.status,
           s.expiresAt,
           s.dueBy,
+          s.termsVersion,
         );
       } catch (error) {
         // A unique violation: the traveller's key, or the id, already stored (PostgreSQL error 23505).
@@ -448,6 +454,7 @@ function toSnapshot(row: BookingRow, conditions: ConditionsVersionSnapshot[]): B
     paidAt: row.paid_at,
     lapseHeldBy: row.lapse_held_by ?? null,
     dueBy: row.due_by,
+    termsVersion: row.terms_version,
     cancellation:
       row.cancelled_by === null || row.cancelled_at === null || row.refundable === null
         ? null

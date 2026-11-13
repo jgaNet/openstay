@@ -56,6 +56,7 @@ describe('Account', () => {
       twoFactor: null,
       trader: null,
       language: 'en',
+      termsAccepted: null,
       version: 3,
     };
 
@@ -107,6 +108,7 @@ describe('Account', () => {
       twoFactor: null,
       trader: null,
       language: 'en',
+      termsAccepted: null,
       version: 2,
     });
 
@@ -126,6 +128,7 @@ describe('Account', () => {
         twoFactor: null,
         trader: null,
         language: 'en',
+        termsAccepted: null,
         version: 2,
       }),
     ).toThrow('half closed');
@@ -147,6 +150,7 @@ describe('Account suspension (request 66)', () => {
       twoFactor: null,
       trader: null,
       language: 'en',
+      termsAccepted: null,
       version: 1,
     });
 
@@ -219,6 +223,7 @@ describe('Account suspension (request 66)', () => {
       twoFactor: null,
       trader: null,
       language: 'en',
+      termsAccepted: null,
       version: 2,
     });
 
@@ -240,6 +245,7 @@ describe('Account suspension (request 66)', () => {
       twoFactor: null,
       trader: null,
       language: 'en',
+      termsAccepted: null,
       version: 2,
     });
     expect(account.toSnapshot()).toMatchObject({ suspended: true, sessionEpoch: 1 });
@@ -258,6 +264,7 @@ describe('Account suspension (request 66)', () => {
         twoFactor: null,
         trader: null,
         language: 'en',
+        termsAccepted: null,
         version: 2,
       }),
     ).toThrow('closed and suspended');

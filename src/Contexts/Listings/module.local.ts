@@ -21,6 +21,7 @@ import { DeclareTouristTaxCommandHandler } from '@Contexts/Listings/Application/
 import { DraftListingCommandEvent } from '@Contexts/Listings/Application/Commands/DraftListing/DraftListingCommandEvent';
 import { DraftListingCommandHandler } from '@Contexts/Listings/Application/Commands/DraftListing/DraftListingCommandHandler';
 import { PublishListingCommandEvent } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandEvent';
+import { ITermsAcceptances } from '@Contexts/Listings/Application/Ports/ITermsAcceptances';
 import { PublishListingCommandHandler } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandHandler';
 import { SetBookingModeCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingMode/SetBookingModeCommandEvent';
 import { SetBookingModeCommandHandler } from '@Contexts/Listings/Application/Commands/SetBookingMode/SetBookingModeCommandHandler';
@@ -91,6 +92,7 @@ export function listingsWiring(
   cityRegistrations: ICityRegistrations,
   cityTouristTaxes: ICityTouristTaxes,
   commitments: IListingCommitments,
+  termsAcceptances: ITermsAcceptances,
 ): { module: Module; listingQueries: IListingQueries } {
   const listings = new PostgresListings(database);
   const listingQueries = new PostgresListingQueries(database);
@@ -104,7 +106,9 @@ export function listingsWiring(
       { event: DescribeListingCommandEvent, handlers: [new DescribeListingCommandHandler(listings, collaborators)] },
       {
         event: PublishListingCommandEvent,
-        handlers: [new PublishListingCommandHandler(listings, collaborators, cityRegistrations, clock)],
+        handlers: [
+          new PublishListingCommandHandler(listings, collaborators, cityRegistrations, clock, termsAcceptances),
+        ],
       },
       { event: SuspendListingCommandEvent, handlers: [new SuspendListingCommandHandler(listings, collaborators)] },
       { event: SetStayLimitsCommandEvent, handlers: [new SetStayLimitsCommandHandler(listings, collaborators)] },

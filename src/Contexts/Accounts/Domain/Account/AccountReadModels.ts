@@ -15,6 +15,14 @@ export interface AccountView {
 /** An account as its owner reads it on its own page: the view, and the language it reads its notices in (feature 86). */
 export interface MyAccountView extends AccountView {
   language: string;
+  /** The version of the terms the account accepted last, or null (request 98). */
+  termsAccepted: string | null;
+}
+
+/** The terms as an account stands on them: the current version, and the one it accepted, each or null (request 98). */
+export interface TermsAcceptanceView {
+  current: string | null;
+  accepted: string | null;
 }
 
 /** An account as an administrator reads it: `email` is null once it is closed, and `status` says which it is (request 66). */

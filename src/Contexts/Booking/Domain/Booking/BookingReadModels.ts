@@ -47,6 +47,8 @@ export interface BookingView {
   cancellationPolicy: string;
   /** The house rules the quote showed, as they were accepted. */
   houseRules: HouseRules;
+  /** The version of the terms the traveller accepted when booking, or null (request 98). */
+  termsVersion?: string | null;
   status: BookingStatus;
   /** Only a request waiting for its host has one: the moment it expires if nobody decides. */
   expiresAt?: string;

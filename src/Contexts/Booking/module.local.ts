@@ -54,6 +54,7 @@ import { IExchangeRates } from '@Contexts/Booking/Application/Ports/IExchangeRat
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { IStayPrices } from '@Contexts/Booking/Application/Ports/IStayPrices';
 import { ITravellers } from '@Contexts/Booking/Application/Ports/ITravellers';
+import { ITermsAcceptances } from '@Contexts/Booking/Application/Ports/ITermsAcceptances';
 import { ICityNightCaps } from '@Contexts/Booking/Application/Ports/ICityNightCaps';
 import { BookingConfirmedHandler } from '@Contexts/Booking/Application/Events/BookingConfirmedHandler';
 import { BookingRequestedHandler } from '@Contexts/Booking/Application/Events/BookingRequestedHandler';
@@ -157,6 +158,7 @@ export function bookingWiring(
   clock: Clock,
   exchangeRates: IExchangeRates,
   nightCaps: ICityNightCaps,
+  termsAcceptances: ITermsAcceptances,
   outsideCalendars: IOutsideCalendars = new HttpOutsideCalendars(),
 ): Module {
   if (!Number.isInteger(quoteTtlSeconds) || quoteTtlSeconds < 1) {
@@ -229,6 +231,7 @@ export function bookingWiring(
             suspended,
             nightCaps,
             clock,
+            termsAcceptances,
           ),
         ],
       },

@@ -307,7 +307,8 @@ export const GetBookingConditionsResSchema = {
 } as const;
 
 export const GetBookingResSchema = {
-  200: BookingSchema,
+  // A booking as its traveller or host reads it: the version of the terms it was made under, or null (request 98).
+  200: { ...BookingSchema, properties: { ...BookingSchema.properties, termsVersion: { type: ['string', 'null'] } } },
   401: RefusedSchema,
   403: RefusedSchema,
   404: { ...RefusedSchema, description: 'No booking the caller may read has that id' },

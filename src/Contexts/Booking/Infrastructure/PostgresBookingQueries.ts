@@ -180,6 +180,7 @@ function toView(row: BookingRow, at: Date): BookingView {
     currency: row.currency,
     cancellationPolicy: row.cancellation_policy,
     houseRules: JSON.parse(row.house_rules_json) as HouseRules,
+    termsVersion: row.terms_version,
     status,
     ...(status === 'requested' && row.expires_at ? { expiresAt: row.expires_at } : {}),
     ...(status === 'cancelled' && row.cancelled_by && row.cancelled_at && row.refundable !== null
