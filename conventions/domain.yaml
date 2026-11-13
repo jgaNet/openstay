@@ -799,6 +799,7 @@ relationships:
     downstream: Booking
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port
+    planned: true
     why: >-
       The most nights a listing in a city may be let in a calendar year is Regulations' fact: Booking asks for it in its own words, through the
       port ICityNightCaps it owns, answered from Regulations' read model (feature 93, ADR 92, the CityNightCaps contract). Booking asks when a

@@ -128,7 +128,11 @@ describe('CityRules night cap (feature 93, ADR 92)', () => {
 
     rules.setNightCap(null, decision);
     expect(rules.nightCap).toBeNull();
-    expect(rules.pullDomainEvents().map(each => (each as CityNightCapSetEvent).payload.nights)).toEqual([10, 365, null]);
+    expect(rules.pullDomainEvents().map(each => (each as CityNightCapSetEvent).payload.nights)).toEqual([
+      10,
+      365,
+      null,
+    ]);
   });
 
   it.each([0, -1, 366, 2.5, Number.NaN])('refuses the cap %p and keeps the one it had', nights => {
