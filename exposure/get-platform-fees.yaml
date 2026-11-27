@@ -1,0 +1,15 @@
+operation: GetTransparency
+context: Sustainability
+mcp:
+  name: get_platform_fees
+  description: >-
+    What the platform cost and received in a month (YYYY-MM): bookings, the payment provider's fees, donations, the
+    running costs, and the cost per booking. OpenStay takes no commission; this is where each euro went.
+  read_only: true
+  risk: L0
+  approval: none
+security:
+  caller: anyone
+  scopes: []
+execution:
+  idempotent: true
