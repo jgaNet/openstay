@@ -1,0 +1,13 @@
+operation: GetHostRating
+context: Reviews
+mcp:
+  name: get_host_rating
+  description: The rating of a host over every accommodation they host, with how many reviews it rests on.
+  read_only: true
+  risk: L0
+  approval: none
+security:
+  caller: anyone
+  scopes: []
+execution:
+  idempotent: true

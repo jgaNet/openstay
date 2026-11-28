@@ -17,6 +17,13 @@ conventions/          the architecture as data; the import rules are generated f
                       The tooling that holds the code to it is the clean-ddd package (yarn architecture …, yarn check:conventions).
 ```
 
+## The MCP channel
+
+The application is also served to AI assistants over the Model Context Protocol, from the same modules as HTTP
+(ADR 99): `DATABASE_URL=… yarn start:mcp` runs the server over STDIO, anonymous, read-only plus the quote (phase 1).
+A tool exists where a fragment under [`exposure/`](exposure/README.md) declares it (ADR 101); the transport is
+[`src/Bootstrap/Mcp`](src/Bootstrap/Mcp/README.md).
+
 ## First steps
 
 ```bash

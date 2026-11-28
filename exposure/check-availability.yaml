@@ -1,0 +1,15 @@
+operation: GetCalendar
+context: Booking
+mcp:
+  name: check_availability
+  description: >-
+    The nights of an accommodation between two dates (from inclusive, to exclusive, YYYY-MM-DD), each with whether it
+    is available; a night blocked by an outside calendar says so. A range that makes no sense is refused by name.
+  read_only: true
+  risk: L0
+  approval: none
+security:
+  caller: anyone
+  scopes: []
+execution:
+  idempotent: true

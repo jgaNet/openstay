@@ -24,24 +24,28 @@ clean-ddd gives to everything a language cannot say (the domain map, the publish
 
 ## Decision
 
-- **An exposure is a fragment under `api/`, one per operation, keyed by the operation's name in the inventory**, in
-  the form clean-ddd's ADR 45 gives the API as data, extended with a block per channel:
+- **An exposure is a fragment under `exposure/`, one per operation, keyed by the operation's name in the
+  inventory**, in the shape clean-ddd's ADR 45 gives the API as data, with the channel's block:
 
   ```yaml
   operation: QuoteStay
-  channels:
-    rest: { route: POST /quotes }
-    mcp:
-      name: create_booking_quote
-      description: Quote a stay for a listing and dates; the quote is valid thirty minutes.
-      read_only: false
-      risk: L2
-      approval: none          # none | required (ADR 100)
+  context: Booking
+  mcp:
+    name: calculate_total_price
+    description: Quote a stay for a listing and dates; the quote is valid thirty minutes.
+    read_only: false
+    risk: L2
+    approval: none            # none | required (ADR 100)
   security:
+    caller: signed-in         # anyone | signed-in
     scopes: [booking:write]   # empty for an operation anyone may call
   execution:
-    idempotent: true          # the command takes an idempotencyKey
+    idempotent: false         # true only where the command takes an idempotencyKey
   ```
+
+  It lives beside `api/` and not under it, because `api/` is the composed HTTP API whose check (clean-ddd 3.2.0,
+  ADR 45) reads only `<n>-<name>.yaml` fragments of its own format and refuses any other name; the two merge the day
+  that format carries a block per channel.
 
 - **Explicit and voluntary.** An operation without an `mcp` block is not a tool. Nothing is exposed by default, and
   the transport builds its catalogue from the fragments alone.
@@ -50,10 +54,13 @@ clean-ddd gives to everything a language cannot say (the domain map, the publish
   (a command changes the state); empty `scopes` on an operation whose actor is `a signed-in account`; `approval:
   none` on an operation the brief's table puts at L3 or L4; `idempotent: true` on a command with no `idempotencyKey`.
   The input and output schemas are the route's, never copied into the fragment.
-- **The transport builds the tools at start, with no code per tool**: for each fragment with an `mcp` block, a tool
-  named by it, described by it, whose input schema is the route's body schema, whose output schema is the route's
-  answer schema (for a command, the operation's result as the Tracker projects it), run as ADR 99 says. A change to a
-  route's schema changes the tool; a change to the fragment changes the catalogue; both are reviewed where they live.
+- **The transport builds the tools at start, with no logic per tool**: for each fragment, a tool named and described
+  by it, whose input schema and output schema are the route's, imported from the route's schema file, run as ADR 99
+  says. What the transport keeps per operation is a table entry, as HTTP keeps a route: the module that answers it,
+  the schemas, and the mapping of the tool's input to the handler's input, which is the controller's mapping (the
+  query string is text; the reader's language is a field). A change to a route's schema changes the tool; a change
+  to the fragment changes the catalogue; both are reviewed where they live. The answer is projected through the
+  route's response schema, so that a tool answers the shape REST answers (API-ONE-SURFACE).
 - **The domain knows nothing of it.** `api/` is read by the transport at start and imported by no context.
 - **The catalogue is versioned**: the set of fragments at a commit is the catalogue's version, answered to the client,
   and a tool removed or renamed is a breaking change of the catalogue announced as the published language announces
