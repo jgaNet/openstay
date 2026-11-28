@@ -1,0 +1,56 @@
+name: ci
+
+# The checks the guide asks before a change is done (CLAUDE.md, "Commands"), as one job, with the PostgreSQL the
+# end-to-end suites create their databases on (src/Architecture/Infrastructure/Postgres/ephemeral.ts reads
+# TEST_DATABASE_URL). The conventions check runs first: testing code the architecture refuses is time on the wrong
+# question.
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/postgres
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Use Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: yarn
+
+      - name: Install
+        run: yarn install --frozen-lockfile
+
+      - name: Conventions
+        run: yarn check:conventions
+
+      - name: Format
+        run: yarn format:check
+
+      - name: Lint
+        run: yarn lint
+
+      - name: Typecheck
+        run: yarn typecheck
+
+      - name: Unit tests
+        run: yarn test:units
+
+      - name: End-to-end tests
+        run: yarn test:e2e

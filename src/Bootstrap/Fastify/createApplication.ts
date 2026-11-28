@@ -516,6 +516,20 @@ export async function createApplication({
   if (!Number.isInteger(jobsIntervalSeconds) || jobsIntervalSeconds < 1) {
     throw new Error('JOBS_INTERVAL_SECONDS is a whole number of seconds, 1 or more');
   }
+
+  // The file is closed when the server stops, so that a new application can open it again.
+  app.fastify.addHook('onClose', async () => database.close());
+
+  // The tables of every context are made before anything reads or writes them, once, under the database's lock (ADR 44).
+  // The notices' reactions are a module like the others, registered before the modules start.
+  const { reactions, delivery } = notifications;
+  if (reactions && delivery) app.registerModule(reactions);
+
+  await database.migrate();
+  await app.startModules();
+  // The sweeps and the notice sender start only now, once the tables exist: the sender reads the notices on the
+  // database's connection without the write lock, and a tick that fired during the migration's transaction, on a
+  // slow machine, found no table yet and aborted that transaction (CI, 28 November).
   // The jobs send their commands on a timer, as nobody, every `jobsIntervalSeconds`: the requests whose time has passed expire, the
   // bookings not paid by their deadline lapse, the refunds owed are asked of the provider again, and the payouts owed to hosts are asked
   // of the provider (ADR 37), and the outside calendars the listings follow are fetched (feature 96). The Tracker records each run
@@ -537,9 +551,7 @@ export async function createApplication({
 
   // The scheduled sender offers the owed notices to the outside service, one round per tick. A round that is still
   // running is not doubled: a notice is offered again only after its attempt has ended (docs/adr/0012-a-booking-owes-its-host-one-notice-sent-until-accepted.md).
-  const { reactions, delivery } = notifications;
   if (reactions && delivery) {
-    app.registerModule(reactions);
     let delivering = false;
     const deliver = setInterval(() => {
       if (delivering) return;
@@ -554,13 +566,6 @@ export async function createApplication({
     deliver.unref();
     app.fastify.addHook('onClose', async () => clearInterval(deliver));
   }
-
-  // The file is closed when the server stops, so that a new application can open it again.
-  app.fastify.addHook('onClose', async () => database.close());
-
-  // The tables of every context are made before anything reads or writes them, once, under the database's lock (ADR 44).
-  await database.migrate();
-  await app.startModules();
   // What a previous run made durable and did not publish goes out now (ADR 24): the entries the
   // database holds as pending. The context is one a request would get, with a unit of work of its
   // own, so that each reaction it delivers runs in a transaction of its own.
