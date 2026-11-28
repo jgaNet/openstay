@@ -19,6 +19,11 @@ import { RegulationsCityTouristTaxes as RegulationsListingsCityTouristTaxes } fr
 import { AccountsAdministrators as RegulationsAccountsAdministrators } from '@Contexts/Regulations/Infrastructure/AccountsAdministrators';
 import { regulationsRoutes } from '@Contexts/Regulations/Presentation/API/REST/Routes/regulations.routes';
 import { accountsWiring } from '@Contexts/Accounts/module.local';
+import { accountLinkRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/account-links.routes';
+import { IDelegatedTokens } from '@Contexts/Accounts/Application/Ports/IDelegatedTokens';
+import { JwksDelegatedTokens } from '@Contexts/Accounts/Infrastructure/JwksDelegatedTokens';
+import { NoDelegatedTokens } from '@Contexts/Accounts/Infrastructure/NoDelegatedTokens';
+import { ProtectedResource } from '@Bootstrap/Fastify/protectedResource';
 import { listingsWiring } from '@Contexts/Listings/module.local';
 import { PostgresListingQueries } from '@Contexts/Listings/Infrastructure/PostgresListingQueries';
 import { AccountsAdministrators as ListingsAccountsAdministrators } from '@Contexts/Listings/Infrastructure/AccountsAdministrators';
@@ -175,6 +180,10 @@ const NOTICE_DELIVERY_MS = 1_000;
  * the provider's transactions with the ledger for them alone (docs/adr/0041).
  * A code to verify an email stays valid for `EMAIL_CODE_TTL_SECONDS` (900 when not set), and Accounts makes the code from the
  * randomness the root gives: six digits, kept by the account until it is spent (request 76).
+ * OpenStay is an OAuth 2.1 resource server when `AUTH0_DOMAIN` (the tenant's domain) and `MCP_RESOURCE` (the resource's URI,
+ * the audience its tokens carry) are set (ADR 103): the tokens the tenant signs for that resource are verified by its keys,
+ * the email they carry is read under `OPENSTAY_CLAIMS_NAMESPACE` (`https://openstay.app/` when not set), and the protected
+ * resource metadata is served at its well-known paths. Without them, no such token proves anything, and nothing is published.
  * A new context is wired here as those are: its module after the others, its routes as full paths from the root, as
  * Booking's and Listings' are (docs/adr/0016-listings-mounts-its-routes-from-the-root.md).
  */
@@ -201,6 +210,10 @@ export async function createApplication({
   transferConfirmDays = Number(process.env.TRANSFER_CONFIRM_DAYS || 7),
   emailCodeTtlSeconds = Number(process.env.EMAIL_CODE_TTL_SECONDS || 900),
   emailVerificationCodes = new RandomEmailVerificationCodes(),
+  authorizationServerDomain = process.env.AUTH0_DOMAIN || undefined,
+  mcpResource = process.env.MCP_RESOURCE || undefined,
+  claimsNamespace = process.env.OPENSTAY_CLAIMS_NAMESPACE || undefined,
+  delegatedTokens,
 }: {
   logger?: Logger;
   apiPrefix?: string;
@@ -222,6 +235,12 @@ export async function createApplication({
   transferConfirmDays?: number;
   emailCodeTtlSeconds?: number;
   emailVerificationCodes?: IEmailVerificationCodes;
+  /** The authorization server's domain (`<tenant>.eu.auth0.com`), with `mcpResource` (ADR 103); none: no delegated token is accepted. */
+  authorizationServerDomain?: string;
+  mcpResource?: string;
+  claimsNamespace?: string;
+  /** The verifier of the authorization server's tokens; a test gives one that knows its tokens, instead of the one over the tenant's keys. */
+  delegatedTokens?: IDelegatedTokens;
 } = {}): Promise<FastifyApplication> {
   // The state is kept in the PostgreSQL database `databaseUrl` names; without one, the application gets a database of its own
   // on the test server (the tests give none). Every adapter is constructed before the database is migrated (ADR 44).
@@ -238,6 +257,17 @@ export async function createApplication({
   if (!Number.isInteger(emailCodeTtlSeconds) || emailCodeTtlSeconds < 1) {
     throw new Error('EMAIL_CODE_TTL_SECONDS is a whole number of seconds, 1 or more');
   }
+  // The authorization server's tokens are verified by the keys it publishes, for OpenStay's resource and no other (ADR 103).
+  const issuer = authorizationServerDomain
+    ? `https://${authorizationServerDomain.replace(/^https?:\/\//, '').replace(/\/$/, '')}/`
+    : undefined;
+  const protectedResource: ProtectedResource | undefined =
+    issuer && mcpResource ? { resource: mcpResource, authorizationServers: [issuer] } : undefined;
+  const tokensOfProvider =
+    delegatedTokens ??
+    (issuer && mcpResource
+      ? JwksDelegatedTokens.remote(issuer, mcpResource, claimsNamespace)
+      : new NoDelegatedTokens());
   // Accounts asks Listings which listings an organisation holds, over Listings' read model; Listings asks Accounts whether
   // the caller owns an organisation, over Accounts' read model. Each read model is stateless over the one database (ADR 26).
   const accounts = accountsWiring(
@@ -259,6 +289,9 @@ export async function createApplication({
     emailVerificationCodes,
     // Two-factor codes follow the machine's own clock, never CLOCK_OFFSET_DAYS: a code is the one the authenticator app shows (request 77).
     () => new Date(),
+    undefined,
+    undefined,
+    tokensOfProvider,
   );
   // Listings shows the discounts and the extra guest fee of a listing from Pricing's read model, which is stateless over the one database (ADR 45).
   const collaborators = new AccountsCollaborators(accounts.organisationQueries);
@@ -453,6 +486,7 @@ export async function createApplication({
     port,
     webOrigins,
     authenticate: accounts.authenticate,
+    protectedResource,
     unitOfWork: () => new PostgresUnitOfWork(database),
   })
     .setEventBus(tracker.eventBus)
@@ -472,6 +506,7 @@ export async function createApplication({
     .registerModule(regulations.module)
     .registerRoutes('/operations', operationRoutes, { operationsModule: tracker.module })
     .registerRoutes('/', accountRoutes, { accountsModule: accounts.module, tokens: accounts.tokens })
+    .registerRoutes('/', accountLinkRoutes, { accountsModule: accounts.module })
     .registerRoutes('/', organisationRoutes, { accountsModule: accounts.module })
     .registerRoutes('/', traderRoutes, { accountsModule: accounts.module })
     .registerRoutes('/', listingRoutes, { listingsModule: listings.module })

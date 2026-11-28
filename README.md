@@ -36,6 +36,14 @@ The application is also served to AI assistants over the Model Context Protocol,
 A tool exists where a fragment under [`exposure/`](exposure/README.md) declares it (ADR 101); the transport is
 [`src/Bootstrap/Mcp`](src/Bootstrap/Mcp/README.md).
 
+OpenStay is an OAuth 2.1 resource server, and the authorization server is Auth0 (ADR 103): with `AUTH0_DOMAIN` (the
+tenant's domain) and `MCP_RESOURCE` (the resource's URI, the audience its tokens carry), a token the tenant signed for
+that resource calls as the OpenStay account its subject is linked to, linked the first time it is seen on an email both
+sides verified; a client may ask for the link itself (`POST /v1/accounts/links`, the token as its proof), and the account
+reads and removes its links (`GET`, `DELETE /v1/accounts/me/links`). The protected resource metadata is served at
+`/.well-known/oauth-protected-resource`, and every 401 names it. The tenant is made by
+[`deployments/auth0`](deployments/auth0/README.md); without the two variables, no such token proves anything.
+
 ## First steps
 
 ```bash

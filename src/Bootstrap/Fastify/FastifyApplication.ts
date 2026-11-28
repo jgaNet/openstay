@@ -12,7 +12,7 @@ import Fastify, {
 import fastifyCors from '@fastify/cors';
 
 import { Role } from '@SharedKernel/Domain';
-import { CommandEvent, Exception } from '@Architecture/Domain';
+import { CommandEvent, Exception, IResult } from '@Architecture/Domain';
 import {
   Application,
   CommandHandler,
@@ -25,11 +25,20 @@ import type { AwaitCommandOptions } from '@Bootstrap/Fastify/fastify';
 import { formatOf } from '@Architecture/Presentation/Format';
 import { InMemoryUnitOfWork } from '@Architecture/Infrastructure/UnitOfWork/InMemoryUnitOfWork';
 import { UnitOfWork } from '@Architecture/Application';
+import {
+  ProtectedResource,
+  PROTECTED_RESOURCE_PATH,
+  serveProtectedResource,
+  wwwAuthenticate,
+} from '@Bootstrap/Fastify/protectedResource';
 
 const ANONYMOUS = { subjectId: '', role: Role.GUEST };
 
 /** What a caller nobody signed in is answered, at once, for a command its handler does not open to anyone. */
 const AUTHENTICATION_REQUIRED = { message: 'Authentication required' };
+
+/** Runs a command for the authentication, before anyone is signed in; its result, or undefined when it did not end in time. */
+export type RunCommand = (command: CommandEvent<unknown>) => Promise<IResult<unknown> | undefined>;
 
 /**
  * The status a refusal answered at once takes, by the rule's kind (request 1: `401`, `403`, `404`,
@@ -39,6 +48,10 @@ const REFUSAL_STATUS: Record<string, number> = {
   NotFound: 404,
   NotAllowed: 403,
   ConcurrencyConflict: 409,
+  // A token's subject nobody answers to is a caller who is not signed in; an account that has not verified its email is a
+  // signed-in one the rule refuses (ADR 103, API-CALLER-AT-TRANSPORT).
+  UnknownSubject: 401,
+  AccountEmailNotVerified: 403,
 };
 
 export interface FastifyApplicationOptions {
@@ -51,9 +64,17 @@ export interface FastifyApplicationOptions {
   webOrigins?: string[];
   /**
    * Says who is calling, by setting `request.auth`; the context that owns accounts provides it.
-   * Without one, every caller is anonymous.
+   * Without one, every caller is anonymous. `run` lets it run a command before anyone is signed in,
+   * as a route would (linking a token's subject to an account the first time it is seen, ADR 103):
+   * the command is published on the bus in a context of its own and its outcome waited for.
    */
-  authenticate?(request: FastifyRequest): Promise<void>;
+  authenticate?(request: FastifyRequest, run: RunCommand): Promise<void>;
+  /**
+   * What this server is as an OAuth 2.1 resource server (ADR 103): with it, the protected resource
+   * metadata is served at its well-known paths and every 401 names it in `WWW-Authenticate`, so
+   * that a client with no token learns where to get one. Without it, nothing is published.
+   */
+  protectedResource?: ProtectedResource;
   /**
    * Makes the unit of work of each request's context: a request-scoped thing, so one per call.
    * Without one, the in-memory unit of work (the tests' and the reference's default).
@@ -80,6 +101,7 @@ export class FastifyApplication extends Application {
     port = 0,
     webOrigins = [],
     authenticate,
+    protectedResource,
     unitOfWork = () => new InMemoryUnitOfWork(),
   }: FastifyApplicationOptions) {
     super();
@@ -94,8 +116,19 @@ export class FastifyApplication extends Application {
     // Anonymous until the authentication says otherwise; without one, anonymous throughout.
     this.fastify.addHook('onRequest', async request => {
       request.auth = ANONYMOUS;
-      await authenticate?.(request);
+      await authenticate?.(request, command => this.runForAuthentication(request, command));
     });
+
+    // A resource server says where its tokens come from (ADR 103): the document at its well-known
+    // paths, and its URL on every 401, whoever answered it.
+    if (protectedResource) {
+      serveProtectedResource(this.fastify, protectedResource);
+      this.fastify.addHook('onSend', async (request, reply) => {
+        if (reply.statusCode !== 401 || reply.hasHeader('www-authenticate')) return;
+        const host = request.headers.host ?? 'localhost';
+        reply.header('www-authenticate', wwwAuthenticate(`${request.protocol}://${host}${PROTECTED_RESOURCE_PATH}`));
+      });
+    }
 
     // One execution context per request: its trace, its caller, and its own unit of work.
     // A unit of work is a request-scoped thing; sharing one instance across requests would
@@ -236,6 +269,23 @@ export class FastifyApplication extends Application {
   }
 
   /** Listens. Port 0 asks the OS for a free one (tests); `address` then says which. */
+
+  /**
+   * A command the authentication runs before anyone is signed in (ADR 103): published in an
+   * anonymous context under the request's trace, its outcome waited for as `awaitCommand` waits.
+   * Only a command its handler marks `anonymous` may be run this way, as from a route.
+   */
+  private async runForAuthentication(
+    request: FastifyRequest,
+    command: CommandEvent<unknown>,
+  ): Promise<IResult<unknown> | undefined> {
+    const handler = this.commandHandlerOf(command);
+    if (handler === undefined || !CommandHandler.isAnonymous(handler)) return undefined;
+    const traceId = (request.headers['x-trace-id'] as string) || uuidv4();
+    const context = this.executionContext(traceId);
+    const operation = await awaitOperation(context.eventBus.publish(command, context));
+    return operation.result ?? undefined;
+  }
 
   /**
    * A context of its own, as each request gets one: its trace, its caller, the bus, the logger,

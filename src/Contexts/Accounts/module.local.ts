@@ -80,6 +80,15 @@ import { TermsPublishedEvent } from '@Contexts/Accounts/Domain/Terms/TermsVersio
 import { GetCurrentTermsQueryHandler } from '@Contexts/Accounts/Application/Queries/GetCurrentTerms/GetCurrentTermsQueryHandler';
 import { GetTermsQueryHandler } from '@Contexts/Accounts/Application/Queries/GetTerms/GetTermsQueryHandler';
 import { PostgresTerms, PostgresTermsQueries } from '@Contexts/Accounts/Infrastructure/PostgresTerms';
+import { LinkSubjectCommandEvent } from '@Contexts/Accounts/Application/Commands/LinkSubject/LinkSubjectCommandEvent';
+import { LinkSubjectCommandHandler } from '@Contexts/Accounts/Application/Commands/LinkSubject/LinkSubjectCommandHandler';
+import { UnlinkSubjectCommandEvent } from '@Contexts/Accounts/Application/Commands/UnlinkSubject/UnlinkSubjectCommandEvent';
+import { UnlinkSubjectCommandHandler } from '@Contexts/Accounts/Application/Commands/UnlinkSubject/UnlinkSubjectCommandHandler';
+import { GetMyLinksQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyLinks/GetMyLinksQueryHandler';
+import { IDelegatedTokens } from '@Contexts/Accounts/Application/Ports/IDelegatedTokens';
+import { NoDelegatedTokens } from '@Contexts/Accounts/Infrastructure/NoDelegatedTokens';
+import { PostgresAccountLinks } from '@Contexts/Accounts/Infrastructure/PostgresAccountLinks';
+import { PostgresAccountLinkQueries } from '@Contexts/Accounts/Infrastructure/PostgresAccountLinkQueries';
 
 /**
  * The Accounts context, wired to the database the application keeps its state in. The signing key
@@ -94,6 +103,9 @@ import { PostgresTerms, PostgresTermsQueries } from '@Contexts/Accounts/Infrastr
  * `machineClock` is the machine's own time, which the two-factor codes follow and OpenStay's clock does not (request 77, ADR 79).
  * `twoFactorSecrets` proposes the secrets and recovery codes, and `twoFactorCodes` the codes of a step; both are the real ones unless
  * a test gives its own (ADR 79).
+ * `delegatedTokens` verifies the tokens the authorization server issues for OpenStay's resource (ADR 103): the composition root
+ * gives the adapter over the provider's keys when AUTH0_DOMAIN and MCP_RESOURCE are set, and none otherwise, so that no such token
+ * proves anything and linking refuses every subject; a test gives one that knows its tokens.
  */
 export function accountsWiring(
   database: PostgresDatabase,
@@ -109,6 +121,7 @@ export function accountsWiring(
   machineClock: () => Date,
   twoFactorSecrets: ITwoFactorSecrets = new RandomTwoFactorSecrets(),
   twoFactorCodes: ITwoFactorCodes = new Rfc6238TwoFactorCodes(),
+  delegatedTokens: IDelegatedTokens = new NoDelegatedTokens(),
 ) {
   const accounts = new PostgresAccounts(database);
   const accountQueries = new PostgresAccountQueries(database, new Administrators(administratorEmails));
@@ -118,6 +131,8 @@ export function accountsWiring(
   const terms = new PostgresTerms(database);
   const termsQueries = new PostgresTermsQueries(database);
   const tokens = new HmacTokens(() => database.setting('accounts.token-key', () => randomBytes(32).toString('hex')));
+  const links = new PostgresAccountLinks(database);
+  const linkQueries = new PostgresAccountLinkQueries(database);
 
   const module = new Module({
     name: 'Accounts',
@@ -174,6 +189,11 @@ export function accountsWiring(
         handlers: [new PublishTermsCommandHandler(terms, accountQueries, clock)],
       },
       { event: AcceptTermsCommandEvent, handlers: [new AcceptTermsCommandHandler(accounts, terms)] },
+      {
+        event: LinkSubjectCommandEvent,
+        handlers: [new LinkSubjectCommandHandler(delegatedTokens, links, accounts, clock)],
+      },
+      { event: UnlinkSubjectCommandEvent, handlers: [new UnlinkSubjectCommandHandler(links, clock)] },
     ],
     domainEvents: [
       { event: AccountClosedEvent, handlers: [new AccountClosedHandler()] },
@@ -197,12 +217,13 @@ export function accountsWiring(
       new GetTraderInformationQueryHandler(accountQueries),
       new GetCurrentTermsQueryHandler(termsQueries),
       new GetTermsQueryHandler(termsQueries),
+      new GetMyLinksQueryHandler(linkQueries),
     ],
   });
 
   return {
     module,
-    authenticate: bearerAuthenticator(tokens, accountQueries),
+    authenticate: bearerAuthenticator(tokens, accountQueries, { tokens: delegatedTokens, links: linkQueries }),
     accountQueries,
     organisationQueries,
     tokens,
