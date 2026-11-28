@@ -112,6 +112,20 @@ async function managementToken() {
 
 const token = await managementToken();
 
+// The scopes the token holds, read from its payload, so that a missing permission is named before the first call.
+{
+  const [, payload] = token.split('.');
+  const claims = payload ? JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) : {};
+  const held = new Set(String(claims.scope ?? '').split(' '));
+  const missing = MANAGEMENT_SCOPES.filter(scope => !held.has(scope));
+  if (missing.length) {
+    throw new Error(
+      `the application lacks ${missing.length} Management API permission(s): ${missing.join(' ')}\n` +
+        '  (Dashboard → Applications → APIs → Auth0 Management API → Machine to Machine Applications → the application → Permissions)',
+    );
+  }
+}
+
 /** One call to the Management API; a 4xx is returned as `{ status, error }`, never thrown, so each step decides. */
 async function call(method, path, body) {
   if (dryRun && method !== 'GET') {
