@@ -1,0 +1,132 @@
+import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
+import { Email } from '@SharedKernel/Domain';
+
+import { IAccountQueries } from '@Contexts/Accounts/Domain/Account/Ports/IAccountQueries';
+import {
+  AccountCredentials,
+  AccountView,
+  AdministeredAccountView,
+  TermsAcceptanceView,
+  TraderInformationView,
+} from '@Contexts/Accounts/Domain/Account/AccountReadModels';
+import { Administrators } from '@Contexts/Accounts/Domain/Account/Administrators';
+import { AccountRole } from '@Contexts/Accounts/Domain/Account/AccountRoles';
+
+type ViewRow = {
+  id: string;
+  email: string;
+  roles: string;
+  email_verified: number;
+  two_factor_secret: string | null;
+};
+
+function toView(row: ViewRow): AccountView {
+  return {
+    id: row.id,
+    email: row.email,
+    roles: JSON.parse(row.roles),
+    emailVerified: row.email_verified === 1,
+    twoFactor: row.two_factor_secret !== null,
+  };
+}
+
+/** The accounts' read models, read from the same table the aggregates are saved to. */
+export class PostgresAccountQueries implements IAccountQueries {
+  constructor(
+    private readonly database: PostgresDatabase,
+    private readonly administrators: Administrators,
+  ) {}
+
+  async findView(id: string): Promise<AccountView | null> {
+    const row = await this.database.get<ViewRow>(
+      'SELECT id, email, roles, email_verified, two_factor_secret FROM accounts WHERE id = ? AND email IS NOT NULL',
+      id,
+    );
+    return row ? toView(row) : null;
+  }
+
+  async findViewByEmail(email: Email): Promise<AccountView | null> {
+    const row = await this.database.get<ViewRow>(
+      'SELECT id, email, roles, email_verified, two_factor_secret FROM accounts WHERE email = ?',
+      email.value,
+    );
+    return row ? toView(row) : null;
+  }
+
+  async findAdministeredView(id: string): Promise<AdministeredAccountView | null> {
+    const row = await this.database.get<{ id: string; email: string | null; roles: string; suspended: number }>(
+      'SELECT id, email, roles, suspended FROM accounts WHERE id = ?',
+      id,
+    );
+    if (!row) return null;
+
+    const status = row.email === null ? 'closed' : row.suspended === 1 ? 'suspended' : 'active';
+    return { id: row.id, email: row.email, roles: JSON.parse(row.roles) as AccountRole[], status };
+  }
+
+  async isCurrentSession(id: string, sessionEpoch: number): Promise<boolean> {
+    const row = await this.database.get<{ id: string }>(
+      'SELECT id FROM accounts WHERE id = ? AND session_epoch = ? AND suspended = 0',
+      id,
+      sessionEpoch,
+    );
+    return Boolean(row);
+  }
+
+  async isAdministrator(id: string): Promise<boolean> {
+    const view = await this.findView(id);
+    return view !== null && this.administrators.includes(view.email);
+  }
+
+  async findTraderInformation(id: string): Promise<TraderInformationView | null> {
+    const row = await this.database.get<{
+      trader_legal_name: string | null;
+      trader_registration_number: string | null;
+      trader_address: string | null;
+    }>('SELECT trader_legal_name, trader_registration_number, trader_address FROM accounts WHERE id = ?', id);
+    if (
+      !row ||
+      row.trader_legal_name === null ||
+      row.trader_registration_number === null ||
+      row.trader_address === null
+    ) {
+      return null;
+    }
+    return {
+      legalName: row.trader_legal_name,
+      registrationNumber: row.trader_registration_number,
+      address: row.trader_address,
+    };
+  }
+
+  async findLanguage(id: string): Promise<string | null> {
+    const row = await this.database.get<{ language: string }>('SELECT language FROM accounts WHERE id = ?', id);
+    return row ? row.language : null;
+  }
+
+  async findTermsAcceptance(id: string): Promise<TermsAcceptanceView> {
+    const account = await this.database.get<{ terms_accepted: string | null }>(
+      'SELECT terms_accepted FROM accounts WHERE id = ?',
+      id,
+    );
+    const current = await this.database.get<{ version_name: string }>(
+      'SELECT version_name FROM terms_versions ORDER BY seq DESC LIMIT 1',
+    );
+    return {
+      current: current ? current.version_name : null,
+      accepted: account ? account.terms_accepted : null,
+    };
+  }
+
+  async findCredentials(email: Email): Promise<AccountCredentials | null> {
+    const row = await this.database.get<{
+      id: string;
+      password_hash: string;
+      suspended: number;
+      session_epoch: number;
+    }>('SELECT id, password_hash, suspended, session_epoch FROM accounts WHERE email = ?', email.value);
+    return row
+      ? { id: row.id, passwordHash: row.password_hash, suspended: row.suspended === 1, sessionEpoch: row.session_epoch }
+      : null;
+  }
+}

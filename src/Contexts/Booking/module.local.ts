@@ -1,7 +1,393 @@
 import { Module } from '@Architecture/Application';
+import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
+
+import { RotateCalendarLinkCommandEvent } from '@Contexts/Booking/Application/Commands/RotateCalendarLink/RotateCalendarLinkCommandEvent';
+import { RotateCalendarLinkCommandHandler } from '@Contexts/Booking/Application/Commands/RotateCalendarLink/RotateCalendarLinkCommandHandler';
+import { GetCalendarLinkQueryHandler } from '@Contexts/Booking/Application/Queries/GetCalendarLink/GetCalendarLinkQueryHandler';
+import { ExportCalendarQueryHandler } from '@Contexts/Booking/Application/Queries/ExportCalendar/ExportCalendarQueryHandler';
+import { ICalendarLinkSecrets } from '@Contexts/Booking/Application/Ports/ICalendarLinkSecrets';
+import { PostgresCalendarExports } from '@Contexts/Booking/Infrastructure/PostgresCalendarExports';
+import { RandomCalendarLinkSecrets } from '@Contexts/Booking/Infrastructure/RandomCalendarLinkSecrets';
+import { LinkOutsideCalendarsCommandEvent } from '@Contexts/Booking/Application/Commands/LinkOutsideCalendars/LinkOutsideCalendarsCommandEvent';
+import { LinkOutsideCalendarsCommandHandler } from '@Contexts/Booking/Application/Commands/LinkOutsideCalendars/LinkOutsideCalendarsCommandHandler';
+import { SyncOutsideCalendarsCommandEvent } from '@Contexts/Booking/Application/Commands/SyncOutsideCalendars/SyncOutsideCalendarsCommandEvent';
+import { SyncOutsideCalendarsCommandHandler } from '@Contexts/Booking/Application/Commands/SyncOutsideCalendars/SyncOutsideCalendarsCommandHandler';
+import { GetImportedCalendarsQueryHandler } from '@Contexts/Booking/Application/Queries/GetImportedCalendars/GetImportedCalendarsQueryHandler';
+import { GetCalendarConflictsQueryHandler } from '@Contexts/Booking/Application/Queries/GetCalendarConflicts/GetCalendarConflictsQueryHandler';
+import { CalendarConflictFoundHandler } from '@Contexts/Booking/Application/Events/CalendarConflictFoundHandler';
+import { CalendarConflictFoundEvent } from '@Contexts/Booking/Domain/Calendar/CalendarEvents';
+import { IOutsideCalendars } from '@Contexts/Booking/Application/Ports/IOutsideCalendars';
+import { HttpOutsideCalendars } from '@Contexts/Booking/Infrastructure/HttpOutsideCalendars';
+
+import { AcceptBookingRequestCommandEvent } from '@Contexts/Booking/Application/Commands/AcceptBookingRequest/AcceptBookingRequestCommandEvent';
+import { AcceptBookingRequestCommandHandler } from '@Contexts/Booking/Application/Commands/AcceptBookingRequest/AcceptBookingRequestCommandHandler';
+import { BookStayCommandEvent } from '@Contexts/Booking/Application/Commands/BookStay/BookStayCommandEvent';
+import { CancelBookingCommandEvent } from '@Contexts/Booking/Application/Commands/CancelBooking/CancelBookingCommandEvent';
+import { CancelBookingCommandHandler } from '@Contexts/Booking/Application/Commands/CancelBooking/CancelBookingCommandHandler';
+import { ChangeBookingDatesCommandEvent } from '@Contexts/Booking/Application/Commands/ChangeBookingDates/ChangeBookingDatesCommandEvent';
+import { ChangeBookingDatesCommandHandler } from '@Contexts/Booking/Application/Commands/ChangeBookingDates/ChangeBookingDatesCommandHandler';
+import { BookStayCommandHandler } from '@Contexts/Booking/Application/Commands/BookStay/BookStayCommandHandler';
+import { BlockNightsCommandEvent } from '@Contexts/Booking/Application/Commands/BlockNights/BlockNightsCommandEvent';
+import { BlockNightsCommandHandler } from '@Contexts/Booking/Application/Commands/BlockNights/BlockNightsCommandHandler';
+import { BlockNightsInListingsCommandEvent } from '@Contexts/Booking/Application/Commands/BlockNightsInListings/BlockNightsInListingsCommandEvent';
+import { BlockNightsInListingsCommandHandler } from '@Contexts/Booking/Application/Commands/BlockNightsInListings/BlockNightsInListingsCommandHandler';
+import { DeclineBookingRequestCommandEvent } from '@Contexts/Booking/Application/Commands/DeclineBookingRequest/DeclineBookingRequestCommandEvent';
+import { DeclineBookingRequestCommandHandler } from '@Contexts/Booking/Application/Commands/DeclineBookingRequest/DeclineBookingRequestCommandHandler';
+import { ExpireBookingRequestsCommandEvent } from '@Contexts/Booking/Application/Commands/ExpireBookingRequests/ExpireBookingRequestsCommandEvent';
+import { ExpireBookingRequestsCommandHandler } from '@Contexts/Booking/Application/Commands/ExpireBookingRequests/ExpireBookingRequestsCommandHandler';
+import { HoldNightsCommandEvent } from '@Contexts/Booking/Application/Commands/HoldNights/HoldNightsCommandEvent';
+import { HoldNightsCommandHandler } from '@Contexts/Booking/Application/Commands/HoldNights/HoldNightsCommandHandler';
+import { ReleaseHoldCommandEvent } from '@Contexts/Booking/Application/Commands/ReleaseHold/ReleaseHoldCommandEvent';
+import { ReleaseHoldCommandHandler } from '@Contexts/Booking/Application/Commands/ReleaseHold/ReleaseHoldCommandHandler';
+import { GetMyHoldsQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyHolds/GetMyHoldsQueryHandler';
+import { PostgresHoldQueries } from '@Contexts/Booking/Infrastructure/PostgresHoldQueries';
+import { PostgresHolds } from '@Contexts/Booking/Infrastructure/PostgresHolds';
+import { QuoteStayCommandEvent } from '@Contexts/Booking/Application/Commands/QuoteStay/QuoteStayCommandEvent';
+import { QuoteStayCommandHandler } from '@Contexts/Booking/Application/Commands/QuoteStay/QuoteStayCommandHandler';
+import { UnblockNightsCommandEvent } from '@Contexts/Booking/Application/Commands/UnblockNights/UnblockNightsCommandEvent';
+import { UnblockNightsCommandHandler } from '@Contexts/Booking/Application/Commands/UnblockNights/UnblockNightsCommandHandler';
+import { IContactDetails } from '@Contexts/Booking/Application/Ports/IContactDetails';
+import { IHosts } from '@Contexts/Booking/Application/Ports/IHosts';
+import { ICollaborators } from '@Contexts/Booking/Application/Ports/ICollaborators';
+import { IListingRatings } from '@Contexts/Booking/Application/Ports/IListingRatings';
+import { IExchangeRates } from '@Contexts/Booking/Application/Ports/IExchangeRates';
+import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import { IStayPrices } from '@Contexts/Booking/Application/Ports/IStayPrices';
+import { ITravellers } from '@Contexts/Booking/Application/Ports/ITravellers';
+import { ITermsAcceptances } from '@Contexts/Booking/Application/Ports/ITermsAcceptances';
+import { ICityNightCaps } from '@Contexts/Booking/Application/Ports/ICityNightCaps';
+import { BookingConfirmedHandler } from '@Contexts/Booking/Application/Events/BookingConfirmedHandler';
+import { BookingRequestedHandler } from '@Contexts/Booking/Application/Events/BookingRequestedHandler';
+import {
+  BookingCancelledEvent,
+  BookingConfirmedEvent,
+  BookingDatesChangedEvent,
+  BookingLapsedEvent,
+  BookingRequestAcceptedEvent,
+  BookingRequestedEvent,
+} from '@Contexts/Booking/Domain/Booking/BookingEvents';
+import { BookingAcceptedHandler } from '@Contexts/Booking/Application/Events/BookingAcceptedHandler';
+import { BookingCancelledHandler } from '@Contexts/Booking/Application/Events/BookingCancelledHandler';
+import { BookingDatesChangedHandler } from '@Contexts/Booking/Application/Events/BookingDatesChangedHandler';
+import { BookingPaidIntegrationEventHandler } from '@Contexts/Booking/Application/Events/BookingPaidIntegrationEventHandler';
+import { BookingLapsedHandler } from '@Contexts/Booking/Application/Events/BookingLapsedHandler';
+import { LapseUnpaidBookingsCommandEvent } from '@Contexts/Booking/Application/Commands/LapseUnpaidBookings/LapseUnpaidBookingsCommandEvent';
+import { LapseUnpaidBookingsCommandHandler } from '@Contexts/Booking/Application/Commands/LapseUnpaidBookings/LapseUnpaidBookingsCommandHandler';
+import {
+  BookingDeclaredPaidIntegrationEvent,
+  BookingPaidIntegrationEvent,
+  TransferContestedIntegrationEvent,
+  TransferProofSentIntegrationEvent,
+} from '@SharedKernel/Application/IntegrationEvents/PaymentIntegrationEvents';
+import { TransferProofSentIntegrationEventHandler } from '@Contexts/Booking/Application/Events/TransferProofSentIntegrationEventHandler';
+import { TransferContestedIntegrationEventHandler } from '@Contexts/Booking/Application/Events/TransferContestedIntegrationEventHandler';
+import { BookingDeclaredPaidIntegrationEventHandler } from '@Contexts/Booking/Application/Events/BookingDeclaredPaidIntegrationEventHandler';
+import { AccountClosedIntegrationEventHandler } from '@Contexts/Booking/Application/Events/AccountClosedIntegrationEventHandler';
+import {
+  AccountClosedIntegrationEvent,
+  AccountReinstatedIntegrationEvent,
+  AccountSuspendedIntegrationEvent,
+} from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
+import { AccountSuspendedIntegrationEventHandler } from '@Contexts/Booking/Application/Events/AccountSuspendedIntegrationEventHandler';
+import { AccountReinstatedIntegrationEventHandler } from '@Contexts/Booking/Application/Events/AccountReinstatedIntegrationEventHandler';
+import { ISuspendedHosts } from '@Contexts/Booking/Application/Ports/ISuspendedHosts';
+import { PostgresSuspendedHosts } from '@Contexts/Booking/Infrastructure/PostgresSuspendedHosts';
+import { IPaymentStatus } from '@Contexts/Booking/Application/Ports/IPaymentStatus';
+import { GetBookingQueryHandler } from '@Contexts/Booking/Application/Queries/GetBooking/GetBookingQueryHandler';
+import { GetBookingHistoryQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingHistory/GetBookingHistoryQueryHandler';
+import { GetListingBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetListingBookings/GetListingBookingsQueryHandler';
+import { GetMyBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyBookings/GetMyBookingsQueryHandler';
+import { GetHostBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetHostBookings/GetHostBookingsQueryHandler';
+import { GetHostOccupancyQueryHandler } from '@Contexts/Booking/Application/Queries/GetHostOccupancy/GetHostOccupancyQueryHandler';
+import { GetCalendarQueryHandler } from '@Contexts/Booking/Application/Queries/GetCalendar/GetCalendarQueryHandler';
+import { GetNightsBookedQueryHandler } from '@Contexts/Booking/Application/Queries/GetNightsBooked/GetNightsBookedQueryHandler';
+import { GetQuoteQueryHandler } from '@Contexts/Booking/Application/Queries/GetQuote/GetQuoteQueryHandler';
+import { GetMyQuotesQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyQuotes/GetMyQuotesQueryHandler';
+import { GetBookingConditionsQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingConditions/GetBookingConditionsQueryHandler';
+import { SearchListingsQueryHandler } from '@Contexts/Booking/Application/Queries/SearchListings/SearchListingsQueryHandler';
+import { PostgresBookingQueries } from '@Contexts/Booking/Infrastructure/PostgresBookingQueries';
+import { PostgresBookings } from '@Contexts/Booking/Infrastructure/PostgresBookings';
+import { CalendarsOfListings } from '@Contexts/Booking/Infrastructure/CalendarsOfListings';
+import { PostgresListingCalendars } from '@Contexts/Booking/Infrastructure/PostgresListingCalendars';
+import { PostgresQuoteQueries } from '@Contexts/Booking/Infrastructure/PostgresQuoteQueries';
+import { PostgresQuotes } from '@Contexts/Booking/Infrastructure/PostgresQuotes';
+import { Clock } from '@SharedKernel/Application/Clock';
 
 /**
- * The Booking context, declared by the strategic session before the first feature (conventions/domain.yaml).
- * It has no command, query or reaction yet: the features that need it bring them.
+ * The Booking context, wired to the database the application keeps its state in, to the terms of the listings it asks
+ * Listings for (ADR 4), and to Accounts' answer on who is a traveller (ADR 6). The calendars of the listings are kept
+ * here, one per listing (ADR 5); the search and the calendar's reads answer from them, and the host's commands change
+ * them, and so do the bookings, which take the nights (ADR 7). A quote is given from the listing's terms as they are then, and is valid for `quoteTtlSeconds` (ADR 6).
+ * A booking at a listing in request mode is a request that holds its nights until its host accepts or declines it, or until
+ * it expires after `requestTtlSeconds`; the sweep expires those nobody decided (docs/adr/0008-requests-hold-their-nights-until-decided.md).
+ * A booking's history is kept with the booking, and each party reads the other's email through `contacts` once it is
+ * confirmed (docs/adr/0010-a-booking-keeps-its-history-and-reads-contacts-from-accounts.md).
+ * A new confirmed stay or request is announced to the other contexts in Booking's own words, as an integration event; the
+ * Notifications context tells the host of it (docs/adr/0012-a-booking-owes-its-host-one-notice-sent-until-accepted.md).
+ * A traveller holds nights for `holdTtlSeconds`: the calendar takes them for everyone but the traveller, and a booking of
+ * theirs that shares a night uses the hold up (docs/adr/0023-a-hold-takes-its-nights-for-everyone-but-its-traveller.md).
+ * A booking's conditions are kept as versions, one for each change of dates, and a traveller lists their quotes with whether each is still valid
+ * (docs/adr/0028-a-booking-keeps-each-version-of-its-conditions-and-a-traveller-lists-their-quotes.md).
+ * A confirmed booking owes its payment by `paymentTtlSeconds` (ADR 34), decided here at confirmation; a sweep lapses the bookings not paid
+ * by then, with nobody acting, and frees their nights (docs/adr/0034-an-unpaid-booking-lapses-and-a-late-payment-is-refunded.md).
+ * A host's dashboard reads the bookings of all their listings and each listing's occupancy over a range of nights; who is
+ * a host is asked of Accounts through `hosts`, and the listings come through `listingTerms` (docs/adr/0024-a-host-reads-the-bookings-and-occupancy-of-their-listings.md).
+ * Booking keeps the hosts an administrator suspended, from Accounts' words (request 66): their listings leave search and cannot be quoted,
+ * held or booked, and each confirmed stay of theirs still to come is cancelled by the platform, refunded in full and told to its traveller.
+ * A city may cap the nights a listing is let in a calendar year (feature 93): `nightCaps` answers the cap from Regulations, and a confirmed stay,
+ * an accepted request or a change of dates that would pass it is refused, inside the listing's calendar transaction.
+ * A listing follows up to 10 outside calendars (feature 96): the sweep fetches each over HTTP through `outsideCalendars`, and the
+ * calendar blocks the nights their events hold, kept apart from the host's own blocks (docs/adr/0094-a-listing-s-calendar-follows-outside-calendars-its-imported-nights-kept-apart-from-the-host-s.md).
+ * An imported event that shares a night with a confirmed booking is a conflict (feature 97): the sweep recognises it, the booking stands,
+ * and CalendarConflictFound tells Notifications of it once per calendar, event and booking (docs/adr/0095-an-imported-event-on-booked-nights-leaves-the-booking-standing-and-the-host-is-told-once.md).
  */
-export const localBookingModule = new Module({ name: 'Booking' });
+export function bookingWiring(
+  database: PostgresDatabase,
+  listingTerms: IListingTerms,
+  travellers: ITravellers,
+  contacts: IContactDetails,
+  hosts: IHosts,
+  collaborators: ICollaborators,
+  payments: IPaymentStatus,
+  stayPrices: IStayPrices,
+  quoteTtlSeconds: number,
+  requestTtlSeconds: number,
+  holdTtlSeconds: number,
+  paymentTtlSeconds: number,
+  ratings: IListingRatings,
+  clock: Clock,
+  exchangeRates: IExchangeRates,
+  nightCaps: ICityNightCaps,
+  termsAcceptances: ITermsAcceptances,
+  outsideCalendars: IOutsideCalendars = new HttpOutsideCalendars(),
+): Module {
+  if (!Number.isInteger(quoteTtlSeconds) || quoteTtlSeconds < 1) {
+    throw new Error('QUOTE_TTL_SECONDS is a whole number of seconds, 1 or more');
+  }
+  if (!Number.isInteger(requestTtlSeconds) || requestTtlSeconds < 1) {
+    throw new Error('BOOKING_REQUEST_TTL_SECONDS is a whole number of seconds, 1 or more');
+  }
+
+  if (!Number.isInteger(holdTtlSeconds) || holdTtlSeconds < 1) {
+    throw new Error('HOLD_TTL_SECONDS is a whole number of seconds, 1 or more');
+  }
+
+  if (!Number.isInteger(paymentTtlSeconds) || paymentTtlSeconds < 1) {
+    throw new Error('PAYMENT_TTL_SECONDS is a whole number of seconds, 1 or more');
+  }
+
+  const calendars = new PostgresListingCalendars(database);
+  const holds = new PostgresHolds(database);
+  const quotes = new PostgresQuotes(database);
+  const bookings = new PostgresBookings(database);
+  const bookingQueries = new PostgresBookingQueries(database, clock);
+  const quoteQueries = new PostgresQuoteQueries(database);
+  const suspended: ISuspendedHosts = new PostgresSuspendedHosts(database);
+  const calendarExports = new PostgresCalendarExports(database);
+  const linkSecrets: ICalendarLinkSecrets = new RandomCalendarLinkSecrets();
+
+  return new Module({
+    name: 'Booking',
+    commands: [
+      {
+        event: BlockNightsCommandEvent,
+        handlers: [new BlockNightsCommandHandler(listingTerms, calendars, collaborators, clock)],
+      },
+      {
+        event: BlockNightsInListingsCommandEvent,
+        handlers: [new BlockNightsInListingsCommandHandler(listingTerms, calendars, clock)],
+      },
+      {
+        event: UnblockNightsCommandEvent,
+        handlers: [new UnblockNightsCommandHandler(listingTerms, calendars, collaborators)],
+      },
+      {
+        event: QuoteStayCommandEvent,
+        handlers: [
+          new QuoteStayCommandHandler(
+            listingTerms,
+            travellers,
+            calendars,
+            quotes,
+            quoteTtlSeconds,
+            stayPrices,
+            suspended,
+            clock,
+          ),
+        ],
+      },
+      {
+        event: BookStayCommandEvent,
+        handlers: [
+          new BookStayCommandHandler(
+            listingTerms,
+            quotes,
+            calendars,
+            bookings,
+            holds,
+            requestTtlSeconds,
+            paymentTtlSeconds,
+            stayPrices,
+            suspended,
+            nightCaps,
+            clock,
+            termsAcceptances,
+          ),
+        ],
+      },
+      {
+        event: AcceptBookingRequestCommandEvent,
+        handlers: [
+          new AcceptBookingRequestCommandHandler(
+            bookings,
+            calendars,
+            listingTerms,
+            collaborators,
+            paymentTtlSeconds,
+            nightCaps,
+            clock,
+          ),
+        ],
+      },
+      {
+        event: DeclineBookingRequestCommandEvent,
+        handlers: [new DeclineBookingRequestCommandHandler(bookings, calendars, listingTerms, collaborators, clock)],
+      },
+      {
+        event: CancelBookingCommandEvent,
+        handlers: [new CancelBookingCommandHandler(bookings, calendars, listingTerms, collaborators, clock)],
+      },
+      {
+        event: ChangeBookingDatesCommandEvent,
+        handlers: [
+          new ChangeBookingDatesCommandHandler(
+            listingTerms,
+            bookings,
+            calendars,
+            quoteTtlSeconds,
+            payments,
+            stayPrices,
+            nightCaps,
+            clock,
+          ),
+        ],
+      },
+      {
+        event: HoldNightsCommandEvent,
+        handlers: [
+          new HoldNightsCommandHandler(listingTerms, travellers, calendars, holds, holdTtlSeconds, suspended, clock),
+        ],
+      },
+      {
+        event: RotateCalendarLinkCommandEvent,
+        handlers: [new RotateCalendarLinkCommandHandler(listingTerms, calendars, collaborators, linkSecrets)],
+      },
+      {
+        event: LinkOutsideCalendarsCommandEvent,
+        handlers: [new LinkOutsideCalendarsCommandHandler(listingTerms, calendars, collaborators, clock)],
+      },
+      {
+        event: SyncOutsideCalendarsCommandEvent,
+        handlers: [new SyncOutsideCalendarsCommandHandler(calendars, outsideCalendars, clock)],
+      },
+      {
+        event: ReleaseHoldCommandEvent,
+        handlers: [new ReleaseHoldCommandHandler(holds, calendars, clock)],
+      },
+      {
+        event: ExpireBookingRequestsCommandEvent,
+        handlers: [new ExpireBookingRequestsCommandHandler(bookings, calendars, clock)],
+      },
+      {
+        event: LapseUnpaidBookingsCommandEvent,
+        handlers: [new LapseUnpaidBookingsCommandHandler(bookings, calendars, clock)],
+      },
+    ],
+    domainEvents: [
+      {
+        event: BookingConfirmedEvent,
+        handlers: [new BookingConfirmedHandler()],
+      },
+      {
+        event: BookingRequestedEvent,
+        handlers: [new BookingRequestedHandler()],
+      },
+      {
+        event: BookingRequestAcceptedEvent,
+        handlers: [new BookingAcceptedHandler()],
+      },
+      {
+        event: BookingDatesChangedEvent,
+        handlers: [new BookingDatesChangedHandler()],
+      },
+      {
+        event: BookingLapsedEvent,
+        handlers: [new BookingLapsedHandler()],
+      },
+      {
+        event: BookingCancelledEvent,
+        handlers: [new BookingCancelledHandler()],
+      },
+      {
+        event: CalendarConflictFoundEvent,
+        handlers: [new CalendarConflictFoundHandler()],
+      },
+    ],
+    integrationEvents: [
+      {
+        event: BookingPaidIntegrationEvent,
+        handlers: [new BookingPaidIntegrationEventHandler(bookings, clock)],
+      },
+      {
+        event: BookingDeclaredPaidIntegrationEvent,
+        handlers: [new BookingDeclaredPaidIntegrationEventHandler(bookings, clock)],
+      },
+      {
+        event: TransferProofSentIntegrationEvent,
+        handlers: [new TransferProofSentIntegrationEventHandler(bookings, clock)],
+      },
+      {
+        event: TransferContestedIntegrationEvent,
+        handlers: [new TransferContestedIntegrationEventHandler(bookings, clock)],
+      },
+      {
+        event: AccountClosedIntegrationEvent,
+        handlers: [new AccountClosedIntegrationEventHandler(holds, calendars, clock)],
+      },
+      {
+        event: AccountSuspendedIntegrationEvent,
+        handlers: [new AccountSuspendedIntegrationEventHandler(bookings, calendars, suspended, clock)],
+      },
+      {
+        event: AccountReinstatedIntegrationEvent,
+        handlers: [new AccountReinstatedIntegrationEventHandler(suspended)],
+      },
+    ],
+    queries: [
+      new SearchListingsQueryHandler(
+        listingTerms,
+        new CalendarsOfListings(calendars),
+        ratings,
+        clock,
+        suspended,
+        exchangeRates,
+      ),
+      new GetCalendarQueryHandler(listingTerms, calendars, collaborators, clock),
+      new GetQuoteQueryHandler(quoteQueries, exchangeRates),
+      new GetMyQuotesQueryHandler(quoteQueries, clock),
+      new GetBookingQueryHandler(bookingQueries, contacts, listingTerms, collaborators, payments),
+      new GetBookingHistoryQueryHandler(bookingQueries, listingTerms, collaborators),
+      new GetBookingConditionsQueryHandler(bookingQueries, listingTerms, collaborators),
+      new GetMyBookingsQueryHandler(bookingQueries),
+      new GetListingBookingsQueryHandler(bookingQueries, listingTerms, collaborators),
+      new GetMyHoldsQueryHandler(new PostgresHoldQueries(database), clock),
+      new GetHostBookingsQueryHandler(bookingQueries, hosts),
+      new GetHostOccupancyQueryHandler(listingTerms, calendars, hosts),
+      new GetNightsBookedQueryHandler(listingTerms, calendars, collaborators, nightCaps),
+      new GetCalendarLinkQueryHandler(listingTerms, calendars, collaborators, linkSecrets),
+      new ExportCalendarQueryHandler(calendarExports, clock),
+      new GetImportedCalendarsQueryHandler(listingTerms, calendars, collaborators),
+      new GetCalendarConflictsQueryHandler(listingTerms, calendars, collaborators),
+    ],
+  });
+}

@@ -1,0 +1,201 @@
+import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Domain';
+import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
+import { Email } from '@SharedKernel/Domain';
+
+import { Account, AccountSnapshot } from '@Contexts/Accounts/Domain/Account/Account';
+import { IAccounts } from '@Contexts/Accounts/Application/Ports/IAccounts';
+
+/**
+ * A closed account keeps its row with no email and no password (ADR 52): a UNIQUE column takes any number of NULLs, so the
+ * email is free again. The ALTERs bring a database created before closing, and before suspending (ADR 68), to the same shape.
+ */
+export const ACCOUNTS_SCHEMA = `
+  CREATE TABLE IF NOT EXISTS accounts (
+    id TEXT PRIMARY KEY,
+    email TEXT UNIQUE,
+    password_hash TEXT,
+    roles TEXT NOT NULL,
+    version INTEGER NOT NULL
+  );
+  ALTER TABLE accounts ALTER COLUMN email DROP NOT NULL;
+  ALTER TABLE accounts ALTER COLUMN password_hash DROP NOT NULL;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS suspended INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS session_epoch INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS email_verified INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS email_code_id TEXT;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS email_code TEXT;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS email_code_expires_at TEXT;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS email_code_wrong INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS two_factor_pending_secret TEXT;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS two_factor_secret TEXT;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS two_factor_last_step INTEGER;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS two_factor_recovery TEXT;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS trader_legal_name TEXT;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS trader_registration_number TEXT;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS trader_address TEXT;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS language TEXT NOT NULL DEFAULT 'en';
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS terms_accepted TEXT;
+`;
+
+const COLUMNS =
+  'id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, language, terms_accepted, version';
+
+type Row = {
+  id: string;
+  email: string | null;
+  password_hash: string | null;
+  roles: string;
+  suspended: number;
+  session_epoch: number;
+  email_verified: number;
+  email_code_id: string | null;
+  email_code: string | null;
+  email_code_expires_at: string | null;
+  email_code_wrong: number;
+  two_factor_pending_secret: string | null;
+  two_factor_secret: string | null;
+  two_factor_last_step: number | null;
+  two_factor_recovery: string | null;
+  trader_legal_name: string | null;
+  trader_registration_number: string | null;
+  trader_address: string | null;
+  language: string;
+  terms_accepted: string | null;
+  version: number;
+};
+
+/**
+ * The accounts in the database. The version is the optimistic-concurrency check (ADR 8): an account read at version n is
+ * stored at n + 1 only if the row is still at n, and otherwise the save is a conflict the handler re-decides.
+ */
+export class PostgresAccounts implements IAccounts {
+  constructor(private readonly database: PostgresDatabase) {
+    database.declare('accounts', ACCOUNTS_SCHEMA);
+  }
+
+  async findByEmail(email: Email): Promise<Account | null> {
+    const row = await this.database.get<Row>(`SELECT ${COLUMNS} FROM accounts WHERE email = ?`, email.value);
+    return row ? Account.fromSnapshot(toSnapshot(row)) : null;
+  }
+
+  async findById(id: string): Promise<Account | null> {
+    const row = await this.database.get<Row>(`SELECT ${COLUMNS} FROM accounts WHERE id = ?`, id);
+    return row ? Account.fromSnapshot(toSnapshot(row)) : null;
+  }
+
+  async save(account: Account): Promise<IResult<undefined>> {
+    const snapshot = account.toSnapshot();
+
+    if (account.version === 0) {
+      await this.database.run(
+        `INSERT INTO accounts (id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, language, terms_accepted, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        snapshot.id,
+        snapshot.email,
+        snapshot.passwordHash,
+        JSON.stringify(snapshot.roles),
+        flag(snapshot.suspended),
+        snapshot.sessionEpoch,
+        flag(snapshot.emailVerified),
+        ...codeColumns(snapshot.emailCode),
+        ...twoFactorColumns(snapshot),
+        ...traderColumns(snapshot),
+        snapshot.language,
+        snapshot.termsAccepted,
+        1,
+      );
+      return Result.ok();
+    }
+
+    const changes = await this.database.run(
+      'UPDATE accounts SET email = ?, password_hash = ?, roles = ?, suspended = ?, session_epoch = ?, email_verified = ?, email_code_id = ?, email_code = ?, email_code_expires_at = ?, email_code_wrong = ?, two_factor_pending_secret = ?, two_factor_secret = ?, two_factor_last_step = ?, two_factor_recovery = ?, trader_legal_name = ?, trader_registration_number = ?, trader_address = ?, language = ?, terms_accepted = ?, version = ? WHERE id = ? AND version = ?',
+      snapshot.email,
+      snapshot.passwordHash,
+      JSON.stringify(snapshot.roles),
+      flag(snapshot.suspended),
+      snapshot.sessionEpoch,
+      flag(snapshot.emailVerified),
+      ...codeColumns(snapshot.emailCode),
+      ...twoFactorColumns(snapshot),
+      ...traderColumns(snapshot),
+      snapshot.language,
+      snapshot.termsAccepted,
+      account.version + 1,
+      snapshot.id,
+      account.version,
+    );
+
+    if (changes === 0) {
+      return Result.fail(
+        new ConcurrencyConflictException('Accounts', 'The account changed since it was read', { id: snapshot.id }),
+      );
+    }
+    return Result.ok();
+  }
+}
+
+function flag(value: boolean): number {
+  return value ? 1 : 0;
+}
+
+/** The code's columns, in the order the statements name them: all null when no code is kept. */
+function codeColumns(code: AccountSnapshot['emailCode']): [string | null, string | null, string | null, number] {
+  return code ? [code.id, code.code, code.expiresAt, code.wrongCodes] : [null, null, null, 0];
+}
+
+/** The two-factor columns, in the order the statements name them: the pending secret, the secret on, its last step, and the recovery codes. */
+function twoFactorColumns(snapshot: AccountSnapshot): [string | null, string | null, number | null, string | null] {
+  const twoFactor = snapshot.twoFactor;
+  return [
+    snapshot.twoFactorPendingSecret,
+    twoFactor?.secret ?? null,
+    twoFactor?.lastStep ?? null,
+    twoFactor ? JSON.stringify(twoFactor.recoveryCodes) : null,
+  ];
+}
+
+/** The trader columns, in the order the statements name them: all null while the host is private. */
+function traderColumns(snapshot: AccountSnapshot): [string | null, string | null, string | null] {
+  const trader = snapshot.trader;
+  return trader ? [trader.legalName, trader.registrationNumber, trader.address] : [null, null, null];
+}
+
+function toSnapshot(row: Row): AccountSnapshot {
+  return {
+    id: row.id,
+    email: row.email,
+    passwordHash: row.password_hash,
+    roles: JSON.parse(row.roles),
+    suspended: row.suspended === 1,
+    sessionEpoch: row.session_epoch,
+    emailVerified: row.email_verified === 1,
+    emailCode:
+      row.email_code === null
+        ? null
+        : {
+            id: row.email_code_id as string,
+            code: row.email_code,
+            expiresAt: row.email_code_expires_at as string,
+            wrongCodes: row.email_code_wrong,
+          },
+    twoFactorPendingSecret: row.two_factor_pending_secret,
+    twoFactor:
+      row.two_factor_secret === null
+        ? null
+        : {
+            secret: row.two_factor_secret,
+            lastStep: row.two_factor_last_step,
+            recoveryCodes: JSON.parse(row.two_factor_recovery ?? '[]'),
+          },
+    trader:
+      row.trader_legal_name === null
+        ? null
+        : {
+            legalName: row.trader_legal_name,
+            registrationNumber: row.trader_registration_number as string,
+            address: row.trader_address as string,
+          },
+    language: row.language,
+    termsAccepted: row.terms_accepted,
+    version: row.version,
+  };
+}

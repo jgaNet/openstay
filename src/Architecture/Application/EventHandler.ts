@@ -25,7 +25,7 @@
  * the bus's inbox hand a fact to a reaction once.
  */
 
-import { Event, IResult } from '@Architecture/Domain';
+import { Event, IResult, Result } from '@Architecture/Domain';
 import { ExecutionContext } from '@Architecture/Application/ExecutionContext';
 import { IOperation } from '@Architecture/Application/Operation';
 
@@ -34,7 +34,7 @@ export abstract class EventHandler<T extends Event<unknown>> {
     const { event } = operation;
     const context = operation.context.forReaction();
     try {
-      const result = await context.withTransaction(() => this.execute(event, context));
+      const result = await context.withTransaction(() => this.deliver(operation, context));
       if (result.isFailure()) {
         context.logger?.warn(`${this.constructor.name} failed on ${event.name}: ${result.error.message}`, {
           traceId: context.traceId,
@@ -48,6 +48,19 @@ export abstract class EventHandler<T extends Event<unknown>> {
       });
       return operation.failed(error);
     }
+  }
+
+  /**
+   * The reaction, once per message: the subscriber's record of the message is written in the reaction's own
+   * transaction, so it commits or rolls back with the reaction's writes, and a message already handled, here or
+   * in another process, is not run again (ADR 24, docs/adr/0044-the-state-is-kept-in-postgresql.md).
+   */
+  private async deliver(operation: IOperation<T>, context: ExecutionContext): Promise<IResult<unknown>> {
+    const { unitOfWork } = context;
+    if (operation.subscriber && unitOfWork && !(await unitOfWork.receive(operation.subscriber, operation.id))) {
+      return Result.ok();
+    }
+    return this.execute(operation.event, context);
   }
 
   /** The reaction. Implement it in each concrete handler. */

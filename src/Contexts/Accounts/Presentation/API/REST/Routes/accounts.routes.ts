@@ -1,0 +1,182 @@
+import { FastifyInstance } from 'fastify';
+
+import { Module } from '@Architecture/Application';
+
+import { ITokens } from '@Contexts/Accounts/Application/Ports/ITokens';
+import {
+  AcceptTermsBodySchema,
+  PublishTermsBodySchema,
+  TermsParamsSchema,
+  TermsResSchema,
+} from '@Contexts/Accounts/Presentation/API/REST/Routes/terms.routes.schema';
+import { FastifyAccountController } from '@Contexts/Accounts/Presentation/API/REST/Controllers/FastifyAccountController';
+import {
+  AdminAccountParamsSchema,
+  AdminCommandResSchema,
+  GetAccountResSchema,
+  ReinstateAccountBodySchema,
+  SuspendAccountBodySchema,
+} from '@Contexts/Accounts/Presentation/API/REST/Routes/admin-accounts.routes.schema';
+import {
+  ConfirmTwoFactorBodySchema,
+  ConfirmTwoFactorResSchema,
+  DisableTwoFactorBodySchema,
+  DisableTwoFactorResSchema,
+  StartTwoFactorResSchema,
+  ChangeEmailBodySchema,
+  CloseAccountResSchema,
+  EmailCommandResSchema,
+  ExportMyDataResSchema,
+  GetMyAccountResSchema,
+  SetLanguageBodySchema,
+  SignInBodySchema,
+  SignInResSchema,
+  SignUpBodySchema,
+  SignUpResSchema,
+  VerifyEmailBodySchema,
+} from '@Contexts/Accounts/Presentation/API/REST/Routes/accounts.routes.schema';
+
+/** Mounted from the root, with full paths, as Listings' and Booking's are (ADR 16, ADR 26). */
+export const accountRoutes = function (
+  fastify: FastifyInstance,
+  { accountsModule, tokens }: { accountsModule: Module; tokens: ITokens },
+  done: () => void,
+) {
+  const controller = new FastifyAccountController({ module: accountsModule, tokens });
+
+  fastify.post(
+    '/accounts',
+    { schema: { tags: ['accounts'], body: SignUpBodySchema, response: SignUpResSchema } },
+    controller.signUp.bind(controller),
+  );
+
+  fastify.post(
+    '/accounts/login',
+    { schema: { tags: ['accounts'], body: SignInBodySchema, response: SignInResSchema } },
+    controller.signIn.bind(controller),
+  );
+
+  fastify.get(
+    '/accounts/me',
+    { schema: { tags: ['accounts'], response: GetMyAccountResSchema } },
+    controller.getMyAccount.bind(controller),
+  );
+
+  fastify.get(
+    '/accounts/me/export',
+    { schema: { tags: ['accounts'], response: ExportMyDataResSchema } },
+    controller.exportMyData.bind(controller),
+  );
+
+  fastify.post(
+    '/accounts/me/close',
+    { schema: { tags: ['accounts'], response: CloseAccountResSchema } },
+    controller.closeMyAccount.bind(controller),
+  );
+
+  fastify.post(
+    '/accounts/me/email/verify-request',
+    { schema: { tags: ['accounts'], response: EmailCommandResSchema } },
+    controller.requestEmailVerification.bind(controller),
+  );
+
+  fastify.post(
+    '/accounts/me/email/verify',
+    { schema: { tags: ['accounts'], body: VerifyEmailBodySchema, response: EmailCommandResSchema } },
+    controller.verifyEmail.bind(controller),
+  );
+
+  fastify.post(
+    '/accounts/me/2fa',
+    { schema: { tags: ['accounts'], response: StartTwoFactorResSchema } },
+    controller.startTwoFactor.bind(controller),
+  );
+
+  fastify.post(
+    '/accounts/me/2fa/confirm',
+    { schema: { tags: ['accounts'], body: ConfirmTwoFactorBodySchema, response: ConfirmTwoFactorResSchema } },
+    controller.confirmTwoFactor.bind(controller),
+  );
+
+  fastify.post(
+    '/accounts/me/2fa/disable',
+    { schema: { tags: ['accounts'], body: DisableTwoFactorBodySchema, response: DisableTwoFactorResSchema } },
+    controller.disableTwoFactor.bind(controller),
+  );
+
+  fastify.put(
+    '/accounts/me/language',
+    { schema: { tags: ['accounts'], body: SetLanguageBodySchema, response: EmailCommandResSchema } },
+    controller.setLanguage.bind(controller),
+  );
+
+  fastify.put(
+    '/accounts/me/email',
+    { schema: { tags: ['accounts'], body: ChangeEmailBodySchema, response: EmailCommandResSchema } },
+    controller.changeEmail.bind(controller),
+  );
+
+  fastify.post(
+    '/admin/accounts/:id/suspend',
+    {
+      schema: {
+        tags: ['accounts'],
+        params: AdminAccountParamsSchema,
+        body: SuspendAccountBodySchema,
+        response: AdminCommandResSchema,
+      },
+    },
+    controller.suspend.bind(controller),
+  );
+
+  fastify.post(
+    '/admin/accounts/:id/reinstate',
+    {
+      schema: {
+        tags: ['accounts'],
+        params: AdminAccountParamsSchema,
+        body: ReinstateAccountBodySchema,
+        response: AdminCommandResSchema,
+      },
+    },
+    controller.reinstate.bind(controller),
+  );
+
+  fastify.get(
+    '/admin/accounts/:id',
+    { schema: { tags: ['accounts'], params: AdminAccountParamsSchema, response: GetAccountResSchema } },
+    controller.getAccount.bind(controller),
+  );
+
+  fastify.post(
+    '/admin/terms',
+    {
+      schema: {
+        tags: ['terms'],
+        body: PublishTermsBodySchema,
+        response: AdminCommandResSchema,
+      },
+    },
+    controller.publishTerms.bind(controller),
+  );
+
+  fastify.get(
+    '/terms',
+    { schema: { tags: ['terms'], response: TermsResSchema } },
+    controller.getCurrentTerms.bind(controller),
+  );
+
+  fastify.get(
+    '/terms/:version',
+    { schema: { tags: ['terms'], params: TermsParamsSchema, response: TermsResSchema } },
+    controller.getTerms.bind(controller),
+  );
+
+  fastify.post(
+    '/accounts/me/terms/accept',
+    { schema: { tags: ['accounts'], body: AcceptTermsBodySchema, response: EmailCommandResSchema } },
+    controller.acceptTerms.bind(controller),
+  );
+
+  done();
+};

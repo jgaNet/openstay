@@ -6,16 +6,40 @@ import Fastify, {
   FastifyInstance,
   FastifyPluginCallback,
   FastifyPluginOptions,
+  FastifyReply,
   FastifyRequest,
 } from 'fastify';
 import fastifyCors from '@fastify/cors';
 
 import { Role } from '@SharedKernel/Domain';
-import { Application, ExecutionContext, Logger } from '@Architecture/Application';
+import { CommandEvent, Exception } from '@Architecture/Domain';
+import {
+  Application,
+  CommandHandler,
+  ExecutionContext,
+  Logger,
+  OperationStatus,
+  awaitOperation,
+} from '@Architecture/Application';
+import type { AwaitCommandOptions } from '@Bootstrap/Fastify/fastify';
 import { formatOf } from '@Architecture/Presentation/Format';
 import { InMemoryUnitOfWork } from '@Architecture/Infrastructure/UnitOfWork/InMemoryUnitOfWork';
+import { UnitOfWork } from '@Architecture/Application';
 
 const ANONYMOUS = { subjectId: '', role: Role.GUEST };
+
+/** What a caller nobody signed in is answered, at once, for a command its handler does not open to anyone. */
+const AUTHENTICATION_REQUIRED = { message: 'Authentication required' };
+
+/**
+ * The status a refusal answered at once takes, by the rule's kind (request 1: `401`, `403`, `404`,
+ * `409` or `422`, as fits); a rule of a context's own is a `422`.
+ */
+const REFUSAL_STATUS: Record<string, number> = {
+  NotFound: 404,
+  NotAllowed: 403,
+  ConcurrencyConflict: 409,
+};
 
 export interface FastifyApplicationOptions {
   logger: Logger;
@@ -30,6 +54,11 @@ export interface FastifyApplicationOptions {
    * Without one, every caller is anonymous.
    */
   authenticate?(request: FastifyRequest): Promise<void>;
+  /**
+   * Makes the unit of work of each request's context: a request-scoped thing, so one per call.
+   * Without one, the in-memory unit of work (the tests' and the reference's default).
+   */
+  unitOfWork?: () => UnitOfWork;
 }
 
 /**
@@ -43,13 +72,24 @@ export class FastifyApplication extends Application {
   readonly logger: Logger;
   readonly apiPrefix: string;
   readonly port: number;
+  readonly #unitOfWork: () => UnitOfWork;
 
-  constructor({ logger, apiPrefix, port = 0, webOrigins = [], authenticate }: FastifyApplicationOptions) {
+  constructor({
+    logger,
+    apiPrefix,
+    port = 0,
+    webOrigins = [],
+    authenticate,
+    unitOfWork = () => new InMemoryUnitOfWork(),
+  }: FastifyApplicationOptions) {
     super();
     this.logger = logger;
     this.apiPrefix = apiPrefix;
     this.port = port;
-    this.fastify = Fastify({ logger: false });
+    this.#unitOfWork = unitOfWork;
+    // Bodies are checked for their shape only: a number sent for a string is a 400, not a string
+    // (the value rules are the domain's, and answer with its own exception).
+    this.fastify = Fastify({ logger: false, ajv: { customOptions: { coerceTypes: false } } });
 
     // Anonymous until the authentication says otherwise; without one, anonymous throughout.
     this.fastify.addHook('onRequest', async request => {
@@ -71,6 +111,22 @@ export class FastifyApplication extends Application {
       reply.header('x-trace-id', traceId);
       done();
     });
+
+    // Who reaches a command is said once, on its handler, and refused here, at once (ADR 53): every
+    // route a client asks for a command on goes through one of these two, never through the bus.
+    // (The provider's webhook answers the provider's protocol, not a client's: its handlers are
+    // `anonymous`, and it answers 200 or 500 itself.)
+    const acceptCommand = this.acceptCommand.bind(this);
+    const awaitCommand = this.awaitCommand.bind(this);
+    this.fastify.decorateReply('acceptCommand', function (this: FastifyReply, command: CommandEvent<unknown>) {
+      return acceptCommand(this.request, this, command);
+    });
+    this.fastify.decorateReply(
+      'awaitCommand',
+      function (this: FastifyReply, command: CommandEvent<unknown>, options?: AwaitCommandOptions) {
+        return awaitCommand(this.request, this, command, options);
+      },
+    );
 
     // An HTMX answer is an HTML fragment; Fastify would label a string text/plain.
     this.fastify.addHook('onSend', async (request, reply, payload) => {
@@ -122,6 +178,63 @@ export class FastifyApplication extends Application {
     return this;
   }
 
+  /**
+   * Whether the request's caller may reach the command: a signed-in one always, an anonymous one
+   * only when the command's handler is marked `anonymous` (ADR 53). What a signed-in caller may do
+   * with it is the handler's guard's and the aggregate's, when the command runs.
+   */
+  mayReach(request: FastifyRequest, command: CommandEvent<unknown>): boolean {
+    if (request.auth.subjectId) return true;
+    const handler = this.commandHandlerOf(command);
+    return handler !== undefined && CommandHandler.isAnonymous(handler);
+  }
+
+  /**
+   * A command whose outcome is read later: a caller who may not reach it is answered `401` at once
+   * and nothing is published; otherwise it is published and answered `202 { operationId }`, and the
+   * outcome is read at `GET /operations/:id`.
+   */
+  acceptCommand(request: FastifyRequest, reply: FastifyReply, command: CommandEvent<unknown>): FastifyReply {
+    if (!this.mayReach(request, command)) return reply.code(401).send(AUTHENTICATION_REQUIRED);
+
+    const operation = request.executionContext.eventBus.publish(command, request.executionContext);
+    return reply.code(202).send({ operationId: operation.id });
+  }
+
+  /**
+   * A command answered at once: a caller who may not reach it is answered `401` at once and
+   * nothing is published; otherwise it is published and its outcome waited for. A success answers
+   * `status` (200 by default) with `present(result)` (the result itself by default); a refusal
+   * answers a `4xx` named by the rule that refused it, `{ error: "<NAME>", message }`, as request 1
+   * says. Past the deadline the operation is still the answer, `202 { operationId }`, followed like
+   * any other.
+   */
+  async awaitCommand(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    command: CommandEvent<unknown>,
+    { status = 200, present = result => result, timeoutMs }: AwaitCommandOptions = {},
+  ): Promise<FastifyReply> {
+    if (!this.mayReach(request, command)) return reply.code(401).send(AUTHENTICATION_REQUIRED);
+
+    const operation = await awaitOperation(
+      request.executionContext.eventBus.publish(command, request.executionContext),
+      timeoutMs === undefined ? {} : { timeoutMs },
+    );
+    if (operation.status === OperationStatus.SUCCESS) {
+      const result = operation.result?.isSuccess() ? operation.result.data : undefined;
+      const body = present(result);
+      return body === undefined ? reply.code(status).send() : reply.code(status).send(body);
+    }
+    if (operation.status === OperationStatus.ERROR && operation.result?.isFailure()) {
+      const error = operation.result.error;
+      // A stray throw is a programming error, not a refusal: the server failed (DOMAIN-RESULT).
+      if (!Exception.isException(error)) return reply.code(500).send({ message: 'The command failed' });
+      return reply.code(REFUSAL_STATUS[error.type] ?? 422).send({ error: error.type, message: error.message });
+    }
+    return reply.code(202).send({ operationId: operation.id });
+  }
+
   /** Listens. Port 0 asks the OS for a free one (tests); `address` then says which. */
 
   /**
@@ -137,7 +250,7 @@ export class FastifyApplication extends Application {
       traceId,
       auth,
       eventBus: this.getEventBus(),
-      unitOfWork: new InMemoryUnitOfWork(),
+      unitOfWork: this.#unitOfWork(),
       logger: this.logger,
     });
   }

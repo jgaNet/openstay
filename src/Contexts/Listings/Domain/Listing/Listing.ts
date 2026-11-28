@@ -1,0 +1,825 @@
+import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
+import { Currency, ListingCaller } from '@SharedKernel/Domain';
+
+import { ArrivalDays } from './ArrivalDays';
+import { ListingDescription } from './ListingDescription';
+import {
+  ListingAlreadyInOrganisation,
+  ListingAlreadyVerified,
+  ListingIsArchived,
+  ListingCurrencyIsCommitted,
+  ListingIsSuspendedByModeration,
+  ListingNotSuspendedByModeration,
+  ListingCannotBePublished,
+  ListingCannotBeSuspended,
+  NoTextInLanguage,
+  NotYourListing,
+  RegistrationNumberDoesNotMatch,
+  RegistrationNumberRequired,
+} from './ListingExceptions';
+import { ReinstatementNote } from './ReinstatementNote';
+import { VerificationNote } from './VerificationNote';
+import { SuspendedBy } from './SuspendedBy';
+import { Amenities } from './Amenities';
+import { BookingMode } from './BookingMode';
+import { BookingWindow } from './BookingWindow';
+import { HouseRules } from './HouseRules';
+import { Location } from './Location';
+import { Country } from './Country';
+import { Language } from './Language';
+import { ListingTranslation, checkDescriptionText } from './ListingTranslation';
+import {
+  AmenitiesDeclaredEvent,
+  BookingModeSetEvent,
+  HouseRulesDeclaredEvent,
+  ListingArchivedEvent,
+  ListingCountrySetEvent,
+  ListingDefaultLanguageSetEvent,
+  ListingCurrencySetEvent,
+  ListingDescribedEvent,
+  ListingDraftedEvent,
+  ListingTranslatedEvent,
+  ListingLocatedEvent,
+  ListingMovedToOrganisationEvent,
+  ListingPublishedEvent,
+  ArrivalDaysSetEvent,
+  BookingWindowSetEvent,
+  ListingReinstatedEvent,
+  ListingVerifiedEvent,
+  ListingSuspendedByModerationEvent,
+  ListingSuspendedEvent,
+  RegistrationNumberSetEvent,
+  StayLimitsSetEvent,
+  TouristTaxDeclaredEvent,
+} from './ListingEvents';
+import { ListingStatus } from './ListingStatus';
+import { RegistrationNumber } from './RegistrationNumber';
+import { CityRegistrationRule } from './CityRegistrationRule';
+import { StayLimits } from './StayLimits';
+import { TouristTax } from './TouristTax';
+
+export interface ListingSnapshot {
+  id: string;
+  hostId: string;
+  title: string;
+  city: string;
+  /** The ISO 3166-1 alpha-2 code of the country the listing is in; `FR` for a listing made before countries. */
+  country: string;
+  capacity: number;
+  nightlyPrice: number;
+  cleaningFee: number;
+  cancellationPolicy: string;
+  status: string;
+  /** Who suspended the listing, `host` or `moderation`; `null` unless its status is `suspended`. */
+  suspendedBy: string | null;
+  /** The moment the listing was first published; a second publication keeps it. */
+  firstPublishedAt: string | null;
+  /** The shortest and the longest stay, in nights; 1 and 365 until the host sets them. */
+  minNights: number;
+  maxNights: number;
+  /** The tourist tax per guest and per night, in cents; 0 until the host declares it. */
+  touristTax: number;
+  /** How the listing is booked, `instant` or `request`; `instant` until the host sets it. */
+  bookingMode: string;
+  /** The amenities the host declared, in the order given; none until the host declares them. */
+  amenities: string[];
+  /** The house rules the host declared: pets, smoking, events, and the times of arrival and departure. */
+  houseRules: {
+    pets: boolean;
+    smoking: boolean;
+    events: boolean;
+    checkInFrom: string;
+    checkOutBefore: string;
+  };
+  /** Where the listing is on the map, in degrees; `null` until its host places it. */
+  location: { latitude: number; longitude: number } | null;
+  /** The fewest days of notice a stay needs and how many days ahead it may start; 0 and 365 until the host sets them. */
+  bookingWindow: { minNoticeDays: number; maxAdvanceDays: number };
+  /** The weekdays a stay may start on and may end on; every day until the host sets them. */
+  arrivalDays: { checkInDays: string[]; checkOutDays: string[] };
+  /** The organisation the listing belongs to, or `null` while it belongs to none: a listing belongs to one at most. */
+  organisationId: string | null;
+  /** When an administrator verified the listing, ISO 8601; `null` until one does, and again after a change of its address. */
+  verifiedAt: string | null;
+  /** The registration number the host gave the listing, as given; `null` until one is set. */
+  registrationNumber: string | null;
+  /** The language the listing's own title and description are in; `en` until its host makes another the default. */
+  defaultLanguage: string;
+  /** The description of the listing in its default language, `''` until written: its title is `title`. */
+  description: string;
+  /** The title and description the listing has in its other languages, each under its tag. */
+  translations: { language: string; title: string; description: string }[];
+  /** The currency every amount of the listing is in, ISO 4217; `EUR` until its host sets another (ADR 86). */
+  currency: string;
+  /** As stored: validated by `fromSnapshot`, never trusted. */
+  version: number;
+}
+
+/**
+ * A listing: a place a host lets, and where it is in its life. The rules are the aggregate's: only its
+ * host changes it, and its state moves only draft → published, published ⇄ suspended, and any state →
+ * archived. A refused change is a failed Result; the description it holds was validated when it was made.
+ */
+export class Listing extends AggregateRoot {
+  readonly #hostId: Id;
+  #description: ListingDescription;
+  #status: ListingStatus;
+  #suspendedBy: SuspendedBy | null;
+  #firstPublishedAt: Date | null;
+  #stayLimits: StayLimits;
+  #touristTax: TouristTax;
+  #bookingMode: BookingMode;
+  #amenities: Amenities;
+  #houseRules: HouseRules;
+  #location: Location | null;
+  #bookingWindow: BookingWindow;
+  #arrivalDays: ArrivalDays;
+  #organisationId: Id | null;
+  #verifiedAt: Date | null;
+  #registrationNumber: RegistrationNumber | null;
+  #country: Country;
+  #defaultLanguage: Language;
+  #text: string;
+  #translations: ListingTranslation[];
+  #currency: Currency;
+
+  private constructor(
+    id: Id,
+    hostId: Id,
+    description: ListingDescription,
+    status: ListingStatus,
+    suspendedBy: SuspendedBy | null,
+    firstPublishedAt: Date | null,
+    stayLimits: StayLimits,
+    touristTax: TouristTax,
+    bookingMode: BookingMode,
+    amenities: Amenities,
+    houseRules: HouseRules,
+    location: Location | null,
+    bookingWindow: BookingWindow,
+    arrivalDays: ArrivalDays,
+    organisationId: Id | null,
+    verifiedAt: Date | null,
+    registrationNumber: RegistrationNumber | null,
+    country: Country,
+    defaultLanguage: Language,
+    text: string,
+    translations: ListingTranslation[],
+    currency: Currency,
+    version: number,
+  ) {
+    super(id, version);
+    this.#currency = currency;
+    this.#defaultLanguage = defaultLanguage;
+    this.#text = text;
+    this.#translations = translations;
+    this.#country = country;
+    this.#registrationNumber = registrationNumber;
+    this.#verifiedAt = verifiedAt;
+    this.#organisationId = organisationId;
+    this.#bookingWindow = bookingWindow;
+    this.#arrivalDays = arrivalDays;
+    this.#hostId = hostId;
+    this.#description = description;
+    this.#status = status;
+    this.#suspendedBy = suspendedBy;
+    this.#firstPublishedAt = firstPublishedAt;
+    this.#stayLimits = stayLimits;
+    this.#touristTax = touristTax;
+    this.#bookingMode = bookingMode;
+    this.#amenities = amenities;
+    this.#houseRules = houseRules;
+    this.#location = location;
+  }
+
+  /** A new listing is a draft. It records that a host drafted it. */
+  static create({
+    hostId,
+    description,
+    country = Country.unset(),
+    currency = Currency.default(),
+  }: {
+    hostId: Id;
+    description: ListingDescription;
+    country?: Country;
+    currency?: Currency;
+  }): Listing {
+    const listing = new Listing(
+      Id.generate(),
+      hostId,
+      description,
+      ListingStatus.DRAFT,
+      null,
+      null,
+      StayLimits.unset(),
+      TouristTax.unset(),
+      BookingMode.unset(),
+      Amenities.unset(),
+      HouseRules.unset(),
+      null,
+      BookingWindow.unset(),
+      ArrivalDays.unset(),
+      null,
+      null,
+      null,
+      country,
+      Language.default(),
+      '',
+      [],
+      currency,
+      0,
+    );
+    listing.record(ListingDraftedEvent.set({ listingId: listing._id.value, hostId: hostId.value }));
+    return listing;
+  }
+
+  /** Rebuilds a listing from storage. It records nothing: a stored listing is not a new fact. */
+  static fromSnapshot(snapshot: ListingSnapshot): Listing {
+    const description = ListingDescription.create({
+      title: snapshot.title,
+      city: snapshot.city,
+      capacity: snapshot.capacity,
+      nightlyPrice: snapshot.nightlyPrice,
+      cleaningFee: snapshot.cleaningFee,
+      cancellationPolicy: snapshot.cancellationPolicy,
+    });
+    if (description.isFailure()) throw new Error(`Listing ${snapshot.id} holds an invalid description`);
+    const status = Object.values(ListingStatus).find(each => each === snapshot.status);
+    if (!status) throw new Error(`Listing ${snapshot.id} holds an unknown status`);
+    const suspendedBy =
+      snapshot.suspendedBy === null
+        ? null
+        : (Object.values(SuspendedBy).find(each => each === snapshot.suspendedBy) ?? null);
+    if (snapshot.suspendedBy !== null && suspendedBy === null) {
+      throw new Error(`Listing ${snapshot.id} holds an unknown suspension`);
+    }
+    if ((status === ListingStatus.SUSPENDED) !== (suspendedBy !== null)) {
+      throw new Error(`Listing ${snapshot.id} holds a suspension that does not match its status`);
+    }
+
+    const stayLimits = StayLimits.create({ minNights: snapshot.minNights, maxNights: snapshot.maxNights });
+    if (stayLimits.isFailure()) throw new Error(`Listing ${snapshot.id} holds invalid stay limits`);
+
+    const touristTax = TouristTax.create(snapshot.touristTax);
+    if (touristTax.isFailure()) throw new Error(`Listing ${snapshot.id} holds an invalid tourist tax`);
+
+    const bookingMode = BookingMode.create(snapshot.bookingMode);
+    if (bookingMode.isFailure()) throw new Error(`Listing ${snapshot.id} holds an unknown booking mode`);
+
+    const amenities = Amenities.create(snapshot.amenities);
+    if (amenities.isFailure()) throw new Error(`Listing ${snapshot.id} holds invalid amenities`);
+
+    const houseRules = HouseRules.create(snapshot.houseRules);
+    if (houseRules.isFailure()) throw new Error(`Listing ${snapshot.id} holds invalid house rules`);
+
+    const location = snapshot.location ? Location.create(snapshot.location) : null;
+    if (location && location.isFailure()) throw new Error(`Listing ${snapshot.id} holds an invalid location`);
+
+    const bookingWindow = BookingWindow.create(snapshot.bookingWindow);
+    if (bookingWindow.isFailure()) throw new Error(`Listing ${snapshot.id} holds an invalid booking window`);
+
+    const arrivalDays = ArrivalDays.create(snapshot.arrivalDays);
+    if (arrivalDays.isFailure()) throw new Error(`Listing ${snapshot.id} holds invalid arrival days`);
+
+    const registrationNumber =
+      snapshot.registrationNumber === null ? null : RegistrationNumber.create(snapshot.registrationNumber);
+    if (registrationNumber?.isFailure()) {
+      throw new Error(`Listing ${snapshot.id} holds an invalid registration number`);
+    }
+
+    const country = Country.create(snapshot.country);
+    if (country.isFailure()) throw new Error(`Listing ${snapshot.id} holds an unknown country`);
+
+    const defaultLanguage = Language.create(snapshot.defaultLanguage);
+    if (defaultLanguage.isFailure()) throw new Error(`Listing ${snapshot.id} holds an unknown default language`);
+    const text = checkDescriptionText(snapshot.description);
+    if (text.isFailure()) throw new Error(`Listing ${snapshot.id} holds an invalid description`);
+    const translations = snapshot.translations.map(each => {
+      const language = Language.create(each.language);
+      const translation = language.isFailure()
+        ? language
+        : ListingTranslation.create({ language: language.data, title: each.title, description: each.description });
+      if (translation.isFailure()) throw new Error(`Listing ${snapshot.id} holds an invalid translation`);
+      return translation.data;
+    });
+
+    const currency = Currency.create(snapshot.currency);
+    if (currency.isFailure()) throw new Error(`Listing ${snapshot.id} holds an unknown currency`);
+
+    return new Listing(
+      new Id(snapshot.id),
+      new Id(snapshot.hostId),
+      description.data,
+      status,
+      suspendedBy,
+      snapshot.firstPublishedAt ? new Date(snapshot.firstPublishedAt) : null,
+      stayLimits.data,
+      touristTax.data,
+      bookingMode.data,
+      amenities.data,
+      houseRules.data,
+      location ? location.data : null,
+      bookingWindow.data,
+      arrivalDays.data,
+      snapshot.organisationId ? new Id(snapshot.organisationId) : null,
+      snapshot.verifiedAt ? new Date(snapshot.verifiedAt) : null,
+      registrationNumber?.data ?? null,
+      country.data,
+      defaultLanguage.data,
+      text.data,
+      translations,
+      currency.data,
+      snapshot.version,
+    );
+  }
+
+  get hostId(): Id {
+    return this.#hostId;
+  }
+
+  get description(): ListingDescription {
+    return this.#description;
+  }
+
+  get status(): ListingStatus {
+    return this.#status;
+  }
+
+  /** Who suspended the listing: its host, or moderation; `null` while it is not suspended. */
+  get suspendedBy(): SuspendedBy | null {
+    return this.#suspendedBy;
+  }
+
+  get firstPublishedAt(): Date | null {
+    return this.#firstPublishedAt;
+  }
+
+  get stayLimits(): StayLimits {
+    return this.#stayLimits;
+  }
+
+  get touristTax(): TouristTax {
+    return this.#touristTax;
+  }
+
+  get bookingMode(): BookingMode {
+    return this.#bookingMode;
+  }
+
+  get amenities(): Amenities {
+    return this.#amenities;
+  }
+
+  get houseRules(): HouseRules {
+    return this.#houseRules;
+  }
+
+  get location(): Location | null {
+    return this.#location;
+  }
+
+  get bookingWindow(): BookingWindow {
+    return this.#bookingWindow;
+  }
+
+  get organisationId(): Id | null {
+    return this.#organisationId;
+  }
+
+  get arrivalDays(): ArrivalDays {
+    return this.#arrivalDays;
+  }
+
+  /** When an administrator verified the listing; `null` while it is not verified. */
+  get verifiedAt(): Date | null {
+    return this.#verifiedAt;
+  }
+
+  /** The registration number the host gave the listing; `null` until one is set. */
+  get registrationNumber(): RegistrationNumber | null {
+    return this.#registrationNumber;
+  }
+
+  /** The country the listing is in: France until its host sets another. */
+  get country(): Country {
+    return this.#country;
+  }
+
+  /** The language the listing's own title and description are in: English until its host makes another the default. */
+  get defaultLanguage(): Language {
+    return this.#defaultLanguage;
+  }
+
+  /** The currency every amount of the listing is in: the euro until its host sets another (ADR 86). */
+  get currency(): Currency {
+    return this.#currency;
+  }
+
+  /**
+   * The host, or a manager of its organisation, sets the currency the listing is priced in, until it is archived. Once the
+   * listing has a booking, whatever its status, or a quote still valid, its amounts are promised in its currency: the change is
+   * refused. The caller says whether it has, read when the command runs. The same currency changes nothing and records nothing.
+   */
+  setCurrency(by: ListingCaller, currency: Currency, committed: boolean): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+    if (currency.equals(this.#currency)) return Result.ok();
+    if (committed) return Result.fail(new ListingCurrencyIsCommitted());
+
+    this.#currency = currency;
+    this.record(ListingCurrencySetEvent.set({ listingId: this._id.value, currency: currency.code }));
+    return Result.ok();
+  }
+
+  /** The description of the listing in its default language; its title is the description's, and `''` until written. */
+  get descriptionText(): string {
+    return this.#text;
+  }
+
+  /** The title and description the listing has in its languages other than the default, in the order they were written. */
+  get translations(): ListingTranslation[] {
+    return [...this.#translations];
+  }
+
+  /**
+   * The host places the listing on the map, or moves it, at any time until the listing is archived. A place that is not the one
+   * the listing had undoes its verification: an administrator verifies it again, and no entry is written for the loss.
+   */
+  locate(by: ListingCaller, location: Location): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+
+    if (!this.#location?.equals(location)) this.#verifiedAt = null;
+    this.#location = location;
+    this.record(ListingLocatedEvent.set({ listingId: this._id.value }));
+    return Result.ok();
+  }
+
+  /**
+   * The host sets the country the listing is in, at any time until the listing is archived. A different country undoes its
+   * verification, as a changed city does: the place is no longer the one an administrator checked. The same country keeps it.
+   */
+  changeCountry(by: ListingCaller, country: Country): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+
+    if (!this.#country.equals(country)) this.#verifiedAt = null;
+    this.#country = country;
+    this.record(ListingCountrySetEvent.set({ listingId: this._id.value }));
+    return Result.ok();
+  }
+
+  /**
+   * The host replaces the description, at any time until the listing is archived. A changed city undoes its verification: the
+   * place is no longer the one an administrator checked. The same city, or any other change, keeps it.
+   */
+  describe(by: ListingCaller, description: ListingDescription): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+
+    if (description.value.city !== this.#description.value.city) this.#verifiedAt = null;
+    this.#description = description;
+    this.record(ListingDescribedEvent.set({ listingId: this._id.value }));
+    return Result.ok();
+  }
+
+  /**
+   * The host writes the listing's title and description in a language, at any time until the listing is archived. In the default
+   * language they are the listing's own; in another, that language's text is replaced, or written if it had none.
+   */
+  translate(by: ListingCaller, translation: ListingTranslation): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+
+    if (translation.language.equals(this.#defaultLanguage)) {
+      const description = this.#description.withTitle(translation.title);
+      if (description.isFailure()) return description;
+      this.#description = description.data;
+      this.#text = translation.description;
+    } else {
+      this.#translations = [
+        ...this.#translations.filter(each => !each.language.equals(translation.language)),
+        translation,
+      ];
+    }
+    this.record(ListingTranslatedEvent.set({ listingId: this._id.value, language: translation.language.tag }));
+    return Result.ok();
+  }
+
+  /**
+   * The host makes another language the listing's default, at any time until the listing is archived. The listing has to have
+   * a text in it. The listing's own title and description become that language's, and the former default's text stays as a
+   * translation in its language. The default already is the language asked for: nothing changes and nothing is recorded.
+   */
+  setDefaultLanguage(by: ListingCaller, language: Language): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+    if (language.equals(this.#defaultLanguage)) return Result.ok();
+
+    const next = this.#translations.find(each => each.language.equals(language));
+    if (!next) return Result.fail(new NoTextInLanguage(language.tag));
+    const former = ListingTranslation.create({
+      language: this.#defaultLanguage,
+      title: this.#description.value.title,
+      description: this.#text,
+    });
+    if (former.isFailure()) return former;
+    const description = this.#description.withTitle(next.title);
+    if (description.isFailure()) return description;
+
+    this.#description = description.data;
+    this.#text = next.description;
+    this.#defaultLanguage = language;
+    this.#translations = [...this.#translations.filter(each => !each.language.equals(language)), former.data];
+    this.record(ListingDefaultLanguageSetEvent.set({ listingId: this._id.value, language: language.tag }));
+    return Result.ok();
+  }
+
+  /** The host sets the shortest and the longest stay, at any time until the listing is archived. */
+  setStayLimits(by: ListingCaller, stayLimits: StayLimits): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+
+    this.#stayLimits = stayLimits;
+    this.record(StayLimitsSetEvent.set({ listingId: this._id.value }));
+    return Result.ok();
+  }
+
+  /** The host declares the city's tourist tax, at any time until the listing is archived. A quote given before keeps its own. */
+  declareTouristTax(by: ListingCaller, touristTax: TouristTax): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+
+    this.#touristTax = touristTax;
+    this.record(TouristTaxDeclaredEvent.set({ listingId: this._id.value }));
+    return Result.ok();
+  }
+
+  /**
+   * The host sets how the listing is booked, at any time until the listing is archived. A request already made stays
+   * a request: the mode decides how the bookings made after it are made, not those made before.
+   */
+  setBookingMode(by: ListingCaller, mode: BookingMode): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+
+    this.#bookingMode = mode;
+    this.record(BookingModeSetEvent.set({ listingId: this._id.value, mode: mode.name }));
+    return Result.ok();
+  }
+
+  /** The host declares the amenities of the listing, replacing the set before, at any time until the listing is archived. */
+  declareAmenities(by: ListingCaller, amenities: Amenities): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+
+    this.#amenities = amenities;
+    this.record(AmenitiesDeclaredEvent.set({ listingId: this._id.value }));
+    return Result.ok();
+  }
+
+  /**
+   * The host declares the house rules of the listing, at any time until the listing is archived. A quote given before
+   * keeps the rules it showed, and so does a booking made from it.
+   */
+  declareHouseRules(by: ListingCaller, houseRules: HouseRules): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+
+    this.#houseRules = houseRules;
+    this.record(HouseRulesDeclaredEvent.set({ listingId: this._id.value }));
+    return Result.ok();
+  }
+
+  /**
+   * The host sets the window a stay may start in, at any time until the listing is archived. A quote given before keeps
+   * the window it was given under.
+   */
+  setBookingWindow(by: ListingCaller, window: BookingWindow): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+
+    this.#bookingWindow = window;
+    this.record(BookingWindowSetEvent.set({ listingId: this._id.value }));
+    return Result.ok();
+  }
+
+  /**
+   * The host sets the days a stay may start on and may end on, at any time until the listing is archived. A quote given
+   * before keeps the days it was given under.
+   */
+  setArrivalDays(by: ListingCaller, days: ArrivalDays): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+
+    this.#arrivalDays = days;
+    this.record(ArrivalDaysSetEvent.set({ listingId: this._id.value }));
+    return Result.ok();
+  }
+
+  /**
+   * The host, or a manager of its organisation, sets the registration number of the listing, at any time until the listing is archived.
+   * The number is checked against the city's format when the listing is published, not here: a listing published before a change stays published.
+   */
+  setRegistrationNumber(by: ListingCaller, number: RegistrationNumber): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+
+    this.#registrationNumber = number;
+    this.record(RegistrationNumberSetEvent.set({ listingId: this._id.value }));
+    return Result.ok();
+  }
+
+  /**
+   * A draft or a host-suspended listing becomes bookable. Publishing again keeps the first moment it was published. A listing
+   * moderation suspended is not published again by its host or a manager: only an administrator reinstates it. Its city's rule is
+   * checked here and only here: a listing whose city requires a number is published with one that matches the city's format.
+   */
+  publish(by: ListingCaller, cityRule: CityRegistrationRule, at: Date): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#suspendedBy === SuspendedBy.MODERATION) return Result.fail(new ListingIsSuspendedByModeration());
+    if (this.#status !== ListingStatus.DRAFT && this.#status !== ListingStatus.SUSPENDED) {
+      return Result.fail(new ListingCannotBePublished(this.#status));
+    }
+    if (!cityRule.accepts(this.#registrationNumber?.value.number ?? null)) {
+      return Result.fail(
+        this.#registrationNumber ? new RegistrationNumberDoesNotMatch() : new RegistrationNumberRequired(),
+      );
+    }
+
+    this.#status = ListingStatus.PUBLISHED;
+    this.#suspendedBy = null;
+    this.#firstPublishedAt ??= at;
+    this.record(ListingPublishedEvent.set({ listingId: this._id.value }));
+    return Result.ok();
+  }
+
+  /** A published listing stops being bookable until its host publishes it again. */
+  suspend(by: ListingCaller): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status !== ListingStatus.PUBLISHED) return Result.fail(new ListingCannotBeSuspended(this.#status));
+
+    this.#status = ListingStatus.SUSPENDED;
+    this.#suspendedBy = SuspendedBy.HOST;
+    this.record(ListingSuspendedEvent.set({ listingId: this._id.value }));
+    return Result.ok();
+  }
+
+  /**
+   * An upheld report suspends the listing by moderation, whatever its state but archived: a listing the host suspended is
+   * suspended by moderation from then on, and one already suspended by moderation is left as it is. An archived listing stays archived.
+   * Says whether the listing changed, so that a reaction saves only what it changed.
+   */
+  suspendByModeration(): boolean {
+    if (this.#status === ListingStatus.ARCHIVED) return false;
+    if (this.#suspendedBy === SuspendedBy.MODERATION) return false;
+
+    this.#status = ListingStatus.SUSPENDED;
+    this.#suspendedBy = SuspendedBy.MODERATION;
+    this.record(ListingSuspendedByModerationEvent.set({ listingId: this._id.value }));
+    return true;
+  }
+
+  /**
+   * An administrator reinstates a listing moderation suspended: it is published again, found and booked as before. The note, the
+   * administrator and the time of the decision are recorded with the fact, for the audit log (feature 67).
+   */
+  reinstate(note: ReinstatementNote, by: Id, at: Date = new Date()): IResult<undefined> {
+    if (this.#status !== ListingStatus.SUSPENDED || this.#suspendedBy !== SuspendedBy.MODERATION) {
+      return Result.fail(new ListingNotSuspendedByModeration());
+    }
+
+    this.#status = ListingStatus.PUBLISHED;
+    this.#suspendedBy = null;
+    this.record(
+      ListingReinstatedEvent.set({
+        listingId: this._id.value,
+        note: note.value,
+        adminId: by.value,
+        at: at.toISOString(),
+      }),
+    );
+    return Result.ok();
+  }
+
+  /**
+   * An administrator verifies a listing that is not archived, with the note of what was checked. A listing already verified is
+   * not verified again. The administrator, the note and the time of the decision are recorded with the fact, for the audit log (feature 67).
+   */
+  verify(note: VerificationNote, by: Id, at: Date = new Date()): IResult<undefined> {
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+    if (this.#verifiedAt) return Result.fail(new ListingAlreadyVerified());
+
+    this.#verifiedAt = at;
+    this.record(
+      ListingVerifiedEvent.set({
+        listingId: this._id.value,
+        note: note.value,
+        adminId: by.value,
+        at: at.toISOString(),
+      }),
+    );
+    return Result.ok();
+  }
+
+  /** The host moves the listing into an organisation, once: a listing belongs to one organisation at most, and an archived one changes no more. */
+  moveToOrganisation(by: Id, organisationId: Id): IResult<undefined> {
+    const owned = this.hostOnly(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+    if (this.#organisationId) return Result.fail(new ListingAlreadyInOrganisation(this.#organisationId.value));
+
+    this.#organisationId = organisationId;
+    this.record(
+      ListingMovedToOrganisationEvent.set({ listingId: this._id.value, organisationId: organisationId.value }),
+    );
+    return Result.ok();
+  }
+
+  /** Archiving is possible from any state, and an archived listing changes no more. */
+  archive(by: ListingCaller): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+
+    this.#status = ListingStatus.ARCHIVED;
+    this.#suspendedBy = null;
+    this.record(ListingArchivedEvent.set({ listingId: this._id.value }));
+    return Result.ok();
+  }
+
+  toSnapshot(): ListingSnapshot {
+    const { title, city, capacity, nightlyPrice, cleaningFee, cancellationPolicy } = this.#description.value;
+    return {
+      id: this._id.value,
+      hostId: this.#hostId.value,
+      title,
+      city,
+      country: this.#country.code,
+      capacity,
+      nightlyPrice,
+      cleaningFee,
+      cancellationPolicy,
+      status: this.#status,
+      suspendedBy: this.#suspendedBy,
+      firstPublishedAt: this.#firstPublishedAt?.toISOString() ?? null,
+      minNights: this.#stayLimits.value.minNights,
+      maxNights: this.#stayLimits.value.maxNights,
+      touristTax: this.#touristTax.value.perGuestPerNight,
+      bookingMode: this.#bookingMode.name,
+      amenities: this.#amenities.names,
+      houseRules: { ...this.#houseRules.value },
+      location: this.#location ? { ...this.#location.value } : null,
+      bookingWindow: {
+        minNoticeDays: this.#bookingWindow.value.minNoticeDays,
+        maxAdvanceDays: this.#bookingWindow.value.maxAdvanceDays,
+      },
+      arrivalDays: {
+        checkInDays: this.#arrivalDays.checkInDays,
+        checkOutDays: this.#arrivalDays.checkOutDays,
+      },
+      organisationId: this.#organisationId?.value ?? null,
+      verifiedAt: this.#verifiedAt?.toISOString() ?? null,
+      registrationNumber: this.#registrationNumber?.value.number ?? null,
+      defaultLanguage: this.#defaultLanguage.tag,
+      description: this.#text,
+      translations: this.#translations.map(each => ({
+        language: each.language.tag,
+        title: each.title,
+        description: each.description,
+      })),
+      currency: this.#currency.code,
+      version: this.version,
+    };
+  }
+
+  /**
+   * The host of the listing changes it, and so does a manager of the organisation it is in: the caller says whether it
+   * manages that organisation, read when the command runs. A viewer, and anyone else, changes nothing.
+   */
+  private ownedBy(by: ListingCaller): IResult<undefined> {
+    const actsForHost = this.#hostId.equals(by.id) || (by.managesOrganisation && this.#organisationId !== null);
+    return actsForHost ? Result.ok() : Result.fail(new NotYourListing());
+  }
+
+  /** Only the host of the listing moves it into an organisation: a manager of another organisation may not. */
+  private hostOnly(by: Id): IResult<undefined> {
+    return this.#hostId.equals(by) ? Result.ok() : Result.fail(new NotYourListing());
+  }
+}

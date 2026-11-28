@@ -54,6 +54,10 @@ class GreetHandler extends CommandHandler<Greet> {
 
 /** Records the order of things, so the tests can see what happened before what. */
 class RecordingUnitOfWork implements UnitOfWork {
+  async receive(): Promise<boolean> {
+    return true;
+  }
+
   log: string[] = [];
   outbox = new InMemoryOutbox();
   #active = false;
@@ -87,6 +91,7 @@ describe('CommandHandler.handle()', () => {
     unitOfWork = new RecordingUnitOfWork();
     publish = jest.fn(() => {
       unitOfWork.log.push('publish');
+      return { settled: Promise.resolve() };
     });
     eventBus = { connect: jest.fn(), publish, subscribe: jest.fn() } as unknown as EventBus;
   });
@@ -113,7 +118,7 @@ describe('CommandHandler.handle()', () => {
       expect.any(ExecutionContext),
       expect.any(String),
     );
-    expect(unitOfWork.outbox.pending()).toEqual([]);
+    expect(await unitOfWork.outbox.pending()).toEqual([]);
   });
 
   it('runs the use case again from a fresh read when it lost a race, and answers with the second run', async () => {

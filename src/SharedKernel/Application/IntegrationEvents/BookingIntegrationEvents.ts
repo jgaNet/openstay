@@ -1,0 +1,107 @@
+import { IntegrationEvent } from '@Architecture/Domain/EventTypes';
+
+/**
+ * What a booking's stay is, as Booking says it to the other contexts: the parties, the dates and what it costs, in cents.
+ */
+export interface BookedStayPayload {
+  bookingId: string;
+  listingId: string;
+  travellerId: string;
+  hostId: string;
+  checkIn: string;
+  checkOut: string;
+  /** The city the listing is in, or null for a booking made before cities were kept: its tourist tax is the city's (ADR 42). */
+  city: string | null;
+  /** The tourist tax the stay carries for the city, in cents: collected for the city, not for the host (ADR 42). */
+  touristTax: number;
+  /** The card fee line the booking passes on to the traveller, in cents, inside `total`; 0 or absent without one (feature 90). */
+  cardFee?: number;
+  total: number;
+  /** The currency every amount of the booking is in, ISO 4217; a fact told before currencies has none, and is in euros (ADR 86). */
+  currency?: string;
+}
+
+/**
+ * A stay was booked and is confirmed at once. Published by Booking in its own words, for the contexts that tell people of it,
+ * and for Payments, which opens the payment the stay owes: `total` is what it costs, in cents (ADR 32). `dueBy` is the moment
+ * the payment is due by, an ISO instant, which Booking decided at confirmation (ADR 34).
+ */
+export interface BookingConfirmedPayload extends BookedStayPayload {
+  dueBy: string;
+}
+
+/** A stay was requested at a listing in request mode: it waits for its host until `expiresAt`. */
+export interface BookingRequestedPayload extends BookedStayPayload {
+  expiresAt: string;
+}
+
+/** A request waiting for its host was accepted: the booking is confirmed, and owes its total by `dueBy` (ADR 32, ADR 34). */
+export type BookingAcceptedPayload = BookingConfirmedPayload;
+
+/** A confirmed booking moved to other dates: what it owes is now `total`, the new stay's (ADR 32). */
+export interface BookingDatesChangedPayload {
+  bookingId: string;
+  /** The new stay's first night, YYYY-MM-DD: a payment still due follows it, as it follows the total (ADR 42). */
+  checkIn: string;
+  /** The new stay's tourist tax for the city, in cents (ADR 42). */
+  touristTax: number;
+  /** The new stay's card fee line, in cents, inside `total`; 0 or absent without one (feature 90). */
+  cardFee?: number;
+  total: number;
+}
+
+/**
+ * A confirmed booking was not paid by its deadline and lapsed, with nobody acting: its nights are free again (ADR 34). Payments
+ * refunds it in full if its payment succeeds later.
+ */
+export interface BookingLapsedPayload {
+  bookingId: string;
+}
+
+/**
+ * A confirmed booking was cancelled: what the cancellation owes back is `refundable`, in cents, never more than was paid. Payments owes
+ * that back to the traveller, once the booking's payment is made or at once if it is made (ADR 35). `travellerId` is the traveller
+ * the booking is theirs, the account a notice of it is for. `by` is who cancelled: the traveller, the host of the listing, or the
+ * platform, when the host's account was suspended and its stays to come are cancelled (request 66). Notifications tells the traveller
+ * of a cancellation by the platform. `cancelledAt` is when it was cancelled, as an ISO 8601 instant: Moderation counts a traveller's
+ * cancellations in the 24 hours up to it (feature 68, ADR 71).
+ */
+export interface BookingCancelledPayload {
+  bookingId: string;
+  travellerId: string;
+  by: 'traveller' | 'host' | 'platform';
+  refundable: number;
+  cancelledAt: string;
+}
+
+export class BookingConfirmedIntegrationEvent extends IntegrationEvent<BookingConfirmedPayload> {}
+
+export class BookingCancelledIntegrationEvent extends IntegrationEvent<BookingCancelledPayload> {}
+
+export class BookingRequestedIntegrationEvent extends IntegrationEvent<BookingRequestedPayload> {}
+
+export class BookingAcceptedIntegrationEvent extends IntegrationEvent<BookingAcceptedPayload> {}
+
+export class BookingDatesChangedIntegrationEvent extends IntegrationEvent<BookingDatesChangedPayload> {}
+
+export class BookingLapsedIntegrationEvent extends IntegrationEvent<BookingLapsedPayload> {}
+
+/**
+ * An imported calendar event shares a night with a confirmed booking of the listing, so the booking stands and the host is told
+ * (feature 97). `id` is the conflict's identity, born once in Booking and kept for the same calendar, event and booking for ever:
+ * a notice of it is sent once, however often the event moves, leaves the booking's nights and comes back, or a sweep runs again.
+ * `url` is the calendar's address, `uid` the event's UID; `from` is its first night and `to` the day after its last, both
+ * YYYY-MM-DD. `hostId` and `listingId` are the listing's, `bookingId` the booking the nights are shared with.
+ */
+export interface CalendarConflictFoundPayload {
+  id: string;
+  bookingId: string;
+  listingId: string;
+  hostId: string;
+  url: string;
+  uid: string;
+  from: string;
+  to: string;
+}
+
+export class CalendarConflictFoundIntegrationEvent extends IntegrationEvent<CalendarConflictFoundPayload> {}

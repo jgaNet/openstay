@@ -1,0 +1,51 @@
+import { AccountRole } from '@Contexts/Accounts/Domain/Account/AccountRoles';
+
+/**
+ * An account as its owner reads it: `emailVerified` is false until the owner verifies the email (request 76), and `twoFactor` is false
+ * until two-factor sign-in is turned on (request 77).
+ */
+export interface AccountView {
+  id: string;
+  email: string;
+  roles: AccountRole[];
+  emailVerified: boolean;
+  twoFactor: boolean;
+}
+
+/** An account as its owner reads it on its own page: the view, and the language it reads its notices in (feature 86). */
+export interface MyAccountView extends AccountView {
+  language: string;
+  /** The version of the terms the account accepted last, or null (request 98). */
+  termsAccepted: string | null;
+}
+
+/** The terms as an account stands on them: the current version, and the one it accepted, each or null (request 98). */
+export interface TermsAcceptanceView {
+  current: string | null;
+  accepted: string | null;
+}
+
+/** An account as an administrator reads it: `email` is null once it is closed, and `status` says which it is (request 66). */
+export interface AdministeredAccountView {
+  id: string;
+  email: string | null;
+  roles: AccountRole[];
+  status: 'active' | 'suspended' | 'closed';
+}
+
+/**
+ * A professional host's trader information as its owner reads it, and as a listing shows it (request 78): who the business is.
+ */
+export interface TraderInformationView {
+  legalName: string;
+  registrationNumber: string;
+  address: string;
+}
+
+/** What signing in needs to know about an account: who it is, the hash to check a password against, and whether it may sign in. */
+export interface AccountCredentials {
+  id: string;
+  passwordHash: string;
+  suspended: boolean;
+  sessionEpoch: number;
+}

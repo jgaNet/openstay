@@ -35,6 +35,14 @@ subdomains:
       Signing up, signing in and saying who is a traveller or a host is what any marketplace needs.
     contexts:
       - Accounts
+  - id: moderation
+    name: Moderation
+    kind: supporting
+    why: >-
+      A marketplace where people write to each other must let them flag what is abusive or a scam and let its administrators
+      see it; necessary, and the same in any marketplace.
+    contexts:
+      - Moderation
   - id: telling
     name: Telling people
     kind: generic
@@ -50,6 +58,74 @@ subdomains:
       it to its outcome is plumbing any asynchronous application needs, and has no domain of its own.
     contexts:
       - Tracker
+  - id: money
+    name: Money
+    kind: supporting
+    why: >-
+      Taking a traveller's payment, refunding it and paying the host through a provider, once each, whatever the
+      provider's webhooks do: necessary, exacting, and the same in any marketplace that takes no commission.
+    contexts:
+      - Payments
+  - id: pricing
+    name: Pricing
+    kind: supporting
+    why: >-
+      What each night of a stay costs, and which discount applies: rules that grow with every pricing idea a host
+      has, and change for their own reasons.
+    contexts:
+      - Pricing
+  - id: conversations
+    name: Conversations
+    kind: supporting
+    why: >-
+      A traveller's question before booking, or about a stay already booked, answered by the host side of the listing:
+      necessary to book with confidence, and the same in any marketplace.
+    contexts:
+      - Messaging
+  - id: reputation
+    name: Reputation
+    kind: supporting
+    why: >-
+      What travellers say of a stay once it took place, written once and published when its window closes, so that the next
+      traveller chooses by what guests actually said: necessary to choose with confidence, and the same in any marketplace.
+    contexts:
+      - Reviews
+  - id: administration
+    name: Administration
+    kind: supporting
+    why: >-
+      Writing down what administrators decided, so the person it concerns can ask why and who decided: necessary wherever
+      administrators decide, and the same in any marketplace.
+    contexts:
+      - Backoffice
+  - id: support
+    name: Support
+    kind: supporting
+    why: >-
+      Something went wrong during a stay, and the two sides of it must be heard and decided: a claim is a conversation and a decision
+      before it is money, and nothing else in a marketplace settles it as well.
+    contexts:
+      - Support
+  - id: regulation
+    name: Regulation
+    kind: supporting
+    why: >-
+      What a city requires of the places let in it, such as the number the town hall gave each one, set by its administrators and
+      checked when a place is published: a rule that changes with each city's law, and the same in any marketplace that lets in cities
+      with rules.
+    contexts:
+      - Regulations
+
+  - id: sustainability
+    name: Sustainability
+    kind: supporting
+    why: >-
+      Giving to the platform the people who use it choose to fund: a donation is an account's own gift, never a commission and never
+      part of a booking's money, so it is kept apart from every booking. Necessary for any platform that lives on what people give, and
+      the same in any marketplace that asks for it.
+    contexts:
+      - Sustainability
+
 contexts:
   - id: Tracker
     purpose: >-
@@ -70,6 +146,16 @@ contexts:
         meaning: one person, known by an email, with a password and one or two roles.
       - term: Role
         meaning: traveller or host; what an account may do.
+      - term: Organisation
+        meaning: a company a host lets places as; its owner is the host who created it.
+      - term: Member
+        meaning: an account its owner brought into an organisation, with a permission.
+      - term: Permission
+        meaning: "manager or viewer, what a member may do on the organisation's listings; not a role, which is traveller or host."
+      - term: Closed account
+        meaning: "an account that closed itself, with no email and no password, so it signs in no more and its email is free; its id stays, for the bookings and receipts that name it (ADR 52)."
+      - term: Administrator
+        meaning: an account whose email is in ADMIN_EMAILS; not a role, decided here and read by other contexts through the read model (ADR 41).
   - id: Listings
     purpose: >-
       The places hosts let: what each one is, what it costs, its terms, and whether it can be found and booked.
@@ -80,6 +166,18 @@ contexts:
         meaning: what a stay at a listing would cost and under which conditions, as the listing says today.
       - term: Published
         meaning: the state in which travellers can find and book a listing.
+      - term: BookingMode
+        meaning: how a listing is booked, instant (confirmed at once) or request (the host accepts or declines); instant until its host says otherwise.
+      - term: Amenities
+        meaning: what a place offers, from a fixed list, in its order.
+      - term: House rules
+        meaning: pets, smoking, events, and the times of arrival and departure, as the host declares them.
+      - term: Booking window
+        meaning: the fewest days of notice a stay needs, and how far ahead it may start.
+      - term: Arrival days
+        meaning: the weekdays on which a stay may start, and those on which it may end.
+      - term: Location
+        meaning: where a place is, as a latitude and a longitude.
   - id: Booking
     purpose: >-
       Turning nights into stays: the calendar of each listing, quotes, bookings and requests, their cancellation,
@@ -91,8 +189,22 @@ contexts:
         meaning: what a stay would cost, line by line, frozen when it is given and valid for a while.
       - term: Booking
         meaning: a stay a traveller asked for, requested or confirmed, keeping the lines and policy of its quote.
+      - term: Request
+        meaning: a booking at a listing in request mode, waiting for its host to accept or decline it, expiring when its time runs out.
+      - term: Hold
+        meaning: the nights a request takes while it waits, free again once it runs out, when it is declined or when it expires.
       - term: Refundable
         meaning: what a cancellation owes back; never the same thing as refunded.
+      - term: Lapsed
+        meaning: a confirmed booking not paid by its deadline; no longer cancelled, changed or paid, and its nights are free again (ADR 34).
+      - term: Hold
+        meaning: nights a traveller keeps from everyone else for a little while, until released, used or past its time.
+      - term: Conditions
+        meaning: what a booking was accepted under, in versions; the first when it is made, one more with each change of its dates.
+      - term: Occupancy
+        meaning: for a host's listing over a range of nights, the nights a booking could take (not blocked) and the share of them confirmed bookings take.
+      - term: Indicative price
+        meaning: a nightly price or a quote's total shown in another currency than the listing's, at the exchange rates of the moment it is read; never stored, never the price of a stay, which stays in the listing's currency (feature 88, ADR 87).
   - id: Notifications
     purpose: >-
       Telling people what concerns them through an outside service that may refuse or fall silent, until it
@@ -102,28 +214,219 @@ contexts:
         meaning: one message owed to one person, with a body fixed when it is made.
       - term: Delivery
         meaning: the attempts to have a notice accepted by the outside service.
+  - id: Payments
+    purpose: >-
+      Money through the payment provider: what a booking owes and was paid, refunds, payouts to hosts, the ledger
+      of every movement the provider confirmed, disputes, reconciliation and receipts. It believes the provider,
+      and only the provider.
+    language:
+      - term: Payment
+        meaning: what a traveller pays for one booking through the provider; due, under way, waiting for the traveller's action, paid, or declared by the host.
+      - term: Refund
+        meaning: money going back to a traveller, owed, pending at the provider, then refunded.
+      - term: Payout
+        meaning: money paid to a host's account, pending then paid, never twice for what it carries.
+      - term: Payout account
+        meaning: a host's account at the provider; pending, enabled or disabled, as the provider says.
+      - term: Ledger
+        meaning: every movement of money the provider confirmed, with when it happened.
+      - term: Dispute
+        meaning: a payment the traveller's bank takes back, open until won or lost.
+      - term: Receipt
+        meaning: the numbered record of a payment or a refund that succeeded; numbers run with no gap.
+      - term: Reconciliation
+        meaning: a day's movements of the provider compared with the ledger, matched by type and booking; a mismatch is a pair one side does not have or whose amounts differ (ADR 41).
+      - term: Provider fee
+        meaning: the fee the provider took on a payment that succeeded, as it gave it in payment.succeeded, kept with the moment OpenStay learned of it (its clock, not the webhook's), for transparency's monthly figures (feature 82, ADR 83).
+  - id: Pricing
+    purpose: >-
+      What a stay costs, night by night, which discount applies and what the extra guests cost. The prices of a listing
+      moved here from Listings at feature 41 (ADR 45); the listing's own nightly price stays Listings'.
+    language:
+      - term: Nightly price
+        meaning: what one night costs, from a season or the listing's base price.
+      - term: Season
+        meaning: a range of nights priced differently from the listing's nightly price; a later one replaces an earlier one on the nights they share.
+      - term: Discount
+        meaning: a weekly or monthly percentage off the nights of a stay; the largest that applies, only, and never off the extra guests.
+      - term: Promotion code
+        meaning: a code a host gives on one listing, a percentage off the nights of a stay for a number of uses; a quote takes it when it is the largest discount, and a booking takes one use of it (ADR 47).
+      - term: Extra guests
+        meaning: the guests a listing's price includes, and the fee for each guest above them, each night; a stay above them pays it, undiscounted.
+      - term: Promotion code
+        meaning: a host's code giving a discount, with a number of uses that never goes below zero.
+      - term: Card fee
+        meaning: for a listing in a pass-through country, the line of a quote that is the provider's fee on the whole payment, itself included (the smallest c for which the schedule's fee on the other lines plus c is c); inside the total, the provider keeps it, and it is never refunded (feature 90, ADR 89).
+      - term: Exchange rates
+        meaning: how much of GBP, CHF and JPY one euro buys, set by an administrator as a whole (setting them replaces every rate, and a currency left out has none), a number above 0 with at most six decimals, none until set; anyone reads them (feature 88, ADR 87).
+  - id: Moderation
+    purpose: >-
+      What people report to the administrators, kept open until an administrator closes it, and decided once for the subject
+      reported, and says an upheld decision to the contexts it touches once per subject (ADR 58, ADR 65, ADR 66, ADR 67); and the
+      accounts whose behaviour is a warning sign, flagged for the administrators (ADR 71).
+    language:
+      - term: Report
+        meaning: what one account said of one message of a conversation, of one published review, or of one listing, and when, kept open for the administrators until one closes it; a message's or a review's report keeps the id the context that holds the thing gave it (Messaging's or Reviews').
+      - term: Reporter
+        meaning: the account that reported, on the other side of the conversation from the message's sender.
+      - term: Case
+        meaning: the reports of one subject (a message, a published review or a listing), kept for the administrators; closing one report closes every open report of the subject with the same decision and note, and one account has one open report of a listing at a time (ADR 65, ADR 66).
+      - term: Upheld
+        meaning: a decision that a subject breaks the rules, made once by an administrator; Moderation says it as ReportUpheld and each context changes what it keeps in its own words (ADR 67).
+      - term: Watch
+        meaning: what Moderation keeps of one account's behaviour from the facts it receives, the cancellations it made as a traveller and the first messages of the conversations it started, as long as they can count (ADR 71).
+      - term: Flag
+        meaning: a warning sign raised on an account for the administrators, `many-cancellations` or `same-message`, at most one of a kind per account and day (UTC); it decides nothing, and the account is never told (ADR 71).
+  - id: Messaging
+    purpose: >-
+      What a traveller and the host side of a listing say to each other, inside OpenStay: one conversation per traveller and
+      listing, read by its parties only (ADR 54).
+    language:
+      - term: Conversation
+        meaning: the messages between one traveller and the host side of one listing, in the order sent; there is one per traveller and listing, and it may be about one of the traveller's bookings of the listing.
+      - term: Message
+        meaning: a text of 1 to 2,000 characters, written by the traveller, the host or a manager of the listing's organisation, with when it was sent.
+      - term: Host side
+        meaning: the listing's host and, when the listing is in an organisation, its owner and managers, who write; its viewers read and write nothing.
+  - id: Reviews
+    purpose: >-
+      What the two sides of a stay that took place say of each other: the traveller reviews the stay, the host reviews the guest,
+      each once, in the 14 days after the check-out. The two reviews of a stay are published together, when the second is written
+      or the window closes, whichever comes first (ADR 59, ADR 60).
+    language:
+      - term: Stay review
+        meaning: the traveller's review of one booking's stay, with three ratings from 1 to 5 and a comment of 20 to 2,000 characters; written once, never changed.
+      - term: Guest review
+        meaning: the host's review of the traveller of one booking's stay, with a rating from 1 to 5 and a comment of 20 to 2,000 characters; written once by the listing's host or a manager of its organisation, never changed.
+      - term: Review window
+        meaning: the days from the day after a stay's check-out up to 14 days after it; both reviews are written in it, and the window's close publishes what is written.
+      - term: Published
+        meaning: a stay's two reviews, published together; until then each is read by its author only, on the booking. A traveller's published guest reviews are read by any signed-in account.
+      - term: Rating
+        meaning: the averages of the published stay reviews of a listing (cleanliness, accuracy, communication, and their overall), rounded half up to one decimal, with how many; a listing with none has no rating, and a host's rating averages all the reviews of all their listings (ADR 61).
+  - id: Backoffice
+    purpose: >-
+      What administrators decided, written down once per decision as an audit entry nothing changes, and read by subject
+      (ADR 70).
+    language:
+      - term: Audit entry
+        meaning: one administrator decision, who took it, when, what it was, about which subject and why (the note, or none); written with the decision, never changed or removed.
+      - term: Dashboard
+        meaning: the counts of what waits for OpenStay's people, read by an administrator as they are at the moment of reading, today being the day of OpenStay's clock in UTC (ADR 97).
+  - id: Regulations
+    purpose: >-
+      The rules a city sets for the places let in it: whether a listing there must show the registration number the town hall gave it,
+      and the format that number must match. Set by an administrator, read by anyone, and checked by Listings when a listing is published
+      (feature 79, ADR 81).
+    language:
+      - term: City rule
+        meaning: the rule one city has, whether a listing there requires a registration number and the pattern it must match; one per city, set again to replace it.
+      - term: Registration pattern
+        meaning: a regular expression the whole registration number must match, letters' case included, as if written ^(?:pattern)$.
+      - term: Registration number
+        meaning: the number the town hall gave a place let as a short-term let, 1 to 50 characters, kept as given (the listing's, not Regulations').
+      - term: Pass-through countries
+        meaning: the countries, codes of the list a listing's country is one of, where an administrator says the law lets a merchant pass the provider's card fee on to the traveller; one list, empty until set, and setting it replaces it (feature 90, ADR 89).
+      - term: Night cap
+        meaning: the most nights a listing in a city may be let in a calendar year, a whole number from 1 to 365, that an administrator sets for the city, or none to lift it; one per city, set again to replace it, and it refuses only what comes after it (feature 93, ADR 92).
+  - id: Support
+    purpose: >-
+      What the two sides of a stay that took place say when something went wrong in it: a claim for amends, opened by the traveller or by
+      the host side of the listing, answered once by the other side, and decided once by an administrator (ADR 74).
+    language:
+      - term: Claim
+        meaning: one side's request for amends for a stay that took place, with an amount in cents and a description, opened in the 14 days after the check-out; one undecided claim per booking at a time.
+      - term: Opened by
+        meaning: the side that opened a claim, the traveller or the host side of the listing; the other side answers it, and no one else.
+      - term: Answer
+        meaning: the other side's one reply to a claim, a text of 1 to 2,000 characters, written once.
+      - term: Decision
+        meaning: an administrator's outcome for a claim, for the traveller, for the host or rejected, with a note of why; a claim is decided once. A decision for the traveller with an amount is refunded by Payments, never more than is still refundable (ADR 75).
+      - term: Refund
+        meaning: the money a claim's decision for the traveller moves, as Payments makes it through the provider and says it back; owed, pending or refunded, and null when none was made (ADR 75).
+      - term: Undecided
+        meaning: a claim that is open or answered, waiting for an answer or for an administrator; a decided claim is not undecided.
+
+  - id: Sustainability
+    purpose: >-
+      What an account gives to OpenStay through the provider, alone or beside one of its own bookings: a donation that is never a
+      booking's money, never a commission, and never on a statement, receipt or tax (feature 80, ADR 82). It also keeps what
+      OpenStay costs to run, month by month, and reads each month's bookings, provider fees and donations beside it, so that anyone sees
+      what the money paid for and what each booking cost (feature 82, ADR 83).
+    language:
+      - term: Donation
+        meaning: an amount in cents an account gives to OpenStay, at least 100; pending until the provider says it is paid, with its fee, or failed; paid is final.
+      - term: Public donation
+        meaning: a donation its donor chose to show by name, with a name of 1 to 100 characters; a donation that is not public keeps no name.
+      - term: Beside a booking
+        meaning: a donation given with one of the donor's own bookings named; it is still a donation of its own, never the booking's money.
+      - term: Running costs
+        meaning: an amount in cents, 0 or more, that an administrator enters for a month, being what running OpenStay cost that month, everything but the provider's fees; entering it again replaces it, and a month with none reads 0 (feature 82, ADR 83).
+      - term: Transparency month
+        meaning: a calendar month written YYYY-MM, in UTC by OpenStay's clock, that the transparency figures are read of; a figure counts in the month it happened (feature 82, ADR 83).
+      - term: Cost per booking
+        meaning: running costs plus the provider's fees of the month, divided by the bookings confirmed in it, rounded half up to the cent; null when there was no booking (feature 82, ADR 83).
+
 relationships:
+  - upstream: Booking
+    downstream: Reviews
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      Whether a stay took place, who its traveller is and who may read its booking are Booking's facts: Reviews asks in its own
+      words, through the port IStays it owns, answered from Booking's read model, as Messaging asks Booking (ADR 59, the Stays
+      contract).
+  - upstream: Listings
+    downstream: Reviews
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      Only the listing's host, or a manager of its organisation, reviews the guest of a stay there: whose listing it is and who manages
+      the organisation it is in are Listings' and Accounts' facts. Reviews asks in its own words, through the port IListingHosts it owns,
+      answered from Listings' and Accounts' read models, as Messaging and Pricing ask (ADR 60, the ListingHosts contract).
+  - upstream: Accounts
+    downstream: Reviews
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      What an account is to the organisation a listing is in (its owner, a manager who may review the guest for the host) is Accounts'
+      fact: the adapter that answers Reviews' IListingHosts reads it from Accounts' read model, as Messaging's and Pricing's do (ADR 60).
   - upstream: Accounts
     downstream: Listings
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port
-    planned: true
     why: >-
       Only a host creates and changes a listing, and only Accounts knows who is a host. Listings asks in its own
-      words, through a port it owns (Hosts).
+      words, through ports it owns: Hosts, and Collaborators, which says what the caller may do in the organisation a listing is in or moved
+      into, as its owner, a manager or a viewer, and which organisations an account is a member of (ADR 3, ADR 26, ADR 27). Administrators
+      is the port through which an administrator reinstates a listing suspended by moderation: who is an administrator is Accounts' fact,
+      answered from Accounts' read model (ADR 67).
+      Publishing also needs the caller to have accepted the terms in force, a fact of Accounts asked through a port of its own (TermsAcceptances,
+      ADR 96).
+  - upstream: Listings
+    downstream: Accounts
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      An organisation is a set of accounts and what each may do; the listings it holds are Listings' fact, kept on the
+      listing. Accounts asks which listings an organisation holds through a port it owns (OrganisationListings),
+      answered from Listings' read model when the organisation is read (ADR 26). A traveller's export also gathers the listings they saved
+      (TravellerFavourites), asked the same way (ADR 51).
   - upstream: Accounts
     downstream: Booking
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port
-    planned: true
     why: >-
-      Booking needs to know who is a traveller, and to show each party the other one's email once a stay is
-      confirmed; both facts are Accounts'. Booking asks through ports it owns (Travellers, ContactDetails).
+      Booking needs to know who is a traveller, so that only a traveller is given a quote; that fact is Accounts', and
+      Booking asks for it through a port it owns (Travellers, Hosts, Collaborators), answered from Accounts' read model (ADR 6, ADR 24,
+      ADR 27): what a member may do on a listing, and so on its calendar and bookings, is read when the command or the query runs. Showing each
+      party the other one's email once a stay is confirmed is Accounts' fact too, and comes with the booking through a
+      port of its own (ContactDetails). Whether the traveller accepted the terms in force is Accounts' fact too, asked through a port of its
+      own (TermsAcceptances) when a booking is made, and the booking keeps the version it was made under (ADR 96).
   - upstream: Listings
     downstream: Booking
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port
-    planned: true
     why: >-
       A quote freezes a listing's terms as they are when it is given, and search starts from the published
       listings of a city. Booking asks for both through a port it owns (ListingTerms), and keeps what it read.
@@ -131,8 +434,520 @@ relationships:
     downstream: Notifications
     patterns: [published-language, anti-corruption-layer]
     mechanism: integration-event
-    planned: true
     why: >-
       A host must hear of each new booking and request at once, through a service that may fail. Booking says
       what happened in its public words; Notifications owes the notice and delivers it, which keeps an unreliable
-      outside system out of the core's transactions.
+      outside system out of the core's transactions. Carried by the integration events BookingConfirmed and
+      BookingRequested (SharedKernel), read by Notifications through an anti-corruption handler (ADR 12). A stay the platform
+      cancelled for a suspended host is said as BookingCancelled, which carries the traveller and who cancelled; Notifications owes
+      its traveller one notice for it (feature 66, ADR 69).
+  - upstream: Accounts
+    downstream: Notifications
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    why: >-
+      An account's email is verified with a code only its owner can give back, and the code is sent to that address by the outside
+      notice service. Accounts makes and keeps the code, and says that one was asked for, in its own words: the request's id, the
+      account, its address and the code. Notifications sends it as a security notice that is always sent, one notice per request id,
+      and decides nothing about it (feature 76, ADR 78). Carried by the integration event EmailVerificationRequested (SharedKernel),
+      read by Notifications through an anti-corruption handler.
+  - upstream: Accounts
+    downstream: Notifications
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      The language an account reads in is Accounts' fact, set by the account and read back by it. Every notice OpenStay sends
+      carries the language of the account it is for, as it was when the notice arose (feature 86, ADR 85). Notifications asks in its
+      own words, through the port IRecipientLanguages it owns, when a notice is owed, and keeps the answer in the notice; the adapter
+      that answers it reads Accounts' read model, as Booking's and Reviews' adapters do (ADR 3). The contract is RecipientLanguages.
+  - upstream: Messaging
+    downstream: Notifications
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    planned: true
+    why: >-
+      The other side of a conversation must hear that a message is waiting, without a notice for each message. Messaging says
+      that a message was sent, with its id and its two parties, in its own words; Notifications decides who is told and how often,
+      and delivers the notice through the same outside service as the host's (ADR 57). Carried by the integration event
+      MessageSent (SharedKernel), read by Notifications through an anti-corruption handler.
+  - upstream: Messaging
+    downstream: Moderation
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    planned: true
+    why: >-
+      A report is the administrators' to keep, a conversation's party's to make. Messaging decides who may report which message and
+      hides it from the reporter at once; it says that a message was reported, in its own words, with the id it gave the report;
+      Moderation opens the report on that id and keeps it for the administrators (ADR 58). Carried by the integration event
+      MessageReported (SharedKernel), read by Moderation through an anti-corruption handler. A conversation started is said as
+      ConversationStarted, with its id, the traveller, the listing's host, the first message's text and when it was sent; Moderation
+      counts the same first message to many hosts on the traveller's watch and flags the account for the administrators (feature 68,
+      ADR 71).
+  - upstream: Booking
+    downstream: Moderation
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    why: >-
+      Cancelling booking after booking is a warning sign the administrators want to see, and only Booking knows who cancelled a stay
+      and when. Booking says the cancellation in its public words, with who cancelled it and when; Moderation counts a traveller's own
+      cancellations on the traveller's watch and flags the account, at most once a day, deciding nothing for it (feature 68, ADR 71).
+      Carried by the integration event BookingCancelled (SharedKernel), read by Moderation through an anti-corruption handler.
+  - upstream: Reviews
+    downstream: Moderation
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    planned: true
+    why: >-
+      A published review is the administrators' to keep once someone other than its author reports it. Reviews decides who may report
+      which published review and refuses a second report by the same account; it says that a review was reported, in its own words, with
+      the id it gave the report; Moderation opens the report on that id and keeps it for the administrators (ADR 63). Carried by the
+      integration event ReviewReported (SharedKernel), read by Moderation through an anti-corruption handler.
+  - upstream: Listings
+    downstream: Moderation
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      Whether a listing can be seen by an account, and whether the account is its host or a member of the organisation it is in, are
+      Listings' and Accounts' facts. Moderation asks in its own words, through the port IListingHosts it owns, answered from Listings'
+      read model and from Accounts' read model: a report of a listing is kept only from an account that can see it and is neither its
+      host nor a member of its organisation, and one open report per account and listing is kept in the case of the listing (ADR 66)
+      (ADR 65, the ListingHosts contract).
+  - upstream: Accounts
+    downstream: Moderation
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    planned: true
+    why: >-
+      Who is an administrator (an account whose email is in ADMIN_EMAILS) is Accounts' fact: Moderation asks in its own words, through
+      the port IAdministrators it owns, answered from Accounts' read model, as Payments' reconciliation does (ADR 41, ADR 58). Whether an
+      account is a member of the organisation a listing is in, which a listing report needs, is Accounts' fact too, answered by the same
+      adapter (ADR 65).
+  - upstream: Moderation
+    downstream: Listings
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    planned: true
+    why: >-
+      An upheld report of a listing must stop the listing being offered, and only Listings knows what is offered. Moderation says that a
+      decision was upheld, in its own words: the kind and the id of the subject, once per subject, with the reports it closed and who
+      closed them. Listings suspends the listing by moderation, in its own words, and a host's own suspension is not touched (ADR 67).
+      Carried by the integration event ReportUpheld (SharedKernel), read by Listings through an anti-corruption handler.
+  - upstream: Moderation
+    downstream: Reviews
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    planned: true
+    why: >-
+      An upheld report of a published review must remove it from every list and from the ratings, and only Reviews keeps those.
+      Moderation says that a decision was upheld, in its own words, once per subject; Reviews removes the review and its reply and
+      recomputes the ratings it keeps (ADR 67). Carried by the integration event ReportUpheld (SharedKernel), read by Reviews through
+      an anti-corruption handler.
+  - upstream: Moderation
+    downstream: Messaging
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    planned: true
+    why: >-
+      An upheld report of a message must hide it from both parties, and only Messaging keeps the conversation and its attachments.
+      Moderation says that a decision was upheld, in its own words, once per subject; Messaging hides the message and its attachments
+      from everyone who reads the conversation (ADR 67). Carried by the integration event ReportUpheld (SharedKernel), read by Messaging
+      through an anti-corruption handler.
+  - upstream: Booking
+    downstream: Payments
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    why: >-
+      A confirmed booking, or a request its host accepts, owes its total by its deadline, and a moved one owes its new total.
+      Booking says so in its public words (BookingConfirmed, BookingAccepted, BookingDatesChanged); Payments opens or moves
+      the payment through the provider, which keeps an unreliable outside system out of the core's transactions (ADR 32,
+      J4 session, U1). A booking not paid by its deadline lapses, and Booking says so (BookingLapsed); Payments refunds in
+      full a payment that succeeds for it later (ADR 34). A cancelled booking says what its cancellation owes back (BookingCancelled), and Payments refunds it, never more than
+      was paid (ADR 35).
+  - upstream: Payments
+    downstream: Booking
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    why: >-
+      A booking that is paid no longer lapses: Booking keeps "paid" as a fact of its own, from Payments' public word
+      (BookingPaid, or BookingDeclaredPaid when a host declares it paid directly, ADR 40), so that the lapse stays Booking's
+      rule; the booking's status does not change (ADR 32, J4 session, U2).
+  - upstream: Payments
+    downstream: Booking
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      A booking shows its payment; Booking asks Payments in its own words, through the port IPaymentStatus it owns,
+      answered from Payments' read model (ADR 32, J4 session, U2).
+  - upstream: Accounts
+    downstream: Payments
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      Only a host has a payout account, and only Accounts knows who is a host: Payments asks it in its own words,
+      through a port it owns (IHosts), answered from Accounts' read model (J4 session, U6; ADR 31). Reconciliation asks
+      the same of Accounts whether the caller is an administrator, through the port IAdministrators, which Accounts decides
+      from ADMIN_EMAILS (ADR 41).
+  - upstream: Pricing
+    downstream: Booking
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      A quote's price lines come from Pricing: the nights, the discount that applies and the extra guests. Booking asks for them
+      through a port it owns (IStayPrices), answered from Pricing's read model; it adds its own lines and freezes them (J4 session,
+      U8; ADR 45). A search and a quote may show an indicative price in another currency: Booking asks for the exchange rates through
+      the port IExchangeRates it owns, answered from Pricing's read model at the moment it is read, and keeps none of them (feature 88,
+      ADR 87).
+  - upstream: Accounts
+    downstream: Pricing
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      Who owns or manages the organisation a listing is in decides who may price it: Pricing asks Accounts in its own words,
+      through the port IListingHosts it owns, answered from Accounts' read model (ADR 27, ADR 45). Who is an administrator, who alone
+      sets the exchange rates, is Accounts' fact too: Pricing asks it through the port IAdministrators it owns, answered from the same
+      read model (feature 88, ADR 87).
+  - upstream: Listings
+    downstream: Pricing
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      Only a listing's host (or a manager of its organisation) prices it; Pricing asks Listings whose listing it is, its
+      nightly price and what the caller may do with it, through a port it owns (IListingHosts), answered from Listings' and
+      Accounts' read models (J4 session, U8; ADR 45).
+  - upstream: Pricing
+    downstream: Listings
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      A listing's screens show its discounts and its extra guest fee; Listings asks Pricing for them through a port it owns
+      (IListingPricing), answered from Pricing's read model, so Listings keeps no copy of the prices (ADR 45).
+  - upstream: Booking
+    downstream: Listings
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      A listing's currency changes no more once the listing has a booking, whatever its status, or a quote still valid;
+      Listings asks Booking whether it has, through a port it owns (IListingCommitments), answered from Booking's read
+      models, so Listings keeps no copy of the bookings nor the quotes (feature 87, ADR 86).
+  - upstream: Booking
+    downstream: Accounts
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      A traveller's export gathers their bookings, quotes and holds (TravellerBookings), and closing an account is refused while a stay is to come;
+      Accounts asks Booking through ports it owns (J4 session, features 49 and 50).
+  - upstream: Payments
+    downstream: Accounts
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      A traveller's export gathers their receipts; Accounts asks Payments through a port it owns (TravellerReceipts),
+      answered from Payments' read model (ADR 51).
+  - upstream: Booking
+    downstream: Payments
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      The yearly report on hosts (feature 94, ADR 93) counts the stays that check in during a year: their nights, their check-in and their
+      host, listing and currency are Booking's facts. Payments asks for them in its own words, through the port IStayNights it owns, answered
+      from Booking's read model; it keeps no copy of the dates, and what was paid and refunded stays Payments' own.
+  - upstream: Pricing
+    downstream: Payments
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      The yearly report on hosts (feature 94, ADR 93) turns what a host was paid in another currency into euros, at the rates an
+      administrator set, which are Pricing's facts. Payments asks for them through the port IExchangeRates it owns, answered from Pricing's
+      read model, as Booking asks for them (feature 88, ADR 87); it keeps none of them.
+  - upstream: Listings
+    downstream: Payments
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      A host or a manager of the listing's organisation refunds a booking, and a host or a member of its organisation reads the
+      refunds; whose listing it is and who acts for it are Listings' facts, asked through a port Payments owns, IListingActors,
+      answered from Listings' and Accounts' read models (feature 32, ADR 36). A direct payment, feature 36, is asked the same way.
+      The yearly report on hosts (feature 94, ADR 93) reads the country of each listing, the one its host set or FR, through a port
+      Payments owns, IListingCountries, answered from the same read model (ADR 93).
+  - upstream: Accounts
+    downstream: Listings
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    why: >-
+      A closed account's listings are archived and its favourites forgotten; Accounts says the account closed,
+      in its public words (feature 50).
+  - upstream: Accounts
+    downstream: Booking
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    why: >-
+      A closed account's holds are released and its contact never shown again; Accounts says the account closed
+      (feature 50). A suspended host's stays to come are cancelled by the platform and its listings kept out of search, and a
+      reinstated one's listings come back; Accounts says it suspended or reinstated the account, in the same public words, and
+      Booking acts on its own part of it (feature 66, ADR 68).
+  - upstream: Listings
+    downstream: Messaging
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      Who hosts a listing, whether it is published and who acts for it in its organisation are Listings' facts: Messaging asks in
+      its own words, through the port IListingHosts it owns, answered from Listings' and Accounts' read models (feature 51, ADR 54).
+  - upstream: Booking
+    downstream: Messaging
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      A conversation may be about one of the traveller's bookings of the listing, and a traveller who has one may write to its host
+      whatever the listing's state; Messaging asks Booking which bookings the traveller has of it through a port it owns
+      (ITravellerBookings), answered from Booking's read model (feature 51, ADR 54). Contact details in a message are held back until
+      a stay of the traveller at the listing is paid: Messaging asks Booking at read time, through a port it owns (IPaidBookings), whether
+      one is (feature 53, ADR 55).
+  - upstream: Accounts
+    downstream: Messaging
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      What an account is to the organisation a listing is in (its owner, a manager who writes for the host, a viewer who only
+      reads) is Accounts' fact: the adapter that answers Messaging's IListingHosts reads it from Accounts' read model, as
+      Pricing's does (ADR 45, ADR 54).
+  - upstream: Reviews
+    downstream: Listings
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      A listing shows its rating: the averages of the published traveller's reviews of its stays. That rating is Reviews' fact, computed
+      by its read side; Listings asks for it in its own words, through the port IListingRatings it owns, answered from Reviews' read model,
+      so it keeps no copy of the reviews (ADR 61, the ListingRatings contract).
+  - upstream: Reviews
+    downstream: Booking
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      A search shows each listing it finds with its rating, as of the day of the search. Booking asks Reviews for it in its own words,
+      through the port IListingRatings it owns, answered from Reviews' read model; the search's order is Booking's and does not change
+      (ADR 61, the ListingRatings contract).
+  - upstream: Moderation
+    downstream: Backoffice
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    planned: true
+    why: >-
+      Every administrator decision is written down, and only the administrators' record keeps the log. Moderation says that a decision was
+      taken (report-dismissed, report-upheld), in its own words, with the administrator, the subject, the note and the time; Backoffice writes
+      one audit entry for it, once (ADR 70). Carried by the integration event AdministratorDecided (SharedKernel), read by Backoffice through
+      an anti-corruption handler.
+  - upstream: Accounts
+    downstream: Backoffice
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    planned: true
+    why: >-
+      Suspending and reinstating an account are administrators' decisions that the person concerned will ask about. Accounts says each one
+      as AdministratorDecided (account-suspended, account-reinstated), in its own words; Backoffice writes one audit entry for it, once
+      (ADR 70). Carried by the integration event AdministratorDecided (SharedKernel), read by Backoffice through an anti-corruption handler.
+  - upstream: Listings
+    downstream: Backoffice
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    why: >-
+      Reinstating a listing suspended by moderation, and verifying a listing (that it is where it says it is), are administrators'
+      decisions that the host or the traveller will ask about. Listings says each one as AdministratorDecided (listing-reinstated,
+      listing-verified), in its own words; Backoffice writes one audit entry for it, once (ADR 70, ADR 73). Carried by the integration
+      event AdministratorDecided (SharedKernel), read by Backoffice through an anti-corruption handler.
+  - upstream: Accounts
+    downstream: Backoffice
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      Who is an administrator (an account whose email is in ADMIN_EMAILS) is Accounts' fact: Backoffice asks in its own words, through the
+      port IAdministrators it owns, answered from Accounts' read model, as Moderation's and Payments' do (ADR 70, ADR 58).
+  - upstream: Booking
+    downstream: Backoffice
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      How many bookings were made in a span, whatever their status since is Booking's fact: Backoffice asks in its own words, through the port IBookingCounts it owns, answered from Booking's read model, and
+      counts it for the operations dashboard that an administrator reads (feature 99, ADR 97).
+  - upstream: Payments
+    downstream: Backoffice
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      How many payments at the provider failed in a span, and how many payouts wait for a payout account or a dispute is Payments's fact: Backoffice asks in its own words, through the port IPaymentCounts it owns, answered from Payments's read model, and
+      counts it for the operations dashboard that an administrator reads (feature 99, ADR 97).
+  - upstream: Moderation
+    downstream: Backoffice
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      How many reports are not yet closed is Moderation's fact: Backoffice asks in its own words, through the port IReportCounts it owns, answered from Moderation's read model, and
+      counts it for the operations dashboard that an administrator reads (feature 99, ADR 97).
+  - upstream: Support
+    downstream: Backoffice
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      How many claims wait for a decision and how many tickets are not answered is Support's fact: Backoffice asks in its own words, through the port ISupportCounts it owns, answered from Support's read model, and
+      counts it for the operations dashboard that an administrator reads (feature 99, ADR 97).
+  - upstream: Booking
+    downstream: Support
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      Whether a stay took place, who its traveller is, who may read its booking, and whether the account asking is on the host side
+      (its host, or a manager of the organisation the listing is in) are Booking's facts. Support asks in its own words, through the port
+      IStays it owns, answered from Booking's read model, as Reviews asks Booking (ADR 74, the Stays contract).
+  - upstream: Accounts
+    downstream: Support
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      Who is an administrator (an account whose email is in ADMIN_EMAILS) is Accounts' fact: Support asks in its own words, through the
+      port IAdministrators it owns, answered from Accounts' read model, as Moderation's and Backoffice's do (ADR 74, ADR 58).
+  - upstream: Support
+    downstream: Backoffice
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    why: >-
+      Every administrator decision is written down, and a claim's decision is one. Support says it as AdministratorDecided (claim-decided), in its
+      own words, with the claim's id, the administrator, the note and the time; Backoffice writes one audit entry for it, once (ADR 70, ADR 74).
+      Carried by the integration event AdministratorDecided (SharedKernel), read by Backoffice through an anti-corruption handler.
+  - upstream: Support
+    downstream: Payments
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    planned: true
+    why: >-
+      A claim decided for the traveller with an amount is refunded through the provider, as a host's refund is (ADR 75). Support says it as
+      ClaimRefundDecided (SharedKernel), in its own words, with the claim's id as the id it announces, the booking, the amount decided, the
+      administrator, the note and the time; Payments refunds what is still refundable of what was paid, once, and nothing when the booking
+      was not paid through the provider. Payments reads it through an anti-corruption handler.
+  - upstream: Payments
+    downstream: Support
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      The refund a claim's decision made is Payments' fact: Support asks in its own words, through the port IClaimRefunds it owns, answered
+      from Payments' read model, so that the claim shows its refund and its status (owed, pending, refunded) (ADR 75, the ClaimRefunds contract).
+  - upstream: Regulations
+    downstream: Listings
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      Whether a city requires a registration number, and the pattern it must match, are Regulations' facts: Listings asks in its own words,
+      through the port CityRegistrations it owns, when a listing is published and only then, answered from Regulations' read model (feature
+      79, ADR 81, the CityRegistrations contract). The city's tourist tax rules are Regulations' fact too: a listing shows the rule in force
+      today, asked in its own words through the port CityTouristTaxes it owns (feature 91, ADR 90; feature 92, ADR 91, the CityTouristTaxes
+      contract).
+  - upstream: Accounts
+    downstream: Regulations
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      Who is an administrator (an account whose email is in ADMIN_EMAILS) is Accounts' fact: Regulations asks in its own words, through the
+      port IAdministrators it owns, answered from Accounts' read model, as Backoffice's and Moderation's do (feature 79, ADR 81).
+  - upstream: Regulations
+    downstream: Booking
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      The most nights a listing in a city may be let in a calendar year is Regulations' fact: Booking asks for it in its own words, through the
+      port ICityNightCaps it owns, answered from Regulations' read model (feature 93, ADR 92, the CityNightCaps contract). Booking asks when a
+      booking is confirmed, a request is accepted and when dates change, and when a host reads the nights a listing has booked; it keeps no copy
+      of the cap.
+  - upstream: Regulations
+    downstream: Backoffice
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    why: >-
+      Every administrator decision is written down, and setting a city's registration rule is one. Regulations says it as
+      AdministratorDecided (city-registration-set), in its own words, with the city, the administrator and the time; Backoffice writes
+      one audit entry for it, once (ADR 70, ADR 81); so is setting the countries where a card fee is passed on (fee-pass-through-set,
+      feature 90, ADR 89), a city's tourist tax rule (city-tourist-tax-set, feature 91, ADR 90), and a city's night cap (city-night-cap-set,
+      feature 93, ADR 92). Carried by the integration event AdministratorDecided (SharedKernel), read by
+      Backoffice through an anti-corruption handler.
+  - upstream: Regulations
+    downstream: Pricing
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      The countries where the law lets a merchant pass the provider's card fee on, as an administrator says them, are Regulations' fact:
+      Pricing asks in its own words, through the port IPassThroughCountries it owns, answered from Regulations' read model at the moment a
+      quote is given, and keeps no copy of the list (feature 90, ADR 89, the PassThroughCountries contract). The rules a city sets for its
+      tourist tax, each from the day it starts, are Regulations' fact as well: Pricing asks for them in its own words, through the port
+      ICityTouristTaxes it owns, when a quote is given, and taxes each night by the rule in force on it (feature 91, ADR 90; feature 92,
+      ADR 91, the CityTouristTaxes contract).
+  - upstream: Payments
+    downstream: Pricing
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      The fee the provider charges is its own published schedule, and Payments is the context that knows the provider: Pricing asks for the
+      fee on an amount in its own words, through the port IProviderFees it owns, answered by an adapter over Payments' fee schedule, which
+      asks the provider each time; OpenStay keeps no copy of the schedule (feature 90, ADR 89, the ProviderFees contract).
+  - upstream: Sustainability
+    downstream: Payments
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    planned: true
+    why: >-
+      A pledged donation is paid through the provider by Payments, which opens its payment once and keeps it apart from every
+      booking's money. Sustainability says so in its public words (DonationPledged) with the donation's id, which Payments answers back
+      by (feature 80, ADR 82).
+  - upstream: Payments
+    downstream: Sustainability
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    planned: true
+    why: >-
+      The provider's word that a donation is paid, with its fee, or failed is Payments' fact: Sustainability keeps it on the donation
+      through an anti-corruption handler, and paid is final (DonationPaid, DonationFailed; feature 80, ADR 82).
+  - upstream: Payments
+    downstream: Sustainability
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      A donation shows the provider's page the donor pays at, and whether a provider is configured at all: Sustainability asks Payments in
+      its own words, through the port DonationPayments it owns, answered from Payments' read model (feature 80, ADR 82).
+  - upstream: Booking
+    downstream: Sustainability
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      A donation may be given beside one of its donor's own bookings and no other: whose booking it is, is Booking's fact. Sustainability
+      asks in its own words, through the port TravellerBookings it owns, answered from Booking's read model (feature 80, ADR 82).
+  - upstream: Accounts
+    downstream: Sustainability
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      Who is an administrator (an account whose email is in ADMIN_EMAILS) is Accounts' fact: Sustainability asks in its own words, through
+      the port IAdministrators it owns, answered from Accounts' read model, as Regulations and Backoffice do (feature 82, ADR 83). Only an
+      administrator enters a month's running costs.
+  - upstream: Sustainability
+    downstream: Backoffice
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    why: >-
+      Every administrator decision is written down, and a month's running costs are one. Sustainability says it as AdministratorDecided
+      (running-costs-set), in its own words, with the month as the subject, the administrator and the time; Backoffice writes one audit
+      entry for it, once (ADR 70, ADR 83). Carried by the integration event AdministratorDecided (SharedKernel), read by Backoffice through an
+      anti-corruption handler.
+  - upstream: Pricing
+    downstream: Backoffice
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    why: >-
+      Every administrator decision is written down, and the exchange rates an administrator sets are one. Pricing says it as
+      AdministratorDecided (rates-set), in its own words, with the subject rates, the administrator and the time; Backoffice writes
+      one audit entry for it, once (ADR 70, ADR 87). Carried by the integration event AdministratorDecided (SharedKernel), read by
+      Backoffice through an anti-corruption handler.
+  - upstream: Payments
+    downstream: Backoffice
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    why: >-
+      Every administrator decision is written down, and pausing the payouts and resuming them are two. Payments says each as
+      AdministratorDecided (payouts-paused with the reason as the note, payouts-resumed with none), in its own words, with the subject payouts, the
+      administrator and the time; Backoffice writes one audit entry for it, once (ADR 70, ADR 98). Carried by the integration event
+      AdministratorDecided (SharedKernel), read by Backoffice through an anti-corruption handler.

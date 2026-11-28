@@ -20,10 +20,16 @@ export interface IOperation<T extends IEvent<unknown>, S extends OperationStatus
   success: (value?: unknown) => IOperation<T>;
   sent: () => IOperation<T>;
   /**
-   * Settles once every subscriber the message reached has finished with it: true when each one
-   * succeeded (or had handled it before), false when one failed. The outbox's relay acknowledges
-   * an entry on it, never sooner (ADR 24): a fact whose reactions have not committed is still
-   * owed. A bus that cannot tell leaves it undefined, and the relay acknowledges at once.
+   * The subscriber this delivery is for, when the message came from the bus's subscriptions: the key the
+   * unit of work's inbox records it under (ADR 24), so a subscriber that already handled the message does not again.
    */
-  delivered?: Promise<boolean>;
+  subscriber?: string;
+  /**
+   * Resolves once every subscriber has finished with the message, its reaction committed or failed
+   * (ADR 11), with whether every one succeeded (ADR 13). The outbox relay waits for it before it
+   * marks the entry published, and marks it only when every reaction succeeded, so a crash while a
+   * reaction runs, or a reaction that failed, leaves the fact pending, to be delivered again. Absent
+   * when nothing was subscribed to it by a bus that tracks completion; `undefined` means success.
+   */
+  settled?: Promise<boolean | void>;
 }

@@ -47,6 +47,13 @@ export interface UnitOfWork {
    */
   hasActiveTransaction(): boolean;
 
+  /**
+   * Records that `subscriber` handled the message `messageId` inside this transaction, and says whether it had not
+   * handled it before: false means the reaction must not run again. The record commits or rolls back with the
+   * reaction's writes (ADR 24, docs/adr/0044-the-state-is-kept-in-postgresql.md).
+   */
+  receive(subscriber: string, messageId: string): Promise<boolean>;
+
   /** The transactional outbox: what this transaction makes durable to be published after it commits (ADR 24). */
   readonly outbox: Outbox;
 
@@ -116,7 +123,7 @@ export class ExecutionContext {
   readonly #unitOfWork?: UnitOfWork;
   readonly #logger?: Logger;
   #inTransaction = false;
-  #beforeCommit: Array<() => void> = [];
+  #beforeCommit: Array<() => void | Promise<void>> = [];
   #afterCommit: Array<() => void> = [];
 
   constructor(options: ExecutionContextOptions) {
@@ -152,7 +159,7 @@ export class ExecutionContext {
       if (outermost && result.isSuccess()) {
         const callbacks = this.#afterCommit;
         this.#afterCommit = [];
-        this.relay();
+        await this.relay();
         callbacks.forEach(callback => callback());
       }
 
@@ -173,18 +180,20 @@ export class ExecutionContext {
    * Outside of any transaction (a handler's unit spec calling `execute()` directly) there is
    * nothing to wait for: the step runs immediately and what it stored is relayed at once.
    */
-  beforeCommit(step: () => void): void {
+  beforeCommit(step: () => void | Promise<void>): void {
     if (!this.#inTransaction) {
-      step();
-      this.relay();
+      void Promise.resolve(step()).then(() => this.relay());
       return;
     }
     this.#beforeCommit.push(step);
   }
 
-  /** Publishes what the unit of work's outbox holds, with each entry's id as the message's (ADR 24). */
-  private relay(): void {
-    if (this.#unitOfWork) relayOutbox(this.#unitOfWork.outbox, this.#eventBus, this);
+  /**
+   * Publishes what the unit of work's outbox holds, with each entry's id as the message's (ADR 24),
+   * and returns once the subscribers have finished with each of them (ADR 11).
+   */
+  private async relay(): Promise<void> {
+    if (this.#unitOfWork) await relayOutbox(this.#unitOfWork.outbox, this.#eventBus, this);
   }
 
   /**
@@ -201,16 +210,16 @@ export class ExecutionContext {
   }
 
   /** The `beforeCommit` steps, inside the transaction, once the outermost use case has succeeded. */
-  private runBeforeCommit(): void {
+  private async runBeforeCommit(): Promise<void> {
     const steps = this.#beforeCommit;
     this.#beforeCommit = [];
-    steps.forEach(step => step());
+    for (const step of steps) await step();
   }
 
   private async runInUnitOfWork<T>(fn: () => Promise<IResult<T>>, outermost: boolean): Promise<IResult<T>> {
     if (!this.#unitOfWork) {
       const result = await fn();
-      if (outermost && result.isSuccess()) this.runBeforeCommit();
+      if (outermost && result.isSuccess()) await this.runBeforeCommit();
       return result;
     }
 
@@ -241,7 +250,7 @@ export class ExecutionContext {
       return result;
     }
     try {
-      this.runBeforeCommit();
+      await this.runBeforeCommit();
       await this.#unitOfWork.commitTransaction();
       return result;
     } catch (error) {

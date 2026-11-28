@@ -1,0 +1,157 @@
+import { Exception } from '@Architecture/Domain';
+
+/** The refusals of a search: one class per rule, so that a client can act on each differently. */
+export class SearchNeedsCity extends Exception {
+  constructor(city: unknown) {
+    super({ service: 'Booking', type: 'SearchNeedsCity', message: 'A search names a city', context: { city } });
+  }
+}
+
+/** A search names a city, an area of the map, or both: one that names neither is refused. */
+export class SearchNeedsCityOrArea extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'SearchNeedsCityOrArea',
+      message: 'A search names a city, an area of the map, or both',
+      context: {},
+    });
+  }
+}
+
+/** An area has all four edges or none: a box with some of them and not all is refused. */
+export class AreaEdgesPartial extends Exception {
+  constructor(edges: unknown) {
+    super({
+      service: 'Booking',
+      type: 'AreaEdgesPartial',
+      message: 'An area has all four edges, south, west, north and east, or none',
+      context: { edges },
+    });
+  }
+}
+
+/** An edge of an area is a number of degrees: a latitude from -90 to 90, or a longitude from -180 to 180. */
+export class InvalidCoordinate extends Exception {
+  constructor(edge: 'south' | 'west' | 'north' | 'east', value: unknown) {
+    super({
+      service: 'Booking',
+      type: 'InvalidCoordinate',
+      message: 'An edge of an area is a number of degrees: a latitude from -90 to 90, a longitude from -180 to 180',
+      context: { [edge]: value },
+    });
+  }
+}
+
+/** The south of an area is not above its north. */
+export class SouthAboveNorth extends Exception {
+  constructor(south: number, north: number) {
+    super({
+      service: 'Booking',
+      type: 'SouthAboveNorth',
+      message: 'The south of an area is not above its north',
+      context: { south, north },
+    });
+  }
+}
+
+/** The west of an area is not east of its east. */
+export class WestEastOfEast extends Exception {
+  constructor(west: number, east: number) {
+    super({
+      service: 'Booking',
+      type: 'WestEastOfEast',
+      message: 'The west of an area is not east of its east',
+      context: { west, east },
+    });
+  }
+}
+
+export class DatesNotPaired extends Exception {
+  constructor(checkIn: unknown, checkOut: unknown) {
+    super({
+      service: 'Booking',
+      type: 'DatesNotPaired',
+      message: 'A stay has both a check-in and a check-out, or neither',
+      context: { checkIn, checkOut },
+    });
+  }
+}
+
+export class InvalidDate extends Exception {
+  constructor(date: unknown) {
+    super({
+      service: 'Booking',
+      type: 'InvalidDate',
+      message: 'A date is a day of the calendar, written YYYY-MM-DD',
+      context: { date },
+    });
+  }
+}
+
+export class NoNight extends Exception {
+  constructor(checkIn: unknown, checkOut: unknown) {
+    super({
+      service: 'Booking',
+      type: 'NoNight',
+      message: 'The check-out is after the check-in: a stay has at least one night',
+      context: { checkIn, checkOut },
+    });
+  }
+}
+
+export class InvalidGuests extends Exception {
+  constructor(guests: unknown) {
+    super({
+      service: 'Booking',
+      type: 'InvalidGuests',
+      message: 'The number of guests is a whole number, 1 or more',
+      context: { guests },
+    });
+  }
+}
+
+export class InvalidMaxPrice extends Exception {
+  constructor(maxPrice: unknown) {
+    super({
+      service: 'Booking',
+      type: 'InvalidMaxPrice',
+      message: 'The highest nightly price is a whole number of cents, 0 or more',
+      context: { maxPrice },
+    });
+  }
+}
+
+export class UnknownFilterAmenity extends Exception {
+  constructor(amenity: unknown) {
+    super({
+      service: 'Booking',
+      type: 'UnknownFilterAmenity',
+      message: 'A search names amenities from the list of amenities, separated by commas',
+      context: { amenity },
+    });
+  }
+}
+
+export class InvalidPets extends Exception {
+  constructor(pets: unknown) {
+    super({
+      service: 'Booking',
+      type: 'InvalidPets',
+      message: 'The pets filter is true or false',
+      context: { pets },
+    });
+  }
+}
+
+/** A search is sorted by `default` (or not sorted) or by `rating`: any other order is refused. */
+export class UnknownSort extends Exception {
+  constructor(sort: unknown) {
+    super({
+      service: 'Booking',
+      type: 'UnknownSort',
+      message: 'A search is sorted by default or by rating',
+      context: { sort },
+    });
+  }
+}

@@ -1,0 +1,646 @@
+import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
+import { ListingCaller } from '@SharedKernel/Domain';
+
+import { Quote } from '@Contexts/Booking/Domain/Quote/Quote';
+import {
+  HouseRules,
+  QuoteLine,
+  QuoteNight,
+  cardFeeOf,
+  touristTaxOf,
+  totalOf,
+} from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
+
+import {
+  BookingCancelledEvent,
+  BookingConfirmedEvent,
+  BookingLapsedEvent,
+  BookingLapseHeldEvent,
+  BookingLapseResumedEvent,
+  BookingMarkedPaidEvent,
+  BookingDatesChangedEvent,
+  BookingDeclinedEvent,
+  BookingRequestAcceptedEvent,
+  BookingRequestedEvent,
+  BookingRequestExpiredEvent,
+} from './BookingEvents';
+import {
+  BookingDatesNotChangeable,
+  BookingIsPaid,
+  BookingLapseHeld,
+  BookingNotConfirmed,
+  BookingNotLapsable,
+  BookingNotRequested,
+  BookingPaymentStarted,
+  ListingNoLongerPublished,
+  NotABookingParty,
+  NotTheBookingHost,
+  NotTheBookingTraveller,
+  PaymentNotOverdue,
+  QuoteExpired,
+  QuoteNotTheTravellers,
+  RequestExpired,
+  RequestNotExpired,
+} from './BookingExceptions';
+import { BookingHistoryStatus, BookingStatus } from './BookingReadModels';
+import { IdempotencyKey } from './IdempotencyKey';
+import { ConditionsVersion, ConditionsVersionSnapshot } from './ConditionsVersion';
+import { CancelledBy, refundableOf } from './Refund';
+
+/** What a booking needs of the listing as it is when it is made: plain values, read through Booking's port. */
+export interface BookedListing {
+  id: string;
+  hostId: string;
+  /** The city the listing is in, as it is when the booking is made: the tourist tax the stay carries is the city's (ADR 42). */
+  city: string;
+  status: string;
+  /** `instant`, or `request` when the stay waits for the host to accept or decline it. */
+  bookingMode: string;
+}
+
+/** How a confirmed booking was cancelled: by whom, when, and what it owes back, in cents. */
+export interface Cancellation {
+  by: CancelledBy;
+  /** When it was cancelled, an ISO instant. */
+  at: string;
+  refundable: number;
+}
+
+/**
+ * One change of a booking's state, as its history keeps it: where it became, the account that made it (null when nobody
+ * acted: a booking confirmed at once, or a request that ran out), and when it happened, an ISO instant.
+ */
+export interface BookingChange {
+  status: BookingHistoryStatus;
+  by: string | null;
+  at: string;
+}
+
+export interface BookingSnapshot {
+  id: string;
+  listingId: string;
+  travellerId: string;
+  hostId: string;
+  /** The city the listing was in when the booking was made; null for a booking made before cities were kept (ADR 42). */
+  city: string | null;
+  /** The currency every amount of the booking is in, ISO 4217: its quote's, kept by a change of dates (ADR 86). */
+  currency: string;
+  checkIn: string;
+  checkOut: string;
+  guests: number;
+  /** The children among the guests, as the quote the booking was made from states them (feature 91, ADR 90). */
+  children: number;
+  cancellationPolicy: string;
+  /** The house rules the quote showed, kept as they were accepted. */
+  houseRules: HouseRules;
+  /** The version of the terms the traveller had accepted when booking, or null while none was published (request 98). Never changed. */
+  termsVersion: string | null;
+  lines: QuoteLine[];
+  /** The price of each night of the stay before any discount, as the quote showed them: they add up to the nights line. */
+  nightlyPrices: QuoteNight[];
+  /** The traveller's key for this booking, or null when they sent none. */
+  idempotencyKey: string | null;
+  /** When it was made, an ISO instant. */
+  madeAt: string;
+  /** Where it is as stored: a request past its time still reads as `requested` here until it is expired. */
+  status: BookingStatus;
+  /** When a request waiting for its host expires, an ISO instant; null for any other booking. */
+  expiresAt: string | null;
+  /** When Payments said the booking was paid, an ISO instant; null until then. Its status does not change (ADR 32). */
+  paidAt: string | null;
+  /**
+   * The proof of transfer that holds the booking's lapse while the host side checks it, by the proof's id as Payments announced it;
+   * null while nothing holds it (feature 73). A held booking does not lapse; its `dueBy` is kept as it was.
+   */
+  lapseHeldBy: string | null;
+  /**
+   * When the payment is due by, an ISO instant: `paymentTtlSeconds` after the booking was confirmed. Null while a request waits
+   * for its host, and for a booking made before deadlines were kept (ADR 34).
+   */
+  dueBy: string | null;
+  /** Set once a confirmed booking is cancelled; null for any other booking. */
+  cancellation: Cancellation | null;
+  /** Every version of the conditions the booking was under, oldest first: the first is its own (ADR 28). */
+  conditions: ConditionsVersionSnapshot[];
+  version: number;
+}
+
+/** The status a booking reads as at `at`: a request waiting past its time reads as expired, without anyone acting. */
+export function statusAt(status: BookingStatus, expiresAt: string | null, at: Date): BookingStatus {
+  if (status === 'requested' && expiresAt !== null && new Date(expiresAt).getTime() <= at.getTime()) return 'expired';
+  return status;
+}
+
+/**
+ * A stay a traveller booked from a quote. At an instant listing it is confirmed at once; at a listing in request mode it
+ * is a request that holds its nights until its host accepts or declines it, or until it expires. It keeps what the quote
+ * showed — the lines, the total, the policy — and never reads the listing for them again, and the traveller's key, if
+ * they sent one, so that the same request sent twice answers the same booking.
+ */
+export class Booking extends AggregateRoot {
+  #snapshot: Omit<BookingSnapshot, 'id' | 'version' | 'conditions'>;
+  /** Every version of the conditions, oldest first: the stored ones, and the ones begun since. */
+  #conditions: ConditionsVersion[];
+  /** The versions begun since the booking was read or made, which the repository stores. */
+  #newConditions: ConditionsVersion[] = [];
+  /** The changes of state made since the booking was read or made, in the order they happened. */
+  #changes: BookingChange[] = [];
+
+  private constructor(
+    id: Id,
+    snapshot: Omit<BookingSnapshot, 'id' | 'version' | 'conditions'>,
+    conditions: ConditionsVersion[],
+    version: number,
+  ) {
+    super(id, version);
+    this.#snapshot = snapshot;
+    this.#conditions = conditions;
+  }
+
+  /**
+   * Books a stay from the traveller's own quote, if it is still valid at `at` and the listing is still published. At a
+   * listing in request mode it is made as a request, which expires `requestTtlSeconds` after `at`; otherwise it is
+   * confirmed at once, and owes its payment by `paymentTtlSeconds` after `at` (ADR 34). Whether every night can still be taken
+   * is the calendar's rule, decided in the same transaction. Records the fact of what was made: a request, or a booking
+   * confirmed at once.
+   */
+  static book({
+    quote,
+    listing,
+    traveller,
+    idempotencyKey,
+    at = new Date(),
+    requestTtlSeconds,
+    paymentTtlSeconds,
+    termsVersion = null,
+  }: {
+    quote: Quote;
+    listing: BookedListing;
+    traveller: Id;
+    idempotencyKey?: IdempotencyKey;
+    at?: Date;
+    requestTtlSeconds: number;
+    paymentTtlSeconds: number;
+    termsVersion?: string | null;
+  }): IResult<Booking> {
+    if (!quote.travellerId.equals(traveller)) return Result.fail(new QuoteNotTheTravellers());
+    if (quote.validUntil.getTime() <= at.getTime())
+      return Result.fail(new QuoteExpired(quote.validUntil.toISOString()));
+    if (listing.status !== 'published') return Result.fail(new ListingNoLongerPublished(listing.status));
+
+    const requested = listing.bookingMode === 'request';
+    const expiresAt = requested ? new Date(at.getTime() + requestTtlSeconds * 1000) : null;
+    const status: BookingStatus = requested ? 'requested' : 'confirmed';
+    const dueBy = requested ? null : new Date(at.getTime() + paymentTtlSeconds * 1000).toISOString();
+
+    const booking = new Booking(
+      Id.generate(),
+      {
+        listingId: listing.id,
+        travellerId: traveller.value,
+        hostId: listing.hostId,
+        city: listing.city,
+        currency: quote.currency.code,
+        checkIn: quote.stay.checkIn,
+        checkOut: quote.stay.checkOut,
+        guests: quote.stay.guests,
+        children: quote.stay.children,
+        cancellationPolicy: quote.cancellationPolicy,
+        houseRules: quote.houseRules,
+        termsVersion,
+        lines: quote.lines,
+        nightlyPrices: quote.nightlyPrices,
+        idempotencyKey: idempotencyKey ? idempotencyKey.value : null,
+        madeAt: at.toISOString(),
+        status,
+        expiresAt: expiresAt ? expiresAt.toISOString() : null,
+        paidAt: null,
+        lapseHeldBy: null,
+        dueBy,
+        cancellation: null,
+      },
+      [],
+      0,
+    );
+    const stay = {
+      bookingId: booking._id.value,
+      listingId: listing.id,
+      travellerId: traveller.value,
+      hostId: listing.hostId,
+      checkIn: quote.stay.checkIn,
+      checkOut: quote.stay.checkOut,
+      city: listing.city,
+      touristTax: touristTaxOf(quote.lines),
+      cardFee: cardFeeOf(quote.lines),
+      currency: quote.currency.code,
+      total: booking.total,
+    };
+    booking.#changes.push({
+      status,
+      by: requested ? traveller.value : null,
+      at: at.toISOString(),
+    });
+    booking.#begin(traveller.value, at.toISOString());
+    if (expiresAt) {
+      booking.record(BookingRequestedEvent.set({ ...stay, expiresAt: expiresAt.toISOString() }));
+    } else {
+      booking.record(BookingConfirmedEvent.set({ ...stay, dueBy: dueBy as string }));
+    }
+    return Result.ok(booking);
+  }
+
+  /** Rebuilds a booking from storage. It records nothing: a stored booking is not a new fact. */
+  static fromSnapshot(snapshot: BookingSnapshot): Booking {
+    const { id, version, conditions, ...rest } = snapshot;
+    return new Booking(
+      new Id(id),
+      {
+        ...rest,
+        lines: rest.lines.map(line => ({ ...line })),
+        nightlyPrices: rest.nightlyPrices.map(night => ({ ...night })),
+      },
+      conditions.map(condition => new ConditionsVersion(condition)),
+      version,
+    );
+  }
+
+  get id(): string {
+    return this._id.value;
+  }
+
+  get listingId(): string {
+    return this.#snapshot.listingId;
+  }
+
+  get travellerId(): string {
+    return this.#snapshot.travellerId;
+  }
+
+  get guests(): number {
+    return this.#snapshot.guests;
+  }
+
+  /** The children among the guests: a change of dates keeps them (feature 91). */
+  get children(): number {
+    return this.#snapshot.children;
+  }
+
+  /** The currency every amount of the booking is in: its quote's (ADR 86). */
+  get currency(): string {
+    return this.#snapshot.currency;
+  }
+
+  /** What the stay costs: the sum of the lines it was booked with, in the minor unit of its currency. */
+  get total(): number {
+    return totalOf(this.#snapshot.lines);
+  }
+
+  /** Where the booking is at `at`: a request past its time is expired. */
+  statusAt(at: Date = new Date()): BookingStatus {
+    return statusAt(this.#snapshot.status, this.#snapshot.expiresAt, at);
+  }
+
+  /** The moment a request waiting for its host expires; null for any other booking. */
+  get expiresAt(): Date | null {
+    return this.#snapshot.expiresAt ? new Date(this.#snapshot.expiresAt) : null;
+  }
+
+  /** The moment the payment is due by; null for a request still waiting for its host (ADR 34). */
+  get dueBy(): Date | null {
+    return this.#snapshot.dueBy ? new Date(this.#snapshot.dueBy) : null;
+  }
+
+  /**
+   * The host of the listing accepts a request waiting for them: the booking is confirmed, and owes its payment by
+   * `paymentTtlSeconds` after `at` (ADR 34). Refused once it expired.
+   */
+  accept(by: ListingCaller, at: Date, paymentTtlSeconds: number): IResult<undefined> {
+    const waiting = this.waitingFor(by, at);
+    if (waiting.isFailure()) return waiting;
+
+    const dueBy = new Date(at.getTime() + paymentTtlSeconds * 1000).toISOString();
+    this.#snapshot = { ...this.#snapshot, status: 'confirmed', expiresAt: null, dueBy };
+    this.#changes.push({ status: 'confirmed', by: by.id.value, at: at.toISOString() });
+    this.record(
+      BookingRequestAcceptedEvent.set({
+        bookingId: this._id.value,
+        listingId: this.listingId,
+        travellerId: this.#snapshot.travellerId,
+        hostId: this.#snapshot.hostId,
+        checkIn: this.#snapshot.checkIn,
+        checkOut: this.#snapshot.checkOut,
+        city: this.#snapshot.city,
+        touristTax: touristTaxOf(this.#snapshot.lines),
+        cardFee: cardFeeOf(this.#snapshot.lines),
+        currency: this.#snapshot.currency,
+        total: this.total,
+        dueBy,
+      }),
+    );
+    return Result.ok();
+  }
+
+  /**
+   * The sweep lapses a confirmed booking that is not paid once its payment is past its deadline, with nobody acting: its status is
+   * `lapsed`, its history gains a step by nobody at the deadline, and its nights are freed by the calendar in the same transaction.
+   * It is no longer cancelled, changed or paid (ADR 34). Records `BookingLapsed`.
+   */
+  lapse(at: Date = new Date()): IResult<undefined> {
+    if (this.#snapshot.status !== 'confirmed') return Result.fail(new BookingNotLapsable(this.#snapshot.status));
+    if (this.#snapshot.paidAt !== null) return Result.fail(new BookingIsPaid());
+    if (this.#snapshot.lapseHeldBy !== null) return Result.fail(new BookingLapseHeld(this.#snapshot.lapseHeldBy));
+
+    const dueBy = this.#snapshot.dueBy;
+    if (dueBy === null || new Date(dueBy).getTime() > at.getTime()) {
+      return Result.fail(new PaymentNotOverdue(dueBy ?? 'no deadline'));
+    }
+
+    this.#snapshot = { ...this.#snapshot, status: 'lapsed' };
+    // The booking lapsed at its deadline, whenever the sweep got to it: that is when the change happened.
+    this.#changes.push({ status: 'lapsed', by: null, at: dueBy });
+    this.record(BookingLapsedEvent.set({ bookingId: this._id.value, listingId: this.listingId }));
+    return Result.ok();
+  }
+
+  /**
+   * Payments says the booking was paid. The first time records `BookingMarkedPaid`; the same word again is nothing new. The
+   * booking's status does not change: a paid booking is still confirmed (ADR 32).
+   */
+  markPaid(at: Date = new Date()): void {
+    if (this.#snapshot.paidAt !== null) return;
+
+    this.#snapshot = { ...this.#snapshot, paidAt: at.toISOString() };
+    this.record(BookingMarkedPaidEvent.set({ bookingId: this._id.value, listingId: this.listingId }));
+  }
+
+  /**
+   * Payments says the traveller sent a proof of transfer: the booking no longer lapses while the host side checks it, and keeps its
+   * `dueBy` (feature 73). The first word of a proof records `BookingLapseHeld`; the same word again is nothing new. A booking that is
+   * no longer confirmed, or already paid, has no lapse to hold, and nothing changes.
+   */
+  holdLapse(proofId: string, at: Date): void {
+    if (this.#snapshot.lapseHeldBy === proofId) return;
+    if (this.#snapshot.status !== 'confirmed' || this.#snapshot.paidAt !== null) return;
+
+    this.#snapshot = { ...this.#snapshot, lapseHeldBy: proofId };
+    this.record(
+      BookingLapseHeldEvent.set({
+        bookingId: this._id.value,
+        listingId: this.listingId,
+        proofId,
+        at: at.toISOString(),
+      }),
+    );
+  }
+
+  /**
+   * Payments says the host side contested the proof that held the lapse: the booking lapses again under its original `dueBy`, at the
+   * next sweep once it has passed (feature 73). Records `BookingLapseResumed`; a word about a proof that does not hold the lapse (the
+   * same word again) is nothing new.
+   */
+  resumeLapse(proofId: string, at: Date): void {
+    if (this.#snapshot.lapseHeldBy !== proofId) return;
+
+    this.#snapshot = { ...this.#snapshot, lapseHeldBy: null };
+    this.record(
+      BookingLapseResumedEvent.set({
+        bookingId: this._id.value,
+        listingId: this.listingId,
+        proofId,
+        at: at.toISOString(),
+      }),
+    );
+  }
+
+  /** Whether a proof of transfer holds the booking's lapse. */
+  get lapseHeld(): boolean {
+    return this.#snapshot.lapseHeldBy !== null;
+  }
+
+  /** Whether Payments said the booking was paid. */
+  get paid(): boolean {
+    return this.#snapshot.paidAt !== null;
+  }
+
+  /** The host of the listing declines a request waiting for them: the booking is declined, and its nights are freed. */
+  decline(by: ListingCaller, at: Date = new Date()): IResult<undefined> {
+    const waiting = this.waitingFor(by, at);
+    if (waiting.isFailure()) return waiting;
+
+    this.#snapshot = { ...this.#snapshot, status: 'declined', expiresAt: null };
+    this.#changes.push({ status: 'declined', by: by.id.value, at: at.toISOString() });
+    this.record(BookingDeclinedEvent.set({ bookingId: this._id.value, listingId: this.listingId }));
+    return Result.ok();
+  }
+
+  /**
+   * A confirmed booking is cancelled, by the traveller who made it or the host of its listing, and once only. What is
+   * refundable is decided here, from the booking's own policy and lines, who cancels, and the days before check-in
+   * counted from `at`; the refund is owed, never paid. Records `BookingCancelled`; its nights are freed by the calendar,
+   * in the same transaction.
+   */
+  cancel(by: ListingCaller, at: Date = new Date()): IResult<undefined> {
+    const who: CancelledBy | null =
+      this.#snapshot.travellerId === by.id.value
+        ? 'traveller'
+        : this.#snapshot.hostId === by.id.value || by.managesOrganisation
+          ? 'host'
+          : null;
+    if (who === null) return Result.fail(new NotABookingParty());
+    if (this.#snapshot.status !== 'confirmed') return Result.fail(new BookingNotConfirmed(this.#snapshot.status));
+
+    const refundable = refundableOf({
+      by: who,
+      policy: this.#snapshot.cancellationPolicy,
+      checkIn: this.#snapshot.checkIn,
+      lines: this.#snapshot.lines,
+      at,
+    });
+    this.#snapshot = {
+      ...this.#snapshot,
+      status: 'cancelled',
+      cancellation: { by: who, at: at.toISOString(), refundable },
+    };
+    this.#changes.push({ status: 'cancelled', by: by.id.value, at: at.toISOString() });
+    this.record(
+      BookingCancelledEvent.set({
+        bookingId: this._id.value,
+        listingId: this.listingId,
+        travellerId: this.#snapshot.travellerId,
+        by: who,
+        refundable,
+        cancelledAt: at.toISOString(),
+      }),
+    );
+    return Result.ok();
+  }
+
+  /**
+   * The platform cancels a confirmed booking of a host whose account was suspended (request 66). Nobody acts, so the history
+   * step names no one. As a host's cancellation, it refunds the whole total. Records `BookingCancelled` by the platform; its
+   * nights are freed by the calendar, in the same transaction.
+   */
+  cancelByPlatform(at: Date = new Date()): IResult<undefined> {
+    if (this.#snapshot.status !== 'confirmed') return Result.fail(new BookingNotConfirmed(this.#snapshot.status));
+
+    const refundable = refundableOf({
+      by: 'platform',
+      policy: this.#snapshot.cancellationPolicy,
+      checkIn: this.#snapshot.checkIn,
+      lines: this.#snapshot.lines,
+      at,
+    });
+    this.#snapshot = {
+      ...this.#snapshot,
+      status: 'cancelled',
+      cancellation: { by: 'platform', at: at.toISOString(), refundable },
+    };
+    this.#changes.push({ status: 'cancelled', by: null, at: at.toISOString() });
+    this.record(
+      BookingCancelledEvent.set({
+        bookingId: this._id.value,
+        listingId: this.listingId,
+        travellerId: this.#snapshot.travellerId,
+        by: 'platform',
+        refundable,
+        cancelledAt: at.toISOString(),
+      }),
+    );
+    return Result.ok();
+  }
+
+  /**
+   * Whether the traveller's dates of this booking may be changed by `by`: only the traveller who made it, and only a
+   * confirmed booking. Read before the new stay is priced, so that a refusal of the party or the status says so first.
+   */
+  checkChangeBy(by: Id): IResult<undefined> {
+    if (this.#snapshot.travellerId !== by.value) return Result.fail(new NotTheBookingTraveller());
+    if (this.#snapshot.status !== 'confirmed') return Result.fail(new BookingDatesNotChangeable(this.#snapshot.status));
+    return Result.ok();
+  }
+
+  /**
+   * The traveller moves a confirmed booking to other dates: its check-in and check-out are the new stay's, and its lines
+   * are the lines that stay was priced at. Its policy, house rules and guests stay its own. The new stay is priced and
+   * its nights taken by the caller, the calendar, in the same transaction. Records `BookingDatesChanged`, and a `changed`
+   * step of its history made by the traveller.
+   */
+  changeDates({
+    by,
+    checkIn,
+    checkOut,
+    lines,
+    nightlyPrices,
+    paymentStarted = false,
+    at = new Date(),
+  }: {
+    by: Id;
+    checkIn: string;
+    checkOut: string;
+    lines: QuoteLine[];
+    /** The nights of the new stay, priced as the quote for it showed them. */
+    nightlyPrices: QuoteNight[];
+    /** Whether Payments has a payment under way for the booking: it keeps its dates while one is, and once it is paid (ADR 32). */
+    paymentStarted?: boolean;
+    at?: Date;
+  }): IResult<undefined> {
+    const may = this.checkChangeBy(by);
+    if (may.isFailure()) return may;
+    if (paymentStarted || this.#snapshot.paidAt !== null) return Result.fail(new BookingPaymentStarted());
+
+    this.#snapshot = {
+      ...this.#snapshot,
+      checkIn,
+      checkOut,
+      lines: lines.map(line => ({ ...line })),
+      nightlyPrices: nightlyPrices.map(night => ({ ...night })),
+    };
+    this.#begin(by.value, at.toISOString());
+    this.#changes.push({ status: 'changed', by: by.value, at: at.toISOString() });
+    this.record(
+      BookingDatesChangedEvent.set({
+        bookingId: this._id.value,
+        listingId: this.listingId,
+        travellerId: this.#snapshot.travellerId,
+        hostId: this.#snapshot.hostId,
+        checkIn,
+        checkOut,
+        touristTax: touristTaxOf(lines),
+        cardFee: cardFeeOf(lines),
+        currency: this.#snapshot.currency,
+        total: this.total,
+      }),
+    );
+    return Result.ok();
+  }
+
+  /** The sweep expires a request whose time has passed without a decision. Nobody asks for it, so it names no one. */
+  expire(at: Date = new Date()): IResult<undefined> {
+    if (this.#snapshot.status !== 'requested') return Result.fail(new BookingNotRequested(this.#snapshot.status));
+    if (this.statusAt(at) !== 'expired') return Result.fail(new RequestNotExpired());
+
+    this.#snapshot = { ...this.#snapshot, status: 'expired' };
+    // The request ran out at its expiry, whenever the sweep got to it: that is when the change happened.
+    this.#changes.push({ status: 'expired', by: null, at: this.#snapshot.expiresAt as string });
+    this.record(BookingRequestExpiredEvent.set({ bookingId: this._id.value, listingId: this.listingId }));
+    return Result.ok();
+  }
+
+  /** The changes of state made since the booking was read or made, oldest first, for its history. */
+  changes(): BookingChange[] {
+    return this.#changes.map(change => ({ ...change }));
+  }
+
+  /** The versions of the conditions begun since the booking was read or made, oldest first, for the repository to store. */
+  newConditions(): ConditionsVersionSnapshot[] {
+    return this.#newConditions.map(condition => condition.toSnapshot());
+  }
+
+  toSnapshot(): BookingSnapshot {
+    return {
+      id: this._id.value,
+      ...this.#snapshot,
+      lines: this.#snapshot.lines.map(line => ({ ...line })),
+      nightlyPrices: this.#snapshot.nightlyPrices.map(night => ({ ...night })),
+      cancellation: this.#snapshot.cancellation ? { ...this.#snapshot.cancellation } : null,
+      conditions: this.#conditions.map(condition => condition.toSnapshot()),
+      version: this.version,
+    };
+  }
+
+  /**
+   * Begins a version of the conditions as the booking now stands: the first when it is made, and one more with each
+   * change of dates. Called after the booking's own state is set, so the version is what the booking now is.
+   */
+  #begin(by: string, since: string) {
+    const condition = new ConditionsVersion({
+      version: this.#conditions.length + 1,
+      since,
+      by,
+      checkIn: this.#snapshot.checkIn,
+      checkOut: this.#snapshot.checkOut,
+      guests: this.#snapshot.guests,
+      lines: this.#snapshot.lines,
+      nightlyPrices: this.#snapshot.nightlyPrices,
+      cancellationPolicy: this.#snapshot.cancellationPolicy,
+      houseRules: this.#snapshot.houseRules,
+    });
+    this.#conditions.push(condition);
+    this.#newConditions.push(condition);
+  }
+
+  /** Only the host of the listing decides, and only a request still waiting for its decision, in time. */
+  private waitingFor(by: ListingCaller, at: Date): IResult<undefined> {
+    if (
+      this.#snapshot.travellerId === by.id.value ||
+      (this.#snapshot.hostId !== by.id.value && !by.managesOrganisation)
+    ) {
+      return Result.fail(new NotTheBookingHost());
+    }
+    if (this.#snapshot.status !== 'requested') return Result.fail(new BookingNotRequested(this.#snapshot.status));
+    if (this.statusAt(at) === 'expired') {
+      return Result.fail(new RequestExpired(this.#snapshot.expiresAt as string));
+    }
+    return Result.ok();
+  }
+}

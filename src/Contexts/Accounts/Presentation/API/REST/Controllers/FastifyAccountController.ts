@@ -1,0 +1,206 @@
+import { FastifyReply, FastifyRequest } from 'fastify';
+
+import { awaitOperation, Module, OperationStatus } from '@Architecture/Application';
+import { Exception } from '@Architecture/Domain';
+
+import { SignInCommandEvent } from '@Contexts/Accounts/Application/Commands/SignIn/SignInCommandEvent';
+import { SignInRefused } from '@Contexts/Accounts/Application/Commands/SignIn/SignInCommandHandler';
+import { StartTwoFactorCommandEvent } from '@Contexts/Accounts/Application/Commands/StartTwoFactor/StartTwoFactorCommandEvent';
+import { ConfirmTwoFactorCommandEvent } from '@Contexts/Accounts/Application/Commands/ConfirmTwoFactor/ConfirmTwoFactorCommandEvent';
+import { DisableTwoFactorCommandEvent } from '@Contexts/Accounts/Application/Commands/DisableTwoFactor/DisableTwoFactorCommandEvent';
+import { ITokens } from '@Contexts/Accounts/Application/Ports/ITokens';
+import { TwoFactorRequired } from '@Contexts/Accounts/Domain/Account/TwoFactorExceptions';
+import { SignUpCommandEvent } from '@Contexts/Accounts/Application/Commands/SignUp/SignUpCommandEvent';
+import { CloseAccountCommandEvent } from '@Contexts/Accounts/Application/Commands/CloseAccount/CloseAccountCommandEvent';
+import { SuspendAccountCommandEvent } from '@Contexts/Accounts/Application/Commands/SuspendAccount/SuspendAccountCommandEvent';
+import { RequestEmailVerificationCommandEvent } from '@Contexts/Accounts/Application/Commands/RequestEmailVerification/RequestEmailVerificationCommandEvent';
+import { VerifyEmailCommandEvent } from '@Contexts/Accounts/Application/Commands/VerifyEmail/VerifyEmailCommandEvent';
+import { ChangeEmailCommandEvent } from '@Contexts/Accounts/Application/Commands/ChangeEmail/ChangeEmailCommandEvent';
+import { SetLanguageCommandEvent } from '@Contexts/Accounts/Application/Commands/SetLanguage/SetLanguageCommandEvent';
+import { ReinstateAccountCommandEvent } from '@Contexts/Accounts/Application/Commands/ReinstateAccount/ReinstateAccountCommandEvent';
+import { PublishTermsCommandEvent } from '@Contexts/Accounts/Application/Commands/PublishTerms/PublishTermsCommandEvent';
+import { AcceptTermsCommandEvent } from '@Contexts/Accounts/Application/Commands/AcceptTerms/AcceptTermsCommandEvent';
+import { GetCurrentTermsQueryHandler } from '@Contexts/Accounts/Application/Queries/GetCurrentTerms/GetCurrentTermsQueryHandler';
+import { GetTermsQueryHandler } from '@Contexts/Accounts/Application/Queries/GetTerms/GetTermsQueryHandler';
+import { GetAccountQueryHandler } from '@Contexts/Accounts/Application/Queries/GetAccount/GetAccountQueryHandler';
+import { ExportMyDataQueryHandler } from '@Contexts/Accounts/Application/Queries/ExportMyData/ExportMyDataQueryHandler';
+import { GetMyAccountQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyAccount/GetMyAccountQueryHandler';
+
+/** What signing in answers: the account the token is issued to, and the session epoch it is issued at (ADR 68). */
+interface SignedInAccount {
+  accountId: string;
+  sessionEpoch: number;
+}
+
+export class FastifyAccountController {
+  #module: Module;
+  #tokens: ITokens;
+
+  constructor({ module, tokens }: { module: Module; tokens: ITokens }) {
+    this.#module = module;
+    this.#tokens = tokens;
+  }
+
+  /** Accepted at once; the new account's id is the operation's result. The language is `en` when it is left out (feature 86). */
+  async signUp(
+    req: FastifyRequest<{ Body: { email: string; password: string; roles: string[]; language?: string } }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(SignUpCommandEvent.set(req.body));
+  }
+
+  /**
+   * Signing in is a command anyone may send (request 77), answered here at once. The operation keeps the account and its session epoch,
+   * never the token: the token is issued here. A wrong password is `401 { error, message }`; a missing or wrong second proof is
+   * `401 { twoFactorRequired: true }`, and no token either way. Past the deadline the answer is the operation, as a command's is.
+   */
+  async signIn(
+    req: FastifyRequest<{ Body: { email: string; password: string; code?: string; recoveryCode?: string } }>,
+    reply: FastifyReply,
+  ) {
+    const { email, password, code, recoveryCode } = req.body;
+    const operation = await awaitOperation(
+      req.executionContext.eventBus.publish(
+        SignInCommandEvent.set({ email, password, code, recoveryCode }),
+        req.executionContext,
+      ),
+    );
+
+    if (operation.status === OperationStatus.SUCCESS && operation.result?.isSuccess()) {
+      const signedIn = operation.result.data as SignedInAccount;
+      return { token: await this.#tokens.issue(signedIn.accountId, signedIn.sessionEpoch) };
+    }
+    if (operation.status === OperationStatus.ERROR && operation.result?.isFailure()) {
+      const error = operation.result.error;
+      if (error instanceof TwoFactorRequired) return reply.code(401).send({ twoFactorRequired: true });
+      if (error instanceof SignInRefused) return reply.code(401).send({ error: error.type, message: error.message });
+      if (!Exception.isException(error)) return reply.code(500).send({ message: 'The command failed' });
+      return reply.code(422).send({ error: error.type, message: error.message });
+    }
+    return reply.code(202).send({ operationId: operation.id });
+  }
+
+  /** Answered at once: the signed-in account's new secret, `{ secret }`; the account is not protected until it confirms it (request 77). */
+  async startTwoFactor(_: FastifyRequest, reply: FastifyReply) {
+    return reply.awaitCommand(StartTwoFactorCommandEvent.set({}));
+  }
+
+  /** Answered at once with the ten recovery codes, `{ recoveryCodes }`: the code confirms the pending secret (request 77). */
+  async confirmTwoFactor(req: FastifyRequest<{ Body: { code: string } }>, reply: FastifyReply) {
+    return reply.awaitCommand(ConfirmTwoFactorCommandEvent.set({ code: req.body.code }));
+  }
+
+  /** Answered at once: two-factor sign-in is off, with a code or an unused recovery code (request 77). */
+  async disableTwoFactor(req: FastifyRequest<{ Body: { code?: string; recoveryCode?: string } }>, reply: FastifyReply) {
+    const { code, recoveryCode } = req.body;
+    return reply.awaitCommand(DisableTwoFactorCommandEvent.set({ code, recoveryCode }));
+  }
+
+  async getMyAccount(req: FastifyRequest, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const result = await this.#module.getQuery(GetMyAccountQueryHandler).handle(undefined, req.executionContext);
+
+    if (result.isFailure())
+      return reply.code(result.error.type === 'NotFound' ? 404 : 403).send({ message: result.error.message });
+    return result.data;
+  }
+
+  /** Accepted at once: the signed-in account asks for a code to verify its email; a notice sends it (request 76). */
+  async requestEmailVerification(_: FastifyRequest, reply: FastifyReply) {
+    return reply.acceptCommand(RequestEmailVerificationCommandEvent.set({}));
+  }
+
+  /** Accepted at once: the signed-in account gives back the code sent to its email (request 76). */
+  async verifyEmail(req: FastifyRequest<{ Body: { code: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(VerifyEmailCommandEvent.set({ code: req.body.code }));
+  }
+
+  /** Accepted at once: the signed-in account sets the language it reads its notices in (feature 86). */
+  async setLanguage(req: FastifyRequest<{ Body: { language: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(SetLanguageCommandEvent.set({ language: req.body.language }));
+  }
+
+  /** Accepted at once: the signed-in account changes its email; the new one is not verified (request 76). */
+  async changeEmail(req: FastifyRequest<{ Body: { email: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(ChangeEmailCommandEvent.set({ email: req.body.email }));
+  }
+
+  /** Accepted at once: the account closes itself, and the outcome is followed at the operation (request 50). */
+  async closeMyAccount(_: FastifyRequest, reply: FastifyReply) {
+    return reply.acceptCommand(CloseAccountCommandEvent.set({}));
+  }
+
+  /** Accepted at once: an administrator suspends the account; anyone else is refused at once, as a 403 (request 66). */
+  async suspend(req: FastifyRequest<{ Params: { id: string }; Body: { reason: string } }>, reply: FastifyReply) {
+    const refused = await this.#refusedAtOnce(req, req.params.id);
+    if (refused) return reply.code(refused.status).send({ message: refused.message });
+    return reply.acceptCommand(SuspendAccountCommandEvent.set({ accountId: req.params.id, reason: req.body.reason }));
+  }
+
+  /** Accepted at once: an administrator reinstates the account; anyone else is refused at once, as a 403 (request 66). */
+  async reinstate(req: FastifyRequest<{ Params: { id: string }; Body: { note: string } }>, reply: FastifyReply) {
+    const refused = await this.#refusedAtOnce(req, req.params.id);
+    if (refused) return reply.code(refused.status).send({ message: refused.message });
+    return reply.acceptCommand(ReinstateAccountCommandEvent.set({ accountId: req.params.id, note: req.body.note }));
+  }
+
+  /** Accepted at once: an administrator publishes a version of the terms; anyone else is refused at once, as a 403 (request 98). */
+  async publishTerms(req: FastifyRequest<{ Body: { version: string; text: string } }>, reply: FastifyReply) {
+    const refused = await this.#refusedAtOnce(req, req.auth.subjectId ?? '');
+    if (refused) return reply.code(refused.status).send({ message: refused.message });
+    return reply.acceptCommand(PublishTermsCommandEvent.set({ version: req.body.version, text: req.body.text }));
+  }
+
+  /** Accepted at once: the signed-in account accepts a version of the terms; only the current one is accepted (request 98). */
+  async acceptTerms(req: FastifyRequest<{ Body: { version: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(AcceptTermsCommandEvent.set({ version: req.body.version }));
+  }
+
+  /** Anyone reads the current version of the terms; 404 while none is published (request 98). */
+  async getCurrentTerms(req: FastifyRequest, reply: FastifyReply) {
+    const result = await this.#module.getQuery(GetCurrentTermsQueryHandler).handle(undefined, req.executionContext);
+    return result.isSuccess() ? result.data : reply.code(404).send({ message: result.error.message });
+  }
+
+  /** Anyone reads a version of the terms by its name; 404 when there is none (request 98). */
+  async getTerms(req: FastifyRequest<{ Params: { version: string } }>, reply: FastifyReply) {
+    const result = await this.#module
+      .getQuery(GetTermsQueryHandler)
+      .handle({ version: req.params.version }, req.executionContext);
+    return result.isSuccess() ? result.data : reply.code(404).send({ message: result.error.message });
+  }
+
+  async getAccount(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    const refused = await this.#refusedAtOnce(req, req.params.id);
+    if (refused) return reply.code(refused.status).send({ message: refused.message });
+
+    const result = await this.#module
+      .getQuery(GetAccountQueryHandler)
+      .handle({ id: req.params.id }, req.executionContext);
+    return result.isSuccess() ? result.data : reply.code(404).send({ message: result.error.message });
+  }
+
+  /**
+   * Who may not reach an administrator's account route is refused here, before anything is published: 401 with no one signed in,
+   * 403 for a caller who is no administrator (the query refuses it before it reads the account), 404 for an account not found. The
+   * command's own guard says the same again, so a refusal here is never the only one.
+   */
+  async #refusedAtOnce(req: FastifyRequest, accountId: string): Promise<{ status: number; message: string } | null> {
+    if (!req.auth.subjectId) return { status: 401, message: 'Authentication required' };
+
+    const result = await this.#module.getQuery(GetAccountQueryHandler).handle({ id: accountId }, req.executionContext);
+    if (result.isSuccess()) return null;
+    return { status: result.error.type === 'NotFound' ? 404 : 403, message: result.error.message };
+  }
+
+  async exportMyData(req: FastifyRequest, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const result = await this.#module.getQuery(ExportMyDataQueryHandler).handle({}, req.executionContext);
+
+    if (result.isFailure())
+      return reply.code(result.error.type === 'NotFound' ? 404 : 403).send({ message: result.error.message });
+    return result.data;
+  }
+}

@@ -5,15 +5,15 @@ class Order extends Entity {}
 class Invoice extends Entity {}
 
 describe('Entity', () => {
-  it('is the same thing as another of its kind with the same id', () => {
+  it('is the same thing as another of its kind with the same id', async () => {
     expect(new Order(new Id('a')).equals(new Order(new Id('a')))).toBe(true);
   });
 
-  it('is a different thing with a different id', () => {
+  it('is a different thing with a different id', async () => {
     expect(new Order(new Id('a')).equals(new Order(new Id('b')))).toBe(false);
   });
 
-  it('is never the same thing as an entity of another kind, whatever the id', () => {
+  it('is never the same thing as an entity of another kind, whatever the id', async () => {
     expect(new Order(new Id('a')).equals(new Invoice(new Id('a')))).toBe(false);
   });
 });
@@ -31,7 +31,7 @@ describe('comparing entities', () => {
     }
   }
 
-  it('is done with equals() — the same thing — or through the snapshot — the same state', () => {
+  it('is done with equals() — the same thing — or through the snapshot — the same state', async () => {
     const one = new Note(new Id('a'), 'Groceries');
     const same = new Note(new Id('a'), 'Groceries');
     const renamed = new Note(new Id('a'), 'Errands');
@@ -42,7 +42,7 @@ describe('comparing entities', () => {
     expect(one.toSnapshot()).not.toEqual(renamed.toSnapshot());
   });
 
-  it('is never done structurally: an entity keeps its state private, so toEqual sees nothing', () => {
+  it('is never done structurally: an entity keeps its state private, so toEqual sees nothing', async () => {
     // Left as a warning, not as an endorsement: this passes for any two entities of a kind,
     // which is why the two assertions above are the ones to write.
     expect(new Note(new Id('a'), 'Groceries')).toEqual(new Note(new Id('a'), 'Groceries'));

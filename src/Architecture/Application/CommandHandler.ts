@@ -14,6 +14,12 @@
  * The handler is subscribed to its command on the event bus by the Module, so `handle()`
  * receives an Operation (the command plus its execution context) and marks it done.
  *
+ * Who reaches the command is said once, here: a command needs a signed-in caller unless its
+ * handler says `static readonly anonymous = true` (signing up, a provider's webhook). The
+ * transport reads it and refuses a missing caller at once, before anything is published
+ * (docs/adr/0053-who-reaches-a-command-is-said-once-and-the-transport-refuses-at-once.md).
+ * What a signed-in caller may do with the command is still `guard()`'s and the aggregate's.
+ *
  * Example: Contexts/Notes/Application/Commands/EditNote/EditNoteCommandHandler.ts
  *
  * Related components:
@@ -32,6 +38,14 @@ import { publishDomainEvents } from '@Architecture/Application/DomainEvents';
 export abstract class CommandHandler<T extends CommandEvent<unknown>> extends EventHandler<T> {
   /** How many times `execute()` runs on a concurrency conflict before the conflict is the answer. */
   static readonly CONFLICT_ATTEMPTS = 3;
+
+  /** Whether a caller nobody signed in may reach this command: false unless the handler says so (ADR 53). */
+  static readonly anonymous: boolean = false;
+
+  /** Whether the command this handler decides may be asked for by an anonymous caller. */
+  static isAnonymous(handler: CommandHandler<CommandEvent<unknown>>): boolean {
+    return (handler.constructor as typeof CommandHandler).anonymous === true;
+  }
 
   async handle(operation: IOperation<T>): Promise<IOperation<T>> {
     const { event, context } = operation;

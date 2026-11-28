@@ -26,7 +26,11 @@ class OnGreeted extends EventHandler<Greeted> {
   }
 }
 
-const eventBus = { connect: jest.fn(), publish: jest.fn(), subscribe: jest.fn() } as EventBus;
+const eventBus = {
+  connect: jest.fn(),
+  publish: jest.fn(() => ({ settled: Promise.resolve() })),
+  subscribe: jest.fn(),
+} as unknown as EventBus;
 const operationFor = (payload: Greeted['payload']) =>
   new InMemoryEventBus({ eventEmitter: new EventEmitter() }).publish(
     Greeted.set(payload),
@@ -85,7 +89,7 @@ describe('a reaction', () => {
     const store = new InMemoryDataSource<string>();
     const outbox = new InMemoryOutbox();
     const unitOfWork = new InMemoryUnitOfWork([store, outbox.store], outbox);
-    const published = jest.fn();
+    const published = jest.fn<(...args: unknown[]) => unknown>(() => ({ settled: Promise.resolve() }));
     const bus = { connect: jest.fn(), publish: published, subscribe: jest.fn() } as unknown as EventBus;
     const operation = (payload: Greeted['payload']) =>
       new InMemoryEventBus({ eventEmitter: new EventEmitter() }).publish(
@@ -106,7 +110,7 @@ describe('a reaction', () => {
       ['ann', 'string'],
       ['bob', 'string'],
     ]);
-    expect(outbox.pending()).toEqual([]);
+    expect(await outbox.pending()).toEqual([]);
   });
 
   it('undoes all of it when it fails half-way: nothing saved, nothing told, so a second delivery starts clean', async () => {
@@ -117,7 +121,7 @@ describe('a reaction', () => {
     expect(done.status).toBe(OperationStatus.ERROR);
     expect(store.collection.size).toBe(0);
     expect(published).not.toHaveBeenCalled();
-    expect(outbox.pending()).toEqual([]);
+    expect(await outbox.pending()).toEqual([]);
   });
 
   it('runs beside another reaction to the same fact, and beside the open transaction that published it', async () => {

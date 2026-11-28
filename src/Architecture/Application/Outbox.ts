@@ -28,52 +28,53 @@ export interface OutboxEntry {
 
 export interface Outbox {
   /** Stores the events with the transaction's writes, to be rolled back with them. The entries, in order. */
-  append(events: Event<unknown>[]): OutboxEntry[];
+  append(events: Event<unknown>[]): Promise<OutboxEntry[]>;
   /** What is durable and not yet published, oldest first. */
-  pending(): OutboxEntry[];
+  pending(): Promise<OutboxEntry[]>;
   /** Acknowledges a delivery: the entry will not be published again. */
-  markPublished(id: string): void;
+  markPublished(id: string): Promise<void>;
 }
 
-/** Per outbox, the entries handed to the bus whose reactions have not all finished yet. */
-const relaying = new WeakMap<Outbox, Set<string>>();
+/**
+ * The entries this process is delivering right now. A reaction's own commit relays what is pending,
+ * and a fact still being handled is pending until it is: without this, that relay would hand the
+ * same entry to its subscribers a second time.
+ */
+const inDelivery = new Set<string>();
 
 /**
  * Publishes every pending entry through the bus, with the entry's id as the message's id, and
- * marks it published once every reaction it reached has committed (the operation's
- * `delivered`), never sooner: a process that dies while a reaction runs leaves the entry pending,
- * and the next relay hands it out again, to the subscribers that had not handled it yet. An
- * entry whose reaction failed stays pending too, for the next relay; one still on its way is
- * not handed out a second time meanwhile. A publication that throws leaves the entry pending,
- * and the relay goes on with the next entry: one fact that cannot go out does not hold the
- * others. The context's relay after each commit and the bootstrap's at start are the two callers.
- * Returns the entries handed to the bus.
+ * marks it published once every subscriber's reaction has committed (ADR 11, ADR 13). Until then
+ * the entry stays in the outbox, so a crash while a reaction runs delays the fact to the next relay
+ * instead of losing it; an entry whose reaction failed stays pending too, and the next relay hands
+ * it only to the subscriber that failed (the inbox skips the others). A
+ * publication that throws leaves the entry pending, and the relay goes on with the next entry:
+ * one fact that cannot go out does not hold the others. The context's relay after each commit
+ * and the bootstrap's at start are the two callers.
  */
-export function relayOutbox(outbox: Outbox, eventBus: EventBus, context: ExecutionContext): OutboxEntry[] {
-  let onTheirWay = relaying.get(outbox);
-  if (!onTheirWay) relaying.set(outbox, (onTheirWay = new Set()));
-  const handed: OutboxEntry[] = [];
-  for (const entry of outbox.pending()) {
-    if (onTheirWay.has(entry.id)) continue;
+export async function relayOutbox(
+  outbox: Outbox,
+  eventBus: EventBus,
+  context: ExecutionContext,
+): Promise<OutboxEntry[]> {
+  const published: OutboxEntry[] = [];
+  for (const entry of await outbox.pending()) {
+    if (inDelivery.has(entry.id)) continue;
+    inDelivery.add(entry.id);
     try {
-      const delivered = eventBus.publish(entry.event, context, entry.id)?.delivered;
-      handed.push(entry);
-      if (!delivered) {
-        outbox.markPublished(entry.id);
-        continue;
+      const operation = eventBus.publish(entry.event, context, entry.id);
+      const everyOne = await operation.settled;
+      if (everyOne !== false) {
+        await outbox.markPublished(entry.id);
+        published.push(entry);
       }
-      const waiting = onTheirWay;
-      waiting.add(entry.id);
-      void delivered
-        .then(everyOne => {
-          if (everyOne) outbox.markPublished(entry.id);
-        })
-        .finally(() => waiting.delete(entry.id));
     } catch (error) {
       context.logger?.error(`Outbox entry ${entry.id} (${entry.event.name}) stays pending`, error, {
         traceId: context.traceId,
       });
+    } finally {
+      inDelivery.delete(entry.id);
     }
   }
-  return handed;
+  return published;
 }

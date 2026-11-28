@@ -1,0 +1,474 @@
+import { Exception } from '@Architecture/Domain';
+
+import { ListingStatus } from './ListingStatus';
+
+/** The refusals of the Listing aggregate: one class per rule, so that a client can act on each differently. */
+export class InvalidTitle extends Exception {
+  constructor(title: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidTitle',
+      message: 'The title has 1 to 100 characters, and is not only spaces',
+      context: { title },
+    });
+  }
+}
+
+export class InvalidCity extends Exception {
+  constructor(city: unknown) {
+    super({ service: 'Listings', type: 'InvalidCity', message: 'The city is not blank', context: { city } });
+  }
+}
+
+/** A country is one of the codes OpenStay lists, in capitals: any other code, or one in lower case, is refused. */
+export class InvalidCountry extends Exception {
+  constructor(country: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidCountry',
+      message: 'The country is one of AT, BE, CH, DE, ES, FR, GB, IE, IT, JP, LU, NL, PT or US, in capitals',
+      context: { country },
+    });
+  }
+}
+
+export class InvalidCapacity extends Exception {
+  constructor(capacity: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidCapacity',
+      message: 'The capacity is a whole number of guests, from 1 to 16',
+      context: { capacity },
+    });
+  }
+}
+
+export class InvalidNightlyPrice extends Exception {
+  constructor(nightlyPrice: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidNightlyPrice',
+      message: 'The nightly price is a whole number of cents, at least 100',
+      context: { nightlyPrice },
+    });
+  }
+}
+
+export class InvalidCleaningFee extends Exception {
+  constructor(cleaningFee: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidCleaningFee',
+      message: 'The cleaning fee is a whole number of cents, 0 or more',
+      context: { cleaningFee },
+    });
+  }
+}
+
+export class InvalidCancellationPolicy extends Exception {
+  constructor(cancellationPolicy: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidCancellationPolicy',
+      message: 'The cancellation policy is flexible, moderate or strict',
+      context: { cancellationPolicy },
+    });
+  }
+}
+
+/** Only an account that is a host may draft a listing. */
+export class NotAHost extends Exception {
+  constructor() {
+    super({ service: 'Listings', type: 'NotAHost', message: 'Only a host may draft a listing' });
+  }
+}
+
+/** Only the host of a listing changes it. */
+export class NotYourListing extends Exception {
+  constructor() {
+    super({ service: 'Listings', type: 'NotYourListing', message: 'Only the host of a listing changes it' });
+  }
+}
+
+export class ListingIsArchived extends Exception {
+  constructor() {
+    super({ service: 'Listings', type: 'ListingIsArchived', message: 'The listing is archived and changes no more' });
+  }
+}
+
+export class ListingCannotBePublished extends Exception {
+  constructor(status: ListingStatus) {
+    super({
+      service: 'Listings',
+      type: 'ListingCannotBePublished',
+      message: 'Only a draft or a suspended listing can be published',
+      context: { status },
+    });
+  }
+}
+
+export class ListingCannotBeSuspended extends Exception {
+  constructor(status: ListingStatus) {
+    super({
+      service: 'Listings',
+      type: 'ListingCannotBeSuspended',
+      message: 'Only a published listing can be suspended',
+      context: { status },
+    });
+  }
+}
+
+/** A stay limit is a whole number of nights, from 1 to 365. */
+export class InvalidStayLimit extends Exception {
+  constructor(which: 'minNights' | 'maxNights', value: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidStayLimit',
+      message: `The ${which} is a whole number of nights, from 1 to 365`,
+      context: { [which]: value },
+    });
+  }
+}
+
+/** The tourist tax is a whole number of cents per guest and per night, 0 or more. */
+export class InvalidTouristTax extends Exception {
+  constructor(perGuestPerNight: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidTouristTax',
+      message: 'The tourist tax is a whole number of cents per guest and per night, 0 or more',
+      context: { perGuestPerNight },
+    });
+  }
+}
+
+/** A listing is booked instantly or on request, and no other way. */
+export class InvalidBookingMode extends Exception {
+  constructor(mode: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidBookingMode',
+      message: 'A listing is booked instant or request',
+      context: { mode },
+    });
+  }
+}
+
+/** The shortest stay is not above the longest. */
+export class StayLimitsInverted extends Exception {
+  constructor(minNights: unknown, maxNights: unknown) {
+    super({
+      service: 'Listings',
+      type: 'StayLimitsInverted',
+      message: 'The shortest stay is not longer than the longest',
+      context: { minNights, maxNights },
+    });
+  }
+}
+
+/** The amenities of a listing are a list of names, which is the domain's to refuse when it is not one. */
+export class InvalidAmenities extends Exception {
+  constructor(amenities: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidAmenities',
+      message: 'The amenities are a list of names from the list of amenities',
+      context: { amenities },
+    });
+  }
+}
+
+/** An amenity outside the fixed list of amenities a listing may offer. */
+export class UnknownAmenity extends Exception {
+  constructor(amenity: unknown) {
+    super({
+      service: 'Listings',
+      type: 'UnknownAmenity',
+      message: 'The amenity is not one a listing may offer',
+      context: { amenity },
+    });
+  }
+}
+
+/** The same amenity named twice in the list a host declares. */
+export class RepeatedAmenity extends Exception {
+  constructor(amenity: unknown) {
+    super({ service: 'Listings', type: 'RepeatedAmenity', message: 'An amenity is named once', context: { amenity } });
+  }
+}
+
+/** A house rule that says whether pets, smoking or events are allowed is yes or no. */
+export class InvalidHouseRule extends Exception {
+  constructor(rule: string, value: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidHouseRule',
+      message: 'Pets, smoking and events are each allowed or not, a yes or a no',
+      context: { rule, value },
+    });
+  }
+}
+
+/** A time of arrival or departure is HH:MM, from 00:00 to 23:59. */
+export class InvalidTime extends Exception {
+  constructor(field: string, value: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidTime',
+      message: 'A time is HH:MM, from 00:00 to 23:59',
+      context: { field, value },
+    });
+  }
+}
+
+/** The latitude of a listing's place is a number of degrees from −90 to 90. */
+export class InvalidLatitude extends Exception {
+  constructor(latitude: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidLatitude',
+      message: 'The latitude is a number of degrees, from -90 to 90',
+      context: { latitude },
+    });
+  }
+}
+
+/** The longitude of a listing's place is a number of degrees from −180 to 180. */
+export class InvalidLongitude extends Exception {
+  constructor(longitude: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidLongitude',
+      message: 'The longitude is a number of degrees, from -180 to 180',
+      context: { longitude },
+    });
+  }
+}
+
+/** The notice a stay needs is a whole number of days from 0 to 30. */
+export class InvalidNoticeDays extends Exception {
+  constructor(value: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidNoticeDays',
+      message: 'The notice a stay needs is a whole number of days from 0 to 30',
+      context: { minNoticeDays: value },
+    });
+  }
+}
+
+/** A stay may start a whole number of days from 1 to 730 ahead. */
+export class InvalidAdvanceDays extends Exception {
+  constructor(value: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidAdvanceDays',
+      message: 'A stay may start a whole number of days from 1 to 730 ahead',
+      context: { maxAdvanceDays: value },
+    });
+  }
+}
+
+/** The notice a stay needs is no longer than the days ahead it may start. */
+export class NoticeLongerThanAdvance extends Exception {
+  constructor(minNoticeDays: number, maxAdvanceDays: number) {
+    super({
+      service: 'Listings',
+      type: 'NoticeLongerThanAdvance',
+      message: 'The notice a stay needs is no longer than the days ahead it may start',
+      context: { minNoticeDays, maxAdvanceDays },
+    });
+  }
+}
+
+/** The days a stay may start on, or end on, are a non-empty list of weekdays. */
+export class InvalidArrivalDays extends Exception {
+  constructor(value: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidArrivalDays',
+      message: 'The days a stay may start on, or end on, are a list of at least one weekday',
+      context: { days: value },
+    });
+  }
+}
+
+/** A day of the week is one of the seven, from monday to sunday. */
+export class UnknownWeekday extends Exception {
+  constructor(value: unknown) {
+    super({
+      service: 'Listings',
+      type: 'UnknownWeekday',
+      message: 'A day of the week is one of monday to sunday',
+      context: { weekday: value },
+    });
+  }
+}
+
+/** A listing moves into an organisation only when the caller owns it: an organisation they do not own, or none, is refused alike. */
+export class NotYourOrganisation extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'NotYourOrganisation',
+      message: 'Only the owner of an organisation moves a listing into it',
+    });
+  }
+}
+
+/** A listing belongs to one organisation at most: one already in an organisation is refused a second. */
+export class ListingAlreadyInOrganisation extends Exception {
+  constructor(organisationId: string) {
+    super({
+      service: 'Listings',
+      type: 'ListingAlreadyInOrganisation',
+      message: 'The listing already belongs to an organisation',
+      context: { organisationId },
+    });
+  }
+}
+
+/** A listing an upheld report suspended is not published again by its host or a manager: only an administrator reinstates it. */
+export class ListingIsSuspendedByModeration extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'ListingIsSuspendedByModeration',
+      message: 'The listing is suspended by moderation, and only an administrator reinstates it',
+    });
+  }
+}
+
+/** Only a listing suspended by moderation is reinstated: one suspended by its host, or not suspended, is refused. */
+export class ListingNotSuspendedByModeration extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'ListingNotSuspendedByModeration',
+      message: 'Only a listing suspended by moderation is reinstated',
+    });
+  }
+}
+
+/** The note that reinstates a listing is 1 to 500 characters. */
+export class InvalidReinstatementNote extends Exception {
+  constructor(length: number | null) {
+    super({
+      service: 'Listings',
+      type: 'InvalidReinstatementNote',
+      message: 'A note is 1 to 500 characters',
+      context: { length },
+    });
+  }
+}
+
+/** A verified listing is not verified again: its verification stands until its address changes. */
+export class ListingAlreadyVerified extends Exception {
+  constructor() {
+    super({ service: 'Listings', type: 'ListingAlreadyVerified', message: 'The listing is verified already' });
+  }
+}
+
+/** The note that verifies a listing is 1 to 500 characters. */
+export class InvalidVerificationNote extends Exception {
+  constructor(length: number | null) {
+    super({
+      service: 'Listings',
+      type: 'InvalidVerificationNote',
+      message: 'A note is 1 to 500 characters',
+      context: { length },
+    });
+  }
+}
+
+export class InvalidRegistrationNumber extends Exception {
+  constructor(number: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidRegistrationNumber',
+      message: 'The registration number has 1 to 50 characters, and is not only spaces',
+      context: { number },
+    });
+  }
+}
+
+/** The city requires a registration number and the listing has none, so it cannot be published. */
+export class RegistrationNumberRequired extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'RegistrationNumberRequired',
+      message: 'The city requires a registration number, and the listing has none',
+    });
+  }
+}
+
+/** The listing's registration number does not match the format its city requires, so it cannot be published. */
+export class RegistrationNumberDoesNotMatch extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'RegistrationNumberDoesNotMatch',
+      message: 'The registration number does not match the format its city requires',
+    });
+  }
+}
+
+/** The city's rule is not one this context can apply: a number is required without a format, or the format is not a regular expression. */
+export class InvalidCityRegistrationRule extends Exception {
+  constructor(rule: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidCityRegistrationRule',
+      message: 'The city registration rule is a required flag with a pattern that is a regular expression',
+      context: { rule },
+    });
+  }
+}
+
+/** A language is a tag of two or three letters, optionally a dash and a two-letter region: `en`, `fr`, `en-GB`, `pt-BR`. */
+export class InvalidLanguage extends Exception {
+  constructor(language: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidLanguage',
+      message:
+        'A language is a tag of two or three letters, optionally a dash and a two-letter region, such as en, fr or pt-BR',
+      context: { language },
+    });
+  }
+}
+
+/** A listing's description has 0 to 5,000 characters. */
+export class InvalidDescription extends Exception {
+  constructor(description: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidDescription',
+      message: 'The description has 0 to 5,000 characters',
+      context: { length: typeof description === 'string' ? [...description].length : null },
+    });
+  }
+}
+
+/** A listing becomes default in a language only once it has a text in it: the text is written first. */
+export class NoTextInLanguage extends Exception {
+  constructor(language: string) {
+    super({
+      service: 'Listings',
+      type: 'NoTextInLanguage',
+      message: 'The listing has no text in that language: write its title and description there first',
+      context: { language },
+    });
+  }
+}
+
+export class ListingCurrencyIsCommitted extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'ListingCurrencyIsCommitted',
+      message: 'The listing has a booking or a quote still valid: its currency changes no more',
+    });
+  }
+}

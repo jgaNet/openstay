@@ -1,0 +1,65 @@
+import { AmenityName } from '@SharedKernel/Domain/Amenities';
+
+import { ListingTranslationView, ListingView } from '@Contexts/Listings/Domain/Listing/ListingReadModels';
+
+/**
+ * What a search narrows the published listings by. Each filter only removes listings: a highest nightly price
+ * (`null` for none, in cents), the amenities a listing must have every one of, and whether it must allow pets.
+ */
+export interface ListingFilters {
+  /** Only the listings priced in this currency; `null` for every currency (ADR 86). */
+  currency: string | null;
+  /** The highest nightly price, in the search's currency (the euro when none is asked): only listings in it are kept. */
+  maxNightlyPrice: number | null;
+  amenities: AmenityName[];
+  petsAllowed: boolean;
+}
+
+/**
+ * A box of the map, in degrees: its southern and northern latitudes and its western and eastern longitudes. Its
+ * edges are inside it: a listing placed on an edge is in the box.
+ */
+export interface ListingArea {
+  south: number;
+  west: number;
+  north: number;
+  east: number;
+}
+
+/** Where a search looks: a city (whatever its case), an area of the map, or both. Each one given narrows the search. */
+export interface ListingPlace {
+  city: string | null;
+  area: ListingArea | null;
+}
+
+/** The listings as read models, for the screens and for other contexts that ask. Never an aggregate. */
+export interface IListingQueries {
+  /**
+   * The listing with this id, in whatever state it is, or null when there is none. Its title and description are in the
+   * language the reader's `Accept-Language` matches best, the default when none does (or none is given).
+   */
+  findView(id: string, acceptLanguage?: string | null): Promise<ListingView | null>;
+  /** Every language the listing has text in, the default included, in alphabetical order of tags; none when there is no listing. */
+  findTranslations(listingId: string): Promise<ListingTranslationView[]>;
+  /** The host's listings in every state, the most recently created first. */
+  findByHost(hostId: string): Promise<ListingView[]>;
+  /**
+   * The host's listings and the listings of the organisations given, each once, in every state, the most recently created
+   * first: what an account reads of its own, and of the organisations it is a member of.
+   */
+  findByHostOrOrganisations(hostId: string, organisationIds: string[]): Promise<ListingView[]>;
+  /**
+   * The published listings of the place (a city, whatever its case, and an area, its edges inclusive; a listing with
+   * no location is never in an area) that take that many guests and pass the filters, in the stated order: by currency, in the order of its code (ADR 86), then the lowest
+   * nightly price first, then the listing first published, then by id. The same for everyone. The filters and the
+   * place remove listings and never reorder them.
+   */
+  findPublished(
+    place: ListingPlace,
+    guests: number,
+    filters: ListingFilters,
+    acceptLanguage?: string | null,
+  ): Promise<ListingView[]>;
+  /** The ids of the listings an organisation holds, in the order they were created; none when it holds none. */
+  findIdsByOrganisation(organisationId: string): Promise<string[]>;
+}

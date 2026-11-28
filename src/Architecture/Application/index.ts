@@ -14,3 +14,4 @@ export * from './Module';
 export * from './Operation';
 export * from './Outbox';
 export * from './QueryHandler';
+export * from './AwaitOperation';

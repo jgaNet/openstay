@@ -66,13 +66,13 @@ describe('TrackedEventBus', () => {
     });
   });
 
-  it('records a failed operation with the error, in client words', async () => {
+  it('records a failed operation with the name of the rule that refused it', async () => {
     const operation = bus.publish(Greet.set({ name: 'nobody' }), contextFor('alice'));
     await flush();
 
     expect(store.collection.get(operation.id)).toMatchObject({
       status: OperationStatus.ERROR,
-      error: { type: 'NotFound', message: 'Nobody to greet' },
+      error: 'NotFound',
     });
   });
 
@@ -81,9 +81,19 @@ describe('TrackedEventBus', () => {
     bus.publish(Greet.set({ name: 'nobody' }), contextFor('alice'));
     await flush();
 
-    expect(completions.map(event => event.payload.status)).toEqual([OperationStatus.SUCCESS, OperationStatus.ERROR]);
-    expect(completions[0].payload).toMatchObject({ userId: 'alice', type: 'Greet', result: 'Hello Alice' });
-    expect(completions[1].payload).toMatchObject({ userId: 'alice', type: 'Greet', error: 'Nobody to greet' });
+    // Two commands in flight may reach their outcomes in either order: each is announced once, by its own outcome.
+    expect(completions).toHaveLength(2);
+    const outcome = (status: OperationStatus) => completions.find(event => event.payload.status === status);
+    expect(outcome(OperationStatus.SUCCESS)?.payload).toMatchObject({
+      userId: 'alice',
+      type: 'Greet',
+      result: 'Hello Alice',
+    });
+    expect(outcome(OperationStatus.ERROR)?.payload).toMatchObject({
+      userId: 'alice',
+      type: 'Greet',
+      error: 'Nobody to greet',
+    });
   });
 
   it('records domain events for the trace but never announces them (that would loop)', async () => {

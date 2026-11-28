@@ -1,0 +1,211 @@
+import { Exception } from '@Architecture/Domain';
+
+/** Only an account that is a host reads a host's dashboard. */
+export class NotAHost extends Exception {
+  constructor() {
+    super({ service: 'Booking', type: 'NotAHost', message: 'Only a host may read their bookings and occupancy' });
+  }
+}
+
+/** A traveller books from a quote of their own. */
+export class QuoteNotTheTravellers extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'QuoteNotTheTravellers',
+      message: 'A traveller books from a quote of their own',
+    });
+  }
+}
+
+/** A quote is booked from while it is valid. */
+export class QuoteExpired extends Exception {
+  constructor(validUntil: string) {
+    super({
+      service: 'Booking',
+      type: 'QuoteExpired',
+      message: 'The quote is no longer valid',
+      context: { validUntil },
+    });
+  }
+}
+
+/** A stay is booked at a published listing only. */
+export class ListingNoLongerPublished extends Exception {
+  constructor(status: string) {
+    super({
+      service: 'Booking',
+      type: 'ListingNoLongerPublished',
+      message: 'A stay is booked at a published listing only',
+      context: { status },
+    });
+  }
+}
+
+/** A listing of a suspended host is not quoted, held or booked, and is left out of search (request 66). */
+export class HostSuspended extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'HostSuspended',
+      message: 'A listing of a suspended host is not quoted, held or booked',
+    });
+  }
+}
+
+/** A key that identifies a booking request is text of 1 to 255 characters. */
+export class InvalidIdempotencyKey extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'InvalidIdempotencyKey',
+      message: 'An Idempotency-Key is text of 1 to 255 characters',
+    });
+  }
+}
+
+/** Only the host of the listing accepts or declines a request for it. */
+export class NotTheBookingHost extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'NotTheBookingHost',
+      message: 'Only the host of the listing accepts or declines a request for it',
+    });
+  }
+}
+
+/** A request is accepted or declined while it waits for its decision: this booking is already decided. */
+export class BookingNotRequested extends Exception {
+  constructor(status: string) {
+    super({
+      service: 'Booking',
+      type: 'BookingNotRequested',
+      message: 'Only a request waiting for its host can be accepted or declined',
+      context: { status },
+    });
+  }
+}
+
+/** A request is no longer accepted or declined once its time has passed: it expired, and its nights are free. */
+export class RequestExpired extends Exception {
+  constructor(expiresAt: string) {
+    super({
+      service: 'Booking',
+      type: 'RequestExpired',
+      message: 'The request expired before its host decided, and can no longer be accepted or declined',
+      context: { expiresAt },
+    });
+  }
+}
+
+/** The sweep expires a request only once its time has passed. */
+export class RequestNotExpired extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'RequestNotExpired',
+      message: 'A request expires only once its time has passed',
+    });
+  }
+}
+
+/** A booking is cancelled by the traveller who made it, or by the host of its listing, and by nobody else. */
+export class NotABookingParty extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'NotABookingParty',
+      message: 'Only the traveller who made a booking, or the host of its listing, cancels it',
+    });
+  }
+}
+
+/** A booking's dates are changed by the traveller who made it, and by nobody else. */
+export class NotTheBookingTraveller extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'NotTheBookingTraveller',
+      message: 'Only the traveller who made a booking changes its dates',
+    });
+  }
+}
+
+/** Only a confirmed booking has its dates changed: this one is a request, or it is no longer a stay. */
+export class BookingDatesNotChangeable extends Exception {
+  constructor(status: string) {
+    super({
+      service: 'Booking',
+      type: 'BookingDatesNotChangeable',
+      message: 'Only a confirmed booking has its dates changed',
+      context: { status },
+    });
+  }
+}
+
+/** Only a confirmed booking is cancelled, and only once: this one is not confirmed any more. */
+export class BookingNotConfirmed extends Exception {
+  constructor(status: string) {
+    super({
+      service: 'Booking',
+      type: 'BookingNotConfirmed',
+      message: 'Only a confirmed booking is cancelled, and only once',
+      context: { status },
+    });
+  }
+}
+
+/** A booking whose payment is under way or paid keeps its dates: they can no longer change (ADR 32). */
+export class BookingPaymentStarted extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'BookingPaymentStarted',
+      message: 'A booking whose payment is under way or paid can no longer change its dates',
+    });
+  }
+}
+
+/** A booking is paid, so it cannot lapse: its payment reached the provider's word first (ADR 34). */
+export class BookingIsPaid extends Exception {
+  constructor() {
+    super({ service: 'Booking', type: 'BookingIsPaid', message: 'A paid booking does not lapse' });
+  }
+}
+
+/** A proof of transfer holds the booking's lapse while the host side checks it (feature 73). */
+export class BookingLapseHeld extends Exception {
+  constructor(proofId: string) {
+    super({
+      service: 'Booking',
+      type: 'BookingLapseHeld',
+      message: 'A booking does not lapse while the host side checks a proof of transfer',
+      context: { proofId },
+    });
+  }
+}
+
+/** A booking lapses only once its payment's deadline has passed (ADR 34). */
+export class PaymentNotOverdue extends Exception {
+  constructor(dueBy: string) {
+    super({
+      service: 'Booking',
+      type: 'PaymentNotOverdue',
+      message: 'A booking lapses only once its payment is past its deadline',
+      context: { dueBy },
+    });
+  }
+}
+
+/** Only a confirmed booking lapses, and only once: a request, a cancelled or an already lapsed booking does not (ADR 34). */
+export class BookingNotLapsable extends Exception {
+  constructor(status: string) {
+    super({
+      service: 'Booking',
+      type: 'BookingNotLapsable',
+      message: 'Only a confirmed booking that is not paid lapses',
+      context: { status },
+    });
+  }
+}

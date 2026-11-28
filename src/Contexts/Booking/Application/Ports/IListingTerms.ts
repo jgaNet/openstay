@@ -1,0 +1,91 @@
+import { HouseRules } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
+import { SearchArea, SearchFilters } from '@Contexts/Booking/Domain/Search/Search';
+
+/** Where a search looks: a city (trimmed, whatever its case), an area of the map (its edges inclusive), or both. */
+export interface SearchPlace {
+  city: string | null;
+  area: SearchArea | null;
+}
+
+/** A listing as Booking reads it: what a traveller reads of it, and what Booking decides with. Booking's own words, not Listings' aggregate. */
+export interface ListingTerms {
+  id: string;
+  hostId: string;
+  /** The organisation the listing belongs to, or null while it belongs to none: its owner and members act on it (ADR 27). */
+  organisationId: string | null;
+  /** The title in `language`: the listing's own when `language` is its default, the translation's otherwise (Listings' rule, ADR 85). */
+  title: string;
+  /** The description in `language`; `''` until one was written. */
+  description: string;
+  /** The language the title and the description are in: the best match for the reader's `Accept-Language`, else the default. */
+  language: string;
+  /** The language the listing's own title and description are in. */
+  defaultLanguage: string;
+  city: string;
+  /** The ISO 3166-1 alpha-2 code of the country the listing is in: a search shows it, and nothing else follows from it. */
+  country: string;
+  capacity: number;
+  /** The listing's own nightly price, in cents: what each night costs unless a season prices it (Pricing's, ADR 45). */
+  nightlyPrice: number;
+  cleaningFee: number;
+  /** The currency every amount of the listing is in, ISO 4217: a quote is in it, and the booking made from it (ADR 86). */
+  currency: string;
+  cancellationPolicy: string;
+  status: string;
+  /** The shortest and the longest stay the listing takes, in nights. */
+  minNights: number;
+  maxNights: number;
+  /** The city's tourist tax per guest and per night, in cents; 0 until the host declares it. */
+  touristTax: number;
+  /** `instant`, or `request` when a booking waits for the host to accept or decline it. */
+  bookingMode: string;
+  /** The house rules the listing states: a quote freezes them as they are when it is given. */
+  houseRules: HouseRules;
+  /** The fewest days of notice a stay needs and how many days ahead it may start: a quote and a search refuse a stay outside it. */
+  bookingWindow: { minNoticeDays: number; maxAdvanceDays: number };
+  /** The weekdays a stay may start on and may end on, each a list of `monday` … `sunday`: a quote and a search refuse the rest. */
+  arrivalDays: { checkInDays: string[]; checkOutDays: string[] };
+  /** Whether an administrator verified the listing, and it has not changed its address since: a search shows it, and nothing else follows (feature 70). */
+  verified: boolean;
+  /** When the listing was verified, ISO 8601; `null` while it is not verified. */
+  verifiedAt: string | null;
+}
+
+/**
+ * The listings Booking reads, asked of Listings through this port, which Booking owns (ADR 4, ADR 5).
+ *
+ * Contracts: `findPublished` answers the published listings of the place (a city, whatever its case, and an area, its
+ * edges inclusive, where a listing with no location is never in an area) that take that many guests and pass the filters (a currency, a highest nightly price in the search's currency, every amenity named, pets when asked; ADR 15, ADR 86), in the
+ * stated order, the same for everyone — by currency, in the order of its code (ADR 86), then the lowest nightly price first, then the listing first published, then by
+ * id. The filters remove listings and never reorder them. The order is kept by the answer, not by the caller: the
+ * search never sorts what the port returns, and the contract test of the adapter holds it to this order.
+ *
+ * `findById` answers the listing with that id in whatever state it is, or null when there is none. A quote reads the
+ * listing's terms through it, and freezes them: the terms are plain values the quote keeps, not a reference (ADR 6).
+ * A booking reads the listing's booking mode through it the same way, and keeps what it decided. What a stay costs is not
+ * here: a quote asks Pricing for its price lines through `IStayPrices` (ADR 45).
+ *
+ * Every answer carries the listing's booking window (ADR 20): the notice a stay needs and how far ahead it may start,
+ * which a quote and a search read; whether a stay is inside it is Booking's, decided in `stayWithinWindow`.
+ *
+ * Every answer carries the listing's arrival days (ADR 21): the weekdays a stay may start on and end on, which a quote
+ * and a search read; whether a stay's dates fall on them is Booking's, decided in `staysOnArrivalDays`.
+ */
+export interface IListingTerms {
+  /**
+   * `acceptLanguage` is the reader's `Accept-Language` header as it came, or none: Listings answers each listing's title and
+   * description in the language it matches best, the default when none does. The order and the filters do not depend on it.
+   */
+  findPublished(
+    place: SearchPlace,
+    guests: number,
+    filters: SearchFilters,
+    acceptLanguage?: string | null,
+  ): Promise<ListingTerms[]>;
+  findById(listingId: string): Promise<ListingTerms | null>;
+  /**
+   * Every listing the host has, in whatever state it is, ordered by id, the same for every caller. A host's dashboard reads
+   * them to find the nights and bookings of each one (ADR 24).
+   */
+  findByHost(hostId: string): Promise<ListingTerms[]>;
+}

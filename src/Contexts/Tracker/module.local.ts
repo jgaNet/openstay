@@ -1,22 +1,26 @@
-import { Module } from '@Architecture/Application';
-import { InMemoryDataSource } from '@Architecture/Infrastructure/DataSources/InMemoryDataSource';
-import { InMemoryEventBus } from '@Architecture/Infrastructure/EventBus/InMemoryEventBus';
 import { EventEmitter } from 'events';
 
-import { OperationRecord } from '@Contexts/Tracker/Application/ReadModel/OperationRecord';
+import { Module } from '@Architecture/Application';
+import { InMemoryEventBus } from '@Architecture/Infrastructure/EventBus/InMemoryEventBus';
+import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
+
 import { GetOperationQueryHandler, GetOperationsQueryHandler } from '@Contexts/Tracker/Application/Queries';
-import { InMemoryOperationRecords } from '@Contexts/Tracker/Infrastructure/InMemoryOperationRecords';
+import { PostgresOperationRecords } from '@Contexts/Tracker/Infrastructure/PostgresOperationRecords';
 import { TrackedEventBus } from '@Contexts/Tracker/Infrastructure/TrackedEventBus';
 
-const operationRecords = new InMemoryOperationRecords(new InMemoryDataSource<OperationRecord>());
+/**
+ * The Tracker, wired to the database the application keeps its state in. The bus is the
+ * application's: the in-process bus, decorated so that every operation is recorded.
+ */
+export function trackerWiring(database: PostgresDatabase) {
+  const operationRecords = new PostgresOperationRecords(database);
 
-// The application's event bus: the in-memory bus, decorated so that every operation is recorded.
-export const trackedEventBus = new TrackedEventBus(
-  new InMemoryEventBus({ eventEmitter: new EventEmitter() }),
-  operationRecords,
-);
+  const eventBus = new TrackedEventBus(new InMemoryEventBus({ eventEmitter: new EventEmitter() }), operationRecords);
 
-export const localTrackerModule = new Module({
-  name: 'Tracker',
-  queries: [new GetOperationsQueryHandler(operationRecords), new GetOperationQueryHandler(operationRecords)],
-});
+  const module = new Module({
+    name: 'Tracker',
+    queries: [new GetOperationsQueryHandler(operationRecords), new GetOperationQueryHandler(operationRecords)],
+  });
+
+  return { module, eventBus };
+}

@@ -1,0 +1,340 @@
+import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Domain';
+import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
+
+import { Listing, ListingSnapshot } from '@Contexts/Listings/Domain/Listing/Listing';
+import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/IListingRepository';
+
+/**
+ * `seq` is the order the listings were created in: the host's list reads it newest first. The columns the later features
+ * added are added with `ADD COLUMN IF NOT EXISTS`, so a database made before a feature gets them with the unset values
+ * the feature names, and a database made after it has them already: the same statements serve both.
+ *
+ * - the stay limits: a listing made before them gets the unset limits, 1 and 365;
+ * - the tourist tax: a listing made before it gets no tax, 0, until its host declares one;
+ * - the booking mode: a listing made before it gets `instant`, the mode every listing has until its host sets one;
+ * - the location: a listing made before it gets no place, `NULL`, until its host places it;
+ * - the discounts and the seasons (ADR 45): they are Pricing's now. Their columns and their table stay, so that Pricing's copy
+ *   reads them once for each listing it has no prices of; Listings no longer writes or reads them;
+ * - the booking window: a listing made before it gets 0 and 365, the window every listing has until its host sets one;
+ * - the arrival days: a listing made before them gets every day, for a start and for an end, until its host sets them;
+ * - the organisation: a listing made before it gets no organisation, `NULL`, until its host moves it into one;
+ * - the amenities and the house rules: a listing made before them gets none, and the unset rules: 15:00 and 11:00;
+ * - who suspended it: a listing made before it that is suspended was suspended by its host, and the rest have none, `NULL`;
+ * - the verification (feature 70): a listing made before it is not verified, `NULL`, until an administrator verifies it;
+ * - the registration number (feature 79): a listing made before it has none, `NULL`, until its host sets one;
+ * - the country (feature 84): a listing made before it is in France, `FR`, until its host sets another;
+ * - the languages (feature 85): a listing made before them is written in English, `en`, its own description is empty, and it
+ *   has no translation; the translations of a listing are in their own table, one row per language, replaced when it is saved.
+ */
+export const LISTINGS_SCHEMA = `
+  CREATE TABLE IF NOT EXISTS listings (
+    seq SERIAL PRIMARY KEY,
+    id TEXT NOT NULL UNIQUE,
+    host_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    city TEXT NOT NULL,
+    capacity INTEGER NOT NULL,
+    nightly_price INTEGER NOT NULL,
+    cleaning_fee INTEGER NOT NULL,
+    cancellation_policy TEXT NOT NULL,
+    status TEXT NOT NULL,
+    first_published_at TEXT,
+    min_nights INTEGER NOT NULL DEFAULT 1,
+    max_nights INTEGER NOT NULL DEFAULT 365,
+    tourist_tax INTEGER NOT NULL DEFAULT 0,
+    booking_mode TEXT NOT NULL DEFAULT 'instant',
+    amenities_json TEXT NOT NULL DEFAULT '[]',
+    pets INTEGER NOT NULL DEFAULT 0,
+    smoking INTEGER NOT NULL DEFAULT 0,
+    events INTEGER NOT NULL DEFAULT 0,
+    check_in_from TEXT NOT NULL DEFAULT '15:00',
+    check_out_before TEXT NOT NULL DEFAULT '11:00',
+    latitude DOUBLE PRECISION,
+    longitude DOUBLE PRECISION,
+    weekly_discount_percent INTEGER NOT NULL DEFAULT 0,
+    monthly_discount_percent INTEGER NOT NULL DEFAULT 0,
+    min_notice_days INTEGER NOT NULL DEFAULT 0,
+    max_advance_days INTEGER NOT NULL DEFAULT 365,
+    check_in_days_json TEXT NOT NULL DEFAULT '["monday","tuesday","wednesday","thursday","friday","saturday","sunday"]',
+    check_out_days_json TEXT NOT NULL DEFAULT '["monday","tuesday","wednesday","thursday","friday","saturday","sunday"]',
+    organisation_id TEXT,
+    suspended_by TEXT,
+    verified_at TEXT,
+    registration_number TEXT,
+    country TEXT NOT NULL DEFAULT 'FR',
+    version INTEGER NOT NULL
+  );
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS min_nights INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS max_nights INTEGER NOT NULL DEFAULT 365;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS tourist_tax INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS booking_mode TEXT NOT NULL DEFAULT 'instant';
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS amenities_json TEXT NOT NULL DEFAULT '[]';
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS pets INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS smoking INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS events INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS check_in_from TEXT NOT NULL DEFAULT '15:00';
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS check_out_before TEXT NOT NULL DEFAULT '11:00';
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS weekly_discount_percent INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS monthly_discount_percent INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS min_notice_days INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS max_advance_days INTEGER NOT NULL DEFAULT 365;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS check_in_days_json TEXT NOT NULL DEFAULT '["monday","tuesday","wednesday","thursday","friday","saturday","sunday"]';
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS check_out_days_json TEXT NOT NULL DEFAULT '["monday","tuesday","wednesday","thursday","friday","saturday","sunday"]';
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS organisation_id TEXT;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS suspended_by TEXT;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS verified_at TEXT;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS registration_number TEXT;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS country TEXT NOT NULL DEFAULT 'FR';
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS default_language TEXT NOT NULL DEFAULT 'en';
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'EUR';
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT '';
+  UPDATE listings SET suspended_by = 'host' WHERE status = 'suspended' AND suspended_by IS NULL;
+  CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, seq);
+  CREATE TABLE IF NOT EXISTS listing_seasonal_prices (
+    listing_id TEXT NOT NULL REFERENCES listings (id),
+    night TEXT NOT NULL,
+    nightly_price INTEGER NOT NULL,
+    PRIMARY KEY (listing_id, night)
+  );
+  CREATE TABLE IF NOT EXISTS listing_translations (
+    listing_id TEXT NOT NULL REFERENCES listings (id),
+    language TEXT NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL,
+    PRIMARY KEY (listing_id, language)
+  );
+`;
+
+type Row = {
+  id: string;
+  host_id: string;
+  title: string;
+  city: string;
+  capacity: number;
+  nightly_price: number;
+  cleaning_fee: number;
+  cancellation_policy: string;
+  status: string;
+  first_published_at: string | null;
+  min_nights: number;
+  max_nights: number;
+  tourist_tax: number;
+  booking_mode: string;
+  amenities_json: string;
+  pets: number;
+  smoking: number;
+  events: number;
+  check_in_from: string;
+  check_out_before: string;
+  latitude: number | null;
+  longitude: number | null;
+  min_notice_days: number;
+  max_advance_days: number;
+  check_in_days_json: string;
+  check_out_days_json: string;
+  organisation_id: string | null;
+  suspended_by: string | null;
+  verified_at: string | null;
+  registration_number: string | null;
+  country: string;
+  default_language: string;
+  currency: string;
+  description: string;
+  version: number;
+};
+
+type TranslationRow = { listing_id: string; language: string; title: string; description: string };
+
+/**
+ * The listings in the database. The version is the optimistic-concurrency check (ADR 8): a listing read at
+ * version n is stored at n + 1 only if its row is still at n, and otherwise the save is a conflict the
+ * handler re-decides.
+ */
+export class PostgresListings implements IListingRepository {
+  constructor(private readonly database: PostgresDatabase) {
+    database.declare('listings', LISTINGS_SCHEMA);
+  }
+
+  async findById(id: string): Promise<Listing | null> {
+    const row = await this.database.get<Row>('SELECT * FROM listings WHERE id = ?', id);
+    if (!row) return null;
+    const translations = await this.translationsOf([row.id]);
+    return Listing.fromSnapshot(toSnapshot(row, translations.get(row.id) ?? []));
+  }
+
+  async findByHost(hostId: string): Promise<Listing[]> {
+    const rows = await this.database.all<Row>('SELECT * FROM listings WHERE host_id = ? ORDER BY seq', hostId);
+    const translations = await this.translationsOf(rows.map(row => row.id));
+    return rows.map(row => Listing.fromSnapshot(toSnapshot(row, translations.get(row.id) ?? [])));
+  }
+
+  /** The translations of the listings given, by listing: one query for all of them. */
+  private async translationsOf(ids: string[]): Promise<Map<string, TranslationRow[]>> {
+    const byListing = new Map<string, TranslationRow[]>();
+    if (ids.length === 0) return byListing;
+    const rows = await this.database.all<TranslationRow>(
+      'SELECT listing_id, language, title, description FROM listing_translations WHERE listing_id IN (SELECT value FROM json_array_elements_text(?::json))',
+      JSON.stringify(ids),
+    );
+    for (const row of rows) byListing.set(row.listing_id, [...(byListing.get(row.listing_id) ?? []), row]);
+    return byListing;
+  }
+
+  async save(listing: Listing): Promise<IResult<undefined>> {
+    const s = listing.toSnapshot();
+
+    if (listing.version === 0) {
+      await this.database.run(
+        'INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, first_published_at, min_nights, max_nights, tourist_tax, booking_mode, amenities_json, pets, smoking, events, check_in_from, check_out_before, latitude, longitude, min_notice_days, max_advance_days, check_in_days_json, check_out_days_json, organisation_id, suspended_by, verified_at, registration_number, country, default_language, description, currency, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        s.id,
+        s.hostId,
+        s.title,
+        s.city,
+        s.capacity,
+        s.nightlyPrice,
+        s.cleaningFee,
+        s.cancellationPolicy,
+        s.status,
+        s.firstPublishedAt,
+        s.minNights,
+        s.maxNights,
+        s.touristTax,
+        s.bookingMode,
+        JSON.stringify(s.amenities),
+        ...houseRulesColumns(s.houseRules),
+        ...locationColumns(s.location),
+        s.bookingWindow.minNoticeDays,
+        s.bookingWindow.maxAdvanceDays,
+        JSON.stringify(s.arrivalDays.checkInDays),
+        JSON.stringify(s.arrivalDays.checkOutDays),
+        s.organisationId,
+        s.suspendedBy,
+        s.verifiedAt,
+        s.registrationNumber,
+        s.country,
+        s.defaultLanguage,
+        s.description,
+        s.currency,
+        1,
+      );
+      await this.saveTranslations(s.id, s.translations);
+      return Result.ok();
+    }
+
+    const changes = await this.database.run(
+      'UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ?, status = ?, first_published_at = ?, min_nights = ?, max_nights = ?, tourist_tax = ?, booking_mode = ?, amenities_json = ?, pets = ?, smoking = ?, events = ?, check_in_from = ?, check_out_before = ?, latitude = ?, longitude = ?, min_notice_days = ?, max_advance_days = ?, check_in_days_json = ?, check_out_days_json = ?, organisation_id = ?, suspended_by = ?, verified_at = ?, registration_number = ?, country = ?, default_language = ?, description = ?, currency = ?, version = ? WHERE id = ? AND version = ?',
+      s.title,
+      s.city,
+      s.capacity,
+      s.nightlyPrice,
+      s.cleaningFee,
+      s.cancellationPolicy,
+      s.status,
+      s.firstPublishedAt,
+      s.minNights,
+      s.maxNights,
+      s.touristTax,
+      s.bookingMode,
+      JSON.stringify(s.amenities),
+      ...houseRulesColumns(s.houseRules),
+      ...locationColumns(s.location),
+      s.bookingWindow.minNoticeDays,
+      s.bookingWindow.maxAdvanceDays,
+      JSON.stringify(s.arrivalDays.checkInDays),
+      JSON.stringify(s.arrivalDays.checkOutDays),
+      s.organisationId,
+      s.suspendedBy,
+      s.verifiedAt,
+      s.registrationNumber,
+      s.country,
+      s.defaultLanguage,
+      s.description,
+      s.currency,
+      listing.version + 1,
+      s.id,
+      listing.version,
+    );
+
+    if (changes === 0) {
+      return Result.fail(
+        new ConcurrencyConflictException('Listings', 'The listing changed since it was read', { id: s.id }),
+      );
+    }
+    await this.saveTranslations(s.id, s.translations);
+    return Result.ok();
+  }
+
+  /** The translations are replaced as a whole: the listing's are the ones the aggregate holds, and a save stores exactly those. */
+  private async saveTranslations(listingId: string, translations: ListingSnapshot['translations']): Promise<void> {
+    await this.database.run('DELETE FROM listing_translations WHERE listing_id = ?', listingId);
+    for (const translation of translations) {
+      await this.database.run(
+        'INSERT INTO listing_translations (listing_id, language, title, description) VALUES (?, ?, ?, ?)',
+        listingId,
+        translation.language,
+        translation.title,
+        translation.description,
+      );
+    }
+  }
+}
+
+function toSnapshot(row: Row, translations: TranslationRow[]): ListingSnapshot {
+  return {
+    id: row.id,
+    hostId: row.host_id,
+    title: row.title,
+    city: row.city,
+    country: row.country,
+    capacity: row.capacity,
+    nightlyPrice: row.nightly_price,
+    cleaningFee: row.cleaning_fee,
+    cancellationPolicy: row.cancellation_policy,
+    status: row.status,
+    suspendedBy: row.suspended_by,
+    firstPublishedAt: row.first_published_at,
+    minNights: row.min_nights,
+    maxNights: row.max_nights,
+    touristTax: row.tourist_tax,
+    bookingMode: row.booking_mode,
+    amenities: JSON.parse(row.amenities_json) as string[],
+    houseRules: {
+      pets: row.pets === 1,
+      smoking: row.smoking === 1,
+      events: row.events === 1,
+      checkInFrom: row.check_in_from,
+      checkOutBefore: row.check_out_before,
+    },
+    location:
+      row.latitude === null || row.longitude === null ? null : { latitude: row.latitude, longitude: row.longitude },
+    bookingWindow: { minNoticeDays: row.min_notice_days, maxAdvanceDays: row.max_advance_days },
+    arrivalDays: {
+      checkInDays: JSON.parse(row.check_in_days_json) as string[],
+      checkOutDays: JSON.parse(row.check_out_days_json) as string[],
+    },
+    organisationId: row.organisation_id,
+    verifiedAt: row.verified_at,
+    registrationNumber: row.registration_number,
+    defaultLanguage: row.default_language,
+    currency: row.currency,
+    description: row.description,
+    translations: translations.map(each => ({
+      language: each.language,
+      title: each.title,
+      description: each.description,
+    })),
+    version: row.version,
+  };
+}
+
+/** The place as the two columns that keep it: both `NULL` until the host places the listing. */
+function locationColumns(location: ListingSnapshot['location']): [number | null, number | null] {
+  return location ? [location.latitude, location.longitude] : [null, null];
+}
+
+/** The house rules as the five columns that keep them, flags as 0 or 1. */
+function houseRulesColumns(rules: ListingSnapshot['houseRules']): [number, number, number, string, string] {
+  return [rules.pets ? 1 : 0, rules.smoking ? 1 : 0, rules.events ? 1 : 0, rules.checkInFrom, rules.checkOutBefore];
+}

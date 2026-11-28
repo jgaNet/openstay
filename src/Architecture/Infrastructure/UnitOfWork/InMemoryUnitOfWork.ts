@@ -2,6 +2,9 @@ import { Outbox, UnitOfWork } from '@Architecture/Application';
 import { InMemoryDataSource } from '@Architecture/Infrastructure/DataSources/InMemoryDataSource';
 import { InMemoryOutbox } from '@Architecture/Infrastructure/Outbox/InMemoryOutbox';
 
+/** The process's inbox: which subscriber handled which message, a store like the others (see receive()). */
+const SHARED_INBOX = new InMemoryDataSource<true>();
+
 /**
  * The transaction boundary over the in-memory stores. `beginTransaction()` snapshots every
  * InMemoryDataSource of the process, `commitTransaction()` drops the snapshots, and
@@ -27,13 +30,14 @@ export class InMemoryUnitOfWork implements UnitOfWork {
   constructor(
     private stores: Iterable<InMemoryDataSource<unknown>> = InMemoryDataSource.all,
     readonly outbox: Outbox = InMemoryOutbox.shared,
+    private readonly inbox: InMemoryDataSource<true> = SHARED_INBOX,
   ) {}
 
   async beginTransaction(): Promise<void> {
     if (this.#restore) {
       throw new Error('Transaction already in progress');
     }
-    this.#restore = [...this.stores].map(store => store.snapshot());
+    this.#restore = [...this.stores, this.inbox].map(store => store.snapshot());
   }
 
   async commitTransaction(): Promise<void> {
@@ -55,8 +59,15 @@ export class InMemoryUnitOfWork implements UnitOfWork {
     return this.#restore !== null;
   }
 
-  /** The same stores and outbox, for a transaction of its own: a reaction's (ADR 30). */
+  async receive(subscriber: string, messageId: string): Promise<boolean> {
+    const key = JSON.stringify([subscriber, messageId]);
+    if (this.inbox.collection.has(key)) return false;
+    this.inbox.collection.set(key, true);
+    return true;
+  }
+
+  /** The same stores, outbox and inbox, for a transaction of its own: a reaction's (ADR 30). */
   another(): UnitOfWork {
-    return new InMemoryUnitOfWork(this.stores, this.outbox);
+    return new InMemoryUnitOfWork(this.stores, this.outbox, this.inbox);
   }
 }

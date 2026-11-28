@@ -1,0 +1,77 @@
+import { FastifyReply, FastifyRequest } from 'fastify';
+
+import { Module } from '@Architecture/Application';
+
+import { SearchListingsQueryHandler } from '@Contexts/Booking/Application/Queries/SearchListings/SearchListingsQueryHandler';
+
+type SearchQuerystring = {
+  city?: string;
+  south?: string;
+  west?: string;
+  north?: string;
+  east?: string;
+  checkIn?: string;
+  checkOut?: string;
+  guests?: string;
+  maxPrice?: string;
+  currency?: string;
+  display?: string;
+  amenities?: string;
+  pets?: string;
+  sort?: string;
+};
+
+export class FastifySearchController {
+  #module: Module;
+
+  constructor({ module }: { module: Module }) {
+    this.#module = module;
+  }
+
+  /** Anyone may search. A search that makes no sense is a 400 with the rule it broke; a query's answer is read at once. */
+  async search(req: FastifyRequest<{ Querystring: SearchQuerystring }>, reply: FastifyReply) {
+    const {
+      city,
+      south,
+      west,
+      north,
+      east,
+      checkIn,
+      checkOut,
+      guests,
+      maxPrice,
+      currency,
+      display,
+      amenities,
+      pets,
+      sort,
+    } = req.query;
+    // The reader's language is read as the header came: Listings matches it, and the search finds the same listings for every language.
+    // The query string is text: the number of guests is read as a number here, and the area's edges and the filters are read by the domain, which refuses what does not make sense.
+    const result = await this.#module.getQuery(SearchListingsQueryHandler).handle(
+      {
+        city,
+        south,
+        west,
+        north,
+        east,
+        checkIn,
+        checkOut,
+        guests: guests === undefined ? undefined : Number(guests),
+        maxPrice,
+        currency,
+        display,
+        amenities,
+        pets,
+        sort,
+        acceptLanguage: req.headers['accept-language'] ?? null,
+      },
+      req.executionContext,
+    );
+
+    if (result.isFailure()) return reply.code(400).send({ message: result.error.message });
+    // The order the listings are in is stated, so a client knows which order it is looking at (ADR 64).
+    reply.header('X-Order', result.data.order);
+    return result.data.listings;
+  }
+}

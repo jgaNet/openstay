@@ -1,0 +1,361 @@
+/**
+ * The bodies are checked for their shape only: a field missing or of the wrong type is a 400. Which values
+ * are allowed (a title's length, a capacity's range, a price's floor, the policy's name) is the domain's to
+ * refuse, as the operation's error.
+ */
+const DescriptionProperties = {
+  title: { type: 'string' },
+  city: { type: 'string' },
+  capacity: { type: 'number' },
+  nightlyPrice: { type: 'number' },
+  cleaningFee: { type: 'number' },
+  cancellationPolicy: { type: 'string' },
+} as const;
+
+const DescriptionFields = ['title', 'city', 'capacity', 'nightlyPrice', 'cleaningFee', 'cancellationPolicy'];
+
+/** A listing is drafted with its country and its currency, which may be left out: France and the euro then (ADR 86). Its describe has none: a country is set on its own route. */
+export const DraftListingBodySchema = {
+  type: 'object',
+  required: DescriptionFields,
+  properties: { ...DescriptionProperties, country: { type: 'string' }, currency: { type: 'string' } },
+} as const;
+
+export const DescribeListingBodySchema = {
+  type: 'object',
+  required: DescriptionFields,
+  properties: DescriptionProperties,
+} as const;
+
+/** The shape only: the code is text, and whether it is one of the listed countries is the domain's to refuse (API-BODY-SHAPE). */
+export const SetListingCountryBodySchema = {
+  type: 'object',
+  required: ['country'],
+  properties: { country: { type: 'string' } },
+} as const;
+
+/** The shape only: the code is text, and whether it is one of the currencies is the domain's to refuse (API-BODY-SHAPE). */
+export const SetListingCurrencyBodySchema = {
+  type: 'object',
+  required: ['currency'],
+  properties: { currency: { type: 'string' } },
+} as const;
+
+/** The shape only: the title and the description are text; the title's length and the description's are the domain's to refuse (API-BODY-SHAPE). */
+export const TranslateListingBodySchema = {
+  type: 'object',
+  required: ['title', 'description'],
+  properties: { title: { type: 'string' }, description: { type: 'string' } },
+} as const;
+
+/** The shape only: the language is text; whether it is a tag, and whether the listing has a text in it, is the domain's to refuse. */
+export const SetListingDefaultLanguageBodySchema = {
+  type: 'object',
+  required: ['language'],
+  properties: { language: { type: 'string' } },
+} as const;
+
+/** The shape only: the organisation is an id, which is the domain's to refuse when the caller does not own it. */
+export const MoveListingToOrganisationBodySchema = {
+  type: 'object',
+  required: ['organisationId'],
+  properties: { organisationId: { type: 'string' } },
+} as const;
+
+/** The shape only: the values (1 to 365, the shortest not above the longest) are the domain's to refuse. */
+/** The shape only: a number is text. Its length and its format are the domain's to refuse, as the operation's error (API-BODY-SHAPE). */
+export const SetRegistrationNumberBodySchema = {
+  type: 'object',
+  required: ['number'],
+  properties: { number: { type: 'string' } },
+} as const;
+
+export const SetStayLimitsBodySchema = {
+  type: 'object',
+  required: ['minNights', 'maxNights'],
+  properties: { minNights: { type: 'number' }, maxNights: { type: 'number' } },
+} as const;
+
+/** The shape only: a day is text, and the range and the price are the domain's to refuse, as the operation's error. */
+/** The shape only: the latitude and the longitude are numbers of degrees, which is the domain's to refuse when out of range. */
+export const LocateListingBodySchema = {
+  type: 'object',
+  required: ['latitude', 'longitude'],
+  properties: { latitude: { type: 'number' }, longitude: { type: 'number' } },
+} as const;
+
+/** The shape only: the amount is a whole number of cents, 0 or more, which is the domain's to refuse. */
+export const DeclareTouristTaxBodySchema = {
+  type: 'object',
+  required: ['perGuestPerNight'],
+  properties: { perGuestPerNight: { type: 'number' } },
+} as const;
+
+/** The shape only: a mode is `instant` or `request`, which is the domain's to refuse. */
+export const SetBookingModeBodySchema = {
+  type: 'object',
+  required: ['mode'],
+  properties: { mode: { type: 'string' } },
+} as const;
+
+/** The shape only: each amenity is a name from the list, which is the domain's to refuse. */
+export const DeclareAmenitiesBodySchema = {
+  type: 'object',
+  required: ['amenities'],
+  properties: { amenities: { type: 'array', items: { type: 'string' } } },
+} as const;
+
+/** The shape only: the flags are yes or no, and the times are HH:MM, which is the domain's to refuse. */
+export const DeclareHouseRulesBodySchema = {
+  type: 'object',
+  required: ['pets', 'smoking', 'events', 'checkInFrom', 'checkOutBefore'],
+  properties: {
+    pets: { type: 'boolean' },
+    smoking: { type: 'boolean' },
+    events: { type: 'boolean' },
+    checkInFrom: { type: 'string' },
+    checkOutBefore: { type: 'string' },
+  },
+} as const;
+
+const RefusedSchema = {
+  type: 'object',
+  properties: { message: { type: 'string' } },
+} as const;
+
+const AcceptedSchema = {
+  type: 'object',
+  required: ['operationId'],
+  properties: { operationId: { type: 'string' } },
+} as const;
+
+/** The house rules a listing shows: what is allowed, and the times of arrival and departure. */
+export const HouseRulesSchema = {
+  type: 'object',
+  required: ['pets', 'smoking', 'events', 'checkInFrom', 'checkOutBefore'],
+  properties: {
+    pets: { type: 'boolean' },
+    smoking: { type: 'boolean' },
+    events: { type: 'boolean' },
+    checkInFrom: { type: 'string' },
+    checkOutBefore: { type: 'string' },
+  },
+} as const;
+
+/** Where the listing is on the map, in degrees: `null` until its host places it. */
+const LocationSchema = {
+  type: ['object', 'null'],
+  required: ['latitude', 'longitude'],
+  properties: { latitude: { type: 'number' }, longitude: { type: 'number' } },
+} as const;
+
+/** The shape only: both are whole numbers of days, which is the domain's to refuse when out of its range. */
+export const SetBookingWindowBodySchema = {
+  type: 'object',
+  required: ['minNoticeDays', 'maxAdvanceDays'],
+  properties: { minNoticeDays: { type: 'number' }, maxAdvanceDays: { type: 'number' } },
+} as const;
+
+/** The window a listing shows: the fewest days of notice and the most days ahead; 0 and 365 until its host sets them. */
+const BookingWindowSchema = {
+  type: 'object',
+  required: ['minNoticeDays', 'maxAdvanceDays'],
+  properties: { minNoticeDays: { type: 'number' }, maxAdvanceDays: { type: 'number' } },
+} as const;
+
+/** The shape only: both are lists of days, which is the domain's to refuse when a day is not one of the week or a list is empty. */
+export const SetArrivalDaysBodySchema = {
+  type: 'object',
+  required: ['checkInDays', 'checkOutDays'],
+  properties: {
+    checkInDays: { type: 'array', items: { type: 'string' } },
+    checkOutDays: { type: 'array', items: { type: 'string' } },
+  },
+} as const;
+
+/** The days a listing shows: the weekdays a stay may start on and may end on, each in the order of the week; every day until its host sets them. */
+const ArrivalDaysSchema = {
+  type: 'object',
+  required: ['checkInDays', 'checkOutDays'],
+  properties: {
+    checkInDays: { type: 'array', items: { type: 'string' } },
+    checkOutDays: { type: 'array', items: { type: 'string' } },
+  },
+} as const;
+
+/** The weekly and the monthly discounts a listing shows, each a whole percentage: 0 until its host sets them. */
+const DiscountsSchema = {
+  type: 'object',
+  required: ['weeklyPercent', 'monthlyPercent'],
+  properties: { weeklyPercent: { type: 'number' }, monthlyPercent: { type: 'number' } },
+} as const;
+
+/** The guests a listing's price includes and the fee for each guest above them: none, null, until its host sets them (ADR 45). */
+const ExtraGuestsSchema = {
+  type: ['object', 'null'],
+  required: ['fromGuests', 'perGuestPerNight'],
+  properties: { fromGuests: { type: 'number' }, perGuestPerNight: { type: 'number' } },
+} as const;
+
+/** The last-minute discount a listing shows: none, null, until its host sets it (Pricing's, ADR 46). */
+const LastMinuteSchema = {
+  type: ['object', 'null'],
+  required: ['withinDays', 'percent'],
+  properties: { withinDays: { type: 'number' }, percent: { type: 'number' } },
+} as const;
+
+const ListingProperties = {
+  id: { type: 'string' },
+  hostId: { type: 'string' },
+  title: { type: 'string' },
+  description: { type: 'string' },
+  language: { type: 'string' },
+  defaultLanguage: { type: 'string' },
+  city: { type: 'string' },
+  country: { type: 'string' },
+  capacity: { type: 'number' },
+  nightlyPrice: { type: 'number' },
+  cleaningFee: { type: 'number' },
+  currency: { type: 'string' },
+  cancellationPolicy: { type: 'string', enum: ['flexible', 'moderate', 'strict'] },
+  status: { type: 'string', enum: ['draft', 'published', 'suspended', 'archived'] },
+  suspendedBy: { type: ['string', 'null'], enum: ['host', 'moderation', null] },
+  minNights: { type: 'number' },
+  maxNights: { type: 'number' },
+  touristTax: { type: 'number' },
+  bookingMode: { type: 'string' },
+  amenities: { type: 'array', items: { type: 'string' } },
+  houseRules: HouseRulesSchema,
+  location: LocationSchema,
+  discounts: DiscountsSchema,
+  extraGuests: ExtraGuestsSchema,
+  lastMinute: LastMinuteSchema,
+  bookingWindow: BookingWindowSchema,
+  arrivalDays: ArrivalDaysSchema,
+  organisationId: { type: ['string', 'null'] },
+  verified: { type: 'boolean' },
+  verifiedAt: { type: ['string', 'null'] },
+  registrationNumber: { type: ['string', 'null'] },
+} as const;
+
+const ListingSchema = {
+  type: 'object',
+  required: Object.keys(ListingProperties),
+  properties: ListingProperties,
+} as const;
+
+export const DraftListingResSchema = {
+  202: { ...AcceptedSchema, description: 'Accepted: the new listing id is the operation result' },
+  401: RefusedSchema,
+} as const;
+
+/** The shape only: a note is text. Its length, 1 to 500 characters, is the listing's to refuse (API-BODY-SHAPE). */
+export const ReinstateListingBodySchema = {
+  type: 'object',
+  required: ['note'],
+  properties: { note: { type: 'string' } },
+} as const;
+
+/** The reinstated listing, `{ id, status }` once it is published again; a refusal named by its rule otherwise. */
+export const ReinstateListingResSchema = {
+  200: {
+    type: 'object',
+    required: ['id', 'status'],
+    properties: { id: { type: 'string' }, status: { type: 'string', enum: ['published'] } },
+  },
+  403: RefusedSchema,
+  404: RefusedSchema,
+} as const;
+
+/** The shape only: a note is text. Its length, 1 to 500 characters, is the listing's to refuse (API-BODY-SHAPE). */
+export const VerifyListingBodySchema = {
+  type: 'object',
+  required: ['note'],
+  properties: { note: { type: 'string' } },
+} as const;
+
+/** The verified listing, `{ id, verifiedAt }` once it is verified; a refusal named by its rule otherwise (feature 70). */
+export const VerifyListingResSchema = {
+  200: {
+    type: 'object',
+    required: ['id', 'verifiedAt'],
+    properties: { id: { type: 'string' }, verifiedAt: { type: 'string' } },
+  },
+  403: RefusedSchema,
+  404: RefusedSchema,
+} as const;
+
+export const ActionResSchema = {
+  202: { ...AcceptedSchema, description: 'Accepted: the outcome is followed at GET /v1/operations/{operationId}' },
+  401: RefusedSchema,
+} as const;
+
+/** A listing's rating: each criterion's average and the overall, to one decimal, and the count of its published reviews; `null` with none. */
+const RatingSchema = {
+  type: ['object', 'null'],
+  required: ['cleanliness', 'accuracy', 'communication', 'overall', 'count'],
+  properties: {
+    cleanliness: { type: 'number' },
+    accuracy: { type: 'number' },
+    communication: { type: 'number' },
+    overall: { type: 'number' },
+    count: { type: 'integer' },
+  },
+} as const;
+
+/** A host's trader information as a listing shows it: who the business is; `null` while the host is private (request 78). */
+const TraderSchema = {
+  type: ['object', 'null'],
+  required: ['legalName', 'registrationNumber', 'address'],
+  properties: {
+    legalName: { type: 'string' },
+    registrationNumber: { type: 'string' },
+    address: { type: 'string' },
+  },
+} as const;
+
+/** The tourist tax rule the listing's city has, shown on the listing alone (feature 91, ADR 90): `null` while the city has none. */
+const CityTouristTaxSchema = {
+  type: ['object', 'null'],
+  properties: {
+    kind: { type: 'string', enum: ['per-guest-night', 'percent'] },
+    amount: { type: 'number' },
+    percent: { type: 'number' },
+    capPerGuestNight: { type: 'number' },
+    childrenUnder: { type: ['number', 'null'] },
+  },
+} as const;
+
+export const GetListingResSchema = {
+  200: {
+    type: 'object',
+    required: [...Object.keys(ListingProperties), 'rating', 'trader', 'cityTouristTax'],
+    properties: {
+      ...ListingProperties,
+      rating: RatingSchema,
+      trader: TraderSchema,
+      cityTouristTax: CityTouristTaxSchema,
+    },
+  },
+  403: RefusedSchema,
+  404: RefusedSchema,
+} as const;
+
+/** The title and the description a listing has in one language. */
+const TranslationSchema = {
+  type: 'object',
+  required: ['language', 'title', 'description'],
+  properties: { language: { type: 'string' }, title: { type: 'string' }, description: { type: 'string' } },
+} as const;
+
+export const GetListingTranslationsResSchema = {
+  200: { type: 'array', items: TranslationSchema },
+  403: RefusedSchema,
+  404: RefusedSchema,
+} as const;
+
+export const GetMyListingsResSchema = {
+  200: { type: 'array', items: ListingSchema },
+  401: RefusedSchema,
+  403: RefusedSchema,
+} as const;

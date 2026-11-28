@@ -1,0 +1,203 @@
+import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
+
+import { AMENITIES, AmenityName } from '@SharedKernel/Domain/Amenities';
+
+import { IListingQueries, ListingFilters, ListingPlace } from '@Contexts/Listings/Domain/Listing/Ports/IListingQueries';
+import { ListingTranslationView, ListingView } from '@Contexts/Listings/Domain/Listing/ListingReadModels';
+import { CountryCode } from '@Contexts/Listings/Domain/Listing/Country';
+import { chooseLanguage } from '@Contexts/Listings/Domain/Listing/Language';
+import { CancellationPolicy } from '@Contexts/Listings/Domain/Listing/ListingDescription';
+import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
+import { SuspendedBy } from '@Contexts/Listings/Domain/Listing/SuspendedBy';
+
+type Row = {
+  id: string;
+  host_id: string;
+  title: string;
+  description: string;
+  default_language: string;
+  city: string;
+  country: string;
+  capacity: number;
+  nightly_price: number;
+  cleaning_fee: number;
+  cancellation_policy: string;
+  status: string;
+  suspended_by: string | null;
+  min_nights: number;
+  max_nights: number;
+  tourist_tax: number;
+  booking_mode: string;
+  amenities_json: string;
+  pets: number;
+  smoking: number;
+  events: number;
+  check_in_from: string;
+  check_out_before: string;
+  latitude: number | null;
+  longitude: number | null;
+  min_notice_days: number;
+  max_advance_days: number;
+  check_in_days_json: string;
+  check_out_days_json: string;
+  organisation_id: string | null;
+  verified_at: string | null;
+  registration_number: string | null;
+  currency: string;
+};
+
+type TranslationRow = { listing_id: string; language: string; title: string; description: string };
+
+/** The listings' read models, read from the table the aggregates are saved to. Created by PostgresListings. */
+export class PostgresListingQueries implements IListingQueries {
+  constructor(private readonly database: PostgresDatabase) {}
+
+  async findView(id: string, acceptLanguage: string | null = null): Promise<ListingView | null> {
+    const row = await this.database.get<Row>('SELECT * FROM listings WHERE id = ?', id);
+    if (!row) return null;
+    const [view] = await this.toViews([row], acceptLanguage);
+    return view;
+  }
+
+  /** The listings as read models, each with its title and description in the language the reader is given; one query for the translations. */
+  private async toViews(rows: Row[], acceptLanguage: string | null): Promise<ListingView[]> {
+    if (rows.length === 0) return [];
+    const translations = await this.database.all<TranslationRow>(
+      'SELECT listing_id, language, title, description FROM listing_translations WHERE listing_id IN (SELECT value FROM json_array_elements_text(?::json))',
+      JSON.stringify(rows.map(row => row.id)),
+    );
+    return rows.map(row =>
+      toView(
+        row,
+        translations.filter(each => each.listing_id === row.id),
+        acceptLanguage,
+      ),
+    );
+  }
+
+  async findTranslations(listingId: string): Promise<ListingTranslationView[]> {
+    const row = await this.database.get<Row>('SELECT * FROM listings WHERE id = ?', listingId);
+    if (!row) return [];
+    const translations = await this.database.all<TranslationRow>(
+      'SELECT listing_id, language, title, description FROM listing_translations WHERE listing_id = ?',
+      listingId,
+    );
+    const texts = [
+      { language: row.default_language, title: row.title, description: row.description },
+      ...translations.map(({ language, title, description }) => ({ language, title, description })),
+    ];
+    return texts.sort((a, b) => (a.language < b.language ? -1 : a.language > b.language ? 1 : 0));
+  }
+
+  async findIdsByOrganisation(organisationId: string): Promise<string[]> {
+    const rows = await this.database.all<{ id: string }>(
+      'SELECT id FROM listings WHERE organisation_id = ? ORDER BY seq',
+      organisationId,
+    );
+    return rows.map(row => row.id);
+  }
+
+  async findByHost(hostId: string): Promise<ListingView[]> {
+    const rows = await this.database.all<Row>('SELECT * FROM listings WHERE host_id = ? ORDER BY seq DESC', hostId);
+    return this.toViews(rows, null);
+  }
+
+  async findByHostOrOrganisations(hostId: string, organisationIds: string[]): Promise<ListingView[]> {
+    const rows = await this.database.all<Row>(
+      'SELECT * FROM listings WHERE host_id = ? OR organisation_id IN (SELECT value FROM json_array_elements_text(?::json)) ORDER BY seq DESC',
+      hostId,
+      JSON.stringify(organisationIds),
+    );
+    return this.toViews(rows, null);
+  }
+
+  async findPublished(
+    place: ListingPlace,
+    guests: number,
+    filters: ListingFilters,
+    acceptLanguage: string | null = null,
+  ): Promise<ListingView[]> {
+    // The order is the port's: by currency, in the order of its code, then cheapest first, then first published, then id, compared byte by byte. The city and the
+    // amenities are matched in JavaScript so that the city's case folds the same way beyond ASCII, and the amenities are
+    // read from their JSON column. The price, the pets and the area are filtered in SQL, where the columns are; a NULL
+    // place never satisfies the area's BETWEEN, so a listing with no location is never in one. Filters only remove.
+    // A currency asked keeps only the listings priced in it; a highest price is in the search's currency, the euro when
+    // none is asked, and keeps only the listings priced in that currency: two currencies are never compared (ADR 86).
+    const params: (number | string)[] = [guests];
+    const currency = filters.currency ?? (filters.maxNightlyPrice === null ? null : 'EUR');
+    const currencyClause = currency === null ? '' : 'AND currency = ?';
+    if (currency !== null) params.push(currency);
+    const priceClause = filters.maxNightlyPrice === null ? '' : 'AND nightly_price <= ?';
+    if (filters.maxNightlyPrice !== null) params.push(filters.maxNightlyPrice);
+    const petsClause = filters.petsAllowed ? 'AND pets = 1' : '';
+    const areaClause = place.area ? 'AND latitude BETWEEN ? AND ? AND longitude BETWEEN ? AND ?' : '';
+    if (place.area) params.push(place.area.south, place.area.north, place.area.west, place.area.east);
+    const rows = await this.database.all<Row>(
+      `SELECT * FROM listings
+        WHERE status = 'published' AND capacity >= ? ${currencyClause} ${priceClause} ${petsClause} ${areaClause}
+        ORDER BY currency COLLATE "C" ASC, nightly_price ASC, first_published_at COLLATE "C" ASC NULLS FIRST, id COLLATE "C" ASC`,
+      ...params,
+    );
+    const wanted = place.city === null ? null : place.city.toLowerCase();
+    return (await this.toViews(rows, acceptLanguage))
+      .filter(listing => wanted === null || listing.city.toLowerCase() === wanted)
+      .filter(listing => filters.amenities.every(name => listing.amenities.includes(name)));
+  }
+}
+
+function toView(row: Row, translations: TranslationRow[], acceptLanguage: string | null): ListingView {
+  const language = chooseLanguage(
+    acceptLanguage,
+    [row.default_language, ...translations.map(each => each.language)],
+    row.default_language,
+  );
+  const text =
+    language === row.default_language
+      ? { title: row.title, description: row.description }
+      : (translations.find(each => each.language === language) ?? { title: row.title, description: row.description });
+  return {
+    id: row.id,
+    hostId: row.host_id,
+    title: text.title,
+    description: text.description,
+    language,
+    defaultLanguage: row.default_language,
+    city: row.city,
+    country: row.country as CountryCode,
+    capacity: row.capacity,
+    nightlyPrice: row.nightly_price,
+    cleaningFee: row.cleaning_fee,
+    currency: row.currency,
+    cancellationPolicy: row.cancellation_policy as CancellationPolicy,
+    status: row.status as ListingStatus,
+    suspendedBy: row.suspended_by as SuspendedBy | null,
+    minNights: row.min_nights,
+    maxNights: row.max_nights,
+    touristTax: row.tourist_tax,
+    bookingMode: row.booking_mode,
+    amenities: amenitiesInListOrder(JSON.parse(row.amenities_json) as string[]),
+    houseRules: {
+      pets: row.pets === 1,
+      smoking: row.smoking === 1,
+      events: row.events === 1,
+      checkInFrom: row.check_in_from,
+      checkOutBefore: row.check_out_before,
+    },
+    location:
+      row.latitude === null || row.longitude === null ? null : { latitude: row.latitude, longitude: row.longitude },
+    bookingWindow: { minNoticeDays: row.min_notice_days, maxAdvanceDays: row.max_advance_days },
+    arrivalDays: {
+      checkInDays: JSON.parse(row.check_in_days_json) as string[],
+      checkOutDays: JSON.parse(row.check_out_days_json) as string[],
+    },
+    organisationId: row.organisation_id,
+    verified: row.verified_at !== null,
+    verifiedAt: row.verified_at,
+    registrationNumber: row.registration_number,
+  };
+}
+
+/** The amenities are kept in the order the host gave them, and read in the order of the fixed list. */
+function amenitiesInListOrder(names: string[]): string[] {
+  return [...names].sort((a, b) => AMENITIES.indexOf(a as AmenityName) - AMENITIES.indexOf(b as AmenityName));
+}

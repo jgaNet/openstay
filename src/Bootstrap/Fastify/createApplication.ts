@@ -1,26 +1,182 @@
 import { Logger, relayOutbox } from '@Architecture/Application';
 import { ConsoleLogger } from '@Architecture/Infrastructure/Logging/ConsoleLogger';
-import { InMemoryOutbox } from '@Architecture/Infrastructure/Outbox/InMemoryOutbox';
+import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
+import { PostgresOutbox } from '@Architecture/Infrastructure/Postgres/PostgresOutbox';
+import { PostgresUnitOfWork } from '@Architecture/Infrastructure/Postgres/PostgresUnitOfWork';
+import { createEphemeralUrl } from '@Architecture/Infrastructure/Postgres/ephemeral';
 
-import { localTrackerModule, trackedEventBus } from '@Contexts/Tracker/module.local';
-import { localAccountsModule } from '@Contexts/Accounts/module.local';
-import { localListingsModule } from '@Contexts/Listings/module.local';
-import { localBookingModule } from '@Contexts/Booking/module.local';
-import { localNotificationsModule } from '@Contexts/Notifications/module.local';
+import { trackerWiring } from '@Contexts/Tracker/module.local';
+import { CardFees } from '@Contexts/Pricing/Domain/CardFee/CardFees';
+import { RegulationsPassThroughCountries } from '@Contexts/Pricing/Infrastructure/RegulationsPassThroughCountries';
+import { CityTouristTax } from '@Contexts/Pricing/Domain/CityTouristTax/CityTouristTax';
+import { RegulationsCityTouristTaxes } from '@Contexts/Pricing/Infrastructure/RegulationsCityTouristTaxes';
+import { PaymentsFeeSchedule } from '@Contexts/Pricing/Infrastructure/PaymentsFeeSchedule';
+import { ProviderFeeSchedule } from '@Contexts/Payments/Infrastructure/ProviderFeeSchedule';
+import { feePassThroughRoutes } from '@Contexts/Regulations/Presentation/API/REST/Routes/fee-pass-through.routes';
+import { regulationsWiring } from '@Contexts/Regulations/module.local';
+import { RegulationsCityRegistrations } from '@Contexts/Listings/Infrastructure/RegulationsCityRegistrations';
+import { RegulationsCityTouristTaxes as RegulationsListingsCityTouristTaxes } from '@Contexts/Listings/Infrastructure/RegulationsCityTouristTaxes';
+import { AccountsAdministrators as RegulationsAccountsAdministrators } from '@Contexts/Regulations/Infrastructure/AccountsAdministrators';
+import { regulationsRoutes } from '@Contexts/Regulations/Presentation/API/REST/Routes/regulations.routes';
+import { accountsWiring } from '@Contexts/Accounts/module.local';
+import { listingsWiring } from '@Contexts/Listings/module.local';
+import { PostgresListingQueries } from '@Contexts/Listings/Infrastructure/PostgresListingQueries';
+import { AccountsAdministrators as ListingsAccountsAdministrators } from '@Contexts/Listings/Infrastructure/AccountsAdministrators';
+import { bookingWiring } from '@Contexts/Booking/module.local';
+import { CityNightCapsOfRegulations } from '@Contexts/Booking/Infrastructure/CityNightCapsOfRegulations';
+import { AccountsAdministrators as ModerationAccountsAdministrators } from '@Contexts/Moderation/Infrastructure/AccountsAdministrators';
+import { ListingsHosts as ModerationListingsHosts } from '@Contexts/Moderation/Infrastructure/ListingsHosts';
+import { moderationWiring } from '@Contexts/Moderation/module.local';
+import { backofficeWiring } from '@Contexts/Backoffice/module.local';
+import { AccountsAdministrators as BackofficeAccountsAdministrators } from '@Contexts/Backoffice/Infrastructure/AccountsAdministrators';
+import { auditRoutes } from '@Contexts/Backoffice/Presentation/API/REST/Routes/audit.routes';
+import { dashboardRoutes } from '@Contexts/Backoffice/Presentation/API/REST/Routes/dashboard.routes';
+import { BookingBookingCounts as BackofficeBookingCounts } from '@Contexts/Backoffice/Infrastructure/BookingBookingCounts';
+import { PaymentsPaymentCounts as BackofficePaymentCounts } from '@Contexts/Backoffice/Infrastructure/PaymentsPaymentCounts';
+import { ModerationReportCounts as BackofficeReportCounts } from '@Contexts/Backoffice/Infrastructure/ModerationReportCounts';
+import { SupportSupportCounts as BackofficeSupportCounts } from '@Contexts/Backoffice/Infrastructure/SupportSupportCounts';
+import { PostgresReportQueries } from '@Contexts/Moderation/Infrastructure/PostgresReportQueries';
+import { PostgresClaimQueries } from '@Contexts/Support/Infrastructure/PostgresClaimQueries';
+import { PostgresTicketQueries } from '@Contexts/Support/Infrastructure/PostgresTicketQueries';
+import { reviewsWiring } from '@Contexts/Reviews/module.local';
+import { PaymentsClaimRefunds } from '@Contexts/Support/Infrastructure/PaymentsClaimRefunds';
+import { supportWiring } from '@Contexts/Support/module.local';
+import { claimRoutes } from '@Contexts/Support/Presentation/API/REST/Routes/claims.routes';
+import { ticketRoutes } from '@Contexts/Support/Presentation/API/REST/Routes/tickets.routes';
+import { noticePreferenceRoutes } from '@Contexts/Notifications/Presentation/API/REST/Routes/notice-preferences.routes';
+import { BookingStays as SupportBookingStays } from '@Contexts/Support/Infrastructure/BookingStays';
+import { AccountsAdministrators as SupportAccountsAdministrators } from '@Contexts/Support/Infrastructure/AccountsAdministrators';
+import { ListingsHosts as ReviewsListingHosts } from '@Contexts/Reviews/Infrastructure/ListingsHosts';
+import { AccountExists as ReviewsAccountExists } from '@Contexts/Reviews/Infrastructure/AccountExists';
+import { PostgresStayReviewQueries } from '@Contexts/Reviews/Infrastructure/PostgresStayReviews';
+import { RatingsOfListings as ListingsRatings } from '@Contexts/Listings/Infrastructure/RatingsOfListings';
+import { RatingsOfListings as BookingRatings } from '@Contexts/Booking/Infrastructure/RatingsOfListings';
+import { reviewRoutes } from '@Contexts/Reviews/Presentation/API/REST/Routes/reviews.routes';
+import { BookingStayFacts } from '@Contexts/Booking/Infrastructure/BookingStayFacts';
+import { BookingStays } from '@Contexts/Reviews/Infrastructure/BookingStays';
+import { openStayClock } from '@SharedKernel/Application/Clock';
+import { flagRoutes } from '@Contexts/Moderation/Presentation/API/REST/Routes/flags.routes';
+import { reportRoutes } from '@Contexts/Moderation/Presentation/API/REST/Routes/reports.routes';
+import { notificationsWiring } from '@Contexts/Notifications/module.local';
+import { AccountsRecipientLanguages } from '@Contexts/Notifications/Infrastructure/AccountsRecipientLanguages';
+import { payoutPauseRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/payout-pause.routes';
+import { paymentsWiring } from '@Contexts/Payments/module.local';
+import { PostgresDonationPaymentQueries } from '@Contexts/Payments/Infrastructure/PostgresDonationPaymentQueries';
+import { sustainabilityWiring } from '@Contexts/Sustainability/module.local';
+import { BookingTravellerBookings } from '@Contexts/Sustainability/Infrastructure/BookingTravellerBookings';
+import { PaymentsDonationPayments } from '@Contexts/Sustainability/Infrastructure/PaymentsDonationPayments';
+import { donationRoutes } from '@Contexts/Sustainability/Presentation/API/REST/Routes/donations.routes';
+import { transparencyRoutes } from '@Contexts/Sustainability/Presentation/API/REST/Routes/transparency.routes';
+import { BookingMonthlyBookings } from '@Contexts/Sustainability/Infrastructure/BookingMonthlyBookings';
+import { PaymentsProviderFees } from '@Contexts/Sustainability/Infrastructure/PaymentsProviderFees';
+import { AccountsAdministrators as SustainabilityAccountsAdministrators } from '@Contexts/Sustainability/Infrastructure/AccountsAdministrators';
+import { ListingsActors } from '@Contexts/Payments/Infrastructure/ListingsActors';
+import { BookingStayNights } from '@Contexts/Payments/Infrastructure/BookingStayNights';
+import { ListingsCountries } from '@Contexts/Payments/Infrastructure/ListingsCountries';
+import { PricingExchangeRates as PaymentsExchangeRates } from '@Contexts/Payments/Infrastructure/PricingExchangeRates';
+import { AccountsHosts as PaymentsAccountsHosts } from '@Contexts/Payments/Infrastructure/AccountsHosts';
+import { PostgresPaymentQueries } from '@Contexts/Payments/Infrastructure/PostgresPaymentQueries';
+import { paymentRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/payments.routes';
+import { reconciliationRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/reconciliation.routes';
+import { paymentCostsRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/payment-costs.routes';
+import { hostsReportRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/hosts-report.routes';
+import { AccountsAdministrators } from '@Contexts/Payments/Infrastructure/AccountsAdministrators';
+import { PaymentsOfBookings } from '@Contexts/Booking/Infrastructure/PaymentsOfBookings';
+import { HttpPaymentProvider } from '@Contexts/Payments/Infrastructure/HttpPaymentProvider';
+import { NoPaymentProvider } from '@Contexts/Payments/Infrastructure/NoPaymentProvider';
+import { bankDetailsRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/bank-details.routes';
+import { payoutRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/payouts.routes';
+import { receiptRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/receipts.routes';
+import { statementRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/statement.routes';
+import { earningsRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/earnings.routes';
+import { touristTaxRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/tourist-tax.routes';
+import { webhookRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/webhooks.routes';
+import { pricingWiring } from '@Contexts/Pricing/module.local';
+import { AccountsAdministrators as PricingAccountsAdministrators } from '@Contexts/Pricing/Infrastructure/AccountsAdministrators';
+import { PostgresExchangeRateQueries } from '@Contexts/Pricing/Infrastructure/PostgresExchangeRateQueries';
+import { ratesRoutes } from '@Contexts/Pricing/Presentation/API/REST/Routes/rates.routes';
+import { PricingExchangeRates } from '@Contexts/Booking/Infrastructure/PricingExchangeRates';
+import { messagingWiring } from '@Contexts/Messaging/module.local';
+import { ListingsHosts as MessagingListingsHosts } from '@Contexts/Messaging/Infrastructure/ListingsHosts';
+import { PaidBookings as MessagingPaidBookings } from '@Contexts/Messaging/Infrastructure/PaidBookings';
+import { BookingsOfTravellers as MessagingBookingsOfTravellers } from '@Contexts/Messaging/Infrastructure/BookingsOfTravellers';
+import { conversationRoutes } from '@Contexts/Messaging/Presentation/API/REST/Routes/conversation.routes';
+import { ListingsHosts } from '@Contexts/Pricing/Infrastructure/ListingsHosts';
+import { PostgresListingPriceQueries } from '@Contexts/Pricing/Infrastructure/PostgresListingPriceQueries';
+import { pricingRoutes } from '@Contexts/Pricing/Presentation/API/REST/Routes/pricing.routes';
+import { PricingOfListings } from '@Contexts/Listings/Infrastructure/PricingOfListings';
+import { BookingCommitments } from '@Contexts/Listings/Infrastructure/BookingCommitments';
+import { PricingStayPrices } from '@Contexts/Booking/Infrastructure/PricingStayPrices';
+import { PostgresPromotionCodeUses } from '@Contexts/Pricing/Infrastructure/PostgresPromotionCodeUses';
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
+import { accountRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/accounts.routes';
+import { traderRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/trader.routes';
+import { IEmailVerificationCodes } from '@Contexts/Accounts/Application/Ports/IEmailVerificationCodes';
+import { RandomEmailVerificationCodes } from '@Contexts/Accounts/Infrastructure/RandomEmailVerificationCodes';
+import { organisationRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/organisations.routes';
+import { BookingsOfTravellers } from '@Contexts/Accounts/Infrastructure/BookingsOfTravellers';
+import { FavouritesOfTravellers } from '@Contexts/Accounts/Infrastructure/FavouritesOfTravellers';
+import { ReceiptsOfTravellers } from '@Contexts/Accounts/Infrastructure/ReceiptsOfTravellers';
+import { StaysOfAccounts } from '@Contexts/Accounts/Infrastructure/StaysOfAccounts';
+import { PostgresBookingQueries } from '@Contexts/Booking/Infrastructure/PostgresBookingQueries';
+import { PostgresQuoteQueries } from '@Contexts/Booking/Infrastructure/PostgresQuoteQueries';
+import { PostgresHoldQueries } from '@Contexts/Booking/Infrastructure/PostgresHoldQueries';
+import { PostgresFavouriteQueries } from '@Contexts/Listings/Infrastructure/PostgresFavouriteQueries';
+import { PostgresReceiptQueries } from '@Contexts/Payments/Infrastructure/PostgresReceiptQueries';
+import { ListingsOfOrganisations } from '@Contexts/Accounts/Infrastructure/ListingsOfOrganisations';
+import { AccountsHosts } from '@Contexts/Listings/Infrastructure/AccountsHosts';
+import { AccountsCollaborators } from '@Contexts/Listings/Infrastructure/AccountsCollaborators';
+import { listingRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes/listings.routes';
+import { favouriteRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes/favourites.routes';
+import { ListingsTerms } from '@Contexts/Booking/Infrastructure/ListingsTerms';
+import { searchRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/search.routes';
+import { bookingRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/bookings.routes';
+import { hostRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/hosts.routes';
+import { calendarRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/calendar.routes';
+import { calendarLinkRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/calendar-link.routes';
+import { importedCalendarsRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/imported-calendars.routes';
+import { calendarConflictsRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/calendar-conflicts.routes';
+import { SyncOutsideCalendarsCommandEvent } from '@Contexts/Booking/Application/Commands/SyncOutsideCalendars/SyncOutsideCalendarsCommandEvent';
+import { holdRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/holds.routes';
+import { quoteRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/quotes.routes';
+import { AccountsHosts as BookingAccountsHosts } from '@Contexts/Booking/Infrastructure/AccountsHosts';
+import { AccountsCollaborators as BookingAccountsCollaborators } from '@Contexts/Booking/Infrastructure/AccountsCollaborators';
+import { AccountsTravellers } from '@Contexts/Booking/Infrastructure/AccountsTravellers';
+import { AccountsTermsAcceptances as BookingAccountsTermsAcceptances } from '@Contexts/Booking/Infrastructure/AccountsTermsAcceptances';
+import { AccountsTermsAcceptances as ListingsAccountsTermsAcceptances } from '@Contexts/Listings/Infrastructure/AccountsTermsAcceptances';
+import { AccountsContactDetails } from '@Contexts/Booking/Infrastructure/AccountsContactDetails';
+
+import { ExpireBookingRequestsCommandEvent } from '@Contexts/Booking/Application/Commands/ExpireBookingRequests/ExpireBookingRequestsCommandEvent';
+import { LapseUnpaidBookingsCommandEvent } from '@Contexts/Booking/Application/Commands/LapseUnpaidBookings/LapseUnpaidBookingsCommandEvent';
+import { RequestOwedPayoutsCommandEvent } from '@Contexts/Payments/Application/Commands/RequestOwedPayouts/RequestOwedPayoutsCommandEvent';
+import { RequestOwedRefundsCommandEvent } from '@Contexts/Payments/Application/Commands/RequestOwedRefunds/RequestOwedRefundsCommandEvent';
 
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 
+/** How often the notices the outside service has not accepted are offered to it again (a retry comes within a second of a failure). */
+const NOTICE_DELIVERY_MS = 1_000;
+
 /**
- * The composition root an application starts from (ADR 27): `clean-ddd create` gives it as
- * `src/Bootstrap/Fastify/createApplication.ts`, in place of this repository's, which knows four
- * contexts. It knows one, the Tracker, because a command is answered `202 { operationId }` and
- * the Tracker is what a client follows that operation at, up to its outcome and its result
- * (`GET /v1/tracker/operations/:id`). Nobody signs in here: every caller is anonymous until a
- * context that owns accounts gives the transport its `authenticate`.
+ * The composition root an application starts from (ADR 27): every context is wired here to the one
+ * database the application keeps its state in (docs/adr/0044-the-state-is-kept-in-postgresql.md), in the one `databaseUrl` names. The entry
+ * point gives the URL `DATABASE_URL`; the tests give none, and get a database of their own on the test server.
  *
- * A new context is added here, as the Tracker is: its module after the Tracker's, its routes
- * under its own prefix.
+ * The Tracker is what a command's `202 { operationId }` is followed at, Accounts is who may sign in and be
+ * read, and Listings is the places hosts let, which asks Accounts whether an account is a host (ADR 3).
+ * Booking searches the listings, asking Listings for their terms through a port it owns (ADR 4), and keeps the
+ * calendar of each listing, which its host blocks and frees (ADR 5). It asks Accounts whether the caller is a traveller,
+ * through the port it owns (ADR 6), and gives quotes that expire after `QUOTE_TTL_SECONDS` (1800 when not set).
+ * A booking at a listing in request mode waits for its host for `BOOKING_REQUEST_TTL_SECONDS` (86400 when not set), and a
+ * sweep expires the requests nobody decided (docs/adr/0008-requests-hold-their-nights-until-decided.md).
+ * A traveller's hold of nights runs for `HOLD_TTL_SECONDS` (900 when not set), and ends by itself with no sweep (ADR 23).
+ * A confirmed booking owes its payment by `PAYMENT_TTL_SECONDS` (3600 when not set), and a sweep lapses the ones not paid by then
+ * (docs/adr/0034-an-unpaid-booking-lapses-and-a-late-payment-is-refunded.md). The work nobody asks for runs every `JOBS_INTERVAL_SECONDS` (60 when not set).
+ * ADMIN_EMAILS names the administrators, a comma-separated list of emails; Accounts decides who they are, and Payments reconciles
+ * the provider's transactions with the ledger for them alone (docs/adr/0041).
+ * A code to verify an email stays valid for `EMAIL_CODE_TTL_SECONDS` (900 when not set), and Accounts makes the code from the
+ * randomness the root gives: six digits, kept by the account until it is spent (request 76).
+ * A new context is wired here as those are: its module after the others, its routes as full paths from the root, as
+ * Booking's and Listings' are (docs/adr/0016-listings-mounts-its-routes-from-the-root.md).
  */
 export async function createApplication({
   logger = new ConsoleLogger({ debug: false }),
@@ -29,21 +185,385 @@ export async function createApplication({
   webOrigins = String(process.env.WEB_ORIGINS || '')
     .split(',')
     .filter(Boolean),
-}: { logger?: Logger; apiPrefix?: string; port?: number; webOrigins?: string[] } = {}): Promise<FastifyApplication> {
-  const app = new FastifyApplication({ logger, apiPrefix, port, webOrigins })
-    .setEventBus(trackedEventBus)
-    .registerModule(localTrackerModule)
-    .registerModule(localAccountsModule)
-    .registerModule(localListingsModule)
-    .registerModule(localBookingModule)
-    .registerModule(localNotificationsModule)
-    .registerRoutes('/tracker/operations', operationRoutes, { operationsModule: localTrackerModule });
+  databaseUrl,
+  quoteTtlSeconds = Number(process.env.QUOTE_TTL_SECONDS || 1800),
+  requestTtlSeconds = Number(process.env.BOOKING_REQUEST_TTL_SECONDS || 86400),
+  holdTtlSeconds = Number(process.env.HOLD_TTL_SECONDS || 900),
+  paymentTtlSeconds = Number(process.env.PAYMENT_TTL_SECONDS || 3600),
+  jobsIntervalSeconds = Number(process.env.JOBS_INTERVAL_SECONDS || 60),
+  notifyUrl = process.env.NOTIFY_URL || undefined,
+  messageNoticeWindowSeconds = Number(process.env.MESSAGE_NOTICE_WINDOW_SECONDS || 900),
+  paymentProviderUrl = process.env.PAYMENT_PROVIDER_URL || undefined,
+  paymentProviderKey = process.env.PAYMENT_PROVIDER_KEY || '',
+  paymentWebhookSecret = process.env.PAYMENT_WEBHOOK_SECRET || undefined,
+  adminEmails = process.env.ADMIN_EMAILS || '',
+  clockOffsetDays = Number(process.env.CLOCK_OFFSET_DAYS || 0),
+  transferConfirmDays = Number(process.env.TRANSFER_CONFIRM_DAYS || 7),
+  emailCodeTtlSeconds = Number(process.env.EMAIL_CODE_TTL_SECONDS || 900),
+  emailVerificationCodes = new RandomEmailVerificationCodes(),
+}: {
+  logger?: Logger;
+  apiPrefix?: string;
+  port?: number;
+  webOrigins?: string[];
+  databaseUrl?: string;
+  quoteTtlSeconds?: number;
+  requestTtlSeconds?: number;
+  holdTtlSeconds?: number;
+  paymentTtlSeconds?: number;
+  jobsIntervalSeconds?: number;
+  notifyUrl?: string;
+  messageNoticeWindowSeconds?: number;
+  paymentProviderUrl?: string;
+  paymentProviderKey?: string;
+  paymentWebhookSecret?: string;
+  adminEmails?: string;
+  clockOffsetDays?: number;
+  transferConfirmDays?: number;
+  emailCodeTtlSeconds?: number;
+  emailVerificationCodes?: IEmailVerificationCodes;
+} = {}): Promise<FastifyApplication> {
+  // The state is kept in the PostgreSQL database `databaseUrl` names; without one, the application gets a database of its own
+  // on the test server (the tests give none). Every adapter is constructed before the database is migrated (ADR 44).
+  const database = await PostgresDatabase.open(databaseUrl ?? (await createEphemeralUrl()));
+  const tracker = trackerWiring(database);
+  // OpenStay's date is the machine's time plus CLOCK_OFFSET_DAYS days, a whole number, 0 when not set (ADR 59).
+  if (!Number.isInteger(clockOffsetDays)) throw new Error('CLOCK_OFFSET_DAYS is a whole number of days');
+  const clock = openStayClock(clockOffsetDays);
+  // A proof of transfer nobody answered reads unconfirmed TRANSFER_CONFIRM_DAYS days after it was sent, 7 when not set (feature 73).
+  if (!Number.isInteger(transferConfirmDays) || transferConfirmDays < 0) {
+    throw new Error('TRANSFER_CONFIRM_DAYS is a whole number of days, 0 or more');
+  }
+  // A code to verify an email is valid EMAIL_CODE_TTL_SECONDS seconds, a whole number, 1 or more (request 76).
+  if (!Number.isInteger(emailCodeTtlSeconds) || emailCodeTtlSeconds < 1) {
+    throw new Error('EMAIL_CODE_TTL_SECONDS is a whole number of seconds, 1 or more');
+  }
+  // Accounts asks Listings which listings an organisation holds, over Listings' read model; Listings asks Accounts whether
+  // the caller owns an organisation, over Accounts' read model. Each read model is stateless over the one database (ADR 26).
+  const accounts = accountsWiring(
+    database,
+    new ListingsOfOrganisations(new PostgresListingQueries(database)),
+    // A traveller's export asks Booking, Listings and Payments what they hold, over their read models (ADR 51).
+    new BookingsOfTravellers(
+      new PostgresBookingQueries(database, clock),
+      new PostgresQuoteQueries(database),
+      new PostgresHoldQueries(database),
+    ),
+    new FavouritesOfTravellers(new PostgresFavouriteQueries(database)),
+    new ReceiptsOfTravellers(new PostgresReceiptQueries(database)),
+    // Closing an account is refused while a stay is to come, which Booking's read model answers (ADR 52).
+    new StaysOfAccounts(new PostgresBookingQueries(database, clock)),
+    adminEmails,
+    clock,
+    emailCodeTtlSeconds,
+    emailVerificationCodes,
+    // Two-factor codes follow the machine's own clock, never CLOCK_OFFSET_DAYS: a code is the one the authenticator app shows (request 77).
+    () => new Date(),
+  );
+  // Listings shows the discounts and the extra guest fee of a listing from Pricing's read model, which is stateless over the one database (ADR 45).
+  const collaborators = new AccountsCollaborators(accounts.organisationQueries);
+  // Regulations keeps the registration rule of each city (feature 79, ADR 81). It is wired before Listings, which reads a city's rule
+  // through its port CityRegistrations, answered from Regulations' read model; it asks Accounts who an administrator is.
+  const regulations = regulationsWiring(
+    database,
+    new RegulationsAccountsAdministrators(accounts.accountQueries),
+    clock,
+  );
+  // Listings and Booking show each listing's rating from Reviews' published reviews, read from its read model (ADR 61).
+  const listings = listingsWiring(
+    database,
+    new AccountsHosts(accounts.accountQueries),
+    collaborators,
+    new PricingOfListings(new PostgresListingPriceQueries(database)),
+    new ListingsRatings(new PostgresStayReviewQueries(database)),
+    clock,
+    // Reinstating a listing suspended by moderation asks whether the caller is an administrator, which Accounts decides (ADR 67).
+    new ListingsAccountsAdministrators(accounts.accountQueries),
+    // Publishing a listing asks Regulations whether its city requires a registration number, and its pattern (feature 79, ADR 81).
+    new RegulationsCityRegistrations(regulations.queries),
+    // Showing a listing shows its city's tourist tax rule, which Regulations keeps (feature 91, ADR 90).
+    new RegulationsListingsCityTouristTaxes(regulations.queries),
+    // Changing a listing's currency asks Booking whether it has a booking or a quote still valid (feature 87, ADR 86).
+    new BookingCommitments(new PostgresBookingQueries(database, clock), new PostgresQuoteQueries(database)),
+    // Publishing a listing needs the caller to have accepted the terms in force, which Accounts keeps (request 98, ADR 96).
+    new ListingsAccountsTermsAcceptances(accounts.accountQueries),
+  );
+  // Pricing is declared after Listings: its copy of the prices reads the listings' tables (ADR 45). It asks Listings whose listing it
+  // is, and Accounts who manages the organisation it is in, over their read models.
+  // The exchange rates are set by an administrator, whom Accounts decides from ADMIN_EMAILS, and the time they are set is the clock's (feature 88, ADR 87).
+  const pricing = pricingWiring(
+    database,
+    new ListingsHosts(listings.listingQueries, accounts.organisationQueries),
+    new PricingAccountsAdministrators(accounts.accountQueries),
+    clock,
+  );
+  // The provider Payments pays through: one instance, shared with Sustainability's question whether a provider is configured (feature 80)
+  // and with the quotes' card fee, which Pricing asks of the provider's fee schedule (feature 90, ADR 89).
+  const paymentProvider = paymentProviderUrl
+    ? new HttpPaymentProvider(paymentProviderUrl, paymentProviderKey)
+    : new NoPaymentProvider();
+  // Messaging asks Listings who hosts a listing and who acts for it, and Booking which bookings a traveller has of it, over their
+  // read models (ADR 54).
+  const messaging = messagingWiring(
+    database,
+    new MessagingListingsHosts(listings.listingQueries, accounts.organisationQueries),
+    new MessagingBookingsOfTravellers(new PostgresBookingQueries(database, clock)),
+    new MessagingPaidBookings(new PostgresBookingQueries(database, clock)),
+    clock,
+  );
+  const booking = bookingWiring(
+    database,
+    new ListingsTerms(listings.listingQueries),
+    new AccountsTravellers(accounts.accountQueries),
+    new AccountsContactDetails(accounts.accountQueries),
+    new BookingAccountsHosts(accounts.accountQueries),
+    new BookingAccountsCollaborators(accounts.organisationQueries),
+    // Booking shows a booking's payment from Payments' read model, which is stateless over the one database (ADR 32).
+    new PaymentsOfBookings(new PostgresPaymentQueries(database, clock, transferConfirmDays)),
+    // Booking asks Pricing for the price lines of a stay, from Pricing's read model (ADR 45), and takes the uses of a promotion code
+    // through Pricing's port, in a transaction of its own (ADR 47).
+    new PricingStayPrices(
+      new PostgresListingPriceQueries(database),
+      new PostgresPromotionCodeUses(database),
+      // A quote for a listing in a country where an administrator says the card fee is passed on carries it as a line: Pricing asks
+      // Regulations for the countries and the provider for its fee schedule, each time (feature 90, ADR 89).
+      new CardFees(
+        new RegulationsPassThroughCountries(regulations.passThroughQueries),
+        new PaymentsFeeSchedule(new ProviderFeeSchedule(paymentProvider)),
+      ),
+      // A quote's tourist tax follows the city's rule, which Pricing asks Regulations for, when there is one (feature 91, ADR 90).
+      new CityTouristTax(new RegulationsCityTouristTaxes(regulations.queries)),
+    ),
+    quoteTtlSeconds,
+    requestTtlSeconds,
+    holdTtlSeconds,
+    paymentTtlSeconds,
+    // A search shows each listing's rating from Reviews' read model (ADR 61).
+    new BookingRatings(new PostgresStayReviewQueries(database)),
+    clock,
+    // A search and a quote may show an indicative price in another currency, at the rates Pricing holds (feature 88, ADR 87).
+    new PricingExchangeRates(new PostgresExchangeRateQueries(database)),
+    // A booking that would pass its city's night cap is refused, and a listing shows the nights it has booked against the cap; Booking asks
+    // Regulations for the cap, from Regulations' read model (feature 93, ADR 92).
+    new CityNightCapsOfRegulations(regulations.queries),
+    // Booking needs the traveller to have accepted the terms in force, and keeps the version a booking is made under (request 98, ADR 96).
+    new BookingAccountsTermsAcceptances(accounts.accountQueries),
+  );
+  // Payments believes the provider, and asks Accounts whether the caller is a host (docs/adr/0031). Without a provider URL
+  // it is wired all the same: what needs the provider is refused, and the rest runs as before.
+  // Payments asks Listings who may refund a booking and who may read its refunds, over Listings' and Accounts' read models (ADR 36).
+  const payments = paymentsWiring(
+    database,
+    new PaymentsAccountsHosts(accounts.accountQueries),
+    new ListingsActors(listings.listingQueries, accounts.organisationQueries),
+    // The yearly report on hosts (feature 94, ADR 93) reads the stays of a year from Booking's read model, each listing's country from
+    // Listings' and the rates an administrator set from Pricing's, each through a port Payments owns.
+    new BookingStayNights(new PostgresBookingQueries(database, clock)),
+    new ListingsCountries(listings.listingQueries),
+    new PaymentsExchangeRates(new PostgresExchangeRateQueries(database)),
+    // Reconciliation asks whether the caller is an administrator, which Accounts decides from ADMIN_EMAILS (ADR 41).
+    new AccountsAdministrators(accounts.accountQueries),
+    paymentProvider,
+    paymentWebhookSecret,
+    clock,
+    transferConfirmDays,
+  );
+  // Sustainability asks Booking whether a booking named with a donation is the donor's, and Payments whether a provider is configured and
+  // the provider's page of a donation: each through its own port (feature 80, ADR 82).
+  const sustainability = sustainabilityWiring(
+    database,
+    new BookingTravellerBookings(new PostgresBookingQueries(database, clock)),
+    new PaymentsDonationPayments(new PostgresDonationPaymentQueries(database, paymentProvider)),
+    // The transparency figures (feature 82, ADR 83): bookings confirmed from Booking's read model, the provider's fees from Payments' read
+    // model, and who is an administrator from Accounts' read model.
+    new BookingMonthlyBookings(new PostgresBookingQueries(database, clock)),
+    new PaymentsProviderFees(payments.providerFeeQueries),
+    new SustainabilityAccountsAdministrators(accounts.accountQueries),
+    clock,
+  );
+  // Moderation keeps the reports for the administrators, whom Accounts decides from ADMIN_EMAILS (ADR 58).
+  const moderation = moderationWiring(
+    database,
+    new ModerationAccountsAdministrators(accounts.accountQueries),
+    new ModerationListingsHosts(listings.listingQueries, accounts.organisationQueries),
+    clock,
+  );
+  // Reviews asks Booking whether a stay took place and who may read its booking, through Booking's own read models (ADR 59).
+  // Reviews asks Listings whose listing a stay is and who manages its organisation, over their read models, for the host's review (ADR 60).
+  const reviews = reviewsWiring(
+    database,
+    new BookingStays(
+      new BookingStayFacts(
+        new PostgresBookingQueries(database, clock),
+        new ListingsTerms(listings.listingQueries),
+        new BookingAccountsCollaborators(accounts.organisationQueries),
+        new PaymentsOfBookings(new PostgresPaymentQueries(database, clock, transferConfirmDays)),
+      ),
+    ),
+    new ReviewsListingHosts(listings.listingQueries, accounts.organisationQueries),
+    // A host's rating answers 404 for an id no account has, which Accounts' read model says (ADR 61).
+    new ReviewsAccountExists(accounts.accountQueries),
+    clock,
+  );
+  // Support asks Booking whether a stay took place, who may read it and which side the caller is on, and Accounts who is an
+  // administrator, through ports it owns (ADR 74).
+  const support = supportWiring(
+    database,
+    new SupportBookingStays(
+      new BookingStayFacts(
+        new PostgresBookingQueries(database, clock),
+        new ListingsTerms(listings.listingQueries),
+        new BookingAccountsCollaborators(accounts.organisationQueries),
+        new PaymentsOfBookings(new PostgresPaymentQueries(database, clock, transferConfirmDays)),
+      ),
+    ),
+    new SupportAccountsAdministrators(accounts.accountQueries),
+    // A claim shows the refund its decision made, as Payments' read model says it (request 72, ADR 75).
+    new PaymentsClaimRefunds(new PostgresPaymentQueries(database, clock, transferConfirmDays)),
+    clock,
+  );
+  // Backoffice writes down every administrator decision another context announces, and an administrator reads them by subject (ADR 70).
+  // Its dashboard counts what waits in Booking, Payments, Moderation and Support, through ports it owns over their read models (ADR 97).
+  const backoffice = backofficeWiring(
+    database,
+    new BackofficeAccountsAdministrators(accounts.accountQueries),
+    new BackofficeBookingCounts(new PostgresBookingQueries(database, clock)),
+    new BackofficePaymentCounts(new PostgresPaymentQueries(database, clock, transferConfirmDays)),
+    new BackofficeReportCounts(new PostgresReportQueries(database)),
+    new BackofficeSupportCounts(new PostgresClaimQueries(database), new PostgresTicketQueries(database)),
+    clock,
+  );
+  // A conversation's notices are at most one per `messageNoticeWindowSeconds` (feature 55, ADR 57): a whole number of seconds, 1 or more.
+  if (!Number.isInteger(messageNoticeWindowSeconds) || messageNoticeWindowSeconds < 1) {
+    throw new Error('MESSAGE_NOTICE_WINDOW_SECONDS is a whole number of seconds, 1 or more');
+  }
+  // Notifications keeps the account's notice preferences always (request 75); without an outside notification service its notices
+  // are not wired: nothing is owed, stored or sent.
+  // Notifications asks each recipient's language (feature 86) over Accounts' read model: the notice keeps it, in the language it was owed in.
+  const notifications = notificationsWiring(
+    database,
+    new AccountsRecipientLanguages(accounts.accountQueries),
+    notifyUrl,
+    messageNoticeWindowSeconds,
+  );
 
+  const app = new FastifyApplication({
+    logger,
+    apiPrefix,
+    port,
+    webOrigins,
+    authenticate: accounts.authenticate,
+    unitOfWork: () => new PostgresUnitOfWork(database),
+  })
+    .setEventBus(tracker.eventBus)
+    .registerModule(tracker.module)
+    .registerModule(accounts.module)
+    .registerModule(listings.module)
+    .registerModule(booking)
+    .registerModule(payments.module)
+    .registerModule(pricing)
+    .registerModule(messaging)
+    .registerModule(moderation.module)
+    .registerModule(backoffice.module)
+    .registerModule(reviews)
+    .registerModule(support)
+    .registerModule(sustainability)
+    .registerModule(notifications.module)
+    .registerModule(regulations.module)
+    .registerRoutes('/operations', operationRoutes, { operationsModule: tracker.module })
+    .registerRoutes('/', accountRoutes, { accountsModule: accounts.module, tokens: accounts.tokens })
+    .registerRoutes('/', organisationRoutes, { accountsModule: accounts.module })
+    .registerRoutes('/', traderRoutes, { accountsModule: accounts.module })
+    .registerRoutes('/', listingRoutes, { listingsModule: listings.module })
+    .registerRoutes('/', favouriteRoutes, { listingsModule: listings.module })
+    .registerRoutes('/', pricingRoutes, { pricingModule: pricing })
+    .registerRoutes('/', ratesRoutes, { pricingModule: pricing })
+    .registerRoutes('/', conversationRoutes, { messagingModule: messaging })
+    .registerRoutes('/', reportRoutes, { moderationModule: moderation.module })
+    .registerRoutes('/', flagRoutes, { moderationModule: moderation.module })
+    .registerRoutes('/', auditRoutes, { backofficeModule: backoffice.module })
+    .registerRoutes('/', dashboardRoutes, { backofficeModule: backoffice.module })
+    .registerRoutes('/', regulationsRoutes, { regulationsModule: regulations.module })
+    .registerRoutes('/', feePassThroughRoutes, { regulationsModule: regulations.module })
+    .registerRoutes('/', reviewRoutes, { reviewsModule: reviews })
+    .registerRoutes('/', claimRoutes, { supportModule: support })
+    .registerRoutes('/', ticketRoutes, { supportModule: support })
+    .registerRoutes('/', donationRoutes, { sustainabilityModule: sustainability })
+    .registerRoutes('/', transparencyRoutes, { sustainabilityModule: sustainability })
+    .registerRoutes('/', noticePreferenceRoutes, { notificationsModule: notifications.module })
+    .registerRoutes('/', searchRoutes, { bookingModule: booking })
+    .registerRoutes('/', calendarRoutes, { bookingModule: booking })
+    .registerRoutes('/', calendarLinkRoutes, { bookingModule: booking })
+    .registerRoutes('/', importedCalendarsRoutes, { bookingModule: booking })
+    .registerRoutes('/', calendarConflictsRoutes, { bookingModule: booking })
+    .registerRoutes('/', quoteRoutes, { bookingModule: booking })
+    .registerRoutes('/', holdRoutes, { bookingModule: booking })
+    .registerRoutes('/', bookingRoutes, { bookingModule: booking })
+    .registerRoutes('/', hostRoutes, { bookingModule: booking })
+    .registerRoutes('/', payoutRoutes, { paymentsModule: payments.module })
+    .registerRoutes('/', payoutPauseRoutes, { paymentsModule: payments.module })
+    .registerRoutes('/', receiptRoutes, { paymentsModule: payments.module })
+    .registerRoutes('/', statementRoutes, { paymentsModule: payments.module })
+    .registerRoutes('/', earningsRoutes, { paymentsModule: payments.module })
+    .registerRoutes('/', touristTaxRoutes, { paymentsModule: payments.module })
+    .registerRoutes('/', bankDetailsRoutes, { paymentsModule: payments.module })
+    .registerRoutes('/', paymentRoutes, { paymentsModule: payments.module })
+    .registerRoutes('/', reconciliationRoutes, { paymentsModule: payments.module })
+    .registerRoutes('/', paymentCostsRoutes, { paymentsModule: payments.module })
+    .registerRoutes('/', hostsReportRoutes, { paymentsModule: payments.module })
+    .registerRoutes('/', webhookRoutes, { webhookSignatures: payments.webhookSignatures });
+
+  if (!Number.isInteger(jobsIntervalSeconds) || jobsIntervalSeconds < 1) {
+    throw new Error('JOBS_INTERVAL_SECONDS is a whole number of seconds, 1 or more');
+  }
+  // The jobs send their commands on a timer, as nobody, every `jobsIntervalSeconds`: the requests whose time has passed expire, the
+  // bookings not paid by their deadline lapse, the refunds owed are asked of the provider again, and the payouts owed to hosts are asked
+  // of the provider (ADR 37), and the outside calendars the listings follow are fetched (feature 96). The Tracker records each run
+  // like any operation. The timer does not keep the process alive, and it is stopped before the file is closed (ADR 34).
+  // Each command gets a context of its own: a context runs one transaction at a time, and the commands run concurrently.
+  const jobs = setInterval(() => {
+    for (const command of [
+      ExpireBookingRequestsCommandEvent.set({}),
+      LapseUnpaidBookingsCommandEvent.set({}),
+      RequestOwedRefundsCommandEvent.set({}),
+      RequestOwedPayoutsCommandEvent.set({}),
+      SyncOutsideCalendarsCommandEvent.set({}),
+    ]) {
+      app.getEventBus().publish(command, app.executionContext('jobs'));
+    }
+  }, jobsIntervalSeconds * 1000);
+  jobs.unref();
+  app.fastify.addHook('onClose', async () => clearInterval(jobs));
+
+  // The scheduled sender offers the owed notices to the outside service, one round per tick. A round that is still
+  // running is not doubled: a notice is offered again only after its attempt has ended (docs/adr/0012-a-booking-owes-its-host-one-notice-sent-until-accepted.md).
+  const { reactions, delivery } = notifications;
+  if (reactions && delivery) {
+    app.registerModule(reactions);
+    let delivering = false;
+    const deliver = setInterval(() => {
+      if (delivering) return;
+      delivering = true;
+      delivery
+        .deliverOwed(app.executionContext('notices'))
+        .catch(error => logger.error('Notices could not be delivered', error))
+        .finally(() => {
+          delivering = false;
+        });
+    }, NOTICE_DELIVERY_MS);
+    deliver.unref();
+    app.fastify.addHook('onClose', async () => clearInterval(deliver));
+  }
+
+  // The file is closed when the server stops, so that a new application can open it again.
+  app.fastify.addHook('onClose', async () => database.close());
+
+  // The tables of every context are made before anything reads or writes them, once, under the database's lock (ADR 44).
+  await database.migrate();
   await app.startModules();
-  // What a previous run made durable and did not publish goes out now (ADR 24): nothing, with
-  // an in-memory outbox, and the line is where a store's outbox would be relayed. The context is
-  // one a request would get, with a unit of work of its own, so that each reaction it delivers
-  // runs in a transaction of its own and publishes through the outbox, as after a request.
-  relayOutbox(InMemoryOutbox.shared, app.getEventBus(), app.executionContext('startup'));
+  // What a previous run made durable and did not publish goes out now (ADR 24): the entries the
+  // database holds as pending. The context is one a request would get, with a unit of work of its
+  // own, so that each reaction it delivers runs in a transaction of its own.
+  await relayOutbox(new PostgresOutbox(database), app.getEventBus(), app.executionContext('startup'));
   return app;
 }

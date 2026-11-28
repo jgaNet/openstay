@@ -1,0 +1,135 @@
+import { QueryHandler, ExecutionContext } from '@Architecture/Application';
+import { IResult, Result } from '@Architecture/Domain';
+import { Clock, dayOf } from '@SharedKernel/Application/Clock';
+import { CurrencyCode } from '@SharedKernel/Domain/Money';
+
+import { IListingCalendars } from '@Contexts/Booking/Application/Ports/IListingCalendars';
+import { IExchangeRates } from '@Contexts/Booking/Application/Ports/IExchangeRates';
+import { IListingRatings, ListingRatingView } from '@Contexts/Booking/Application/Ports/IListingRatings';
+import { ISuspendedHosts } from '@Contexts/Booking/Application/Ports/ISuspendedHosts';
+import { IListingTerms, ListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import { Search, SearchSort, Stay } from '@Contexts/Booking/Domain/Search/Search';
+import { staysOnArrivalDays } from '@Contexts/Booking/Domain/Quote/ArrivalDays';
+import { stayWithinWindow } from '@Contexts/Booking/Domain/Quote/BookingWindow';
+import { nightOf } from '@Contexts/Booking/Domain/Night';
+import {
+  displayCurrency,
+  IndicativeNightlyPrice,
+  indicativeOf,
+} from '@Contexts/Booking/Domain/Indicative/IndicativePrice';
+
+/** What a traveller gave: the raw values of the search, validated by Search. */
+export type SearchListingsQuery = {
+  city?: unknown;
+  south?: unknown;
+  west?: unknown;
+  north?: unknown;
+  east?: unknown;
+  checkIn?: unknown;
+  checkOut?: unknown;
+  guests?: unknown;
+  maxPrice?: unknown;
+  currency?: unknown;
+  /** The currency the nightly prices are also shown in, indicatively (feature 88); none shows no indicative price. */
+  display?: unknown;
+  amenities?: unknown;
+  pets?: unknown;
+  sort?: unknown;
+  /** The reader's `Accept-Language` header, or none: each listing's title and description are in the language it matches best (ADR 85). */
+  acceptLanguage?: string | null;
+};
+
+/**
+ * A listing a search finds: what the listing is, and its rating as of the day of the search, `null` with no published review (ADR 61). When
+ * the search asks for a `display` currency other than the listing's, it carries the nightly price shown in it, indicatively (feature 88).
+ */
+export type SearchedListing = ListingTerms & { rating: ListingRatingView | null; indicative?: IndicativeNightlyPrice };
+
+/** What a search answers: the listings it finds, in the order asked, and that order, which the answer states (ADR 64). */
+export interface SearchAnswer {
+  listings: SearchedListing[];
+  order: SearchSort;
+}
+
+/**
+ * The published listings of a place (a city, an area of the map, or both) that take the guests, pass the filters, take a stay of this many nights, and can
+ * give every night of the stay, in the order the port states, or by rating when the search asks for it (ADR 64). A search that makes no
+ * sense is a refusal. Each listing it finds carries its rating, which Reviews states (ADR 61); sorting changes only the order.
+ */
+export class SearchListingsQueryHandler extends QueryHandler<
+  IListingTerms,
+  SearchListingsQuery,
+  IResult<SearchAnswer>
+> {
+  constructor(
+    listings: IListingTerms,
+    private readonly calendars: IListingCalendars,
+    private readonly ratings: IListingRatings,
+    private readonly clock: Clock,
+    private readonly suspended: ISuspendedHosts,
+    private readonly exchangeRates: IExchangeRates,
+  ) {
+    super(listings);
+  }
+
+  async execute(query: SearchListingsQuery, _: ExecutionContext): Promise<IResult<SearchAnswer>> {
+    const search = Search.create(query);
+    if (search.isFailure()) return Result.fail(search.error);
+    const display = displayCurrency(query.display);
+    if (display.isFailure()) return Result.fail(display.error);
+
+    const { city, area, guests, stay, filters, sort } = search.data.value;
+    const found = await this.queries.findPublished({ city, area }, guests, filters, query.acceptLanguage ?? null);
+    // A suspended host's listings are left out of the search, whatever the place (request 66).
+    const suspended = await this.suspended.suspendedAmong(found.map(listing => listing.hostId));
+    const visible = found.filter(listing => !suspended.has(listing.hostId));
+    const at = this.clock();
+    const listings = stay ? await this.freeForStay(visible, stay, at) : visible;
+
+    const ratings = await this.ratings.findRatings(
+      listings.map(listing => listing.id),
+      dayOf(at),
+    );
+    const rates = display.data === null ? {} : await this.exchangeRates.rates();
+    const rated = listings.map(listing => {
+      const indicative = indicativeOf(listing.nightlyPrice, listing.currency, display.data, rates);
+      return {
+        ...listing,
+        rating: ratings.get(listing.id) ?? null,
+        ...(indicative
+          ? {
+              indicative: {
+                currency: display.data as CurrencyCode,
+                nightlyPrice: indicative.amount,
+                rate: indicative.rate,
+              },
+            }
+          : {}),
+      };
+    });
+    return Result.ok({ listings: sort === 'rating' ? byRating(rated) : rated, order: sort });
+  }
+
+  /** The listings of the search that can give every night of the stay, in the order they came. */
+  private async freeForStay(listings: ListingTerms[], stay: Stay, at: Date): Promise<ListingTerms[]> {
+    const free: ListingTerms[] = [];
+    for (const listing of listings) {
+      if (stay.nights < listing.minNights || stay.nights > listing.maxNights) continue;
+      if (stayWithinWindow(listing.bookingWindow, nightOf(stay.checkIn), at).isFailure()) continue;
+      if (staysOnArrivalDays(listing.arrivalDays, nightOf(stay.checkIn), nightOf(stay.checkOut)).isFailure()) continue;
+      if (await this.calendars.canGiveEveryNight(listing.id, stay, at)) free.push(listing);
+    }
+    return free;
+  }
+}
+
+/**
+ * The highest rating first, by `overall`, and the unrated last. Listings with the same overall, and the unrated among themselves,
+ * keep the order they came in, as the sort is stable: the order a search gives without `sort` (ADR 64).
+ */
+function byRating(listings: SearchedListing[]): SearchedListing[] {
+  return [...listings].sort((a, b) => {
+    if (a.rating === null || b.rating === null) return a.rating === null ? (b.rating === null ? 0 : 1) : -1;
+    return b.rating.overall - a.rating.overall;
+  });
+}

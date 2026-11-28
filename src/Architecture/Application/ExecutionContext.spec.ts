@@ -5,9 +5,17 @@ import { EventBus } from '@Architecture/Application/EventBus';
 import { ExecutionContext, UnitOfWork } from '@Architecture/Application/ExecutionContext';
 import { InMemoryOutbox } from '@Architecture/Infrastructure/Outbox/InMemoryOutbox';
 
-const eventBus = { connect: jest.fn(), publish: jest.fn(), subscribe: jest.fn() } as EventBus;
+const eventBus = {
+  connect: jest.fn(),
+  publish: jest.fn(() => ({ settled: Promise.resolve() })),
+  subscribe: jest.fn(),
+} as unknown as EventBus;
 
 class FakeUnitOfWork implements UnitOfWork {
+  async receive(): Promise<boolean> {
+    return true;
+  }
+
   active = false;
   log: string[] = [];
   outbox = new InMemoryOutbox();
@@ -57,21 +65,21 @@ describe('ExecutionContext.afterCommit', () => {
     const context = contextWith(unitOfWork);
     jest.mocked(eventBus.publish).mockImplementation(() => {
       unitOfWork.log.push('publish');
-      return undefined as never;
+      return { settled: Promise.resolve() } as never;
     });
 
     await context.withTransaction(async () => {
       context.afterCommit(() => unitOfWork.log.push('callback'));
-      context.beforeCommit(() => {
+      context.beforeCommit(async () => {
         unitOfWork.log.push('before commit');
-        unitOfWork.outbox.append([new (class extends Event<string> {})({ payload: 'fact', name: 'Fact' })]);
+        await unitOfWork.outbox.append([new (class extends Event<string> {})({ payload: 'fact', name: 'Fact' })]);
       });
       unitOfWork.log.push('work');
       return Result.ok();
     });
 
     expect(unitOfWork.log).toEqual(['begin', 'work', 'before commit', 'commit', 'publish', 'callback']);
-    expect(unitOfWork.outbox.pending()).toEqual([]);
+    expect(await unitOfWork.outbox.pending()).toEqual([]);
   });
 
   it('drops the beforeCommit step, with the callback, when the transaction fails', async () => {
@@ -79,7 +87,9 @@ describe('ExecutionContext.afterCommit', () => {
     const context = contextWith(unitOfWork);
 
     await context.withTransaction(async () => {
-      context.beforeCommit(() => unitOfWork.log.push('before commit'));
+      context.beforeCommit(() => {
+        unitOfWork.log.push('before commit');
+      });
       return Result.fail(new UnknownException('nope'));
     });
 
@@ -123,7 +133,9 @@ describe('ExecutionContext.afterCommit', () => {
 
     await expect(
       context.withTransaction(async () => {
-        context.beforeCommit(() => unitOfWork.log.push('stale step'));
+        context.beforeCommit(() => {
+          unitOfWork.log.push('stale step');
+        });
         context.afterCommit(() => unitOfWork.log.push('stale callback'));
         return Result.fail(new Error('refused'));
       }),
@@ -170,7 +182,7 @@ describe('ExecutionContext.afterCommit', () => {
     expect(unitOfWork.log).toEqual(['begin', 'outer work', 'commit', 'inner callback']);
   });
 
-  it('runs the callback immediately outside of a transaction', () => {
+  it('runs the callback immediately outside of a transaction', async () => {
     const context = contextWith();
     const callback = jest.fn();
 

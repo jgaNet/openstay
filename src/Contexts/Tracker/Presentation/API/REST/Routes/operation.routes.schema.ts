@@ -9,10 +9,7 @@ const OperationRecordSchema = {
     traceId: { type: 'string', format: 'uuid' },
     subjectId: { type: 'string' },
     result: { description: 'What the handler returned, on success' },
-    error: {
-      type: 'object',
-      properties: { type: { type: 'string' }, message: { type: 'string' } },
-    },
+    error: { type: 'string', description: 'The name of the rule that refused the operation' },
     createdAt: { type: 'string', format: 'date-time' },
     finishedAt: { type: 'string', format: 'date-time' },
   },
@@ -26,12 +23,14 @@ const RefusedSchema = {
 export const GetOperationsResSchema = {
   200: { description: 'Success', type: 'array', items: OperationRecordSchema },
   400: RefusedSchema,
+  401: RefusedSchema,
   403: RefusedSchema,
 } as const;
 
 export const GetOperationResSchema = {
   200: { description: 'Success', ...OperationRecordSchema },
   400: RefusedSchema,
+  401: RefusedSchema,
   403: RefusedSchema,
   404: RefusedSchema,
 } as const;

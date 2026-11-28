@@ -1,0 +1,205 @@
+import { Id } from '@Architecture/Domain';
+
+import { Quote, QuotedListing } from '@Contexts/Booking/Domain/Quote/Quote';
+import { QuoteStay } from '@Contexts/Booking/Domain/Quote/QuoteStay';
+
+import { Booking, BookedListing } from './Booking';
+import { BookingIsPaid, BookingLapseHeld, BookingNotLapsable, PaymentNotOverdue } from './BookingExceptions';
+
+const quotedAt = new Date('2027-03-01T10:00:00Z');
+const traveller = new Id('traveller-1');
+const host = new Id('host-1');
+const listing: QuotedListing = {
+  id: 'listing-1',
+  hostId: 'host-1',
+  city: 'Lisbon',
+  status: 'published',
+  capacity: 2,
+  nightlyPrice: 10000,
+  cleaningFee: 2000,
+  cancellationPolicy: 'flexible',
+  minNights: 1,
+  maxNights: 30,
+  touristTax: 500,
+  houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
+  bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
+  arrivalDays: {
+    checkInDays: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'],
+    checkOutDays: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'],
+  },
+};
+const instant: BookedListing = { ...listing, bookingMode: 'instant' };
+const onRequest: BookedListing = { ...listing, bookingMode: 'request' };
+const quote = (): Quote =>
+  Quote.create({
+    listing,
+    traveller,
+    stay: QuoteStay.create({ checkIn: '2027-03-02', checkOut: '2027-03-05', guests: 2 }).data as QuoteStay,
+    nightsFree: true,
+    prices: [{ label: 'Nights', for: 'host', amount: 30000 }],
+    nightlyPrices: [{ date: '2027-03-10', price: 30000 }],
+    ttlSeconds: 1800,
+    at: quotedAt,
+  }).data as Quote;
+
+const DAY = 86400;
+const PAY = 3600;
+const at = new Date('2027-03-01T10:10:00Z');
+/** The moment the payment of a booking confirmed at `at` is due by. */
+const due = new Date(at.getTime() + PAY * 1000);
+const later = new Date(due.getTime() + 1000);
+
+const confirmed = (): Booking =>
+  Booking.book({
+    quote: quote(),
+    listing: instant,
+    traveller,
+    at,
+    requestTtlSeconds: DAY,
+    paymentTtlSeconds: PAY,
+  }).data as Booking;
+
+describe('A booking owes its payment by a deadline, and lapses past it (ADR 34)', () => {
+  it('owes its payment by the payment time after its confirmation, and a request has no deadline until accepted', () => {
+    expect(confirmed().dueBy).toEqual(due);
+
+    const requested = Booking.book({
+      quote: quote(),
+      listing: onRequest,
+      traveller,
+      at,
+      requestTtlSeconds: DAY,
+      paymentTtlSeconds: PAY,
+    }).data as Booking;
+    expect(requested.dueBy).toBeNull();
+
+    const acceptedAt = new Date(at.getTime() + 1000);
+    expect(requested.accept({ id: host, managesOrganisation: false }, acceptedAt, PAY).isSuccess()).toBe(true);
+    expect(requested.dueBy).toEqual(new Date(acceptedAt.getTime() + PAY * 1000));
+  });
+
+  it('lapses past its deadline with nobody acting, records it, and dates the step at the deadline', () => {
+    const booking = confirmed();
+
+    expect(booking.lapse(later).isSuccess()).toBe(true);
+    expect(booking.toSnapshot().status).toBe('lapsed');
+    expect(booking.changes().at(-1)).toEqual({ status: 'lapsed', by: null, at: due.toISOString() });
+    expect(booking.pullDomainEvents().map(event => event.constructor.name)).toEqual([
+      'BookingConfirmedEvent',
+      'BookingLapsedEvent',
+    ]);
+  });
+
+  it('does not lapse again once lapsed', () => {
+    const booking = confirmed();
+    booking.lapse(later);
+
+    expect(booking.lapse(later).error).toBeInstanceOf(BookingNotLapsable);
+  });
+
+  it('does not lapse before its deadline', () => {
+    const booking = confirmed();
+
+    expect(booking.lapse(new Date(due.getTime() - 1)).error).toBeInstanceOf(PaymentNotOverdue);
+    expect(booking.toSnapshot().status).toBe('confirmed');
+  });
+
+  it('does not lapse once it is paid, and its payment time is not the one that lapses it', () => {
+    const booking = confirmed();
+    booking.markPaid(new Date(at.getTime() + 1000));
+
+    expect(booking.lapse(later).error).toBeInstanceOf(BookingIsPaid);
+    expect(booking.toSnapshot().status).toBe('confirmed');
+  });
+
+  it('is no longer cancelled, changed or paid once lapsed, and a waiting request does not lapse', () => {
+    const booking = confirmed();
+    booking.lapse(later);
+
+    expect(booking.cancel({ id: traveller, managesOrganisation: false }, later).isFailure()).toBe(true);
+    expect(booking.checkChangeBy(traveller).isFailure()).toBe(true);
+
+    const request = Booking.book({
+      quote: quote(),
+      listing: onRequest,
+      traveller,
+      at,
+      requestTtlSeconds: DAY,
+      paymentTtlSeconds: PAY,
+    }).data as Booking;
+    expect(request.lapse(later).error).toBeInstanceOf(BookingNotLapsable);
+  });
+
+  it('keeps its deadline through the snapshot', () => {
+    const booking = confirmed();
+    const restored = Booking.fromSnapshot(booking.toSnapshot());
+
+    expect(restored.dueBy).toEqual(due);
+    expect(restored.toSnapshot().dueBy).toBe(due.toISOString());
+  });
+});
+
+describe('A proof of transfer holds the lapse while the host side checks it (feature 73)', () => {
+  const sent = new Date(at.getTime() + 60_000);
+
+  it('does not lapse past its deadline while a proof holds it, and keeps its deadline', () => {
+    const booking = confirmed();
+    booking.pullDomainEvents();
+
+    booking.holdLapse('proof-1', sent);
+    expect(booking.lapseHeld).toBe(true);
+    expect(booking.dueBy).toEqual(due);
+    expect(booking.pullDomainEvents().map(event => event.constructor.name)).toEqual(['BookingLapseHeldEvent']);
+
+    const lapsed = booking.lapse(later);
+    expect(lapsed.isFailure()).toBe(true);
+    expect(lapsed.error).toBeInstanceOf(BookingLapseHeld);
+    expect(booking.toSnapshot().status).toBe('confirmed');
+  });
+
+  it('hears the same proof twice as nothing new', () => {
+    const booking = confirmed();
+    booking.holdLapse('proof-1', sent);
+    booking.pullDomainEvents();
+
+    booking.holdLapse('proof-1', sent);
+    expect(booking.pullDomainEvents()).toEqual([]);
+  });
+
+  it('lapses again under its original deadline once the proof is contested', () => {
+    const booking = confirmed();
+    booking.holdLapse('proof-1', sent);
+    booking.pullDomainEvents();
+
+    booking.resumeLapse('proof-1', later);
+    expect(booking.lapseHeld).toBe(false);
+    expect(booking.pullDomainEvents().map(event => event.constructor.name)).toEqual(['BookingLapseResumedEvent']);
+    booking.resumeLapse('proof-1', later);
+    expect(booking.pullDomainEvents()).toEqual([]);
+
+    expect(booking.lapse(later).isSuccess()).toBe(true);
+    expect(booking.changes().at(-1)).toEqual({ status: 'lapsed', by: null, at: due.toISOString() });
+  });
+
+  it('holds nothing for a booking already paid or no longer confirmed', () => {
+    const paid = confirmed();
+    paid.markPaid(sent);
+    paid.pullDomainEvents();
+    paid.holdLapse('proof-1', sent);
+    expect(paid.lapseHeld).toBe(false);
+    expect(paid.pullDomainEvents()).toEqual([]);
+
+    const lapsed = confirmed();
+    lapsed.lapse(later);
+    lapsed.holdLapse('proof-1', later);
+    expect(lapsed.lapseHeld).toBe(false);
+  });
+
+  it('keeps the hold through the snapshot', () => {
+    const booking = confirmed();
+    booking.holdLapse('proof-1', sent);
+    const read = Booking.fromSnapshot(booking.toSnapshot());
+    expect(read.lapseHeld).toBe(true);
+    expect(read.toSnapshot().lapseHeldBy).toBe('proof-1');
+  });
+});

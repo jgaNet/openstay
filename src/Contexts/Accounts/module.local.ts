@@ -1,7 +1,210 @@
+import { randomBytes } from 'node:crypto';
+
 import { Module } from '@Architecture/Application';
+import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
+
+import { SignUpCommandEvent } from '@Contexts/Accounts/Application/Commands/SignUp/SignUpCommandEvent';
+import { SignUpCommandHandler } from '@Contexts/Accounts/Application/Commands/SignUp/SignUpCommandHandler';
+import { CreateOrganisationCommandEvent } from '@Contexts/Accounts/Application/Commands/CreateOrganisation/CreateOrganisationCommandEvent';
+import { CreateOrganisationCommandHandler } from '@Contexts/Accounts/Application/Commands/CreateOrganisation/CreateOrganisationCommandHandler';
+import { AddMemberCommandEvent } from '@Contexts/Accounts/Application/Commands/AddMember/AddMemberCommandEvent';
+import { AddMemberCommandHandler } from '@Contexts/Accounts/Application/Commands/AddMember/AddMemberCommandHandler';
+import { RemoveMemberCommandEvent } from '@Contexts/Accounts/Application/Commands/RemoveMember/RemoveMemberCommandEvent';
+import { RemoveMemberCommandHandler } from '@Contexts/Accounts/Application/Commands/RemoveMember/RemoveMemberCommandHandler';
+import { GetMyAccountQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyAccount/GetMyAccountQueryHandler';
+import { GetOrganisationQueryHandler } from '@Contexts/Accounts/Application/Queries/GetOrganisation/GetOrganisationQueryHandler';
+import { GetMyOrganisationsQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyOrganisations/GetMyOrganisationsQueryHandler';
+import { SignInCommandEvent } from '@Contexts/Accounts/Application/Commands/SignIn/SignInCommandEvent';
+import { SignInCommandHandler } from '@Contexts/Accounts/Application/Commands/SignIn/SignInCommandHandler';
+import { StartTwoFactorCommandEvent } from '@Contexts/Accounts/Application/Commands/StartTwoFactor/StartTwoFactorCommandEvent';
+import { StartTwoFactorCommandHandler } from '@Contexts/Accounts/Application/Commands/StartTwoFactor/StartTwoFactorCommandHandler';
+import { ConfirmTwoFactorCommandEvent } from '@Contexts/Accounts/Application/Commands/ConfirmTwoFactor/ConfirmTwoFactorCommandEvent';
+import { ConfirmTwoFactorCommandHandler } from '@Contexts/Accounts/Application/Commands/ConfirmTwoFactor/ConfirmTwoFactorCommandHandler';
+import { DisableTwoFactorCommandEvent } from '@Contexts/Accounts/Application/Commands/DisableTwoFactor/DisableTwoFactorCommandEvent';
+import { DisableTwoFactorCommandHandler } from '@Contexts/Accounts/Application/Commands/DisableTwoFactor/DisableTwoFactorCommandHandler';
+import { ITwoFactorCodes } from '@Contexts/Accounts/Application/Ports/ITwoFactorCodes';
+import { ITwoFactorSecrets } from '@Contexts/Accounts/Application/Ports/ITwoFactorSecrets';
+import { RandomTwoFactorSecrets } from '@Contexts/Accounts/Infrastructure/RandomTwoFactorSecrets';
+import { Rfc6238TwoFactorCodes } from '@Contexts/Accounts/Infrastructure/Rfc6238TwoFactorCodes';
+import { IOrganisationListings } from '@Contexts/Accounts/Application/Ports/IOrganisationListings';
+import { ExportMyDataQueryHandler } from '@Contexts/Accounts/Application/Queries/ExportMyData/ExportMyDataQueryHandler';
+import { ITravellerBookings } from '@Contexts/Accounts/Application/Ports/ITravellerBookings';
+import { ITravellerFavourites } from '@Contexts/Accounts/Application/Ports/ITravellerFavourites';
+import { ITravellerReceipts } from '@Contexts/Accounts/Application/Ports/ITravellerReceipts';
+import { IStaysToCome } from '@Contexts/Accounts/Application/Ports/IStaysToCome';
+import { CloseAccountCommandEvent } from '@Contexts/Accounts/Application/Commands/CloseAccount/CloseAccountCommandEvent';
+import { CloseAccountCommandHandler } from '@Contexts/Accounts/Application/Commands/CloseAccount/CloseAccountCommandHandler';
+import { AccountClosedHandler } from '@Contexts/Accounts/Application/Events/AccountClosedHandler';
+import { AccountClosedEvent } from '@Contexts/Accounts/Domain/Account/AccountClosed';
+import { SuspendAccountCommandEvent } from '@Contexts/Accounts/Application/Commands/SuspendAccount/SuspendAccountCommandEvent';
+import { SuspendAccountCommandHandler } from '@Contexts/Accounts/Application/Commands/SuspendAccount/SuspendAccountCommandHandler';
+import { ReinstateAccountCommandEvent } from '@Contexts/Accounts/Application/Commands/ReinstateAccount/ReinstateAccountCommandEvent';
+import { ReinstateAccountCommandHandler } from '@Contexts/Accounts/Application/Commands/ReinstateAccount/ReinstateAccountCommandHandler';
+import { GetAccountQueryHandler } from '@Contexts/Accounts/Application/Queries/GetAccount/GetAccountQueryHandler';
+import { AccountSuspendedHandler } from '@Contexts/Accounts/Application/Events/AccountSuspendedHandler';
+import { AccountReinstatedHandler } from '@Contexts/Accounts/Application/Events/AccountReinstatedHandler';
+import { AccountSuspensionDecidedHandler } from '@Contexts/Accounts/Application/Events/AccountSuspensionDecidedHandler';
+import { AccountReinstatementDecidedHandler } from '@Contexts/Accounts/Application/Events/AccountReinstatementDecidedHandler';
+import { AccountSuspendedEvent, AccountReinstatedEvent } from '@Contexts/Accounts/Domain/Account/AccountSuspension';
+import { PostgresAccountQueries } from '@Contexts/Accounts/Infrastructure/PostgresAccountQueries';
+import { PostgresAccounts } from '@Contexts/Accounts/Infrastructure/PostgresAccounts';
+import { PostgresOrganisationQueries } from '@Contexts/Accounts/Infrastructure/PostgresOrganisationQueries';
+import { PostgresOrganisations } from '@Contexts/Accounts/Infrastructure/PostgresOrganisations';
+import { ScryptPasswordHasher } from '@Contexts/Accounts/Infrastructure/ScryptPasswordHasher';
+import { HmacTokens } from '@Contexts/Accounts/Infrastructure/HmacTokens';
+import { bearerAuthenticator } from '@Contexts/Accounts/Presentation/API/REST/authenticate';
+import { Administrators } from '@Contexts/Accounts/Domain/Account/Administrators';
+import { Clock } from '@SharedKernel/Application/Clock';
+import { RequestEmailVerificationCommandEvent } from '@Contexts/Accounts/Application/Commands/RequestEmailVerification/RequestEmailVerificationCommandEvent';
+import { RequestEmailVerificationCommandHandler } from '@Contexts/Accounts/Application/Commands/RequestEmailVerification/RequestEmailVerificationCommandHandler';
+import { VerifyEmailCommandEvent } from '@Contexts/Accounts/Application/Commands/VerifyEmail/VerifyEmailCommandEvent';
+import { VerifyEmailCommandHandler } from '@Contexts/Accounts/Application/Commands/VerifyEmail/VerifyEmailCommandHandler';
+import { ChangeEmailCommandEvent } from '@Contexts/Accounts/Application/Commands/ChangeEmail/ChangeEmailCommandEvent';
+import { ChangeEmailCommandHandler } from '@Contexts/Accounts/Application/Commands/ChangeEmail/ChangeEmailCommandHandler';
+import { SetLanguageCommandEvent } from '@Contexts/Accounts/Application/Commands/SetLanguage/SetLanguageCommandEvent';
+import { SetLanguageCommandHandler } from '@Contexts/Accounts/Application/Commands/SetLanguage/SetLanguageCommandHandler';
+import { EmailVerificationRequestedHandler } from '@Contexts/Accounts/Application/Events/EmailVerificationRequestedHandler';
+import { EmailVerificationRequestedEvent } from '@Contexts/Accounts/Domain/Account/EmailVerification';
+import { IEmailVerificationCodes } from '@Contexts/Accounts/Application/Ports/IEmailVerificationCodes';
+import { DeclareTraderInformationCommandEvent } from '@Contexts/Accounts/Application/Commands/DeclareTraderInformation/DeclareTraderInformationCommandEvent';
+import { DeclareTraderInformationCommandHandler } from '@Contexts/Accounts/Application/Commands/DeclareTraderInformation/DeclareTraderInformationCommandHandler';
+import { ClearTraderInformationCommandEvent } from '@Contexts/Accounts/Application/Commands/ClearTraderInformation/ClearTraderInformationCommandEvent';
+import { ClearTraderInformationCommandHandler } from '@Contexts/Accounts/Application/Commands/ClearTraderInformation/ClearTraderInformationCommandHandler';
+import { GetTraderInformationQueryHandler } from '@Contexts/Accounts/Application/Queries/GetTraderInformation/GetTraderInformationQueryHandler';
+import { PublishTermsCommandEvent } from '@Contexts/Accounts/Application/Commands/PublishTerms/PublishTermsCommandEvent';
+import { PublishTermsCommandHandler } from '@Contexts/Accounts/Application/Commands/PublishTerms/PublishTermsCommandHandler';
+import { AcceptTermsCommandEvent } from '@Contexts/Accounts/Application/Commands/AcceptTerms/AcceptTermsCommandEvent';
+import { AcceptTermsCommandHandler } from '@Contexts/Accounts/Application/Commands/AcceptTerms/AcceptTermsCommandHandler';
+import { TermsPublishedHandler } from '@Contexts/Accounts/Application/Events/TermsPublishedHandler';
+import { TermsPublishedEvent } from '@Contexts/Accounts/Domain/Terms/TermsVersion';
+import { GetCurrentTermsQueryHandler } from '@Contexts/Accounts/Application/Queries/GetCurrentTerms/GetCurrentTermsQueryHandler';
+import { GetTermsQueryHandler } from '@Contexts/Accounts/Application/Queries/GetTerms/GetTermsQueryHandler';
+import { PostgresTerms, PostgresTermsQueries } from '@Contexts/Accounts/Infrastructure/PostgresTerms';
 
 /**
- * The Accounts context, declared by the strategic session before the first feature (conventions/domain.yaml).
- * It has no command, query or reaction yet: the features that need it bring them.
+ * The Accounts context, wired to the database the application keeps its state in. The signing key
+ * is made on the first start and kept there, so the tokens issued before a restart still hold.
+ * `authenticate` is what the transport calls to say who is signed in. `organisationListings` answers which
+ * listings an organisation holds: the composition root gives the adapter over Listings' read model (ADR 26).
+ * `travellerBookings`, `travellerFavourites` and `travellerReceipts` answer what Booking, Listings and Payments hold about a traveller, for
+ * their export (ADR 51). `administratorEmails` is ADMIN_EMAILS, the comma-separated emails of the administrators; Accounts decides who they are (ADR 41).
+ * `clock` is what time it is, and `emailCodeTtlSeconds` how long a code to verify an email stays valid (EMAIL_CODE_TTL_SECONDS, 900 when not
+ * set): a code is kept until then, and is refused after it (request 76). `emailCodes` proposes the codes, six digits from the randomness
+ * the composition root gives; a test gives one that proposes a known code.
+ * `machineClock` is the machine's own time, which the two-factor codes follow and OpenStay's clock does not (request 77, ADR 79).
+ * `twoFactorSecrets` proposes the secrets and recovery codes, and `twoFactorCodes` the codes of a step; both are the real ones unless
+ * a test gives its own (ADR 79).
  */
-export const localAccountsModule = new Module({ name: 'Accounts' });
+export function accountsWiring(
+  database: PostgresDatabase,
+  organisationListings: IOrganisationListings,
+  travellerBookings: ITravellerBookings,
+  travellerFavourites: ITravellerFavourites,
+  travellerReceipts: ITravellerReceipts,
+  staysToCome: IStaysToCome,
+  administratorEmails: string,
+  clock: Clock,
+  emailCodeTtlSeconds: number,
+  emailCodes: IEmailVerificationCodes,
+  machineClock: () => Date,
+  twoFactorSecrets: ITwoFactorSecrets = new RandomTwoFactorSecrets(),
+  twoFactorCodes: ITwoFactorCodes = new Rfc6238TwoFactorCodes(),
+) {
+  const accounts = new PostgresAccounts(database);
+  const accountQueries = new PostgresAccountQueries(database, new Administrators(administratorEmails));
+  const organisations = new PostgresOrganisations(database);
+  const organisationQueries = new PostgresOrganisationQueries(database);
+  const hasher = new ScryptPasswordHasher();
+  const terms = new PostgresTerms(database);
+  const termsQueries = new PostgresTermsQueries(database);
+  const tokens = new HmacTokens(() => database.setting('accounts.token-key', () => randomBytes(32).toString('hex')));
+
+  const module = new Module({
+    name: 'Accounts',
+    commands: [
+      { event: SignUpCommandEvent, handlers: [new SignUpCommandHandler(accounts, hasher)] },
+      {
+        event: SignInCommandEvent,
+        handlers: [new SignInCommandHandler(accounts, hasher, twoFactorCodes, clock, machineClock)],
+      },
+      {
+        event: StartTwoFactorCommandEvent,
+        handlers: [new StartTwoFactorCommandHandler(accounts, twoFactorSecrets, clock)],
+      },
+      {
+        event: ConfirmTwoFactorCommandEvent,
+        handlers: [new ConfirmTwoFactorCommandHandler(accounts, twoFactorCodes, twoFactorSecrets, clock, machineClock)],
+      },
+      {
+        event: DisableTwoFactorCommandEvent,
+        handlers: [new DisableTwoFactorCommandHandler(accounts, twoFactorCodes, clock, machineClock)],
+      },
+      {
+        event: CreateOrganisationCommandEvent,
+        handlers: [new CreateOrganisationCommandHandler(organisations, accountQueries)],
+      },
+      { event: AddMemberCommandEvent, handlers: [new AddMemberCommandHandler(organisations, accountQueries)] },
+      { event: RemoveMemberCommandEvent, handlers: [new RemoveMemberCommandHandler(organisations)] },
+      {
+        event: CloseAccountCommandEvent,
+        handlers: [new CloseAccountCommandHandler(accounts, staysToCome, clock)],
+      },
+      {
+        event: SuspendAccountCommandEvent,
+        handlers: [new SuspendAccountCommandHandler(accounts, accountQueries, clock)],
+      },
+      {
+        event: ReinstateAccountCommandEvent,
+        handlers: [new ReinstateAccountCommandHandler(accounts, accountQueries, clock)],
+      },
+      {
+        event: RequestEmailVerificationCommandEvent,
+        handlers: [new RequestEmailVerificationCommandHandler(accounts, emailCodes, clock, emailCodeTtlSeconds)],
+      },
+      { event: VerifyEmailCommandEvent, handlers: [new VerifyEmailCommandHandler(accounts, clock)] },
+      { event: ChangeEmailCommandEvent, handlers: [new ChangeEmailCommandHandler(accounts)] },
+      { event: SetLanguageCommandEvent, handlers: [new SetLanguageCommandHandler(accounts)] },
+      {
+        event: DeclareTraderInformationCommandEvent,
+        handlers: [new DeclareTraderInformationCommandHandler(accounts)],
+      },
+      { event: ClearTraderInformationCommandEvent, handlers: [new ClearTraderInformationCommandHandler(accounts)] },
+      {
+        event: PublishTermsCommandEvent,
+        handlers: [new PublishTermsCommandHandler(terms, accountQueries, clock)],
+      },
+      { event: AcceptTermsCommandEvent, handlers: [new AcceptTermsCommandHandler(accounts, terms)] },
+    ],
+    domainEvents: [
+      { event: AccountClosedEvent, handlers: [new AccountClosedHandler()] },
+      { event: TermsPublishedEvent, handlers: [new TermsPublishedHandler()] },
+      { event: EmailVerificationRequestedEvent, handlers: [new EmailVerificationRequestedHandler()] },
+      {
+        event: AccountSuspendedEvent,
+        handlers: [new AccountSuspendedHandler(), new AccountSuspensionDecidedHandler()],
+      },
+      {
+        event: AccountReinstatedEvent,
+        handlers: [new AccountReinstatedHandler(), new AccountReinstatementDecidedHandler()],
+      },
+    ],
+    queries: [
+      new GetAccountQueryHandler(accountQueries),
+      new GetMyAccountQueryHandler(accountQueries),
+      new ExportMyDataQueryHandler(accountQueries, travellerBookings, travellerFavourites, travellerReceipts, clock),
+      new GetOrganisationQueryHandler(organisationQueries, organisationListings),
+      new GetMyOrganisationsQueryHandler(organisationQueries, organisationListings),
+      new GetTraderInformationQueryHandler(accountQueries),
+      new GetCurrentTermsQueryHandler(termsQueries),
+      new GetTermsQueryHandler(termsQueries),
+    ],
+  });
+
+  return {
+    module,
+    authenticate: bearerAuthenticator(tokens, accountQueries),
+    accountQueries,
+    organisationQueries,
+    tokens,
+  };
+}

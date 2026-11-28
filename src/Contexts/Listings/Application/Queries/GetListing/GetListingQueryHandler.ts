@@ -1,0 +1,85 @@
+import { QueryHandler, ExecutionContext } from '@Architecture/Application';
+import { IResult, NotFoundException, Result } from '@Architecture/Domain';
+
+import { IListingQueries } from '@Contexts/Listings/Domain/Listing/Ports/IListingQueries';
+import { ListingDetailView } from '@Contexts/Listings/Domain/Listing/ListingReadModels';
+import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
+import { canBeSeenBy } from '@Contexts/Listings/Domain/Listing/ListingVisibility';
+import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborators';
+import { IListingPricing } from '@Contexts/Listings/Application/Ports/IListingPricing';
+import { IListingRatings, ListingRatingView } from '@Contexts/Listings/Application/Ports/IListingRatings';
+import { HostTrader, IHosts } from '@Contexts/Listings/Application/Ports/IHosts';
+import { withPricing } from '@Contexts/Listings/Application/ListingPricingView';
+import { CityTouristTaxRead, ICityTouristTaxes } from '@Contexts/Listings/Application/Ports/ICityTouristTaxes';
+import { Clock, dayOf } from '@SharedKernel/Application/Clock';
+
+/**
+ * A listing as anyone may read it when it is published, and as its host and the members of its organisation may read it in
+ * any other state. To anyone else a listing that is not published does not exist, so the answer is the same as for an id
+ * that is not there. Membership is read from Collaborators when the query runs (ADR 27). The discounts and the extra guest fee
+ * it shows are Pricing's, asked through the port (ADR 45). Its rating is Reviews' published reviews as of the day asked, `null`
+ * when it has none (ADR 61). The trader information it shows is its host's, asked through the port `IHosts` as it is now: `null` while
+ * the host is private (request 78, ADR 80). Its title and description are in the language the reader's `Accept-Language` matches
+ * best, the default when none does (request 85). The tourist tax rule its city has is Regulations', asked through the port `ICityTouristTaxes`, and
+ * shown as `cityTouristTax`, `null` while the city has none (feature 91, ADR 90).
+ */
+export class GetListingQueryHandler extends QueryHandler<
+  IListingQueries,
+  { listingId: string; acceptLanguage?: string | null },
+  IResult<
+    ListingDetailView & {
+      rating: ListingRatingView | null;
+      trader: HostTrader | null;
+      cityTouristTax: CityTouristTaxRead | null;
+    }
+  >
+> {
+  constructor(
+    queries: IListingQueries,
+    private readonly collaborators: ICollaborators,
+    private readonly pricing: IListingPricing,
+    private readonly ratings: IListingRatings,
+    private readonly hosts: IHosts,
+    private readonly cityTouristTaxes: ICityTouristTaxes,
+    private readonly clock: Clock,
+  ) {
+    super(queries);
+  }
+
+  async execute(
+    { listingId, acceptLanguage = null }: { listingId: string; acceptLanguage?: string | null },
+    context: ExecutionContext,
+  ): Promise<
+    IResult<
+      ListingDetailView & {
+        rating: ListingRatingView | null;
+        trader: HostTrader | null;
+        cityTouristTax: CityTouristTaxRead | null;
+      }
+    >
+  > {
+    const listing = await this.queries.findView(listingId, acceptLanguage);
+    if (!listing) return Result.fail(new NotFoundException('Listings', 'Listing not found'));
+
+    const callerId = context.auth.subjectId;
+    const memberOfItsOrganisation =
+      listing.status !== ListingStatus.PUBLISHED &&
+      callerId !== undefined &&
+      listing.organisationId !== null &&
+      (await this.collaborators.permissionIn(callerId, listing.organisationId)) !== null;
+
+    if (!canBeSeenBy(listing, callerId, memberOfItsOrganisation)) {
+      return Result.fail(new NotFoundException('Listings', 'Listing not found'));
+    }
+    const today = dayOf(this.clock());
+    const rating = (await this.ratings.findRatings([listing.id], today)).get(listing.id) ?? null;
+    const trader = await this.hosts.traderOf(listing.hostId);
+    const cityTouristTax = await this.cityTouristTaxes.ruleOn(listing.city, today);
+    return Result.ok({
+      ...withPricing(listing, await this.pricing.findTerms([listing.id])),
+      rating,
+      trader,
+      cityTouristTax,
+    });
+  }
+}

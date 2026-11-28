@@ -1,0 +1,356 @@
+import { Module } from '@Architecture/Application';
+import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
+
+import { SetBankDetailsCommandEvent } from '@Contexts/Payments/Application/Commands/SetBankDetails/SetBankDetailsCommandEvent';
+import { SetBankDetailsCommandHandler } from '@Contexts/Payments/Application/Commands/SetBankDetails/SetBankDetailsCommandHandler';
+import { GetBankDetailsQueryHandler } from '@Contexts/Payments/Application/Queries/GetBankDetails/GetBankDetailsQueryHandler';
+import { GetPaymentInstructionsQueryHandler } from '@Contexts/Payments/Application/Queries/GetPaymentInstructions/GetPaymentInstructionsQueryHandler';
+import { PostgresBankDetails } from '@Contexts/Payments/Infrastructure/PostgresBankDetails';
+import { PostgresBankDetailsQueries } from '@Contexts/Payments/Infrastructure/PostgresBankDetailsQueries';
+import { PausePayoutsCommandEvent } from '@Contexts/Payments/Application/Commands/PausePayouts/PausePayoutsCommandEvent';
+import { PausePayoutsCommandHandler } from '@Contexts/Payments/Application/Commands/PausePayouts/PausePayoutsCommandHandler';
+import { ResumePayoutsCommandEvent } from '@Contexts/Payments/Application/Commands/ResumePayouts/ResumePayoutsCommandEvent';
+import { ResumePayoutsCommandHandler } from '@Contexts/Payments/Application/Commands/ResumePayouts/ResumePayoutsCommandHandler';
+import { GetPayoutStatusQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutStatus/GetPayoutStatusQueryHandler';
+import { PayoutsPausedHandler } from '@Contexts/Payments/Application/Events/PayoutsPausedHandler';
+import { PayoutsResumedHandler } from '@Contexts/Payments/Application/Events/PayoutsResumedHandler';
+import { PayoutsPausedEvent, PayoutsResumedEvent } from '@Contexts/Payments/Domain/PayoutPause/PayoutPauseEvents';
+import { PostgresPayoutPause } from '@Contexts/Payments/Infrastructure/PostgresPayoutPause';
+import { PostgresPayoutPauseQueries } from '@Contexts/Payments/Infrastructure/PostgresPayoutPauseQueries';
+import { Clock } from '@SharedKernel/Application/Clock';
+import { SendTransferProofCommandEvent } from '@Contexts/Payments/Application/Commands/SendTransferProof/SendTransferProofCommandEvent';
+import { SendTransferProofCommandHandler } from '@Contexts/Payments/Application/Commands/SendTransferProof/SendTransferProofCommandHandler';
+import { ConfirmTransferCommandEvent } from '@Contexts/Payments/Application/Commands/ConfirmTransfer/ConfirmTransferCommandEvent';
+import { ConfirmTransferCommandHandler } from '@Contexts/Payments/Application/Commands/ConfirmTransfer/ConfirmTransferCommandHandler';
+import { ContestTransferCommandEvent } from '@Contexts/Payments/Application/Commands/ContestTransfer/ContestTransferCommandEvent';
+import { ContestTransferCommandHandler } from '@Contexts/Payments/Application/Commands/ContestTransfer/ContestTransferCommandHandler';
+import { GetTransferProofQueryHandler } from '@Contexts/Payments/Application/Queries/GetTransferProof/GetTransferProofQueryHandler';
+import { TransferProofSentHandler } from '@Contexts/Payments/Application/Events/TransferProofSentHandler';
+import { TransferContestedHandler } from '@Contexts/Payments/Application/Events/TransferContestedHandler';
+import { PostgresTransferProofFiles } from '@Contexts/Payments/Infrastructure/PostgresTransferProofFiles';
+import { ApplyProviderEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderEvent/ApplyProviderEventEventCommandEvent';
+import { ApplyProviderEventEventCommandHandler } from '@Contexts/Payments/Application/Commands/ApplyProviderEvent/ApplyProviderEventEventCommandHandler';
+import { ApplyPayoutEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyPayoutEvent/ApplyPayoutEventEventCommandEvent';
+import { ApplyPayoutEventEventCommandHandler } from '@Contexts/Payments/Application/Commands/ApplyPayoutEvent/ApplyPayoutEventEventCommandHandler';
+import { ApplyPaymentEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyPaymentEvent/ApplyPaymentEventEventCommandEvent';
+import { ApplyPaymentEventEventCommandHandler } from '@Contexts/Payments/Application/Commands/ApplyPaymentEvent/ApplyPaymentEventEventCommandHandler';
+import { OpenPayoutAccountCommandEvent } from '@Contexts/Payments/Application/Commands/OpenPayoutAccount/OpenPayoutAccountCommandEvent';
+import { RequestOwedPayoutsCommandEvent } from '@Contexts/Payments/Application/Commands/RequestOwedPayouts/RequestOwedPayoutsCommandEvent';
+import { RequestOwedPayoutsCommandHandler } from '@Contexts/Payments/Application/Commands/RequestOwedPayouts/RequestOwedPayoutsCommandHandler';
+import { OpenPayoutAccountCommandHandler } from '@Contexts/Payments/Application/Commands/OpenPayoutAccount/OpenPayoutAccountCommandHandler';
+import { SetPayoutScheduleCommandEvent } from '@Contexts/Payments/Application/Commands/SetPayoutSchedule/SetPayoutScheduleCommandEvent';
+import { SetPayoutScheduleCommandHandler } from '@Contexts/Payments/Application/Commands/SetPayoutSchedule/SetPayoutScheduleCommandHandler';
+import { GetPayoutScheduleQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutSchedule/GetPayoutScheduleQueryHandler';
+import { DeclarePaidDirectlyCommandEvent } from '@Contexts/Payments/Application/Commands/DeclarePaidDirectly/DeclarePaidDirectlyCommandEvent';
+import { DeclarePaidDirectlyCommandHandler } from '@Contexts/Payments/Application/Commands/DeclarePaidDirectly/DeclarePaidDirectlyCommandHandler';
+import { PayBookingCommandEvent } from '@Contexts/Payments/Application/Commands/PayBooking/PayBookingCommandEvent';
+import { PayBookingCommandHandler } from '@Contexts/Payments/Application/Commands/PayBooking/PayBookingCommandHandler';
+import { RefundBookingCommandEvent } from '@Contexts/Payments/Application/Commands/RefundBooking/RefundBookingCommandEvent';
+import { RefundBookingCommandHandler } from '@Contexts/Payments/Application/Commands/RefundBooking/RefundBookingCommandHandler';
+import { RequestOwedRefundsCommandEvent } from '@Contexts/Payments/Application/Commands/RequestOwedRefunds/RequestOwedRefundsCommandEvent';
+import { RequestOwedRefundsCommandHandler } from '@Contexts/Payments/Application/Commands/RequestOwedRefunds/RequestOwedRefundsCommandHandler';
+import { BookingAcceptedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/BookingAcceptedIntegrationEventHandler';
+import { BookingLapsedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/BookingLapsedIntegrationEventHandler';
+import { BookingCancelledIntegrationEventHandler } from '@Contexts/Payments/Application/Events/BookingCancelledIntegrationEventHandler';
+import { ClaimRefundDecidedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/ClaimRefundDecidedIntegrationEventHandler';
+import { ClaimRefundDecidedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/SupportIntegrationEvents';
+import { BookingConfirmedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/BookingConfirmedIntegrationEventHandler';
+import { BookingDatesChangedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/BookingDatesChangedIntegrationEventHandler';
+import { PaymentDeclaredHandler } from '@Contexts/Payments/Application/Events/PaymentDeclaredHandler';
+import { PaymentSucceededHandler } from '@Contexts/Payments/Application/Events/PaymentSucceededHandler';
+import { GetBookingRefundsQueryHandler } from '@Contexts/Payments/Application/Queries/GetBookingRefunds/GetBookingRefundsQueryHandler';
+import { GetMyPayoutsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyPayouts/GetMyPayoutsQueryHandler';
+import { GetMyStatementQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyStatement/GetMyStatementQueryHandler';
+import { GetMyEarningsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyEarnings/GetMyEarningsQueryHandler';
+import { PostgresEarningsQueries } from '@Contexts/Payments/Infrastructure/PostgresEarningsQueries';
+import { GetTouristTaxCollectedQueryHandler } from '@Contexts/Payments/Application/Queries/GetTouristTaxCollected/GetTouristTaxCollectedQueryHandler';
+import { ITouristTaxLedger } from '@Contexts/Payments/Application/Ports/ITouristTaxLedger';
+import { PostgresTouristTaxLedger } from '@Contexts/Payments/Infrastructure/PostgresTouristTaxLedger';
+import { PostgresTouristTaxQueries } from '@Contexts/Payments/Infrastructure/PostgresTouristTaxQueries';
+import { GetPayoutAccountQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutAccount/GetPayoutAccountQueryHandler';
+import { IHosts } from '@Contexts/Payments/Application/Ports/IHosts';
+import { IAdministrators } from '@Contexts/Payments/Application/Ports/IAdministrators';
+import { ReconcileQueryHandler } from '@Contexts/Payments/Application/Queries/Reconcile/ReconcileQueryHandler';
+import { PostgresLedgerMovements } from '@Contexts/Payments/Infrastructure/PostgresLedgerMovements';
+import { IListingActors } from '@Contexts/Payments/Application/Ports/IListingActors';
+import { IPaymentProvider } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
+import { IStatementLedger } from '@Contexts/Payments/Application/Ports/IStatementLedger';
+import { IWebhookSignatures } from '@Contexts/Payments/Application/Ports/IWebhookSignatures';
+import {
+  PaymentDeclaredEvent,
+  PaymentSucceededEvent,
+  TransferContestedEvent,
+  TransferProofSentEvent,
+} from '@Contexts/Payments/Domain/Payment/PaymentEvents';
+import { HmacWebhookSignatures } from '@Contexts/Payments/Infrastructure/HmacWebhookSignatures';
+import { PostgresProviderEvents } from '@Contexts/Payments/Infrastructure/PostgresProviderEvents';
+import { PostgresPayoutAccountQueries } from '@Contexts/Payments/Infrastructure/PostgresPayoutAccountQueries';
+import { PostgresStatementLedger } from '@Contexts/Payments/Infrastructure/PostgresStatementLedger';
+import { PostgresStatementQueries } from '@Contexts/Payments/Infrastructure/PostgresStatementQueries';
+import { PostgresPayoutQueries } from '@Contexts/Payments/Infrastructure/PostgresPayoutQueries';
+import { PostgresPaymentQueries } from '@Contexts/Payments/Infrastructure/PostgresPaymentQueries';
+import { PostgresPayoutAccounts } from '@Contexts/Payments/Infrastructure/PostgresPayoutAccounts';
+import { PostgresPayouts } from '@Contexts/Payments/Infrastructure/PostgresPayouts';
+import { PostgresPayments } from '@Contexts/Payments/Infrastructure/PostgresPayments';
+import { GetMyReceiptsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyReceipts/GetMyReceiptsQueryHandler';
+import { PostgresReceipts } from '@Contexts/Payments/Infrastructure/PostgresReceipts';
+import { PostgresReceiptNumbers } from '@Contexts/Payments/Infrastructure/PostgresReceiptNumbers';
+import { ApplyProviderDonationEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderDonationEvent/ApplyProviderDonationEventEventCommandEvent';
+import { ApplyProviderDonationEventEventCommandHandler } from '@Contexts/Payments/Application/Commands/ApplyProviderDonationEvent/ApplyProviderDonationEventEventCommandHandler';
+import { DonationPaymentSucceededHandler } from '@Contexts/Payments/Application/Events/DonationPaymentSucceededHandler';
+import { DonationPaymentFailedHandler } from '@Contexts/Payments/Application/Events/DonationPaymentFailedHandler';
+import { DonationPledgedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/DonationPledgedIntegrationEventHandler';
+import { DonationPledgedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/DonationIntegrationEvents';
+import {
+  DonationPaymentFailedEvent,
+  DonationPaymentSucceededEvent,
+} from '@Contexts/Payments/Domain/DonationPayment/DonationPaymentEvents';
+import { PostgresDonationPayments } from '@Contexts/Payments/Infrastructure/PostgresDonationPayments';
+import { PostgresDonationLedger } from '@Contexts/Payments/Infrastructure/PostgresDonationLedger';
+import { PostgresPaymentFailures } from '@Contexts/Payments/Infrastructure/PostgresPaymentFailures';
+import { PostgresProviderFees } from '@Contexts/Payments/Infrastructure/PostgresProviderFees';
+import { PostgresDirectPayments } from '@Contexts/Payments/Infrastructure/PostgresDirectPayments';
+import { PostgresPaymentCostsQueries } from '@Contexts/Payments/Infrastructure/PostgresPaymentCostsQueries';
+import { GetPaymentCostsQueryHandler } from '@Contexts/Payments/Application/Queries/GetPaymentCosts/GetPaymentCostsQueryHandler';
+import { GetHostsReportQueryHandler } from '@Contexts/Payments/Application/Queries/GetHostsReport/GetHostsReportQueryHandler';
+import { PostgresHostsReportQueries } from '@Contexts/Payments/Infrastructure/PostgresHostsReportQueries';
+import { IStayNights } from '@Contexts/Payments/Application/Ports/IStayNights';
+import { IListingCountries } from '@Contexts/Payments/Application/Ports/IListingCountries';
+import { IExchangeRates } from '@Contexts/Payments/Application/Ports/IExchangeRates';
+import { IProviderFeeQueries } from '@Contexts/Payments/Domain/ProviderFee/Ports/IProviderFeeQueries';
+import { PostgresReceiptQueries } from '@Contexts/Payments/Infrastructure/PostgresReceiptQueries';
+import {
+  BookingAcceptedIntegrationEvent,
+  BookingConfirmedIntegrationEvent,
+  BookingDatesChangedIntegrationEvent,
+  BookingCancelledIntegrationEvent,
+  BookingLapsedIntegrationEvent,
+} from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
+
+/**
+ * The Payments context, wired to the database and to the payment provider (docs/adr/0031). `hosts` answers whether an account
+ * is a host: the composition root gives the adapter over Accounts' read model. `provider` is the one provider OpenStay works
+ * with, or a refusal when the server has none. `webhookSecret` is what the provider's signatures are checked with; without one,
+ * no webhook is accepted. A booking's payment is due from the moment it is confirmed or its request accepted, follows the booking's
+ * total while it is due, and is paid when the provider says so (ADR 32). A booking that lapses is marked, and a payment that then
+ * succeeds for it is refunded in full: a sweep asks the provider for each owed refund until it accepts (ADR 34). A host is paid per booking,
+ * or weekly on a weekday (ADR 49): the schedule is kept on the payout account, and the sweep pays by it. `administrators` answers
+ * whether the caller is an administrator, who alone reconciles the provider's transactions with the ledger (ADR 41). It returns the module,
+ * and the webhook check the routes of the webhook use. A host sets the bank details they are paid on directly, and the traveller of a booking
+ * whose payment is due reads them with the booking's reference; `clock` is OpenStay's time, which says whether the IBAN changed recently (ADR 72).
+ * The traveller of a due booking sends a proof of a direct transfer, which the host side confirms (the payment is then declared) or
+ * contests; `transferConfirmDays` (`TRANSFER_CONFIRM_DAYS`) is how long, on `clock`, before an unanswered proof reads unconfirmed (feature 73).
+ */
+export function paymentsWiring(
+  database: PostgresDatabase,
+  hosts: IHosts,
+  listingActors: IListingActors,
+  stayNights: IStayNights,
+  listingCountries: IListingCountries,
+  exchangeRates: IExchangeRates,
+  administrators: IAdministrators,
+  provider: IPaymentProvider,
+  webhookSecret: string | undefined,
+  clock: Clock,
+  transferConfirmDays: number,
+): { module: Module; webhookSignatures: IWebhookSignatures; providerFeeQueries: IProviderFeeQueries } {
+  const accounts = new PostgresPayoutAccounts(database);
+  const accountQueries = new PostgresPayoutAccountQueries(database);
+  const payments = new PostgresPayments(database);
+  const payouts = new PostgresPayouts(database);
+  // Whether payouts are paused is one fact in the store every server shares, read by the sweep in its own transaction (feature 100, ADR 98).
+  const pauses = new PostgresPayoutPause(database);
+  const payoutQueries = new PostgresPayoutQueries(database);
+  const providerEvents = new PostgresProviderEvents(database);
+  const ledger: IStatementLedger = new PostgresStatementLedger(database);
+  const taxLedger: ITouristTaxLedger = new PostgresTouristTaxLedger(database);
+  const receipts = new PostgresReceipts(database);
+  const receiptNumbers = new PostgresReceiptNumbers(database);
+  const donations = new PostgresDonationPayments(database);
+  const donationLedger = new PostgresDonationLedger(database);
+  // The provider's fees, kept at OpenStay's clock for the transparency figures (feature 82, ADR 83).
+  const providerFees = new PostgresProviderFees(database);
+  // The bookings declared paid directly, kept at OpenStay's clock for the payment costs (feature 83, ADR 84).
+  const directPayments = new PostgresDirectPayments(database);
+
+  const proofFiles = new PostgresTransferProofFiles(database);
+  const paymentQueries = new PostgresPaymentQueries(database, clock, transferConfirmDays);
+
+  const bankDetails = new PostgresBankDetails(database);
+  const bankDetailsQueries = new PostgresBankDetailsQueries(database);
+
+  const module = new Module({
+    name: 'Payments',
+    commands: [
+      {
+        event: OpenPayoutAccountCommandEvent,
+        handlers: [new OpenPayoutAccountCommandHandler(accounts, hosts, provider)],
+      },
+      {
+        event: SetPayoutScheduleCommandEvent,
+        handlers: [new SetPayoutScheduleCommandHandler(accounts, hosts)],
+      },
+      {
+        event: SetBankDetailsCommandEvent,
+        handlers: [new SetBankDetailsCommandHandler(bankDetails, hosts, clock)],
+      },
+      {
+        event: ApplyProviderEventEventCommandEvent,
+        handlers: [new ApplyProviderEventEventCommandHandler(accounts, providerEvents)],
+      },
+      {
+        event: ApplyPayoutEventEventCommandEvent,
+        handlers: [new ApplyPayoutEventEventCommandHandler(payouts, providerEvents, ledger)],
+      },
+      {
+        event: ApplyPaymentEventEventCommandEvent,
+        handlers: [
+          new ApplyPaymentEventEventCommandHandler(
+            payments,
+            providerEvents,
+            ledger,
+            taxLedger,
+            receipts,
+            receiptNumbers,
+            providerFees,
+            clock,
+            new PostgresPaymentFailures(database),
+          ),
+        ],
+      },
+      {
+        event: ApplyProviderDonationEventEventCommandEvent,
+        handlers: [new ApplyProviderDonationEventEventCommandHandler(donations, donationLedger, providerFees, clock)],
+      },
+      {
+        event: PayBookingCommandEvent,
+        handlers: [new PayBookingCommandHandler(payments, provider)],
+      },
+      {
+        event: DeclarePaidDirectlyCommandEvent,
+        handlers: [new DeclarePaidDirectlyCommandHandler(payments, listingActors, clock, directPayments)],
+      },
+      {
+        event: SendTransferProofCommandEvent,
+        handlers: [new SendTransferProofCommandHandler(payments, proofFiles, clock)],
+      },
+      {
+        event: ConfirmTransferCommandEvent,
+        handlers: [new ConfirmTransferCommandHandler(payments, listingActors, clock, directPayments)],
+      },
+      {
+        event: ContestTransferCommandEvent,
+        handlers: [new ContestTransferCommandHandler(payments, listingActors, clock)],
+      },
+      {
+        event: RequestOwedRefundsCommandEvent,
+        handlers: [new RequestOwedRefundsCommandHandler(payments, provider)],
+      },
+      {
+        event: RefundBookingCommandEvent,
+        handlers: [new RefundBookingCommandHandler(payments, listingActors)],
+      },
+      {
+        event: RequestOwedPayoutsCommandEvent,
+        handlers: [new RequestOwedPayoutsCommandHandler(payments, payouts, accounts, provider, clock, pauses)],
+      },
+      {
+        event: PausePayoutsCommandEvent,
+        handlers: [new PausePayoutsCommandHandler(pauses, administrators, clock)],
+      },
+      {
+        event: ResumePayoutsCommandEvent,
+        handlers: [new ResumePayoutsCommandHandler(pauses, administrators, clock)],
+      },
+    ],
+    domainEvents: [
+      {
+        event: PayoutsPausedEvent,
+        handlers: [new PayoutsPausedHandler()],
+      },
+      {
+        event: PayoutsResumedEvent,
+        handlers: [new PayoutsResumedHandler()],
+      },
+      {
+        event: PaymentSucceededEvent,
+        handlers: [new PaymentSucceededHandler()],
+      },
+      {
+        event: PaymentDeclaredEvent,
+        handlers: [new PaymentDeclaredHandler()],
+      },
+      {
+        event: DonationPaymentSucceededEvent,
+        handlers: [new DonationPaymentSucceededHandler()],
+      },
+      {
+        event: DonationPaymentFailedEvent,
+        handlers: [new DonationPaymentFailedHandler()],
+      },
+      {
+        event: TransferProofSentEvent,
+        handlers: [new TransferProofSentHandler()],
+      },
+      {
+        event: TransferContestedEvent,
+        handlers: [new TransferContestedHandler()],
+      },
+    ],
+    integrationEvents: [
+      {
+        event: BookingConfirmedIntegrationEvent,
+        handlers: [new BookingConfirmedIntegrationEventHandler(payments)],
+      },
+      {
+        event: BookingAcceptedIntegrationEvent,
+        handlers: [new BookingAcceptedIntegrationEventHandler(payments)],
+      },
+      {
+        event: BookingDatesChangedIntegrationEvent,
+        handlers: [new BookingDatesChangedIntegrationEventHandler(payments)],
+      },
+      {
+        event: BookingLapsedIntegrationEvent,
+        handlers: [new BookingLapsedIntegrationEventHandler(payments)],
+      },
+      {
+        event: BookingCancelledIntegrationEvent,
+        handlers: [new BookingCancelledIntegrationEventHandler(payments)],
+      },
+      {
+        event: DonationPledgedIntegrationEvent,
+        handlers: [new DonationPledgedIntegrationEventHandler(donations, provider)],
+      },
+      {
+        event: ClaimRefundDecidedIntegrationEvent,
+        handlers: [new ClaimRefundDecidedIntegrationEventHandler(payments)],
+      },
+    ],
+    queries: [
+      new GetPayoutAccountQueryHandler(accountQueries, hosts),
+      new GetPayoutScheduleQueryHandler(accountQueries, hosts),
+      new GetBankDetailsQueryHandler(bankDetailsQueries, hosts),
+      new GetPaymentInstructionsQueryHandler(bankDetailsQueries, clock),
+      new GetMyPayoutsQueryHandler(payoutQueries, hosts),
+      new GetMyStatementQueryHandler(new PostgresStatementQueries(database), hosts),
+      new GetMyEarningsQueryHandler(new PostgresEarningsQueries(database), hosts),
+      new GetTouristTaxCollectedQueryHandler(new PostgresTouristTaxQueries(database), hosts),
+      new GetBookingRefundsQueryHandler(paymentQueries, listingActors),
+      new GetTransferProofQueryHandler(paymentQueries, listingActors),
+      new ReconcileQueryHandler(new PostgresLedgerMovements(database), administrators, provider),
+      new GetPaymentCostsQueryHandler(new PostgresPaymentCostsQueries(database), administrators),
+      new GetHostsReportQueryHandler(
+        new PostgresHostsReportQueries(database),
+        stayNights,
+        listingCountries,
+        exchangeRates,
+        administrators,
+      ),
+      new GetPayoutStatusQueryHandler(new PostgresPayoutPauseQueries(database), administrators),
+      new GetMyReceiptsQueryHandler(new PostgresReceiptQueries(database)),
+    ],
+  });
+
+  return { module, webhookSignatures: new HmacWebhookSignatures(webhookSecret), providerFeeQueries: providerFees };
+}

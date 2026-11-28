@@ -1,0 +1,69 @@
+import { FastifyInstance } from 'fastify';
+
+import { Module } from '@Architecture/Application';
+
+import { FastifyReportsController } from '@Contexts/Moderation/Presentation/API/REST/Controllers/FastifyReportsController';
+import {
+  CloseReportBodySchema,
+  CloseReportResSchema,
+  GetReportResSchema,
+  ListOpenReportsResSchema,
+  ReportListingBodySchema,
+  ReportListingResSchema,
+  ReportParamsSchema,
+} from '@Contexts/Moderation/Presentation/API/REST/Routes/reports.routes.schema';
+
+/** Mounted at the root, with the full path: the administrators' queue and reports, and a signed-in account's report of a listing (ADR 65, 66). */
+export const reportRoutes = function (
+  fastify: FastifyInstance,
+  { moderationModule }: { moderationModule: Module },
+  done: () => void,
+) {
+  const reports = new FastifyReportsController({ module: moderationModule });
+
+  fastify.get(
+    '/admin/reports',
+    { schema: { tags: ['moderation'], response: ListOpenReportsResSchema } },
+    reports.list.bind(reports),
+  );
+
+  fastify.get(
+    '/admin/reports/:id',
+    { schema: { tags: ['moderation'], params: ReportParamsSchema, response: GetReportResSchema } },
+    reports.get.bind(reports),
+  );
+
+  fastify.post(
+    '/admin/reports/:id/dismiss',
+    {
+      schema: {
+        tags: ['moderation'],
+        params: ReportParamsSchema,
+        body: CloseReportBodySchema,
+        response: CloseReportResSchema,
+      },
+    },
+    reports.dismiss.bind(reports),
+  );
+
+  fastify.post(
+    '/admin/reports/:id/uphold',
+    {
+      schema: {
+        tags: ['moderation'],
+        params: ReportParamsSchema,
+        body: CloseReportBodySchema,
+        response: CloseReportResSchema,
+      },
+    },
+    reports.uphold.bind(reports),
+  );
+
+  fastify.post(
+    '/listings/:id/report',
+    { schema: { tags: ['moderation'], body: ReportListingBodySchema, response: ReportListingResSchema } },
+    reports.reportListing.bind(reports),
+  );
+
+  done();
+};

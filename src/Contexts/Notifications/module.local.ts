@@ -1,7 +1,109 @@
 import { Module } from '@Architecture/Application';
+import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
+import {
+  BookingCancelledIntegrationEvent,
+  BookingConfirmedIntegrationEvent,
+  BookingRequestedIntegrationEvent,
+} from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
+import { EmailVerificationRequestedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
+import { CalendarConflictFoundIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
+import { MessageSentIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/MessagingIntegrationEvents';
+
+import { SetNoticePreferencesCommandEvent } from '@Contexts/Notifications/Application/Commands/SetNoticePreferences/SetNoticePreferencesCommandEvent';
+import { SetNoticePreferencesCommandHandler } from '@Contexts/Notifications/Application/Commands/SetNoticePreferences/SetNoticePreferencesCommandHandler';
+import { BookingCancelledIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingCancelledIntegrationEventHandler';
+import { CalendarConflictFoundIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/CalendarConflictFoundIntegrationEventHandler';
+import { BookingConfirmedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingConfirmedIntegrationEventHandler';
+import { BookingRequestedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingRequestedIntegrationEventHandler';
+import { EmailVerificationRequestedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/EmailVerificationRequestedIntegrationEventHandler';
+import { MessageSentIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/MessageSentIntegrationEventHandler';
+import { GetNoticePreferencesQueryHandler } from '@Contexts/Notifications/Application/Queries/GetNoticePreferences/GetNoticePreferencesQueryHandler';
+import { NoticeDelivery } from '@Contexts/Notifications/Application/NoticeDelivery';
+import { IRecipientLanguages } from '@Contexts/Notifications/Domain/Notice/Ports/IRecipientLanguages';
+import { CalendarConflictNoticeOwing } from '@Contexts/Notifications/Domain/CalendarConflictNotice/CalendarConflictNoticeOwing';
+import { EmailVerificationNoticeOwing } from '@Contexts/Notifications/Domain/EmailVerificationNotice/EmailVerificationNoticeOwing';
+import { MessageNoticeOwing } from '@Contexts/Notifications/Domain/MessageNotice/MessageNoticeOwing';
+import { NoticeOwing } from '@Contexts/Notifications/Domain/Notice/NoticeOwing';
+import { HttpNoticeService } from '@Contexts/Notifications/Infrastructure/HttpNoticeService';
+import { PostgresNoticePreferenceQueries } from '@Contexts/Notifications/Infrastructure/PostgresNoticePreferenceQueries';
+import { PostgresNoticePreferences } from '@Contexts/Notifications/Infrastructure/PostgresNoticePreferences';
+import { PostgresNoticeWindows } from '@Contexts/Notifications/Infrastructure/PostgresNoticeWindows';
+import { PostgresNotices } from '@Contexts/Notifications/Infrastructure/PostgresNotices';
 
 /**
- * The Notifications context, declared by the strategic session before the first feature (conventions/domain.yaml).
- * It has no command, query or reaction yet: the features that need it bring them.
+ * The Notifications context, wired to the database. Its notice preferences (request 75) are kept and read whether or not there is an
+ * outside notification service: `module` holds their command and query, and is always registered. The notices are wired to the
+ * outside service at `notifyUrl` only: without one nothing is owed, nothing is stored and nothing is sent, so `reactions` and
+ * `delivery` exist only with one. Every new booking and every new request owes its host one notice, from the facts Booking publishes;
+ * every new message owes the other side of its conversation one notice per `messageNoticeWindowSeconds`, from the fact Messaging
+ * publishes; a stay the platform cancelled owes its traveller one notice, from the fact Booking publishes. A kind an account has turned
+ * off owes nothing (request 75). `delivery` offers the owed notices to the service until it accepts them, and the composition root runs
+ * it on a timer (docs/adr/0012-a-booking-owes-its-host-one-notice-sent-until-accepted.md, docs/adr/0057-a-sent-message-is-announced-to-notifications-which-owes-the-notices.md).
+ *
+ * An email verification request owes its account one notice carrying the code, under the request's id, whatever the account's
+ * preferences say: it is a security notice, and it exists only with the service, like the others.
+ *
+ * A calendar event that shares nights with a confirmed booking owes the listing's host one notice, under the conflict's id, from the
+ * fact Booking publishes: once per conflict, and never switched off (feature 97). Without the service nothing is owed.
+ *
+ * `reactions` is a module of its own because a module's name is its key in the application: it is named for the notices it owes.
  */
-export const localNotificationsModule = new Module({ name: 'Notifications' });
+export function notificationsWiring(
+  database: PostgresDatabase,
+  languages: IRecipientLanguages,
+  notifyUrl: string | undefined,
+  messageNoticeWindowSeconds = 900,
+) {
+  const preferences = new PostgresNoticePreferences(database);
+  const preferenceQueries = new PostgresNoticePreferenceQueries(database);
+  const notices = new PostgresNotices(database);
+  const windows = new PostgresNoticeWindows(database);
+  const owing = new NoticeOwing(notices, preferences, languages);
+  const messageOwing = new MessageNoticeOwing(windows, notices, preferences, languages, messageNoticeWindowSeconds);
+  const verificationOwing = new EmailVerificationNoticeOwing(notices, languages);
+  const conflictOwing = new CalendarConflictNoticeOwing(notices, languages);
+
+  const module = new Module({
+    name: 'Notifications',
+    commands: [
+      {
+        event: SetNoticePreferencesCommandEvent,
+        handlers: [new SetNoticePreferencesCommandHandler(preferences)],
+      },
+    ],
+    queries: [new GetNoticePreferencesQueryHandler(preferenceQueries)],
+  });
+
+  const reactions = new Module({
+    name: 'Notifications notices',
+    integrationEvents: [
+      {
+        event: BookingConfirmedIntegrationEvent,
+        handlers: [new BookingConfirmedIntegrationEventHandler(owing)],
+      },
+      {
+        event: BookingRequestedIntegrationEvent,
+        handlers: [new BookingRequestedIntegrationEventHandler(owing)],
+      },
+      {
+        event: BookingCancelledIntegrationEvent,
+        handlers: [new BookingCancelledIntegrationEventHandler(owing)],
+      },
+      {
+        event: MessageSentIntegrationEvent,
+        handlers: [new MessageSentIntegrationEventHandler(messageOwing)],
+      },
+      {
+        event: EmailVerificationRequestedIntegrationEvent,
+        handlers: [new EmailVerificationRequestedIntegrationEventHandler(verificationOwing)],
+      },
+      {
+        event: CalendarConflictFoundIntegrationEvent,
+        handlers: [new CalendarConflictFoundIntegrationEventHandler(conflictOwing)],
+      },
+    ],
+  });
+
+  if (!notifyUrl) return { module, reactions: undefined, delivery: undefined };
+  return { module, reactions, delivery: new NoticeDelivery(notices, new HttpNoticeService(notifyUrl)) };
+}

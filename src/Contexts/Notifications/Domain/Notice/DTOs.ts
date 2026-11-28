@@ -1,0 +1,85 @@
+/**
+ * Every notice's body carries `lang`: the language of the account it is for, as it was when the notice arose (feature 86). It is
+ * asked for when the notice is owed, from the account's own language, and kept with the notice, so a notice not accepted yet is
+ * sent again in the language it was owed in (docs/adr/0085-the-language-of-an-account-is-accounts-fact-and-each-notice-keeps-the-language-it-was-owed-in.md).
+ */
+
+/** A notice about a stay, told to its host: a stay confirmed at once, or a request waiting for them. */
+export interface BookingNoticeBody {
+  kind: 'booking-confirmed' | 'booking-requested';
+  hostId: string;
+  bookingId: string;
+  lang: string;
+}
+
+/** A stay the platform cancelled, told to its traveller: the account is the traveller's, the booking is the stay. */
+export interface BookingCancelledNoticeBody {
+  kind: 'booking-cancelled';
+  accountId: string;
+  bookingId: string;
+  lang: string;
+}
+
+/** A notice about a message, told to one of the two parties of a conversation (the other side of the message). */
+export interface MessageNoticeBody {
+  kind: 'message';
+  accountId: string;
+  conversationId: string;
+  lang: string;
+}
+
+/**
+ * A calendar event that shares nights with a confirmed booking of the listing, told to the listing's host (feature 97). `id` is the
+ * conflict's identity, which Booking kept for its calendar, its event and its booking: a conflict is owed one notice ever. `url` is the
+ * calendar's address, `uid` the event's, `from` its first night and `to` the day after its last, YYYY-MM-DD. It cannot be turned off.
+ */
+export interface CalendarConflictNoticeBody {
+  kind: 'calendar-conflict';
+  hostId: string;
+  bookingId: string;
+  listingId: string;
+  url: string;
+  uid: string;
+  from: string;
+  to: string;
+  lang: string;
+}
+
+/**
+ * A code to verify an account's email, told to that account at its current address. It is a security notice: it is sent
+ * whatever the account's preferences say (request 75 does not reach it). Its id is the verification request's id, which
+ * Accounts announced (docs/adr/0078-an-email-is-verified-with-a-code-the-account-keeps-and-counts-its-wrong-tries.md).
+ */
+export interface EmailVerificationNoticeBody {
+  kind: 'email-verification';
+  accountId: string;
+  email: string;
+  code: string;
+  lang: string;
+}
+
+/**
+ * What a notice says, fixed when it is made: every attempt to deliver it sends this body under the notice's own id, so the
+ * service recognises a repeat. The kind names which fields the body has.
+ */
+export type NoticeBody =
+  | BookingNoticeBody
+  | BookingCancelledNoticeBody
+  | MessageNoticeBody
+  | EmailVerificationNoticeBody
+  | CalendarConflictNoticeBody;
+
+/** A body without its language: what the rules decide, before the language of its recipient is asked for. */
+export type WithoutLanguage<T> = T extends unknown ? Omit<T, 'lang'> : never;
+
+/** The facts a notice is owed for: a body the rules have decided, whose language is still to be asked for. */
+export type NoticeFacts = WithoutLanguage<NoticeBody>;
+
+export type NoticeKind = NoticeBody['kind'];
+
+/** A notice as it is kept: its body, and only its acceptance changes. */
+export type NoticeSnapshot = NoticeBody & {
+  id: string;
+  acceptedAt: string | null;
+  version: number;
+};

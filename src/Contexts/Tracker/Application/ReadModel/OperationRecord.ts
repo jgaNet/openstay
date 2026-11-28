@@ -18,7 +18,8 @@ export interface OperationRecord {
   // what the record is for.
   /** What the handler returned on success. */
   result?: unknown;
-  error?: { type: string; message: string };
+  /** The name of the rule that refused the operation ("<NAME>"), the same name a refusal at once carries; never an object. */
+  error?: string;
   createdAt: Date;
   finishedAt?: Date;
 }

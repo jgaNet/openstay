@@ -22,6 +22,15 @@ contexts:
   - Listings
   - Booking
   - Notifications
+  - Payments
+  - Pricing
+  - Messaging
+  - Regulations
+  - Moderation
+  - Reviews
+  - Backoffice
+  - Support
+  - Sustainability
 contexts_tree:
   alias: '@Contexts'
   path: src/Contexts
@@ -41,6 +50,7 @@ libraries:
   - jose
   - bcryptjs
   - ws
+  - pg
 enforcers:
   linter: ESLint, generated from `architecture.yaml`
   check: '`yarn check:conventions`'
@@ -55,6 +65,15 @@ checks:
   - yarn typecheck
   - yarn test:units
   - yarn test:e2e
+# Each relationship between two contexts a change crosses asks for an end-to-end test changed with it, named for
+# the pair (`describe('Booking → Payments', …)`): it makes the thing upstream through the API, keeps the id that very
+# request answered, and finds the thing downstream through the API by that id (ADR 33 of the clean-ddd reference). A
+# test that adds a case is also run at the base with `run` ({files}: the tests, from this directory), and must fail
+# there (ADR 34). A relationship is crossed where the change touches one of its contracts, not wherever a changed file
+# names one (ADR 35).
+relationship_tests:
+  suffix: .e2e.spec.ts
+  run: yarn -s test --runTestsByPath {files}
 modes:
   feature:
     protected:
@@ -204,8 +223,9 @@ checklists:
       - >-
         `<UseCase>CommandHandler.ts`: `requireSignedIn` at the top of `execute()`, load, ask the aggregate or
         the domain service, save (check the `IResult`), `publishDomainEvents`. A command anyone may send (a
-        sign-up) has no `requireSignedIn`; its caller follows it by the operation id it was answered, signed
-        in or not (ADR 27).
+        sign-up) has no `requireSignedIn`, and its handler says `static readonly anonymous = true`: without it,
+        the transport answers a caller nobody signed in `401` at once (docs/adr/0053). Its caller follows it by
+        the operation id it was answered, signed in or not (ADR 27).
       - A `guard()` override only for a rule that needs no caller id, such as administrators only.
       - >-
         Two lines in `Application/Commands/index.ts`, each through the alias
@@ -213,9 +233,12 @@ checklists:
         no barrel in the use-case folder.
       - A spec with at least a happy path and one refusal; through `handle()` when the rule is in `guard()`.
       - >-
-        A route answering `202 { operationId }`, its JSON schema, and the handler registered in
-        `module.local.ts`. A create never answers its new id: the handler returns it, and the client reads it
-        as the operation's `result` at `GET /v1/tracker/operations/:id`.
+        A route that asks the transport for the command, never the bus: `return reply.acceptCommand(command)`
+        for a command whose outcome is read later, answered `202 { operationId }`; `return
+        reply.awaitCommand(command, { status, present })` for one the request says is answered at once, which
+        answers its success or a `4xx` named by the rule that refused it (docs/adr/0053). Its JSON schema, and
+        the handler registered in `module.local.ts`. Behind a 202, a create never answers its new id: the
+        handler returns it, and the client reads it as the operation's `result` at `GET /v1/operations/:id`.
       - >-
         An end-to-end case when the flow is user-visible, in
         `Presentation/API/REST/Routes/<things>.routes.e2e.spec.ts` beside the routes: it boots the application

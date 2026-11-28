@@ -6,6 +6,8 @@
  * listens.
  */
 
+import { CommandEvent } from '@Architecture/Domain';
+import { CommandHandler } from '@Architecture/Application/CommandHandler';
 import { EventBus } from '@Architecture/Application/EventBus';
 import { Module } from '@Architecture/Application/Module';
 
@@ -39,6 +41,18 @@ export abstract class Application {
   /** Subscribes every module's handlers to the bus. Awaited, so nothing is served before they listen. */
   async startModules(): Promise<void> {
     await Promise.all([...this.#modules.values()].map(module => module.start(this.#eventBus)));
+  }
+
+  /**
+   * The handler that decides a command, from whichever registered module lists it: what the
+   * transport reads to know who may reach the command (`CommandHandler.anonymous`, ADR 53).
+   */
+  commandHandlerOf(command: CommandEvent<unknown>): CommandHandler<CommandEvent<unknown>> | undefined {
+    for (const module of this.#modules.values()) {
+      const handler = module.commandHandlerOf(command.name);
+      if (handler) return handler;
+    }
+    return undefined;
   }
 
   getModule(name: string): Module {

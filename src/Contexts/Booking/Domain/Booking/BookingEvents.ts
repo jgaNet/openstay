@@ -1,0 +1,143 @@
+import { DomainEvent } from '@Architecture/Domain';
+
+import { CancelledBy } from './Refund';
+
+/** A stay was booked and is confirmed at once: the listing takes instant bookings. The fact the booking records when it is made. */
+export class BookingConfirmedEvent extends DomainEvent<{
+  bookingId: string;
+  listingId: string;
+  travellerId: string;
+  hostId: string;
+  checkIn: string;
+  checkOut: string;
+  /** The city the listing is in, or null for a booking made before cities were kept (ADR 42). */
+  city: string | null;
+  /** The tourist tax the stay carries for the city, in cents (ADR 42). */
+  touristTax: number;
+  /** The card fee line the booking passes on to the traveller, in cents; 0 without one (feature 90). */
+  cardFee: number;
+  /** The currency every amount of the booking is in, ISO 4217: its quote's (ADR 86). */
+  currency: string;
+  total: number;
+  /** When the payment is due by, an ISO instant (ADR 34). */
+  dueBy: string;
+}> {}
+
+/**
+ * A traveller asked for a stay at a listing in request mode: it waits for its host, and `expiresAt` is the moment it
+ * expires if nobody decides. The fact the booking records when it is made, instead of a confirmation.
+ */
+export class BookingRequestedEvent extends DomainEvent<{
+  bookingId: string;
+  listingId: string;
+  travellerId: string;
+  hostId: string;
+  checkIn: string;
+  checkOut: string;
+  city: string | null;
+  touristTax: number;
+  /** The card fee line the booking passes on to the traveller, in cents; 0 without one (feature 90). */
+  cardFee: number;
+  /** The currency every amount of the booking is in, ISO 4217: its quote's (ADR 86). */
+  currency: string;
+  total: number;
+  expiresAt: string;
+}> {}
+
+/**
+ * The host accepted a request waiting for them: the booking is confirmed and its nights are kept for good. It owes its total
+ * from now on, as a confirmed stay does (ADR 32).
+ */
+export class BookingRequestAcceptedEvent extends DomainEvent<{
+  bookingId: string;
+  listingId: string;
+  travellerId: string;
+  hostId: string;
+  checkIn: string;
+  checkOut: string;
+  city: string | null;
+  touristTax: number;
+  /** The card fee line the booking passes on to the traveller, in cents; 0 without one (feature 90). */
+  cardFee: number;
+  /** The currency every amount of the booking is in, ISO 4217: its quote's (ADR 86). */
+  currency: string;
+  total: number;
+  /** When the payment is due by, an ISO instant, from the moment of acceptance (ADR 34). */
+  dueBy: string;
+}> {}
+
+/** The payment of a booking was made, as Payments says: the booking is paid. Its status does not change (ADR 32). */
+export class BookingMarkedPaidEvent extends DomainEvent<{ bookingId: string; listingId: string }> {}
+
+/**
+ * A confirmed booking was not paid by its deadline: it lapsed, with nobody acting. Its nights are free again, and Payments
+ * refunds it in full if its payment succeeds later (ADR 34). Recorded by the sweep that finds it, by nobody.
+ */
+export class BookingLapsedEvent extends DomainEvent<{ bookingId: string; listingId: string }> {}
+
+/**
+ * The traveller sent a proof of transfer, as Payments says: the booking does not lapse while the host side checks it, and keeps its
+ * deadline (feature 73). `proofId` is the proof's id as Payments made it; `at` when Booking heard it, an ISO instant.
+ */
+export class BookingLapseHeldEvent extends DomainEvent<{
+  bookingId: string;
+  listingId: string;
+  proofId: string;
+  at: string;
+}> {}
+
+/**
+ * The host side contested the proof that held the lapse, as Payments says: the booking lapses again under its original deadline, at
+ * the next sweep once it has passed (feature 73).
+ */
+export class BookingLapseResumedEvent extends DomainEvent<{
+  bookingId: string;
+  listingId: string;
+  proofId: string;
+  at: string;
+}> {}
+
+/** The host declined a request waiting for them: the booking is declined and its nights are free again. */
+export class BookingDeclinedEvent extends DomainEvent<{ bookingId: string; listingId: string }> {}
+
+/**
+ * A request was not decided within its time and is expired. Recorded by the sweep that finds it, by nobody: the request
+ * already reads as expired once its time has passed, and its nights are free again from that moment.
+ */
+export class BookingRequestExpiredEvent extends DomainEvent<{ bookingId: string; listingId: string }> {}
+
+/**
+ * A traveller moved a confirmed booking to other dates: it keeps its policy and house rules, and its lines are the new
+ * stay's. The nights are released and taken by the calendar in the same transaction. The host is not told again, as the
+ * booking is the same booking (ADR 22); Payments hears of the new `total`, which is what the booking owes (ADR 32).
+ */
+export class BookingDatesChangedEvent extends DomainEvent<{
+  bookingId: string;
+  listingId: string;
+  travellerId: string;
+  hostId: string;
+  checkIn: string;
+  checkOut: string;
+  /** The tourist tax the new stay carries for the city, in cents (ADR 42). */
+  touristTax: number;
+  /** The card fee line the booking passes on to the traveller, in cents; 0 without one (feature 90). */
+  cardFee: number;
+  /** The currency every amount of the booking is in, ISO 4217: its quote's (ADR 86). */
+  currency: string;
+  total: number;
+}> {}
+
+/**
+ * A confirmed booking was cancelled, by the traveller who made it or the host of its listing. `refundable` is what the
+ * cancellation owes back, in cents: owed, not refunded, as nothing has been paid through OpenStay yet.
+ */
+export class BookingCancelledEvent extends DomainEvent<{
+  bookingId: string;
+  listingId: string;
+  /** The traveller the booking is theirs: the account a notice of a platform cancellation is for. */
+  travellerId: string;
+  by: CancelledBy;
+  refundable: number;
+  /** When it was cancelled, as an ISO 8601 instant. */
+  cancelledAt: string;
+}> {}

@@ -1,0 +1,322 @@
+import { NightlyPriceSchema } from './quotes.routes.schema';
+
+/** The body is checked for its shape only: a quote id missing or not text is a 400. Whether the quote can be booked is the domain's. */
+export const BookStayBodySchema = {
+  type: 'object',
+  required: ['quoteId'],
+  properties: { quoteId: { type: 'string' } },
+} as const;
+
+const RefusedSchema = {
+  type: 'object',
+  properties: { message: { type: 'string' } },
+} as const;
+
+export const BookStayResSchema = {
+  202: {
+    type: 'object',
+    required: ['operationId'],
+    properties: { operationId: { type: 'string' } },
+    description: 'Accepted: the booking id is the operation result',
+  },
+  401: RefusedSchema,
+} as const;
+
+/** A cancellation is accepted at once; the outcome is followed at GET /v1/operations/{operationId}. */
+export const CancelBookingResSchema = {
+  202: {
+    type: 'object',
+    required: ['operationId'],
+    properties: { operationId: { type: 'string' } },
+    description: 'Accepted: the outcome is followed at GET /v1/operations/{operationId}',
+  },
+  401: RefusedSchema,
+} as const;
+
+/** The new dates of a confirmed booking: a check-in and a check-out that are text, whether the stay is given is the domain's. */
+export const ChangeBookingDatesBodySchema = {
+  type: 'object',
+  required: ['checkIn', 'checkOut'],
+  properties: { checkIn: { type: 'string' }, checkOut: { type: 'string' } },
+} as const;
+
+/** A change of dates is accepted at once; the outcome is followed at GET /v1/operations/{operationId}. */
+export const ChangeBookingDatesResSchema = {
+  202: {
+    type: 'object',
+    required: ['operationId'],
+    properties: { operationId: { type: 'string' } },
+    description: 'Accepted: the outcome is followed at GET /v1/operations/{operationId}',
+  },
+  401: RefusedSchema,
+} as const;
+
+/** A host's decision on a request: accepted at once; the outcome is followed at GET /v1/operations/{operationId}. */
+export const DecideBookingRequestResSchema = {
+  202: {
+    type: 'object',
+    required: ['operationId'],
+    properties: { operationId: { type: 'string' } },
+    description: 'Accepted: the outcome is followed at GET /v1/operations/{operationId}',
+  },
+  401: RefusedSchema,
+} as const;
+
+/** The house rules a booking kept from its quote: what is allowed, and the times of arrival and departure, as HH:MM. */
+const HouseRulesSchema = {
+  type: 'object',
+  required: ['pets', 'smoking', 'events', 'checkInFrom', 'checkOutBefore'],
+  properties: {
+    pets: { type: 'boolean' },
+    smoking: { type: 'boolean' },
+    events: { type: 'boolean' },
+    checkInFrom: { type: 'string' },
+    checkOutBefore: { type: 'string' },
+  },
+} as const;
+
+const LineSchema = {
+  type: 'object',
+  required: ['label', 'for', 'amount'],
+  properties: {
+    label: { type: 'string' },
+    for: { type: 'string', enum: ['host', 'external', 'platform'] },
+    amount: { type: 'number' },
+  },
+} as const;
+
+const ContactSchema = {
+  type: 'object',
+  required: ['email'],
+  properties: { email: { type: 'string', description: "The other party's email" } },
+  description: "Only a booking confirmed, or cancelled once confirmed, has one: the other party's email",
+} as const;
+
+export const BookingSchema = {
+  type: 'object',
+  required: [
+    'id',
+    'listingId',
+    'travellerId',
+    'hostId',
+    'checkIn',
+    'checkOut',
+    'guests',
+    'lines',
+    'nightlyPrices',
+    'total',
+    'currency',
+    'cancellationPolicy',
+    'houseRules',
+    'status',
+  ],
+  properties: {
+    id: { type: 'string' },
+    listingId: { type: 'string' },
+    travellerId: { type: 'string' },
+    hostId: { type: 'string' },
+    checkIn: { type: 'string' },
+    checkOut: { type: 'string' },
+    guests: { type: 'number' },
+    children: { type: 'number' },
+    lines: { type: 'array', items: LineSchema },
+    nightlyPrices: {
+      type: 'array',
+      items: NightlyPriceSchema,
+      description: 'The price of each night, in date order, before any discount: they add up to the nights line',
+    },
+    total: { type: 'number' },
+    currency: { type: 'string' },
+    cancellationPolicy: { type: 'string' },
+    houseRules: HouseRulesSchema,
+    status: { type: 'string', enum: ['requested', 'confirmed', 'declined', 'expired', 'cancelled', 'lapsed'] },
+    expiresAt: { type: 'string', description: 'Only a request waiting for its host has one' },
+    payment: {
+      type: ['object', 'null'],
+      required: ['status', 'amount', 'fee', 'verified', 'disputed', 'transfer'],
+      properties: {
+        status: {
+          type: 'string',
+          enum: ['due', 'pending', 'requires_action', 'paid', 'declared'],
+          description:
+            'Due until paid; pending while a payment is under way; requires_action while the traveller must act at the bank; declared when the host says it was paid directly, outside OpenStay',
+        },
+        verified: {
+          type: 'boolean',
+          description: 'True only when the provider said the payment succeeded; a declared payment is never verified',
+        },
+        disputed: {
+          type: 'boolean',
+          description:
+            "True while the traveller's bank disputes the payment; the host's payout is held until the dispute closes",
+        },
+        dispute: {
+          type: 'object',
+          required: ['outcome'],
+          properties: {
+            outcome: {
+              type: 'string',
+              enum: ['won', 'lost'],
+              description: 'How the dispute closed: won lets the payout go ahead, lost takes the disputed amount back',
+            },
+          },
+          description: 'Only once a dispute on the payment has closed',
+        },
+        amount: { type: 'number', description: 'What the booking owes, in cents' },
+        fee: { type: 'number', description: "The provider's fee for the payment, in cents; 0 until it is paid" },
+        actionUrl: {
+          type: 'string',
+          description: 'The page the traveller acts on; present only while the payment requires their action',
+        },
+        dueBy: {
+          type: 'string',
+          description: 'When the payment is due by, an ISO 8601 time; present once the booking is confirmed',
+        },
+        refunded: {
+          type: 'number',
+          description:
+            'What has been refunded to the traveller so far, in cents; 0 until the provider says a refund was made',
+        },
+        transfer: {
+          type: ['object', 'null'],
+          required: ['status', 'proof', 'at'],
+          properties: {
+            status: {
+              type: 'string',
+              enum: ['proof-sent', 'confirmed-by-host', 'contested', 'unconfirmed'],
+              description:
+                'proof-sent while the host side checks; unconfirmed once nobody did in time; confirmed-by-host or contested once the host side said',
+            },
+            proof: {
+              type: 'object',
+              required: ['id', 'name', 'type', 'size'],
+              properties: {
+                id: { type: 'string' },
+                name: { type: 'string' },
+                type: { type: 'string', description: 'application/pdf, image/jpeg or image/png' },
+                size: { type: 'number', description: 'In bytes' },
+              },
+            },
+            at: { type: 'string', description: 'When the proof was sent, an ISO 8601 time' },
+          },
+          description:
+            "The traveller's proof of a direct transfer; null while none was sent. Never makes the payment verified",
+        },
+      },
+      description:
+        'The payment of the booking; null for a request still waiting for its host (single booking reads only)',
+    },
+    cancellation: {
+      type: 'object',
+      required: ['by', 'at', 'refundable'],
+      properties: {
+        by: {
+          type: 'string',
+          enum: ['traveller', 'host', 'platform'],
+          description:
+            'Who cancelled the booking: the traveller, the host, or the platform when the host was suspended',
+        },
+        at: { type: 'string', description: 'When it was cancelled, an ISO instant' },
+        refundable: { type: 'number', description: 'What the cancellation owes back, in cents' },
+      },
+      description: 'Only a cancelled booking has one',
+    },
+    refund: {
+      type: 'object',
+      required: ['amount', 'status'],
+      properties: {
+        amount: { type: 'number', description: 'What is owed back, in cents' },
+        status: {
+          type: 'string',
+          enum: ['owed', 'pending', 'refunded'],
+          description:
+            'Owed until OpenStay asks the provider for it; pending while the provider refunds it; refunded once the provider says so',
+        },
+      },
+      description: 'Only a cancelled booking has one',
+    },
+    contact: ContactSchema,
+  },
+} as const;
+
+const HistoryEntrySchema = {
+  type: 'object',
+  required: ['status', 'by', 'at'],
+  properties: {
+    status: {
+      type: 'string',
+      enum: ['requested', 'confirmed', 'declined', 'expired', 'cancelled', 'lapsed', 'changed'],
+      description:
+        '`changed`: a confirmed booking the traveller moved to other dates; `lapsed`: a confirmed booking not paid by its deadline, by nobody',
+    },
+    by: { type: ['string', 'null'], description: 'The account that made the change, or null when nobody did' },
+    at: { type: 'string', description: 'When the change happened, an ISO instant' },
+  },
+} as const;
+
+export const GetBookingHistoryResSchema = {
+  200: { type: 'array', items: HistoryEntrySchema, description: 'Oldest first' },
+  401: RefusedSchema,
+  404: { ...RefusedSchema, description: 'No booking the caller may read has that id' },
+} as const;
+
+/** One version of a booking's conditions: the conditions it was under, from `since`, brought by `by` (ADR 28). */
+const ConditionsVersionSchema = {
+  type: 'object',
+  required: [
+    'version',
+    'since',
+    'by',
+    'checkIn',
+    'checkOut',
+    'guests',
+    'lines',
+    'nightlyPrices',
+    'total',
+    'currency',
+    'cancellationPolicy',
+    'houseRules',
+  ],
+  properties: {
+    version: {
+      type: 'integer',
+      description: "From 1: the booking's own conditions, then one more for each change of dates",
+    },
+    since: { type: 'string', description: 'When this version began, an ISO instant' },
+    by: {
+      type: 'string',
+      description: 'The account that brought it: the traveller who booked, or who changed the dates',
+    },
+    checkIn: { type: 'string' },
+    checkOut: { type: 'string' },
+    guests: { type: 'number' },
+    children: { type: 'number' },
+    lines: { type: 'array', items: LineSchema },
+    nightlyPrices: { type: 'array', items: NightlyPriceSchema },
+    total: { type: 'number' },
+    currency: { type: 'string' },
+    cancellationPolicy: { type: 'string' },
+    houseRules: HouseRulesSchema,
+  },
+} as const;
+
+export const GetBookingConditionsResSchema = {
+  200: { type: 'array', items: ConditionsVersionSchema, description: 'Every version, oldest first' },
+  401: RefusedSchema,
+  404: { ...RefusedSchema, description: 'No booking the caller may read has that id' },
+} as const;
+
+export const GetBookingResSchema = {
+  // A booking as its traveller or host reads it: the version of the terms it was made under, or null (request 98).
+  200: { ...BookingSchema, properties: { ...BookingSchema.properties, termsVersion: { type: ['string', 'null'] } } },
+  401: RefusedSchema,
+  403: RefusedSchema,
+  404: { ...RefusedSchema, description: 'No booking the caller may read has that id' },
+} as const;
+
+export const ListBookingsResSchema = {
+  200: { type: 'array', items: BookingSchema },
+  401: RefusedSchema,
+  403: RefusedSchema,
+  404: { ...RefusedSchema, description: 'No listing of the caller has that id' },
+} as const;
