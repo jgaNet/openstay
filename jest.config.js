@@ -26,6 +26,9 @@ export default {
   globalTeardown: '<rootDir>/jest.teardown.ts',
   // The end-to-end suites boot the whole application (bcrypt seed included) in beforeAll.
   testTimeout: 20000,
+  // Each end-to-end suite boots a whole application in its worker; a worker that has grown past this is replaced
+  // before the next file, so that a long run does not end in a worker out of heap (CI, 28 November).
+  workerIdleMemoryLimit: '1024MB',
   moduleNameMapper: pathsToModuleNameMapper(tsconfig.compilerOptions.paths),
   moduleDirectories: ['node_modules', 'src'],
   modulePathIgnorePatterns: ['<rootDir>/dist/'],

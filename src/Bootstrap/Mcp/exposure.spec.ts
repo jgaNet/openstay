@@ -1,0 +1,95 @@
+import { loadExposures, parseExposure, validateExposures } from './exposure';
+import { operations } from './operations';
+
+/**
+ * The check of ADR 101: the fragments under `exposure/` are held to the transport's table, and a fragment that
+ * contradicts what the code says is refused before anything is served.
+ */
+describe('the exposure fragments', () => {
+  const exposures = loadExposures(process.cwd());
+
+  it('name operations of the table only, once each, and agree with what the code says', () => {
+    expect(validateExposures(exposures, operations)).toEqual([]);
+    expect(exposures.length).toBeGreaterThan(0);
+  });
+
+  it('are the catalogue of phase 1: public reads and the quote, nothing engaging', () => {
+    expect(exposures.map(exposure => exposure.mcp.name).sort()).toEqual([
+      'calculate_total_price',
+      'check_availability',
+      'get_accommodation_details',
+      'get_accommodation_reviews',
+      'get_exchange_rates',
+      'get_host_rating',
+      'get_platform_fees',
+      'search_accommodations',
+    ]);
+    expect(exposures.filter(exposure => exposure.mcp.risk === 'L3' || exposure.mcp.risk === 'L4')).toEqual([]);
+  });
+
+  const fragment = (overrides: Record<string, unknown> = {}) =>
+    JSON.stringify({
+      operation: 'GetRates',
+      context: 'Pricing',
+      mcp: { name: 'get_exchange_rates', description: 'The rates', read_only: true, risk: 'L0', approval: 'none' },
+      security: { caller: 'anyone', scopes: [] },
+      execution: { idempotent: true },
+      ...overrides,
+    });
+
+  it('refuse a malformed fragment at parse, naming the field', () => {
+    expect(() => parseExposure('- a list', 'x.yaml')).toThrow(/YAML mapping/);
+    expect(() => parseExposure(fragment({ mcp: { name: 'Bad Name' } }), 'x.yaml')).toThrow(/mcp\.name/);
+    expect(() => parseExposure(fragment({ execution: {} }), 'x.yaml')).toThrow(/execution\.idempotent/);
+    expect(() =>
+      parseExposure(
+        fragment({ mcp: { name: 'ok_name', description: 'd', read_only: true, risk: 'L9', approval: 'none' } }),
+        'x.yaml',
+      ),
+    ).toThrow(/mcp\.risk/);
+  });
+
+  it('refuse a fragment that contradicts the table', () => {
+    const parsed = (overrides: Record<string, unknown>) => parseExposure(fragment(overrides), 'x.yaml');
+    expect(validateExposures([parsed({ operation: 'BookStay', context: 'Booking' })], operations)).toEqual([
+      expect.stringMatching(/no operation of that name/),
+    ]);
+    expect(
+      validateExposures(
+        [
+          parsed({
+            operation: 'QuoteStay',
+            context: 'Booking',
+            security: { caller: 'signed-in', scopes: ['booking:write'] },
+          }),
+        ],
+        operations,
+      ),
+    ).toEqual([
+      expect.stringMatching(/read_only is false of a command/),
+      expect.stringMatching(/risk is L2 at least/),
+      expect.stringMatching(/takes no idempotency key/),
+    ]);
+    expect(
+      validateExposures(
+        [
+          parsed({
+            mcp: { name: 'get_exchange_rates', description: 'd', read_only: true, risk: 'L3', approval: 'none' },
+          }),
+        ],
+        operations,
+      ),
+    ).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/runs on an approval/),
+        expect.stringMatching(/only a public read/),
+      ]),
+    );
+    expect(validateExposures([parsed({ security: { caller: 'anyone', scopes: ['x'] } })], operations)).toEqual([
+      expect.stringMatching(/requires no scope/),
+    ]);
+    expect(
+      validateExposures([parsed({}), parsed({ operation: 'GetListing', context: 'Listings' })], operations),
+    ).toEqual([expect.stringMatching(/already used/)]);
+  });
+});

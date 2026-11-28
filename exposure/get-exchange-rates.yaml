@@ -1,0 +1,13 @@
+operation: GetRates
+context: Pricing
+mcp:
+  name: get_exchange_rates
+  description: The exchange rates the platform applies when a price is shown in another currency, and when they were set.
+  read_only: true
+  risk: L0
+  approval: none
+security:
+  caller: anyone
+  scopes: []
+execution:
+  idempotent: true

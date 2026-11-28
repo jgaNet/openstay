@@ -1,0 +1,141 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { load } from 'js-yaml';
+
+/**
+ * The exposure of an operation on the MCP channel (ADR 101): what the code cannot say about a tool — its public
+ * name and description, whether it only reads, its risk level, whether it needs an approval (ADR 100), the caller
+ * and the scopes it requires, whether it is idempotent — declared once per operation in `exposure/<name>.yaml`,
+ * keyed by the operation's name in the inventory. An operation without a fragment is not a tool.
+ *
+ * `validateExposures()` holds the declared to the derived: every fragment names an operation the transport's table
+ * knows; a tool name is used once; `read_only` is true of a query and false of a command; a command is at least L2;
+ * L3 and L4 need an approval; the caller and the scopes agree. The transport refuses to start on a problem, and
+ * `exposure.spec.ts` holds the fragments of this repository.
+ */
+
+export type RiskLevel = 'L0' | 'L1' | 'L2' | 'L3' | 'L4';
+export type Caller = 'anyone' | 'signed-in';
+
+export interface Exposure {
+  operation: string;
+  context: string;
+  mcp: {
+    name: string;
+    description: string;
+    read_only: boolean;
+    risk: RiskLevel;
+    approval: 'none' | 'required';
+  };
+  security: { caller: Caller; scopes: string[] };
+  execution: { idempotent: boolean };
+}
+
+/** What the transport derives about an operation, against which a fragment is held. */
+export interface ExposedOperation {
+  name: string;
+  kind: 'query' | 'command';
+  context: string;
+  /** True when the command's handler says anyone may ask for it (`CommandHandler.anonymous`); queries say it by their route. */
+  anonymous: boolean;
+  /** True when the command takes an idempotency key; a query is idempotent by nature. */
+  idempotent: boolean;
+}
+
+export const EXPOSURE_DIR = 'exposure';
+const RISKS: RiskLevel[] = ['L0', 'L1', 'L2', 'L3', 'L4'];
+const TOOL_NAME = /^[a-z][a-z0-9_]{2,63}$/;
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Parses one fragment; a malformed one is a thrown error naming the file and the field, since nothing can run on it. */
+export function parseExposure(text: string, source: string): Exposure {
+  const raw = load(text);
+  if (!isObject(raw)) throw new Error(`${source}: a fragment is a YAML mapping`);
+  const mcp = raw.mcp;
+  const security = raw.security;
+  const execution = raw.execution;
+  if (typeof raw.operation !== 'string' || !raw.operation)
+    throw new Error(`${source}: "operation" names the operation`);
+  if (typeof raw.context !== 'string' || !raw.context) throw new Error(`${source}: "context" names its context`);
+  if (!isObject(mcp)) throw new Error(`${source}: "mcp" is the channel's block`);
+  if (typeof mcp.name !== 'string' || !TOOL_NAME.test(mcp.name))
+    throw new Error(`${source}: "mcp.name" is a tool name, lower snake case, 3 to 64 characters`);
+  if (typeof mcp.description !== 'string' || !mcp.description.trim())
+    throw new Error(`${source}: "mcp.description" says what the tool does`);
+  if (typeof mcp.read_only !== 'boolean') throw new Error(`${source}: "mcp.read_only" is true or false`);
+  if (!RISKS.includes(mcp.risk as RiskLevel)) throw new Error(`${source}: "mcp.risk" is one of ${RISKS.join(', ')}`);
+  if (mcp.approval !== 'none' && mcp.approval !== 'required')
+    throw new Error(`${source}: "mcp.approval" is none or required`);
+  if (!isObject(security) || (security.caller !== 'anyone' && security.caller !== 'signed-in'))
+    throw new Error(`${source}: "security.caller" is anyone or signed-in`);
+  if (!Array.isArray(security.scopes) || security.scopes.some(scope => typeof scope !== 'string'))
+    throw new Error(`${source}: "security.scopes" is a list of scope names`);
+  if (!isObject(execution) || typeof execution.idempotent !== 'boolean')
+    throw new Error(`${source}: "execution.idempotent" is true or false`);
+  return {
+    operation: raw.operation,
+    context: raw.context,
+    mcp: {
+      name: mcp.name,
+      description: mcp.description.trim(),
+      read_only: mcp.read_only,
+      risk: mcp.risk as RiskLevel,
+      approval: mcp.approval,
+    },
+    security: { caller: security.caller, scopes: [...(security.scopes as string[])] },
+    execution: { idempotent: execution.idempotent },
+  };
+}
+
+/** Every fragment of `<root>/exposure`, in the order of their file names, so that the catalogue is the same at every start. */
+export function loadExposures(root: string): Exposure[] {
+  const directory = join(root, EXPOSURE_DIR);
+  return readdirSync(directory)
+    .filter(name => name.endsWith('.yaml'))
+    .sort()
+    .map(name => parseExposure(readFileSync(join(directory, name), 'utf8'), `${EXPOSURE_DIR}/${name}`));
+}
+
+/** Where the fragments and the transport's table disagree, one line each; an empty list is a catalogue that may be served. */
+export function validateExposures(exposures: Exposure[], operations: ExposedOperation[]): string[] {
+  const problems: string[] = [];
+  const known = new Map(operations.map(operation => [operation.name, operation]));
+  const names = new Map<string, string>();
+  for (const exposure of exposures) {
+    const where = `exposure of ${exposure.operation} (${exposure.mcp.name})`;
+    const operation = known.get(exposure.operation);
+    if (!operation) {
+      problems.push(
+        `${where}: no operation of that name is in the transport's table; a tool is an operation of the inventory`,
+      );
+      continue;
+    }
+    const twice = names.get(exposure.mcp.name);
+    if (twice) problems.push(`${where}: the tool name is already used by ${twice}`);
+    names.set(exposure.mcp.name, exposure.operation);
+    if (operation.context !== exposure.context)
+      problems.push(`${where}: the operation is ${operation.context}'s, not ${exposure.context}'s`);
+    if (exposure.mcp.read_only !== (operation.kind === 'query'))
+      problems.push(`${where}: read_only is ${operation.kind === 'query' ? 'true of a query' : 'false of a command'}`);
+    if (operation.kind === 'command' && (exposure.mcp.risk === 'L0' || exposure.mcp.risk === 'L1'))
+      problems.push(`${where}: a command changes the state, so its risk is L2 at least`);
+    if ((exposure.mcp.risk === 'L3' || exposure.mcp.risk === 'L4') && exposure.mcp.approval !== 'required')
+      problems.push(`${where}: an operation at ${exposure.mcp.risk} runs on an approval (ADR 100)`);
+    if (exposure.mcp.risk !== 'L0' && exposure.security.caller !== 'signed-in')
+      problems.push(`${where}: only a public read (L0) is open to anyone`);
+    if (exposure.security.caller === 'anyone' && exposure.security.scopes.length)
+      problems.push(`${where}: an operation anyone may call requires no scope`);
+    if (exposure.security.caller === 'signed-in' && !exposure.security.scopes.length)
+      problems.push(`${where}: an operation of a signed-in caller names the scope an agent needs for it`);
+    if (operation.kind === 'command' && operation.anonymous && exposure.security.caller !== 'anyone')
+      problems.push(`${where}: the handler says anyone may ask for it; the fragment says otherwise`);
+    if (operation.kind === 'command' && !operation.anonymous && exposure.security.caller !== 'signed-in')
+      problems.push(`${where}: the handler needs a signed-in caller; the fragment says anyone`);
+    if (exposure.execution.idempotent && !operation.idempotent)
+      problems.push(`${where}: the command takes no idempotency key, so it is not idempotent`);
+  }
+  return problems;
+}

@@ -48,6 +48,10 @@ libraries:
   - fastify
   - '@fastify/**'
   - jose
+  # The MCP transport's (ADR 99): the SDK, the fragments' YAML and the input validator stay in src/Bootstrap/Mcp.
+  - '@modelcontextprotocol/**'
+  - js-yaml
+  - ajv
   - bcryptjs
   - ws
   - pg

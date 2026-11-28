@@ -1,0 +1,17 @@
+operation: QuoteStay
+context: Booking
+mcp:
+  name: calculate_total_price
+  description: >-
+    A quote for a stay: the accommodation, the dates, the guests and how many are children, an optional promotion
+    code. Answers the total line by line in the listing's currency (nights, cleaning, tourist tax, fees), the
+    cancellation policy and until when the quote is valid. Needs a signed-in traveller; the quote is the intention a
+    later booking is made from, and is never a booking.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false

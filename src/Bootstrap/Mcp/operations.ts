@@ -1,0 +1,238 @@
+import { CommandEvent, IResult, Result } from '@Architecture/Domain';
+import { Application, awaitOperation, ExecutionContext, OperationStatus } from '@Architecture/Application';
+
+import { GetCalendarQueryHandler } from '@Contexts/Booking/Application/Queries/GetCalendar/GetCalendarQueryHandler';
+import { GetQuoteQueryHandler } from '@Contexts/Booking/Application/Queries/GetQuote/GetQuoteQueryHandler';
+import { SearchListingsQueryHandler } from '@Contexts/Booking/Application/Queries/SearchListings/SearchListingsQueryHandler';
+import { QuoteStayCommandEvent } from '@Contexts/Booking/Application/Commands/QuoteStay/QuoteStayCommandEvent';
+import {
+  CalendarQuerySchema,
+  GetCalendarResSchema,
+} from '@Contexts/Booking/Presentation/API/REST/Routes/calendar.routes.schema';
+import {
+  GetQuoteResSchema,
+  QuoteBodySchema,
+} from '@Contexts/Booking/Presentation/API/REST/Routes/quotes.routes.schema';
+import {
+  SearchListingsResSchema,
+  SearchQuerySchema,
+} from '@Contexts/Booking/Presentation/API/REST/Routes/search.routes.schema';
+import { GetListingQueryHandler } from '@Contexts/Listings/Application/Queries/GetListing/GetListingQueryHandler';
+import { GetListingResSchema } from '@Contexts/Listings/Presentation/API/REST/Routes/listings.routes.schema';
+import { GetRatesQueryHandler } from '@Contexts/Pricing/Application/Queries/GetRates/GetRatesQueryHandler';
+import { GetRatesResSchema } from '@Contexts/Pricing/Presentation/API/REST/Routes/rates.routes.schema';
+import { GetHostRatingQueryHandler } from '@Contexts/Reviews/Application/Queries/GetHostRating/GetHostRatingQueryHandler';
+import { GetListingReviewsQueryHandler } from '@Contexts/Reviews/Application/Queries/GetListingReviews/GetListingReviewsQueryHandler';
+import { GetTransparencyQueryHandler } from '@Contexts/Sustainability/Application/Queries/GetTransparency/GetTransparencyQueryHandler';
+import {
+  GetTransparencyQuerySchema,
+  GetTransparencyResSchema,
+} from '@Contexts/Sustainability/Presentation/API/REST/Routes/transparency.routes.schema';
+
+import { ExposedOperation } from './exposure';
+
+/**
+ * The transport's table (ADR 99): the operations an MCP tool may stand for, each with the module that answers it,
+ * the schema of its input and of its answer — the route's schemas, imported, never copied — and how it runs: a
+ * query through the handler the Module lists, a command published on the bus and waited for with
+ * `awaitOperation()`, as a route does. One entry per operation, as HTTP has one route per operation; what the entry
+ * says about the channel (its name, its risk, its caller) is the fragment's, under `exposure/` (ADR 101).
+ *
+ * An entry maps the tool's input to the handler's input the way the controller maps the request: the route's
+ * query string is text and the domain reads it (`guests` is the one number the search controller parses); the
+ * reader's language is a field, since a tool has no `Accept-Language` header. A result that is a list is answered
+ * under `items`, because a tool's structured answer is an object.
+ */
+export type JsonSchema = Record<string, unknown>;
+
+export interface Operation extends ExposedOperation {
+  input: JsonSchema;
+  /** The answer's schema, an object; absent where the route has none (the tool then answers unschematised JSON). */
+  output?: JsonSchema;
+  run(input: Record<string, unknown>, context: ExecutionContext, application: Application): Promise<IResult<unknown>>;
+  /** The command the operation publishes, for the transport to ask who may reach it; queries have none. */
+  command?(input: Record<string, unknown>): CommandEvent<unknown>;
+}
+
+type Answers = { 200?: JsonSchema } | JsonSchema;
+/** The route's 200 answer, as a tool's output schema: an object as it is, a list under `items`. */
+const answer = (schemas: Answers): JsonSchema => {
+  const ok = ((schemas as { 200?: JsonSchema })[200] ?? schemas) as JsonSchema;
+  return ok.type === 'array' ? { type: 'object', required: ['items'], properties: { items: ok } } : ok;
+};
+const listed = (data: unknown): unknown => (Array.isArray(data) ? { items: data } : data);
+const withLanguage = (schema: JsonSchema): JsonSchema => ({
+  ...schema,
+  properties: {
+    ...(schema.properties as Record<string, unknown>),
+    language: { type: 'string', description: 'The language the texts are wanted in (an Accept-Language value)' },
+  },
+});
+const str = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
+
+export const operations: Operation[] = [
+  {
+    name: 'SearchListings',
+    kind: 'query',
+    context: 'Booking',
+    anonymous: true,
+    idempotent: true,
+    input: withLanguage(SearchQuerySchema as unknown as JsonSchema),
+    output: answer({
+      type: 'object',
+      required: ['order', 'listings'],
+      properties: {
+        order: { type: 'string' },
+        listings: (SearchListingsResSchema as unknown as { 200: JsonSchema })[200],
+      },
+    }),
+    async run(input, context, application) {
+      const { language, guests, ...rest } = input;
+      return application
+        .getModule('Booking')
+        .getQuery(SearchListingsQueryHandler)
+        .handle(
+          { ...rest, guests: guests === undefined ? undefined : Number(guests), acceptLanguage: str(language) ?? null },
+          context,
+        );
+    },
+  },
+  {
+    name: 'GetListing',
+    kind: 'query',
+    context: 'Listings',
+    anonymous: true,
+    idempotent: true,
+    input: withLanguage({ type: 'object', required: ['listingId'], properties: { listingId: { type: 'string' } } }),
+    output: answer(GetListingResSchema as unknown as Answers),
+    async run(input, context, application) {
+      return application
+        .getModule('Listings')
+        .getQuery(GetListingQueryHandler)
+        .handle({ listingId: String(input.listingId), acceptLanguage: str(input.language) ?? null }, context);
+    },
+  },
+  {
+    name: 'GetCalendar',
+    kind: 'query',
+    context: 'Booking',
+    anonymous: true,
+    idempotent: true,
+    input: {
+      type: 'object',
+      required: ['listingId', ...((CalendarQuerySchema as unknown as { required: string[] }).required ?? [])],
+      properties: {
+        listingId: { type: 'string' },
+        ...(CalendarQuerySchema as unknown as { properties: JsonSchema }).properties,
+      },
+    },
+    output: answer(GetCalendarResSchema as unknown as Answers),
+    async run(input, context, application) {
+      const result = await application
+        .getModule('Booking')
+        .getQuery(GetCalendarQueryHandler)
+        .handle({ listingId: String(input.listingId), from: String(input.from), to: String(input.to) }, context);
+      return result.isFailure() ? result : Result.ok(listed(result.data));
+    },
+  },
+  {
+    name: 'GetListingReviews',
+    kind: 'query',
+    context: 'Reviews',
+    anonymous: true,
+    idempotent: true,
+    input: { type: 'object', required: ['listingId'], properties: { listingId: { type: 'string' } } },
+    // The route declares no answer schema; the tool answers the read model as JSON, under `items`.
+    async run(input, context, application) {
+      const result = await application
+        .getModule('Reviews')
+        .getQuery(GetListingReviewsQueryHandler)
+        .handle({ listingId: String(input.listingId) }, context);
+      return result.isFailure() ? result : Result.ok(listed(result.data));
+    },
+  },
+  {
+    name: 'GetHostRating',
+    kind: 'query',
+    context: 'Reviews',
+    anonymous: true,
+    idempotent: true,
+    input: { type: 'object', required: ['hostId'], properties: { hostId: { type: 'string' } } },
+    output: {
+      type: 'object',
+      required: ['overall', 'count'],
+      properties: { overall: { type: ['number', 'null'] }, count: { type: 'integer' } },
+    },
+    async run(input, context, application) {
+      return application
+        .getModule('Reviews')
+        .getQuery(GetHostRatingQueryHandler)
+        .handle({ hostId: String(input.hostId) }, context);
+    },
+  },
+  {
+    name: 'GetTransparency',
+    kind: 'query',
+    context: 'Sustainability',
+    anonymous: true,
+    idempotent: true,
+    input: GetTransparencyQuerySchema as unknown as JsonSchema,
+    output: answer(GetTransparencyResSchema as unknown as Answers),
+    async run(input, context, application) {
+      return application
+        .getModule('Sustainability')
+        .getQuery(GetTransparencyQueryHandler)
+        .handle({ month: String(input.month) }, context);
+    },
+  },
+  {
+    name: 'GetRates',
+    kind: 'query',
+    context: 'Pricing',
+    anonymous: true,
+    idempotent: true,
+    input: { type: 'object', properties: {} },
+    output: answer(GetRatesResSchema as unknown as Answers),
+    async run(_input, context, application) {
+      return application.getModule('Pricing').getQuery(GetRatesQueryHandler).handle({}, context);
+    },
+  },
+  {
+    name: 'QuoteStay',
+    kind: 'command',
+    context: 'Booking',
+    anonymous: false,
+    idempotent: false,
+    input: QuoteBodySchema as unknown as JsonSchema,
+    output: answer(GetQuoteResSchema as unknown as Answers),
+    command: input => QuoteStayCommandEvent.set(input as unknown as QuoteStayPayload),
+    // Published and waited for, as a route answered at once does (ADR 36); the quote is then read as the traveller
+    // reads it, so the tool answers the quote itself and not only its id.
+    async run(input, context, application) {
+      const operation = await awaitOperation(context.eventBus.publish(this.command!(input), context));
+      if (operation.status === OperationStatus.ERROR && operation.result?.isFailure()) return operation.result;
+      if (operation.status !== OperationStatus.SUCCESS || !operation.result?.isSuccess())
+        return Result.fail(new PendingOperation(operation.id));
+      const { id } = operation.result.data as { id: string };
+      return application.getModule('Booking').getQuery(GetQuoteQueryHandler).handle({ quoteId: id }, context);
+    },
+  },
+];
+
+/** The quote's command payload, as the route's body schema describes it (checked by the tool's input schema before it is built). */
+type QuoteStayPayload = {
+  listingId: string;
+  checkIn: string;
+  checkOut: string;
+  guests: number;
+  children?: number;
+  code?: string;
+};
+
+/** An operation still pending past the deadline: the tool answers its id, to be followed with `get_operation` later. */
+export class PendingOperation extends Error {
+  readonly type = 'OperationPending';
+  constructor(readonly operationId: string) {
+    super(`The operation ${operationId} has not ended yet; read it later by its id`);
+  }
+}
