@@ -5,6 +5,7 @@ import { Module } from '@Architecture/Application';
 import { QuoteStayCommandEvent } from '@Contexts/Booking/Application/Commands/QuoteStay/QuoteStayCommandEvent';
 import { GetMyQuotesQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyQuotes/GetMyQuotesQueryHandler';
 import { GetQuoteQueryHandler } from '@Contexts/Booking/Application/Queries/GetQuote/GetQuoteQueryHandler';
+import { GetStayPriceQueryHandler } from '@Contexts/Booking/Application/Queries/GetStayPrice/GetStayPriceQueryHandler';
 
 type QuoteBody = {
   listingId: string;
@@ -51,6 +52,36 @@ export class FastifyQuoteController {
    * A caller nobody signed in is a 401; a quote its caller did not ask for is a 404, the same as one that is not there; a `display` that is
    * not one of the four currencies is a 400. The answer leaves out the traveller, and gains `indicative` when a display currency is asked (feature 88).
    */
+  /**
+   * What a stay would cost, for anyone (ADR 102): the query string is text, read by the domain, except the counts, read as
+   * numbers here as the search does. An unknown listing is a 404; a stay the listing refuses is a 400 that names the rule.
+   */
+  async price(
+    req: FastifyRequest<{
+      Params: { id: string };
+      Querystring: { checkIn?: string; checkOut?: string; guests?: string; children?: string; code?: string };
+    }>,
+    reply: FastifyReply,
+  ) {
+    const { checkIn, checkOut, guests, children, code } = req.query;
+    const result = await this.#module.getQuery(GetStayPriceQueryHandler).handle(
+      {
+        listingId: req.params.id,
+        checkIn,
+        checkOut,
+        guests: guests === undefined ? undefined : Number(guests),
+        children: children === undefined ? undefined : Number(children),
+        code,
+      },
+      req.executionContext,
+    );
+    if (result.isFailure()) {
+      const code = result.error.type === 'NotFound' ? 404 : 400;
+      return reply.code(code).send({ error: result.error.type, message: result.error.message });
+    }
+    return result.data;
+  }
+
   async getQuote(
     req: FastifyRequest<{ Params: { id: string }; Querystring: { display?: string } }>,
     reply: FastifyReply,

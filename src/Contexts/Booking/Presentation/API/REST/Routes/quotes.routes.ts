@@ -6,8 +6,10 @@ import { FastifyQuoteController } from '@Contexts/Booking/Presentation/API/REST/
 import {
   GetMyQuotesResSchema,
   GetQuoteResSchema,
+  GetStayPriceResSchema,
   QuoteBodySchema,
   QuoteStayResSchema,
+  StayPriceQuerySchema,
 } from '@Contexts/Booking/Presentation/API/REST/Routes/quotes.routes.schema';
 
 /** Mounted at the root: a traveller asks for a quote of a stay, and reads the quote they were given, at the paths below. */
@@ -22,6 +24,12 @@ export const quoteRoutes = function (
     '/quotes',
     { schema: { tags: ['quotes'], body: QuoteBodySchema, response: QuoteStayResSchema } },
     controller.askForQuote.bind(controller),
+  );
+
+  fastify.get(
+    '/listings/:id/price',
+    { schema: { tags: ['listings'], querystring: StayPriceQuerySchema, response: GetStayPriceResSchema } },
+    controller.price.bind(controller),
   );
 
   fastify.get(

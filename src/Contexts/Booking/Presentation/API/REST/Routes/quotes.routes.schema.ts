@@ -153,3 +153,69 @@ export const GetQuoteResSchema = {
   403: RefusedSchema,
   404: { ...RefusedSchema, description: 'No quote the caller asked for has that id' },
 } as const;
+
+/** The stay a price is asked for: text, the domain reads it (API-BODY-SHAPE); the counts are read as numbers by the controller. */
+export const StayPriceQuerySchema = {
+  type: 'object',
+  required: ['checkIn', 'checkOut', 'guests'],
+  properties: {
+    checkIn: { type: 'string' },
+    checkOut: { type: 'string' },
+    guests: { type: 'string' },
+    children: { type: 'string', description: 'How many of the guests are children; 0 when absent' },
+    code: { type: 'string', description: 'A promotion code of the listing' },
+  },
+} as const;
+
+const PriceRefusedSchema = {
+  type: 'object',
+  required: ['message'],
+  properties: {
+    error: { type: 'string', description: 'The name of the rule that refused' },
+    message: { type: 'string' },
+  },
+} as const;
+
+/** What a stay would cost, read by anyone and kept by nobody (ADR 102): a quote's figures at `at`, without a quote. */
+export const GetStayPriceResSchema = {
+  200: {
+    type: 'object',
+    required: [
+      'listingId',
+      'checkIn',
+      'checkOut',
+      'guests',
+      'children',
+      'nights',
+      'lines',
+      'nightlyPrices',
+      'total',
+      'currency',
+      'cancellationPolicy',
+      'houseRules',
+      'code',
+      'at',
+    ],
+    properties: {
+      listingId: { type: 'string' },
+      checkIn: { type: 'string' },
+      checkOut: { type: 'string' },
+      guests: { type: 'number' },
+      children: { type: 'number' },
+      nights: { type: 'number' },
+      lines: { type: 'array', items: LineSchema },
+      nightlyPrices: { type: 'array', items: NightlyPriceSchema },
+      total: { type: 'number' },
+      currency: { type: 'string' },
+      cancellationPolicy: { type: 'string' },
+      houseRules: HouseRulesSchema,
+      code: { type: ['string', 'null'] },
+      at: { type: 'string', description: 'The instant the price was read at; nothing is held past it' },
+    },
+  },
+  400: {
+    ...PriceRefusedSchema,
+    description: 'A stay the listing does not take, or that makes no sense; error names the rule',
+  },
+  404: { ...PriceRefusedSchema, description: 'No listing has that id' },
+} as const;

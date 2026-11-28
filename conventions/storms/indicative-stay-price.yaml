@@ -1,0 +1,36 @@
+# The MCP-first brief's calculate_total_price (its §5.1), decided by the maintainer on 28 November (ADR 102): a stay's price
+# is read by anyone; a quote stays a signed-in traveller's intention.
+schemaVersion: 1
+
+feature: indicative-stay-price
+intent: >-
+  Anyone, signed in or not, reads what a stay would cost in an accommodation for dates and guests: the lines a quote would
+  carry at that moment, the card fee where the country passes it on, in the listing's currency; nothing is held and nothing
+  expires, so whoever wants to book still asks for a quote, signed in.
+
+done: true
+
+hotSpots:
+  - question: Is a price for anyone a quote without a traveller?
+    decision: >-
+      No. A quote is an intention that holds its terms until it expires and that a booking is made from; it needs the
+      traveller it is given to. The price is a read of the same figures, through the same ports, and keeps nothing.
+  - question: Which of a quote's rules apply to a price?
+    decision: >-
+      All of them except the traveller's own (a host may not quote their own listing, a traveller must be one) — the
+      listing published, the guests within its capacity, the stay within its window, its arrival days and its lengths,
+      the nights free, read without a holder.
+  - question: Does the price pass the card fee on?
+    decision: >-
+      Yes, as a quote does (feature 90): Pricing states it on the other lines' total where the listing's country passes
+      it on.
+
+contexts:
+  - id: Booking
+    commands: []
+    queries:
+      - name: GetStayPrice
+        actor: anyone
+        route: GET /listings/{param}/price
+    events: []
+    policies: []

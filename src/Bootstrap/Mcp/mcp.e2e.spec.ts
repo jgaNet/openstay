@@ -136,7 +136,7 @@ describe('the MCP channel', () => {
       expect.arrayContaining(['city', 'checkIn', 'guests', 'language']),
     );
     expect(search.outputSchema).toMatchObject({ type: 'object', required: ['order', 'listings'] });
-    const quote = tools.find(tool => tool.name === 'calculate_total_price')!;
+    const quote = tools.find(tool => tool.name === 'create_booking_quote')!;
     expect(quote.annotations).toMatchObject({ readOnlyHint: false, idempotentHint: false });
     expect(quote.inputSchema.required).toEqual(['listingId', 'checkIn', 'checkOut', 'guests']);
     await first.close();
@@ -186,6 +186,7 @@ describe('the MCP channel', () => {
     expect((await client.listResourceTemplates()).resourceTemplates.map(template => template.uriTemplate)).toEqual([
       'openstay://accommodations/{id}',
       'openstay://accommodations/{id}/availability{?from,to}',
+      'openstay://accommodations/{id}/price{?checkIn,checkOut,guests,children,code}',
       'openstay://platform/fees/{month}',
     ]);
     await close();
@@ -230,7 +231,7 @@ describe('the MCP channel', () => {
   it('refuses the quote to an anonymous session at the transport (401), and nothing is published', async () => {
     const { client, close } = await mcp();
     const result = await client.callTool({
-      name: 'calculate_total_price',
+      name: 'create_booking_quote',
       arguments: { listingId, checkIn: '2027-03-01', checkOut: '2027-03-04', guests: 2 },
     });
     expect(result.isError).toBe(true);
@@ -240,11 +241,35 @@ describe('the MCP channel', () => {
     await close();
   });
 
+  it('prices a stay for anyone, as REST does, with the lines a quote would carry (ADR 102)', async () => {
+    const { client, close } = await mcp();
+    const result = await client.callTool({
+      name: 'calculate_total_price',
+      arguments: { listingId, checkIn: '2027-03-01', checkOut: '2027-03-04', guests: '2' },
+    });
+    expect(result.isError).toBeFalsy();
+    const price = structured(result) as { total: number; nights: number; lines: unknown[]; at: string };
+    const rest = await request('GET', `/listings/${listingId}/price?checkIn=2027-03-01&checkOut=2027-03-04&guests=2`);
+    expect(rest.status).toBe(200);
+    expect({ ...price, at: 'read' }).toEqual({ ...((await rest.json()) as object), at: 'read' });
+    expect(price).toMatchObject({ listingId, nights: 3, currency: 'EUR', total: 3 * 12000 + 1500 });
+    const resource = await client.readResource({
+      uri: `openstay://accommodations/${listingId}/price?checkIn=2027-03-01&checkOut=2027-03-04&guests=2`,
+    });
+    expect(JSON.parse(textOf(resource))).toMatchObject({ total: price.total, lines: price.lines });
+    const refused = await client.callTool({
+      name: 'calculate_total_price',
+      arguments: { listingId, checkIn: '2027-03-04', checkOut: '2027-03-01', guests: '2' },
+    });
+    expect(refusal(refused)).toMatchObject({ error: 'NoNight', status: 400 });
+    await close();
+  });
+
   it('quotes a stay for a signed-in traveller, waited for, and answers the quote REST reads', async () => {
     const traveller = await account(`mcp-traveller-${Date.now()}@example.com`, ['traveller']);
     const { client, close } = await mcp({ auth: { subjectId: traveller.id, role: 'USER' } });
     const result = await client.callTool({
-      name: 'calculate_total_price',
+      name: 'create_booking_quote',
       arguments: { listingId, checkIn: '2027-03-01', checkOut: '2027-03-04', guests: 2 },
     });
     expect(result.isError).toBeFalsy();

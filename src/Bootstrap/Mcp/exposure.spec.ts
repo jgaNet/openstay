@@ -17,6 +17,7 @@ describe('the exposure fragments', () => {
     expect(exposures.map(exposure => exposure.mcp.name).sort()).toEqual([
       'calculate_total_price',
       'check_availability',
+      'create_booking_quote',
       'get_accommodation_details',
       'get_accommodation_reviews',
       'get_exchange_rates',
