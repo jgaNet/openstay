@@ -26,7 +26,8 @@ OpenStay's business, and the protocol around it moves every few months.
   is chosen by the maintainer among those that serve OAuth 2.1 with PKCE, RFC 8414 metadata, RFC 8707 resource
   indicators, Client ID Metadata Documents (with dynamic client registration as the fallback the specification
   keeps), per-client consent on OpenStay's scopes, revocation, and JWT access tokens verifiable by JWKS. The choice is
-  recorded in an addendum to this record with the provider's name and the date; nothing below depends on which.
+  recorded in an addendum to this record with the provider's name and the date; nothing below depends on which
+  (the addendum of 28 November 2026: Auth0).
 - **OpenStay publishes its protected resource metadata** at `/.well-known/oauth-protected-resource` (and the
   MCP-path variant the specification names): the resource identifier of its MCP endpoint, the authorization server,
   the scopes it understands (ADR 104), `bearer_methods_supported: [header]`. A `401` the resource server answers
@@ -72,6 +73,56 @@ OpenStay's business, and the protocol around it moves every few months.
   introspection comes in behind the same port.
 - When a second resource (the public API) is served: one resource identifier per surface, each in its metadata,
   tokens asked for the one they are used on.
+
+## Addendum, 28 November 2026: the provider is Auth0
+
+The maintainer chose Auth0 the day the record was proposed. Read against the criteria above, from Auth0's own
+documentation of "Auth for MCP" (generally available since 6 May 2026) and its Management API:
+
+- **Resource server.** The MCP endpoint is registered in the tenant as an API whose identifier is the resource's
+  URI, the one OpenStay publishes in its protected resource metadata (an absolute URI; Auth0 recommends that form).
+  Signing `RS256`; token dialect `rfc9068_profile_authz`; the scopes of ADR 104 declared on the API; the third-party
+  access policy set to explicit grants, so that a client registered by a person gets no scope the person did not
+  consent to.
+- **Audience (RFC 8707).** Auth0 reads the `resource` an MCP client sends only when the tenant's "Resource Parameter
+  Compatibility Profile" is on (Settings → Advanced); off, it reads its own `audience` parameter alone, and a stock
+  MCP client is answered an opaque token the adapter cannot verify. The profile is on. When a client sends both,
+  `audience` wins; the adapter checks `aud` against the resource's URI whichever parameter the client used.
+- **Client registration.** The tenant turns on "Client ID Metadata Document Registration" and "Include Issuer in
+  Authorization Responses" (the `iss` parameter the 2026-07-28 revision requires clients to check), and "Dynamic
+  Client Registration" as the fallback the specification keeps; "CIMD with Dynamic Registration" is taken when the
+  tenant is entitled to it, and until then a client's metadata document is registered by hand in the tenant. A client
+  registered either way is third-party in Auth0's terms, native or regular web, public with PKCE (a confidential one
+  needs `private_key_jwt`, an Enterprise feature), and third-party means Auth0 always asks the person's consent on
+  the scopes: the per-client consent the criteria ask for, by construction.
+- **The token the adapter verifies.** Issuer `https://<tenant domain>/`, keys at the tenant's
+  `/.well-known/jwks.json`, both configuration (`AUTH0_DOMAIN`; the resource's URI as `MCP_RESOURCE`). The `sub` is
+  Auth0's user id (`auth0|…`, `google-oauth2|…`), which is what `AccountLink` stores with the issuer; the client's id
+  is `azp` (and `client_id` in the RFC 9068 dialect); the scopes are the `scope` claim. Auth0 does not put the email
+  in an access token: a post-login Action adds `https://openstay.app/email` and `https://openstay.app/email_verified`
+  as namespaced claims from the user's profile, and the adapter maps them to the port's `email` and `emailVerified`.
+  The Action is part of the tenant's configuration kept beside the composition root's, in the repository, as code.
+- **Revocation.** A person's consent to a client is a grant Auth0 keeps (`GET /api/v2/grants?user_id=`, `DELETE
+  /api/v2/grants/{id}`, scope `delete:grants`, from a machine-to-machine application whose credentials are the
+  composition root's). ADR 104's best-effort call is that delete. Auth0 states that revoking a grant revokes the
+  tokens issued under it; it does not state whether an access token already issued is refused before it expires. So
+  OpenStay's own `AgentAccess` decides, on every call, as ADR 104 says, and the delete at Auth0 is a courtesy.
+- **Not used.** Auth0's MCP server SDKs (`auth0-ai-js`'s `ai-mcp`, `ai-fastmcp`): the adapter is a JWKS verification
+  with `jose` behind the port of this record, forty lines, and no framework beside Fastify (ADR 105). Token Vault,
+  Auth0's store of tokens for third-party APIs, is for the day OpenStay calls another API for the person; not now.
+- **What the docs did not say and the adapter's tests will establish on the tenant:** the exact `aud` value when a
+  client sends `resource` (the API identifier is expected), whether `jti` is present in the dialect chosen, and the
+  consent screen's wording for CIMD clients. Each is a line in the adapter's spec file, run against a test tenant.
+
+Sources, read on 28 November 2026: [Auth for MCP, generally available](https://auth0.com/blog/auth0-auth-for-mcp-servers-generally-available/),
+[registering an MCP client](https://auth0.com/ai/docs/mcp/guides/registering-your-mcp-client-application),
+[the resource parameter compatibility profile](https://auth0.com/ai/docs/mcp/guides/resource-param-compatibility-profile),
+[authorization for your MCP server](https://auth0.com/ai/docs/mcp/get-started/authorization-for-your-mcp-server),
+[dynamic client registration](https://auth0.com/ai/docs/mcp/guides/registering-your-mcp-client-application/dynamic-client-registration),
+[registering applications with CIMD](https://auth0.com/docs/get-started/auth0-overview/create-applications/register-applications-with-cimd),
+[user consent and third-party applications](https://auth0.com/docs/get-started/applications/confidential-and-public-applications/user-consent-and-third-party-applications),
+[the grants of the Management API](https://auth0.com/docs/api/management/v2/grants/delete-grants-by-id),
+[revoking refresh tokens](https://auth0.com/docs/secure/tokens/refresh-tokens/revoke-refresh-tokens).
 
 ## Sources
 
