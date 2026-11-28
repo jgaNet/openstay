@@ -116,6 +116,10 @@ documentation of "Auth for MCP" (generally available since 6 May 2026) and its M
 - **What the docs did not say and the adapter's tests will establish on the tenant:** the exact `aud` value when a
   client sends `resource` (the API identifier is expected), whether `jti` is present in the dialect chosen, and the
   consent screen's wording for CIMD clients. Each is a line in the adapter's spec file, run against a test tenant.
+  Established on the development tenant the same day, once the script had run: `aud` is the API's identifier, a
+  string, not an array; `jti` and `client_id` are present (`typ: at+jwt`); the issuer carries the trailing slash;
+  the tenant advertises CIMD, a registration endpoint and the `iss` parameter in its metadata. The consent screen
+  remains to be read with a real client.
 
 Sources, read on 28 November 2026: [Auth for MCP, generally available](https://auth0.com/blog/auth0-auth-for-mcp-servers-generally-available/),
 [registering an MCP client](https://auth0.com/ai/docs/mcp/guides/registering-your-mcp-client-application),

@@ -293,17 +293,15 @@ say('4. the post-login Action that adds the email claims');
       'binding the action to post-login',
     );
     say('  bound to the post-login trigger, after the existing bindings');
-  } else say('  already bound to the post-login trigger');
+  } else if (dryRun && !actionId) say('  would bind it to the post-login trigger, after the existing bindings');
+  else say('  already bound to the post-login trigger');
 }
 
 // 5. Connections promoted to the domain level, so that third-party clients may use them.
 if (flags.has('promote-connections')) {
   say('5. domain-level connections');
   const names = String(flags.get('promote-connections')).split(',').filter(Boolean);
-  const connections = must(
-    await call('GET', '/connections?fields=id,name,is_domain_connection'),
-    'listing connections',
-  );
+  const connections = must(await call('GET', '/connections?per_page=100&page=0'), 'listing connections');
   for (const name of names) {
     const connection = connections.find(candidate => candidate.name === name);
     if (!connection) say(`  ${name}: no such connection`);
