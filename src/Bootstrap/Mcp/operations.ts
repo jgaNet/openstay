@@ -3,6 +3,7 @@ import { Application, awaitOperation, ExecutionContext, OperationStatus } from '
 
 import { GetCalendarQueryHandler } from '@Contexts/Booking/Application/Queries/GetCalendar/GetCalendarQueryHandler';
 import { GetQuoteQueryHandler } from '@Contexts/Booking/Application/Queries/GetQuote/GetQuoteQueryHandler';
+import { GetStayPriceQueryHandler } from '@Contexts/Booking/Application/Queries/GetStayPrice/GetStayPriceQueryHandler';
 import { SearchListingsQueryHandler } from '@Contexts/Booking/Application/Queries/SearchListings/SearchListingsQueryHandler';
 import { QuoteStayCommandEvent } from '@Contexts/Booking/Application/Commands/QuoteStay/QuoteStayCommandEvent';
 import {
@@ -11,7 +12,9 @@ import {
 } from '@Contexts/Booking/Presentation/API/REST/Routes/calendar.routes.schema';
 import {
   GetQuoteResSchema,
+  GetStayPriceResSchema,
   QuoteBodySchema,
+  StayPriceQuerySchema,
 } from '@Contexts/Booking/Presentation/API/REST/Routes/quotes.routes.schema';
 import {
   SearchListingsResSchema,
@@ -195,6 +198,40 @@ export const operations: Operation[] = [
     output: answer(GetRatesResSchema as unknown as Answers),
     async run(_input, context, application) {
       return application.getModule('Pricing').getQuery(GetRatesQueryHandler).handle({}, context);
+    },
+  },
+  {
+    name: 'GetStayPrice',
+    kind: 'query',
+    context: 'Booking',
+    anonymous: true,
+    idempotent: true,
+    input: {
+      type: 'object',
+      required: ['listingId', ...((StayPriceQuerySchema as unknown as { required: string[] }).required ?? [])],
+      properties: {
+        listingId: { type: 'string' },
+        ...(StayPriceQuerySchema as unknown as { properties: JsonSchema }).properties,
+      },
+    },
+    output: answer(GetStayPriceResSchema as unknown as Answers),
+    // The counts are read as numbers here, as the route's controller reads its query string (ADR 102).
+    async run(input, context, application) {
+      const { listingId, checkIn, checkOut, guests, children, code } = input;
+      return application
+        .getModule('Booking')
+        .getQuery(GetStayPriceQueryHandler)
+        .handle(
+          {
+            listingId: String(listingId),
+            checkIn,
+            checkOut,
+            guests: guests === undefined ? undefined : Number(guests),
+            children: children === undefined ? undefined : Number(children),
+            code,
+          },
+          context,
+        );
     },
   },
   {

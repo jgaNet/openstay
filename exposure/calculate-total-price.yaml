@@ -1,17 +1,19 @@
-operation: QuoteStay
+operation: GetStayPrice
 context: Booking
 mcp:
   name: calculate_total_price
   description: >-
-    A quote for a stay: the accommodation, the dates, the guests and how many are children, an optional promotion
-    code. Answers the total line by line in the listing's currency (nights, cleaning, tourist tax, fees), the
-    cancellation policy and until when the quote is valid. Needs a signed-in traveller; the quote is the intention a
-    later booking is made from, and is never a booking.
-  read_only: false
-  risk: L2
+    What a stay would cost in an accommodation, for anyone: the dates (checkIn and checkOut, YYYY-MM-DD), the guests and
+    how many are children, an optional promotion code. Answers the lines a quote would carry at this moment (nights,
+    cleaning fee, tourist tax, card fee where it is passed on, the platform's share of zero), the total in the listing's
+    currency's minor unit, the nightly prices, the cancellation policy and the house rules, and when it was read. Nothing
+    is held: to book, a signed-in traveller asks for a quote (create_booking_quote). A stay the listing does not take is
+    refused by the rule's name.
+  read_only: true
+  risk: L0
   approval: none
 security:
-  caller: signed-in
-  scopes: [booking:write]
+  caller: anyone
+  scopes: []
 execution:
-  idempotent: false
+  idempotent: true

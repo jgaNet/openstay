@@ -88,6 +88,30 @@ export function isValidAt(validUntil: string, at: Date): boolean {
 }
 
 /** A quote in a traveller's list of their quotes, with whether it is still valid at the time the list was read. */
+/**
+ * What a stay would cost, read by anyone and kept by nobody (ADR 102): the same lines a quote would have at `at`, the card fee
+ * included where the country passes it on, in the listing's currency. It is not a quote: nothing is held, nothing expires, and a
+ * booking is made from a quote a signed-in traveller asked for.
+ */
+export interface StayPriceView {
+  listingId: string;
+  checkIn: string;
+  checkOut: string;
+  guests: number;
+  children: number;
+  nights: number;
+  lines: QuoteLine[];
+  nightlyPrices: QuoteNight[];
+  total: number;
+  currency: string;
+  cancellationPolicy: string;
+  houseRules: HouseRules;
+  /** The promotion code (in capitals) whose discount the price applied, or `null`. */
+  code: string | null;
+  /** The instant the price was read at, as an ISO instant: the rates, the seasons and the taxes are those in force then. */
+  at: string;
+}
+
 export interface MyQuoteView extends QuoteView {
   valid: boolean;
 }

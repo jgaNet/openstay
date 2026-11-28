@@ -68,8 +68,14 @@ const AUTHENTICATION_REQUIRED: ToolRefusal = {
   status: 401,
 };
 
-/** The HTTP status a named refusal has over REST, so that an agent reads the same code on both channels (CLAUDE.md, "A refusal"). */
+/**
+ * The HTTP status a named refusal has over REST, so that an agent reads the same code on both channels (CLAUDE.md, "A
+ * refusal"): a not-found 404, a not-allowed 403, and otherwise what the route answers — a query's controller refuses with
+ * 400, a command answered at once with 422 (`FastifyApplication.awaitCommand`).
+ */
 const REFUSAL_STATUS: Record<string, number> = { NotFound: 404, NotAllowed: 403, Forbidden: 403, ValidationError: 400 };
+const refusalStatus = (type: string, kind: 'query' | 'command'): number =>
+  REFUSAL_STATUS[type] ?? (kind === 'query' ? 400 : 422);
 
 export const RESOURCE_SCHEME = 'openstay://';
 
@@ -212,7 +218,7 @@ export class OpenStayMcpServer {
           };
         }
         const refusal = Exception.isException(error)
-          ? { error: error.type, message: error.message, status: REFUSAL_STATUS[error.type] ?? 422 }
+          ? { error: error.type, message: error.message, status: refusalStatus(error.type, tool.operation.kind) }
           : { error: 'Failed', message: 'The operation failed', status: 500 };
         audit('refused', { error: refusal.error });
         return refused(refusal);
@@ -258,6 +264,12 @@ export class OpenStayMcpServer {
       templates.push({
         uriTemplate: `${RESOURCE_SCHEME}accommodations/{id}/availability{?from,to}`,
         name: 'The nights of an accommodation, available or not',
+        mimeType: 'application/json',
+      });
+    if (this.#byOperation.has('GetStayPrice'))
+      templates.push({
+        uriTemplate: `${RESOURCE_SCHEME}accommodations/{id}/price{?checkIn,checkOut,guests,children,code}`,
+        name: 'What a stay would cost, for anyone',
         mimeType: 'application/json',
       });
     if (this.#byOperation.has('GetTransparency'))
@@ -355,6 +367,8 @@ export function resourceTarget(uri: string): { operation: string; args: Record<s
   const query = Object.fromEntries(url.searchParams.entries());
   let match = path.match(/^accommodations\/([^/]+)\/availability$/);
   if (match) return { operation: 'GetCalendar', args: { listingId: match[1], ...query } };
+  match = path.match(/^accommodations\/([^/]+)\/price$/);
+  if (match) return { operation: 'GetStayPrice', args: { listingId: match[1], ...query } };
   match = path.match(/^accommodations\/([^/]+)$/);
   if (match) return { operation: 'GetListing', args: { listingId: match[1], ...query } };
   match = path.match(/^platform\/fees\/([^/]+)$/);

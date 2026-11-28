@@ -102,6 +102,7 @@ import { GetHostOccupancyQueryHandler } from '@Contexts/Booking/Application/Quer
 import { GetCalendarQueryHandler } from '@Contexts/Booking/Application/Queries/GetCalendar/GetCalendarQueryHandler';
 import { GetNightsBookedQueryHandler } from '@Contexts/Booking/Application/Queries/GetNightsBooked/GetNightsBookedQueryHandler';
 import { GetQuoteQueryHandler } from '@Contexts/Booking/Application/Queries/GetQuote/GetQuoteQueryHandler';
+import { GetStayPriceQueryHandler } from '@Contexts/Booking/Application/Queries/GetStayPrice/GetStayPriceQueryHandler';
 import { GetMyQuotesQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyQuotes/GetMyQuotesQueryHandler';
 import { GetBookingConditionsQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingConditions/GetBookingConditionsQueryHandler';
 import { SearchListingsQueryHandler } from '@Contexts/Booking/Application/Queries/SearchListings/SearchListingsQueryHandler';
@@ -374,6 +375,7 @@ export function bookingWiring(
       ),
       new GetCalendarQueryHandler(listingTerms, calendars, collaborators, clock),
       new GetQuoteQueryHandler(quoteQueries, exchangeRates),
+      new GetStayPriceQueryHandler(listingTerms, calendars, stayPrices, suspended, clock),
       new GetMyQuotesQueryHandler(quoteQueries, clock),
       new GetBookingQueryHandler(bookingQueries, contacts, listingTerms, collaborators, payments),
       new GetBookingHistoryQueryHandler(bookingQueries, listingTerms, collaborators),

@@ -78,13 +78,14 @@ export function stayQuotable({
   at,
 }: {
   listing: QuotedListing;
-  traveller: Id;
+  /** The traveller asking; none for a price read by anyone (ADR 102), to whom the host's own-listing rule does not apply. */
+  traveller?: Id;
   stay: QuoteStay;
   nightsFree: boolean;
   at: Date;
 }): IResult<undefined> {
   if (listing.status !== 'published') return Result.fail(new ListingNotPublished(listing.status));
-  if (listing.hostId === traveller.value) return Result.fail(new HostCannotQuoteOwnListing());
+  if (traveller && listing.hostId === traveller.value) return Result.fail(new HostCannotQuoteOwnListing());
   if (stay.guests > listing.capacity) return Result.fail(new TooManyGuests(stay.guests, listing.capacity));
   if (stay.checkIn < nightOf(at)) return Result.fail(new CheckInInThePast(stay.checkIn));
   const inWindow = stayWithinWindow(listing.bookingWindow, stay.checkIn, at);
@@ -97,6 +98,31 @@ export function stayQuotable({
   if (nights > listing.maxNights) return Result.fail(new StayLongerThanListingTakes(nights, listing.maxNights));
   if (!nightsFree) return Result.fail(new NightNotBookable());
   return Result.ok();
+}
+
+/**
+ * The lines of a stay, in the listing's currency: what Pricing states (the nights, the discount that applies and the extra
+ * guests, ADR 45), the cleaning fee for the host, the tourist tax for the city (as Pricing states it, else the host's figure
+ * per guest and night), and the platform's share, which is zero. A quote keeps them (`Quote.create`); a price read by anyone
+ * answers them without keeping anything (ADR 102). The card fee, when the country passes it on, is added after, on their total.
+ */
+export function stayLines({
+  listing,
+  stay,
+  prices,
+  touristTax,
+}: {
+  listing: Pick<QuotedListing, 'cleaningFee' | 'touristTax'>;
+  stay: QuoteStay;
+  prices: QuoteLine[];
+  touristTax?: number;
+}): QuoteLine[] {
+  return [
+    ...prices.map(line => ({ ...line })),
+    { label: 'Cleaning fee', for: 'host', amount: listing.cleaningFee },
+    { label: 'Tourist tax', for: 'external', amount: touristTax ?? stay.guests * stay.nights * listing.touristTax },
+    { label: 'Platform share', for: 'platform', amount: 0 },
+  ];
 }
 
 /**
@@ -181,20 +207,10 @@ export class Quote extends AggregateRoot {
   }): IResult<Quote> {
     const quotable = stayQuotable({ listing, traveller, stay, nightsFree, at });
     if (quotable.isFailure()) return Result.fail(quotable.error);
-    const { nights } = stay;
     const currency = Currency.create(listing.currency ?? DEFAULT_CURRENCY);
     if (currency.isFailure()) return Result.fail(currency.error);
 
-    const lines: QuoteLine[] = [
-      ...prices.map(line => ({ ...line })),
-      { label: 'Cleaning fee', for: 'host', amount: listing.cleaningFee },
-      {
-        label: 'Tourist tax',
-        for: 'external',
-        amount: touristTax ?? stay.guests * nights * listing.touristTax,
-      },
-      { label: 'Platform share', for: 'platform', amount: 0 },
-    ];
+    const lines = stayLines({ listing, stay, prices, touristTax });
 
     const quote = new Quote(
       Id.generate(),

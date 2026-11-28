@@ -1,0 +1,16 @@
+operation: QuoteStay
+context: Booking
+mcp:
+  name: create_booking_quote
+  description: >-
+    A quote for a stay: the accommodation, the dates, the guests and how many are children, an optional promotion
+    code. The quote holds its terms for thirty minutes and is what a booking is made from; it needs a signed-in
+    traveller. To know the price without an account, call calculate_total_price.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false
