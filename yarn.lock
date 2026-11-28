@@ -1677,7 +1677,7 @@ cjs-module-lexer@^2.2.0:
 
 "clean-ddd@file:vendor/clean-ddd-3.2.0.tgz":
   version "3.2.0"
-  resolved "file:vendor/clean-ddd-3.2.0.tgz#f96d7c606c5bb04bfe911ed30dcc014fae7bee4e"
+  resolved "file:vendor/clean-ddd-3.2.0.tgz#895d55b8b49113e647dd5dc0f5b0b9dc0f62490e"
 
 cliui@^8.0.1:
   version "8.0.1"
