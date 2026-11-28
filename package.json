@@ -9,9 +9,9 @@
   "scripts": {
     "start:dev": "nodemon --ext js,ts,json,env --exec 'tsx --tsconfig ./tsconfig.json' src/Bootstrap/Fastify/application.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --detectOpenHandles",
+    "test": "cross-env NODE_OPTIONS=\"--experimental-vm-modules --max-old-space-size=4096\" jest --detectOpenHandles",
     "test:units": "yarn test --passWithNoTests --testPathIgnorePatterns=e2e.spec.ts",
-    "test:e2e": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --passWithNoTests --testPathPatterns=e2e.spec.ts",
+    "test:e2e": "cross-env NODE_OPTIONS=\"--experimental-vm-modules --max-old-space-size=4096\" jest --passWithNoTests --testPathPatterns=e2e.spec.ts",
     "lint": "eslint .",
     "format": "prettier \"./**\" --write --ignore-unknown",
     "format:check": "prettier \"./**\" --ignore-unknown --check",
