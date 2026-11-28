@@ -32,7 +32,7 @@
     "@types/jest": "^30.0.0",
     "@types/node": "^24",
     "@types/pg": "^8",
-    "clean-ddd": "file:vendor/clean-ddd-0.2.0.tgz",
+    "clean-ddd": "file:vendor/clean-ddd-3.2.0.tgz",
     "cross-env": "^10.1.0",
     "eslint": "^10.11.0",
     "jest": "^30.5.2",
