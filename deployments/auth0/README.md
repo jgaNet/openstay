@@ -45,6 +45,16 @@ The scopes are those of ADR 104, in `SCOPES`; the exposure fragments name the sa
 - It does not register agents: they register themselves. To register one by hand while the tenant is not entitled to dynamic CIMD registration: Applications → Create Application → Native, then paste the client's metadata document URL as its Client ID Metadata Document.
 - It does not publish the resource metadata: that is OpenStay's route ([ADR 105](../../docs/adr/0105-the-mcp-server-is-also-served-over-streamable-http-stateless-beside-the-api.md)); the script prints the document to compare with.
 
+## Auth0's MCP server, for the Dashboard's part
+
+The repository's `.mcp.json` declares Auth0's own MCP server ([`@auth0/auth0-mcp-server`](https://github.com/auth0/auth0-mcp-server), beta), so that a Claude Code session opened in this directory can read and change the tenant in words: list the applications and APIs, read an application's settings, create or update a resource server, an application, an application grant, an action, read the logs of a sign-in that failed. It signs in once per machine, through the browser, and keeps its token in the machine's keychain:
+
+```bash
+npx @auth0/auth0-mcp-server init --client claude-code    # choose "Project" and this directory; pick the scopes
+```
+
+It does not replace the script. Its tools cover no tenant setting (the resource parameter profile, CIMD, DCR, the `iss` parameter), no connection (the domain-level promotion), no trigger binding; the script does those, and remains the configuration as code. A change made through the MCP server that should last is written into the script afterwards, so that a tenant made from scratch gets it too.
+
 ## What to check on a test tenant, once
 
 The addendum lists what Auth0's documentation does not state: the exact `aud` of a token asked with `resource`, whether `jti` is present in the dialect, the consent screen's wording for a CIMD client. Sign a test client in with the MCP Inspector, read the token, and write what you see as the adapter's spec file.
