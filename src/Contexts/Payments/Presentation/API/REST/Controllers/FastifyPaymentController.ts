@@ -4,6 +4,7 @@ import { FastifyReply, FastifyRequest } from 'fastify';
 
 import { GetBookingRefundsQueryHandler } from '@Contexts/Payments/Application/Queries/GetBookingRefunds/GetBookingRefundsQueryHandler';
 import { GetRefundPreviewQueryHandler } from '@Contexts/Payments/Application/Queries/GetRefundPreview/GetRefundPreviewQueryHandler';
+import { GetBookingPaymentQueryHandler } from '@Contexts/Payments/Application/Queries/GetBookingPayment/GetBookingPaymentQueryHandler';
 import { DeclarePaidDirectlyCommandEvent } from '@Contexts/Payments/Application/Commands/DeclarePaidDirectly/DeclarePaidDirectlyCommandEvent';
 import { PayBookingCommandEvent } from '@Contexts/Payments/Application/Commands/PayBooking/PayBookingCommandEvent';
 import { RefundBookingCommandEvent } from '@Contexts/Payments/Application/Commands/RefundBooking/RefundBookingCommandEvent';
@@ -31,8 +32,26 @@ export class FastifyPaymentController {
   /**
    * Accepted at once. Whether the caller may declare the booking paid is the domain's to decide when the operation runs (ADR 40).
    */
-  async declarePaid(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
-    return reply.acceptCommand(DeclarePaidDirectlyCommandEvent.set({ bookingId: req.params.id }));
+  /** The body is optional: `{ approvalId }` from a channel that requires an approval (ADR 100); the web sends none. */
+  async declarePaid(req: FastifyRequest<{ Params: { id: string }; Body?: unknown }>, reply: FastifyReply) {
+    const approvalId = optionalApprovalId(req.body);
+    if (approvalId === INVALID)
+      return reply.code(400).send({ message: 'The body, when sent, is { approvalId: string }' });
+    return reply.acceptCommand(DeclarePaidDirectlyCommandEvent.set({ bookingId: req.params.id, approvalId }));
+  }
+
+  /** The payment of a booking as its parties read it, with the digest an approval binds; 404 for a booking the caller may not read. */
+  async payment(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const result = await this.#module
+      .getQuery(GetBookingPaymentQueryHandler)
+      .handle({ bookingId: req.params.id }, req.executionContext);
+    if (result.isFailure()) {
+      const status = result.error.type === 'NotFound' ? 404 : 400;
+      return reply.code(status).send({ error: result.error.type, message: result.error.message });
+    }
+    return result.data;
   }
 
   /**
@@ -122,8 +141,12 @@ export class FastifyPaymentController {
   }
 
   /** Accepted at once. Whether the caller may confirm the transfer, and whether one waits, are decided when it runs (feature 73). */
-  async confirmTransfer(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
-    return reply.acceptCommand(ConfirmTransferCommandEvent.set({ bookingId: req.params.id }));
+  /** The body is optional: `{ approvalId }` from a channel that requires an approval (ADR 100); the web sends none. */
+  async confirmTransfer(req: FastifyRequest<{ Params: { id: string }; Body?: unknown }>, reply: FastifyReply) {
+    const approvalId = optionalApprovalId(req.body);
+    if (approvalId === INVALID)
+      return reply.code(400).send({ message: 'The body, when sent, is { approvalId: string }' });
+    return reply.acceptCommand(ConfirmTransferCommandEvent.set({ bookingId: req.params.id, approvalId }));
   }
 
   /** Accepted at once. Whether the caller may contest the transfer, the reason, and whether one waits are decided when it runs. */
@@ -133,4 +156,14 @@ export class FastifyPaymentController {
   ) {
     return reply.acceptCommand(ContestTransferCommandEvent.set({ bookingId: req.params.id, reason: req.body.reason }));
   }
+}
+
+/** The shape of an optional `{ approvalId }` body (ADR 100): the id, undefined when no body or none was sent, INVALID otherwise. */
+const INVALID = Symbol('invalid body');
+function optionalApprovalId(body: unknown): string | undefined | typeof INVALID {
+  if (body === undefined || body === null || body === '') return undefined;
+  if (typeof body !== 'object') return INVALID;
+  const approvalId = (body as { approvalId?: unknown }).approvalId;
+  if (approvalId === undefined) return undefined;
+  return typeof approvalId === 'string' ? approvalId : INVALID;
 }

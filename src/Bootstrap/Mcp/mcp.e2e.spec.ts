@@ -728,6 +728,41 @@ describe('the MCP channel', () => {
     await hostAgent.close();
   });
 
+  it('lets a host’s agent read the account and set how the host is paid, under the profile and payment scopes', async () => {
+    const host = await account(`mcp-money-${Date.now()}@example.com`, ['host']);
+    const { client, close } = await mcp({
+      auth: { subjectId: host.id, role: 'USER' },
+      agent: { clientId: 'assistant-m', scopes: ['profile:read', 'payment:read', 'payment:write'] },
+    });
+    const me = structured(await client.callTool({ name: 'get_my_account', arguments: {} })) as {
+      id: string;
+      roles: string[];
+    };
+    expect(me).toMatchObject({ id: host.id, roles: ['host'] });
+    expect(structured(await client.callTool({ name: 'get_my_organisations', arguments: {} }))).toEqual({ items: [] });
+    expect(structured(await client.callTool({ name: 'get_notice_preferences', arguments: {} }))).toEqual(
+      await (await request('GET', '/accounts/me/notices', undefined, host.token)).json(),
+    );
+    // Without a payout account the schedule reads as the default, and changing it is refused by name (the account comes first).
+    expect(structured(await client.callTool({ name: 'get_payout_schedule', arguments: {} }))).toMatchObject({
+      schedule: 'daily',
+    });
+    const schedule = await client.callTool({
+      name: 'set_payout_schedule',
+      arguments: { schedule: 'weekly', weekday: 'friday' },
+    });
+    expect(refusal(schedule)).toMatchObject({ error: 'NotFound' });
+    expect(structured(await client.callTool({ name: 'get_my_payouts', arguments: {} }))).toEqual({ items: [] });
+    const earnings = await client.callTool({ name: 'get_my_earnings', arguments: { year: '2027' } });
+    expect(earnings.isError).toBeFalsy();
+    // A read of another scope is refused before anything runs.
+    expect(refusal(await client.callTool({ name: 'get_my_listings', arguments: {} }))).toMatchObject({
+      error: 'InsufficientScope',
+      scope: 'accommodation:read',
+    });
+    await close();
+  });
+
   it('offers the prompt that sequences the tools and decides nothing', async () => {
     const { client, close } = await mcp();
     expect((await client.listPrompts()).prompts.map(prompt => prompt.name)).toEqual(['find_best_value_accommodation']);

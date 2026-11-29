@@ -290,3 +290,58 @@ describe('Listings → Payments (ListingActors)', () => {
     expect(await refused.json()).toMatchObject({ error: 'NotAllowed' });
   });
 });
+
+describe('Accounts → Payments (Approvals: declaring a payment made directly)', () => {
+  it('declares the payment paid on the approval the request answered, by its id, once the host granted it, bound to the payment as it stood', async () => {
+    const host = await account('declare-approval-host-1@example.com', ['host']);
+    const traveller = await account('declare-approval-traveller-1@example.com', ['traveller']);
+    const listing = {
+      title: 'A place',
+      city: 'Porto',
+      capacity: 2,
+      nightlyPrice: 10000,
+      cleaningFee: 2000,
+      cancellationPolicy: 'flexible',
+    };
+    const listingId = (await command('POST', '/listings', listing, host)).result!.id as string;
+    await command('POST', `/listings/${listingId}/publish`, undefined, host);
+    const quoteId = (
+      await command(
+        'POST',
+        '/quotes',
+        { listingId, checkIn: '2027-10-12', checkOut: '2027-10-14', guests: 2 },
+        traveller,
+      )
+    ).result!.id as string;
+    const bookingId = (await command('POST', '/bookings', { quoteId }, traveller)).result!.id as string;
+
+    type Payment = { status: string; amount: number; digest: string };
+    const readPayment = async (token: string) =>
+      (await (await request('GET', `/bookings/${bookingId}/payment`, undefined, token)).json()) as Payment;
+    const due = await readPayment(host);
+    expect(due).toMatchObject({ status: 'due', amount: 22000 });
+    expect(due.digest).toMatch(/^[0-9a-f]{64}$/);
+    expect((await readPayment(traveller)).digest).toBe(due.digest);
+    const stranger = await account('declare-approval-stranger-1@example.com', ['traveller']);
+    expect((await request('GET', `/bookings/${bookingId}/payment`, undefined, stranger)).status).toBe(404);
+
+    const asked = await request(
+      'POST',
+      '/accounts/me/approvals',
+      { operation: 'DeclarePaidDirectly', intentionId: bookingId, digest: due.digest, expiresAt: soon() },
+      host,
+    );
+    expect(asked.status).toBe(201);
+    const approvalId = ((await asked.json()) as { id: string }).id;
+    const declare = (approval?: string) =>
+      command('POST', `/bookings/${bookingId}/declare-paid`, approval ? { approvalId: approval } : undefined, host);
+    expect(await declare(approvalId)).toMatchObject({ status: 'ERROR', error: 'ApprovalNotGranted' });
+    await command('POST', `/accounts/me/approvals/${approvalId}/grant`, undefined, host);
+    expect((await declare(approvalId)).status).toBe('SUCCESS');
+    const declared = await readPayment(host);
+    expect(declared.status).toBe('declared');
+    expect(declared.digest).not.toBe(due.digest);
+    expect((await approvalsOf(host)).find(view => view.id === approvalId)).toMatchObject({ status: 'used' });
+    expect((await request('POST', `/bookings/${bookingId}/declare-paid`, { approvalId: 3 }, host)).status).toBe(400);
+  });
+});

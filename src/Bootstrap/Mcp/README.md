@@ -55,6 +55,10 @@ the same at every start.
 - **The host's journey around their bookings** ([`hostOperations.ts`](hostOperations.ts)): the calendar of a listing, the
   bookings a host reads and decides on (`accept_booking_request` on an approval, bound to the booking's digest as the host
   reads it), and the conversations with travellers.
+- **The host's journey around their money, reviews and account** ([`moneyOperations.ts`](moneyOperations.ts)): the payment
+  of a booking read with its digest (`get_booking_payment`), `declare_paid_directly` and `confirm_transfer` on an approval bound
+  to it, the payout account and schedule, the reads of payouts, earnings, statement, tourist tax and bank details; the reviews
+  and claims a host answers; the reads of the account. Setting the bank details stays on the web.
 - **Logs**: every call is logged with its trace, tool, caller, client, outcome and duration; never its arguments, never a
   token. Standard output is the protocol's, so the STDIO entry logs on standard error (`StderrLogger`).
 

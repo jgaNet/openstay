@@ -1,0 +1,14 @@
+operation: GetMyOrganisations
+context: Accounts
+mcp:
+  name: get_my_organisations
+  description: >-
+    The organisations the signed-in account owns or is a member of, each with its members and their permission.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [profile:read]
+execution:
+  idempotent: true
