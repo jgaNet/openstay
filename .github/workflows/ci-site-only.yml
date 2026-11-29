@@ -1,0 +1,26 @@
+name: ci
+
+# The twin of ci.yml for a change that touches only the product page: same workflow name, same job id, so that a
+# branch rule requiring "checks" is met without installing or testing anything. GitHub runs ci.yml when any changed
+# file is outside these paths, and this one when every changed file is inside them; never both.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'site/**'
+      - '.github/workflows/pages.yml'
+      - '.github/workflows/ci-site-only.yml'
+  pull_request:
+    paths:
+      - 'site/**'
+      - '.github/workflows/pages.yml'
+      - '.github/workflows/ci-site-only.yml'
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Site-only change
+        run: echo "Only the product page changed; the code checks do not apply."

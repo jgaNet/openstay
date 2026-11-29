@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>OpenStay — Book and let homes with no platform commission</title>
+    <title>OpenStay — Stays in people's homes, 0% commission</title>
     <meta
       name="description"
-      content="OpenStay is an open source platform where hosts let rooms and homes to travellers and the platform takes no commission: every euro is named before you commit, no night is ever booked twice, and AI assistants can search, check and quote a stay through the Model Context Protocol (MCP)."
+      content="OpenStay is an open source home rental platform for travellers and hosts, with no commission: say what you are looking for, see the total price right away, book at the price the host set. Hosts keep everything."
     />
     <link rel="canonical" href="https://jganet.github.io/openstay/en/" />
     <link rel="alternate" hreflang="fr" href="https://jganet.github.io/openstay/" />
@@ -49,8 +49,15 @@
             "url": "https://jganet.github.io/openstay/",
             "logo": "https://jganet.github.io/openstay/favicon.svg",
             "description": "Open source platform where private and professional hosts let rooms and homes to travellers, with no platform commission.",
-            "sameAs": ["https://github.com/jgaNet/openstay"],
-            "knowsAbout": ["home rental", "vacation rental booking", "peer-to-peer accommodation", "Model Context Protocol"]
+            "sameAs": [
+              "https://github.com/jgaNet/openstay"
+            ],
+            "knowsAbout": [
+              "home rental",
+              "vacation rental booking",
+              "peer-to-peer accommodation",
+              "Model Context Protocol"
+            ]
           },
           {
             "@type": "WebSite",
@@ -58,7 +65,9 @@
             "url": "https://jganet.github.io/openstay/en/",
             "name": "OpenStay",
             "inLanguage": "en",
-            "publisher": { "@id": "https://jganet.github.io/openstay/#organization" }
+            "publisher": {
+              "@id": "https://jganet.github.io/openstay/#organization"
+            }
           },
           {
             "@type": "SoftwareApplication",
@@ -67,7 +76,12 @@
             "applicationCategory": "TravelApplication",
             "operatingSystem": "Web",
             "isAccessibleForFree": true,
-            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR", "description": "No commission is taken on bookings, from travellers or from hosts." },
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "EUR",
+              "description": "No commission is taken on bookings, from travellers or from hosts."
+            },
             "license": "https://github.com/jgaNet/openstay",
             "codeRepository": "https://github.com/jgaNet/openstay",
             "featureList": [
@@ -79,7 +93,9 @@
               "Monthly transparency: where every euro went",
               "Model Context Protocol (MCP) server for AI assistants"
             ],
-            "publisher": { "@id": "https://jganet.github.io/openstay/#organization" }
+            "publisher": {
+              "@id": "https://jganet.github.io/openstay/#organization"
+            }
           },
           {
             "@type": "FAQPage",
@@ -87,42 +103,42 @@
             "mainEntity": [
               {
                 "@type": "Question",
-                "name": "Does OpenStay take a commission on bookings?",
+                "name": "Really no commission? How is OpenStay funded?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "No. OpenStay takes no commission from the traveller or from the host, no listing fee and no mandatory subscription. The payment provider's real fees are shown and are passed on, with no margin, only where regulation allows it. The platform is funded by donations, voluntary contributions, patronage and grants, which never influence how listings are ranked."
+                  "text": "None, from the traveller or from the host, and no listing fee or subscription. OpenStay is funded by donations, voluntary contributions, patronage and grants, and publishes every month where each euro goes. It aims to cover its costs, not to maximise profit."
                 }
               },
               {
                 "@type": "Question",
-                "name": "What is the difference between OpenStay and Airbnb?",
+                "name": "What about card payment fees?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "OpenStay is open source and takes no commission; the total price of a stay is named line by line before the traveller commits, and the platform publishes every month where each euro went. Airbnb is a commercial platform that applies service fees to bookings. OpenStay also serves its operations to AI assistants through an MCP server, so that an agent searches, checks and quotes a stay under the same rules as the website."
+                  "text": "The provider's real fees are shown. They are passed on, with no margin, only where regulation allows it; in the European Union, consumer card fees are not added to the price."
                 }
               },
               {
                 "@type": "Question",
-                "name": "How can an AI assistant find accommodation on OpenStay?",
+                "name": "Can the price shown change before I pay?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "OpenStay serves a Model Context Protocol (MCP) server built from the same modules as its API: nine tools, among them search_accommodations, get_accommodation_details, check_availability, calculate_total_price, get_accommodation_reviews, get_host_rating, get_exchange_rates, get_platform_fees and create_booking_quote. An assistant gets the full price of a stay without an account; a quote needs a signed-in traveller. A refusal carries the name of the rule that refused and the HTTP status the same refusal has on the REST API."
+                  "text": "No. The quote holds the total and the terms for thirty minutes, and the booking is made from it. If a host changes their price in the meantime, your quote stays valid until it expires."
                 }
               },
               {
                 "@type": "Question",
-                "name": "Is the price OpenStay shows the final price?",
+                "name": "What happens if two people book the same night?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Yes. Before committing, the traveller sees every line: the nights, the cleaning fee, the tourist tax, the payment fee where it is passed on, and the platform's share, which is zero. A quote holds these terms for thirty minutes and the booking is made from it; what was accepted is kept as it was accepted."
+                  "text": "It does not happen. The calendar is the source of truth: a night taken, or blocked by a synced outside calendar, is refused to the second requester, with the reason."
                 }
               },
               {
                 "@type": "Question",
-                "name": "Is OpenStay open source?",
+                "name": "When do you open?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Yes. The code is public on GitHub (jgaNet/openstay), written in TypeScript on the clean-ddd architecture; every design decision is recorded in an architecture decision register (ADR) anyone can read."
+                  "text": "OpenStay is in pre-launch. The code is open source and public, the rules are written and tested, and the first listings will open the real search. The homes on this page are examples."
                 }
               }
             ]
@@ -130,281 +146,354 @@
         ]
       }
     </script>
-
-    <link rel="stylesheet" href="../styles.css" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="../home.css" />
   </head>
   <body>
-    <div class="wrap">
-      <header class="top">
-        <a class="brand" href="#" aria-label="OpenStay, home">
-          <svg viewBox="0 0 32 32" aria-hidden="true">
-            <path d="M4 16 16 5l12 11" fill="none" stroke="#0f766e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
-            <path d="M8 14v12h16V14" fill="none" stroke="#0f766e" stroke-width="3" stroke-linejoin="round" />
-            <circle cx="16" cy="19" r="3" fill="#0f766e" />
-          </svg>
-          OpenStay
-        </a>
-        <nav class="menu" aria-label="Sections">
-          <a href="#travellers">Travellers</a>
-          <a href="#hosts">Hosts</a>
-          <a href="#comparison">Comparison</a>
-          <a href="#faq">Questions</a>
-          <a href="developers/">Developers &amp; AI</a>
-          <a href="../" lang="fr" hreflang="fr" class="lang">Français</a>
-        </nav>
-      </header>
 
-      <main>
-        <div class="hero">
-          <div>
-            <span class="status">Open source, in active development</span>
-            <h1>Book and let a home <em>with no commission</em>.</h1>
-            <p class="lede">
-              OpenStay is a home rental platform for travellers and hosts, private or professional. It takes nothing on
-              bookings. Every euro is named before you commit, no night is ever booked twice, and what was accepted stays as
-              it was accepted.
-            </p>
-            <div class="actions">
-              <a class="btn primary" href="#travellers">For travellers</a>
-              <a class="btn" href="#hosts">For hosts</a>
-            </div>
-          </div>
-          <aside class="quote-card" aria-label="Example of a full price">
-            <h2>What a traveller sees before booking</h2>
-            <table>
-              <tbody>
-                <tr>
-                  <td>3 nights × €90.00</td>
-                  <td>€270.00</td>
-                </tr>
-                <tr>
-                  <td>Cleaning fee</td>
-                  <td>€30.00</td>
-                </tr>
-                <tr>
-                  <td>Tourist tax</td>
-                  <td>€6.60</td>
-                </tr>
-                <tr class="zero">
-                  <td>Platform share</td>
-                  <td>€0.00</td>
-                </tr>
-                <tr class="total">
-                  <td>Total</td>
-                  <td>€306.60</td>
-                </tr>
-              </tbody>
-            </table>
-            <p>Illustrative example. The real amounts are the listing's, line by line, held for thirty minutes by the quote.</p>
-          </aside>
-        </div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfe9f5"/><stop offset="1" stop-color="#f4f1e6"/></linearGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3aa0b5"/><stop offset="1" stop-color="#1a6f84"/></linearGradient>
+    <linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8c9a2"/><stop offset="1" stop-color="#e9e2d6"/></linearGradient>
+    <linearGradient id="night" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f2a44"/><stop offset="1" stop-color="#4a5a86"/></linearGradient>
+    <linearGradient id="field" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dcefe0"/><stop offset="1" stop-color="#f3f0e4"/></linearGradient>
+    <symbol id="sc-sea" viewBox="0 0 200 190"><rect width="200" height="190" fill="url(#sky)"/><rect y="118" width="200" height="72" fill="url(#sea)"/><circle cx="150" cy="56" r="20" fill="#fff3c4"/><path d="M0 124q30-8 60 0t60 0 60 0 20 0v10H0z" fill="#fff" opacity=".35"/><path d="M30 118l26-30 26 30z" fill="#f1e6cf"/><rect x="48" y="96" width="16" height="22" fill="#e6d7b8"/></symbol>
+    <symbol id="sc-mount" viewBox="0 0 200 190"><rect width="200" height="190" fill="url(#dusk)"/><path d="M0 150L60 70l40 50 30-38 70 68v40H0z" fill="#6b7f8c"/><path d="M60 70l18 24-18 10-18-10z" fill="#fff"/><path d="M130 82l12 16-12 6-12-6z" fill="#fff"/><path d="M80 150l20-24 20 24z" fill="#4e3f33"/><rect x="95" y="138" width="10" height="12" fill="#f5c76a"/></symbol>
+    <symbol id="sc-city" viewBox="0 0 200 190"><rect width="200" height="190" fill="url(#night)"/><g fill="#2d3a5c"><rect x="10" y="90" width="34" height="100"/><rect x="52" y="60" width="28" height="130"/><rect x="88" y="100" width="40" height="90"/><rect x="136" y="50" width="24" height="140"/><rect x="166" y="110" width="30" height="80"/></g><g fill="#ffd98a"><rect x="16" y="100" width="6" height="8"/><rect x="30" y="118" width="6" height="8"/><rect x="60" y="72" width="6" height="8"/><rect x="66" y="110" width="6" height="8"/><rect x="96" y="112" width="6" height="8"/><rect x="112" y="140" width="6" height="8"/><rect x="142" y="64" width="6" height="8"/><rect x="148" y="96" width="6" height="8"/><rect x="174" y="124" width="6" height="8"/></g><circle cx="40" cy="36" r="12" fill="#fff6d6"/></symbol>
+    <symbol id="sc-field" viewBox="0 0 200 190"><rect width="200" height="190" fill="url(#field)"/><ellipse cx="100" cy="190" rx="160" ry="60" fill="#9fcf9a"/><path d="M70 130l30-30 30 30z" fill="#b85c4a"/><rect x="80" y="130" width="40" height="30" fill="#f4e9d2"/><rect x="95" y="142" width="10" height="18" fill="#6b4a3a"/><circle cx="40" cy="120" r="14" fill="#6aa96a"/><rect x="38" y="130" width="4" height="18" fill="#5a4030"/><circle cx="160" cy="112" r="18" fill="#7bb27a"/><rect x="158" y="126" width="4" height="22" fill="#5a4030"/></symbol>
+    <symbol id="ic-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="ic-star" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></symbol>
+    <symbol id="ic-heart" viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-7.5-10A4.5 4.5 0 0 1 12 8a4.5 4.5 0 0 1 7.5 2.5c0 5.4-7.5 10-7.5 10z" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="ic-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
 
-        <section id="promises">
-          <h2>Three promises, kept by the code</h2>
-          <p class="sub">
-            They are not slogans: each is a rule of the domain, named, tested, and refused by its name when it cannot be kept.
-          </p>
-          <div class="grid">
-            <article class="card">
-              <h3>Zero commission</h3>
-              <p>
-                From the traveller or from the host. No listing fee, no mandatory subscription, no mark-up on the payment
-                provider's fees. The platform lives on donations, voluntary contributions, patronage and grants, which never
-                influence the ranking.
-              </p>
-            </article>
-            <article class="card">
-              <h3>The full price, first</h3>
-              <p>
-                The nights, the cleaning, the tourist tax, the payment fee where the law allows passing it on, and the
-                platform's share, which is zero. A quote holds these terms for thirty minutes, and the booking is made from
-                it.
-              </p>
-            </article>
-            <article class="card">
-              <h3>Never the same night twice</h3>
-              <p>
-                The calendar is the source of truth: a night taken, or blocked by an outside calendar, is refused by name. A
-                payment, a refund, a payout to the host each happen once, whatever the provider's webhooks do.
-              </p>
-            </article>
-          </div>
-        </section>
-
-        <section id="travellers">
-          <h2>For travellers</h2>
-          <p class="sub">Search, compare, book, pay, cancel, message the host, leave a review. At the price shown.</p>
-          <div class="grid two">
-            <article class="card">
-              <h3>Search without surprises</h3>
-              <ul>
-                <li>By city or by an area on the map, by dates, guests, highest price, amenities, pets.</li>
-                <li>A transparent sort: default or by rating, never by financial contribution.</li>
-                <li>Availability kept current, night by night.</li>
-              </ul>
-            </article>
-            <article class="card">
-              <h3>Book with confidence</h3>
-              <ul>
-                <li>The price of a stay is calculated without an account; a quote needs you signed in.</li>
-                <li>The cancellation policy and the house rules are in the quote.</li>
-                <li>Reviews are published with the hosts' replies, most recent first.</li>
-              </ul>
-            </article>
-          </div>
-        </section>
-
-        <section id="hosts">
-          <h2>For hosts</h2>
-          <p class="sub">Private or professional, you keep the whole price of your nights.</p>
-          <div class="grid">
-            <article class="card">
-              <h3>Your listing, your rules</h3>
-              <p>
-                Capacity, nightly price, cleaning fee, tourist tax, cancellation policy, booking mode, stay limits, arrival
-                days, amenities, house rules. Draft, published, suspended, archived.
-              </p>
-            </article>
-            <article class="card">
-              <h3>Your calendar</h3>
-              <p>
-                Block dates, sync an outside calendar, and let the system refuse what is no longer free. Nightly pricing and
-                promotion codes, decided by you.
-              </p>
-            </article>
-            <article class="card">
-              <h3>Your money</h3>
-              <p>
-                The traveller's payment is paid out to you by the provider, once, with nothing taken by the platform.
-                Professional organisations manage several homes and their collaborators.
-              </p>
-            </article>
-          </div>
-        </section>
-
-        <section id="comparison">
-          <h2>OpenStay beside the commercial platforms</h2>
-          <p class="sub">
-            This table describes what OpenStay does. For the commercial platforms, refer to their terms in force.
-          </p>
-          <div class="table-wrap">
-          <table class="compare">
-            <thead>
-              <tr>
-                <th scope="col">Criterion</th>
-                <th scope="col">OpenStay</th>
-                <th scope="col">Commercial platforms (Airbnb and others)</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>Commission on the booking</td>
-                <td class="yes">0%, for the traveller and for the host</td>
-                <td>Service fees applied to the traveller and/or the host, per their terms</td>
-              </tr>
-              <tr>
-                <td>Full price before committing</td>
-                <td class="yes">Yes, line by line, held for thirty minutes by the quote</td>
-                <td>Varies by platform and country</td>
-              </tr>
-              <tr>
-                <td>Ranking of listings</td>
-                <td class="yes">Default or by rating; no financial contribution influences it</td>
-                <td>Proprietary algorithm</td>
-              </tr>
-              <tr>
-                <td>Financial transparency</td>
-                <td class="yes">Every month, where each euro went: bookings, provider fees, donations, costs</td>
-                <td>Corporate financial reports</td>
-              </tr>
-              <tr>
-                <td>Code</td>
-                <td class="yes">Open source, design decisions public</td>
-                <td>Proprietary</td>
-              </tr>
-              <tr>
-                <td>Access for AI assistants</td>
-                <td class="yes">Official MCP server, built on the same rules as the website</td>
-                <td>No official MCP access that we know of</td>
-              </tr>
-            </tbody>
-          </table>
-          </div>
-        </section>
-
-        <section id="ai">
-          <h2>And for AI assistants?</h2>
-          <p class="sub">
-            OpenStay answers an assistant as it answers a person: search for a home, check nights, know the full price and get
-            a quote, under the same rules as the website. An assistant never books on your behalf without you reading and
-            approving the intention.
-          </p>
-          <div class="actions">
-            <a class="btn primary" href="developers/">The developers and AI assistants page</a>
-            <a class="btn" href="../llms.txt">llms.txt</a>
-          </div>
-        </section>
-        <section id="faq">
-          <h2>Frequently asked questions</h2>
-          <details>
-            <summary>Does OpenStay take a commission on bookings?</summary>
-            <p>
-              No. OpenStay takes no commission from the traveller or from the host, no listing fee and no mandatory
-              subscription. The payment provider's real fees are shown and are passed on, with no margin, only where
-              regulation allows it. The platform is funded by donations, voluntary contributions, patronage and grants, which
-              never influence how listings are ranked.
-            </p>
-          </details>
-          <details>
-            <summary>What is the difference between OpenStay and Airbnb?</summary>
-            <p>
-              OpenStay is open source and takes no commission; the total price of a stay is named line by line before the
-              traveller commits, and the platform publishes every month where each euro went. Airbnb is a commercial platform
-              that applies service fees to bookings. OpenStay also serves its operations to AI assistants through an MCP
-              server, so that an agent searches, checks and quotes a stay under the same rules as the website.
-            </p>
-          </details>
-          <details>
-            <summary>How can an AI assistant find accommodation on OpenStay?</summary>
-            <p>
-              OpenStay serves a Model Context Protocol (MCP) server built from the same modules as its API: nine tools, among
-              them <code>search_accommodations</code>, <code>get_accommodation_details</code>, <code>check_availability</code>,
-              <code>calculate_total_price</code>, <code>get_accommodation_reviews</code>, <code>get_host_rating</code>,
-              <code>get_exchange_rates</code>, <code>get_platform_fees</code> and <code>create_booking_quote</code>. An assistant
-              gets the full price of a stay without an account; a quote needs a signed-in traveller. A refusal carries the name
-              of the rule that refused and the HTTP status the same refusal has on the REST API.
-            </p>
-          </details>
-          <details>
-            <summary>Is the price OpenStay shows the final price?</summary>
-            <p>
-              Yes. Before committing, the traveller sees every line: the nights, the cleaning fee, the tourist tax, the payment
-              fee where it is passed on, and the platform's share, which is zero. A quote holds these terms for thirty minutes
-              and the booking is made from it; what was accepted is kept as it was accepted.
-            </p>
-          </details>
-          <details>
-            <summary>Is OpenStay open source?</summary>
-            <p>
-              Yes. The code is public on GitHub (<a href="https://github.com/jgaNet/openstay">jgaNet/openstay</a>), written in
-              TypeScript on the <a href="https://github.com/jgaNet/clean-ddd">clean-ddd</a> architecture; every design decision
-              is recorded in an architecture decision register (ADR) anyone can read.
-            </p>
-          </details>
-        </section>
-      </main>
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="OpenStay">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M6 16 16 7l10 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 14.5V25h13V14.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><circle cx="16" cy="19" r="2.6" fill="#fff"/></svg>
+      OpenStay
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="#homes">Homes</a>
+      <a href="#price">The price</a>
+      <a href="#host">Host</a>
+      <a href="#transparency">Transparency</a>
+      <a href="#faq">Questions</a>
+    </nav>
+    <div style="display:flex;gap:8px;align-items:center">
+      <a class="pill-btn" href="#host">Become a host</a>
+      <a class="pill-btn primary" href="#homes">Sign in</a>
     </div>
+  </div>
+</header>
 
-    <footer>
-      <div class="wrap">
-        <span>OpenStay. Open source, no commission. A platform that aims to cover its costs, not to maximise profit.</span>
-        <span>
-          <a href="developers/">Developers &amp; AI assistants</a> ·
-          <a href="https://github.com/jgaNet/openstay">Code</a> ·
-          <a href="../llms.txt">llms.txt</a> ·
-          <a href="../" lang="fr" hreflang="fr">Français</a>
-        </span>
+<main id="top">
+  <section class="hero">
+    <div class="wrap">
+      <h1>Stays in people's homes. <span>0% commission.</span></h1>
+      <p class="lede">Say what you are looking for, the way you would tell a friend. OpenStay understands, and answers with the total price, not a nightly rate that swells at the end.</p>
+      <form class="ask" id="ask" aria-label="Describe your stay">
+        <textarea id="ask-input" rows="1" placeholder="A flat in Nantes from 12 to 15 March, 2 adults, under €100 a night" autocomplete="off" enterkeyhint="search"></textarea>
+        <button type="submit"><svg aria-hidden="true" style="width:18px;height:18px"><use href="#ic-search"/></svg>Ask</button>
+      </form>
+      <div class="chips" aria-label="Example requests">
+        <button type="button" class="chip">A house by the sea in Brittany for 4, a week in July</button>
+        <button type="button" class="chip">A chalet in the mountains from 20 to 27 February, pets welcome</button>
+        <button type="button" class="chip">A room in the countryside this weekend, under €70</button>
       </div>
-    </footer>
+      <div class="trust">
+        <span><svg aria-hidden="true"><use href="#ic-check"/></svg>No commission, for you or for the host</span>
+        <span><svg aria-hidden="true"><use href="#ic-check"/></svg>The full price from the first search</span>
+        <span><svg aria-hidden="true"><use href="#ic-check"/></svg>Never the same night twice</span>
+        <span><svg aria-hidden="true"><use href="#ic-check"/></svg>Open source</span>
+      </div>
+      <div class="cats" role="group" aria-label="Kinds of stay">
+        <button class="cat" aria-pressed="true" data-cat="all">All</button>
+        <button class="cat" aria-pressed="false" data-cat="sea"><svg aria-hidden="true"><use href="#sc-sea"/></svg>By the sea</button>
+        <button class="cat" aria-pressed="false" data-cat="mount"><svg aria-hidden="true"><use href="#sc-mount"/></svg>Mountains</button>
+        <button class="cat" aria-pressed="false" data-cat="city"><svg aria-hidden="true"><use href="#sc-city"/></svg>City</button>
+        <button class="cat" aria-pressed="false" data-cat="field"><svg aria-hidden="true"><use href="#sc-field"/></svg>Countryside</button>
+        <button class="cat" aria-pressed="false" data-cat="long">Long stays</button>
+        <button class="cat" aria-pressed="false" data-cat="pets">Pets welcome</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="homes" style="padding-top:8px">
+    <div class="wrap">
+      <div class="sec-head">
+        <div><h2 id="results-title">The total, right away</h2><p id="results-sub">Every card says what three nights cost, cleaning and tourist tax included. No surprise on the last page.</p></div>
+        <a class="link" href="#price">Why this is possible →</a>
+      </div>
+      <div class="answer" id="answer" role="status" aria-live="polite"><div class="av">OS</div><div id="answer-body"></div></div>
+      <div class="cards" id="cards"></div>
+    </div>
+  </section>
+
+  <section id="price">
+    <div class="wrap">
+      <div class="split">
+        <div>
+          <h2>The price you see is the price you pay.</h2>
+          <p style="margin-top:12px">On OpenStay, the total of a stay is laid out line by line before you commit: the nights, the cleaning, the tourist tax. The platform's share is written too. It is zero.</p>
+          <ul class="checks">
+            <li><svg aria-hidden="true"><use href="#ic-check"/></svg><span>A quote holds the price and the terms for thirty minutes. The booking is made from it, not from a recalculated price.</span></li>
+            <li><svg aria-hidden="true"><use href="#ic-check"/></svg><span>The real payment fees are shown. They are passed on, with no margin, only where the law allows it.</span></li>
+            <li><svg aria-hidden="true"><use href="#ic-check"/></svg><span>What was accepted stays as it was accepted: a cancellation follows the policy written in the quote.</span></li>
+          </ul>
+        </div>
+        <div class="ledger" aria-label="Example quote">
+          <h4>Your quote, for example</h4>
+          <table class="tabular">
+            <tr><td>4 nights × €85.00</td><td>€340.00</td></tr>
+            <tr><td>Cleaning fee</td><td>€35.00</td></tr>
+            <tr><td>Tourist tax (2 guests)</td><td>€8.80</td></tr>
+            <tr class="zero"><td>OpenStay service fee</td><td>€0.00</td></tr>
+            <tr class="total"><td>Total to pay</td><td>€383.80</td></tr>
+          </table>
+          <p class="muted" style="font-size:.85rem;margin:12px 0 0">The host receives €375.00. The tourist tax goes to the town. Valid 30 minutes.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="host">
+    <div class="wrap">
+      <div class="host">
+        <div>
+          <h2>Host. Keep everything.</h2>
+          <p style="margin-top:12px">List your room, your flat or your house. Set your prices, your rules and your dates. OpenStay takes nothing on your nights: no commission, no listing fee, no subscription.</p>
+          <p>Your guests pay the price you set, and that is what you receive.</p>
+          <a class="pill-btn" href="#faq" style="margin-top:8px">List a home</a>
+        </div>
+        <div class="calc" aria-label="Earnings calculator">
+          <label for="c-price">Price per night: <b id="c-price-out" class="tabular">€90</b></label>
+          <input id="c-price" type="range" min="20" max="400" step="5" value="90">
+          <label for="c-nights" style="margin-top:14px">Nights let per month: <b id="c-nights-out" class="tabular">12</b></label>
+          <input id="c-nights" type="range" min="1" max="30" step="1" value="12">
+          <div class="out tabular">
+            <div><small>Your guests pay</small><b id="c-gross">€1,080</b></div>
+            <div><small>OpenStay commission</small><b class="zero">€0</b></div>
+            <div><small>You receive</small><b id="c-net">€1,080</b></div>
+            <div><small>Over a year</small><b id="c-year">€12,960</b></div>
+          </div>
+          <p class="note">Before the payment provider's fees, shown with no margin, and before the tourist tax paid to the town.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="how">
+    <div class="wrap">
+      <div class="sec-head">
+        <div><h2>How it works</h2><p>Three steps, on either side.</p></div>
+        <div class="seg" role="tablist" aria-label="Point of view">
+          <button role="tab" aria-selected="true" data-side="trav">I travel</button>
+          <button role="tab" aria-selected="false" data-side="host">I host</button>
+        </div>
+      </div>
+      <div class="steps" id="steps-trav" role="tabpanel">
+        <div class="step"><div class="n">1</div><h3>Search at the real price</h3><p>A city or an area on the map, your dates, your guests. Results show the total of the stay, not a nightly rate that swells at the end.</p></div>
+        <div class="step"><div class="n">2</div><h3>Ask for a quote</h3><p>The price and the terms are held for thirty minutes. You read the cancellation policy and the house rules before paying.</p></div>
+        <div class="step"><div class="n">3</div><h3>Book, then enjoy your stay</h3><p>Secure payment through a provider, messaging with the host, and a review published at the end, which the host can answer.</p></div>
+      </div>
+      <div class="steps" id="steps-host" role="tabpanel" hidden>
+        <div class="step"><div class="n">1</div><h3>Describe your home</h3><p>Photos, capacity, amenities, house rules, tourist tax. Your listing stays a draft until you publish it.</p></div>
+        <div class="step"><div class="n">2</div><h3>Set prices and dates</h3><p>Nightly price, seasons, discounts, promo codes. Block nights, sync your existing calendar: a night taken will never be sold twice.</p></div>
+        <div class="step"><div class="n">3</div><h3>Welcome your guests</h3><p>Accept requests or let instant booking do it. The payment is paid out to you in full, once, by the provider.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="transparency">
+    <div class="wrap">
+      <div class="trans">
+        <div>
+          <h2 style="font-size:clamp(1.5rem,3vw,2.1rem)">Where every euro goes</h2>
+          <p class="muted" style="margin-top:12px">A platform with no commission must say how it lives. Every month, OpenStay publishes what it received and what it cost: the bookings made, the provider's fees, the donations, the running costs, the cost per booking.</p>
+          <p class="muted">It is funded by donations, voluntary contributions, patronage and grants. No contribution improves a listing's ranking.</p>
+          <a class="link" href="#faq">Support OpenStay →</a>
+        </div>
+        <div class="ledger">
+          <h4>One month, as an example</h4>
+          <div class="bars tabular">
+            <div class="barrow"><span>Infrastructure</span><div class="track"><div class="fill" style="width:38%"></div></div><span>38 %</span></div>
+            <div class="barrow"><span>Moderation and support</span><div class="track"><div class="fill" style="width:27%"></div></div><span>27 %</span></div>
+            <div class="barrow"><span>Development</span><div class="track"><div class="fill" style="width:22%"></div></div><span>22 %</span></div>
+            <div class="barrow"><span>Reserves</span><div class="track"><div class="fill" style="width:13%"></div></div><span>13 %</span></div>
+            <div class="barrow"><span>Commission taken</span><div class="track"><div class="fill alt" style="width:0%"></div></div><span>0 %</span></div>
+          </div>
+          <p class="muted" style="font-size:.85rem;margin:12px 0 0">Illustrative breakdown. The real figures will be published every month on this page.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="assistant">
+    <div class="wrap">
+      <div class="ai">
+        <div>
+          <h2 style="font-size:clamp(1.5rem,3vw,2.1rem)">Ask your assistant</h2>
+          <p class="muted" style="margin-top:12px">The box at the top of the page is the same for every assistant: OpenStay can be asked by Claude, ChatGPT or your own, to search as well as to manage your homes. Under the same rules, at the same price. And an assistant never books or publishes without you reading and approving.</p>
+          <a class="link" href="developers/">For developers and assistants →</a>
+        </div>
+        <div class="chat" aria-label="Example conversation">
+          <div class="msg me">Block my studio from 24 to 26 December and set the New Year price to €120 a night.</div>
+          <div class="msg bot">Done: the nights of 24 and 25 December are blocked on <b>Studio under the roof</b>, and the nights of 30 December to 1 January are at <b>€120</b>. Your three pending requests are untouched. Nothing was published without you.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="wrap" style="max-width:820px">
+      <div class="sec-head"><div><h2>Frequently asked questions</h2></div></div>
+      <details><summary>Really no commission? How is OpenStay funded?</summary><p>None, from the traveller or from the host, and no listing fee or subscription. OpenStay is funded by donations, voluntary contributions, patronage and grants, and publishes every month where each euro goes. It aims to cover its costs, not to maximise profit.</p></details>
+      <details><summary>What about card payment fees?</summary><p>The provider's real fees are shown. They are passed on, with no margin, only where regulation allows it; in the European Union, consumer card fees are not added to the price.</p></details>
+      <details><summary>Can the price shown change before I pay?</summary><p>No. The quote holds the total and the terms for thirty minutes, and the booking is made from it. If a host changes their price in the meantime, your quote stays valid until it expires.</p></details>
+      <details><summary>What happens if two people book the same night?</summary><p>It does not happen. The calendar is the source of truth: a night taken, or blocked by a synced outside calendar, is refused to the second requester, with the reason.</p></details>
+      <details><summary>When do you open?</summary><p>OpenStay is in pre-launch. The code is open source and public, the rules are written and tested, and the first listings will open the real search. The homes on this page are examples.</p></details>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>OpenStay. Open source, no commission. A platform made to cover its costs, not to maximise profit.</span>
+    <span><a href="developers/">Developers &amp; AI assistants</a> · <a href="https://github.com/jgaNet/openstay">Code</a> · <a href="../llms.txt">llms.txt</a> · <a href="../">Français</a></span>
+  </div>
+</footer>
+
+<script>
+  const eur = n => '€' + n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const eur0 = n => '€' + Math.round(n).toLocaleString('en-GB');
+  // Example listings, marked as such on every card.
+  const listings = [
+    { t: "Fisherman's house, harbour view", c: 'Douarnenez, Finistère', s: 'sea', r: 4.9, n: 42, p: 110, clean: 40, tax: 1.5, cap: 6, tags: ['pets'] },
+    { t: 'Bright flat, Bouffay quarter', c: 'Nantes', s: 'city', r: 4.9, n: 31, p: 95, clean: 25, tax: 1.1, cap: 4, tags: ['long'] },
+    { t: 'Chalet at the end of the slope', c: 'Samoëns, Haute-Savoie', s: 'mount', r: 4.8, n: 57, p: 160, clean: 60, tax: 2.2, cap: 8, tags: ['pets'] },
+    { t: 'Room at Anne and Marc\'s', c: 'Uzès, Gard', s: 'field', r: 5.0, n: 12, p: 58, clean: 0, tax: 0.8, cap: 2, tags: ['pets', 'long'] },
+    { t: 'Studio under the roof', c: 'Lyon, Croix-Rousse', s: 'city', r: 4.7, n: 88, p: 72, clean: 20, tax: 1.1, cap: 2, tags: ['long'] },
+    { t: 'Cabin in the pines', c: 'Lacanau, Gironde', s: 'sea', r: 4.8, n: 23, p: 85, clean: 30, tax: 1.2, cap: 4, tags: ['pets'] },
+    { t: 'Renovated farmhouse, sleeps 8', c: 'Beaune, Côte-d\'Or', s: 'field', r: 4.9, n: 19, p: 210, clean: 70, tax: 1.5, cap: 8, tags: ['pets', 'long'] },
+    { t: 'Mountain refuge for 2', c: 'Cauterets, Pyrénées', s: 'mount', r: 4.6, n: 9, p: 64, clean: 15, tax: 0.9, cap: 2, tags: [] },
+  ];
+  const cards = document.getElementById('cards');
+  const sceneWord = { sea: 'by the sea', mount: 'in the mountains', city: 'in town', field: 'in the countryside' };
+  function render(list, nights, guests) {
+    cards.innerHTML = '';
+    list.forEach(l => {
+      const total = nights * l.p + l.clean + nights * guests * l.tax;
+      const a = document.createElement('a');
+      a.className = 'card'; a.href = '#price';
+      a.innerHTML = `<div class="cover"><svg aria-hidden="true"><use href="#sc-${l.s}"/></svg><span class="badge">Example</span><span class="heart" aria-hidden="true"><svg><use href="#ic-heart"/></svg></span></div>
+        <div class="row"><h3>${l.t}</h3><span class="rate"><svg aria-hidden="true"><use href="#ic-star"/></svg>${l.r.toLocaleString('en-GB')} <span class="muted" style="font-weight:400">(${l.n})</span></span></div>
+        <div class="sub">${l.c}</div>
+        <div class="price tabular"><b>${eur0(l.p)}</b> <span class="muted">a night</span><span class="total">${eur(total)} for ${nights} night${nights > 1 ? 's' : ''}, all included</span></div>`;
+      cards.appendChild(a);
+    });
+  }
+  render(listings, 3, 2);
+  document.querySelectorAll('.cat').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.cat').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+    const cat = b.dataset.cat;
+    render(listings.filter(l => cat === 'all' || l.s === cat || l.tags.includes(cat)), 3, 2);
+    document.getElementById('answer').classList.remove('on');
+  }));
+
+  // The demo assistant: reads the place, the dates, the guests and the budget from the sentence, and answers
+  // on the example listings the way the real assistant will answer on the real ones, through the MCP tools.
+  const months = ['january','february','march','april','may','june','july','august','september','october','november','december'];
+  const norm = t => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const monthIndex = w => w ? months.findIndex(m => m.startsWith(w.slice(0, 3))) : -1;
+  function understand(text) {
+    const t = norm(text);
+    const q = { scene: null, city: null, guests: 2, nights: 3, budget: null, pets: /pets?|dog|cat\b/.test(t), when: null };
+    for (const l of listings) { const city = norm(l.c).split(',')[0]; if (t.includes(city)) { q.city = l.c.split(',')[0]; q.scene = l.s; } }
+    if (!q.scene) {
+      if (/\bsea\b|beach|ocean|coast|brittany|seaside/.test(t)) q.scene = 'sea';
+      else if (/mountain|ski|chalet|alps|pyren|snow/.test(t)) q.scene = 'mount';
+      else if (/\bcity\b|town|centre|center|flat|apartment|studio|urban/.test(t)) q.scene = 'city';
+      else if (/countryside|country|farm|quiet|rural|nature|b&b/.test(t)) q.scene = 'field';
+    }
+    const g = t.match(/(\d+)\s*(adults?|people|persons?|guests?|travell?ers?|friends)/) || t.match(/\bfor\s+(\d+)\b/);
+    if (g) q.guests = Math.max(1, +g[1]);
+    else if (/as a couple|for two|two of us/.test(t)) q.guests = 2;
+    else if (/\balone\b|solo|one person|just me/.test(t)) q.guests = 1;
+    const b = t.match(/(under|below|less than|max(?:imum)?|up to|no more than)\s*(?:€|eur)?\s*(\d+)/) || t.match(/(?:€|eur)\s*(\d+)\s*(?:a night|per night|max)/) || t.match(/(\d+)\s*(?:€|euros?)\s*(?:a night|per night|max)/);
+    if (b) q.budget = +(b[2] || b[1]);
+    let d = t.match(/from\s+(\d{1,2})(?:st|nd|rd|th)?\s*(?:(?:of\s+)?([a-z]+)\s+)?(?:to|until|till|-)\s+(\d{1,2})(?:st|nd|rd|th)?\s*(?:of\s+)?([a-z]+)?/);
+    let m1 = -1, m2 = -1, d1, d2;
+    if (d) { d1 = +d[1]; d2 = +d[3]; m2 = monthIndex(d[4]); m1 = d[2] ? monthIndex(d[2]) : m2; }
+    else {
+      d = t.match(/([a-z]+)\s+(\d{1,2})(?:st|nd|rd|th)?\s*(?:to|until|till|-)\s*(\d{1,2})(?:st|nd|rd|th)?/);
+      if (d && monthIndex(d[1]) >= 0) { d1 = +d[2]; d2 = +d[3]; m1 = m2 = monthIndex(d[1]); }
+      else d = null;
+    }
+    if (d) {
+      let n = d2 - d1; if (n <= 0 && m1 >= 0 && m2 >= 0 && m1 !== m2) n += 30; if (n > 0 && n < 60) q.nights = n;
+      const cap = i => i >= 0 ? months[i][0].toUpperCase() + months[i].slice(1) : '';
+      q.when = (m1 === m2 || m1 < 0 ? `from ${d1} to ${d2} ${cap(m2)}` : `from ${d1} ${cap(m1)} to ${d2} ${cap(m2)}`).replace(/\s+/g, ' ').trim();
+    } else {
+      const w = t.match(/(a|one|1) week/); if (w) q.nights = 7;
+      const n = t.match(/(\d+)\s*nights?/); if (n) q.nights = +n[1];
+      if (/week-?end/.test(t)) { q.nights = 2; q.when = 'this weekend'; }
+      const m = months.find(m => new RegExp('\\b' + m + '\\b').test(t)); if (m && !q.when) q.when = 'in ' + m[0].toUpperCase() + m.slice(1);
+    }
+    return q;
+  }
+  function answer(text) {
+    const q = understand(text);
+    let list = listings.filter(l => (!q.scene || l.s === q.scene) && (!q.budget || l.p <= q.budget) && (!q.pets || l.tags.includes('pets')) && l.cap >= q.guests);
+    if (q.city) list = list.filter(l => l.c.startsWith(q.city));
+    list.sort((a, b) => b.r - a.r);
+    const body = document.getElementById('answer-body');
+    const box = document.getElementById('answer');
+    box.classList.add('on');
+    body.innerHTML = '<span class="thinking" aria-label="The assistant is thinking"><i></i><i></i><i></i></span>';
+    document.getElementById('homes').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const where = q.city ? `in ${q.city}` : q.scene ? sceneWord[q.scene] : 'anywhere';
+    const span = `${q.nights} night${q.nights > 1 ? 's' : ''}${q.when ? ' ' + q.when : ''}`;
+    const guests = `${q.guests} guest${q.guests > 1 ? 's' : ''}`;
+    setTimeout(() => {
+      render(list, q.nights, q.guests);
+      document.getElementById('results-title').textContent = list.length ? `${list.length} home${list.length > 1 ? 's' : ''} ${where}, ${span}` : 'Nothing matches, for now';
+      document.getElementById('results-sub').textContent = `For ${guests}${q.budget ? ', under ' + eur0(q.budget) + ' a night' : ''}${q.pets ? ', pets welcome' : ''}. Total with cleaning and tourist tax included.`;
+      if (!list.length) {
+        body.innerHTML = `<p>I have nothing ${where} on these terms. I can widen the budget or look at nearby dates. <span class="demo">Demo on examples</span></p>`;
+        return;
+      }
+      const best = list[0]; const total = q.nights * best.p + best.clean + q.nights * q.guests * best.tax;
+      body.innerHTML = `<p>${list.length} home${list.length > 1 ? 's are' : ' is'} free ${where}, ${span}, for ${guests}${q.budget ? ' under ' + eur0(q.budget) + ' a night' : ''}. <span class="demo">Demo on examples</span></p>
+        <p>Best rated: <b>${best.t}</b> (${best.c}), ${best.r.toLocaleString('en-GB')} over ${best.n} reviews. <b>Total: ${eur(total)}</b> for ${q.nights} night${q.nights > 1 ? 's' : ''}, cleaning and tourist tax included, commission €0. I can prepare the quote whenever you like: it will hold this price for thirty minutes.</p>`;
+    }, 700);
+  }
+  const askInput = document.getElementById('ask-input');
+  const grow = () => { askInput.style.height = 'auto'; askInput.style.height = Math.min(askInput.scrollHeight, 200) + 'px'; };
+  askInput.addEventListener('input', grow); grow();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(grow);
+  window.addEventListener('load', grow); window.addEventListener('pageshow', grow); window.addEventListener('resize', grow);
+  [200, 800, 2000].forEach(ms => setTimeout(grow, ms));
+  askInput.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); document.getElementById('ask').requestSubmit(); } });
+  document.getElementById('ask').addEventListener('submit', e => { e.preventDefault(); const v = askInput.value.trim(); if (v) answer(v); });
+  document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => { askInput.value = c.textContent; grow(); answer(c.textContent); }));
+  const cp = document.getElementById('c-price'), cn = document.getElementById('c-nights');
+  function calc() {
+    const g = +cp.value * +cn.value;
+    document.getElementById('c-price-out').textContent = eur0(+cp.value);
+    document.getElementById('c-nights-out').textContent = cn.value;
+    document.getElementById('c-gross').textContent = eur0(g);
+    document.getElementById('c-net').textContent = eur0(g);
+    document.getElementById('c-year').textContent = eur0(g * 12);
+  }
+  cp.addEventListener('input', calc); cn.addEventListener('input', calc); calc();
+  document.querySelectorAll('.seg [role=tab]').forEach(t => t.addEventListener('click', () => {
+    document.querySelectorAll('.seg [role=tab]').forEach(x => x.setAttribute('aria-selected', x === t ? 'true' : 'false'));
+    document.getElementById('steps-trav').hidden = t.dataset.side !== 'trav';
+    document.getElementById('steps-host').hidden = t.dataset.side !== 'host';
+  }));
+</script>
   </body>
 </html>
